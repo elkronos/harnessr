@@ -118,7 +118,9 @@ warns that it is not.</p>
 A criterion with an accent or a symbol in it (the greater-than-or-equal
 sign of "aged 18 or over") therefore survives a C locale or a Windows
 session in a single-byte code page: in the file, in the criteria sent to
-the screening model and in the audit report.</p>
+the screening model and in the audit report. If the decoded file contains
+a NUL character, <code>gr_protocol_read()</code> stops with <code>gr_bad_protocol</code> because
+cutting a line short could lose a criterion.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

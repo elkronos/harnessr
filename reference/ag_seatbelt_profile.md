@@ -70,7 +70,7 @@ cat(ag_seatbelt_profile(tempdir()))
 #> (deny network*)
 #> (deny file-write*)
 #> (allow file-write*
-#>   (subpath "/tmp/Rtmpnq7KYW")
+#>   (subpath "/tmp/RtmpDsatF2")
 #>   (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper")
 #>   (regex #"^/dev/fd/"))
 #> (deny file-read*

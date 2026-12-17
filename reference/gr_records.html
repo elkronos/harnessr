@@ -104,8 +104,11 @@ many reports were sought and how many were never obtained.</p>
 or directories containing them. Several exports from several databases is
 the normal case and is what the duplicate counts are for. The format is
 read from the content, not the extension: RIS, BibTeX, or PubMed's own
-format (what its "Send to: Citation manager" writes, usually <code>.nbib</code>). A
-file that is not UTF-8 is read as Windows-1252, with a warning naming it.</p></dd>
+format (what its "Send to: Citation manager" writes, usually <code>.nbib</code>).
+Lines that are not valid UTF-8 after decoding are read as Windows-1252,
+with a warning naming the file. A NUL character can cut a title or DOI
+short, so the whole export is skipped with a <code>gr_export_unreadable</code>
+warning if its decoded text contains one.</p></dd>
 
 
 <dt id="arg-files">files<a class="anchor" aria-label="anchor" href="#arg-files"></a></dt>
@@ -205,7 +208,7 @@ guarantee in the pipeline. An export supplies them as recorded data.</p>
 <span class="r-in"><span><span class="va">recs</span> <span class="op">&lt;-</span> <span class="fu">gr_records</span><span class="op">(</span><span class="va">ris</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">recs</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_records&gt; 1 record(s) from 1 export(s)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   file1ed97e2aa263.ris 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   file1e234e0988b.ris 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   records identified       1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   duplicates removed       0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   records screened         1</span>

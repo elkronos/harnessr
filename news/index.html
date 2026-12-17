@@ -71,6 +71,14 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.0.9000" id="harnessr-0709000">harnessr 0.7.0.9000<a class="anchor" aria-label="anchor" href="#harnessr-0709000"></a></h2>
 <div class="section level3">
+<h3 id="experiments-and-document-imports-0-7-0-9000">Experiments and document imports<a class="anchor" aria-label="anchor" href="#experiments-and-document-imports-0-7-0-9000"></a></h3>
+<ul><li>Reusing tasks from <code><a href="../reference/gr_reading_set.html">gr_reading_tasks()</a></code> after a file changes now stops the experiment before a new run starts. Rebuild older saved tasks with <code><a href="../reference/gr_reading_set.html">gr_reading_tasks()</a></code>. Unchanged files keep their original task hashes. If the reader detects an edit during a batch, it keeps completed results and records the affected attempt’s spend before stopping.</li>
+<li>If a run fails after recording an unknown cost, <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> now applies the same budget limit as for a returned unknown cost. Previously it could count that run as free and start another one. Checkpoints retain the known portion of an unknown total for the agent to resume. The experiment sees an unknown amount. Both runners write decimal points in cost files regardless of the session’s display settings.</li>
+<li>
+<code><a href="../reference/gr_records.html">gr_records()</a></code> skips an export with an embedded NUL and warns which file it skipped. A truncated title or identifier could merge distinct records. <code><a href="../reference/gr_protocol_save.html">gr_protocol_read()</a></code> rejects a damaged file before a screening rule can disappear.</li>
+<li>Plain text and Markdown inputs that end partway through a UTF-16 or UTF-32 code unit, or after the first half of a UTF-16 surrogate pair, now raise <code>gr_incomplete_encoding</code>. Older local corpus entries are checked before reuse.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="saved-traces-0-7-0-9000">Saved traces<a class="anchor" aria-label="anchor" href="#saved-traces-0-7-0-9000"></a></h3>
 <ul><li>Reading and saving a trace again now preserves its original UTC start time. Previously, the second save could move the timestamp back by one millisecond. If you change the start time, the next save uses the new time.</li>
 </ul></div>

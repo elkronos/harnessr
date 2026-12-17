@@ -184,22 +184,36 @@ the task's tags when it has any.
 **Spend of a run that fails.** A run that raises an error, or whose
 worker dies, has no result to report its cost. A runner that writes its
 running spend in US dollars, one number, to `spent_usd.txt` in `run_dir`
-as it goes has that counted instead of 0; the coding agent's runs do.
+as it goes has that amount counted. A missing file counts as zero for a
+caught error. An existing file that reports `NA` or has no usable amount
+means unknown spend. The same budget rules apply as when the runner
+returns an unknown cost.
 
 **A run that was interrupted.** A run that was going when the experiment
 was stopped (the process was killed, or the session was lost) has no
 line in `results.jsonl`, only its folder. The next call does that run
-again, and first counts what the abandoned attempt spent: the number in
-its `spent_usd.txt`, or an unknown cost (see above) when the folder has
-none. The attempt is written as one line of `interrupted.jsonl` in `dir`
-and its folder is removed, so every later call counts it too. The
-`interrupted` attribute lists the attempts. `interrupted = "ignore"`
-counts none of them, as earlier versions did.
+again, and first counts what the abandoned attempt spent. A saved worker
+record takes priority over `spent_usd.txt`. A missing or unusable amount
+means unknown cost. The attempt is written as one line of
+`interrupted.jsonl` in `dir` and its folder is removed, so every later
+call counts it too. The `interrupted` attribute lists the attempts.
+`interrupted = "ignore"` counts none of them, as earlier versions did.
 
 **A worker that dies.** The runs of the other workers of its batch go on
 to their end and are written with their own results; only the run of the
 worker that died is recorded as an error. Elsewhere than on Unix the
 runs still going when the worker died are recorded as errors too.
+
+**File inputs.** A task may carry an `hr_input_md5` attribute, one named
+character string. Its name identifies the task field holding a file path
+and its value is the file's MD5 checksum at task creation. Before
+writing the manifest or running any tasks, the experiment checks each
+distinct path once. A missing or changed input raises
+`hr_experiment_changed`. Rebuild the tasks first. `tasks_changed`
+controls comparison with the earlier manifest. The automatic task hash
+includes this checksum. If you supply a hash, include the checksum in
+it. Custom runners that read a file later must account for edits during
+the experiment.
 
 **What may not change.** The first run writes `experiment.json` with
 each arm's hash, the tasks and each task's hash. A restart whose arm of
@@ -214,11 +228,11 @@ work, such as a temporary path. A task is hashed by its content, with a
 function in it as its code; a task that has a `hash`, one non-blank
 string, is recorded under that instead, so a task can say for itself
 what makes it the same task. Values a function in a task has captured,
-the contents of an environment, and attributes are not part of the hash;
-give the task a `hash` when those matter. The hash goes by R's types, so
-`1L` and `1` are different content. An experiment started before task
-hashes were kept has them recorded at its next call and checked from
-then on. Adding arms, tasks or seeds is allowed.
+the contents of an environment, and other attributes are not part of the
+hash. Give the task a `hash` when those matter. The hash goes by R's
+types, so `1L` and `1` are different content. An experiment started
+before task hashes were kept has them recorded at its next call and
+checked from then on. Adding arms, tasks or seeds is allowed.
 
 **Arms that repeat another.** Two arms with the same hash run the same
 configuration, so a difference between them is rerun noise. That is

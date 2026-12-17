@@ -120,6 +120,9 @@ gr_ingest_spec(
 
   Unknown values of `scripts` or `tab_cells` warn and use the default.
   When a NUL is present, `nul_bytes` must be a single valid choice.
+  Reading plain text or Markdown stops with `gr_incomplete_encoding` if
+  UTF-16 or UTF-32 ends partway through a code unit, or a UTF-16 file
+  ends after the first half of a surrogate pair.
 
 - layout:
 

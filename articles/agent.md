@@ -79,7 +79,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/Rtmp6sah5N/toy-3f28757d8e12 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpVKEtiz/toy-3e755eae6f1e (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -122,7 +122,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmp6sah5N/run-3f28182abc91
+#>   folder: /tmp/RtmpVKEtiz/run-3e753e1bf6a4
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -329,7 +329,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 12% on tools (0% on test runs the model asked for) and 88% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 11% on tools (0% on test runs the model asked for) and 89% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0

@@ -46,7 +46,9 @@ The file is UTF-8 whatever the session's encoding, and is read as UTF-8.
 A criterion with an accent or a symbol in it (the greater-than-or-equal
 sign of "aged 18 or over") therefore survives a C locale or a Windows
 session in a single-byte code page: in the file, in the criteria sent to
-the screening model and in the audit report.
+the screening model and in the audit report. If the decoded file
+contains a NUL character, `gr_protocol_read()` stops with
+`gr_bad_protocol` because cutting a line short could lose a criterion.
 
 ## See also
 

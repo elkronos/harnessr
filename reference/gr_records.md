@@ -28,8 +28,10 @@ gr_records(
   the normal case and is what the duplicate counts are for. The format
   is read from the content, not the extension: RIS, BibTeX, or PubMed's
   own format (what its "Send to: Citation manager" writes, usually
-  `.nbib`). A file that is not UTF-8 is read as Windows-1252, with a
-  warning naming it.
+  `.nbib`). Lines that are not valid UTF-8 after decoding are read as
+  Windows-1252, with a warning naming the file. A NUL character can cut
+  a title or DOI short, so the whole export is skipped with a
+  `gr_export_unreadable` warning if its decoded text contains one.
 
 - files:
 
@@ -142,7 +144,7 @@ writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - A trial of spacing",
 recs <- gr_records(ris)
 recs
 #> <gr_records> 1 record(s) from 1 export(s)
-#>   file1ed97e2aa263.ris 1
+#>   file1e234e0988b.ris 1
 #>   records identified       1
 #>   duplicates removed       0
 #>   records screened         1

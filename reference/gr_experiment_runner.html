@@ -120,7 +120,16 @@ record: <code>correct</code>, <code>status</code> (<code>"passed"</code>, <code>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Besides the score, a run records whether the evidence its answer cites
+    <p>The runner checks the document before creating the client and again
+before saving the answer. A changed or missing file raises
+<code>hr_experiment_changed</code>. Rebuild older saved task objects with
+<code><a href="gr_reading_set.html">gr_reading_tasks()</a></code> to attach the checksum. Unchanged inputs keep
+their earlier task hashes. Keep the files stable during a run. These
+checks cannot detect an edit undone between them. If the file changes
+during a run, <code><a href="hr_experiment.html">hr_experiment()</a></code> saves the other results in that batch,
+counts the affected attempt as interrupted and stops. Restore the
+original input before resuming or start a new experiment with new tasks.</p>
+<p>Besides the score, a run records whether the evidence its answer cites
 is in the document: <code>evidence_spans</code> is how many spans it cites,
 <code>evidence_checked</code> how many of them are quotations that could be checked,
 and <code>evidence_verified</code> the share of the checked ones found. The kinds

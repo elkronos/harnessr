@@ -45,6 +45,18 @@ A function `(arm, task, seed, run_dir)` returning the run's record:
 
 ## Details
 
+The runner checks the document before creating the client and again
+before saving the answer. A changed or missing file raises
+`hr_experiment_changed`. Rebuild older saved task objects with
+[`gr_reading_tasks()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+to attach the checksum. Unchanged inputs keep their earlier task hashes.
+Keep the files stable during a run. These checks cannot detect an edit
+undone between them. If the file changes during a run,
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+saves the other results in that batch, counts the affected attempt as
+interrupted and stops. Restore the original input before resuming or
+start a new experiment with new tasks.
+
 Besides the score, a run records whether the evidence its answer cites
 is in the document: `evidence_spans` is how many spans it cites,
 `evidence_checked` how many of them are quotations that could be

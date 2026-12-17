@@ -184,7 +184,10 @@ words and numbers. This applies after decoding UTF-16 and UTF-32.</p></dd>
 
 
 </dl><p>Unknown values of <code>scripts</code> or <code>tab_cells</code> warn and use the default.
-When a NUL is present, <code>nul_bytes</code> must be a single valid choice.</p></dd>
+When a NUL is present, <code>nul_bytes</code> must be a single valid choice.
+Reading plain text or Markdown stops with <code>gr_incomplete_encoding</code> if
+UTF-16 or UTF-32 ends partway through a code unit, or a UTF-16 file
+ends after the first half of a surrogate pair.</p></dd>
 
 
 <dt id="arg-layout">layout<a class="anchor" aria-label="anchor" href="#arg-layout"></a></dt>
