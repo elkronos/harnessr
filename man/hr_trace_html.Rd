@@ -27,11 +27,13 @@ benchmark: an \code{hr_bench} from \code{\link[=hr_benchmark]{hr_benchmark()}} o
 \item{path}{The file to write. The default is a new file in \code{\link[=tempdir]{tempdir()}}.}
 
 \item{text}{What the report holds of the run's text. \code{"none"}, the
-default, leaves out every prompt, reply and local step's detail, the
+default, leaves out prompts, replies, raw local step details, the
 actor names (\code{owner}, \code{run_by}, \code{approved_by}), the \code{cache_dir} and
 \code{api_base} the run was configured with, the \code{base_url} each request was
 sent to, the host of either address and the folder of the source file;
 it keeps numbers, labels, models, errors, refusal reasons and notes.
+For an automatic reading choice you see the recipe and the recorded
+token count and limit when available, or a note that this was a replay.
 Errors and refusal reasons are shown as recorded, with only those names,
 paths and addresses replaced by \verb{[withheld]}. A value is replaced
 whatever its length, and only as a whole word: an owner \code{"Ann"} is
@@ -81,6 +83,7 @@ The page of one trace lists, in order: a header with the run's id, start
 time (UTC), models, the version of harnessr that recorded it, the name of
 the file it was read from and two masking counts; a summary table; the
 cost by model; the refusals, budget stop and errors, when the run had any;
+automatic reading choices when the trace records them (see \code{\link[=hr_decisions]{hr_decisions()}});
 the requests another model answered than the one asked for, when there are
 any; each request in a disclosure you open with a click; the events of
 \code{\link[=hr_trace_events]{hr_trace_events()}}; a section for each type of event recorded with

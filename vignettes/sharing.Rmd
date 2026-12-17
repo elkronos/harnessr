@@ -138,7 +138,12 @@ section that names both; a dated snapshot of the same model, such as
 The file holds no JavaScript, images or remote resources. Key-shaped strings
 are masked in every report, whatever `hr_options("mask_secrets")` says.
 
-By default the report leaves out every prompt, reply and event detail, the
+If you let `answer_document()` choose the recipe, look for **Automatic
+reading choices**. Each row shows the step, the recipe and the estimated
+token count and limit when available. On replay you see a note that the
+reader reused the saved choice. Open the original trace for the measurements.
+
+By default the report leaves out prompts, replies, raw event details, the
 actor names, and the paths and addresses the run was configured with. The report
 keeps errors and refusal reasons as recorded, with those names, paths and
 addresses replaced, and a provider's error body can quote the request: read

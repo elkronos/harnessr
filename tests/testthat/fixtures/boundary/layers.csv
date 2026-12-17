@@ -1590,6 +1590,7 @@
 "report_prepare","core","function"
 "report_prices","core","function"
 "report_problems","core","function"
+"report_reading_choices","core","function"
 "report_registered_items","core","function"
 "report_request","core","function"
 "report_request_text","core","function"

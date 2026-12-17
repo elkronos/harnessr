@@ -18,6 +18,7 @@ Core,Record a run,hr_trace,core,The trace
 Core,Record a run,hr_trace_save,sharing,Trace files
 Core,Record a run,hr_store,sharing,A run store
 Core,Read a run back,hr_trace_events,observe,What did it do?
+Core,Read a run back,hr_decisions,observe,Which recipe did the reader use?
 Core,Read a run back,hr_trace_html,observe,The report and the timeline
 Core,Read a run back,hr_trace_cost,observe,What did it cost?
 Core,Read a run back,hr_module_indicators,observe,What did each module change?

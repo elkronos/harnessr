@@ -5,6 +5,8 @@
 * Use `hr_decisions()` to see which reading recipe ran for each question.
   The `auto_recipe` row gives the estimated token count and the limit for
   `fast` when available. On replay, it says you reused the saved choice.
+* In an HTML trace report, look for **Automatic reading choices**.
+  You can see the recipe without including prompts or raw event details.
 
 ## Fixes from the third review
 
