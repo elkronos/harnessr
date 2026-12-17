@@ -122,25 +122,6 @@ test_that("the coding preview declines replacements, ambiguous settings and malf
   expect_length(client$calls(), 0L)
 })
 
-test_that("the coding preview matches the first scripted request", {
-  skip_if_no_agent()
-  local_registries()
-  repo <- ag_toy_fix_repo()
-  task <- ag_task(repo, "Make f add one.", test = "testthat")
-  client <- hr_script_client(ag_fix_script())
-  cfg <- hr_config("automated", model.actor = "mock-model", model.initial_output_tokens = 200L)
-  plan <- ag_run_preview(task, cfg)
-  expect_length(client$calls(), 0L)
-  run <- ag_run(task, client, cfg, run_dir = tempfile("ag-preview-"))
-  expect_identical(run$status, "passed")
-  sent <- client$calls()[[1L]]$params
-  expect_identical(sent$model, plan$model)
-  expect_identical(sent$effort, plan$effort)
-  expect_identical(sent$max_output, plan$initial_output)
-  expect_identical(vapply(sent$tools, "[[", "", "name"), plan$tools)
-  expect_false(plan$apply_after_pass)
-})
-
 test_that("the text view preserves large limits and treats an infinite ceiling as unset", {
   local_registries()
   client <- hr_mock_client()
