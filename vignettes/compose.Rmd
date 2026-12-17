@@ -624,10 +624,11 @@ file, so a draft that writes the file itself, then quits, still passes.
 
 ### Run your own tests on the recipes
 
-If you want to test the recipe that ran on a particular document, check
-the `auto_recipe` row in `hr_decisions(answer$trace)`, where `answer`
-is your result from `answer_document()`. Pass the recorded recipe name
-to `gr_arm()` to keep that choice fixed across the comparison.
+If you saved the result of `answer_document()` as `answer`, use
+`gr_arm(answer$recipe)` to compare that base recipe with others. If
+you changed settings such as `max_tokens`, pass the same overrides in
+`gr_arm()`'s `settings` list. Use `hr_decisions(answer$trace)` to see
+why the reader chose a recipe for each question on a shared trace.
 
 Here you sweep a recipe over a grid of its settings and run your own arm
 beside it, on the same questions and under one spending limit ("A governor

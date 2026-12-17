@@ -565,7 +565,9 @@ report_reading_choices <- function(rp) {
   rows <- lapply(seq_along(steps), function(i) {
     d <- trace_auto_recipe(steps[[i]])
     if (is.null(d)) return(NULL)
-    data.frame(step = i, recipe = d$choice, reason = d$reason, stringsAsFactors = FALSE)
+    # A saved answer may contain only a slice of a longer trace.
+    step <- as_int1(steps[[i]][["step"]], i)
+    data.frame(step = step, recipe = d$choice, reason = d$reason, stringsAsFactors = FALSE)
   })
   choices <- do.call(rbind, Filter(Negate(is.null), rows))
   if (is.null(choices)) return(NULL)

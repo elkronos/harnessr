@@ -195,9 +195,10 @@ reading_page <- hr_trace_html(reading)
 
 Open `reading_page` in a browser and find **Automatic reading choices**.
 Both questions use `fast` because the example fits within the token limit.
-If the reader cannot estimate the length or establish a limit, it chooses
-`thorough`. A replay uses the saved choice. Check the original trace to
-see the counts that led to it.
+If the model's input limit is unknown, the reader chooses `thorough`.
+If your tokenizer fails, the run can stop before the reader chooses a
+recipe. The report marks missing measurements as unknown. A replay uses
+the saved choice. Check the original trace for the measurements.
 
 ### The same readers on a core trace
 

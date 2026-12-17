@@ -1152,3 +1152,18 @@ test_that("automatic reading choices show only recorded measurements or replay",
   expect_match(page, "Trace 2: Automatic reading choices", fixed = TRUE)
   expect_false(grepl("Trace 1: Automatic reading choices", page, fixed = TRUE))
 })
+
+test_that("a saved answer keeps the original choice step on a shared trace", {
+  local_clean_cache()
+  tr <- hr_trace()
+  cl <- hr_mock_client("12")
+  quiet(answer_document(gr_example(), "First?", client = cl, trace = tr))
+  json <- quiet(answer_document(gr_example(), "Second?", client = cl, trace = tr,
+                                return = "json"))
+  part <- hr_trace_read(json)
+  step <- hr_decisions(tr)$step[2]
+  expect_identical(hr_decisions(part)$step, step)
+  expect_gt(step, length(part$steps))
+  row <- sprintf('<td class="num">%d</td><td>fast</td>', step)
+  expect_match(th_bytes(hr_trace_html(part)), row, fixed = TRUE)
+})

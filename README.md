@@ -93,22 +93,32 @@ report to a provider.
 
 ```r
 ans <- answer_document(gr_example(), "What was revenue in fiscal 2024?", client = cl)
-ans$answer
+decisions <- hr_decisions(ans$trace)
+page <- hr_trace_html(ans$trace)
+list(answer = ans$answer, recipe = decisions$choice, partial = ans$partial)
+#> $answer
 #> [1] "Revenue was 45.2 million dollars."
+#>
+#> $recipe
+#> [1] "fast"
+#>
+#> $partial
+#> [1] FALSE
 ```
 
-Check the year and amount against the first paragraph under Summary.
+The `fast` reader includes the whole report as evidence. Find the line
+with the amount and check which year it describes.
+
+```r
+lines <- strsplit(ans$evidence$text[[1]], "\n")[[1]]
+grep("reported revenue", lines, value = TRUE)
+```
+
 The report gives 45.2 million dollars for 2024 and 38.7 million for 2023.
 Changing the year in the question won't change the mock reply.
 
-```r
-ans$partial
-head(ans$evidence$text, 1)
-hr_decisions(ans$trace)[, c("choice", "reason")]
-page <- hr_trace_html(ans$trace)
-```
-
-Run `utils::browseURL(page)` to open the report. Under **Automatic reading choices**, look for
+Run `utils::browseURL(page)` to open the report. Under **Automatic
+reading choices**, look for
 `fast` and the size limit it used. With a real client, `fast` sends the
 whole document in one request. Check what you may share before switching
 clients. If `ans$partial` is true, read `gr_answer_notes(ans)` before using
