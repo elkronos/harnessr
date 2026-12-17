@@ -474,7 +474,15 @@ and `chunks_snippet_only` distinguish full reads, cut reads and search
 results. Even if a short chunk fits in a snippet, a search alone counts
 as a snippet. A snippet followed by a full read counts once, as a full read.
 
-`empty` means there were no chunks and `unseen` means the tools returned
+A tool can run on the last allowed turn. Its text then counts in
+`read_coverage`, even though the loop stops before the reader can use
+it. Check `delivered_coverage` to count only results included in a
+subsequent request with a successful reply. The counts are
+`delivered_whole`, `delivered_cut` and `delivered_snippet_only`.
+A failed request leaves delivery unconfirmed. A cached reply can count
+without a network request. Earlier runs lack these measurements.
+
+For `read_coverage`, `empty` means there were no chunks and `unseen` means the tools returned
 none of the available text. `incomplete` includes snippets, cut chunks
 and unread chunks. `all_prepared_chunks` concerns the prepared text only.
 If extraction omitted a page, even reading every chunk misses it. An

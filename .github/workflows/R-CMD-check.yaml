@@ -21,8 +21,8 @@ jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
     name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
-    # On macOS the tests finished after 54 minutes and the job hit the
-    # one-hour limit while rebuilding the guides. Keep the full rebuild.
+    # Linux and macOS have both hit an hour while rebuilding the guides
+    # after the tests passed. Allow time for the full rebuild on each.
     timeout-minutes: ${{ matrix.config.timeout }}
 
     strategy:
@@ -30,8 +30,8 @@ jobs:
       matrix:
         config:
           - {os: macos-latest,   r: 'release',  timeout: 90}
-          - {os: ubuntu-latest,  r: 'release',  timeout: 60}
-          - {os: ubuntu-latest,  r: 'oldrel-1', timeout: 60}
+          - {os: ubuntu-latest,  r: 'release',  timeout: 75}
+          - {os: ubuntu-latest,  r: 'oldrel-1', timeout: 75}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}

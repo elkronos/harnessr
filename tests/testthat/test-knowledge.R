@@ -51,4 +51,70 @@ test_that("a run offers the tools only with sources, and hashes the set", {
   expect_false(identical(env$knowledge_hash, env2$knowledge_hash))
   # The workspace is untouched by them.
   expect_identical(res$patch_lines, 0L)
+
+  # A resume must check the same files before a request or consuming STOP.
+  path <- withr::local_tempfile(fileext = ".txt")
+  writeLines("Keep zeros.", path)
+  time <- file.info(path)$mtime
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  rd <- tempfile("knowledge-")
+  on.exit(unlink(rd, recursive = TRUE), add = TRUE)
+  stop_file <- file.path(rd, "STOP")
+  first <- ag_hook_client(list(ag_turn(ag_tc("one", "view", path = "R/a.R"))),
+                          function(n) writeLines("stop", stop_file))
+  stopped <- ag_run(task, first, hr_config("automated", knowledge.sources = path),
+                    model = "mock-model", run_dir = rd)
+  expect_identical(stopped$status, "stopped")
+  rest <- hr_script_client(ag_fix_script())
+  writeLines("Drop zeros.", path)
+  Sys.setFileTime(path, time)
+  expect_error(ag_resume(rd, rest), class = "ag_config_mismatch")
+  expect_length(rest$calls(), 0L)
+  expect_true(file.exists(stop_file))
+  unlink(path)
+  expect_error(ag_resume(rd, rest), class = "ag_config_mismatch")
+  expect_length(rest$calls(), 0L)
+  writeLines("Keep zeros.", path)
+  expect_identical(ag_resume(rd, rest)$status, "passed")
+})
+
+test_that("two sources cannot shadow the same name even if only one is readable", {
+  dir <- withr::local_tempdir()
+  paths <- file.path(dir, c("a", "b"), "rule.txt")
+  for (p in paths) {
+    dir.create(dirname(p))
+    writeLines("Preserve the zeros.", p)
+  }
+  expect_error(harnessr:::ag_knowledge_files(paths), class = "gr_bad_setting")
+  writeBin(as.raw(0:2), paths[1])
+  expect_error(harnessr:::ag_knowledge_files(paths), "same visible name")
+  expect_error(harnessr:::ag_knowledge_files(rev(paths)), "same visible name")
+  expect_error(harnessr:::ag_knowledge_files(paths[1]), class = "gr_bad_setting")
+  writeBin(c(charToRaw(strrep("x", 8000L)), as.raw(0)), paths[1])
+  expect_error(harnessr:::ag_knowledge_files(paths[1]), class = "gr_bad_setting")
+  mixed <- harnessr:::ag_knowledge_files(dirname(paths), pin = TRUE)
+  expect_identical(attr(mixed, "binary"), "a/rule.txt")
+  expect_identical(names(mixed), "b/rule.txt")
+  writeBin(raw(1000001L), paths[1])
+  expect_error(harnessr:::ag_knowledge_files(paths[1]), class = "gr_bad_setting")
+  expect_identical(attr(harnessr:::ag_knowledge_files(dirname(paths[1])), "large"), "a/rule.txt")
+})
+
+test_that("reference tools use only the bytes verified at the start", {
+  dir <- local_kb()
+  path <- file.path(dir, "style", "r.md")
+  files <- harnessr:::ag_knowledge_files(dir, pin = TRUE)
+  name <- file.path(basename(dir), "style/r.md")
+  ctx <- list(knowledge = files)
+  expect_match(harnessr:::tool_read_knowledge(list(path = name), ctx)$text, "Prefer vapply")
+  writeLines("Changed reference.", path)
+  expect_error(harnessr:::tool_read_knowledge(list(path = name), ctx), class = "ag_config_mismatch")
+  expect_error(harnessr:::tool_search_knowledge(list(pattern = "Changed"), ctx),
+               class = "ag_config_mismatch")
+  empty <- withr::local_tempdir()
+  env <- list(knowledge_format = 2L,
+              knowledge_hash = harnessr:::ag_knowledge_hash(harnessr:::ag_knowledge_files(empty, pin = TRUE)))
+  expect_length(harnessr:::ag_resume_knowledge(empty, env), 0L)
+  writeBin(as.raw(0:2), file.path(empty, "skip"))
+  expect_error(harnessr:::ag_resume_knowledge(empty, env), class = "ag_config_mismatch")
 })

@@ -366,6 +366,18 @@ reading_check_input <- function(task) {
 #' known price, the run reports `NA` for spending. See [hr_experiment()]
 #' for how the budget counts a run of unknown cost.
 #'
+#' For an agentic read of [gr_source_chunks()], `answer.json` also
+#' records the revision, passage IDs and confirmed UTF-8 byte ranges
+#' under `source_views`. Search snippets have no exact interval.
+#' The prepared file must match the experiment input.
+#'
+#' `delivered_coverage`, `delivered_whole`, `delivered_cut` and
+#' `delivered_snippet_only` count only results included in a subsequent
+#' request with a successful reply. A read at the step limit can count
+#' as a tool return without reaching such a request. Here `"unseen"`
+#' means no confirmed delivery. A failed request may still have sent
+#' text, and a successful cached reply need not involve a network.
+#'
 #' The run records the answer's logical `partial` flag (`NA` if absent).
 #' `chunks_prepared` counts the chunks supplied to [gr_read()]. The agentic
 #' reader counts each chunk once. `chunks_whole` counts full reads and
@@ -448,6 +460,7 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
         structure(list(answer = .NOT_FOUND, partial = TRUE,
                        notes = list(limit_refused = conditionMessage(e))), class = "gr_answer")
       })
+      views <- source_experiment_views(out, task$document)
       score <- gr_scorer_answer()$fn(item, out, task$answers)
       # The arm's own ingest specification, where the arm carries one.
       ev <- reading_evidence_check(out, task$document, attr(arm, "gr_ingest", exact = TRUE))
@@ -470,6 +483,7 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
     saved <- list(task = task$id, arm = arm$name, seed = seed, answer = answer_text,
                   correct = score$correct, failure_kind = score$failure_kind,
                   evidence_spans = ev$n, evidence_checked = ev$checked, evidence_verified = ev$share)
+    if (!is.null(views)) saved$source_views <- views
     jsonlite::write_json(c(saved, coverage), file.path(run_dir, "answer.json"),
                          auto_unbox = TRUE, null = "null", na = "null", pretty = TRUE)
     tryCatch(hr_trace_save(tr, file.path(run_dir, "trace.json")), error = function(e) NULL)
@@ -490,25 +504,30 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
 #' @noRd
 reading_coverage <- function(out) {
   partial <- if (is.list(out)) out[["partial", exact = TRUE]]
-  counts <- list(partial = if (identical(partial, TRUE) || identical(partial, FALSE)) partial else NA,
-                 read_coverage = "unknown", chunks_prepared = NA_integer_,
-                 chunks_whole = NA_integer_, chunks_cut = NA_integer_, chunks_snippet_only = NA_integer_)
-  if (!inherits(out, "gr_answer") || !is.list(out)) return(counts)
-  n <- out[["chunks_prepared", exact = TRUE]]
-  if (!is.integer(n) || is.object(n) || length(n) != 1L || is.na(n) || n < 0L) return(counts)
-  counts$chunks_prepared <- as.integer(n)
-  views <- out[["tool_chunk_counts", exact = TRUE]]
-  if (n == 0L) views <- c(whole = 0L, cut = 0L, snippet = 0L)
-  if (!is.integer(views) || is.object(views) || !identical(names(views), c("whole", "cut", "snippet")) ||
-      anyNA(views) || any(views < 0L) || sum(views) > n) return(counts)
-  counts$chunks_whole <- as.integer(views[["whole"]])
-  counts$chunks_cut <- as.integer(views[["cut"]])
-  counts$chunks_snippet_only <- as.integer(views[["snippet"]])
-  counts$read_coverage <- if (n == 0L) "empty"
-                          else if (sum(views) == 0L) "unseen"
-                          else if (counts$chunks_whole == n) "all_prepared_chunks"
-                          else "incomplete"
-  counts
+  n <- if (inherits(out, "gr_answer") && is.list(out)) out[["chunks_prepared"]]
+  if (!is.integer(n) || is.object(n) || length(n) != 1L || is.na(n) || n < 0L) n <- NA_integer_
+  measure <- function(field) {
+    views <- if (!is.na(n)) out[[field]]
+    if (identical(n, 0L)) views <- c(whole = 0L, cut = 0L, snippet = 0L)
+    if (!is.integer(views) || is.object(views) ||
+        !identical(names(views), c("whole", "cut", "snippet")) ||
+        anyNA(views) || any(views < 0L) || sum(views) > n) {
+      return(list("unknown", NA_integer_, NA_integer_, NA_integer_))
+    }
+    coverage <- if (n == 0L) "empty"
+                else if (sum(views) == 0L) "unseen"
+                else if (views[["whole"]] == n) "all_prepared_chunks"
+                else "incomplete"
+    list(coverage, views[["whole"]], views[["cut"]], views[["snippet"]])
+  }
+  returned <- measure("tool_chunk_counts")
+  delivered <- measure("delivered_chunk_counts")
+  list(partial = if (identical(partial, TRUE) || identical(partial, FALSE)) partial else NA,
+       read_coverage = returned[[1L]], chunks_prepared = as.integer(n),
+       chunks_whole = returned[[2L]], chunks_cut = returned[[3L]],
+       chunks_snippet_only = returned[[4L]], delivered_coverage = delivered[[1L]],
+       delivered_whole = delivered[[2L]], delivered_cut = delivered[[3L]],
+       delivered_snippet_only = delivered[[4L]])
 }
 
 #' How many evidence spans an answer cites, how many of them are quotations

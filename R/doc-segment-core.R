@@ -117,7 +117,7 @@ new_chunks <- function(text, method, spec, page = NA_integer_, section = NA_char
 #' @noRd
 pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
                        joiner = "\n\n", meta = NULL, can_split = TRUE, balanced = FALSE,
-                       runt_forward = FALSE, overlap_room = TRUE) {
+                       runt_forward = FALSE, overlap_room = TRUE, source = NULL) {
   if (isTRUE(balanced)) {
     return(pack_units_balanced(units, max_tokens, overlap_tokens, min_tokens, joiner, meta,
                                can_split, runt_forward))
@@ -166,6 +166,12 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
   }
   units <- unlist(exploded, use.names = FALSE)
   origin <- eorigin
+  # Only the source pilot asks for locations. Keep the split pieces'
+  # positions here, before origin is reduced to a block range per chunk.
+  if (!is.null(source)) {
+    locations <- source_unit_index(source, units, origin)
+    intervals <- list()
+  }
   meta <- if (is.null(meta)) NULL else do.call(rbind, emeta)
   utk <- hr_count_tokens(units)
 
@@ -190,6 +196,11 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
     # to page 4 claim page 4, where meta_over() says NA.
     out_meta[[k]] <<- if (is.null(meta)) NA else meta_over(meta, from[1L], end)
     out_span[[k]] <<- origin[c(buf_start, end)]
+    if (!is.null(source)) {
+      intervals[[k]] <<- source_chunk_intervals(
+        locations, buf_start, end, out[[k]], if (carried) buf[1L] else "",
+        if (carried) intervals[[k - 1L]])
+    }
     invisible(NULL)
   }
   # The first unit the tail of the buffer reaches back into. A tail is the
@@ -310,7 +321,9 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
   if (!is.null(meta_out) && nrow(meta_out) != length(out)) meta_out <- NULL
   span <- data.frame(first = vapply(out_span, `[`, integer(1), 1L),
                      last = vapply(out_span, `[`, integer(1), 2L))
-  list(text = out, meta = meta_out, span = span)
+  result <- list(text = out, meta = meta_out, span = span)
+  if (!is.null(source)) result$intervals <- intervals
+  result
 }
 
 #' pack_units() under packing = "balanced".

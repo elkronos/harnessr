@@ -264,8 +264,8 @@ ag_is_builtin_tool <- function(entry) {
 #' out; their names are the attributes "large" and "binary", set only when
 #' there are any. A source that does not exist is an error.
 #' @noRd
-ag_knowledge_files <- function(sources) {
-  out <- character(0)
+ag_knowledge_files <- function(sources, pin = FALSE) {
+  out <- direct <- character(0)
   if (!length(sources)) return(out)
   for (s in sources) {
     if (!file.exists(s)) {
@@ -276,26 +276,90 @@ ag_knowledge_files <- function(sources) {
     files <- if (dir.exists(s)) {
       rel <- list.files(s, recursive = TRUE, all.files = FALSE)
       stats::setNames(file.path(s, rel), file.path(base, rel))
-    } else stats::setNames(s, base)
+    } else {
+      direct <- c(direct, base)
+      stats::setNames(s, base)
+    }
     out <- c(out, files)
   }
-  out <- out[!duplicated(names(out))]
-  why <- vapply(out, ag_search_skip, "")
-  large <- names(out)[!is.na(why) & why == "large"]
-  binary <- names(out)[!is.na(why) & why != "large"]
-  out <- out[is.na(why)]
-  out <- if (length(out)) out[order(names(out), method = "radix")] else character(0)
-  if (length(large)) attr(out, "large") <- sort(large, method = "radix")
-  if (length(binary)) attr(out, "binary") <- sort(binary, method = "radix")
-  out
+  if (anyDuplicated(names(out))) {
+    ag_abort("Two knowledge files have the same visible name. Give each a distinct name.",
+             "gr_bad_setting")
+  }
+  if (length(out)) out <- out[order(names(out), method = "radix")]
+  inspected <- vapply(out, function(p) {
+    bytes <- ag_knowledge_bytes(p)
+    if (is.raw(bytes)) digest::digest(bytes, algo = "sha256", serialize = FALSE) else bytes
+  }, "")
+  large <- inspected == "large"
+  binary <- inspected %in% c("binary", "unread")
+  omitted <- large | binary
+  if (any(omitted & names(out) %in% direct)) {
+    ag_abort("A selected knowledge file is unreadable, binary or over 1 MB.", "gr_bad_setting")
+  }
+  files <- out[!omitted]
+  if (!length(files)) files <- character(0)
+  if (any(large)) attr(files, "large") <- names(out)[large]
+  if (any(binary)) attr(files, "binary") <- names(out)[binary]
+  if (pin) attr(files, "sha256") <- inspected[!omitted]
+  files
 }
 
-#' A hash of the reference set's names and contents, for the environment
-#' record: another set, or a changed file, is another environment.
+#' Read a bounded amount once, including bytes beyond the initial 8 KB
+#' sampled by repository search. A changed size invalidates the read.
+#' @noRd
+ag_knowledge_bytes <- function(path) {
+  tryCatch({
+    size <- file.size(path)
+    if (is.na(size) || !utils::file_test("-f", path)) return("unread")
+    if (size > 1e6) return("large")
+    bytes <- readBin(path, "raw", n = size + 1)
+    if (length(bytes) != size) return("unread")
+    if (any(bytes == as.raw(0))) "binary" else bytes
+  }, warning = function(w) "unread", error = function(e) "unread")
+}
+
 #' @noRd
 ag_knowledge_hash <- function(files) {
-  if (!length(files)) return(NA_character_)
-  hr_hash(list(names = names(files), md5 = unname(tools::md5sum(files))))
+  if (is.null(attr(files, "sha256"))) {
+    if (!length(files)) return(NA_character_)
+    return(hr_hash(list(names = names(files), md5 = unname(tools::md5sum(files)))))
+  }
+  hr_hash(list(sha256 = attr(files, "sha256"), large = attr(files, "large"),
+               binary = attr(files, "binary")))
+}
+
+#' @noRd
+ag_resume_knowledge <- function(sources, environment) {
+  if (!length(sources)) return(character(0))
+  files <- tryCatch(ag_knowledge_files(sources, pin = TRUE), error = function(e) NULL)
+  if (!is.null(files)) {
+    hash <- environment[["knowledge_hash"]]
+    if (identical(environment[["knowledge_format"]], 2L) &&
+        identical(hash, ag_knowledge_hash(files))) return(files)
+    # An older run recorded just the names and MD5 sums of readable files.
+    if (length(files) && is.null(environment[["knowledge_format"]]) &&
+        identical(hash, hr_hash(list(names = names(files), md5 = unname(tools::md5sum(files)))))) {
+      return(files)
+    }
+  }
+  ag_abort("The knowledge files changed or could not be verified. Start a new run.",
+           "ag_config_mismatch")
+}
+
+#' @noRd
+ag_knowledge_lines <- function(files, name) {
+  path <- files[[name]]
+  hashes <- attr(files, "sha256")
+  if (is.null(hashes)) return(ag_read_lines(path))
+  bytes <- ag_knowledge_bytes(path)
+  if (!is.raw(bytes) ||
+      !identical(hashes[[name]], digest::digest(bytes, algo = "sha256", serialize = FALSE))) {
+    ag_abort("A reference changed after the run started. Prepare a new run.", "ag_config_mismatch")
+  }
+  con <- rawConnection(bytes, "rb")
+  on.exit(close(con), add = TRUE)
+  ag_read_lines(con)
 }
 
 #' A small reference set for the tools' conformance check: notes/style.md,
@@ -348,7 +412,7 @@ tool_search_knowledge <- function(args, ctx) {
   limit <- ctx$search_max_hits %ag||% 100L
   hits <- character(0)
   for (nm in names(files)) {
-    lines <- ag_read_lines(files[[nm]])
+    lines <- ag_knowledge_lines(files, nm)
     m <- which(grepl(args$pattern, lines, fixed = TRUE))
     if (length(m)) hits <- c(hits, sprintf("%s:%d: %s", nm, m, ag_search_excerpt(lines[m], args$pattern)))
     if (length(hits) > limit) break
@@ -380,7 +444,7 @@ tool_read_knowledge <- function(args, ctx) {
       if (left) " A file of that name is over 1 MB or binary, so it is not read here." else ""),
       FALSE, "no_file"))
   }
-  lines <- ag_read_lines(p)
+  lines <- ag_knowledge_lines(files, args$path)
   n <- length(lines)
   if (!n) return(ag_observation("(empty file)"))
   range <- ag_line_range(args, n)

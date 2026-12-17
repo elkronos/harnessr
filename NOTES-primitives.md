@@ -258,6 +258,15 @@ why they are core.
 | `hr_store_steps()` | test-core-store.R | Lists the steps of any stored runs. |
 | `hr_unregister_store_kind()` | test-core-store-kinds.R | Removes a kind `hr_register_store_kind()` added, so a package can register it again on its next load; the store's own kinds cannot be removed. |
 
+## Preparing documents
+
+| Function | Callers | Tests |
+|---|---|---|
+| `gr_prepare_sources()` | `vignette("ingest")` | test-source-locations.R |
+| `gr_source_chunks()` | `gr_read()` accepts the result | test-source-locations.R |
+| `gr_locate_quote()` | `vignette("ingest")` | test-source-locations.R |
+| `gr_source_projection()` | `vignette("agent")` | test-source-locations.R |
+
 ## The agent layer's exports
 
 The coding-agent layer (`R/agent-*.R`, prefix `ag_`) uses only the core's

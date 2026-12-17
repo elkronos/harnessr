@@ -47,9 +47,15 @@ seg_paragraph <- function(doc, spec, client, trace) {
   if (identical(as_chr1(spec[["table_packing"]], "rows"), "grouped") && block_has_table(b)) {
     return(seg_paragraph_grouped(doc, spec))
   }
+  paragraph_chunks(b, spec)
+}
+
+#' @noRd
+paragraph_chunks <- function(b, spec, source = NULL) {
   packed <- pack_units(b$text, spec$max_tokens, spec$overlap_tokens, spec$min_tokens,
                        meta = b[, c("page", "section", "block_id")],
-                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec))
+                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec),
+                       source = source)
   out <- new_chunks(packed$text, "paragraph", spec,
                     page = packed$meta$page %||% NA_integer_,
                     section = packed$meta$section %||% NA_character_,
@@ -61,6 +67,7 @@ seg_paragraph <- function(doc, spec, client, trace) {
     out$chunks$table_id <- tp$table_id
     out$chunks$table_rows <- tp$table_rows
   }
+  if (!is.null(source)) return(list(chunks = out, intervals = packed$intervals))
   out
 }
 

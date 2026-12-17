@@ -244,6 +244,10 @@
       "formals": ["labels", "decision = NULL"],
       "type": "function"
     },
+    "gr_locate_quote": {
+      "formals": ["sources", "source", "quote", "chunk_id = NULL", "first = NULL", "reference = NULL", "mode = c(\"current\", \"snapshot\")", "answer = NULL"],
+      "type": "function"
+    },
     "gr_methods_text": {
       "formals": ["x"],
       "type": "function"
@@ -254,6 +258,10 @@
     },
     "gr_outline_pick": {
       "formals": ["outline", "alternative"],
+      "type": "function"
+    },
+    "gr_prepare_sources": {
+      "formals": ["files", "work_dir = tempdir()", "max_tokens = 256L", "overlap_tokens = 0L"],
       "type": "function"
     },
     "gr_protocol": {
@@ -446,6 +454,14 @@
     },
     "gr_settings_table": {
       "formals": ["stage = NULL"],
+      "type": "function"
+    },
+    "gr_source_chunks": {
+      "formals": ["sources", "source", "mode = c(\"current\", \"snapshot\")"],
+      "type": "function"
+    },
+    "gr_source_projection": {
+      "formals": ["sources", "source", "dir"],
       "type": "function"
     },
     "gr_step": {
@@ -1177,7 +1193,7 @@
       "type": "function"
     },
     "hr_tokenizer": {
-      "formals": [],
+      "formals": ["details = FALSE"],
       "type": "function"
     },
     "hr_tool": {
@@ -1633,6 +1649,11 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.gr_sources": {
+      "class": "gr_sources",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.gr_step": {
       "class": "gr_step",
       "formals": ["x", "..."],
@@ -1942,6 +1963,11 @@
       "class": "hr_window_probe",
       "formals": ["x", "..."],
       "generic": "print"
+    },
+    "summary.gr_sources": {
+      "class": "gr_sources",
+      "formals": ["object", "..."],
+      "generic": "summary"
     }
   }
 }

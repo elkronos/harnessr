@@ -183,6 +183,32 @@ agentic_messages <- function(d, question) {
       nrow(d), min(d$chunk_id), max(d$chunk_id), outline)))
 }
 
+#' Keep a snapshot at each successful tool call. Multiple calls may be
+#' requested in the same turn, including the last turn before a stop.
+#' @noRd
+agentic_track_tools <- function(tools, seen) {
+  seen$history <- list(list(read = integer(), searched = integer(), part = list()))
+  lapply(tools, function(tool) {
+    run <- tool$fn
+    tool$fn <- function(args) {
+      text <- run(args)
+      seen$history[[length(seen$history) + 1L]] <- list(
+        read = seen$read, searched = seen$searched, part = seen$part)
+      text
+    }
+    tool
+  })
+}
+
+#' Only a later successful reply establishes that a result reached a
+#' request. This also covers a refusal before dispatch and a failed call.
+#' @noRd
+agentic_delivered <- function(loop, seen) {
+  replies <- sum(vapply(loop$messages, function(m) identical(m$role, "assistant"), logical(1)))
+  count <- sum(loop$calls$ok & loop$calls$step < replies)
+  seen$history[[count + 1L]]
+}
+
 #' @noRd
 read_agentic <- function(chunks, question, client, spec, trace) {
   d <- chunks$chunks
@@ -202,8 +228,10 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   # The run's own limits hold through the trace: its governor's, or the
   # session's when it has none (hr_tool_loop() keeps both). These are the
   # loop's backstop, so the loop never runs on without one.
-  loop <- hr_tool_loop(client, agentic_messages(d, question),
-                       agentic_tools(d, spec, seen, max_chars),
+  map <- source_chunk_map(chunks)
+  tools <- agentic_tools(d, spec, seen, max_chars)
+  tools <- agentic_track_tools(tools, seen)
+  loop <- hr_tool_loop(client, agentic_messages(d, question), tools,
                        model = spec$model,
                        max_steps = as.integer(spec$max_tool_steps %||% 8L),
                        max_usd = 5, max_tokens = 2e6,
@@ -211,6 +239,7 @@ read_agentic <- function(chunks, question, client, spec, trace) {
                        trace = trace,
                        label = "agentic.step", effort = spec$effort,
                        temperature = spec$temperature)
+  delivered <- agentic_delivered(loop, seen)
   read <- sort(seen$read)
   # Chunks shown only from their start: too long for one result, and not read
   # whole by any call. The model saw part of each, so it may cite one, but
@@ -259,8 +288,15 @@ read_agentic <- function(chunks, question, client, spec, trace) {
                               if (length(part)) list(chunks_cut = part),
                               if (!is.null(why)) list(reason = why),
                               if (identical(loop$stop, "error")) list(error = loop$error)))
-  # Count each prepared chunk once, by the fullest view the tools returned.
-  ans$tool_chunk_counts <- c(whole = length(read), cut = length(part),
-                             snippet = length(setdiff(seen$searched, seen_text)))
+  # A completed tool can be the last event before a stop. Keep tool
+  # returns comparable to older runs and measure delivery separately.
+  counts <- function(x) {
+    prefixes <- as.integer(names(x$part))
+    c(whole = length(x$read), cut = length(setdiff(prefixes, x$read)),
+      snippet = length(setdiff(x$searched, union(x$read, prefixes))))
+  }
+  ans$tool_chunk_counts <- counts(seen)
+  ans$delivered_chunk_counts <- counts(delivered)
+  if (!is.null(map)) ans$source_views <- source_read_views(map, d, delivered)
   ans
 }
