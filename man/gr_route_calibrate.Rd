@@ -84,7 +84,8 @@ An object of class \code{gr_route_calibration}, a list with:
 \item{\code{table}}{One row per bucket and route: \code{bucket}, \code{route},
 \code{documents} (the distinct documents in the bucket, however many
 questions each has), \code{runs} (scored runs, without those a cap stopped),
-\code{stopped} (runs a cap stopped), \code{accuracy} (of the scored runs, \code{NA}
+\code{stopped} (runs a per-run cap stopped), \code{unscored} (other requested
+runs without a usable score), \code{accuracy} (of the scored runs, \code{NA}
 with none), \code{mean_usd} (the mean cost in US dollars of the scored
 runs, the same runs as \code{accuracy}, and \code{NA} with none: a run a cap
 stopped is not in it, so a run refused before its first request
@@ -93,14 +94,15 @@ bucket).}
 \item{\code{proposal}}{A list with \code{model}, \code{cutoff} (tokens; 0 when
 whole-document reading was not good enough in the shortest bucket,
 or could not be compared there), \code{above} (the most accurate route
-above the cut-off among the routes no cap stopped there; with a
-cut-off of 0 every bucket lies above it; \code{NA} when no bucket lies
-above the cut-off or a cap stopped every route there),
+above the cut-off among routes scored in full there, or \code{NA} if
+none qualify. With a cut-off of 0 every bucket lies above it),
 \code{tolerance}, \code{stopped_at} (the bucket at which stopped runs ended
-the proposal, or \code{NA}), \code{gap_at} (the bucket with no documents at
+the proposal, or \code{NA}), \code{incomplete_at} (the bucket at which
+unscored runs ended it, or \code{NA}), \code{gap_at} (the bucket with no documents at
 which the proposal ended although longer buckets were measured, or
 \code{NA}) and \code{apply}, the \code{\link[=hr_options]{hr_options()}} call that
-would set it.}
+would set it, or \code{NA} if unscored runs prevented a comparison in
+the shortest bucket.}
 \item{\code{caps}}{The caps the runs were held to: \code{max_usd}, \code{run_usd}
 and \code{max_calls}.}
 \item{\code{experiment}}{The \code{\link[=hr_experiment]{hr_experiment()}} result.}
@@ -125,6 +127,15 @@ cell of the table is one route on one length bucket, and a bucket with
 few questions says little: a warning of class \code{gr_route_small_sample}
 names any cell with fewer than 10 scored runs. The answers are scored
 with \code{\link[=gr_scorer_answer]{gr_scorer_answer()}} by \code{\link[=gr_experiment_runner]{gr_experiment_runner()}}.
+
+The comparison covers the requested routes, questions and seeds. On
+resuming, earlier runs outside that selection still count toward
+\code{max_usd} and stay in \code{experiment}. A run the overall budget left
+unstarted, an error, a missing score or duplicate records for one
+run count as \code{unscored}. The warning class is \code{gr_route_incomplete}. The
+proposal stops before the first such bucket and names it in
+\code{proposal$incomplete_at}. Raise \code{max_usd} and reuse \code{dir} to finish
+runs that never started. Use a new folder to retry recorded errors.
 
 A run that a cap stopped (\code{status = "budget"}: refused for its request
 count under \code{max_calls}, or stopped by \code{run_usd}) gave no answer, so it

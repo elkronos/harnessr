@@ -21,21 +21,101 @@ test_that("a bucket exactly `tolerance` below the best other route is within it"
   expect_identical(one(3L, tolerance = 0, step = 0L), 3500)
 })
 
-priced_calibration <- function(..., envir = parent.frame()) {
+priced_calibration <- function(..., envir = parent.frame(), questions = 1:4,
+                               dir = withr::local_tempdir(.local_envir = envir),
+                               routes = c("stuff", "map_reduce")) {
   root <- withr::local_tempdir(.local_envir = envir)
   writeLines("Sheffield produced 12,400 units in 2024.", file.path(root, "report.txt"))
-  set <- gr_reading_set(lapply(1:4, function(i) list(
+  set <- gr_reading_set(lapply(questions, function(i) list(
     id = paste0("units", i), document = "report.txt", question = paste("How many units?", i),
     answers = "12,400", quote = "Sheffield produced 12,400 units in 2024.")),
     name = "example", root = root)
   hr_register_model("fix3-priced-mock", context_window = 128000, max_output = 100,
                     input_usd = 100, output_usd = 0)
   cl <- hr_mock_client(function(m, p) "Sheffield produced 12,400 units.")
-  suppressWarnings(gr_route_calibrate(set, root, cl,
-                                      dir = withr::local_tempdir(.local_envir = envir),
-                                      routes = c("stuff", "map_reduce"),
+  suppressWarnings(gr_route_calibrate(set, root, cl, dir = dir, routes = routes,
                                       model = "fix3-priced-mock", ...))
 }
+
+test_that("the overall budget can leave a partial bucket even when both routes scored", {
+  dir <- withr::local_tempdir()
+  cal <- priced_calibration(dir = dir, max_usd = 0.07, run_usd = 0.04)
+  missing <- attr(cal$experiment, "not_started")
+  expect_gt(nrow(missing), 0L)
+  expect_true(all(cal$table$runs > 0L))
+  expect_equal(sum(cal$table$unscored), nrow(missing))
+  expect_true(all(cal$table$stopped == 0L))
+  expect_identical(cal$proposal$cutoff, 0)
+  expect_identical(cal$proposal$incomplete_at, "[0,4000]")
+  expect_true(is.na(cal$proposal$above))
+  expect_output(print(cal), "unscored")
+  full <- priced_calibration(dir = dir, max_usd = 1, run_usd = 0.04)
+  expect_identical(full$table$runs, c(4L, 4L))
+  expect_true(is.na(full$proposal$incomplete_at))
+  expect_gt(full$proposal$cutoff, 0)
+})
+
+test_that("only requested questions, routes and seeds support a resumed proposal", {
+  dir <- withr::local_tempdir()
+  first <- priced_calibration(dir = dir, routes = c("stuff", "retrieve", "map_reduce"),
+                              seeds = 1:2, questions = 1:2)
+  cal <- priced_calibration(dir = dir, questions = 1L, seeds = 2L, tasks_changed = "ignore")
+  expect_setequal(cal$table$route, c("stuff", "map_reduce"))
+  expect_identical(cal$table$runs, c(1L, 1L))
+  expect_gt(cal$proposal$cutoff, 0)
+  expect_equal(nrow(cal$experiment), 12L)
+  expect_equal(attr(cal$experiment, "spent_usd"), sum(first$experiment$spent_usd))
+  # No new run fits. Even a route with no results has a row for this bucket.
+  held <- priced_calibration(dir = dir, questions = 1:2, seeds = 3L, max_usd = 0.01)
+  expect_identical(held$table$runs, c(0L, 0L))
+  expect_identical(held$table$unscored, c(2L, 2L))
+  expect_identical(held$proposal$cutoff, 0)
+  expect_true(is.na(held$proposal$above))
+  # A repeated record is not a second draw for its seed.
+  path <- file.path(dir, "results.jsonl")
+  cat(readLines(path, n = 1L), "\n", file = path, append = TRUE, sep = "")
+  repeated <- priced_calibration(dir = dir, questions = 1:2)
+  expect_equal(sum(repeated$table$runs), 3L)
+  expect_equal(sum(repeated$table$unscored), 1L)
+  expect_identical(repeated$proposal$cutoff, 0)
+})
+
+test_that("a reader outage on an unanswerable question gives no recommendation", {
+  root <- withr::local_tempdir()
+  writeLines("The report gives no names.", file.path(root, "report.txt"))
+  set <- gr_reading_set(list(list(id = "names", question = "Who wrote the report?",
+                                  document = "report.txt", answers = "NOT_IN_DOCUMENT")),
+                        "outage", root)
+  down <- hr_mock_client(function(m, p) stop("unavailable"))
+  dir <- withr::local_tempdir()
+  cal <- suppressWarnings(gr_route_calibrate(set, root, down, dir,
+                                             routes = c("stuff", "retrieve")))
+  expect_true(all(cal$experiment$failure_kind == "error"))
+  expect_identical(cal$table$runs, c(0L, 0L))
+  expect_true(all(is.na(cal$table$accuracy)))
+  expect_identical(cal$proposal$cutoff, 0)
+  expect_true(is.na(cal$proposal$above))
+  expect_true(is.na(cal$proposal$apply))
+  expect_output(print(cal), "No recommendation")
+})
+
+test_that("errors and missing scores cannot extend the cut-off or win above it", {
+  runs <- data.frame(arm = rep(c("stuff", "retrieve", "map_reduce"), each = 3),
+                     task = rep(c("a", "b", "c"), 3), correct = TRUE,
+                     status = "passed", spent_usd = 0.1)
+  runs$status[6] <- "error"
+  runs$correct[6] <- FALSE
+  runs$spent_usd[6] <- 0.9
+  runs$correct[9] <- NA
+  tab <- route_calibration_table(runs, c(a = 100, b = 2000, c = 3000), c(0, 1000, Inf))
+  cell <- tab[tab$route == "retrieve" & tab$bucket == "(1000,Inf]", ]
+  expect_identical(cell$runs, 1L)
+  expect_equal(cell$mean_usd, 0.1)
+  p <- route_proposal(tab, "m", 0.05)
+  expect_identical(p$cutoff, 100)
+  expect_identical(p$incomplete_at, "(1000,Inf]")
+  expect_true(is.na(p$above))
+})
 
 test_that("gr_route_calibrate() starts a run only while its cap fits what is left", {
   cal <- priced_calibration(max_usd = 0.05, run_usd = 0.04)

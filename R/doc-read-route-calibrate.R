@@ -28,6 +28,15 @@
 #' names any cell with fewer than 10 scored runs. The answers are scored
 #' with [gr_scorer_answer()] by [gr_experiment_runner()].
 #'
+#' The comparison covers the requested routes, questions and seeds. On
+#' resuming, earlier runs outside that selection still count toward
+#' `max_usd` and stay in `experiment`. A run the overall budget left
+#' unstarted, an error, a missing score or duplicate records for one
+#' run count as `unscored`. The warning class is `gr_route_incomplete`. The
+#' proposal stops before the first such bucket and names it in
+#' `proposal$incomplete_at`. Raise `max_usd` and reuse `dir` to finish
+#' runs that never started. Use a new folder to retry recorded errors.
+#'
 #' A run that a cap stopped (`status = "budget"`: refused for its request
 #' count under `max_calls`, or stopped by `run_usd`) gave no answer, so it
 #' is not an answer the route got wrong. Such runs are left out of `runs`
@@ -104,7 +113,8 @@
 #'     \item{`table`}{One row per bucket and route: `bucket`, `route`,
 #'       `documents` (the distinct documents in the bucket, however many
 #'       questions each has), `runs` (scored runs, without those a cap stopped),
-#'       `stopped` (runs a cap stopped), `accuracy` (of the scored runs, `NA`
+#'       `stopped` (runs a per-run cap stopped), `unscored` (other requested
+#'       runs without a usable score), `accuracy` (of the scored runs, `NA`
 #'       with none), `mean_usd` (the mean cost in US dollars of the scored
 #'       runs, the same runs as `accuracy`, and `NA` with none: a run a cap
 #'       stopped is not in it, so a run refused before its first request
@@ -113,14 +123,15 @@
 #'     \item{`proposal`}{A list with `model`, `cutoff` (tokens; 0 when
 #'       whole-document reading was not good enough in the shortest bucket,
 #'       or could not be compared there), `above` (the most accurate route
-#'       above the cut-off among the routes no cap stopped there; with a
-#'       cut-off of 0 every bucket lies above it; `NA` when no bucket lies
-#'       above the cut-off or a cap stopped every route there),
+#'       above the cut-off among routes scored in full there, or `NA` if
+#'       none qualify. With a cut-off of 0 every bucket lies above it),
 #'       `tolerance`, `stopped_at` (the bucket at which stopped runs ended
-#'       the proposal, or `NA`), `gap_at` (the bucket with no documents at
+#'       the proposal, or `NA`), `incomplete_at` (the bucket at which
+#'       unscored runs ended it, or `NA`), `gap_at` (the bucket with no documents at
 #'       which the proposal ended although longer buckets were measured, or
 #'       `NA`) and `apply`, the [hr_options()] call that
-#'       would set it.}
+#'       would set it, or `NA` if unscored runs prevented a comparison in
+#'       the shortest bucket.}
 #'     \item{`caps`}{The caps the runs were held to: `max_usd`, `run_usd`
 #'       and `max_calls`.}
 #'     \item{`experiment`}{The [hr_experiment()] result.}
@@ -210,8 +221,29 @@ gr_route_calibrate <- function(set, root, client, dir,
                        gr_experiment_runner(client, max_usd = run_usd, max_calls = max_calls),
                        dir, seeds = seeds, max_usd = max_usd,
                        run_usd = if (reserve) run_usd, tasks_changed = tasks_changed)
-  table <- route_calibration_table(as.data.frame(res), task_tokens, buckets, task_docs)
+  # The experiment holds the directory's full history. Start from this
+  # call's grid so even a route with no started runs has a row.
+  grid <- expand.grid(arm = routes, task = names(tasks), seed = as.integer(seeds),
+                      stringsAsFactors = FALSE, KEEP.OUT.ATTRS = FALSE)
+  grid$arm_hash <- vapply(arms, function(arm) arm$hash, character(1))[grid$arm]
+  keys <- names(grid)
+  runs <- as.data.frame(res)
+  if (is.null(runs[["failure_kind"]])) runs$failure_kind <- rep(NA_character_, nrow(runs))
+  runs <- runs[c(keys, "status", "correct", "spent_usd", "failure_kind")]
+  # Two records for one draw cannot establish a unique score. Leave both
+  # in the experiment for cost accounting and neither in the comparison.
+  repeated <- duplicated(runs[keys]) | duplicated(runs[keys], fromLast = TRUE)
+  runs <- runs[!repeated, , drop = FALSE]
+  runs <- merge(grid, runs, by = keys, all.x = TRUE, sort = FALSE)
+  table <- route_calibration_table(runs, task_tokens, buckets, task_docs)
   proposal <- route_proposal(table, model, tolerance, route_bucket_levels(buckets))
+  if (any(table$unscored > 0L)) {
+    gr_warn(sprintf(paste0(
+      "%d requested run(s) had no unique, usable score. ",
+      "Only fully scored buckets can extend the cut-off. Check `experiment` and ",
+      "its `not_started` attribute for the affected runs."), sum(table$unscored)),
+      class = "gr_route_incomplete")
+  }
   if (!is.na(proposal$gap_at)) {
     gr_warn(sprintf(paste0(
       "No document of the set falls in %s, so that length range was not measured, though ",
@@ -304,10 +336,12 @@ route_calibration_table <- function(runs, task_tokens, buckets, task_docs = NULL
     cell <- runs[runs$bucket %in% b & runs$arm == r, , drop = FALSE]
     if (!nrow(cell)) next
     capped <- as.character(cell$status) %in% "budget"
-    scored <- cell[!capped & !is.na(cell$correct), , drop = FALSE]
+    usable <- cell$status %in% c("passed", "failed") & !is.na(cell$correct)
+    if (!is.null(cell$failure_kind)) usable <- usable & !cell$failure_kind %in% "error"
+    scored <- cell[usable, , drop = FALSE]
     rows[[length(rows) + 1L]] <- data.frame(
       bucket = b, route = r, documents = length(unique(cell$document)), runs = nrow(scored),
-      stopped = sum(capped),
+      stopped = sum(capped), unscored = nrow(cell) - sum(capped) - nrow(scored),
       accuracy = if (nrow(scored)) mean(as.logical(scored$correct)) else NA_real_,
       mean_usd = if (nrow(scored)) mean(as.numeric(scored$spent_usd), na.rm = TRUE)
                  else NA_real_,
@@ -315,7 +349,8 @@ route_calibration_table <- function(runs, task_tokens, buckets, task_docs = NULL
   }
   out <- if (length(rows)) do.call(rbind, rows) else
     data.frame(bucket = character(0), route = character(0), documents = integer(0),
-               runs = integer(0), stopped = integer(0), accuracy = numeric(0), mean_usd = numeric(0),
+               runs = integer(0), stopped = integer(0), unscored = integer(0),
+               accuracy = numeric(0), mean_usd = numeric(0),
                max_tokens = numeric(0), stringsAsFactors = FALSE)
   out$bucket_order <- match(out$bucket, levels)
   out <- out[order(out$bucket_order, out$route), , drop = FALSE]
@@ -340,6 +375,7 @@ route_proposal <- function(table, model, tolerance, levels = unique(table$bucket
   cutoff <- 0
   last_ok <- 0L
   stopped_at <- NA_character_
+  incomplete_at <- NA_character_
   gap_at <- NA_character_
   for (i in seq_along(buckets)) {
     cell <- table[table$bucket == buckets[i], , drop = FALSE]
@@ -347,10 +383,9 @@ route_proposal <- function(table, model, tolerance, levels = unique(table$bucket
       if (any(table$bucket %in% buckets[seq_along(buckets) > i])) gap_at <- buckets[i]
       break
     }
-    if (any(cell$stopped > 0L)) {
-      stopped_at <- buckets[i]
-      break
-    }
+    if (any(cell$stopped > 0L)) stopped_at <- buckets[i]
+    if (any(cell$unscored > 0L)) incomplete_at <- buckets[i]
+    if (!is.na(stopped_at) || !is.na(incomplete_at)) break
     stuff <- cell$accuracy[cell$route == "stuff"]
     other <- cell$accuracy[cell$route != "stuff"]
     if (!length(stuff) || is.na(stuff) || !length(other) || all(is.na(other))) break
@@ -364,16 +399,19 @@ route_proposal <- function(table, model, tolerance, levels = unique(table$bucket
   # every bucket (a negative index of length 0 would select nothing).
   rest <- table[table$bucket %in% buckets[seq_along(buckets) > last_ok] &
                   table$route != "stuff", , drop = FALSE]
-  rest <- rest[!rest$route %in% rest$route[rest$stopped > 0L], , drop = FALSE]
+  incomplete <- rest$stopped > 0L | rest$runs == 0L | is.na(rest$accuracy)
+  if (!is.null(rest$unscored)) incomplete <- incomplete | rest$unscored > 0L
+  rest <- rest[!rest$route %in% rest$route[incomplete], , drop = FALSE]
   above <- if (nrow(rest) && any(!is.na(rest$accuracy))) {
     acc <- tapply(rest$accuracy * rest$runs, rest$route, sum, na.rm = TRUE) /
       tapply(rest$runs, rest$route, sum)
     names(acc)[which.max(acc)]
   } else NA_character_
   list(model = model, cutoff = cutoff, above = above, tolerance = tolerance,
-       stopped_at = stopped_at, gap_at = gap_at,
-       apply = sprintf("hr_options(auto_threshold = \"fixed\", auto_max_tokens = %dL)",
-                       as.integer(cutoff)))
+       stopped_at = stopped_at, incomplete_at = incomplete_at, gap_at = gap_at,
+       apply = if (!last_ok && !is.na(incomplete_at)) NA_character_ else
+         sprintf("hr_options(auto_threshold = \"fixed\", auto_max_tokens = %dL)",
+                 as.integer(cutoff)))
 }
 
 #' @export
@@ -384,13 +422,21 @@ print.gr_route_calibration <- function(x, ...) {
   tab$accuracy <- round(tab$accuracy, 3)
   tab$mean_usd <- signif(tab$mean_usd, 3)
   print(tab, row.names = FALSE)
-  cat(sprintf("Proposed cut-off: %s tokens%s. Nothing is applied; to apply it:\n  %s\n",
-              format(p$cutoff, big.mark = ","),
-              if (!is.na(p$above)) sprintf(", %s above it", p$above) else "", p$apply))
+  if (is.na(p$apply)) {
+    cat("No recommendation for the cut-off. The shortest bucket was incomplete.\n")
+  } else {
+    cat(sprintf("Proposed cut-off: %s tokens%s. Nothing is applied; to apply it:\n  %s\n",
+                format(p$cutoff, big.mark = ","),
+                if (!is.na(p$above)) sprintf(", %s above it", p$above) else "", p$apply))
+  }
   if (!is.null(p$stopped_at) && !is.na(p$stopped_at)) {
     cat(sprintf(paste0("The proposal stops before %s: a cap stopped %d run(s) there, so the ",
                        "routes were not compared in full.\n"), p$stopped_at,
                 sum(x$table$stopped[x$table$bucket == p$stopped_at])))
+  }
+  if (!is.null(p$incomplete_at) && !is.na(p$incomplete_at)) {
+    cat(sprintf("The proposal stops before %s because %d requested run(s) were unscored.\n",
+                p$incomplete_at, sum(tab$unscored[tab$bucket == p$incomplete_at])))
   }
   if (!is.null(p$gap_at) && !is.na(p$gap_at)) {
     cat(sprintf(paste0("The proposal stops below %s: no document of the set falls in that ",

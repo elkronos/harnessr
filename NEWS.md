@@ -17,6 +17,10 @@
 * Numeric answers in reading sets keep their plain digits. The answer
   scorer rejects false matches such as `-5` in the range `3-5` and
   `1` in `1e+05`.
+* When you resume `gr_route_calibrate()`, the comparison uses the requested
+  readers, questions and seeds. Earlier runs still count toward spending.
+  Check `unscored` for missing or unusable results. The proposed cutoff
+  stops before the first incomplete comparison.
 
 ## Fixes from the third review
 
