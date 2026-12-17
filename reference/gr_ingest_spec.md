@@ -92,7 +92,7 @@ gr_ingest_spec(
       taken for one. Values below 3 are read as 3, and a text of fewer
       than 8 lines is left alone. Untested.
 
-  The built-in extractors read these two from the same list:
+  The built-in extractors also use this list.
 
   `scripts` (`"mark"`)
 
@@ -110,7 +110,16 @@ gr_ingest_spec(
       named `.tsv`, `"always"` any plain text file with tabs inside its
       lines, `"never"` none, as before. Untested.
 
-  Any other value of these two warns and uses the default.
+  `nul_bytes` (`"error"`)
+
+  :   In plain text or Markdown, an embedded NUL could hide the rest of
+      a line. The default stops with `gr_embedded_nul`. Set `"remove"`
+      to join the text on either side and record a warning with the
+      count. Check the result for joined words and numbers. This applies
+      after decoding UTF-16 and UTF-32.
+
+  Unknown values of `scripts` or `tab_cells` warn and use the default.
+  When a NUL is present, `nul_bytes` must be a single valid choice.
 
 - layout:
 

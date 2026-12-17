@@ -662,6 +662,22 @@ benchmark above measured 6.9 points at 10 runs; these are 5 other draws
 of the stand-in, and the report’s notes ask for 10 runs, as the
 benchmark’s did.
 
+An arm can guess that a document lacks an answer and get the label right
+without reading any text. Check `partial` and `read_coverage` alongside
+`correct`. For the agentic reader, `chunks_prepared` gives the number of
+chunks available. The counts `chunks_whole`, `chunks_cut` and
+`chunks_snippet_only` distinguish full reads, cut reads and search
+results. Even if a short chunk fits in a snippet, a search alone counts
+as a snippet. A snippet followed by a full read counts once, as a full
+read.
+
+`empty` means there were no chunks and `unseen` means the tools returned
+none of the available text. `incomplete` includes snippets, cut chunks
+and unread chunks. `all_prepared_chunks` concerns the prepared text
+only. If extraction omitted a page, even reading every chunk misses it.
+An `unknown` value means coverage was not measured. Earlier runs may
+lack these fields altogether.
+
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
 turns the finished runs into the table
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
@@ -878,7 +894,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200, cluster = co$place[pick])
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 47f83e119d25
+#>   origin: session, record_sha256 683b3ed76613
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]

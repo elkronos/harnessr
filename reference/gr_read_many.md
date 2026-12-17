@@ -77,9 +77,12 @@ gr_read_many(
   question, recipe, tokenizer and client configuration: model, endpoint,
   `extra_body`, embedding model and embedder. A file is the same
   document when its path, size and content are, whatever its
-  modification time or the session's time zone. An entry that is not
-  plain data, as a file planted in a shared directory could be, is
-  ignored and the document read again.
+  modification time or the session's time zone. For older entries, local
+  text and Markdown are checked for embedded NULs before reuse. Affected
+  files go through ingestion again, as do older entries for compressed
+  UTF-16 or UTF-32 files. An entry that is not plain data, as a file
+  planted in a shared directory could be, is ignored and the document
+  read again.
 
 - on_error:
 
@@ -311,25 +314,25 @@ b <- tempfile(fileext = ".txt"); writeLines("Revenue was 51.8 million.", b)
 
 out <- gr_read_many(c(a, b), "What was revenue?", "fast", client = cl)
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1ecc124affc3.txt
-#> Extracting 'file1ecc124affc3.txt' with the 'txt' extractor.
+#> [1/2] file1ed929e113e2.txt
+#> Extracting 'file1ed929e113e2.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
-#> [2/2] file1ecc18154eca.txt
-#> Extracting 'file1ecc18154eca.txt' with the 'txt' extractor.
+#> [2/2] file1ed922cad69d.txt
+#> Extracting 'file1ed922cad69d.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 out$summary[, c("document", "answer", "not_found", "status")]
 #>               document                            answer not_found status
-#> 1 file1ecc124affc3.txt Revenue was 45.2 million dollars.     FALSE     ok
-#> 2 file1ecc18154eca.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 1 file1ed929e113e2.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 2 file1ed922cad69d.txt Revenue was 45.2 million dollars.     FALSE     ok
 
 # A missing file gives one bad row, and the run goes on.
 bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", client = cl)
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1ecc124affc3.txt
+#> [1/2] file1ed929e113e2.txt
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
@@ -337,7 +340,7 @@ bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", clien
 #> Warning: Document 'no-such-file.txt' failed: File not found: 'no-such-file.txt'. If you meant to pass document text rather than a path, it must not end in something that looks like a file extension.
 bad$summary[, c("document", "status", "error")]
 #>               document status
-#> 1 file1ecc124affc3.txt     ok
+#> 1 file1ed929e113e2.txt     ok
 #> 2     no-such-file.txt failed
 #>                                                                                                                                                       error
 #> 1                                                                                                                                                      <NA>

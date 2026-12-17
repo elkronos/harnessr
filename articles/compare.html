@@ -690,6 +690,22 @@ points from -7.3 to 9.8, “not detected”. The rerun of
 seed pairs, so a difference that size is noise. The benchmark above
 measured 6.9 points at 10 runs; these are 5 other draws of the stand-in,
 and the report’s notes ask for 10 runs, as the benchmark’s did.</p>
+<p>An arm can guess that a document lacks an answer and get the label
+right without reading any text. Check <code>partial</code> and
+<code>read_coverage</code> alongside <code>correct</code>. For the
+agentic reader, <code>chunks_prepared</code> gives the number of chunks
+available. The counts <code>chunks_whole</code>, <code>chunks_cut</code>
+and <code>chunks_snippet_only</code> distinguish full reads, cut reads
+and search results. Even if a short chunk fits in a snippet, a search
+alone counts as a snippet. A snippet followed by a full read counts
+once, as a full read.</p>
+<p><code>empty</code> means there were no chunks and <code>unseen</code>
+means the tools returned none of the available text.
+<code>incomplete</code> includes snippets, cut chunks and unread chunks.
+<code>all_prepared_chunks</code> concerns the prepared text only. If
+extraction omitted a page, even reading every chunk misses it. An
+<code>unknown</code> value means coverage was not measured. Earlier runs
+may lack these fields altogether.</p>
 <p><code><a href="../reference/hr_experiment_bench.html">hr_experiment_bench()</a></code> turns the finished runs into the
 table <code><a href="../reference/hr_report.html">hr_report()</a></code> reads, so every report above works on an
 experiment too. <code>workers</code> runs up to four at a time.
@@ -880,7 +896,7 @@ negative:</p>
 <span>                            positive <span class="op">=</span> <span class="st">"A"</span>, B <span class="op">=</span> <span class="fl">200</span>, cluster <span class="op">=</span> <span class="va">co</span><span class="op">$</span><span class="va">place</span><span class="op">[</span><span class="va">pick</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">v_pair</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 9c12c6f5550d (pairwise, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 47f83e119d25</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 683b3ed76613</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 53c4d3bb8dc5</span></span>
 <span><span class="co">#&gt;   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.814 [0.719, 0.897]</span></span>

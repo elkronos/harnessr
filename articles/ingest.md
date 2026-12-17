@@ -122,6 +122,14 @@ joins them to the text, and `cleaner_opts = list(tab_cells = "never")`
 reads a `.tsv` file as plain text; `tab_cells = "always"` reads the tabs
 of any plain text file as cell edges.
 
+If the reader reports a NUL character in a text or Markdown file, check
+the original file first. A NUL can hide the end of a line, including the
+decimal part of a number. If you know the character is stray, use
+`gr_ingest_spec(cleaner_opts = list(nul_bytes = "remove"))`. This joins
+the two sides. Check `doc$warnings` for the count and compare the
+numbers with the original. A NUL between 1 and 2 would turn them into
+12.
+
 You can also pass text directly.
 [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
 reads a string that is not the path of an existing file as the document
@@ -532,7 +540,7 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/RtmpDjAEdB/inbox
+#> <gr_inventory> /tmp/Rtmp0PLaYG/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
 #>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12

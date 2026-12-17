@@ -41,7 +41,7 @@ A function `(arm, task, seed, run_dir)` returning the run's record:
 `correct`, `status` (`"passed"`, `"failed"` or `"budget"`),
 `failure_kind`, `spent_usd`, `calls`, `tokens_in`, `tokens_out`,
 `tokens_cached`, `seconds`, `evidence_spans`, `evidence_checked` and
-`evidence_verified`.
+`evidence_verified`, plus the partial flag and coverage fields above.
 
 ## Details
 
@@ -72,6 +72,21 @@ against the experiment's budget. If a paid request has no known price,
 the run reports `NA` for spending. See
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
 for how the budget counts a run of unknown cost.
+
+The run records the answer's logical `partial` flag (`NA` if absent).
+`chunks_prepared` counts the chunks supplied to
+[`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md).
+The agentic reader counts each chunk once. `chunks_whole` counts full
+reads and `chunks_cut` counts reads limited to a prefix.
+`chunks_snippet_only` counts chunks seen only through search, even if a
+short chunk fits in a snippet. A full read takes precedence over both
+other views. Overlapping chunks keep their separate IDs. `read_coverage`
+is `"empty"` for zero prepared chunks, `"unseen"` when tools returned
+none of the prepared text, `"all_prepared_chunks"` when every chunk was
+returned whole, and `"incomplete"` for other measured views. It is
+`"unknown"` when exposure was not measured. Unavailable counts are `NA`.
+Coverage describes the prepared chunks and is recorded separately from
+answer accuracy, including on a partial answer.
 
 Caps are on by default. A person may raise one, or switch it off with
 `Inf`, on purpose.

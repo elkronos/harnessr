@@ -116,7 +116,7 @@ that returns one.</p></dd>
 record: <code>correct</code>, <code>status</code> (<code>"passed"</code>, <code>"failed"</code> or <code>"budget"</code>),
 <code>failure_kind</code>, <code>spent_usd</code>, <code>calls</code>, <code>tokens_in</code>, <code>tokens_out</code>,
 <code>tokens_cached</code>, <code>seconds</code>, <code>evidence_spans</code>, <code>evidence_checked</code> and
-<code>evidence_verified</code>.</p>
+<code>evidence_verified</code>, plus the partial flag and coverage fields above.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -142,6 +142,19 @@ its running spend to <code>spent_usd.txt</code>, so a run that fails is still
 counted against the experiment's budget. If a paid request has no
 known price, the run reports <code>NA</code> for spending. See <code><a href="hr_experiment.html">hr_experiment()</a></code>
 for how the budget counts a run of unknown cost.</p>
+<p>The run records the answer's logical <code>partial</code> flag (<code>NA</code> if absent).
+<code>chunks_prepared</code> counts the chunks supplied to <code><a href="gr_read.html">gr_read()</a></code>. The agentic
+reader counts each chunk once. <code>chunks_whole</code> counts full reads and
+<code>chunks_cut</code> counts reads limited to a prefix. <code>chunks_snippet_only</code>
+counts chunks seen only through search, even if a short chunk fits
+in a snippet. A full read takes precedence over both other views.
+Overlapping chunks keep their separate IDs.
+<code>read_coverage</code> is <code>"empty"</code> for zero prepared chunks, <code>"unseen"</code> when
+tools returned none of the prepared text, <code>"all_prepared_chunks"</code> when
+every chunk was returned whole, and <code>"incomplete"</code> for other measured
+views. It is <code>"unknown"</code> when exposure was not measured. Unavailable
+counts are <code>NA</code>. Coverage describes the prepared chunks and is recorded
+separately from answer accuracy, including on a partial answer.</p>
 <p>Caps are on by default. A person may raise one, or switch it off with
 <code>Inf</code>, on purpose.</p>
     </div>

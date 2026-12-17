@@ -237,6 +237,14 @@ in <code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code> 
 <code>cleaner_opts = list(tab_cells = "never")</code> reads a
 <code>.tsv</code> file as plain text; <code>tab_cells = "always"</code>
 reads the tabs of any plain text file as cell edges.</p>
+<p>If the reader reports a NUL character in a text or Markdown file,
+check the original file first. A NUL can hide the end of a line,
+including the decimal part of a number. If you know the character is
+stray, use
+<code>gr_ingest_spec(cleaner_opts = list(nul_bytes = "remove"))</code>.
+This joins the two sides. Check <code>doc$warnings</code> for the count
+and compare the numbers with the original. A NUL between 1 and 2 would
+turn them into 12.</p>
 <p>You can also pass text directly. <code><a href="../reference/gr_ingest.html">gr_ingest()</a></code> reads a
 string that is not the path of an existing file as the document
 itself:</p>
@@ -630,7 +638,7 @@ your model’s price, which harnessr does not ship (“Prices” in
 <span></span>
 <span><span class="va">inv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_inventory.html">gr_inventory</a></span><span class="op">(</span><span class="va">inbox</span><span class="op">)</span></span>
 <span><span class="va">inv</span></span>
-<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/RtmpDjAEdB/inbox</span></span>
+<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/Rtmp0PLaYG/inbox</span></span>
 <span><span class="co">#&gt;   4 file(s), 1.9 KB; 2 readable</span></span>
 <span><span class="co">#&gt;   2 ready, 1 no_extractor, 1 empty</span></span>
 <span><span class="co">#&gt;   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12</span></span>

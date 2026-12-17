@@ -75,6 +75,11 @@
 <ul><li>Reading and saving a trace again now preserves its original UTC start time. Previously, the second save could move the timestamp back by one millisecond. If you change the start time, the next save uses the new time.</li>
 </ul></div>
 <div class="section level3">
+<h3 id="document-input-and-reading-experiments-0-7-0-9000">Document input and reading experiments<a class="anchor" aria-label="anchor" href="#document-input-and-reading-experiments-0-7-0-9000"></a></h3>
+<ul><li>Plain text and Markdown files with an embedded NUL now raise <code>gr_embedded_nul</code>. Previously, the rest of that line could disappear. To remove these characters, use <code>gr_ingest_spec(cleaner_opts = list(nul_bytes = "remove"))</code>. The document records a warning so you can check for joined words or digits. <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> checks older local text entries before restoring an answer. It reprocesses files with embedded NULs and compressed UTF-16 or UTF-32 files whose encoding earlier versions could miss.</li>
+<li>Reading experiments save <code>partial</code> and <code>read_coverage</code> alongside accuracy. For the agentic reader, the counts distinguish whole chunks, cut chunks and search snippets. Existing scores stay the same.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="reading-decisions-0-7-0-9000">Reading decisions<a class="anchor" aria-label="anchor" href="#reading-decisions-0-7-0-9000"></a></h3>
 <ul><li>Use <code><a href="../reference/hr_decisions.html">hr_decisions()</a></code> to see which reading recipe ran for each question. The <code>auto_recipe</code> row gives the estimated token count and the limit for <code>fast</code> when available. On replay, it says you reused the saved choice.</li>
 <li>In an HTML trace report, look for <strong>Automatic reading choices</strong>. You can see the recipe without including prompts or raw event details.</li>

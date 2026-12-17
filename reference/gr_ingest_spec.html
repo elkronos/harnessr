@@ -160,7 +160,7 @@ line must recur to be taken for one. Values below 3 are read as 3,
 and a text of fewer than 8 lines is left alone. Untested.</p></dd>
 
 
-</dl><p>The built-in extractors read these two from the same list:</p><dl><dt><code>scripts</code> (<code>"mark"</code>)</dt>
+</dl><p>The built-in extractors also use this list.</p><dl><dt><code>scripts</code> (<code>"mark"</code>)</dt>
 <dd><p>For Word and HTML files: how superscript
 and subscript text is read. <code>"mark"</code> keeps what it is, so "10" with
 a superscript 6 is not read as "106": a whole number becomes Unicode
@@ -175,8 +175,16 @@ edges. <code>"tsv"</code> only a file named <code>.tsv</code>, <code>"always"</c
 file with tabs inside its lines, <code>"never"</code> none, as before.
 Untested.</p></dd>
 
+<dt><code>nul_bytes</code> (<code>"error"</code>)</dt>
+<dd><p>In plain text or Markdown, an embedded
+NUL could hide the rest of a line. The default stops with
+<code>gr_embedded_nul</code>. Set <code>"remove"</code> to join the text on either side
+and record a warning with the count. Check the result for joined
+words and numbers. This applies after decoding UTF-16 and UTF-32.</p></dd>
 
-</dl><p>Any other value of these two warns and uses the default.</p></dd>
+
+</dl><p>Unknown values of <code>scripts</code> or <code>tab_cells</code> warn and use the default.
+When a NUL is present, <code>nul_bytes</code> must be a single valid choice.</p></dd>
 
 
 <dt id="arg-layout">layout<a class="anchor" aria-label="anchor" href="#arg-layout"></a></dt>
