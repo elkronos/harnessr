@@ -233,3 +233,35 @@ test_that("a replacement path binding cannot execute before permission", {
   expect_error(gr_read_preview(x$sources, "private_name", x$question, x$spec), class = "gr_bad_setting")
   expect_false(called)
 })
+
+test_that("the direct reader and preview stop at the cited prompt's fit boundary", {
+  x <- preview_fixture()
+  hr_options(safety_margin = 0)
+  spec <- gr_read_spec("stuff", model = "mock-model", max_answer_tokens = 64L, restate = "never",
+                       cite = TRUE, premise = TRUE, on_overflow = "error")
+  chunks <- gr_source_chunks(x$sources, "private_name")
+  gr_read(chunks, x$question, x$client, spec)
+  sent <- x$client$calls()[[1L]]$messages
+  expect_identical(sent[[1L]]$content, harnessr:::answer_system(TRUE, TRUE))
+  overhead <- harnessr:::prompt_overhead(x$question, sent[[1L]]$content, "never")
+  input <- sum(vapply(seq_len(nrow(chunks$chunks)), function(i) {
+    hr_count_tokens(harnessr:::render_chunks(chunks$chunks[i, , drop = FALSE]))
+  }, integer(1)))
+  fits <- input + overhead + spec$max_answer_tokens
+  spec$model <- "preview-edge"
+  register <- function(window) {
+    hr_register_model(spec$model, context_window = window, max_output = 64L,
+                      input_usd = 0, output_usd = 0)
+    gr_read_preview(x$sources, "private_name", x$question, spec)
+  }
+  check <- function(plan) {
+    gr_check_preview(plan, x$sources, "private_name", x$question, spec, allow_local = TRUE)
+  }
+  client <- hr_mock_client()
+  expect_true(check(register(fits))$checked)
+  gr_read(chunks, x$question, client, spec)
+  expect_length(client$calls(), 1L)
+  expect_error(check(register(fits - 1L)), class = "gr_overflow")
+  expect_error(gr_read(chunks, x$question, client, spec), class = "gr_overflow")
+  expect_length(client$calls(), 1L)
+})
