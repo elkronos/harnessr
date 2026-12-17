@@ -470,7 +470,8 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
     # marked every paper already in the store "skipped", with no values.
     key <- if (is.null(store)) NULL else corpus_key(src, question, rec, client)
     restored <- if (is.null(key)) NULL else corpus_restore(store, key)
-    if (!is.null(restored) && !restored$text_checked && !corpus_legacy_text_ok(src, rec$ingest)) {
+    if (!is.null(restored) && !(restored$text_checked && restored$wide_text_checked) &&
+        !corpus_legacy_text_ok(src, rec$ingest, nul_checked = restored$text_checked)) {
       restored <- NULL
     }
     # The record this run pairs the source with, and what a stored check must

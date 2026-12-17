@@ -116,3 +116,20 @@ test_that("a replay that strays from the recorded tools stops", {
   expect_identical(rp$status, "error")
   expect_false(rp$same_patch)
 })
+
+test_that("checkpoints separate unknown spend from the amount already known", {
+  withr::local_options(OutDec = ",")
+  d <- withr::local_tempdir()
+  ctx <- list(trace = hr_trace(), client = hr_mock_client(),
+              sandbox = list(diff = function() ""), prior = list(spent_usd = 0.75))
+  save_step <- function(ctx) {
+    harnessr:::ag_checkpoint_save(list(step = 1L), ctx, d, trace = FALSE)
+    readLines(file.path(d, "spent_usd.txt"))
+  }
+  expect_identical(save_step(ctx), "0.75")
+  ctx$prior$spend_unknown <- TRUE
+  expect_identical(save_step(ctx), "NA")
+  saved <- readRDS(file.path(d, "checkpoint.rds"))
+  expect_true(saved$spend_unknown)
+  expect_equal(saved$spent_usd, 0.75)
+})

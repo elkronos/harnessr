@@ -84,7 +84,10 @@ and record a warning with the count. Check the result for joined
 words and numbers. This applies after decoding UTF-16 and UTF-32.}
 }
 Unknown values of \code{scripts} or \code{tab_cells} warn and use the default.
-When a NUL is present, \code{nul_bytes} must be a single valid choice.}
+When a NUL is present, \code{nul_bytes} must be a single valid choice.
+Reading plain text or Markdown stops with \code{gr_incomplete_encoding} if
+UTF-16 or UTF-32 ends partway through a code unit, or a UTF-16 file
+ends after the first half of a surrogate pair.}
 
 \item{layout}{How a PDF page's text is put in reading order. \code{"auto"} drops
 running heads and feet (short lines repeated at the top or bottom of many

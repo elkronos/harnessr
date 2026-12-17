@@ -349,3 +349,181 @@ test_that("a stopped reader keeps its failure kind without disclosing its notes"
   expect_true(is.na(r$chunks_whole))
   expect_false(any(grepl("private path", readLines(file.path(dir, "answer.json")), fixed = TRUE)))
 })
+
+test_that("reusing a reading task checks the file before changing the experiment", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  dir.create(file.path(root, "data"))
+  f <- file.path(root, "data", "report.txt")
+  file.copy(file.path(root, "report.txt"), f)
+  specs <- reading_specs()
+  for (i in seq_along(specs)) specs[[i]]$document <- "data/report.txt"
+  set <- gr_reading_set(specs, "nested", root)
+  tasks <- gr_reading_tasks(set, root)
+  # Saved hashes from earlier releases must continue to identify this work.
+  old <- unclass(tasks$units)
+  old <- old[setdiff(names(old), c("document", "hash"))]
+  expect_identical(tasks$units$hash, hr_hash(c(old, list(
+    document_name = "data/report.txt", document_md5 = unname(tools::md5sum(f))))))
+  calls <- 0L
+  run <- function(arm, task, seed, run_dir) {
+    calls <<- calls + 1L
+    list(correct = TRUE, spent_usd = 0.01)
+  }
+  dst <- withr::local_tempdir()
+  attempt <- function(x, seeds, ...) {
+    hr_experiment(list(a = list()), x, run, dir = dst, seeds = seeds, ...)
+  }
+  first <- attempt(tasks, 1L)
+  expect_equal(nrow(first), 2L)
+  records <- file.path(dst, c("experiment.json", "results.jsonl"))
+  before <- tools::md5sum(records)
+  stamp <- file.mtime(f)
+  lines <- readLines(f)
+  writeLines(sub("12,400", "12,401", lines, fixed = TRUE), f)
+  Sys.setFileTime(f, stamp)
+  old_tasks <- tasks
+  attr(old_tasks$units, "hr_input_md5") <- NULL
+  expect_error(attempt(old_tasks, 1L), class = "hr_experiment_changed")
+  expect_error(attempt(old_tasks, 1:2), class = "hr_experiment_changed")
+  expect_error(attempt(tasks, 1:2), class = "hr_experiment_changed")
+  expect_identical(calls, 2L)
+  expect_identical(tools::md5sum(records), before)
+  expect_error(attempt(gr_reading_tasks(set, root), 1:2), class = "hr_experiment_changed")
+  expect_identical(calls, 2L)
+  writeLines(lines, f)
+  resumed <- attempt(tasks, 1:2)
+  expect_identical(calls, 4L)
+  expect_equal(sum(resumed$spent_usd), 0.04)
+  unlink(f)
+  expect_error(attempt(tasks, 1:3), class = "hr_experiment_changed")
+  expect_identical(calls, 4L)
+})
+
+test_that("the reading runner rejects stale inputs before a client or a saved score", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  task <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)$units
+  calls <- 0L
+  runner <- gr_experiment_runner(function(arm, seed) {
+    calls <<- calls + 1L
+    hr_mock_client()
+  })
+  dst <- withr::local_tempdir()
+  drift <- hr_arm("edit", function(item, ctx) {
+    writeLines("The value changed.", item$document)
+    "12,400"
+  })
+  expect_error(runner(drift, task, 1L, dst), class = "hr_experiment_changed")
+  expect_identical(calls, 1L)
+  expect_false(file.exists(file.path(dst, "answer.json")))
+  expect_equal(as.numeric(readLines(file.path(dst, "spent_usd.txt"))), 0)
+  expect_error(runner(stub_arm("12,400"), task, 2L, dst), class = "hr_experiment_changed")
+  expect_identical(calls, 1L)
+  legacy <- task
+  attr(legacy, "hr_input_md5") <- NULL
+  expect_error(runner(stub_arm("12,400"), legacy, 3L, dst), "gr_reading_tasks",
+               class = "hr_experiment_changed")
+  expect_identical(calls, 1L)
+})
+
+test_that("saved tasks without checksums cannot reuse or poison experiment rows", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  tasks <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)["units"]
+  legacy <- tasks
+  attr(legacy$units, "hr_input_md5") <- NULL
+  dst <- withr::local_tempdir()
+  calls <- 0L
+  runner <- gr_experiment_runner(function(arm, seed) {
+    calls <<- calls + 1L
+    hr_mock_client()
+  })
+  run <- function(x, seeds) {
+    hr_experiment(list(stub = stub_arm("12,400")), x, runner, dir = dst, seeds = seeds)
+  }
+  expect_true(run(tasks, 1L)$correct)
+  files <- file.path(dst, c("experiment.json", "results.jsonl"))
+  before <- tools::md5sum(files)
+  expect_error(run(legacy, 1L), class = "hr_experiment_changed")
+  expect_error(run(legacy, 1:2), class = "hr_experiment_changed")
+  expect_identical(tools::md5sum(files), before)
+  expect_identical(calls, 1L)
+  expect_identical(run(tasks, 1:2)$correct, c(TRUE, TRUE))
+  expect_identical(calls, 2L)
+})
+
+test_that("a change during reading stops dispatch and keeps the interrupted cost", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  tasks <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)["units"]
+  path <- tasks$units$document
+  original <- readLines(path)
+  d <- withr::local_tempdir()
+  arm <- hr_arm("edit", function(item, ctx) {
+    ctx$trace$spent_usd <- 0.6
+    if (ctx$draw_index == 1L) writeLines("Changed.", item$document)
+    "12,400"
+  })
+  calls <- 0L
+  runner <- gr_experiment_runner(function(arm, seed) {
+    calls <<- calls + 1L
+    hr_mock_client()
+  })
+  run <- function(seeds) {
+    hr_experiment(list(edit = arm), tasks, runner, d, seeds = seeds, max_usd = 1, run_usd = 0.6)
+  }
+  expect_error(run(1:3), class = "hr_experiment_changed")
+  expect_identical(calls, 1L)
+  expect_equal(nrow(hr_experiment_read(d)), 0L)
+  writeLines(original, path)
+  expect_warning(resumed <- run(2L), class = "hr_experiment_budget")
+  expect_equal(attr(resumed, "spent_usd"), 0.6)
+  expect_equal(attr(resumed, "interrupted")$seed, 1L)
+  expect_identical(calls, 1L)
+})
+
+test_that("a known reading cost uses a decimal point in its saved marker", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  task <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)$units
+  d <- withr::local_tempdir()
+  arm <- hr_arm("fixture", function(item, ctx) {
+    ctx$trace$spent_usd <- 0.75
+    "12,400"
+  })
+  withr::local_options(OutDec = ",")
+  result <- gr_experiment_runner(hr_mock_client())(arm, task, 1L, d)
+  expect_equal(result$spent_usd, 0.75)
+  expect_identical(readLines(file.path(d, "spent_usd.txt")), "0.75")
+})
+
+test_that("an arm error after a file edit leaves the affected seed retryable", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  tasks <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)["units"]
+  path <- tasks$units$document
+  original <- readLines(path)
+  dst <- withr::local_tempdir()
+  arm <- hr_arm("read", function(item, ctx) {
+    ctx$trace$spent_usd <- 0.4
+    if (!file.exists(file.path(dirname(item$document), "retry"))) {
+      writeLines("Changed.", item$document)
+      stop("Could not read the new text.")
+    }
+    "12,400"
+  })
+  run <- function() hr_experiment(list(read = arm), tasks, gr_experiment_runner(hr_mock_client()),
+                                  dir = dst, seeds = 1L)
+  expect_error(run(), class = "hr_experiment_changed")
+  expect_equal(nrow(hr_experiment_read(dst)), 0L)
+  writeLines(original, path)
+  file.create(file.path(root, "retry"))
+  retry <- run()
+  expect_true(retry$correct)
+  expect_equal(attr(retry, "spent_usd"), 0.8)
+  expect_equal(attr(retry, "interrupted")$spent_usd, 0.4)
+  other <- hr_arm("fail", function(item, ctx) stop("Ordinary error."))
+  expect_error(gr_experiment_runner(hr_mock_client())(other, tasks$units, 1L, dst),
+               "Ordinary error.", fixed = TRUE)
+})

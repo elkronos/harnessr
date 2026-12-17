@@ -213,7 +213,9 @@ gr_protocols <- function(name = NULL) {
 #' A criterion with an accent or a symbol in it (the greater-than-or-equal
 #' sign of "aged 18 or over") therefore survives a C locale or a Windows
 #' session in a single-byte code page: in the file, in the criteria sent to
-#' the screening model and in the audit report.
+#' the screening model and in the audit report. If the decoded file contains
+#' a NUL character, `gr_protocol_read()` stops with `gr_bad_protocol` because
+#' cutting a line short could lose a criterion.
 #'
 #' @param protocol A [gr_protocol()].
 #' @param path File path. `gr_protocol_read()` also accepts a JSON string.
@@ -257,7 +259,7 @@ gr_protocol_read <- function(path) {
     # Read as UTF-8, which is what gr_protocol_save() writes. A file written
     # by an older version in a single-byte code page is transcoded rather
     # than read as mojibake.
-    paste(to_utf8(readLines(path, warn = FALSE, encoding = "UTF-8")), collapse = "\n")
+    paste(to_utf8(read_import_lines(path, "gr_bad_protocol")), collapse = "\n")
   } else {
     mark_utf8(as_chr1(path))
   }

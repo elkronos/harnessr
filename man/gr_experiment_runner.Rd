@@ -30,6 +30,16 @@ with the arm, under its own caps, and is scored by
 \code{\link[=gr_scorer_answer]{gr_scorer_answer()}} against the set's answers.
 }
 \details{
+The runner checks the document before creating the client and again
+before saving the answer. A changed or missing file raises
+\code{hr_experiment_changed}. Rebuild older saved task objects with
+\code{\link[=gr_reading_tasks]{gr_reading_tasks()}} to attach the checksum. Unchanged inputs keep
+their earlier task hashes. Keep the files stable during a run. These
+checks cannot detect an edit undone between them. If the file changes
+during a run, \code{\link[=hr_experiment]{hr_experiment()}} saves the other results in that batch,
+counts the affected attempt as interrupted and stops. Restore the
+original input before resuming or start a new experiment with new tasks.
+
 Besides the score, a run records whether the evidence its answer cites
 is in the document: \code{evidence_spans} is how many spans it cites,
 \code{evidence_checked} how many of them are quotations that could be checked,

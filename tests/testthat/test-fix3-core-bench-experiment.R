@@ -222,3 +222,129 @@ test_that("cost per run in hr_experiment_metrics() is over the runs of known cos
   expect_equal(m$usd_per_run, 1)
   expect_identical(m$usd_unknown, 2L)
 })
+
+test_that("an explicit unknown cost survives a runner error and repeated resumes", {
+  for (bound in list(NULL, 0.65)) {
+    dir <- withr::local_tempdir()
+    calls <- 0L
+    runner <- function(arm, task, seed, run_dir) {
+      calls <<- calls + 1L
+      writeLines("NA", file.path(run_dir, "spent_usd.txt"))
+      stop("Could not finish.")
+    }
+    for (i in 1:3) {
+      res <- fix3_quiet(hr_experiment(list(base = list()), list(t = list(id = "t")),
+                                      runner, dir, seeds = 1:2, max_usd = 0.9, run_usd = bound))
+      expect_true("hr_experiment_unknown_spend" %in% res$seen)
+      expect_identical(calls, 1L)
+      expect_identical(res$value$status, "error")
+      expect_true(is.na(res$value$spent_usd))
+      expect_identical(attr(res$value, "spend_unknown"), 1L)
+      expect_identical(attr(res$value, "stopped"), "budget")
+      if (!is.null(bound)) expect_equal(attr(res$value, "spent_usd"), bound)
+    }
+  }
+})
+
+test_that("missing spend and an unreadable amount have different meanings", {
+  d <- withr::local_tempdir()
+  f <- file.path(d, "spent_usd.txt")
+  expect_identical(harnessr:::exp_spent_so_far(d), 0)
+  expect_true(is.na(harnessr:::exp_left_spend(d)))
+  for (x in list("NA", "-1", "unknown", "Inf", character(0))) {
+    writeLines(x, f)
+    expect_true(is.na(harnessr:::exp_spent_so_far(d)))
+    expect_true(is.na(harnessr:::exp_left_spend(d)))
+  }
+  for (x in c(0, 0.75)) {
+    writeLines(as.character(x), f)
+    expect_equal(harnessr:::exp_spent_so_far(d), x)
+    expect_equal(harnessr:::exp_left_spend(d), x)
+  }
+})
+
+test_that("a task may pin a file without changing its own identity", {
+  d <- withr::local_tempdir()
+  file <- file.path(d, "input.txt")
+  writeLines("first", file)
+  item <- list(input = file, hash = "user-hash")
+  tagged <- structure(item, hr_input_md5 = c(input = unname(tools::md5sum(file))))
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
+  run <- function(x, i) hr_experiment(list(a = list()), list(t = x), runner, d, seeds = i)
+  expect_true(run(tagged, 1L)$correct)
+  expect_identical(harnessr:::exp_task_hash(tagged), "user-hash")
+  writeLines("other", file)
+  expect_error(run(tagged, 1:2), class = "hr_experiment_changed")
+  expect_equal(nrow(run(item, 1:2)), 2L)
+  for (bad in list("unnamed", c(other = "missing"), c(input = "x", extra = "y"))) {
+    expect_error(run(structure(item, hr_input_md5 = bad), 1:2), class = "gr_bad_setting")
+  }
+})
+
+test_that("an automatic task hash follows a rebuilt input checksum", {
+  d <- withr::local_tempdir()
+  file <- file.path(d, "source.txt")
+  run <- function(seeds, ...) {
+    task <- structure(list(path = file), hr_input_md5 = c(path = unname(tools::md5sum(file))))
+    hr_experiment(list(a = list()), list(t = task),
+                  function(...) list(correct = TRUE), dir = d, seeds = seeds, ...)
+  }
+  writeLines("first", file)
+  expect_true(run(1L)$correct)
+  writeLines("other", file)
+  expect_error(run(1:2), class = "hr_experiment_changed")
+  expect_warning(run(1:2, tasks_changed = "warning"), class = "hr_experiment_task_changed")
+  expect_equal(nrow(run(1:3, tasks_changed = "ignore")), 3L)
+})
+
+test_that("only a complete spend amount can authorize more runs", {
+  d <- withr::local_tempdir()
+  f <- file.path(d, "spent_usd.txt")
+  for (bytes in list(c(charToRaw("0"), raw(1L), charToRaw(".75\n")), charToRaw("0\n0.75\n"))) {
+    writeBin(bytes, f)
+    expect_true(is.na(harnessr:::exp_spent_so_far(d)))
+    expect_true(is.na(harnessr:::exp_left_spend(d)))
+  }
+  writeBin(charToRaw("0.75"), f)
+  expect_equal(harnessr:::exp_spent_so_far(d), 0.75)
+  final <- file.path(d, "record.rds")
+  saveRDS(list(spent_usd = NA_real_), final)
+  expect_true(is.na(harnessr:::exp_left_spend(d)))
+  saveRDS(list(spent_usd = 0.9), final)
+  expect_equal(harnessr:::exp_left_spend(d), 0.9)
+})
+
+test_that("a missing score cannot turn an explicitly unknown cost into zero", {
+  runner <- function(...) list(spent_usd = NA_real_)
+  out <- fix3_quiet(hr_experiment(list(a = list()), list(t = list()), runner,
+                                  withr::local_tempdir(), seeds = 1:2, max_usd = 1))
+  expect_true("hr_experiment_unknown_spend" %in% out$seen)
+  expect_identical(out$value$status, "error")
+  expect_true(is.na(out$value$spent_usd))
+  expect_identical(attr(out$value, "spend_unknown"), 1L)
+})
+
+test_that("an input change keeps a completed sibling and stops the next batch", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    if (task$id == "first" && seed == 1L) {
+      writeLines("0.4", file.path(run_dir, "spent_usd.txt"))
+      stop(structure(list(message = "The source changed.", call = NULL),
+                     class = c("hr_experiment_input_changed", "hr_experiment_changed",
+                               "error", "condition")))
+    }
+    list(correct = TRUE, spent_usd = 0.2)
+  }
+  tasks <- list(first = list(id = "first"), second = list(id = "second"))
+  run <- function(seeds, workers = 1L, cap = 1) {
+    hr_experiment(list(a = list()), tasks, runner, d, seeds = seeds, max_usd = cap,
+                  run_usd = 0.5, workers = workers)
+  }
+  expect_error(run(1:2, 2L), class = "hr_experiment_changed")
+  expect_identical(hr_experiment_read(d)$task, "second")
+  expect_warning(resumed <- run(2L), class = "hr_experiment_budget")
+  expect_equal(attr(resumed, "spent_usd"), 0.6)
+  expect_identical(attr(resumed, "interrupted")$task, "first")
+  expect_identical(resumed$task, "second")
+  expect_equal(nrow(run(2L, cap = 2)), 3L)
+})

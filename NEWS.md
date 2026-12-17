@@ -1,5 +1,27 @@
 # harnessr 0.7.0.9000
 
+## Experiments and document imports
+
+* Reusing tasks from `gr_reading_tasks()` after a file changes now stops
+  the experiment before a new run starts. Rebuild older saved tasks with
+  `gr_reading_tasks()`. Unchanged files keep their original task hashes.
+  If the reader detects an edit during a batch, it keeps completed
+  results and records the affected attempt's spend before stopping.
+* If a run fails after recording an unknown cost, `hr_experiment()` now
+  applies the same budget limit as for a returned unknown cost. Previously
+  it could count that run as free and start another one. Checkpoints
+  retain the known portion of an unknown total for the agent to resume.
+  The experiment sees an unknown amount. Both runners write decimal
+  points in cost files regardless of the session's display settings.
+* `gr_records()` skips an export with an embedded NUL and warns which
+  file it skipped. A truncated title or identifier could merge distinct
+  records. `gr_protocol_read()` rejects a damaged file before a screening
+  rule can disappear.
+* Plain text and Markdown inputs that end partway through a UTF-16 or
+  UTF-32 code unit, or after the first half of a UTF-16 surrogate pair,
+  now raise `gr_incomplete_encoding`. Older local corpus entries are
+  checked before reuse.
+
 ## Saved traces
 
 * Reading and saving a trace again now preserves its original UTC start
