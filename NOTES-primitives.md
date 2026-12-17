@@ -118,6 +118,7 @@ quotation checks use `hr_verify()`.
 | `hr_command_digest()` | test-command.R, test-hardening-secrets.R, test-fix2-core-verify-command.R | Turns any command step's result into masked text of a set length for a prompt. |
 | `hr_config()` | test-config.R, test-fix-run-loop.R | One validated run configuration with the evidence and permissions of every setting, for the agent layer and the experiment runner. |
 | `hr_config_diff()` | test-config.R | Lists the settings two run configurations differ on, for reports and experiments. |
+| `hr_preview_config()` | `ag_run_preview()` | test-agent-preview.R |
 | `hr_config_governor()` | test-governor-loop.R | The governor a run configuration's budget caps set, for the agent loop. |
 | `hr_config_options()` | test-secret-canary.R | The session options a run configuration sets: secret masking and the outbound secret guard. |
 | `hr_config_hash()` | test-config.R, test-fix-run-loop.R | A stable hash of a run configuration, recorded with each run so a result traces to its settings. |
@@ -279,6 +280,7 @@ the test above checks only `hr_` names.
 | Function | Callers | Tests |
 |---|---|---|
 | `ag_task()` | a person, then `ag_run()` | test-agent-lifecycle.R, test-agent-e2e.R |
+| `ag_run_preview()` | `vignette("agent")` | test-agent-preview.R |
 | `ag_run()` | a person, `dev/agent-smoke.R` | test-agent-lifecycle.R, test-agent-e2e.R, test-fix-run-loop.R, test-fix2-agent-tool-function.R |
 | `ag_run_file()` | a person, the `harnessr-agent` script | test-agent-cli.R, test-fix2-agent-cli.R |
 | `ag_audit()` | a person, after runs | test-agent-audit.R, test-fix-audit.R, test-fix2-agent-audit.R |

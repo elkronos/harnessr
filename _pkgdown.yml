@@ -332,6 +332,7 @@ reference:
   - hr_config_profile_apply
   - hr_config_hash
   - hr_config_diff
+  - hr_preview_config
   - hr_config_governor
   - hr_config_options
 
@@ -645,6 +646,7 @@ reference:
     from a file or a script. See `vignette("agent")`.
   contents:
   - ag_task
+  - ag_run_preview
   - ag_run
   - ag_run_file
   - ag_result

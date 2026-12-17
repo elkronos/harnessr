@@ -1,5 +1,12 @@
 # harnessr 0.7.0.9000
 
+## Checking a coding task
+
+* `ag_run_preview()` shows which tools the actor can use, what files
+  might reach it and when a patch could apply. Both tool sets allow
+  shell commands. The preview uses `hr_preview_config()` to check the
+  actor and the session limits. It starts no job and opens no task files.
+
 ## Checking a question offline
 
 * `gr_read_preview()` shows the model, effort and output limit for one

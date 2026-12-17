@@ -244,7 +244,7 @@ register_core_kinds <- function() {
                    set = register_verifier,
                    check = check_verifier)
   hr_register_kind("context_strategy", registry = "context_strategies",
-                   get = function() hr_state$context_strategies,
+                   get = context_registry,
                    set = register_context_strategy,
                    check = check_context_strategy)
   invisible(NULL)
@@ -298,3 +298,6 @@ check_step <- function(name, client = NULL, input = NULL, ...) {
   hr_check_module(step, function() step(input, ctx), rules = hr_rules_step(step),
                   kind = "step", name = name)
 }
+
+#' @noRd
+context_registry <- function() hr_state$context_strategies

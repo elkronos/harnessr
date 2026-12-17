@@ -97,9 +97,25 @@ caps (100 steps, 120 calls, 3 US dollars, 1800 seconds and 2 million
 tokens) are on under every profile. `vignette("configuration")` covers the
 profiles and settings.
 
+You can check the settings before you start. Both built-in tool sets
+let the actor run shell commands that can read and change files. Choose
+a different workflow if you need read-only access.
+
+```{r}
+settings <- hr_config("automated")
+before <- ag_run_preview(task, settings, model = "mock-model")
+print(before)
+before$tools
+```
+
+The preview reads the task and configuration in memory. It leaves
+the repository revision, provider and sandbox unchecked. A session
+can block the actor or refuse a request whose output exceeds a limit.
+The preview gives no permission to run.
+
 ```{r}
 run_dir <- tempfile("run-")
-res <- ag_run(task, model, hr_config("automated"), model = "mock-model", run_dir = run_dir)
+res <- ag_run(task, model, settings, model = "mock-model", run_dir = run_dir)
 res
 cat(res$patch)
 ```
