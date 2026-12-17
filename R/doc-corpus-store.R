@@ -231,7 +231,7 @@ corpus_entry <- function(entry) {
   if (!is.character(idf) || length(idf) != 1L || is.na(idf)) idf <- NULL
   list(format = fmt, key = .subset2(entry, "key"), created = .subset2(entry, "created"),
        row = row, answer = ans, doc_hash = h, identity_of = idf,
-       text_checked = identical(.subset2(entry, "text_policy"), 1L))
+       text_checked = identical(attr(entry, "text_policy", exact = TRUE), 1L))
 }
 
 #' Atomic vectors and lists, all the way down, attributes included.
@@ -300,9 +300,12 @@ corpus_save <- function(store, key, row, answer, doc_hash = NULL, identity_of = 
     answer$trace <- as.list.environment(answer$trace, all.names = TRUE)
   }
   ok <- tryCatch({
-    saveRDS(list(format = 2L, key = key, created = Sys.time(), row = row, text_policy = 1L,
-                 answer = answer, doc_hash = doc_hash, identity_of = identity_of),
-            tmp, compress = TRUE)
+    # Keep the ordered format-2 fields and cache key unchanged. Older
+    # readers ignore this attribute. Its absence triggers local validation.
+    entry <- list(format = 2L, key = key, created = Sys.time(), row = row,
+                  answer = answer, doc_hash = doc_hash, identity_of = identity_of)
+    attr(entry, "text_policy") <- 1L
+    saveRDS(entry, tmp, compress = TRUE)
     file.rename(tmp, path)
   }, error = function(e) FALSE, warning = function(w) FALSE)
   if (!isTRUE(ok) && file.exists(tmp)) unlink(tmp)
