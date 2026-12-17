@@ -231,6 +231,43 @@ repair_propose <- function(client, pieces, flagged, x, mode, model, trace, round
   lapply(e, function(o) lapply(o, function(v) if (length(v) == 1L && is.na(v)) NULL else v))
 }
 
+#' Whole written figures for checking a rewrite.
+#'
+#' quote_numbers() drops signs and allows several readings of one figure.
+#' Here each figure in a rewrite must occur in the draft or a verified quote.
+#' @noRd
+repair_figures <- function(text, source = FALSE) {
+  # Source metadata cannot support a claim. In a rewrite exempt only
+  # complete study ID lists or ranges. A locator can contain prose.
+  text <- if (source) strip_cite_markers(text) else
+    gsub(paste0(cite_grammar("study")$ids, "\\]"), " ", text, perl = TRUE, ignore.case = TRUE)
+  # As in numeric_token(), separate a true minus from a preceding word
+  # before folding hyphens. Keep the hyphen in names such as COVID-19.
+  text <- gsub("(?<=[\\p{L}\\p{M}])(?<![\\p{Nd}.][eE])\u2212", " -", text, perl = TRUE)
+  text <- fold_number_marks(text)
+  text <- gsub("(?<=\\p{Nd})\u00b7(?=\\p{Nd})", ".", text, perl = TRUE)
+  # Keep the sign in front of a currency symbol, US$ or an uppercase
+  # three-letter currency code. Ordinary words can also have three letters.
+  sign <- "(?:[-+]|\\bminus\\b|\\bnegative\\b)[\\s\\h]*"
+  currency <- "(?:[a-z]{0,3}\\p{Sc}|(?-i:[A-Z]{3}))[\\s\\h]*"
+  text <- gsub(paste0("(", sign, ")", currency, "(?=[.,]?\\p{Nd})"), "\\1", text,
+               perl = TRUE, ignore.case = TRUE)
+  # A range or subtraction has two operands. A space on either side of
+  # the operator cannot turn the second one into a negative number.
+  binary <- "(?<=\\p{Nd})%?\\h*(?:-|\\bminus\\b)\\h*(?=[.,]?\\p{Nd})"
+  text <- gsub(binary, " to ", text, perl = TRUE, ignore.case = TRUE)
+  name <- "(?<![\\p{L}\\p{M}])[\\p{L}\\p{M}]+-"
+  # As in digit_numbers(), thousands groups start after one to three
+  # digits. In "2023 120 patients" the year and the count stay separate.
+  grouped <- paste0("\\p{Nd}{1,3}(?:[ '\u2019\u00a0\u2007\u2009\u202f]\\p{Nd}{3}",
+                    "(?!\\p{Nd}))+(?:[.,]\\p{Nd}+)?")
+  pattern <- paste0("(?:", name, "|", sign, ")?(?:", grouped,
+                    "|\\p{Nd}+(?:[.,]\\p{Nd}+)*|[.,]\\p{Nd}+)(?:e[-+]?\\p{Nd}+)?")
+  values <- regmatches(text, gregexpr(pattern, text, perl = TRUE, ignore.case = TRUE))[[1]]
+  values <- sub("^(minus|negative)", "-", lower_text(values))
+  sub("^\\+", "", gsub("[\\s\\h]", "", values, perl = TRUE))
+}
+
 #' Apply one edit to `pieces` and check it. Returns the new pieces and flags
 #' and `check`, NA when the edit passed, else why it was refused; with
 #' `before` and `after`, the text it touched.
@@ -304,11 +341,10 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
     if (!length(cites) || !all(cites %in% ok_ids)) {
       return(fail("the rewrite must cite verified records only, and at least one", trimws(target)))
     }
-    nums <- regmatches(txt, gregexpr("[0-9][0-9.,]*[0-9]|[0-9]", txt))[[1]]
-    nums <- setdiff(nums, as.character(cites))
     q <- repair_quotes(x)
-    allowed <- paste(c(target, q$quote[q$study %in% cites]), collapse = " ")
-    stray <- nums[!vapply(nums, function(v) grepl(v, allowed, fixed = TRUE), logical(1))]
+    allowed <- c(target, q$quote[q$study %in% cites])
+    known <- lapply(allowed, repair_figures, source = TRUE)
+    stray <- setdiff(repair_figures(txt), unlist(known, use.names = FALSE))
     if (length(stray)) {
       return(fail(sprintf("the rewrite has a number its sources lack: %s", paste(stray, collapse = ", ")),
                   trimws(target)))

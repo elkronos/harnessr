@@ -3080,6 +3080,7 @@
 "repair_apply","doc","function"
 "repair_check","doc","function"
 "repair_editable","doc","function"
+"repair_figures","doc","function"
 "repair_flag_count","doc","function"
 "repair_flagged","doc","function"
 "repair_propose","doc","function"

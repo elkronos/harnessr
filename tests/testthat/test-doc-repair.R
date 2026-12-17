@@ -88,6 +88,87 @@ test_that("a rewrite that holds to its sources is applied", {
   expect_match(res$check, "not an edit of this mode")
 })
 
+test_that("rewrites cannot take part of a number, change its sign or reuse a study id", {
+  sy <- flagged_synthesis()
+  # Study 1 reports 45.2 million in 2024. None of these amounts is in the
+  # flagged sentence or the verified quote.
+  for (amount in c("5.2", "45", "24", "1", "-45.2", "\u221245.2", "45.2e-1",
+                   "- 45.2", "-$45.2", "minus 45.2", "\u2212\u00a045.2",
+                   "\u2212\u200945.2", "\u2212\u202f45.2", "minus\u00a045.2",
+                   "-US$45.2", "\u2212USD 45.2")) {
+    cl <- edits_client(list(op = "rewrite", sentence = sentence_no(sy, "Most firms"),
+                            text = paste("Revenue may have reached", amount,
+                                         "million dollars [study 1]."),
+                            reason = "Tie it to the record."))
+    out <- quiet(gr_repair(sy, cl, max_rounds = 1))
+    expect_identical(out$changes$status, "reverted", info = amount)
+    expect_match(out$changes$check, "number its sources lack")
+    expect_identical(out$synthesis$text_marked, sy$text_marked)
+  }
+})
+
+test_that("rewrites distinguish complete figures from fragments and citation metadata", {
+  sy <- flagged_synthesis()
+  rewrite <- function(old, new) {
+    text <- sub("Most firms grew quickly.", paste0("It was ", old, "."), sy$text_marked,
+                fixed = TRUE)
+    draft <- quiet(gr_recheck(sy, text_marked = text))
+    cl <- edits_client(list(op = "rewrite", sentence = sentence_no(draft, "It was"),
+                            text = paste0("It was ", new, "."), reason = "Cite the figure."))
+    quiet(gr_repair(draft, cl, max_rounds = 1))$changes$status
+  }
+  expect_identical(rewrite("1 200 patients", "200 patients [study 1]"), "reverted")
+  expect_identical(rewrite("2023 120 patients", "2023120 patients [study 1]"), "reverted")
+  expect_identical(rewrite("2023 120 patients", "120 patients [study 1]"), "applied")
+  expect_identical(rewrite("1 200 000 patients", "1200000 patients [study 1]"), "applied")
+  expect_identical(rewrite("12\u00b77 percent", "7 percent [study 1]"), "reverted")
+  expect_identical(rewrite("COVID-19", "-19 [study 1]"), "reverted")
+  expect_identical(rewrite("small", "\u0e58 [study 1]"), "reverted")
+  expect_identical(rewrite("small", "45.2 [chunk 9] [study 1]"), "reverted")
+  expect_identical(rewrite("small", "45.2 [study 1 p. 6, 30 per year]"), "reverted")
+  expect_identical(rewrite("1 200 patients", "1 200 patients [study 1]"), "applied")
+  expect_identical(rewrite("12\u00b77 percent", "12.7 percent [study 1]"), "applied")
+  expect_identical(rewrite("COVID-19", "COVID-19 [study 1]"), "applied")
+  expect_identical(rewrite("\u0e58", "\u0e58 [study 1]"), "applied")
+  expect_identical(rewrite("3e-5", "3E-5 [study 1]"), "applied")
+})
+
+test_that("a rewrite can retain whole figures from the draft and the cited quote", {
+  sy <- flagged_synthesis()
+  check <- function(old, new) {
+    op <- list(op = "rewrite", sentence = 1, text = paste0(new, " [study 1]."))
+    harnessr:::repair_apply(op, old, TRUE, sy, "rewrite_flagged")$check
+  }
+  expect_true(is.na(check("It fell by -3.5.", "It fell by \u22123.5 in 2024")))
+  expect_true(is.na(check("It rose by 1.", "It rose by 1")))
+  expect_true(is.na(check("It was 1,200.", "It was 1,200")))
+  expect_true(is.na(check("It was -$8.", "It was minus 8")))
+  expect_true(is.na(check("It was 3e-5.", "It was 3e-5")))
+  expect_match(check("It fell by -3.5.", "It fell by 3.5"), "number its sources lack")
+  expect_match(check("It was 1,200.", "It was 200"), "number its sources lack")
+  expect_match(check("It was 1\u202f200.", "It was 200"), "number its sources lack")
+  expect_match(check("It was 3e-5.", "It was 3"), "number its sources lack")
+  expect_match(check("It grew [study 1].", "It grew by 1"), "number its sources lack")
+  expect_match(check("It grew [chunk 9].", "It grew by 9"), "number its sources lack")
+  expect_match(check("It grew [study 1 p. 6].", "It grew by 6"), "number its sources lack")
+  for (sign in c("\u2212\u00a0", "\u2212\u2009", "\u2212\u202f", "minus\u00a0",
+                 "-US$", "\u2212USD ")) {
+    negative <- paste0("It was ", sign, "3.5.")
+    expect_true(is.na(check(negative, "It was -3.5")))
+    expect_true(is.na(check("It was -3.5.", negative)))
+    expect_match(check(negative, "It was 3.5"), "number its sources lack")
+  }
+  for (range in c("12-15", "12\u201315", "12 - 15", "12 \u2013 15", "12\u2009\u2013\u202f15",
+                  "12% - 15%", "12 minus 15")) {
+    expect_true(is.na(check(range, "15")), info = range)
+    expect_true(is.na(check("12 and 15", range)), info = range)
+    expect_match(check(range, "-15"), "number its sources lack")
+    expect_match(check("12 and -15", range), "number its sources lack")
+  }
+  expect_true(is.na(check("12 - -15", "-15")))
+  expect_match(check("12 - -15", "15"), "number its sources lack")
+})
+
 test_that("an edit that strengthens a claim is reverted", {
   sy <- flagged_synthesis()
   cl <- edits_client(list(op = "rewrite", sentence = sentence_no(sy, "Most firms"),
