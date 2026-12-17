@@ -497,3 +497,33 @@ test_that("a known reading cost uses a decimal point in its saved marker", {
   expect_equal(result$spent_usd, 0.75)
   expect_identical(readLines(file.path(d, "spent_usd.txt")), "0.75")
 })
+
+test_that("an arm error after a file edit leaves the affected seed retryable", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  tasks <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)["units"]
+  path <- tasks$units$document
+  original <- readLines(path)
+  dst <- withr::local_tempdir()
+  arm <- hr_arm("read", function(item, ctx) {
+    ctx$trace$spent_usd <- 0.4
+    if (!file.exists(file.path(dirname(item$document), "retry"))) {
+      writeLines("Changed.", item$document)
+      stop("Could not read the new text.")
+    }
+    "12,400"
+  })
+  run <- function() hr_experiment(list(read = arm), tasks, gr_experiment_runner(hr_mock_client()),
+                                  dir = dst, seeds = 1L)
+  expect_error(run(), class = "hr_experiment_changed")
+  expect_equal(nrow(hr_experiment_read(dst)), 0L)
+  writeLines(original, path)
+  file.create(file.path(root, "retry"))
+  retry <- run()
+  expect_true(retry$correct)
+  expect_equal(attr(retry, "spent_usd"), 0.8)
+  expect_equal(attr(retry, "interrupted")$spent_usd, 0.4)
+  other <- hr_arm("fail", function(item, ctx) stop("Ordinary error."))
+  expect_error(gr_experiment_runner(hr_mock_client())(other, tasks$units, 1L, dst),
+               "Ordinary error.", fixed = TRUE)
+})

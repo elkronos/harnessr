@@ -439,17 +439,24 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
     }
     on.exit(writeLines(format(spend(), digits = 10, decimal.mark = "."), spent_file), add = TRUE)
     reading_check_input(task)
-    cl <- if (is.function(client) && !inherits(client, "gr_client")) client(arm, seed) else client
-    item <- list(question = task$question, document = task$document)
-    ctx <- list(client = cl, trace = tr, params = arm$params, draw_index = as.integer(seed),
-                governor = gov)
-    out <- tryCatch(arm$run(item, ctx), hr_budget_refused = function(e) {
-      structure(list(answer = .NOT_FOUND, partial = TRUE,
-                     notes = list(limit_refused = conditionMessage(e))), class = "gr_answer")
+    tryCatch({
+      cl <- if (is.function(client) && !inherits(client, "gr_client")) client(arm, seed) else client
+      item <- list(question = task$question, document = task$document)
+      ctx <- list(client = cl, trace = tr, params = arm$params, draw_index = as.integer(seed),
+                  governor = gov)
+      out <- tryCatch(arm$run(item, ctx), hr_budget_refused = function(e) {
+        structure(list(answer = .NOT_FOUND, partial = TRUE,
+                       notes = list(limit_refused = conditionMessage(e))), class = "gr_answer")
+      })
+      score <- gr_scorer_answer()$fn(item, out, task$answers)
+      # The arm's own ingest specification, where the arm carries one.
+      ev <- reading_evidence_check(out, task$document, attr(arm, "gr_ingest", exact = TRUE))
+    }, error = function(e) {
+      # A changed input can itself cause the reader to fail. Keep this
+      # attempt retryable even when the reader never returned an answer.
+      reading_check_input(task)
+      stop(e)
     })
-    score <- gr_scorer_answer()$fn(item, out, task$answers)
-    # The arm's own ingest specification, where the arm carries one.
-    ev <- reading_evidence_check(out, task$document, attr(arm, "gr_ingest", exact = TRUE))
     reading_check_input(task)
     cost <- tryCatch(hr_trace_cost(tr), error = function(e) NULL)
     tok <- function(col) {
