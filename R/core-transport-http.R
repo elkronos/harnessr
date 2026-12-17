@@ -285,7 +285,15 @@ build_request_body <- function(client, messages, model, max_output, temperature,
   # The effort between the two: over the client's default, under a field the
   # call names itself (see effort_body()). NULL leaves the body as it was.
   body <- effort_body(utils::modifyList(body, client$extra_body %||% list()), effort, client$api)
-  utils::modifyList(body, extra %||% list())
+  body <- utils::modifyList(body, extra %||% list())
+  # Token limits, cache identity and admission all use the selected model.
+  # Check the final value after both sets of extra fields have been merged.
+  if (!identical(body[["model", exact = TRUE]], model)) {
+    gr_abort(paste("Extra request fields cannot replace or remove the model.",
+                   "Set the model on the client or pass it to the call."),
+             class = "gr_bad_setting")
+  }
+  body
 }
 
 #' A JSON Schema with its array keywords as JSON arrays.

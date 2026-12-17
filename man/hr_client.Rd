@@ -37,7 +37,8 @@ Anthropic's Messages API (see the section below).}
 \item{extra_body}{Named list merged into every request body. A reasoning
 effort set here (\code{list(reasoning = list(effort = "low"))}) is the client's
 default; the \code{effort} setting of \code{\link[=gr_read_spec]{gr_read_spec()}} replaces it for the
-calls it covers.}
+calls it covers. Extra fields cannot replace or remove the selected
+model. Use the client's \code{model} argument or pass \code{model} to \code{\link[=hr_call]{hr_call()}}.}
 
 \item{headers}{Named character vector of extra HTTP headers, for endpoints
 that do not authenticate with a bearer token. Defaults to the \code{api_headers}

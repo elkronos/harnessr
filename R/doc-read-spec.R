@@ -279,8 +279,9 @@ gr_reader_signature <- function(reader) {
 #'   against those. `agentic` always asks for citations, whatever `cite` says:
 #'   its evidence is the chunks the answer cites.
 #' @param skim_model,summary_model Optional cheaper models for the per-chunk
-#'   stages. `skim_model` is used by `skim`'s extraction **and** `rerank`'s
-#'   relevance scoring; `summary_model` by `hierarchical`'s summarisation.
+#'   stages. The `skim` reader uses `skim_model` to extract evidence,
+#'   `rerank` uses it to score relevance and `preview` uses it to skim.
+#'   The `hierarchical` reader uses `summary_model` to summarise chunks.
 #' @param parallel Run per-chunk calls in parallel. Needs the `future` and
 #'   `future.apply` packages; without them the run is sequential and says so.
 #'
@@ -934,7 +935,7 @@ as_read_spec <- function(spec) {
            evidence = ev_untested(paste0("Off, so the answer prompt is the one used before ",
                                          "the setting existed."))),
   hr_param("skim_model", "string", default = NULL, tier = "advanced",
-           help = "A cheaper model for skim's extraction and rerank's scoring.",
+           help = "An optional model for extraction, reranking and preview skims.",
            evidence = ev_untested("Not a tuned value: NULL uses `model`."),
            resolve = param_as_given),
   hr_param("summary_model", "string", default = NULL, tier = "advanced",

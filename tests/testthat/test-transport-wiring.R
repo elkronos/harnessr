@@ -300,3 +300,24 @@ test_that("a coloured testthat summary is read as a plain one", {
   expect_identical(nrow(failures), 1L)
   expect_identical(failures$location, "test-a.R:2:3")
 })
+
+test_that("extra fields cannot change the model after pricing", {
+  model <- "gpt-4o"
+  msgs <- list(list(role = "user", content = "q"))
+  for (api in c("chat", "responses", "messages")) {
+    assemble <- function(defaults, fields = list()) {
+      client <- hr_client(model = model, api = api, extra_body = defaults)
+      harnessr:::build_request_body(client, msgs, model, 20L, NULL, NULL, "answer",
+                                    hr_model_info(model), fields)
+    }
+    same <- list(model = model, user = "example")
+    conflict <- list(model = "other-model")
+    expect_identical(assemble(same)$model, model)
+    expect_identical(assemble(same)$user, "example")
+    expect_identical(assemble(conflict, same)$model, model)
+    for (bad in list(conflict, list(model = NULL), list(model = c(model, "other-model")))) {
+      expect_error(assemble(bad), class = "gr_bad_setting")
+      expect_error(assemble(same, bad), class = "gr_bad_setting")
+    }
+  }
+})

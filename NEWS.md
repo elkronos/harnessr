@@ -1,5 +1,14 @@
 # harnessr 0.7.0.9000
 
+## Matching the request to the budget
+
+* HTTP requests now stop before dispatch if extra fields would replace or
+  remove the selected model. This keeps the request consistent with the
+  model used to check costs and limits. If you supplied another model in
+  `extra_body`, set `model` on the client or the call instead.
+* The help for `skim_model` now lists the `preview` reader alongside
+  `skim` and `rerank`.
+
 ## Restarting experiments
 
 * `hr_experiment()` now counts pending attempts before starting a
