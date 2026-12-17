@@ -13,6 +13,48 @@ toy <- function() {
                               "tests/testthat/test-add.R" = "test_that('adds', expect_equal(add(1, 2), 3))\n"))
 }
 
+# Check the same checkout and copy when the caller points Git at another repository.
+check_git_context <- function(repo, sb) {
+  other <- harnessr:::ag_toy_repo(list("README.md" = "A different task.\n"))
+  withr::defer(unlink(other, recursive = TRUE))
+  head_at <- function(path) harnessr:::ag_git(c("-C", path, "rev-parse", "--verify", "HEAD"))
+  want <- head_at(repo)
+  expect_false(identical(want, head_at(other)))
+  harnessr:::ag_toy_repo(list("inside.txt" = "inside"), file.path(sb$root, "nested"))
+  old <- hr_options(command_env_keep = NULL)
+  withr::defer(hr_options(old))
+  inherited <- c(GIT_DIR = file.path(other, ".git"), GIT_WORK_TREE = other,
+                 GIT_INDEX_FILE = file.path(other, ".git", "index"),
+                 GIT_CONFIG_COUNT = "1", GIT_CONFIG_KEY_0 = "fixture.inherited",
+                 GIT_CONFIG_VALUE_0 = "yes")
+  withr::local_envvar(inherited)
+  expect_identical(head_at(repo), want)
+  expect_true("R/add.R" %in% harnessr:::ag_git(c("-C", repo, "ls-files")))
+  expect_identical(Sys.getenv(names(inherited)), inherited)
+  expect_error(harnessr:::ag_git(c("-C", repo, "config", "--get", "fixture.inherited")),
+               class = "ag_sandbox_error")
+  expect_identical(Sys.getenv(names(inherited)), inherited)
+  expect_error(head_at(file.path(repo, "absent")), class = "ag_sandbox_error")
+  expect_identical(Sys.getenv(names(inherited)), inherited)
+
+  listed <- function() sb$exec(c("git", "-C", "nested", "ls-files"))
+  # The inner call has no Git context left. It must keep unrelated values.
+  withr::local_envvar(HARNESSR_TEST_CONTEXT = "still here")
+  inner <- harnessr:::ag_without_git_context(
+    harnessr:::ag_without_git_context(Sys.getenv("HARNESSR_TEST_CONTEXT"))
+  )
+  expect_identical(inner, "still here")
+  inside <- listed()
+  expect_identical(inside$status, "passed")
+  expect_identical(trimws(inside$stdout), "inside.txt")
+  expect_identical(Sys.getenv(names(inherited)), inherited)
+  hr_options(command_env_keep = c("PATH", "SystemRoot", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"))
+  outside <- listed()
+  expect_identical(outside$status, "passed")
+  expect_identical(trimws(outside$stdout), "README.md")
+  expect_identical(Sys.getenv(names(inherited)), inherited)
+}
+
 test_that("a sandbox holds the committed tree only, and starts with no changes", {
   skip_if_no_git()
   repo <- toy()
@@ -27,6 +69,7 @@ test_that("a sandbox holds the committed tree only, and starts with no changes",
   expect_identical(sb$read("README.md"), "Toy.\n")
   expect_identical(sb$diff(), "")
   expect_output(print(sb), "<ag_sandbox> copy")
+  check_git_context(repo, sb)
 })
 
 test_that("paths that leave the workspace are refused", {
@@ -375,48 +418,4 @@ test_that("a saved R session a command leaves under a protected path is put back
   expect_false(by(ch(c("A", "A"), c("tests/.RData", "tests/testthat/helper-x.R")), call))
   expect_false(by(ch("A", "tests/testthat/.harnessr/helper-x.R"), call))
   expect_false(by(ch("A", "tests/testthat/.RData/helper-x.R"), call))
-})
-
-test_that("Git reads the chosen repository and leaves the calling session alone", {
-  skip_if_no_git()
-  repo <- toy()
-  other <- harnessr:::ag_toy_repo(list("README.md" = "A different task.\n"))
-  head_at <- function(path) harnessr:::ag_git(c("-C", path, "rev-parse", "--verify", "HEAD"))
-  want <- head_at(repo)
-  expect_false(identical(want, head_at(other)))
-  sb <- ag_sandbox(repo, kind = "copy")
-  withr::defer(sb$dispose())
-  harnessr:::ag_toy_repo(list("inside.txt" = "inside"), file.path(sb$root, "nested"))
-  old <- hr_options(command_env_keep = NULL)
-  withr::defer(hr_options(old))
-  inherited <- c(GIT_DIR = file.path(other, ".git"), GIT_WORK_TREE = other,
-                 GIT_INDEX_FILE = file.path(other, ".git", "index"),
-                 GIT_CONFIG_COUNT = "1", GIT_CONFIG_KEY_0 = "fixture.inherited",
-                 GIT_CONFIG_VALUE_0 = "yes")
-  withr::local_envvar(inherited)
-  expect_identical(head_at(repo), want)
-  expect_true("R/add.R" %in% harnessr:::ag_git(c("-C", repo, "ls-files")))
-  expect_identical(Sys.getenv(names(inherited)), inherited)
-  expect_error(harnessr:::ag_git(c("-C", repo, "config", "--get", "fixture.inherited")),
-               class = "ag_sandbox_error")
-  expect_identical(Sys.getenv(names(inherited)), inherited)
-  expect_error(head_at(file.path(repo, "absent")), class = "ag_sandbox_error")
-  expect_identical(Sys.getenv(names(inherited)), inherited)
-
-  listed <- function() sb$exec(c("git", "-C", "nested", "ls-files"))
-  # The inner call has no Git context left. It must keep unrelated values.
-  withr::local_envvar(HARNESSR_TEST_CONTEXT = "still here")
-  inner <- harnessr:::ag_without_git_context(
-    harnessr:::ag_without_git_context(Sys.getenv("HARNESSR_TEST_CONTEXT"))
-  )
-  expect_identical(inner, "still here")
-  inside <- listed()
-  expect_identical(inside$status, "passed")
-  expect_identical(trimws(inside$stdout), "inside.txt")
-  expect_identical(Sys.getenv(names(inherited)), inherited)
-  hr_options(command_env_keep = c("PATH", "SystemRoot", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"))
-  outside <- listed()
-  expect_identical(outside$status, "passed")
-  expect_identical(trimws(outside$stdout), "README.md")
-  expect_identical(Sys.getenv(names(inherited)), inherited)
 })
