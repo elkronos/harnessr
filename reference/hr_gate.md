@@ -316,7 +316,7 @@ g
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-17T20:29:49.763Z
-#>   gate c4dc1576e986
+#> <hr_signoff> short, signed by A. Person at 2026-12-17T21:39:36.422Z
+#>   gate f1a655ea1054
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

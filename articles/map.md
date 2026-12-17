@@ -65,7 +65,7 @@ what each guide covers.
 - [`hr_judge()`](#fn-hr_judge)
 - [`hr_gate()`](#fn-hr_gate)
 
-[See all 193 `hr_` functions, by what they
+[See all 195 `hr_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#core)
 
 ## Documents
@@ -133,7 +133,7 @@ do](https://elkronos.github.io/harnessr/reference/index.html#documents)
 - [`ag_experiment_runner()`](#fn-ag_experiment_runner)
 - [`ag_calibrate()`](#fn-ag_calibrate)
 
-[See all 29 `ag_` functions, by what they
+[See all 30 `ag_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#coding-agent)
 
 [Close](#map)

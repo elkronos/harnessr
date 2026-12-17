@@ -71,6 +71,20 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.0.9000" id="harnessr-0709000">harnessr 0.7.0.9000<a class="anchor" aria-label="anchor" href="#harnessr-0709000"></a></h2>
 <div class="section level3">
+<h3 id="selecting-the-right-repository-0-7-0-9000">Selecting the right repository<a class="anchor" aria-label="anchor" href="#selecting-the-right-repository-0-7-0-9000"></a></h3>
+<ul><li>Git operations in the coding runner now ignore settings inherited from another checkout or index. Sandbox commands drop those settings by default. An explicit <code>command_env_keep</code> still applies to commands.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="checking-reply-lengths-0-7-0-9000">Checking reply lengths<a class="anchor" aria-label="anchor" href="#checking-reply-lengths-0-7-0-9000"></a></h3>
+<ul><li>
+<code><a href="../reference/hr_trace_targets.html">hr_trace_targets()</a></code> compares replies with output token targets you choose for each request label. It also shows cutoffs and refusals. You can try different targets on a saved trace without rerunning a job.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="checking-a-coding-task-0-7-0-9000">Checking a coding task<a class="anchor" aria-label="anchor" href="#checking-a-coding-task-0-7-0-9000"></a></h3>
+<ul><li>
+<code><a href="../reference/ag_run_preview.html">ag_run_preview()</a></code> shows which tools the actor can use, what files might reach it and when a patch could apply. Both tool sets allow shell commands. The preview uses <code><a href="../reference/hr_preview_config.html">hr_preview_config()</a></code> to check the actor and the session limits. It starts no job and opens no task files.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="checking-a-question-offline-0-7-0-9000">Checking a question offline<a class="anchor" aria-label="anchor" href="#checking-a-question-offline-0-7-0-9000"></a></h3>
 <ul><li>
 <code><a href="../reference/gr_read_preview.html">gr_read_preview()</a></code> shows the model, effort and output limit for one question about a prepared document. With your permission, <code><a href="../reference/gr_read_preview.html">gr_check_preview()</a></code> checks that the file is current and the whole document fits. It estimates the input size and the cost of one request with <code><a href="../reference/hr_preview_call.html">hr_preview_call()</a></code>. None of these functions sends your text.</li>

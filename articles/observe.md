@@ -107,7 +107,7 @@ res
 #>   7 steps, 7 model calls, 0.044598 US dollars spent
 #>   test rounds: failed, passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpA7bBfs/runs-76c9224ee026/repaired
+#>   folder: /tmp/RtmpjNte9B/runs-7736e34a215/repaired
 tr <- res$trace
 ```
 
@@ -125,16 +125,16 @@ runs.
 ``` r
 
 tr
-#> <gr_trace add-one-20261217-203517-76c94b64cf3e>  48 steps, 7 model calls, 21687 in / 153 out tokens, 0 error(s)
+#> <gr_trace add-one-20261217-214706-77365f6027aa>  48 steps, 7 model calls, 21687 in / 153 out tokens, 0 error(s)
 #>   steps: agent.step.1 x1, agent.step.2 x1, agent.step.3 x1, agent.step.4 x1, agent.step.5 x1, agent.step.6 x1, agent.step.7 x1, event.checkpoint x7, event.compaction x1, event.guard x2, event.policy x5, event.repair x3, event.setup x18, event.tool x5 
 #>   cost: $0.0446 across priced-mock, prices as of 2026-12
-#>   time: 1.79 s (requests 0%, local 9%, overhead 90%)
+#>   time: 2.38 s (requests 0%, local 9%, overhead 90%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = agent run 
-#>   started: 2026-12-17T20:35:17.938Z
+#>   started: 2026-12-17T21:47:06.321Z
 hr_trace_summary(tr)[, c("calls", "steps", "tokens_in", "tokens_out", "errors", "elapsed_s")]
 #>   calls steps tokens_in tokens_out errors elapsed_s
-#> 1     7    48     21687        153      0      1.79
+#> 1     7    48     21687        153      0      2.38
 ```
 
 `as.data.frame(tr)` lists the requests (“The trace” in
@@ -333,6 +333,63 @@ which `ag_report(res)` rebuilds. That page has no timeline. Call
 [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
 as above to get one.
 
+### Which replies ran over target?
+
+Use a saved trace or the trace from the coding example. First look up
+the labels. Then try a target of 300 output tokens per actor request and
+150 for the first request. These numbers illustrate the comparison.
+Choose yours by checking what it took to solve similar tasks.
+
+``` r
+
+unique(hr_trace_targets(tr)$label)
+#> [1] "agent.step.1" "agent.step.2" "agent.step.3" "agent.step.4" "agent.step.5"
+#> [6] "agent.step.6" "agent.step.7"
+targets <- c(agent.step = 300, agent.step.1 = 150)
+replies <- hr_trace_targets(tr, targets)
+replies[, c("label", "status", "tokens_out", "target", "excess", "cut_off")]
+#>          label status tokens_out target excess cut_off
+#> 1 agent.step.1     ok         19    150      0   FALSE
+#> 2 agent.step.2     ok         17    300      0   FALSE
+#> 3 agent.step.3     ok         19    300      0   FALSE
+#> 4 agent.step.4     ok         43    300      0   FALSE
+#> 5 agent.step.5     ok          7    300      0      NA
+#> 6 agent.step.6     ok         43    300      0   FALSE
+#> 7 agent.step.7     ok          5    300      0      NA
+setdiff(names(targets), replies$matched)
+#> character(0)
+```
+
+The last line lists targets that matched no row. Check for a typo or a
+stage that never ran. A positive `excess` means the reply used more
+tokens than you planned. A cutoff can happen even below the target.
+Check the answer or rerun the task’s tests before deciding to shorten
+future replies. A cached reply keeps its original length. Use
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+to check spending.
+
+For a `map_reduce` reader, try `c(map.answer = 160, reduce = 500)`. Each
+chunk gets its own row. Ten chunks can each stay within 160 tokens and
+together use 1,600. Neither the model nor the governor sees the targets.
+You can change them without rerunning the task.
+
+To set limits for the next run, choose the setting that fits the job.
+
+- In
+  `gr_read_spec("map_reduce", max_chunk_tokens = 160, max_answer_tokens = 500)`,
+  the reader requests separate limits for chunk replies and the answer.
+- In
+  `hr_config("automated", budget.max_steps = 6, budget.max_calls = 12, model.initial_output_tokens = 500, guards.continue_truncated = FALSE)`,
+  the coding loop can take at most six turns. One turn may need several
+  requests. Turning off continuation prevents automatic retries for
+  truncated replies.
+- A reasoning model may require a larger output allowance than you ask
+  for. On a trace with `hr_governor(max_output_tokens = 500)`, the
+  governor refuses a request that would carry a larger cap. It does not
+  shorten the request. See
+  [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+  for run totals.
+
 ## What did it cost?
 
 [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
@@ -356,12 +413,12 @@ req <- hr_trace_requests(tr)
 req[, c("step", "label", "at_s", "tokens_in", "tokens_out", "cached_in")]
 #>   step        label  at_s tokens_in tokens_out cached_in
 #> 1   19 agent.step.1 0.000      1482         19        NA
-#> 2   23 agent.step.2 0.086      3111         17        NA
-#> 3   27 agent.step.3 0.149      3146         19        NA
-#> 4   32 agent.step.4 0.230      3229         43        NA
-#> 5   36 agent.step.5 0.306      3282          7        NA
-#> 6   41 agent.step.6 1.024      3692         43        NA
-#> 7   45 agent.step.7 1.123      3745          5        NA
+#> 2   23 agent.step.2 0.126      3111         17        NA
+#> 3   27 agent.step.3 0.211      3146         19        NA
+#> 4   32 agent.step.4 0.330      3229         43        NA
+#> 5   36 agent.step.5 0.432      3282          7        NA
+#> 6   41 agent.step.6 1.453      3692         43        NA
+#> 7   45 agent.step.7 1.530      3745          5        NA
 ```
 
 The prompt grows from request to request, so most of each prompt repeats
@@ -677,7 +734,7 @@ d
 #> <ag_diagnosis> 2 run(s), 0 issue(s)
 #>   status: failed 1, passed 1
 #> - 1 view(s) repeated the same lines of a file no call had changed.
-#> - Of 3 second(s) in all, 0% went waiting on the model, 6% on tools (0% on test runs the model asked for) and 94% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 4 second(s) in all, 0% went waiting on the model, 4% on tools (0% on test runs the model asked for) and 96% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "stop_reason", "steps", "tool_calls", "compactions", "repeat_views")]
 #>   status   stop_reason steps tool_calls compactions repeat_views
 #> 1 failed repair_rounds     3          1           0            0

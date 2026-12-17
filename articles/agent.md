@@ -79,7 +79,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/Rtmp2rbaof/toy-3f066c54b575 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpktrZtA/toy-3f3f48c6a2f3 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -112,17 +112,43 @@ stricter. The caps (100 steps, 120 calls, 3 US dollars, 1800 seconds and
 [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
 covers the profiles and settings.
 
+You can check the settings before you start. Both built-in tool sets let
+the actor run shell commands that can read and change files. Choose a
+different workflow if you need read-only access.
+
+``` r
+
+settings <- hr_config("automated")
+before <- ag_run_preview(task, settings, model = "mock-model")
+print(before)
+#> Actor mock-model from model, effort omitted. Provider unchecked.
+#> Initial output setting 16384 tokens.
+#> Shell commands can read and change files. This run cannot be read-only.
+#> The actor may receive the task, code, instructions, tool output and visible test results.
+#> Sandbox setting auto. Isolation and repository revision unchecked.
+#> Automatic patch application is off.
+#> Configured budget of 3 US dollars and 120 calls. Total cost unknown.
+#> Nothing started or approved.
+before$tools
+#> [1] "bash"      "search"    "view"      "edit"      "create"    "run_tests"
+```
+
+The preview reads the task and configuration in memory. It leaves the
+repository revision, provider and sandbox unchecked. A session can block
+the actor or refuse a request whose output exceeds a limit. The preview
+gives no permission to run.
+
 ``` r
 
 run_dir <- tempfile("run-")
-res <- ag_run(task, model, hr_config("automated"), model = "mock-model", run_dir = run_dir)
+res <- ag_run(task, model, settings, model = "mock-model", run_dir = run_dir)
 res
 #> <ag_result> passed: The tests pass.
 #>   stopped because: tests_pass
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmp2rbaof/run-3f065c441462
+#>   folder: /tmp/RtmpktrZtA/run-3f3f419936c3
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -369,7 +395,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 12% on tools (0% on test runs the model asked for) and 88% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 10% on tools (0% on test runs the model asked for) and 90% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0

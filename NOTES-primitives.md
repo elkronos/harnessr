@@ -135,6 +135,7 @@ and quotation checks use
 | [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md) | test-command.R, test-hardening-secrets.R, test-fix2-core-verify-command.R | Turns any command step’s result into masked text of a set length for a prompt. |
 | [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) | test-config.R, test-fix-run-loop.R | One validated run configuration with the evidence and permissions of every setting, for the agent layer and the experiment runner. |
 | [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md) | test-config.R | Lists the settings two run configurations differ on, for reports and experiments. |
+| [`hr_preview_config()`](https://elkronos.github.io/harnessr/reference/hr_preview_config.md) | [`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md) | test-agent-preview.R |
 | [`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md) | test-governor-loop.R | The governor a run configuration’s budget caps set, for the agent loop. |
 | [`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md) | test-secret-canary.R | The session options a run configuration sets: secret masking and the outbound secret guard. |
 | [`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md) | test-config.R, test-fix-run-loop.R | A stable hash of a run configuration, recorded with each run so a result traces to its settings. |
@@ -145,6 +146,7 @@ and quotation checks use
 | [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md) | test-profiles.R | The registered profiles with their measured quality loss. |
 | [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md) | test-profiles.R | The profile a run should use for an objective, within the quality loss it accepts. |
 | [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md) | test-context-strategy.R | The hard rules of any run, restated after compaction. |
+| [`hr_trace_targets()`](https://elkronos.github.io/harnessr/reference/hr_trace_targets.md) | test-trace-targets.R | Compares each reply with a target for its label, even in a trace without prompts. |
 | [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md) | test-cache-sim.R | Lays out any trace’s stored prompts and recorded tokens in order, for the cache simulator and any reader of a run. |
 | [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md) | test-cache-sim.R | Replays any trace’s requests against a prefix cache and prices them; it reads only stored prompts, so any layer’s runs can be costed under another cache. |
 | [`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md) | test-cache-sim.R | Sets a cache simulation beside the cached tokens a provider reported, so the simulation is judged before its figures are used. |
@@ -298,6 +300,7 @@ record; the test above checks only `hr_` names.
 | Function | Callers | Tests |
 |----|----|----|
 | [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md) | a person, then [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) | test-agent-lifecycle.R, test-agent-e2e.R |
+| [`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md) | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) | test-agent-preview.R |
 | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) | a person, `dev/agent-smoke.R` | test-agent-lifecycle.R, test-agent-e2e.R, test-fix-run-loop.R, test-fix2-agent-tool-function.R |
 | [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md) | a person, the `harnessr-agent` script | test-agent-cli.R, test-fix2-agent-cli.R |
 | [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md) | a person, after runs | test-agent-audit.R, test-fix-audit.R, test-fix2-agent-audit.R |

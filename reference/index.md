@@ -85,6 +85,8 @@ See
   : The cost of a run, priced per step
 - [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md)
   : The requests a trace recorded, in order
+- [`hr_trace_targets()`](https://elkronos.github.io/harnessr/reference/hr_trace_targets.md)
+  : Compare each reply with an output token target
 - [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
   : The events of a trace
 - [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
@@ -355,6 +357,8 @@ reasons.
   : The hash of a run configuration
 - [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md)
   : The settings two run configurations differ on
+- [`hr_preview_config()`](https://elkronos.github.io/harnessr/reference/hr_preview_config.md)
+  : Inspect a fixed actor and the limits on a fresh run
 - [`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md)
   : The governor a run configuration sets
 - [`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md)
@@ -913,6 +917,8 @@ a task from a file or a script. See
 
 - [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
   : A coding task
+- [`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md)
+  : Inspect a coding task before running it
 - [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
   : Run a coding task
 - [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md)

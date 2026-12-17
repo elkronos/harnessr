@@ -134,7 +134,7 @@ p <- hr_propose("short", hr_contrast("short", "long", margin = 0.1),
 runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:40), each = 2),
                    correct = TRUE, spent_usd = rep(c(0.01, 0.02), 40))
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
-#> <hr_signoff> short, signed by A. Person at 2026-12-17T20:30:04.566Z
-#>   gate dd3fd29c2754
+#> <hr_signoff> short, signed by A. Person at 2026-12-17T21:39:55.950Z
+#>   gate 6030a0a18869
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```
