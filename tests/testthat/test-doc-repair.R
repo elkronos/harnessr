@@ -95,7 +95,9 @@ test_that("rewrites cannot take part of a number, change its sign or reuse a stu
   for (amount in c("5.2", "45", "24", "1", "-45.2", "\u221245.2", "45.2e-1",
                    "- 45.2", "-$45.2", "minus 45.2", "\u2212\u00a045.2",
                    "\u2212\u200945.2", "\u2212\u202f45.2", "minus\u00a045.2",
-                   "-US$45.2", "\u2212USD 45.2")) {
+                   "-US$45.2", "\u2212USD 45.2", "in fiscal 2024 \u221245.2",
+                   "in fiscal 2024 \u2212USD 45.2", "in 2024\u00a0-$45.2",
+                   "in 2024 \u2212\u00a045.2")) {
     cl <- edits_client(list(op = "rewrite", sentence = sentence_no(sy, "Most firms"),
                             text = paste("Revenue may have reached", amount,
                                          "million dollars [study 1]."),
@@ -123,6 +125,9 @@ test_that("rewrites distinguish complete figures from fragments and citation met
   expect_identical(rewrite("1 200 000 patients", "1200000 patients [study 1]"), "applied")
   expect_identical(rewrite("12\u00b77 percent", "7 percent [study 1]"), "reverted")
   expect_identical(rewrite("COVID-19", "-19 [study 1]"), "reverted")
+  expect_identical(rewrite("2024\u2009\u22123.5", "3.5 [study 1]"), "reverted")
+  expect_identical(rewrite("2024 -USD 3.5", "-3.5 [study 1]"), "applied")
+  expect_identical(rewrite("2024 -3.5", "3.5 [study 1]"), "reverted")
   expect_identical(rewrite("small", "\u0e58 [study 1]"), "reverted")
   expect_identical(rewrite("small", "45.2 [chunk 9] [study 1]"), "reverted")
   expect_identical(rewrite("small", "45.2 [study 1 p. 6, 30 per year]"), "reverted")
@@ -144,6 +149,7 @@ test_that("a rewrite can retain whole figures from the draft and the cited quote
   expect_true(is.na(check("It was 1,200.", "It was 1,200")))
   expect_true(is.na(check("It was -$8.", "It was minus 8")))
   expect_true(is.na(check("It was 3e-5.", "It was 3e-5")))
+  expect_true(is.na(check("It was 3e\u22125.", "It was 3e-5")))
   expect_match(check("It fell by -3.5.", "It fell by 3.5"), "number its sources lack")
   expect_match(check("It was 1,200.", "It was 200"), "number its sources lack")
   expect_match(check("It was 1\u202f200.", "It was 200"), "number its sources lack")
@@ -159,7 +165,7 @@ test_that("a rewrite can retain whole figures from the draft and the cited quote
     expect_match(check(negative, "It was 3.5"), "number its sources lack")
   }
   for (range in c("12-15", "12\u201315", "12 - 15", "12 \u2013 15", "12\u2009\u2013\u202f15",
-                  "12% - 15%", "12 minus 15")) {
+                  "12% - 15%", "12 minus 15", "12 \u201315", "12- 15", "12% \u201315%")) {
     expect_true(is.na(check(range, "15")), info = range)
     expect_true(is.na(check("12 and 15", range)), info = range)
     expect_match(check(range, "-15"), "number its sources lack")

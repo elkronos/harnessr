@@ -39,8 +39,12 @@
 #'   \item{`copy`, `move`}{Copy or move one exact sentence to after another.}
 #'   \item{`rewrite`}{Replace a flagged sentence with new words: the last
 #'     resort. Refused unless the new sentence cites only verified records,
-#'     cites at least one, and every number in it is in the old sentence or
-#'     in the verified quotes of the studies it cites.}
+#'     cites at least one, and each recognized numeric figure occurs in
+#'     the old sentence or the verified quotes of the cited studies.
+#'     This checks written figures. It cannot confirm units, quantities
+#'     spelled out in words or the meaning of a claim. A spaced hyphen
+#'     in `12 - 15` separates two values. In `2024 -3.5` the minus
+#'     belongs to the second value.}
 #' }
 #' After each edit the write-up is checked as a whole: no verified record is
 #' cited less often, no heading or table line is lost, and no claim is made
@@ -244,6 +248,8 @@ repair_figures <- function(text, source = FALSE) {
   # As in numeric_token(), separate a true minus from a preceding word
   # before folding hyphens. Keep the hyphen in names such as COVID-19.
   text <- gsub("(?<=[\\p{L}\\p{M}])(?<![\\p{Nd}.][eE])\u2212", " -", text, perl = TRUE)
+  # Keep a range dash distinct from a minus attached to the next value.
+  text <- gsub("(?<=\\p{Nd})([%\uff05]?)\\h*[\u2012\u2013]\\h*", "\\1 - ", text, perl = TRUE)
   text <- fold_number_marks(text)
   text <- gsub("(?<=\\p{Nd})\u00b7(?=\\p{Nd})", ".", text, perl = TRUE)
   # Keep the sign in front of a currency symbol, US$ or an uppercase
@@ -252,9 +258,10 @@ repair_figures <- function(text, source = FALSE) {
   currency <- "(?:[a-z]{0,3}\\p{Sc}|(?-i:[A-Z]{3}))[\\s\\h]*"
   text <- gsub(paste0("(", sign, ")", currency, "(?=[.,]?\\p{Nd})"), "\\1", text,
                perl = TRUE, ignore.case = TRUE)
-  # A range or subtraction has two operands. A space on either side of
-  # the operator cannot turn the second one into a negative number.
-  binary <- "(?<=\\p{Nd})%?\\h*(?:-|\\bminus\\b)\\h*(?=[.,]?\\p{Nd})"
+  # Read "12-15" and "12 - 15" as two operands. A sign attached to
+  # the second value ("2024 -3.5") stays with it, even across a thin
+  # or nonbreaking space. A spaced subtraction is ambiguous in prose.
+  binary <- "(?<=\\p{Nd})%?(?:-\\h*|\\h+-[ \\t]+|\\h*\\bminus\\b\\h*)(?=[.,]?\\p{Nd})"
   text <- gsub(binary, " to ", text, perl = TRUE, ignore.case = TRUE)
   name <- "(?<![\\p{L}\\p{M}])[\\p{L}\\p{M}]+-"
   # As in digit_numbers(), thousands groups start after one to three

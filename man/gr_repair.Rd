@@ -62,8 +62,12 @@ unless the quote is found in that study's verified values.}
 \item{\code{copy}, \code{move}}{Copy or move one exact sentence to after another.}
 \item{\code{rewrite}}{Replace a flagged sentence with new words: the last
 resort. Refused unless the new sentence cites only verified records,
-cites at least one, and every number in it is in the old sentence or
-in the verified quotes of the studies it cites.}
+cites at least one, and each recognized numeric figure occurs in
+the old sentence or the verified quotes of the cited studies.
+This checks written figures. It cannot confirm units, quantities
+spelled out in words or the meaning of a claim. A spaced hyphen
+in \code{12 - 15} separates two values. In \code{2024 -3.5} the minus
+belongs to the second value.}
 }
 After each edit the write-up is checked as a whole: no verified record is
 cited less often, no heading or table line is lost, and no claim is made
