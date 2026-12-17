@@ -17,6 +17,16 @@ test_that("a capped tool output is not written through a link at the spill folde
     expect_length(list.files(outside, recursive = TRUE), 0L)
     expect_identical(normalizePath(dirname(obs$spill)), normalizePath(file.path(run, "spill")))
     expect_identical(paste(readLines(obs$spill, warn = FALSE), collapse = "\n"), long)
+
+    # The target folder can disappear between observations. Use the run
+    # folder again and preserve the second output independently.
+    unlink(outside, recursive = TRUE)
+    second <- paste("second observation", long, sep = "\n")
+    next_obs <- ag_cap_observation(ag_observation(second), ctx)
+    expect_false(dir.exists(outside))
+    expect_identical(normalizePath(dirname(next_obs$spill)), normalizePath(file.path(run, "spill")))
+    expect_identical(paste(readLines(next_obs$spill, warn = FALSE), collapse = "\n"), second)
+    expect_identical(paste(readLines(obs$spill, warn = FALSE), collapse = "\n"), long)
   }
   # A real folder is used as before.
   ws <- tempfile("ws-"); run <- tempfile("run-"); dir.create(ws); dir.create(run)
@@ -80,6 +90,8 @@ test_that("an experiment record with a byte that is not UTF-8 is kept and counte
   ex2 <- hr_experiment(arms, tasks, runner, dir, seeds = 1:2, max_usd = 4, run_usd = 1)
   expect_identical(calls, 4)
   expect_identical(nrow(ex2), 4L)
+  expect_equal(sum(ex2$spent_usd), 4)
+  expect_equal(attr(ex2, "spent_usd"), 4)
   # Valid text outside ASCII is written as it is.
   runner2 <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0, stop_reason = "café")
   ex3 <- hr_experiment(arms, tasks, runner2, tempfile("exp-"), seeds = 1L)
@@ -97,4 +109,32 @@ test_that("tool and command output with a byte that is not UTF-8 is made valid",
   out <- command_read(f)
   expect_true(validUTF8(out))
   expect_match(out, "^caf")
+})
+
+test_that("a run with a non-UTF-8 observation can be audited and replayed", {
+  skip_if_no_agent()
+  local_registries()
+  name <- "read_fixture"
+  calls <- 0L
+  hr_register("tool", name, function(args, ctx) {
+    calls <<- calls + 1L
+    bad_text()
+  }, tool = hr_tool(name, "Read the fixture.",
+                    list(type = "object", properties = list(path = list(type = "string")),
+                         required = list("path"))),
+  mutates = FALSE, version = "1.0.0", example = list(path = "report.txt"))
+  first <- ag_turn(ag_tc("fixture", name, path = "report.txt"))
+  res <- ag_toy_run(c(list(first), ag_fix_script()),
+                    config = hr_config("automated", tools.extra = name))
+  expect_identical(calls, 1L)
+  expect_identical(res$status, "passed")
+  path <- file.path(res$run_dir, "trace.json")
+  expect_true(any(grepl("caf", readLines(path, warn = FALSE), fixed = TRUE)))
+  expect_gt(length(hr_trace_read(path)$steps), 0L)
+  expect_true(file.exists(file.path(res$run_dir, "report.html")))
+  expect_identical(ag_audit(res$run_dir)$flag, FALSE)
+  expect_identical(nrow(ag_diagnose(res$run_dir)$runs), 1L)
+  replay <- ag_replay(res$run_dir)
+  expect_identical(replay$status, "passed")
+  expect_true(replay$same_patch)
 })
