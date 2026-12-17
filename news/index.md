@@ -2,6 +2,13 @@
 
 ## harnessr 0.7.0.9000
 
+### Saved traces
+
+- Reading and saving a trace again now preserves its original UTC start
+  time. Previously, the second save could move the timestamp back by one
+  millisecond. If you change the start time, the next save uses the new
+  time.
+
 ### Reading decisions
 
 - Use
