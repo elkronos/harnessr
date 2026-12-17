@@ -246,11 +246,12 @@ test_that("an absence score and the prepared text returned by reading tools are 
   search <- tc("s", "search_document", '{"query":"revenue"}')
   first <- tc("a", "read_chunk", '{"chunk_id":1}')
   second <- tc("b", "read_chunk", '{"chunk_id":2}')
-  run <- function(calls, rows = 1:2, task = tasks$ceo) {
+  run <- function(calls, rows = 1:2, task = tasks$ceo, steps = 8L) {
     ch <- chunks
     ch$chunks <- ch$chunks[rows, , drop = FALSE]
     arm <- hr_arm("reader", function(item, ctx) {
-      gr_read(ch, item$question, ctx$client, "agentic", trace = ctx$trace)
+      gr_read(ch, item$question, ctx$client,
+              list(reader = "agentic", max_tool_steps = steps), trace = ctx$trace)
     })
     client <- hr_script_client(c(calls, list("NOT_IN_DOCUMENT")))
     dir <- withr::local_tempdir()
@@ -258,9 +259,28 @@ test_that("an absence score and the prepared text returned by reading tools are 
     saved <- jsonlite::fromJSON(file.path(dir, "answer.json"))
     fields <- c("partial", "read_coverage", "chunks_prepared", "chunks_whole", "chunks_cut",
                 "chunks_snippet_only")
+    fields <- c(fields, "delivered_coverage", "delivered_whole", "delivered_cut",
+                "delivered_snippet_only")
     expect_identical(saved[fields], result[fields])
     result
   }
+  # A tool result needs one more request to reach the reader.
+  stopped <- run(list(first), steps = 1L)
+  expect_identical(stopped$read_coverage, "incomplete")
+  expect_identical(stopped$chunks_whole, 1L)
+  expect_identical(stopped$delivered_coverage, "unseen")
+  expect_identical(stopped$delivered_whole, 0L)
+  expect_true(stopped$partial)
+  one <- run(list(first, second), steps = 2L)
+  expect_identical(one$chunks_whole, 2L)
+  expect_identical(one$read_coverage, "all_prepared_chunks")
+  expect_identical(one$delivered_coverage, "incomplete")
+  expect_identical(one$delivered_whole, 1L)
+  both <- list(reply = "", tool_calls = c(first$tool_calls, second$tool_calls))
+  last <- run(list(both), steps = 1L)
+  expect_identical(last$chunks_whole, 2L)
+  expect_identical(last$delivered_whole, 0L)
+  expect_identical(run(list(both))$delivered_whole, 2L)
   empty <- run(list(), integer(0))
   unseen <- run(list())
   snippet <- run(list(search))
@@ -273,6 +293,9 @@ test_that("an absence score and the prepared text returned by reading tools are 
                    c(0L, 2L, 2L))
   expect_identical(c(empty$read_coverage, unseen$read_coverage, snippet$read_coverage,
                      all$read_coverage), c("empty", "unseen", "incomplete", "all_prepared_chunks"))
+  expect_identical(empty$delivered_coverage, "empty")
+  expect_identical(snippet$delivered_snippet_only, 1L)
+  expect_identical(all$delivered_coverage, "all_prepared_chunks")
   expect_identical(c(empty$partial, unseen$partial, all$partial), c(TRUE, TRUE, FALSE))
   expect_identical(c(snippet$chunks_whole, snippet$chunks_snippet_only), c(0L, 1L))
   expect_identical(c(all$chunks_whole, all$chunks_snippet_only), c(2L, 0L))
@@ -302,6 +325,7 @@ test_that("missing exposure data stays unknown when experiment rows are restored
   expect_true(is.na(ex$partial))
   expect_true(is.na(ex$chunks_prepared))
   expect_true(is.na(ex$chunks_whole))
+  expect_identical(ex$delivered_coverage, "unknown")
   expect_identical(ex$read_coverage, "unknown")
   saved <- jsonlite::fromJSON(file.path(ex$run_dir, "answer.json"))
   expect_true("partial" %in% names(saved))
@@ -311,7 +335,8 @@ test_that("missing exposure data stays unknown when experiment rows are restored
   path <- file.path(dir, "results.jsonl")
   old <- jsonlite::fromJSON(readLines(path), simplifyVector = FALSE)
   old[c("partial", "read_coverage", "chunks_prepared", "chunks_whole",
-        "chunks_cut", "chunks_snippet_only")] <- NULL
+        "chunks_cut", "chunks_snippet_only", "delivered_coverage", "delivered_whole",
+        "delivered_cut", "delivered_snippet_only")] <- NULL
   writeLines(jsonlite::toJSON(old, auto_unbox = TRUE, null = "null"), path)
   calls <- 0L
   counted <- function(arm, task, seed, run_dir) {
@@ -328,6 +353,9 @@ test_that("missing exposure data stays unknown when experiment rows are restored
   done <- hr_experiment(list(reader = arm), tasks, counted, seeds = 1:2, dir = dir)
   expect_identical(calls, 1L)
   expect_identical(done$read_coverage, again$read_coverage)
+  expect_identical(again$delivered_coverage[by_seed], c(NA_character_, "unseen"))
+  expect_identical(again$delivered_whole[by_seed], c(NA_real_, 0))
+  expect_identical(done$delivered_coverage, again$delivered_coverage)
 })
 
 test_that("a stopped reader keeps its failure kind without disclosing its notes", {
@@ -526,4 +554,38 @@ test_that("an arm error after a file edit leaves the affected seed retryable", {
   other <- hr_arm("fail", function(item, ctx) stop("Ordinary error."))
   expect_error(gr_experiment_runner(hr_mock_client())(other, tasks$units, 1L, dst),
                "Ordinary error.", fixed = TRUE)
+})
+
+test_that("prepared experiments save visible ranges and reject the wrong revision", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE))
+  f <- file.path(root, "report.txt")
+  writeBin(charToRaw(enc2utf8(paste("Caf\u00e9", strrep("other words ", 80), "end clause"))), f)
+  sources <- gr_prepare_sources(c(a = f), max_tokens = 1000L)
+  chunks <- gr_source_chunks(sources, "a")
+  arm <- hr_arm("prefix", function(item, ctx) {
+    quiet(gr_read(chunks, item$question, ctx$client,
+                  list(reader = "agentic", max_tool_result_chars = 300L), trace = ctx$trace))
+  })
+  run <- function(dir) {
+    task <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)$ceo
+    call <- list(id = "one", name = "read_chunk", arguments = list(chunk_id = 1L))
+    reply <- list(reply = "", tool_calls = list(call))
+    cl <- hr_script_client(list(reply, "NOT_IN_DOCUMENT"))
+    gr_experiment_runner(cl)(arm, task, 1L, dir)
+  }
+  dir <- withr::local_tempdir()
+  expect_identical(run(dir)$chunks_cut, 1L)
+  saved <- jsonlite::fromJSON(file.path(dir, "answer.json"), simplifyVector = FALSE)
+  first <- saved$source_views$passages[[1L]]
+  expect_identical(first$kind, "cut")
+  expect_identical(first$passage_id, gr_locate_quote(sources, "a", "end clause")$passage_id)
+  expect_identical(first$intervals[[1L]]$first, 1L)
+  expect_identical(first$intervals[[1L]]$last, first$bytes)
+  expect_lt(first$bytes, file.size(f))
+  record <- as.character(jsonlite::toJSON(saved$source_views))
+  expect_false(grepl(root, record, fixed = TRUE))
+  expect_false(grepl("end clause", record, fixed = TRUE))
+  writeLines("Corrected version.", f)
+  expect_error(run(withr::local_tempdir()), class = "gr_stale_source")
 })

@@ -5,32 +5,6 @@ source_chunk_map <- function(chunks) {
   if (inherits(map, "gr_source_map")) map
 }
 
-#' Keep a snapshot at each successful tool call. Multiple calls may be
-#' requested in the same turn, including the last turn before a stop.
-#' @noRd
-source_track_tools <- function(tools, seen) {
-  seen$history <- list(list(read = integer(), searched = integer(), part = list()))
-  lapply(tools, function(tool) {
-    run <- tool$fn
-    tool$fn <- function(args) {
-      text <- run(args)
-      seen$history[[length(seen$history) + 1L]] <- list(
-        read = seen$read, searched = seen$searched, part = seen$part)
-      text
-    }
-    tool
-  })
-}
-
-#' Only a later successful reply establishes that a result reached a
-#' request. This also covers a refusal before dispatch and a failed call.
-#' @noRd
-source_delivered <- function(loop, seen) {
-  replies <- sum(vapply(loop$messages, function(m) identical(m$role, "assistant"), logical(1)))
-  count <- sum(loop$calls$ok & loop$calls$step < replies)
-  seen$history[[count + 1L]]
-}
-
 # Keep a record of the longest prefix shown by a read tool. A search
 # snippet may be an interior fragment and cannot stand in for that prefix.
 
@@ -48,8 +22,9 @@ source_read_views <- function(map, data, seen) {
   kind[ids %in% seen$searched] <- "snippet"
   kind[cut] <- "cut"
   kind[whole] <- "whole"
-  list(map = map, characters = count, kind = kind,
-       digest = hr_hash(list(map, count, kind)))
+  bytes <- nchar(enc2utf8(substr(data$text, 1L, count)), type = "bytes")
+  structure(list(map = map, characters = count, kind = kind, bytes = bytes,
+                 digest = hr_hash(list(map, count, kind, bytes))), class = "gr_source_views")
 }
 
 #' @noRd
@@ -57,13 +32,39 @@ source_view_bytes <- function(chunks, answer) {
   text <- chunks$chunks$text
   if (is.null(answer)) return(nchar(enc2utf8(text), type = "bytes"))
   views <- if (inherits(answer, "gr_answer")) answer[["source_views"]]
-  if (!is.list(views) || !identical(views$map, chunks$extra$source_map) ||
-      !identical(views$digest, hr_hash(list(views$map, views$characters, views$kind))) ||
+  if (!source_views_valid(views) || !identical(views$map, chunks$extra$source_map) ||
       !is.integer(views$characters) || length(views$characters) != length(text) ||
       anyNA(views$characters) || any(views$characters < 0L | views$characters > nchar(text))) {
     gr_abort("Use an agentic answer from these prepared chunks.", class = "gr_stale_source")
   }
-  nchar(enc2utf8(substr(text, 1L, views$characters)), type = "bytes")
+  views$bytes
+}
+
+#' @noRd
+source_views_valid <- function(x) {
+  inherits(x, "gr_source_views") &&
+    identical(x$digest, hr_hash(list(x$map, x$characters, x$kind, x$bytes)))
+}
+
+#' Only the part of a mapped interval that reached a successful request
+#' belongs in the experiment record. Snippets have no exact span.
+#' @noRd
+source_experiment_views <- function(out, path) {
+  views <- if (inherits(out, "gr_answer")) out[["source_views"]]
+  if (!inherits(views, "gr_source_views")) return(NULL)
+  map <- views$map
+  if (!source_views_valid(views) || !identical(map$revision, source_digest(path))) {
+    gr_abort("The prepared evidence does not match the experiment input.", class = "gr_stale_source")
+  }
+  passages <- lapply(seq_along(map$passages), function(i) {
+    s <- map$intervals[[i]]
+    s <- s[s$view_first <= views$bytes[i], , drop = FALSE]
+    s$last <- s$last - pmax.int(0L, s$view_last - views$bytes[i])
+    list(passage_id = map$passages[i], kind = views$kind[i], bytes = views$bytes[i],
+         intervals = s[c("first", "last", "overlap")])
+  })
+  list(source_id = map$source_id, revision = map$revision, prepared = map$prepared,
+       representation = map$representation, passages = passages)
 }
 
 #' A zero-width lookahead preserves overlapping matches. Encode the literal

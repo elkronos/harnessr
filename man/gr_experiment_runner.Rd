@@ -63,6 +63,18 @@ counted against the experiment's budget. If a paid request has no
 known price, the run reports \code{NA} for spending. See \code{\link[=hr_experiment]{hr_experiment()}}
 for how the budget counts a run of unknown cost.
 
+For an agentic read of \code{\link[=gr_source_chunks]{gr_source_chunks()}}, \code{answer.json} also
+records the revision, passage IDs and confirmed UTF-8 byte ranges
+under \code{source_views}. Search snippets have no exact interval.
+The prepared file must match the experiment input.
+
+\code{delivered_coverage}, \code{delivered_whole}, \code{delivered_cut} and
+\code{delivered_snippet_only} count only results included in a subsequent
+request with a successful reply. A read at the step limit can count
+as a tool return without reaching such a request. Here \code{"unseen"}
+means no confirmed delivery. A failed request may still have sent
+text, and a successful cached reply need not involve a network.
+
 The run records the answer's logical \code{partial} flag (\code{NA} if absent).
 \code{chunks_prepared} counts the chunks supplied to \code{\link[=gr_read]{gr_read()}}. The agentic
 reader counts each chunk once. \code{chunks_whole} counts full reads and

@@ -173,11 +173,13 @@ source_prepare_one <- function(path, id, scratch, settings, ingest, segment, pri
          unmapped_bytes = nchar(enc2utf8(data$text[i]), type = "bytes") -
            sum(intervals$view_last - intervals$view_first + 1L))
   })
-  chunks$extra$source_map <- structure(list(
+  map <- structure(list(
     source_id = id, revision = revision, prepared = prepared,
     representation = settings$representation,
     passages = vapply(passages, "[[", "", "passage_id"),
-    text_hash = hr_hash(list(data$chunk_id, data$text))), class = "gr_source_map")
+    intervals = mapped$intervals), class = "gr_source_map")
+  map$hash <- hr_hash(list(map, data$chunk_id, data$text))
+  chunks$extra$source_map <- map
   private[[id]] <- list(path = path, text = doc$text, chunks = chunks)
   list(source_id = id, revision = revision, prepared = prepared, state = "prepared",
        coverage = "extracted_text", raw_file_coverage = "unknown", extension = ext,

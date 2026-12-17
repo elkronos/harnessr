@@ -156,3 +156,30 @@ test_that("a cut cannot distinguish two copies in the same chunk", {
   expect_identical(stopped$notes$tool_stop, "steps")
   expect_equal(nrow(gr_locate_quote(x, "a", "Measured mass.", answer = stopped)), 0L)
 })
+
+test_that("failed and refused follow-ups do not confirm that a reader received text", {
+  path <- withr::local_tempfile(fileext = ".txt")
+  writeLines("The invoice keeps all zeros.", path)
+  x <- gr_prepare_sources(c(a = path))
+  ch <- gr_source_chunks(x, "a")
+  call <- list(id = "one", name = "read_chunk", arguments = '{"chunk_id":1}')
+  for (refuse in c(TRUE, FALSE)) {
+    tr <- hr_trace(governor = hr_governor(max_calls = 10L))
+    cl <- hr_mock_client(function(m, p) {
+      if (identical(m[[length(m)]]$role, "tool")) {
+        return(harnessr:::gr_result(FALSE, text = "", error = "test failure"))
+      }
+      # Tighten the limit after preflight, before the follow-up.
+      if (refuse) tr$governor$max_calls <- 1L
+      harnessr:::gr_result(TRUE, text = "", tool_calls = list(call), finish_reason = "tool_calls")
+    })
+    a <- quiet(gr_read(ch, "What happens?", cl, "agentic", trace = tr))
+    expect_true(a$partial)
+    expect_identical(a$tool_chunk_counts[["whole"]], 1L)
+    expect_identical(a$delivered_chunk_counts[["whole"]], 0L)
+    expect_identical(a$source_views$kind, "unseen")
+    expect_equal(nrow(gr_locate_quote(x, "a", "zeros", answer = a)), 0L)
+    expect_identical(a$notes$tool_stop, if (refuse) "calls" else "error")
+    expect_identical(length(cl$calls()), if (refuse) 1L else 2L)
+  }
+})

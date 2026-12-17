@@ -13,6 +13,10 @@
   names and unusable files selected individually. They check the contents
   before returning text, and `ag_resume()` checks the reference set before
   continuing.
+* Reading experiments now distinguish text a tool returned from text
+  that reached a later request with a successful reply. Compare
+  `read_coverage` with `delivered_coverage`. For prepared sources,
+  `answer.json` also lists the visible byte ranges.
 * `hr_tokenizer(details = TRUE)` reports whether a registered function
   handles the current tokenizer. Calling `hr_tokenizer()` still returns
   the name.
