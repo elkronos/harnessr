@@ -6,8 +6,8 @@
 # the cut-off is measured per model rather than fixed. This runs
 # the routes over the reading set, groups the documents by length, and
 # proposes the largest length at which whole-document reading is still as
-# accurate as the best route that reads in pieces. It proposes and changes
-# nothing: a person applies the cut-off, or does not.
+# accurate as the best route that reads in pieces. The caller decides
+# whether to apply the cut-off.
 
 #' Measure where whole-document reading stops paying, per model
 #'
@@ -16,8 +16,8 @@
 #' proposes a per-model cut-off for automatic routing: the longest document
 #' at which `"stuff"` (the whole document in one request) is, in every
 #' bucket up to it, within `tolerance` of the most accurate route that reads
-#' in pieces. It proposes and applies nothing; the result says how to apply
-#' the cut-off with [hr_options()].
+#' in pieces. The function leaves your settings unchanged. The result
+#' shows how to apply a recommendation with [hr_options()].
 #'
 #' The runs are paid model requests, so the run is capped: `max_usd` for
 #' the whole calibration, and `run_usd` and `max_calls` for each run. A run
@@ -33,7 +33,7 @@
 #' `max_usd` and stay in `experiment`. A run the overall budget left
 #' unstarted, an error, a missing score or duplicate records for one
 #' run count as `unscored`. The warning class is `gr_route_incomplete`. The
-#' proposal stops before the first such bucket and names it in
+#' proposal stops if it reaches such a bucket and records its name in
 #' `proposal$incomplete_at`. Raise `max_usd` and reuse `dir` to finish
 #' runs that never started. Use a new folder to retry recorded errors.
 #'
@@ -49,15 +49,13 @@
 #' run again with the same `dir`, stopped runs included, so calibrate again
 #' with a new `dir` after raising a cap.
 #'
-#' A bucket no document of the set falls in was not measured at all. When
-#' longer buckets were measured, the proposal does not step across it: the
-#' cut-off is the last bucket measured below the gap, `proposal$gap_at`
-#' names the empty bucket, and a warning of class `gr_route_bucket_gap`
-#' says so. When the shortest bucket is the empty one, nothing below it was
-#' measured and the cut-off is 0. Add documents of that length, or pass
-#' `buckets` the set fills.
-#' Empty buckets past the longest document are not a gap: the cut-off then
-#' is the longest document measured.
+#' When the set skips a length range but includes longer documents, the
+#' proposal stops below the gap. `proposal$gap_at` names the empty bucket
+#' and a `gr_route_bucket_gap` warning reports it. If the shortest bucket
+#' is empty, the cut-off field is 0. Add documents of that length or choose
+#' `buckets` the set fills. If no run in any bucket has a usable score,
+#' the result gives no recommendation and `proposal$apply` is `NA`.
+#' Empty buckets past the longest document do not count as gaps.
 #'
 #' What is compared are the readers named in `routes`, each at the default
 #' segmentation ([gr_segment()]). Automatic routing switches between
@@ -128,10 +126,10 @@
 #'       `tolerance`, `stopped_at` (the bucket at which stopped runs ended
 #'       the proposal, or `NA`), `incomplete_at` (the bucket at which
 #'       unscored runs ended it, or `NA`), `gap_at` (the bucket with no documents at
-#'       which the proposal ended although longer buckets were measured, or
+#'       which the proposal ended despite longer documents in the set, or
 #'       `NA`) and `apply`, the [hr_options()] call that
-#'       would set it, or `NA` if unscored runs prevented a comparison in
-#'       the shortest bucket.}
+#'       would set it, or `NA` if no runs were scored or if unscored runs
+#'       prevented a comparison in the shortest bucket.}
 #'     \item{`caps`}{The caps the runs were held to: `max_usd`, `run_usd`
 #'       and `max_calls`.}
 #'     \item{`experiment`}{The [hr_experiment()] result.}
@@ -246,12 +244,12 @@ gr_route_calibrate <- function(set, root, client, dir,
   }
   if (!is.na(proposal$gap_at)) {
     gr_warn(sprintf(paste0(
-      "No document of the set falls in %s, so that length range was not measured, though ",
-      "longer documents were. %s and says ",
-      "nothing of the buckets above. Add documents of that length, or pass `buckets` the ",
-      "set fills."), proposal$gap_at,
+      "The set includes longer documents but none in %s. %s. ",
+      "Add documents of that length or choose `buckets` the set fills."), proposal$gap_at,
       # Only the shortest bucket's label opens with a square bracket.
-      if (startsWith(proposal$gap_at, "[")) {
+      if (is.na(proposal$apply)) {
+        "No runs could be scored, so there is no recommendation"
+      } else if (startsWith(proposal$gap_at, "[")) {
         "It is the shortest bucket, so nothing below it was measured: the cut-off is 0"
       } else {
         sprintf("The proposal stops below it (cut-off %s tokens)",
@@ -366,8 +364,8 @@ route_calibration_table <- function(runs, task_tokens, buckets, task_docs = NULL
 #' stops before it and says where (`stopped_at`); a route a cap stopped
 #' above the cut-off is not offered as the route to use there. `levels` is
 #' every bucket in order, those with no documents included: a bucket with no
-#' rows was not measured, so the walk ends at it, and when a longer bucket
-#' was measured the gap is named (`gap_at`) so the cut-off is not read as
+#' rows was not measured, so the walk ends at it, and when the set has
+#' longer documents the gap is named (`gap_at`) so the cut-off is not read as
 #' covering it. Without `levels` only the table's own buckets are walked.
 #' @noRd
 route_proposal <- function(table, model, tolerance, levels = unique(table$bucket)) {
@@ -407,9 +405,10 @@ route_proposal <- function(table, model, tolerance, levels = unique(table$bucket
       tapply(rest$runs, rest$route, sum)
     names(acc)[which.max(acc)]
   } else NA_character_
+  recommend <- any(table$runs > 0L) && (last_ok > 0L || is.na(incomplete_at))
   list(model = model, cutoff = cutoff, above = above, tolerance = tolerance,
        stopped_at = stopped_at, incomplete_at = incomplete_at, gap_at = gap_at,
-       apply = if (!last_ok && !is.na(incomplete_at)) NA_character_ else
+       apply = if (!recommend) NA_character_ else
          sprintf("hr_options(auto_threshold = \"fixed\", auto_max_tokens = %dL)",
                  as.integer(cutoff)))
 }
@@ -423,7 +422,9 @@ print.gr_route_calibration <- function(x, ...) {
   tab$mean_usd <- signif(tab$mean_usd, 3)
   print(tab, row.names = FALSE)
   if (is.na(p$apply)) {
-    cat("No recommendation for the cut-off. The shortest bucket was incomplete.\n")
+    reason <- if (any(tab$runs > 0L)) "The shortest bucket was incomplete." else
+      "No runs could be scored."
+    cat(sprintf("No recommendation for the cut-off. %s\n", reason))
   } else {
     cat(sprintf("Proposed cut-off: %s tokens%s. Nothing is applied; to apply it:\n  %s\n",
                 format(p$cutoff, big.mark = ","),
@@ -441,7 +442,7 @@ print.gr_route_calibration <- function(x, ...) {
   if (!is.null(p$gap_at) && !is.na(p$gap_at)) {
     cat(sprintf(paste0("The proposal stops below %s: no document of the set falls in that ",
                        "range, so it and the buckets above it are not covered.%s\n"), p$gap_at,
-                if (startsWith(p$gap_at, "[")) {
+                if (!is.na(p$apply) && startsWith(p$gap_at, "[")) {
                   " It is the shortest bucket, so nothing was measured below it: the cut-off is 0."
                 } else ""))
   }

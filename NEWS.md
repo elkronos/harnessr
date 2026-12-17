@@ -20,7 +20,8 @@
 * When you resume `gr_route_calibrate()`, the comparison uses the requested
   readers, questions and seeds. Earlier runs still count toward spending.
   Check `unscored` for missing or unusable results. The proposed cutoff
-  stops before the first incomplete comparison.
+  stops before the first incomplete comparison. If no runs have usable
+  scores, the report gives no recommendation.
 
 ## Fixes from the third review
 

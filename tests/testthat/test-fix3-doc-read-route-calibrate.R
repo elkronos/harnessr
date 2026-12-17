@@ -97,6 +97,34 @@ test_that("a reader outage on an unanswerable question gives no recommendation",
   expect_true(is.na(cal$proposal$above))
   expect_true(is.na(cal$proposal$apply))
   expect_output(print(cal), "No recommendation")
+
+  # Moving the failed runs past an empty bucket cannot create evidence.
+  warnings <- character()
+  gap <- withCallingHandlers(
+    gr_route_calibrate(set, root, down, dir, routes = c("stuff", "retrieve"),
+                       buckets = c(0, 1, Inf)),
+    warning = function(w) {
+      if (inherits(w, "gr_route_bucket_gap")) warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  expect_identical(gap$table$runs, c(0L, 0L))
+  expect_identical(gap$table$unscored, c(1L, 1L))
+  expect_identical(gap$proposal$gap_at, "[0,1]")
+  expect_true(is.na(gap$proposal$apply))
+  expect_length(warnings, 1L)
+  expect_false(grepl("longer documents were|cut-off is 0", warnings))
+  out <- paste(capture.output(print(gap)), collapse = "\n")
+  expect_match(out, "No recommendation")
+  expect_false(grepl("Proposed cut-off|hr_options|cut-off is 0", out))
+})
+
+test_that("a cap that stops every run leaves no cut-off to apply", {
+  runs <- data.frame(arm = c("stuff", "retrieve"), task = "a", status = "budget",
+                     correct = NA, spent_usd = 0)
+  tab <- route_calibration_table(runs, c(a = 10), c(0, Inf))
+  p <- route_proposal(tab, "m", 0.05)
+  expect_identical(p$stopped_at, "[0,Inf]")
+  expect_true(is.na(p$apply))
 })
 
 test_that("errors and missing scores cannot extend the cut-off or win above it", {

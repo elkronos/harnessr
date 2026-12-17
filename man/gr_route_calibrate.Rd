@@ -99,10 +99,10 @@ none qualify. With a cut-off of 0 every bucket lies above it),
 \code{tolerance}, \code{stopped_at} (the bucket at which stopped runs ended
 the proposal, or \code{NA}), \code{incomplete_at} (the bucket at which
 unscored runs ended it, or \code{NA}), \code{gap_at} (the bucket with no documents at
-which the proposal ended although longer buckets were measured, or
+which the proposal ended despite longer documents in the set, or
 \code{NA}) and \code{apply}, the \code{\link[=hr_options]{hr_options()}} call that
-would set it, or \code{NA} if unscored runs prevented a comparison in
-the shortest bucket.}
+would set it, or \code{NA} if no runs were scored or if unscored runs
+prevented a comparison in the shortest bucket.}
 \item{\code{caps}}{The caps the runs were held to: \code{max_usd}, \code{run_usd}
 and \code{max_calls}.}
 \item{\code{experiment}}{The \code{\link[=hr_experiment]{hr_experiment()}} result.}
@@ -115,8 +115,8 @@ and \code{max_calls}.}
 proposes a per-model cut-off for automatic routing: the longest document
 at which \code{"stuff"} (the whole document in one request) is, in every
 bucket up to it, within \code{tolerance} of the most accurate route that reads
-in pieces. It proposes and applies nothing; the result says how to apply
-the cut-off with \code{\link[=hr_options]{hr_options()}}.
+in pieces. The function leaves your settings unchanged. The result
+shows how to apply a recommendation with \code{\link[=hr_options]{hr_options()}}.
 }
 \details{
 The runs are paid model requests, so the run is capped: \code{max_usd} for
@@ -133,7 +133,7 @@ resuming, earlier runs outside that selection still count toward
 \code{max_usd} and stay in \code{experiment}. A run the overall budget left
 unstarted, an error, a missing score or duplicate records for one
 run count as \code{unscored}. The warning class is \code{gr_route_incomplete}. The
-proposal stops before the first such bucket and names it in
+proposal stops if it reaches such a bucket and records its name in
 \code{proposal$incomplete_at}. Raise \code{max_usd} and reuse \code{dir} to finish
 runs that never started. Use a new folder to retry recorded errors.
 
@@ -149,15 +149,13 @@ which cap to raise. Runs already written are kept when a calibration is
 run again with the same \code{dir}, stopped runs included, so calibrate again
 with a new \code{dir} after raising a cap.
 
-A bucket no document of the set falls in was not measured at all. When
-longer buckets were measured, the proposal does not step across it: the
-cut-off is the last bucket measured below the gap, \code{proposal$gap_at}
-names the empty bucket, and a warning of class \code{gr_route_bucket_gap}
-says so. When the shortest bucket is the empty one, nothing below it was
-measured and the cut-off is 0. Add documents of that length, or pass
-\code{buckets} the set fills.
-Empty buckets past the longest document are not a gap: the cut-off then
-is the longest document measured.
+When the set skips a length range but includes longer documents, the
+proposal stops below the gap. \code{proposal$gap_at} names the empty bucket
+and a \code{gr_route_bucket_gap} warning reports it. If the shortest bucket
+is empty, the cut-off field is 0. Add documents of that length or choose
+\code{buckets} the set fills. If no run in any bucket has a usable score,
+the result gives no recommendation and \code{proposal$apply} is \code{NA}.
+Empty buckets past the longest document do not count as gaps.
 
 What is compared are the readers named in \code{routes}, each at the default
 segmentation (\code{\link[=gr_segment]{gr_segment()}}). Automatic routing switches between
