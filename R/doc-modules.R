@@ -27,6 +27,9 @@ gr_state$doc_cache      <- new.env(parent = emptyenv())
 .gr_module_slots <- c("extractors", "cleaners", "segmenters", "readers", "embedders",
                       "protocols")
 
+#' @noRd
+reader_registry <- function() gr_state$readers
+
 #' Tell the core what the document layer brings: its six kinds of module,
 #' how hr_register(), hr_modules() and check_kind() reach each kind's
 #' registry and conformance check, and how a parallel worker gets this
@@ -79,7 +82,7 @@ register_doc_layer <- function() {
                    },
                    check = function(name, client = NULL, ...) gr_check_segmenter(name, client))
   hr_register_kind("reader", registry = "readers",
-                   get = function() gr_state$readers,
+                   get = reader_registry,
                    set = function(name, fn, ..., description = "", calls = NULL,
                                   version = NULL, contract = NA_character_) {
                      gr_register_reader(name = name, fn = fn, ..., description = description,

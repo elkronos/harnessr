@@ -1,5 +1,13 @@
 # harnessr 0.7.0.9000
 
+## Checking a question offline
+
+* `gr_read_preview()` shows the model, effort and output limit for one
+  question about a prepared document. With your permission,
+  `gr_check_preview()` checks that the file is current and the whole
+  document fits. It estimates the input size and the cost of one request
+  with `hr_preview_call()`. None of these functions sends your text.
+
 ## Matching the request to the budget
 
 * `hr_register_model()` now rejects negative, infinite and malformed

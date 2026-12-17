@@ -8,16 +8,14 @@
 #' @noRd
 read_stuff <- function(chunks, question, client, spec, trace) {
   d <- chunks$chunks
-  overhead <- prompt_overhead(question, answer_system(spec$cite, spec$premise), spec$restate,
-                              structure = answer_structure(spec))
-  bud <- hr_budget(spec$model, reserve_output = spec$max_answer_tokens, overhead = overhead)
-  fit <- fit_chunks(d, bud$input)
+  plan <- stuff_fit(d, question, spec)
+  fit <- plan$fit
   log_dropped_chunks(trace, "stuff.chunks", d, fit$dropped, spec)
 
   if (length(fit$dropped)) {
     msg <- sprintf(paste0("The document is ~%d tokens but only ~%d fit in one '%s' prompt; ",
                           "%d of %d chunks were dropped."),
-                   sum(d$tokens), bud$input, spec$model, length(fit$dropped), nrow(d))
+                   sum(d$tokens), plan$input, spec$model, length(fit$dropped), nrow(d))
     if (identical(spec$on_overflow, "error")) {
       gr_abort(paste0(msg, " Use reader = 'map_reduce', 'retrieve' or 'hierarchical', or set ",
                       "on_overflow = 'warn' to answer from the part that fits."),
@@ -30,9 +28,7 @@ read_stuff <- function(chunks, question, client, spec, trace) {
                       notes = list(reason = "no chunk fits the context window")))
   }
   sub <- d[fit$idx, , drop = FALSE]
-  res <- answer_request(client, answer_messages(question, render_chunks(sub), cite = spec$cite,
-                                    restate = restate_how(spec), premise = spec$premise,
-                                         structure = answer_structure(spec)),
+  res <- answer_request(client, stuff_messages(sub, question, spec),
                  spec, trace, "stuff.answer", spec$max_answer_tokens,
                  sources = reader_source_text(sub))
   # One request, but not one past a limit: as an ensemble member this can run
@@ -58,4 +54,19 @@ read_stuff <- function(chunks, question, client, spec, trace) {
              notes = list(dropped_chunks = length(fit$dropped), truncated_calls = cut,
                           error = res$error),
              premise = out$premise), res)
+}
+
+#' @noRd
+stuff_fit <- function(d, question, spec) {
+  overhead <- prompt_overhead(question, answer_system(spec$cite, spec$premise), spec$restate,
+                              structure = answer_structure(spec))
+  bud <- hr_budget(spec$model, reserve_output = spec$max_answer_tokens, overhead = overhead)
+  list(input = bud$input, fit = fit_chunks(d, bud$input))
+}
+
+#' @noRd
+stuff_messages <- function(sub, question, spec) {
+  answer_messages(question, render_chunks(sub), cite = spec$cite,
+                  restate = restate_how(spec), premise = spec$premise,
+                  structure = answer_structure(spec))
 }

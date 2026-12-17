@@ -585,6 +585,16 @@ hr_estimate_cost <- function(model, input_tokens, output_tokens = 0, cached_inpu
                       stringsAsFactors = FALSE))
   }
   info <- hr_model_info(model)
+  usd <- token_cost_usd(info, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens)
+  if (!is.na(usd)) warn_stale_price(model, info)
+  usd
+}
+
+#' Pure calculation. A preview must leave the session's price warning
+#' available for the next actual estimate.
+#' @noRd
+token_cost_usd <- function(info, input_tokens, output_tokens, cached_input_tokens = 0,
+                           cache_write_tokens = 0) {
   if (is.na(info$input_usd)) return(NA_real_)
   # An UNKNOWN token count is not a zero one. `sum(na.rm = TRUE)` made
   # hr_estimate_cost(m, NA, NA) return 0: a run reported as free because
@@ -628,7 +638,5 @@ hr_estimate_cost <- function(model, input_tokens, output_tokens = 0, cached_inpu
     written <- min(written, tin - taken)
     usd <- usd + written / 1e6 * (write_usd - info$input_usd)
   }
-  # A figure computed from old prices is the one to warn about; NA is not.
-  warn_stale_price(model, info)
   usd
 }
