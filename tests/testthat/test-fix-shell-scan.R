@@ -1088,6 +1088,17 @@ test_that("words a shell builds by brace expansion are asked about", {
   }
 })
 
+test_that("collecting commands preserves repeated substitutions and their order", {
+  line <- "printf first; echo $(date) $(date) `pwd`; echo last"
+  expect_identical(fs_verbs(line), c("printf", "date", "date", "pwd", "echo", "echo"))
+  expect_identical(fs_cmds(""), list())
+  words <- c("$(date)$(pwd)", "$(echo x)", "$(date)$(pwd)", "$(ls")
+  result <- harnessr:::ag_shell_substitutions(words)
+  expect_identical(result$inner, c("date", "pwd", "echo x", "date", "pwd", "ls"))
+  expect_true(result$unclosed)
+  expect_identical(result$alt, character(0))
+})
+
 test_that("the new readings keep a long line fast", {
   skip_if_no_agent()
   skip_on_cran()

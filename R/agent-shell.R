@@ -556,8 +556,8 @@ ag_shell_late_texts <- function(w, d, work) {
 #' @param x The first word of a command.
 #' @noRd
 ag_shell_glob_name <- function(x) {
-  !x %in% c("[", "[[") && !grepl("^[A-Za-z_][A-Za-z0-9_]*\\[.*\\]\\+?=", x) &&
-    grepl("[*?]|\\[.*\\]|^=[^=]", x)
+  grepl("[*?]|\\[.*\\]|^=[^=]", x) && !x %in% c("[", "[[") &&
+    !grepl("^[A-Za-z_][A-Za-z0-9_]*\\[.*\\]\\+?=", x)
 }
 
 #' Whether a line mentions `BASH_ENV` in a way that is not read
@@ -723,22 +723,38 @@ ag_shell_plain_quote <- function(cmd) {
 #'   the other here-document readings that close a `$(` somewhere else.
 #' @noRd
 ag_shell_substitutions <- function(x, docs = "close") {
+  if (!length(x)) return(list(inner = character(), unclosed = FALSE, alt = character()))
   x <- x[grepl("$(", x, fixed = TRUE) | grepl("`", x, fixed = TRUE)]
+  # Read repeated words once. Expand the positions again before checking
+  # each command. Braces have a shared scan budget and must be read in order.
+  if (length(x) > 1L && anyDuplicated(x) && !any(grepl("{", x, fixed = TRUE))) {
+    words <- unique(x)
+    parsed <- lapply(words, ag_shell_substitutions, docs = docs)
+    commands <- lapply(parsed, `[[`, "inner")
+    other <- lapply(parsed, `[[`, "alt")
+    return(list(inner = unlist(commands[match(x, words)], use.names = FALSE),
+                unclosed = any(vapply(parsed, `[[`, FALSE, "unclosed")),
+                alt = unique(unlist(other, use.names = FALSE))))
+  }
   inner <- character(0)
   unclosed <- FALSE
   alt <- character(0)
   for (s in x) {
     ch <- strsplit(s, "", fixed = TRUE)[[1]]
+    # Only a here-document can change the close. Keep the additional
+    # readings for braces too, since they share the parser's scan budget.
+    alternatives <- docs == "close" && grepl("[<{]", s)
     i <- 1L
     while (i < length(ch)) {
       if (ch[i] == "$" && ch[i + 1L] == "(") {
         # Read with its quotes, as the parser does. With no close, the
         # rest is read as the command and the line is marked.
         j <- ag_shell_close_paren(ch, i + 1L, docs = docs)
-        if (docs == "close") {
-          alt <- union(alt, ag_shell_doc_readings(j, function(m) {
+        if (alternatives) {
+          readings <- ag_shell_doc_readings(j, function(m) {
             ag_shell_close_paren(ch, i + 1L, docs = m)
-          }))
+          })
+          if (length(readings)) alt <- union(alt, readings)
         }
         if (is.na(j)) {
           unclosed <- TRUE
@@ -753,8 +769,10 @@ ag_shell_substitutions <- function(x, docs = "close") {
       }
       i <- i + 1L
     }
-    ticks <- regmatches(s, gregexpr("`[^`]*`", s))[[1]]
-    inner <- c(inner, gsub("^`|`$", "", ticks))
+    if (grepl("`", s, fixed = TRUE)) {
+      ticks <- regmatches(s, gregexpr("`[^`]*`", s))[[1]]
+      inner <- c(inner, gsub("^`|`$", "", ticks))
+    }
   }
   list(inner = inner[nzchar(inner)], unclosed = unclosed, alt = alt)
 }
@@ -779,6 +797,7 @@ ag_shell_doc_readings <- function(j, close) {
 #' @param cm One entry of `ag_shell_parse()$cmds`.
 #' @noRd
 ag_shell_reads_process <- function(cm) {
+  if (!length(cm$redirs)) return(FALSE)
   dyn <- cm$redir_dyn %ag||% logical(0)
   any(vapply(seq_along(cm$redirs), function(k) {
     cm$redirs[[k]][1] == "<" && cm$redirs[[k]][2] == "<" && isTRUE(dyn[k])
@@ -1071,7 +1090,10 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close", work = NULL) {
       else ag_shell_close_brace(ch, i, dq, first = TRUE, docs = m)
     }
     j <- find(docs)
-    if (docs == "close") alt_docs <<- union(alt_docs, ag_shell_doc_readings(j, find))
+    if (docs == "close") {
+      readings <- ag_shell_doc_readings(j, find)
+      if (length(readings)) alt_docs <<- union(alt_docs, readings)
+    }
     if (is.na(j)) {
       unclosed <<- TRUE
       return(n)
@@ -1406,7 +1428,10 @@ ag_shell_opt_takes <- function(opt, takes) {
 #' a command word may be longer than that.
 #' @param x Words.
 #' @noRd
-ag_shell_base <- function(x) sub("^.*/", "", sub("/+$", "", x))
+ag_shell_base <- function(x) {
+  if (is.character(x) && !any(grepl("/", x, fixed = TRUE))) return(x)
+  sub("^.*/", "", sub("/+$", "", x))
+}
 
 # One expansion the shell makes in a word: `${...}`, `$(...)`, backticks,
 # `$name` or a special parameter.
@@ -1926,6 +1951,7 @@ ag_shell_env_script <- function(w, d, shell = TRUE, rel = FALSE) {
 #'   ag_shell_is_stdin().
 #' @noRd
 ag_shell_reads_file <- function(cm, rel = FALSE) {
+  if (!length(cm$redirs)) return(FALSE)
   dyn <- cm$redir_dyn %ag||% logical(0)
   fd <- cm$redir_fd %ag||% character(0)
   ops <- vapply(cm$redirs, `[`, "", 1L)
@@ -2539,7 +2565,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
     subs <- ag_shell_substitutions(c(w[d], targets[cm$redir_dyn %ag||% logical(0)],
                                      cm$here[cm$here_dyn %ag||% logical(0)],
                                      ag_shell_late_texts(w, d, work)), docs)
-    alt_docs <- union(alt_docs, subs$alt)
+    if (length(subs$alt)) alt_docs <- union(alt_docs, subs$alt)
     if (subs$unclosed && named_line()) deny <- TRUE
     for (s in subs$inner) {
       if (depth >= 3L) {
@@ -3040,7 +3066,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
   substitutions <- function(x) {
     r <- ag_shell_substitutions(x, docs)
     if (r$unclosed) unclosed <<- TRUE
-    alt_docs <<- union(alt_docs, r$alt)
+    if (length(r$alt)) alt_docs <<- union(alt_docs, r$alt)
     r$inner
   }
   unread <- function(verb, args, why) {
@@ -3278,6 +3304,9 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
   # `PS4` set in a way that is not read: a shell that traces its commands
   # runs the substitutions in it.
   if (top && isTRUE(work$ps4_unread)) out <- c(out, unread("", character(0), NULL))
+  # Preserve evaluation order while collecting the results. Repeatedly
+  # concatenating the growing list copies every earlier command each time.
+  parts <- list(out)
   for (k in seq_along(p$cmds)) {
     cm <- p$cmds[[k]]
     w <- cm$words
@@ -3293,7 +3322,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     live <- c(w[d], targets[cm$redir_dyn %ag||% logical(0)],
               cm$here[cm$here_dyn %ag||% logical(0)], ag_shell_late_texts(w, d, work))
     for (s in substitutions(live)) {
-      out <- c(out, ag_shell_commands(s, depth + 1L, work = work, vars = assigned))
+      parts[[length(parts) + 1L]] <- ag_shell_commands(s, depth + 1L, work = work, vars = assigned)
     }
     # A case pattern is matched, not run.
     if (isTRUE(cm$pattern)) next
@@ -3307,9 +3336,11 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     # A process substitution as standard input (`sh < <(...)`) feeds it too.
     piped <- isTRUE(cm$after_pipe) || (k > 1L && identical(p$cmds[[k - 1L]]$pipe, cm$pipe)) ||
       ag_shell_reads_process(cm)
-    out <- c(out, emit(w, d, cm$brace, cm$quoted %ag||% rep(FALSE, length(w)), cm$here, piped,
-                       ag_shell_reads_file(cm, isTRUE(work$moved)), k = k))
+    parts[[length(parts) + 1L]] <- emit(
+      w, d, cm$brace, cm$quoted %ag||% rep(FALSE, length(w)), cm$here, piped,
+      ag_shell_reads_file(cm, isTRUE(work$moved)), k = k)
   }
+  out <- do.call(c, parts)
   # The words after a substitution with no close were not told apart: say
   # so, so that a risk check cannot pass the line by having seen nothing.
   if (unclosed) out <- c(out, unread("", character(0), "unclosed_substitution"))

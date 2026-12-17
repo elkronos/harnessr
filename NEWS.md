@@ -51,8 +51,9 @@
   package in `hr_config()`. When you resume a coding task, the report
   includes calls and decisions from earlier parts of the run.
 * The shell scanner spends less time copying long words and argument
-  lists. It checks which variables a command line might set in one pass
-  before looking at individual references.
+  lists. It collects commands in order and combines them in one pass.
+  It checks which variables a command line might set before looking
+  at individual references.
 * If a test changes a protected test file, the agent restores the file
   and rejects the run. An audit flags missing traces and cases where
   masking could hide a marker you asked it to find.
