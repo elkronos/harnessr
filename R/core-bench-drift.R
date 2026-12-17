@@ -7,8 +7,8 @@
 # same items and with the same scorer, and asks two questions fixed before
 # the rerun: did accuracy change, and do items flip between the frozen and
 # the live runs more often than they flip between the frozen runs
-# themselves. Both answers resample whole clusters, because items from one
-# document share their errors.
+# themselves. Both answers take whole clusters as the sampling units, because
+# items from one document share their errors.
 
 #' Check an arm for drift against a frozen benchmark
 #'
@@ -25,12 +25,24 @@
 #' **(a) Accuracy change.** For item i, p_i is the share of the frozen runs
 #' that were correct and q_i the share of the live runs. The change is
 #' mean(q_i - p_i) over items, live minus frozen. Its two-sided interval at
-#' level 1 - `alpha` is a BCa cluster bootstrap: each of the `B`
-#' resamples draws whole clusters with replacement, with all their items and
-#' runs, so the frozen and live values of an item stay paired. Accuracy
-#' changed when the interval excludes 0.
+#' level 1 - `alpha` is the cluster-robust t interval [hr_report()] gives a
+#' paired difference: the change plus and minus t on C - 1 degrees of
+#' freedom times the linearised standard error from the C cluster sums of
+#' q_i - p_i, so the frozen and live values of an item stay paired. Accuracy
+#' changed when the interval excludes 0. With `method = "bca"` the interval
+#' is a BCa cluster bootstrap instead: each of the `B` resamples draws whole
+#' clusters with replacement. That was the only method before, and with few
+#' clusters it rejects far more often than `alpha` when nothing changed
+#' (about 1 time in 5 at 5 clusters of 10 items and `alpha` 0.05).
 #'
-#' As a cross-check the clustered McNemar test is run
+#' When every cluster gives the same mean change per item, the cluster
+#' variance is 0 and neither interval is defined. That is a property of the
+#' items, not evidence that the change is known, so the interval is then
+#' Tango's score interval with items as pairs, the item count scaled for
+#' C - 1 degrees of freedom, as in [hr_report()]; `accuracy$method` is
+#' `"tango_items"` and a note says so.
+#'
+#' The clustered McNemar test is reported
 #' on the same item accuracies. With x_1k and x_2k the sums of p_i and q_i
 #' over the items of cluster k, n_k its items, N the items and K the
 #' clusters, the estimates are P_j = sum_k x_jk / N and
@@ -40,7 +52,13 @@
 #' V_j = K / ((K - 1) N^2) sum_k (x_jk - n_k P_j)^2,
 #' V_12 = K / ((K - 1) N^2) sum_k (x_1k - n_k P_1) (x_2k - n_k P_2),
 #'
-#' referred to a chi-squared distribution on 1 degree of freedom. An
+#' referred to F(1, K - 1). X^2 is the square of the t statistic of test
+#' (a), so under the default `method` it restates test (a) in its published
+#' form; it is a separate check of the bootstrap under `method = "bca"`.
+#' `mcnemar_reference = "chisq"` refers X^2 to chi-squared on 1 degree of
+#' freedom, the large-sample form, which rejects too often with few
+#' clusters. When the clusters show no spread but the accuracies differ, the
+#' variance is not estimated and the statistic and its p-value are `NA`. An
 #' unclustered McNemar test is not offered: it treats items from one document
 #' as independent and overstates the evidence.
 #'
@@ -73,14 +91,21 @@
 #' enter beside the frozen ones because g_i - f_i alone estimates
 #' (q - p) (1 - 2 p), which is 0 for an item at p = 0.5 whatever q is and
 #' below 0 when an item settles toward 0 or 1. The test is one-sided:
-#' instability is in excess when the lower BCa bound of mean(e_i) at
-#' one-sided level `alpha`, from the same cluster resamples, is above 0. The
+#' instability is in excess when the lower bound of mean(e_i) at one-sided
+#' level `alpha` is above 0. The bound is the cluster-robust t bound on
+#' C - 1 degrees of freedom, or under `method = "bca"` the BCa bound from the
+#' cluster resamples. When every cluster gives the same mean excess per
+#' item, the bound takes the spread over items instead, with the t quantile
+#' on C - 1 degrees of freedom (`instability$method` is `"items_t"`); when
+#' every item has the same excess, not 0, test (b) is not judged. The
 #' flip rate of every pair of frozen runs and of every frozen-live pair is
 #' returned too, so the frozen replicate distribution can be read directly.
 #'
-#' **P-values** of the bootstrap tests are the smallest level at which the
-#' test rejects, found by bisection over \[1 / (B + 1), 0.5\]; 1 when it does
-#' not reject even at 0.5.
+#' **P-values** of the t tests are read from the t distribution. Those of
+#' the bootstrap tests are the smallest level at which the test rejects,
+#' found by bisection over \[1 / (B + 1), 0.5\]; 1 when it does not reject
+#' even at 0.5. The Tango interval's p-value is found the same way, down to
+#' 1e-6.
 #'
 #' **Drift and alert.** `drift` is `TRUE` when either test rejects. Each test
 #' runs at `alpha`, so the chance that `drift` is `TRUE` with no change at
@@ -104,9 +129,9 @@
 #' `hr_drift_not_live`): that is the frozen reply again, not the model
 #' today. Turn cache reads off for the drift check.
 #'
-#' The cluster bootstrap can undercover below 300 items or 30 clusters, and
-#' the result notes it. With one cluster there is nothing to resample, and
-#' both tests are left `NA`.
+#' Under `method = "bca"` the cluster bootstrap can undercover below 300
+#' items or 30 clusters, and the result notes it. With one cluster there is
+#' no spread between clusters to measure, and both tests are left `NA`.
 #'
 #' @param frozen An `hr_bench` from [hr_benchmark()] holding at least 5 runs
 #'   of `arm`: the frozen sample. A benchmark saved with [hr_bench_save()]
@@ -125,10 +150,18 @@
 #' @param scorer The scorer the frozen benchmark used; checked by name.
 #' @param governor An [hr_governor()] the live rerun is held to, or `NULL`
 #'   to take the limits from [hr_options()].
-#' @param B The number of cluster resamples, at least 100.
+#' @param B The number of cluster resamples, at least 100. Used under
+#'   `method = "bca"`.
 #' @param seed The seed of the live runs' private random stream and of the
 #'   resamples. `NULL` takes the frozen benchmark's seed plus 1, so an arm
 #'   that samples makes fresh draws rather than replaying the frozen ones.
+#' @param method How both tests are run. `"cluster_t"`, the default, uses
+#'   cluster-robust t bounds on C - 1 degrees of freedom, which hold the
+#'   level with few clusters. `"bca"` uses the BCa cluster bootstrap, the
+#'   method of earlier versions, kept so that it can be compared.
+#' @param mcnemar_reference The distribution the clustered McNemar statistic
+#'   is referred to: `"f"`, the default, for F(1, K - 1), or `"chisq"` for
+#'   chi-squared on 1 degree of freedom, as in earlier versions.
 #' @param x An `hr_drift_check`.
 #' @param digits Digits to print.
 #' @param ... Ignored.
@@ -151,17 +184,19 @@
 #'     item that was stable before (`replicate_flip` 0) and moved is a real
 #'     flip.}
 #'   \item{`accuracy`}{Test (a): `frozen`, `live`, `change`, `lower`,
-#'     `upper`, `bca` (`FALSE` when the percentile interval stood in),
-#'     `p_value`, `detected`.}
-#'   \item{`mcnemar`}{The cross-check: `statistic`, `df`, `p_value`,
-#'     `detected`, and `agrees`, whether it reaches the same decision as
-#'     test (a).}
+#'     `upper`, `bca` (`NA` unless the bootstrap was used; `FALSE` when the
+#'     percentile interval stood in), `p_value`, `detected`, and `method`
+#'     (`"cluster_robust_t"`, `"bca"` or `"tango_items"`).}
+#'   \item{`mcnemar`}{The clustered McNemar test: `statistic`, `df`,
+#'     `p_value`, `detected`, `agrees`, whether it reaches the same decision
+#'     as test (a), and `df2` (K - 1 under the F reference, else `NA`).}
 #'   \item{`instability`}{Test (b): `replicate_flip`, `live_flip`,
 #'     `cross_flip`, `excess`, `lower` (the one-sided bound), `bca`, `p_value`,
-#'     `detected`.}
+#'     `detected`, and `method` (`"cluster_robust_t"`, `"bca"` or
+#'     `"items_t"`).}
 #'   \item{`replicate_pairs`, `cross_pairs`}{The flip rate over items of each
 #'     pair of frozen runs, and of each frozen run with each live run.}
-#'   \item{`drift`}{`TRUE` when either test rejected.}
+#'   \item{`drift`}{`TRUE` when either test rejected, `NA` when neither test ran.}
 #'   \item{`alert_crossed`}{`TRUE` when the interval of test (a) lies wholly
 #'     beyond the alert, a change at least that large; `NA` without `alert`
 #'     or without an interval.}
@@ -170,6 +205,7 @@
 #'     for `alert_crossed`.}
 #'   \item{`live`}{The live `hr_bench`.}
 #'   \item{`notes`}{Remarks on the result.}
+#'   \item{`method`, `mcnemar_reference`}{The arguments of those names.}
 #' }
 #' @seealso [hr_benchmark()], [hr_report()], [hr_n_needed()], [hr_bench_read()]
 #' @family harness
@@ -194,12 +230,16 @@
 #' today <- capitals
 #' today[c("Chad", "Laos")] <- c("Ndjamena", "Luang Prabang")
 #' drift <- hr_drift_check(frozen, ask, client = answer(today), reference = ref,
-#'                         alert = 0.1, B = 500)
+#'                         alert = 0.1)
 #' drift
 #' drift$items[drift$items$change != "same", ]
 hr_drift_check <- function(frozen, arm, runs = 5, alpha = 0.05, alert = NULL, client,
                            reference, scorer = hr_scorer_exact(), governor = NULL,
-                           B = 2000, seed = NULL) {
+                           B = 2000, seed = NULL,
+                           method = c("cluster_t", "bca"),
+                           mcnemar_reference = c("f", "chisq")) {
+  method <- match.arg(method)
+  mcnemar_reference <- match.arg(mcnemar_reference)
   if (!inherits(frozen, "hr_bench") ||
       !all(c("cluster", "item", "arm", "run", "correct") %in% names(frozen))) {
     gr_abort("`frozen` must be an hr_benchmark() result.", class = "hr_bad_bench")
@@ -288,7 +328,8 @@ hr_drift_check <- function(frozen, arm, runs = 5, alpha = 0.05, alert = NULL, cl
   drift_compare(fz, list(y = lv$y[m, , drop = FALSE], key = lv$key[m, , drop = FALSE],
                          failure = lv$failure[m, , drop = FALSE]),
                 arm = arm, reference_hash = reference$hash, alpha = alpha, alert = alert,
-                B = B, seed = seed, live = live)
+                B = B, seed = seed, live = live, method = method,
+                mcnemar_reference = mcnemar_reference)
 }
 
 #' One arm's labelled rows of a benchmark as item x run matrices of
@@ -347,23 +388,36 @@ row_mode <- function(m) {
 #' The clustered McNemar statistic for paired
 #' proportions, from per-cluster sums `x1` and `x2` of the two scores and the
 #' units per cluster `n`.
+#'
+#' X^2 is the square of the cluster-robust t statistic of the paired change,
+#' so with `reference = "f"` it is referred to F(1, K - 1), which holds the
+#' level with few clusters. `reference = "chisq"` is the large-sample form,
+#' chi-squared on 1 degree of freedom, which rejects too often with few
+#' clusters. A difference with no spread between clusters has no variance
+#' estimate: the statistic and its p-value are NA, not Inf and 0.
 #' @noRd
-obuchowski_test <- function(x1, x2, n) {
+obuchowski_test <- function(x1, x2, n, reference = c("f", "chisq")) {
+  reference <- match.arg(reference)
   K <- length(n); N <- sum(n)
-  if (K < 2L) return(list(statistic = NA_real_, p_value = NA_real_))
+  df2 <- if (reference == "f") K - 1L else NA_integer_
+  if (K < 2L) return(list(statistic = NA_real_, p_value = NA_real_, df2 = df2))
   p1 <- sum(x1) / N; p2 <- sum(x2) / N
   e1 <- x1 - n * p1; e2 <- x2 - n * p2
   # V_1 + V_2 - 2 V_12 is the same sum over clusters of (e1 - e2)^2.
   v <- K / ((K - 1) * N^2) * sum((e1 - e2)^2)
   d <- p1 - p2
   if (v <= 1e-15) {
-    # No spread between clusters: no difference is no evidence, and a
-    # difference shared exactly by every cluster is as strong as it gets.
-    if (abs(d) <= 1e-12) return(list(statistic = 0, p_value = 1))
-    return(list(statistic = Inf, p_value = 0))
+    # No spread between clusters: no difference is no evidence. A difference
+    # shared exactly by every cluster leaves the variance unknown, not 0, so
+    # the test is not judged.
+    if (abs(d) <= 1e-12) return(list(statistic = 0, p_value = 1, df2 = df2))
+    return(list(statistic = NA_real_, p_value = NA_real_, df2 = df2))
   }
   x2s <- d^2 / v
-  list(statistic = x2s, p_value = stats::pchisq(x2s, df = 1, lower.tail = FALSE))
+  pv <- if (reference == "f") {
+    stats::pf(x2s, 1, K - 1L, lower.tail = FALSE)
+  } else stats::pchisq(x2s, df = 1, lower.tail = FALSE)
+  list(statistic = x2s, p_value = pv, df2 = df2)
 }
 
 #' The smallest level in [floor, 0.5] at which `rejects(level)` holds, by
@@ -383,7 +437,8 @@ boot_level <- function(rejects, floor) {
 
 #' Both drift tests on aligned frozen and live matrices.
 #' @noRd
-drift_compare <- function(fz, lv, arm, reference_hash, alpha, alert, B, seed, live) {
+drift_compare <- function(fz, lv, arm, reference_hash, alpha, alert, B, seed, live,
+                          method = "cluster_t", mcnemar_reference = "f") {
   Y <- fz$y; Z <- lv$y
   Rf <- ncol(Y); Rl <- ncol(Z); I <- nrow(Y)
   k <- rowSums(Y); mm <- rowSums(Z)
@@ -415,44 +470,127 @@ drift_compare <- function(fz, lv, arm, reference_hash, alpha, alert, B, seed, li
 
   acc <- data.frame(frozen = mean(p), live = mean(q), change = mean(q - p),
                     lower = NA_real_, upper = NA_real_, bca = NA, p_value = NA_real_,
-                    detected = NA)
+                    detected = NA, method = NA_character_, stringsAsFactors = FALSE)
   ins <- data.frame(replicate_flip = mean(f0), live_flip = mean(h), cross_flip = mean(g),
                     excess = mean(ex),
-                    lower = NA_real_, bca = NA, p_value = NA_real_, detected = NA)
+                    lower = NA_real_, bca = NA, p_value = NA_real_, detected = NA,
+                    method = NA_character_, stringsAsFactors = FALSE)
   if (C >= 2L) {
-    counts <- with_private_rng(seed, cluster_counts(C, B))
-    rb <- ratio_boot(sums[, 3:4, drop = FALSE], matrix(n, C, 2L), counts)
-    floor <- 1 / (B + 1)
-    two_sided <- function(a) {
-      iv <- bca_interval(rb$t[, 1], rb$t0[[1]], rb$jack[, 1], conf = 1 - a)
-      list(iv = iv, rejects = is.finite(iv$lower) && (iv$lower > 0 || iv$upper < 0))
+    den <- matrix(n, C, 2L)
+    va <- cluster_ratio_se(sums[, 3:4, drop = FALSE], den)
+    se <- unname(va$se); df <- va$df
+    # A statistic that is the same in every cluster has cluster variance 0
+    # and every resample equal: that says nothing about how much it varies,
+    # so neither the t interval nor the bootstrap is used there.
+    flat <- se == 0
+    if (method == "bca") {
+      counts <- with_private_rng(seed, cluster_counts(C, B))
+      rb <- ratio_boot(sums[, 3:4, drop = FALSE], den, counts)
+      floor <- 1 / (B + 1)
+      flat <- flat | c(diff(range(rb$t[, 1])) == 0, diff(range(rb$t[, 2])) == 0)
     }
-    one_sided <- function(a) {
-      iv <- bca_interval(rb$t[, 2], rb$t0[[2]], rb$jack[, 2], conf = 1 - 2 * a)
-      list(iv = iv, rejects = is.finite(iv$lower) && iv$lower > 0)
+
+    # Test (a), two-sided at level a.
+    d <- acc$change
+    q10 <- mean(q * (1 - p)); q01 <- mean((1 - q) * p)
+    acc$method <- if (flat[[1]]) "tango_items" else if (method == "bca") "bca" else
+      "cluster_robust_t"
+    two_sided <- function(a) {
+      iv <- if (flat[[1]]) {
+        tg <- paired_items_interval(q10, q01, I, df, a / 2)
+        list(lower = tg[["lower"]], upper = tg[["upper"]], bca = NA)
+      } else if (method == "bca") {
+        bca_interval(rb$t[, 1], rb$t0[[1]], rb$jack[, 1], conf = 1 - a)
+      } else {
+        hw <- stats::qt(1 - a / 2, df) * se[[1]]
+        list(lower = d - hw, upper = d + hw, bca = NA)
+      }
+      # A difference of proportions lies in [-1, 1].
+      iv$lower <- max(iv$lower, -1); iv$upper <- min(iv$upper, 1)
+      iv$rejects <- is.finite(iv$lower) && is.finite(iv$upper) &&
+        (iv$lower > 0 || iv$upper < 0)
+      iv
     }
     ta <- two_sided(alpha)
-    acc$lower <- ta$iv$lower; acc$upper <- ta$iv$upper; acc$bca <- ta$iv$bca
-    acc$detected <- ta$rejects
-    acc$p_value <- boot_level(function(a) two_sided(a)$rejects, floor)
-    tb <- one_sided(alpha)
-    ins$lower <- tb$iv$lower; ins$bca <- tb$iv$bca; ins$detected <- tb$rejects
-    ins$p_value <- boot_level(function(a) one_sided(a)$rejects, floor)
-    if (I < 300L || C < 30L) {
+    acc$lower <- ta$lower; acc$upper <- ta$upper; acc$bca <- ta$bca
+    acc$detected <- if (is.finite(ta$lower) && is.finite(ta$upper)) ta$rejects else NA
+    acc$p_value <- if (is.na(acc$detected)) {
+      NA_real_
+    } else if (flat[[1]]) {
+      if (abs(d) <= tol) 1 else boot_level(function(a) two_sided(a)$rejects, 1e-6)
+    } else if (method == "bca") {
+      boot_level(function(a) two_sided(a)$rejects, floor)
+    } else {
+      2 * stats::pt(-abs(d / se[[1]]), df)
+    }
+    if (flat[[1]]) {
+      notes <- c(notes, paste0(
+        "The accuracy change has cluster variance 0: every cluster gives the same mean ",
+        "change per item, where neither the t interval nor the bootstrap is defined. That ",
+        "is a property of these items, not evidence that the change is known; test (a) ",
+        "uses Tango's score interval with items as pairs, the item count scaled for C - 1 ",
+        "degrees of freedom."))
+    }
+
+    # Test (b), one-sided at level a.
+    e <- ins$excess
+    if (flat[[2]]) {
+      # Items, not clusters, as the units: the item standard error with the
+      # t quantile on C - 1 degrees of freedom, the same scaling as above.
+      si <- stats::sd(ex) / sqrt(I)
+      ins$method <- "items_t"
+      if (abs(e) <= tol) {
+        ins$lower <- if (si > 0) e - stats::qt(1 - alpha, df) * si else e
+        ins$detected <- FALSE; ins$p_value <- 1
+      } else if (si > 0) {
+        ins$lower <- e - stats::qt(1 - alpha, df) * si
+        ins$detected <- ins$lower > 0
+        ins$p_value <- stats::pt(-e / si, df)
+      } else {
+        notes <- c(notes, paste0(
+          "Every item has the same excess instability, so its spread cannot be estimated ",
+          "and test (b) was not judged."))
+      }
+      if (abs(e) > tol && si > 0) {
+        notes <- c(notes, paste0(
+          "The excess instability has cluster variance 0: every cluster gives the same ",
+          "mean excess per item, where the bootstrap is not defined. Test (b) uses the ",
+          "spread over items with C - 1 degrees of freedom."))
+      }
+    } else if (method == "bca") {
+      one_sided <- function(a) {
+        iv <- bca_interval(rb$t[, 2], rb$t0[[2]], rb$jack[, 2], conf = 1 - 2 * a)
+        list(iv = iv, rejects = is.finite(iv$lower) && iv$lower > 0)
+      }
+      tb <- one_sided(alpha)
+      ins$method <- "bca"
+      ins$lower <- tb$iv$lower; ins$bca <- tb$iv$bca; ins$detected <- tb$rejects
+      ins$p_value <- boot_level(function(a) one_sided(a)$rejects, floor)
+    } else {
+      ins$method <- "cluster_robust_t"
+      ins$lower <- e - stats::qt(1 - alpha, df) * se[[2]]
+      ins$detected <- ins$lower > 0
+      ins$p_value <- stats::pt(-e / se[[2]], df)
+    }
+    boot_a <- identical(acc$method, "bca"); boot_b <- identical(ins$method, "bca")
+    if ((boot_a || boot_b) && (I < 300L || C < 30L)) {
       notes <- c(notes, sprintf(paste0(
         "%d items in %d clusters fall short of 300 items and 30 clusters, where the cluster ",
-        "bootstrap can undercover; read the tests as approximate."), I, C))
+        "bootstrap can undercover; read %s as approximate."), I, C,
+        if (boot_a && boot_b) "the tests" else if (boot_a) "test (a)" else "test (b)"))
     }
   } else {
-    notes <- c(notes, "One cluster: there is nothing to resample, so neither test was run.")
+    notes <- c(notes, paste0("One cluster: there is no spread between clusters to measure, ",
+                             "so neither test was run."))
   }
-  ob <- obuchowski_test(sums[, 1], sums[, 2], n)
+  ob <- obuchowski_test(sums[, 1], sums[, 2], n, reference = mcnemar_reference)
   mc <- data.frame(statistic = ob$statistic, df = 1L, p_value = ob$p_value,
                    detected = if (is.na(ob$p_value)) NA else ob$p_value < alpha)
   mc$agrees <- if (is.na(mc$detected) || is.na(acc$detected)) NA else
     mc$detected == acc$detected
+  mc$df2 <- ob$df2
   if (isFALSE(mc$agrees)) {
-    notes <- c(notes, paste0("The clustered McNemar test and the cluster bootstrap disagree ",
+    notes <- c(notes, paste0("The clustered McNemar test and test (a) disagree ",
                              "on the accuracy change; the evidence is near the threshold."))
   }
 
@@ -484,8 +622,10 @@ drift_compare <- function(fz, lv, arm, reference_hash, alpha, alert, B, seed, li
     frozen_runs = Rf, live_runs = Rl, n_items = I, n_clusters = C, alpha = alpha,
     alert = alert, B = B, seed = seed, items = items, accuracy = acc, mcnemar = mc,
     instability = ins, replicate_pairs = replicate_pairs, cross_pairs = cross_pairs,
-    drift = isTRUE(acc$detected) || isTRUE(ins$detected),
-    alert_crossed = alert_crossed, alert_not_ruled_out = alert_not_ruled_out, live = live, notes = notes),
+    drift = if (is.na(acc$detected) && is.na(ins$detected)) NA else
+      isTRUE(acc$detected) || isTRUE(ins$detected),
+    alert_crossed = alert_crossed, alert_not_ruled_out = alert_not_ruled_out, live = live, notes = notes,
+    method = method, mcnemar_reference = mcnemar_reference),
     class = "hr_drift_check")
 }
 
@@ -513,7 +653,7 @@ print.hr_drift_check <- function(x, digits = 3, ...) {
   cat(sprintf("    Frozen pairs flip %s to %s; frozen-live pairs %s to %s\n",
               f(min(x$replicate_pairs$flip_rate)), f(max(x$replicate_pairs$flip_rate)),
               f(min(x$cross_pairs$flip_rate)), f(max(x$cross_pairs$flip_rate))))
-  cat(sprintf("Drift: %s", if (x$drift) "yes" else "no"))
+  cat(sprintf("Drift: %s", yn(x$drift)))
   if (!is.null(x$alert)) {
     cat(sprintf("; alert at %s: %s", f(x$alert),
                 if (is.na(x$alert_crossed)) "not judged" else if (x$alert_crossed) "crossed"

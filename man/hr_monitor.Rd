@@ -15,8 +15,16 @@ hr_monitor(
 )
 }
 \arguments{
-\item{runs}{A data frame of runs, oldest first, with \code{passed} (logical)
-or \code{correct}, and optionally \code{spent_usd} and \code{denials}.}
+\item{runs}{A data frame of runs, oldest first, with \code{passed} or
+\code{correct} (\code{passed} is used when both are there), and optionally
+\code{spent_usd} and \code{denials}. Columns are found by their exact name. The
+outcome column is logical, or the numbers 0 and 1, or the text \code{TRUE}
+and \code{FALSE}; \code{NA} is a run with no known outcome. Anything else, such
+as \code{"pass"} and \code{"fail"} or a partial score between 0 and 1, is refused
+(class \code{gr_bad_setting}): turn it into \code{TRUE} and \code{FALSE} first.
+\code{spent_usd} and \code{denials} are numbers; a value that is not a number is
+refused the same way. An infinite value is counted as unknown, like
+\code{NA}, with a warning that says how many.}
 
 \item{window}{How many runs each window holds.}
 
@@ -52,8 +60,9 @@ known values in each window to have an interval at all, whatever
 An object of class \code{hr_monitor}: a list with \code{table} (one row per
 metric: \code{metric}, \code{before}, \code{recent}, \code{change}, \code{lower}, \code{upper},
 \code{drifted}), \code{drifted} (the metrics that drifted), \code{undecided} (the
-metrics whose zero-width interval leaves out zero but has fewer than
-\code{min_known} known values in a window, so they were not judged),
+metrics that were not judged: a zero-width interval that leaves out
+zero but has fewer than \code{min_known} known values in a window, or no
+interval at all because a window has too few known values),
 \code{min_known} (the floor used), \code{proposals} (under \code{"propose"}, a data
 frame of \code{metric} and \code{hypothesis}), \code{mode} and \code{window}.
 \code{NULL}, invisibly, under \code{"off"}.
@@ -84,8 +93,13 @@ could not judge it. The table still shows the change and the interval as
 computed. \code{min_known} applies to zero-width intervals only; an interval
 with width already reflects how many values it was built from. For the
 pass rate, \code{pass_interval = "newcombe"} gives an interval that keeps its
-width at 0 and 1, so it never needs the floor. A window with no known
-outcome has no interval, and the metric is not marked as drifted.
+width at 0 and 1, so it never needs the floor.
+
+A metric can have no interval at all: the pass rate when a window has no
+known outcome, the cost or the denials when a window has fewer than two
+known values. Such a metric keeps its row in the table, with \code{NA} for the
+interval, is not marked as drifted, and is listed in \code{undecided} and
+named in the printed report: the monitor could not compare the windows.
 
 With \code{mode = "report"} the result says what drifted. With
 \code{mode = "propose"} it also drafts, for each drift, a hypothesis to test

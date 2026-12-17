@@ -82,16 +82,21 @@ refused with an error of class \code{gr_bad_setting} before anything is sent.
 A call to a tool that was not offered, a call whose arguments are not a
 JSON object, and a tool that raises an error each get their error as the
 call's result, so the model can correct itself; none of them stops the
-loop. A result longer than \code{max_result_chars} is cut, and says so.
+loop. A result longer than \code{max_result_chars} is cut, and says so. A
+result with bytes that are not valid UTF-8 is converted before it is
+handed back.
 
 Three caps stop the loop, each on by default: \code{max_steps} model requests,
 \code{max_usd} US dollars and \code{max_tokens} tokens, counted from when the loop
 starts. The dollar and token caps are added to the trace's governor while
 the loop runs, so a request that would pass them is refused before it is
 sent, and the trace records the refusal as for any request; the loop then
-stops. On a trace without a governor of its own the caps are the only
-ones. Each tool call is recorded as a \code{"tool"} event and a cap reached as
-a \code{"cap"} event (see \code{\link[=hr_trace_event]{hr_trace_event()}}).
+stops. The trace's other limits hold as well: those of its governor, or
+on a trace without one the session's, from \code{\link[=hr_options]{hr_options()}}, as they are
+when the loop starts. For a loop held only by its own caps, give it a
+trace whose governor sets the others to \code{Inf}. Each tool call is recorded
+as a \code{"tool"} event and a cap reached as a \code{"cap"} event (see
+\code{\link[=hr_trace_event]{hr_trace_event()}}).
 }
 \examples{
 add <- hr_tool_fn(

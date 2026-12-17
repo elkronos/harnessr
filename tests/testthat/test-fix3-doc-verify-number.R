@@ -1,0 +1,67 @@
+# What a comma in a figure may be: a thousands separator, a decimal comma or
+# the comma of a list (R/doc-verify-number.R).
+
+fix3_qn <- function(s, lang = NULL) sort(harnessr:::quote_numbers(s, lang))
+fix3_backs <- function(value, quote, source, type = "number") {
+  harnessr:::quote_backs_value(value, quote, source, list(type = type))
+}
+
+test_that("a decimal comma is not read as a thousands separator", {
+  expect_false(125 %in% fix3_qn("12,5 mg"))
+  expect_true(12.5 %in% fix3_qn("12,5 mg"))
+  expect_equal(fix3_qn("HR 0,75 (0,60-0,94)"), c(0.6, 0.75, 0.94))
+  expect_equal(fix3_qn("p = 0,045"), 0.045)
+  fr <- "La dose était de 12,5 mg par jour."
+  expect_equal(fix3_qn(fr), 12.5)
+  expect_false(fix3_backs(125, "12,5 mg", fr))
+  expect_true(fix3_backs(12.5, "12,5 mg", fr))
+  de <- "Der Anteil betrug 1,5 % der Patienten."
+  expect_false(fix3_backs(15, "1,5 %", de))
+  expect_true(fix3_backs(1.5, "1,5 %", de))
+})
+
+test_that("a comma that groups no thousands joins a list in English", {
+  src <- "Patients in arms 1,2 and 3 were pooled."
+  expect_false(fix3_backs(12, "arms 1,2 and 3", src))
+  expect_true(fix3_backs(2, "arms 1,2 and 3", src))
+  expect_equal(fix3_qn("arms 1,2,3"), c(1, 2, 3))
+  expect_equal(fix3_qn("120, 130"), c(120, 130))
+})
+
+test_that("comma thousands are still one number", {
+  expect_equal(fix3_qn("1,204"), 1204)
+  expect_equal(fix3_qn("12,345,678 participants"), 12345678)
+  expect_equal(fix3_qn("1,234.5"), 1234.5)
+  expect_equal(fix3_qn("1,20,000 rupees"), 120000)
+})
+
+test_that("a thousands group is not a decimal in an English quotation", {
+  src <- "The registry enrolled 120,000 participants across the region."
+  expect_false(fix3_backs(120, "120,000 participants", src, "integer"))
+  expect_true(fix3_backs(120000, "120,000 participants", src, "integer"))
+  expect_equal(fix3_qn("1,200 million"), c(1200, 1.2e9))
+  expect_equal(fix3_qn("1,500%"), c(15, 1500))
+  # Where commas are decimal, both readings stay: another language, or a
+  # figure beside it that can only be a decimal.
+  expect_true(all(c(1.234, 1234) %in% fix3_qn("1,234", lang = "de")))
+  expect_true(all(c(120, 120000) %in% fix3_qn("0,125 und 120,000")))
+  expect_true(1.2e6 %in% fix3_qn("1,2 millions d'euros"))
+})
+
+test_that("the whole run counts the value a thousand times too small as unverified", {
+  f <- tempfile(fileext = ".txt")
+  on.exit(unlink(f), add = TRUE)
+  writeLines("The registry enrolled 120,000 participants across the region.", f)
+  cl <- hr_mock_client(function(messages, params)
+    '{"n":120,"n__quote":"The registry enrolled 120,000 participants"}')
+  x <- gr_extract(f, gr_fields(n = gr_field("Participants", type = "integer")), client = cl)
+  expect_identical(as.integer(x$table$n_unverified), 1L)
+})
+
+test_that("mil, mille and mila after a figure are a thousand", {
+  expect_true(5000 %in% fix3_qn("5 mil pacientes"))
+  expect_true(5000 %in% fix3_qn("5 mille personnes"))
+  expect_true(5000 %in% fix3_qn("5 mila persone"))
+  expect_true(harnessr:::scaled_after(" mil"))
+  expect_false(identical(harnessr:::coerce_field("5 mil", gr_field("x", type = "integer")), 5L))
+})

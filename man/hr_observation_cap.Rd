@@ -38,7 +38,8 @@ to about half the cap each, and puts a line between them that says how
 many lines and tokens were cut and, with \code{dir}, the file the full output
 was written to. That line counts toward the cap; with a long folder path
 and a small cap it can take most of it. When no whole line fits, the text
-is cut inside a line instead, with \code{\link[=hr_truncate]{hr_truncate()}}.
+is cut inside a line instead, with \code{\link[=hr_truncate]{hr_truncate()}}, and the line that says
+what was cut still sits where the cut is.
 }
 \examples{
 log <- paste(sprintf("test \%d ... ok", 1:400), collapse = "\n")

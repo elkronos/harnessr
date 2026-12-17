@@ -35,7 +35,7 @@ read_skim <- function(chunks, question, client, spec, trace) {
   # is_none_reply(): NONE decorated in any script. The ASCII-only pattern kept
   # "NONE" with an ideographic full stop as a passage, which then failed to
   # verify and marked a complete read partial.
-  keep <- ok & !is_none_reply(txt) & has_content(txt)
+  keep <- ok & !is_none_reply(txt) & !is_sentinel_reply(txt, "NOT[ _]IN[ _]DOCUMENT") & has_content(txt)
   # Evidence cut off at the output cap is kept, and is part of what was there.
   cut <- sum(keep & vapply(res, function(r) isTRUE(r$cut), logical(1)))
   if (!any(keep)) {

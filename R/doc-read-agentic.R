@@ -187,8 +187,10 @@ agentic_messages <- function(d, question) {
 read_agentic <- function(chunks, question, client, spec, trace) {
   d <- chunks$chunks
   if (!nrow(d)) {
+    # Nothing was read, so this is not a read that found nothing.
     return(new_answer(.NOT_FOUND, "agentic", question, integer(0), trace,
-                      chunks_sent = integer(0), notes = list(reason = "there are no chunks to read")))
+                      chunks_sent = integer(0), partial = TRUE,
+                      notes = list(reason = "there are no chunks to read")))
   }
   seen <- new.env(parent = emptyenv())
   seen$read <- integer(0)
@@ -197,8 +199,9 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   # One cap for the tools and the loop: a tool fits its result to it and
   # records only what it returns, so the loop has nothing left to cut.
   max_chars <- agentic_result_chars(spec)
-  # The run's own limits hold through the trace; these are the loop's
-  # backstop, so the loop never runs on without one.
+  # The run's own limits hold through the trace: its governor's, or the
+  # session's when it has none (hr_tool_loop() keeps both). These are the
+  # loop's backstop, so the loop never runs on without one.
   loop <- hr_tool_loop(client, agentic_messages(d, question),
                        agentic_tools(d, spec, seen, max_chars),
                        model = spec$model,
@@ -230,6 +233,15 @@ read_agentic <- function(chunks, question, client, spec, trace) {
          else if (identical(loop$stop, "steps")) "the tool loop reached its step limit"
          else if (identical(loop$stop, "error")) paste("a request failed:", loop$error)
          else sprintf("the tool loop stopped at a limit (%s)", loop$stop)
+  # A reply with no tool call that ran looked at nothing: its answer, or its
+  # NOT_IN_DOCUMENT, is the model's own and not the document's. An answer
+  # after searches that matched nothing was shown none of the text either. A
+  # NOT_IN_DOCUMENT after such searches did look, and stands.
+  unread <- answered && (!any(loop$calls$ok) || (!is_not_found(text) && !length(shown)))
+  if (unread) {
+    why <- if (!any(loop$calls$ok)) "the model answered without reading the document"
+           else "the model answered, but no tool call showed it any of the document"
+  }
   if (is.null(why) && length(part)) {
     why <- sprintf("chunk(s) %s are longer than one tool result (%d characters) and were shown in part",
                    agentic_id_text(part), max_chars)
@@ -238,7 +250,7 @@ read_agentic <- function(chunks, question, client, spec, trace) {
              chunks_sent = shown,
              evidence = evidence_table(d$chunk_id[rows], ev_text,
                                        d$page[rows], d$section[rows], kind = "verbatim"),
-             partial = !answered || length(part) > 0L,
+             partial = !answered || length(part) > 0L || unread,
              notes = c(list(tool_steps = loop$steps, tool_calls = nrow(loop$calls),
                             tool_stop = loop$stop,
                             searches = sum(loop$calls$name == "search_document"),

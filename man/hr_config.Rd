@@ -18,7 +18,9 @@ hr_config(
 
 \item{overlay}{A named list of settings for a model, applied before \code{...}.
 It may change a cap but not switch one off: a cap set to \code{Inf} or
-\code{"off"} in it is an error of class \code{hr_cap_off_refused}. It is kept in
+\code{"off"} in it is an error of class \code{hr_cap_off_refused}. A cap it
+raises above the profile's value is listed in \verb{$caps_raised} and in
+the print, since a very large cap limits nothing. It is kept in
 \verb{$overlay}, so \code{\link[=hr_config_profile_apply]{hr_config_profile_apply()}} lays it on again over a
 profile's settings.}
 
@@ -32,8 +34,9 @@ default, leaves the caps as the profile sets them.}
 An object of class \code{hr_config}: a list with \code{version}, \code{profile},
 \code{automated}, \code{values} (one resolved value per setting), \code{set} (the names
 set by the profile, the overlay or you), \code{caps_off} (the caps set to
-\code{Inf}), \code{given} (the names you set, by name or through \code{caps}) and, when
-one was given, \code{overlay}.
+\code{Inf}), \code{caps_raised} (the caps the overlay raised above the profile's
+value, where you did not set them yourself), \code{given} (the names you set,
+by name or through \code{caps}) and, when one was given, \code{overlay}.
 }
 \description{
 \code{hr_config()} builds one validated object that holds every setting of a

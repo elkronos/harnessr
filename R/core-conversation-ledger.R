@@ -114,7 +114,7 @@ conv_ledger_turn_ids <- function(x) {
 #' @noRd
 conv_ledger_text <- function(x) {
   if (is.null(x) || !is_one_text(x)) return(NULL)
-  mark_utf8(trimws(x))
+  mark_utf8(trimws(repair_utf8(x)))
 }
 
 #' Whether a ledger item is a pinned requirement: it rests on a pinned turn

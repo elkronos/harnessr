@@ -100,6 +100,8 @@ finished.
 
 `hr_experiment_metrics()` sums each arm: runs, solved share, terminal
 states, steps, tokens, dollars, cap hits and the cost per solved task.
+A run of unknown cost is left out of the cost columns and counted in
+`usd_unknown`; `unknown_usd = "zero"` counts it as free.
 
 ```{r}
 hr_experiment_metrics(ex)[, c("arm", "runs", "solved", "usd", "usd_per_solved")]
@@ -130,7 +132,11 @@ rpt
 Twelve tasks are too few to call anything equivalent at a 10-point
 margin, and the report says so. `hr_mdd()` gives the smallest difference a
 design detects, and `hr_n_needed()` the tasks a margin needs, from
-`p_disc`, the share of tasks on which two runs disagree:
+`p_disc`, the share of tasks on which two runs disagree. When the arms
+mostly agree, so that a run with no discordant task is likely, both are
+held to the bound the report gives such a run (`zero_floor = FALSE` gives
+the closed form alone), and a note says when fewer than 5 discordant
+tasks are expected, as here:
 
 ```{r}
 hr_mdd(12, p_disc = 0.3)
@@ -209,9 +215,14 @@ it is `NA` for a run that passed. "Why a run did not pass" in
 `vignette("agent")` lists the kinds.
 
 With a real model, give one client, a model and the container sandbox.
-`...` reaches every run's sandbox, such as `memory` and `cpus`:
+`...` reaches every run's sandbox, such as `memory` and `cpus`. Register
+the model's prices first: harnessr ships none, and a run under a dollar
+cap is refused (`ag_unsafe`) for a model with no price, since the cap
+cannot hold what cannot be priced.
 
 ```{r eval = FALSE}
+# Illustrative prices, in US dollars per million tokens: use your provider's.
+hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 runner <- ag_experiment_runner(client, model = "claude-sonnet-5-5", sandbox = "container",
                                memory = "8g")
@@ -259,8 +270,10 @@ history: `ag_mine_tasks()` turns small commits that change code under
 in the commit's words, and check with the commit's tests as hidden files
 the model never sees. `ag_task_set_verify()` keeps a task only when its
 tests fail before the fix and pass after it, in the sandbox, and says why
-it dropped each of the others. Both read your repository and change
-nothing in it.
+it dropped each of the others. A task whose test run takes longer than a
+run allows (`run_timeout`, 300 seconds by default, the reference
+`tools.timeout_s`) is dropped too, since no run could pass it. Both read
+your repository and change nothing in it.
 
 ```{r eval = FALSE}
 mined <- ag_mine_tasks(".", "mine", max_tasks = 60)
@@ -279,7 +292,9 @@ the commit's own fix, and tags such a task `"unstated_names"` by default;
 adds a model review: one call per task, under a cap, that lists what else
 the tests demand and the prompt does not say, such as exact wording. The
 model's findings tag a task but never change its prompt, since they are not
-checked against the code; a person reads them.
+checked against the code; a person reads them. Hidden tests too long for
+the model's window are cut, and `tests_cut` marks those rows: a review of
+cut tests that found nothing is not a clean review.
 
 ```{r eval = FALSE}
 r <- ag_task_set_review(kept, ".", apply = "state",
@@ -433,8 +448,9 @@ p
 ### The gate {#gate}
 
 `hr_gate()` decides a proposal on an experiment with both arms. Per task it
-takes each arm's mean result over the seeds and the difference, new minus
-reference, with a cluster-robust interval over the tasks' clusters. The
+takes each arm's mean result over the seeds both arms were scored on, and
+the difference, new minus reference, with a cluster-robust interval over
+the tasks' clusters. The
 proposal passes when the lower end of the interval is above minus the
 margin and, when the contrast asks for it, the new arm cost less per run.
 
@@ -469,6 +485,17 @@ what it cost: the gate still decides and notes it, with `budget_checked`
 `budget_checked` into the signature. The gate fails a contrast with
 `cost_test = TRUE` when either arm has such a run, since the arms' costs
 cannot then be compared. A `spent_usd` of `Inf` is refused as over budget.
+
+The arms are compared on the same work, so by default the gate fails,
+still giving its estimate, when a run of either arm has no score
+(`unscored = "fail"`) or ended in an error or a budget stop
+(`errors = "fail"`). Given an `hr_experiment()` result or its folder, a
+run the experiment was meant to make and never started counts as
+unscored. `"drop"` for either argument decides on the task and seed pairs
+that are left. The result counts what was left out (`runs_unscored`,
+`runs_errored`, `runs_not_started`, `pairs_dropped`, `tasks_dropped`),
+and `coverage_checked` says whether every run of both arms was made,
+scored and used; `hr_signoff()` carries it into the signature.
 
 A few clusters cannot support a narrow interval, so the half-width of the
 t interval is never less than an exact bound that depends only on the
@@ -557,7 +584,9 @@ list.files(drafts)
 them: the pass rate, the cost per run and the denials per run, each with an
 interval. Pass a run configuration as `config` and, when you give no
 `mode`, its `improve.mode` sets it: `"report"` says what drifted, `"propose"` also drafts a hypothesis for each
-drift to test with `hr_propose()`, and `"off"` does nothing. Runs over time
+drift to test with `hr_propose()`, and `"off"` does nothing. The outcome
+column, `passed` or `correct`, must be logical, 0 and 1, or the text
+`TRUE` and `FALSE`; other text or a partial score is refused. Runs over time
 are not randomised between configurations, so a drift can start an
 experiment but cannot justify a change. The monitor has no mode that
 applies one, and refuses `"apply"`.
@@ -574,10 +603,14 @@ m$proposals$hypothesis[1]
 
 `hr_design_study()` asks a model for one hypothesis and two arms, chosen
 only from the settings and values you list. The code then sizes the study
-with `hr_n_needed()`, from the margin and your measured `p_disc` (such as
-the rerun's flip rate), prices it at `run_usd` a run, and checks it against
-the held-out tasks you have and the budget you fixed. The model chooses
-what to test, never the size or the budget. It runs nothing.
+by the gate's own rule, from the margin and your measured `p_disc` (such
+as the rerun's flip rate): it starts at the larger of the closed form of
+`hr_n_needed()` and the tasks the gate needs when no task differs, and
+adds tasks until the gate passes equal arms with probability `power`
+(0.8). `size_by = "formula"` keeps the closed form alone. It prices the
+study at `run_usd` a run, and checks it against the held-out tasks you
+have and the budget you fixed. The model chooses what to test, never the
+size or the budget. It runs nothing.
 
 ```{r}
 designer <- hr_mock_client(function(messages, params) {

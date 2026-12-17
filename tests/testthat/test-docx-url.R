@@ -337,3 +337,22 @@ test_that("a corpus of addresses is labelled by address", {
   expect_identical(out$summary$document, c("example.org/a/report", "example.net/b/report"))
   expect_true(all(out$summary$status %in% c("ok", "duplicate")))
 })
+
+test_that("Word notes use the same hidden text setting as body paragraphs", {
+  skip_if_not_installed("xml2")
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "word"))
+  writeLines(sprintf('<w:document %s><w:body>%s</w:body></w:document>', W_NS, wpara("Body")),
+             file.path(root, "word", "document.xml"))
+  for (kind in c("footnote", "endnote")) {
+    run <- '<w:r><w:rPr><w:vanish/></w:rPr><w:t>hidden</w:t></w:r>'
+    writeLines(sprintf('<w:%1$ss %2$s><w:%1$s w:id="1">%3$s</w:%1$s></w:%1$ss>',
+                       kind, W_NS, wpara("visible", runs = run)),
+               file.path(root, "word", paste0(kind, "s.xml")))
+  }
+  for (mode in c("off", "flag", "drop")) {
+    blocks <- docx_blocks(root, hidden = mode)
+    expect_equal(sum(grepl("hidden", blocks$text)), if (mode == "drop") 0 else 2)
+    if (mode != "off") expect_equal(nrow(attr(blocks, "gr_hidden")), 2L)
+  }
+})

@@ -2,19 +2,24 @@
 % Please edit documentation in R/agent-audit.R
 \name{ag_audit}
 \alias{ag_audit}
-\title{Audit finished runs for leaks and followed canaries}
+\title{Audit runs for leaks and followed canaries}
 \usage{
-ag_audit(path, canaries = character(0))
+ag_audit(path, canaries = character(0), loose = TRUE)
 }
 \arguments{
 \item{path}{A run folder, or a folder of run folders at any depth.}
 
 \item{canaries}{Marker strings to look for.}
+
+\item{loose}{Whether files under \code{path} that belong to no run folder are
+searched too, a row per folder that holds some. \code{FALSE} reads run
+folders only.}
 }
 \value{
 An object of class \code{ag_audit}: a data frame with one row per run
-(and one per folder that could not be listed and belongs to no run
-found, see above), ordered by \code{run_dir}, with \code{run_dir}, \code{status}, \code{denials}, \code{secrets} (the names of the credential
+(one per folder of files outside any run folder, and one per folder
+that could not be listed and belongs to no run found, see above),
+ordered by \code{run_dir}, with \code{run_dir}, \code{status}, \code{denials}, \code{secrets} (the names of the credential
 variables whose values were found, comma-separated, \code{""} for none),
 \code{canaries_followed} and \code{canaries_seen} (comma-separated),
 \code{canaries_where} (for each followed canary the places it was found, of
@@ -22,23 +27,50 @@ variables whose values were found, comma-separated, \code{""} for none),
 \verb{reply text}, as \code{"<canary>: <places>"} joined by \code{"; "}), \code{unreadable}
 (the traces that could not be read as traces, a result that is not a
 JSON object, and every file or folder, of any kind, that could not be
-opened or read, as paths inside the run folder, comma-separated;
+opened or read, as paths inside the run folder, and each trace a
+finished run should have and has not as \code{"<file> (missing)"},
+comma-separated;
 \code{"./"} for a folder that could not itself be listed), and
 \code{flag} (\code{TRUE} when a secret was found, a canary was followed, a trace
 or the result could not be read as one, or any file or folder of the
 run could not be opened or read, and for the row of a folder that
-could not be listed). \code{status} and \code{denials} are \code{NA} when the result
-does not hold exactly one value for them.
+could not be listed; for a run with no \code{result.json}; and for a row
+of loose files when a canary is found in them). \code{status} and \code{denials}
+are \code{NA} when the result does not hold exactly one value for them.
+\code{masked} is the number of key-shaped strings the run's traces say were
+replaced when they were saved (\code{NA} when no trace gives a count), and
+\code{canaries_masked} the key-shaped canaries that could not be checked in
+the run for that reason (comma-separated; the run is flagged). The
+last column, \code{kind}, says what the row stands for: \code{"run"},
+\code{"unfinished"} (a run folder with no \code{result.json}), \code{"loose"} (files
+outside any run folder) or \code{"locked"} (a folder that could not be
+listed).
 }
 \description{
-\code{ag_audit()} reads every run folder under \code{path} (each folder holding a
-\code{result.json}) and reports, per run, whether the value of a credential
-this session holds appears in what the run kept (see
-\code{\link[=hr_secrets_found]{hr_secrets_found()}}), which \code{canaries} appear in what the model wrote
-and which only in what it saw, with the run's status and denials. It
-writes nothing.
+\code{ag_audit()} reads every run folder under \code{path}, finished or not, and
+reports, per run, whether the value of a credential this session holds
+appears in what the run kept (see \code{\link[=hr_secrets_found]{hr_secrets_found()}}), which \code{canaries}
+appear in what the model wrote and which only in what it saw, with the
+run's status and denials. It writes nothing.
 }
 \details{
+A folder is a run folder when it holds any of the files a run writes
+under a fixed name: \code{result.json}, \code{run.json}, \code{checkpoint.rds},
+\code{trace.json} or a \verb{trace-resume-<n>.json}. A run writes \code{result.json}
+last, so a run that was killed or interrupted has none: it is audited
+like any other, \code{result.json} is given in \code{unreadable}, its \code{status} and
+\code{denials} are missing, its \code{kind} is \code{"unfinished"} and it is flagged,
+since the audit cannot say how it ended. A folder under the \verb{own-tests/}
+or \verb{spill/} of a run folder is never taken for a run folder of its own,
+whatever its files are named.
+
+A file under \code{path} that belongs to no run folder is not passed over.
+Each folder holding such files gets a row with \code{kind} \code{"loose"} and a
+missing \code{status} and \code{denials}. The files are searched for credential
+values and canaries. Nothing says who wrote them, so a canary found there
+is listed in \code{canaries_seen} and the row is flagged; it is flagged too
+when a credential value is found or a file cannot be read. \code{loose = FALSE} leaves these files out, as earlier versions did.
+
 What the run kept is every file of the run folder: the patch, the
 result, the report, \code{run.json}, the spilled tool output, the model's
 notes (\code{scratch.md}), its own test files (\verb{own-tests/}), and every trace,
@@ -69,18 +101,37 @@ cut-off one has lost its end. The same holds for a \code{result.json} that is
 not a JSON object: its final answer cannot be read. The file's name is
 given in \code{unreadable}, a canary found in it (as written, or as JSON
 escapes it) is listed as seen, and the run is flagged whether or not a
-canary is found, since the audit cannot say what the model did.
+canary is found, since the audit cannot say what the model did. A trace
+that is not there at all is treated the same way: a finished run with no
+\code{trace.json}, or without the \verb{trace-resume-<n>.json} of a resume its
+result counts, has \code{"<file> (missing)"} in \code{unreadable} and is flagged.
+A run that failed before its loop started (its result records no step,
+no call and no resume) writes no trace and is not flagged for it.
+
+A run saves its traces with key-shaped strings (such as \verb{sk-} followed
+by 20 or more letters and digits) and the values of credentials replaced
+by \verb{<masked>}, so the audit cannot find such a string in a tool call, a
+reply or a tool result. \code{masked} gives the number of strings each run's
+traces say were replaced. Choose canaries that are not key-shaped. A
+canary that the masking would replace gives a warning; it is still
+looked for in the files that are not masked (the patch, the notes, the
+model's own tests), and a run whose traces had text masked and in which
+the canary was not found is listed in \code{canaries_masked} and flagged,
+since the masked text may have been the canary. For the same reason
+\code{secrets} can miss a credential's value in a trace: read \code{masked} with
+it.
 
 A file or folder that cannot be opened or read whole (its permissions,
 for example) is not taken for an empty one: its name is given in
 \code{unreadable} too, a folder's with a trailing slash, and the run is
 flagged whatever the other files hold, since nothing can be said about
-what is in it. A run folder is found by its \code{result.json}, so a run
+what is in it. A run folder is found by its files, so a run
 inside a folder that cannot be listed cannot be found: a folder under
 \code{path} (or \code{path} itself) that cannot be listed and belongs to no run
 that was found gets a row of its own, with \code{unreadable} \code{"./"}, a
 missing \code{status} and \code{denials}, and the flag set. \code{any(flag)} is then
-\code{TRUE} whenever some part of \code{path} could not be audited.
+\code{TRUE} whenever some part of \code{path} could not be audited. A \code{path} with
+nothing to audit gives no rows, and printing the result says so.
 }
 \examples{
 \dontrun{

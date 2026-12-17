@@ -323,7 +323,7 @@ dialogue_build <- function(n_facts, n_lures, correction, requirement, filler, se
     s <- sprintf(.hr_dialogue_measures[[m]], place, v)
     paste0(toupper(substr(s, 1L, 1L)), substr(s, 2L, nchar(s)), ".")
   }
-  code <- sprintf("PX-%04d", (seed * 7919L + 4182L) %% 9000L + 1000L)
+  code <- sprintf("PX-%04d", ((seed %% 9000L) * 7919L + 4182L) %% 9000L + 1000L)
   facts <- lapply(seq_len(n_facts), function(i) {
     m <- measures[(i + seed) %% length(measures) + 1L]
     kind <- if (i <= n_lures) "lure" else if (correction && i == n_facts) "correction" else "fact"

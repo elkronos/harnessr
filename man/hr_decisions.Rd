@@ -32,6 +32,13 @@ choice was made), \code{choice},
 \code{options}, \code{reason}, \code{actor} (\code{"harness"}, \code{"model"} or \code{"user"}) and
 \code{config_key} (the setting that governed it).
 }
+\details{
+When you let the package choose a reading recipe, look for
+\code{"auto_recipe"} in \code{point}. The reason gives the document's estimated
+token count and the limit for \code{"fast"} when the trace records them.
+A replay reuses the saved choice without measuring the document again.
+If you name a recipe yourself, there is no automatic choice to report.
+}
 \examples{
 hr_decisions(hr_trace())
 }

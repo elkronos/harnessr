@@ -1,11 +1,11 @@
 {
   "exports": {
     "ag_audit": {
-      "formals": ["path", "canaries = character(0)"],
+      "formals": ["path", "canaries = character(0)", "loose = TRUE"],
       "type": "function"
     },
     "ag_calibrate": {
-      "formals": ["client", "model", "tasks", "grid", "dir", "max_usd", "base = NULL", "seeds = 1:3", "margin = 0.1", "pairing_tasks = 2L", "sandbox = NULL", "workers = 1L", "repo = NULL", "worker_setup = NULL", "min_runs = 3L", "adjust = c(\"bonferroni\", \"none\")", "tasks_changed = c(\"error\", \"warning\", \"ignore\")"],
+      "formals": ["client", "model", "tasks", "grid", "dir", "max_usd", "base = NULL", "seeds = 1:3", "margin = 0.1", "pairing_tasks = 2L", "sandbox = NULL", "workers = 1L", "repo = NULL", "worker_setup = NULL", "min_runs = 3L", "adjust = c(\"bonferroni\", \"none\")", "tasks_changed = c(\"error\", \"warning\", \"ignore\")", "sandbox_args = list()"],
       "type": "function"
     },
     "ag_command_allowlist": {
@@ -37,11 +37,11 @@
       "type": "function"
     },
     "ag_replay": {
-      "formals": ["run_dir", "..."],
+      "formals": ["run_dir", "...", "sandbox = NULL"],
       "type": "function"
     },
     "ag_report": {
-      "formals": ["result", "path = NULL"],
+      "formals": ["result", "path = NULL", "mask = TRUE"],
       "type": "function"
     },
     "ag_restart_brief_from_trace": {
@@ -53,7 +53,7 @@
       "type": "function"
     },
     "ag_resume": {
-      "formals": ["run_dir", "client", "config = NULL", "allow_uncapped = FALSE", "..."],
+      "formals": ["run_dir", "client", "config = NULL", "allow_uncapped = FALSE", "...", "approve = NULL", "keep_sandbox = FALSE"],
       "type": "function"
     },
     "ag_run": {
@@ -81,7 +81,7 @@
       "type": "function"
     },
     "ag_task": {
-      "formals": ["repo", "prompt", "test = NULL", "ref = \"HEAD\"", "id = NULL", "protected = NULL", "hidden = NULL", "cluster = NULL", "replaced = c(\"remove\", \"keep\")", "family = NULL", "size = NULL", "tags = NULL"],
+      "formals": ["repo", "prompt", "test = NULL", "ref = \"HEAD\"", "id = NULL", "protected = NULL", "hidden = NULL", "cluster = NULL", "replaced = c(\"remove\", \"keep\")", "family = NULL", "size = NULL", "tags = NULL", "test_parse = c(\"testthat\", \"exit\")"],
       "type": "function"
     },
     "ag_task_set": {
@@ -93,7 +93,7 @@
       "type": "function"
     },
     "ag_task_set_review": {
-      "formals": ["set", "repo", "apply = c(\"none\", \"tag\", \"state\")", "client = NULL", "model = NULL", "max_usd = 1", "name = set$name"],
+      "formals": ["set", "repo", "apply = c(\"none\", \"tag\", \"state\")", "client = NULL", "model = NULL", "max_usd = 1", "name = set$name", "max_test_tokens = NULL", "max_output = 4000L"],
       "type": "function"
     },
     "ag_task_set_tasks": {
@@ -101,7 +101,7 @@
       "type": "function"
     },
     "ag_task_set_verify": {
-      "formals": ["set", "repo", "sandbox = \"container\"", "timeout = 900", "name = set$name", "progress = interactive()", "workers = 1L"],
+      "formals": ["set", "repo", "sandbox = \"container\"", "timeout = 900", "name = set$name", "progress = interactive()", "workers = 1L", "...", "run_timeout = NULL"],
       "type": "function"
     },
     "ag_task_set_write": {
@@ -113,7 +113,7 @@
       "type": "function"
     },
     "ag_trace_mine": {
-      "formals": ["trace"],
+      "formals": ["trace", "cut_actions = c(\"stubbed\", \"removed\", \"summarised\")"],
       "type": "function"
     },
     "answer_document": {
@@ -389,7 +389,7 @@
       "type": "function"
     },
     "gr_route_calibrate": {
-      "formals": ["set", "root", "client", "dir", "routes = c(\"stuff\", \"retrieve\", \"map_reduce\")", "buckets = c(0, 4000, 16000, 64000, Inf)", "seeds = 1L", "max_usd = 5", "run_usd = 0.5", "tolerance = 0.05", "model = NULL", "max_calls = NULL", "tasks_changed = c(\"error\", \"warning\", \"ignore\")"],
+      "formals": ["set", "root", "client", "dir", "routes = c(\"stuff\", \"retrieve\", \"map_reduce\")", "buckets = c(0, 4000, 16000, 64000, Inf)", "seeds = 1L", "max_usd = 5", "run_usd = 0.5", "tolerance = 0.05", "model = NULL", "max_calls = NULL", "tasks_changed = c(\"error\", \"warning\", \"ignore\")", "reserve_run = TRUE"],
       "type": "function"
     },
     "gr_scorer_answer": {
@@ -421,7 +421,7 @@
       "type": "function"
     },
     "gr_seg_recall": {
-      "formals": ["reference", "segmenters", "k = c(1, 3, 5)", "client = NULL", "read = list()", "split = \"test\""],
+      "formals": ["reference", "segmenters", "k = c(1, 3, 5)", "client = NULL", "read = list()", "split = \"test\"", "governor = NULL", "trace = NULL"],
       "type": "function"
     },
     "gr_seg_windowdiff": {
@@ -673,7 +673,7 @@
       "type": "function"
     },
     "hr_context_replay": {
-      "formals": ["trace", "strategy", "budget", "trigger = 0.7", "constraints = NULL", "task = NULL", "plant = NULL", "prices = NULL", "client = NULL", "labels = NULL", "...", "summary_output_tokens = NULL"],
+      "formals": ["trace", "strategy", "budget", "trigger = 0.7", "constraints = NULL", "task = NULL", "plant = NULL", "prices = NULL", "client = NULL", "labels = NULL", "...", "cache_options = list()", "summary_output_tokens = NULL"],
       "type": "function"
     },
     "hr_contrast": {
@@ -701,7 +701,7 @@
       "type": "function"
     },
     "hr_design_study": {
-      "formals": ["client", "goal", "settings", "p_disc", "tasks_available", "run_usd", "max_usd", "margin = 0.05", "seeds = 1L", "model = NULL", "trace = NULL"],
+      "formals": ["client", "goal", "settings", "p_disc", "tasks_available", "run_usd", "max_usd", "margin = 0.05", "seeds = 1L", "model = NULL", "trace = NULL", "power = 0.8", "size_by = c(\"gate\", \"formula\")"],
       "type": "function"
     },
     "hr_dialogue_check": {
@@ -717,11 +717,11 @@
       "type": "function"
     },
     "hr_drift_check": {
-      "formals": ["frozen", "arm", "runs = 5", "alpha = 0.05", "alert = NULL", "client", "reference", "scorer = hr_scorer_exact()", "governor = NULL", "B = 2000", "seed = NULL"],
+      "formals": ["frozen", "arm", "runs = 5", "alpha = 0.05", "alert = NULL", "client", "reference", "scorer = hr_scorer_exact()", "governor = NULL", "B = 2000", "seed = NULL", "method = c(\"cluster_t\", \"bca\")", "mcnemar_reference = c(\"f\", \"chisq\")"],
       "type": "function"
     },
     "hr_effort_check": {
-      "formals": ["bench", "candidate", "comparators = NULL", "margin = 0.05", "registration = NULL", "cost_test = TRUE", "B = 2000", "seed = 1", "budget_stops = c(\"withhold\", \"drop_items\", \"count_wrong\")"],
+      "formals": ["bench", "candidate", "comparators = NULL", "margin = 0.05", "registration = NULL", "cost_test = TRUE", "B = 2000", "seed = 1", "budget_stops = c(\"withhold\", \"drop_items\", \"count_wrong\")", "min_runs = 5L"],
       "type": "function"
     },
     "hr_effort_escalate": {
@@ -753,7 +753,7 @@
       "type": "function"
     },
     "hr_experiment": {
-      "formals": ["arms", "tasks", "runner", "dir", "seeds = 1:5", "max_usd = NULL", "run_usd = NULL", "workers = 1L", "worker_setup = NULL", "reruns = NULL", "tasks_changed = c(\"error\", \"warning\", \"ignore\")"],
+      "formals": ["arms", "tasks", "runner", "dir", "seeds = 1:5", "max_usd = NULL", "run_usd = NULL", "workers = 1L", "worker_setup = NULL", "reruns = NULL", "tasks_changed = c(\"error\", \"warning\", \"ignore\")", "interrupted = c(\"count\", \"ignore\")"],
       "type": "function"
     },
     "hr_experiment_bench": {
@@ -761,7 +761,7 @@
       "type": "function"
     },
     "hr_experiment_metrics": {
-      "formals": ["x", "by = \"arm\""],
+      "formals": ["x", "by = \"arm\"", "unknown_usd = c(\"leave_out\", \"zero\")"],
       "type": "function"
     },
     "hr_experiment_read": {
@@ -769,7 +769,7 @@
       "type": "function"
     },
     "hr_experiment_report": {
-      "formals": ["x", "reference", "rerun = NULL", "margin = 0.1", "icc = NULL", "conf = 0.95", "B = 2000", "seed = 1", "min_runs = 5L", "balance = c(\"seeds\", \"tasks\")", "adjust = c(\"bonferroni\", \"none\")"],
+      "formals": ["x", "reference", "rerun = NULL", "margin = 0.1", "icc = NULL", "conf = 0.95", "B = 2000", "seed = 1", "min_runs = 5L", "balance = c(\"seeds\", \"tasks\")", "adjust = c(\"bonferroni\", \"none\")", "mdd_from = c(\"tasks\", \"runs\")"],
       "type": "function"
     },
     "hr_findings": {
@@ -777,11 +777,11 @@
       "type": "function"
     },
     "hr_gate": {
-      "formals": ["proposal", "experiment", "conf = 0.95", "min_width = c(\"exact\", \"none\")"],
+      "formals": ["proposal", "experiment", "conf = 0.95", "min_width = c(\"exact\", \"none\")", "unscored = c(\"fail\", \"drop\", \"unmatched\")", "errors = c(\"fail\", \"drop\", \"count_wrong\")"],
       "type": "function"
     },
     "hr_gate_threshold": {
-      "formals": ["cal", "action", "risk = c(\"error_among_accepted\", \"miss_rate\")", "alpha", "delta = 0.05", "grid = NULL", "zero_errors = c(\"clusters\", \"items\")"],
+      "formals": ["cal", "action", "risk = c(\"error_among_accepted\", \"miss_rate\")", "alpha", "delta = 0.05", "grid = NULL", "zero_errors = c(\"clusters\", \"items\")", "cluster_floor = TRUE"],
       "type": "function"
     },
     "hr_governor": {
@@ -793,7 +793,7 @@
       "type": "function"
     },
     "hr_hash": {
-      "formals": ["x"],
+      "formals": ["x", "exact = TRUE"],
       "type": "function"
     },
     "hr_ht_estimate": {
@@ -809,7 +809,7 @@
       "type": "function"
     },
     "hr_judge_admit": {
-      "formals": ["validation", "registration = NULL", "alt_test = NULL", "..."],
+      "formals": ["validation", "registration = NULL", "alt_test = NULL", "...", "clustered = TRUE"],
       "type": "function"
     },
     "hr_judge_config": {
@@ -821,7 +821,7 @@
       "type": "function"
     },
     "hr_judge_registration": {
-      "formals": ["sens_min", "spec_min", "swap_max = 0.1", "kappa_margin = 0.1", "claim = c(\"scoring\", \"replacement\")", "route = c(\"ceiling\", \"alt_test\")", "task = NULL"],
+      "formals": ["sens_min", "spec_min", "swap_max = 0.1", "kappa_margin = 0.1", "claim = c(\"scoring\", \"replacement\")", "route = c(\"ceiling\", \"alt_test\")", "task = NULL", "alt_epsilon = NULL", "alt_q = NULL"],
       "type": "function"
     },
     "hr_judge_registration_read": {
@@ -881,7 +881,7 @@
       "type": "function"
     },
     "hr_mdd": {
-      "formals": ["n_items", "n_clusters = NULL", "m = NULL", "icc = NULL", "p_disc = NULL", "cv = 0", "power = 0.8", "alpha = 0.025", "n_contrasts = 1", "holm = TRUE"],
+      "formals": ["n_items", "n_clusters = NULL", "m = NULL", "icc = NULL", "p_disc = NULL", "cv = 0", "power = 0.8", "alpha = 0.025", "n_contrasts = 1", "holm = TRUE", "zero_floor = TRUE"],
       "type": "function"
     },
     "hr_mock_client": {
@@ -921,7 +921,7 @@
       "type": "function"
     },
     "hr_n_needed": {
-      "formals": ["delta", "m = NULL", "icc = NULL", "p_disc = NULL", "cv = 0", "power = 0.8", "alpha = 0.025", "n_contrasts = 1", "holm = TRUE", "true_diff = 0"],
+      "formals": ["delta", "m = NULL", "icc = NULL", "p_disc = NULL", "cv = 0", "power = 0.8", "alpha = 0.025", "n_contrasts = 1", "holm = TRUE", "true_diff = 0", "zero_floor = TRUE"],
       "type": "function"
     },
     "hr_observation_cap": {

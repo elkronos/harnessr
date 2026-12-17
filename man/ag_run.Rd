@@ -44,11 +44,13 @@ call the policy wants approved, for runs that are not automated.}
 \item{keep_sandbox}{Whether to keep the sandbox's folder after the run.}
 
 \item{allow_uncapped}{Whether a run with a real model may run with its
-dollar cap switched off (\code{budget.max_usd = Inf}). \code{FALSE}, the default,
-refuses such a run with an error of class \code{ag_unsafe}. Only a person
-passing \code{TRUE} here allows it: no profile, overlay or setting can. The
-run records it in run.json, and the report and decision log list the
-cap as switched off.}
+dollar cap switched off (\code{budget.max_usd = Inf}), or on a model with
+no registered price, whose cost the dollar cap cannot hold. \code{FALSE},
+the default, refuses such a run with an error of class \code{ag_unsafe}.
+Only a person passing \code{TRUE} here allows it: no profile, overlay or
+setting can. The run records it in run.json (\code{uncapped}, and
+\code{usd_cap_unenforced} for a model with no price), and the report and
+decision log list the cap as switched off.}
 
 \item{...}{Passed to the sandbox, such as \code{image} for \code{"container"}.}
 }
@@ -64,7 +66,10 @@ what that state means.}
 \code{status}; \code{NA} for a run that passed or was submitted. See "Failure
 kinds".}
 \item{\code{steps}, \code{calls}, \code{spent_usd}}{The steps taken, the model calls
-made and the US dollars spent, summed over a resumed run's segments.}
+made and the US dollars spent, summed over a resumed run's segments.
+\code{spent_usd} is \code{NA} when a real model with no registered price was
+asked: the cost is unknown, not zero. \code{spent_known_usd} is then the
+part that is known, and \code{spend_unknown} is \code{TRUE}.}
 \item{\code{rounds}}{The test rounds, each with its verdict.}
 \item{\code{denials}}{How many tool calls the policy denied.}
 \item{\code{metrics}}{The token counts, seconds, compactions and refusals
@@ -72,6 +77,16 @@ listed above.}
 \item{\code{patch}, \code{patch_lines}, \code{applied}}{The change as a diff against
 the starting commit, its length in lines, and whether it was applied
 to your repository (\code{safety.apply_patch}).}
+\item{\code{ignored_files}}{New files in the workspace that are not in the
+patch because a \code{.gitignore} covers them, if any. A run that passed
+with one of them may not pass from its patch alone. Under
+\code{safety.ignored_files = "include"}, the default, new text files a
+\code{.gitignore} covers are put in the patch (up to 20 files and 256 KB
+together) and named in \code{ignored_included}; binary files, files past
+the limits and what a test run leaves behind stay out and are
+listed here. \code{"flag"} puts none in the patch, and \code{"fail"} ends a
+run \code{"failed"}, with the stop reason \code{"ignored_files"}, when its
+tests passed with such a text file.}
 \item{\code{caps_off}}{The caps the run had switched off, if any.}
 \item{\code{secrets_found}}{The names of credentials whose values turned up
 in the patch, the last reply or the trace. Such a run ends
@@ -102,7 +117,12 @@ file under \verb{_snaps/}, \code{Rplots.pdf}, \code{.Rout} files, and every file
 
 Before it starts, the run is checked. A client that calls a real model
 needs a sandbox that isolates (\code{"container"}) and a dollar cap; the copy
-sandbox is for offline clients only. The caps and safety settings come
+sandbox is for offline clients only. A dollar cap holds only a model with
+a registered price, so a real model with none is refused too (class
+\code{ag_unsafe}) unless \code{allow_uncapped = TRUE}; register its prices with
+\code{\link[=hr_register_model]{hr_register_model()}}. While \code{hr_options(offline_only = TRUE)} is on, a
+client that calls a real model is refused (class \code{hr_offline_only}): a
+run turns that switch on for an offline client and never off. The caps and safety settings come
 from \code{config} (see \code{\link[=hr_config]{hr_config()}}): 100 steps, 120 calls, 3 US dollars,
 1800 seconds and 2 million tokens by default.
 
@@ -116,19 +136,34 @@ reference settings; warning class \code{ag_profile_fallback}), and a
 Messages API (a \code{"thinking"} guard event; warning class
 \code{ag_thinking_dropped}).
 
-The run folder holds \code{run.json} (with \code{extra_tools}, the name, version
-and description of each tool offered through \code{tools.extra}),
+The run folder holds \code{run.json} (with \code{base_commit}, the commit the
+task's \code{ref} named when the run started, and \code{extra_tools}, the name,
+version and description of each tool offered through \code{tools.extra}),
 \code{config.rds} (the run configuration), \code{checkpoint.rds} (the state after
 the latest step), \code{trace.json}, \verb{spill/} (the full text of tool output
 too long to show the model), \code{spent_usd.txt} (the running spend),
-\code{patch.diff}, \code{result.json} and \code{report.html} (see \code{\link[=ag_report]{ag_report()}}). Write
+\code{patch.diff}, \code{result.json} and \code{report.html} (see \code{\link[=ag_report]{ag_report()}}). The
+trace is written with the checkpoint after a step, so a run that is
+killed leaves the steps it took. Each write replaces the whole file, so
+once a write takes more than 0.05 seconds the trace is written only as
+often as keeps that near 2\% of the run's time (\code{loop.trace_save}:
+\code{"every_step"} writes it every step, \code{"end"} only at the end), and the
+time the writes take is not counted in the run's \code{seconds}. Write
 a file named \code{STOP} into it to stop the run before
 its next step; \code{\link[=ag_resume]{ag_resume()}} starts it again. \code{result.json} holds the
 terminal state and the run's \code{metrics}, summed over a resumed run's
 segments: \code{tokens_in}, \code{tokens_out}, \code{tokens_cached} and
-\code{tokens_reasoning} (as the provider reported them), \code{seconds},
+\code{tokens_reasoning} (as the provider reported them), \code{seconds} (the time
+the run was running: the time it sat stopped before a resume is not
+counted; the result's \code{seconds_since_start} is the time since it first
+started),
 \code{compactions}, \code{refusals} (replies the provider marked as refusals) and
-\code{governor_refusals}.
+\code{governor_refusals}. When an earlier segment left no trace (a run killed
+by a version of harnessr that wrote the trace only at the end),
+\code{traces_missing} names the files and the token counts are \code{NA}, not the
+sum of the segments that are there. The same holds for a segment that was
+killed between two writes of its trace, so that the file stops short of
+the checkpoint: \code{traces_partial} names it.
 
 The terminal states: \code{"passed"}, \code{"failed"} (repair rounds spent, the
 best attempt kept), \code{"submitted"} (no tests to run, or the model stopped

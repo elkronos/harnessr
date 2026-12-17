@@ -145,8 +145,9 @@ ris_records <- function(lines) {
   for (i in seq_along(starts)) {
     s <- starts[i]
     nxt <- if (i < length(starts)) starts[i + 1L] - 1L else length(lines)
-    e <- ends[ends > s]
-    stop_at <- if (length(e)) min(e[1] - 1L, nxt) else nxt
+    # findInterval(), not ends[ends > s]: that scan grew with the file squared.
+    k <- findInterval(s, ends) + 1L
+    stop_at <- if (k <= length(ends)) min(ends[k] - 1L, nxt) else nxt
     tags <- list(); last <- NULL
     for (k in s:max(s, stop_at)) {
       if (!is.na(rt$tag[k])) {
@@ -169,10 +170,33 @@ ris_records <- function(lines) {
 tag_value <- function(tags, aliases, collapse = "; ") {
   for (a in aliases) {
     v <- tags[[a]]
-    v <- v[nzchar(trimws(as.character(v)))]
-    if (length(v)) return(paste(trimws(v), collapse = collapse))
+    if (is.null(v)) next
+    v <- as.character(v)
+    # The parsers trim what they read, so trimws(), two regex passes a call, is
+    # only run on a value that needs it. It was most of the time of an import.
+    if (any(grepl("^[ \t\r\n]|[ \t\r\n]$", v))) v <- trimws(v)
+    v <- v[nzchar(v)]
+    if (length(v)) return(paste(v, collapse = collapse))
   }
   NA_character_
+}
+
+#' One data frame from the parsed records, each a named list of single strings.
+#'
+#' Each column is built once. A data frame per record, bound at the end, cost
+#' about a millisecond a record: 20,000 records took most of half a minute.
+#' @noRd
+records_frame <- function(rows, source_file) {
+  fields <- unique(unlist(lapply(rows, names), use.names = FALSE))
+  cols <- lapply(fields, function(f) {
+    vapply(rows, function(r) {
+      v <- r[[f]]
+      if (is.null(v)) NA_character_ else as.character(v)[1]
+    }, character(1), USE.NAMES = FALSE)
+  })
+  names(cols) <- fields
+  cols$source_file <- rep(source_file, length(rows))
+  as.data.frame(cols, stringsAsFactors = FALSE)
 }
 
 #' @noRd
@@ -182,9 +206,9 @@ records_from_ris <- function(lines, source_file) {
   rows <- lapply(recs, function(tags) {
     vals <- lapply(names(.gr_ris_map), function(f) tag_value(tags, .gr_ris_map[[f]]))
     names(vals) <- names(.gr_ris_map)
-    as.data.frame(c(vals, list(source_file = source_file)), stringsAsFactors = FALSE)
+    vals
   })
-  finish_records(do.call(rbind, rows))
+  finish_records(records_frame(rows, source_file))
 }
 
 #' MEDLINE tags (PubMed's own format), mapped as .gr_ris_map maps RIS.
@@ -256,9 +280,9 @@ records_from_medline <- function(lines, source_file) {
     ids <- trimws(r$val[r$tag %in% c("LID", "AID")])
     doi <- sub("[[:space:]]*\\[doi\\]$", "", ids[grepl("\\[doi\\]$", ids)])
     vals$doi <- if (length(doi)) doi[1] else NA_character_
-    as.data.frame(c(vals, list(source_file = source_file)), stringsAsFactors = FALSE)
+    vals
   })
-  finish_records(do.call(rbind, rows))
+  finish_records(records_frame(rows, source_file))
 }
 
 #' `@string`, `@preamble` and `@comment` are not records. They match the same
@@ -285,40 +309,87 @@ records_from_medline <- function(lines, source_file) {
 #' character. Each entry is still counted from its own opening brace: its
 #' closing brace is the first brace after it that returns the depth to where it
 #' was before the entry opened.
+#'
+#' The parenthesis form, `@article( key, ... )`, is valid BibTeX and is read
+#' too. Only the brace form was, and the other was dropped without a word.
 #' @noRd
 bib_entries <- function(txt) {
   txt <- paste(txt, collapse = "\n")
-  starts <- gregexpr("@[A-Za-z]+[[:space:]]*\\{", txt, perl = TRUE, useBytes = TRUE)[[1]]
+  starts <- gregexpr("@[A-Za-z]+[[:space:]]*[{(]", txt, perl = TRUE, useBytes = TRUE)[[1]]
   if (starts[1] == -1L) return(list())
   b <- charToRaw(txt)
   open <- as.integer(starts + attr(starts, "match.length") - 1L)
+  paren <- b[open] == as.raw(0x28L)
   types <- tolower(vapply(seq_along(starts), function(k) {
-    sub("[[:space:]]*\\{$", "", rawToChar(b[(starts[k] + 1L):open[k]]))
+    sub("[[:space:]]*[{(]$", "", rawToChar(b[(starts[k] + 1L):open[k]]))
   }, character(1)))
   brace <- which(b == as.raw(0x7bL) | b == as.raw(0x7dL))
   depth <- cumsum(ifelse(b[brace] == as.raw(0x7bL), 1L, -1L))     # after each brace
   at_depth <- split(seq_along(brace), depth)
   lines_at <- which(b == as.raw(0x0aL))
+  # Brace depth after the byte at each position.
+  depth_at <- function(p) {
+    k <- findInterval(p, brace)
+    ifelse(k == 0L, 0L, depth[pmax(k, 1L)])
+  }
+  # An entry may be written @article( ... ) as well as @article{ ... }. It
+  # closes at the first ")" outside every brace and outside a quoted value, so
+  # "(2nd ed.)" in a title does not end it.
+  if (any(paren)) {
+    rpar <- which(b == as.raw(0x29L))
+    rpar_depth <- depth_at(rpar)
+    quote <- which(b == as.raw(0x22L))
+    # An umlaut written `\"u` is text, as bib_fields() reads it.
+    esc <- quote > 1L & b[pmax(quote - 1L, 1L)] == as.raw(0x5cL) &
+      as.integer(b[pmin(quote + 1L, length(b))]) %in% c(65:90, 97:123)
+    quote <- quote[!esc]
+    quote_depth <- depth_at(quote)
+  }
+  paren_close <- function(o) {
+    base <- depth_at(o)
+    cand <- rpar[rpar > o & rpar_depth == base]
+    if (!length(cand)) return(NA_integer_)
+    q <- quote[quote > o & quote_depth == base]
+    ok <- findInterval(cand, q) %% 2L == 0L
+    if (any(ok)) cand[which(ok)[1]] else NA_integer_
+  }
   out <- vector("list", length(starts))
+  last_close <- 0L
   for (idx in seq_along(starts)) {
     if (types[idx] %in% .gr_bib_skip) next
-    o <- match(open[idx], brace)
-    # Depth moves one step at a time, so the first later brace at one level
-    # below the opening brace is where it closes.
-    v <- at_depth[[as.character(depth[o] - 1L)]]
-    j <- if (is.null(v)) 0L else findInterval(o, v) + 1L
-    close <- if (j >= 1L && j <= length(v)) brace[v[j]] else NA_integer_
+    if (paren[idx]) {
+      # "@who (2020)" inside an abstract is a sentence, not an entry.
+      if (starts[idx] < last_close) next
+      close <- paren_close(open[idx])
+    } else {
+      o <- match(open[idx], brace)
+      # Depth moves one step at a time, so the first later brace at one level
+      # below the opening brace is where it closes.
+      v <- at_depth[[as.character(depth[o] - 1L)]]
+      j <- if (is.null(v)) 0L else findInterval(o, v) + 1L
+      close <- if (j >= 1L && j <= length(v)) brace[v[j]] else NA_integer_
+    }
+    body <- if (is.na(close) || close - 1L < open[idx] + 1L) "" else
+      mark_utf8(rawToChar(b[(open[idx] + 1L):(close - 1L)]))
+    if (paren[idx]) {
+      # Text between entries is a comment in BibTeX, and "see @smith (2019)" in
+      # one has no field. With no "name = value" it is not read as an entry.
+      probe <- if (is.na(close)) rawToChar(b[open[idx]:min(length(b), open[idx] + 400L)]) else body
+      if (!grepl("=", probe, fixed = TRUE, useBytes = TRUE)) next
+    }
     if (is.na(close)) {
       # Silently dropping it removed a study from the review (from the counts,
       # from screening and from the flow diagram) with nothing to notice.
       gr_warn(sprintf(paste0("A BibTeX @%s entry beginning on line %d has no closing ",
-                             "brace and was skipped; check the file for an unbalanced '{'."),
-                      types[idx], findInterval(starts[idx], lines_at) + 1L),
+                             "%s and was skipped; check the file for an unbalanced '%s'."),
+                      types[idx], findInterval(starts[idx], lines_at) + 1L,
+                      if (paren[idx]) "parenthesis" else "brace",
+                      if (paren[idx]) "(" else "{"),
               class = "gr_bib_unterminated")
       next
     }
-    out[[idx]] <- if (close - 1L < open[idx] + 1L) "" else
-      mark_utf8(rawToChar(b[(open[idx] + 1L):(close - 1L)]))
+    last_close <- max(last_close, close)
+    out[[idx]] <- body
   }
   out[!vapply(out, is.null, logical(1))]
 }
@@ -585,10 +656,48 @@ records_from_bib <- function(txt, source_file) {
     names(tags) <- names(fields)
     vals <- lapply(names(.gr_bib_map), function(f) tag_value(tags, .gr_bib_map[[f]]))
     names(vals) <- names(.gr_bib_map)
-    as.data.frame(c(vals, list(type = NA_character_, accession = NA_character_,
-                               source_file = source_file)), stringsAsFactors = FALSE)
+    c(vals, list(type = NA_character_, accession = NA_character_))
   })
-  finish_records(do.call(rbind, rows))
+  finish_records(records_frame(rows, source_file))
+}
+
+#' The DOI in a field, bare and in lower case; NA where there is none.
+#'
+#' The DOI is found, not uncovered by stripping known prefixes. Three shapes
+#' were known (bare, "https://doi.org/" and "doi:"), and anything else was set
+#' to NA: "https://www.doi.org/10.1000/abc", "DOI 10.1000/abc", a resolver
+#' behind a library proxy, and "10.1000%2Fabc". A trailing full stop or
+#' PubMed's " [doi]" was kept as part of the DOI. Either way the record no
+#' longer matched the plain DOI of the same paper in another export.
+#'
+#' Percent escapes are decoded, the DOI runs from "10.NNNN/" to the next space
+#' or quote, and what follows a DOI in running text is dropped: "[doi]", a full
+#' stop, comma or semicolon, and a closing bracket that nothing opened (so the
+#' last bracket of "10.1016/0022-2836(75)" stays).
+#' @noRd
+normalise_doi <- function(x) {
+  x <- as.character(x)
+  esc <- which(!is.na(x) & grepl("%[0-9A-Fa-f]{2}", x))
+  for (i in esc) {
+    x[i] <- tryCatch(mark_utf8(utils::URLdecode(x[i])), error = function(e) x[i],
+                     warning = function(w) x[i])
+  }
+  m <- regexpr("(?<![0-9.])10\\.[0-9]{4,9}/[^[:space:]\"]+", x, perl = TRUE)
+  out <- rep(NA_character_, length(x))
+  hit <- !is.na(m) & m > 0L
+  out[hit] <- substring(x[hit], m[hit], m[hit] + attr(m, "match.length")[hit] - 1L)
+  count <- function(v, ch) nchar(gsub(sprintf("[^%s]", ch), "", v))
+  repeat {
+    before <- out
+    out <- sub("\\[doi\\]$", "", out, ignore.case = TRUE)
+    out <- sub("[.,;]+$", "", out)
+    cut <- hit & ((grepl("\\)$", out) & count(out, ")") > count(out, "(")) |
+                    (grepl("\\]$", out) & count(out, "\\]") > count(out, "\\[")))
+    out[cut] <- substr(out[cut], 1L, nchar(out[cut]) - 1L)
+    if (identical(out, before)) break
+  }
+  out[hit & !grepl("^10\\.[0-9]{4,9}/.", out)] <- NA_character_
+  lower_text(out)
 }
 
 #' Normalise whatever the parsers produced into the standard frame.
@@ -605,12 +714,20 @@ finish_records <- function(df) {
   # "2019/03/12", "2019 Mar" and "c2019" for the same year.
   df$year <- sub(".*?((?:1[6-9]|20)[0-9]{2}).*", "\\1", df$year, perl = TRUE)
   df$year[!grepl("^[0-9]{4}$", df$year)] <- NA_character_
-  # DOIs arrive as bare, as a URL, and with a "doi:" prefix. One shape, so two
-  # records for one paper can be recognised as one paper.
-  df$doi <- lower_text(trimws(df$doi))
-  df$doi <- sub("^(https?://)?(dx\\.)?doi\\.org/", "", df$doi)
-  df$doi <- sub("^doi:[[:space:]]*", "", df$doi)
-  df$doi[!grepl("^10\\.[0-9]{4,9}/", df$doi)] <- NA_character_
+  # One shape, so two records for one paper can be recognised as one paper.
+  held <- df$doi
+  df$doi <- normalise_doi(df$doi)
+  lost <- !is.na(held) & is.na(df$doi)
+  if (any(lost)) {
+    src <- unique(df$source_file[lost])
+    src <- src[!is.na(src)]
+    gr_warn(sprintf(paste0("%d DOI field(s)%s held text that is not a DOI and were left empty ",
+                           "(for example '%s'). Those records can only be matched by title."),
+                    sum(lost),
+                    if (length(src)) sprintf(" in %s", paste(sprintf("'%s'", src), collapse = ", ")) else "",
+                    substr(held[lost][1], 1L, 60L)),
+            class = "gr_doi_unread")
+  }
   df$record_id <- seq_len(nrow(df))
   rownames(df) <- NULL
   df

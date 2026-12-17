@@ -497,16 +497,20 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
     startup <- command_env_set(c(
       R_ENVIRON_USER = empty, R_PROFILE_USER = empty,
       R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)))
+    # Run before the hidden variables are put back (after = FALSE): when
+    # one of the three was hidden, `startup` has it unset, and putting the
+    # hidden ones back first would have it unset again here.
     on.exit({
       command_env_restore(startup)
       unlink(empty)
-    }, add = TRUE)
+    }, add = TRUE, after = FALSE)
   }
   if (testthat) {
     # testthat switches to a reporter without test names when it sees one of
     # these, as it does when the session runs inside a coding agent.
     markers <- command_env_set(unset = .hr_command_agent_markers)
-    on.exit(command_env_restore(markers), add = TRUE)
+    # after = FALSE for the same reason: a marker can be a hidden variable.
+    on.exit(command_env_restore(markers), add = TRUE, after = FALSE)
   }
   if (isTRUE(hr_options("command_temp_home"))) {
     home <- tempfile("hr-cmd-home-")
@@ -686,7 +690,9 @@ command_read <- function(path) {
   n <- file.size(path)
   if (is.na(n) || n == 0) return("")
   b <- readBin(path, "raw", n)
-  rawToChar(b[b != as.raw(0L)])
+  # A command may print bytes that are not UTF-8 (a Latin-1 source file, a
+  # binary); they are replaced, so the text can be saved as JSON and sent.
+  repair_utf8(rawToChar(b[b != as.raw(0L)]))
 }
 
 #' The last 64 KB of a command's output.
@@ -698,13 +704,31 @@ command_tail <- function(x) {
   iconv(x, "UTF-8", "UTF-8", sub = "")
 }
 
+#' Text as valid UTF-8 for the parsers and the digest. Text whose declared
+#' encoding is latin1 is converted first, so its characters are kept: a
+#' result built by hand or loaded from a file can carry one, and
+#' repair_utf8() looks only at the bytes. Every other byte that is not UTF-8
+#' is then replaced with U+FFFD. enc2utf8() is not used on unmarked text: in
+#' a C locale it writes a bad byte out as the text "<e9>".
+#' @noRd
+command_utf8 <- function(x) {
+  if (!is.character(x)) return(x)
+  marked <- !is.na(x) & Encoding(x) == "latin1"
+  if (any(marked)) x[marked] <- enc2utf8(x[marked])
+  repair_utf8(x)
+}
+
 #' Text without the terminal's colour and style codes (ANSI escape
 #' sequences). testthat colours its summary when the terminal or the
 #' environment asks for colour, as on GitHub Actions, and "PASS" printed
 #' between codes did not match the summary line, so a passing run read as
-#' one that ended in an error.
+#' one that ended in an error. Bytes that are not UTF-8 are replaced first
+#' (command_utf8()): a step repairs what it captures, but text from elsewhere,
+#' such as a result saved by an earlier version, stopped gsub() with "input
+#' string 1 is invalid UTF-8".
 #' @noRd
 strip_ansi <- function(text) {
+  text <- command_utf8(text)
   gsub("\033\\[[0-9;?]*[ -/]*[@-~]", "", text, perl = TRUE)
 }
 
@@ -854,8 +878,7 @@ hr_command_digest <- function(x, max_chars = 2000) {
   clean <- function(t) {
     t <- as.character(t)
     t[is.na(t)] <- ""
-    t <- iconv(t, "UTF-8", "UTF-8", sub = "")
-    t[is.na(t)] <- ""
+    t <- command_utf8(t)
     mask_secrets(t, values = secrets)$text
   }
   status <- sprintf("status: %s", clean(as_chr1(x$status, "unknown")))
@@ -923,10 +946,13 @@ hr_command_digest <- function(x, max_chars = 2000) {
 #' One stream of a command result for the digest: "" when there is none,
 #' without its first line when the step kept only its last 64 KB (the cut
 #' may have split a secret there, which no mask can then recognise), and
-#' without trailing blank lines.
+#' without trailing blank lines. Bytes that are not UTF-8 are replaced, as a
+#' step does when it captures output: a result built or saved elsewhere can
+#' still hold them, and sub() stopped on them.
 #' @noRd
 command_digest_stream <- function(x) {
   if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x)) return("")
+  x <- command_utf8(x)
   if (nchar(x, type = "bytes") >= .hr_command_output_cap - 3L) {
     nl <- regexpr("\n", x, fixed = TRUE)
     x <- if (nl > 0L) substring(x, nl + 1L) else ""

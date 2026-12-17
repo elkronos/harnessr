@@ -1,0 +1,92 @@
+# as_json() and the trace writers on text that is not valid UTF-8.
+
+latin1_bytes <- function() rawToChar(as.raw(c(0x6c, 0x69, 0x6e, 0x65, 0x20, 0xe9, 0x20, 0x6f, 0x6b)))
+
+test_that("as_json() writes a byte that is not UTF-8 as its hex code", {
+  bad <- latin1_bytes()
+  expect_false(validUTF8(bad))
+  txt <- as.character(as_json(list(a = bad), pretty = FALSE))
+  expect_true(validUTF8(txt))
+  expect_identical(jsonlite::fromJSON(txt)$a, "line <e9> ok")
+  # The object is left as it was.
+  x <- list(a = bad)
+  as_json(x)
+  expect_identical(x$a, bad)
+  expect_identical(Encoding(x$a), "unknown")
+})
+
+test_that("as_json() cleans names, factor levels, vectors and data frames too", {
+  bad <- latin1_bytes()
+  x <- list(key = structure(list(1), names = bad), f = factor(bad),
+            v = c(bad, NA, "ok"), m = matrix(c(bad, "a"), 1), i = I(bad),
+            d = data.frame(x = bad, stringsAsFactors = FALSE))
+  txt <- as.character(as_json(x, pretty = FALSE))
+  expect_true(validUTF8(txt))
+  back <- jsonlite::parse_json(txt)
+  expect_identical(names(back$key), "line <e9> ok")
+  expect_identical(back$f, "line <e9> ok")
+  expect_identical(back$v, list("line <e9> ok", NULL, "ok"))
+  expect_identical(back$m, list(list("line <e9> ok", "a")))
+  expect_identical(back$i, list("line <e9> ok"))
+  expect_identical(back$d[[1]]$x, "line <e9> ok")
+})
+
+test_that("as_json() writes a string declared as bytes", {
+  bad <- latin1_bytes()
+  Encoding(bad) <- "bytes"
+  good <- "café"
+  Encoding(good) <- "bytes"
+  back <- jsonlite::parse_json(as_json(list(a = bad, b = good, c = structure(list(1), names = bad))))
+  expect_identical(back$a, "line <e9> ok")
+  expect_identical(back$b, "café")
+  expect_identical(names(back$c), "line <e9> ok")
+})
+
+test_that("as_json() leaves valid text and latin1 text as they were written before", {
+  l1 <- latin1_bytes()
+  Encoding(l1) <- "latin1"
+  raw_utf8 <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  back <- jsonlite::parse_json(as_json(list(a = l1, b = raw_utf8, c = "plain <e9>", d = NA_character_)))
+  expect_identical(back$a, "line é ok")
+  expect_identical(back$b, "café")
+  expect_identical(back$c, "plain <e9>")
+  expect_null(back$d)
+})
+
+test_that("a trace holding such a byte is saved, read back, stored and reported", {
+  bad <- latin1_bytes()
+  tr <- hr_trace(meta = list(note = bad))
+  hr_call(hr_mock_client(), list(
+    list(role = "user", content = "run it"),
+    list(role = "assistant", content = "",
+         tool_calls = list(list(id = "c1", name = "bash", arguments = "{}"))),
+    list(role = "tool", tool_call_id = "c1", content = bad)), trace = tr)
+  f <- tempfile(fileext = ".json")
+  on.exit(unlink(f), add = TRUE)
+  hr_trace_save(tr, f)
+  expect_true(validUTF8(rawToChar(readBin(f, "raw", file.size(f)))))
+  back <- hr_trace_read(f)
+  expect_identical(back$meta$note, "line <e9> ok")
+  expect_identical(back$run_id, tr$run_id)
+  expect_length(back$steps, 1L)
+
+  dir <- tempfile()
+  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+  s <- hr_store(dir)
+  id <- hr_store_put(s, tr)
+  expect_identical(hr_store_get(s, id)$meta$note, "line <e9> ok")
+
+  h <- tempfile(fileext = ".html")
+  on.exit(unlink(h), add = TRUE)
+  hr_trace_html(tr, h)
+  expect_true(file.exists(h))
+  expect_true(validUTF8(rawToChar(readBin(h, "raw", file.size(h)))))
+})
+
+test_that("as_json() on a trace step's detail with such a byte parses", {
+  bad <- latin1_bytes()
+  tr <- hr_trace()
+  tr$steps <- list(list(type = "local", label = "command", detail = list(output = bad)))
+  back <- jsonlite::parse_json(as_json(tr))
+  expect_identical(back$steps[[1]]$detail$output, "line <e9> ok")
+})

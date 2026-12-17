@@ -25,6 +25,7 @@
 #' time (UTC), models, the version of harnessr that recorded it, the name of
 #' the file it was read from and two masking counts; a summary table; the
 #' cost by model; the refusals, budget stop and errors, when the run had any;
+#' automatic reading choices when the trace records them (see [hr_decisions()]);
 #' the requests another model answered than the one asked for, when there are
 #' any; each request in a disclosure you open with a click; the events of
 #' [hr_trace_events()]; a section for each type of event recorded with
@@ -99,11 +100,13 @@
 #'   benchmark: an `hr_bench` from [hr_benchmark()] or [hr_bench_read()].
 #' @param path The file to write. The default is a new file in [tempdir()].
 #' @param text What the report holds of the run's text. `"none"`, the
-#'   default, leaves out every prompt, reply and local step's detail, the
+#'   default, leaves out prompts, replies, raw local step details, the
 #'   actor names (`owner`, `run_by`, `approved_by`), the `cache_dir` and
 #'   `api_base` the run was configured with, the `base_url` each request was
 #'   sent to, the host of either address and the folder of the source file;
 #'   it keeps numbers, labels, models, errors, refusal reasons and notes.
+#'   For an automatic reading choice you see the recipe and the recorded
+#'   token count and limit when available, or a note that this was a replay.
 #'   Errors and refusal reasons are shown as recorded, with only those names,
 #'   paths and addresses replaced by `[withheld]`. A value is replaced
 #'   whatever its length, and only as a whole word: an owner `"Ann"` is
@@ -337,6 +340,12 @@ report_prepare <- function(item, text, title = NULL, k = NULL) {
   # report_withhold_trace().
   body <- m$value$trace
   if (identical(text, "none")) {
+    # Count masked values in the complete trace above. No view in
+    # this mode displays prompts, so omit them before matching paths.
+    body$steps <- lapply(body$steps, function(s) {
+      if (is.list(s)) s$prompt <- NULL
+      s
+    })
     body <- report_withhold_trace(body, list(text = text, withheld = withheld))
   }
   masked <- trace_from_json(body, m$value$source)
@@ -544,10 +553,26 @@ report_table <- function(df, caption, numeric_cols = character(0), flag = list()
 #' @noRd
 report_trace_body <- function(rp, conversation = NULL) {
   c(report_header(rp), report_summary(rp), if (isTRUE(rp$timeline)) report_timeline(rp),
-    report_cost(rp), report_problems(rp),
+    report_cost(rp), report_problems(rp), report_reading_choices(rp),
     report_served(rp), report_requests(rp), report_events(rp), report_typed_events(rp),
     if (report_conversation_here(conversation, rp)) report_conversation(conversation, rp)
     else report_conversation_events(rp))
+}
+
+# Use only the prepared trace. A withheld choice no longer names a recipe.
+report_reading_choices <- function(rp) {
+  steps <- rp$trace$steps
+  rows <- lapply(seq_along(steps), function(i) {
+    d <- trace_auto_recipe(steps[[i]])
+    if (is.null(d)) return(NULL)
+    # A saved answer may contain only a slice of a longer trace.
+    step <- as_int1(steps[[i]][["step"]], i)
+    data.frame(step = step, recipe = d$choice, reason = d$reason, stringsAsFactors = FALSE)
+  })
+  choices <- do.call(rbind, Filter(Negate(is.null), rows))
+  if (is.null(choices)) return(NULL)
+  title <- "Automatic reading choices"
+  c(report_h(rp, title), report_table(choices, paste0(rp$cap, title), numeric_cols = "step"))
 }
 
 #' 1. What the run was: id, start, models, version, source, masking counts.

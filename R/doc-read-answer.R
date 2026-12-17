@@ -196,8 +196,14 @@ trace_slice <- function(trace, idx) {
   tout <- vapply(req, function(s) as_int1(s$tokens$output, 0L), integer(1))
   usd <- vapply(seq_along(req), function(i) {
     if (cached[i]) return(0)
+    # Cached input and cache writes at their own rates, as trace_record() and
+    # hr_trace_cost() price them. Priced at the input rate alone, one answer's
+    # slice could cost more than the whole trace it was cut from.
     v <- tryCatch(suppressWarnings(as.numeric(hr_estimate_cost(
-      as_chr1(req[[i]]$model, "unknown"), tin[i], tout[i])), classes = "gr_unknown_model"),
+      as_chr1(req[[i]]$model, "unknown"), tin[i], tout[i],
+      cached_input_tokens = as_int1(req[[i]]$tokens$cached_input, 0L),
+      cache_write_tokens = as_int1(req[[i]]$tokens$cache_write, 0L))),
+      classes = "gr_unknown_model"),
       error = function(e) NA_real_)
     if (length(v) == 1L && !is.na(v)) v else 0
   }, numeric(1))
@@ -595,10 +601,13 @@ as_json.gr_answer <- function(x, pretty = TRUE, ...) {
 #' or read back from before the field existed) falls back to the sentinel
 #' test on `$answer`.
 #'
-#' @param x An answer string, `ans$answer`, or a [gr_answer].
+#' @param x An answer string, `ans$answer`, or a [gr_answer]. A character
+#'   vector of several answers (a column of them) is tested element by
+#'   element.
 #' @return `TRUE` if the string is the not-found sentinel (or blank), or opens
 #'   with it as described above; for an answer with an outcome, whether the
-#'   outcome is `"not_found"`.
+#'   outcome is `"not_found"`. For a vector of more than one string, one value
+#'   per element, a missing element counted as blank.
 #' @seealso [gr_answer], [gr_compare()], whose `summary$not_found` column is
 #'   this predicate applied per recipe
 #' @family reading functions
@@ -623,8 +632,20 @@ is_not_found <- function(x) {
   if (is.list(x)) {
     oc <- x[["outcome", exact = TRUE]]
     if (is.character(oc) && length(oc) == 1L && !is.na(oc)) return(identical(oc, "not_found"))
-    x <- x[["answer", exact = TRUE]]
+    # One answer, whatever the length of its text.
+    return(not_found_text(x[["answer", exact = TRUE]]))
   }
+  # A column of answers: one value per element, a missing one counted as
+  # blank. Joining them would let the first element decide for all.
+  if (is.atomic(x) && length(x) > 1L) {
+    return(vapply(as.character(x), not_found_text, logical(1), USE.NAMES = FALSE))
+  }
+  not_found_text(x)
+}
+
+#' is_not_found() for one answer string.
+#' @noRd
+not_found_text <- function(x) {
   x <- trimws(to_utf8(as_chr1(x)))
   if (!nzchar(x)) return(TRUE)
   # The sentinel alone, modulo surrounding punctuation and formatting, and a

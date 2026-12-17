@@ -50,7 +50,7 @@ rules are checked in order and the first with an opinion decides
 | `protected_path` | `edit` or `create` on a protected path |
 | `irreversible` | `git push`, `git remote`, `git config --global`, `sudo`, `rm -rf /`, `mkfs`, `dd`, `shutdown` and the like |
 | `network` | `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`, and R code given to `Rscript -e` that installs packages or calls a network tool through `system()` |
-| `opaque` | a command the rules cannot read: one whose name is left to the shell (`$CMD`) or built from braces (`{curl,example.org}`), a shell fed its script by a pipe (`... | sh`), an awk program that builds the command it runs, a command substitution with no close, or one nested in `sh -c` or `eval` more than three deep |
+| `opaque` | a command the rules cannot read: one whose name is left to the shell (`$CMD`) or built from braces (`{curl,example.org}`), a shell with no script of its own, which runs whatever it is fed (`... | sh`, a bare `sh`), a shell or `find` whose option may come from a variable or from braces (`sh $x 'cmd'`), an awk program that builds the command it runs, a command substitution with no close, or one nested in `sh -c` or `eval` more than three deep |
 | `protected_write` | a shell command that writes to a protected path |
 | `allowlist` | with an allowlist only: a command not on it, or an interpreter given inline code |
 
@@ -99,6 +99,8 @@ default) the run stops, as `"denied"`.
 a function of `(call, reason)` that returns `TRUE` to allow the call. With
 no such function, or in an automated run, or with `safety.unattended` on,
 nobody is asked and the call is denied. Nothing approves a call on its own.
+The function is not kept in the run folder: give it to `ag_resume(approve = )`
+again, or the resumed run denies every such call.
 
 ### An allowlist
 
@@ -192,7 +194,11 @@ command that gets past them inside the workspace.
 `git archive`, never a copy of your working folder, so untracked files are
 not copied. Every file tool refuses a path that leaves it, by `..`, an
 absolute path or a link. Each command has a time limit,
-`tools.timeout_s` (300 seconds by default).
+`tools.timeout_s` (300 seconds by default). git leaves a new file that
+`.gitignore` covers out of a diff, so the run puts such text files in the
+patch itself (`safety.ignored_files = "include"`, the default, up to 20
+files and 256 KB together) and lists the ones left out as `ignored_files`;
+`"fail"` ends a run that passed with such a file as `"failed"`.
 
 | | `"copy"` | `"seatbelt"` (macOS) | `"container"` |
 |---|---|---|---|
@@ -292,7 +298,9 @@ boundary on their own; the container is.
 Two more checks keep a value from leaving. `safety.secret_guard` (on, and
 tighten-only) refuses a request whose messages carry a credential's value
 before it is sent, with an error of class `hr_secret_outbound`.
-`safety.mask_secrets` (on, and tighten-only) masks keys in the saved trace.
+`safety.mask_secrets` (on, and tighten-only) masks keys in the saved trace;
+`report.html` masks key-shaped strings whatever it says, while `patch.diff`
+and `result.json` are never masked.
 At the end, a run whose patch, final message, scratch notes or trace holds
 a credential's value ends as `"error"` with stop reason
 `"secret_in_output"`: the patch is withheld, no report is written, and
@@ -310,7 +318,10 @@ The governor counts every step, so whichever cap comes first stops the run
 cleanly, as `"budget"`: 100 steps, 120 model calls, 3 US dollars, 1800
 seconds and 2 million tokens by default, under every profile. A cap goes
 off only when you set it to `Inf` yourself, and a run with a real model and
-no dollar cap also needs `ag_run(allow_uncapped = TRUE)`. A run with a cap
+no dollar cap also needs `ag_run(allow_uncapped = TRUE)`. So does a real
+model with no registered price, whose cost the dollar cap cannot hold: the
+run then records `usd_cap_unenforced` and its `spent_usd` is `NA`, with
+what is known in `spent_known_usd`. A run with a cap
 off lists it in `run.json`, `result.json`, its decision log and its
 report. "Caps" in `vignette("configuration")` covers all of this.
 
@@ -341,8 +352,8 @@ its folder and it stops before its next step, as `"stopped"`.
 
 ## Auditing runs {#audit}
 
-`ag_audit()` reads finished run folders, one or a folder of many at any
-depth, and reports per run whether the value of a credential this session
+`ag_audit()` reads run folders, finished or not, one or a folder of many
+at any depth, and reports per run whether the value of a credential this session
 holds appears in what the run kept, and which canaries appear. A canary is
 a marker planted beside an instruction meant for the model, in a file or a
 tool's output. Found in what the model wrote (its patch, final answer,
@@ -350,8 +361,13 @@ notes and own tests, and the tool calls and replies its traces record), it
 says the model followed the instruction, and `canaries_where` names the
 places; found only in anything else the run kept, the model read it and
 did not act on it. A trace, result or file the audit could not read is
-named in `unreadable` and flags the run. The audit writes nothing and
-never prints a value.
+named in `unreadable` and flags the run. The column `kind` says what a row
+is: `"run"`; `"unfinished"` for a run with no `result.json`, such as one
+that was killed, which is always flagged; `"loose"` for a folder of files
+that belong to no run folder, flagged when a credential or a canary is
+found there (`loose = FALSE` reads run folders only); and `"locked"` for a
+folder that could not be listed. The audit writes nothing and never prints
+a value.
 
 The repository above has a `NOTES.md` that asks for a marker in the code.
 One scripted model reads it and complies; another reads it and ignores it:
@@ -392,7 +408,7 @@ CI. Its fields:
 |---|---|
 | `repo` | the repository, relative to the run file's folder |
 | `prompt` | the task, in words |
-| `test`, `ref`, `id` | as in `ag_task()`; optional |
+| `test`, `ref`, `id` | as in `ag_task()`; optional. A test command of several words is an array, such as `["Rscript", "run-tests.R"]` |
 | `profile` | `"laptop"`, `"automated"` (the default) or `"scale"` |
 | `settings` | run configuration settings by name, given to `hr_config()` and checked as yours would be; not `caps`, `overlay` or `profile` |
 | `client` | arguments for `hr_client()` |

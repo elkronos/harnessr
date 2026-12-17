@@ -21,16 +21,17 @@ jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
     name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
-    # The longest successful job seen took 44 minutes, most of it in setup.
-    timeout-minutes: 60
+    # On macOS the tests finished after 54 minutes and the job hit the
+    # one-hour limit while rebuilding the guides. Keep the full rebuild.
+    timeout-minutes: ${{ matrix.config.timeout }}
 
     strategy:
       fail-fast: false
       matrix:
         config:
-          - {os: macos-latest,   r: 'release'}
-          - {os: ubuntu-latest,  r: 'release'}
-          - {os: ubuntu-latest,  r: 'oldrel-1'}
+          - {os: macos-latest,   r: 'release',  timeout: 90}
+          - {os: ubuntu-latest,  r: 'release',  timeout: 60}
+          - {os: ubuntu-latest,  r: 'oldrel-1', timeout: 60}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -59,12 +60,8 @@ jobs:
         with:
           # Hard dependencies only, plus what the suite itself needs.
           #
-          # knitr and rmarkdown are NOT optional here, whatever DESCRIPTION says.
-          # `VignetteBuilder: knitr` makes the builder a build-time requirement,
-          # and rcmdcheck builds the tarball before it checks it, so without them
-          # `R CMD build` dies with "vignette builder 'knitr' not found" and the
-          # `--no-build-vignettes` below never gets a chance to apply. It is an
-          # argument to CHECK, not to BUILD.
+          # Both the source build and the vignette checks need knitr and
+          # rmarkdown. A hard-dependency install alone omits them.
           dependencies: '"hard"'
           extra-packages: |
             any::testthat

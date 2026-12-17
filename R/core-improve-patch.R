@@ -94,6 +94,21 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
                class = "gr_bad_setting")
     }
   }
+  # A path the same call deletes is no longer in the way: a file may take
+  # the place of a folder whose files are all deleted, and a folder the
+  # place of a deleted file.
+  deleted <- patch_path_key(paths[vapply(files, is.null, logical(1))])
+  dirs <- paths[grepl("/$", paths) |
+                  vapply(paths, function(p) patch_folder_kept(repo, p, deleted), logical(1))]
+  if (length(dirs)) {
+    gr_abort(sprintf("A path must name a file, not a folder: %s.", paste(dirs, collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  under <- paths[vapply(paths, function(p) patch_under_file(repo, p, deleted), logical(1))]
+  if (length(under)) {
+    gr_abort(sprintf("A path may not lie under a file of the repository: %s.",
+                     paste(under, collapse = ", ")), class = "gr_bad_setting")
+  }
   git <- Sys.which("git")
   if (!nzchar(git)) gr_abort("Drafting a patch needs git on the PATH.", class = "gr_bad_setting")
   work <- tempfile("draft-")
@@ -110,12 +125,37 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
       writeBin(charToRaw(enc2utf8(files[[p]])), file.path(work, "new", p))
     }
   }
-  out <- suppressWarnings(system2(git, c("-C", shQuote(work), "diff", "--no-index", "--no-color",
-                                         "--no-renames", "old", "new"),
-                                  stdout = TRUE, stderr = TRUE))
-  out <- sub("^diff --git a/(old|new)/(.*) b/(old|new)/(.*)$", "diff --git a/\\2 b/\\4", out)
-  out <- sub("^--- a/old/", "--- a/", out)
-  out <- sub("^\\+\\+\\+ b/new/", "+++ b/", out)
+  # The person's git settings must not shape the patch: the prefixes are
+  # always a/ and b/, names are not octal-quoted, line endings are taken as
+  # they are, hunks have three lines of context and come from the default
+  # algorithm, and no outside diff program runs. Each value fixed here is
+  # git's own default, so a plain setup gives the same patch as before.
+  # GIT_DIFF_OPTS in the environment beats -U, so it is fixed for the call
+  # too. Messages on stderr stay out of the patch text.
+  err <- tempfile("draft-err-")
+  on.exit(unlink(err), add = TRUE)
+  out <- suppressWarnings(system2(git, c("-C", shQuote(work), "-c", "core.quotePath=false",
+                                         "-c", "diff.noprefix=false",
+                                         "-c", "diff.mnemonicPrefix=false",
+                                         "-c", "diff.relative=false",
+                                         "-c", "core.autocrlf=false",
+                                         "-c", "core.safecrlf=false",
+                                         "-c", "core.abbrev=auto",
+                                         "-c", "diff.suppressBlankEmpty=false",
+                                         "diff", "--no-index", "--no-color", "--no-renames",
+                                         "--no-ext-diff", "--no-textconv",
+                                         "-U3", "--inter-hunk-context=0",
+                                         "--diff-algorithm=myers", "--indent-heuristic",
+                                         "--src-prefix=a/", "--dst-prefix=b/", "old", "new"),
+                                  stdout = TRUE, stderr = err,
+                                  env = "GIT_DIFF_OPTS=--unified=3"))
+  status <- attr(out, "status")
+  if (!is.null(status) && !status %in% c(0L, 1L)) {
+    said <- tryCatch(readLines(err, warn = FALSE), error = function(e) character())
+    gr_abort(sprintf("git could not write the patch (status %s): %s", status,
+                     paste(utils::head(said, 5L), collapse = " ")), class = "gr_bad_setting")
+  }
+  out <- patch_strip_scratch(as.character(out))
   if (!length(out)) gr_abort("The proposed files are the same as the repository's.",
                              class = "gr_bad_setting")
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
@@ -128,4 +168,103 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   jsonlite::write_json(record, file.path(dir, paste0(name, ".json")), auto_unbox = TRUE,
                        pretty = TRUE, null = "null")
   invisible(patch)
+}
+
+# A path as its parts joined by one slash, so that R//x.R and ./R/x.R name
+# the same file as R/x.R when paths are compared.
+patch_path_key <- function(paths) {
+  vapply(strsplit(as.character(paths), "/", fixed = TRUE), function(parts) {
+    paste(parts[nzchar(parts) & parts != "."], collapse = "/")
+  }, character(1), USE.NAMES = FALSE)
+}
+
+# Whether a path lies under something in the repository that is a file, so
+# that no patch for it could apply. A file that the same call deletes
+# (`deleted`, as keys) is not in the way.
+patch_under_file <- function(repo, path, deleted = character()) {
+  parts <- strsplit(patch_path_key(path), "/", fixed = TRUE)[[1]]
+  if (length(parts) < 2L) return(FALSE)
+  for (i in seq_len(length(parts) - 1L)) {
+    rel <- paste(parts[seq_len(i)], collapse = "/")
+    up <- file.path(repo, rel)
+    if (file.exists(up) && !dir.exists(up) && !rel %in% deleted) return(TRUE)
+  }
+  FALSE
+}
+
+# Whether a path names a folder of the repository that still holds a file
+# after the call: one not deleted by it (`deleted`, as keys). A patch
+# cannot put a file where such a folder is.
+patch_folder_kept <- function(repo, path, deleted = character()) {
+  at <- file.path(repo, path)
+  if (!dir.exists(at)) return(FALSE)
+  key <- patch_path_key(path)
+  inside <- list.files(at, recursive = TRUE, all.files = TRUE, no.. = TRUE)
+  if (!length(inside)) return(FALSE)
+  inside <- patch_path_key(if (nzchar(key)) paste0(key, "/", inside) else inside)
+  !all(inside %in% deleted)
+}
+
+# Take the scratch folders old/ and new/ out of a diff's header lines, and
+# only there. A file's header runs from its "diff --git" line to its first
+# hunk, so a line of a file's content that looks like a header is left as it
+# is. Works in bytes: a name or a line need not be valid text.
+patch_strip_scratch <- function(lines) {
+  in_header <- FALSE
+  for (i in seq_along(lines)) {
+    line <- lines[[i]]
+    if (startsWith(line, "diff --git ")) {
+      in_header <- TRUE
+      lines[[i]] <- patch_strip_git_line(line)
+    } else if (!in_header) {
+      next
+    } else if (startsWith(line, "@@ ") || identical(line, "GIT binary patch")) {
+      in_header <- FALSE
+    } else if (startsWith(line, "--- ")) {
+      lines[[i]] <- patch_strip_name(line, "--- ", "a")
+    } else if (startsWith(line, "+++ ")) {
+      lines[[i]] <- patch_strip_name(line, "+++ ", "b")
+    } else if (startsWith(line, "Binary files ")) {
+      in_header <- FALSE
+    }
+  }
+  lines
+}
+
+# Drop `n` bytes of a string from byte `from` on, keeping its encoding mark.
+patch_drop_bytes <- function(x, from, n) {
+  raw <- charToRaw(x)
+  out <- rawToChar(raw[-(from - 1L + seq_len(n))])
+  Encoding(out) <- Encoding(x)
+  out
+}
+
+# A header line that is `lead` and then a name: a/old/x becomes a/x, quoted
+# or not. Any other line comes back as it is.
+patch_strip_name <- function(line, lead, prefix) {
+  for (quote in c("", "\"")) {
+    for (side in c("old", "new")) {
+      keep <- paste0(lead, quote, prefix, "/")
+      if (startsWith(line, paste0(keep, side, "/"))) {
+        return(patch_drop_bytes(line, nchar(keep, type = "bytes") + 1L, 4L))
+      }
+    }
+  }
+  line
+}
+
+# The "diff --git" line names the file twice, both times in the same number
+# of bytes, so the two names are its two halves. This holds for a name with
+# a space, or with " b/new/" inside it, where no pattern could tell.
+patch_strip_git_line <- function(line) {
+  lead <- "diff --git "
+  raw <- charToRaw(line)[-seq_len(nchar(lead))]
+  n <- length(raw)
+  half <- (n - 1L) %/% 2L
+  if (n < 3L || n %% 2L == 0L || raw[[half + 1L]] != charToRaw(" ")) return(line)
+  first <- patch_strip_name(rawToChar(raw[seq_len(half)]), "", "a")
+  second <- patch_strip_name(rawToChar(raw[half + 1L + seq_len(half)]), "", "b")
+  out <- paste0(lead, first, " ", second)
+  Encoding(out) <- Encoding(line)
+  out
 }

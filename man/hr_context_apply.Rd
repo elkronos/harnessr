@@ -69,7 +69,8 @@ any were cut; \code{tokens_before} and \code{tokens_after}; \code{events}, a lis
 the decisions made, each a list with \code{point} ("compaction"), \code{choice},
 and the numbers behind it; and \code{changes}, one list for each message
 given that is gone or whose text changed: its \code{index}, \code{role}, \code{source},
-\code{call_id}, \code{tokens}, the \code{sha256} of its text, and \code{action}
+\code{call_id}, \code{tokens}, the \code{sha256} of its text (with CRLF line ends
+read as LF), and \code{action}
 (\code{"removed"}, \code{"stubbed"} or \code{"summarised"}). The compaction event on
 \code{trace} carries the same \code{changes}, with \code{request_ref}, the label of the
 last request recorded before it, whose prompt held them in full; read

@@ -32,7 +32,8 @@ files joined, \code{""} when none was found), \code{files} (a data frame with
 \description{
 \code{hr_instructions()} reads instruction files such as \code{AGENTS.md} and
 \code{CLAUDE.md} from a repository's root, in the order of \code{files}, and joins
-them into one text for a system prompt, each under a line naming its file.
+them into one text for a system prompt. When two paths lead to the
+same file, only the first contributes text and counts toward the total.
 A name may be a path inside the root, such as
 \code{.github/copilot-instructions.md}, or a pattern, such as
 \verb{.cursor/rules/*}, which reads the files it matches in name order. A file

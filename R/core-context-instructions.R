@@ -17,7 +17,8 @@
 #'
 #' `hr_instructions()` reads instruction files such as `AGENTS.md` and
 #' `CLAUDE.md` from a repository's root, in the order of `files`, and joins
-#' them into one text for a system prompt, each under a line naming its file.
+#' them into one text for a system prompt. When two paths lead to the
+#' same file, only the first contributes text and counts toward the total.
 #' A name may be a path inside the root, such as
 #' `.github/copilot-instructions.md`, or a pattern, such as
 #' `.cursor/rules/*`, which reads the files it matches in name order. A file
@@ -73,6 +74,7 @@ hr_instructions <- function(root, files = c("AGENTS.md", "CLAUDE.md"), max_token
   rows <- list()
   texts <- character(0)
   rules <- character(0)
+  seen <- character()
   for (f in instruction_paths(real_root, files)) {
     path <- file.path(real_root, f)
     link <- Sys.readlink(path)
@@ -89,6 +91,8 @@ hr_instructions <- function(root, files = c("AGENTS.md", "CLAUDE.md"), max_token
     if (dir.exists(real)) {
       gr_abort(sprintf("Instruction file '%s' is a folder.", f), class = "hr_bad_instructions")
     }
+    if (real %in% seen) next
+    seen <- c(seen, real)
     raw <- readBin(real, "raw", file.size(real))
     txt <- rawToChar(raw)
     Encoding(txt) <- "UTF-8"

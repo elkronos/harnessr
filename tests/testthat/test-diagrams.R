@@ -347,6 +347,9 @@ test_that("README and the guides show the diagrams, each with alt text", {
     if (length(at) != 1) next
     header <- lines[at - 1]
     expect_match(header, "echo = FALSE", fixed = TRUE, info = v)
+    # Extracted R scripts run outside the source tree. Only the rendered
+    # guide has a reason to read an image from man/figures.
+    expect_match(header, "purl = FALSE", fixed = TRUE, info = v)
     alt <- regmatches(header, regexpr('fig.alt = "[^"]+"', header))
     expect_length(alt, 1)
     expect_gt(nchar(alt), 100)

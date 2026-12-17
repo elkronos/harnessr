@@ -53,11 +53,20 @@
 #' `hr_rerun_differs`).
 #'
 #' The design MDD comes from [hr_mdd()] with the tasks as items, their
-#' clusters, the share of task and seed pairs on which the two arms'
-#' outcomes differ as `p_disc` (at least one pair's worth), one-sided alpha `(1 - conf) /
-#' 2`, power 0.8 and Holm over the comparisons other than the rerun (one
-#' comparison with `adjust = "none"`).
-#' Clustered tasks (more than one per cluster) need `icc`.
+#' clusters, one-sided alpha `(1 - conf) / 2`, power 0.8 and Holm over the
+#' comparisons other than the rerun (one comparison with `adjust = "none"`).
+#' The variance it is given (as `p_disc`) is that of the quantity the
+#' interval is on: with `mdd_from = "tasks"` (the default) the mean square
+#' of each task's difference in solved share over its seeds, in the column
+#' `diff_var` (at least one differing pair's worth). With one seed that is
+#' the share of tasks on which the arms differ; with several seeds and
+#' run-to-run noise it is smaller, as the seeds average the noise out. The
+#' column `p_disc` stays the share of task and seed pairs on which the two
+#' arms' outcomes differ. `mdd_from = "runs"` gives that share to
+#' [hr_mdd()] instead, as before: the MDD of a design with one seed per
+#' task, too large for this one by up to the square root of the seeds.
+#' Clustered tasks (more than one per cluster) need `icc`: without it there
+#' is no MDD, no comparison is called equivalent, and a note says so.
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
 #' @param reference The name of the reference arm.
@@ -79,6 +88,11 @@
 #'   `"bonferroni"` (the default) takes the comparisons other than the rerun
 #'   as one family, `"none"` takes each comparison on its own. See "The
 #'   family" above.
+#' @param mdd_from The variance the design MDD rests on: `"tasks"` (the
+#'   default) is that of each task's difference in solved share over its
+#'   seeds, the quantity the interval is on; `"runs"` is the share of task
+#'   and seed pairs that differ, the earlier behaviour. See the design MDD
+#'   above.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment_report`, a list with
 #'   \describe{
@@ -87,7 +101,8 @@
 #'       `lower`, `upper`, `p_disc`, `mdd`, `margin`, `margin_below_mdd`,
 #'       `label`, `usd_per_solved` of the arm and of the reference, and
 #'       `lower_family`, `upper_family` (the interval the label is read
-#'       from) and `family` (the number of comparisons it allows for).}
+#'       from), `family` (the number of comparisons it allows for) and
+#'       `diff_var` (the variance the MDD rests on).}
 #'     \item{`rerun`}{`flip_rate` and `estimate` of the rerun against the
 #'       reference, or `NULL`.}
 #'     \item{`metrics`}{[hr_experiment_metrics()] of the runs compared.}
@@ -111,12 +126,18 @@
 hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc = NULL,
                                  conf = 0.95, B = 2000, seed = 1, min_runs = 5L,
                                  balance = c("seeds", "tasks"),
-                                 adjust = c("bonferroni", "none")) {
+                                 adjust = c("bonferroni", "none"),
+                                 mdd_from = c("tasks", "runs")) {
   if (!is.character(adjust) || !length(adjust) || anyNA(adjust) ||
       !adjust[1L] %in% c("bonferroni", "none")) {
     gr_abort("`adjust` must be \"bonferroni\" or \"none\".", class = "gr_bad_setting")
   }
   adjust <- adjust[1L]
+  if (!is.character(mdd_from) || !length(mdd_from) || anyNA(mdd_from) ||
+      !mdd_from[1L] %in% c("tasks", "runs")) {
+    gr_abort("`mdd_from` must be \"tasks\" or \"runs\".", class = "gr_bad_setting")
+  }
+  mdd_from <- mdd_from[1L]
   bench <- hr_experiment_bench(x, balance = balance)
   arms <- unique(bench$arm)
   one <- function(v, what) {
@@ -178,6 +199,8 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
     fam <- suppressWarnings(hr_report(bench, contrasts = fam_pairs, B = B, conf = conf_family,
                                       seed = seed, min_runs = min_runs))$contrasts
   }
+  # Why a comparison has no MDD, kept for the notes.
+  mdd_errors <- character(0)
   cost <- rpt$cost
   usd_solved <- function(a) {
     if (is.null(cost) || !"usd_per_correct" %in% names(cost)) return(NA_real_)
@@ -203,10 +226,21 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
     pr <- bench[bench$arm == reference, c("item", "run", "correct")]
     pm <- merge(pa, pr, by = c("item", "run"))
     p_disc <- max(mean(pm$correct.x != pm$correct.y, na.rm = TRUE), 1 / nrow(pm))
-    mdd <- tryCatch(hr_mdd(I, n_clusters = if (C < I) C else NULL, icc = icc, p_disc = p_disc,
-                           alpha = (1 - conf) / 2,
+    # The interval is on each task's mean over its seeds, so the MDD takes
+    # the variance of that difference, not of one run's. With one seed the
+    # two are the same. The floor is one differing pair: 1 / seeds in one
+    # task, squared, over the tasks.
+    d_task <- tapply(as.numeric(pm$correct.x) - as.numeric(pm$correct.y),
+                     as.character(pm$item), mean, na.rm = TRUE)
+    diff_var <- if (identical(mdd_from, "runs")) p_disc else
+      min(1, max(mean(d_task^2, na.rm = TRUE), I / nrow(pm)^2, na.rm = TRUE))
+    mdd <- tryCatch(hr_mdd(I, n_clusters = if (C < I) C else NULL, icc = icc,
+                           p_disc = diff_var, alpha = (1 - conf) / 2,
                            n_contrasts = kf)$mdd,
-                    error = function(e) NA_real_)
+                    error = function(e) {
+                      mdd_errors <<- c(mdd_errors, conditionMessage(e))
+                      NA_real_
+                    })
     below <- !is.na(mdd) && margin < mdd
     label <- if (is.na(lo_f) || is.na(up_f) || isTRUE(rpt$descriptive)) "descriptive only"
              else if (lo_f > 0) "detected: better"
@@ -217,7 +251,8 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
                lower = lo, upper = up, p_disc = p_disc, mdd = mdd, margin = margin,
                margin_below_mdd = below, label = label, usd_per_solved = usd_solved(a),
                reference_usd_per_solved = usd_solved(reference), lower_family = lo_f,
-               upper_family = up_f, family = kf, stringsAsFactors = FALSE)
+               upper_family = up_f, family = kf, diff_var = diff_var,
+               stringsAsFactors = FALSE)
   })
   comp <- do.call(rbind, rows)
   rownames(comp) <- NULL
@@ -242,6 +277,23 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
       "%s-point margin, so no comparison is called equivalent: \"not detected\" there means ",
       "the experiment is too small to tell, not that the arms are alike."), I,
       format(round(100 * min(comp$mdd[comp$margin_below_mdd]), 1)), format(100 * margin)))
+  }
+  if (anyNA(comp$mdd)) {
+    why <- if (C < I && is.null(icc)) {
+      sprintf(paste0("the %d task(s) sit in %d cluster(s) and `icc` was not given; give ",
+                     "`icc`, the intra-cluster correlation of the paired difference"), I, C)
+    } else {
+      paste(unique(mdd_errors), collapse = " ")
+    }
+    notes <- c(notes, sprintf(paste0(
+      "No design MDD for %d comparison(s): %s. Without an MDD no comparison is called ",
+      "equivalent: \"not detected\" there does not mean the arms are alike."),
+      sum(is.na(comp$mdd)), why))
+  }
+  if (identical(mdd_from, "runs")) {
+    notes <- c(notes, paste0(
+      "mdd_from = \"runs\": the MDD is that of a design with one seed per task. With ",
+      "several seeds it is larger than the smallest difference this design detects."))
   }
   rr <- NULL
   if (!is.null(rerun)) {

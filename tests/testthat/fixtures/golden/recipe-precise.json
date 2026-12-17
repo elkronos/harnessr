@@ -1,10 +1,10 @@
 {
   "calls": [
     {
-      "cache_key": "e7d380cbb80cdbbe50b98fe7b6cafb704617508842f63554a35a20485b0377f0",
+      "cache_key": "54da05740b1978886782ccb41123a0b6317c43443d69c6e32ca68dfaac47ea2f",
       "chars": [196, 35, 1795],
       "label": "skim.extract",
-      "messages": "4b24414b1c472863",
+      "messages": "20442909366444c6",
       "model": "mock-model",
       "params": {
         "max_output": 700,
@@ -13,15 +13,15 @@
         "schema_name": "result",
         "temperature": null
       },
-      "request": "a322cf1ee4e64b3c",
+      "request": "83c75692c5a3c385",
       "roles": ["system", "user", "user"],
       "schema": null
     },
     {
-      "cache_key": "09d10f70fb3c5f8d17e98c5eb23452e0c7bb0d08dcbb8e8d3d2da93e8c30fe77",
+      "cache_key": "2a0157d1bacfc4b68fa415807ccaae80daac20afb77ff203bc1443ea888fc969",
       "chars": [196, 35, 302],
       "label": "skim.extract",
-      "messages": "37afa5ca9fa3e8bf",
+      "messages": "906498f064e6850e",
       "model": "mock-model",
       "params": {
         "max_output": 700,
@@ -30,7 +30,7 @@
         "schema_name": "result",
         "temperature": null
       },
-      "request": "f52654ccd2aa2faf",
+      "request": "ac82b5a132f51d68",
       "roles": ["system", "user", "user"],
       "schema": null
     },
@@ -194,9 +194,9 @@
           "schema_name": null,
           "temperature": null
         },
-        "prompt": "4b24414b1c472863",
+        "prompt": "20442909366444c6",
         "recipe": "precise",
-        "replay_key": "615f3be439003f81a5d5dca1bea4dac1e14f9bf3107904f34febf3a514af159c",
+        "replay_key": "ed74ae61e0436f3b3f1a91cc9f6b71e80ef8fac7d87caa9682ed443a00e6ee72",
         "response": "4b04db10f8ef9f51",
         "response_id": null,
         "served_model": null,
@@ -236,9 +236,9 @@
           "schema_name": null,
           "temperature": null
         },
-        "prompt": "37afa5ca9fa3e8bf",
+        "prompt": "906498f064e6850e",
         "recipe": "precise",
-        "replay_key": "f243f705c6f04c0f239d5ab5459807ccfb6ca12fa534fc34f82187c61ea850d8",
+        "replay_key": "72181e09daba7fc723026d4349aebfa44287c38743435f52198d5a5961b4dc04",
         "response": "4b04db10f8ef9f51",
         "response_id": null,
         "served_model": null,

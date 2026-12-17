@@ -7,7 +7,11 @@
 ag_tool(name, fn, description, args = NULL, version = NULL, example = NULL)
 }
 \arguments{
-\item{name}{The tool's name, as in \code{\link[=hr_tool]{hr_tool()}}.}
+\item{name}{The tool's name, as in \code{\link[=hr_tool]{hr_tool()}}. The name of a built-in
+tool (\code{bash}, \code{search}, \code{view}, \code{edit}, \code{create}, \code{run_tests},
+\code{set_parameter}, \code{search_knowledge}, \code{read_knowledge}) is refused, with
+an error of class \code{gr_bad_setting}: a tool of yours is offered beside
+the built-in ones, never in place of one.}
 
 \item{fn}{The function.}
 

@@ -27,7 +27,11 @@ above what you expect, so the measure is not cut short.}
 
 \item{sandbox}{The sandbox kind.}
 
-\item{timeout}{Seconds each test run may take.}
+\item{timeout}{Seconds each test run may take. It is set well above the
+limit of a run (\code{tools.timeout_s}, 300 seconds by default) on purpose,
+so a slow test run is measured, not cut short; when the slowest one
+took longer than that limit, the note says so, since \code{\link[=ag_run]{ag_run()}} would
+stop it.}
 
 \item{repo}{The repository of an \code{\link[=ag_task_set]{ag_task_set()}}.}
 
@@ -38,7 +42,8 @@ An object of class \code{ag_sandbox_size}: \code{runs}, a data frame with
 one row per test run (\code{task}, \code{repeat_n}, \code{status}, \code{seconds},
 \code{memory_mb}, \code{oom}); \code{resources}, the sandbox's limits and its
 machine's CPUs and memory; and \code{suggest}, a list of \code{memory} (such as
-\code{"2g"}), \code{workers} and \code{note}.
+\code{"2g"}), \code{workers}, \code{note} and \code{slow_tasks} (the tasks whose test run
+took longer than the reference \code{tools.timeout_s}).
 }
 \description{
 \code{ag_sandbox_size()} runs each task's tests, hidden ones included, in a
@@ -54,7 +59,8 @@ check) can need more, so leave headroom above the suggestion.
 Memory is measured in the \code{"container"} sandbox, which reads its
 cgroup's peak when the tests end. A run killed for running out of memory
 is marked \code{oom}; then no limit is suggested: raise \code{memory} and measure
-again. In \code{\link[=ag_run]{ag_run()}} such a run ends \code{"error"} with stop reason
+again. An error, a timeout or a task without tests also leaves the
+recommendation empty. In \code{\link[=ag_run]{ag_run()}} an out-of-memory run ends \code{"error"} with stop reason
 \code{"out_of_memory"}, never as a failure of the change.
 }
 \examples{

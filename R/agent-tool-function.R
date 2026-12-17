@@ -34,7 +34,11 @@
 #' [ag_run()] keeps it in `run.json`, and [ag_resume()] refuses to go on
 #' with a tool whose code changed.
 #'
-#' @param name The tool's name, as in [hr_tool()].
+#' @param name The tool's name, as in [hr_tool()]. The name of a built-in
+#'   tool (`bash`, `search`, `view`, `edit`, `create`, `run_tests`,
+#'   `set_parameter`, `search_knowledge`, `read_knowledge`) is refused, with
+#'   an error of class `gr_bad_setting`: a tool of yours is offered beside
+#'   the built-in ones, never in place of one.
 #' @param fn The function.
 #' @param description What the tool does, for the model.
 #' @param args Optional, by argument name: a type (`"string"`, `"number"`,
@@ -56,6 +60,13 @@
 #' # Then: hr_config("automated", tools.extra = "count_lines")
 ag_tool <- function(name, fn, description, args = NULL, version = NULL, example = NULL) {
   if (!is.function(fn)) ag_abort("`fn` must be a function.", "gr_bad_setting")
+  # Registered under a built-in's name it would be offered in that tool's
+  # place for the rest of the session, to every run.
+  if (ag_is_string(name) && name %in% ag_builtin_tool_names()) {
+    ag_abort(sprintf(paste0("'%s' is the name of a built-in tool. Give your tool another name: ",
+                            "it is offered beside the built-in tools, not in place of one."),
+                     name), "gr_bad_setting")
+  }
   if (!is.null(args) && (!is.list(args) || (length(args) && is.null(names(args))))) {
     ag_abort("`args` must be a named list of types or schemas.", "gr_bad_setting")
   }

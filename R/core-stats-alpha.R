@@ -19,6 +19,9 @@ agreement_coders <- function(coders, level, B, conf, seed) {
     alpha <- NA_real_
   } else if (is.na(alpha)) {
     notes <- c(notes, "Every value is the same, so alpha is undefined; percent agreement is reported instead.")
+  } else if (B > 0 && ka$po == 1) {
+    notes <- c(notes, paste("The coders agreed on every pair. Resampling these items cannot",
+                            "estimate uncertainty, so the interval is missing."))
   } else if (B > 0) {
     ci <- kripp_boot(ka, B = B, conf = conf, seed = seed)
   }
@@ -124,13 +127,16 @@ merge_levels <- function(lev_list, level) {
 
 #' Krippendorff's alpha from a matrix of category indices.
 #'
-#' Follows the coincidence-matrix computation: each pairable unit u with m_u values adds
-#' 1 / (m_u - 1) to the coincidence cell of every ordered pair of its values,
-#' n_c are the margins and n their total, and
+#' Follows the coincidence-matrix computation: each pairable unit u with m_u
+#' values adds 1 / (m_u - 1) to the coincidence cell of every ordered pair of
+#' its values, n_c are the margins and n their total, and
 #'   alpha = 1 - (n - 1) sum o_ck d_ck / sum n_c n_k d_ck
-#' with d the squared difference of the level. Each unit's contribution is
-#' kept as a row of `per_unit`, so a bootstrap replicate is a weighted sum of
-#' rows.
+#' with d the squared difference of the level. A unit is kept as its few
+#' (value, count) and (value pair, weight) rows in `units`, never as a K by K
+#' block, so memory grows with the number of labels and not with items times
+#' the square of the number of distinct values. Continuous scores, the normal
+#' input of the interval and ratio levels, have about as many distinct values
+#' as labels. The K by K coincidence matrix of the result is built once.
 #' @noRd
 kripp_alpha <- function(values, level = "nominal", categories = NULL) {
   values <- as.matrix(values)
@@ -139,67 +145,150 @@ kripp_alpha <- function(values, level = "nominal", categories = NULL) {
     values <- matrix(match(values, categories), nrow = nrow(values))
   }
   K <- length(categories)
-  per_unit <- matrix(0, nrow(values), K * K)
-  for (u in seq_len(nrow(values))) {
-    v <- values[u, ]; v <- v[!is.na(v)]
-    mu <- length(v)
-    if (mu < 2L) next
-    cnt <- tabulate(v, K)
-    o <- (outer(cnt, cnt) - diag(cnt, K)) / (mu - 1)
-    per_unit[u, ] <- as.vector(o)
+  units <- kripp_units(values, K)
+  o <- matrix(0, K, K, dimnames = list(categories, categories))
+  if (length(units$pw)) {
+    cell <- (units$pk - 1) * K + units$pc
+    o[sort(unique(cell))] <- rowsum(units$pw, cell)[, 1L]
   }
-  delta <- kripp_delta(categories, level, colSums(matrix(colSums(per_unit), K, K)))
-  res <- kripp_from_o(colSums(per_unit), K, delta, level, categories)
-  c(res, list(per_unit = per_unit, n_items = sum(rowSums(per_unit) > 0),
-              K = K, level = level, categories = categories))
-}
-
-#' Alpha and percent agreement from a flattened coincidence matrix.
-#' @noRd
-kripp_from_o <- function(o_vec, K, delta, level, categories) {
-  o <- matrix(o_vec, K, K, dimnames = list(categories, categories))
-  nc <- rowSums(o); n <- sum(o)
-  # The ordinal metric depends on the margins, so a resample recomputes it.
-  if (level == "ordinal") delta <- kripp_delta(categories, level, nc)
-  de <- sum(outer(nc, nc) * delta)
-  alpha <- if (n > 1 && de > 1e-12) 1 - (n - 1) * sum(o * delta) / de else NA_real_
+  n <- sum(units$mu)
+  alpha <- kripp_weighted(units, matrix(1, length(units$mu), 1L), K, level, categories)
   list(alpha = alpha, po = if (n > 0) sum(diag(o)) / n else NA_real_, coincidence = o,
-       delta = delta)
+       units = units, n_items = length(units$mu), K = K, level = level,
+       categories = categories)
 }
 
-#' Krippendorff's squared difference function for one level.
+#' The pairable units of a matrix of category indices, in long form.
+#'
+#' `mu` is the number of values of each pairable unit. `eu`, `ec`, `en` are
+#' one row per unit and distinct value: the unit, the value index and how
+#' often the unit holds it. `pu`, `pc`, `pk`, `pw` are one row per unit and
+#' ordered pair of its values with a weight above zero: the unit, the two
+#' value indices and the unit's share of that coincidence cell.
 #' @noRd
-kripp_delta <- function(categories, level, nc) {
-  K <- length(categories)
-  switch(level,
-    nominal = 1 - diag(K),
-    ordinal = {
-      cs <- cumsum(nc)
-      d <- matrix(0, K, K)
-      for (c in seq_len(K)) for (k in seq_len(K)) {
-        lo <- min(c, k); hi <- max(c, k)
-        d[c, k] <- ((cs[hi] - if (lo > 1) cs[lo - 1] else 0) - (nc[c] + nc[k]) / 2)^2
-      }
-      d
-    },
-    interval = outer(categories, categories, "-")^2,
-    ratio = {
-      s <- outer(categories, categories, "+")
-      ifelse(s == 0, 0, (outer(categories, categories, "-") / s)^2)
-    })
+kripp_units <- function(values, K) {
+  mu_all <- rowSums(!is.na(values))
+  keep <- which(mu_all >= 2L)
+  values <- values[keep, , drop = FALSE]
+  mu <- as.numeric(mu_all[keep])
+  empty <- list(mu = mu, eu = integer(0), ec = integer(0), en = numeric(0),
+                pu = integer(0), pc = integer(0), pk = integer(0), pw = numeric(0))
+  if (!length(keep)) return(empty)
+  u <- as.vector(row(values)); v <- as.vector(values)
+  ok <- !is.na(v); u <- u[ok]; v <- v[ok]
+  ord <- order(u, v); u <- u[ord]; v <- v[ord]
+  first <- c(TRUE, u[-1L] != u[-length(u)] | v[-1L] != v[-length(v)])
+  start <- which(first)
+  eu <- u[start]; ec <- v[start]
+  en <- as.numeric(diff(c(start, length(u) + 1L)))
+  # Entries of one unit are adjacent, so the pairs of a unit with d distinct
+  # values are built for every such unit at once.
+  d_unit <- tabulate(eu, length(mu))
+  first_entry <- cumsum(c(1L, d_unit[-length(d_unit)]))
+  pu <- pc <- pk <- pw <- vector("list", max(d_unit))
+  for (d in sort(unique(d_unit))) {
+    us <- which(d_unit == d)
+    a <- rep(seq_len(d), times = d); b <- rep(seq_len(d), each = d)
+    ia <- as.vector(outer(a - 1L, first_entry[us], "+"))
+    ib <- as.vector(outer(b - 1L, first_entry[us], "+"))
+    w <- en[ia] * (en[ib] - (ia == ib)) / (mu[eu[ia]] - 1)
+    pos <- w > 0
+    pu[[d]] <- eu[ia][pos]; pc[[d]] <- ec[ia][pos]; pk[[d]] <- ec[ib][pos]; pw[[d]] <- w[pos]
+  }
+  list(mu = mu, eu = eu, ec = ec, en = en, pu = unlist(pu), pc = unlist(pc),
+       pk = unlist(pk), pw = unlist(pw))
+}
+
+# kripp_weighted() works on this many numbers at a time, so many replicates
+# of many labels do not need one large matrix.
+.hr_alpha_block <- 2e6
+
+#' Alpha for weighted units: one value per column of `counts`.
+#'
+#' `counts` has a row per pairable unit and a column per replicate, the number
+#' of times the replicate drew the unit; a column of ones is the data itself.
+#' Observed and expected disagreement are sums over the rows of `units`, so a
+#' replicate costs about as much as the data have labels. The ordinal metric
+#' is the squared difference of the cumulative midpoints g_c of the
+#' replicate's own margins, which equals Krippendorff's
+#' (sum of n_g from c to k, less (n_c + n_k) / 2)^2. The ratio metric does
+#' not split by value, so its expected disagreement costs K^2 per replicate,
+#' taken in blocks of rows.
+#' @noRd
+kripp_weighted <- function(units, counts, K, level, categories) {
+  B <- ncol(counts)
+  out <- rep(NA_real_, B)
+  if (!length(units$mu) || !B) return(out)
+  x <- if (level %in% c("interval", "ratio")) as.numeric(categories) else NULL
+  # Interval alpha does not change with a shift. Taking one of the values off
+  # first keeps the digits of close scores that sit on a large offset.
+  xi <- if (level == "interval" && length(x)) x - x[(length(x) + 1L) %/% 2L] else x
+  # The observed disagreement of a unit does not depend on the replicate,
+  # except for the ordinal level.
+  d_unit <- if (level != "ordinal") {
+    d <- switch(level,
+      nominal = as.numeric(units$pc != units$pk),
+      interval = (x[units$pc] - x[units$pk])^2,
+      ratio = {
+        s <- x[units$pc] + x[units$pk]
+        ifelse(s == 0, 0, ((x[units$pc] - x[units$pk]) / s)^2)
+      })
+    as.vector(rowsum(c(units$pw * d, rep(0, length(units$mu))),
+                     c(units$pu, seq_along(units$mu))))
+  }
+  rows <- max(length(units$eu), length(units$pu), K, 1L)
+  step <- max(1L, as.integer(.hr_alpha_block %/% rows))
+  for (from in seq(1L, B, by = step)) {
+    cols <- from:min(B, from + step - 1L)
+    cn <- counts[, cols, drop = FALSE]
+    n <- as.vector(crossprod(cn, units$mu))
+    ew <- cn[units$eu, , drop = FALSE] * units$en
+    if (level == "ordinal") {
+      nc <- matrix(0, K, length(cols))
+      part <- rowsum(ew, units$ec)
+      nc[as.integer(rownames(part)), ] <- part
+      g <- apply(nc, 2L, cumsum) - nc / 2
+      dim(g) <- dim(nc)
+      do <- colSums(cn[units$pu, , drop = FALSE] * units$pw *
+                      (g[units$pc, , drop = FALSE] - g[units$pk, , drop = FALSE])^2)
+      ge <- g[units$ec, , drop = FALSE]
+      centre <- colSums(ew * ge) / n
+      de <- 2 * n * colSums(ew * (ge - rep(centre, each = nrow(ge)))^2)
+    } else {
+      do <- as.vector(crossprod(cn, d_unit))
+      de <- switch(level,
+        nominal = n^2 - colSums(rowsum(ew, units$ec)^2),
+        interval = {
+          centre <- colSums(ew * xi[units$ec]) / n
+          2 * n * colSums(ew * outer(xi[units$ec], centre, "-")^2)
+        },
+        ratio = {
+          part <- rowsum(ew, units$ec)
+          used <- as.integer(rownames(part))
+          xs <- x[used]
+          blk <- max(1L, as.integer(.hr_alpha_block %/% length(xs)))
+          tot <- numeric(length(cols))
+          for (r0 in seq(1L, length(xs), by = blk)) {
+            r <- r0:min(length(xs), r0 + blk - 1L)
+            s <- outer(xs[r], xs, "+")
+            dl <- ifelse(s == 0, 0, (outer(xs[r], xs, "-") / s)^2)
+            tot <- tot + colSums(part[r, , drop = FALSE] * (dl %*% part))
+          }
+          tot
+        })
+    }
+    ok <- n > 1 & de > 1e-12
+    out[cols[ok]] <- 1 - (n[ok] - 1) * do[ok] / de[ok]
+  }
+  out
 }
 
 #' Percentile bootstrap interval for alpha, resampling items.
 #' @noRd
 kripp_boot <- function(ka, B, conf, seed) {
-  units <- which(rowSums(ka$per_unit) > 0)
-  pu <- ka$per_unit[units, , drop = FALSE]
-  nu <- length(units)
+  nu <- length(ka$units$mu)
   counts <- with_private_rng(seed, stats::rmultinom(B, nu, rep(1 / nu, nu)))
-  ovecs <- crossprod(pu, counts)
-  al <- apply(ovecs, 2L, function(o) {
-    kripp_from_o(o, ka$K, ka$delta, ka$level, ka$categories)$alpha
-  })
+  al <- kripp_weighted(ka$units, counts, ka$K, ka$level, ka$categories)
   if (all(is.na(al))) return(c(NA_real_, NA_real_))
   a <- 1 - conf
   stats::quantile(al, c(a / 2, 1 - a / 2), names = FALSE, na.rm = TRUE, type = 7)

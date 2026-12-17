@@ -187,7 +187,9 @@ seq_between <- function(from, to) {
 #' @noRd
 clamp_warn <- function(x, lo, hi, what, integer = TRUE, class = "gr_clamped") {
   out <- clamp(x, lo, hi)
-  if (integer) out <- as.integer(out)
+  # Inf or a number past the integer range is NA as an integer: keep it to
+  # the largest integer, so the result is a number and the warning names it.
+  if (integer) out <- as.integer(clamp(out, -.Machine$integer.max, .Machine$integer.max))
   same <- tryCatch(isTRUE(all.equal(as.numeric(x), as.numeric(out))), error = function(e) FALSE)
   if (!same) {
     gr_warn(sprintf("`%s` %s is outside [%s, %s]; using %s.",
@@ -664,25 +666,39 @@ hr_secrets_found <- function(text) {
   sort(unique(names(vals)[hit]))
 }
 
-#' Refuse a request whose messages or tools carry the value of a credential
-#' variable. The error names the variables, never the values.
+#' Refuse a request that carries the value of a credential variable. The
+#' error names the variables, never the values.
+#'
+#' It reads message content, tool calls, tool definitions, the JSON schema
+#' and its name, and `extra`: any list of further body fields, such as the
+#' call's extra fields and the client's `extra_body`. A value is looked for
+#' as it is and as JSON text writes it (a quote, a backslash or a line break
+#' escaped), and tool-call arguments are also read decoded.
 #' @noRd
-outbound_secret_check <- function(messages, tools = NULL) {
+outbound_secret_check <- function(messages, tools = NULL, schema = NULL, schema_name = NULL,
+                                  extra = NULL) {
   vals <- outbound_secret_values()
   if (!length(vals)) return(invisible(NULL))
   texts <- unlist(lapply(messages, function(m) {
     c(as_chr1(m$content, ""), m[["tool_call_id", exact = TRUE]],
       unlist(lapply(m[["tool_calls", exact = TRUE]] %||% list(), function(cl) {
-        c(cl$id, cl$name, cl$arguments)
+        c(cl$id, cl$name, secret_list_texts(cl$arguments), secret_json_decoded(cl$arguments))
       })))
   }), use.names = FALSE)
   if (!is.null(tools)) {
-    texts <- c(texts, vapply(tools, function(t) {
-      paste(t$name, t$description, as.character(jsonlite::toJSON(t$parameters, auto_unbox = TRUE)))
-    }, character(1)))
+    texts <- c(texts, unlist(lapply(tools, function(t) {
+      c(as_chr1(t$name, ""), as_chr1(t$description, ""), secret_list_texts(t$parameters))
+    }), use.names = FALSE))
   }
+  texts <- c(texts, secret_list_texts(schema), secret_list_texts(schema_name),
+             secret_list_texts(extra))
+  texts <- as.character(texts)
   texts <- enc2utf8(texts[!is.na(texts)])
-  hit <- vapply(vals, function(v) any(grepl(v, texts, fixed = TRUE, useBytes = TRUE)), logical(1))
+  hit <- vapply(vals, function(v) {
+    forms <- unique(c(v, secret_json_escaped(v)))
+    any(vapply(forms, function(f) any(grepl(f, texts, fixed = TRUE, useBytes = TRUE)),
+               logical(1)))
+  }, logical(1))
   if (any(hit)) {
     gr_abort(sprintf(paste0("The request carries the value of %s, so it was not sent. Remove the ",
                             "secret from the prompt or tool output, or turn off ",
@@ -693,17 +709,87 @@ outbound_secret_check <- function(messages, tools = NULL) {
   invisible(NULL)
 }
 
+#' Every string a request field holds, for outbound_secret_check(): the
+#' values and the names of a nested list, at any depth. A value that is not
+#' text (a function, an environment) holds none.
+#' @noRd
+secret_list_texts <- function(x) {
+  if (is.null(x)) return(character(0))
+  if (is.list(x)) {
+    return(c(names(x), unlist(lapply(x, secret_list_texts), use.names = FALSE)))
+  }
+  if (!is.atomic(x)) return(character(0))
+  c(names(x), as.character(x))
+}
+
+#' The strings inside JSON text, decoded, for outbound_secret_check(). Only
+#' text with a backslash is decoded: without one, a value in it reads the
+#' same as it does raw. Text that is not JSON gives nothing.
+#' @noRd
+secret_json_decoded <- function(x) {
+  if (!is.character(x)) return(character(0))
+  x <- x[!is.na(x) & grepl("\\", x, fixed = TRUE)]
+  unlist(lapply(x, function(s) {
+    tryCatch(secret_list_texts(jsonlite::fromJSON(s, simplifyVector = FALSE)),
+             error = function(e) character(0))
+  }), use.names = FALSE)
+}
+
+#' A value as JSON text writes it, without the outer quotes.
+#' @noRd
+secret_json_escaped <- function(v) {
+  tryCatch({
+    j <- as.character(jsonlite::toJSON(enc2utf8(v), auto_unbox = TRUE))
+    substr(j, 2L, nchar(j) - 1L)
+  }, error = function(e) v)
+}
+
 #' Mask every string in a nested list, as mask_secrets() does. Returns the
 #' list and how many were replaced.
+#'
+#' A trace repeats its text: every message is in the prompt of every later
+#' request. So the distinct strings are scanned once, and only the ones
+#' that hold a secret are masked one at a time for the count.
 #' @noRd
 mask_secrets_walk <- function(x) {
+  # Build the tree once. Appending each message to a shared list
+  # copies the growing list for every turn of a long conversation.
+  collect <- function(v) {
+    if (is.character(v)) return(as.vector(v))
+    if (is.list(v)) return(lapply(v, collect))
+    NULL
+  }
+  leaves <- unlist(collect(x), use.names = FALSE)
+  if (!length(leaves)) return(list(value = x, n = 0L))
+  # match() holds two strings equal when they are the same text in two
+  # encodings; mask_secrets() gives those the same result.
+  uniq <- unique(leaves)
+  all <- mask_secrets(uniq)
+  masked <- rep(NA_character_, length(uniq))
+  count <- integer(length(uniq))
+  if (all$n > 0L) {
+    plain <- mask_valid_utf8(uniq)
+    changed <- which(!is.na(uniq) & all$text != plain)
+    for (i in changed) {
+      m <- mask_secrets(uniq[i])
+      masked[i] <- m$text
+      count[i] <- m$n
+    }
+  }
   n <- 0L
   walk <- function(v) {
     if (is.character(v)) {
-      m <- mask_secrets(v)
-      n <<- n + m$n
+      if (!length(v) || all$n == 0L) return(v)
+      idx <- match(as.vector(v), uniq)
+      k <- sum(count[idx])
+      if (!k) return(v)
+      n <<- n + k
+      # As mask_secrets() on the whole vector: once one string is masked,
+      # the others come back as valid UTF-8.
       at <- attributes(v)
-      out <- m$text
+      out <- mask_valid_utf8(as.vector(v))
+      hit <- count[idx] > 0L
+      out[hit] <- masked[idx[hit]]
       attributes(out) <- at
       return(out)
     }
@@ -716,5 +802,5 @@ mask_secrets_walk <- function(x) {
     v
   }
   out <- walk(x)
-  list(value = out, n = n)
+  list(value = out, n = as.integer(n))
 }

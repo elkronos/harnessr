@@ -57,6 +57,23 @@
 #' quantiles were 0.26 and 0.41 points below at 80 clusters (77.20% and
 #' 76.05%) and 0.04 points below at 40 (79.85%).
 #'
+#' @section When the arms mostly agree:
+#' The closed form takes the mean paired difference as normal. That does
+#' not hold when few items are expected to disagree, and it knows nothing
+#' of the rule [hr_report()] applies when no item disagrees: the standard
+#' error is then 0, and the bound is Tango's score interval on the items,
+#' with a lower end of about `-z^2 / (n + z^2)` whatever `p_disc` is. A
+#' margin inside that bound fails every time no item disagrees. So with
+#' `zero_floor = TRUE`, the default, when the chance of no discordant item,
+#' (1 - p_disc)^n_eff, is above 1 - `power`, the MDD is at least the width
+#' of that bound (`floor` in the result), and `hr_n_needed()` asks for
+#' enough items that either the bound is within `delta` or the chance of
+#' no discordant item is at most 1 - `power`. `set_by` says which bound set
+#' the result (`"formula"` or `"floor"`), `mdd_formula` and `n_formula`
+#' keep the closed form, and `note` says when fewer than 5 discordant
+#' items are expected, where the closed form is not reliable.
+#' `zero_floor = FALSE` gives the closed form alone, as before.
+#'
 #' @param n_items The number of scored items.
 #' @param n_clusters The number of clusters the items fall in, or `NULL`.
 #'   With `m` left `NULL`, m = n_items / n_clusters.
@@ -79,6 +96,10 @@
 #' @param true_diff The true difference assumed for a non-inferiority test,
 #'   at most 0: the test must then tell -delta from `true_diff`, so the gap
 #'   is delta + true_diff.
+#' @param zero_floor `TRUE` (the default) to hold the result to the bound
+#'   [hr_report()] gives when no item is discordant, where that is likely
+#'   (see the section on arms that mostly agree); `FALSE` for the closed
+#'   form alone.
 #' @param x An `hr_mdd` or `hr_n_needed`.
 #' @param ... Ignored.
 #' @return `hr_mdd()` returns an object of class `hr_mdd`, a list with
@@ -86,11 +107,19 @@
 #'   (the size after the cv correction), `icc`, `cv`, `de`, `n_eff`,
 #'   `p_disc`, `power`, `alpha`, `alpha_adj`, `n_contrasts`, `holm`, `df`
 #'   (C - 1), the t quantiles `t_alpha` and `t_power` the MDD uses, and the
-#'   normal quantiles `z_alpha` and `z_power` beside them.
+#'   normal quantiles `z_alpha` and `z_power` beside them, then
+#'   `mdd_formula` (the closed form), `floor` (the width of the report's
+#'   bound when no item is discordant), `p_none` (the chance of that),
+#'   `expected_discordant` (n_items x p_disc), `zero_floor`, `set_by` and
+#'   `note` (`""` when there is nothing to say).
 #'   `hr_n_needed()` returns an object of class `hr_n_needed` with `n_eff`,
 #'   `n_items` (n_eff x DE) and `n_clusters` (n_items / m, `NA` when `m` is
 #'   not given), unrounded, beside the same design values, `df`
-#'   (n_items / m - 1) and the quantiles. `print()` rounds them up: with `m`
+#'   (n_items / m - 1), the quantiles, and `n_formula`, `n_floor` (the items
+#'   at which the bound for no discordant item is within `delta`), `n_none`
+#'   (the items at which the chance of no discordant item is 1 - `power`),
+#'   `expected_discordant`, `zero_floor`, `set_by` and `note`. `print()`
+#'   rounds them up: with `m`
 #'   given it rounds the clusters up first and prints that many clusters of
 #'   m as the items, so n_items 837.8 at m = 6 prints as 840 items in 140
 #'   clusters.
@@ -108,7 +137,9 @@
 #' # Items and documents needed for an 8-point margin under that Holm family.
 #' hr_n_needed(0.08, m = 6, icc = 0.2, p_disc = 0.2, n_contrasts = 9)
 hr_mdd <- function(n_items, n_clusters = NULL, m = NULL, icc = NULL, p_disc = NULL, cv = 0,
-                   power = 0.8, alpha = 0.025, n_contrasts = 1, holm = TRUE) {
+                   power = 0.8, alpha = 0.025, n_contrasts = 1, holm = TRUE,
+                   zero_floor = TRUE) {
+  check_flag(zero_floor, "zero_floor")
   check_positive(n_items, "n_items")
   check_whole(n_items, "n_items")
   if (!is.null(n_clusters)) {
@@ -128,15 +159,29 @@ hr_mdd <- function(n_items, n_clusters = NULL, m = NULL, icc = NULL, p_disc = NU
   n_cl <- if (is.null(n_clusters)) n_items / d$m else n_clusters
   q <- mdd_t(n_cl, d)
   n_eff <- n_items / d$de
-  mdd <- (q$t_alpha + q$t_power) * sqrt(d$p_disc / n_eff)
-  structure(c(list(mdd = mdd, n_items = n_items, n_clusters = n_cl, n_eff = n_eff), d, q),
+  mdd_formula <- (q$t_alpha + q$t_power) * sqrt(d$p_disc / n_eff)
+  # With no discordant item the report's bound is zero_floor_width() wide,
+  # and a margin inside it fails. When that happens more often than
+  # 1 - power, no smaller margin can be detected at that power.
+  floor_w <- zero_floor_width(n_items, n_cl, d$alpha_adj)
+  p_none <- (1 - d$p_disc)^n_eff
+  by_floor <- zero_floor && p_none > 1 - d$power && floor_w > mdd_formula
+  mdd <- if (by_floor) floor_w else mdd_formula
+  expected <- n_items * d$p_disc
+  structure(c(list(mdd = mdd, n_items = n_items, n_clusters = n_cl, n_eff = n_eff), d, q,
+              list(mdd_formula = mdd_formula, floor = floor_w, p_none = p_none,
+                   expected_discordant = expected, zero_floor = zero_floor,
+                   set_by = if (by_floor) "floor" else "formula",
+                   note = few_discordant_note(expected, "items"))),
             class = "hr_mdd")
 }
 
 #' @rdname hr_mdd
 #' @export
 hr_n_needed <- function(delta, m = NULL, icc = NULL, p_disc = NULL, cv = 0, power = 0.8,
-                        alpha = 0.025, n_contrasts = 1, holm = TRUE, true_diff = 0) {
+                        alpha = 0.025, n_contrasts = 1, holm = TRUE, true_diff = 0,
+                        zero_floor = TRUE) {
+  check_flag(zero_floor, "zero_floor")
   if (!is.numeric(delta) || length(delta) != 1L || is.na(delta) || delta <= 0 || delta >= 1) {
     gr_abort("`delta` must be one number in (0, 1).", class = "gr_bad_setting")
   }
@@ -158,14 +203,66 @@ hr_n_needed <- function(delta, m = NULL, icc = NULL, p_disc = NULL, cv = 0, powe
   }
   n_z <- (d$z_alpha + d$z_power)^2 * d$p_disc * d$de / gap^2
   lo <- max(n_z, d$m * (1 + 1e-6))
-  n_items <- if (need(lo) >= 0) lo else {
+  n_formula <- if (need(lo) >= 0) lo else {
     stats::uniroot(need, c(lo, 2 * lo), extendInt = "upX", tol = 1e-12 * lo)$root
   }
+  # A run with no discordant item has an estimate of 0 and the report's
+  # bound for no variation, which must sit within delta itself, whatever
+  # the true difference assumed. The design needs enough items for that
+  # (n_floor), or enough that such a run is rarer than 1 - power (n_none).
+  n_floor <- zero_floor_items(delta, d$m, d$alpha_adj)
+  n_none <- if (d$p_disc >= 1) 0 else d$de * log(1 - d$power) / log(1 - d$p_disc)
+  by_floor <- zero_floor && min(n_floor, n_none) > n_formula
+  n_items <- if (by_floor) min(n_floor, n_none) else n_formula
   q <- mdd_t(n_items / d$m, d)
   n_eff <- n_items / d$de
+  expected <- n_items * d$p_disc
   structure(c(list(n_eff = n_eff, n_items = n_items,
                    n_clusters = if (m_given) n_items / d$m else NA_real_,
-                   delta = delta, true_diff = true_diff), d, q), class = "hr_n_needed")
+                   delta = delta, true_diff = true_diff), d, q,
+              list(n_formula = n_formula, n_floor = n_floor, n_none = n_none,
+                   expected_discordant = expected, zero_floor = zero_floor,
+                   set_by = if (by_floor) "floor" else "formula",
+                   note = few_discordant_note(expected, "items"))),
+            class = "hr_n_needed")
+}
+
+#' The width of the bound hr_report() gives a contrast when no item is
+#' discordant: the lower end of paired_items_interval() with both discordant
+#' shares 0, on `n_items` items in `n_clusters` clusters at one-sided level
+#' `a`. About z^2 / (n + z^2), with n scaled for the degrees of freedom.
+#' @noRd
+zero_floor_width <- function(n_items, n_clusters, a) {
+  -paired_items_interval(0, 0, n_items, n_clusters - 1, a)[["lower"]]
+}
+
+#' The fewest items, unrounded, at which zero_floor_width() is within
+#' `delta`, for clusters of `m` items. The width falls as the items grow.
+#' @noRd
+zero_floor_items <- function(delta, m, a) {
+  over <- function(n) zero_floor_width(n, n / m, a) - delta
+  lo <- 2 * m
+  if (over(lo) <= 0) return(lo)
+  stats::uniroot(over, c(lo, 2 * lo + 4 / delta), extendInt = "downX", tol = 1e-10 * lo)$root
+}
+
+#' A note for a design that expects fewer than 5 discordant units, where the
+#' normal closed form is not reliable; "" otherwise.
+#' @noRd
+few_discordant_note <- function(expected, unit) {
+  if (expected >= 5) return("")
+  sprintf(paste0("about %s discordant %s are expected, fewer than 5, so the normal closed form ",
+                 "is not reliable here; check the power by simulation"),
+          format(signif(expected, 2)), unit)
+}
+
+#' Stop unless `x` is TRUE or FALSE.
+#' @noRd
+check_flag <- function(x, what) {
+  if (!is.logical(x) || length(x) != 1L || is.na(x)) {
+    gr_abort(sprintf("`%s` must be TRUE or FALSE.", what), class = "gr_bad_setting")
+  }
+  invisible(x)
 }
 
 #' The parts of an MDD calculation that do not depend on the number of
@@ -266,6 +363,13 @@ print.hr_mdd <- function(x, ...) {
               format(signif(x$m_adj, 4)), format(x$cv), format(x$icc),
               format(signif(x$de, 4)), format(signif(x$n_eff, 4))))
   cat(sprintf("  p_disc %s\n", format(x$p_disc)))
+  if (identical(x$set_by, "floor")) {
+    cat(sprintf(paste0("  Set by the bound for no discordant item (chance %.0f%%), not the closed ",
+                       "form (%.1f points)\n"), 100 * x$p_none, 100 * x$mdd_formula))
+  }
+  if (is.character(x$note) && length(x$note) == 1L && nzchar(x$note)) {
+    cat(sprintf("  Note: %s.\n", x$note))
+  }
   invisible(x)
 }
 
@@ -286,10 +390,17 @@ print.hr_n_needed <- function(x, ...) {
   } else {
     cl <- ceiling(x$n_clusters)
     items <- ceiling(cl * x$m - 1e-9)
-    where <- sprintf(" in %d clusters of %s", cl, format(x$m))
+    where <- sprintf(" in %.0f clusters of %s", cl, format(x$m))
   }
-  cat(sprintf("  n_eff %d effective items; DE %s, so %d items%s\n", ceiling(x$n_eff),
+  cat(sprintf("  n_eff %.0f effective items; DE %s, so %.0f items%s\n", ceiling(x$n_eff),
               format(signif(x$de, 4)), items, where))
+  if (identical(x$set_by, "floor")) {
+    cat(sprintf(paste0("  Set by the bound for no discordant item, not the closed form ",
+                       "(%d items)\n"), ceiling(x$n_formula)))
+  }
+  if (is.character(x$note) && length(x$note) == 1L && nzchar(x$note)) {
+    cat(sprintf("  Note: %s.\n", x$note))
+  }
   invisible(x)
 }
 
@@ -309,8 +420,11 @@ print.hr_n_needed <- function(x, ...) {
 #' it is then tested at the unadjusted alpha and stays out of the Holm
 #' family. The MDD checked is `mdd` recomputed with `n_contrasts` raised to
 #' the number of confirmatory contrasts when it was lower, `holm = TRUE`,
-#' `power` raised to 0.8 when it was lower, and `alpha` lowered to 0.025
-#' when it was higher; [hr_report()] tests at that alpha. The design may not
+#' `power` raised to 0.8 when it was lower, `alpha` lowered to 0.025
+#' when it was higher, and `zero_floor = TRUE`; [hr_report()] tests at that
+#' alpha. So where a run with no discordant item is likely, a margin inside
+#' the bound the report gives such a run is refused too, and the error says
+#' so: the design could not pass it with arms that agree. The design may not
 #' hold more items or clusters than the reference has on the test and final
 #' splits (an error of class `gr_bad_setting`).
 #'
@@ -442,7 +556,7 @@ hr_register_contrasts <- function(plan, contrasts, mdd) {
   redo <- function(n_contrasts, holm) {
     hr_mdd(mdd$n_items, m = mdd$m, icc = mdd$icc, p_disc = mdd$p_disc, cv = mdd$cv,
            power = max(mdd$power, 0.8), alpha = min(mdd$alpha, 0.025),
-           n_contrasts = n_contrasts, holm = holm)
+           n_contrasts = n_contrasts, holm = holm, zero_floor = TRUE)
   }
   held <- redo(max(mdd$n_contrasts, k, 1L), TRUE)
   single <- redo(1L, FALSE)
@@ -453,11 +567,17 @@ hr_register_contrasts <- function(plan, contrasts, mdd) {
     gr_abort(sprintf(paste0(
       "The margin of %s is below the design MDD of %.1f points (80%% power, one-sided alpha ",
       "%s after Holm over %d contrast(s)), so the design cannot support a non-inferiority ",
-      "claim at it. Widen the margin, enlarge the design, or register the contrast with ",
+      "claim at it.%s Widen the margin, enlarge the design, or register the contrast with ",
       "confirmatory = FALSE as exploratory."),
       paste(sprintf("%s vs %s (%.1f points)", tab$new[low], tab$reference[low],
                     100 * tab$margin[low]), collapse = ", "),
-      100 * held$mdd, format(signif(held$alpha_adj, 4)), held$n_contrasts),
+      100 * held$mdd, format(signif(held$alpha_adj, 4)), held$n_contrasts,
+      if (identical(held$set_by, "floor")) {
+        sprintf(paste0(" The MDD is set by the bound the report gives when no item is ",
+                       "discordant, which this design expects in %.0f%% of runs (the closed ",
+                       "form alone gives %.1f points)."), 100 * held$p_none,
+                100 * held$mdd_formula)
+      } else ""),
       class = "hr_margin_below_mdd")
   }
   out <- list(contrasts = tab, mdd = held, mdd_single = single, alpha = held$alpha,
@@ -536,7 +656,7 @@ check_no_dev <- function(bench) {
   # Exploratory rows serve a first look and calibration rows set signal
   # thresholds; only the test and final splits are evidence.
   if ("split" %in% names(bench)) {
-    other <- !is.na(bench$split) & !bench$split %in% c("dev", "test", "final")
+    other <- !bench$split %in% c("dev", "test", "final")
     if (any(other)) {
       gr_abort(sprintf(paste0(
         "%d row(s) come from the %s split(s), which are not evidence: confirmatory and ",

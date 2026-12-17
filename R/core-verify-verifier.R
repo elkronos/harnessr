@@ -55,7 +55,7 @@ print.hr_verdict <- function(x, ...) {
 #' returns something other than a verdict, gives a verdict of `"error"`
 #' rather than stopping the caller.
 #'
-#' Two verifiers are built in:
+#' These verifiers are built in:
 #'
 #' \describe{
 #'   \item{`"tests"`}{Runs a test command with [hr_step_command()] under
@@ -66,7 +66,13 @@ print.hr_verdict <- function(x, ...) {
 #'     command result is the verdict's evidence.}
 #'   \item{`"quote"`}{The candidate is a list with `quote` and `source`. It
 #'     passes when the quote appears in the source, with runs of white space
-#'     counted as one space. An empty quote is an `"error"`.}
+#'     counted as one space. Letter case, typographic quote marks and dashes,
+#'     no-break spaces and one sentence mark added at the end of the quote do
+#'     not count as differences. The quote must stand as whole words and
+#'     whole numbers: `"2.1 million"` is not found in `"12.1 million"`. Give
+#'     `ctx = list(match = "exact")` for the plain test, which takes the
+#'     quote as a run of characters, case and all. An empty quote is an
+#'     `"error"`.}
 #'   \item{`"entailment"`}{Advisory. The candidate is a list with `claim`
 #'     and `source` (a passage); `ctx` gives the `client`, and optionally
 #'     `model`, `trace` and `max_output`. One fresh-context call asks whether
@@ -227,16 +233,34 @@ hr_tests_verdict <- function(res) {
                                               as_chr1(res$status, "unknown")),
                                       tests_output_tail(res)), evidence = res))
   }
-  ran <- if (is.null(counts)) 0L else counts[["pass"]] + counts[["fail"]]
-  if (ran == 0L) {
+  pass <- if (is.null(counts)) 0 else tests_count(counts, "pass")
+  fail <- if (is.null(counts)) 0 else tests_count(counts, "fail")
+  if (is.na(pass) || is.na(fail)) {
+    return(hr_verdict("error", "The test run's counts could not be read.", evidence = res))
+  }
+  if (pass + fail == 0) {
     return(hr_verdict("error", "The test run reported no expectations, so it shows nothing.",
                       evidence = res))
   }
-  if (identical(res$status, "failed")) {
-    return(hr_verdict("failed", sprintf("%d failed, %d passed.", counts[["fail"]],
-                                        counts[["pass"]]), evidence = res))
+  # The counts decide: a result that says "passed" beside a failure count is
+  # a failed run, whoever built it.
+  if (identical(res$status, "failed") || fail > 0) {
+    return(hr_verdict("failed", sprintf("%.0f failed, %.0f passed.", fail, pass), evidence = res))
   }
-  hr_verdict("passed", sprintf("%d passed.", counts[["pass"]]), evidence = res)
+  hr_verdict("passed", sprintf("%.0f passed.", pass), evidence = res)
+}
+
+#' One count of a test run, as a whole number that is not negative. `NA`
+#' when `counts` does not hold it as exactly that: the name is missing, or
+#' the value is `NA`, text, a fraction or more than one number.
+#' @noRd
+tests_count <- function(counts, name) {
+  if (!(is.list(counts) || is.atomic(counts)) || !name %in% names(counts)) return(NA_real_)
+  n <- counts[[name]]
+  if (!is.numeric(n) || length(n) != 1L || !is.finite(n) || n < 0 || n != floor(n)) {
+    return(NA_real_)
+  }
+  as.numeric(n)
 }
 
 #' The built-in "tests" verifier: a testthat run through hr_step_command().
@@ -271,16 +295,79 @@ verifier_tests_controls <- function() {
 }
 
 #' The built-in "quote" verifier: the quote appears in its source.
+#'
+#' By default (`ctx$match` of "words") both sides are folded with
+#' quote_fold(), one sentence mark at the end of the quote is optional, and
+#' a place where the quote is cut out of a longer word or number does not
+#' count (quote_edges_ok()). `ctx$match = "exact"` is the plain test: the
+#' quote as a run of characters after white space is squashed.
 #' @noRd
 verifier_quote <- function(candidate, ctx) {
-  squash <- function(x) trimws(gsub("[[:space:]]+", " ", enc2utf8(as_chr1(x, ""))))
+  squash <- function(x) trimws(gsub("[[:space:]]+", " ", to_utf8(as_chr1(x, ""))))
   if (!is.list(candidate)) return(hr_verdict("error", "The candidate needs `quote` and `source`."))
-  q <- squash(candidate$quote)
+  match <- if (is.list(ctx)) ctx$match %||% "words" else "words"
+  if (!is.character(match) || length(match) != 1L || !match %in% c("words", "exact")) {
+    return(hr_verdict("error", "`ctx$match` must be \"words\" or \"exact\"."))
+  }
+  fold <- if (match == "exact") identity else quote_fold
+  q <- squash(fold(candidate$quote))
   if (!nzchar(q)) return(hr_verdict("error", "The quote is empty."))
   if (is.null(candidate$source)) return(hr_verdict("error", "The candidate has no `source`."))
-  src <- squash(paste(candidate$source, collapse = "\n"))
-  if (grepl(q, src, fixed = TRUE)) hr_verdict("passed", "The quote appears in the source.")
+  src <- squash(fold(paste(candidate$source, collapse = "\n")))
+  found <- if (match == "exact") grepl(q, src, fixed = TRUE) else {
+    # The quote as given, then without a sentence mark the model added.
+    tries <- unique(c(q, trimws(sub("[.,;:!?]$", "", q))))
+    any(vapply(tries[nzchar(tries)], function(one) quote_in_words(one, src), logical(1)))
+  }
+  if (found) hr_verdict("passed", "The quote appears in the source.")
   else hr_verdict("failed", "The quote does not appear in the source.")
+}
+
+#' Fold what a faithful quote may differ in: letter case, typographic quote
+#' marks and dashes, and spaces that are not the plain one. Core keeps its
+#' own small fold because it cannot call the document layer's matcher.
+#' @noRd
+quote_fold <- function(x) {
+  x <- to_utf8(as_chr1(x, ""))
+  x <- gsub("[\u2018\u2019\u201a\u201b\u2032]", "'", x)
+  x <- gsub("[\u201c\u201d\u201e\u201f\u2033]", "\"", x)
+  x <- gsub("[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]", "-", x)
+  x <- gsub("[\u00a0\u2007\u2009\u202f]", " ", x)
+  tolower(x)
+}
+
+#' Whether `q` appears in `src` at a place where it stands as whole words
+#' and whole numbers. Both are already folded and squashed.
+#' @noRd
+quote_in_words <- function(q, src) {
+  at <- gregexpr(q, src, fixed = TRUE)[[1L]]
+  if (at[[1L]] < 0L) return(FALSE)
+  n <- nchar(q)
+  any(vapply(as.integer(at), function(i) quote_edges_ok(q, src, i, n), logical(1)))
+}
+
+#' Whether the quote found at character `i` of `src` is cut out of a longer
+#' word or number there. A quote that starts or ends in a letter or digit
+#' must not touch another letter or digit, and a number must not go on past
+#' a decimal or thousands mark: "2.1 million" in "12.1 million", "5%" in
+#' "25%" and "rose by 2" in "rose by 2.5%" are all cuts.
+#' @noRd
+quote_edges_ok <- function(q, src, i, n) {
+  ch <- function(x, k) if (k < 1L) "" else substr(x, k, k)
+  word <- function(c) grepl("^[\\p{L}\\p{N}]$", c, perl = TRUE)
+  digit <- function(c) grepl("^[0-9]$", c)
+  mark <- function(c) c %in% c(".", ",")
+  first <- ch(q, 1L); last <- ch(q, n)
+  before <- ch(src, i - 1L); after <- ch(src, i + n)
+  if (word(first) && word(before)) return(FALSE)
+  if (word(last) && word(after)) return(FALSE)
+  # A number that goes on: "2" before ".5", "1" after "12.", and the same
+  # with the mark on the quote's side.
+  if (digit(first) && mark(before) && digit(ch(src, i - 2L))) return(FALSE)
+  if (digit(last) && mark(after) && digit(ch(src, i + n + 1L))) return(FALSE)
+  if (mark(first) && digit(ch(q, 2L)) && digit(before)) return(FALSE)
+  if (mark(last) && n > 1L && digit(ch(q, n - 1L)) && digit(after)) return(FALSE)
+  TRUE
 }
 
 #' Register the built-in verifiers, run by .onLoad().

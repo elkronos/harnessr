@@ -295,12 +295,14 @@ hr_call <- function(client, messages, model = NULL, max_output = NULL,
                     closing = FALSE, tools = NULL) {
   # Checked here too, so the error names the function the user called.
   if (!inherits(client, "gr_client")) gr_abort("`client` must come from hr_client() or hr_mock_client().")
+  check_trace(trace)
   trace_writable(trace)
   # After `...`, so it is matched only by its full name: `...` is the request
   # body's own fields, and a field a gateway happens to call `eff` must still
   # go to the gateway.
   model_call(client, messages, model = model, max_output = max_output,
-             temperature = temperature, schema = schema, schema_name = schema_name,
+             temperature = check_temperature(temperature), schema = schema,
+             schema_name = schema_name,
              trace = trace, label = label, extra = list(...), effort = check_effort(effort),
              tools = check_tools(tools),
              draw_index = check_draw_index(draw_index), closing = check_closing(closing))
@@ -313,6 +315,36 @@ check_closing <- function(closing) {
     gr_abort("`closing` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
   closing
+}
+
+#' A `trace` argument, checked: a trace from hr_trace(), or NULL.
+#'
+#' Anything else used to be ignored without a word: nothing was recorded, and
+#' each call was checked against a fresh default governor, so the run's caps
+#' never added up.
+#' @noRd
+check_trace <- function(trace) {
+  if (!is.null(trace) && !inherits(trace, "gr_trace")) {
+    gr_abort("`trace` must come from hr_trace(), or be NULL.", class = "gr_bad_setting")
+  }
+  invisible(trace)
+}
+
+#' A call's `temperature`, checked: NULL, or one finite number of 0 or more.
+#'
+#' A value that is not one went into the request as given: a vector as a JSON
+#' array, NA as null, which a provider reads as its default while the trace
+#' kept the value asked for.
+#' @noRd
+check_temperature <- function(temperature) {
+  if (is.null(temperature)) return(NULL)
+  ok <- is.numeric(temperature) && length(temperature) == 1L && !is.na(temperature) &&
+    is.finite(temperature) && temperature >= 0
+  if (!ok) {
+    gr_abort("`temperature` must be one number of 0 or more, or NULL for the default.",
+             class = "gr_bad_setting")
+  }
+  temperature
 }
 
 #' A draw index as one non-negative integer, or a classed error.
@@ -345,7 +377,9 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
                        effort = NULL, draw_index = 0L, closing = FALSE,
                        overflow_retry = FALSE, tools = NULL) {
   if (!inherits(client, "gr_client")) gr_abort("`client` must come from hr_client() or hr_mock_client().")
-  # Before anything is sent: a trace read back from a file takes no requests.
+  # Before anything is sent: a trace read back from a file takes no requests,
+  # and a value that is no trace is refused, not ignored.
+  check_trace(trace)
   trace_writable(trace)
   messages <- normalise_messages(messages)
   model <- as_chr1(model %||% client$model)
@@ -479,6 +513,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   refusal <- governor_check(trace, gate, "call")
   if (is.null(refusal)) {
     req$admit <- function() governor_check(trace, gate, "send")
+    req$admit_retry <- function(owed = 0L, wait = 0) retry_check(trace, gate, req, owed, wait)
     started <- Sys.time()
     res <- client_dispatch(client, req)
     ended <- Sys.time()
@@ -524,12 +559,18 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
     # it to name the refusal again (see replay_lookup()).
     overflow <- list(estimate_tokens = as_num1(prompt_tokens, NA_real_),
                      context_window = as_num1(info$context_window, NA_real_),
-                     status = overflow_status(res))
+                     status = overflow_status(res, overflow_statuses()))
     res$status <- overflow$status
     res$error_class <- "hr_context_overflow"
     res$overflow <- overflow
   }
   if (isTRUE(overflow_retry)) res$overflow_retry <- TRUE
+  # A retry the governor refused inside the transport (see retry_check()).
+  # The step is recorded first, with what its attempts are charged, and the
+  # refusal after it, so the refusal's record of the spend includes them.
+  retry_refusal <- res[["retry_refusal", exact = TRUE]]
+  res$retry_refusal <- NULL
+  if (!is.null(retry_refusal)) res$retry_refused <- as_chr1(retry_refusal$limit, NA_character_)
   # A replayed refusal says whether the recorded run retried it (see
   # replay_lookup()). Kept off the result and the trace.
   replayed_retry <- res[["overflow_retried", exact = TRUE]]
@@ -539,6 +580,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
                sent = sent, started = started, ended = ended, replay_key = rkey,
                draw_scope = draw_scope, overflow = overflow,
                overflow_retry = overflow_retry)
+  if (!is.null(retry_refusal)) governor_refuse(trace, retry_refusal)
   if (is.null(overflow)) return(res)
   signalCondition(structure(class = c("hr_context_overflow", "condition"), list(
     message = as_chr1(res$error, "context overflow"), call = NULL, label = label, model = model,
@@ -572,8 +614,8 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
 
 #' Phrasings providers put in the error body of a request whose prompt is
 #' longer than the model's context window. Matched without regard to case,
-#' and only on a 400 or 413, so a rate limit's "too many tokens per minute"
-#' (a 429) is not one.
+#' and only on a 400, 413 or 422 (.hr_overflow_statuses), so a rate limit's
+#' "too many tokens per minute" (a 429) is not one.
 #'
 #' - "context_length_exceeded": OpenAI's and Azure OpenAI's error code.
 #' - "maximum context length": OpenAI's message ("This model's maximum
@@ -589,36 +631,84 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
 #' - "reduce the length of the messages": Groq and other OpenAI-compatible
 #'   servers.
 #' - "too many tokens": the generic wording several gateways use.
+#' - "exceeds maximum input length": servers that say "Requested input length
+#'   N exceeds maximum input length M".
+#' - "tokens + `max_new_tokens` must be": Hugging Face TGI ("`inputs` tokens +
+#'   `max_new_tokens` must be <= N"), which answers with a 422.
 #' @noRd
 .hr_overflow_phrases <- c("context_length_exceeded", "maximum context length",
                           "prompt is too long", "exceeds the maximum number of tokens",
                           "input is too long", "exceeds the available context size",
-                          "reduce the length of the messages", "too many tokens")
+                          "reduce the length of the messages", "too many tokens",
+                          "exceeds maximum input length",
+                          "tokens + `max_new_tokens` must be")
+
+# The statuses a context-overflow refusal comes with. 422 is what Hugging
+# Face TGI and other validating servers send.
+.hr_overflow_statuses <- c(400L, 413L, 422L)
+
+#' Phrases or statuses that add to the built-in list: the session option of
+#' that name (`overflow_phrases`, `overflow_status`), for a server whose
+#' wording or status the list does not know. Read from the whole option
+#' list, so a session without the option adds nothing. It only adds.
+#' @noRd
+overflow_extra <- function(name) {
+  opts <- tryCatch(hr_options(), error = function(e) NULL)
+  if (is.list(opts)) unlist(opts[[name, exact = TRUE]], use.names = FALSE)
+}
+
+#' The statuses an overflow refusal may come with in this session.
+#' @noRd
+overflow_statuses <- function() {
+  more <- suppressWarnings(as.integer(overflow_extra("overflow_status")))
+  c(.hr_overflow_statuses, more[!is.na(more)])
+}
 
 #' Whether a failed result is a provider refusing a prompt longer than the
-#' model's window: a 400 or 413 whose error names it in one of
-#' .hr_overflow_phrases. A bare 400 is not one.
+#' model's window. Three ways to be one:
+#'
+#' - a status in .hr_overflow_statuses whose error names it in one of
+#'   .hr_overflow_phrases. A bare 400 is not one. overflow_extra() adds
+#'   wordings and statuses for a server the built-in lists do not know;
+#' - a handler that knows its failure is one said so (overflow_marked());
+#' - a replay of a step recorded as one (it carries `overflow_retried`), so
+#'   a replay does not depend on this session's lists.
 #' @noRd
 is_context_overflow <- function(res) {
   if (!is.list(res) || isTRUE(res$ok) || isTRUE(res[["refused", exact = TRUE]])) return(FALSE)
-  status <- overflow_status(res)
-  if (is.na(status) || !status %in% c(400L, 413L)) return(FALSE)
+  if (overflow_marked(res) || is.logical(res[["overflow_retried", exact = TRUE]])) return(TRUE)
+  statuses <- overflow_statuses()
+  status <- overflow_status(res, statuses)
+  if (is.na(status) || !status %in% statuses) return(FALSE)
   err <- tolower(as_chr1(res$error, ""))
-  any(vapply(.hr_overflow_phrases, grepl, logical(1), x = err, fixed = TRUE))
+  phrases <- as.character(overflow_extra("overflow_phrases"))
+  phrases <- c(.hr_overflow_phrases, tolower(phrases[!is.na(phrases) & nzchar(phrases)]))
+  any(vapply(phrases, grepl, logical(1), x = err, fixed = TRUE))
+}
+
+#' Whether a failed result says itself that it is a context overflow: a
+#' handler's result with `overflow = TRUE` or `error_class =
+#' "hr_context_overflow"`, or a condition of class `hr_context_overflow` a
+#' handler raised. handler_result() keeps the mark as `error_class`.
+#' @noRd
+overflow_marked <- function(out) {
+  if (inherits(out, "condition")) return(inherits(out, "hr_context_overflow"))
+  is.list(out) && (isTRUE(out[["overflow", exact = TRUE]]) ||
+                     "hr_context_overflow" %in% out[["error_class", exact = TRUE]])
 }
 
 #' The HTTP status of a failed result: its `status`, or for a handler that
 #' raised (an hr_ellmer_client() or hr_backend_client() whose request httr2
 #' refused) the status httr2 put in the message, "HTTP 400 Bad Request". NA
-#' when neither says.
+#' when neither says, or when the message's status is not one of `statuses`.
 #' @noRd
-overflow_status <- function(res) {
+overflow_status <- function(res, statuses = .hr_overflow_statuses) {
   status <- as_int1(res$status, NA_integer_)
   if (!is.na(status)) return(status)
   m <- regmatches(as_chr1(res$error, ""),
-                  regexec("(?:^|[^0-9A-Za-z])HTTP (400|413)(?:[^0-9]|$)",
+                  regexec("(?:^|[^0-9A-Za-z])HTTP ([0-9]{3})(?:[^0-9]|$)",
                           as_chr1(res$error, ""), perl = TRUE))[[1]]
-  if (length(m) == 2L) as.integer(m[2]) else NA_integer_
+  if (length(m) == 2L && as.integer(m[2]) %in% statuses) as.integer(m[2]) else NA_integer_
 }
 
 #' The smaller prompt the caller's `on_overflow` function gives for an
@@ -675,6 +765,45 @@ governor_request <- function(client, req, sent) {
     out$worst_usd <- if (is.na(worst)) 0 else worst
   }
   out
+}
+
+#' Check a retry of a request already sent against the governor.
+#'
+#' A request is admitted once, for one prompt and its reply. An attempt that
+#' ends in a timeout may still have been received and billed, and each one is
+#' charged a prompt when the call returns (client_send.gr_client()), so a
+#' retry is a new request on top of spend the trace does not show yet. `owed`
+#' is how many attempts so far may have been billed; their prompts are added
+#' to what the next attempt can cost, and the sum is held to the spending
+#' limit and the token ceiling. The limits of the "call" stage are asked
+#' again too, the time limit among them, and a retry whose pause (`wait`, in
+#' seconds) would end past the time limit is refused before the pause, not
+#' after it. Returns NULL when the retry may go, or the refusal condition.
+#' @noRd
+retry_check <- function(trace, gate, req, owed = 0L, wait = 0) {
+  owed <- max(as_num1(owed, 0), 0)
+  gate$input_tokens <- as_num1(gate$input_tokens, 0) +
+    owed * max(as_num1(req$params$prompt_tokens, 0), 0)
+  refusal <- governor_check(trace, gate, "both")
+  if (!is.null(refusal)) return(refusal)
+  wait <- as_num1(wait, 0)
+  gov <- trace_governor(trace)
+  lim <- finite_limit(gov$max_wall_clock_s)
+  if (wait <= 0 || is.null(lim) || !inherits(trace, "gr_trace") ||
+      !inherits(trace$started, "POSIXct")) {
+    return(NULL)
+  }
+  took <- as.numeric(difftime(Sys.time(), trace$started, units = "secs"))
+  if (took + wait < lim) return(NULL)
+  label <- as_chr1(gate$label, "call")
+  num <- function(v) format(round(v, 1), scientific = FALSE)
+  structure(class = c("hr_budget_refused", "condition"), list(
+    message = sprintf(paste0(
+      "time limit reached: the pause of %s seconds before retrying the '%s' request would ",
+      "end past the time the run may last (it has lasted %s seconds), so it was not ",
+      "retried; raise max_wall_clock_s"), num(wait), label, num(max(took, 0))),
+    call = NULL, limit = "wall_clock", label = label,
+    model = as_chr1(gate$model, "unknown"), worst_usd = NA_real_))
 }
 
 #' The most prompt tokens a request can be billed for.
@@ -744,6 +873,37 @@ tool_definition_tokens <- function(tools, model) {
   })
   defs[[length(defs)]]$cache_control <- list(type = "ephemeral", ttl = "1h")
   json_token_count(defs, model)
+}
+
+#' The tokens a prepared request is billed as prompt, for a reply whose
+#' provider reported no input count: the message text and the tool
+#' definitions, and with `schema = TRUE` the output schema, each sent with
+#' the request. `params$prompt_tokens` alone is the message text, which left
+#' the definitions out of every estimated input of a tool loop.
+#'
+#' An HTTP request counts the schema, which its body carries. A handler's
+#' does not: what a handler does with the schema is its own business, and
+#' its input stays the figure every recorded run of a schema call has.
+#' @noRd
+request_sent_tokens <- function(req, schema = FALSE) {
+  schema <- if (isTRUE(schema) && !is.null(req$schema)) {
+    list(name = req$schema_name, schema = req$schema)
+  }
+  tool_tokens <- req[["tool_tokens", exact = TRUE]] %||%
+    tool_definition_tokens(req$tools, req$model)
+  as.integer(ceiling(as_num1(req$params$prompt_tokens, 0) + as_num1(tool_tokens, 0) +
+                       json_token_count(schema, req$model)))
+}
+
+#' What a reply's output is counted from when no output count was reported:
+#' its text and, for each tool call, the name and arguments the model wrote.
+#' A reply that only asks for tools has no text.
+#' @noRd
+reply_counted_text <- function(text, calls) {
+  text <- as_chr1(text)
+  if (!length(calls)) return(text)
+  one <- function(cl) paste(as_chr1(cl$name, ""), as_chr1(cl$arguments, ""))
+  paste(c(text, vapply(calls, one, character(1))), collapse = "\n")
 }
 
 #' The prompt-side tokens of a prepared request that the output cap is held
@@ -995,11 +1155,23 @@ offline_refuse <- function(client, model = NULL) {
 #' @noRd
 client_send.gr_client <- function(client, req) {
   offline_refuse(client, req$model)
+  # Retries are checked against the run's limits (retry_check()). A client
+  # whose `gate_retries` field was set to FALSE by hand retries as before,
+  # unchecked, so the earlier behaviour can be measured again.
+  # The check rides on this copy of the client, not in a new argument, so
+  # the call of http_call() keeps its three arguments.
+  if (!identical(client[["gate_retries", exact = TRUE]], FALSE)) {
+    client[[".admit_retry"]] <- req$admit_retry
+  }
   out <- http_call(client, request_url(client), request_body(client, req))
   # The model asked for, which pricing and the trace key on. The one the
   # provider says answered is kept apart, in `served_model`.
   out$model <- req$model
-  out$usage <- settle_usage(out$usage, req$params$prompt_tokens, out$text)
+  # A reply without `usage` is counted here: the whole request as its input,
+  # and the tool calls with the text as its output, as handler_result() does.
+  sent_tokens <- request_sent_tokens(req, schema = TRUE)
+  out$usage <- settle_usage(out$usage, sent_tokens,
+                            reply_counted_text(out$text, out[["tool_calls", exact = TRUE]]))
   # http_call() says how many attempts may have been billed that the usage
   # above does not stand for (a timeout before a good reply, each timeout
   # after the first of a call that failed). Each is charged one prompt here,
@@ -1008,7 +1180,7 @@ client_send.gr_client <- function(client, req) {
   # says so. Once charged nothing is owed, so the field is not passed on.
   owed <- as_int1(out$prompts_owed, 0L)
   if (!is.na(owed) && owed > 0L) {
-    out$usage$input <- out$usage$input + owed * as_int1(req$params$prompt_tokens, 0L)
+    out$usage$input <- out$usage$input + owed * sent_tokens
     out$usage$provenance <- weaker_provenance(out$usage$provenance, local_provenance())
   }
   out$prompts_owed <- NULL
@@ -1131,7 +1303,9 @@ client_send.gr_backend_client <- function(client, req) {
   offline_refuse(client, req$model)
   params <- req$params
   out <- tryCatch(client$handler(req$messages, params), error = function(e) e)
-  res <- handler_result(out, req$model, as_int1(params$prompt_tokens, 0L))
+  # The input a handler does not report is the request's: its tool
+  # definitions with the message text.
+  res <- handler_result(out, req$model, request_sent_tokens(req))
   if (is.na(res$attempts)) res$attempts <- 1L
   client$.log$calls <- c(client$.log$calls, list(list(messages = req$messages, params = params,
                                                       result = res, label = req$label)))
@@ -1272,15 +1446,13 @@ handler_result <- function(out, model, prompt_tokens) {
     calls <- out[["tool_calls", exact = TRUE]]
     # A reply that only asks for tools has no text; its arguments are what the
     # model wrote, and are counted as its output when the handler says nothing.
-    counted <- if (is.null(calls)) txt
-               else paste(c(txt, vapply(calls, function(cl) paste(cl$name, cl$arguments),
-                                        character(1))), collapse = "\n")
+    counted <- reply_counted_text(txt, calls)
     if (is.list(usage) && is.null(usage$provenance) && nzchar(counted) &&
         identical(as_int1(usage$input, NA_integer_), 0L) &&
         identical(as_int1(usage$output, NA_integer_), 0L)) {
       usage <- NULL
     }
-    return(gr_result(out$ok, text = txt, error = out$error,
+    res <- gr_result(out$ok, text = txt, error = out$error,
                      status = out$status %||% NA_integer_,
                      usage = settle_usage(usage, prompt_tokens, counted),
                      # A result built with gr_result() and no `model` carries
@@ -1295,7 +1467,11 @@ handler_result <- function(out, model, prompt_tokens) {
                      response_id = out[["response_id", exact = TRUE]] %||% NA_character_,
                      fingerprint = out[["fingerprint", exact = TRUE]] %||% NA_character_,
                      attempts = out[["attempts", exact = TRUE]] %||% NA_integer_,
-                     tool_calls = calls))
+                     tool_calls = calls)
+    # A handler that knows its failure is a context overflow says so, and
+    # the mark is kept for is_context_overflow().
+    if (!res$ok && overflow_marked(out)) res$error_class <- "hr_context_overflow"
+    return(res)
   }
   if (inherits(out, "condition")) {
     # The handler was handed the prompt and then raised. Whether a provider
@@ -1307,8 +1483,10 @@ handler_result <- function(out, model, prompt_tokens) {
     # tokens are unknown and not charged. (The ellmer adapter no longer raises
     # for a reply it could not read: it returns the failure with the tokens
     # ellmer recorded for the turn, and raises only when there was no turn.)
-    return(gr_result(FALSE, error = repair_utf8(conditionMessage(out)), model = model,
-                     usage = usage_record(as_int1(prompt_tokens, 0L), 0L, local_provenance())))
+    res <- gr_result(FALSE, error = repair_utf8(conditionMessage(out)), model = model,
+                     usage = usage_record(as_int1(prompt_tokens, 0L), 0L, local_provenance()))
+    if (overflow_marked(out)) res$error_class <- "hr_context_overflow"
+    return(res)
   }
   {
     # A handler that returns "" is the mock's version of the API returning
@@ -1347,7 +1525,8 @@ gr_call_json <- function(client, messages, schema, schema_name = "result",
                    schema = NULL, schema_name = "result", trace = NULL, label = "call", ...,
                    effort = NULL, draw_index = 0L, closing = FALSE) {
     model_call(client, messages, model = model, max_output = max_output,
-               temperature = temperature, schema = schema, schema_name = schema_name,
+               temperature = check_temperature(temperature), schema = schema,
+               schema_name = schema_name,
                trace = trace, label = label, extra = list(...), accept = accept,
                effort = effort, draw_index = check_draw_index(draw_index),
                closing = check_closing(closing))

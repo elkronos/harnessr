@@ -84,6 +84,9 @@
 hr_backend_client <- function(handler, embed = NULL, model = "backend-model",
                               embedding_model = "backend-embed", id = NULL,
                               max_retries = 0L, timeout = NULL) {
+  if (!is.null(id) && !is_nonblank(id)) {
+    gr_abort("`id` must be NULL or one non-blank string.", class = "gr_bad_setting")
+  }
   if (!is.function(handler)) {
     gr_abort("`handler` must be a function of (messages, params).")
   }

@@ -149,7 +149,8 @@ print.hr_constraints <- function(x, ...) {
 #'   the decisions made, each a list with `point` ("compaction"), `choice`,
 #'   and the numbers behind it; and `changes`, one list for each message
 #'   given that is gone or whose text changed: its `index`, `role`, `source`,
-#'   `call_id`, `tokens`, the `sha256` of its text, and `action`
+#'   `call_id`, `tokens`, the `sha256` of its text (with CRLF line ends
+#'   read as LF), and `action`
 #'   (`"removed"`, `"stubbed"` or `"summarised"`). The compaction event on
 #'   `trace` carries the same `changes`, with `request_ref`, the label of the
 #'   last request recorded before it, whose prompt held them in full; read
@@ -230,7 +231,9 @@ hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0
 #' text back from the prompts the trace stored. A compaction event records
 #' what changed (see [hr_context_apply()]) but not the text itself: the text
 #' is already in the prompt of an earlier request, and is found there by its
-#' role, its call id and the SHA-256 of its text.
+#' role, its call id and the SHA-256 of its text. The hash is of the text
+#' with CRLF line ends read as LF, the form a store keeps, so a run read
+#' back with [hr_store_get()] finds the same text as the run itself.
 #'
 #' A trace from a store created with `content = "none"` keeps no text and no
 #' step labels, so nothing can be read back: the result has no rows.
@@ -280,13 +283,19 @@ hr_context_removed <- function(trace, event = NULL) {
     is.list(s) && !is.null(s[["prompt", exact = TRUE]]) && is.null(s[["kind", exact = TRUE]])
   }, logical(1))
   # Hashes of each request's prompt, worked out once and only when needed.
+  # A change records the hash of its text with LF line ends, the form a
+  # store keeps; a trace recorded before that holds the hash of the text as
+  # sent. Both are worked out, the second only for text with CRLF.
   hashes <- list()
   prompt_hashes <- function(i) {
     key <- as.character(i)
     if (is.null(hashes[[key]])) {
-      hashes[[key]] <<- vapply(steps[[i]]$prompt, function(m) {
-        digest::digest(as_chr1(m$content, ""), algo = "sha256", serialize = FALSE)
-      }, character(1))
+      sha <- function(x) digest::digest(x, algo = "sha256", serialize = FALSE)
+      hashes[[key]] <<- lapply(steps[[i]]$prompt, function(m) {
+        raw <- as_chr1(m$content, "")
+        lf <- gsub("\r\n", "\n", raw, fixed = TRUE, useBytes = TRUE)
+        if (identical(lf, raw)) sha(raw) else c(sha(lf), sha(raw))
+      })
     }
     hashes[[key]]
   }
@@ -303,7 +312,7 @@ hr_context_removed <- function(trace, event = NULL) {
       id <- as_chr1(ch$call_id, NA_character_)
       text <- NA_character_
       for (j in rev(which(is_req[seq_len(i - 1L)]))) {
-        hit <- which(prompt_hashes(j) == sha)
+        hit <- which(vapply(prompt_hashes(j), function(h) sha %in% h, logical(1)))
         for (h in hit) {
           m <- steps[[j]]$prompt[[h]]
           if (!identical(as_chr1(m$role, NA_character_), role)) next
@@ -358,11 +367,19 @@ context_ctx <- function(budget, trigger, keep, recent, constraints, client, mode
   if (!is.null(constraints) && !inherits(constraints, "hr_constraints")) {
     constraints <- do.call(hr_constraints, as.list(constraints))
   }
+  # A number past the integer range, `recent = Inf` among them, is held at the
+  # largest integer: as.integer() would make it NA.
+  whole <- function(x) as.integer(min(x, .Machine$integer.max))
+  # `counts` holds the token count of each text counted in this run, so a
+  # message is tokenised once however often its tokens are asked for.
+  counts <- new.env(parent = emptyenv())
+  counts$text <- character(0)
+  counts$n <- integer(0)
   # The tool names are the defaults of hr_context_apply(), which sets its own.
-  list(budget = as.integer(floor(budget)), trigger = as.numeric(trigger),
-       keep = as.numeric(keep), recent = as.integer(recent), constraints = constraints,
+  list(budget = whole(floor(budget)), trigger = as.numeric(trigger),
+       keep = as.numeric(keep), recent = whole(recent), constraints = constraints,
        client = client, model = model, trace = trace,
-       test_tools = "run_tests", write_tools = c("edit", "create"))
+       test_tools = "run_tests", write_tools = c("edit", "create"), counts = counts)
 }
 
 #' Run one strategy function and finish its result: drop a stale constraints
@@ -372,7 +389,7 @@ context_ctx <- function(budget, trigger, keep, recent, constraints, client, mode
 context_run <- function(fn, name, messages, ctx) {
   stale <- context_is_constraints(messages)
   base <- messages[!stale]
-  before <- context_tokens(base, ctx$model)
+  before <- context_tokens(base, ctx$model, ctx$counts)
   out <- fn(base, ctx)
   if (!is.list(out) || !is.list(out$messages)) {
     gr_abort(sprintf("Context strategy '%s' did not return a list with `messages`.", name),
@@ -390,10 +407,12 @@ context_run <- function(fn, name, messages, ctx) {
     }
   }
   changes <- if (!changed) list() else if (is.list(out$changes)) out$changes else {
-    context_changes(base, out$messages, ctx$model)
+    context_changes(base, out$messages, ctx$model, ctx$counts)
   }
+  # Nothing changed and nothing added: the count before is the count after.
+  after <- if (identical(msgs, base)) before else context_tokens(msgs, ctx$model, ctx$counts)
   list(messages = msgs, changed = changed, tokens_before = before,
-       tokens_after = context_tokens(msgs, ctx$model), events = events, changes = changes)
+       tokens_after = after, events = events, changes = changes)
 }
 
 #' The actions a change to a message is recorded as, and their codes: a
@@ -403,13 +422,15 @@ context_run <- function(fn, name, messages, ctx) {
 
 #' What a strategy changed: one record for each message given that is gone
 #' from its output or whose text changed. A tool result is matched by its
-#' call id; any other message by its role and text. Messages that went when
+#' call id, and by its place among the results of that id when the id
+#' repeats; any other message by its role and text. Messages that went when
 #' a summary came are recorded as summarised.
 #' @noRd
-context_changes <- function(before, after, model) {
+context_changes <- function(before, after, model, counts = NULL) {
   text <- function(m) as_chr1(m$content, "")
   call_id <- function(m) as_chr1(m[["tool_call_id", exact = TRUE]], NA_character_)
-  key <- function(m) paste(as_chr1(m$role, ""), text(m), sep = "\r")
+  # A message is known by its role, its text and the calls it makes.
+  key <- function(m) paste(as_chr1(m$role, ""), message_count_text(m), sep = "\r")
   after_ids <- vapply(after, call_id, character(1))
   after_keys <- vapply(after, key, character(1))
   before_keys <- vapply(before, key, character(1))
@@ -417,31 +438,47 @@ context_changes <- function(before, after, model) {
     !any(vapply(before, function(m) identical(m$source, "summary") &&
                   key(m) %in% after_keys, logical(1)))
   # An untouched message that is not a tool result is matched once, so two
-  # equal messages of which one went are told apart.
+  # equal messages of which one went are told apart: the older one went.
+  is_result <- vapply(before, function(m) identical(m$role, "tool"), logical(1))
+  before_ids <- vapply(before, call_id, character(1))
+  before_ids[!is_result] <- NA_character_
   left <- table(after_keys[is.na(after_ids)])
+  kept <- rep(FALSE, length(before))
+  for (k in unique(before_keys[is.na(before_ids)])) {
+    b <- which(is.na(before_ids) & before_keys == k)
+    n <- if (is.na(left[k])) 0L else min(length(b), as.integer(left[k]))
+    kept[rev(b)[seq_len(n)]] <- TRUE
+  }
+  # A tool result is matched to the result of the same id after. When an id
+  # repeats, the results of that id are paired in order from the newest
+  # back: a strategy cuts the oldest first, so those are the ones gone.
+  pair <- rep(NA_integer_, length(before))
+  for (id in unique(before_ids[!is.na(before_ids)])) {
+    b <- which(before_ids == id)
+    a <- which(!is.na(after_ids) & after_ids == id)
+    gone <- max(0L, length(b) - length(a))
+    pair[b] <- c(rep(NA_integer_, gone), a)[seq_along(b)]
+  }
   out <- list()
   for (i in seq_along(before)) {
     m <- before[[i]]
     id <- call_id(m)
     action <- if (!is.na(id) && identical(m$role, "tool")) {
-      j <- match(id, after_ids)
+      j <- pair[[i]]
       if (is.na(j)) "removed" else if (identical(text(after[[j]]), text(m))) NA else "stubbed"
     } else {
-      k <- before_keys[[i]]
-      if (!is.na(left[k]) && left[k] > 0L) {
-        left[k] <- left[k] - 1L
-        NA
-      } else {
-        "removed"
-      }
+      if (kept[[i]]) NA else "removed"
     }
     if (is.na(action)) next
     if (identical(action, "removed") && summarised) action <- "summarised"
     out[[length(out) + 1L]] <- list(
       index = i, role = as_chr1(m$role, "user"),
       source = as_chr1(m[["source", exact = TRUE]], as_chr1(m$role, "user")),
-      call_id = id, tokens = context_tokens(list(m), model),
-      sha256 = digest::digest(text(m), algo = "sha256", serialize = FALSE),
+      call_id = id, tokens = context_tokens(list(m), model, counts),
+      # The hash of the text with LF line ends, the form a store keeps, so
+      # the text is found in a run read back from a store too.
+      sha256 = digest::digest(gsub("\r\n", "\n", text(m), fixed = TRUE, useBytes = TRUE),
+                              algo = "sha256", serialize = FALSE),
       action = action, action_code = .hr_change_actions[[action]])
   }
   out
@@ -475,11 +512,25 @@ context_constraints_text <- function(constraints) {
 }
 
 #' The tokens of a list of messages, content and tool call arguments.
+#' `counts` is the `counts` of a run's settings, or NULL: a text counted
+#' before in the same run is not tokenised again.
 #' @noRd
-context_tokens <- function(messages, model) {
+context_tokens <- function(messages, model, counts = NULL) {
   if (!length(messages)) return(0L)
-  as.integer(sum(hr_count_tokens(vapply(messages, message_count_text, character(1)),
-                                 model = model)))
+  text <- vapply(messages, message_count_text, character(1))
+  # Without the counts of a run (context_ctx()), every text is counted anew.
+  if (!is.environment(counts) || anyNA(text)) {
+    return(as.integer(sum(hr_count_tokens(text, model = model))))
+  }
+  at <- match(text, counts$text)
+  if (anyNA(at)) {
+    new <- unique(text[is.na(at)])
+    n <- hr_count_tokens(new, model = model)
+    counts$text <- c(counts$text, new)
+    counts$n <- c(counts$n, n)
+    at <- match(text, counts$text)
+  }
+  as.integer(sum(counts$n[at]))
 }
 
 #' The indexes of the messages a strategy may cut: not a system message, not
@@ -501,7 +552,7 @@ context_none <- function(messages, ctx) list(messages = messages, events = list(
 #' under the keep share.
 #' @noRd
 context_clear_tool_outputs <- function(messages, ctx) {
-  total <- context_tokens(messages, ctx$model)
+  total <- context_tokens(messages, ctx$model, ctx$counts)
   if (total <= ctx$trigger * ctx$budget) return(list(messages = messages, events = list()))
   cuttable <- context_cuttable(messages, ctx$recent)
   cleared <- character(0)
@@ -510,10 +561,10 @@ context_clear_tool_outputs <- function(messages, ctx) {
     if (total <= ctx$keep * ctx$budget) break
     m <- messages[[i]]
     if (!identical(m$role, "tool") || startsWith(m$content, .hr_cleared_prefix)) next
-    full <- context_tokens(list(m), ctx$model)
+    full <- context_tokens(list(m), ctx$model, ctx$counts)
     stub <- sprintf("%s: the result of call %s, %d tokens, was left out to save room. Call the tool again to see it.]",
                     .hr_cleared_prefix, m$tool_call_id, full)
-    stub_tokens <- context_tokens(list(list(role = "tool", content = stub)), ctx$model)
+    stub_tokens <- context_tokens(list(list(role = "tool", content = stub)), ctx$model, ctx$counts)
     if (stub_tokens >= full) next
     messages[[i]]$content <- stub
     total <- total - full + stub_tokens
@@ -562,7 +613,7 @@ context_state_snapshot <- function(messages, ctx) {
   is_snap <- vapply(messages, function(m) {
     identical(m$role, "user") && startsWith(as_chr1(m$content, ""), .hr_snapshot_prefix)
   }, logical(1))
-  total <- context_tokens(messages[!is_snap], ctx$model)
+  total <- context_tokens(messages[!is_snap], ctx$model, ctx$counts)
   if (total <= ctx$trigger * ctx$budget) return(list(messages = messages, events = list()))
   # The snapshot of an earlier request: the only place the start of a test
   # result is still written once that result was cleared.
@@ -572,10 +623,12 @@ context_state_snapshot <- function(messages, ctx) {
   write_tools <- ctx$write_tools %||% c("edit", "create")
   # Every call in order: id, tool, the file it names, what kind of call.
   calls <- list()
+  call_at <- integer(0)
   for (i in seq_along(messages)) {
     for (cl in messages[[i]][["tool_calls", exact = TRUE]] %||% list()) {
       calls[[length(calls) + 1L]] <- c(list(id = as_chr1(cl$id, ""), name = as_chr1(cl$name, "")),
                                        context_call_key(cl, test_tools, write_tools))
+      call_at <- c(call_at, i)
     }
   }
   result_at <- vapply(messages, function(m) {
@@ -586,6 +639,22 @@ context_state_snapshot <- function(messages, ctx) {
   tests <- vapply(calls, function(cl) cl$tests, logical(1))
   writes <- vapply(calls, function(cl) cl$writes, logical(1))
   ids <- vapply(calls, function(cl) cl$id, character(1))
+  # The message that holds each call's result, or NA. An id used once is
+  # looked up as it is. When calls share an id, each takes the first result
+  # of that id that follows it, comes before the next message calling with
+  # that id, and no earlier call took.
+  result_of <- match(ids, result_at)
+  for (id in unique(ids[duplicated(ids)])) {
+    taken <- integer(0)
+    for (k in which(ids == id)) {
+      later <- call_at[ids == id & call_at > call_at[[k]]]
+      end <- if (length(later)) min(later) else length(messages) + 1L
+      at <- which(result_at == id)
+      at <- setdiff(at[at > call_at[[k]] & at < end], taken)
+      result_of[[k]] <- if (length(at)) at[[1L]] else NA_integer_
+      taken <- c(taken, result_of[[k]])
+    }
+  }
   # The messages as given: the snapshot reads the last test run's result
   # from these, before either clearing pass can replace it with a stub.
   given <- messages
@@ -605,16 +674,16 @@ context_state_snapshot <- function(messages, ctx) {
     j <- which(!is.na(why))
     if (!length(j)) next
     j <- j[[1L]]
-    i <- match(ids[[k]], result_at)
+    i <- result_of[[k]]
     if (is.na(i) || !cuttable[[i]] || startsWith(messages[[i]]$content, .hr_cleared_prefix)) next
-    full <- context_tokens(list(messages[[i]]), ctx$model)
+    full <- context_tokens(list(messages[[i]]), ctx$model, ctx$counts)
     reason <- switch(why[[j]],
                      tests = sprintf("call %s on (tests) came later", ids[[j]]),
                      file = sprintf("call %s on %s came later", ids[[j]], paths[[k]]),
                      sprintf("call %s made the same call again later", ids[[j]]))
     stub <- sprintf("%s: the result of call %s, %d tokens, was left out: %s.]",
                     .hr_cleared_prefix, ids[[k]], full, reason)
-    stub_tokens <- context_tokens(list(list(role = "tool", content = stub)), ctx$model)
+    stub_tokens <- context_tokens(list(list(role = "tool", content = stub)), ctx$model, ctx$counts)
     if (stub_tokens >= full) next
     messages[[i]]$content <- stub
     saved <- saved + full - stub_tokens
@@ -629,7 +698,8 @@ context_state_snapshot <- function(messages, ctx) {
   rest <- context_clear_tool_outputs(messages, utils::modifyList(ctx, list(trigger = ctx$keep)))
   messages <- rest$messages
   events <- c(events, Filter(function(e) !identical(e$choice, "nothing_to_clear"), rest$events))
-  snap <- context_snapshot_text(calls, paths, given, result_at, tests = tests, prior = prior)
+  snap <- context_snapshot_text(calls, paths, given, result_at, tests = tests, prior = prior,
+                                result_of = result_of)
   if (!is.null(snap)) {
     messages <- c(messages, list(list(role = "user", content = snap, source = "snapshot")))
     events[[length(events) + 1L]] <- list(point = "compaction", choice = "state_snapshot",
@@ -645,10 +715,12 @@ context_state_snapshot <- function(messages, ctx) {
 #' cleared at this request. A test result that an earlier request already
 #' cleared is quoted from `prior`, the snapshot written then, when that
 #' names the same call; otherwise the line says the result was cleared.
-#' NULL when the calls touched nothing.
+#' `result_of` is the message that holds each call's result, or NULL to
+#' look each up by its id. NULL when the calls touched nothing.
 #' @noRd
 context_snapshot_text <- function(calls, keys, messages, result_at,
-                                  tests = rep(FALSE, length(calls)), prior = "") {
+                                  tests = rep(FALSE, length(calls)), prior = "",
+                                  result_of = NULL) {
   files <- unique(keys[!is.na(keys)])
   lines <- character(0)
   for (f in files) {
@@ -658,7 +730,7 @@ context_snapshot_text <- function(calls, keys, messages, result_at,
   if (any(tests)) {
     k <- max(which(tests))
     lead <- sprintf("- Last test run, call %s: ", calls[[k]]$id)
-    i <- match(calls[[k]]$id, result_at)
+    i <- if (is.null(result_of)) match(calls[[k]]$id, result_at) else result_of[[k]]
     out <- if (is.na(i)) "no result yet" else {
       content <- as_chr1(messages[[i]]$content, "")
       if (startsWith(content, .hr_cleared_prefix)) {
@@ -688,13 +760,13 @@ context_snapshot_text <- function(calls, keys, messages, result_at,
 context_clear_then_summary <- function(messages, ctx) {
   # Decided on the messages given: clearing that brings them under the
   # trigger but leaves them over the keep share must not stop the fold.
-  if (context_tokens(messages, ctx$model) <= ctx$trigger * ctx$budget) {
+  if (context_tokens(messages, ctx$model, ctx$counts) <= ctx$trigger * ctx$budget) {
     return(list(messages = messages, events = list()))
   }
   first <- context_clear_tool_outputs(messages, ctx)
   messages <- first$messages
   events <- first$events
-  total <- context_tokens(messages, ctx$model)
+  total <- context_tokens(messages, ctx$model, ctx$counts)
   if (total <= ctx$keep * ctx$budget) return(list(messages = messages, events = events))
   cuttable <- context_cuttable(messages, ctx$recent)
   idx <- which(cuttable)
@@ -747,15 +819,15 @@ context_clear_then_summary <- function(messages, ctx) {
   }
   summary <- list(role = "user", content = paste0(.hr_summary_prefix, "\n", res$text),
                   source = "summary")
-  folded_tokens <- context_tokens(folded, ctx$model)
-  summary_tokens <- context_tokens(list(summary), ctx$model)
+  folded_tokens <- context_tokens(folded, ctx$model, ctx$counts)
+  summary_tokens <- context_tokens(list(summary), ctx$model, ctx$counts)
   if (summary_tokens >= folded_tokens) {
     return(skip("the summary is no shorter than the messages it replaces",
                 summary_tokens = summary_tokens, folded_tokens = folded_tokens))
   }
   out <- c(messages[seq_len(run[1] - 1L)], list(summary),
            messages[seq.int(run[length(run)] + 1L, length.out = length(messages) - run[length(run)])])
-  after <- context_tokens(out, ctx$model)
+  after <- context_tokens(out, ctx$model, ctx$counts)
   events[[length(events) + 1L]] <- list(point = "compaction", choice = "summary",
                                         messages_folded = length(run),
                                         tokens_before = total, tokens_after = after,

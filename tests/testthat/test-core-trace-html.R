@@ -1128,3 +1128,42 @@ test_that("the timeline's cost says what it leaves out, and places requests by p
   pts <- strsplit(xml2::xml_attr(xml2::xml_find_first(doc, "//svg//polyline"), "points"), " ")[[1]]
   expect_length(pts, 3L)
 })
+
+test_that("automatic reading choices show only recorded measurements or replay", {
+  tr <- hr_trace()
+  harnessr:::trace_note(tr, "auto_recipe", list(
+    chose = "fast", tokens = 123, limit = 50000, reason = "private-note-742",
+    models = "private-model-742", key = "private-key-742"))
+  harnessr:::trace_note(tr, "auto_recipe", list(chose = "thorough", replayed = TRUE))
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, path)
+  for (mode in c("none", "collapsed")) {
+    out <- hr_trace_html(path, text = mode)
+    page <- th_bytes(out)
+    expect_match(page, "Automatic reading choices", fixed = TRUE)
+    expect_match(page, "<td>fast</td>", fixed = TRUE)
+    expect_match(page, "123 tokens, limit 50000", fixed = TRUE)
+    expect_match(page, "<td>thorough</td>", fixed = TRUE)
+    expect_match(page, "Replay used the saved choice.", fixed = TRUE)
+    if (mode == "none") expect_false(grepl("private-", page, fixed = TRUE))
+    if (requireNamespace("xml2", quietly = TRUE)) th_expect_safe_page(out)
+  }
+  page <- th_bytes(hr_trace_html(list(hr_trace(), tr)))
+  expect_match(page, "Trace 2: Automatic reading choices", fixed = TRUE)
+  expect_false(grepl("Trace 1: Automatic reading choices", page, fixed = TRUE))
+})
+
+test_that("a saved answer keeps the original choice step on a shared trace", {
+  local_clean_cache()
+  tr <- hr_trace()
+  cl <- hr_mock_client("12")
+  quiet(answer_document(gr_example(), "First?", client = cl, trace = tr))
+  json <- quiet(answer_document(gr_example(), "Second?", client = cl, trace = tr,
+                                return = "json"))
+  part <- hr_trace_read(json)
+  step <- hr_decisions(tr)$step[2]
+  expect_identical(hr_decisions(part)$step, step)
+  expect_gt(step, length(part$steps))
+  row <- sprintf('<td class="num">%d</td><td>fast</td>', step)
+  expect_match(th_bytes(hr_trace_html(part)), row, fixed = TRUE)
+})

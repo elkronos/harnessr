@@ -23,7 +23,8 @@ by call stem.}
 
 \item{on}{The triggers that raise the next stage.}
 
-\item{max_escalations}{The most raises in one run.}
+\item{max_escalations}{The most raises in one run: a whole number, 0 or
+more, or \code{Inf} for no limit.}
 
 \item{replies}{\code{NULL}, or a named character vector from trigger name to
 the text a reply that signals it starts with.}

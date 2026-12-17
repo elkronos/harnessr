@@ -123,6 +123,39 @@ decision_from_event <- function(d) {
     list(point = type, choice = NA_character_, reason = NA_character_, config_key = NA_character_))
 }
 
+# Replay and both reports must agree on which recorded choices are valid.
+# Replay also reads older notes without a step kind.
+trace_recipe_note <- function(s) {
+  if (!is.list(s) || !identical(s[["label"]], "auto_recipe")) return(NULL)
+  kind <- s[["kind"]]
+  if (!is.null(kind) && !identical(kind, "local")) return(NULL)
+  d <- s[["detail"]]
+  if (!is.list(d) || isTRUE(d[["decision"]]) || !is.null(d[["event"]])) return(NULL)
+  choice <- d[["chose"]]
+  if (!identical(choice, "fast") && !identical(choice, "thorough")) return(NULL)
+  d
+}
+
+# Replay can omit both measurements. Only fixed text and numeric counts
+# from this decoder go into the HTML report.
+trace_auto_recipe <- function(s) {
+  d <- trace_recipe_note(s)
+  if (is.null(d) || !identical(s[["kind"]], "local")) return(NULL)
+  count <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) &&
+    x >= 0 && x == floor(x)
+  tokens <- d[["tokens"]]
+  limit <- d[["limit"]]
+  reason <- if (isTRUE(d[["replayed"]])) {
+    "Replay used the saved choice."
+  } else {
+    size <- if (count(tokens)) sprintf("%.0f tokens", tokens) else "unknown length"
+    room <- if (count(limit)) sprintf("limit %.0f", limit) else "unknown limit"
+    paste(size, room, sep = ", ")
+  }
+  list(point = "auto_recipe", choice = d[["chose"]], options = "fast, thorough",
+       reason = reason, actor = "harness", config_key = NA_character_)
+}
+
 #' The decisions of a run
 #'
 #' One row per choice the harness, a model or a person made during a run and
@@ -144,6 +177,12 @@ decision_from_event <- function(d) {
 #' `options`, `reason`, `actor` (`"harness"`, `"model"` or `"user"`) and
 #' `config_key` (the setting that governed it).
 #'
+#' When you let the package choose a reading recipe, look for
+#' `"auto_recipe"` in `point`. The reason gives the document's estimated
+#' token count and the limit for `"fast"` when the trace records them.
+#' A replay reuses the saved choice without measuring the document again.
+#' If you name a recipe yourself, there is no automatic choice to report.
+#'
 #' @param trace A `gr_trace`.
 #' @return A data frame, with no rows when nothing was decided.
 #' @seealso [hr_effort_log()], [hr_config()]
@@ -157,9 +196,11 @@ hr_decisions <- function(trace) {
                       actor = character(0), config_key = character(0),
                       stringsAsFactors = FALSE)
   if (!inherits(trace, "gr_trace")) return(empty)
-  steps <- Filter(function(s) isTRUE(s$detail$decision), trace$steps)
-  rows <- lapply(steps, function(s) {
+  rows <- lapply(trace$steps, function(s) {
     d <- s$detail
+    if (!is.list(d)) return(NULL)
+    if (!isTRUE(d[["decision"]])) d <- trace_auto_recipe(s)
+    if (is.null(d)) return(NULL)
     # A trace read back from disk may drop an NA field, so each reads with a default.
     f <- function(name) as_chr1(d[[name]], NA_character_)
     data.frame(step = as_int1(s$step, NA_integer_), at = as_chr1(s$at, NA_character_),
@@ -167,6 +208,7 @@ hr_decisions <- function(trace) {
                reason = f("reason"), actor = f("actor"), config_key = f("config_key"),
                stringsAsFactors = FALSE)
   })
+  rows <- Filter(Negate(is.null), rows)
   # The typed events of an agent run that are choices: compactions, guards
   # that fired, policy decisions other than allow, and a stop the person
   # asked for. Each is one row in step order with the decisions above.

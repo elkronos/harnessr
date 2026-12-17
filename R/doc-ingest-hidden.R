@@ -86,15 +86,82 @@ hidden_chars_scan <- function(text, page, mode) {
   list(text = text, found = if (length(found)) do.call(rbind, found) else hidden_empty())
 }
 
-#' Why a node's own style hides it, or NA: display:none, visibility:hidden or
-#' a font size of zero in an inline style attribute.
+#' The declarations of an inline style attribute, as list(property, value),
+#' both lower case and trimmed, in the order they are written. Comments,
+#' quoted strings and what is inside brackets are taken out first, so a ";"
+#' or ":" in a url() or a font name does not start a declaration. A value
+#' loses its "!important".
+#'
+#' Comments, strings and unquoted url() are taken out in one pass from left
+#' to right, so the one that opens first wins, as in a browser: a "/*" in a
+#' string or a url is no comment, and a quote in a comment opens no string.
+#' A comment may hold a line break. A string may hold an escaped quote and
+#' ends at a line break that is not escaped. Taking them out one kind after
+#' the other let a "/*" in a string swallow a real `display:none` after it.
+#' White space is any of CSS's, form feed too.
+#' @noRd
+html_style_declarations <- function(style) {
+  none <- list(property = character(0), value = character(0))
+  if (length(style) != 1L || is.na(style)) return(none)
+  s <- tolower(style)
+  s <- gsub(html_style_skip, " ", s, perl = TRUE)
+  # Innermost brackets first, until none is left.
+  repeat {
+    t <- gsub("\\([^()]*\\)", " ", s, perl = TRUE)
+    if (identical(t, s)) break
+    s <- t
+  }
+  decl <- strsplit(s, ";", fixed = TRUE)[[1]]
+  at <- regexpr(":", decl, fixed = TRUE)
+  decl <- decl[at > 0L]
+  at <- at[at > 0L]
+  if (!length(decl)) return(none)
+  value <- substr(decl, at + 1L, nchar(decl))
+  value <- sub("![[:space:]]*important[[:space:]]*$", "", value, perl = TRUE)
+  list(property = trimws(substr(decl, 1L, at - 1L), whitespace = "[[:space:]]"),
+       value = trimws(gsub("[[:space:]]+", " ", value)))
+}
+
+#' What html_style_declarations() takes out before it splits a style: a
+#' comment, a double or single quoted string, or a url() with no quotes.
+#' @noRd
+html_style_skip <- paste0(
+  "(?s)/\\*.*?(?:\\*/|\\z)",
+  "|\"(?:\\\\(?:\r\n|.)|[^\"\\\\\n\r\f])*\"?",
+  "|'(?:\\\\(?:\r\n|.)|[^'\\\\\n\r\f])*'?",
+  "|url\\((?:\\\\.|[^)\"'\\\\])*\\)")
+
+#' Why a node's own style hides it, or NA: display:none, visibility:hidden,
+#' visibility:collapse, content-visibility:hidden or a font size of zero in
+#' an inline style attribute.
+#'
+#' The style is read as declarations and the property name is compared
+#' whole. Looking for "visibility:hidden" anywhere in the style read
+#' `backface-visibility: hidden`, which hides nothing, as hidden, and under
+#' "drop" deleted the visible text of the element. A custom property
+#' (`--display: none`) hides nothing either.
+#'
+#' Any declaration that hides counts, also when a later one of the same
+#' property shows the element again: the finder does not work out which of
+#' two declarations a browser would keep. The `font` shorthand, `opacity`
+#' and sizes that are small but not zero are not read.
 #' @noRd
 html_style_hides <- function(style) {
-  s <- tolower(gsub("[[:space:]]+", "", style))
-  ifelse(grepl("display:none", s, fixed = TRUE), "display:none",
-         ifelse(grepl("visibility:hidden", s, fixed = TRUE), "visibility:hidden",
-                ifelse(grepl("font-size:0(\\.0*)?(px|pt|em|rem|%)?(;|!|$)", s, perl = TRUE),
-                       "font-size:0", NA_character_)))
+  vapply(as.character(style), function(st) {
+    d <- html_style_declarations(st)
+    val <- function(property) d$value[d$property == property]
+    if ("none" %in% val("display")) return("display:none")
+    vis <- val("visibility")
+    if ("hidden" %in% vis) return("visibility:hidden")
+    if ("collapse" %in% vis) return("visibility:collapse")
+    # The element's box stays, what is inside it is not drawn.
+    if ("hidden" %in% val("content-visibility")) return("content-visibility:hidden")
+    # Zero with any unit or none: 0, 0px, 0.0em, .0rem, 0%.
+    if (any(grepl("^[+-]?(0+(\\.0*)?|\\.0+)([a-z]+|%)?$", val("font-size"), perl = TRUE))) {
+      return("font-size:0")
+    }
+    NA_character_
+  }, character(1), USE.NAMES = FALSE)
 }
 
 #' The elements of a parsed HTML page a browser does not show, as they are

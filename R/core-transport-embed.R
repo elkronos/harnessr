@@ -31,7 +31,12 @@
 #'   `max_cost_usd` (see [hr_options()]) before it is sent and recorded in the
 #'   trace, priced, once it is made; its tokens are counted in the trace's
 #'   `embed_tokens`, not `tokens_in`. A request the limits refuse is a failure,
-#'   handled by `fallback`. A failed request that the lexical fallback replaces
+#'   handled by `fallback`. A retry is checked against the limits as the first
+#'   attempt was, and one they refuse is not made. An attempt that ended in a
+#'   transport error after the request may have reached the provider (a
+#'   timeout while waiting for the reply) is charged the batch's locally
+#'   counted tokens, as [hr_call()] charges the prompt; so is a client's embed
+#'   function that raised. A failed request that the lexical fallback replaces
 #'   is marked `recovered = TRUE` in the trace's `errors`: the text was still
 #'   embedded, on word overlap, so nothing was left unread.
 #' @param embedder A registered embedder name (see [gr_embedders()]), or a
@@ -58,6 +63,11 @@
 #'   the HTTP status and the provider's message. A refused key (HTTP 401 or
 #'   403) is a failure like the others rather than a stop, since a key can be
 #'   allowed to chat and not to embed; a missing key stops the run.
+#'   Under `hr_options(secret_guard = TRUE)` a text that carries the value of
+#'   a credential variable is a failure too, found before any embedder is
+#'   given the texts: nothing is sent, `"lexical"` embeds them with the
+#'   built-in hashed vectors, and `"error"` raises `hr_secret_outbound`. The
+#'   built-in `"lexical"` embedder sends nothing and is not checked.
 #' @return A numeric matrix, one row per input, carrying an `"embedding_source"`
 #'   attribute naming the embedder that produced it (`"api"` or `"lexical"` for
 #'   the built-ins). Always check it before treating the rows as semantic.
@@ -101,8 +111,11 @@ hr_embed <- function(client, texts, model = NULL, batch_size = 64L, cache = NULL
   # lexical fallback recovers from can be marked as such.
   first_error <- if (inherits(trace, "gr_trace")) length(trace$errors) + 1L else 1L
 
-  degrade <- function(msg, class) {
-    if (identical(fallback, "error")) gr_abort(msg, class = "gr_embed_error")
+  # `own_lexical = FALSE` runs the built-in lexical vectors whatever is
+  # registered as "lexical": after a secret-guard refusal the texts may go to
+  # nothing that could send them.
+  degrade <- function(msg, class, error_class = "gr_embed_error", own_lexical = TRUE) {
+    if (identical(fallback, "error")) gr_abort(msg, class = error_class)
     if (identical(fallback, "none")) return(matrix(numeric(0), nrow = 0, ncol = 0))
     gr_warn(msg, class = class)
     # Recovered: every text is still embedded, on word overlap, and the reader
@@ -120,6 +133,8 @@ hr_embed <- function(client, texts, model = NULL, batch_size = 64L, cache = NULL
     # that .onLoad() kept in hr_state$embed_fallback embeds the texts, with a
     # warning that names your function's error.
     lexical <- registry_get("embedder", "lexical")
+    builtin_fn <- hr_state$embed_fallback
+    if (!own_lexical && is.function(builtin_fn)) lexical$fn <- builtin_fn
     params <- list(client = client, model = model, batch_size = batch_size, cache = cache,
                    trace = trace, embedder = "lexical")
     vectors <- tryCatch(lexical$fn(texts, params), error = function(e) {
@@ -184,6 +199,34 @@ hr_embed <- function(client, texts, model = NULL, batch_size = 64L, cache = NULL
       "gr_backend_no_embeddings"))
   }
 
+  # Under hr_options(secret_guard = TRUE), texts that carry the value of a
+  # credential variable are not handed to an embedder, as hr_call() refuses
+  # such a prompt: an embeddings request sends the same document text. The
+  # built-in lexical embedder sends nothing and is left out. Any other
+  # embedder is checked, a mock's and a registered one included, since what
+  # a function does with the texts cannot be seen from here. `fallback` then
+  # decides, and the lexical fallback is the built-in one.
+  if (isTRUE(hr_options("secret_guard")) && !embedder_is_local(emb)) {
+    leak <- tryCatch(outbound_secret_check(lapply(texts, function(t) list(content = t))),
+                     hr_secret_outbound = function(e) e)
+    if (inherits(leak, "condition")) {
+      # The variables' names, never their values, as the check words them.
+      found <- conditionMessage(leak)
+      named <- sub("^.*carries the value of (.*?), so it was not sent.*$", "\\1", found,
+                   perl = TRUE)
+      why <- if (identical(named, found)) found else
+        sprintf("The texts to embed carry the value of %s.", named)
+      return(degrade(paste0(
+        "Embedder '", emb$name, "' was not given the texts, so nothing was sent. ", why,
+        " Remove the secret from the text, or turn off hr_options(secret_guard). ",
+        "Falling back to hashed lexical vectors, which are computed here: ",
+        "these approximate word overlap, not meaning, so semantic segmentation and top-k ",
+        "retrieval will be markedly less accurate."),
+        "gr_embed_fallback", error_class = c("hr_secret_outbound", "gr_embed_error"),
+        own_lexical = FALSE))
+    }
+  }
+
   m <- tryCatch(emb$fn(texts, list(client = client, model = model, batch_size = batch_size,
                                    cache = cache, trace = trace, embedder = emb$name)),
                 error = function(e) e)
@@ -209,6 +252,14 @@ hr_embed <- function(client, texts, model = NULL, batch_size = 64L, cache = NULL
                          "segmentation and top-k retrieval will be markedly less accurate."),
                   emb$name, bad),
           "gr_embed_fallback")
+}
+
+#' Whether an embedder is the built-in lexical one, which computes its
+#' vectors here and sends no text anywhere. A function registered over
+#' "lexical" is not: what it does with the texts is its own business.
+#' @noRd
+embedder_is_local <- function(emb) {
+  is.function(hr_state$embed_fallback) && identical(emb$fn, hr_state$embed_fallback)
 }
 
 #' Which embedder a call should use.
@@ -256,11 +307,16 @@ pick_embedder <- function(client, embedder = NULL) {
                                 error = function(e) e)
                   if (!mock) {
                     failed <- inherits(m, "condition")
+                    # A function that raised was handed the texts first.
+                    # Whether a provider billed them is not knowable from
+                    # here, so they are charged once, as hr_call() charges
+                    # the prompt of a handler that raised.
                     embed_record(params$trace, params$model, texts, NULL,
                                  if (!failed) list(data = list()),
                                  problem = if (failed) conditionMessage(m),
                                  seconds = as.numeric(difftime(Sys.time(), started,
-                                                               units = "secs")))
+                                                               units = "secs")),
+                                 maybe_billed = if (failed) 1L else 0L)
                   }
                   if (inherits(m, "condition")) stop(m)
                   if (!is.null(client$.log)) {
@@ -333,15 +389,35 @@ embed_api <- function(texts, params) {
       # hundredth of a chat model, and gr_read_many() already says when its
       # spend is left out of the ceiling.
       embed_governor_check(trace, model, texts_b, b, length(starts))
+      # A retry is asked of the governor as the first attempt was, with one
+      # more batch of tokens for each earlier attempt that may have been
+      # billed, and with the pause before it (retry_check(), as hr_call()'s
+      # retries are). A client whose `gate_retries` field was set to FALSE by
+      # hand retries unchecked, as before.
+      admit <- if (!identical(client[["gate_retries", exact = TRUE]], FALSE)) {
+        local({
+          gate <- embed_gate(model, texts_b)
+          req <- list(params = list(prompt_tokens = gate$input_tokens))
+          function(owed = 0L, wait = 0) retry_check(trace, gate, req, owed, wait)
+        })
+      }
       started <- Sys.time()
-      resp <- embed_post(client, paste0(client$base_url, "/embeddings"), headers, body)
+      resp <- embed_post(client, paste0(client$base_url, "/embeddings"), headers, body, admit)
+      retry_refusal <- attr(resp, "retry_refusal", exact = TRUE)
       parsed <- if (inherits(resp, "condition") || httr::status_code(resp) >= 300) NULL else
         tryCatch(httr::content(resp, as = "parsed", type = "application/json"),
                  error = function(e) NULL)
       got <- embed_vectors(parsed, length(idx))
       problem <- if (is.null(parsed)) embed_http_problem(resp) else got$problem
+      if (!is.null(retry_refusal) && !is.null(problem)) {
+        problem <- paste0(problem, " (not retried: ",
+                          as_chr1(retry_refusal$message, "a run limit"), ")")
+      }
       embed_record(trace, model, texts_b, resp, parsed, problem,
                    seconds = as.numeric(difftime(Sys.time(), started, units = "secs")))
+      # After the step, so the refusal's record of the spend includes what
+      # the attempts made were charged.
+      if (!is.null(retry_refusal)) governor_refuse(trace, retry_refusal)
       if (!is.null(problem)) {
         gr_abort(sprintf("the request to '%s' failed: %s", model, problem),
                  class = "gr_embed_error")
@@ -374,12 +450,28 @@ embed_api <- function(texts, params) {
 #' `max_retries` promised otherwise, and the next call, made a moment later,
 #' got real vectors. The statuses retried, the backoff and a server's
 #' Retry-After are http_call()'s. Returns the last response, or the transport
-#' error once the retries are spent, with the number of requests sent as its
-#' `attempts` attribute, so the ledger can say how many were billed.
+#' error once the retries are spent, with these attributes for the ledger:
+#' `attempts`, the number of requests sent, and `maybe_billed`, how many of
+#' them ended in a transport error after the request may have reached the
+#' provider (see transport_error_unsent()).
+#'
+#' `admit`, when it is a function of `(owed, wait)`, is asked before each
+#' further attempt, as http_call() asks its own: with the number of earlier
+#' attempts that may have been billed and the pause about to be taken, and
+#' again after the pause. A retry it refuses is not made: the last failure
+#' is returned with the refusal as its `retry_refusal` attribute.
 #' @noRd
-embed_post <- function(client, url, headers, body) {
+embed_post <- function(client, url, headers, body, admit = NULL) {
   retries <- as_int1(client$max_retries, 0L)
   attempt <- 0L
+  maybe_billed <- 0L
+  done <- function(resp, refusal = NULL) {
+    structure(resp, attempts = attempt, maybe_billed = maybe_billed, retry_refusal = refusal)
+  }
+  may_retry <- function(wait) {
+    if (!is.function(admit)) return(NULL)
+    admit(maybe_billed, wait)
+  }
   repeat {
     attempt <- attempt + 1L
     resp <- tryCatch(
@@ -390,18 +482,23 @@ embed_post <- function(client, url, headers, body) {
                  body = body, encode = "json"),
       error = function(e) e)
     if (inherits(resp, "condition")) {
-      if (attempt > retries) return(structure(resp, attempts = attempt))
-      Sys.sleep(backoff_delay(as_num1(client$retry_pause_base, 0), attempt))
-      next
+      if (!transport_error_unsent(conditionMessage(resp))) maybe_billed <- maybe_billed + 1L
+      if (attempt > retries) return(done(resp))
+      wait <- backoff_delay(as_num1(client$retry_pause_base, 0), attempt)
+    } else {
+      status <- httr::status_code(resp)
+      if (!(status %in% .retryable_status) || attempt > retries) return(done(resp))
+      wait <- retry_after(resp) %||% backoff_delay(as_num1(client$retry_pause_base, 0), attempt)
     }
-    status <- httr::status_code(resp)
-    if (!(status %in% .retryable_status) || attempt > retries) {
-      return(structure(resp, attempts = attempt))
+    refusal <- may_retry(wait)
+    if (!is.null(refusal)) return(done(resp, refusal))
+    if (!inherits(resp, "condition")) {
+      gr_msg(sprintf("Embeddings request: HTTP %d; retrying in %.1fs (attempt %d/%d).",
+                     status, wait, attempt, retries + 1L))
     }
-    wait <- retry_after(resp) %||% backoff_delay(as_num1(client$retry_pause_base, 0), attempt)
-    gr_msg(sprintf("Embeddings request: HTTP %d; retrying in %.1fs (attempt %d/%d).",
-                   status, wait, attempt, retries + 1L))
     Sys.sleep(wait)
+    refusal <- if (wait > 0) may_retry(0)
+    if (!is.null(refusal)) return(done(resp, refusal))
   }
 }
 
@@ -479,37 +576,53 @@ embed_vectors <- function(parsed, n) {
 #' record vectors; see hr_embed()), while hr_trace_cost(), `spent_usd` and
 #' `as.data.frame()` count it like any other request. Tokens are the provider's
 #' `usage.prompt_tokens`, or a local count when it reports none (see
-#' settle_usage()), and go to the trace's `embed_tokens`. A failed request is
-#' recorded as failed with no tokens, as http_call() records one; hr_embed()
-#' marks it recovered when its fallback replaces it.
+#' settle_usage()), and go to the trace's `embed_tokens`. hr_embed() marks a
+#' failed request recovered when its fallback replaces it.
+#'
+#' A failed request is charged what it may have been billed, as hr_call()
+#' charges a failed call. One the provider answered (a 2xx reply, whatever
+#' its body held) is charged its tokens. One that never got an answer is
+#' charged nothing, and its zero is ours: "counted". On top of either, each
+#' attempt that ended in a transport error after the request may have reached
+#' the provider (`maybe_billed`, embed_post()'s count unless given) is
+#' charged the batch's locally counted tokens: a timeout is cut off on this
+#' side while the provider finishes and bills the request. Recorded with no
+#' tokens, such requests passed a spending limit with the trace showing no
+#' spend.
 #' @noRd
-embed_record <- function(trace, model, texts, resp, parsed, problem = NULL, seconds = NA_real_) {
+embed_record <- function(trace, model, texts, resp, parsed, problem = NULL, seconds = NA_real_,
+                         maybe_billed = NULL) {
   if (!inherits(trace, "gr_trace")) return(invisible(NULL))
   status <- if (inherits(resp, "condition")) 0L
             else if (inherits(resp, "response")) as_int1(httr::status_code(resp), NA_integer_)
             else NA_integer_
   attempts <- as_int1(attr(resp, "attempts", exact = TRUE), NA_integer_)
-  res <- if (is.list(parsed) && !is.null(parsed[["data"]])) {
-    ug <- if (is.list(parsed[["usage"]])) parsed[["usage"]] else list()
-    usage <- settle_usage(list(input = ug[["prompt_tokens"]] %||% ug[["input_tokens"]],
-                               output = 0L),
-                          sum(hr_count_tokens(texts)), "")
+  owed <- as_int1(maybe_billed %||% attr(resp, "maybe_billed", exact = TRUE), 0L)
+  if (is.na(owed) || owed < 0L) owed <- 0L
+  local_tokens <- sum(hr_count_tokens(texts))
+  has_data <- is.list(parsed) && !is.null(parsed[["data"]])
+  answered <- has_data || (!is.na(status) && status >= 200L && status < 300L)
+  usage <- if (answered) {
+    ug <- if (is.list(parsed) && is.list(parsed[["usage"]])) parsed[["usage"]] else list()
+    settle_usage(list(input = ug[["prompt_tokens"]] %||% ug[["input_tokens"]], output = 0L),
+                 local_tokens, "")
+  } else {
+    usage_record(0L, 0L, "counted")
+  }
+  if (owed > 0L) {
+    usage$input <- as.integer(usage$input + owed * local_tokens)
+    usage$provenance <- weaker_provenance(usage$provenance, local_provenance())
+  }
+  served <- if (is.list(parsed)) as_chr1(parsed[["model"]], NA_character_) else NA_character_
+  res <- if (has_data && is.null(problem)) {
+    gr_result(TRUE, model = model, usage = usage, served_model = served, attempts = attempts)
+  } else {
     # A reply that held embeddings the checks refused was still answered, and
     # billed, so its tokens stay on the step; only its vectors are unusable.
-    served <- as_chr1(parsed[["model"]], NA_character_)
-    if (is.null(problem)) {
-      gr_result(TRUE, model = model, usage = usage, served_model = served, attempts = attempts)
-    } else {
-      gr_result(FALSE, model = model, status = status, usage = usage,
-                served_model = served, attempts = attempts,
-                error = sprintf("Embeddings request to '%s' failed: %s", model, problem))
-    }
-  } else {
-    # Nothing was read from the provider, so the zero is ours: "counted".
-    gr_result(FALSE, model = model, status = status, attempts = attempts,
-              usage = usage_record(0L, 0L, "counted"), error = sprintf(
-      "Embeddings request to '%s' failed: %s", model,
-      problem %||% embed_http_problem(resp)))
+    gr_result(FALSE, model = model, status = status, usage = usage,
+              served_model = served, attempts = attempts,
+              error = sprintf("Embeddings request to '%s' failed: %s", model,
+                              problem %||% embed_http_problem(resp)))
   }
   trace_record(trace, "embed.request", list(), res,
                params = list(model = model, texts = length(texts)), seconds = seconds,
@@ -526,17 +639,23 @@ embed_record <- function(trace, model, texts, resp, parsed, problem = NULL, seco
 #' hr_embed() expects, so its `fallback` decides what happens next.
 #' @noRd
 embed_governor_check <- function(trace, model, texts, i = 1L, n = 1L) {
-  margin <- max(as_num1(hr_options("safety_margin"), 0.1), 0)
-  tokens <- ceiling(sum(hr_count_tokens(texts)) * (1 + margin))
-  refusal <- governor_check(trace, list(
-    model = model, label = "embed.request", input_tokens = tokens,
-    output_tokens = 0, unpriced_ok = TRUE), "both")
+  refusal <- governor_check(trace, embed_gate(model, texts), "both")
   if (is.null(refusal)) return(invisible(NULL))
   governor_refuse(trace, refusal)
   gr_abort(embed_cap_message(refusal, i, n),
            class = c(if (refusal$limit %in% c("cost", "unpriced")) "gr_cost_cap"
                      else if (identical(refusal$limit, "calls")) "gr_call_cap",
                      "gr_embed_error"))
+}
+
+#' What the governor is asked about one embeddings request, for the first
+#' attempt (embed_governor_check()) and for each retry (embed_api()).
+#' @noRd
+embed_gate <- function(model, texts) {
+  margin <- max(as_num1(hr_options("safety_margin"), 0.1), 0)
+  list(model = model, label = "embed.request",
+       input_tokens = ceiling(sum(hr_count_tokens(texts)) * (1 + margin)),
+       output_tokens = 0, unpriced_ok = TRUE)
 }
 
 #' Why an embeddings request was not sent: the governor's reason, and which

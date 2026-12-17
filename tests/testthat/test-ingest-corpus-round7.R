@@ -400,8 +400,10 @@ test_that("gr_ingest's documentation states the download limits and refusals", {
   path <- testthat::test_path("..", "..", "R", "doc-ingest-run.R")
   if (!file.exists(path)) skip("package source not available")
   src <- readLines(path, warn = FALSE)
-  from <- grep("^#' @param source", src)
+  # The help of gr_ingest() itself: a helper above it documents a `source` too.
+  from <- max(grep("^#' @param source", src))
   to <- grep("^#' @param spec", src)
+  to <- min(to[to > from])
   doc <- paste(sub("^#' ?", "", src[from:(to - 1L)]), collapse = " ")
   for (s in c("512 MB", "`gr_too_large`", "`gr_url_error`", "harnessr.allow_local_urls",
               "169.254", "192.168", "172.16", "redirect", "proxy", "charset",

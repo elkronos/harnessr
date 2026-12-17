@@ -72,7 +72,14 @@ sorted as \code{\link[=hr_scorer_exact]{hr_scorer_exact()}} sorts them, with no 
 
 The judge's requests are recorded in the scorer's own trace (\verb{$trace}),
 held to \code{governor}, and never in the runs' traces, so a benchmark's cost
-columns leave judging out. Report judge-estimated accuracy corrected
+columns leave judging out. That one trace lasts the whole benchmark, and
+the \code{governor} given to \code{\link[=hr_benchmark]{hr_benchmark()}} does not reach it. With
+\code{governor = NULL} the judge is held to the session's \code{\link[=hr_options]{hr_options()}}
+limits, which are set for one run of a reader: give a governor with
+limits for every judge request of the benchmark (runs times orders). A
+run whose judge request the governor refused is a \code{"budget_stop"} with
+outcome \code{"judge_budget_stop"}, and the scorer warns once (class
+\code{hr_judge_budget_stopped}) naming the limit. Report judge-estimated accuracy corrected
 against human labels with \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}.
 }
 \section{Admission}{

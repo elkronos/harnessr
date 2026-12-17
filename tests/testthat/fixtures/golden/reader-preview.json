@@ -148,13 +148,13 @@
         "detail": {
           "chunks": 6,
           "embed_calls": 0,
-          "est_calls": 6,
+          "est_calls": 8,
           "est_cost_usd": 0,
           "est_input_usd": 0,
           "model": "mock-model",
           "reader": "preview",
           "settings": [],
-          "worst_calls": 6
+          "worst_calls": 8
         },
         "kind": "local",
         "label": "preflight",

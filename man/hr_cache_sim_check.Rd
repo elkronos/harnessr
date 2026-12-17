@@ -31,7 +31,9 @@ the provider on these runs.
 \examples{
 tr <- hr_trace()
 cl <- hr_mock_client(function(messages, params) {
-  gr_result(TRUE, "ok", usage = list(input = 1500L, output = 5L, cached_input = 1200L))
+  structure(list(ok = TRUE, text = "ok",
+                 usage = list(input = 1500L, output = 5L, cached_input = 1200L)),
+            class = "gr_result")
 })
 msgs <- list(list(role = "system", content = strrep("You fix bugs. ", 400)),
              list(role = "user", content = "Fix it."))

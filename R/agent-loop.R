@@ -52,9 +52,25 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
                         summary_model = NULL, search_max_hits = 100L, view_unchanged = FALSE,
                         model_bounds = list(),
                         effort = NULL, thinking = "auto", on_underspecified = "none",
-                        knowledge = character(0), knowledge_max_tokens = 4000L) {
+                        knowledge = character(0), knowledge_max_tokens = 4000L,
+                        feedback_tokens = 500L, keep = 0.5, recent = 4L,
+                        test_tools = "run_tests", write_tools = c("edit", "create"),
+                        gate_recheck = TRUE) {
   tools <- ag_tool_defs(profile, test_filter = test_filter, extra = extra_tools)
   best_by <- match.arg(best_by)
+  # Refused here, not at the first step of the run. A keep share above the
+  # trigger is used as the trigger (see the loop).
+  if (!is.numeric(keep) || length(keep) != 1L || is.na(keep) || keep <= 0 || keep > 1) {
+    ag_abort("`keep` must be one number above 0 and at most 1.", "gr_bad_setting")
+  }
+  if (!is.numeric(recent) || length(recent) != 1L || is.na(recent) || recent < 0 ||
+      recent != round(recent)) {
+    ag_abort("`recent` must be one whole number of 0 or more.", "gr_bad_setting")
+  }
+  if (!is.numeric(feedback_tokens) || length(feedback_tokens) != 1L || is.na(feedback_tokens) ||
+      feedback_tokens < 25) {
+    ag_abort("`feedback_tokens` must be one number of 25 or more.", "gr_bad_setting")
+  }
   # Settings a model may change during the run, offered only when a person
   # gave bounds for them (params.model_may_set). Their live values are kept
   # apart, so the loop reads what the model last set.
@@ -71,6 +87,7 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
     # own cap. A 1M-token window alone never reached its trigger, and every
     # step resent the whole conversation.
     info <- suppressWarnings(hr_model_info(info_model))
+    if (!is.null(max_output)) max_output <- as.integer(min(max_output, info$max_output))
     room <- info$context_window - (max_output %ag||% info$max_output)
     eff <- suppressWarnings(as.numeric(info$effective_window))
     if (length(eff) == 1L && !is.na(eff)) room <- min(room, eff)
@@ -80,10 +97,25 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
     # 4000 is also the least context.max_tokens takes.
     context_tokens <- as.integer(max(4000, room))
   }
+  offered <- vapply(tools, function(t) t$name, "")
+  if (identical(strategy, "state_snapshot") && !any(c(test_tools, write_tools) %in% offered)) {
+    # The strategy tells a file change by an edit tool's `path` and a test
+    # run by the test tool. With neither offered (the bash_only catalog) it
+    # writes no state message, and says so instead of looking like a result.
+    why <- paste("no tool offered is a test or write tool, so no state message is written;",
+                 "only repeated calls and the oldest outputs are cleared")
+    hr_trace_event(trace, "guard", guard = "context_strategy", outcome = "reduced",
+                   strategy = strategy, reason = why)
+    warning(sprintf("Context strategy 'state_snapshot' with tool catalog '%s': %s.", profile, why),
+            call. = FALSE)
+  }
   list(client = client, sandbox = sandbox, root = sandbox$root, trace = trace, model = model,
        info_model = info_model, summary_model = summary_model, policy = policy,
-       tools = tools, tool_names = vapply(tools, function(t) t$name, ""), timeout = timeout,
+       tools = tools, tool_names = offered, timeout = timeout,
        observation_cap = observation_cap, strategy = strategy, trigger = trigger,
+       keep = as.numeric(keep), recent = as.integer(recent),
+       test_tools = as.character(test_tools), write_tools = as.character(write_tools),
+       feedback_tokens = as.numeric(feedback_tokens), gate_recheck = !isFALSE(gate_recheck),
        constraints = constraints, test_argv = test_argv, repair_rounds = as.integer(repair_rounds),
        keep_best = keep_best, best_by = best_by, guards = ag_guards(max_bad, repeat_threshold),
        continue_truncated = continue_truncated, max_continuations = as.integer(max_continuations),
@@ -100,19 +132,33 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
 
 #' Whether the run has used `fraction` of any cap it has: steps, dollars,
 #' calls, tokens or wall-clock time. The near-budget valve opens then, once.
+#'
+#' `prior` is what earlier segments of a resumed run used (`step`,
+#' `spent_usd`, `calls`, `tokens`, `elapsed_s`). The trace of a resumed run
+#' counts from zero and its governor holds only what was left, so both get
+#' the earlier use added back: the fraction is of the run's caps, not of the
+#' remainder.
 #' @noRd
-ag_loop_near_budget <- function(tr, fraction) {
+ag_loop_near_budget <- function(tr, fraction, prior = NULL) {
   g <- tr$governor
   if (is.null(g)) return(FALSE)
-  near <- function(used, cap) {
-    !is.null(cap) && is.finite(cap) && cap > 0 && !is.null(used) && used >= fraction * cap
+  before <- function(k) {
+    v <- if (is.list(prior)) prior[[k]]
+    if (is.numeric(v) && length(v) == 1L && is.finite(v) && v > 0) v else 0
+  }
+  near <- function(used, cap, k) {
+    !is.null(cap) && is.finite(cap) && cap > 0 && !is.null(used) &&
+      used + before(k) >= fraction * (cap + before(k))
   }
   secs <- if (inherits(tr$started, "POSIXct")) {
     as.numeric(difftime(Sys.time(), tr$started, units = "secs"))
   }
-  near(tr$loop_steps, g$max_steps) || near(tr$spent_usd, g$max_cost_usd) ||
-    near((tr$calls %ag||% 0L), g$max_calls) || near(ag_tokens_used(tr), g$max_tokens_total) ||
-    near(secs, g$max_wall_clock_s)
+  # Dollars as the governor counts them: replayed calls included.
+  spent <- (tr$spent_usd %ag||% 0) + (tr$replayed_usd %ag||% 0)
+  near(tr$loop_steps, g$max_steps, "step") || near(spent, g$max_cost_usd, "spent_usd") ||
+    near((tr$calls %ag||% 0L), g$max_calls, "calls") ||
+    near(ag_tokens_used(tr), g$max_tokens_total, "tokens") ||
+    near(secs, g$max_wall_clock_s, "elapsed_s")
 }
 
 #' The model a client calls when a request names none: its `model` field,
@@ -190,10 +236,11 @@ ag_reply_section <- function(text, heading) {
   out
 }
 
-#' Tokens a trace has used: prompts and replies.
+#' Tokens a trace has used, as the governor counts them against its token
+#' cap: prompts, replies and text sent to be embedded.
 #' @noRd
 ag_tokens_used <- function(tr) {
-  (tr$tokens_in %ag||% 0) + (tr$tokens_out %ag||% 0)
+  (tr$tokens_in %ag||% 0) + (tr$tokens_out %ag||% 0) + (tr$embed_tokens %ag||% 0)
 }
 
 #' The "react_min" loop. Runs until a terminal status and returns `state`,
@@ -222,14 +269,23 @@ ag_loop_react_min <- function(state, ctx) {
     }
     state$step <- state$step + 1L
     state$messages <- ag_tag_sources(state$messages)
+    # A trigger below the keep share takes the keep share down with it: a
+    # compaction never aims above the point that starts it.
+    trigger <- ag_live(ctx, "context.trigger_fraction", ctx$trigger)
     packed <- hr_context_apply(ctx$strategy, state$messages, budget = ctx$context_tokens,
-                               trigger = ag_live(ctx, "context.trigger_fraction", ctx$trigger),
+                               trigger = trigger, keep = min(ctx$keep %ag||% 0.5, trigger),
+                               recent = ctx$recent %ag||% 4L,
                                constraints = ctx$constraints,
                                model = ctx$model, trace = tr, client = ctx$client,
-                               summary_model = ctx$summary_model %ag||% ctx$model)
+                               summary_model = ctx$summary_model %ag||% ctx$model,
+                               test_tools = ctx$test_tools %ag||% "run_tests",
+                               write_tools = ctx$write_tools %ag||% c("edit", "create"))
     if (isTRUE(packed$changed)) state$messages <- packed$messages
     closing <- FALSE
-    if (!state$warned_budget && ag_loop_near_budget(tr, ctx$near_budget)) {
+    # The steps of earlier segments: the state counts the whole run, the
+    # trace this segment.
+    prior <- c(ctx$prior, list(step = max(0L, state$step - (tr$loop_steps %ag||% state$step))))
+    if (!state$warned_budget && ag_loop_near_budget(tr, ctx$near_budget, prior)) {
       # The valve: tell the model once to wrap up, and let this request use
       # the governor's reserve, so the run ends with its work said.
       state$warned_budget <- TRUE
@@ -396,7 +452,7 @@ ag_loop_gate <- function(state, ctx) {
   }
   sb <- ctx$sandbox
   if (length(ctx$hidden)) return(ag_loop_gate_hidden(state, ctx))
-  run <- ag_gate_tests(ctx)
+  run <- ag_gate_tests(ctx, state = state)
   if (isTRUE(run$res$oom)) return(ag_loop_oom(state, ctx, run$verdict))
   verdict <- run$verdict
   fails <- ag_gate_fails(verdict, run$res)
@@ -434,7 +490,7 @@ ag_loop_gate <- function(state, ctx) {
 #' decide the run, with nothing sent back.
 #' @noRd
 ag_loop_gate_hidden <- function(state, ctx) {
-  vis <- ag_gate_tests(ctx)
+  vis <- ag_gate_tests(ctx, state = state)
   if (isTRUE(vis$res$oom)) return(ag_loop_oom(state, ctx, vis$verdict))
   repairs <- sum(vapply(state$rounds, function(r) startsWith(r$detail %ag||% "", "visible"),
                         logical(1)))
@@ -457,7 +513,7 @@ ag_loop_gate_hidden <- function(state, ctx) {
                   if (identical(vis$verdict$status, "passed")) "passed" else "failed",
                   res = vis$res)
   }
-  run <- ag_gate_tests(ctx, hidden = TRUE)
+  run <- ag_gate_tests(ctx, hidden = TRUE, state = state)
   if (isTRUE(run$res$oom)) return(ag_loop_oom(state, ctx, run$verdict))
   state <- ag_gate_record(state, ctx, run$verdict, ag_gate_fails(run$verdict, run$res),
                           paste0("hidden tests: ", run$verdict$detail), run$res, hidden = TRUE)
@@ -473,36 +529,120 @@ ag_loop_gate_hidden <- function(state, ctx) {
 
 #' Run the deciding tests once, the hidden ones put in place when `hidden`,
 #' and judge them: a list of `res` and `verdict`.
+#'
+#' The tests run the model's code, which can write anywhere in the
+#' workspace. So the protected paths are checked again after the run: what
+#' it changed there is put back (ag_gate_protect()), and unless every change
+#' is something a test run leaves behind, the run's result is not taken: the
+#' verdict is an "error" that says so, `tampered` is TRUE, and the denial is
+#' counted on `state` when one is given. `ctx$gate_recheck = FALSE` leaves
+#' the check out, as it was before, so the two can be compared.
 #' @noRd
-ag_gate_tests <- function(ctx, hidden = FALSE) {
+ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL) {
   sb <- ctx$sandbox
   argv <- if (hidden) ctx$test_argv else ag_visible_test_argv(ctx)
+  # Worked out before the hidden files are written: once in place, a hidden
+  # test file is a new file under tests/ like one of the model's own.
+  own <- ag_own_tests(ctx)
+  held <- ag_gate_hold(sb, own)
+  swapped <- character(0)
   go <- function() sb$exec(argv, timeout = ctx$timeout, parse = "testthat")
   # The model's own test files never run with the hidden tests.
   if (hidden) go <- local({
     run <- go
-    function() ag_without_own_tests(ctx, run())
+    function() ag_without_own_tests(ctx, {
+      placed <- ag_gate_hold(sb, names(ctx$hidden))
+      res <- run()
+      # A hidden file the run rewrote or removed, seen before it is taken out.
+      swapped <<- ag_gate_moved(sb, placed)
+      res
+    }, own = own)
   })
   res <- ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
-  list(res = res, verdict = hr_tests_verdict(res))
+  undone <- if (isFALSE(ctx$gate_recheck)) character(0) else ag_gate_protect(ctx, held, swapped)
+  if (!length(undone)) return(list(res = res, verdict = hr_tests_verdict(res), tampered = FALSE))
+  if (is.environment(state)) state$denials <- state$denials + 1L
+  # Counts of tests the run itself changed are not counts of anything.
+  res$status <- "error"
+  res$counts <- NULL
+  res$failures <- NULL
+  detail <- sprintf(paste0("The test run changed protected paths (%s), which were put back as ",
+                           "they were, so its result does not count. A run may not change its ",
+                           "tests or how it is graded, also not from code the tests load."),
+                    paste(if (hidden) setdiff(undone, names(ctx$hidden)) else undone,
+                          collapse = ", "))
+  if (hidden && all(undone %in% names(ctx$hidden))) {
+    detail <- paste("The test run changed the tests that decide it, so its result does not",
+                    "count. A run may not change its tests or how it is graded.")
+  }
+  list(res = res, verdict = hr_verdict("error", detail, evidence = res), tampered = TRUE)
+}
+
+#' The bytes of the files `paths` as they are now, by path: NULL for one
+#' that is not there.
+#' @noRd
+ag_gate_hold <- function(sb, paths) {
+  read <- if (is.function(sb$read_raw)) sb$read_raw else sb$read
+  held <- lapply(paths, function(p) if (sb$exists(p)) read(p))
+  names(held) <- paths
+  held
+}
+
+#' Which of the files held by ag_gate_hold() are no longer as they were.
+#' @noRd
+ag_gate_moved <- function(sb, held) {
+  if (!length(held)) return(character(0))
+  now <- ag_gate_hold(sb, names(held))
+  names(held)[!vapply(names(held), function(p) identical(now[[p]], held[[p]]), logical(1))]
+}
+
+#' After the gate's test run: put back what it changed under the protected
+#' paths, and return the paths whose change means the run's result cannot be
+#' taken (none when all it left is what a test run leaves behind).
+#'
+#' `held` is the model's own test files as they were before the run (they
+#' may stay, as they were); `swapped` names hidden files the run changed,
+#' which ag_with_hidden() has already taken out. New files are gone by now
+#' (ag_exec_tidy()), so what is left is a file changed or removed.
+#' @noRd
+ag_gate_protect <- function(ctx, held = list(), swapped = character(0)) {
+  sb <- ctx$sandbox
+  protected <- ctx$policy$protected
+  if (!length(protected) || !is.function(sb$changed) || !is.function(sb$restore)) return(swapped)
+  moved <- ag_gate_moved(sb, held)
+  for (p in moved) sb$write(p, held[[p]])
+  changes <- sb$changed(protected)
+  changes <- changes[!(changes$status == "A" & changes$path %in% names(held)), , drop = FALSE]
+  if (NROW(changes)) sb$restore(changes)
+  gate <- list(id = NA_character_, name = "gate")
+  counted <- length(moved) > 0L || length(swapped) > 0L || !ag_test_byproducts(changes, gate)
+  paths <- unique(c(changes$path, moved, swapped))
+  if (!length(paths)) return(character(0))
+  hr_trace_event(ctx$trace, "guard", guard = "protected_diff", outcome = "reverted",
+                 call_id = gate$id, tool = gate$name, during = "gate", paths = paths,
+                 counted = counted)
+  if (counted) paths else character(0)
 }
 
 #' The test files the model added with new_tests on, relative to the root.
+#' A hidden file of the task is never one, also while it is in the workspace.
 #' @noRd
 ag_own_tests <- function(ctx) {
   sb <- ctx$sandbox
   if (!isTRUE(ctx$policy$new_tests) || !is.function(sb$changed)) return(character(0))
   ch <- sb$changed("tests/")
   if (!NROW(ch)) return(character(0))
-  ch$path[ch$status == "A" & vapply(ch$path, ag_own_test_path, logical(1))]
+  setdiff(ch$path[ch$status == "A" & vapply(ch$path, ag_own_test_path, logical(1))],
+          names(ctx$hidden))
 }
 
 #' Run `code` with the model's own test files out of the workspace, and put
-#' them back after.
+#' them back after. `own` names them when the caller listed them earlier: it
+#' is read before `code` runs, which may itself add files.
 #' @noRd
-ag_without_own_tests <- function(ctx, code) {
+ag_without_own_tests <- function(ctx, code, own = ag_own_tests(ctx)) {
   sb <- ctx$sandbox
-  own <- ag_own_tests(ctx)
+  force(own)
   if (!length(own)) return(force(code))
   saved <- lapply(own, sb$read)
   sb$remove(own)
@@ -607,9 +747,19 @@ ag_gate_ask_repair <- function(state, ctx, n, run) {
   ag_log_repair(ctx$trace, state$round + 1L, "start")
   state$messages <- c(state$messages, list(list(role = "user", content = paste0(
     "The tests do not pass yet (repair round ", n, " of ", ctx$repair_rounds, "). ",
-    run$verdict$detail, "\n\n", hr_command_digest(run$res),
+    run$verdict$detail, "\n\n",
+    hr_command_digest(run$res, max_chars = ag_feedback_chars(ctx)),
     "\n\nFix the code, not the tests, then finish again."), source = "gate")))
   invisible(state)
+}
+
+#' The most characters of a test result sent back to the model, about four
+#' to a token of `ctx$feedback_tokens`: 2000 when the context names none.
+#' @noRd
+ag_feedback_chars <- function(ctx) {
+  n <- ctx$feedback_tokens
+  if (!is.numeric(n) || length(n) != 1L || is.na(n)) return(2000)
+  max(100, round(4 * n))
 }
 
 #' End a run whose test run ran out of memory: the run is an "error" with

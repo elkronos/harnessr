@@ -184,7 +184,9 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
       ls_shape(sprintf("Task %d has no `id`, a whole number or text.", i))
     }
     anns <- task[["annotations"]]
-    if (is.null(anns)) anns <- list()
+    if (is.null(anns)) {
+      ls_shape(sprintf("Task %s needs an annotations array. Use a full JSON export, not JSON-MIN.", task_id))
+    }
     if (!is.list(anns) || !is.null(names(anns))) {
       ls_shape(sprintf("The `annotations` of task %s are not a list.", task_id))
     }

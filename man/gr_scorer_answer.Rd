@@ -21,7 +21,10 @@ number is matched whole: \code{"45.2"} is not found in \code{"145.2"} or \code{"
 and \code{"12"} is not found in \code{".12"} (the decimal 0.12) or in
 \code{"-12"}. A unit written against a number does not hide it (\code{"45.2m"} and
 \code{"5mg"} contain \code{"45.2"} and \code{"5"}), and a hyphen between two numbers is
-a range, not a minus sign (\code{"12-15"} contains \code{"15"}). On an unanswerable
+a range, not a minus sign (\code{"12-15"} contains \code{"15"}). A decimal label
+keeps its written digits (\code{"0.6"} does not match \code{".6"} or \code{"0.600"}).
+An exponent is part of its number (\code{"1"} does not match \code{"1e+05"}).
+On an unanswerable
 item, labelled \code{"NOT_IN_DOCUMENT"}, the answer is right when
 \code{\link[=is_not_found]{is_not_found()}} says it reports the document does not hold the answer.
 }
@@ -38,6 +41,7 @@ stopped it: the spending limit (\code{cost_cap_reached}), the call limit
 \item{\code{"refusal"}}{A model refused a request of the run: a step of the
 answer's trace finished with reason \code{"refusal"} or \code{"content_filter"},
 or the output is a refused \link{gr_result}.}
+\item{\code{"error"}}{The reader reported a failed outcome.}
 \item{\code{"not_in_document"}}{An answer was expected and the reader said
 the document does not hold one.}
 \item{\code{"wrong"}}{Anything else, an answer to an unanswerable question

@@ -87,19 +87,44 @@ trace, structured replies and checks on a reply.
 
 ## A question about a document
 
-`answer_document()` runs a whole pipeline over a file in one call: ingest,
-segment, read. Here it answers from the bundled example report, with the same
-stand-in client:
+Try the bundled annual report with the same offline client. You supply the
+reply in this example. You can check the reading steps without sending the
+report to a provider.
 
 ```r
-ans <- answer_document(gr_example(), "What was revenue in fiscal 2024?",
-                       recipe = "needle", client = cl)
-ans$answer
+ans <- answer_document(gr_example(), "What was revenue in fiscal 2024?", client = cl)
+decisions <- hr_decisions(ans$trace)
+page <- hr_trace_html(ans$trace)
+list(answer = ans$answer, recipe = decisions$choice, partial = ans$partial)
+#> $answer
 #> [1] "Revenue was 45.2 million dollars."
+#>
+#> $recipe
+#> [1] "fast"
+#>
+#> $partial
+#> [1] FALSE
 ```
 
-`ans$trace` records every step of the run, and `ans$evidence` the chunks the
-answer rests on. A recipe such as `"needle"` names one choice for each stage.
+The `fast` reader includes the whole report as evidence. Find the line
+with the amount and check which year it describes.
+
+```r
+lines <- strsplit(ans$evidence$text[[1]], "\n")[[1]]
+grep("reported revenue", lines, value = TRUE)
+```
+
+The report gives 45.2 million dollars for 2024 and 38.7 million for 2023.
+Changing the year in the question won't change the mock reply.
+
+Run `utils::browseURL(page)` to open the report. Under **Automatic
+reading choices**, look for
+`fast` and the size limit it used. With a real client, `fast` sends the
+whole document in one request. Check what you may share before switching
+clients. If `ans$partial` is true, read `gr_answer_notes(ans)` before using
+the result.
+
+To pick a recipe yourself, pass `recipe = "needle"` to `answer_document()`.
 `vignette("readers")` explains how to choose one, and `gr_compare()` runs
 several recipes over one document and reports what each cost and answered.
 For a folder of documents, `vignette("review")` covers screening, extraction
@@ -107,10 +132,14 @@ and synthesis.
 
 ## A coding-agent run
 
-`ag_run()` gives a model a task in a git repository and returns the change
-as a patch. This example is not run here: it needs a real model, with its key
-and price set as in "Connecting a model" below, and Docker (or colima on a
-Mac) for the container the model's commands run in.
+Start with the [offline coding example](https://elkronos.github.io/harnessr/articles/agent.html).
+It creates a temporary Git repository and uses scripted replies to fix a
+function. You can inspect the patch and test result without an API key.
+
+To try your own repository, replace `path/to/repo` below. Set the model
+key and prices as in "Connecting a model". You'll need Docker or Colima
+for the container. The provider can receive code and tool output during
+the run, so choose a repository you have permission to share.
 
 ```r
 ag_sandbox_image()   # builds the container image, once
@@ -124,15 +153,15 @@ hr_module_indicators(res$trace)  # how often each module fired, and at which ste
 ag_diagnose("runs")              # a row per agent run, a row per problem, findings in words
 ```
 
-The run works in a fresh copy of the repository at a commit, and your
-working tree is left as it was. When the model says it is done, the tests
-run in the copy and decide whether the run ends `"passed"` or `"failed"`.
+The run works in a fresh copy of the repository at a commit and leaves
+your working tree alone. Check `res$status` and the test rounds in
+`runs/add-one/report.html` before using `runs/add-one/patch.diff`.
+A run with no test command can end `"submitted"` without passing any tests.
+
 Five caps are on under every profile: 100 steps, 120 calls, 3 US dollars,
 1800 seconds and 2 million tokens. With a real model, `ag_run()` refuses to
 start without the container, and without the dollar cap unless you pass
-`allow_uncapped = TRUE`. The
-[agent guide](https://elkronos.github.io/harnessr/articles/agent.html) runs
-the same task offline, with `hr_script_client()` standing in for the model.
+`allow_uncapped = TRUE`.
 
 ## What a run did
 

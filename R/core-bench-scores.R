@@ -366,8 +366,10 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
     scores_abort(p, dropped = scores_counts(character(0)))
   }
 
-  item_v <- scores_cells(data[[item]])
-  rater_v <- scores_cells(data[[rater]])
+  item_v <- scores_ids(data[[item]])
+  rater_v <- scores_ids(data[[rater]])
+  item_big <- scores_id_too_large(data[[item]])
+  rater_big <- scores_id_too_large(data[[rater]])
   if (!is.null(rater_key)) rater_v <- scores_hmac(rater_v, rater_key)
 
   if (is.null(source_sha256)) {
@@ -407,6 +409,11 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
   flag(k[is.na(item_v[k])], sprintf("`%s` is empty.", item))
   flag(k[is.na(rater_v[k])], sprintf("`%s` is empty.", rater))
   flag(k[is.na(value_v[k])], sprintf("`%s` is empty.", value))
+  # A number of 2^53 or more may already stand for several ids of the file.
+  too_large <- paste("`%s` is a number too large to be kept exactly (2^53 or more).",
+                     "Read the column as text.")
+  flag(k[item_big[k]], sprintf(too_large, item))
+  flag(k[rater_big[k]], sprintf(too_large, rater))
 
   filled <- k[!is.na(value_v[k])]
   out_value <- value_v
@@ -445,7 +452,7 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
   }
 
   # One score per item and rater.
-  pair <- k[!is.na(item_v[k]) & !is.na(rater_v[k])]
+  pair <- k[!is.na(item_v[k]) & !is.na(rater_v[k]) & !item_big[k] & !rater_big[k]]
   key <- paste(item_v[pair], rater_v[pair], sep = "\u0001")
   n_dup_dropped <- 0L
   if (duplicates == "error") {
@@ -672,21 +679,61 @@ scores_scale <- function(scale) {
 }
 
 #' A column as trimmed text, with blanks as NA. Whole numbers have no decimal
-#' point, factors give their labels and logicals TRUE or FALSE.
+#' point, factors give their labels and logicals TRUE or FALSE. A whole
+#' number below 2^53 is written digit for digit. With `exact`, as for an id
+#' column, any other number is written so that two different numbers never
+#' share a text: as R prints it when that reads back as the same number, and
+#' with 17 significant digits otherwise.
 #' @noRd
-scores_cells <- function(v) {
+scores_cells <- function(v, exact = FALSE) {
   if (is.factor(v)) v <- as.character(v)
   if (inherits(v, "POSIXt")) v <- format(v, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   if (is.numeric(v)) {
-    txt <- ifelse(is.finite(v) & v == round(v) & abs(v) < 1e15, sprintf("%.0f", v),
-                  as.character(v))
-    txt[is.na(v)] <- NA_character_
+    num <- as.numeric(v)
+    whole <- is.finite(num) & num == round(num) & abs(num) < 2^53
+    txt <- as.character(num)
+    txt[whole] <- sprintf("%.0f", num[whole])
+    if (exact) {
+      rest <- which(is.finite(num) & !whole)
+      back <- suppressWarnings(as.numeric(txt[rest]))
+      lost <- rest[is.na(back) | back != num[rest]]
+      txt[lost] <- sprintf("%.17g", num[lost])
+    }
+    txt[is.na(num)] <- NA_character_
     v <- txt
   }
   v <- as.character(v)
   v <- mark_utf8(trimws(v))
   v[!is.na(v) & !nzchar(v)] <- NA_character_
   v
+}
+
+#' An id column as text: scores_cells() with every number kept apart.
+#' @noRd
+scores_ids <- function(v) scores_cells(v, exact = TRUE)
+
+#' Which cells of an id column hold a number too large to be an id. From
+#' 2^53 on a double cannot hold every whole number, so two ids that differ
+#' in the file may already be one number here.
+#' @noRd
+scores_id_too_large <- function(v) {
+  if (!is.numeric(v) || is.factor(v) || inherits(v, c("POSIXt", "Date"))) {
+    return(rep(FALSE, length(v)))
+  }
+  num <- as.numeric(v)
+  is.finite(num) & abs(num) >= 2^53
+}
+
+#' Stop when an id given outside the scores table is too large a number.
+#' @noRd
+scores_ids_checked <- function(v, arg) {
+  big <- scores_id_too_large(v)
+  if (any(big)) {
+    scores_setting(sprintf(paste("`%s` holds the item id %s, a number too large to be kept",
+                                 "exactly (2^53 or more). Give the ids as text."),
+                           arg, scores_ids(v)[which(big)[1L]]))
+  }
+  scores_ids(v)
 }
 
 #' A column as numbers: NA where a cell is blank or not a plain decimal
@@ -1188,7 +1235,7 @@ scores_adjudication <- function(adjudication, scores, items) {
     if (!all(c("item_id", "value") %in% names(adjudication))) {
       scores_setting("An `adjudication` data frame needs the columns `item_id` and `value`.")
     }
-    ids <- scores_cells(adjudication$item_id)
+    ids <- scores_ids_checked(adjudication$item_id, "adjudication")
     raw <- adjudication$value
   } else if (is.atomic(adjudication) && !is.null(names(adjudication))) {
     ids <- scores_cells(names(adjudication))
@@ -1249,7 +1296,7 @@ scores_judged <- function(judged) {
     if (!all(c("item_id", "judge") %in% names(judged))) {
       scores_setting("A `judged` data frame needs the columns `item_id` and `judge`.")
     }
-    ids <- scores_cells(judged$item_id)
+    ids <- scores_ids_checked(judged$item_id, "judged")
     out <- list(item_id = ids, judge = judged$judge)
     if ("consistent" %in% names(judged)) {
       out$consistent <- as.logical(judged$consistent)

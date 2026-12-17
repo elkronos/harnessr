@@ -204,9 +204,10 @@ test_that("headers_footers without pages keeps repeated one-line blocks", {
   expect_identical(lengths(regmatches(d$text, gregexpr("Methods", d$text, fixed = TRUE))), 3L)
   expect_identical(lengths(regmatches(d$text, gregexpr("Results", d$text, fixed = TRUE))), 3L)
 
-  # A head attached to the first line of each block still goes.
+  # A head attached to the first line of each block still goes, where the
+  # copies may stand this close (header_min_gap; 15 lines apart by default).
   heads <- sprintf("RUNNING HEAD\nBody %s unique", c("one", "two", "three", "four"))
-  expect_identical(fi_clean(heads, "headers_footers"),
+  expect_identical(fi_clean(heads, "headers_footers", list(header_min_gap = 0L)),
                    sprintf("Body %s unique", c("one", "two", "three", "four")))
 
   # header_no_pages: "edges" is the rule as it was, "off" takes nothing.

@@ -47,7 +47,7 @@
 #'     again.}
 #' }
 #'
-#' @param handler Function of `(messages, params)` returning a string or a
+#' @param handler A fixed reply string, or a function of `(messages, params)` returning a string or a
 #'   [gr_result].
 #' @param embed_handler Function of `(texts, params)` returning a numeric matrix
 #'   with one row per input.
@@ -76,6 +76,16 @@
 #' vapply(1:3, function(i) hr_call(flaky, "hi")$ok, logical(1))
 hr_mock_client <- function(handler = NULL, embed_handler = NULL, mode = NULL) {
   mode <- mock_mode(mode)
+  if (is.character(handler) && length(handler) == 1L && !is.na(handler)) {
+    reply <- handler
+    handler <- function(messages, params) reply
+  }
+  if (!is.null(handler) && !is.function(handler)) {
+    gr_abort("Give a reply string or a function of (messages, params).", class = "gr_bad_setting")
+  }
+  if (!is.null(embed_handler) && !is.function(embed_handler)) {
+    gr_abort("Give embed_handler a function of (texts, params).", class = "gr_bad_setting")
+  }
   # Registered so the mock does not trip the unknown-model warning on every call.
   if (is.null(hr_state$models[["mock-model"]])) {
     hr_register_model("mock-model", context_window = 128000L, max_output = 16384L,

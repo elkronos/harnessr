@@ -112,8 +112,15 @@ cache_sim_message_text <- function(m) {
 #' The segments of one request in the order a provider renders them: the
 #' tools, the system prompt, then each message. Each has its tokens, the
 #' running token count to its end and the hash of everything up to its end.
+#'
+#' The requests of one run share their prefix, so two things are carried
+#' from request to request. `prev` is the segments of the request before,
+#' for the same model: the leading segments with the same kind and text
+#' keep their tokens and hashes. `memo` is an environment of token counts by
+#' model and text, so a text is counted once in a simulation, and the texts
+#' it does not hold are counted in one call. Neither changes a figure.
 #' @noRd
-cache_sim_segments <- function(prompt, tools, model, tool_tokens) {
+cache_sim_segments <- function(prompt, tools, model, tool_tokens, memo = NULL, prev = NULL) {
   sys <- vapply(prompt, function(m) identical(m$role, "system"), logical(1))
   seg <- list()
   if (length(tools)) {
@@ -123,17 +130,46 @@ cache_sim_segments <- function(prompt, tools, model, tool_tokens) {
   if (any(sys)) {
     txt <- paste(vapply(prompt[sys], function(m) as_chr1(m$content, ""), character(1)),
                  collapse = "\n\n")
-    seg[[length(seg) + 1L]] <- list(kind = "system", text = txt,
-                                    tokens = as.numeric(hr_count_tokens(txt, model)))
+    seg[[length(seg) + 1L]] <- list(kind = "system", text = txt, tokens = NA_real_)
   }
   for (m in prompt[!sys]) {
-    txt <- cache_sim_message_text(m)
-    seg[[length(seg) + 1L]] <- list(kind = "message", text = txt,
-                                    tokens = as.numeric(hr_count_tokens(txt, model)))
+    seg[[length(seg) + 1L]] <- list(kind = "message", text = cache_sim_message_text(m),
+                                    tokens = NA_real_)
   }
-  h <- digest::digest(paste0("model:", as_chr1(model, "")), algo = "sha256", serialize = FALSE)
-  run <- 0
+  # The leading segments this request shares with the one before.
+  keep <- 0L
+  for (i in seq_len(min(length(seg), length(prev)))) {
+    if (!identical(prev[[i]]$kind, seg[[i]]$kind) ||
+        !identical(prev[[i]]$text, seg[[i]]$text) ||
+        !identical(Encoding(prev[[i]]$text), Encoding(seg[[i]]$text))) break
+    seg[[i]] <- prev[[i]]
+    keep <- i
+  }
+  # Count the rest: each text once, the ones not yet counted in one call.
+  todo <- which(vapply(seg, function(s) is.na(s$tokens), logical(1)))
+  if (length(todo)) {
+    texts <- vapply(seg[todo], function(s) s$text, character(1))
+    if (is.null(memo)) memo <- new.env(parent = emptyenv())
+    keys <- vapply(texts, function(t) {
+      digest::digest(paste0(as_chr1(model, ""), "\r", t), algo = "sha256", serialize = FALSE)
+    }, character(1), USE.NAMES = FALSE)
+    miss <- !duplicated(keys) &
+      !vapply(keys, exists, logical(1), envir = memo, inherits = FALSE, USE.NAMES = FALSE)
+    if (any(miss)) {
+      n <- as.numeric(hr_count_tokens(texts[miss], model))
+      for (j in seq_along(n)) assign(keys[miss][j], n[j], envir = memo)
+    }
+    for (j in seq_along(todo)) seg[[todo[j]]]$tokens <- get(keys[j], envir = memo)
+  }
+  if (keep > 0L) {
+    h <- seg[[keep]]$hash
+    run <- seg[[keep]]$cum
+  } else {
+    h <- digest::digest(paste0("model:", as_chr1(model, "")), algo = "sha256", serialize = FALSE)
+    run <- 0
+  }
   for (i in seq_along(seg)) {
+    if (i <= keep) next
     h <- digest::digest(paste0(h, "\r", seg[[i]]$kind, "\r", seg[[i]]$text), algo = "sha256",
                         serialize = FALSE)
     run <- run + seg[[i]]$tokens
@@ -231,9 +267,16 @@ hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
   # hash -> list(tokens, last): the time the entry was last written or read.
   cache <- new.env(parent = emptyenv())
   rows <- vector("list", nrow(requests))
+  # Carried across requests, so a shared prefix is counted and hashed once:
+  # the token count of each text, and each model's last segments.
+  memo <- new.env(parent = emptyenv())
+  last <- list()
   for (r in seq_len(nrow(requests))) {
     mdl <- model %||% as_chr1(requests$model[r], NA_character_)
-    seg <- cache_sim_segments(requests$prompt[[r]], requests$tools[[r]], mdl, tool_tokens)
+    mkey <- paste0("m:", as_chr1(mdl, ""))
+    seg <- cache_sim_segments(requests$prompt[[r]], requests$tools[[r]], mdl, tool_tokens,
+                              memo = memo, prev = last[[mkey]])
+    last[mkey] <- list(seg)
     now <- at[r]
     total <- if (length(seg)) seg[[length(seg)]]$cum else 0
     alive <- function(h) {
@@ -311,7 +354,9 @@ hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
 #' @examples
 #' tr <- hr_trace()
 #' cl <- hr_mock_client(function(messages, params) {
-#'   gr_result(TRUE, "ok", usage = list(input = 1500L, output = 5L, cached_input = 1200L))
+#'   structure(list(ok = TRUE, text = "ok",
+#'                  usage = list(input = 1500L, output = 5L, cached_input = 1200L)),
+#'             class = "gr_result")
 #' })
 #' msgs <- list(list(role = "system", content = strrep("You fix bugs. ", 400)),
 #'              list(role = "user", content = "Fix it."))

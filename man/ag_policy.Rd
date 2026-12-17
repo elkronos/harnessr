@@ -23,7 +23,8 @@ of being denied (\code{FALSE}). It never allows one outright, so an automated
 run denies it either way, and the container and seatbelt sandboxes deny
 network use whatever this says.}
 
-\item{max_denials}{Denials after which the run stops.}
+\item{max_denials}{Denials after which the run stops: a whole number of 1
+or more.}
 
 \item{automated}{Whether no person is there to ask.}
 
@@ -58,9 +59,12 @@ The default rules, in order:
 \item{\code{unknown_tool}}{A tool not offered in this run is denied.}
 \item{\code{protected_path}}{\code{edit} and \code{create} may not touch a path under
 \code{protected}: by default \verb{tests/}, \code{DESCRIPTION}, \code{NAMESPACE},
-\verb{.github/}, \code{AGENTS.md} and \code{CLAUDE.md}, so a run cannot pass by
-changing its tests. Paths are compared without regard to case, as
-macOS and Windows filesystems treat them.}
+\verb{.github/}, \code{AGENTS.md}, \code{CLAUDE.md}, \code{.Rprofile} and \code{.Renviron}, so
+a run cannot pass by changing its tests or what R runs when the tests
+start. Paths are compared without regard to case, as macOS and
+Windows filesystems treat them, and with \code{..} steps resolved. A
+\code{path} that is not one string is denied when any name in it is
+protected.}
 \item{\code{irreversible}}{A shell command that reaches outside the workspace
 or cannot be undone is denied: \verb{git push}, \verb{git remote},
 \verb{git config --global}, \code{sudo}, \verb{rm -rf /}, \code{mkfs}, \code{dd}, \code{shutdown}

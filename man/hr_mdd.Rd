@@ -17,7 +17,8 @@ hr_mdd(
   power = 0.8,
   alpha = 0.025,
   n_contrasts = 1,
-  holm = TRUE
+  holm = TRUE,
+  zero_floor = TRUE
 )
 
 hr_n_needed(
@@ -30,7 +31,8 @@ hr_n_needed(
   alpha = 0.025,
   n_contrasts = 1,
   holm = TRUE,
-  true_diff = 0
+  true_diff = 0,
+  zero_floor = TRUE
 )
 
 \method{print}{hr_mdd}(x, ...)
@@ -65,6 +67,11 @@ a one-sided 97.5\% bound.}
 
 \item{holm}{\code{TRUE} to adjust alpha for Holm over \code{n_contrasts}.}
 
+\item{zero_floor}{\code{TRUE} (the default) to hold the result to the bound
+\code{\link[=hr_report]{hr_report()}} gives when no item is discordant, where that is likely
+(see the section on arms that mostly agree); \code{FALSE} for the closed
+form alone.}
+
 \item{delta}{The difference to detect, as a proportion (0.08 for 8
 points).}
 
@@ -82,11 +89,19 @@ is delta + true_diff.}
 (the size after the cv correction), \code{icc}, \code{cv}, \code{de}, \code{n_eff},
 \code{p_disc}, \code{power}, \code{alpha}, \code{alpha_adj}, \code{n_contrasts}, \code{holm}, \code{df}
 (C - 1), the t quantiles \code{t_alpha} and \code{t_power} the MDD uses, and the
-normal quantiles \code{z_alpha} and \code{z_power} beside them.
+normal quantiles \code{z_alpha} and \code{z_power} beside them, then
+\code{mdd_formula} (the closed form), \code{floor} (the width of the report's
+bound when no item is discordant), \code{p_none} (the chance of that),
+\code{expected_discordant} (n_items x p_disc), \code{zero_floor}, \code{set_by} and
+\code{note} (\code{""} when there is nothing to say).
 \code{hr_n_needed()} returns an object of class \code{hr_n_needed} with \code{n_eff},
 \code{n_items} (n_eff x DE) and \code{n_clusters} (n_items / m, \code{NA} when \code{m} is
 not given), unrounded, beside the same design values, \code{df}
-(n_items / m - 1) and the quantiles. \code{print()} rounds them up: with \code{m}
+(n_items / m - 1), the quantiles, and \code{n_formula}, \code{n_floor} (the items
+at which the bound for no discordant item is within \code{delta}), \code{n_none}
+(the items at which the chance of no discordant item is 1 - \code{power}),
+\code{expected_discordant}, \code{zero_floor}, \code{set_by} and \code{note}. \code{print()}
+rounds them up: with \code{m}
 given it rounds the clusters up first and prints that many clusters of
 m as the items, so n_items 837.8 at m = 6 prints as 840 items in 140
 clusters.
@@ -137,6 +152,25 @@ power at the formula's MDD 78.55\% and 78.30\%) and 0.25 points above it at
 quantiles were 0.26 and 0.41 points below at 80 clusters (77.20\% and
 76.05\%) and 0.04 points below at 40 (79.85\%).
 }
+\section{When the arms mostly agree}{
+
+The closed form takes the mean paired difference as normal. That does
+not hold when few items are expected to disagree, and it knows nothing
+of the rule \code{\link[=hr_report]{hr_report()}} applies when no item disagrees: the standard
+error is then 0, and the bound is Tango's score interval on the items,
+with a lower end of about \code{-z^2 / (n + z^2)} whatever \code{p_disc} is. A
+margin inside that bound fails every time no item disagrees. So with
+\code{zero_floor = TRUE}, the default, when the chance of no discordant item,
+(1 - p_disc)^n_eff, is above 1 - \code{power}, the MDD is at least the width
+of that bound (\code{floor} in the result), and \code{hr_n_needed()} asks for
+enough items that either the bound is within \code{delta} or the chance of
+no discordant item is at most 1 - \code{power}. \code{set_by} says which bound set
+the result (\code{"formula"} or \code{"floor"}), \code{mdd_formula} and \code{n_formula}
+keep the closed form, and \code{note} says when fewer than 5 discordant
+items are expected, where the closed form is not reliable.
+\code{zero_floor = FALSE} gives the closed form alone, as before.
+}
+
 \examples{
 # 480 scored questions in 80 documents, ICC of the paired difference 0.2,
 # the arms disagreeing on 20\% of items.

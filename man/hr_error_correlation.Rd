@@ -46,7 +46,8 @@ those in strata where phi is defined, without the \code{"unrated"}
 stratum), \code{both_wrong}, \code{both_answered} (of those, the items where
 both gave an outcome), \code{same_wrong} and \code{same_wrong_rate}.}
 \item{\code{check}}{The hand-check sample: \code{item} and one column per arm
-holding its wrong outcome.}
+holding its wrong outcome. The column of an arm named \code{"item"} is
+named \code{"item.1"}, so the items stay in \code{item}.}
 \item{\code{all_wrong}}{The number of items every arm got wrong.}
 \item{\code{strata}}{Each item's stratum, named by item, when every pair
 uses the same strata (\code{strata} given, one stratum, or two arms);

@@ -18,11 +18,21 @@
 #'     guard stops for malformed tool calls, means the model and the
 #'     harness do not work together (tool-call format, output cap); the
 #'     calibration stops there with an error of class `ag_pairing_failed`
-#'     and spends nothing more.
+#'     and spends nothing more. The failed check is a gate, not a
+#'     measurement: its runs are moved to `pairing-failed-<n>` in `dir`, so
+#'     the next call with the same `dir` runs the check again, and what
+#'     they spent still counts toward `max_usd`. When the budget admits
+#'     fewer pairing runs than there are pairing tasks, nothing was
+#'     checked, and the calibration stops with an error of class
+#'     `ag_pairing_not_run`.
 #'   \item **Grid.** One arm per row of `grid` (each row's settings applied
 #'     to `base`), with `base` itself as the reference and again as its
 #'     rerun, on every task and seed, through [hr_experiment()], so an
-#'     interrupted calibration resumes.
+#'     interrupted calibration resumes. A run is taken to cost at most the
+#'     largest `budget.max_usd` of any arm, so an arm that raises that cap
+#'     cannot take the calibration past `max_usd`; it also means fewer
+#'     runs of the other arms are started. When the budget admits no grid
+#'     run at all, the calibration warns (class `ag_calibration_empty`).
 #'   \item **Proposals.** [hr_experiment_report()] compares each arm with
 #'     the reference. There is one proposal per setting, and an arm is
 #'     evidence about a setting only when the arm changes it away from the
@@ -43,7 +53,8 @@
 #'     one setting of it. A setting is not credited when the same arm
 #'     without its change was tested and was better too. Otherwise the base
 #'     value is kept, and the proposal says whether the arms were shown
-#'     equivalent, the experiment was too small to tell, the setting was
+#'     equivalent, an arm was detected worse (`"detected: worse: keep"`),
+#'     the experiment was too small to tell, the setting was
 #'     never varied from the base (`"not varied from the base: keep"`), or
 #'     the grid varied it but none of those arms could be compared, as when
 #'     the budget ran out before they had a run
@@ -68,12 +79,18 @@
 #' No default and no configuration is changed.
 #'
 #' @param client The client, or a function `(arm, seed)` returning one.
-#' @param model The model to ask.
+#' @param model The model to ask. An arm whose grid row sets `model.actor`
+#'   to another value than `base` has is asked on that model instead; the
+#'   pairing check runs on `model` only, so check such a model with a
+#'   calibration of its own first, and give `client` as a function when
+#'   one client cannot reach both.
 #' @param tasks A list of [ag_task()]s, or an [ag_task_set()] (with `repo`
 #'   for mined tasks).
 #' @param grid A named list of setting values to try, crossed, such as
 #'   `list(tools.catalog = "bash_only", repair.rounds = c(1, 5))`, or a data
 #'   frame with one row per arm. Names are [hr_config()] settings.
+#'   `safety.sandbox` may be in the grid only when `sandbox` is not given:
+#'   the argument would hold for every arm, and the arm would test nothing.
 #' @param dir The calibration's folder.
 #' @param max_usd The budget for the whole calibration, in US dollars.
 #' @param base The configuration calibrated against; [ag_reference_config()]
@@ -108,12 +125,18 @@
 #'   `"ignore"` goes on silently. An [ag_task()] is told apart by its
 #'   content, not by where its repository sits, so a moved or newly cloned
 #'   repository needs none of this.
+#' @param sandbox_args A named list of arguments for every run's sandbox,
+#'   such as `list(image = "my-image:1", memory = "6g")` for `"container"`
+#'   (see [ag_sandbox()] and [ag_sandbox_size()]). The pairing check uses
+#'   them too.
 #' @return A list of class `ag_calibration` with `pairing` (the pairing
 #'   runs), `experiment` (the [hr_experiment()]), `report` (the
 #'   [hr_experiment_report()], or `NULL` when the budget left too little to
 #'   compare), `proposals` (a data frame: `setting`, `current`, `proposed`,
 #'   `change`, `basis`, `label`, `estimate`, `lower`, `upper`, `arm`,
-#'   `n_tasks`, `seeds`, `separable`: `TRUE` when a proposed change
+#'   `n_tasks`, `seeds` (the seeds the report compared, which are fewer
+#'   than those asked for when the budget ended inside a seed),
+#'   `separable`: `TRUE` when a proposed change
 #'   rests on an arm that changes that setting alone, `FALSE` when it rests
 #'   on an arm that changes other settings too, `NA` when the value is
 #'   kept, and `selected_from`: how many compared arms change this setting,
@@ -135,7 +158,8 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                          margin = 0.10, pairing_tasks = 2L, sandbox = NULL, workers = 1L,
                          repo = NULL, worker_setup = NULL, min_runs = 3L,
                          adjust = c("bonferroni", "none"),
-                         tasks_changed = c("error", "warning", "ignore")) {
+                         tasks_changed = c("error", "warning", "ignore"),
+                         sandbox_args = list()) {
   if (missing(max_usd) || !is.numeric(max_usd) || length(max_usd) != 1L || is.na(max_usd) ||
       max_usd <= 0) {
     ag_abort("`max_usd` must be one positive number: calibration calls the model.",
@@ -157,6 +181,17 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
              "gr_bad_setting")
   }
   tasks_changed <- tasks_changed[1L]
+  # Only the sandbox's own arguments: a name of ag_run() here would set a
+  # run's argument, such as `allow_uncapped`, by a side door.
+  if (!is.list(sandbox_args) || is.data.frame(sandbox_args) ||
+      (length(sandbox_args) && (is.null(names(sandbox_args)) ||
+                                !all(nzchar(names(sandbox_args))) ||
+                                anyDuplicated(names(sandbox_args)))) ||
+      any(names(sandbox_args) %in% setdiff(names(formals(ag_run)), "..."))) {
+    ag_abort(paste0("`sandbox_args` must be a named list of sandbox arguments, such as ",
+                    "`image`, `memory` or `cpus`, and no argument of ag_run()."),
+             "gr_bad_setting")
+  }
   base <- base %ag||% ag_reference_config()
   if (!inherits(base, "hr_config")) ag_abort("`base` must come from hr_config().", "gr_bad_setting")
   if (inherits(tasks, "ag_task_set")) tasks <- ag_task_set_tasks(tasks, repo)
@@ -165,6 +200,11 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   }
   if (is.null(names(tasks))) names(tasks) <- vapply(tasks, function(t) t$id, character(1))
   rows <- ag_calibrate_grid(grid)
+  if (!is.null(sandbox) && "safety.sandbox" %in% names(rows)) {
+    ag_abort(paste0("`grid` sets safety.sandbox and `sandbox` is given: the argument holds ",
+                    "for every arm, so those arms would test nothing. Leave `sandbox` out, ",
+                    "or take safety.sandbox out of the grid."), "gr_bad_setting")
+  }
   arms <- list(reference = base, reference_rerun = base)
   settings <- list()
   for (i in seq_len(nrow(rows))) {
@@ -201,38 +241,102 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
         call = sys.call())))
   }
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-  run_usd <- base$values[["budget.max_usd"]]
-  run_usd <- if (is.numeric(run_usd) && is.finite(run_usd)) run_usd else NULL
-  runner <- ag_experiment_runner(client, model = model, sandbox = sandbox)
+  # What one run may cost at most: its configuration's own cap. The grid
+  # takes the largest cap of its arms, since hr_experiment() has one figure
+  # for all of them; NULL when an arm has the cap off.
+  run_cap <- function(cfg) {
+    v <- cfg$values[["budget.max_usd"]]
+    if (is.numeric(v) && length(v) == 1L && is.finite(v)) v else NA_real_
+  }
+  run_usd <- if (is.na(run_cap(base))) NULL else run_cap(base)
+  caps <- vapply(arms, run_cap, numeric(1))
+  grid_usd <- if (anyNA(caps)) NULL else max(caps)
+  # The `model` argument of a run comes before its configuration's
+  # model.actor, so an arm that sets model.actor away from the base is run
+  # without the argument: on its own model.
+  base_model <- base$values[["model.actor"]]
+  on_model <- do.call(ag_experiment_runner,
+                      c(list(client, model = model, sandbox = sandbox), sandbox_args))
+  on_arm <- do.call(ag_experiment_runner,
+                    c(list(client, model = NULL, sandbox = sandbox), sandbox_args))
+  runner <- function(arm, task, seed, run_dir) {
+    own <- if (inherits(arm, "hr_config")) arm$values[["model.actor"]] else NULL
+    if (!is.null(own) && !identical(own, base_model)) {
+      on_arm(arm, task, seed, run_dir)
+    } else {
+      on_model(arm, task, seed, run_dir)
+    }
+  }
 
-  # 1. Pairing: the base configuration on a few tasks, once.
+  # 1. Pairing: the base configuration on a few tasks, once. Checks that
+  # failed in earlier calls were set aside; what they spent still counts.
+  spent_failed <- ag_pairing_failed_spend(dir)
+  if (spent_failed >= max_usd) {
+    ag_abort(sprintf(paste0("Earlier pairing checks that failed in %s spent %s US dollars, ",
+                            "which leaves nothing of `max_usd` = %s. Raise `max_usd`."),
+                     dir, format(round(spent_failed, 4)), format(max_usd)),
+             "ag_pairing_not_run")
+  }
   pt <- tasks[seq_len(min(as.integer(pairing_tasks), length(tasks)))]
   pairing <- ag_calibrate_quiet(hr_experiment(list(pairing = base), pt, runner,
                                               file.path(dir, "pairing"), seeds = 1L,
-                                              max_usd = max_usd, run_usd = run_usd,
+                                              max_usd = max_usd - spent_failed,
+                                              run_usd = run_usd,
                                               tasks_changed = tasks_changed))
   bad <- pairing$status %in% "error" |
     (pairing$status %in% "guard" & grepl("malformed|bad", pairing$stop_reason %ag||% ""))
   if (any(bad)) {
+    said <- ag_pairing_tests(pairing$run_dir[bad][1])
+    # A gate, not a measurement: kept as it stands, hr_experiment() would
+    # read the failed runs back on the next call and never ask again.
+    kept <- ag_pairing_set_aside(dir)
     ag_abort(sprintf(paste0("The pairing check failed: %d of %d run(s) ended in an error or ",
                             "malformed tool calls (first: %s, %s).%s Fix the client, model or ",
-                            "output cap before calibrating; see the runs in %s."),
+                            "output cap before calibrating; see the runs in %s. %s"),
                      sum(bad), nrow(pairing), pairing$task[bad][1],
                      pairing$stop_reason[bad][1] %ag||% pairing$status[bad][1],
-                     ag_pairing_tests(pairing$run_dir[bad][1]),
-                     file.path(dir, "pairing")), "ag_pairing_failed")
+                     said, kept$path,
+                     if (kept$moved) "The next call with this `dir` runs the check again."
+                     else "Delete that folder to run the check again."),
+             "ag_pairing_failed")
   }
-  spent_pairing <- sum(as.numeric(pairing$spent_usd), na.rm = TRUE)
+  # A check that ran on fewer tasks than asked checked nothing it can vouch
+  # for: zero rows have no failure among them.
+  not_run <- setdiff(names(pt), pairing$task)
+  if (length(not_run)) {
+    ag_abort(sprintf(paste0("The pairing check could not run: the budget admitted %d of %d ",
+                            "run(s). `max_usd` = %s%s leaves too little for a run%s. Raise ",
+                            "`max_usd`, or lower budget.max_usd in `base`."),
+                     length(pt) - length(not_run), length(pt), format(max_usd),
+                     if (spent_failed > 0) sprintf(" (less %s spent by failed checks)",
+                                                   format(round(spent_failed, 4))) else "",
+                     if (is.null(run_usd)) "" else
+                       sprintf(", which may cost up to %s (budget.max_usd)", format(run_usd))),
+             "ag_pairing_not_run")
+  }
+  spent_pairing <- spent_failed + sum(as.numeric(pairing$spent_usd), na.rm = TRUE)
 
   # 2. The grid, under what the budget has left.
   left <- max_usd - spent_pairing
   ex <- ag_calibrate_quiet(hr_experiment(arms, tasks, runner, file.path(dir, "grid"),
                                          seeds = seeds, max_usd = max(left, 1e-9),
-                                         run_usd = run_usd, workers = workers,
+                                         run_usd = grid_usd, workers = workers,
                                          worker_setup = worker_setup,
                                          reruns = "reference_rerun",
                                          tasks_changed = tasks_changed))
   spent <- spent_pairing + sum(as.numeric(ex$spent_usd), na.rm = TRUE)
+  if (!nrow(ex)) {
+    warning(structure(
+      class = c("ag_calibration_empty", "gr_warning", "warning", "condition"),
+      list(message = sprintf(paste0(
+        "The budget admitted no grid run: %s US dollars were left of `max_usd` = %s%s. ",
+        "There are no proposals. Raise `max_usd`, or lower budget.max_usd."),
+        format(round(max(left, 0), 4)), format(max_usd),
+        if (is.null(grid_usd)) "" else
+          sprintf(" and a run may cost up to %s (the largest budget.max_usd of the arms)",
+                  format(grid_usd))),
+        call = sys.call())))
+  }
 
   # 3. Proposals.
   report <- tryCatch(suppressWarnings(hr_experiment_report(ex, "reference",
@@ -241,7 +345,8 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                                                            min_runs = min_runs,
                                                            adjust = adjust)),
                      error = function(e) NULL)
-  props <- ag_calibrate_proposals(report, settings, base, ex, seeds, arms = arms)
+  props <- ag_calibrate_proposals(report, settings, base, ex, seeds, arms = arms,
+                                  current = list(model.actor = model))
   out <- structure(list(pairing = pairing, experiment = ex, report = report, proposals = props,
                         spent_usd = spent, dir = dir), class = "ag_calibration")
   jsonlite::write_json(list(made = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), model = model,
@@ -250,6 +355,30 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                        file.path(dir, "proposals.json"), auto_unbox = TRUE, pretty = TRUE,
                        digits = NA, na = "null")
   out
+}
+
+#' What the pairing checks that failed in earlier calls spent: the runs in
+#' the `pairing-failed-<n>` folders of `dir`.
+#' @noRd
+ag_pairing_failed_spend <- function(dir) {
+  old <- list.files(dir, pattern = "^pairing-failed-[0-9]+$", full.names = TRUE)
+  sum(vapply(old, function(d) {
+    r <- tryCatch(suppressWarnings(hr_experiment_read(d)), error = function(e) NULL)
+    sum(as.numeric(r$spent_usd), na.rm = TRUE)
+  }, numeric(1)))
+}
+
+#' Move the pairing folder of a failed check to the next free
+#' `pairing-failed-<n>`, so its runs stay to be read and the next call asks
+#' again. Returns where the runs are now and whether they were moved.
+#' @noRd
+ag_pairing_set_aside <- function(dir) {
+  from <- file.path(dir, "pairing")
+  n <- 1L
+  while (file.exists(file.path(dir, sprintf("pairing-failed-%d", n)))) n <- n + 1L
+  to <- file.path(dir, sprintf("pairing-failed-%d", n))
+  moved <- isTRUE(suppressWarnings(file.rename(from, to)))
+  list(path = if (moved) to else from, moved = moved)
 }
 
 #' Run an experiment of the calibration without its warnings, except the one
@@ -342,9 +471,13 @@ ag_config_overrides <- function(cfg) {
 #' not the same statement.
 #'
 #' `arms` holds the configurations by arm name; without it the values are
-#' those of `settings`, compared as given.
+#' those of `settings`, compared as given. `current` holds values to show as
+#' current in place of the base's, by setting: the reference ran on the
+#' `model` argument, whatever model.actor the base has. `seeds` is no longer
+#' read: the row states the seeds the report compared.
 #' @noRd
-ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NULL) {
+ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NULL,
+                                   current = list()) {
   empty <- data.frame(setting = character(0), current = character(0), proposed = character(0),
                       change = logical(0), basis = character(0), label = character(0),
                       estimate = numeric(0), lower = numeric(0), upper = numeric(0),
@@ -403,13 +536,18 @@ ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NUL
     if (all(is.na(c2$estimate))) return(c2[1L, , drop = FALSE])
     c2[which.max(c2$estimate), , drop = FALSE]
   }
+  # The seeds the estimates rest on: those the report compared, which are
+  # fewer than the seeds asked for when the budget ended inside a seed.
+  compared <- suppressWarnings(as.integer(report$report$runs %ag||% NA)[1L])
+  # The value shown as current: what the reference ran with.
+  cur <- function(s) show(current[[s]] %ag||% base$values[[s]])
   row <- function(s, proposed, change, label, pick, separable, selected_from) {
     one <- function(x) if (length(x)) x[[1]] else NA_real_
-    data.frame(setting = s, current = show(base$values[[s]]), proposed = proposed,
+    data.frame(setting = s, current = cur(s), proposed = proposed,
                change = change, basis = "tested", label = label,
                estimate = one(pick$estimate), lower = one(pick$lower), upper = one(pick$upper),
                arm = if (nrow(pick)) pick$arm[[1]] else NA_character_,
-               n_tasks = as.integer(report$report$n_items), seeds = length(seeds),
+               n_tasks = as.integer(report$report$n_items), seeds = compared,
                separable = separable,
                selected_from = as.integer(selected_from),
                stringsAsFactors = FALSE)
@@ -420,7 +558,7 @@ ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NUL
     if (!length(varied)) {
       # Two different facts: the grid never moved the setting, or it did and
       # none of those arms has a comparison (no runs before the budget ended).
-      return(row(s, show(base$values[[s]]), FALSE,
+      return(row(s, cur(s), FALSE,
                  if (length(in_grid)) "not compared (no runs): keep" else
                    "not varied from the base: keep",
                  cmp[0, , drop = FALSE], NA, NA_integer_))
@@ -456,11 +594,20 @@ ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NUL
     # The row names an arm its label speaks of: a label about arms that were
     # detected rests on one of those, not on an undetected arm that happens
     # to have a higher estimate.
-    pick <- best(if (explained_only) jgood else if (length(sb)) sb else ev)
+    # The arms the report called worse. A row about them rests on the one
+    # nearest the base, so its interval speaks for the others too.
+    sw <- ev[vapply(ev, function(a) any(cmp$label[cmp$arm == a] %in% "detected: worse"),
+                    logical(1))]
+    pick <- best(if (explained_only) jgood else if (length(sb)) sb else
+      if (length(sw) == length(ev)) sw else ev)
     label <- if (explained_only) {
       "better only in arms that are also better without this change: keep"
     } else if (length(sb)) {
       "detected: better, but no larger than the rerun's difference: keep"
+    } else if (length(sw) == length(ev)) {
+      "detected: worse: keep"
+    } else if (length(sw)) {
+      sprintf("detected: worse in %d of %d arm(s): keep", length(sw), length(ev))
     } else if (all(c2$label %in% "equivalent within margin")) {
       "equivalent: keep"
     } else if (all(c2$label %in% "descriptive only")) {
@@ -468,7 +615,7 @@ ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NUL
     } else {
       "no difference detected: keep"
     }
-    row(s, if (nrow(pick)) show(val(pick$arm, s)) else show(base$values[[s]]), FALSE, label,
+    row(s, if (nrow(pick)) show(val(pick$arm, s)) else cur(s), FALSE, label,
         pick, NA, length(varied))
   })
   out <- do.call(rbind, rows)

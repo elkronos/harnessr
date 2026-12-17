@@ -2,7 +2,7 @@
   {
     "input": "1,234",
     "language": ["en"],
-    "numbers": [1234, 1.234]
+    "numbers": [1234]
   },
   {
     "input": "12,345,678 participants",
@@ -12,7 +12,7 @@
   {
     "input": "n = 1,120",
     "language": ["en"],
-    "numbers": [1120, 1.12]
+    "numbers": [1120]
   },
   {
     "input": "1 234 567",
@@ -42,7 +42,7 @@
   {
     "input": "1 234,5",
     "language": ["en"],
-    "numbers": [1, 2345, 1234.5, 234.5]
+    "numbers": [1, 234, 5, 1234.5, 234.5]
   },
   {
     "input": "3.14",
@@ -62,7 +62,7 @@
   {
     "input": "45,2",
     "language": ["en"],
-    "numbers": [452, 45.2]
+    "numbers": [45, 2, 45.2]
   },
   {
     "input": "2·5",
@@ -177,12 +177,12 @@
   {
     "input": "£1,250",
     "language": ["en"],
-    "numbers": [1250, 1.25]
+    "numbers": [1250]
   },
   {
     "input": "€45,2 Mio.",
     "language": ["en"],
-    "numbers": [452, 45.2, 45200000]
+    "numbers": [45, 2, 45.2, 45200000]
   },
   {
     "input": "¥3万",
@@ -192,17 +192,17 @@
   {
     "input": "1,2 millions d'euros",
     "language": ["en"],
-    "numbers": [12, 1.2, 1200000]
+    "numbers": [1, 2, 1.2, 1200000]
   },
   {
     "input": "1,2 Millionen Euro",
     "language": ["en"],
-    "numbers": [12, 1.2, 1200000]
+    "numbers": [1, 2, 1.2, 1200000]
   },
   {
     "input": "1,2 millones de dólares",
     "language": ["es"],
-    "numbers": [12, 1.2, 1200000]
+    "numbers": [1.2, 1200000]
   },
   {
     "input": "three million dollars",

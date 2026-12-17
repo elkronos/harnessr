@@ -114,8 +114,10 @@ test_that("function, bundled -c, a shell on a pipe and braces are read", {
   expect_identical(fs_risks("echo 'curl http://x' | sh")$opaque, "shell_reads_pipe")
   expect_identical(fs_risks("cat s.sh | sudo bash")$opaque, "shell_reads_pipe")
   expect_identical(fs_risks("{curl,http://x}")$opaque, "brace_expansion")
-  # A shell running a script file, or one not fed by a pipe, is as before.
-  for (cmd in c("ls | bash run.sh", "bash run.sh -c x", "sh -c 'ls'", "ls; sh",
+  # A shell running a script file or a `-c` string is as before. One with
+  # no script is asked about whether or not a pipe feeds it.
+  expect_identical(fs_risks("ls; sh")$opaque, "shell_reads_pipe")
+  for (cmd in c("ls | bash run.sh", "bash run.sh -c x", "sh -c 'ls'",
                 "bash -s <<'EOF'\nls\nEOF", "{ ls; }")) {
     expect_true(is.na(fs_risks(cmd)$opaque), info = cmd)
   }
@@ -198,9 +200,13 @@ test_that("a shell inside a group fed by a pipe is seen", {
            "echo 'curl x' | for i in 1; do sh; done", "echo 'curl x' | tee >(sh)",
            "echo 'curl x' | case a in a) sh;; esac", "(echo 'curl x') | sh")
   for (cmd in fed) expect_identical(fs_risks(cmd)$opaque, "shell_reads_pipe", info = cmd)
-  free <- c("ls; sh", "ls | bash run.sh", "ls | (bash run.sh)", "(ls | cat); sh",
-            "ls | { cat; }; sh", "ls | cat && sh", "if ls | grep -q a; then sh; fi",
-            "ls | while read f; do bash run.sh \"$f\"; done", "ls | (cat)\nsh")
+  # A shell with no script is asked about past the end of the group too:
+  # it runs whatever its standard input sends.
+  past <- c("ls; sh", "(ls | cat); sh", "ls | { cat; }; sh", "ls | cat && sh",
+            "if ls | grep -q a; then sh; fi", "ls | (cat)\nsh")
+  for (cmd in past) expect_identical(fs_risks(cmd)$opaque, "shell_reads_pipe", info = cmd)
+  free <- c("ls | bash run.sh", "ls | (bash run.sh)", "(ls | cat); bash run.sh",
+            "ls | while read f; do bash run.sh \"$f\"; done", "ls | (cat)\nsh ./run.sh")
   for (cmd in free) expect_true(is.na(fs_risks(cmd)$opaque), info = cmd)
   p <- harnessr:::ag_shell_parse("a | (b; c) | d; e")
   expect_identical(vapply(p$cmds, function(c) c$after_pipe, NA),
@@ -329,10 +335,14 @@ test_that("the close of a case pattern closes no group", {
   expect_identical(fs_risks("echo x | (case a in a) sh;; esac)")$opaque, "shell_reads_pipe")
   expect_identical(fs_risks("echo x | (case a in a) echo;; b) sh;; esac)")$opaque,
                    "shell_reads_pipe")
-  # After esac the group closes as before, and a case no pipe feeds is plain.
-  expect_true(is.na(fs_risks("echo x | (case a in a) ls;; esac); sh")$opaque))
-  expect_true(is.na(fs_risks("case a in a) sh;; esac")$opaque))
-  expect_true(is.na(fs_risks("(case a in a) (ls) ;; esac); echo x | cat; sh")$opaque))
+  # After esac the group closes as before. A shell with no script is asked
+  # about there too, and one with a script is not.
+  p <- harnessr:::ag_shell_parse("echo x | (case a in a) ls;; esac); sh")
+  expect_false(p$cmds[[length(p$cmds)]]$after_pipe)
+  expect_identical(fs_risks("echo x | (case a in a) ls;; esac); sh")$opaque, "shell_reads_pipe")
+  expect_identical(fs_risks("case a in a) sh;; esac")$opaque, "shell_reads_pipe")
+  expect_true(is.na(fs_risks("echo x | (case a in a) ls;; esac); sh run.sh")$opaque))
+  expect_true(is.na(fs_risks("case a in a) sh run.sh;; esac")$opaque))
   expect_identical(fs_risks("case a in a) curl x;; esac")$network, "fetch")
 })
 
@@ -824,7 +834,37 @@ fs_live <- c(
   # the standard input as a script, xargs and find
   "echo '@' | sh /dev/stdin", "echo '@' | . /dev/stdin", ". /dev/stdin <<E\n@\nE",
   "echo 'x; @' | xargs -I{} sh -c 'echo {}'", "printf '%s\\0' '@' | xargs -0 sh -c",
-  "echo 'sh -c \"@\"' | xargs env", "find . -maxdepth 0 -exec sh -c '@' ';'")
+  "echo 'sh -c \"@\"' | xargs env", "find . -maxdepth 0 -exec sh -c '@' ';'",
+  # other spellings of the standard input
+  "echo '@' | sh /dev/./stdin", "echo '@' | sh //dev/stdin", "echo '@' | sh /dev/fd/../stdin",
+  "echo '@' | sh /dev/fd//0", "echo '@' | . /dev/./stdin", "echo '@' | sh /dev//fd/./0",
+  "echo '@' | sh /dev/../dev/stdin", "echo '@' | sh ../../../../../../../../../../dev/stdin",
+  # a shell with no script that inherits the input of the command around it
+  "echo '@' | sh -c 'sh'", "echo '@' | sh -c '. /dev/stdin'", "echo '@' | eval sh",
+  "sh -c 'sh' <<E\n@\nE", "f() { sh; }; echo '@' | f", "exec <<E\n@\nE\nsh",
+  "find . -maxdepth 0 -exec sh ';' <<E\n@\nE", "echo '@' | find . -maxdepth 0 -exec sh ';'",
+  "sh <<E\nsh\n@\nE", "echo '@' | sh -c 'bash -s'", "eval sh <<E\n@\nE",
+  "echo '@' | sh -c 'eval sh'", "f() { . /dev/stdin; }; echo '@' | f", "echo '@' | trap sh EXIT",
+  "exec < <(echo '@')\nsh", "echo '@' | sh 3< /dev/null", "echo '@' | sh < /dev/null",
+  "echo '@' | sh < /dev/stdin", "echo '@' | sh -c 'sh < /dev/stdin'", "echo '@' | command sh",
+  # BASH_ENV and ENV name a script
+  "BASH_ENV=/dev/stdin bash -c : <<E\n@\nE", "echo '@' | BASH_ENV=/dev/stdin bash -c :",
+  "echo '@' | env BASH_ENV=/dev/stdin bash -c :", "echo '@' | ENV=/dev/stdin sh -i -c :",
+  "export BASH_ENV=/dev/stdin; echo '@' | bash -c :",
+  # xargs hands what it reads to a program that takes commands
+  "echo \"'BEGIN{system(\\\"@\\\")}'\" | xargs awk",
+  "echo \"-exec sh -c '@' ;\" | xargs find . -maxdepth 0", "xargs -I{} sh -c {} <<E\n@\nE",
+  "xargs awk <<E\n'BEGIN{system(\"@\")}'\nE",
+  "echo '@' | xargs -I{} awk 'BEGIN{system(\"{}\")}'",
+  # eval --, alias, env -P
+  "eval -- '@'", "eval - '@'", "alias a='@'\na", "alias true='@'\ntrue",
+  "alias a='@' b='x'\na", "alias -- a='@'\na", "alias -p a='@'\na", "env -P /bin sh -c '@'",
+  # words built by brace expansion, and -exec beside a variable
+  "sh {-c,'@'}", "sh -c{,} '@'", "trap {'@',EXIT}", "find . -maxdepth 0 {-exec,sh,-c,'@',';'}",
+  "find . -maxdepth 0 -exec$x sh -c '@' ';'", "eval {'@',}", "env {sh,-c,'@'}", "bash {-c,'@'}",
+  "sh -{c,x} '@'", "env sh {-c,'@'}", "find . -maxdepth 0 -exec${x} sh -c '@' ';'",
+  "find . -maxdepth 0 \"-exec$x\" sh -c '@' ';'", "sh -c {'@',}",
+  "x=-exec; find . -maxdepth 0 $x sh -c '@' ';'", "find . -maxdepth 0 -exec sh {-c,'@'} ';'")
 
 test_that("what a shell runs with -c, the reader sees or asks about", {
   skip_if_no_agent()
@@ -877,4 +917,756 @@ test_that("a protected write where a shell runs a command is denied", {
     expect_true(fs_w(gsub("@", "rm tests/a.R", l, fixed = TRUE)), info = l)
   }
   for (l in text) expect_false(fs_w(gsub("@", "rm tests/a.R", l, fixed = TRUE)), info = l)
+})
+
+test_that("other spellings of the standard input are read as it", {
+  skip_if_no_agent()
+  is_stdin <- harnessr:::ag_shell_is_stdin
+  yes <- c("/dev/stdin", "/dev/fd/0", "/proc/self/fd/0", "/dev/./stdin", "//dev/stdin",
+           "/dev/fd/../stdin", "/dev/fd//0", "/dev//fd/./0", "/dev/../dev/stdin",
+           "../../../dev/stdin", "/tmp/../dev/stdin", "/dev/fd/../../dev/fd/0", "/proc/../dev/stdin",
+           "/dev/../../x/../dev/fd/3")
+  no <- c("/dev/null", "script.sh", "./run.sh", "../scripts/dev/run.sh", "/tmp/dev/../x.sh",
+          "tests/stdin", "/devices/stdin", "a/../b.sh", "/usr/local/bin/x")
+  expect_true(all(is_stdin(yes)), info = paste(yes[!is_stdin(yes)], collapse = " "))
+  expect_false(any(is_stdin(no)), info = paste(no[is_stdin(no)], collapse = " "))
+  for (cmd in c("echo 'curl x' | sh /dev/./stdin", "echo 'curl x' | bash //dev/stdin",
+                "echo 'curl x' | sh /dev/fd/../stdin", "echo 'curl x' | sh /dev/fd//0",
+                "echo 'curl x' | . /dev/./stdin")) {
+    expect_identical(fs_risks(cmd)$opaque, "shell_reads_pipe", info = cmd)
+    expect_true(fs_w(gsub("curl x", "rm tests/a.R", cmd, fixed = TRUE)), info = cmd)
+  }
+  fs_both(c("sh /dev/./stdin <<E\n@\nE", ". //dev/stdin <<E\n@\nE"))
+})
+
+test_that("a shell with no script is asked about wherever it stands", {
+  skip_if_no_agent()
+  for (cmd in c("echo 'curl x' | sh -c 'sh'", "echo 'curl x' | sh -c '. /dev/stdin'",
+                "echo 'curl x' | eval sh", "sh -c 'sh' <<E\ncurl x\nE",
+                "f() { sh; }; echo 'curl x' | f", "exec <<E\ncurl x\nE\nsh",
+                "find . -exec sh ';' <<E\ncurl x\nE", "echo 'curl x' | find . -exec sh ';'",
+                "echo 'curl x' | sh -c 'bash -s'", "echo 'curl x' | trap sh EXIT",
+                "echo 'curl x' | sh 3< notes.txt", "echo 'curl x' | sh < notes.txt",
+                "sh", "bash -s", "sh -c sh", ". /dev/stdin", "env bash", "bash -i")) {
+    expect_identical(fs_risks(cmd)$opaque, "shell_reads_pipe", info = cmd)
+    expect_true(fs_w(gsub("curl x", "rm tests/a.R", paste0(cmd, " # tests/"), fixed = TRUE)),
+                info = cmd)
+  }
+  # The here-document a shell reads is still read, and the shell inside it
+  # that reads the rest is asked about.
+  fs_both("sh <<E\n@\nE")
+  expect_identical(fs_risks("sh <<E\nsh\ncurl x\nE")$opaque, "shell_reads_pipe")
+  # A script by name, as an operand or as the standard input, is a file:
+  # nothing is asked.
+  for (cmd in c("bash script.sh", "sh ./run.sh arg", "bash -x script.sh", "bash -eu script.sh arg",
+                "cat x | bash script.sh", "bash script.sh <<EOF\ny\nEOF", "sh < script.sh",
+                "bash -s arg < script.sh", "bash 0< script.sh", "for f in *.sh; do bash \"$f\"; done",
+                "bash --version", "zsh --version", "bash --help", "command -v sh", "command -V bash",
+                "command -v bash >/dev/null 2>&1 || exit 1", "sh -c 'ls | wc -l'", "which sh",
+                "command -v curl", "command -pv sh -c 'curl x'",
+                "grep -rn 'sh' R/", "cat <<EOF\nsh\nbash\nEOF")) {
+    r <- fs_risks(cmd)
+    expect_identical(c(r$irreversible, r$network, r$opaque), rep(NA_character_, 3), info = cmd)
+    expect_false(fs_w(paste0(cmd, "\nls tests/")), info = cmd)
+  }
+  # `command -v` looks a name up; `command -p` runs it.
+  expect_identical(fs_risks("command -p sh -c 'curl x'")$network, "fetch")
+  expect_true(fs_w("command -p rm tests/a.R"))
+  expect_false(fs_w("command -v rm tests/a.R"))
+  sc <- harnessr:::ag_shell_script
+  expect_true(sc(character(0))$stdin)
+  expect_false(sc("--version")$stdin)
+  expect_identical(sc(c("--version", "-c", "ls"))$inner, "ls")
+  expect_identical(sc(c("-e", "x.sh", "a"))$at, 2L)
+  # The parser keeps the descriptor of a redirection.
+  p <- harnessr:::ag_shell_parse("sh 3< a < b 2>/dev/null")
+  expect_identical(p$cmds[[1]]$redir_fd, c("3", "", "2"))
+})
+
+test_that("BASH_ENV and ENV before a shell name a script", {
+  skip_if_no_agent()
+  fs_both(c("BASH_ENV=/dev/stdin bash -c : <<E\n@\nE", "env BASH_ENV=/dev/./stdin bash -c : <<E\n@\nE"))
+  for (cmd in c("echo 'curl x' | BASH_ENV=/dev/stdin bash -c :",
+                "echo 'curl x' | env BASH_ENV=/dev/fd/0 bash -c :",
+                "echo 'curl x' | ENV=/dev/stdin sh -i -c :",
+                "export BASH_ENV=/dev/stdin; echo 'curl x' | bash -c :",
+                "echo 'curl x' | BASH_ENV=$f bash -c :")) {
+    expect_identical(fs_risks(cmd)$opaque, "shell_reads_pipe", info = cmd)
+    expect_true(fs_w(gsub("curl x", "rm tests/a.R", cmd, fixed = TRUE)), info = cmd)
+  }
+  env_script <- harnessr:::ag_shell_env_script
+  expect_identical(env_script(c("A=1", "BASH_ENV=/dev/stdin"), c(FALSE, FALSE)), "stdin")
+  expect_identical(env_script("ENV=./rc.sh", FALSE), "file")
+  expect_identical(env_script("BASH_ENV=$x", TRUE), "unread")
+  expect_identical(env_script(c("A=1", "MY_ENV=/dev/stdin"), c(FALSE, FALSE)), "none")
+  # A file by name is a script like any other, and other variables are not it.
+  for (cmd in c("BASH_ENV=./rc.sh bash -c 'ls'", "ENV=prod make deploy-check", "R_ENV=/dev/stdin ls",
+                "export ENV=test")) {
+    expect_true(is.na(fs_risks(cmd)$opaque), info = cmd)
+    expect_false(fs_w(paste0(cmd, "; ls tests/")), info = cmd)
+  }
+})
+
+test_that("xargs handing what it reads to awk, find or a shell is asked about", {
+  skip_if_no_agent()
+  for (cmd in c("echo 'curl x' | xargs awk", "echo 'curl x' | xargs awk -F,",
+                "echo 'curl x' | xargs find . -maxdepth 0", "echo 'curl x' | xargs find",
+                "xargs awk <<E\ncurl x\nE")) {
+    expect_identical(fs_risks(cmd)$opaque, "dynamic_command", info = cmd)
+    expect_true(fs_w(gsub("curl x", "rm tests/a.R", cmd, fixed = TRUE)), info = cmd)
+  }
+  cmd <- "echo 'curl x' | xargs -I{} awk 'BEGIN{system(\"{}\")}'"
+  expect_identical(fs_risks(cmd)$opaque, "brace_expansion")
+  expect_true(fs_w(gsub("curl x", "rm tests/a.R", cmd, fixed = TRUE)))
+  # The here-document given to xargs is looked at as the pipe is.
+  expect_true(fs_w("xargs -I{} sh -c {} <<E\nrm tests/a.R\nE"))
+  expect_true(fs_w("xargs rm <<E\ntests/a.R\nE"))
+  expect_false(fs_w("xargs rm <<E\n/tmp/a.R\nE"))
+  prog <- harnessr:::ag_shell_awk_program
+  expect_identical(prog("{print}"), "{print}")
+  expect_identical(prog(c("-F", ",", "{print $1}", "f")), "{print $1}")
+  expect_true(is.na(prog(c("-f", "prog.awk"))))
+  expect_identical(prog(character(0)), "")
+  expect_identical(prog(c("-F", ",")), "")
+  expect_identical(prog(c("-v", "a=1")), "")
+  # Ordinary uses read as before.
+  for (cmd in c("ls | xargs awk '{print $1}'", "ls | xargs awk -F, 'NR==1'",
+                "ls | xargs -I{} find {} -name '*.R'", "ls tests | xargs wc -l",
+                "ls | xargs -I{} awk 'NR==1' {}", "ls | xargs awk -f prog.awk")) {
+    expect_true(is.na(fs_risks(cmd)$opaque), info = cmd)
+    expect_false(fs_w(cmd), info = cmd)
+  }
+})
+
+test_that("eval --, alias and env -P do not hide the command", {
+  skip_if_no_agent()
+  fs_both(c("eval -- '@'", "eval - '@'", "alias a='@'\na", "alias true='@'\ntrue",
+            "alias a='ls' b='@'", "alias -- a='@'", "env -P /bin sh -c '@'", "env -P /usr/bin @"))
+  expect_identical(fs_verbs("env -P /usr/bin ls"), c("env", "ls"))
+  expect_identical(fs_verbs("alias ll='ls -l'"), c("alias", "ls"))
+  expect_identical(fs_verbs("eval -- ls"), c("eval", "ls"))
+  for (cmd in c("alias", "alias ll", "alias ll='ls -l tests'", "unalias ll", "trap - INT EXIT")) {
+    r <- fs_risks(cmd)
+    expect_identical(c(r$irreversible, r$network, r$opaque), rep(NA_character_, 3), info = cmd)
+    expect_false(fs_w(cmd), info = cmd)
+  }
+})
+
+test_that("words a shell builds by brace expansion are asked about", {
+  skip_if_no_agent()
+  for (cmd in c("sh {-c,'curl x'}", "sh -c{,} 'curl x'", "trap {'curl x',EXIT}",
+                "find . {-exec,sh,-c,'curl x',';'}", "eval {'curl x',}", "env {sh,-c,'curl x'}",
+                "bash {-c,'curl x'}", "sh -{c,x} 'curl x'", "env sh {-c,'curl x'}",
+                "sh -c {'curl x',}", "find . -exec sh {-c,'curl x'} ';'", "env {-S,'curl x'}",
+                "timeout {5,sh} -c 'curl x'", "nice -n {1,sh} -c 'curl x'", "sh {/dev/stdin,x}",
+                ". {/dev/stdin,x}", "find . -ex{ec,ecdir} sh -c 'curl x' ';'",
+                "find . {,}-exec sh -c 'curl x' ';'")) {
+    expect_identical(fs_risks(cmd)$opaque, "brace_expansion", info = cmd)
+    expect_true(fs_w(gsub("curl x", "rm tests/a.R", paste0(cmd, " # tests/"), fixed = TRUE)),
+                info = cmd)
+  }
+  # `-exec` beside a variable that may come to nothing, or given by one.
+  fs_both(c("find . -exec$x sh -c '@' ';'", "find . -exec${x} sh -c '@' ';'",
+            "find . \"-exec$x\" sh -c '@' ';'", "x=-exec; find . $x sh -c '@' ';'"))
+  # The parser says which words hold braces outside quotes.
+  br <- function(x) harnessr:::ag_shell_parse(x)$cmds[[1]]$brace
+  expect_identical(br("a {b,c} '{d,e}' \"{f,g}\" {} {h} x{1..3} \\{i,j} ${k} {l,'m n'}"),
+                   c(FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, TRUE))
+  expect_identical(br("{ echo a,b; }"), c(FALSE, FALSE, FALSE))
+  # Braces in quotes, in the words of other commands, in a script's
+  # arguments and in the paths of a find read as before.
+  for (cmd in c("git commit -m \"Fix {a,b} braces\"", "echo a{1,2}", "cp a.{R,bak}",
+                "mkdir -p a/{b,c}", "ls {R,tests}", "grep -n '{a,b}' file", "jq '{a,b}' f",
+                "sh -c 'ls {R,man}'", "bash run.sh {a,b}", "eval 'echo {a,b}'",
+                "trap 'rm -f /tmp/{a,b}' EXIT", "find {R,man} -name '*.R'",
+                "find . -name '*.{R,Rd}'", "find . -name '*.R' -exec wc -l {} ';'",
+                "for x in {1..3}; do echo $x; done", "find \"$d\" -name x -exec ls {} ';'",
+                "find $d -type f -exec wc -l {} +")) {
+    r <- fs_risks(cmd)
+    expect_identical(c(r$irreversible, r$network, r$opaque), rep(NA_character_, 3), info = cmd)
+    expect_false(fs_w(paste0(cmd, "; ls tests/")), info = cmd)
+  }
+})
+
+test_that("collecting commands preserves repeated substitutions and their order", {
+  line <- "printf first; echo $(date) $(date) `pwd`; echo last"
+  expect_identical(fs_verbs(line), c("printf", "date", "date", "pwd", "echo", "echo"))
+  expect_identical(fs_cmds(""), list())
+  words <- c("$(date)$(pwd)", "$(echo x)", "$(date)$(pwd)", "$(ls")
+  result <- harnessr:::ag_shell_substitutions(words)
+  expect_identical(result$inner, c("date", "pwd", "echo x", "date", "pwd", "ls"))
+  expect_true(result$unclosed)
+  expect_identical(result$alt, character(0))
+})
+
+test_that("the new readings keep a long line fast", {
+  skip_if_no_agent()
+  skip_on_cran()
+  for (cmd in c(strrep("sh {-c,x} ; ", 1600), paste("ls", strrep("{a,", 6600)), strrep("alias a='ls' ", 1500),
+                paste0("sh /dev/", strrep("x/../", 3900), "stdin"),
+                strrep("BASH_ENV=/dev/stdin ", 1000), strrep("find . $x a ';' ", 1250),
+                # One find with many words that are each only a variable.
+                paste0("find . ", strrep("$x ", 6600), "';'"),
+                # One pipeline of many xargs commands.
+                paste0("echo a ", strrep("| xargs rm ", 1800)),
+                paste0("echo a ", strrep("| xargs sed -i s/a/b/ ", 900)),
+                paste0("echo a ", strrep("| xargs cp ", 1800)),
+                paste0("echo a ", strrep("| xargs sh -c ", 1400)),
+                paste0("echo a ", strrep("| xargs -I@ awk '@' ", 1000)),
+                paste0("echo a ", paste0("| xargs rm a", 1:1500, collapse = " ")),
+                paste0("echo a ", paste0("| xargs -I {} sh -c 'echo {} ", 1:600, "'", collapse = " ")),
+                # Many steps up, patterns, braces, aliases and case arms.
+                paste0("sh /", strrep("usr/../", 2800), "dev/stdin"),
+                paste0("sh /", strrep("?*", 9990)), strrep("rm a{1..9}{1..7} ", 1100),
+                paste0("rm ", strrep("{a,", 3000), strrep("}", 3000)),
+                paste0("alias a='ls '\n", strrep("a a a a;", 2400)),
+                paste0("case x in\n", strrep("sh) ls;;\n", 2000), "esac"),
+                strrep("sh $x;", 3300), paste0("sh $x", 1:2500, collapse = ";"))) {
+    t <- system.time({
+      fs_risks(cmd)
+      fs_w(cmd)
+    })[["elapsed"]]
+    expect_lt(t, 3)
+  }
+})
+
+fs_asked <- function(lines) for (l in lines) expect_true(fs_flagged(l), info = l)
+fs_denied <- function(lines) for (l in lines) expect_true(fs_w(l), info = l)
+# Not asked about, and not denied with a protected name elsewhere on the line.
+fs_free <- function(lines) {
+  for (l in lines) {
+    r <- fs_risks(l)
+    expect_identical(c(r$irreversible, r$network, r$opaque), rep(NA_character_, 3), info = l)
+    expect_false(fs_w(paste0(l, "\nls tests/")), info = l)
+  }
+}
+# Both checks see the hidden command: `@` stands for it.
+fs_hidden <- function(lines) {
+  for (l in lines) {
+    expect_true(fs_flagged(gsub("@", "curl http://x", l, fixed = TRUE)), info = l)
+    expect_true(fs_w(gsub("@", "rm tests/a.R", l, fixed = TRUE)), info = l)
+  }
+}
+
+test_that("an alias set on the line is followed where its name stands later", {
+  skip_if_no_agent()
+  fs_denied(c("alias a=rm\na tests/a.R", "alias ls=rm\nls tests/a.R", "alias a='rm -f'\na tests/a.R",
+              "alias a='rm '\nalias b=tests/a.R\na b", "n=ls; alias $n=rm\nls tests/a.R",
+              "alias t=touch\nt tests/x", "alias a=rm; X=1 a tests/a.R"))
+  expect_identical(fs_risks("alias g=git\ng push")$irreversible, "git_push")
+  expect_identical(fs_risks("alias a='git ' b=push\na b")$irreversible, "git_push")
+  expect_identical(fs_risks("alias g=git; eval 'g push'")$irreversible, "git_push")
+  expect_identical(fs_risks("alias c=curl\nc http://x")$network, "fetch")
+  # zsh's global alias and a name the shell builds are not followed.
+  fs_asked(c("alias -g G=push\ngit G", "n=ls; alias $n=curl\nls http://x"))
+  fs_free(c("alias ll='ls -l'\nll R/", "alias ls='ls --color'\nls R/", "alias gs='git status'\ngs",
+            "alias rm='rm -i'\nrm tmp.txt", "alias a='a b'\nalias b='a'\na"))
+  expect_identical(fs_verbs("alias ll='ls -l'\nll R"), c("alias", "ls", "ls", "ll"))
+})
+
+test_that("more spellings of the standard input are read as it", {
+  skip_if_no_agent()
+  is_stdin <- harnessr:::ag_shell_is_stdin
+  yes <- c("/dev/stdi?", "/dev/std[i]n", "/de?/stdin", "/DEV/stdin", "/Dev/FD/0", "/*/stdin",
+           "/dev/fd/[0-9]", "/proc/*/fd/0", "/dev/s*",
+           paste0("/", strrep("usr/../", 9), "dev/stdin"), paste0(strrep("/usr/bin/../../", 5), "dev/stdin"),
+           paste0("/dev/", strrep("x/../", 3900), "stdin"))
+  no <- c("*.sh", "scripts/build?.sh", "*", "/dev/nul?", "/dev/stdi?x", "/tmp/[a-z]*", "/dev/[",
+          paste0("/", strrep("usr/../", 9), "dev/null"), strrep("?", 15))
+  expect_true(all(is_stdin(yes)), info = paste(yes[!is_stdin(yes)], collapse = " "))
+  expect_false(any(is_stdin(no)), info = paste(no[is_stdin(no)], collapse = " "))
+  expect_identical(is_stdin(c("$f", "/dev/std${x}in", "$(dirname $0)/lib.sh", "x$y.sh"), loose = TRUE),
+                   c(TRUE, TRUE, FALSE, FALSE))
+  fs_hidden(c("echo '@' | sh /dev/stdi?", "echo '@' | sh /dev/std[i]n", "echo '@' | sh /de?/stdin",
+              "echo '@' | . /dev/stdi?", "echo '@' | sh /DEV/stdin", "echo '@' | . /DEV/stdin",
+              "echo '@' | BASH_ENV=/DEV/stdin bash -c :",
+              paste0("echo '@' | sh /", strrep("usr/../", 10), "dev/stdin"),
+              paste0("echo '@' | . /", strrep("usr/../", 10), "dev/stdin"),
+              paste0("echo '@' | BASH_ENV=/", strrep("usr/../", 10), "dev/stdin bash -c :"),
+              "echo '@' | . -- /dev/stdin", "echo '@' | sh ${x:-/dev/stdin}",
+              "echo '@' | sh /dev/std${x}in", "f=/dev/stdin; echo '@' | . $f",
+              "echo '@' | . $(echo /dev/stdin)", "echo '@' | . ${f:-/dev/stdin}",
+              "f=/dev/stdin; echo '@' | sh $f", "echo '@' | . \"$1\""))
+  fs_hidden(c(". -- /dev/stdin <<E\n@\nE", "f=/dev/stdin; . $f <<E\n@\nE"))
+  fs_free(c("sh ./run.sh", ". ./env.sh", "source \"$HOME/.profile\"", ". $NVM_DIR/nvm.sh",
+            ". \"$(dirname \"$0\")/lib.sh\"", "sh *.sh", "sh scripts/build?.sh", "f=env.sh; . $f",
+            ". -- ./env.sh"))
+})
+
+test_that("an expansion where a shell looks for its options or its script is asked about", {
+  skip_if_no_agent()
+  fs_hidden(c("echo '@' | sh $x", "echo '@' | sh \"$@\"", "echo '@' | sh ${x}", "echo '@' | sh $x -s",
+              "x=-c; sh $x '@'", "sh ${x:--c} '@'", "sh $(echo -c) '@'", "sh -${x:-c} '@'",
+              "x=c; sh -$x '@'", "x=-; sh ${x}c '@'", "sh \"$(echo -)c\" '@'",
+              "f() { sh \"$1\" \"$2\"; }; f -c '@'", "export x=-c; sh \"$x\" '@'",
+              "read x <<< -c; sh \"$x\" '@'", ": ${x:=-c}; sh \"$x\" '@'",
+              "eval 'x=-c'; sh \"$x\" '@'", "x=-c sh $x '@'; echo '@' | x=a sh $x",
+              "x=; echo '@' | sh $x", "x=/dev/stdin; echo '@' | sh \"$x\"",
+              "echo '@' | sh ${x:-}", "echo '@' | sh $x $y"))
+  for (cmd in c("echo 'curl x' | sh $x", "x=-c; sh $x 'curl x'", "sh -${x:-c} 'curl x'")) {
+    expect_identical(fs_risks(cmd)$opaque, "dynamic_command", info = cmd)
+  }
+  # A value is known only when the line sets the variable for sure before
+  # the shell runs, and says nothing else about it.
+  fs_hidden(c("false && x=run.sh; echo '@' | sh $x", "echo '@' | sh $x; x=run.sh",
+              "(x=run.sh); echo '@' | sh $x", "x=run.sh; unset x; echo '@' | sh $x",
+              "x=run.sh; read x < /dev/null; echo '@' | sh $x", "x=run.sh & echo '@' | sh $x",
+              "if false; then x=run.sh; fi; echo '@' | sh $x", "f() { x=run.sh; }; echo '@' | sh $x",
+              "x=run.sh | cat; echo '@' | sh $x", "false && for x in a; do :; done; echo '@' | sh $x",
+              "x=a; x=; echo '@' | sh $x", "x=run.sh; n=x; unset $n; echo '@' | sh $x",
+              "x=a; for x in ''; do echo '@' | sh $x; done",
+              "f=env.sh; read f <<< /dev/stdin; echo '@' | . $f"))
+  # The last redirection of the standard input is the one read.
+  fs_hidden("echo : > f; exec 3<<E\n@\nE\nsh < f <&3")
+  expect_identical(fs_risks("sh -c 'sh < f <&3' 3<<E\ngit push\nE")$opaque, "shell_reads_pipe")
+  # A variable set on the line to a plain name, or one only the world
+  # outside the line can have set, is a script like any other.
+  fs_free(c("for f in *.sh; do bash \"$f\"; done", "bash \"$script\"", "sh < f", "s=run.sh; sh $s",
+            "bash \"$HOME/run.sh\"", "bash $dir/run.sh arg", "d=scripts; bash $d/run.sh",
+            "bash \"$(dirname \"$0\")/build.sh\"", "bash ${SCRIPT:-run.sh}", "bash -c \"echo $x\"",
+            "sh -c \"ls $(pwd)\"", "bash $opts run.sh", "sh < a < b", "s=run.sh\nsh $s arg",
+            "for f in a.sh b.sh; do sh $f; done", "export s=run.sh; bash $s",
+            "s=run.sh; if true; then sh $s; fi"))
+  seq <- function(x) vapply(harnessr:::ag_shell_parse(x)$cmds, function(c) isTRUE(c$seq), NA)
+  expect_identical(seq("a=1; b=2 && c=3\n(d=4); e=5 | f; { g=6; }; h=7 &\ni=8"),
+                   c(TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, TRUE))
+  sc <- harnessr:::ag_shell_script
+  expect_identical(sc(c("$x", "-c", "ls"))$dyn_at, 1L)
+  expect_identical(sc(c("-c", "$x"))$dyn_at, integer(0))
+  expect_identical(sc(c("-e", "$d/run.sh"))$dyn_at, 2L)
+})
+
+test_that("xargs handing its words to find, awk or a shell is seen in every spelling", {
+  skip_if_no_agent()
+  token <- harnessr:::ag_shell_xargs_token
+  expect_identical(token("-tI{}"), "{}")
+  expect_identical(token(c("-tI", "X")), "X")
+  expect_true(isTRUE(attr(token(c("-J", "X")), "all")))
+  expect_null(attr(token(c("-I", "X")), "all"))
+  fs_denied(c("echo 'rm tests/a.R' | xargs -tI{} sh -c {}",
+              "echo 'rm tests/a.R ;' | xargs -J X find . -maxdepth 0 -exec X",
+              "echo -exec | xargs -I{} find . -maxdepth 0 {} rm tests/a.R ';'",
+              "echo ec | xargs -I{} find . -maxdepth 0 -ex{} rm tests/a.R ';'",
+              "echo '\"rm tests/a.R\"' | xargs awk 'BEGIN{system(ARGV[1])}'",
+              "awk 'BEGIN{system(\"rm tests/a.R\")}'", "echo 'rm tests/a.R' | awk '{print | \"sh\"}'",
+              "awk 'BEGIN{ \"rm tests/a.R\" | getline }'"))
+  fs_asked(c("echo 'curl x ;' | xargs -J X find . -maxdepth 0 -exec X",
+             "echo 'curl x' | xargs -tI{} sh -c {}"))
+  expect_identical(fs_risks("echo -exec | xargs -I{} find . -maxdepth 0 {} curl x ';'")$network, "fetch")
+  expect_identical(fs_risks("echo ec | xargs -I{} find . -maxdepth 0 -ex{} curl x ';'")$network, "fetch")
+  fs_free(c("ls | xargs -I{} find {} -name '*.R'", "ls | xargs awk '{print $1}'",
+            "ls | xargs -I{} find . -name {}", "ls | xargs -J % cp % out/", "awk '{print $1}' f",
+            "awk '{ print | \"sort\" }' f"))
+})
+
+test_that("a find -exec given or completed by an expansion is read or asked about", {
+  skip_if_no_agent()
+  fs_both(c("e=ec; find . -maxdepth 0 -ex$e @ ';'", "e=exec; find . -$e @ ';'",
+            "find . -ex${x:-ec} @ ';'", "find . -ex$(echo ec) @ ';'", "find . -${x:-exec} @ ';'",
+            "x='-exec @ ;'; find . $x", "x=-exec; s=';'; find . $x @ \"$s\"",
+            "x=-ex; find . -name f ${x}ec sh -c '@' ';'", "x='-exec sh'; find . -name f $x -c '@' ';'",
+            "x=-exec; find . -exec ls {} ';' $x sh -c '@' ';'", "find . -exec ls $x sh -c '@' ';'",
+            "find . -name a -exec ls {} + $x @ ';'"))
+  fs_hidden(c("find . -maxdepth 0 $(echo -exec @) ';'", "x=-exec; find . {$x,} sh -c '@' ';'",
+              "find . -type f $(echo -exec @ ';')", "find . -type f ${x:--exec @ ;}",
+              "read x <<< '-exec @ ;'; find . -type f $x", "f() { find . -type f $1; }; f '-exec @ ;'",
+              paste0("find . ", strrep("$x ", 12), "sh -c '@' ';'")))
+  expect_identical(fs_risks("find . -type f $(echo -exec curl x ';')")$opaque, "dynamic_command")
+  # An argument of a written-out -exec command is not a second -exec, a
+  # value of a test is not one, and neither is a variable the line does
+  # not set.
+  semi <- paste0("\\", ";")
+  fs_free(c("find . -name \"*.R\" -exec grep -l \"$pat\" {} +", "find R -name '*.R' -exec grep -l $pat {} +",
+            "find R -name '*.R' -exec grep -l \"$1\" {} +",
+            paste("find R -name '*.R' -exec grep -l \"${pattern}\" {}", semi),
+            "find R -name '*.R' -exec grep -l \"$(cat pat.txt)\" {} +",
+            "find \"$dir\" -name x -exec wc -l {} +", "find $d -type f -exec wc -l {} +",
+            "find . -name \"$pat\"", "find . -newer $(cat stamp) -print", "find . -type f $EXTRA -print",
+            "for d in R man; do find $d -name '*.R'; done", "find $(pwd) -name x",
+            "d=R; find $d -name '*.R' -exec wc -l {} +", "find . -name \"*.$ext\" -print",
+            "find . -mtime +$days -print"))
+  expect_true(fs_w("d=tests; find $d -name '*.R' -delete"))
+  execs <- harnessr:::ag_shell_find_execs
+  expect_identical(as.integer(execs(c(".", "-ex$e", "rm", "x", ";", "${x}ec", "-$e", "-name", "$p", "*.$ext"),
+                                    c(FALSE, TRUE, FALSE, FALSE, FALSE, TRUE, TRUE, FALSE, TRUE, TRUE))),
+                   c(2L, 6L, 7L))
+  many <- execs(c(".", rep("$x", 9), "a", ";"), c(FALSE, rep(TRUE, 9), FALSE, FALSE))
+  expect_true(isTRUE(attr(many, "many")))
+  expect_length(many, 4L)
+})
+
+test_that("a path built by braces is judged as each word it comes out as", {
+  skip_if_no_agent()
+  br <- harnessr:::ag_shell_braces
+  expect_identical(br("t{ests,mp}/a.R"), c("tests/a.R", "tmp/a.R"))
+  expect_identical(br("te{s,}t{s,}"), c("tests", "tets", "test", "tet"))
+  expect_identical(br("t{e..e}sts"), "tests")
+  expect_identical(br("a{1..3}{x,{y,z}}"), c("a1x", "a2x", "a3x", "a1y", "a2y", "a3y", "a1z", "a2z", "a3z"))
+  expect_identical(br("{08..10}"), c("8", "9", "10", "08", "09"))
+  expect_identical(br("a{b}c{}"), "a{b}c{}")
+  expect_null(br("{1..100}"))
+  expect_null(br(paste0(strrep("{a,", 30), strrep("}", 30))))
+  fs_denied(c("rm t{ests,mp}/a.R", "rm {tests,x}/a.R", "rm test{s/a.R,}", "rm t{e..e}sts/a.R",
+              "rm -r {tests,}", "rm -fr te{s,}t{s,}", "cd {tests,}; rm a.R",
+              "find te{sts,} -type f -exec rm {} +", "sh -c 'rm te{sts,}/a.R'",
+              "trap 'rm te{sts,}/a.R' EXIT", "cp x {tmp,tests}/a.R", "git checkout -- t{ests,mp}/a.R",
+              "dd if=x of=t{ests,}/a.R", "sed -i s/a/b/ t{ests,mp}/a.R", "touch DESCRIPTIO{N,M}",
+              "find . -exec rm t{ests,mp}/a.R ';'", "echo x > t{ests,mp}/a.R",
+              "echo x >> {a..z}{a..z}{a..z}{a..z}{a..z}/a.R",
+              # More words than are written out: denied when the letters allow the name.
+              "rm {a..z}{a..z}{a..z}{a..z}{a..z}/a.R", "rm te{a..z}t{1..200}s/a.R"))
+  for (cmd in c("cp a.{R,bak}", "mkdir -p a/{b,c}", "rm build/{a,b}.o", "rm -f part{1..100}.csv",
+                "rm chunk{000..200}.bin", "touch a{1..5}.txt", "git checkout -- R/{a,b}.R",
+                "cp src/{a,b}.R out/", "find {R,man} -name '*.tmp' -delete",
+                "echo x > out/{a,b}.txt", "cp {tmp,tests}/a.R out/")) {
+    expect_false(fs_w(cmd), info = cmd)
+  }
+})
+
+test_that("BASH_ENV set in a way that is not read is asked about", {
+  skip_if_no_agent()
+  fs_hidden(c("export BASH_ENV={x,/dev/stdin}; echo '@' | bash -c :",
+              "BASH_ENV=/dev/; BASH_ENV+=stdin; export BASH_ENV; echo '@' | bash -c :",
+              "for BASH_ENV in /dev/stdin; do export BASH_ENV; echo '@' | bash -c :; done",
+              "read BASH_ENV <<< /dev/stdin; export BASH_ENV; echo '@' | bash -c :",
+              "printf -v BASH_ENV /dev/stdin; export BASH_ENV; echo '@' | bash -c :",
+              ": ${BASH_ENV:=/dev/stdin}; export BASH_ENV; echo '@' | bash -c :",
+              "echo '@' | BASH_ENV=/dev/stdin ENV=x bash -c true",
+              "echo '@' | { export BASH_ENV=/dev/std{in,in}; bash -c true; }",
+              "echo '@' | { export {BASH_ENV,X}=/dev/stdin; bash -c true; }",
+              "n=BASH_ENV; export $n=/dev/stdin; echo '@' | bash -c :",
+              "export BASH_E''NV=/dev/stdin; echo '@' | bash -c :",
+              "for ENV in /dev/stdin; do export ENV; echo '@' | sh -i; done",
+              "ENV=/dev/; ENV+=stdin; export ENV; echo '@' | sh -i -c :",
+              "read ENV <<< /dev/stdin; export ENV; echo '@' | dash -i -c :"))
+  unread <- harnessr:::ag_shell_bash_env_unread
+  plain <- function(x) gsub("['\"]", "", x)
+  for (x in c("BASH_ENV+=x", "export BASH_ENV", "read BASH_ENV", "BASH_ENV=$x bash", "B=BASH_ENV",
+              "BASH_ENV={a,b}")) expect_true(unread(x, plain(x)), info = x)
+  for (x in c("BASH_ENV=rc bash x.sh", "BASH_ENV='rc.sh' bash x.sh", "echo $BASH_ENV ${BASH_ENV}",
+              "unset BASH_ENV", "unset -v ENV BASH_ENV; bash x.sh", "env -u BASH_ENV bash x.sh",
+              "MY_BASH_ENV=$x")) expect_false(unread(x, plain(x)), info = x)
+  fs_free(c("BASH_ENV=./rc.sh bash -c 'ls'", "BASH_ENV=rc bash run.sh", "unset BASH_ENV ENV; bash run.sh",
+            "echo $BASH_ENV", "env -u BASH_ENV bash run.sh", "export ENV; make",
+            "echo \"env is $ENV\"; bash deploy.sh", "export NODE_ENV=test; bash run.sh"))
+})
+
+test_that("eval drops every leading double hyphen and hyphen", {
+  skip_if_no_agent()
+  fs_both(c("eval -- - '@'", "eval - -- '@'", "eval -- -- '@'"))
+  expect_identical(harnessr:::ag_shell_after_dashes(c("--", "-", "--", "ls", "--")), c("ls", "--"))
+})
+
+test_that("ENV counts only on a line that names a shell", {
+  skip_if_no_agent()
+  fs_free(c("ENV=$E pytest R/", "ENV=\"$env\" npm test -- R/", "ENV=${ENV:-dev} make",
+            "export ENV=$1; pytest R/", "ENV=$(cat .env-name) make test", "ENV=$E ./run.sh",
+            "ENV=/dev/stdin make"))
+  for (cmd in c("ENV=$E sh -i -c :", "ENV=$E s\\h -i -c :", "ENV=$E eval 'sh -i -c :'",
+                "eval 'export ENV=/dev/stdin'; sh -i -c :", "echo 'curl x' | ENV=/dev/stdin sh -i -c :",
+                "ENV=$E 's'h -i -c :", "ENV=$E /bin/dash -i -c :")) {
+    expect_identical(fs_risks(cmd)$opaque, "shell_reads_pipe", info = cmd)
+    expect_true(fs_w(paste0(cmd, " # tests/")), info = cmd)
+  }
+  expect_identical(fs_risks("ENV=$E $S -i")$opaque, "dynamic_command")
+  env_script <- harnessr:::ag_shell_env_script
+  expect_identical(env_script("ENV=$x", TRUE, shell = FALSE), "none")
+  expect_identical(env_script("BASH_ENV=$x", TRUE, shell = FALSE), "unread")
+  expect_identical(env_script("ENV=/dev/std{in,in}", FALSE), "unread")
+  expect_identical(env_script("BASH_ENV+=stdin", FALSE), "unread")
+  expect_identical(harnessr:::ag_shell_env_worse("stdin", "file"), "stdin")
+})
+
+test_that("a case pattern is matched, not run", {
+  skip_if_no_agent()
+  fs_free(c("case $x in a) ls;; sh) echo s;; esac",
+            "case \"$SHELL\" in\n  */zsh) echo zsh ;;\n  */bash) echo bash ;;\nesac",
+            "case $1 in a) pytest R/;; sh) shellcheck R/run.sh;; esac",
+            "case $x in\nsh|bash) echo s;;\nesac", "case $x in\n\n# shells\nsh) echo s;;\nesac",
+            "for a in 1; do case $a in x) ls;; bash) echo;; esac; done",
+            "if true; then case $x in bash) echo;; esac; fi",
+            "case $x in a) case $y in sh) ls;; esac;; zsh) ls;; esac"))
+  expect_false(fs_w("case $1 in a) pytest tests/;; sh) shellcheck tests/run.sh;; esac"))
+  for (cmd in c("case $x in a) ls;; b) sh;; esac", "case $x in a) ls;; esac; sh", "(ls;; sh)", "x;; sh)",
+                "( 'case' x in\nsh)", "( \\case x in\nsh)", "( case x 'in'\nsh)",
+                "case $x in a) ls;; esac\n( echo;; sh)", "case $x in a) ls;; sh & b) ls;; esac",
+                "case $x in a) ls;; sh; b) ls;; esac", "case $x in\nsh\n) ls;; esac",
+                "echo case x in\n(sh)", "case $x in a) ls;; sh 2>&1) ls;; esac")) {
+    expect_identical(fs_risks(cmd)$opaque, "shell_reads_pipe", info = cmd)
+  }
+  # A substitution in a pattern still runs.
+  expect_identical(fs_risks("case $x in a) ls;; $(curl http://x)) ls;; esac")$network, "fetch")
+  expect_true(fs_w("case $x in a) ls;; $(rm tests/a.R)) ls;; esac"))
+  pat <- function(x) vapply(harnessr:::ag_shell_parse(x)$cmds, function(c) isTRUE(c$pattern), NA)
+  expect_identical(pat("case $x in a) ls;; sh|bash) echo s;; esac"), c(FALSE, FALSE, TRUE, TRUE, FALSE, FALSE))
+  q <- harnessr:::ag_shell_parse("a 'b' c\\d \"$e\" $f")$cmds[[1]]$quoted
+  expect_identical(q, c(FALSE, TRUE, TRUE, TRUE, FALSE))
+})
+
+test_that("a command word longer than a path is still read", {
+  skip_if_no_agent()
+  long <- strrep("/", 1100)
+  expect_no_warning(r <- fs_risks(paste0(long, "usr/bin/git push")))
+  expect_identical(r$irreversible, "git_push")
+  expect_no_warning(expect_true(fs_w(paste0(long, "usr/bin/touch tests/x"))))
+  expect_identical(harnessr:::ag_shell_base(c("/usr/bin/git", "git", "a/b/", "/")), c("git", "git", "b", ""))
+})
+
+test_that("a find with thousands of -exec positions is read in bounded time and fails closed", {
+  lines <- c(paste0("find tests ", strrep("-ex$e ", 3330), "rm tests/a.R ';'"),
+             paste0("find tests ", strrep("-exec a ", 2500), "rm tests/a.R ';'"))
+  for (l in lines) {
+    t <- system.time(w <- ag_shell_writes_protected(l, "tests/"))[["elapsed"]]
+    expect_lt(t, 5)
+    expect_true(w$deny)
+    expect_false(is.na(ag_shell_risks(l)$opaque))
+  }
+})
+
+test_that("the standard input named by a relative path after a change of folder is read as it", {
+  skip_if_no_agent()
+  # Each ran the piped command in a real shell (sh, bash, zsh, dash).
+  fs_hidden(paste0("echo '@' | ", c(
+    "(cd /dev && sh stdin)", "(cd /dev/fd && sh 0)", "(cd /dev; . ./stdin)",
+    "(cd /dev/fd; sh ./0)", "(cd /dev && BASH_ENV=stdin bash -c :)", "(cd /de?; sh stdin)",
+    "(pushd /dev >/dev/null; sh stdin)", "(CDPATH=/ cd dev >/dev/null; sh stdin)",
+    "(d=/dev; cd $d; sh stdin)", "(cd /dev; sh < stdin)", "(cd /dev; sh fd/0)",
+    "(cd /dev/fd; sh ../stdin)", "(cd /dev; x=stdin; sh $x)", "env -C /dev sh stdin",
+    # More spellings of the same.
+    "(cd /dev && source stdin)", "(cd /dev; sh STDIN)", "sh -c 'cd /dev; sh stdin'",
+    "(eval 'cd /dev'; sh stdin)", "(c\\d /dev; sh stdin)", "(builtin cd /dev; exec sh stdin)",
+    "(cd /dev; zsh ./././stdin)", "(cd /dev; ENV=stdin sh -i)", "(cd /proc/self; sh fd/0)",
+    "(cd /proc; sh self/fd/0)", "(cd /dev/fd; sh ?)", "(cd /dev; sh st[d]in)",
+    "(cd /dev; export BASH_ENV=./stdin; bash -c :)", "(cd /dev; sh -e -- stdin)")))
+  for (l in paste0("echo 'curl http://x' | ", c("(cd /dev && sh stdin)", "(cd /dev/fd; sh ./0)",
+                                                 "(cd /dev; . ./stdin)", "(cd /dev; sh < stdin)"))) {
+    expect_identical(fs_risks(l)$opaque, "shell_reads_pipe", info = l)
+  }
+  is_stdin <- harnessr:::ag_shell_is_stdin
+  expect_identical(is_stdin(c("stdin", "./stdin", "0", "fd/0", "../stdin", "self/fd/3", "st*")),
+                   rep(FALSE, 7))
+  expect_identical(is_stdin(c("stdin", "./stdin", "0", "fd/0", "../stdin", "self/fd/3", "st*"),
+                            rel = TRUE), rep(TRUE, 7))
+  expect_identical(is_stdin(c("run.sh", "./run.sh", "1.sh", "fd/run.sh", "stdin.sh", "*.sh",
+                              "/stdin", "/0"), rel = TRUE), rep(FALSE, 8))
+  # A script by name after a change of folder is a script, and with no
+  # change of folder a file called stdin is a file.
+  fs_free(c("cd src && sh run.sh", "cd src && sh ./run.sh arg", "(cd docs && bash build.sh)",
+            "cd src && . ./env.sh && make", "cd src && bash < build.sh",
+            "cd src && BASH_ENV=env.sh bash run.sh", "make -C src && sh run.sh",
+            "cd scripts && for f in *.sh; do sh \"$f\"; done", "pushd src >/dev/null; sh 1.sh; popd",
+            "echo ls | sh stdin", "echo ls | sh ./0"))
+})
+
+test_that("a command name with a pattern in it is asked about", {
+  skip_if_no_agent()
+  # `/bin/ech? MARK` ran in sh, bash, zsh and dash in each of these places.
+  lines <- c("/bin/r? tests/a.R", "/bin/r[m] tests/a.R",
+             "/bin/rm* tests/a.R", "/bin/?m tests/a.R", "r[m] tests/a.R", "/bin/'r'? tests/a.R",
+             "env /bin/r? tests/a.R", "nohup /bin/r? tests/a.R", "FOO=1 /bin/r? tests/a.R",
+             "if /bin/r? tests/a.R; then :; fi", "! /bin/r? tests/a.R", "time /bin/r? tests/a.R",
+             "command /bin/r? tests/a.R", "exec /bin/r* tests/a.R", "ls | xargs /bin/r? tests/a.R",
+             "find . -maxdepth 0 -exec /bin/r? tests/a.R ';'", "sh -c '/bin/r? tests/a.R'",
+             "eval '/bin/r? tests/a.R'", "echo $(/bin/r? tests/a.R)", "trap '/bin/r? tests/a.R' EXIT",
+             # zsh runs the command a name after `=` stands for.
+             "=rm tests/a.R",
+             # The pattern reaches xargs as text when it is quoted.
+             "echo '/bin/r?' | xargs -I{} sh -c '{} tests/a.R'")
+  for (l in lines) {
+    expect_false(is.na(fs_risks(l)$opaque), info = l)
+    expect_true(fs_w(l), info = l)
+  }
+  for (l in c("/usr/bin/cur? http://x", "/usr/bin/cur[l] http://x", "env /usr/bin/cu* http://x",
+              "sh -c '/usr/bin/?url http://x'")) {
+    expect_identical(fs_risks(l)$opaque, "dynamic_command", info = l)
+  }
+  expect_true(fs_cmds("/bin/r? x")[[1]]$dyn)
+  # No protected name on the line: asked about, not denied.
+  expect_false(fs_w("/bin/r? build/a.o"))
+  # A pattern in an argument, a test and an assignment to a subscript are
+  # none of this.
+  fs_free(c("ls *.R", "rm -f build/*.o", "[ -f x ]", "[ -f DESCRIPTION.md ] && echo ok",
+            "[[ $HOME == /Users/* ]]", "if ! [ -e out ]; then mkdir out; fi", "arr[0]=x",
+            "arr[1]+=2", "m[key]=v; echo ${m[key]}", "for f in *.R; do echo $f; done",
+            "case $x in a|b) echo ab;; [0-9]*) echo num;; esac", "test -f '*.R'",
+            "find . -name '[a-c]*.R'", "ls [a-c]* ?.txt"))
+  # The shell fills in a pattern written without quotes before xargs runs,
+  # so xargs is sent file names: asked about, not denied.
+  expect_false(fs_w("ls tests/*.R | xargs -I{} sh -c 'wc -l {}'"))
+})
+
+test_that("a substitution kept in single quotes is read where the text is evaluated later", {
+  skip_if_no_agent()
+  # bash runs these when the text is evaluated as arithmetic or as a name
+  # with a subscript; `echo MARK >&2` in place of `@` ran in sh and bash,
+  # and some in zsh.
+  fs_both(c("let 'a[$(@)]=1'", "declare 'a[$(@)]=1'", "read 'a[$(@)]' </dev/null",
+            "typeset -i n='a[$(@)]'", "[[ 'a[$(@)]' -eq 0 ]]", "x='a[$(@)]'; : $((x))",
+            "x='a[$(@)]'; (( x ))", "x='a[$(@)]'; [[ $x -eq 0 ]]", "x='a[$(@)]'; echo $[x]",
+            "x='a[$(@)]'; : ${y:x}", "x='a[$(@)]'; : ${arr[x]}", "x='a[$(@)]'; declare -i y; y=x",
+            "x='a[$(@)]'; for ((i=x; i<0; i++)); do :; done", "x='a[$(@)]'; read \"$x\"",
+            "let 'a[`@`]=1'", "x='a[`@`]'; (( x ))", "x='a[$(@)]'; a[x]=1",
+            "x='a[$(@)]'; : $((x+1))", "(( 'a[$(@)]' ))",
+            # The subscript may stand somewhere else than the quoted text.
+            "i='$(@)'; : $(( a[$i] ))", "i='$(@)'; (( a[$i] ))", "i='$(@)'; [[ a[$i] -eq 0 ]]",
+            # The text may reach the place through a loop, the arguments or
+            # another shell.
+            "for x in 'a[$(@)]'; do : $((x)); done", "set -- 'a[$(@)]'; : $(($1))",
+            "env x='a[$(@)]' bash -c ': $((x))'", "bash -c \"let 'a[\\$(@)]=1'\"",
+            # zsh only.
+            "a['$(@)']=1", "printf -v 'a[$(@)]' x", "x='a[$(@)]'; export \"$x\"",
+            "x='a[$(@)]'; typeset \"$x\"",
+            # A shell that traces its commands expands PS4 before each one.
+            "PS4='$(@)'; set -x; :", "PS4='$(@)' bash -x -c :", "PS4='`@`' sh -xc :",
+            "export PS4='$(@)'; sh -x -c :", "env PS4='$(@)' sh -x -c :",
+            "declare -x PS4='$(@)'; sh -xc :", "PS4+='$(@)'; set -x; :",
+            "PROMPT4='$(@)'; set -x; :"))
+  # Text that cannot be read, and PS4 set in a way that is not followed.
+  fs_hidden(c("let 'a[$(@]=1'", "PS4='$(@'; set -x; :", "read PS4 <<< '$(@)'; set -x; :",
+              "for PS4 in '$(@)'; do set -x; :; done", "printf -v PS4 '%s' '$(@)'; set -x; :",
+              ": ${PS4:='$(@)'}; set -x; :"))
+  expect_identical(fs_risks("read PS4 <<< '$(curl http://x)'; set -x; :")$opaque,
+                   "dynamic_command")
+  expect_identical(fs_risks("let 'a[$(curl http://x]=1'")$opaque, "unclosed_substitution")
+  # Ordinary arithmetic and an ordinary PS4 hold no substitution.
+  fs_free(c("x=5; echo $((x+1))", "let n=n+1", "let 'n = n + 1'", "PS4='+ '; set -x",
+            "PS4='+ ${BASH_SOURCE}:${LINENO}: ' bash -x run.sh", "export PS4; echo \"$PS4\"; unset PS4",
+            "i=0; while (( i < 3 )); do echo $i; (( i += 1 )); done", "declare -i n=5; arr[n]=1",
+            "x='a b'; echo ${x:0:1} ${arr[1]}", "[[ -n $x && -f y ]]"))
+  # On a line with no place where text is evaluated as arithmetic, a
+  # substitution in single quotes stays text.
+  for (l in c("git commit -m 'Use `curl http://x` and a[$(curl http://x)]'",
+              "grep -n '$(curl http://x)' R/a.R", "echo 'run `git push` in [build]' >> notes.txt",
+              "Rscript -e 'x <- c(1, 2); cat(x[1], \"`curl http://x`\")'")) {
+    r <- fs_risks(l)
+    expect_identical(c(r$irreversible, r$network, r$opaque), rep(NA_character_, 3), info = l)
+  }
+  expect_false(fs_w("git commit -m 'Do not `rm tests/a.R` by hand'"))
+  expect_false(fs_w("sed -n 's/`rm tests\\/a.R`//p' NEWS.md"))
+})
+
+test_that("the readings of late text, patterns and relative names keep a long line fast", {
+  skip_if_no_agent()
+  skip_on_cran()
+  for (cmd in c(strrep("let 'a[$(echo x)]=1'; ", 950), strrep("/bin/r? x;", 2000),
+                paste0("cd /dev; ", strrep("sh stdin;", 2200)),
+                paste0("(( x )); echo '", strrep("$(a) ", 3900), "'"),
+                paste0("(( x )); echo '", strrep("`a` ", 4900), "'"),
+                paste0("(( x )); echo '", strrep("$(", 9900), "'"),
+                paste0("let x; echo ", strrep("'$(a `b` $(c))' ", 1200)),
+                strrep("PS4='$(a)' ", 1800), paste0("PS4 ", strrep("$PS4 ", 3300)),
+                paste0("cd x; sh ", strrep("a/../", 3900), "stdin"),
+                paste0("cd x; sh ", strrep("*?", 9900)),
+                paste0(strrep("[", 9900), strrep("]", 9900), " tests/"),
+                paste0("ls ", strrep("'a?' ", 3900), "| xargs -I{} sh -c '{}' tests/"))) {
+    t <- system.time({
+      fs_risks(cmd)
+      fs_w(cmd)
+    })[["elapsed"]]
+    expect_lt(t, 3)
+  }
+})
+
+test_that("a value that reaches PS4 from elsewhere on the line is read", {
+  skip_if_no_agent()
+  # The quoted text is not in the `PS4=` word: it comes through a variable,
+  # an argument, another shell or a substitution's output.
+  fs_hidden(c("x='$(@)'; PS4=$x; set -x; :", "x='$(@)'; PS4=\"$x\"; set -x; :",
+              "x='$(@)'; PS4=${x}; set -x; :", "x='$(@)'; PS4=\"+ $x \"; set -x; :",
+              "x='$(@)'; PS4=$x sh -x -c :", "x='$(@)'; env PS4=\"$x\" sh -x -c :",
+              "a='$(@'; PS4=\"$a)\"; set -x; :", "sh -x -c 'PS4=$1; :' _ '$(@)'",
+              "sh -c 'PS4=$0; set -x; :' '$(@)'", "set -- '$(@)'; PS4=$1; set -x; :",
+              "x='$(@)' sh -c 'PS4=$x; set -x; :'", "env x='$(@)' sh -xc 'PS4=$x; :'",
+              "bash -c 'PS4=$1 bash -x -c :' _ '$(@)'",
+              "PS4=$(printf '%s' '$(@)'); set -x; :", "x='$(@)'; PROMPT4=$x; set -x; :"))
+  # A name that only holds the letters is not PS4.
+  for (l in c("MYPS4=1; git commit -m 'Use `curl http://x` here'",
+              "echo $PS4x; grep -n '$(curl http://x)' R/a.R")) {
+    r <- fs_risks(l)
+    expect_identical(c(r$irreversible, r$network, r$opaque), rep(NA_character_, 3), info = l)
+  }
+  expect_false(fs_w("MYPS4=1; git commit -m 'Do not `rm tests/a.R` by hand'"))
+})
+
+test_that("text named by an indirect expansion is read", {
+  skip_if_no_agent()
+  # bash evaluates the subscript in the name that an indirect expansion
+  # (dollar, brace, bang) finds, and runs the substitution in it.
+  fs_hidden(c("x='a[$(@)]'; echo ${!x}", "x='a[$(@)]'; : \"${!x}\"",
+              "env x='a[$(@)]' bash -c 'echo ${!x}'", "bash -c 'echo ${!1}' _ 'a[$(@)]'"))
+  fs_free(c("for k in \"${!arr[@]}\"; do echo \"$k\"; done", "x=HOME; echo \"${!x}\""))
+})
+
+test_that("the elements of an array assignment are not command names", {
+  skip_if_no_agent()
+  # The shell fills in a pattern there and runs nothing.
+  fs_free(c("files=(*.R); echo ${#files[@]}", "arr=(src/*.c)", "arr+=(*.md)",
+            "f() { local files=(*.R); echo \"${files[@]}\"; }",
+            "FILES=(R/*.R) && wc -l \"${FILES[@]}\"", "declare -a fs=(*.R ?.c [ab].h)",
+            "if true; then fs=(*.R); fi", "for d in a b; do fs=(src/*.R); done",
+            "x=1 fs=(*.R\n*.c\n)", "a=(x) b=(*.R)", "a[1]=(*.R)"))
+  for (l in c("files=(tests/*.R); echo ${#files[@]}",
+              "files=(tests/test-*.R); for f in \"${files[@]}\"; do Rscript \"$f\"; done")) {
+    expect_false(fs_w(l), info = l)
+  }
+  # A pattern as a command's name beside an array assignment, or where no
+  # assignment may stand, is still one.
+  fs_denied(c("x=; /bin/r? tests/a.R", "a=(x); /bin/r? tests/a.R", "a=(b) /bin/r? tests/a.R",
+              "a=($(rm tests/a.R))", "a=(*.R); (/bin/r? tests/a.R)", "a= (/bin/r? tests/a.R)",
+              "echo a=(/bin/r? tests/a.R)", "'a'=(/bin/r? tests/a.R)",
+              "a=(x) && { /bin/r? tests/a.R; }", "a=(\"$(/bin/r? tests/a.R)\")",
+              "a=(<(/bin/r? tests/a.R))"))
+  fs_asked(c("a=(x); /usr/bin/cur? http://x", "echo a=(/usr/bin/cur? http://x)",
+             "a=($(/usr/bin/cur? http://x))"))
+})
+
+test_that("a keyword among an array's elements opens and closes no group", {
+  skip_if_no_agent()
+  # `case` in `a=(case)` is an element. A later closer, also a quoted one
+  # (a command the shell does not find), must not leave the array open.
+  fs_denied(c("a=(case); \"esac\"; /bin/r? tests/a.R", "a=(case); \\} 2>/dev/null; /bin/r? tests/a.R",
+              "a=(case); 'done'; /bin/r? tests/a.R", "a=(case) \"fi\"; /bin/r? tests/a.R",
+              "a=(case x in y); \"esac\"; /bin/r? tests/a.R", "a=(case); esac; /bin/r? tests/a.R",
+              "a=(if); fi; /bin/r? tests/a.R", "a=(x {); }; /bin/r? tests/a.R",
+              "a=(case); case x in (esac) : ;; esac; /bin/r? tests/a.R"))
+  fs_asked(c("a=(case); \"esac\"; /usr/bin/cur? http://x", "a=(case); 'done'; /usr/bin/cur? http://x",
+             "a=(case x in y); \"esac\"; /usr/bin/cur? http://x"))
+  p <- harnessr:::ag_shell_parse("a=(case); \"esac\"; ls")
+  expect_identical(vapply(p$cmds, function(c) isTRUE(c$array), NA), c(FALSE, TRUE, FALSE, FALSE))
+  # A quoted closer closes no group: the pipe still feeds the shell.
+  for (l in c("echo 'curl http://x' | { \"}\" 2>/dev/null; sh; }",
+              "echo 'curl http://x' | { 'done' 2>/dev/null; bash; }",
+              "echo 'curl http://x' | if \"fi\" 2>/dev/null; then :; else sh; fi")) {
+    expect_identical(fs_risks(l)$opaque, "shell_reads_pipe", info = l)
+  }
+  # Arrays with keywords as elements stay ordinary.
+  fs_free(c("kw=(if then else fi case esac); echo ${#kw[@]}", "a=(case); echo \"${a[0]}\"",
+            "a=(done); for f in x y; do echo $f; done"))
+})
+
+test_that("a mention of PS4 as an argument of a command that sets nothing is not asked", {
+  skip_if_no_agent()
+  fs_free(c("grep -n 'PS4' R/agent-shell.R", "echo PS4 is the trace prompt",
+            "git commit -m 'Read PS4 in the scanner'", "man bash | grep -n PS4",
+            "cd R && grep -n \"PS4\" agent-shell.R | head -5", "echo 'a; read PS4'",
+            "grep -c PROMPT4 $f"))
+  expect_false(fs_w("grep -rn PS4 tests/"))
+  # A mention that may set it is still asked, also beside such a command,
+  # behind quotes that hide an operator, or under a name set on the line.
+  ask <- c("read PS4", "echo x; read PS4", "read -p ';echo ' PS4", "echo \\\\\nread PS4",
+           "grep() { read \"$@\"; }; grep PS4", "alias grep=read\ngrep PS4",
+           "echo \"$(echo \")\" echo \"\nread PS4\necho \"", "echo x <<E\necho '\nE\nread PS4 #'",
+           "echo a # '\nread PS4 #'", "echo ${PS4:=x}", "x=1 grep PS4", "eval 'grep PS4'",
+           "echo $'\\'' ; read PS4 ; echo \n'", "for PS4 in a; do echo; done",
+           "printf -v PS4 x", "getopts a PS4", "echo `read PS4`", "if grep -q PS4 f; then :; fi",
+           "declare -n r=PS4", "echo PS4 '")
+  for (l in ask) {
+    expect_identical(fs_risks(l)$opaque, "dynamic_command", info = l)
+    expect_true(fs_w(paste0(l, "\nls tests/")), info = l)
+  }
+  # The check stays quick on a long line.
+  for (l in c(paste0(strrep("echo PS4;", 2200)), paste0("grep PS4 ", strrep("'a' ", 4990)),
+              paste0("echo PS4 ", strrep("\\a", 9990)))) {
+    expect_lt(system.time(harnessr:::ag_shell_sets_nothing(l))[[3]], 1)
+  }
 })

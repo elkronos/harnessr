@@ -432,7 +432,12 @@ test_that("the gate bound counts clustered errors through the design effect", {
   g <- hr_gate_threshold(cal_with_half(d, 0.5, cluster = cl), "stop", alpha = 0.10)$gate
   expect_equal(c(g$path$n, g$path$k), c(200, 12))
   expect_equal(g$path$deff, 796 / 141, tolerance = 1e-12)
-  expect_equal(g$path$ucb, 0.17205393389065216, tolerance = 1e-10)
+  # That bound is below the one 10 clusters get with no error, so the gate
+  # reports the floor; cluster_floor = FALSE gives the bound on deff alone.
+  expect_equal(g$path$ucb, 1 - 0.05^(1 / 10), tolerance = 1e-12)
+  expect_equal(hr_gate_threshold(cal_with_half(d, 0.5, cluster = cl), "stop", alpha = 0.10,
+                                 cluster_floor = FALSE)$gate$path$ucb,
+               0.17205393389065216, tolerance = 1e-10)
   expect_equal(g$status, "none passed")
   # The same counts with every item its own cluster: deff is exactly 1 and
   # the bound is Clopper-Pearson's.

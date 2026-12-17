@@ -539,7 +539,7 @@ figure_chance <- function(value, forms, pool) {
 #' @noRd
 figure_field_named <- function(sentence, field, written = NULL) {
   low <- lower_text(gsub("\u00a0", " ", sentence, fixed = TRUE))
-  words <- strsplit(lower_text(gsub("[_.]+", " ", field)), "[[:space:]]+")[[1]]
+  words <- strsplit(lower_text(field), "[^\\p{L}\\p{N}]+", perl = TRUE)[[1]]
   words <- words[nzchar(words)]
   if (!length(words)) return(FALSE)
   short <- length(words) == 1L && nchar(words) <= 2L

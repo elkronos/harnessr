@@ -125,17 +125,33 @@ paragraphs_of <- function(text) {
 #' capital with an accent was glued to the one before; every segmenter,
 #' overlap and cap that cuts at sentences then cut inside one. The Greek
 #' question mark is the semicolon, and is not a sentence end here.
+#'
+#' The space may be or hold one line break, and a closing quote or bracket
+#' may stand between the stop and the space. The rule wanted spaces or tabs
+#' right after the stop, so in text that keeps its line wraps (PDF blocks,
+#' plain text) a sentence ending at a line end stayed glued to the next, and
+#' so did one ending inside quotes: the units depended on where lines wrapped.
+#' `.gr_sentence_split_spaces` is the earlier rule, for `wrapped = FALSE`.
 #' @noRd
-.gr_sentence_split <- paste0(
-  "(?<=[.!?\u061f\u06d4\u0964\u0965])[ \t]+",
-  "(?=[\"'(\\[\u00ab\u201c\u201e\u2018\u00bf\u00a1\u300c\u300e]?[\\p{Lu}\\p{Lt}\\p{Lo}\\p{N}])",
+.gr_sentence_split_tail <- paste0(
   "|(?<=[\u3002\uff01\uff1f])(?![\u300d\u300f\uff09\u201d\u2019\"')\\]])[ \t]*",
   "|(?<=[\u3002\uff01\uff1f][\u300d\u300f\uff09\u201d\u2019])[ \t]*",
   "|\n{2,}")
+.gr_sentence_start <-
+  "(?=[\"'(\\[\u00ab\u201c\u201e\u2018\u00bf\u00a1\u300c\u300e]?[\\p{Lu}\\p{Lt}\\p{Lo}\\p{N}])"
+.gr_sentence_split_spaces <- paste0(
+  "(?<=[.!?\u061f\u06d4\u0964\u0965])[ \t]+", .gr_sentence_start, .gr_sentence_split_tail)
+.gr_sentence_split <- paste0(
+  "(?<=[.!?\u061f\u06d4\u0964\u0965]|[.!?\u061f\u06d4\u0964\u0965][\"'\u201d\u2019\u00bb)\\]])",
+  "(?:[ \t]+(?:\r?\n[ \t]*)?|\r?\n[ \t]*)",
+  .gr_sentence_start, .gr_sentence_split_tail)
 
 #' Split text into sentences using a conservative abbreviation-aware regex.
+#'
+#' `wrapped = FALSE` is the earlier rule: a sentence end only before spaces or
+#' tabs on the same line, and not after a closing quote or bracket.
 #' @noRd
-sentences_of <- function(text) {
+sentences_of <- function(text, wrapped = TRUE) {
   text <- mark_utf8(as_chr1(text))
   if (!has_visible(text)) return(character(0))
   # Protect common abbreviations and decimals from being treated as boundaries.
@@ -147,7 +163,8 @@ sentences_of <- function(text) {
                     guarded, perl = TRUE)
   }
   guarded <- gsub("(\\d)\\.(\\d)", "\\1\u0001\\2", guarded, perl = TRUE)
-  parts <- split_perl(mark_utf8(guarded), .gr_sentence_split)
+  parts <- split_perl(mark_utf8(guarded),
+                      if (isTRUE(wrapped)) .gr_sentence_split else .gr_sentence_split_spaces)
   parts <- gsub("\u0001", ".", parts, fixed = TRUE)
   parts <- trimws(parts)
   parts[nzchar(parts)]

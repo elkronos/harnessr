@@ -16,7 +16,9 @@ hr_drift_check(
   scorer = hr_scorer_exact(),
   governor = NULL,
   B = 2000,
-  seed = NULL
+  seed = NULL,
+  method = c("cluster_t", "bca"),
+  mcnemar_reference = c("f", "chisq")
 )
 
 \method{print}{hr_drift_check}(x, digits = 3, ...)
@@ -48,11 +50,21 @@ in (0, 1), or \code{NULL} for no alert.}
 \item{governor}{An \code{\link[=hr_governor]{hr_governor()}} the live rerun is held to, or \code{NULL}
 to take the limits from \code{\link[=hr_options]{hr_options()}}.}
 
-\item{B}{The number of cluster resamples, at least 100.}
+\item{B}{The number of cluster resamples, at least 100. Used under
+\code{method = "bca"}.}
 
 \item{seed}{The seed of the live runs' private random stream and of the
 resamples. \code{NULL} takes the frozen benchmark's seed plus 1, so an arm
 that samples makes fresh draws rather than replaying the frozen ones.}
+
+\item{method}{How both tests are run. \code{"cluster_t"}, the default, uses
+cluster-robust t bounds on C - 1 degrees of freedom, which hold the
+level with few clusters. \code{"bca"} uses the BCa cluster bootstrap, the
+method of earlier versions, kept so that it can be compared.}
+
+\item{mcnemar_reference}{The distribution the clustered McNemar statistic
+is referred to: \code{"f"}, the default, for F(1, K - 1), or \code{"chisq"} for
+chi-squared on 1 degree of freedom, as in earlier versions.}
 
 \item{x}{An \code{hr_drift_check}.}
 
@@ -80,17 +92,19 @@ and only test (b) says whether the moves as a whole exceed it. An
 item that was stable before (\code{replicate_flip} 0) and moved is a real
 flip.}
 \item{\code{accuracy}}{Test (a): \code{frozen}, \code{live}, \code{change}, \code{lower},
-\code{upper}, \code{bca} (\code{FALSE} when the percentile interval stood in),
-\code{p_value}, \code{detected}.}
-\item{\code{mcnemar}}{The cross-check: \code{statistic}, \code{df}, \code{p_value},
-\code{detected}, and \code{agrees}, whether it reaches the same decision as
-test (a).}
+\code{upper}, \code{bca} (\code{NA} unless the bootstrap was used; \code{FALSE} when the
+percentile interval stood in), \code{p_value}, \code{detected}, and \code{method}
+(\code{"cluster_robust_t"}, \code{"bca"} or \code{"tango_items"}).}
+\item{\code{mcnemar}}{The clustered McNemar test: \code{statistic}, \code{df},
+\code{p_value}, \code{detected}, \code{agrees}, whether it reaches the same decision
+as test (a), and \code{df2} (K - 1 under the F reference, else \code{NA}).}
 \item{\code{instability}}{Test (b): \code{replicate_flip}, \code{live_flip},
 \code{cross_flip}, \code{excess}, \code{lower} (the one-sided bound), \code{bca}, \code{p_value},
-\code{detected}.}
+\code{detected}, and \code{method} (\code{"cluster_robust_t"}, \code{"bca"} or
+\code{"items_t"}).}
 \item{\code{replicate_pairs}, \code{cross_pairs}}{The flip rate over items of each
 pair of frozen runs, and of each frozen run with each live run.}
-\item{\code{drift}}{\code{TRUE} when either test rejected.}
+\item{\code{drift}}{\code{TRUE} when either test rejected, \code{NA} when neither test ran.}
 \item{\code{alert_crossed}}{\code{TRUE} when the interval of test (a) lies wholly
 beyond the alert, a change at least that large; \code{NA} without \code{alert}
 or without an interval.}
@@ -99,6 +113,7 @@ beyond the alert, so a change that large cannot be ruled out; \code{NA} as
 for \code{alert_crossed}.}
 \item{\code{live}}{The live \code{hr_bench}.}
 \item{\code{notes}}{Remarks on the result.}
+\item{\code{method}, \code{mcnemar_reference}}{The arguments of those names.}
 }
 }
 \description{
@@ -116,12 +131,24 @@ the result.
 \strong{(a) Accuracy change.} For item i, p_i is the share of the frozen runs
 that were correct and q_i the share of the live runs. The change is
 mean(q_i - p_i) over items, live minus frozen. Its two-sided interval at
-level 1 - \code{alpha} is a BCa cluster bootstrap: each of the \code{B}
-resamples draws whole clusters with replacement, with all their items and
-runs, so the frozen and live values of an item stay paired. Accuracy
-changed when the interval excludes 0.
+level 1 - \code{alpha} is the cluster-robust t interval \code{\link[=hr_report]{hr_report()}} gives a
+paired difference: the change plus and minus t on C - 1 degrees of
+freedom times the linearised standard error from the C cluster sums of
+q_i - p_i, so the frozen and live values of an item stay paired. Accuracy
+changed when the interval excludes 0. With \code{method = "bca"} the interval
+is a BCa cluster bootstrap instead: each of the \code{B} resamples draws whole
+clusters with replacement. That was the only method before, and with few
+clusters it rejects far more often than \code{alpha} when nothing changed
+(about 1 time in 5 at 5 clusters of 10 items and \code{alpha} 0.05).
 
-As a cross-check the clustered McNemar test is run
+When every cluster gives the same mean change per item, the cluster
+variance is 0 and neither interval is defined. That is a property of the
+items, not evidence that the change is known, so the interval is then
+Tango's score interval with items as pairs, the item count scaled for
+C - 1 degrees of freedom, as in \code{\link[=hr_report]{hr_report()}}; \code{accuracy$method} is
+\code{"tango_items"} and a note says so.
+
+The clustered McNemar test is reported
 on the same item accuracies. With x_1k and x_2k the sums of p_i and q_i
 over the items of cluster k, n_k its items, N the items and K the
 clusters, the estimates are P_j = sum_k x_jk / N and
@@ -131,7 +158,13 @@ X^2 = (P_1 - P_2)^2 / (V_1 + V_2 - 2 V_12),
 V_j = K / ((K - 1) N^2) sum_k (x_jk - n_k P_j)^2,
 V_12 = K / ((K - 1) N^2) sum_k (x_1k - n_k P_1) (x_2k - n_k P_2),
 
-referred to a chi-squared distribution on 1 degree of freedom. An
+referred to F(1, K - 1). X^2 is the square of the t statistic of test
+(a), so under the default \code{method} it restates test (a) in its published
+form; it is a separate check of the bootstrap under \code{method = "bca"}.
+\code{mcnemar_reference = "chisq"} refers X^2 to chi-squared on 1 degree of
+freedom, the large-sample form, which rejects too often with few
+clusters. When the clusters show no spread but the accuracies differ, the
+variance is not estimated and the statistic and its p-value are \code{NA}. An
 unclustered McNemar test is not offered: it treats items from one document
 as independent and overstates the evidence.
 
@@ -164,14 +197,21 @@ and noisy items that turn deterministic. The live replicate flips h_i
 enter beside the frozen ones because g_i - f_i alone estimates
 (q - p) (1 - 2 p), which is 0 for an item at p = 0.5 whatever q is and
 below 0 when an item settles toward 0 or 1. The test is one-sided:
-instability is in excess when the lower BCa bound of mean(e_i) at
-one-sided level \code{alpha}, from the same cluster resamples, is above 0. The
+instability is in excess when the lower bound of mean(e_i) at one-sided
+level \code{alpha} is above 0. The bound is the cluster-robust t bound on
+C - 1 degrees of freedom, or under \code{method = "bca"} the BCa bound from the
+cluster resamples. When every cluster gives the same mean excess per
+item, the bound takes the spread over items instead, with the t quantile
+on C - 1 degrees of freedom (\code{instability$method} is \code{"items_t"}); when
+every item has the same excess, not 0, test (b) is not judged. The
 flip rate of every pair of frozen runs and of every frozen-live pair is
 returned too, so the frozen replicate distribution can be read directly.
 
-\strong{P-values} of the bootstrap tests are the smallest level at which the
-test rejects, found by bisection over [1 / (B + 1), 0.5]; 1 when it does
-not reject even at 0.5.
+\strong{P-values} of the t tests are read from the t distribution. Those of
+the bootstrap tests are the smallest level at which the test rejects,
+found by bisection over [1 / (B + 1), 0.5]; 1 when it does not reject
+even at 0.5. The Tango interval's p-value is found the same way, down to
+1e-6.
 
 \strong{Drift and alert.} \code{drift} is \code{TRUE} when either test rejects. Each test
 runs at \code{alpha}, so the chance that \code{drift} is \code{TRUE} with no change at
@@ -195,9 +235,9 @@ live run any of whose requests a cache or a recording answered (class
 \code{hr_drift_not_live}): that is the frozen reply again, not the model
 today. Turn cache reads off for the drift check.
 
-The cluster bootstrap can undercover below 300 items or 30 clusters, and
-the result notes it. With one cluster there is nothing to resample, and
-both tests are left \code{NA}.
+Under \code{method = "bca"} the cluster bootstrap can undercover below 300
+items or 30 clusters, and the result notes it. With one cluster there is
+no spread between clusters to measure, and both tests are left \code{NA}.
 }
 \examples{
 ref <- hr_reference(
@@ -219,7 +259,7 @@ frozen <- hr_benchmark(ask, ref, runs = 5, client = answer(capitals))
 today <- capitals
 today[c("Chad", "Laos")] <- c("Ndjamena", "Luang Prabang")
 drift <- hr_drift_check(frozen, ask, client = answer(today), reference = ref,
-                        alert = 0.1, B = 500)
+                        alert = 0.1)
 drift
 drift$items[drift$items$change != "same", ]
 }

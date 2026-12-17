@@ -200,3 +200,18 @@ test_that("an actor named as an event type or a tool status leaves the event as 
   expect_identical(out$steps[[3]]$detail, list(event = "[withheld]", status = "[withheld]"))
   expect_identical(out$steps[[4]]$detail, "[withheld]")
 })
+
+test_that("private and malformed recipe values cannot enter the choice summary", {
+  tr <- hr_trace(owner = "fast")
+  note <- function(...) harnessr:::trace_note(tr, "auto_recipe", list(...))
+  note(chose = "fast", tokens = 777, limit = 888)
+  note(chose = "<private-recipe>")
+  note(chose = list("fast", "thorough"))
+  harnessr:::trace_note(tr, "auto_recipe", "legacy")
+  page <- fur_page(tr)
+  expect_false(grepl("Automatic reading choices|private-recipe|777 tokens", page))
+  note(chose = "thorough", tokens = "secret-count", limit = "123")
+  page <- fur_page(tr)
+  expect_match(page, "unknown length, unknown limit", fixed = TRUE)
+  expect_false(grepl("secret-count|limit 123|777 tokens|<td>fast</td>", page))
+})

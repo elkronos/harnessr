@@ -32,16 +32,21 @@
 #' can be built, and the probe stops with an error of class
 #' `hr_probe_unsized`.
 #'
-#' Before any request, the probe estimates its cost (every length and depth,
-#' each prompt at the count of the text that will be sent, plus a margin of
-#' five percent, and a short reply) with
-#' [hr_estimate_cost()]. The reply is priced at the output cap a request can
+#' Before any request, the probe estimates its cost: every length and depth,
+#' each prompt priced as the governor prices its request, and a short reply.
+#' That is the count of the text that will be sent, with message framing and
+#' `hr_options("safety_margin")` on top, at the input price, or at the
+#' model's `cache_write_usd` when that is higher, since a provider may write
+#' a whole prompt to its cache. The estimate is the sum, so it is an upper
+#' bound and never below what the governor holds any request to; the money
+#' spent is usually less. The reply is priced at the output cap a request can
 #' be billed up to: 32 tokens, or for a model registered with
 #' `reasoning = TRUE` the larger cap such a request is sent with
 #' (`hr_options("reasoning_floor")`, 2048 unless set, within the model's
 #' output limit), which is also what the governor counts. A model with no
 #' price is refused (class
-#' `hr_probe_unpriced`), and so is an estimate above `max_usd` (class
+#' `hr_probe_unpriced`), and so is an estimate above `max_usd`, less any
+#' session `reserve_usd` (class
 #' `hr_probe_over_budget`, with the estimate in the message). Every request
 #' is also held to `max_usd` by a governor. A request that fails (a refused
 #' key, a bad request) stops the probe with an error of class
@@ -70,7 +75,15 @@
 #' With `register = TRUE` the effective window is stored in the model's
 #' registry entry ([hr_register_model()] with `effective_window`), where
 #' [hr_model_info()] and [hr_models()] report it for this session. Save
-#' it in a models file ([hr_load_models()]) to keep it.
+#' it in a models file ([hr_load_models()]) to keep it. The entry is the one
+#' the model's limits and prices were read from: for a gateway's spelling of
+#' a registered model (`"openrouter/my-model"` with `"my-model"` registered)
+#' that is the entry of the bare id, and for an alias the entry of the model
+#' it names. `registered_as` in the result is the id of that entry, and the
+#' printed result names it when it is not `model`. A model with no entry
+#' that can take the figure is refused before any request (class
+#' `gr_bad_setting`). Should storing fail after the requests, the probe warns
+#' (class `hr_probe_not_registered`) and still returns what it measured.
 #'
 #' @param client The client to ask.
 #' @param model The model, which must be in the registry with prices.
@@ -99,8 +112,10 @@
 #'   `refused_at` (the length at which a limit refused a request, or `NA`),
 #'   `refused_by` (the limit that refused it, as the governor names it:
 #'   `"cost"` for the spending limit, or `"model"`, `"tokens"`, `"output"`,
-#'   `"calls"`; `NA` when no request was refused) and `refusal` (the
-#'   governor's message for that request, or `NA`).
+#'   `"calls"`; `NA` when no request was refused), `refusal` (the
+#'   governor's message for that request, or `NA`) and `registered_as` (the
+#'   id of the registry entry the effective window was stored in, or `NA`
+#'   when it was not stored).
 #' @seealso [hr_model_info()], [hr_register_model()]
 #' @family cost and token functions
 #' @export
@@ -162,22 +177,53 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
   # prompt, its largest, so the estimate is never below what any one request
   # is held to, and is the same in both estimates.
   out_cap <- max(reply, as_num1(reasoning_output_cap(reply, info, 0), reply))
-  priced <- function(input) {
-    as.numeric(hr_estimate_cost(model, input_tokens = input * 1.05,
-                                output_tokens = out_cap * length(lengths) * length(depths)))
+  # Each prompt is priced as the governor prices its request, with the same
+  # two functions: the prompt count with message framing and `safety_margin`
+  # on top (governor_input_tokens()), at the dearest rate a prompt token is
+  # charged at, which is the cache-write price where the model has one
+  # (worst_case_usd()). The sum is then never below what the governor holds
+  # the last request to. Priced at the input rate with a margin of its own,
+  # the estimate let through a probe that the governor refused part-way,
+  # after the money for the shorter lengths was spent.
+  priced <- function(tokens) {
+    sum(vapply(tokens, function(n) {
+      req <- list(model = model, params = list(prompt_tokens = n),
+                  messages = list(list(role = "user", content = "")))
+      worst_case_usd(model, governor_input_tokens(client, req), out_cap)
+    }, numeric(1)))
   }
+  gov <- NULL
+  hold <- 0
   over_budget <- function(est) {
-    gr_abort(sprintf(paste0("The probe would cost about %s US dollars at these lengths, above ",
-                            "`max_usd` (%s). Raise `max_usd` or give fewer or shorter ",
-                            "`lengths`."), format(signif(est, 3)), format(max_usd)),
+    kept <- if (hold > 0) {
+      sprintf(" less the %s that `reserve_usd` keeps back", format(hold))
+    } else ""
+    gr_abort(sprintf(paste0("The probe could cost up to %s US dollars at these lengths, above ",
+                            "`max_usd` (%s)%s. Raise `max_usd` or give fewer or shorter ",
+                            "`lengths`."), format(signif(est, 3)), format(max_usd), kept),
              class = "hr_probe_over_budget")
   }
-  est <- priced(sum(lengths) * length(depths))
+  est <- priced(rep(lengths, each = length(depths)))
   if (is.na(est)) {
     gr_abort(sprintf("Model '%s' has no price, so the probe cannot be held to `max_usd`. Register its prices with hr_register_model().",
                      model), class = "hr_probe_unpriced")
   }
-  if (est > max_usd) over_budget(est)
+  # The governor the requests will be checked by, made before the estimate is
+  # compared: a session `reserve_usd` is held back from `max_usd`, so the
+  # probe has that much less to spend. The billionth of a dollar is the slack
+  # the governor's own comparison has.
+  gov <- hr_governor(max_cost_usd = max_usd, max_calls = length(lengths) * length(depths) + 1L)
+  hold <- governor_hold(gov, "reserve_usd", max_usd)
+  if (est > max_usd - hold + 1e-9) over_budget(est)
+  # Where the result will be stored is settled before anything is spent: a
+  # probe that paid for every request and then could not store its figure
+  # stopped at the last line and returned nothing.
+  entry_id <- if (isTRUE(register)) probe_entry_id(model, info) else NA_character_
+  if (isTRUE(register) && is.na(entry_id)) {
+    gr_abort(sprintf(paste0("Model '%s' has no registry entry to store the effective window in. ",
+                            "Register it with hr_register_model(), or probe with ",
+                            "`register = FALSE`."), model), class = "gr_bad_setting")
+  }
   filler <- probe_filler(model)
   prompts <- list()
   k <- 0L
@@ -189,11 +235,10 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
       prompts[[k]] <- c(probe_prompt(filler, len, d, 100L + k, code, model), list(code = code))
     }
   }
-  est <- priced(sum(vapply(prompts, function(p) as.numeric(p$tokens), numeric(1))))
-  if (est > max_usd) over_budget(est)
+  est <- priced(vapply(prompts, function(p) as.numeric(p$tokens), numeric(1)))
+  if (est > max_usd - hold + 1e-9) over_budget(est)
   tr <- hr_trace(run_id = paste0("window-probe-", model), purpose = "effective window probe",
-                 governor = hr_governor(max_cost_usd = max_usd, max_calls = length(lengths) *
-                                          length(depths) + 1L))
+                 governor = gov)
   rows <- list()
   passed <- integer(0)
   stopped_at <- NA_integer_
@@ -257,14 +302,29 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
     told <- told[!is.na(told) & told > 0L]
     if (length(told)) eff <- min(eff, min(told))
   }
-  if (isTRUE(register) && !is.na(eff)) hr_register_model(model, effective_window = eff)
+  registered_as <- NA_character_
+  if (isTRUE(register) && !is.na(eff)) {
+    # The requests are paid for by now, so a registry that will not take the
+    # figure is a warning: the measurement is still returned.
+    stored <- tryCatch({
+      hr_register_model(entry_id, effective_window = eff)
+      TRUE
+    }, error = function(e) {
+      gr_warn(sprintf(paste0("The effective window of '%s' (%s tokens) was measured but not ",
+                             "stored in the registry: %s"), model, format(eff),
+                      conditionMessage(e)), class = "hr_probe_not_registered")
+      FALSE
+    })
+    if (stored) registered_as <- entry_id
+  }
   structure(list(model = model, context_window = window, effective_window = eff,
                  results = results, estimate_usd = est,
                  spent_usd = tr$spent_usd %||% 0, stopped_at = stopped_at,
                  stop_reason = if (!is.na(refused_at)) {
                    if (identical(refused_by, "cost")) "budget" else "limit"
                  } else if (!is.na(stopped_at)) "recall" else "complete",
-                 refused_at = refused_at, refused_by = refused_by, refusal = refusal),
+                 refused_at = refused_at, refused_by = refused_by, refusal = refusal,
+                 registered_as = registered_as),
             class = "hr_window_probe")
 }
 
@@ -342,9 +402,36 @@ print.hr_window_probe <- function(x, ...) {
                                                        format(refused_at, big.mark = ",")),
                 if (nzchar(why)) paste0(": ", substr(why, 1L, 300L)) else "."))
   }
+  # Stored under another id than the one probed: a gateway's spelling or an
+  # alias, whose entry is that of the model behind it.
+  stored_as <- as_chr1(x[["registered_as", exact = TRUE]], NA_character_)
+  if (!is.na(stored_as) && !identical(stored_as, x$model)) {
+    cat(sprintf("  Stored as the effective window of '%s', the entry this model uses.\n",
+                stored_as))
+  }
   cat(sprintf("  Spent %s US dollars (estimate %s).\n", format(round(x$spent_usd, 4)),
               format(signif(x$estimate_usd, 3))))
   invisible(x)
+}
+
+#' The id of the registry entry a probe of `model` can store its figure in,
+#' or `NA` when there is none.
+#'
+#' hr_register_model() changes one field only of an id that has an entry of
+#' its own, registered or built in. hr_model_info() also finds a model
+#' through its id without a gateway's prefix and through an alias, and such
+#' an id has no entry of its own: its figure belongs in the entry the lookup
+#' used, which is where hr_model_info() reads it back for that id. A new
+#' entry is not made under the id as given, since that would copy the bare
+#' id's prices to a gateway's id and mark them as confirmed.
+#' @noRd
+probe_entry_id <- function(model, info) {
+  own <- function(id) !is.null(hr_state$models[[id]]) || !is.null(hr_state$seed_models[[id]])
+  id <- as_chr1(info$lookup_id, model)
+  if (own(id)) return(id)
+  alias <- as_chr1(.gr_aliases[[id]], NA_character_)
+  if (!is.na(alias) && own(alias)) return(alias)
+  NA_character_
 }
 
 #' The provider's own count of a probe request's input, or `NA` when the

@@ -3,23 +3,48 @@
 # what it would cost; a person approves it or not, and the gate decides.
 #
 # The model chooses what to test, never how big the test is or what it may
-# spend: the size comes from the margin and the measured rate at which runs
-# disagree, and the budget is fixed by the caller. A design that would cost
+# spend: the size comes from the margin, the measured rate at which runs
+# disagree and the gate's own decision rule, and the budget is fixed by the
+# caller. A design that would cost
 # more than the budget allows says so and is not marked runnable.
 
 #' Design a study: the model proposes, the code sizes and prices it
 #'
 #' `hr_design_study()` asks a model for one hypothesis about a change and
 #' the two arms that test it, as a JSON object. The code then sizes the
-#' study with [hr_n_needed()] from the margin and `p_disc`, the share of
+#' study from the margin and `p_disc`, the share of
 #' tasks on which two runs disagree (measured beforehand, such as the flip
 #' rate between reruns of the reference), and prices it at `run_usd` a run
 #' for both arms over `seeds` seeds. It runs nothing: the result is a design
 #' for a person to approve, with the [hr_propose()] call it would register.
 #'
-#' The design is `runnable` only when the tasks it needs are available and
-#' its cost fits `max_usd`. A model's margin outside (0, 1) is replaced by
+#' The design is `runnable` only when the tasks it needs are available, its
+#' cost fits `max_usd` and its two arms have names that differ, as
+#' [hr_experiment()] needs. A model's margin outside (0, 1) is replaced by
 #' `margin`.
+#'
+#' @section How the study is sized:
+#' With `size_by = "gate"`, the default, the number of tasks is the fewest
+#' at which [hr_gate()] with its defaults passes equal arms with probability
+#' `power`. The search starts at the larger of two bounds: the closed form
+#' of [hr_n_needed()], and the tasks the gate needs for the margin when no
+#' task differs (36 for a margin of 0.10 and 72 for 0.05), since the gate
+#' never gives an interval narrower than that. From there the power is
+#' computed exactly, not simulated: each task is taken as its own cluster
+#' with one paired difference, discordant with probability `p_disc` and
+#' then as often better as worse, and the gate's rule is applied to every
+#' count of better and worse tasks. Tasks are added until the power
+#' reaches `power` (one at a time, or 1% at a time above 100 tasks).
+#' `set_by` says which bound set the size: `"formula"`, `"floor"` or
+#' `"power"`. More than one seed a task makes the differences smaller than
+#' this model takes them, so the size is then on the safe side.
+#'
+#' The closed form alone is far too small when the arms mostly agree: at a
+#' margin of 0.10 and `p_disc = 0.02` it gives 18 tasks, with which the
+#' gate passes equal arms about 1% of the time. `size_by = "formula"`
+#' keeps that earlier sizing, to compare; the design then still reports
+#' the gate's `power` at it. A design that expects fewer than 5 discordant
+#' tasks carries a `note`.
 #'
 #' @param client The client that proposes.
 #' @param goal What the study should find out, in a sentence.
@@ -32,13 +57,20 @@
 #' @param max_usd The budget of the study, in US dollars. Fixed here: the
 #'   model cannot change it.
 #' @param margin The margin when the model's is unusable.
-#' @param seeds Seeds per arm and task.
+#' @param seeds Seeds per arm and task, a whole number of 1 or more.
 #' @param model The model, or `NULL` for the client's.
 #' @param trace A `gr_trace` to record the request in, or `NULL`.
+#' @param power The chance that the gate passes equal arms, in (0, 1).
+#' @param size_by `"gate"` (the default) to size the study by the gate's
+#'   own rule, or `"formula"` for the closed form of [hr_n_needed()] alone.
 #' @return An object of class `hr_study_design`: a list with `hypothesis`,
 #'   `new` and `reference` (each a name and settings), `margin`, `n_tasks`,
 #'   `seeds`, `runs`, `cost_usd`, `max_usd`, `runnable`, `why` (when not
-#'   runnable) and `rationale`.
+#'   runnable) and `rationale`, then `size_by`, `set_by`, `n_formula` (the
+#'   closed form, rounded up), `n_floor` (the tasks the gate needs for the
+#'   margin when no task differs), `power` (the gate's exact power at
+#'   `n_tasks` under the model above, `NA` when the design is too large to
+#'   enumerate), `power_target`, `expected_discordant` and `note`.
 #' @seealso [hr_n_needed()], [hr_propose()], [hr_gate()], [hr_experiment()]
 #' @family harness
 #' @export
@@ -53,7 +85,9 @@
 #'                 settings = list(prompt = list("short", "long")), p_disc = 0.15,
 #'                 tasks_available = 300, run_usd = 0.2, max_usd = 100)
 hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run_usd, max_usd,
-                            margin = 0.05, seeds = 1L, model = NULL, trace = NULL) {
+                            margin = 0.05, seeds = 1L, model = NULL, trace = NULL,
+                            power = 0.8, size_by = c("gate", "formula")) {
+  size_by <- match.arg(size_by)
   if (!is_nonblank(goal)) gr_abort("`goal` must say what the study should find out.",
                                    class = "gr_bad_setting")
   if (!is.list(settings) || !length(settings) || is.null(names(settings))) {
@@ -67,6 +101,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   }
   unit(p_disc, "p_disc")
   unit(margin, "margin")
+  unit(power, "power")
   pos <- function(x, nm) {
     if (!is.numeric(x) || length(x) != 1L || is.na(x) || x <= 0 || !is.finite(x)) {
       gr_abort(sprintf("`%s` must be one positive, finite number.", nm), class = "gr_bad_setting")
@@ -76,6 +111,10 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   pos(run_usd, "run_usd")
   pos(max_usd, "max_usd")
   pos(seeds, "seeds")
+  # Half a seed is no run at all: as.integer() would price the study at 0.
+  if (seeds < 1 || seeds != floor(seeds) || seeds > .Machine$integer.max) {
+    gr_abort("`seeds` must be a whole number, 1 or more.", class = "gr_bad_setting")
+  }
   arm <- list(type = "object", additionalProperties = FALSE, required = list("name", "settings"),
               properties = list(name = list(type = "string"),
                                 settings = list(type = "object")))
@@ -121,11 +160,18 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   }
   m <- suppressWarnings(as.numeric(v$margin))
   if (length(m) != 1L || is.na(m) || m <= 0 || m >= 1) m <- margin
-  need <- hr_n_needed(m, p_disc = p_disc)
-  n_tasks <- as.integer(ceiling(need$n_items))
-  runs <- n_tasks * 2L * as.integer(seeds)
+  size <- design_size(m, p_disc, power, size_by)
+  n_tasks <- size$n_tasks
+  # Counted as a double first: a large study is past the largest integer.
+  runs <- n_tasks * 2 * seeds
+  if (runs <= .Machine$integer.max) runs <- as.integer(runs)
   cost <- runs * run_usd
-  why <- c(if (n_tasks > tasks_available)
+  # hr_experiment() takes its arms by name, so two arms need two names.
+  arm_names <- trimws(c(arms$new$name, arms$reference$name))
+  why <- c(if (!all(nzchar(arm_names))) "an arm has no name",
+           if (all(nzchar(arm_names)) && arm_names[1] == arm_names[2])
+             sprintf("both arms are named %s", arm_names[1]),
+           if (n_tasks > tasks_available)
              sprintf("it needs %d held-out tasks and %d are available", n_tasks, as.integer(tasks_available)),
            if (cost > max_usd)
              sprintf("it would cost up to %s US dollars, over the budget of %s",
@@ -133,16 +179,136 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   structure(list(goal = goal, hypothesis = as_chr1(v$hypothesis, ""), new = arms$new,
                  reference = arms$reference, margin = m, p_disc = p_disc, n_tasks = n_tasks,
                  seeds = as.integer(seeds), runs = runs, cost_usd = cost, max_usd = max_usd,
-                 runnable = !length(why), why = why, rationale = as_chr1(v$rationale, "")),
+                 runnable = !length(why), why = why, rationale = as_chr1(v$rationale, ""),
+                 size_by = size_by, set_by = size$set_by, n_formula = size$n_formula,
+                 n_floor = size$n_floor, power = size$power, power_target = power,
+                 expected_discordant = n_tasks * p_disc, note = size$note),
             class = "hr_study_design")
+}
+
+#' The number of tasks of a study the gate decides, and what set it.
+#'
+#' `n_formula` is the closed form of hr_n_needed() without its own floor
+#' (that one is hr_report()'s rule, not the gate's), and `n_floor` the
+#' fewest clusters at which the gate's bound for no variation is inside
+#' the margin. With size_by = "gate" the size starts at the larger of the
+#' two and grows until gate_power() reaches `power`.
+#' @noRd
+design_size <- function(margin, p_disc, power, size_by, conf = 0.95) {
+  tail <- (1 - conf) / 2
+  n_formula <- ceiling(hr_n_needed(margin, p_disc = p_disc, power = power, alpha = tail,
+                                   zero_floor = FALSE)$n_items)
+  n_floor <- ceiling(log(tail) / log(1 - margin))
+  # Refuse a size that cannot be counted before any power is computed.
+  design_countable(c(n_formula, n_floor))
+  while (!(1 - tail^(1 / n_floor) < margin)) n_floor <- n_floor + 1
+  n <- max(n_formula, 2)
+  set_by <- "formula"
+  if (size_by == "gate") {
+    if (n_floor > n) {
+      n <- n_floor
+      set_by <- "floor"
+    }
+    pw <- gate_power(n, p_disc, margin, conf)
+    steps <- 0L
+    while (!is.na(pw) && pw < power && steps < 5000L) {
+      n <- n + max(1, n %/% 100)
+      pw <- gate_power(n, p_disc, margin, conf)
+      set_by <- "power"
+      steps <- steps + 1L
+    }
+  } else {
+    pw <- gate_power(n, p_disc, margin, conf)
+  }
+  design_countable(n)
+  notes <- c(
+    if (is.na(pw)) paste0("the design is too large to enumerate, so the gate's power at it was ",
+                          "not computed and the size is the closed form"),
+    if (!is.na(pw) && pw < power) sprintf(
+      "the gate passes equal arms with probability %s at this size, below the %s asked for",
+      format(round(pw, 3)), format(power)),
+    if (n * p_disc < 5) sprintf(paste0(
+      "about %s discordant tasks are expected, fewer than 5, so the normal closed form is not ",
+      "reliable here"), format(signif(n * p_disc, 2))))
+  list(n_tasks = as.integer(n), set_by = set_by, n_formula = as.integer(n_formula),
+       n_floor = as.integer(n_floor), power = pw, note = paste(notes, collapse = "; "))
+}
+
+#' Stop when a number of tasks is not finite or is past the largest integer.
+#' @noRd
+design_countable <- function(n) {
+  if (any(!is.finite(n)) || any(n > .Machine$integer.max)) {
+    gr_abort("The study would need more tasks than can be counted; widen the margin.",
+             class = "gr_bad_setting")
+  }
+  invisible(TRUE)
+}
+
+#' The exact chance that hr_gate(), with its defaults, passes the accuracy
+#' test for equal arms on `n` tasks.
+#'
+#' Each task is its own cluster with one paired difference: -1 or 1 with
+#' probability p_disc / 2 each, else 0. With b tasks better and c worse of
+#' D discordant, the estimate is (b - c) / n and the standard error
+#' sqrt((D - n est^2) / (n (n - 1))), and the gate's rule follows: the t
+#' interval on n - 1 degrees of freedom, never narrower than the bound for
+#' no variation (`min_width = "exact"`), or the Clopper-Pearson bound on
+#' the share of worse tasks when the standard error is 0. The chance sums
+#' the binomial weights of every (D, b) that passes, leaving out tails of
+#' D and of b that weigh under 1e-10 each. `NA` when more than 5e6 pairs
+#' would be needed, decided from the ends of the range of D before any
+#' vector is built.
+#' @noRd
+gate_power <- function(n, p_disc, margin, conf = 0.95, min_width = "exact") {
+  tail <- (1 - conf) / 2
+  eps <- 1e-10
+  # Size the enumeration from its two ends first: building D for a huge n
+  # takes minutes and gigabytes before the exact count below can refuse it.
+  d_lo <- stats::qbinom(eps, n, p_disc)
+  d_hi <- stats::qbinom(eps, n, p_disc, lower.tail = FALSE)
+  if (!is.finite(d_lo) || !is.finite(d_hi)) return(NA_real_)
+  len_lo <- stats::qbinom(eps, d_lo, 0.5, lower.tail = FALSE) - stats::qbinom(eps, d_lo, 0.5) + 1
+  if ((d_hi - d_lo + 1) * max(len_lo - 2, 1) > 5e6) return(NA_real_)
+  D <- seq(d_lo, d_hi)
+  b_lo <- stats::qbinom(eps, D, 0.5)
+  b_hi <- stats::qbinom(eps, D, 0.5, lower.tail = FALSE)
+  len <- b_hi - b_lo + 1
+  if (sum(len) > 5e6) return(NA_real_)
+  Dv <- rep(D, len)
+  b <- sequence(len, from = b_lo)
+  worse <- Dv - b
+  est <- (b - worse) / n
+  se <- sqrt(pmax(Dv - n * est^2, 0) / (n * (n - 1)))
+  floor_w <- 1 - tail^(1 / n)
+  tq <- stats::qt(1 - tail, df = n - 1)
+  half <- if (min_width == "exact") pmax(tq * se, floor_w) else tq * se
+  lower <- pmax(-1, est - half)
+  exact <- !(se > sqrt(.Machine$double.eps))
+  if (any(exact)) {
+    x <- worse[exact]
+    lower[exact] <- -ifelse(x >= n, 1, stats::qbeta(1 - tail, x + 1, pmax(n - x, 1e-12)))
+  }
+  w <- stats::dbinom(Dv, n, p_disc) * stats::dbinom(b, Dv, 0.5)
+  sum(w[lower > -margin])
 }
 
 #' @export
 print.hr_study_design <- function(x, ...) {
   cat(sprintf("<hr_study_design> %s vs %s, margin %s\n  %s\n", x$new$name, x$reference$name,
               format(x$margin), x$hypothesis))
-  cat(sprintf("  %d task(s) x %d seed(s) x 2 arms = %d runs, up to %s US dollars (budget %s)\n",
+  cat(sprintf("  %d task(s) x %d seed(s) x 2 arms = %.0f runs, up to %s US dollars (budget %s)\n",
               x$n_tasks, x$seeds, x$runs, format(signif(x$cost_usd, 4)), format(x$max_usd)))
+  if (!is.null(x$set_by)) {
+    cat(sprintf("  Size set by %s%s\n", switch(x$set_by,
+      formula = "the closed form of hr_n_needed()",
+      floor = sprintf("the tasks the gate needs when no task differs (closed form: %d)",
+                      x$n_formula),
+      power = sprintf("the gate's power (closed form: %d, no task differing: %d)",
+                      x$n_formula, x$n_floor)),
+      if (is.na(x$power)) "" else sprintf("; the gate passes equal arms %.0f%% of the time",
+                                           100 * x$power)))
+    if (nzchar(x$note)) cat(sprintf("  Note: %s.\n", x$note))
+  }
   cat(if (x$runnable) "  Runnable once a person approves it.\n"
       else paste0("  Not runnable: ", paste(x$why, collapse = "; "), ".\n"))
   invisible(x)

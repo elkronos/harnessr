@@ -94,7 +94,7 @@ you use:
 | read PDFs | `pdftools` |
 | read Word documents and web pages | `xml2` (or `readtext`, for Word only) |
 | read scanned pages and images (OCR) | `tesseract` and `magick` |
-| use a provider other than OpenAI | `ellmer` |
+| connect through an ellmer chat object | `ellmer` |
 | run many requests at once | `future` and `future.apply` |
 | count tokens with OpenAI's own tokenizer | `reticulate`, with Python's `tiktoken` |
 | use the point-and-click app | `shiny` |
@@ -157,8 +157,9 @@ the key optional, so a client that authenticates through headers needs no key.
 `hr_options(api_headers = )` sets the same headers for every client, the form
 for a project's `.Rprofile`.
 
-The built-in client speaks to OpenAI-compatible `/responses` and
-`/chat/completions` endpoints. For other providers, `hr_ellmer_client()` hands
+You can use the built-in client with OpenAI-compatible `/responses` and
+`/chat/completions` endpoints or the Messages API (`api = "messages"`).
+For other providers, `hr_ellmer_client()` hands
 the transport to the [ellmer](https://ellmer.tidyverse.org/) package, which
 covers about twenty providers, local models through Ollama among them.
 
@@ -389,7 +390,12 @@ example document, an annual report:
 ```{r}
 ans <- answer_document(gr_example(), "What was revenue in 2024?", client = cl)
 ans$answer
+hr_decisions(ans$trace)[, c("choice", "reason")]
 ```
+
+With the default settings, you should see `fast`. The report fits in one
+request. You can check the recorded token count and limit in the reason.
+If you use a hosted client, that request includes the whole report.
 
 That call ran three stages in order. `gr_ingest()` handed a `gr_document` to
 `gr_segment()`, which handed a `gr_chunks` to `gr_read()`. Each request to the
@@ -397,7 +403,7 @@ model goes through `hr_call()`, where the governor checks the limits and, for a
 client wrapped in `hr_cache_client()`, the cache answers a repeat. One trace
 records every step:
 
-```{r document-run, echo = FALSE, out.width = "100%", fig.alt = "answer_document() runs three stages in order: ingest with gr_ingest() hands a gr_document to segment with gr_segment(), which hands a gr_chunks to read with gr_read(), which returns a gr_answer. Each model request goes through hr_call(), where the governor checks the limits, the cache of a client wrapped in hr_cache_client() answers a repeat and the client answers a miss. One trace from hr_trace() goes to every stage, and readers size prompts with hr_budget()."}
+```{r document-run, echo = FALSE, purl = FALSE, out.width = "100%", fig.alt = "answer_document() runs three stages in order: ingest with gr_ingest() hands a gr_document to segment with gr_segment(), which hands a gr_chunks to read with gr_read(), which returns a gr_answer. Each model request goes through hr_call(), where the governor checks the limits, the cache of a client wrapped in hr_cache_client() answers a repeat and the client answers a miss. One trace from hr_trace() goes to every stage, and readers size prompts with hr_budget()."}
 knitr::include_graphics("../man/figures/document-run.svg")
 ```
 
@@ -446,10 +452,9 @@ after every run. harnessr also keeps any warnings
 raised along the way in `ans$warnings` as well as printing them, so you can read
 them after the console has scrolled past.
 
-**`is_not_found()` says whether the document had the answer at all.** Every
-reading strategy tells the model to reply with a fixed marker when the text it
-was shown does not answer the question. That lets you tell "the document does
-not say" apart from an answer:
+**Use `is_not_found()` to check whether you got an answer.** The reader
+may have seen only part of the document. Check `partial` and the evidence
+before concluding that the source lacks the information.
 
 ```{r}
 is_not_found(ans$answer)
@@ -739,10 +744,10 @@ run
 cat(run$patch)
 ```
 
-The run passed: after the model finished, the tests ran in the sandbox and
-passed. The patch is the change against the commit the run started from, and
-nothing was written to `repo`. Every run also writes one folder, the *run
-folder*:
+Check `run$status`. In this example the tests ran in the sandbox and
+passed. A run that ends `"submitted"` gives you no such assurance.
+The patch shows changes since the starting commit. You can leave it in
+the run folder without changing `repo`.
 
 ```{r eval = has_git}
 list.files(run_dir)

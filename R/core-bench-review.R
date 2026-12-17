@@ -492,6 +492,7 @@ review_strata <- function(x, strata) {
                             "per row of `x` (%d)."), n),
              class = "gr_bad_setting")
   }
+  if (any(!nzchar(trimws(v)))) gr_abort("A stratum is blank.", class = "gr_bad_setting")
   if (any(bad)) gr_abort("`strata` has NA values.", class = "gr_bad_setting")
   v
 }

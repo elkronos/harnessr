@@ -60,7 +60,16 @@
 #'   workspace covers is in the workspace but not in the diff, and
 #'   `reset()` leaves it where it is: `ignored()` lists those files (all of
 #'   them, or those under `paths`), so a caller can tell when the patch and
-#'   the workspace differ. The user's own git ignore file
+#'   the workspace differ ([ag_run()] records them as `ignored_files`). A
+#'   folder in the workspace that is a git repository of its own (a command
+#'   ran `git init` there) is taken as plain files: its files are in the
+#'   diff and under the protected-path check like any others, and its
+#'   `.git` folder is left out. `read()` returns a file's bytes as they
+#'   are, and `write()` takes text or a raw vector, so a file that is not
+#'   UTF-8 comes back from a read and a write unchanged. A file with a NUL
+#'   byte cannot be one string: `read()` stops with an error of class
+#'   `ag_not_text`, and `read_raw(path)` returns any file's bytes as a raw
+#'   vector. The user's own git ignore file
 #'   (`core.excludesFile`, by default `~/.config/git/ignore`) is never
 #'   read, so it hides nothing. With `leftovers = TRUE` `ignored()` also
 #'   lists what the harness itself keeps out of a patch: the files a test
@@ -172,7 +181,10 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   writeLines(c("/tests/testthat/_problems/", "/tests/testthat/testthat-problems.rds",
                "/.Rhistory", "/.RData", "/*.Rcheck/", "/.harnessr/"),
              file.path(base, "info", "exclude"))
-  ag_git(c("add", "-A"), git_dir = base, work_tree = ws)
+  # Forced: every file here came from the commit, so a file the commit
+  # tracks although an ignore rule covers it is in the base too, and a
+  # change to it shows in the diff.
+  ag_git(c("add", "-A", "-f"), git_dir = base, work_tree = ws)
   ag_git(c("commit", "--quiet", "--no-verify", "-m", paste("base", commit)),
          git_dir = base, work_tree = ws)
   list(dir = dir, root = normalizePath(ws, winslash = "/"), base_dir = base, base = commit)
@@ -198,7 +210,18 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$mark <- function(paths) {
     for (p in paths) {
       f <- file.path(sb$root, p)
-      sb$pending[[p]] <- if (file.exists(f) && !dir.exists(f)) unname(tools::md5sum(f)) else ""
+      link <- Sys.readlink(f)
+      if (!is.na(link) && nzchar(link)) {
+        # A link is not hashed: it may lead out of the workspace, to a pipe
+        # or to an endless device, and a container resolves it its own way.
+        sb$pending <- sb$pending[names(sb$pending) != p]
+      } else if (!file.exists(f) || dir.exists(f)) {
+        sb$pending[[p]] <- ""
+      } else if (sandbox_is_file(f)) {
+        sb$pending[[p]] <- unname(tools::md5sum(f))
+      } else {
+        sb$pending <- sb$pending[names(sb$pending) != p]
+      }
     }
     invisible(NULL)
   }
@@ -218,14 +241,32 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   # an absolute or alias spelling ("/work/R/a.R") must not reach the marks.
   sb$rel <- function(full) substring(full, nchar(sb$root) + 2L)
   sb$exists <- function(path) file.exists(sb$path(path))
-  sb$read <- function(path) {
+  # A file's bytes as they are.
+  sb$read_raw <- function(path) {
     p <- sb$path(path)
     if (!file.exists(p) || dir.exists(p)) {
       ag_abort(sprintf("No file '%s' in the workspace.", path), "ag_no_file")
     }
-    txt <- rawToChar(readBin(p, "raw", file.size(p)))
-    Encoding(txt) <- "UTF-8"
-    txt
+    # Opening a named pipe waits for a writer, for ever, and this read runs
+    # in this R process, where no command timeout ends it.
+    if (!sandbox_is_file(p)) {
+      ag_abort(sprintf(paste("'%s' is not a regular file (it is a pipe, a socket or a",
+                             "device), so it is not read."), path), "ag_no_file")
+    }
+    readBin(p, "raw", file.size(p))
+  }
+  sb$read <- function(path) {
+    raw <- sb$read_raw(path)
+    # A string cannot hold a NUL byte, and dropping it would change the file
+    # when the string is written back. Such a file is read with read_raw().
+    if (any(raw == as.raw(0L))) {
+      ag_abort(sprintf("'%s' holds NUL bytes, so it cannot be read as text.", path),
+               "ag_not_text")
+    }
+    # The bytes as they are, marked UTF-8 whether or not they are valid: a
+    # write of the same string puts the same bytes back. A caller that shows
+    # or matches the text checks it first (ag_file_text()).
+    ag_bytes_text(raw)
   }
   sb$write <- function(path, text) {
     p <- sb$path(path)
@@ -233,7 +274,8 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     # Written beside the file, then renamed over it: a reader never sees half.
     tmp <- tempfile(".ag-write-", tmpdir = dirname(p))
     con <- file(tmp, open = "wb")
-    writeBin(charToRaw(enc2utf8(text)), con)
+    # A raw vector is written as it is: a file in another encoding.
+    writeBin(if (is.raw(text)) text else charToRaw(enc2utf8(text)), con)
     close(con)
     if (!file.rename(tmp, p)) {
       unlink(tmp)
@@ -257,7 +299,17 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$track <- function(code) {
     snap <- function() {
       f <- sb$files()
-      stats::setNames(if (length(f)) unname(tools::md5sum(file.path(sb$root, f))) else character(0), f)
+      if (!length(f)) return(stats::setNames(character(0), character(0)))
+      full <- file.path(sb$root, f)
+      # A link is compared by where it points, as git does, and never
+      # opened: it may lead to a file outside the workspace or to a device
+      # that never ends. files() lists no pipe, socket or device.
+      link <- Sys.readlink(full)
+      is_link <- !is.na(link) & nzchar(link)
+      sums <- paste0("link:", link)
+      if (any(!is_link)) sums[!is_link] <- unname(tools::md5sum(full[!is_link]))
+      sums[is.na(sums)] <- ""
+      stats::setNames(sums, f)
     }
     before <- snap()
     force(code)
@@ -268,13 +320,17 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     sb$mark(changed)
     invisible(changed)
   }
-  sb$files <- function() {
-    f <- list.files(sb$root, recursive = TRUE, all.files = TRUE, no.. = TRUE)
-    sort(f[!grepl("(^|/)\\.git(/|$)", f)], method = "radix")
-  }
+  sb$files <- function() sandbox_files(sb$root)
+  sb$search_files <- function() sandbox_files(sb$root, aliases = TRUE)
   sb$diff <- function() sandbox_diff(sb)
   sb$changed <- function(paths, leftovers = FALSE) sandbox_changed(sb, paths, leftovers)
   sb$ignored <- function(paths = NULL, leftovers = FALSE) sandbox_ignored(sb, paths, leftovers)
+  # Set by a run (safety.ignored_files = "include"): a list of `max_files`
+  # and `max_bytes`, and diff() then holds the new text files a .gitignore
+  # covers, within those limits. NULL: diff() leaves them out.
+  sb$ignored_into_diff <- NULL
+  sb$ignored_text <- function() sandbox_ignored_text(sb)
+  sb$ignored_included <- function() sandbox_ignored_included(sb)
   sb$restore <- function(changes) sb$track(sandbox_restore(sb, changes))
   sb$reset <- function(patch = "") sb$track(sandbox_reset(sb, patch))
   sb$rebase <- function(message = "rebase") sandbox_rebase(sb, message)
@@ -284,6 +340,124 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   }
   class(sb) <- "ag_sandbox"
   sb
+}
+
+#' The workspace's files, as names relative to `root`, sorted: regular
+#' files, and links by their own names. The tree is walked folder by folder
+#' and a link to a folder is never walked into, as git never does, so a link
+#' to a large folder elsewhere costs nothing and its files are not listed.
+#' Such a link is listed by its own name when it does not resolve to a
+#' folder of the workspace (a caller can then say it was left out); one
+#' that does is not listed, since its files are listed under their own
+#' names. A named pipe, a socket or a device is not listed, nor is a link
+#' that resolves to one in the workspace: opening one can block for ever.
+#' Nothing named `.git` is listed, nor anything beneath it.
+#' For search, `aliases` adds names under internal directory links from
+#' the regular listing. Never descend into a link or expand aliases again.
+#' @noRd
+sandbox_files <- function(root, aliases = FALSE) {
+  real_of <- function(p) {
+    vapply(p, function(x) {
+      tryCatch(normalizePath(x, winslash = "/", mustWork = TRUE),
+               error = function(e) NA_character_, warning = function(w) NA_character_)
+    }, "", USE.NAMES = FALSE)
+  }
+  real_root <- real_of(root)
+  inside <- function(real) !is.na(real_root) & !is.na(real) & startsWith(real, paste0(real_root, "/"))
+  special <- sandbox_special(root)
+  special_real <- if (length(special)) file.path(real_root, special) else character(0)
+  dirs <- character(0)
+  out <- character(0)
+  todo <- ""
+  while (length(todo)) {
+    rel <- todo[[1L]]
+    todo <- todo[-1L]
+    here <- if (nzchar(rel)) file.path(root, rel) else root
+    names <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
+    names <- names[names != ".git"]
+    if (!length(names)) next
+    full <- file.path(here, names)
+    rels <- if (nzchar(rel)) paste0(rel, "/", names) else names
+    link <- Sys.readlink(full)
+    is_link <- !is.na(link) & nzchar(link)
+    is_dir <- dir.exists(full)
+    # Without `find` an entry of size 0 may be a pipe: none is listed.
+    plain <- if (is.null(special)) !file.size(full) %in% 0 else !rels %in% special
+    keep <- !is_dir & !is_link & plain
+    if (any(is_link)) {
+      real <- rep(NA_character_, length(full))
+      real[is_link] <- real_of(full[is_link])
+      if (aliases) {
+        alias <- is_link & is_dir & inside(real)
+        dirs[rels[alias]] <- substring(real[alias], nchar(real_root) + 2L)
+      }
+      keep <- keep | (is_link & !(is_dir & inside(real)) & !real %in% special_real &
+                        (is_dir | plain | !inside(real)))
+    }
+    out <- c(out, rels[keep])
+    sub <- rels[is_dir & !is_link]
+    if (length(sub)) todo <- c(sub, todo)
+  }
+  if (length(dirs)) {
+    extra <- lapply(names(dirs), function(link) {
+      target <- dirs[[link]]
+      if (startsWith(target, ".harnessr/") || target == ".harnessr" ||
+          startsWith(paste0(link, "/"), paste0(target, "/"))) return(character())
+      paths <- out[startsWith(out, paste0(target, "/"))]
+      if (length(paths)) file.path(link, substring(paths, nchar(target) + 2L))
+    })
+    out <- c(out, unlist(extra, use.names = FALSE))
+  }
+  sort(out, method = "radix")
+}
+
+#' The entries beneath `root` that are neither a regular file, a folder nor
+#' a link (named pipes, sockets, devices), as names relative to `root`. R
+#' cannot tell these from an empty file, so `find` does, in one call that
+#' follows no link and opens no file. Windows has none to list. NULL where
+#' `find` cannot be run: sandbox_files() then leaves out every entry of
+#' size 0, which loses nothing a search would find.
+#' @noRd
+sandbox_special <- function(root) {
+  if (identical(.Platform$OS.type, "windows")) return(character(0))
+  find <- Sys.which("find")
+  if (!nzchar(find)) return(NULL)
+  f <- tempfile("ag-find-")
+  on.exit(unlink(f), add = TRUE)
+  status <- suppressWarnings(tryCatch(
+    system2(find, c(shQuote(root), "-name", ".git", "-prune", "-o", "!", "-type", "f",
+                    "!", "-type", "d", "!", "-type", "l", "-print0"),
+            stdout = f, stderr = FALSE),
+    error = function(e) 127L))
+  # Another status is a folder `find` could not read: what it listed holds.
+  if (identical(as.integer(status), 127L) || !file.exists(f)) return(NULL)
+  raw <- readBin(f, "raw", file.size(f))
+  if (!length(raw)) return(character(0))
+  ends <- which(raw == as.raw(0L))
+  starts <- c(1L, ends + 1L)[seq_along(ends)]
+  hits <- vapply(seq_along(ends), function(i) {
+    if (ends[i] <= starts[i]) "" else rawToChar(raw[starts[i]:(ends[i] - 1L)])
+  }, character(1))
+  Encoding(hits) <- "UTF-8"
+  pre <- paste0(sub("/+$", "", root), "/")
+  hits <- hits[startsWith(hits, pre)]
+  substring(hits, nchar(pre) + 1L)
+}
+
+#' Whether the path `p`, links followed, is a regular file: one that can be
+#' opened and read to its end. A named pipe, a socket or a device is not.
+#' R's own file tests take those for files, so `test -f` answers. On
+#' Windows, which has none of them, any path that is not a folder is one.
+#' @noRd
+sandbox_is_file <- function(p) {
+  if (!file.exists(p) || dir.exists(p)) return(FALSE)
+  if (identical(.Platform$OS.type, "windows")) return(TRUE)
+  status <- suppressWarnings(tryCatch(
+    system2("test", c("-f", shQuote(p)), stdout = FALSE, stderr = FALSE),
+    error = function(e) 127L))
+  # Where `test` cannot be run, only a file with bytes in it counts.
+  if (identical(as.integer(status), 127L)) return(isTRUE(file.size(p) > 0))
+  identical(as.integer(status), 0L)
 }
 
 #' The full path of `path` inside the workspace `root`, or an error of class
@@ -350,11 +524,227 @@ ag_sandbox_path <- function(root, path, aliases = character(0)) {
 #' covers is not in it; sandbox_ignored() lists those.
 #' @noRd
 sandbox_diff <- function(sb) {
-  ag_git(c("add", "-A"), git_dir = sb$base_dir, work_tree = sb$root)
-  out <- ag_git(c("diff", "--cached", "--no-color", "--binary", "--no-ext-diff", "HEAD"),
-                git_dir = sb$base_dir, work_tree = sb$root)
-  if (!length(out)) return("")
-  paste0(paste(out, collapse = "\n"), "\n")
+  sandbox_add_all(sb)
+  # Read as bytes from a file, not as lines: a changed file may hold bytes
+  # that are not UTF-8, carriage returns or very long lines, and the patch
+  # must put back exactly those.
+  f <- tempfile("ag-diff-")
+  on.exit(unlink(f), add = TRUE)
+  ag_git(c("diff", "--cached", "--no-color", "--binary", "--no-ext-diff", "HEAD"),
+         git_dir = sb$base_dir, work_tree = sb$root, stdout_file = f)
+  n <- file.size(f)
+  if (is.na(n) || n == 0) return("")
+  ag_bytes_text(readBin(f, "raw", n))
+}
+
+#' Bytes as one string, marked UTF-8 whether or not they are valid UTF-8, so
+#' no later step converts them: written back with ag_text_bytes() they are
+#' the same bytes in every locale. A nul byte, which a string cannot hold,
+#' is dropped.
+#' @noRd
+ag_bytes_text <- function(raw) {
+  if (!length(raw)) return("")
+  txt <- rawToChar(raw[raw != as.raw(0L)])
+  Encoding(txt) <- "UTF-8"
+  txt
+}
+
+#' The bytes of a string from ag_bytes_text(), a patch or a file's text, as
+#' they are: no conversion, so bytes that are not UTF-8 stay.
+#' @noRd
+ag_text_bytes <- function(text) {
+  if (is.raw(text)) return(text)
+  if (!is.character(text) || length(text) != 1L || is.na(text)) return(raw(0))
+  # A string in the session's own encoding (typed text, not bytes read from a
+  # file) is converted; one marked UTF-8 or plain ASCII is taken as it is.
+  if (identical(Encoding(text), "unknown") && !validUTF8(text)) text <- enc2utf8(text)
+  charToRaw(text)
+}
+
+#' Whether `patch` is a patch to apply: one string with something in it. It
+#' is read as bytes, since a patch may hold bytes that are not UTF-8.
+#' @noRd
+ag_is_patch <- function(patch) {
+  is.character(patch) && length(patch) == 1L && !is.na(patch) &&
+    grepl("[^ \t\r\n]", patch, useBytes = TRUE)
+}
+
+#' Folders below the root that are git repositories of their own: the
+#' relative path of each `.git` entry (a folder, or the file a worktree or
+#' submodule has). The root's own `.git` is not one: git never adds it. The
+#' tree is walked folder by folder and a link is never followed, since git
+#' adds the link, not what it points to: a link to a large folder, or one
+#' that leads back into the workspace, costs nothing here.
+#' @noRd
+sandbox_nested_git <- function(root) {
+  hits <- character(0)
+  todo <- ""
+  while (length(todo)) {
+    rel <- todo[[1L]]
+    todo <- todo[-1L]
+    here <- if (nzchar(rel)) file.path(root, rel) else root
+    names <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
+    if (!length(names)) next
+    if (".git" %in% names && nzchar(rel)) hits <- c(hits, paste0(rel, "/.git"))
+    names <- names[names != ".git"]
+    if (!length(names)) next
+    full <- file.path(here, names)
+    link <- Sys.readlink(full)
+    sub <- names[dir.exists(full) & (is.na(link) | !nzchar(link))]
+    if (length(sub)) todo <- c(if (nzchar(rel)) paste0(rel, "/", sub) else sub, todo)
+  }
+  sort(hits, method = "radix")
+}
+
+#' Run `code` with each `.git` entry in `nested` (paths relative to the
+#' root) set aside, beside the workspace, and put back after.
+#' @noRd
+sandbox_without_git <- function(sb, nested, code) {
+  hold <- tempfile("ag-nested-git-", tmpdir = sb$dir %ag||% dirname(sb$root))
+  dir.create(hold)
+  from <- file.path(sb$root, nested)
+  to <- file.path(hold, as.character(seq_along(nested)))
+  moved <- logical(length(nested))
+  on.exit({
+    for (i in which(moved)) {
+      if (dir.exists(dirname(from[i]))) file.rename(to[i], from[i])
+    }
+    unlink(hold, recursive = TRUE, force = TRUE)
+  }, add = TRUE)
+  for (i in seq_along(nested)) moved[i] <- isTRUE(file.rename(from[i], to[i]))
+  if (!all(moved)) {
+    ag_abort(sprintf(paste("The workspace holds a git repository of its own at '%s', which",
+                           "could not be set aside to read the change."),
+                     dirname(nested[!moved][1])), "ag_sandbox_error")
+  }
+  force(code)
+}
+
+#' Folders the index holds as a nested repository (one line naming a
+#' commit) that the base commit does not hold that way.
+#' @noRd
+sandbox_new_gitlinks <- function(sb) {
+  out <- ag_git_z(c("-C", sb$root, "diff", "--cached", "--raw", "-z", "--no-renames",
+                    "--no-abbrev", "HEAD"),
+                  git_dir = sb$base_dir, work_tree = sb$root)
+  odd <- seq_along(out) %% 2L == 1L
+  meta <- out[odd]
+  path <- out[!odd]
+  if (!length(meta) || length(meta) != length(path)) return(character(0))
+  modes <- strsplit(sub("^:", "", meta), " ", fixed = TRUE)
+  is_link <- vapply(modes, function(m) {
+    length(m) >= 2L && identical(m[[2L]], "160000") && !identical(m[[1L]], "160000")
+  }, logical(1))
+  path[is_link]
+}
+
+#' `git add -A` on the workspace, which every diff, list of changed files and
+#' list of ignored files starts with.
+#'
+#' A folder in the workspace that is a git repository of its own would be
+#' added as one line naming its commit, not as its files, and one with no
+#' commit makes `git add` fail. So git is asked first, which follows no link
+#' and costs nothing when there is no such folder. A folder it added as a
+#' repository is taken out of the index, and its `.git` is set aside, beside
+#' the workspace, while the add runs again and put back after: the folder's
+#' files are added as plain files, the patch holds them, and the
+#' protected-path and credential checks read them. When the add fails, the
+#' tree is walked for nested `.git` entries (sandbox_nested_git()) and the
+#' add runs with all of them set aside. Once a folder's files are in the
+#' index git adds it as plain files, so later calls do no more than the add.
+#' @noRd
+sandbox_add_all <- function(sb) {
+  add <- function() ag_git(c("add", "-A"), git_dir = sb$base_dir, work_tree = sb$root)
+  walked <- FALSE
+  for (round in seq_len(20L)) {
+    failed <- tryCatch({
+      add()
+      NULL
+    }, ag_sandbox_error = function(e) e)
+    if (!is.null(failed)) {
+      nested <- if (walked) character(0) else sandbox_nested_git(sb$root)
+      walked <- TRUE
+      if (!length(nested)) stop(failed)
+      sandbox_without_git(sb, nested, add())
+    }
+    links <- sandbox_new_gitlinks(sb)
+    if (!length(links)) {
+      if (is.list(sb$ignored_into_diff)) sandbox_add_ignored(sb)
+      return(invisible(NULL))
+    }
+    ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--force", "--quiet",
+             "--ignore-unmatch", "--", links),
+           git_dir = sb$base_dir, work_tree = sb$root)
+    sandbox_without_git(sb, file.path(links, ".git"), add())
+  }
+  ag_abort("The workspace holds git repositories inside one another, too deep to read.",
+           "ag_sandbox_error")
+}
+
+#' New files a `.gitignore` in the workspace covers that a patch could
+#' carry: regular files, not links, that the harness's own exclude list
+#' (what a test run leaves behind, `.harnessr/`) does not cover and whose
+#' first 8000 bytes hold no NUL, which is how git itself tells text from a
+#' binary. More than 200 such names are build output, not a change: none is
+#' read then, and the result is empty with the attribute `flood`.
+#' @noRd
+sandbox_ignored_text <- function(sb) {
+  cand <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
+                     "--exclude-per-directory=.gitignore"),
+                   git_dir = sb$base_dir, work_tree = sb$root)
+  cand <- cand[nzchar(cand) & !endsWith(cand, "/")]
+  if (!length(cand)) return(character(0))
+  left <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
+                     paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
+                   git_dir = sb$base_dir, work_tree = sb$root)
+  cand <- setdiff(cand, left)
+  full <- file.path(sb$root, cand)
+  link <- Sys.readlink(full)
+  cand <- cand[file.exists(full) & !dir.exists(full) & (is.na(link) | !nzchar(link))]
+  if (length(cand) > 200L) return(structure(character(0), flood = length(cand)))
+  text <- vapply(file.path(sb$root, cand), function(f) {
+    head <- tryCatch(readBin(f, "raw", 8000L), error = function(e) as.raw(0L),
+                     warning = function(w) as.raw(0L))
+    !any(head == as.raw(0L))
+  }, logical(1), USE.NAMES = FALSE)
+  sort(cand[text], method = "radix")
+}
+
+#' The new files in the index that a `.gitignore` covers: those
+#' sandbox_add_ignored() put there, so the diff holds them.
+#' @noRd
+sandbox_ignored_included <- function(sb) {
+  inc <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--cached", "--ignored",
+                    "--exclude-per-directory=.gitignore"),
+                  git_dir = sb$base_dir, work_tree = sb$root)
+  inc <- inc[nzchar(inc)]
+  if (!length(inc)) return(character(0))
+  added <- ag_git_z(c("-C", sb$root, "diff", "--cached", "-z", "--name-only", "--no-renames",
+                      "--diff-filter=A", "HEAD"),
+                    git_dir = sb$base_dir, work_tree = sb$root)
+  sort(intersect(inc, added), method = "radix")
+}
+
+#' With `sb$ignored_into_diff` (a list of `max_files` and `max_bytes`, set
+#' by a run under safety.ignored_files = "include"): add the files of
+#' sandbox_ignored_text() to the index, so the diff holds them and a run
+#' that passed with them can be rebuilt from its patch. The limits are on
+#' all such files together, those added before included: past either, no
+#' more is added, and sandbox_ignored() goes on listing the rest.
+#' @noRd
+sandbox_add_ignored <- function(sb) {
+  lim <- sb$ignored_into_diff
+  cand <- sandbox_ignored_text(sb)
+  if (!length(cand)) return(invisible(character(0)))
+  have <- sandbox_ignored_included(sb)
+  size <- function(paths) sum(file.size(file.path(sb$root, paths)), na.rm = TRUE)
+  if (length(cand) + length(have) > (lim$max_files %ag||% 20L) ||
+      size(c(cand, have)) > (lim$max_bytes %ag||% 262144)) {
+    return(invisible(character(0)))
+  }
+  ag_git(c("-C", sb$root, "--literal-pathspecs", "add", "-f", "--", cand),
+         git_dir = sb$base_dir, work_tree = sb$root)
+  invisible(cand)
 }
 
 #' Run git for a list of paths and return them, read from NUL-separated
@@ -391,7 +781,7 @@ sandbox_ignored <- function(sb, paths = NULL, leftovers = FALSE) {
   }
   # The index must hold what `git add -A` takes, or a new file that is not
   # ignored would be listed here as well.
-  ag_git(c("add", "-A"), git_dir = sb$base_dir, work_tree = sb$root)
+  sandbox_add_all(sb)
   out <- ag_git_z(c("-C", sb$root, "--literal-pathspecs", "ls-files", "-z", "--others", "--ignored",
                     "--exclude-per-directory=.gitignore",
                     if (isTRUE(leftovers)) paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude")),
@@ -414,7 +804,7 @@ sandbox_changed <- function(sb, paths, leftovers = FALSE) {
   none <- data.frame(status = character(0), path = character(0), stringsAsFactors = FALSE)
   paths <- sub("/+$", "", paths[nzchar(paths)])
   if (!length(paths)) return(none)
-  ag_git(c("add", "-A"), git_dir = sb$base_dir, work_tree = sb$root)
+  sandbox_add_all(sb)
   # -z gives status and path as separate fields, the path as it is on disk.
   out <- ag_git_z(c("-C", sb$root, "--literal-pathspecs", "diff", "--cached", "-z",
                     "--name-status", "--no-renames", "HEAD", "--", paths),
@@ -455,7 +845,7 @@ sandbox_restore <- function(sb, changes) {
 #' A run uses it for changes it makes before the model starts.
 #' @noRd
 sandbox_rebase <- function(sb, message = "rebase") {
-  ag_git(c("add", "-A"), git_dir = sb$base_dir, work_tree = sb$root)
+  sandbox_add_all(sb)
   ag_git(c("commit", "--quiet", "--no-verify", "--allow-empty", "-m", message),
          git_dir = sb$base_dir, work_tree = sb$root)
   invisible(sb)
@@ -465,12 +855,24 @@ sandbox_rebase <- function(sb, message = "rebase") {
 #' sandbox_diff()), so a resumed run starts where the last one stopped.
 #' @noRd
 sandbox_reset <- function(sb, patch = "") {
+  # Ignored files the diff holds (sb$ignored_into_diff) are removed first:
+  # git leaves an ignored file where it is, and a patch that makes the file
+  # would not apply over it.
+  if (is.list(sb$ignored_into_diff)) {
+    sandbox_add_all(sb)
+    unlink(file.path(sb$root, sandbox_ignored_included(sb)))
+  }
   ag_git(c("reset", "--quiet", "--hard", "HEAD"), git_dir = sb$base_dir, work_tree = sb$root)
-  ag_git(c("clean", "-q", "-f", "-d"), git_dir = sb$base_dir, work_tree = sb$root)
-  if (ag_is_string(patch)) {
+  # Forced twice: a folder that is a git repository of its own (a command
+  # ran `git init` there) is removed too, or the patch, which holds its
+  # files, would not apply over it.
+  ag_git(c("clean", "-q", "-f", "-f", "-d"), git_dir = sb$base_dir, work_tree = sb$root)
+  # The patch is bytes: one that changes a file that is not UTF-8 holds
+  # bytes that are not, and must be written as they are.
+  if (ag_is_patch(patch)) {
     f <- tempfile("ag-patch-", fileext = ".diff")
     on.exit(unlink(f), add = TRUE)
-    writeBin(charToRaw(enc2utf8(patch)), f)
+    writeBin(ag_text_bytes(patch), f)
     # git apply writes relative to where it runs, so it runs in the workspace.
     ag_git(c("-C", sb$root, "apply", "--binary", "--whitespace=nowarn", f),
            git_dir = sb$base_dir, work_tree = sb$root)
@@ -668,7 +1070,7 @@ sandbox_container <- function(repo, ref = "HEAD", dir = NULL, image = ag_image_d
     # Killing the docker client does not stop its container, so each command
     # runs under a name and the container is removed by name afterwards.
     cname <- paste0("harnessr-", basename(prep$dir), "-",
-                    paste(sample(c(letters, 0:9), 8, TRUE), collapse = ""))
+                    basename(tempfile(pattern = "")))
     on.exit(suppressWarnings(system2(bin, c(if (!is.null(host)) c("-H", host), "rm", "-f", cname),
                                      stdout = FALSE, stderr = FALSE)), add = TRUE)
     if (measure) argv <- sandbox_container_measure(argv)
@@ -812,10 +1214,32 @@ check_agent_sandbox <- function(name, client = NULL, path = NULL, input = NULL, 
   }, rules = sandbox_rules(), kind = "sandbox", name = name)
 }
 
+#' The names in `nms` that are not a relative path inside a repository: an
+#' empty name, an absolute path, one under `~` or a drive, one with a `..`
+#' step or a `.git` step, and a name given twice. character(0) when all are
+#' good. A missing set of names is one bad name.
+#' @noRd
+ag_bad_file_names <- function(nms) {
+  if (is.null(nms)) return("<no names>")
+  nms <- as.character(nms)
+  norm <- gsub("\\\\", "/", nms)
+  bad <- is.na(nms) | !nzchar(trimws(nms)) | duplicated(norm) |
+    grepl("(^/|^~|^[A-Za-z]:|(^|/)\\.\\.(/|$)|(^|/)\\.git(/|$)|/$)", norm)
+  unique(ifelse(is.na(nms) | !nzchar(nms), "<empty>", nms)[bad])
+}
+
 #' Make a small git repository from a named list of file contents, with one
-#' commit. For checks, tests and examples.
+#' commit. For checks, tests and examples. A name that would land outside
+#' `dir` is refused before anything is written.
 #' @noRd
 ag_toy_repo <- function(files, dir = tempfile("ag-toy-")) {
+  bad <- ag_bad_file_names(names(files))
+  if (!(is.list(files) || is.character(files)) || !length(files) || length(bad)) {
+    ag_abort(sprintf(paste0("The files of a repository must be a named list, each name a ",
+                            "relative path inside it, given once%s."),
+                     if (length(bad)) paste0("; not ", paste0("'", bad, "'", collapse = ", ")) else ""),
+             "gr_bad_setting")
+  }
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   for (f in names(files)) {
     p <- file.path(dir, f)
@@ -823,7 +1247,9 @@ ag_toy_repo <- function(files, dir = tempfile("ag-toy-")) {
     writeBin(charToRaw(enc2utf8(files[[f]])), p)
   }
   ag_git(c("-C", dir, "init", "--quiet"))
-  ag_git(c("-C", dir, "add", "-A"))
+  # Forced: a file the repository's own .gitignore covers is still one of
+  # the files asked for.
+  ag_git(c("-C", dir, "add", "-A", "-f"))
   ag_git(c("-C", dir, "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
            "-m", "toy"))
   normalizePath(dir, winslash = "/")

@@ -539,3 +539,8 @@ test_that("a cost-test p-value stops at the bootstrap resolution 1 / (B + 1)", {
   r2 <- hr_report(g, registration = reg, B = 2000)
   expect_equal(r2$ni$p_value, 0.0004997501249375, tolerance = 1e-9)
 })
+
+test_that("a missing split label cannot certify a row as evidence", {
+  expect_error(check_no_dev(data.frame(split = c("test", NA_character_))),
+               class = "hr_dev_not_evidence")
+})

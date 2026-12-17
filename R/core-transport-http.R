@@ -110,8 +110,13 @@ request_headers <- function(client) {
 #' @noRd
 normalise_messages <- function(messages, keep_source = FALSE) {
   if (is.character(messages)) {
-    txt <- paste(messages, collapse = "\n")
-    if (!nzchar(trimws(txt))) gr_abort("`messages` is empty; there is nothing to send.")
+    # Each piece is converted before the join. Converting the joined text
+    # read valid UTF-8 pieces again as CP1252 when one piece was not valid.
+    txt <- paste(sendable_utf8(messages), collapse = "\n")
+    # has_visible(), not nzchar(trimws()): trimws() stops on bytes that are
+    # not valid UTF-8, so a prompt read from a CP1252 file ended the call with
+    # a base error while the same text given as a message list was sent.
+    if (!has_visible(txt)) gr_abort("`messages` is empty; there is nothing to send.")
     messages <- list(list(role = "user", content = txt))
   }
   # A single unwrapped message. Without this, each *element* became its own
@@ -135,7 +140,7 @@ normalise_messages <- function(messages, keep_source = FALSE) {
     # help text that paste() joined to labelled document text before it got
     # here: paste() escapes the unlabelled part itself, so that has to be
     # labelled where the user's text comes in.
-    out <- list(role = role, content = mark_utf8(message_content_text(m$content)))
+    out <- list(role = role, content = sendable_utf8(message_content_text(m$content)))
     # The tool fields, only on a message that has them (core-transport-tools.R).
     out <- c(out, message_tool_fields(m, role))
     if (keep_source && is.character(m$source) && length(m$source) == 1L && !is.na(m$source)) {
@@ -143,6 +148,47 @@ normalise_messages <- function(messages, keep_source = FALSE) {
     }
     out
   })
+}
+
+#' Message text as valid UTF-8, labelled.
+#'
+#' Text that is valid UTF-8 is labelled and otherwise left byte for byte as
+#' it came, so a cache or replay key made from it does not move. Text with
+#' bytes that are not valid UTF-8 (read from a Latin-1 or CP1252 file with no
+#' encoding given) is converted with to_utf8(), as document text is. It used
+#' to go on as it was: the counter, the keys and the request body each read
+#' the bytes their own way.
+#' @noRd
+sendable_utf8 <- function(x) {
+  x <- mark_utf8(x)
+  bad <- which(!is.na(x) & !validUTF8(x))
+  if (length(bad)) x[bad] <- vapply(x[bad], convert_bad_lines, character(1), USE.NAMES = FALSE)
+  x
+}
+
+#' Convert only the lines of one string that are not valid UTF-8.
+#'
+#' A string can hold valid UTF-8 lines next to a line read from a Latin-1
+#' file. Converting it whole read the valid lines as CP1252 too and encoded
+#' them twice. The split is on the newline byte, which is never part of a
+#' longer UTF-8 sequence. A carriage return that ends a converted line is
+#' kept as it came.
+#' @noRd
+convert_bad_lines <- function(x) {
+  bytes <- charToRaw(x)
+  if (!length(bytes)) return("")
+  line <- cumsum(c(0L, as.integer(bytes[-length(bytes)] == as.raw(10L))))
+  lines <- vapply(split(bytes, line), function(b) {
+    b <- b[b != as.raw(0L)]
+    lf <- length(b) && b[length(b)] == as.raw(10L)
+    if (lf) b <- b[-length(b)]
+    cr <- length(b) && b[length(b)] == as.raw(13L)
+    if (cr) b <- b[-length(b)]
+    s <- mark_utf8(rawToChar(b))
+    if (!validUTF8(s)) s <- to_utf8(s)
+    paste0(s, if (cr) "\r", if (lf) "\n")
+  }, character(1), USE.NAMES = FALSE)
+  mark_utf8(paste(lines, collapse = ""))
 }
 
 #' The text a message's content sends: a string as it is, a list of content
@@ -160,7 +206,7 @@ message_content_text <- function(content) {
     content <- list(content)
   }
   parts <- vapply(content, function(p) {
-    if (!is.list(p)) return(as_chr1(p))
+    if (!is.list(p)) return(sendable_utf8(as_chr1(p)))
     text <- p[["text", exact = TRUE]]
     if (is.null(text)) {
       gr_abort(sprintf(paste0("A message has a content part of type '%s' with no text. ",
@@ -168,7 +214,8 @@ message_content_text <- function(content) {
                        as_chr1(p[["type", exact = TRUE]], "unknown")),
                class = "hr_bad_content")
     }
-    as_chr1(text)
+    # Converted part by part, before the join (see sendable_utf8()).
+    sendable_utf8(as_chr1(text))
   }, character(1))
   paste(parts[nzchar(parts)], collapse = "\n")
 }
@@ -305,8 +352,20 @@ request_timeout <- function(timeout, body) {
   max(timeout, min(3600, 60 + asked / 30))
 }
 
+#'
+#' `admit`, which client_send.gr_client() hands over as the client's
+#' `.admit_retry` field, is asked before every attempt after the first, and
+#' before the pause that leads to it: `admit(owed, wait)`, with `owed` the
+#' attempts so far that may have been billed and `wait` the pause about to be
+#' taken in seconds. It returns NULL when the retry may go, or the governor's
+#' refusal. A refused retry is not made: the call ends with the failure of
+#' the last attempt, the usage of the attempts made, and the refusal in
+#' `retry_refusal` for the caller to record. The request was admitted once,
+#' for one prompt and its reply; without this each timed-out attempt was
+#' charged one more prompt that no limit had been asked about, and the pauses
+#' ran past the run's time limit.
 #' @noRd
-http_call <- function(client, url, body) {
+http_call <- function(client, url, body, admit = client[[".admit_retry", exact = TRUE]]) {
   headers <- request_headers(client)
   if (is.null(headers)) no_credentials_error()
   # `.headers =`, not `...`: add_headers() has its own `.headers` argument, so a
@@ -358,6 +417,19 @@ http_call <- function(client, url, body) {
     }
     r
   }
+  # Whether the next attempt may go: NULL, or the refusal. Asked with the
+  # pause before it is taken, and again after a pause, since the time limit
+  # can pass while it lasts.
+  may_retry <- function(wait) {
+    if (!is.function(admit)) return(NULL)
+    admit(maybe_billed, wait)
+  }
+  # The failed result of a call whose retry a limit refused.
+  not_retried <- function(r, refusal) {
+    r$error <- paste0(r$error, " (not retried: ", as_chr1(refusal$message, "a run limit"), ")")
+    r$retry_refusal <- refusal
+    done(r)
+  }
   repeat {
     attempt <- attempt + 1L
     resp <- tryCatch(
@@ -375,11 +447,15 @@ http_call <- function(client, url, body) {
     )
     if (inherits(resp, "condition")) {
       if (!transport_error_unsent(conditionMessage(resp))) maybe_billed <- maybe_billed + 1L
-      if (attempt > client$max_retries) {
-        return(done(gr_result(FALSE, error = paste0("Transport error: ", conditionMessage(resp)),
-                              status = 0L, retryable = TRUE)))
-      }
-      Sys.sleep(backoff_delay(client$retry_pause_base, attempt))
+      failed <- gr_result(FALSE, error = paste0("Transport error: ", conditionMessage(resp)),
+                          status = 0L, retryable = TRUE)
+      if (attempt > client$max_retries) return(done(failed))
+      wait <- backoff_delay(client$retry_pause_base, attempt)
+      refusal <- may_retry(wait)
+      if (!is.null(refusal)) return(not_retried(failed, refusal))
+      Sys.sleep(wait)
+      refusal <- if (wait > 0) may_retry(0)
+      if (!is.null(refusal)) return(not_retried(failed, refusal))
       next
     }
     status <- httr::status_code(resp)
@@ -406,9 +482,15 @@ http_call <- function(client, url, body) {
     }
     if (status %in% .retryable_status && attempt <= client$max_retries) {
       wait <- retry_after(resp) %||% backoff_delay(client$retry_pause_base, attempt)
+      failed <- gr_result(FALSE, error = sprintf("HTTP %d: %s", status, detail),
+                          status = status, retryable = TRUE)
+      refusal <- may_retry(wait)
+      if (!is.null(refusal)) return(not_retried(failed, refusal))
       gr_msg(sprintf("HTTP %d; retrying in %.1fs (attempt %d/%d).",
                      status, wait, attempt, client$max_retries + 1L))
       Sys.sleep(wait)
+      refusal <- if (wait > 0) may_retry(0)
+      if (!is.null(refusal)) return(not_retried(failed, refusal))
       next
     }
     return(done(gr_result(FALSE, error = sprintf("HTTP %d: %s", status, detail),

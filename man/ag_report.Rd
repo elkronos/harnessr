@@ -4,7 +4,7 @@
 \alias{ag_report}
 \title{The report of an agent run}
 \usage{
-ag_report(result, path = NULL)
+ag_report(result, path = NULL, mask = TRUE)
 }
 \arguments{
 \item{result}{An \code{ag_result} from \code{\link[=ag_run]{ag_run()}} or \code{\link[=ag_result]{ag_result()}}, or a run
@@ -12,6 +12,9 @@ folder.}
 
 \item{path}{Where to write the page; \code{report.html} in the run folder
 when \code{NULL}.}
+
+\item{mask}{Whether the run's own section masks key-shaped strings.
+\code{TRUE} by default.}
 }
 \value{
 \code{path}, invisibly.
@@ -26,8 +29,27 @@ rounds and checkpoints (see \code{\link[=hr_trace_event]{hr_trace_event()}}). \c
 \code{report.html} in the run folder.
 }
 \details{
+The page of a resumed run covers the whole run: the trace's report has
+one section per segment, the first (\code{trace.json}) and then each resume
+(\verb{trace-resume-<n>.json}), and a table in the run's section says which
+section is which segment and names a segment whose trace is missing or
+could not be read. The decisions listed are those of every segment. The
+page is the same whether \code{\link[=ag_resume]{ag_resume()}} wrote it or it is rebuilt from
+the folder.
+
 The page has no timeline. For one, write the trace's own report:
 \code{hr_trace_html(file.path(run_dir, "trace.json"), timeline = TRUE)}.
+
+The page masks key-shaped strings, such as an API key the model read
+from a file and repeated, whatever \code{hr_options("mask_secrets")} and
+\code{safety.mask_secrets} say, as \code{\link[=hr_trace_html]{hr_trace_html()}} does: in the run's own
+section (the final message, the patch as shown, the task, the test
+rounds and the other text) as well as in the trace's. The run's section
+says how many it masked. Only the page is masked. \code{patch.diff} and
+\code{result.json} in the run folder hold the text as the run wrote it, since
+a masked patch would not apply, so look at them before you share the
+folder. \code{mask = FALSE} shows the run's section as it is; the trace's
+section is masked either way.
 }
 \examples{
 \dontrun{

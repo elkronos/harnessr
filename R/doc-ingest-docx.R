@@ -84,8 +84,15 @@ docx_symbol <- function(font, code) {
 #' `depth` is how many text boxes the paragraph sits inside: a run belongs to it
 #' when it sits inside exactly as many, and one inside more is in a text box the
 #' paragraph anchors.
+#'
+#' A run set as a superscript or subscript (`w:vertAlign`, on the run or in
+#' its character style) is read as one, see `resolve_scripts()`: joined to the
+#' text before it, the exponent of "5 x 10" and a superscript 6 read "106", a
+#' number the document never gave. `scripts` is the character styles that set
+#' one (`docx_script_styles()`), or NULL to read every run as plain text, as
+#' was done before.
 #' @noRd
-docx_para_text <- function(p, ns, depth = 0L) {
+docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
   if (!"m" %in% names(ns)) ns <- c(ns, m = .gr_math_ns)
   own <- sprintf("count(ancestor::w:txbxContent) = %d and not(ancestor::w:moveFrom)",
                  as.integer(depth))
@@ -99,6 +106,22 @@ docx_para_text <- function(p, ns, depth = 0L) {
   txt <- rep(" ", length(bits))
   is_t <- kind == "t"
   txt[is_t] <- xml2::xml_text(bits[is_t])
+  marked <- FALSE
+  if (!is.null(scripts) && any(is_t)) {
+    # Set on the run itself, or by its character style; "baseline" on the run
+    # undoes the style.
+    how <- xml2::xml_find_chr(bits[is_t], "string(../w:rPr/w:vertAlign/@w:val)", ns)
+    if (length(scripts)) {
+      style <- xml2::xml_find_chr(bits[is_t], "string(../w:rPr/w:rStyle/@w:val)", ns)
+      from_style <- !nzchar(how) & style %in% names(scripts)
+      how[from_style] <- unname(scripts[style[from_style]])
+    }
+    sup <- which(is_t)[how == "superscript"]
+    sub <- which(is_t)[how == "subscript"]
+    txt[sup] <- paste0(.gr_script_marks[["sup_open"]], txt[sup], .gr_script_marks[["sup_close"]])
+    txt[sub] <- paste0(.gr_script_marks[["sub_open"]], txt[sub], .gr_script_marks[["sub_close"]])
+    marked <- length(sup) + length(sub) > 0L
+  }
   txt[kind == "noBreakHyphen"] <- "-"
   for (i in which(kind == "sym")) {
     txt[i] <- docx_symbol(xml2::xml_attr(bits[[i]], "w:font", ns),
@@ -108,7 +131,50 @@ docx_para_text <- function(p, ns, depth = 0L) {
     # Two equations of one display block, one after the other, are kept apart.
     txt[i] <- paste0(if (i > 1L && kind[i - 1L] == "oMath") " ", docx_math_text(bits[[i]], ns))
   }
-  gsub("[ \t]+", " ", paste(txt, collapse = ""))
+  out <- gsub("[ \t]+", " ", paste(txt, collapse = ""))
+  if (marked) resolve_scripts(out) else out
+}
+
+#' The character styles of a Word file that set their text as a superscript or
+#' a subscript, by style ID: a named vector of "superscript" and "subscript".
+#' A style takes the setting of the style it is based on unless it has its
+#' own. Empty when the file has no styles part or no such style.
+#' @noRd
+docx_script_styles <- function(path) {
+  none <- stats::setNames(character(0), character(0))
+  if (!file.exists(path)) return(none)
+  s <- tryCatch(xml2::read_xml(path), error = function(e) NULL)
+  if (is.null(s)) return(none)
+  ns <- docx_ns(s)
+  styles <- xml2::xml_find_all(s, "//w:style[@w:type='character']", ns)
+  if (!length(styles)) return(none)
+  id <- xml2::xml_attr(styles, "w:styleId", ns)
+  how <- xml2::xml_find_chr(styles, "string(./w:rPr/w:vertAlign/@w:val)", ns)
+  based <- xml2::xml_find_chr(styles, "string(./w:basedOn/@w:val)", ns)
+  # Resolved a fixed number of times, so a chain that loops cannot hang the
+  # extractor.
+  for (pass in seq_len(10L)) {
+    missing <- !nzchar(how) & nzchar(based) & based %in% id
+    if (!any(missing)) break
+    how[missing] <- how[match(based[missing], id)]
+    based[missing] <- based[match(based[missing], id)]
+  }
+  keep <- !is.na(id) & how %in% c("superscript", "subscript")
+  stats::setNames(how[keep], id[keep])
+}
+
+#' What `docx_para_text()` needs to read the scripts of one part of a Word
+#' file: the script styles, or NULL when the part sets no superscript or
+#' subscript at all, which is most files, so reading them costs nothing more.
+#' @noRd
+docx_part_scripts <- function(x, ns, styles) {
+  if (is.null(styles)) return(NULL)
+  if (!inherits(xml2::xml_find_first(x, "//w:r/w:rPr/w:vertAlign", ns), "xml_missing")) {
+    return(styles)
+  }
+  if (!length(styles)) return(NULL)
+  used <- unique(xml2::xml_attr(xml2::xml_find_all(x, "//w:r/w:rPr/w:rStyle", ns), "w:val", ns))
+  if (any(used %in% names(styles))) styles else NULL
 }
 
 #' The Office Math namespace, in which Word writes equations.
@@ -233,21 +299,26 @@ docx_heading_styles <- function(path) {
 #' Footnotes or endnotes by ID. The separators Word keeps in the same part carry
 #' a `w:type` and are not notes.
 #' @noRd
-docx_notes <- function(path, what) {
+docx_notes <- function(path, what, scripts = character(0), hidden = "off") {
   if (!file.exists(path)) return(list())
   x <- tryCatch(xml2::read_xml(path), error = function(e) NULL)
   if (is.null(x)) return(list())
   ns <- docx_ns(x)
   notes <- xml2::xml_find_all(x, sprintf("//w:%s[not(@w:type) or @w:type='normal']", what), ns)
   if (!length(notes)) return(list())
+  found <- if (hidden != "off") docx_hidden_runs(x, ns, hidden)
   ns <- c(ns, mc = "http://schemas.openxmlformats.org/markup-compatibility/2006")
+  scripts <- docx_part_scripts(x, ns, scripts)
   txt <- vapply(notes, function(n) {
     paras <- xml2::xml_find_all(n, ".//w:p[not(ancestor::mc:Fallback)]", ns)
-    trimws(paste(vapply(paras, docx_para_text, character(1), ns = ns), collapse = " "))
+    trimws(paste(vapply(paras, docx_para_text, character(1), ns = ns, scripts = scripts),
+                 collapse = " "))
   }, character(1))
   ids <- xml2::xml_attr(notes, "w:id", ns)
   keep <- nzchar(txt) & !is.na(ids)
-  stats::setNames(as.list(txt[keep]), ids[keep])
+  out <- stats::setNames(as.list(txt[keep]), ids[keep])
+  if (!is.null(found)) attr(out, "gr_hidden") <- found
+  out
 }
 
 #' The blocks of an unzipped Word file, in reading order.
@@ -260,16 +331,27 @@ docx_notes <- function(path, what) {
 #' the order the text cites them, so it is read with what it annotates; one that
 #' nothing cites goes at the end. A text box is read after the paragraph it is
 #' anchored to.
+#'
+#' `scripts` is how superscript and subscript runs are read: "mark" as what
+#' they are (see `resolve_scripts()`), "plain" as ordinary text, as before.
 #' @noRd
-docx_blocks <- function(dir, hidden = "off") {
+docx_blocks <- function(dir, hidden = "off", scripts = "mark") {
   x <- xml2::read_xml(file.path(dir, "word", "document.xml"))
   ns <- c(docx_ns(x), mc = "http://schemas.openxmlformats.org/markup-compatibility/2006")
   # Runs marked hidden, found (and under "drop" removed) before the text is
   # read; see doc-ingest-hidden.R.
   found <- if (!identical(hidden, "off")) docx_hidden_runs(x, ns, hidden)
   heading_styles <- docx_heading_styles(file.path(dir, "word", "styles.xml"))
-  notes <- list(footnote = docx_notes(file.path(dir, "word", "footnotes.xml"), "footnote"),
-                endnote = docx_notes(file.path(dir, "word", "endnotes.xml"), "endnote"))
+  script_styles <- if (!identical(scripts, "plain")) {
+    docx_script_styles(file.path(dir, "word", "styles.xml"))
+  }
+  notes <- list(
+    footnote = docx_notes(file.path(dir, "word", "footnotes.xml"), "footnote", script_styles, hidden),
+    endnote = docx_notes(file.path(dir, "word", "endnotes.xml"), "endnote", script_styles, hidden))
+  if (hidden != "off") {
+    for (part in notes) found <- rbind(found, attr(part, "gr_hidden"))
+  }
+  scripts <- docx_part_scripts(x, ns, script_styles)
   cited <- list(footnote = character(0), endnote = character(0))
   label <- c(footnote = "Footnote", endnote = "Endnote")
 
@@ -327,7 +409,7 @@ docx_blocks <- function(dir, hidden = "off") {
         paras <- xml2::xml_find_all(cell, sprintf(
           ".//w:p[not(ancestor::mc:Fallback) and count(ancestor::w:tbl) = %d]", level), ns)
         trimws(paste(vapply(paras, function(p) docx_para_text(
-          p, ns, length(xml2::xml_find_all(p, "ancestor::w:txbxContent", ns))),
+          p, ns, length(xml2::xml_find_all(p, "ancestor::w:txbxContent", ns)), scripts),
           character(1)), collapse = " "))
       }, character(1))
       if (any(nzchar(vals))) emit(paste(vals, collapse = " | "), "table")
@@ -340,7 +422,7 @@ docx_blocks <- function(dir, hidden = "off") {
     for (node in nodes) {
       nm <- xml2::xml_name(node)
       if (identical(nm, "p")) {
-        t <- trimws(docx_para_text(node, ns, depth))
+        t <- trimws(docx_para_text(node, ns, depth, scripts))
         if (nzchar(t)) {
           if (is_heading(node)) {
             current <<- t

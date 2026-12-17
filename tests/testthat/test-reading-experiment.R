@@ -46,6 +46,25 @@ test_that("a reading set is versioned by its content and its documents", {
   expect_output(print(a), "2 question\\(s\\) over 1 document\\(s\\), 1 unanswerable")
 })
 
+test_that("numeric reading set answers use the same plain digits as QA references", {
+  withr::local_options(list(OutDec = ",", scipen = -9))
+  root <- withr::local_tempdir()
+  sp <- reading_specs()[1]
+  sp[[1]]$answers <- list(100000, 45.2, "Sheffield")
+  sp[[1]]$quote <- "Sheffield produced 100,000 units and revenue was 45.2 million dollars."
+  writeLines(sp[[1]]$quote, file.path(root, "report.txt"))
+  set <- gr_reading_set(sp, "s", root)
+  ref <- gr_qa_reference("How many units?", "report.txt", list(sp[[1]]$answers))
+  expect_identical(set$specs[[1]]$answers, c("100000", "45.2", "Sheffield"))
+  expect_identical(set$specs[[1]]$answers, ref$labels[[1]])
+  expect_true(gr_reading_set_verify(set, root)$ok)
+  task <- gr_reading_tasks(set, root)[[1]]
+  expect_true(gr_scorer_answer()$fn(task, "100,000 units", task$answers)$correct)
+  expect_true(gr_scorer_answer()$fn(task, "45.2 million", 45.2)$correct)
+  sp[[1]]$answers <- c(100000, NA_real_)
+  expect_error(gr_reading_set(sp, "s", root), class = "gr_bad_setting")
+})
+
 test_that("bad specifications are refused", {
   root <- reading_root()
   on.exit(unlink(root, recursive = TRUE))
@@ -196,4 +215,17 @@ test_that("a reading experiment runs gr_arm() end to end and restarts where it s
   expect_error(suppressMessages(hr_experiment(list(fast = gr_arm("precise", name = "fast")), tk, counting,
                                               dir = dir, seeds = 1:2)),
                class = "hr_experiment_changed")
+})
+
+test_that("a reading run with an unpriced request records unknown spend on disk too", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE))
+  task <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)[[1]]
+  cl <- hr_backend_client(function(messages, params) "Sheffield produced 12,400 units.",
+                          model = "unpriced-reading-model")
+  dir <- withr::local_tempdir()
+  result <- suppressWarnings(gr_experiment_runner(cl)(gr_arm("fast"), task, 1L, dir))
+  expect_gt(result$calls, 0)
+  expect_true(is.na(result$spent_usd))
+  expect_identical(readLines(file.path(dir, "spent_usd.txt")), "NA")
 })

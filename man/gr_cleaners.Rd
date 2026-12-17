@@ -22,6 +22,9 @@ Two steps work only from what the document itself contains. \code{hyphenation}
 cannot tell a word split at a line end from a compound broken at its own
 hyphen ("placebo-" / "controlled"); it keeps the hyphen when the document
 writes the compound whole somewhere, and otherwise joins the two halves.
+A hyphen left hanging before a joining word ("pre-" / "and
+post-intervention") is kept, with a space after it, and a word broken at a
+soft hyphen is always joined.
 \code{headers_footers} finds running heads by where they stand on their pages
 (a PDF's, form feeds in text, or \code{.pages} given to \code{\link[=gr_clean]{gr_clean()}}). Without
 pages there is no position to go by, and what it does is set by
@@ -30,7 +33,12 @@ line with a letter in it repeated as the first or last line of blocks of
 two or more lines, and never a line that is the whole of its block, since
 a repeated answer ("Yes"), sub-heading ("Methods") or list item looks the
 same; \code{"edges"} takes those too, as every release before this did; \code{"off"}
-takes nothing.
+takes nothing. Under \code{"attached"} the line must also recur as a running
+head does: at least half of its copies stand \code{cleaner_opts$header_min_gap}
+lines or more (15 by default) after the copy before, and a line that ends
+in a colon is never taken. An answer under each question of a checklist,
+or a speaker's name over each turn of an interview, is so kept.
+\code{header_min_gap = 0} asks for neither.
 
 \code{page_numbers} drops a line that is only a number and a full stop ("12.")
 when the line is the first or last on a page the caller knows (a PDF's, or
@@ -38,7 +46,18 @@ when the line is the first or last on a page the caller knows (a PDF's, or
 into it. Text with no pages (inline text, txt, md, html, docx) keeps such
 a line: it is as likely an answer, a year or a list value.
 \code{cleaner_opts$page_number_stop = "always"} drops it without a page, as
-every release before this did.
+every release before this did. A line that is only "[12]" is kept when
+the line before runs on into it (a citation), when a line of text follows
+it directly (the label of a list entry) and, where pages are known, when
+it is not the first or last line of its page. "page 14" or "p. 14" in
+lower case is kept when the line before runs on into it.
+\code{cleaner_opts$page_number_lines = "always"} drops all of these wherever
+they stand, as before.
+
+\code{captions} drops a caption's first line and the lines it wraps onto: up to
+three lines that follow directly and start with a lower-case letter, until
+one ends a sentence. \code{cleaner_opts$caption_wrapped = "keep"} drops the
+first line alone, as before.
 
 \code{references} cuts at a References, Bibliography or Works cited heading on
 its own line, indented or not, since PDF and plain text indent headings. In

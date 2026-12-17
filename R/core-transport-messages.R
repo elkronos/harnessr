@@ -62,6 +62,47 @@ messages_cache_mark <- function(client) {
   if (identical(ttl, "1h")) list(type = "ephemeral", ttl = "1h") else list(type = "ephemeral")
 }
 
+#' How many times the input price Anthropic bills a one-hour cache write at.
+#' A five-minute write is 1.25 times.
+#' @noRd
+.hr_cache_1h_write_factor <- 2
+
+#' Warn, once per model in a session, that a one-hour cache is asked for and
+#' the model's cache-write price is below the one-hour rate. A model has one
+#' cache-write price, `cache_write_usd`, and the life of the cache is no
+#' input to any cost: with the five-minute rate registered, or none, every
+#' one-hour write is recorded below what is billed, and the spending limit
+#' admits requests on the lower figure. A client with a one-hour cache writes
+#' nothing at the five-minute rate, so registering the one-hour rate as
+#' `cache_write_usd` prices its writes rightly. Quiet for a model with no
+#' input price (its cost is NA anyway) and for a write price at or above the
+#' one-hour rate. Never stops a request.
+#' @noRd
+messages_warn_1h_price <- function(model) {
+  model <- as_chr1(model, "")
+  if (!nzchar(model)) return(invisible(NULL))
+  info <- tryCatch(suppressWarnings(hr_model_info(model)), error = function(e) NULL)
+  input_usd <- as_num1(info$input_usd)
+  if (is.na(input_usd) || input_usd <= 0) return(invisible(NULL))
+  need <- .hr_cache_1h_write_factor * input_usd
+  write_usd <- as_num1(info$cache_write_usd)
+  if (!is.na(write_usd) && write_usd >= need - 1e-9) return(invisible(NULL))
+  if (!price_warning_first("cache_1h", model)) return(invisible(NULL))
+  price_warn(sprintf(paste0(
+    "hr_client(prompt_cache = \"1h\") asks for a one-hour prompt cache, which Anthropic bills ",
+    "at %s times the input price for the tokens written, but model '%s' has %s. Its cache ",
+    "writes are recorded below what is billed, and the spending limit (max_cost_usd) is ",
+    "checked against the lower figure. Register the one-hour rate with ",
+    "hr_register_model(cache_write_usd = %s), or use prompt_cache = \"5m\". ",
+    "Shown once per model per session."),
+    format(.hr_cache_1h_write_factor), model,
+    if (is.na(write_usd)) "no cache_write_usd, so writes are priced as plain input"
+    else sprintf("cache_write_usd = %s", format(write_usd, scientific = FALSE)),
+    format(need, scientific = FALSE)),
+    class = "hr_cache_write_price", model = model, cache_write_usd = write_usd,
+    needed_usd = need)
+}
+
 #' A tool call's arguments as the object `tool_use` takes. Arguments a model
 #' wrote that are not a JSON object go back as an empty object: the API
 #' accepts only an object there, and the failed call's text is already in
@@ -132,6 +173,7 @@ messages_convert <- function(messages) {
 messages_request_body <- function(client, messages, model, max_output, schema, tools) {
   conv <- messages_convert(messages)
   mark <- messages_cache_mark(client)
+  if (identical(mark$ttl, "1h")) messages_warn_1h_price(model)
   body <- list(model = model, max_tokens = max_output)
   if (!is.null(tools)) {
     body$tools <- lapply(tools, function(t) {
@@ -171,11 +213,11 @@ messages_request_body <- function(client, messages, model, max_output, schema, t
 
 #' A Messages request body as JSON text. httr's own encoder turns a JSON
 #' null inside a tool's input into an empty object, so the body is written
-#' here with nulls kept.
+#' here with nulls kept, and with every number exact (wire_json()), so a tool
+#' call's arguments go back as the model sent them.
 #' @noRd
 messages_json <- function(body) {
-  as.character(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null", na = "null",
-                                digits = NA))
+  wire_json(body)
 }
 
 #' The text of a Messages reply: its text blocks, joined.
@@ -199,9 +241,7 @@ messages_reply_calls <- function(parsed) {
   for (b in cont) {
     if (!is.list(b) || !identical(as_chr1(b[["type", exact = TRUE]], ""), "tool_use")) next
     input <- b[["input", exact = TRUE]]
-    args <- if (is.list(input) && length(input)) {
-      as.character(jsonlite::toJSON(input, auto_unbox = TRUE, null = "null", digits = NA))
-    } else "{}"
+    args <- if (is.list(input)) tool_args_json(input) else "{}"
     calls[[length(calls) + 1L]] <- list(id = b[["id", exact = TRUE]],
                                         name = b[["name", exact = TRUE]], arguments = args)
   }

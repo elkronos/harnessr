@@ -1,0 +1,59 @@
+# One answer's slice of a shared trace prices cached input and cache writes
+# at their own rates, as the live trace and hr_trace_cost() do.
+
+fix2_cache_model <- function(name) {
+  hr_register_model(name, context_window = 100000L, max_output = 4000L,
+                    input_usd = 3, output_usd = 15, cached_input_usd = 0.3,
+                    cache_write_usd = 3.75)
+}
+
+fix2_reads <- function(model, usage, n = 2L) {
+  h <- function(m, p) gr_result(TRUE, text = "Revenue was 45.2 million dollars.", usage = usage)
+  cl <- hr_mock_client(h)
+  ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 120))
+  tr <- hr_trace()
+  ans <- lapply(seq_len(n), function(i) {
+    gr_read(ch, sprintf("What was revenue in year %d?", i), cl,
+            list(reader = "stuff", model = model), trace = tr)
+  })
+  list(trace = tr, answers = ans)
+}
+
+test_that("a slice prices cached input at the cached rate", {
+  fix2_cache_model("fix2-cache-a")
+  r <- fix2_reads("fix2-cache-a", list(input = 10000L, output = 100L, cached_input = 9000L,
+                                       provenance = "provider"))
+  one <- (1000 * 3 + 9000 * 0.3 + 100 * 15) / 1e6
+  expect_equal(r$trace$spent_usd, 2 * one)
+  for (a in r$answers) {
+    s <- answer_trace(a)
+    expect_false(identical(s, r$trace))
+    expect_equal(s$spent_usd, one)
+    expect_equal(s$spent_usd, sum(hr_trace_cost(s)$usd))
+    expect_lte(s$spent_usd, r$trace$spent_usd)
+    j <- jsonlite::fromJSON(as_json(a), simplifyVector = FALSE)
+    expect_equal(j$trace$spent_usd, one)
+  }
+  parts <- vapply(r$answers, function(a) answer_trace(a)$spent_usd, numeric(1))
+  expect_equal(sum(parts), r$trace$spent_usd)
+})
+
+test_that("a slice prices cache writes at the write rate", {
+  fix2_cache_model("fix2-cache-b")
+  r <- fix2_reads("fix2-cache-b", list(input = 10000L, output = 100L, cached_input = 2000L,
+                                       cache_write = 6000L, provenance = "provider"))
+  s <- answer_trace(r$answers[[2]])
+  expect_equal(s$spent_usd, sum(hr_trace_cost(s)$usd))
+  expect_equal(2 * s$spent_usd, r$trace$spent_usd)
+  # More than the plain input price: a cache write costs more than input.
+  expect_gt(s$spent_usd, 0)
+  expect_false(isTRUE(all.equal(s$spent_usd, (10000 * 3 + 100 * 15) / 1e6)))
+})
+
+test_that("a slice with no cache breakdown is priced as before", {
+  fix2_cache_model("fix2-cache-c")
+  r <- fix2_reads("fix2-cache-c", list(input = 10000L, output = 100L, provenance = "provider"))
+  s <- answer_trace(r$answers[[2]])
+  expect_equal(s$spent_usd, (10000 * 3 + 100 * 15) / 1e6)
+  expect_equal(s$spent_usd, sum(hr_trace_cost(s)$usd))
+})

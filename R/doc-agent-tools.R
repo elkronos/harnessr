@@ -22,11 +22,40 @@
 #' of at most `max_bytes` each.
 #' @noRd
 doc_tool_files <- function(root, max_files = 2000L, max_bytes = 1e6) {
-  f <- list.files(root, recursive = TRUE, all.files = FALSE, no.. = TRUE)
+  f <- doc_tool_walk(root)
   f <- f[grepl(.gr_doc_tool_ext, f, ignore.case = TRUE) & !grepl(.gr_doc_tool_skip, f)]
   sizes <- file.size(file.path(root, f))
   f <- f[!is.na(sizes) & sizes <= max_bytes]
   utils::head(sort(f), max_files)
+}
+
+#' Every file under `root`, relative to it, without going through a
+#' symbolic link. list.files(recursive = TRUE) follows links, and the files
+#' are read by the harness itself, so a link in the workspace would let a
+#' search read a file or folder outside it (or loop without end). A link is
+#' left out whether it leads outside or back in: what it names inside the
+#' workspace is listed under its own name. At most `max_dirs` folders.
+#' @noRd
+doc_tool_walk <- function(root, max_dirs = 5000L) {
+  out <- character(0)
+  todo <- ""
+  seen <- 0L
+  while (length(todo) && seen < max_dirs) {
+    d <- todo[1]
+    todo <- todo[-1]
+    seen <- seen + 1L
+    here <- list.files(if (nzchar(d)) file.path(root, d) else root, all.files = FALSE, no.. = TRUE)
+    if (!length(here)) next
+    rel <- if (nzchar(d)) paste0(d, "/", here) else here
+    full <- file.path(root, rel)
+    link <- Sys.readlink(full)
+    real <- !is.na(link) & !nzchar(link)
+    is_dir <- dir.exists(full)
+    out <- c(out, rel[real & !is_dir])
+    sub <- rel[real & is_dir]
+    todo <- c(todo, sub[!grepl(.gr_doc_tool_skip, sub)])
+  }
+  out
 }
 
 #' The lines of a documentation file as plain text: Rd markup is reduced to

@@ -6,7 +6,7 @@
 
 test_that("a running head is dropped from a block without the block's body text", {
   out <- gr_clean(sprintf("RUNNING HEAD\nBody %s unique", c("one", "two", "three", "four")),
-                  steps = "headers_footers")
+                  steps = "headers_footers", opts = list(header_min_gap = 0L))
   expect_identical(as.character(out),
                    sprintf("Body %s unique", c("one", "two", "three", "four")))
   expect_identical(attr(out, "gr_clean_log")$headers_footers$chars_removed,
@@ -19,7 +19,11 @@ test_that("a running head is dropped from a block without the block's body text"
     "Second paragraph of page %d discusses the legions."), i, i), "")
   f <- withr::local_tempfile(fileext = ".txt")
   writeLines(paste(pages, collapse = "\n\n"), f)
-  d <- quiet(gr_ingest(f, gr_ingest_spec(clean = "scan"), cache = FALSE))
+  # These toy pages are five lines long; header_min_gap = 0 lets copies
+  # stand that close.
+  d <- quiet(gr_ingest(f, gr_ingest_spec(clean = "scan",
+                                         cleaner_opts = list(header_min_gap = 0L)),
+                       cache = FALSE))
   expect_identical(nrow(d$blocks), 12L)
   for (i in 1:6) expect_match(d$text, sprintf("Page body %d: the senate", i), fixed = TRUE)
   expect_false(grepl("HISTORY OF ROME", d$text, fixed = TRUE))

@@ -55,8 +55,10 @@ limit of the governor did, \code{"complete"} when every length ran),
 \code{refused_at} (the length at which a limit refused a request, or \code{NA}),
 \code{refused_by} (the limit that refused it, as the governor names it:
 \code{"cost"} for the spending limit, or \code{"model"}, \code{"tokens"}, \code{"output"},
-\code{"calls"}; \code{NA} when no request was refused) and \code{refusal} (the
-governor's message for that request, or \code{NA}).
+\code{"calls"}; \code{NA} when no request was refused), \code{refusal} (the
+governor's message for that request, or \code{NA}) and \code{registered_as} (the
+id of the registry entry the effective window was stored in, or \code{NA}
+when it was not stored).
 }
 \description{
 Asks the model, at each length in \code{lengths} (tokens) and each depth in
@@ -81,16 +83,21 @@ counts less than one token per filler sentence no prompt of a set length
 can be built, and the probe stops with an error of class
 \code{hr_probe_unsized}.
 
-Before any request, the probe estimates its cost (every length and depth,
-each prompt at the count of the text that will be sent, plus a margin of
-five percent, and a short reply) with
-\code{\link[=hr_estimate_cost]{hr_estimate_cost()}}. The reply is priced at the output cap a request can
+Before any request, the probe estimates its cost: every length and depth,
+each prompt priced as the governor prices its request, and a short reply.
+That is the count of the text that will be sent, with message framing and
+\code{hr_options("safety_margin")} on top, at the input price, or at the
+model's \code{cache_write_usd} when that is higher, since a provider may write
+a whole prompt to its cache. The estimate is the sum, so it is an upper
+bound and never below what the governor holds any request to; the money
+spent is usually less. The reply is priced at the output cap a request can
 be billed up to: 32 tokens, or for a model registered with
 \code{reasoning = TRUE} the larger cap such a request is sent with
 (\code{hr_options("reasoning_floor")}, 2048 unless set, within the model's
 output limit), which is also what the governor counts. A model with no
 price is refused (class
-\code{hr_probe_unpriced}), and so is an estimate above \code{max_usd} (class
+\code{hr_probe_unpriced}), and so is an estimate above \code{max_usd}, less any
+session \code{reserve_usd} (class
 \code{hr_probe_over_budget}, with the estimate in the message). Every request
 is also held to \code{max_usd} by a governor. A request that fails (a refused
 key, a bad request) stops the probe with an error of class
@@ -119,7 +126,15 @@ from \code{max_usd}; a refusal it causes is a spending refusal, \code{"budget"}.
 With \code{register = TRUE} the effective window is stored in the model's
 registry entry (\code{\link[=hr_register_model]{hr_register_model()}} with \code{effective_window}), where
 \code{\link[=hr_model_info]{hr_model_info()}} and \code{\link[=hr_models]{hr_models()}} report it for this session. Save
-it in a models file (\code{\link[=hr_load_models]{hr_load_models()}}) to keep it.
+it in a models file (\code{\link[=hr_load_models]{hr_load_models()}}) to keep it. The entry is the one
+the model's limits and prices were read from: for a gateway's spelling of
+a registered model (\code{"openrouter/my-model"} with \code{"my-model"} registered)
+that is the entry of the bare id, and for an alias the entry of the model
+it names. \code{registered_as} in the result is the id of that entry, and the
+printed result names it when it is not \code{model}. A model with no entry
+that can take the figure is refused before any request (class
+\code{gr_bad_setting}). Should storing fail after the requests, the probe warns
+(class \code{hr_probe_not_registered}) and still returns what it measured.
 }
 \examples{
 hr_register_model("probe-demo", context_window = 64000, max_output = 1000,

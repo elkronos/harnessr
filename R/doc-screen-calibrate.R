@@ -309,6 +309,18 @@ as_screening_table <- function(screening) {
     dup <- as.character(tab$duplicate_of)
     tab <- tab[is.na(dup) | !nzchar(trimws(dup)), , drop = FALSE]
   }
+  # One row per document. Rows are matched to a reference by name, and a name
+  # held by two rows matched only the first: a judgement of the second was
+  # scored against the first row's decision, or dropped as a repeat. A blank
+  # name is refused where the reference is matched, not here.
+  nm <- to_utf8(tab$document)
+  rpt <- duplicated(nm) & !is.na(tab$document) & nzchar(trimws(nm))
+  if (any(rpt)) {
+    gr_abort(sprintf(paste0("`screening` has %d row(s) that repeat a `document` name, starting ",
+                            "with '%s'. Each document needs one row and its own name: rename the ",
+                            "copies, or mark a repeat in `duplicate_of`."),
+                     sum(rpt), nm[which(rpt)[1]]), class = "gr_bad_screening")
+  }
   tab
 }
 
@@ -1036,7 +1048,15 @@ stacked_metrics <- function(rec, n_pos) {
 #' @noRd
 read_reference <- function(reference) {
   ref <- if (is.character(reference) && length(reference) == 1L && file.exists(reference)) {
-    read_reference_csv(reference)
+    # Every column as text, then typed here. Typed by read.csv(), a name such
+    # as "007" came back as 7 and a document called "NA" as missing, and
+    # gr_calibrate() refused the file gr_reference() wrote. Names and ids stay
+    # as written; every other column is typed as read.csv() typed it.
+    raw <- read_reference_csv(reference, na.strings = "", colClasses = "character")
+    as_text <- names(raw) %in% c("document", "document_id")
+    raw[!as_text] <- lapply(raw[!as_text], utils::type.convert, na.strings = c("", "NA"),
+                            as.is = TRUE)
+    raw
   } else reference
   if (!is.data.frame(ref) || !nrow(ref)) {
     gr_abort("`reference` must be a data frame, or a path to the CSV gr_reference() wrote.",
@@ -1126,7 +1146,10 @@ reference_rows <- function(ref, tab) {
   if (anyNA(hit) && !is.null(ref$document_id) && !is.null(tab$document_id)) {
     id_of <- function(x) { x <- trimws(to_utf8(x)); x[!nzchar(x)] <- NA_character_; x }
     miss <- which(is.na(hit))
-    hit[miss] <- match(id_of(ref$document_id)[miss], id_of(tab$document_id), incomparables = NA)
+    # An id two rows share says nothing about which row is meant.
+    ids <- id_of(tab$document_id)
+    ids[ids %in% ids[duplicated(ids)]] <- NA_character_
+    hit[miss] <- match(id_of(ref$document_id)[miss], ids, incomparables = NA)
   }
   hit
 }

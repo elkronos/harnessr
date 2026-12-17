@@ -71,6 +71,79 @@
 #' @noRd
 .gr_circa <- "\\bc\\.(?=[[:space:]]*[0-9])"
 
+#' Words that open a sentence. A dotted acronym or an initial followed by one
+#' of these ends its sentence: "in the U.S. The trial" is two sentences,
+#' "the U.S. Army cohort" is one.
+#' @noRd
+.gr_openers <- c("The", "A", "An", "In", "We", "It", "This", "These", "Those", "That",
+                 "There", "They", "He", "She", "Our", "Its", "Their", "However", "Although",
+                 "But", "And", "As", "At", "On", "For", "No", "All", "Most", "Some", "Many",
+                 "Both", "Each", "One", "Two", "Three", "Four", "Five", "Overall", "Among",
+                 "After", "Before", "When", "While", "Since", "Thus", "Therefore",
+                 "Moreover", "Furthermore", "Here", "If", "To", "By", "From", "With",
+                 "Across", "Only", "Other", "Another", "Then", "Also", "Yet", "So", "Of",
+                 "Under", "Over", "During", "Between", "Within", "Without", "Because",
+                 "Despite", "Given", "Whether", "What", "Where", "Which", "Who", "How",
+                 "Why", "Not", "None", "Neither", "Nor", "Such", "Several", "Few", "Results",
+                 "Finally", "First", "Second", "Third", "Next", "Further", "Similarly",
+                 "Conversely", "Notably", "Importantly", "Taken", "Together", "Evidence")
+
+#' Nouns that take a letter as a label: "vitamin C.", "group A." and
+#' "hepatitis B." end a sentence, where "J." before a surname does not.
+#' @noRd
+.gr_label_nouns <- c("vitamin", "vitamins", "group", "groups", "type", "arm", "grade",
+                     "class", "stage", "phase", "hepatitis", "influenza", "plan", "option",
+                     "cohort", "site", "part", "panel", "table", "figure", "appendix",
+                     "model", "level", "category", "strain", "variant", "protocol",
+                     "schedule", "form", "treatment", "regimen", "condition", "sample",
+                     "scenario", "study", "trial", "centre", "center", "hospital", "drug",
+                     "dose", "section", "annex", "box", "point", "item", "criterion")
+
+#' Mask the full stops that do not end a sentence, character for character.
+#'
+#' The stops become "\u0001", so a position in the result is the same position
+#' in `txt`; sentence_spans() relies on that. Masked: the abbreviations in
+#' `.gr_abbrev`; "c." before a figure; "No. 3", "p. 12", "pp. 4", "Figs. 2",
+#' "Eq. 1", "Vol. 2", "Sec. 3" and "Ch. 4" before a digit; a dotted acronym
+#' ("U.S.", "U.K."); and an initial before a capitalised word ("J. Smith").
+#'
+#' "Mortality fell in the U.S. Army cohort [study 2]." was cut after "U.S.",
+#' and "In the trial of J. Smith it rose [study 1]." after "J.": the first half
+#' was reported as citing no study, and the checks that read one sentence at a
+#' time saw the claim in one piece and its citation in the other.
+#'
+#' An acronym or initial still ends its sentence when a sentence opener
+#' follows ("in the U.S. The trial"), and a single capital after a label noun
+#' is a label, not an initial ("vitamin C. Smith reported").
+#' @noRd
+mask_sentence_stops <- function(txt) {
+  for (a in .gr_abbrev) {
+    txt <- gsub(paste0("\\b", gsub(".", "\\.", a, fixed = TRUE)),
+                gsub(".", "\u0001", a, fixed = TRUE), txt, perl = TRUE)
+  }
+  txt <- gsub(.gr_circa, "c\u0001", txt, perl = TRUE)
+  edge <- "(?<![\\p{L}\\p{N}])"
+  txt <- gsub(paste0(edge, "(Nos?|pp?|[Ff]igs|Eqs?|[Vv]ols?|[Ss]ecs?|[Cc]hs?)\\.",
+                     "(?=[ \t]*[0-9])"), "\\1\u0001", txt, perl = TRUE)
+  opener <- paste0("(?![ \t]+(?:", paste(.gr_openers, collapse = "|"),
+                   ")(?![\\p{L}\\p{N}.]))")
+  # A dotted acronym: the stops inside it always, the last one unless a
+  # sentence opener or the end of the text follows.
+  acr <- gregexpr(paste0(edge, "(?:\\p{Lu}\\.){2,}"), txt, perl = TRUE)
+  regmatches(txt, acr) <- lapply(regmatches(txt, acr), function(v) {
+    sub("\u0001$", "\u0002", gsub(".", "\u0001", v, fixed = TRUE))
+  })
+  txt <- gsub(paste0("\u0002(?=[ \t]+[^[:space:]])", opener), "\u0001", txt, perl = TRUE)
+  txt <- gsub("\u0002", ".", txt, fixed = TRUE)
+  # A label ("vitamin C.") keeps its stop: hold it aside while initials are
+  # masked.
+  txt <- gsub(paste0(edge, "((?i:", paste(.gr_label_nouns, collapse = "|"),
+                     ")[ \t]+\\p{Lu})\\."), "\\1\u0002", txt, perl = TRUE)
+  txt <- gsub(paste0(edge, "(\\p{Lu})\\.(?=[ \t]+\\p{Lu})", opener), "\\1\u0001", txt,
+              perl = TRUE)
+  gsub("\u0002", ".", txt, fixed = TRUE)
+}
+
 #' Split prose into sentences, minus the markdown headings.
 #'
 #' Headings go first because they are not claims and an editing pass is meant to
@@ -85,11 +158,7 @@ split_sentences <- function(txt) {
   txt <- as_chr1(txt)
   if (!nzchar(trimws(txt))) return(character(0))
   txt <- gsub("(^|\n)[ \t]*#{1,6}[^\n]*", "\\1", txt, perl = TRUE)
-  for (a in .gr_abbrev) {
-    txt <- gsub(paste0("\\b", gsub(".", "\\.", a, fixed = TRUE)),
-                gsub(".", "\u0001", a, fixed = TRUE), txt, perl = TRUE)
-  }
-  txt <- gsub(.gr_circa, "c\u0001", txt, perl = TRUE)
+  txt <- mask_sentence_stops(txt)
   txt <- gsub("([\u3002\uff01\uff1f])(?![[:space:]])", "\\1 ", txt, perl = TRUE)
   parts <- unlist(strsplit(txt, "(?<=[.!?\u3002\uff01\uff1f])\\s+", perl = TRUE),
                   use.names = FALSE)
@@ -227,12 +296,7 @@ sentence_spans <- function(txt) {
   if (!n) return(character(0))
   # Masked character for character, so a position in `masked` is the same
   # position in `txt`.
-  masked <- txt
-  for (a in .gr_abbrev) {
-    masked <- gsub(paste0("\\b", gsub(".", "\\.", a, fixed = TRUE)),
-                   gsub(".", "\u0001", a, fixed = TRUE), masked, perl = TRUE)
-  }
-  masked <- gsub(.gr_circa, "c\u0001", masked, perl = TRUE)
+  masked <- mask_sentence_stops(txt)
   br <- gregexpr("\\[[^][\n]*\\]", masked, perl = TRUE)
   regmatches(masked, br) <- lapply(regmatches(masked, br),
                                    function(v) gsub("[.!?]", "\u0001", v))

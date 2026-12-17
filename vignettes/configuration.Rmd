@@ -283,6 +283,11 @@ reference. A run uses the most specific profile for its model and task
 family whose measured loss is at most `objective.max_quality_loss` (0.02
 by default). No profile ships with the package.
 
+Choose the coding model first. The profile lookup uses that model and
+the task family to select settings at the start of the run. A cost goal
+alone won't switch providers or shop for a cheaper model. For a record
+of the settings the run used, check the setup rows in `hr_decisions()`.
+
 ```{r}
 hr_register_profile("lean-context", list(context.strategy = "clear_then_summary"),
                     objective = "cost",

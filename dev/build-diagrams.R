@@ -1067,7 +1067,7 @@ must(calls_in_order(ns$ag_loop_react_min,
                     c("hr_governor_tick(", "hr_context_apply(", "hr_call", "ag_loop_gate(",
                       "ag_policy_check(")),
      "ag_loop_react_min() no longer ticks the governor, fits the context and calls the model in that order, then runs the gate or checks the policy")
-must(calls_in_order(ns$ag_loop_gate_hidden, c("ag_gate_tests(ctx)", "hidden = TRUE")),
+must(calls_in_order(ns$ag_loop_gate_hidden, c("ag_gate_tests(ctx, state = state)", "ag_gate_tests(ctx, hidden = TRUE")),
      "ag_loop_gate_hidden() no longer runs the visible tests before the hidden ones")
 loop_states <- names(ns$ag_terminal_states())
 must(all(c("passed", "failed", "submitted", "budget", "guard", "denied", "stopped", "error") %in%

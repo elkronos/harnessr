@@ -24,7 +24,7 @@ returns something other than a verdict, gives a verdict of \code{"error"}
 rather than stopping the caller.
 }
 \details{
-Two verifiers are built in:
+These verifiers are built in:
 
 \describe{
 \item{\code{"tests"}}{Runs a test command with \code{\link[=hr_step_command]{hr_step_command()}} under
@@ -35,7 +35,13 @@ reports no expectations at all is an \code{"error"}, not a pass. The
 command result is the verdict's evidence.}
 \item{\code{"quote"}}{The candidate is a list with \code{quote} and \code{source}. It
 passes when the quote appears in the source, with runs of white space
-counted as one space. An empty quote is an \code{"error"}.}
+counted as one space. Letter case, typographic quote marks and dashes,
+no-break spaces and one sentence mark added at the end of the quote do
+not count as differences. The quote must stand as whole words and
+whole numbers: \code{"2.1 million"} is not found in \code{"12.1 million"}. Give
+\code{ctx = list(match = "exact")} for the plain test, which takes the
+quote as a run of characters, case and all. An empty quote is an
+\code{"error"}.}
 \item{\code{"entailment"}}{Advisory. The candidate is a list with \code{claim}
 and \code{source} (a passage); \code{ctx} gives the \code{client}, and optionally
 \code{model}, \code{trace} and \code{max_output}. One fresh-context call asks whether

@@ -17,12 +17,17 @@
 #' @noRd
 .hr_registration_max_bytes <- 1024^2
 
+#' The largest false discovery rate `q` an alternative annotator test may
+#' have used when the registration names none: hr_alt_test()'s default.
+#' @noRd
+.hr_registration_alt_q <- 0.05
+
 #' The body fields of a registration file, beside the envelope and
-#' `record_sha256`. `route` is there only for a replacement claim, `task`
-#' only when given.
+#' `record_sha256`. `route` is there only for a replacement claim, `task`,
+#' `alt_epsilon` and `alt_q` only when given.
 #' @noRd
 .hr_registration_fields <- c("sens_min", "spec_min", "swap_max", "kappa_margin", "claim",
-                             "route", "task", "created_utc")
+                             "route", "task", "created_utc", "alt_epsilon", "alt_q")
 
 #' Register the thresholds a judge must meet
 #'
@@ -46,7 +51,11 @@
 #'   with people to come within `kappa_margin` of the kappa between one fixed
 #'   pair of people (see "Human ceiling" in [hr_judge_validate()]).
 #'   `"alt_test"` needs a passing [hr_alt_test()], which takes 3 or more
-#'   annotators with 30 or more items each.
+#'   annotators with 30 or more items each. That test's verdict depends on
+#'   its `epsilon` and `q`, which are chosen when it is run, so register
+#'   them here as `alt_epsilon` and `alt_q`: admission then takes no test run
+#'   at a larger one. Left out, the limits are the test's rule of thumb for
+#'   the annotators' expertise and its default `q`, 0.05.
 #'
 #' The registration records `created_utc`, the time it was made, and
 #' `record_sha256`, the SHA-256 of its file's canonical JSON without
@@ -71,6 +80,11 @@
 #' @param route For a replacement claim, `"ceiling"` (the default) or
 #'   `"alt_test"`. Leave it out for a scoring claim, which has no route.
 #' @param task Optional. One string naming the task, kept and printed.
+#' @param alt_epsilon,alt_q For the `"alt_test"` route only: the largest
+#'   `epsilon` (in \[0, 1)) and `q` (strictly between 0 and 1) the
+#'   [hr_alt_test()] given to [hr_judge_admit()] may have been run with.
+#'   `NULL`, the default, leaves the limit to admission: the rule of thumb
+#'   for the test's `expertise`, and a `q` of 0.05.
 #' @param x For `hr_judge_registration_save()`, `as_json()` and `print()`, an
 #'   `hr_judge_registration`. For `hr_judge_registration_read()`, a path to a
 #'   registration file, or its JSON as one string.
@@ -81,14 +95,17 @@
 #' @return `hr_judge_registration()` and `hr_judge_registration_read()`
 #'   return an object of class `hr_judge_registration`: a list of
 #'   `sens_min`, `spec_min`, `swap_max`, `kappa_margin`, `claim`, `route`
-#'   (`NULL` for a scoring claim), `task` (when given), `created_utc` (UTC
+#'   (`NULL` for a scoring claim), `task`, `alt_epsilon` and `alt_q` (each
+#'   when given), `created_utc` (UTC
 #'   text), `origin` (`"session"` or `"file"`) and `record_sha256`.
 #'   `hr_judge_registration_save()` returns `path`, invisibly. `as_json()`
 #'   returns the file's JSON as a `json`-classed string. `print()` returns
 #'   `x` invisibly.
 #' @section Errors:
-#' A threshold outside \[0, 1\], an unknown claim or route, and a `route`
-#' given with a scoring claim stop with class `gr_bad_setting`. The reader
+#' A threshold outside \[0, 1\], an unknown claim or route, a `route`
+#' given with a scoring claim, and `alt_epsilon` or `alt_q` out of range or
+#' given without the `"alt_test"` route stop with class `gr_bad_setting`.
+#' The reader
 #' refuses a file as `hr_judge_validation_read()` does, and a stored
 #' `record_sha256` that differs from the one computed again with
 #' `hr_judge_registration_hash_mismatch` (and `hr_file_corrupt`). Saving a
@@ -112,7 +129,8 @@
 #' unlink(path)
 hr_judge_registration <- function(sens_min, spec_min, swap_max = 0.10, kappa_margin = 0.10,
                                   claim = c("scoring", "replacement"),
-                                  route = c("ceiling", "alt_test"), task = NULL) {
+                                  route = c("ceiling", "alt_test"), task = NULL,
+                                  alt_epsilon = NULL, alt_q = NULL) {
   claim <- match.arg(claim)
   if (claim == "scoring" && !missing(route)) {
     gr_abort("A scoring claim has no route: leave `route` out, or set `claim = \"replacement\"`.",
@@ -126,6 +144,7 @@ hr_judge_registration <- function(sens_min, spec_min, swap_max = 0.10, kappa_mar
     }
     x$task <- task
   }
+  x <- c(x, registration_alt_terms(alt_epsilon, alt_q, route))
   x$created_utc <- utc_stamp(Sys.time())
   x$origin <- "session"
   x <- structure(x, class = "hr_judge_registration")
@@ -149,6 +168,36 @@ registration_values <- function(sens_min, spec_min, swap_max, kappa_margin, clai
   c(vals, list(claim = claim, route = route))
 }
 
+#' The registered terms of the alternative annotator test, checked: a list
+#' holding `alt_epsilon` and `alt_q`, each only when given. They belong to
+#' the `"alt_test"` route alone. `stop_with` reports a bad value: the file
+#' reader passes its own.
+#' @noRd
+registration_alt_terms <- function(alt_epsilon, alt_q, route,
+                                   stop_with = function(msg) {
+                                     gr_abort(msg, class = "gr_bad_setting")
+                                   }) {
+  if (is.null(alt_epsilon) && is.null(alt_q)) return(list())
+  if (!identical(route, "alt_test")) {
+    stop_with("`alt_epsilon` and `alt_q` belong to the route \"alt_test\" only.")
+  }
+  one <- function(v) is.numeric(v) && length(v) == 1L && !is.na(v)
+  out <- list()
+  if (!is.null(alt_epsilon)) {
+    if (!one(alt_epsilon) || alt_epsilon < 0 || alt_epsilon >= 1) {
+      stop_with("`alt_epsilon` must be one number in [0, 1).")
+    }
+    out$alt_epsilon <- as.numeric(alt_epsilon)
+  }
+  if (!is.null(alt_q)) {
+    if (!one(alt_q) || alt_q <= 0 || alt_q >= 1) {
+      stop_with("`alt_q` must be one number strictly between 0 and 1.")
+    }
+    out$alt_q <- as.numeric(alt_q)
+  }
+  out
+}
+
 #' The body of a registration file.
 #' @noRd
 registration_body <- function(x) {
@@ -156,6 +205,8 @@ registration_body <- function(x) {
                kappa_margin = x$kappa_margin, claim = x$claim)
   if (!is.null(x$route)) body$route <- x$route
   if (!is.null(x$task)) body$task <- x$task
+  if (!is.null(x$alt_epsilon)) body$alt_epsilon <- x$alt_epsilon
+  if (!is.null(x$alt_q)) body$alt_q <- x$alt_q
   body$created_utc <- x$created_utc
   if (!is.null(x$extra)) body$extra <- x$extra
   body
@@ -246,6 +297,7 @@ registration_from_file <- function(obj) {
   x <- registration_values(obj$sens_min, obj$spec_min, obj$swap_max, obj$kappa_margin,
                            claim, route)
   if (!is.null(obj$task)) x$task <- str1("task")
+  x <- c(x, registration_alt_terms(obj$alt_epsilon, obj$alt_q, route, stop_with = bad))
   x$created_utc <- created
   x$origin <- "file"
   if (!is.null(obj$extra)) x$extra <- obj$extra
@@ -285,6 +337,10 @@ print.hr_judge_registration <- function(x, ...) {
                 x$kappa_margin))
   } else if (identical(x$route, "alt_test")) {
     cat("  a passing alternative annotator test (3 or more annotators, 30 or more items each)\n")
+    cat(sprintf("  the test's epsilon at most %s, its q at most %s\n",
+                if (is.null(x$alt_epsilon)) "the rule of thumb for its annotators" else
+                  format(x$alt_epsilon),
+                format(x$alt_q %||% .hr_registration_alt_q)))
   }
   invisible(x)
 }
@@ -315,7 +371,12 @@ print.hr_judge_registration <- function(x, ...) {
 #'   reach `sens_min` and `spec_min`. If the record holds design-weighted
 #'   rates (`inclusion_prob` in [hr_judge_validate()]), their bootstrap
 #'   intervals are read in place of the Wilson intervals, since they estimate
-#'   the population the sample was drawn from.
+#'   the population the sample was drawn from. If the record holds cluster
+#'   bootstrap intervals (`cluster` in [hr_judge_validate()]), the smaller of
+#'   the two lower ends is tested, and the reason names the interval read:
+#'   items from one cluster are not independent, so an interval that counts
+#'   them one by one is too narrow. `clustered = FALSE` leaves the cluster
+#'   bootstrap intervals unread, and the reason says so.
 #' - `swap`: the swap-inconsistency rate must be at most `swap_max`. A
 #'   one-order judge has no swap check, and the condition fails as not
 #'   tested.
@@ -332,6 +393,18 @@ print.hr_judge_registration <- function(x, ...) {
 #'   - `alt_test`: `alt_test` must be a passing [hr_alt_test()]. Without one
 #'     the condition is not tested, and the reason says how many raters the
 #'     record's ceiling holds when that is fewer than the 3 the test needs.
+#'     A larger `epsilon` or `q` makes that test easier to pass, and both are
+#'     chosen when it is run. So a test run at an `epsilon` above the
+#'     registered `alt_epsilon`, or at a `q` above the registered `alt_q`,
+#'     leaves the condition not tested. Without a registered value the limits
+#'     are the rule of thumb for the test's `expertise` (0.2 for experts,
+#'     0.15 for skilled annotators, 0.1 for crowd workers) and a `q` of 0.05.
+#'     An [hr_alt_test()] result names neither the judge nor the labels it
+#'     was run on, so admission cannot check that it tested this judge, and
+#'     the reason says so. Its figures are checked against each other
+#'     (`passed` against `omega`, `omega` against the annotators' adjusted
+#'     p-values and `q`); a result that no longer agrees with itself is
+#'     refused.
 #'
 #' A `"scoring"` claim checks the first three only and needs no ceiling. The
 #' judge is admitted when every condition passes; a condition not tested
@@ -355,8 +428,12 @@ print.hr_judge_registration <- function(x, ...) {
 #' @param alt_test For the `alt_test` route, an [hr_alt_test()] result.
 #' @param ... Without `registration`, the thresholds, named as in
 #'   [hr_judge_registration()]: `sens_min` and `spec_min` (required),
-#'   `swap_max` and `kappa_margin` (0.10 each by default), `claim` and
-#'   `route`. With `registration`, nothing.
+#'   `swap_max` and `kappa_margin` (0.10 each by default), `claim`, `route`,
+#'   `alt_epsilon` and `alt_q`. With `registration`, nothing.
+#' @param clustered `TRUE` (the default) reads the record's cluster bootstrap
+#'   intervals for sensitivity and specificity where it holds them. `FALSE`
+#'   reads the Wilson or design-weighted intervals alone, as before the
+#'   cluster bootstrap intervals were read. Name it in full.
 #' @param x An `hr_judge_admission`.
 #' @param pretty For `as_json()`, `TRUE` to indent the text.
 #' @return An object of class `hr_judge_admission`: a list of `admitted`
@@ -378,7 +455,8 @@ print.hr_judge_registration <- function(x, ...) {
 #' `hr_judge_validation_hash_mismatch`, and a changed registration with
 #' `hr_judge_registration_hash_mismatch`. Thresholds in both `registration`
 #' and `...`, in neither, or an unknown name in `...` stop with class
-#' `gr_bad_setting`.
+#' `gr_bad_setting`. An `alt_test` whose figures no longer agree with each
+#' other stops with class `hr_alt_test_inconsistent`.
 #' @seealso [hr_judge_registration()], [hr_judge_validate()], [hr_alt_test()]
 #' @family judges
 #' @export
@@ -398,8 +476,12 @@ print.hr_judge_registration <- function(x, ...) {
 #'
 #' # A replacement claim needs the human ceiling, which this record lacks.
 #' hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70, claim = "replacement")
-hr_judge_admit <- function(validation, registration = NULL, alt_test = NULL, ...) {
+hr_judge_admit <- function(validation, registration = NULL, alt_test = NULL, ...,
+                           clustered = TRUE) {
   validation_check_intact(validation)
+  if (!is.logical(clustered) || length(clustered) != 1L || is.na(clustered)) {
+    gr_abort("`clustered` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   dots <- list(...)
   if (!is.null(registration)) {
     if (length(dots)) {
@@ -410,7 +492,8 @@ hr_judge_admit <- function(validation, registration = NULL, alt_test = NULL, ...
     registration_check_intact(registration)
     th <- list(sens_min = registration$sens_min, spec_min = registration$spec_min,
                swap_max = registration$swap_max, kappa_margin = registration$kappa_margin,
-               claim = registration$claim, route = registration$route)
+               claim = registration$claim, route = registration$route,
+               alt_epsilon = registration$alt_epsilon, alt_q = registration$alt_q)
     from <- "registration"
   } else {
     th <- admit_dots(dots)
@@ -419,8 +502,9 @@ hr_judge_admit <- function(validation, registration = NULL, alt_test = NULL, ...
   if (!is.null(alt_test) && !inherits(alt_test, "hr_alt_test")) {
     gr_abort("`alt_test` must be an hr_alt_test() result, or NULL.", class = "gr_bad_setting")
   }
+  if (!is.null(alt_test)) alt_check_consistent(alt_test)
   timing <- admit_timing(validation, registration)
-  conds <- admit_conditions(validation, th, alt_test)
+  conds <- admit_conditions(validation, th, alt_test, clustered)
   x <- list(admitted = all(conds$result == "pass"), claim = th$claim, route = th$route,
             thresholds = th[c("sens_min", "spec_min", "swap_max", "kappa_margin")],
             thresholds_from = from, timing = timing$timing, timing_reason = timing$reason,
@@ -442,7 +526,8 @@ hr_judge_admit <- function(validation, registration = NULL, alt_test = NULL, ...
 #' The thresholds given in hr_judge_admit()'s `...`, checked.
 #' @noRd
 admit_dots <- function(dots) {
-  known <- c("sens_min", "spec_min", "swap_max", "kappa_margin", "claim", "route")
+  known <- c("sens_min", "spec_min", "swap_max", "kappa_margin", "claim", "route",
+             "alt_epsilon", "alt_q")
   if (!length(dots)) {
     gr_abort(paste("Give a `registration`, or the thresholds in `...` (at least `sens_min`",
                    "and `spec_min`), which are then labelled post hoc."),
@@ -470,8 +555,9 @@ admit_dots <- function(dots) {
   route <- if (claim == "replacement") {
     one_of(dots$route %||% "ceiling", c("ceiling", "alt_test"), "route")
   }
-  registration_values(dots$sens_min, dots$spec_min, dots$swap_max %||% 0.10,
-                      dots$kappa_margin %||% 0.10, claim, route)
+  c(registration_values(dots$sens_min, dots$spec_min, dots$swap_max %||% 0.10,
+                        dots$kappa_margin %||% 0.10, claim, route),
+    registration_alt_terms(dots$alt_epsilon, dots$alt_q, route))
 }
 
 #' Whether the thresholds were registered before the labels: the label and
@@ -524,7 +610,7 @@ admit_timing <- function(validation, registration) {
 
 #' One row per condition the claim checks.
 #' @noRd
-admit_conditions <- function(v, th, alt_test) {
+admit_conditions <- function(v, th, alt_test, clustered = TRUE) {
   row <- function(condition, result, value, threshold, reason) {
     data.frame(condition = condition, result = result, value = as.numeric(value),
                threshold = as.numeric(threshold), reason = reason, stringsAsFactors = FALSE)
@@ -537,10 +623,30 @@ admit_conditions <- function(v, th, alt_test) {
       return(row(name, "not tested", NA, min,
                  sprintf("the %s has no lower bound %s", what, no_interval_why(v$B))))
     }
-    ok <- r$lower >= min
-    row(name, if (ok) "pass" else "fail", r$lower, min,
-        sprintf("lower bound of the %s %.3f is %s %.2f", what, r$lower,
-                if (ok) "at or above" else "below", min))
+    lower <- r$lower
+    note <- ""
+    # Items of one cluster are not independent, so the record's cluster
+    # bootstrap bound is read where it is the smaller one. It is never read
+    # where it is larger: a rate that is the same in every cluster gives a
+    # percentile interval with no width, which is no evidence of the rate.
+    cl <- if (is.data.frame(v$clustered)) v$clustered[v$clustered$statistic == name, ]
+    if (!is.null(cl) && nrow(cl) == 1L && !is.na(cl$lower)) {
+      if (!clustered) {
+        note <- sprintf("; the record's cluster bootstrap bound %.3f was not read (`clustered = FALSE`)",
+                        cl$lower)
+      } else if (cl$lower < lower) {
+        note <- sprintf(", which is below the %s's %.3f", what, lower)
+        what <- sprintf("cluster bootstrap interval (%d clusters)", cl$clusters)
+        lower <- cl$lower
+      } else {
+        note <- sprintf("; the record's cluster bootstrap bound %.3f is not lower%s", cl$lower,
+                        if (cl$upper - cl$lower < 1e-12) " (that interval has no width)" else "")
+      }
+    }
+    ok <- lower >= min
+    row(name, if (ok) "pass" else "fail", lower, min,
+        sprintf("lower bound of the %s %.3f is %s %.2f%s", what, lower,
+                if (ok) "at or above" else "below", min, note))
   }
   out <- rbind(
     rate("sensitivity", v$sensitivity, v$sensitivity_weighted, th$sens_min),
@@ -556,7 +662,7 @@ admit_conditions <- function(v, th, alt_test) {
                 if (ok) "at or below" else "above", th$swap_max))
   })
   if (th$claim == "replacement") {
-    out <- rbind(out, if (identical(th$route, "alt_test")) admit_alt(v, alt_test) else
+    out <- rbind(out, if (identical(th$route, "alt_test")) admit_alt(v, alt_test, th) else
       admit_ceiling(v, th$kappa_margin))
   }
   rownames(out) <- NULL
@@ -601,7 +707,7 @@ admit_ceiling <- function(v, margin) {
 
 #' The alternative annotator test route's row.
 #' @noRd
-admit_alt <- function(v, alt_test) {
+admit_alt <- function(v, alt_test, th = list()) {
   row <- function(result, value, reason) {
     data.frame(condition = "alt_test", result = result, value = as.numeric(value),
                threshold = 0.5, reason = reason, stringsAsFactors = FALSE)
@@ -620,10 +726,64 @@ admit_alt <- function(v, alt_test) {
     }
     return(row("not tested", NA, why))
   }
+  # A larger epsilon or q makes the test easier to pass, and both are chosen
+  # when it is run, so a test run above the limit does not test the claim.
+  eps_max <- th$alt_epsilon %||% .hr_alt_epsilon[[alt_test$expertise]]
+  eps_what <- if (is.null(th$alt_epsilon)) {
+    sprintf("the rule of thumb %s for %s annotators", format(eps_max), alt_test$expertise)
+  } else {
+    sprintf("the limit %s (`alt_epsilon`)", format(eps_max))
+  }
+  if (alt_test$epsilon > eps_max + 1e-12) {
+    return(row("not tested", NA,
+               sprintf(paste("the test was run at epsilon %s, above %s, and a larger epsilon",
+                             "is easier to pass; run hr_alt_test() at that epsilon or lower"),
+                       format(alt_test$epsilon), eps_what)))
+  }
+  q_max <- th$alt_q %||% .hr_registration_alt_q
+  if (alt_test$q > q_max + 1e-12) {
+    return(row("not tested", NA,
+               sprintf(paste("the test was run at q = %s, above %s, and a larger q is easier",
+                             "to pass; run hr_alt_test() at that q or lower"),
+                       format(alt_test$q),
+                       if (is.null(th$alt_q)) sprintf("its default %s", format(q_max)) else
+                         sprintf("the limit %s (`alt_q`)", format(q_max)))))
+  }
   n_ann <- nrow(alt_test$per_annotator)
   row(if (isTRUE(alt_test$passed)) "pass" else "fail", alt_test$omega,
-      sprintf("winning rate %.3f over %d annotator(s) at epsilon %.2f: %s", alt_test$omega,
+      sprintf(paste("winning rate %.3f over %d annotator(s) at epsilon %.2f: %s; the test",
+                    "names neither the judge nor its labels, so that it tested this judge",
+                    "is not checked"), alt_test$omega,
               n_ann, alt_test$epsilon, if (isTRUE(alt_test$passed)) "passed" else "failed"))
+}
+
+#' Stop unless an hr_alt_test() result still agrees with itself: `passed`
+#' with `omega`, `omega` with the annotators' rejections, and those with the
+#' adjusted p-values and `q`. The result carries no hash, so this is what can
+#' be checked of it: it catches a verdict or a rate edited by hand, not
+#' edited p-values.
+#' @noRd
+alt_check_consistent <- function(alt_test) {
+  per <- alt_test$per_annotator
+  num1 <- function(v) is.numeric(v) && length(v) == 1L && !is.na(v)
+  ok <- num1(alt_test$omega) && num1(alt_test$epsilon) && num1(alt_test$q) &&
+    is.logical(alt_test$passed) && length(alt_test$passed) == 1L && !is.na(alt_test$passed) &&
+    is.character(alt_test$expertise) && length(alt_test$expertise) == 1L &&
+    isTRUE(alt_test$expertise %in% names(.hr_alt_epsilon)) &&
+    is.data.frame(per) && nrow(per) >= 3L &&
+    is.numeric(per$p_value) && is.numeric(per$p_adjusted) && is.logical(per$rejected) &&
+    !anyNA(per$p_value) && !anyNA(per$p_adjusted) && !anyNA(per$rejected)
+  ok <- ok &&
+    isTRUE(all.equal(stats::p.adjust(per$p_value, method = "BY"), per$p_adjusted)) &&
+    identical(per$rejected, per$p_adjusted <= alt_test$q) &&
+    isTRUE(all.equal(alt_test$omega, mean(per$rejected))) &&
+    identical(alt_test$passed, alt_test$omega >= 0.5)
+  if (!ok) {
+    gr_abort(paste("`alt_test` was changed after hr_alt_test() made it: its `passed`, `omega`,",
+                   "`q` and per-annotator p-values no longer agree. Run hr_alt_test() again."),
+             class = "hr_alt_test_inconsistent")
+  }
+  invisible(alt_test)
 }
 
 #' What a validation record's design supports for a replacement claim, one

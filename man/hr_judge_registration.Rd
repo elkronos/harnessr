@@ -15,7 +15,9 @@ hr_judge_registration(
   kappa_margin = 0.1,
   claim = c("scoring", "replacement"),
   route = c("ceiling", "alt_test"),
-  task = NULL
+  task = NULL,
+  alt_epsilon = NULL,
+  alt_q = NULL
 )
 
 hr_judge_registration_save(x, path)
@@ -42,6 +44,12 @@ fall below the human kappa, in [0, 1].}
 
 \item{task}{Optional. One string naming the task, kept and printed.}
 
+\item{alt_epsilon, alt_q}{For the \code{"alt_test"} route only: the largest
+\code{epsilon} (in [0, 1)) and \code{q} (strictly between 0 and 1) the
+\code{\link[=hr_alt_test]{hr_alt_test()}} given to \code{\link[=hr_judge_admit]{hr_judge_admit()}} may have been run with.
+\code{NULL}, the default, leaves the limit to admission: the rule of thumb
+for the test's \code{expertise}, and a \code{q} of 0.05.}
+
 \item{x}{For \code{hr_judge_registration_save()}, \code{as_json()} and \code{print()}, an
 \code{hr_judge_registration}. For \code{hr_judge_registration_read()}, a path to a
 registration file, or its JSON as one string.}
@@ -57,7 +65,8 @@ the canonical text the file holds, without its final newline.}
 \code{hr_judge_registration()} and \code{hr_judge_registration_read()}
 return an object of class \code{hr_judge_registration}: a list of
 \code{sens_min}, \code{spec_min}, \code{swap_max}, \code{kappa_margin}, \code{claim}, \code{route}
-(\code{NULL} for a scoring claim), \code{task} (when given), \code{created_utc} (UTC
+(\code{NULL} for a scoring claim), \code{task}, \code{alt_epsilon} and \code{alt_q} (each
+when given), \code{created_utc} (UTC
 text), \code{origin} (\code{"session"} or \code{"file"}) and \code{record_sha256}.
 \code{hr_judge_registration_save()} returns \code{path}, invisibly. \code{as_json()}
 returns the file's JSON as a \code{json}-classed string. \code{print()} returns
@@ -85,7 +94,11 @@ adds one route, named in \code{route}. \code{"ceiling"} needs the judge's kappa
 with people to come within \code{kappa_margin} of the kappa between one fixed
 pair of people (see "Human ceiling" in \code{\link[=hr_judge_validate]{hr_judge_validate()}}).
 \code{"alt_test"} needs a passing \code{\link[=hr_alt_test]{hr_alt_test()}}, which takes 3 or more
-annotators with 30 or more items each.
+annotators with 30 or more items each. That test's verdict depends on
+its \code{epsilon} and \code{q}, which are chosen when it is run, so register
+them here as \code{alt_epsilon} and \code{alt_q}: admission then takes no test run
+at a larger one. Left out, the limits are the test's rule of thumb for
+the annotators' expertise and its default \code{q}, 0.05.
 }
 
 The registration records \code{created_utc}, the time it was made, and
@@ -103,8 +116,10 @@ does not show when the registration was made: anyone can write an earlier
 }
 \section{Errors}{
 
-A threshold outside [0, 1], an unknown claim or route, and a \code{route}
-given with a scoring claim stop with class \code{gr_bad_setting}. The reader
+A threshold outside [0, 1], an unknown claim or route, a \code{route}
+given with a scoring claim, and \code{alt_epsilon} or \code{alt_q} out of range or
+given without the \code{"alt_test"} route stop with class \code{gr_bad_setting}.
+The reader
 refuses a file as \code{hr_judge_validation_read()} does, and a stored
 \code{record_sha256} that differs from the one computed again with
 \code{hr_judge_registration_hash_mismatch} (and \code{hr_file_corrupt}). Saving a

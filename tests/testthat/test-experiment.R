@@ -48,7 +48,9 @@ test_that("an interrupted experiment restarts and records every run once", {
                   interrupt = function(e) "interrupted")
   expect_identical(res, "interrupted")
   expect_identical(nrow(hr_experiment_read(d)), 4L)
-  ex <- hr_experiment(arms, exp_tasks(), runner, d, seeds = 1:2)
+  # The interrupted run left no figure of what it spent, and the restart says so.
+  expect_warning(ex <- hr_experiment(arms, exp_tasks(), runner, d, seeds = 1:2),
+                 class = "hr_experiment_unknown_spend")
   expect_identical(nrow(ex), 12L)
   key <- paste(ex$arm, ex$task, ex$seed)
   expect_identical(anyDuplicated(key), 0L)

@@ -32,9 +32,32 @@ price_warn <- function(msg, class, ...) {
 }
 
 #' Today's date, for the age of a price. A function of its own so that tests
-#' can move the date with testthat::local_mocked_bindings().
+#' can move the date with testthat::local_mocked_bindings(). Sys.Date() looks
+#' up the time zone on every call, which costs more than the rest of a cost
+#' estimate, so the date is kept for the clock minute it was read in: local
+#' midnight falls on a whole minute, so the date cannot change within one.
 #' @noRd
-price_today <- function() Sys.Date()
+price_today <- function() {
+  minute <- unclass(Sys.time()) %/% 60
+  kept <- hr_state$price_today
+  if (!is.null(kept) && identical(kept$minute, minute)) return(kept$date)
+  date <- Sys.Date()
+  hr_state$price_today <- list(minute = minute, date = date)
+  date
+}
+
+#' The day number (days since 1970-01-01, as as.Date() counts them) of the
+#' first day of month `month` of year `year`. Plain arithmetic on the
+#' Gregorian calendar: parsing a date from text on every priced request cost
+#' more than the request's own bookkeeping.
+#' @noRd
+price_month_day <- function(year, month) {
+  y <- year - (month <= 2)
+  era <- y %/% 400
+  yoe <- y - era * 400
+  doy <- (153 * (month + if (month > 2) -3 else 9) + 2) %/% 5
+  era * 146097 + yoe * 365 + yoe %/% 4 - yoe %/% 100 + doy - 719468
+}
 
 #' How many days old a price dated `as_of` ("YYYY-MM") is, counted from the
 #' first day of that month. NA when `as_of` is not a month.
@@ -42,7 +65,8 @@ price_today <- function() Sys.Date()
 price_age_days <- function(as_of, today = price_today()) {
   as_of <- as_chr1(as_of, NA_character_)
   if (is.na(as_of) || !grepl("^[0-9]{4}-(0[1-9]|1[0-2])$", as_of)) return(NA_real_)
-  as.numeric(as.Date(today) - as.Date(paste0(as_of, "-01")))
+  as.numeric(as.Date(today)) -
+    price_month_day(as.numeric(substr(as_of, 1, 4)), as.numeric(substr(as_of, 6, 7)))
 }
 
 #' Warn, once per model in a session, that a request to a chat model with no
@@ -68,6 +92,8 @@ warn_unpriced_model <- function(model, limit) {
 warn_stale_price <- function(model, info) {
   max_age <- hr_options("price_max_age_days")
   if (is.null(max_age) || is.na(as_num1(info$input_usd))) return(invisible(NULL))
+  # A model already warned about needs no age: the check below would stop it.
+  if (model %in% hr_state$price_warned[["stale"]]) return(invisible(NULL))
   age <- price_age_days(info$as_of)
   if (is.na(age) || age <= max_age) return(invisible(NULL))
   if (!price_warning_first("stale", model)) return(invisible(NULL))

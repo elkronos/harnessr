@@ -165,6 +165,54 @@ print.hr_proposal <- function(x, ...) {
 #' the count in `runs_unstamped` and a line in `notes`, and [hr_signoff()]
 #' carries `registration_checked` into the signature.
 #'
+#' @section Runs with no score, and runs that ended in an error:
+#' The arms are compared on the same work. A task and seed pair counts only
+#' when both arms have a score on it (`correct` is not `NA`); without a
+#' `seed` column the pair is the task. Each task's difference is taken over
+#' its matched pairs. A score on part of the held-out tasks is not a score
+#' on them, since the tasks an arm was not scored on are seldom a random
+#' part, so by default (`unscored = "fail"`) the gate fails when any run of
+#' the two arms has no score or any pair or task is left out. The estimate
+#' and interval are still given, on the matched pairs. `unscored = "drop"`
+#' decides on the matched pairs. `unscored = "unmatched"` is the behaviour
+#' before these checks: every scored run counts, and an arm's task mean is
+#' over the seeds that arm was scored on.
+#'
+#' A run whose `status` is `"error"` or `"budget"` was not scored on what
+#' the arm can do: [hr_experiment()] records a runner that raised an error
+#' as `correct = FALSE`. Counted as wrong, a task that errored under both
+#' arms adds a difference of exactly 0, which pulls the estimate toward 0
+#' and narrows the interval. By default (`errors = "fail"`) the gate fails
+#' when the two arms have any such run; the estimate and interval are given
+#' without those runs' pairs. `errors = "drop"` leaves those pairs out and
+#' decides on the rest, whatever `unscored` is. `errors = "count_wrong"`
+#' counts them as wrong, as the gate did before.
+#'
+#' A run that was never started has no row, so the rows alone cannot show
+#' that it is missing. [hr_experiment()] queues its runs seed by seed and
+#' task by task, so a budget that stops it leaves whole tasks out of both
+#' arms, and the tasks that did run would be matched and complete. The gate
+#' therefore reads what the experiment was meant to run: the `not_started`
+#' attribute of an [hr_experiment()] result, and the tasks and seeds in the
+#' folder's `experiment.json` (the `manifest` attribute of
+#' [hr_experiment_read()]), each expected under both arms, apart from the
+#' proposal's `search_tasks`. A run that was expected and has no row is
+#' counted in `runs_not_started`, and its pair and task are left out and
+#' fall under `unscored` like any other pair with no score: `"fail"` fails
+#' the gate, `"drop"` and `"unmatched"` decide on the rest with a note. A
+#' folder lists every task and seed any of its calls ran, so a folder that
+#' also holds other tasks for other arms fails by default; give the gate the
+#' rows as a plain data frame, which has no such record and is judged on its
+#' rows alone, or use `unscored = "drop"`.
+#'
+#' Whatever the choice, the result counts what was left out
+#' (`runs_unscored`, `runs_errored`, `runs_not_started`, `pairs_dropped`,
+#' `tasks_dropped`,
+#' `tasks_uneven`), `notes` says it, and `coverage_checked` is `FALSE`
+#' unless every run of both arms was made, scored and used; [hr_signoff()]
+#' carries `coverage_checked` into the signature. When fewer than two tasks
+#' are left the gate stops with an error.
+#'
 #' @param proposal An [hr_propose()] proposal.
 #' @param experiment The gate's experiment: its result, its runs or its
 #'   folder, with both arms of the contrast.
@@ -173,6 +221,16 @@ print.hr_proposal <- function(x, ...) {
 #'   default), the half-width of the exact bound for no variation on the
 #'   same clusters, or `"none"`. See "No variation between clusters". A
 #'   result with no variation uses the exact bound whatever this is.
+#' @param unscored What the gate does when a run of either arm has no score,
+#'   a run the experiment was meant to make was not started, or a task or
+#'   task and seed pair is not scored under both arms: `"fail"`
+#'   (the default) fails the gate, `"drop"` decides on the matched pairs,
+#'   `"unmatched"` counts every scored run without matching seeds. See "Runs
+#'   with no score, and runs that ended in an error".
+#' @param errors What the gate does with a run of either arm whose `status`
+#'   is `"error"` or `"budget"`: `"fail"` (the default) fails the gate,
+#'   `"drop"` leaves its task and seed pair out, `"count_wrong"` counts it
+#'   as wrong.
 #' @return An object of class `hr_gate`: a list with `verdict` (`"pass"` or
 #'   `"fail"`), `reasons` (why it failed), `estimate`, `lower`, `upper`, `min_width`,
 #'   `interval` (`"t"`, `"t, widened"` or `"exact"`), `tasks`, `clusters`, `margin`, `cost`
@@ -182,7 +240,16 @@ print.hr_proposal <- function(x, ...) {
 #'   could be held against the proposal's `max_usd`), `spend_unknown` (how
 #'   many did not), `registration_checked` (whether every
 #'   run carried a start time that could be compared with the proposal's),
-#'   `runs_unstamped`, `notes`, `proposal_hash` and `hash`.
+#'   `runs_unstamped`, `coverage_checked` (whether every run of both arms
+#'   was made, scored and used), `runs_unscored` (runs with no score, apart from
+#'   the next), `runs_errored` (runs that ended in an error or a budget
+#'   stop), `runs_not_started` (runs the experiment was meant to make for
+#'   the two arms that have no row), `pairs_dropped` (task and seed pairs,
+#'   or tasks when the runs
+#'   record no seed, left out), `tasks_dropped` (tasks left out),
+#'   `tasks_uneven` (tasks whose arms were scored on different runs, when
+#'   pairs are not matched), `unscored` and `errors` (the arguments),
+#'   `notes`, `proposal_hash` and `hash`.
 #' @seealso [hr_propose()], [hr_signoff()]
 #' @family harness
 #' @export
@@ -195,8 +262,12 @@ print.hr_proposal <- function(x, ...) {
 #' g <- hr_gate(p, runs)
 #' g
 #' hr_signoff(g, by = "A. Person")
-hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "none")) {
+hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "none"),
+                    unscored = c("fail", "drop", "unmatched"),
+                    errors = c("fail", "drop", "count_wrong")) {
   min_width <- match.arg(min_width)
+  unscored <- match.arg(unscored)
+  errors <- match.arg(errors)
   if (!inherits(proposal, "hr_proposal")) {
     gr_abort("`proposal` must come from hr_propose().", class = "gr_bad_setting")
   }
@@ -207,8 +278,16 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   if (!is.numeric(conf) || length(conf) != 1L || is.na(conf) || conf <= 0.5 || conf >= 1) {
     gr_abort("`conf` must be a number in (0.5, 1).", class = "gr_bad_setting")
   }
-  runs <- improve_runs(experiment)
+  # What the experiment was meant to run is read before the runs are made a
+  # plain table: an experiment the budget stopped has no row for the runs it
+  # never started, so the rows alone cannot show that they are missing.
+  if (is.character(experiment) && length(experiment) == 1L && !is.na(experiment) &&
+      dir.exists(experiment)) {
+    experiment <- hr_experiment_read(experiment)
+  }
   ct <- proposal$contrast
+  meant <- improve_meant(experiment, c(ct$new, ct$reference), proposal$search_tasks)
+  runs <- improve_runs(experiment)
   missing_arms <- setdiff(c(ct$new, ct$reference), runs$arm)
   if (length(missing_arms)) {
     gr_abort(sprintf("The experiment has no runs of arm(s) %s.", paste(missing_arms, collapse = ", ")),
@@ -246,14 +325,83 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
                      format(signif(spent, 4)), format(proposal$max_usd)),
              class = c("hr_gate_over_budget", "gr_bad_setting"))
   }
-  scored <- runs[!is.na(runs$correct), , drop = FALSE]
-  scored$correct <- as.numeric(as.logical(scored$correct))
+  # A run that ended in an error, or that a budget stopped, was not scored on
+  # what the arm can do. Counted as wrong under both arms it adds a difference
+  # of exactly 0 and pulls the interval toward the margin, so unless the caller
+  # asks for that (errors = "count_wrong") its task and seed leave the test.
+  ok <- as.logical(runs$correct)
+  stopped <- runs$status %in% c("error", "budget")
+  runs_errored <- sum(stopped)
+  runs_unscored <- sum(is.na(ok) & !stopped)
+  # The arms are compared on the same work: a task and seed pair counts only
+  # when both arms have a score on it. Without a `seed` column the pair is
+  # the task.
+  seeded <- !is.null(runs$seed)
+  key <- if (seeded) paste(runs$task, as.character(runs$seed), sep = "\r") else runs$task
+  # The runs the experiment was meant to make and has no row for. They have
+  # no score under an arm, so their pairs and tasks are left out like any
+  # other pair that is not scored under both arms.
+  meant_task <- character(0)
+  meant_key <- character(0)
+  runs_not_started <- 0L
+  if (!is.null(meant)) {
+    mk <- if (seeded) paste(meant$task, meant$seed, sep = "\r") else meant$task
+    have <- paste(runs$arm, key, sep = "\r")
+    gone <- !paste(meant$arm, mk, sep = "\r") %in% have
+    runs_not_started <- length(unique(paste(meant$arm, mk, sep = "\r")[gone]))
+    meant_task <- unique(meant$task)
+    meant_key <- unique(mk)
+  }
+  left_errors <- if (errors == "count_wrong") character(0) else unique(key[stopped])
+  if (errors == "count_wrong") ok[stopped & is.na(ok)] <- FALSE
+  use <- !is.na(ok) & !key %in% left_errors
+  if (unscored != "unmatched") {
+    both <- intersect(key[use & runs$arm == ct$new], key[use & runs$arm == ct$reference])
+    use <- use & key %in% both
+  }
+  scored <- runs[use, , drop = FALSE]
+  scored$correct <- as.numeric(ok[use])
   by_task <- function(arm) tapply(scored$correct[scored$arm == arm], scored$task[scored$arm == arm], mean)
   a <- by_task(ct$new)
   b <- by_task(ct$reference)
   tasks <- intersect(names(a), names(b))
+  all_tasks <- union(unique(runs$task), meant_task)
+  tasks_dropped <- length(setdiff(all_tasks, tasks))
+  # Tasks and pairs left out for an error or a budget stop, and for the rest:
+  # no score under one arm or under both.
+  error_tasks <- setdiff(unique(runs$task[key %in% left_errors]), tasks)
+  pairs_errored <- length(left_errors)
+  kept_keys <- unique(key[use & runs$task %in% tasks])
+  pairs_dropped <- length(setdiff(union(unique(key), meant_key), kept_keys))
+  pairs_unscored <- pairs_dropped - pairs_errored
+  tasks_unscored <- tasks_dropped - length(error_tasks)
+  # Without matched pairs (unscored = "unmatched", or no `seed` column) each
+  # arm's task mean is over the runs that arm was scored on, so count the
+  # tasks whose arms differ in what was scored.
+  uneven <- 0L
+  if ((unscored == "unmatched" || !seeded) && length(tasks)) {
+    runs_of <- function(arm) {
+      i <- use & runs$arm == arm & runs$task %in% tasks
+      k <- if (is.null(runs$seed)) rep("", sum(i)) else as.character(runs$seed[i])
+      split(k, factor(runs$task[i], levels = tasks))
+    }
+    ra <- runs_of(ct$new)
+    rb <- runs_of(ct$reference)
+    uneven <- sum(vapply(tasks, function(t) !identical(sort(ra[[t]]), sort(rb[[t]])), logical(1)))
+  }
   if (length(tasks) < 2L) {
-    gr_abort("The gate needs at least two tasks scored under both arms.", class = "gr_bad_setting")
+    gr_abort(paste0("The gate needs at least two tasks scored under both arms",
+                    if (pairs_dropped > 0L || runs_unscored > 0L) {
+                      sprintf(paste0(": %d of %d task(s) are left once the runs with no score",
+                                     if (runs_not_started > 0L) {
+                                       ", and the runs that were not started,"
+                                     } else "",
+                                     if (pairs_errored > 0L) {
+                                       ", and the runs that ended in an error or a budget stop,"
+                                     } else "",
+                                     " are left out."), length(tasks), length(all_tasks))
+                    } else "."),
+             class = "gr_bad_setting")
   }
   d <- unname(a[tasks] - b[tasks])
   cl <- if (!is.null(scored$cluster)) {
@@ -300,6 +448,38 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
                                      "on %d cluster(s), %s, and with min_width = \"none\" it was ",
                                      "not widened"), C, format(round(floor_w, 4))))
   }
+  pair_word <- if (seeded) "task and seed pair(s)" else "task(s)"
+  if (runs_errored > 0L && errors == "count_wrong") {
+    notes <- c(notes, sprintf(paste0("%d of %d run(s) ended in an error or a budget stop and were ",
+                                     "counted as wrong (errors = \"count_wrong\"); a task stopped ",
+                                     "under both arms adds a difference of 0 and narrows the interval"),
+                              runs_errored, nrow(runs)))
+  } else if (runs_errored > 0L) {
+    notes <- c(notes, sprintf(paste0("%d of %d run(s) ended in an error or a budget stop; their %d %s ",
+                                     "were left out%s"),
+                              runs_errored, nrow(runs), pairs_errored, pair_word,
+                              if (seeded) sprintf(", and %d of %d task(s) with them", length(error_tasks),
+                                                  length(all_tasks)) else ""))
+  }
+  if (runs_not_started > 0L) {
+    notes <- c(notes, sprintf(paste0("%d run(s) the experiment was meant to make were not started, ",
+                                     "so they have no score; the count of %s and tasks left out ",
+                                     "below includes theirs"), runs_not_started, pair_word))
+  }
+  if (runs_unscored > 0L || pairs_unscored > 0L || tasks_unscored > 0L) {
+    notes <- c(notes, sprintf(paste0("%d of %d run(s) have no score; %d %s not scored under both ",
+                                     "arms were left out%s"),
+                              runs_unscored, nrow(runs), pairs_unscored, pair_word,
+                              if (seeded) sprintf(", and %d of %d task(s) with them", tasks_unscored,
+                                                  length(all_tasks))
+                              else sprintf(", of %d", length(all_tasks))))
+  }
+  if (uneven > 0L) {
+    notes <- c(notes, sprintf(paste0("%d task(s) were not scored on the same runs under both arms; ",
+                                     "%s, so each arm's mean is over its own runs"), uneven,
+                              if (seeded) "unscored = \"unmatched\" does not match seeds"
+                              else "the runs record no seed to match them on"))
+  }
   if (unstamped > 0L) {
     notes <- c(notes, sprintf(paste0("%d of %d run(s) carry no start time, so the gate could not ",
                                      "check that they were made after the proposal was registered"),
@@ -327,6 +507,27 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
                                                                    "%d cluster(s); more tasks are needed"), C)
                                   else ""))
   }
+  # A score on part of the held-out tasks is not a score on them: the tasks
+  # an arm errored on, or was not scored on, are not a random part.
+  if (runs_errored > 0L && errors == "fail") {
+    reasons <- c(reasons, sprintf(paste0("%d run(s) ended in an error or a budget stop, so the arms ",
+                                         "were not scored on every task (run them again, or see the ",
+                                         "`errors` argument)"), runs_errored))
+  }
+  if (unscored == "fail" && (runs_unscored > 0L || pairs_unscored > 0L || tasks_unscored > 0L)) {
+    reasons <- c(reasons, sprintf(paste0("the arms were not scored on the same tasks: %d run(s) have ",
+                                         "no score, %sand %d %s, %d task(s), were not scored under both ",
+                                         "arms (score them, or see the `unscored` argument)"),
+                                  runs_unscored,
+                                  if (runs_not_started > 0L) {
+                                    sprintf(paste0("%d run(s) the experiment was meant to make were ",
+                                                   "not started, "), runs_not_started)
+                                  } else "",
+                                  pairs_unscored, pair_word, tasks_unscored))
+  }
+  coverage_checked <- runs_errored == 0L && runs_unscored == 0L && runs_not_started == 0L &&
+    pairs_dropped == 0L &&
+    tasks_dropped == 0L && uneven == 0L
   if (isTRUE(ct$cost_test)) {
     known <- is.finite(cost[["new"]]) && is.finite(cost[["reference"]])
     # An arm with a run of unknown cost has no cost per run to compare: a mean
@@ -341,11 +542,48 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
               interval = if (exact) "exact" else if (widened) "t, widened" else "t", tasks = n,
               clusters = C, margin = ct$margin, cost = cost, spent_usd = spent,
               budget_checked = spend_unknown == 0L, spend_unknown = spend_unknown,
-              registration_checked = unstamped == 0L, runs_unstamped = unstamped, notes = notes,
+              registration_checked = unstamped == 0L, runs_unstamped = unstamped,
+              coverage_checked = coverage_checked, runs_unscored = runs_unscored,
+              runs_errored = runs_errored, runs_not_started = runs_not_started,
+              pairs_dropped = pairs_dropped,
+              tasks_dropped = tasks_dropped, tasks_uneven = uneven, unscored = unscored,
+              errors = errors, notes = notes,
               proposal = proposal$name, proposal_hash = proposal$hash,
               decided_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
   out$hash <- hr_hash(out)
   structure(out, class = "hr_gate")
+}
+
+#' The runs an experiment was meant to make for the two arms of a contrast:
+#' a data frame of `arm`, `task` and `seed` (as text), or NULL when the
+#' experiment does not say. It is read from the `not_started` attribute of
+#' an hr_experiment() result (the runs the budget left out) and from the
+#' `manifest` attribute hr_experiment_read() gives (the tasks and seeds in
+#' experiment.json, every one under each arm). The tasks the change was
+#' found on are not expected from the manifest: the gate's arms must not run
+#' them, though the folder may hold them for other arms. A plain table has
+#' neither attribute, and nothing is expected of it beyond its rows.
+#' @noRd
+improve_meant <- function(x, arms, search_tasks = character(0)) {
+  if (!is.data.frame(x)) return(NULL)
+  out <- NULL
+  ns <- attr(x, "not_started")
+  if (is.data.frame(ns) && nrow(ns) && all(c("arm", "task", "seed") %in% names(ns))) {
+    out <- data.frame(arm = as.character(ns$arm), task = as.character(ns$task),
+                      seed = as.character(ns$seed), stringsAsFactors = FALSE)
+  }
+  mf <- attr(x, "manifest")
+  if (is.list(mf)) {
+    tasks <- setdiff(as.character(unlist(mf[["tasks"]])), search_tasks)
+    seeds <- as.character(unlist(mf[["seeds"]]))
+    if (length(tasks) && length(seeds)) {
+      out <- rbind(out, expand.grid(arm = arms, task = tasks, seed = seeds, stringsAsFactors = FALSE,
+                                    KEEP.OUT.ATTRS = FALSE))
+    }
+  }
+  if (is.null(out)) return(NULL)
+  out <- unique(out[out$arm %in% arms & !is.na(out$task) & !is.na(out$seed), , drop = FALSE])
+  if (nrow(out)) out else NULL
 }
 
 #' Refuse runs that started before the proposal was registered, and count
@@ -442,7 +680,9 @@ print.hr_gate <- function(x, ...) {
 #'   `FALSE` when some run carried no start time, so the gate could not check
 #'   it was made after the proposal was registered), `budget_checked` (from
 #'   the gate: `FALSE` when some run did not say what it cost, so the gate
-#'   could not check the proposal's budget), `by`, `note`, `signed_at` and
+#'   could not check the proposal's budget), `coverage_checked` (from the
+#'   gate: `FALSE` when some run of the two arms was left out of the test or
+#'   counted as wrong without a score), `by`, `note`, `signed_at` and
 #'   `hash`.
 #' @seealso [hr_gate()], [hr_propose()]
 #' @family harness
@@ -470,6 +710,7 @@ hr_signoff <- function(gate, by, note = "") {
   out <- list(proposal = gate$proposal, proposal_hash = gate$proposal_hash, gate_hash = h,
               registration_checked = isTRUE(gate$registration_checked),
               budget_checked = isTRUE(gate$budget_checked),
+              coverage_checked = isTRUE(gate$coverage_checked),
               by = by, note = as_chr1(note, ""),
               signed_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
   out$hash <- hr_hash(out)
@@ -485,6 +726,9 @@ print.hr_signoff <- function(x, ...) {
   }
   if (!isTRUE(x$budget_checked)) {
     cat("  note: the gate could not check the proposal's budget, since not every run says what it cost\n")
+  }
+  if (!isTRUE(x$coverage_checked)) {
+    cat("  note: the gate left out, or counted as wrong, runs that were not scored under both arms\n")
   }
   invisible(x)
 }

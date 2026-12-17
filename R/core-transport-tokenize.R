@@ -72,6 +72,12 @@ hr_tokenizer <- function() hr_options("tokenizer")
 #' Vectorised over `text`. Always returns a non-negative integer vector of the
 #' same length; blank and `NA` entries count as 0.
 #'
+#' A tokenizer registered with [hr_set_tokenizer()] must return one whole
+#' number from 0 up for each text. A count that is `NA` for text with content,
+#' negative, past the integer range or not a number stops the call with an
+#' error of class `hr_tokenizer_failed`: it is never read as 0, because 0
+#' passes every budget check. A fraction is rounded up.
+#'
 #' The default `"heuristic"` tokenizer over-estimates on purpose: it classifies
 #' each word, sums the per-script contributions, and
 #' adds a small per-message framing allowance. For numbers, tables, code and
@@ -117,7 +123,7 @@ hr_count_tokens <- function(text, model = NULL) {
   which <- hr_options("tokenizer")
   custom <- (hr_state$tokenizers %||% list())[[which]]
   out <- if (!is.null(custom)) {
-    as.integer(custom(text))
+    custom_counts(custom(text), text, which)
   } else {
     switch(which,
       heuristic = tok_heuristic(text),
@@ -130,8 +136,54 @@ hr_count_tokens <- function(text, model = NULL) {
   if (length(out) != length(text)) {
     gr_abort("Tokenizer returned the wrong number of counts; it must be vectorised.")
   }
-  out[is.na(out) | out < 0L] <- 0L
-  as.integer(out)
+  out <- as.integer(out)
+  # A built-in that fails to count stops here too. Zero is never the answer
+  # for text that has content.
+  if (anyNA(out) || any(out < 0L)) {
+    gr_abort(sprintf("Tokenizer '%s' returned a count that is missing or negative.", which),
+             class = "hr_tokenizer_failed")
+  }
+  out
+}
+
+#' Check and round the counts a custom tokenizer returned.
+#'
+#' An unusable count used to become 0 tokens: `NA` for text the function
+#' cannot encode, a negative number, a count past the integer range, a
+#' string. Zero is the one answer that passes every budget check, so a prompt
+#' three times the context window was sent as if it were empty. Undercounting
+#' is the failure this file exists to avoid, so an unusable count now stops
+#' the call and names the tokenizer. `NA` is still read as 0 for an entry
+#' that is empty or only white space, which has nothing to count. A fraction
+#' is rounded up, not cut down.
+#' @noRd
+custom_counts <- function(out, text, name) {
+  fail <- function(what) {
+    gr_abort(sprintf(paste0("Tokenizer '%s' %s. A count must be a whole number from 0 to %d ",
+                            "for each text. Fix the function given to hr_set_tokenizer(), ",
+                            "or set a built-in such as hr_set_tokenizer(\"heuristic\")."),
+                     name, what, .Machine$integer.max),
+             class = "hr_tokenizer_failed", tokenizer = name)
+  }
+  # A bare NA is logical. A function that returns NA for every entry, as it
+  # may for a single empty string, gave missing counts, not TRUE or FALSE.
+  if (is.logical(out) && all(is.na(out))) out <- rep(NA_real_, length(out))
+  if (is.factor(out) || !is.numeric(out)) {
+    fail(sprintf("returned %s, not numbers", class(out)[1L]))
+  }
+  if (length(out) != length(text)) {
+    gr_abort("Tokenizer returned the wrong number of counts; it must be vectorised.")
+  }
+  out <- as.numeric(out)
+  blank <- !has_nonspace_bytes(text)
+  out[blank & is.na(out)] <- 0
+  bad <- is.na(out) | out < 0 | out > .Machine$integer.max
+  if (any(bad)) {
+    i <- which(bad)[1L]
+    fail(sprintf("returned %s for text %d of %d (%d unusable in all)",
+                 format(out[i]), i, length(out), sum(bad)))
+  }
+  as.integer(ceiling(out))
 }
 
 #' Characters in each string, or bytes where the string cannot be read as

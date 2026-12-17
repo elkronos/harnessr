@@ -53,7 +53,11 @@ Where they differ, CONTRIBUTING.md wins.
 - Safety settings marked tighten-only may be made stricter by an automated
   run, never looser.
 
-## Commits
+## Writing and commits
+
+Use the [Stop Slop notes](https://github.com/hardikpandya/stop-slop) for
+prose. Name pull requests for the change. Keep AI and model names out of
+titles. Use the contributor's configured Git identity, never an AI identity.
 
 Follow the commit rules in CONTRIBUTING.md. No `Co-Authored-By`, session
 links or "Generated with" lines.

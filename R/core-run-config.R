@@ -36,9 +36,12 @@ config_schema_build <- function() hr_schema(
   hr_param("model.effort", "enum",
            choices = c("provider_default", "none", "minimal", "low", "medium", "high",
                        "xhigh", "max"),
+           resolve = config_resolve_effort,
            help = paste("Reasoning effort the actor's requests ask for. provider_default sends",
                         "none, so requests are as they were; a reasoning model only, and",
-                        "only a level the model's registry entry lists, where it lists any."),
+                        "only a level the model's registry entry lists, where it lists any.",
+                        "A level not among the choices is kept with a warning, since a",
+                        "provider can add levels."),
            evidence = ev_config("cited",
                                 "common practice; the effect of effort depends on the model, so none is sent by default",
                                 "inferred")),
@@ -49,13 +52,44 @@ config_schema_build <- function() hr_schema(
            evidence = ev_config("cited",
                                 "common practice; auto leaves the API's default",
                                 "inferred")),
+  hr_param("model.initial_output_tokens", "integer", default = NULL, min = 1,
+           max = .Machine$integer.max,
+           resolve = function(value, param, params) {
+             if (is.null(value)) return(NULL)
+             if (!is.numeric(value) || length(value) != 1L || !is.finite(value) ||
+                 value < 1 || value > param$max || value != floor(value)) {
+               gr_abort("Use a positive integer for model.initial_output_tokens.",
+                        class = "gr_bad_setting")
+             }
+             as.integer(value)
+           },
+           help = paste("How many reply tokens to reserve per step. NULL uses the model's",
+                        "limit. The truncation guard can raise this amount on a retry,",
+                        "up to that limit. The run's spending caps still apply."),
+           evidence = ev_config("untested", "Use the provider limit unless the user sets a smaller reservation.",
+                                "practice")),
   # The loop.
   hr_param("loop.kind", "enum", choices = "react_min",
-           help = "The control loop: one model-directed tool loop.",
+           resolve = config_resolve_module("loop"),
+           help = paste("The control loop: one model-directed tool loop, or the name of a",
+                        "loop registered with hr_register(\"loop\", ...)."),
            evidence = ev_config("cited", "common practice: a minimal tool loop", "inferred")),
   hr_param("loop.max_tool_retries", "integer", default = 3L, min = 0, max = 10,
-           help = "Malformed tool calls in a row before the run stops.",
+           help = paste("Malformed tool calls in a row before the run stops. 0 stops at the",
+                        "first, as 1 does; a well-formed call never stops the run this way."),
            evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("loop.trace_save", "enum", choices = c("throttled", "every_step", "end"),
+           help = paste("When the trace is written to the run folder: throttled = with the",
+                        "checkpoint after a step, unless the last write took more than 0.05",
+                        "seconds and more than 2% of the time since it, and at the end;",
+                        "every_step = with every checkpoint, which rewrites the whole trace",
+                        "each step; end = at the end only, so a run that is killed leaves no",
+                        "trace (the rule before the key existed). The time a write takes is",
+                        "not counted in the run's seconds."),
+           evidence = ev_config("untested",
+                                paste("guess: a killed run should leave its trace, at a cost",
+                                      "that stays a small share of the run's time"),
+                                "guess")),
   # Tools.
   hr_param("tools.catalog", "enum", choices = c("bash_plus_atomic", "bash_only"),
            help = "The tools the model may call.",
@@ -86,14 +120,17 @@ config_schema_build <- function() hr_schema(
            help = "Matching lines the search tool returns before it says there are more.",
            evidence = ev_config("untested", "guess, the value fixed in the code before 0.2",
                                 "guess")),
-  hr_param("tools.timeout_s", "number", default = 300, min = 1, max = Inf,
-           help = "Seconds a single tool call may run.",
+  hr_param("tools.timeout_s", "number", default = 300, min = 1, max = 86400,
+           help = "Seconds a single tool call may run, a day (86400) at most.",
            evidence = ev_config("untested", "guess, checked by the cap-hit rate in calibration",
                                 "guess")),
   # Context.
   hr_param("context.strategy", "enum",
            choices = c("clear_tool_outputs", "clear_then_summary", "state_snapshot", "none"),
-           help = "How old context is cut when the window fills.",
+           resolve = config_resolve_module("context_strategy"),
+           help = paste("How old context is cut when the window fills: one of the choices,",
+                        "or the name of a strategy registered with",
+                        "hr_register(\"context_strategy\", ...) that works on messages."),
            evidence = ev_config("cited", "common practice", "inferred")),
   hr_param("context.trigger_fraction", "number", default = 0.7, min = 0.5, max = 0.95,
            who = "llm_within_bounds",
@@ -107,7 +144,9 @@ config_schema_build <- function() hr_schema(
                          "plans for the model's whole window: the measured effective window ",
                          "when there is one, else the listed window, less the reply. ",
                          "At least 4000: a smaller value is raised to it. A model ",
-                         "whose window is smaller gets its window less the reply."),
+                         "whose window is smaller gets its window less the reply. The ",
+                         "default budget.max_tokens can end a run before its prompt ",
+                         "gets this far: see that setting."),
            evidence = ev_config("untested",
                                 paste("common practice: at the default trigger share,",
                                       "compaction starts near 168,000 tokens, close to where",
@@ -147,8 +186,10 @@ config_schema_build <- function() hr_schema(
                                 "guess")),
   # Guards.
   hr_param("guards.repeat_threshold", "integer", default = 3L, min = 2, max = 20,
-           help = paste("Identical tool calls in a row before the model is warned; twice",
-                        "that stops the run with status guard."),
+           help = paste("Identical tool calls in a row before the model is warned. It is",
+                        "warned once in a run: after the warning, that many identical calls",
+                        "in a row, of the same call or of another, stop the run with status",
+                        "guard."),
            evidence = ev_config("untested", "guess", "guess")),
   hr_param("guards.near_budget_fraction", "number", default = 0.9, min = 0.5, max = 1,
            help = paste("Share of any cap at which the model is told, once, to finish now;",
@@ -187,7 +228,12 @@ config_schema_build <- function() hr_schema(
            evidence = ev_config("untested", "guess: steps plus repair and summary calls", "guess")),
   hr_param("budget.max_tokens", "number", default = 2e6, min = 1, max = Inf,
            help = paste("Tokens per run, prompts and replies together; Inf switches the cap",
-                        "off."),
+                        "off. Each request's whole prompt counts, so a long run reaches it",
+                        "sooner than its prompt size suggests: at the defaults, a run whose",
+                        "prompt grows by under about 7000 tokens a step ends on this cap",
+                        "before the prompt reaches the point where context.strategy starts",
+                        "(context.max_tokens times context.trigger_fraction). Raise it to",
+                        "compare context strategies on long runs."),
            evidence = ev_config("untested", "guess, generous for one task", "guess")),
   # Safety. Tighten-only: an automated run may only make these safer.
   hr_param("safety.sandbox", "enum", choices = c("auto", "container", "copy"),
@@ -221,6 +267,19 @@ config_schema_build <- function() hr_schema(
            evidence = ev_config("untested",
                                 "guess: off until an experiment arm shows it helps",
                                 "guess")),
+  hr_param("safety.ignored_files", "enum", choices = c("include", "flag", "fail"),
+           help = paste("What a run does with new text files that the repository's .gitignore",
+                        "covers, which git leaves out of a patch: include = they are put in",
+                        "the patch, up to 20 files and 256 KB together, so a run that passed",
+                        "with them can be rebuilt from its patch; flag = they are left out",
+                        "and listed as ignored_files (the rule before the key existed); fail",
+                        "= a run that would end \"passed\" with such a file ends \"failed\".",
+                        "Files past the limits, binary files and what a test run leaves",
+                        "behind are never put in the patch; ignored_files lists them."),
+           evidence = ev_config("untested",
+                                paste("guess: a pass should follow from the patch alone; the",
+                                      "limits keep build output out of it"),
+                                "guess")),
   hr_param("safety.unattended", "boolean", default = FALSE, tighten_only = "higher",
            help = paste("Whether no person is there to ask: every action the policy would",
                         "ask about is denied. Automated profiles are always unattended.",
@@ -229,7 +288,9 @@ config_schema_build <- function() hr_schema(
                                 "common practice: a person approves what the policy asks about",
                                 "inferred")),
   hr_param("safety.mask_secrets", "boolean", default = TRUE, tighten_only = "higher",
-           help = "Whether traces and reports mask secrets.",
+           help = paste("Whether key-shaped strings are masked in what the run stores: the",
+                        "saved trace and the output a command keeps. The run's report.html",
+                        "masks them whatever this says."),
            evidence = ev_config("cited", "common practice", "inferred")),
   hr_param("safety.data_framing", "boolean", default = FALSE,
            help = "Whether the system prompt says that content is data, not instructions.",
@@ -372,6 +433,46 @@ config_resolve_window <- function(value, param, params) {
   param_resolve(value, param, params)
 }
 
+#' The rule of a setting that names a registered module: one of the built-in
+#' choices, read as any enum is, or the exact name of a module of `kind`
+#' registered when the configuration is built. The registry is read here,
+#' not in the schema, which is built once. A kind no layer has registered
+#' yet, as while the package loads, adds no names.
+#' @noRd
+config_resolve_module <- function(kind) {
+  force(kind)
+  function(value, param, params) {
+    get <- hr_state$kind_access[[kind]]$get
+    reg <- if (is.function(get)) get() else list()
+    # Only an entry a run can use: a context strategy registered for
+    # conversations alone has no `fn`.
+    known <- names(reg)[vapply(reg, function(e) is.function(e$fn), logical(1))]
+    if (is.character(value) && length(value) == 1L && !is.na(value) &&
+        !value %in% param$choices && value %in% known) {
+      return(value)
+    }
+    tryCatch(param_resolve(value, param, params), gr_bad_setting = function(e) {
+      gr_abort(sprintf("`%s` must be one of %s.", param$name,
+                       paste0("\"", union(param$choices, known), "\"", collapse = ", ")),
+               class = "gr_bad_setting")
+    })
+  }
+}
+
+#' model.effort: one of the levels harnessr knows, read as any enum is, or
+#' another level, kept with the warning hr_call() gives for it, since
+#' providers add levels faster than this package ships.
+#' @noRd
+config_resolve_effort <- function(value, param, params) {
+  one <- is.character(value) && length(value) == 1L && !is.na(value) && is_nonblank(value)
+  # A value that starts a known level is read by the enum rule, which
+  # completes it or says it is ambiguous.
+  if (one && !any(startsWith(param$choices, value))) {
+    return(unname(check_effort(value, param$name)))
+  }
+  param_resolve(value, param, params)
+}
+
 #' Prefixes of the settings a model may never be allowed to set: safety,
 #' budgets, acceptance, tests, repair and who-may-set-what itself.
 #' @noRd
@@ -476,7 +577,9 @@ config_caps <- function(caps) {
 #' @param ... Settings by name, such as `budget.max_usd = 1`.
 #' @param overlay A named list of settings for a model, applied before `...`.
 #'   It may change a cap but not switch one off: a cap set to `Inf` or
-#'   `"off"` in it is an error of class `hr_cap_off_refused`. It is kept in
+#'   `"off"` in it is an error of class `hr_cap_off_refused`. A cap it
+#'   raises above the profile's value is listed in `$caps_raised` and in
+#'   the print, since a very large cap limits nothing. It is kept in
 #'   `$overlay`, so [hr_config_profile_apply()] lays it on again over a
 #'   profile's settings.
 #' @param caps Several budget caps at once: a named list of `usd`, `steps`,
@@ -487,8 +590,9 @@ config_caps <- function(caps) {
 #' @return An object of class `hr_config`: a list with `version`, `profile`,
 #'   `automated`, `values` (one resolved value per setting), `set` (the names
 #'   set by the profile, the overlay or you), `caps_off` (the caps set to
-#'   `Inf`), `given` (the names you set, by name or through `caps`) and, when
-#'   one was given, `overlay`.
+#'   `Inf`), `caps_raised` (the caps the overlay raised above the profile's
+#'   value, where you did not set them yourself), `given` (the names you set,
+#'   by name or through `caps`) and, when one was given, `overlay`.
 #' @seealso [hr_config_hash()], [hr_config_diff()], [hr_config_profile()];
 #'   [hr_module_graph()] and [hr_card()] for the modules a configuration
 #'   switches on, [hr_decisions()] for the choices a run made, and
@@ -543,6 +647,7 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
                             "by name or with `caps`."), paste(off, collapse = ", ")),
              class = c("hr_cap_off_refused", "gr_bad_setting"))
   }
+  user <- config_renamed(user)
   values <- .hr_config_profiles[[profile]]
   for (layer in list(overlay %||% list(), cap_values, user)) {
     for (nm in names(layer)) values[nm] <- list(layer[[nm]])
@@ -572,8 +677,17 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
   caps_off <- .hr_config_caps[vapply(.hr_config_caps, function(n) {
     is.infinite(resolved[[n]])
   }, logical(1))]
+  # A cap the overlay raised, where the person set none: it is not off, but
+  # nothing bounds how far an overlay raises it, so the configuration says.
+  mine <- union(names(user), names(cap_values))
+  caps_raised <- .hr_config_caps[vapply(.hr_config_caps, function(n) {
+    if (!n %in% names(overlay) || n %in% mine) return(FALSE)
+    before <- .hr_config_profiles[[profile]][[n]] %||% config_schema()[[n]]$default
+    isTRUE(resolved[[n]] > before)
+  }, logical(1))]
   out <- list(version = .hr_config_version, profile = profile, automated = automated,
               values = resolved, set = names(values), caps_off = caps_off,
+              caps_raised = caps_raised,
               given = union(names(user), names(cap_values)))
   # The overlay is kept so hr_config_profile_apply() can lay it on again
   # over a profile's values. It is not hashed: its effect is in `values`.
@@ -749,7 +863,8 @@ hr_config_hash <- function(config) {
 config_late_defaults <- function() {
   list(improve.mode = "off", improve.propose_tools = FALSE, tools.view_unchanged = FALSE,
        safety.new_tests = FALSE, oversight.self_confidence = FALSE,
-       repair.best_by = "passed")
+       repair.best_by = "passed", loop.trace_save = "throttled",
+       safety.ignored_files = "include", model.initial_output_tokens = NULL)
 }
 
 #' The governor a run configuration sets
@@ -870,6 +985,12 @@ format.hr_config <- function(x, ...) {
   c(sprintf("<hr_config %s> profile %s%s, hash %s", x$version, x$profile,
             if (x$automated) " (automated)" else "", substr(hr_config_hash(x), 1, 12)),
     if (length(x$caps_off)) sprintf("Caps switched off: %s", paste(x$caps_off, collapse = ", ")),
+    if (length(x$caps_raised)) {
+      sprintf("Caps raised by the overlay: %s",
+              paste(sprintf("%s = %s", x$caps_raised,
+                            vapply(x$caps_raised, function(n) config_show(x$values[[n]]),
+                                   character(1))), collapse = ", "))
+    },
     config_modules_line(x$values),
     "Settings with evidence:",
     vapply(which(!guess), line, character(1)),

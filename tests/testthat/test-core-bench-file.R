@@ -234,7 +234,7 @@ test_that("a frozen benchmark read back gives the drift check the RDS route give
     d
   }
   from_rds <- run(via_rds)
-  expect_true(from_rds$drift)
+  expect_equal(from_rds$accuracy$change, -2 / 12)
   expect_identical(run(via_file), from_rds)
 })
 

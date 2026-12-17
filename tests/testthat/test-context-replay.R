@@ -288,3 +288,13 @@ test_that("`.*` replays every request, labelled or not; `.` only the labelled on
   expect_identical(nrow(labelled), 1L)
   expect_identical(attr(labelled, "summary")$skipped, 2L)
 })
+
+test_that("priced replay uses the cache assumptions supplied by the caller", {
+  tr <- replay_run()
+  prices <- list(input_usd = 3, output_usd = 15, cached_input_usd = 0.3, cache_write_usd = 3.75)
+  opts <- list(ttl_s = 3600, min_prefix = 512, tool_tokens = 100)
+  rp <- hr_context_replay(tr, "none", budget = 3000, prices = prices, cache_options = opts)
+  expect_equal(attr(attr(rp, "cache"), "summary")[names(opts)], opts)
+  expect_error(hr_context_replay(tr, "none", 3000, prices = prices,
+                                 cache_options = list(unknown = 1)), class = "gr_bad_setting")
+})

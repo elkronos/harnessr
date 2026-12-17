@@ -27,6 +27,18 @@ fix_probe_recaller <- function(factor = NULL) {
 
 fix_probe_lengths <- c(2000, 4000, 8000, 16000)
 
+# What the estimate is: each prompt priced as the governor prices its
+# request (message framing and `safety_margin` on top of the count), with
+# the reply at `cap`.
+fix_probe_bound <- function(model, results, cap) {
+  framing <- harnessr:::.gr_message_overhead + harnessr:::.gr_reply_overhead
+  margin <- hr_options("safety_margin")
+  sum(vapply(results$prompt_tokens, function(n) {
+    as.numeric(hr_estimate_cost(model, input_tokens = ceiling((n + framing) * (1 + margin)),
+                                output_tokens = cap))
+  }, numeric(1)))
+}
+
 test_that("a request the spending limit refuses ends the probe without an error", {
   fix_probe_registry()
   est <- hr_probe_window(fix_probe_recaller(), "probe-fix", max_usd = 1,
@@ -119,10 +131,7 @@ test_that("the estimate prices the output cap a reasoning model is sent with", {
   p <- hr_probe_window(fix_probe_recaller(), "probe-thinks", max_usd = 5,
                        lengths = c(2000, 4000))
   n <- nrow(p$results)
-  expect_equal(p$estimate_usd,
-               as.numeric(hr_estimate_cost("probe-thinks",
-                                           input_tokens = sum(p$results$prompt_tokens) * 1.05,
-                                           output_tokens = 2048 * n)))
+  expect_equal(p$estimate_usd, fix_probe_bound("probe-thinks", p$results, 2048))
   # A limit that a 32-token reply fits under and the cap sent does not is
   # refused before any request.
   short_reply <- as.numeric(hr_estimate_cost("probe-thinks",
@@ -141,17 +150,11 @@ test_that("the estimate prices the output cap a reasoning model is sent with", {
   hr_options(reasoning_floor = 512)
   q <- hr_probe_window(fix_probe_recaller(), "probe-thinks", max_usd = 5,
                        lengths = c(2000, 4000))
-  expect_equal(q$estimate_usd,
-               as.numeric(hr_estimate_cost("probe-thinks",
-                                           input_tokens = sum(q$results$prompt_tokens) * 1.05,
-                                           output_tokens = 512 * n)))
+  expect_equal(q$estimate_usd, fix_probe_bound("probe-thinks", q$results, 512))
   # A model that does not reason is priced as before.
   plain <- hr_probe_window(fix_probe_recaller(), "probe-fix", max_usd = 1,
                            lengths = c(2000, 4000))
-  expect_equal(plain$estimate_usd,
-               as.numeric(hr_estimate_cost("probe-fix",
-                                           input_tokens = sum(plain$results$prompt_tokens) * 1.05,
-                                           output_tokens = 32 * nrow(plain$results))))
+  expect_equal(plain$estimate_usd, fix_probe_bound("probe-fix", plain$results, 32))
 })
 
 # The probe's governor also holds the session's limits (hr_options()), so a

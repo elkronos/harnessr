@@ -19,7 +19,9 @@ An object of class \code{hr_signoff}: a list with \code{proposal},
 \code{FALSE} when some run carried no start time, so the gate could not check
 it was made after the proposal was registered), \code{budget_checked} (from
 the gate: \code{FALSE} when some run did not say what it cost, so the gate
-could not check the proposal's budget), \code{by}, \code{note}, \code{signed_at} and
+could not check the proposal's budget), \code{coverage_checked} (from the
+gate: \code{FALSE} when some run of the two arms was left out of the test or
+counted as wrong without a score), \code{by}, \code{note}, \code{signed_at} and
 \code{hash}.
 }
 \description{

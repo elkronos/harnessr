@@ -15,7 +15,9 @@ hr_design_study(
   margin = 0.05,
   seeds = 1L,
   model = NULL,
-  trace = NULL
+  trace = NULL,
+  power = 0.8,
+  size_by = c("gate", "formula")
 )
 }
 \arguments{
@@ -38,32 +40,67 @@ model cannot change it.}
 
 \item{margin}{The margin when the model's is unusable.}
 
-\item{seeds}{Seeds per arm and task.}
+\item{seeds}{Seeds per arm and task, a whole number of 1 or more.}
 
 \item{model}{The model, or \code{NULL} for the client's.}
 
 \item{trace}{A \code{gr_trace} to record the request in, or \code{NULL}.}
+
+\item{power}{The chance that the gate passes equal arms, in (0, 1).}
+
+\item{size_by}{\code{"gate"} (the default) to size the study by the gate's
+own rule, or \code{"formula"} for the closed form of \code{\link[=hr_n_needed]{hr_n_needed()}} alone.}
 }
 \value{
 An object of class \code{hr_study_design}: a list with \code{hypothesis},
 \code{new} and \code{reference} (each a name and settings), \code{margin}, \code{n_tasks},
 \code{seeds}, \code{runs}, \code{cost_usd}, \code{max_usd}, \code{runnable}, \code{why} (when not
-runnable) and \code{rationale}.
+runnable) and \code{rationale}, then \code{size_by}, \code{set_by}, \code{n_formula} (the
+closed form, rounded up), \code{n_floor} (the tasks the gate needs for the
+margin when no task differs), \code{power} (the gate's exact power at
+\code{n_tasks} under the model above, \code{NA} when the design is too large to
+enumerate), \code{power_target}, \code{expected_discordant} and \code{note}.
 }
 \description{
 \code{hr_design_study()} asks a model for one hypothesis about a change and
 the two arms that test it, as a JSON object. The code then sizes the
-study with \code{\link[=hr_n_needed]{hr_n_needed()}} from the margin and \code{p_disc}, the share of
+study from the margin and \code{p_disc}, the share of
 tasks on which two runs disagree (measured beforehand, such as the flip
 rate between reruns of the reference), and prices it at \code{run_usd} a run
 for both arms over \code{seeds} seeds. It runs nothing: the result is a design
 for a person to approve, with the \code{\link[=hr_propose]{hr_propose()}} call it would register.
 }
 \details{
-The design is \code{runnable} only when the tasks it needs are available and
-its cost fits \code{max_usd}. A model's margin outside (0, 1) is replaced by
+The design is \code{runnable} only when the tasks it needs are available, its
+cost fits \code{max_usd} and its two arms have names that differ, as
+\code{\link[=hr_experiment]{hr_experiment()}} needs. A model's margin outside (0, 1) is replaced by
 \code{margin}.
 }
+\section{How the study is sized}{
+
+With \code{size_by = "gate"}, the default, the number of tasks is the fewest
+at which \code{\link[=hr_gate]{hr_gate()}} with its defaults passes equal arms with probability
+\code{power}. The search starts at the larger of two bounds: the closed form
+of \code{\link[=hr_n_needed]{hr_n_needed()}}, and the tasks the gate needs for the margin when no
+task differs (36 for a margin of 0.10 and 72 for 0.05), since the gate
+never gives an interval narrower than that. From there the power is
+computed exactly, not simulated: each task is taken as its own cluster
+with one paired difference, discordant with probability \code{p_disc} and
+then as often better as worse, and the gate's rule is applied to every
+count of better and worse tasks. Tasks are added until the power
+reaches \code{power} (one at a time, or 1\% at a time above 100 tasks).
+\code{set_by} says which bound set the size: \code{"formula"}, \code{"floor"} or
+\code{"power"}. More than one seed a task makes the differences smaller than
+this model takes them, so the size is then on the safe side.
+
+The closed form alone is far too small when the arms mostly agree: at a
+margin of 0.10 and \code{p_disc = 0.02} it gives 18 tasks, with which the
+gate passes equal arms about 1\% of the time. \code{size_by = "formula"}
+keeps that earlier sizing, to compare; the design then still reports
+the gate's \code{power} at it. A design that expects fewer than 5 discordant
+tasks carries a \code{note}.
+}
+
 \examples{
 client <- hr_mock_client(function(messages, params) {
   '{"hypothesis": "A short prompt passes as often.",
