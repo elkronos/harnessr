@@ -188,6 +188,14 @@ settings the profile, the overlay or you gave.</p>
 <p>One setting was renamed: <code>safety.auto_approve</code> is now
 <code>safety.unattended</code>. The old name still works and warns with
 class <code>hr_setting_renamed</code>.</p>
+<p><code>repair.rounds</code> sets the maximum number of retries. The
+default <code>repair.policy = "fixed"</code> ignores
+<code>repair.patience</code> and <code>repair.proposals</code>. Use
+<code>"observe"</code> to log the rule or <code>"adaptive"</code> to let
+it shorten repairs. Only adaptive mode asks for proposals. Nondefault
+values still change the configuration hash even if inactive. Keep
+inactive settings at their defaults when comparing runs. See
+<code><a href="../articles/agent.html">vignette("agent")</a></code> for an example.</p>
 </div>
 <div class="section level2">
 <h2 id="who-sets-what">Who may change a setting<a class="anchor" aria-label="anchor" href="#who-sets-what"></a>
@@ -699,6 +707,9 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   tools.timeout_s                300                    guess</span></span>
 <span><span class="co">#&gt;   context.trigger_fraction       0.7                    guess</span></span>
 <span><span class="co">#&gt;   context.max_tokens             240000                 guess</span></span>
+<span><span class="co">#&gt;   repair.policy                  fixed                  guess</span></span>
+<span><span class="co">#&gt;   repair.patience                0                      guess</span></span>
+<span><span class="co">#&gt;   repair.proposals               FALSE                  guess</span></span>
 <span><span class="co">#&gt;   repair.best_by                 passed                 guess</span></span>
 <span><span class="co">#&gt;   guards.repeat_threshold        3                      guess</span></span>
 <span><span class="co">#&gt;   budget.max_steps               100                    guess</span></span>

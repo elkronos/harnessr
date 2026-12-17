@@ -630,6 +630,9 @@ hr_config()
 #>   tools.timeout_s                300                    guess
 #>   context.trigger_fraction       0.7                    guess
 #>   context.max_tokens             240000                 guess
+#>   repair.policy                  fixed                  guess
+#>   repair.patience                0                      guess
+#>   repair.proposals               FALSE                  guess
 #>   repair.best_by                 passed                 guess
 #>   guards.repeat_threshold        3                      guess
 #>   budget.max_steps               100                    guess

@@ -71,6 +71,15 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.0.9000" id="harnessr-0709000">harnessr 0.7.0.9000<a class="anchor" aria-label="anchor" href="#harnessr-0709000"></a></h2>
 <div class="section level3">
+<h3 id="stopping-repeated-repairs-0-7-0-9000">Stopping repeated repairs<a class="anchor" aria-label="anchor" href="#stopping-repeated-repairs-0-7-0-9000"></a></h3>
+<ul><li>Set <code>repair.policy = "observe"</code> to see when the coding loop would stop retrying the same patch. Choose <code>"adaptive"</code> to act on repeated visible failures. You can set the repeat limit or let the actor suggest a difficulty and a count to track. The default remains <code>"fixed"</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="checking-numbers-in-rewrites-0-7-0-9000">Checking numbers in rewrites<a class="anchor" aria-label="anchor" href="#checking-numbers-in-rewrites-0-7-0-9000"></a></h3>
+<ul><li>
+<code><a href="../reference/gr_repair.html">gr_repair()</a></code> now checks whole numbers and decimals, including their signs, against the draft sentence and the verified quotes it cites. A source value of 45.2 no longer supports 5.2 or -45.2, and citing study 1 no longer lets a rewrite claim a value of 1.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="selecting-the-right-repository-0-7-0-9000">Selecting the right repository<a class="anchor" aria-label="anchor" href="#selecting-the-right-repository-0-7-0-9000"></a></h3>
 <ul><li>Git operations in the coding runner now ignore settings inherited from another checkout or index. Sandbox commands drop those settings by default. An explicit <code>command_env_keep</code> still applies to commands.</li>
 </ul></div>

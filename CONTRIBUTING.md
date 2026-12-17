@@ -77,7 +77,8 @@ A pull request runs these workflows:
 
 | Workflow | Check names | What it runs |
 |----|----|----|
-| `R-CMD-check.yaml` | `macos-latest (R release)`, `ubuntu-latest (R release)`, `ubuntu-latest (R oldrel-1)` | `R CMD check` with hard dependencies; a warning fails it |
+| `R-CMD-check.yaml` | `ubuntu-latest (R release)`, `ubuntu-latest (R oldrel-1)` | Runs `R CMD check` with hard dependencies and fails on warnings |
+| `R-CMD-check-macos.yaml` | `macos-latest (R release)` | Runs the same package check on macOS |
 | `tests.yaml` | `tests`, `container` | four source test groups with `future`, `future.apply`, `ellmer` and `xml2`, a separate group for the README and guides, and the Docker sandbox check |
 | `pr-checks.yaml` | `pull request checks` | the `tests`, `deps`, `namespace`, `commits` and `dashes` modes, one step each; every step runs even when an earlier one fails, and the step name says which check failed |
 | `pr-lint.yaml` | `lint changed R files` | the `lint` mode |
@@ -88,6 +89,14 @@ test file or guide. The required `tests` check waits for all four source
 groups and the guides. The container check runs independently. Each
 package check still runs its own suite in one session and rebuilds the
 guides.
+
+GitHub sometimes cancels a macOS job before assigning it a runner. Check
+the annotations and step list. If no step started and GitHub reports a
+runner allocation failure, retry the macOS job on the same commit. You
+can do this while Linux runs. If a step failed, inspect its log first.
+All three package checks must pass. Run
+`Rscript dev/ci/check-package-workflows.R` with `yaml` installed to
+verify the platform settings and shared check.
 
 After installing the current source, run
 `Rscript dev/ci/test-groups.R 2 4` from the repository root to repeat
@@ -137,8 +146,8 @@ Adding or removing a label reruns `pr-checks.yaml`, so a label added
 after review turns its check green without a new push. Lint reads no
 label, so a label change does not rerun it; a push or a reopen does. A
 new push to a pull request cancels the older runs of the same workflow.
-On `main`, each merge gets its own run of `R-CMD-check.yaml` and
-`tests.yaml`, and `pkgdown.yaml` builds and publishes the site from the
+On `main`, each merge gets its own Linux, macOS and source test runs.
+The `pkgdown.yaml` workflow builds and publishes the site from the
 newest push to `main`. Only a run on `main` publishes: a release does
 not start `pkgdown.yaml`, and a run by hand on another branch builds the
 site without publishing it. Each publish replaces everything on

@@ -58,6 +58,10 @@ computer. Reference tools appear separately in `conditional_tools`
 because the preview never opens the reference files. Output settings
 describe what the loop can request before the governor checks a call.
 
+For a task with tests and an observed or adaptive repair policy, the
+`repair` field shows the configured limits, task size and whether the
+test format can supply counts. Actual failures are unknown until a run.
+
 ## Examples
 
 ``` r

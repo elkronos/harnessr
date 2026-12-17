@@ -110,6 +110,15 @@ One setting was renamed: `safety.auto_approve` is now
 `safety.unattended`. The old name still works and warns with class
 `hr_setting_renamed`.
 
+`repair.rounds` sets the maximum number of retries. The default
+`repair.policy = "fixed"` ignores `repair.patience` and
+`repair.proposals`. Use `"observe"` to log the rule or `"adaptive"` to
+let it shorten repairs. Only adaptive mode asks for proposals.
+Nondefault values still change the configuration hash even if inactive.
+Keep inactive settings at their defaults when comparing runs. See
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
+for an example.
+
 ## Who may change a setting
 
 Each setting declares who may change it:
@@ -601,6 +610,9 @@ hr_config()
 #>   tools.timeout_s                300                    guess
 #>   context.trigger_fraction       0.7                    guess
 #>   context.max_tokens             240000                 guess
+#>   repair.policy                  fixed                  guess
+#>   repair.patience                0                      guess
+#>   repair.proposals               FALSE                  guess
 #>   repair.best_by                 passed                 guess
 #>   guards.repeat_threshold        3                      guess
 #>   budget.max_steps               100                    guess

@@ -1,6 +1,9 @@
 # harnessr
 
-[![R-CMD-check](https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml)
+[![R CMD check on
+Linux](https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml)
+[![R CMD check on
+macOS](https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check-macos.yaml/badge.svg)](https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check-macos.yaml)
 [![tests](https://github.com/elkronos/harnessr/actions/workflows/tests.yaml/badge.svg)](https://github.com/elkronos/harnessr/actions/workflows/tests.yaml)
 
 harnessr is a harness for calls to large language models. It composes

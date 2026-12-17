@@ -52,6 +52,10 @@ fails with an error of class `ag_no_container` where there is none. A
 run whose starting commit is no longer in the repository is refused
 (class `ag_not_resumable`).
 
+For observed and adaptive repairs, replay checks the recorded decisions
+against fresh visible test results. A difference raises
+`ag_replay_mismatch`.
+
 ## See also
 
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),

@@ -237,10 +237,27 @@ sum of the segments that are there. The same holds for a segment that
 was killed between two writes of its trace, so that the file stops short
 of the checkpoint: `traces_partial` names it.
 
-The terminal states: `"passed"`, `"failed"` (repair rounds spent, the
-best attempt kept), `"submitted"` (no tests to run, or the model stopped
-to ask questions under `oversight.on_underspecified`), `"budget"`,
+The terminal states include `"passed"`, `"failed"` (the deciding tests
+did not pass), `"submitted"` (no tests to run, or the model stopped to
+ask questions under `oversight.on_underspecified`), `"budget"`,
 `"guard"`, `"denied"`, `"stopped"` and `"error"`.
+
+## Repair rounds
+
+The default `repair.policy = "fixed"` allows up to `repair.rounds`
+retries. Use `"observe"` to log decisions without acting on them. Use
+`"adaptive"` to ask for a different approach or stop retries on
+repeated, identical visible failures with the same patch. The hidden
+tests still decide the result when present. Exit codes alone cannot
+establish a repeat.
+
+`repair.patience` pins the number of consecutive repeats before
+stopping. Zero selects one for a small task with a single initial
+failure and two otherwise. In adaptive mode, `repair.proposals = TRUE`
+lets the actor suggest a difficulty and which test count to track at the
+first handoff to tests. A routine forecast can also select one repeat
+for a task with no size and a single initial failure. See
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
 
 ## Failure kinds
 
@@ -400,7 +417,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmp68fPmM/run-1e2f30ca2830
+#>   folder: /tmp/Rtmp8I8Bba/run-1f21549d7b54
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

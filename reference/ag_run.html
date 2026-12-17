@@ -289,10 +289,26 @@ by a version of harnessr that wrote the trace only at the end),
 sum of the segments that are there. The same holds for a segment that was
 killed between two writes of its trace, so that the file stops short of
 the checkpoint: <code>traces_partial</code> names it.</p>
-<p>The terminal states: <code>"passed"</code>, <code>"failed"</code> (repair rounds spent, the
-best attempt kept), <code>"submitted"</code> (no tests to run, or the model stopped
+<p>The terminal states include <code>"passed"</code>, <code>"failed"</code> (the deciding tests
+did not pass), <code>"submitted"</code> (no tests to run, or the model stopped
 to ask questions under <code>oversight.on_underspecified</code>), <code>"budget"</code>,
 <code>"guard"</code>, <code>"denied"</code>, <code>"stopped"</code> and <code>"error"</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="repair-rounds">Repair rounds<a class="anchor" aria-label="anchor" href="#repair-rounds"></a></h2>
+
+
+<p>The default <code>repair.policy = "fixed"</code> allows up to <code>repair.rounds</code> retries.
+Use <code>"observe"</code> to log decisions without acting on them. Use <code>"adaptive"</code>
+to ask for a different approach or stop retries on repeated, identical
+visible failures with the same patch. The hidden tests still decide the
+result when present. Exit codes alone cannot establish a repeat.</p>
+<p><code>repair.patience</code> pins the number of consecutive repeats before stopping.
+Zero selects one for a small task with a single initial failure and two
+otherwise. In adaptive mode, <code>repair.proposals = TRUE</code> lets the actor
+suggest a difficulty and which test count to track at the first handoff
+to tests. A routine forecast can also select one repeat for a task with
+no size and a single initial failure. See <code><a href="../articles/agent.html">vignette("agent")</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="failure-kinds">Failure kinds<a class="anchor" aria-label="anchor" href="#failure-kinds"></a></h2>
@@ -442,7 +458,7 @@ a finished run back from its folder, <code><a href="ag_report.html">ag_report()<
 <span class="r-out co"><span class="r-pr">#&gt;</span>   3 steps, 3 model calls, 0.00 US dollars spent</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   test rounds: passed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   patch: 7 lines</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/Rtmp68fPmM/run-1e2f30ca2830</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/Rtmp8I8Bba/run-1f21549d7b54</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> diff --git a/R/a.R b/R/a.R</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> index a2a3ff6..93a350e 100644</span>

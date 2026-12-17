@@ -79,7 +79,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpktrZtA/toy-3f3f48c6a2f3 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpkRpG5T/toy-3fe71c3ad3af (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -148,7 +148,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpktrZtA/run-3f3f419936c3
+#>   folder: /tmp/RtmpkRpG5T/run-3fe739163750
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -395,7 +395,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 10% on tools (0% on test runs the model asked for) and 90% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0
@@ -623,14 +623,49 @@ dec[dec$point != "setup", c("step", "point", "choice", "reason")]
 #> 20   29 guard: test_gate failed 1 failed, 0 passed.
 ```
 
+### When to stop retrying
+
+Start with `repair.policy = "observe"` to record what the rule would do.
+This leaves the prompts and retry decisions alone. Compare the
+`guard: repair_progress` rows in `hr_decisions(result$trace)` with the
+attempts you would have kept. To let the rule act, use adaptive mode.
+
+``` r
+
+adaptive <- hr_config("automated", repair.policy = "adaptive",
+                      repair.rounds = 3L, repair.proposals = TRUE)
+```
+
+At the first handoff to tests the actor can include a line such as
+`Repair plan: routine passes`. The choices are `routine` or `complex`
+and `passes` or `failures`. The chosen count guides feedback. The
+harness measures both counts itself. It ignores malformed or competing
+proposals. Leave `repair.proposals` off to use only task size and test
+results.
+
+One repeat means two consecutive runs of the same patch with the same
+pass and fail counts and the same recorded failures. An initial single
+failure on a small task sets the limit to one repeat. A routine forecast
+can do the same if the task has no size. Otherwise the limit is two. To
+choose the limit yourself, set `repair.patience` to 1 through 5. No
+choice adds rounds. At the last allowed attempt the normal gate decides.
+
+A different patch resets the repeat count. So do missing failure
+details, skips and warnings. A worse count on a changed patch with the
+same total can prompt a change of approach. A count alone cannot end
+repairs early. An early stop can miss a later fix, even on an unchanged
+patch. Compare outcomes before relying on it. For tasks without hidden
+tests, the stop reason is `repair_unchanged` and the usual
+`repair.keep_best` setting applies.
+
 ### Hidden tests
 
 A task can carry tests the model never sees. `ag_task(hidden = )` takes
 a named list of file contents, each name a path inside the repository.
 The files are written into the copy only while the gate runs, and their
 output is never sent to the model. Repair rounds use the visible tests.
-Once those pass, or the rounds run out, the hidden tests run once and
-decide `"passed"` or `"failed"`.
+Once those pass or repairs end, the hidden tests run once and decide
+`"passed"` or `"failed"`.
 
 Here the visible test checks one value and the hidden one checks two.
 The scripted model makes `f()` return 2 whatever it is given, which is

@@ -165,8 +165,12 @@ unless the quote is found in that study's verified values.</p></dd>
 <dt><code>rewrite</code></dt>
 <dd><p>Replace a flagged sentence with new words: the last
 resort. Refused unless the new sentence cites only verified records,
-cites at least one, and every number in it is in the old sentence or
-in the verified quotes of the studies it cites.</p></dd>
+cites at least one, and each recognized numeric figure occurs in
+the old sentence or the verified quotes of the cited studies.
+This checks written figures. It cannot confirm units, quantities
+spelled out in words or the meaning of a claim. A spaced hyphen
+in <code>12 - 15</code> separates two values. In <code>2024 -3.5</code> the minus
+belongs to the second value.</p></dd>
 
 
 </dl><p>After each edit the write-up is checked as a whole: no verified record is
