@@ -287,10 +287,41 @@ gr_reading_tasks <- function(set, root) {
     task$hash <- hr_hash(c(task[setdiff(names(task), "document")],
                            list(document_name = s$document,
                                 document_md5 = doc_md5[[s$document]])))
-    structure(task, class = "gr_reading_task")
+    # The checksum already contributes to the task hash. Keep it separately
+    # so a caller can reuse the tasks without relying on a stale file.
+    structure(task, class = "gr_reading_task",
+              hr_input_md5 = c(document = doc_md5[[s$document]]))
   })
   names(out) <- vapply(set$specs, function(s) s$id, character(1))
   out
+}
+
+#' Older tasks carry a hash but no separately verifiable checksum.
+#' Reject them before a resume can reuse their earlier results.
+#' @noRd
+#' @export
+exp_input_md5.gr_reading_task <- function(task) {
+  input <- attr(task, "hr_input_md5", exact = TRUE)
+  if (!is.character(input) || !identical(names(input), "document")) {
+    gr_abort("Rebuild saved reading tasks with gr_reading_tasks() to check the document.",
+             class = "hr_experiment_changed")
+  }
+  input
+}
+
+#' A reading task can be used directly, without experiment preflight.
+#' Check at entry and after reading, before saving an answer.
+#' @noRd
+reading_check_input <- function(task) {
+  expected <- exp_input_md5.gr_reading_task(task)
+  path <- task[["document"]]
+  if (!is_nonblank(expected) || !is_nonblank(path) ||
+      !identical(unname(expected), unname(tools::md5sum(path)))) {
+    gr_abort(paste("The reading task has no verified current document.",
+                   "Check the file and rebuild the tasks with gr_reading_tasks()."),
+             class = c("hr_experiment_input_changed", "hr_experiment_changed"))
+  }
+  invisible(NULL)
 }
 
 #' An experiment runner for reading arms
@@ -301,6 +332,16 @@ gr_reading_tasks <- function(set, root) {
 #' [gr_reading_tasks()]. Each run answers the question from the document
 #' with the arm, under its own caps, and is scored by
 #' [gr_scorer_answer()] against the set's answers.
+#'
+#' The runner checks the document before creating the client and again
+#' before saving the answer. A changed or missing file raises
+#' `hr_experiment_changed`. Rebuild older saved task objects with
+#' [gr_reading_tasks()] to attach the checksum. Unchanged inputs keep
+#' their earlier task hashes. Keep the files stable during a run. These
+#' checks cannot detect an edit undone between them. If the file changes
+#' during a run, [hr_experiment()] saves the other results in that batch,
+#' counts the affected attempt as interrupted and stops. Restore the
+#' original input before resuming or start a new experiment with new tasks.
 #'
 #' Besides the score, a run records whether the evidence its answer cites
 #' is in the document: `evidence_spans` is how many spans it cites,
@@ -386,7 +427,6 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
       gr_abort("Each task of a reading experiment must come from gr_reading_tasks().",
                class = "gr_bad_setting")
     }
-    cl <- if (is.function(client) && !inherits(client, "gr_client")) client(arm, seed) else client
     gov <- hr_governor(max_cost_usd = max_usd, max_calls = max_calls)
     tr <- hr_trace(purpose = "reading run", governor = gov,
                    meta = list(task = task$id, arm = arm$name, seed = seed))
@@ -397,7 +437,9 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
       if (is.null(cost) || anyNA(cost$usd)) return(NA_real_)
       as.numeric(tr$spent_usd %||% 0)
     }
-    on.exit(writeLines(format(spend(), digits = 10), spent_file), add = TRUE)
+    on.exit(writeLines(format(spend(), digits = 10, decimal.mark = "."), spent_file), add = TRUE)
+    reading_check_input(task)
+    cl <- if (is.function(client) && !inherits(client, "gr_client")) client(arm, seed) else client
     item <- list(question = task$question, document = task$document)
     ctx <- list(client = cl, trace = tr, params = arm$params, draw_index = as.integer(seed),
                 governor = gov)
@@ -408,6 +450,7 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
     score <- gr_scorer_answer()$fn(item, out, task$answers)
     # The arm's own ingest specification, where the arm carries one.
     ev <- reading_evidence_check(out, task$document, attr(arm, "gr_ingest", exact = TRUE))
+    reading_check_input(task)
     cost <- tryCatch(hr_trace_cost(tr), error = function(e) NULL)
     tok <- function(col) {
       if (is.null(cost) || !nrow(cost) || !col %in% names(cost)) 0L

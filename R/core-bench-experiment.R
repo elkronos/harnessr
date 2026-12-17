@@ -76,15 +76,16 @@
 #' **Spend of a run that fails.** A run that raises an error, or whose
 #' worker dies, has no result to report its cost. A runner that writes its
 #' running spend in US dollars, one number, to `spent_usd.txt` in `run_dir`
-#' as it goes has that counted instead of 0; the coding agent's runs
-#' do.
+#' as it goes has that amount counted. A missing file counts as zero for
+#' a caught error. An existing file that reports `NA` or has no usable
+#' amount means unknown spend. The same budget rules apply as when the
+#' runner returns an unknown cost.
 #'
 #' **A run that was interrupted.** A run that was going when the experiment
 #' was stopped (the process was killed, or the session was lost) has no line
 #' in `results.jsonl`, only its folder. The next call does that run again,
-#' and first counts what the abandoned attempt spent: the number in its
-#' `spent_usd.txt`, or an unknown cost (see above) when the folder has
-#' none. The attempt is written as one line of `interrupted.jsonl` in `dir`
+#' and first counts what the abandoned attempt spent. A saved worker record takes priority
+#' over `spent_usd.txt`. A missing or unusable amount means unknown cost. The attempt is written as one line of `interrupted.jsonl` in `dir`
 #' and its folder is removed, so every later call counts it too. The
 #' `interrupted` attribute lists the attempts. `interrupted = "ignore"`
 #' counts none of them, as earlier versions did.
@@ -93,6 +94,17 @@
 #' to their end and are written with their own results; only the run of the
 #' worker that died is recorded as an error. Elsewhere than on Unix the
 #' runs still going when the worker died are recorded as errors too.
+#'
+#' **File inputs.** A task may carry an `hr_input_md5` attribute, one
+#' named character string. Its name identifies the task field holding a
+#' file path and its value is the file's MD5 checksum at task creation.
+#' Before writing the manifest or running any tasks, the experiment checks
+#' each distinct path once. A missing or changed input raises
+#' `hr_experiment_changed`. Rebuild the tasks first. `tasks_changed`
+#' controls comparison with the earlier manifest. The automatic task
+#' hash includes this checksum. If you supply a hash, include the
+#' checksum in it. Custom runners that read a file later must account
+#' for edits during the experiment.
 #'
 #' **What may not change.** The first run writes `experiment.json` with
 #' each arm's hash, the tasks and each task's hash. A restart whose arm of
@@ -107,7 +119,7 @@
 #' as its code; a task that has a `hash`, one non-blank string, is recorded
 #' under that instead, so a task can say for itself what makes it the same
 #' task. Values a function in a task has captured, the contents of an
-#' environment, and attributes are not part of the hash; give the task a
+#' environment, and other attributes are not part of the hash. Give the task a
 #' `hash` when those matter. The hash goes by R's types, so `1L` and `1`
 #' are different content. An experiment started before task hashes were kept has them
 #' recorded at its next call and checked from then on. Adding arms, tasks or
@@ -222,6 +234,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   }
   workers <- as.integer(workers)
   task_list <- exp_tasks(tasks)
+  exp_check_inputs(task_list)
   arm_hash <- vapply(arms, exp_arm_hash, character(1))
   exp_check_reruns(arm_hash, reruns)
 
@@ -324,7 +337,10 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     } else {
       lapply(idx, one)
     }
-    for (k in seq_along(recs)) {
+    # Retain completed siblings even when the first input changed. The
+    # affected runs have no score and must remain eligible for retry.
+    changed <- vapply(recs, inherits, logical(1), what = "hr_experiment_input_changed")
+    for (k in which(!changed)) {
       rec <- recs[[k]]
       if (!is.list(rec) || inherits(rec, "condition")) {
         # A worker that failed returns an error, not a record.
@@ -338,6 +354,13 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       exp_append(results, rec)
       count_spend(if (is.null(rec[["spent_usd"]])) 0 else rec[["spent_usd"]])
     }
+    if (any(changed)) {
+      # Save the spend now. The next call may request different seeds.
+      affected <- idx[changed]
+      exp_interrupted_note(dir, grid[affected, , drop = FALSE], arm_hash,
+                           vapply(affected, run_dir_of, ""))
+      stop(recs[[which(changed)[1L]]])
+    }
     i <- i + n
   }
   out <- hr_experiment_read(dir)
@@ -350,7 +373,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     gr_warn(sprintf(paste0(
       "%d run(s) did not say what they cost (`spent_usd` NA or negative). %s%s"), unknown,
       if (left_unknown) {
-        sprintf("%d of them were interrupted and left no `spent_usd.txt`. ", left_unknown)
+        sprintf("%d of them were interrupted with no known final cost. ", left_unknown)
       } else "",
       if (!is.null(run_usd)) {
         sprintf("Each is counted as `run_usd`, %s US dollars.", format(run_usd))
@@ -433,12 +456,13 @@ exp_left_spend <- function(run_dir) {
   f <- file.path(run_dir, "record.rds")
   if (file.exists(f)) {
     r <- tryCatch(readRDS(f), error = function(e) NULL)
-    if (is.list(r) && !inherits(r, "condition") && ok(r[["spent_usd"]])) return(r[["spent_usd"]])
+    if (is.list(r) && !inherits(r, "condition") && "spent_usd" %in% names(r)) {
+      # A final unknown total supersedes any earlier, partial amount.
+      x <- r[["spent_usd"]]
+      return(if (ok(x)) x else NA_real_)
+    }
   }
-  f <- file.path(run_dir, "spent_usd.txt")
-  if (!file.exists(f)) return(NA_real_)
-  x <- suppressWarnings(as.numeric(readLines(f, n = 1L, warn = FALSE)))
-  if (ok(x)) x else NA_real_
+  exp_spent_so_far(run_dir, absent = NA_real_)
 }
 
 #' Wait for the runs of a batch whose cluster has been stopped: until each
@@ -1004,6 +1028,44 @@ exp_tasks <- function(tasks) {
   tasks
 }
 
+#' A task class may require a file checksum even for a custom runner.
+#' @noRd
+exp_input_md5 <- function(task) UseMethod("exp_input_md5")
+
+#' @export
+exp_input_md5.default <- function(task) attr(task, "hr_input_md5", exact = TRUE)
+
+#' Check file inputs once per distinct path, including tasks that have
+#' supplied their own hash. An edit invalidates the task itself before
+#' there is a current hash to compare with an earlier manifest.
+#' @noRd
+exp_check_inputs <- function(tasks) {
+  files <- lapply(tasks, exp_input_md5)
+  keep <- !vapply(files, is.null, logical(1))
+  if (!any(keep)) return(invisible(NULL))
+  paths <- vapply(which(keep), function(i) {
+    x <- files[[i]]
+    task <- tasks[[i]]
+    if (!is.character(x) || length(x) != 1L || !is_nonblank(names(x)) ||
+        !is.list(task) || !is_nonblank(task[[names(x)]])) {
+      gr_abort(sprintf("Task '%s' needs one file field named by `hr_input_md5`.", names(tasks)[i]),
+               class = "gr_bad_setting")
+    }
+    as.character(task[[names(x)]])
+  }, character(1))
+  files <- files[keep]
+  unique_paths <- unique(unname(paths))
+  current <- unname(tools::md5sum(unique_paths))[match(paths, unique_paths)]
+  expected <- vapply(files, function(x) x[[1L]], character(1))
+  changed <- is.na(current) | is.na(expected) | current != expected
+  if (any(changed)) {
+    gr_abort(sprintf(paste("The input file for task '%s' changed or is unavailable.",
+                            "Rebuild the tasks from the current files."), names(files)[which(changed)[1L]]),
+             class = "hr_experiment_changed")
+  }
+  invisible(NULL)
+}
+
 #' The hash a task is recorded under: its content, with a function in it
 #' as its code and an environment as a placeholder, so the hash is the same
 #' in another session. A task that carries its own `hash`, one non-blank
@@ -1013,7 +1075,10 @@ exp_tasks <- function(tasks) {
 #' @noRd
 exp_task_hash <- function(task) {
   if (is.list(task) && is_nonblank(task[["hash"]])) return(as.character(task[["hash"]]))
-  hr_hash(fingerprint_value(task))
+  input <- exp_input_md5(task)
+  value <- fingerprint_value(task)
+  if (!is.null(input)) value <- list(task = value, input = input)
+  hr_hash(value)
 }
 
 #' Write experiment.json the first time; check the arms' and the tasks'
@@ -1068,6 +1133,7 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error") {
 exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   started <- Sys.time()
   res <- tryCatch(runner(arm, task, g$seed, run_dir), error = function(e) e)
+  if (inherits(res, "hr_experiment_input_changed")) return(res)
   if (inherits(res, "error")) {
     return(exp_error_record(g, hash, task, run_dir, conditionMessage(res), started))
   }
@@ -1076,7 +1142,10 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   refuse <- function(msg) {
     rec <- exp_error_record(g, hash, task, run_dir, msg, started)
     usd <- if (is.list(res)) res[["spent_usd"]]
-    if (is.numeric(usd) && length(usd) == 1L && is.finite(usd) && usd >= 0) rec$spent_usd <- usd
+    if (!is.null(usd)) {
+      known <- is.numeric(usd) && length(usd) == 1L && is.finite(usd) && usd >= 0
+      rec$spent_usd <- if (known) usd else NA_real_
+    }
     rec
   }
   if (!is.list(res) || !"correct" %in% names(res)) {
@@ -1157,15 +1226,22 @@ exp_error_record <- function(g, hash, task, run_dir, msg, started) {
 }
 
 #' What a run that ended in an error had spent: the number its runner kept in
-#' `spent_usd.txt` in the run's folder as it went, or 0 when there is none.
+#' `spent_usd.txt` in the run's folder as it went. Only an absent file
+#' takes the caller's fallback. An unreadable amount is unknown.
 #' A worker that dies takes its result with it, but not that file, so the
 #' experiment's budget still counts what the run spent.
 #' @noRd
-exp_spent_so_far <- function(run_dir) {
+exp_spent_so_far <- function(run_dir, absent = 0) {
   f <- file.path(run_dir, "spent_usd.txt")
-  if (!file.exists(f)) return(0)
-  x <- suppressWarnings(as.numeric(readLines(f, n = 1L, warn = FALSE)))
-  if (length(x) == 1L && !is.na(x) && x >= 0) x else 0
+  if (!file.exists(f)) return(absent)
+  # A truncated line can turn a decimal into a smaller, valid amount.
+  # Accept one complete number, with or without a trailing newline.
+  x <- tryCatch({
+    bytes <- readBin(f, "raw", n = file.size(f))
+    if (any(bytes == as.raw(0))) return(NA_real_)
+    as.numeric(rawToChar(bytes))
+  }, warning = function(w) NA_real_, error = function(e) NA_real_)
+  if (length(x) == 1L && is.finite(x) && x >= 0) x else NA_real_
 }
 
 #' Append one record as one JSON line. A file whose last line was cut off

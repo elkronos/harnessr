@@ -386,3 +386,59 @@ test_that("the PDF probe extracts only the pages it samples", {
   expect_identical(pages_read, 3L)
   expect_gt(inv$files$tokens, 0)
 })
+
+test_that("an embedded NUL cannot shorten a DOI and merge two distinct records", {
+  first <- withr::local_tempfile(fileext = ".ris")
+  second <- withr::local_tempfile(fileext = ".ris")
+  r6_write(c("TY  - JOUR", "TI  - Trial A", "DO  - 10.1000/test", "ER  - "), first)
+  prefix <- charToRaw("TY  - JOUR\nTI  - Trial B\nDO  - 10.1000/test")
+  suffix <- charToRaw("2\nER  - \n")
+  writeBin(c(prefix, raw(1L), suffix), second)
+  expect_warning(r <- gr_records(c(first, second)), "NUL", class = "gr_export_unreadable")
+  expect_identical(r$records$title, "Trial A")
+  expect_identical(r$counts$n[r$counts$stage == "duplicates removed"], 0L)
+  expect_error(suppressWarnings(gr_records(second)), class = "gr_no_exports")
+
+  writeBin(c(prefix, suffix), second)
+  expect_no_warning(r <- gr_records(c(first, second)))
+  expect_identical(r$records$doi, c("10.1000/test", "10.1000/test2"))
+  expect_true(all(is.na(r$records$duplicate_of)))
+})
+
+test_that("an embedded NUL cannot silently drop a protocol exclusion", {
+  f <- withr::local_tempfile(fileext = ".json")
+  prefix <- '{"question":"Which trials?"'
+  suffix <- ',"exclude":["Animals"]\n}'
+  # The next line closes the object even if the first line was cut short.
+  writeBin(c(charToRaw(prefix), raw(1L), charToRaw(suffix)), f)
+  expect_error(gr_protocol_read(f), "NUL", class = "gr_bad_protocol")
+  text <- paste0(prefix, suffix)
+  expect_identical(gr_protocol_read(text)$exclude, "Animals")
+  writeBin(charToRaw(text), f)
+  expect_identical(gr_protocol_read(f), gr_protocol_read(text))
+})
+
+test_that("compressed exports and protocols are checked for NULs after decoding", {
+  f <- withr::local_tempfile()
+  write_wide <- function(before, after, nul = FALSE) {
+    wide <- function(x) iconv(x, "UTF-8", "UTF-16LE", toRaw = TRUE)[[1L]]
+    bytes <- c(as.raw(c(255, 254)), wide(before), if (nul) raw(2L), wide(after))
+    con <- gzfile(f, "wb")
+    on.exit(close(con))
+    writeBin(bytes, con)
+  }
+  title <- "Caf\u00e9 study"
+  ris <- paste0("TY  - JOUR\nTI  - ", title)
+  write_wide(ris, "\nER  - \n")
+  expect_identical(gr_records(f)$records$title, title)
+  write_wide(ris, " continuation\nER  - \n", TRUE)
+  expect_warning(r <- harnessr:::read_export(f), "NUL", class = "gr_export_unreadable")
+  expect_identical(nrow(r), 0L)
+
+  question <- paste0('{"question":"', title, '"')
+  rule <- ',"exclude":["Animals"]\n}'
+  write_wide(question, rule)
+  expect_identical(gr_protocol_read(f)$question, title)
+  write_wide(question, rule, TRUE)
+  expect_error(gr_protocol_read(f), "NUL", class = "gr_bad_protocol")
+})

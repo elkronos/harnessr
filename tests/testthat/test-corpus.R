@@ -573,6 +573,39 @@ test_that("older wide text entries are reused only when the encoding was visible
   }
 })
 
+test_that("a stored answer cannot hide an incomplete final wide character", {
+  local_registries()
+  local_clean_cache()
+  store <- withr::local_tempdir()
+  path <- withr::local_tempfile(fileext = ".txt")
+  rec <- harnessr:::as_recipe("fast")
+  question <- "What was the total?"
+  client <- hr_mock_client(function(m, p) "unused")
+  bytes <- c(as.raw(c(0xff, 0xfe)), iconv("The total was 45 units.",
+                                            "UTF-8", "UTF-16LE", toRaw = TRUE)[[1L]])
+  for (bad in c(FALSE, TRUE)) {
+    con <- gzfile(path, "wb")
+    tryCatch(writeBin(if (bad) c(bytes, as.raw(53L)) else bytes, con), finally = close(con))
+    key <- harnessr:::corpus_key(path, question, rec, client)
+    row <- harnessr:::corpus_row("report.txt", status = "ok")
+    row$answer <- "previous"
+    entry <- list(format = 2L, key = key, created = Sys.time(), row = row, answer = NULL)
+    # This version checked NULs and compressed streams, but not the final
+    # code unit. A valid paid answer is retained even for compressed input.
+    attr(entry, "text_policy") <- 1L
+    saveRDS(entry, harnessr:::corpus_store_path(store, key))
+    got <- quiet(gr_read_many(path, question, rec, client = client, store = store))$summary
+    if (bad) {
+      expect_identical(got$status, "failed")
+      expect_match(got$error, "final code unit")
+    } else {
+      expect_identical(got$status, "restored")
+      expect_identical(got$answer, "previous")
+    }
+    expect_length(client$calls(), 0L)
+  }
+})
+
 test_that("a corpus run resolves evidence pages too", {
   # answer_document() and gr_read_many() are separate pipelines, so the page
   # resolution has to be wired into both. It was easy to add to one and forget

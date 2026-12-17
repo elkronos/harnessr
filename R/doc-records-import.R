@@ -760,8 +760,11 @@ finish_records <- function(df) {
 #'   or directories containing them. Several exports from several databases is
 #'   the normal case and is what the duplicate counts are for. The format is
 #'   read from the content, not the extension: RIS, BibTeX, or PubMed's own
-#'   format (what its "Send to: Citation manager" writes, usually `.nbib`). A
-#'   file that is not UTF-8 is read as Windows-1252, with a warning naming it.
+#'   format (what its "Send to: Citation manager" writes, usually `.nbib`).
+#'   Lines that are not valid UTF-8 after decoding are read as Windows-1252,
+#'   with a warning naming the file. A NUL character can cut a title or DOI
+#'   short, so the whole export is skipped with a `gr_export_unreadable`
+#'   warning if its decoded text contains one.
 #' @param files A directory of documents, or a character vector of paths, to
 #'   match records against. Optional: a record set is useful before anything has
 #'   been downloaded.
@@ -907,6 +910,22 @@ export_paths <- function(exports) {
   p
 }
 
+#' Read a reference export or protocol without losing the end of a line.
+#'
+#' Check decoded bytes before readLines() can truncate a line at a NUL.
+#' Leave single-byte conversion to the caller so read_export() can still
+#' count the affected lines and warn about them.
+#' @noRd
+read_import_lines <- function(path, nul_class) {
+  bytes <- read_text_snapshot(path)$bytes
+  if (any(bytes == as.raw(0))) {
+    gr_abort("The decoded text contains a NUL character.", class = nul_class)
+  }
+  input <- rawConnection(bytes)
+  on.exit(close(input), add = TRUE)
+  readLines(input, warn = FALSE, encoding = "UTF-8")
+}
+
 #' Read one export, choosing the parser by content rather than by extension.
 #'
 #' Exporters are careless with extensions: Web of Science writes RIS into a
@@ -923,11 +942,11 @@ export_paths <- function(exports) {
 #' letters.
 #' @noRd
 read_export <- function(path) {
-  # readLines() warns with the reason a file cannot be opened and then fails
+  # R warns with the reason a file cannot be opened and then fails
   # with "cannot open the connection"; the warning is the part worth saying.
   held <- list()
   lines <- tryCatch(withCallingHandlers(
-    readLines(path, warn = FALSE, encoding = "UTF-8"),
+    read_import_lines(path, "gr_export_unreadable"),
     warning = function(w) { held[[length(held) + 1L]] <<- w; invokeRestart("muffleWarning") }),
     error = function(e) { held[[length(held) + 1L]] <<- e; NULL })
   if (is.null(lines)) {

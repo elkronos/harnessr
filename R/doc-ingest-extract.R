@@ -162,12 +162,42 @@ read_text_snapshot <- function(path) {
   if (!is.null(from) && !from %in% .gr_utf8_names) {
     # Only a zero after decoding is a NUL. Keep the decoded result raw
     # until this check because R strings cannot contain a NUL.
-    unit <- if (grepl("^UTF-32", from)) 4L else if (grepl("^UTF-16", from)) 2L else 1L
-    if (length(bytes) %% unit) bytes <- bytes[seq_len(length(bytes) - length(bytes) %% unit)]
+    check_wide_text_end(bytes, from)
     decoded <- iconv(list(bytes), from = from, to = "UTF-8", sub = "\ufffd", toRaw = TRUE)[[1L]]
     if (!is.null(decoded)) bytes <- decoded
   }
   list(bytes = bytes, head = head, from = from)
+}
+
+#' Check the final code unit before iconv, whose treatment of truncated
+#' input varies by platform. The bytes are already decompressed and the
+#' byte-order mark has been removed.
+#' @noRd
+check_wide_text_end <- function(bytes, from) {
+  enc <- toupper(gsub("[-_]", "", from))
+  if (!enc %in% c("UTF16", "UTF16LE", "UTF16BE", "UTF32", "UTF32LE", "UTF32BE")) {
+    return(invisible(NULL))
+  }
+  n <- length(bytes)
+  unit <- if (startsWith(enc, "UTF16")) 2L else 4L
+  if (n %% unit) {
+    gr_abort(sprintf("The %s text ends after %d of the %d bytes in its final code unit.",
+                     from, n %% unit, unit), class = "gr_incomplete_encoding")
+  }
+  if (unit == 2L && n >= 2L) {
+    little <- endsWith(enc, "LE")
+    if (enc == "UTF16") {
+      # A declared UTF-16 without a BOM uses iconv's default byte order.
+      letter <- iconv(list(as.raw(c(65L, 0L))), from, "UTF-8", toRaw = TRUE)[[1L]]
+      little <- identical(letter, charToRaw("A"))
+    }
+    high_byte <- as.integer(bytes[if (little) n else n - 1L])
+    if (high_byte >= 0xD8L && high_byte <= 0xDBL) {
+      gr_abort(sprintf("The %s text ends with an incomplete surrogate pair.", from),
+               class = "gr_incomplete_encoding")
+    }
+  }
+  invisible(NULL)
 }
 
 #' Read lines only after checking the decoded bytes for embedded NULs.

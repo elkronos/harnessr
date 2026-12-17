@@ -142,11 +142,11 @@ corpus_stored_duplicate <- function(stored, earlier) {
 #' @noRd
 corpus_store_path <- function(store, key) file.path(store, paste0(key, ".rds"))
 
-#' A store predating the NUL check can have the right file digest but
+#' A store predating a text decoding check can have the right file digest but
 #' an answer based on a truncated line. Check local text only. Leave
 #' ordinary answers in place so an upgrade need not repeat paid calls.
 #' @noRd
-corpus_legacy_text_ok <- function(src, ingest) {
+corpus_legacy_text_ok <- function(src, ingest, nul_checked = FALSE) {
   if (!is.character(src) || length(src) != 1L || is.na(src) ||
       nchar(src, type = "bytes") >= 1000L || !file.exists(src)) return(TRUE)
   ex <- if (!is.null(ingest$extractor)) registry_get("extractor")[[as_chr1(ingest$extractor)]]
@@ -154,6 +154,7 @@ corpus_legacy_text_ok <- function(src, ingest) {
   if (!identical(ex$fn, extract_txt) && !identical(ex$fn, extract_md)) return(TRUE)
   tryCatch({
     input <- read_text_snapshot(src)
+    if (nul_checked) return(TRUE)
     if (any(input$bytes == as.raw(0))) return(FALSE)
     # Earlier versions sampled the on-disk bytes before decompression
     # and could miss a wide encoding on compressed text.
@@ -231,7 +232,8 @@ corpus_entry <- function(entry) {
   if (!is.character(idf) || length(idf) != 1L || is.na(idf)) idf <- NULL
   list(format = fmt, key = .subset2(entry, "key"), created = .subset2(entry, "created"),
        row = row, answer = ans, doc_hash = h, identity_of = idf,
-       text_checked = identical(attr(entry, "text_policy", exact = TRUE), 1L))
+       text_checked = identical(attr(entry, "text_policy", exact = TRUE), 1L),
+       wide_text_checked = identical(attr(entry, "wide_text_checked", exact = TRUE), TRUE))
 }
 
 #' Atomic vectors and lists, all the way down, attributes included.
@@ -301,10 +303,12 @@ corpus_save <- function(store, key, row, answer, doc_hash = NULL, identity_of = 
   }
   ok <- tryCatch({
     # Keep the ordered format-2 fields and cache key unchanged. Older
-    # readers ignore this attribute. Its absence triggers local validation.
+    # readers ignore additional attributes. Each marker records which
+    # decoding checks were in place when this result was written.
     entry <- list(format = 2L, key = key, created = Sys.time(), row = row,
                   answer = answer, doc_hash = doc_hash, identity_of = identity_of)
     attr(entry, "text_policy") <- 1L
+    attr(entry, "wide_text_checked") <- TRUE
     saveRDS(entry, tmp, compress = TRUE)
     file.rename(tmp, path)
   }, error = function(e) FALSE, warning = function(w) FALSE)

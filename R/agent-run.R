@@ -1267,9 +1267,10 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE) {
   file.rename(tmp, file.path(run_dir, "checkpoint.rds"))
   if (isTRUE(trace)) ag_trace_save_step(state, ctx, run_dir)
   # The running spend, one number, which hr_experiment() reads if the run's
-  # worker dies before the result is written. With a model that has no
-  # price it is the part that is known.
-  writeLines(format(cp$spent_usd, digits = 15), file.path(run_dir, "spent_usd.txt"))
+  # worker dies before the result is written. Keep the known part in
+  # the checkpoint. The experiment needs to know when the total is unknown.
+  total <- if (cp$spend_unknown) NA_real_ else cp$spent_usd
+  writeLines(format(total, digits = 15, decimal.mark = "."), file.path(run_dir, "spent_usd.txt"))
   sprintf("checkpoint.rds#step-%d", state$step)
 }
 

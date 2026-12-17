@@ -16,8 +16,11 @@ gr_records(
 or directories containing them. Several exports from several databases is
 the normal case and is what the duplicate counts are for. The format is
 read from the content, not the extension: RIS, BibTeX, or PubMed's own
-format (what its "Send to: Citation manager" writes, usually \code{.nbib}). A
-file that is not UTF-8 is read as Windows-1252, with a warning naming it.}
+format (what its "Send to: Citation manager" writes, usually \code{.nbib}).
+Lines that are not valid UTF-8 after decoding are read as Windows-1252,
+with a warning naming the file. A NUL character can cut a title or DOI
+short, so the whole export is skipped with a \code{gr_export_unreadable}
+warning if its decoded text contains one.}
 
 \item{files}{A directory of documents, or a character vector of paths, to
 match records against. Optional: a record set is useful before anything has

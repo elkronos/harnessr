@@ -585,3 +585,62 @@ test_that("the encoding sample and NUL check read the same compressed text", {
     expect_length(doc$warnings, 0L)
   }
 })
+
+test_that("incomplete final UTF-16 and UTF-32 characters cannot shorten a document", {
+  boms <- list("UTF-16LE" = c(255, 254), "UTF-16BE" = c(254, 255),
+               "UTF-32LE" = c(255, 254, 0, 0), "UTF-32BE" = c(0, 0, 254, 255))
+  spec <- gr_ingest_spec(clean = "none")
+  for (enc in names(boms)) {
+    bom <- as.raw(boms[[enc]])
+    encode <- function(x) iconv(x, "UTF-8", enc, toRaw = TRUE)[[1L]]
+    prefix <- c(bom, encode("The quantity recorded was 45"))
+    extra <- encode("6")
+    for (compressed in c(FALSE, TRUE)) {
+      path <- withr::local_tempfile(fileext = if (compressed) ".md" else ".txt")
+      write_bytes <- function(x) {
+        con <- if (compressed) gzfile(path, "wb") else file(path, "wb")
+        tryCatch(writeBin(x, con), finally = close(con))
+      }
+      for (size in seq_len(length(extra) - 1L)) {
+        write_bytes(c(prefix, extra[seq_len(size)]))
+        expect_error(gr_ingest(path, spec, cache = FALSE), "final code unit",
+                     class = "gr_incomplete_encoding")
+      }
+      pair <- encode("\U0001f600")
+      if (startsWith(enc, "UTF-16")) {
+        write_bytes(c(prefix, pair[1:2]))
+        expect_error(gr_ingest(path, spec, cache = FALSE), "surrogate pair",
+                     class = "gr_incomplete_encoding")
+      }
+      # A valid low surrogate at EOF and a BMP character whose *low byte*
+      # looks like a high surrogate must both pass in either byte order.
+      for (suffix in c("\U0001f600", "\u4ed8")) {
+        write_bytes(c(prefix, extra, encode(suffix)))
+        doc <- suppressMessages(gr_ingest(path, spec, cache = FALSE))
+        expect_identical(doc$text, paste0("The quantity recorded was 456", suffix))
+      }
+    }
+  }
+})
+
+test_that("inferred and declared wide text use the final code unit check", {
+  path <- withr::local_tempfile(fileext = ".txt")
+  ascii <- iconv("The value of the final digit is ", "UTF-8", "UTF-16LE", toRaw = TRUE)[[1L]]
+  writeBin(c(ascii, as.raw(55L)), path)
+  expect_error(gr_ingest(path, cache = FALSE), class = "gr_incomplete_encoding")
+  # Too short to infer from its zero bytes. The web download's charset is
+  # lower-case, and the incomplete last byte is zero in big-endian order.
+  attr(path, "gr_charset") <- "utf-16be"
+  writeBin(as.raw(c(0, 65, 0)), path)
+  expect_error(harnessr:::read_text_lines(path), class = "gr_incomplete_encoding")
+})
+
+test_that("a complete surrogate pair may straddle the read buffer boundary", {
+  path <- withr::local_tempfile(fileext = ".txt")
+  # The BOM and prefix use 65,534 bytes. The two UTF-16 units of the
+  # final character therefore land in different 65,536-byte reads.
+  text <- paste0(strrep("a", 32766L), "\U0001f600")
+  bytes <- iconv(text, "UTF-8", "UTF-16LE", toRaw = TRUE)[[1L]]
+  writeBin(c(as.raw(c(255, 254)), bytes), path)
+  expect_identical(harnessr:::read_text_lines(path), text)
+})
