@@ -50,8 +50,9 @@ from the options: a step is a turn of an agent loop, which sets it from
 its run configuration.}
 
 \item{max_wall_clock_s}{Seconds the run may last from the start of its
-trace, above 0; \code{NULL} or \code{Inf} for no limit. Checked before each request
-and each loop step. A stage that keeps its own trace and folds it into
+trace. Use a positive number, or \code{NULL} or \code{Inf} for no limit. The governor
+checks each request and loop step. On a cache miss it checks the time
+again before sending. A stage that keeps its own trace and folds it into
 the run's (a reader's documents, a judge) is held to the seconds the
 run has left when the stage starts, not to the whole limit again; its
 refusal message and printed governor say so and name the run's limit.
@@ -72,12 +73,10 @@ embeddings request in the package, goes through the same check, so a limit
 holds whether or not the code that makes the call looks at it.
 }
 \details{
-The governor checks a request against its worst case: the most prompt tokens it can
-be billed for at the model's input price (or at its \code{cache_write_usd}, when
-the model has one above the input price, since a provider may write the
-whole prompt to its cache), plus its output cap as sent (for a
-reasoning model the raised cap; see \code{\link[=hr_call]{hr_call()}}) at the output price. The
-prompt is counted as the trace counts it, with the JSON schema, the
+The governor prices the entire prompt at the highest registered input
+rate, including cache reads and writes. It adds the cost of the output
+cap actually sent, including a higher cap for a reasoning model when
+applicable (see \code{\link[=hr_call]{hr_call()}}). The prompt count includes the JSON schema, the
 definitions of the tools offered and the extra
 body fields the request carries, a few tokens for each message's framing,
 and \code{safety_margin} (see \code{\link[=hr_options]{hr_options()}}) on top. It refuses one that would

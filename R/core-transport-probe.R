@@ -35,9 +35,9 @@
 #' Before any request, the probe estimates its cost: every length and depth,
 #' each prompt priced as the governor prices its request, and a short reply.
 #' That is the count of the text that will be sent, with message framing and
-#' `hr_options("safety_margin")` on top, at the input price, or at the
-#' model's `cache_write_usd` when that is higher, since a provider may write
-#' a whole prompt to its cache. The estimate is the sum, so it is an upper
+#' `hr_options("safety_margin")` on top. Each prompt uses the highest
+#' registered rate for ordinary input, cache reads or cache writes.
+#' The estimate is the sum, so it is an upper
 #' bound and never below what the governor holds any request to; the money
 #' spent is usually less. The reply is priced at the output cap a request can
 #' be billed up to: 32 tokens, or for a model registered with
@@ -180,7 +180,7 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
   # Each prompt is priced as the governor prices its request, with the same
   # two functions: the prompt count with message framing and `safety_margin`
   # on top (governor_input_tokens()), at the dearest rate a prompt token is
-  # charged at, which is the cache-write price where the model has one
+  # charged at, including any higher cache read or write rate
   # (worst_case_usd()). The sum is then never below what the governor holds
   # the last request to. Priced at the input rate with a margin of its own,
   # the estimate let through a probe that the governor refused part-way,

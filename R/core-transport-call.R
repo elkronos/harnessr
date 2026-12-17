@@ -782,8 +782,12 @@ governor_request <- function(client, req, sent) {
 #' @noRd
 retry_check <- function(trace, gate, req, owed = 0L, wait = 0) {
   owed <- max(as_num1(owed, 0), 0)
-  gate$input_tokens <- as_num1(gate$input_tokens, 0) +
-    owed * max(as_num1(req$params$prompt_tokens, 0), 0)
+  if (owed > 0) {
+    # Count each earlier attempt as client_send.gr_client() will charge it,
+    # including the tools and schema. An embedding batch has only prompt_tokens.
+    gate$input_tokens <- as_num1(gate$input_tokens, 0) +
+      owed * request_sent_tokens(req, schema = TRUE)
+  }
   refusal <- governor_check(trace, gate, "both")
   if (!is.null(refusal)) return(refusal)
   wait <- as_num1(wait, 0)

@@ -293,6 +293,26 @@ build_request_body <- function(client, messages, model, max_output, temperature,
                    "Set the model on the client or pass it to the call."),
              class = "gr_bad_setting")
   }
+  # Admission reads the final cap. With two spellings it could use a different
+  # one from the server. With none it would fall back to the original request.
+  allowed <- switch(client$api, responses = "max_output_tokens", messages = "max_tokens",
+                    chat = c("max_tokens", "max_completion_tokens"))
+  cap_names <- c("max_tokens", "max_completion_tokens", "max_output_tokens")
+  fields <- names(body)[names(body) %in% cap_names]
+  if (length(fields) != 1L || !fields %in% allowed) {
+    gr_abort("The request needs exactly one output token limit supported by its API.",
+             class = "gr_bad_setting")
+  }
+  limit <- body[[fields]]
+  # Arrays and classed values can encode as something other than a JSON number.
+  # jsonlite::unbox() explicitly marks a scalar.
+  if (inherits(limit, "scalar")) limit <- unclass(limit)
+  if (!is.vector(limit, mode = "numeric") || length(limit) != 1L || !is.finite(limit) ||
+      limit < 1 || limit > .Machine$integer.max || limit != floor(limit)) {
+    gr_abort("The request's output token limit must be a positive whole number in integer range.",
+             class = "gr_bad_setting")
+  }
+  body[[fields]] <- limit
   body
 }
 

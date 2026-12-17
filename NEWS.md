@@ -2,6 +2,16 @@
 
 ## Matching the request to the budget
 
+* On a retry after a possible timeout charge, the governor now counts
+  the earlier prompt's tool definitions and schema against the token and
+  spending limits. It checks the time again after a cache miss.
+* The cost check allows for the highest registered rate for plain input,
+  cache reads or cache writes. A higher cache read price could previously
+  put a request over budget.
+* An HTTP request must carry one valid output limit for its API. Extra
+  fields that remove the limit or leave two different fields now stop
+  the call before dispatch.
+
 * HTTP requests now stop before dispatch if extra fields would replace or
   remove the selected model. This keeps the request consistent with the
   model used to check costs and limits. If you supplied another model in
