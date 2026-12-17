@@ -1259,6 +1259,7 @@
 "hr_trace_requests","core","function"
 "hr_trace_save","core","function"
 "hr_trace_summary","core","function"
+"hr_trace_targets","core","function"
 "hr_truncate","core","function"
 "hr_truncate_tokens","core","function"
 "hr_turn","core","function"

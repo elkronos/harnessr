@@ -193,6 +193,7 @@ reference:
   - hr_trace_summary
   - hr_trace_cost
   - hr_trace_requests
+  - hr_trace_targets
   - hr_trace_events
   - hr_trace_event
   - hr_decisions

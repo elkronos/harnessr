@@ -129,6 +129,7 @@ quotation checks use `hr_verify()`.
 | `hr_profiles()` | test-profiles.R | The registered profiles with their measured quality loss. |
 | `hr_profile_choose()` | test-profiles.R | The profile a run should use for an objective, within the quality loss it accepts. |
 | `hr_constraints()` | test-context-strategy.R | The hard rules of any run, restated after compaction. |
+| `hr_trace_targets()` | test-trace-targets.R | Compares each reply with a target for its label, even in a trace without prompts. |
 | `hr_trace_requests()` | test-cache-sim.R | Lays out any trace's stored prompts and recorded tokens in order, for the cache simulator and any reader of a run. |
 | `hr_cache_sim()` | test-cache-sim.R | Replays any trace's requests against a prefix cache and prices them; it reads only stored prompts, so any layer's runs can be costed under another cache. |
 | `hr_cache_sim_check()` | test-cache-sim.R | Sets a cache simulation beside the cached tokens a provider reported, so the simulation is judged before its figures are used. |

@@ -1,5 +1,11 @@
 # harnessr 0.7.0.9000
 
+## Checking reply lengths
+
+* `hr_trace_targets()` compares replies with output token targets you
+  choose for each request label. It also shows cutoffs and refusals.
+  You can try different targets on a saved trace without rerunning a job.
+
 ## Checking a coding task
 
 * `ag_run_preview()` shows which tools the actor can use, what files

@@ -248,6 +248,47 @@ A coding-agent run already has a page: `report.html` in its run folder,
 which `ag_report(res)` rebuilds. That page has no timeline. Call
 `hr_trace_html()` as above to get one.
 
+### Which replies ran over target?
+
+Use a saved trace or the trace from the coding example. First look up
+the labels. Then try a target of 300 output tokens per actor request
+and 150 for the first request. These numbers illustrate the comparison.
+Choose yours by checking what it took to solve similar tasks.
+
+```{r}
+unique(hr_trace_targets(tr)$label)
+targets <- c(agent.step = 300, agent.step.1 = 150)
+replies <- hr_trace_targets(tr, targets)
+replies[, c("label", "status", "tokens_out", "target", "excess", "cut_off")]
+setdiff(names(targets), replies$matched)
+```
+
+The last line lists targets that matched no row. Check for a typo or
+a stage that never ran. A positive `excess` means the reply used more
+tokens than you planned. A cutoff can happen even below the target.
+Check the answer or rerun the task's tests before deciding to shorten
+future replies. A cached reply keeps its original length. Use
+`hr_trace_cost()` to check spending.
+
+For a `map_reduce` reader, try `c(map.answer = 160, reduce = 500)`.
+Each chunk gets its own row. Ten chunks can each stay within 160
+tokens and together use 1,600. Neither the model nor the governor sees
+the targets. You can change them without rerunning the task.
+
+To set limits for the next run, choose the setting that fits the job.
+
+* In `gr_read_spec("map_reduce", max_chunk_tokens = 160, max_answer_tokens = 500)`,
+  the reader requests separate limits for chunk replies and the answer.
+* In `hr_config("automated", budget.max_steps = 6, budget.max_calls = 12,
+  model.initial_output_tokens = 500, guards.continue_truncated = FALSE)`,
+  the coding loop can take at most six turns. One turn may need several
+  requests. Turning off continuation prevents automatic retries for
+  truncated replies.
+* A reasoning model may require a larger output allowance than you ask
+  for. On a trace with `hr_governor(max_output_tokens = 500)`, the
+  governor refuses a request that would carry a larger cap. It does
+  not shorten the request. See `vignette("runs")` for run totals.
+
 ## What did it cost?
 
 `hr_trace_cost()` gives a row per model: the calls, the tokens paid for and
