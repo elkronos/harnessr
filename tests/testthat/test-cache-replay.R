@@ -711,3 +711,25 @@ test_that("a result labels valid UTF-8 text without converting it", {
   expect_identical(Encoding(res$text), "UTF-8")            # labelled
   expect_identical(charToRaw(res$text), charToRaw(a))      # and unchanged
 })
+
+test_that("a malformed route cannot supply a choice or hide a later valid one", {
+  local_clean_cache()
+  tr <- hr_trace()
+  note <- function(d) harnessr:::trace_note(tr, "auto_recipe", d)
+  note("legacy")
+  note(list(key = "q", chosen = "thorough"))
+  note(list(keys = "q", chose = "thorough"))
+  note(list(key = "q", chose = list("thorough")))
+  note(list(key = list("q"), chose = "thorough"))
+  note(list(key = "q", chose = "fast"))
+  note(list(key = "q", chose = "thorough"))
+  hr_call(hr_mock_client("answer"), "question", trace = tr)
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, path)
+  for (input in list(tr, path)) {
+    client <- hr_replay_client(input, strict = TRUE)
+    expect_identical(client$auto_choice("q"), "fast")
+    expect_identical(client$auto_choice("q"), "thorough")
+    expect_null(client$auto_choice("q"))
+  }
+})

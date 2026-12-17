@@ -123,15 +123,24 @@ decision_from_event <- function(d) {
     list(point = type, choice = NA_character_, reason = NA_character_, config_key = NA_character_))
 }
 
-# Read the note saved with the trace. Replay can omit both measurements.
-# Only fixed text and numeric counts from this decoder go into the HTML report.
-trace_auto_recipe <- function(s) {
-  if (!identical(s[["kind"]], "local") || !identical(s[["label"]], "auto_recipe"))
-    return(NULL)
+# Replay and both reports must agree on which recorded choices are valid.
+# Replay also reads older notes without a step kind.
+trace_recipe_note <- function(s) {
+  if (!is.list(s) || !identical(s[["label"]], "auto_recipe")) return(NULL)
+  kind <- s[["kind"]]
+  if (!is.null(kind) && !identical(kind, "local")) return(NULL)
   d <- s[["detail"]]
   if (!is.list(d) || isTRUE(d[["decision"]]) || !is.null(d[["event"]])) return(NULL)
   choice <- d[["chose"]]
   if (!identical(choice, "fast") && !identical(choice, "thorough")) return(NULL)
+  d
+}
+
+# Replay can omit both measurements. Only fixed text and numeric counts
+# from this decoder go into the HTML report.
+trace_auto_recipe <- function(s) {
+  d <- trace_recipe_note(s)
+  if (is.null(d) || !identical(s[["kind"]], "local")) return(NULL)
   count <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) &&
     x >= 0 && x == floor(x)
   tokens <- d[["tokens"]]
@@ -143,7 +152,7 @@ trace_auto_recipe <- function(s) {
     room <- if (count(limit)) sprintf("limit %.0f", limit) else "unknown limit"
     paste(size, room, sep = ", ")
   }
-  list(point = "auto_recipe", choice = choice, options = "fast, thorough",
+  list(point = "auto_recipe", choice = d[["chose"]], options = "fast, thorough",
        reason = reason, actor = "harness", config_key = NA_character_)
 }
 

@@ -7,6 +7,8 @@
   `fast` when available. On replay, it says you reused the saved choice.
 * In an HTML trace report, look for **Automatic reading choices**.
   You can see the recipe without including prompts or raw event details.
+* Replay ignores malformed recipe notes. A misspelled field such as
+  `chosen` can no longer override a later valid choice.
 
 ## Fixes from the third review
 

@@ -1922,6 +1922,7 @@
 "trace_mark_recovered","core","function"
 "trace_note","core","function"
 "trace_push_steps","core","function"
+"trace_recipe_note","core","function"
 "trace_record","core","function"
 "trace_reply_text","core","function"
 "trace_save_list","core","function"

@@ -744,13 +744,12 @@ replay_auto_choices <- function(source) {
   obj <- replay_source_list(source)
   if (is.null(obj)) return(none)
   rows <- lapply(obj$steps %||% list(), function(st) {
-    if (!is.list(st) || !identical(as_chr1(st$label, ""), "auto_recipe")) return(NULL)
-    d <- st$detail %||% list()
-    data.frame(key = as_chr1(d$key, ""), chose = as_chr1(d$chose, NA_character_),
-               stringsAsFactors = FALSE)
+    d <- trace_recipe_note(st)
+    key <- d[["key"]]
+    if (!is.character(key) || length(key) != 1L || is.na(key) || !nzchar(key)) return(NULL)
+    data.frame(key = key, chose = d[["chose"]], stringsAsFactors = FALSE)
   })
-  out <- do.call(rbind, c(list(none), rows))
-  out[!is.na(out$chose) & out$chose %in% c("fast", "thorough") & nzchar(out$key), , drop = FALSE]
+  do.call(rbind, c(list(none), rows))
 }
 
 #' Normalise a recorded prompt to a plain list of role/content pairs.
