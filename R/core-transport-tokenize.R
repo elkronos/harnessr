@@ -59,13 +59,21 @@ hr_set_tokenizer <- function(name, fn = NULL) {
 
 #' The active tokenizer
 #'
-#' @return The name of the tokenizer currently in use, visibly.
+#' @param details If `TRUE`, also report whether a custom function handles
+#'   this name. A registered function can replace a built-in name.
+#' @return The active tokenizer's name. With `details = TRUE`, a list
+#'   with `name` and the logical `custom` flag. No tokenizer runs.
 #' @seealso [hr_set_tokenizer()], [hr_count_tokens()]
 #' @family cost and token functions
 #' @export
 #' @examples
 #' hr_tokenizer()
-hr_tokenizer <- function() hr_options("tokenizer")
+hr_tokenizer <- function(details = FALSE) {
+  name <- hr_options("tokenizer")
+  if (isFALSE(details)) return(name)
+  if (!isTRUE(details)) gr_abort("`details` must be TRUE or FALSE.", class = "gr_bad_setting")
+  list(name = name, custom = is.function(hr_state$tokenizers[[name]]))
+}
 
 #' Count tokens in text
 #'

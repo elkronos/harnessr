@@ -513,6 +513,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   old_opts <- hr_options(c(hr_config_options(config), list(offline_only = ag_offline_only(pre))))
   on.exit(hr_options(old_opts), add = TRUE)
   values <- config$values
+  knowledge <- ag_knowledge_files(values[["knowledge.sources"]], pin = TRUE)
   model <- model %ag||% values[["model.actor"]]
   run_id <- sprintf("%s-%s-%s", task$id, format(Sys.time(), "%Y%m%d-%H%M%S"),
                     basename(tempfile(pattern = "")))
@@ -577,7 +578,8 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
     messages <- ag_run_messages(task, sb, values, model)
     meta$instructions <- attr(messages, "instructions")
     stage <- "prepare"
-    ctx <- ag_run_ctx(task, client, config, model, sb, tr, run_dir, approve)
+    ctx <- ag_run_ctx(task, client, config, model, sb, tr, run_dir, approve,
+                      knowledge = knowledge)
     meta$environment <- ag_run_environment(ctx, sb, model %ag||% info_model)
     ag_write_json(meta, file.path(run_dir, "run.json"))
     state <- ag_loop_state(messages)
@@ -618,7 +620,8 @@ ag_run_environment <- function(ctx, sb, model) {
                      as_of = as.character(info$as_of %ag||% NA)),
        harnessr = as.character(utils::packageVersion("harnessr")),
        r = paste(R.version$major, R.version$minor, sep = "."),
-       knowledge_hash = ag_knowledge_hash(ctx$knowledge %ag||% character(0)))
+       knowledge_hash = ag_knowledge_hash(ctx$knowledge %ag||% character(0)),
+       knowledge_format = 2L)
 }
 
 #' The settings of a run that differ from the reference configuration (the
@@ -1123,7 +1126,8 @@ ag_extra_tools_cue <- function(extra) {
 #' The loop context of a run, from its configuration.
 #' @noRd
 ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = NULL,
-                       prior = list(spent_usd = 0, calls = 0), segment = 0L) {
+                       prior = list(spent_usd = 0, calls = 0), segment = 0L,
+                       knowledge = ag_knowledge_files(config$values[["knowledge.sources"]], pin = TRUE)) {
   v <- config$values
   automated <- isTRUE(config$automated)
   policy <- ag_policy(protected = unique(c(ag_protected_default(), task$protected)),
@@ -1148,7 +1152,7 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
                      test_filter = isTRUE(v[["tools.test_filter"]]),
                      extra_tools = v[["tools.extra"]] %ag||% character(0),
                      on_underspecified = v[["oversight.on_underspecified"]] %ag||% "none",
-                     knowledge = ag_knowledge_files(v[["knowledge.sources"]] %ag||% character(0)),
+                     knowledge = knowledge,
                      knowledge_max_tokens = v[["knowledge.max_tokens"]] %ag||% 4000L,
                      effort = v[["model.effort"]] %ag||% "provider_default",
                      thinking = v[["model.thinking"]] %ag||% "auto",
@@ -1835,6 +1839,7 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
                            "the run and is final; it cannot resume. Start a new run instead."),
                      reason), "ag_not_resumable")
   }
+  knowledge <- ag_resume_knowledge(v[["knowledge.sources"]], meta$environment)
   task <- ag_task_from_meta(meta)
   run_model <- meta[["model"]] %ag||% config$values[["model.actor"]] %ag||% ag_client_model(client)
   pre <- ag_preflight(client, config, meta$sandbox, allow_uncapped, model = run_model)
@@ -1875,7 +1880,7 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
   ag_log_unpriced(tr, pre, run_model)
   ag_log_base_commit(tr, meta, sb, task)
   ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, run_dir,
-                    approve = approve,
+                    approve = approve, knowledge = knowledge,
                     prior = list(spent_usd = cp$spent_usd %ag||% 0, calls = cp$calls %ag||% 0,
                                  elapsed_s = cp$elapsed_s %ag||% 0, tokens = cp$tokens %ag||% 0,
                                  spend_unknown = isTRUE(cp$spend_unknown),

@@ -99,6 +99,11 @@ jobs:
         run: Rscript dev/ci/check-test-groups.R
         shell: bash
 
+      - name: Check one requirement across reading and coding
+        if: matrix.part == 'guides'
+        run: Rscript dev/ci/check-prepared-reading.R
+        shell: bash
+
       - name: Verify every README code block runs
         if: matrix.part == 'guides'
         env:

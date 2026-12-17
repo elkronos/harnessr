@@ -202,8 +202,10 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   # The run's own limits hold through the trace: its governor's, or the
   # session's when it has none (hr_tool_loop() keeps both). These are the
   # loop's backstop, so the loop never runs on without one.
-  loop <- hr_tool_loop(client, agentic_messages(d, question),
-                       agentic_tools(d, spec, seen, max_chars),
+  map <- source_chunk_map(chunks)
+  tools <- agentic_tools(d, spec, seen, max_chars)
+  if (!is.null(map)) tools <- source_track_tools(tools, seen)
+  loop <- hr_tool_loop(client, agentic_messages(d, question), tools,
                        model = spec$model,
                        max_steps = as.integer(spec$max_tool_steps %||% 8L),
                        max_usd = 5, max_tokens = 2e6,
@@ -262,5 +264,6 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   # Count each prepared chunk once, by the fullest view the tools returned.
   ans$tool_chunk_counts <- c(whole = length(read), cut = length(part),
                              snippet = length(setdiff(seen$searched, seen_text)))
+  if (!is.null(map)) ans$source_views <- source_read_views(map, d, source_delivered(loop, seen))
   ans
 }

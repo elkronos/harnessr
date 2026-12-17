@@ -34,6 +34,11 @@
 gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   if (!inherits(chunks, "gr_chunks")) gr_abort("`chunks` must come from gr_segment().")
   gr_validate_chunks(chunks)
+  map <- source_chunk_map(chunks)
+  if (!is.null(map) &&
+      !identical(map$text_hash, hr_hash(list(chunks$chunks$chunk_id, chunks$chunks$text)))) {
+    gr_abort("Prepared chunks have changed. Prepare the source again.", class = "gr_stale_source")
+  }
   # UTF-8, and labelled so, before anything pastes it next to the document's
   # labelled text: a question in CP1252 stopped the token count with "invalid
   # UTF-8", and one in UTF-8 without the label had its accented letters

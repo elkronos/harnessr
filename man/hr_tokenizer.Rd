@@ -4,10 +4,15 @@
 \alias{hr_tokenizer}
 \title{The active tokenizer}
 \usage{
-hr_tokenizer()
+hr_tokenizer(details = FALSE)
+}
+\arguments{
+\item{details}{If \code{TRUE}, also report whether a custom function handles
+this name. A registered function can replace a built-in name.}
 }
 \value{
-The name of the tokenizer currently in use, visibly.
+The active tokenizer's name. With \code{details = TRUE}, a list
+with \code{name} and the logical \code{custom} flag. No tokenizer runs.
 }
 \description{
 The active tokenizer

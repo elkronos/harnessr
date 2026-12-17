@@ -493,6 +493,10 @@ reference:
   contents:
   - gr_ingest
   - gr_ingest_spec
+  - gr_prepare_sources
+  - gr_source_chunks
+  - gr_locate_quote
+  - gr_source_projection
   - gr_document
   - gr_extractors
   - gr_cleaners
