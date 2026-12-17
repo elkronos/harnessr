@@ -1,5 +1,24 @@
 # harnessr 0.7.0.9000
 
+## Selecting the right repository
+
+* Git operations in the coding runner now ignore settings inherited
+  from another checkout or index. Sandbox commands drop those settings
+  by default. An explicit `command_env_keep` still applies to commands.
+
+## Checking reply lengths
+
+* `hr_trace_targets()` compares replies with output token targets you
+  choose for each request label. It also shows cutoffs and refusals.
+  You can try different targets on a saved trace without rerunning a job.
+
+## Checking a coding task
+
+* `ag_run_preview()` shows which tools the actor can use, what files
+  might reach it and when a patch could apply. Both tool sets allow
+  shell commands. The preview uses `hr_preview_config()` to check the
+  actor and the session limits. It starts no job and opens no task files.
+
 ## Checking a question offline
 
 * `gr_read_preview()` shows the model, effort and output limit for one

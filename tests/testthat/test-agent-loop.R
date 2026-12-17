@@ -365,8 +365,15 @@ test_that("model.effort and model.thinking reach the request, and nothing moves 
     "Done."
   })
   task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  plan <- ag_run_preview(task, hr_config("automated"), model = "mock-reasoner-r2")
+  expect_length(seen, 0L)
   ag_run(task, cl, hr_config("automated"), model = "mock-reasoner-r2",
          run_dir = tempfile("ag-run-"))
+  expect_identical(seen[[1L]]$model, plan$model)
+  expect_identical(seen[[1L]]$effort, plan$effort)
+  expect_identical(seen[[1L]]$max_output, plan$initial_output)
+  expect_identical(vapply(seen[[1L]]$tools, "[[", "", "name"), plan$tools)
+  expect_false(plan$apply_after_pass)
   expect_null(seen[[1]]$effort)
   ag_run(task, cl, hr_config("automated", model.effort = "high"), model = "mock-reasoner-r2",
          run_dir = tempfile("ag-run-"))

@@ -118,6 +118,7 @@ quotation checks use `hr_verify()`.
 | `hr_command_digest()` | test-command.R, test-hardening-secrets.R, test-fix2-core-verify-command.R | Turns any command step's result into masked text of a set length for a prompt. |
 | `hr_config()` | test-config.R, test-fix-run-loop.R | One validated run configuration with the evidence and permissions of every setting, for the agent layer and the experiment runner. |
 | `hr_config_diff()` | test-config.R | Lists the settings two run configurations differ on, for reports and experiments. |
+| `hr_preview_config()` | `ag_run_preview()` | test-agent-preview.R |
 | `hr_config_governor()` | test-governor-loop.R | The governor a run configuration's budget caps set, for the agent loop. |
 | `hr_config_options()` | test-secret-canary.R | The session options a run configuration sets: secret masking and the outbound secret guard. |
 | `hr_config_hash()` | test-config.R, test-fix-run-loop.R | A stable hash of a run configuration, recorded with each run so a result traces to its settings. |
@@ -128,6 +129,7 @@ quotation checks use `hr_verify()`.
 | `hr_profiles()` | test-profiles.R | The registered profiles with their measured quality loss. |
 | `hr_profile_choose()` | test-profiles.R | The profile a run should use for an objective, within the quality loss it accepts. |
 | `hr_constraints()` | test-context-strategy.R | The hard rules of any run, restated after compaction. |
+| `hr_trace_targets()` | test-trace-targets.R | Compares each reply with a target for its label, even in a trace without prompts. |
 | `hr_trace_requests()` | test-cache-sim.R | Lays out any trace's stored prompts and recorded tokens in order, for the cache simulator and any reader of a run. |
 | `hr_cache_sim()` | test-cache-sim.R | Replays any trace's requests against a prefix cache and prices them; it reads only stored prompts, so any layer's runs can be costed under another cache. |
 | `hr_cache_sim_check()` | test-cache-sim.R | Sets a cache simulation beside the cached tokens a provider reported, so the simulation is judged before its figures are used. |
@@ -279,6 +281,7 @@ the test above checks only `hr_` names.
 | Function | Callers | Tests |
 |---|---|---|
 | `ag_task()` | a person, then `ag_run()` | test-agent-lifecycle.R, test-agent-e2e.R |
+| `ag_run_preview()` | `vignette("agent")` | test-agent-preview.R |
 | `ag_run()` | a person, `dev/agent-smoke.R` | test-agent-lifecycle.R, test-agent-e2e.R, test-fix-run-loop.R, test-fix2-agent-tool-function.R |
 | `ag_run_file()` | a person, the `harnessr-agent` script | test-agent-cli.R, test-fix2-agent-cli.R |
 | `ag_audit()` | a person, after runs | test-agent-audit.R, test-fix-audit.R, test-fix2-agent-audit.R |

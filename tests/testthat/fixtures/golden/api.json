@@ -64,6 +64,10 @@
       "formals": ["path"],
       "type": "function"
     },
+    "ag_run_preview": {
+      "formals": ["task", "config", "model = NULL"],
+      "type": "function"
+    },
     "ag_sandbox": {
       "formals": ["repo", "ref = \"HEAD\"", "kind = \"copy\"", "dir = NULL", "..."],
       "type": "function"
@@ -968,6 +972,10 @@
       "formals": ["model", "max_output", "effort = NULL", "temperature = NULL", "messages = NULL"],
       "type": "function"
     },
+    "hr_preview_config": {
+      "formals": ["config", "model = NULL"],
+      "type": "function"
+    },
     "hr_probe_window": {
       "formals": ["client", "model", "max_usd", "lengths = NULL", "depths = c(0.1, 0.5, 0.9)", "threshold = 1", "register = FALSE"],
       "type": "function"
@@ -1256,6 +1264,10 @@
       "formals": ["trace"],
       "type": "function"
     },
+    "hr_trace_targets": {
+      "formals": ["trace", "targets = NULL"],
+      "type": "function"
+    },
     "hr_truncate": {
       "formals": ["text", "n", "keep = c(\"head\", \"tail\", \"both\", \"scored\")", "scores = NULL", "marker = \" ...[truncated]\"", "trace = NULL", "where = \"truncate\"", "piece = NULL"],
       "type": "function"
@@ -1493,6 +1505,11 @@
     },
     "print.ag_result": {
       "class": "ag_result",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_run_preview": {
+      "class": "ag_run_preview",
       "formals": ["x", "..."],
       "generic": "print"
     },
