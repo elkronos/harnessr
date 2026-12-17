@@ -117,6 +117,22 @@ separator that still gives pieces under the cap. By default the cascade runs
 from blank lines to line breaks, then sentence ends, semicolons, commas and
 spaces. Set your own cascade, strongest first, with `separators`.
 
+For a log or list with one record per line, split on newlines and turn
+overlap off. The default paragraph method can split a record to fill a
+chunk. The example keeps each line that fits, including its separator.
+
+```{r segment-by-line}
+records <- sprintf("Site %02d enrolled %d participants.", 1:12, 101:112)
+by_line <- gr_ingest(paste(records, collapse = "\n"), gr_ingest_spec(clean = "none"))
+rows <- gr_segment(by_line, gr_segment_spec("recursive", separators = "\n",
+                                           max_tokens = 64, overlap_tokens = 0))
+identical(paste(rows$chunks$text, collapse = ""), by_line$text)
+```
+
+A record longer than the limit still splits. Overlap can repeat words
+and change whitespace. For a table that the extractor recognises, see
+[table packing](#set-tables) to carry the header with its rows.
+
 `fixed` and `recursive` work on the whole document joined into one string, so
 their chunks carry no page or section. harnessr reports these as `NA` instead
 of guessing:

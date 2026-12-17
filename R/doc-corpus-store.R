@@ -142,6 +142,28 @@ corpus_stored_duplicate <- function(stored, earlier) {
 #' @noRd
 corpus_store_path <- function(store, key) file.path(store, paste0(key, ".rds"))
 
+#' A store predating the NUL check can have the right file digest but
+#' an answer based on a truncated line. Check local text only. Leave
+#' ordinary answers in place so an upgrade need not repeat paid calls.
+#' @noRd
+corpus_legacy_text_ok <- function(src, ingest) {
+  if (!is.character(src) || length(src) != 1L || is.na(src) ||
+      nchar(src, type = "bytes") >= 1000L || !file.exists(src)) return(TRUE)
+  ex <- if (!is.null(ingest$extractor)) registry_get("extractor")[[as_chr1(ingest$extractor)]]
+        else extractor_for(tolower(tools::file_ext(src)))
+  if (!identical(ex$fn, extract_txt) && !identical(ex$fn, extract_md)) return(TRUE)
+  tryCatch({
+    input <- read_text_snapshot(src)
+    if (any(input$bytes == as.raw(0))) return(FALSE)
+    # Earlier versions sampled the on-disk bytes before decompression
+    # and could miss a wide encoding on compressed text.
+    if (!is.null(input$from) && grepl("^UTF-(16|32)", input$from)) {
+      return(identical(input$head, readBin(src, "raw", length(input$head))))
+    }
+    TRUE
+  }, error = function(e) FALSE, warning = function(w) FALSE)
+}
+
 #' A store entry, or NULL when there is none that can be trusted.
 #'
 #' A store is a directory, and a directory gets shared, synced, and unpacked
@@ -208,7 +230,8 @@ corpus_entry <- function(entry) {
   idf <- .subset2(entry, "identity_of")
   if (!is.character(idf) || length(idf) != 1L || is.na(idf)) idf <- NULL
   list(format = fmt, key = .subset2(entry, "key"), created = .subset2(entry, "created"),
-       row = row, answer = ans, doc_hash = h, identity_of = idf)
+       row = row, answer = ans, doc_hash = h, identity_of = idf,
+       text_checked = identical(attr(entry, "text_policy", exact = TRUE), 1L))
 }
 
 #' Atomic vectors and lists, all the way down, attributes included.
@@ -277,9 +300,12 @@ corpus_save <- function(store, key, row, answer, doc_hash = NULL, identity_of = 
     answer$trace <- as.list.environment(answer$trace, all.names = TRUE)
   }
   ok <- tryCatch({
-    saveRDS(list(format = 2L, key = key, created = Sys.time(), row = row,
-                 answer = answer, doc_hash = doc_hash, identity_of = identity_of),
-            tmp, compress = TRUE)
+    # Keep the ordered format-2 fields and cache key unchanged. Older
+    # readers ignore this attribute. Its absence triggers local validation.
+    entry <- list(format = 2L, key = key, created = Sys.time(), row = row,
+                  answer = answer, doc_hash = doc_hash, identity_of = identity_of)
+    attr(entry, "text_policy") <- 1L
+    saveRDS(entry, tmp, compress = TRUE)
     file.rename(tmp, path)
   }, error = function(e) FALSE, warning = function(w) FALSE)
   if (!isTRUE(ok) && file.exists(tmp)) unlink(tmp)

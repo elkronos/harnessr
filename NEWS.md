@@ -6,6 +6,20 @@
   time. Previously, the second save could move the timestamp back by one
   millisecond. If you change the start time, the next save uses the new time.
 
+## Document input and reading experiments
+
+* Plain text and Markdown files with an embedded NUL now raise
+  `gr_embedded_nul`. Previously, the rest of that line could disappear.
+  To remove these characters, use
+  `gr_ingest_spec(cleaner_opts = list(nul_bytes = "remove"))`. The
+  document records a warning so you can check for joined words or digits.
+  `gr_read_many()` checks older local text entries before restoring an
+  answer. It reprocesses files with embedded NULs and compressed UTF-16
+  or UTF-32 files whose encoding earlier versions could miss.
+* Reading experiments save `partial` and `read_coverage` alongside
+  accuracy. For the agentic reader, the counts distinguish whole chunks,
+  cut chunks and search snippets. Existing scores stay the same.
+
 ## Reading decisions
 
 * Use `hr_decisions()` to see which reading recipe ran for each question.

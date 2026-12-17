@@ -466,6 +466,21 @@ a difference that size is noise. The benchmark above measured 6.9 points at
 10 runs; these are 5 other draws of the stand-in, and the report's notes ask
 for 10 runs, as the benchmark's did.
 
+An arm can guess that a document lacks an answer and get the label
+right without reading any text. Check `partial` and `read_coverage`
+alongside `correct`. For the agentic reader, `chunks_prepared` gives
+the number of chunks available. The counts `chunks_whole`, `chunks_cut`
+and `chunks_snippet_only` distinguish full reads, cut reads and search
+results. Even if a short chunk fits in a snippet, a search alone counts
+as a snippet. A snippet followed by a full read counts once, as a full read.
+
+`empty` means there were no chunks and `unseen` means the tools returned
+none of the available text. `incomplete` includes snippets, cut chunks
+and unread chunks. `all_prepared_chunks` concerns the prepared text only.
+If extraction omitted a page, even reading every chunk misses it. An
+`unknown` value means coverage was not measured. Earlier runs may lack
+these fields altogether.
+
 `hr_experiment_bench()` turns the finished runs into the table `hr_report()`
 reads, so every report above works on an experiment too. `workers` runs up to
 four at a time. `vignette("experiments")` covers experiments on the coding

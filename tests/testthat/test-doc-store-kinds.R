@@ -102,6 +102,7 @@ test_that("the corpus store keeps its format and keys when a corpus is put in a 
   expect_identical(names(entry),
                    c("format", "key", "created", "row", "answer", "doc_hash", "identity_of"))
   expect_identical(entry$format, 2L)
+  expect_identical(attr(entry, "text_policy", exact = TRUE), 1L)
   expect_identical(entry$key, keys[1])
   before <- tools::md5sum(file.path(st, list.files(st)))
 

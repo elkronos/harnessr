@@ -220,6 +220,41 @@ test_that("the store is keyed on everything that changes the result", {
   expect_gt(n, base)
 })
 
+test_that("an edit with unchanged size and timestamp reaches the prompt and store", {
+  local_registries()
+  local_clean_cache()
+  path <- withr::local_tempfile(fileext = ".txt")
+  store <- withr::local_tempdir()
+  writeLines("Revenue was 41 million in the year under review.", path)
+  Sys.setFileTime(path, as.POSIXct("2020-01-01", tz = "UTC"))
+  before <- file.info(path)
+  expect_match(quiet(gr_ingest(path, cache = TRUE))$text, "41 million")
+
+  seen <- character()
+  client <- hr_mock_client(function(messages, params) {
+    prompt <- paste(vapply(messages, function(m) paste(m$content, collapse = " "), ""),
+                    collapse = " ")
+    labels <- c("41 million", "42 million")
+    answer <- labels[vapply(labels, grepl, logical(1), x = prompt, fixed = TRUE)]
+    stopifnot(length(answer) == 1L)
+    seen <<- c(seen, answer)
+    answer
+  })
+  run <- function() {
+    quiet(gr_read_many(path, "What was revenue?", "fast", client = client, store = store))$summary
+  }
+  old <- run()
+  writeLines("Revenue was 42 million in the year under review.", path)
+  Sys.setFileTime(path, before$mtime)
+  expect_identical(file.info(path)$mtime, before$mtime)
+  expect_identical(file.size(path), before$size)
+  new <- run()
+  again <- run()
+  expect_identical(seen, c("41 million", "42 million"))
+  expect_identical(c(old$status, new$status, again$status), c("ok", "ok", "restored"))
+  expect_identical(c(old$answer, new$answer, again$answer), c(seen, "42 million"))
+})
+
 test_that("a corrupt store entry is re-read, not an error", {
   local_registries()
   d <- withr::local_tempdir()
@@ -475,6 +510,67 @@ test_that("a store written by an older version still resumes", {
   expect_true(is.na(out$summary$document_id[1]))            # unknowable, not invented
   expect_false(is.na(out$summary$document_id[2]))
   expect_true(all(is.na(out$summary$duplicate_of)))
+})
+
+test_that("a stored answer from before the NUL check cannot hide damaged digits", {
+  local_registries()
+  local_clean_cache()
+  store <- withr::local_tempdir()
+  path <- withr::local_tempfile(fileext = ".txt")
+  writeBin(c(charToRaw("Revenue was 45"), raw(1L),
+             charToRaw(".2 million.\nSecond line is complete.")), path)
+  cl <- hr_mock_client(function(m, p) "45.2")
+  old <- function(rec) {
+    key <- harnessr:::corpus_key(path, "Revenue?", rec, cl)
+    row <- harnessr:::corpus_row("annual.txt", status = "ok")
+    row$answer <- "45"
+    saveRDS(list(format = 2L, key = key, created = Sys.time(), row = row, answer = NULL),
+            harnessr:::corpus_store_path(store, key))
+  }
+  read <- function(rec) quiet(gr_read_many(path, "Revenue?", rec, client = cl, store = store))$summary
+  rec <- harnessr:::as_recipe("fast")
+  old(rec)
+  blocked <- read(rec)
+  expect_identical(blocked$status, "failed")
+  expect_match(blocked$error, "NUL")
+  expect_length(cl$calls(), 0L)
+
+  rec$ingest <- gr_ingest_spec(cleaner_opts = list(nul_bytes = "remove"))
+  old(rec)
+  corrected <- read(rec)
+  expect_identical(corrected$status, "ok")
+  expect_identical(corrected$answer, "45.2")
+  expect_length(cl$calls(), 1L)
+  again <- read(rec)
+  expect_identical(again$status, "restored")
+  expect_identical(again$answer, "45.2")
+  expect_length(cl$calls(), 1L)
+})
+
+test_that("older wide text entries are reused only when the encoding was visible", {
+  local_registries()
+  local_clean_cache()
+  store <- withr::local_tempdir()
+  path <- withr::local_tempfile(fileext = ".md")
+  cl <- hr_mock_client(function(m, p) "corrected")
+  rec <- harnessr:::as_recipe("fast")
+  text <- "Revenue was 45.2 million dollars."
+  bytes <- c(as.raw(c(255, 254)), iconv(text, to = "UTF-16LE", toRaw = TRUE)[[1L]])
+  read <- function() quiet(gr_read_many(path, "Revenue?", rec, client = cl, store = store))$summary
+  for (compressed in c(FALSE, TRUE)) {
+    con <- if (compressed) gzfile(path, "wb") else file(path, "wb")
+    tryCatch(writeBin(bytes, con), finally = close(con))
+    key <- harnessr:::corpus_key(path, "Revenue?", rec, cl)
+    row <- harnessr:::corpus_row("annual.md", status = "ok")
+    row$answer <- "previous"
+    saveRDS(list(format = 2L, key = key, created = Sys.time(), row = row, answer = NULL),
+            harnessr:::corpus_store_path(store, key))
+    result <- read()
+    expect_identical(result$status, if (compressed) "ok" else "restored")
+    expect_identical(result$answer, if (compressed) "corrected" else "previous")
+    expect_identical(read()$status, "restored")
+    expect_length(cl$calls(), as.integer(compressed))
+  }
 })
 
 test_that("a corpus run resolves evidence pages too", {

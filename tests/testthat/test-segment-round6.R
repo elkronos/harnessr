@@ -428,6 +428,66 @@ test_that("recursive past the caller's separators does not weld sentences", {
   expect_identical(paste(ch$chunks$text, collapse = ""), doc$text)
 })
 
+test_that("recursive with a newline separator keeps fitting rows and their spacing", {
+  # Two long records do not fit together. Keeping each intact matters more
+  # here than filling the chunk with the beginning of the next record.
+  rows <- list(
+    sites = sprintf("%d  Site %s  enrolled %d  completed %d", 1:120,
+                    LETTERS[(1:120 %% 26) + 1], 100 + 1:120, 60 + 1:120),
+    long = sprintf("record %03d %s", 1:30, trimws(strrep("amount ", 100L))),
+    uneven = sprintf("record %03d %s", 1:30, trimws(strrep("amount ", rep(c(20, 30, 130), 10)))),
+    list = sprintf("- Site %03d. More text for that round!", 1:55)
+  )
+  spec <- gr_segment_spec("recursive", max_tokens = 300L, separators = "\n", overlap_tokens = 0L)
+  for (case in names(rows)) {
+    expected <- c("Enrolment by site", rows[[case]])
+    text <- paste(expected[1], paste(expected[-1], collapse = "\n"), sep = "\n\n")
+    doc <- quiet(gr_ingest(text, gr_ingest_spec(clean = "none"), cache = FALSE))
+    pieces <- quiet(gr_segment(doc, spec))$chunks$text
+    expect_true(all(hr_count_tokens(expected) <= 300L), info = case)
+    expect_gt(length(pieces), 1L)
+    expect_true(all(hr_count_tokens(pieces) <= 300L), info = case)
+    expect_identical(paste(pieces, collapse = ""), text, info = case)
+    lines <- unlist(strsplit(pieces, "\n", fixed = TRUE))
+    expect_identical(lines[nzchar(lines)], expected, info = case)
+  }
+})
+
+test_that("one overlong line can split without breaking its neighbours", {
+  rows <- c("First record: 10  units.", paste(sprintf("value%03d", 1:330), collapse = "  "),
+            "Last record: 15  units.")
+  doc <- quiet(gr_ingest(paste(rows, collapse = "\n"), gr_ingest_spec(clean = "none")))
+  split_rows <- function(overlap) {
+    spec <- gr_segment_spec("recursive", separators = "\n", max_tokens = 300L,
+                            overlap_tokens = overlap)
+    pieces <- quiet(gr_segment(doc, spec))$chunks$text
+    expect_true(all(hr_count_tokens(pieces) <= 300L))
+    pieces
+  }
+  expect_gt(hr_count_tokens(rows[2]), 300L)
+  pieces <- split_rows(0L)
+  expect_identical(paste(pieces, collapse = ""), doc$text)
+  expect_true(all(rows[c(1, 3)] %in% unlist(strsplit(pieces, "\n", fixed = TRUE))))
+  # Overlap can repeat words. The first occurrence of each remains in order.
+  words <- function(x) unlist(strsplit(trimws(x), "[[:space:]]+"))
+  repeated <- words(split_rows(40L))
+  expect_identical(unique(repeated), unique(words(rows)))
+  expect_gt(length(repeated), length(words(rows)))
+})
+
+test_that("grouped paragraph packing keeps long TSV rows with their header", {
+  f <- withr::local_tempfile(fileext = ".tsv")
+  values <- trimws(strrep("amount ", 100L))
+  writeLines(c("site\tcount", sprintf("%03d\t%s", 1:8, values)), f)
+  doc <- quiet(gr_ingest(f))
+  spec <- gr_segment_spec("paragraph", max_tokens = 300L, table_packing = "grouped")
+  chunks <- quiet(gr_segment(doc, spec))$chunks
+  expect_true(all(hr_count_tokens(chunks$text) <= 300L))
+  expect_true(all(startsWith(chunks$text, "site | count\n")))
+  expect_identical(sub("^site [|] count\n", "", chunks$text), sprintf("%03d | %s", 1:8, values))
+  expect_identical(chunks$table_rows, c("1-2", as.character(3:9)))
+})
+
 # ---------------------------------------------------------------------------
 # segment-12: page keeps blocks that have no page.
 # ---------------------------------------------------------------------------

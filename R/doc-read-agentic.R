@@ -246,17 +246,21 @@ read_agentic <- function(chunks, question, client, spec, trace) {
     why <- sprintf("chunk(s) %s are longer than one tool result (%d characters) and were shown in part",
                    agentic_id_text(part), max_chars)
   }
-  new_answer(text, "agentic", question, used, trace,
-             chunks_sent = shown,
-             evidence = evidence_table(d$chunk_id[rows], ev_text,
-                                       d$page[rows], d$section[rows], kind = "verbatim"),
-             partial = !answered || length(part) > 0L || unread,
-             notes = c(list(tool_steps = loop$steps, tool_calls = nrow(loop$calls),
-                            tool_stop = loop$stop,
-                            searches = sum(loop$calls$name == "search_document"),
-                            chunks_read = read,
-                            failed_tool_calls = sum(!loop$calls$ok)),
-                       if (length(part)) list(chunks_cut = part),
-                       if (!is.null(why)) list(reason = why),
-                       if (identical(loop$stop, "error")) list(error = loop$error)))
+  ans <- new_answer(text, "agentic", question, used, trace,
+                    chunks_sent = shown,
+                    evidence = evidence_table(d$chunk_id[rows], ev_text,
+                                              d$page[rows], d$section[rows], kind = "verbatim"),
+                    partial = !answered || length(part) > 0L || unread,
+                    notes = c(list(tool_steps = loop$steps, tool_calls = nrow(loop$calls),
+                                   tool_stop = loop$stop,
+                                   searches = sum(loop$calls$name == "search_document"),
+                                   chunks_read = read,
+                                   failed_tool_calls = sum(!loop$calls$ok)),
+                              if (length(part)) list(chunks_cut = part),
+                              if (!is.null(why)) list(reason = why),
+                              if (identical(loop$stop, "error")) list(error = loop$error)))
+  # Count each prepared chunk once, by the fullest view the tools returned.
+  ans$tool_chunk_counts <- c(whole = length(read), cut = length(part),
+                             snippet = length(setdiff(seen$searched, seen_text)))
+  ans
 }

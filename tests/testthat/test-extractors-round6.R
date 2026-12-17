@@ -516,3 +516,72 @@ test_that("a download is refused once it passes the size limit", {
   expect_error(quiet(gr_ingest(paste0(base, "/endless"), cache = FALSE)),
                class = "gr_too_large", regexp = "Download it yourself")
 })
+
+test_that("a NUL cannot silently truncate a number in text or Markdown", {
+  local_clean_cache()
+  recover <- gr_ingest_spec(cleaner_opts = list(nul_bytes = "remove"))
+  for (ext in c(".txt", ".md")) {
+    path <- withr::local_tempfile(fileext = ext)
+    writeBin(c(charToRaw("Revenue was 45"), as.raw(0),
+               charToRaw(".2 million in 2024.\nSecond line is complete.\n")), path)
+    expect_error(gr_ingest(path, cache = FALSE), "NUL", class = "gr_embedded_nul")
+    expect_warning(doc <- suppressMessages(gr_ingest(path, recover, cache = TRUE)),
+                   "1 NUL", class = "gr_embedded_nul")
+    expect_match(doc$text, "45.2 million in 2024.", fixed = TRUE)
+    expect_match(doc$text, "Second line is complete.", fixed = TRUE)
+    expect_match(doc$warnings[["gr_embedded_nul"]], "1 NUL")
+    hit <- quiet(gr_ingest(path, recover, cache = TRUE))
+    expect_identical(hit$warnings, doc$warnings)
+    expect_error(gr_ingest(path, cache = TRUE), class = "gr_embedded_nul")
+  }
+})
+
+test_that("a NUL past the encoding sample cannot silently join adjacent digits", {
+  path <- withr::local_tempfile(fileext = ".txt")
+  before <- paste0(strrep("Plain text.\n", 500), "The cost was 1")
+  writeBin(c(charToRaw(before), raw(2L), charToRaw("2 units.")), path)
+  expect_error(gr_ingest(path, cache = FALSE), "2 NUL", class = "gr_embedded_nul")
+  ambiguous <- gr_ingest_spec(cleaner_opts = list(nul_bytes = c("remove", "error")))
+  expect_error(gr_ingest(path, ambiguous, cache = FALSE), "nul_bytes", class = "gr_bad_setting")
+  spec <- gr_ingest_spec(clean = "none", cleaner_opts = list(nul_bytes = "remove"))
+  expect_warning(doc <- suppressMessages(gr_ingest(path, spec, cache = FALSE)),
+                 "2 NUL", class = "gr_embedded_nul")
+  expect_match(doc$text, "The cost was 12 units.", fixed = TRUE)
+  writeBin(charToRaw(paste0(before, "2 units.")), path)
+  expect_no_warning(doc <- suppressMessages(gr_ingest(path, cache = FALSE)))
+  expect_match(doc$text, "The cost was 12 units.", fixed = TRUE)
+})
+
+test_that("only decoded NUL characters count in wide text", {
+  path <- withr::local_tempfile(fileext = ".txt")
+  for (encoding in c("UTF-16LE", "UTF-32BE")) {
+    bom <- if (encoding == "UTF-16LE") as.raw(c(255, 254)) else as.raw(c(0, 0, 254, 255))
+    encode <- function(x) iconv(x, from = "UTF-8", to = encoding, toRaw = TRUE)[[1L]]
+    prefix <- encode("Caf\u00e9 revenue was 45")
+    suffix <- encode(".2 million dollars.\nThe second line was complete.")
+    writeBin(c(bom, prefix, suffix), path)
+    expect_no_warning(doc <- suppressMessages(gr_ingest(path, cache = FALSE)))
+    expect_match(doc$text, "Caf\u00e9 revenue was 45.2", fixed = TRUE)
+    writeBin(c(bom, prefix, raw(length(bom)), suffix), path)
+    expect_error(gr_ingest(path, cache = FALSE), "1 NUL", class = "gr_embedded_nul")
+    spec <- gr_ingest_spec(cleaner_opts = list(nul_bytes = "remove"))
+    expect_warning(doc <- suppressMessages(gr_ingest(path, spec, cache = FALSE)),
+                   "1 NUL", class = "gr_embedded_nul")
+    expect_match(doc$text, "Caf\u00e9 revenue was 45.2", fixed = TRUE)
+  }
+})
+
+test_that("the encoding sample and NUL check read the same compressed text", {
+  path <- withr::local_tempfile(fileext = ".txt")
+  text <- paste0("Caf\u00e9 ", strrep("repeated words ", 1000L), "the end.")
+  for (encoding in c("UTF-16LE", "UTF-32BE")) {
+    bom <- if (encoding == "UTF-16LE") as.raw(c(255, 254)) else as.raw(c(0, 0, 254, 255))
+    bytes <- c(bom, iconv(text, from = "UTF-8", to = encoding, toRaw = TRUE)[[1L]])
+    file <- gzfile(path, "wb")
+    tryCatch(writeBin(bytes, file), finally = close(file))
+    expect_lt(file.size(path), length(bytes))
+    doc <- suppressMessages(gr_ingest(path, gr_ingest_spec(clean = "none"), cache = FALSE))
+    expect_identical(doc$text, text)
+    expect_length(doc$warnings, 0L)
+  }
+})

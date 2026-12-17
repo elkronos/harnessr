@@ -325,6 +325,20 @@ gr_reading_tasks <- function(set, root) {
 #' known price, the run reports `NA` for spending. See [hr_experiment()]
 #' for how the budget counts a run of unknown cost.
 #'
+#' The run records the answer's logical `partial` flag (`NA` if absent).
+#' `chunks_prepared` counts the chunks supplied to [gr_read()]. The agentic
+#' reader counts each chunk once. `chunks_whole` counts full reads and
+#' `chunks_cut` counts reads limited to a prefix. `chunks_snippet_only`
+#' counts chunks seen only through search, even if a short chunk fits
+#' in a snippet. A full read takes precedence over both other views.
+#' Overlapping chunks keep their separate IDs.
+#' `read_coverage` is `"empty"` for zero prepared chunks, `"unseen"` when
+#' tools returned none of the prepared text, `"all_prepared_chunks"` when
+#' every chunk was returned whole, and `"incomplete"` for other measured
+#' views. It is `"unknown"` when exposure was not measured. Unavailable
+#' counts are `NA`. Coverage describes the prepared chunks and is recorded
+#' separately from answer accuracy, including on a partial answer.
+#'
 #' Caps are on by default. A person may raise one, or switch it off with
 #' `Inf`, on purpose.
 #'
@@ -336,7 +350,7 @@ gr_reading_tasks <- function(set, root) {
 #'   record: `correct`, `status` (`"passed"`, `"failed"` or `"budget"`),
 #'   `failure_kind`, `spent_usd`, `calls`, `tokens_in`, `tokens_out`,
 #'   `tokens_cached`, `seconds`, `evidence_spans`, `evidence_checked` and
-#'   `evidence_verified`.
+#'   `evidence_verified`, plus the partial flag and coverage fields above.
 #' @seealso [gr_reading_set()], [hr_experiment()], [gr_arm()]
 #' @family harness
 #' @export
@@ -402,22 +416,49 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
     status <- if (identical(score$failure_kind, "budget_stop")) "budget"
               else if (isTRUE(score$correct)) "passed" else "failed"
     answer_text <- tryCatch(as.character(output_text(out)), error = function(e) NA_character_)
-    jsonlite::write_json(list(task = task$id, arm = arm$name, seed = seed, answer = answer_text,
-                              correct = score$correct, failure_kind = score$failure_kind,
-                              evidence_spans = ev$n, evidence_checked = ev$checked,
-                              evidence_verified = ev$share),
-                         file.path(run_dir, "answer.json"), auto_unbox = TRUE, null = "null",
-                         na = "null", pretty = TRUE)
+    coverage <- reading_coverage(out)
+    saved <- list(task = task$id, arm = arm$name, seed = seed, answer = answer_text,
+                  correct = score$correct, failure_kind = score$failure_kind,
+                  evidence_spans = ev$n, evidence_checked = ev$checked, evidence_verified = ev$share)
+    jsonlite::write_json(c(saved, coverage), file.path(run_dir, "answer.json"),
+                         auto_unbox = TRUE, null = "null", na = "null", pretty = TRUE)
     tryCatch(hr_trace_save(tr, file.path(run_dir, "trace.json")), error = function(e) NULL)
-    list(correct = score$correct, status = status,
-         failure_kind = score$failure_kind %||% NA_character_,
-         spent_usd = spend(),
-         calls = length(Filter(function(s) !is.null(s$model), tr$steps)),
-         tokens_in = tok("paid_in"), tokens_out = tok("paid_out"),
-         tokens_cached = tok("paid_cached_in"),
-         seconds = round(as.numeric(difftime(Sys.time(), started, units = "secs")), 2),
-         evidence_spans = ev$n, evidence_checked = ev$checked, evidence_verified = ev$share)
+    result <- list(
+      correct = score$correct, status = status,
+      failure_kind = score$failure_kind %||% NA_character_,
+      spent_usd = spend(),
+      calls = length(Filter(function(s) !is.null(s$model), tr$steps)),
+      tokens_in = tok("paid_in"), tokens_out = tok("paid_out"),
+      tokens_cached = tok("paid_cached_in"),
+      seconds = round(as.numeric(difftime(Sys.time(), started, units = "secs")), 2),
+      evidence_spans = ev$n, evidence_checked = ev$checked, evidence_verified = ev$share)
+    c(result, coverage)
   }
+}
+
+#' Scalar reading measurements for both the saved answer and the experiment.
+#' @noRd
+reading_coverage <- function(out) {
+  partial <- if (is.list(out)) out[["partial", exact = TRUE]]
+  counts <- list(partial = if (identical(partial, TRUE) || identical(partial, FALSE)) partial else NA,
+                 read_coverage = "unknown", chunks_prepared = NA_integer_,
+                 chunks_whole = NA_integer_, chunks_cut = NA_integer_, chunks_snippet_only = NA_integer_)
+  if (!inherits(out, "gr_answer") || !is.list(out)) return(counts)
+  n <- out[["chunks_prepared", exact = TRUE]]
+  if (!is.integer(n) || is.object(n) || length(n) != 1L || is.na(n) || n < 0L) return(counts)
+  counts$chunks_prepared <- as.integer(n)
+  views <- out[["tool_chunk_counts", exact = TRUE]]
+  if (n == 0L) views <- c(whole = 0L, cut = 0L, snippet = 0L)
+  if (!is.integer(views) || is.object(views) || !identical(names(views), c("whole", "cut", "snippet")) ||
+      anyNA(views) || any(views < 0L) || sum(views) > n) return(counts)
+  counts$chunks_whole <- as.integer(views[["whole"]])
+  counts$chunks_cut <- as.integer(views[["cut"]])
+  counts$chunks_snippet_only <- as.integer(views[["snippet"]])
+  counts$read_coverage <- if (n == 0L) "empty"
+                          else if (sum(views) == 0L) "unseen"
+                          else if (counts$chunks_whole == n) "all_prepared_chunks"
+                          else "incomplete"
+  counts
 }
 
 #' How many evidence spans an answer cites, how many of them are quotations
