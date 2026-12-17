@@ -20,11 +20,11 @@ cal_specs <- function() {
   s <- lapply(1:3, function(i) list(
     id = sprintf("s%d", i), document = sprintf("short%d.txt", i),
     question = sprintf("How many units did plant %d produce?", i),
-    answers = as.character(100 * i), quote = sprintf("Plant %d produced %d units in 2024.", i, 100 * i)))
+    answers = sprintf("%d", 100 * i), quote = sprintf("Plant %d produced %d units in 2024.", i, 100 * i)))
   l <- lapply(1:3, function(i) list(
     id = sprintf("l%d", i), document = sprintf("long%d.txt", i),
     question = sprintf("How many crates did depot %d store?", i),
-    answers = as.character(700 + i), quote = sprintf("Depot %d stored %d crates in 2024.", i, 700 + i)))
+    answers = sprintf("%d", 700 + i), quote = sprintf("Depot %d stored %d crates in 2024.", i, 700 + i)))
   c(s, l)
 }
 

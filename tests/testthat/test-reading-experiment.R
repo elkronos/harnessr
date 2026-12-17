@@ -48,8 +48,7 @@ test_that("a reading set is versioned by its content and its documents", {
 
 test_that("numeric reading set answers use the same plain digits as QA references", {
   withr::local_options(list(OutDec = ",", scipen = -9))
-  root <- reading_root()
-  on.exit(unlink(root, recursive = TRUE))
+  root <- withr::local_tempdir()
   sp <- reading_specs()[1]
   sp[[1]]$answers <- list(100000, 45.2, "Sheffield")
   sp[[1]]$quote <- "Sheffield produced 100,000 units and revenue was 45.2 million dollars."
