@@ -2,6 +2,10 @@
 
 ## Matching the request to the budget
 
+* `hr_register_model()` now rejects negative, infinite and malformed
+  prices for input, output, cache reads and cache writes. A negative
+  output price could let a request exceed its spending limit.
+
 * On a retry after a possible timeout charge, the governor now counts
   the earlier prompt's tool definitions and schema against the token and
   spending limits. It checks the time again after a cache miss.

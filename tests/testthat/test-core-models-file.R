@@ -352,3 +352,31 @@ test_that("setting the prices of an alias names the model to set them on", {
   hr_register_model("gpt-4o", input_usd = 5, output_usd = 15)
   expect_identical(hr_model_info("chatgpt-4o-latest")$input_usd, 5)
 })
+
+test_that("direct prices cannot make short replies cost more than the budget check", {
+  local_registries()
+  id <- "direct-rate-check"
+  client <- hr_mock_client("ok")
+  expect_error(hr_register_model(id, 128000L, 8192L, input_usd = 1, output_usd = -1),
+               class = "gr_bad_setting")
+  expect_false(id %in% hr_models()$id)
+  hr_register_model(id, 128000L, 8192L, input_usd = 1, output_usd = 2)
+  original <- hr_model_info(id)
+  for (nm in c("input_usd", "output_usd", "cached_input_usd", "cache_write_usd")) {
+    for (value in list(-1, Inf, -Inf, NaN, c(0, 1), "bad", FALSE, factor("0"))) {
+      update <- list(id = id)
+      update[[nm]] <- value
+      expect_error(do.call(hr_register_model, update), class = "gr_bad_setting")
+      expect_identical(hr_model_info(id), original)
+    }
+  }
+  tr <- hr_trace(governor = hr_governor(max_cost_usd = 0.000001, max_calls = 1L,
+                                        max_tokens_total = 1000L))
+  answer <- hr_call(client, strrep("A word. ", 20L), model = id, max_output = 220L, trace = tr)
+  expect_false(answer$ok)
+  expect_length(client$calls(), 0L)
+  hr_register_model(id, input_usd = NA, output_usd = NULL, cached_input_usd = numeric(0))
+  expect_true(is.na(hr_estimate_cost(id, 100, 1)))
+  hr_register_model(id, input_usd = "0", output_usd = 0L)
+  expect_identical(hr_estimate_cost(id, 100, 1), 0)
+})
