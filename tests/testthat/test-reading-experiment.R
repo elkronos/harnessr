@@ -229,3 +229,123 @@ test_that("a reading run with an unpriced request records unknown spend on disk 
   expect_true(is.na(result$spent_usd))
   expect_identical(readLines(file.path(dir, "spent_usd.txt")), "NA")
 })
+
+test_that("an absence score and the prepared text returned by reading tools are recorded separately", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE))
+  writeLines(c("The plant reported its revenue for the year.", "",
+               "Sheffield produced 12,400 units in 2024."), file.path(root, "report.txt"))
+  tasks <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)
+  doc <- quiet(gr_ingest(tasks$ceo$document))
+  doc$blocks$page <- seq_len(nrow(doc$blocks))
+  chunks <- quiet(gr_segment(doc, list(method = "page")))
+  expect_identical(nrow(chunks$chunks), 2L)
+  tc <- function(id, tool, args) {
+    list(reply = "", tool_calls = list(list(id = id, name = tool, arguments = args)))
+  }
+  search <- tc("s", "search_document", '{"query":"revenue"}')
+  first <- tc("a", "read_chunk", '{"chunk_id":1}')
+  second <- tc("b", "read_chunk", '{"chunk_id":2}')
+  run <- function(calls, rows = 1:2, task = tasks$ceo) {
+    ch <- chunks
+    ch$chunks <- ch$chunks[rows, , drop = FALSE]
+    arm <- hr_arm("reader", function(item, ctx) {
+      gr_read(ch, item$question, ctx$client, "agentic", trace = ctx$trace)
+    })
+    client <- hr_script_client(c(calls, list("NOT_IN_DOCUMENT")))
+    dir <- withr::local_tempdir()
+    result <- quiet(gr_experiment_runner(client)(arm, task, 1L, dir))
+    saved <- jsonlite::fromJSON(file.path(dir, "answer.json"))
+    fields <- c("partial", "read_coverage", "chunks_prepared", "chunks_whole", "chunks_cut",
+                "chunks_snippet_only")
+    expect_identical(saved[fields], result[fields])
+    result
+  }
+  empty <- run(list(), integer(0))
+  unseen <- run(list())
+  snippet <- run(list(search))
+  all <- run(list(search, first, second))
+  for (r in list(empty, unseen, snippet, all)) {
+    expect_true(r$correct)
+    expect_identical(r$status, "passed")
+  }
+  expect_identical(c(empty$chunks_prepared, unseen$chunks_prepared, all$chunks_prepared),
+                   c(0L, 2L, 2L))
+  expect_identical(c(empty$read_coverage, unseen$read_coverage, snippet$read_coverage,
+                     all$read_coverage), c("empty", "unseen", "incomplete", "all_prepared_chunks"))
+  expect_identical(c(empty$partial, unseen$partial, all$partial), c(TRUE, TRUE, FALSE))
+  expect_identical(c(snippet$chunks_whole, snippet$chunks_snippet_only), c(0L, 1L))
+  expect_identical(c(all$chunks_whole, all$chunks_snippet_only), c(2L, 0L))
+  no_hit <- run(list(tc("n", "search_document", '{"query":"zzzqqq"}')))
+  expect_false(no_hit$partial)
+  expect_identical(no_hit$read_coverage, "unseen")
+  # The unread second page holds the answer to this question.
+  omitted <- run(list(first), task = tasks$units)
+  expect_false(omitted$correct)
+  expect_false(omitted$partial)
+  expect_identical(omitted$read_coverage, "incomplete")
+  expect_identical(omitted$chunks_whole, 1L)
+})
+
+test_that("missing exposure data stays unknown when experiment rows are restored", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE))
+  tasks <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)["ceo"]
+  dir <- withr::local_tempdir()
+  arm <- hr_arm("reader", function(item, ctx) {
+    if (ctx$draw_index == 1L) return("NOT_IN_DOCUMENT")
+    gr_read(gr_segment(item$document), item$question, ctx$client, "agentic", trace = ctx$trace)
+  })
+  runner <- gr_experiment_runner(hr_mock_client(function(m, p) "NOT_IN_DOCUMENT"))
+  ex <- quiet(hr_experiment(list(reader = arm), tasks, runner, dir = dir, seeds = 1L))
+  expect_true(ex$correct)
+  expect_true(is.na(ex$partial))
+  expect_true(is.na(ex$chunks_prepared))
+  expect_true(is.na(ex$chunks_whole))
+  expect_identical(ex$read_coverage, "unknown")
+  saved <- jsonlite::fromJSON(file.path(ex$run_dir, "answer.json"))
+  expect_true("partial" %in% names(saved))
+  expect_null(saved$partial)
+  expect_identical(saved$read_coverage, "unknown")
+  # A historical row lacking coverage stays in the denominator with missing measurements.
+  path <- file.path(dir, "results.jsonl")
+  old <- jsonlite::fromJSON(readLines(path), simplifyVector = FALSE)
+  old[c("partial", "read_coverage", "chunks_prepared", "chunks_whole",
+        "chunks_cut", "chunks_snippet_only")] <- NULL
+  writeLines(jsonlite::toJSON(old, auto_unbox = TRUE, null = "null"), path)
+  calls <- 0L
+  counted <- function(arm, task, seed, run_dir) {
+    calls <<- calls + 1L
+    runner(arm, task, seed, run_dir)
+  }
+  again <- quiet(hr_experiment(list(reader = arm), tasks, counted, seeds = 1:2, dir = dir))
+  expect_identical(calls, 1L)
+  by_seed <- order(again$seed)
+  expect_identical(again$read_coverage[by_seed], c(NA_character_, "unseen"))
+  expect_identical(again$chunks_whole[by_seed], c(NA_real_, 0))
+  expect_identical(again$partial[by_seed], c(NA, TRUE))
+  expect_true(all(again$correct))
+  done <- hr_experiment(list(reader = arm), tasks, counted, seeds = 1:2, dir = dir)
+  expect_identical(calls, 1L)
+  expect_identical(done$read_coverage, again$read_coverage)
+})
+
+test_that("a stopped reader keeps its failure kind without disclosing its notes", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE))
+  task <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)$ceo
+  arm <- hr_arm("stopped", function(item, ctx) {
+    structure(list(answer = "NOT_IN_DOCUMENT", partial = TRUE, chunks_used = 1L,
+                   notes = list(reason = "private path in error", limit_refused = "private path")),
+              class = "gr_answer")
+  })
+  dir <- withr::local_tempdir()
+  r <- gr_experiment_runner(hr_mock_client())(arm, task, 1L, dir)
+  expect_false(r$correct)
+  expect_true(r$partial)
+  expect_identical(r$status, "budget")
+  expect_identical(r$failure_kind, "budget_stop")
+  expect_identical(r$read_coverage, "unknown")
+  expect_true(is.na(r$chunks_whole))
+  expect_false(any(grepl("private path", readLines(file.path(dir, "answer.json")), fixed = TRUE)))
+})

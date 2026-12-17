@@ -19,7 +19,7 @@ A function \verb{(arm, task, seed, run_dir)} returning the run's
 record: \code{correct}, \code{status} (\code{"passed"}, \code{"failed"} or \code{"budget"}),
 \code{failure_kind}, \code{spent_usd}, \code{calls}, \code{tokens_in}, \code{tokens_out},
 \code{tokens_cached}, \code{seconds}, \code{evidence_spans}, \code{evidence_checked} and
-\code{evidence_verified}.
+\code{evidence_verified}, plus the partial flag and coverage fields above.
 }
 \description{
 \code{gr_experiment_runner()} returns the \code{runner} \code{\link[=hr_experiment]{hr_experiment()}} calls to
@@ -52,6 +52,20 @@ its running spend to \code{spent_usd.txt}, so a run that fails is still
 counted against the experiment's budget. If a paid request has no
 known price, the run reports \code{NA} for spending. See \code{\link[=hr_experiment]{hr_experiment()}}
 for how the budget counts a run of unknown cost.
+
+The run records the answer's logical \code{partial} flag (\code{NA} if absent).
+\code{chunks_prepared} counts the chunks supplied to \code{\link[=gr_read]{gr_read()}}. The agentic
+reader counts each chunk once. \code{chunks_whole} counts full reads and
+\code{chunks_cut} counts reads limited to a prefix. \code{chunks_snippet_only}
+counts chunks seen only through search, even if a short chunk fits
+in a snippet. A full read takes precedence over both other views.
+Overlapping chunks keep their separate IDs.
+\code{read_coverage} is \code{"empty"} for zero prepared chunks, \code{"unseen"} when
+tools returned none of the prepared text, \code{"all_prepared_chunks"} when
+every chunk was returned whole, and \code{"incomplete"} for other measured
+views. It is \code{"unknown"} when exposure was not measured. Unavailable
+counts are \code{NA}. Coverage describes the prepared chunks and is recorded
+separately from answer accuracy, including on a partial answer.
 
 Caps are on by default. A person may raise one, or switch it off with
 \code{Inf}, on purpose.

@@ -114,6 +114,7 @@ test_that("agentic marks a chunk longer than one result as shown in part", {
   expect_true(ans$partial)
   expect_identical(ans$notes$chunks_read, integer(0))
   expect_identical(ans$notes$chunks_cut, 2L)
+  expect_identical(ans$tool_chunk_counts, c(whole = 0L, cut = 1L, snippet = 0L))
   expect_match(ans$notes$reason, "shown in part")
   expect_identical(ans$chunks_used, 2L)
   expect_null(ans$notes$cited_unknown)
