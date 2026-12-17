@@ -83,3 +83,30 @@ test_that("a run uses the profile its objective or rules choose, and logs it", {
   meta <- jsonlite::fromJSON(file.path(rules$run_dir, "run.json"))
   expect_identical(meta$profile_chosen, "toy-big")
 })
+
+test_that("the price check uses the actor after applying the selected profile", {
+  models <- hr_models()
+  priced <- models$id[which(models$kind == "chat" & is.finite(models$input_usd_per_1m) &
+                             is.finite(models$output_usd_per_1m))[1L]]
+  unpriced <- "fixture-unpriced-actor"
+  expect_false(harnessr:::ag_model_unpriced(priced))
+  expect_true(harnessr:::ag_model_unpriced(unpriced))
+  local_profile("unpriced-fixture", list(model.actor = unpriced), objective = "cost")
+  local_profile("priced-fixture", list(model.actor = priced), objective = "cost")
+  # This client has no transport. The occupied folder stops a run just
+  # past preflight, before sandbox creation or a model request.
+  path <- withr::local_tempdir()
+  writeLines("reserved", file.path(path, "sentinel"))
+  task <- ag_task(path, "Check the selected actor.")
+  run <- function(client_model, profile = "unpriced-fixture", explicit = NULL, ...) {
+    client <- structure(list(model = client_model), class = "gr_client")
+    cfg <- hr_config("automated", controller.mode = "rules", controller.rules = list("*" = profile), ...)
+    ag_run(task, client, cfg, model = explicit, run_dir = path)
+  }
+  expect_error(run(priced), "no registered price", class = "ag_unsafe")
+  expect_error(run(unpriced, "priced-fixture"), "not empty", class = "gr_bad_setting")
+  expect_error(run(unpriced, explicit = priced), "not empty", class = "gr_bad_setting")
+  expect_error(run(unpriced, model.actor = priced), "not empty", class = "gr_bad_setting")
+  expect_error(run(priced, "priced-fixture", explicit = unpriced), class = "ag_unsafe")
+  expect_identical(list.files(path), "sentinel")
+})

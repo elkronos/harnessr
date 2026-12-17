@@ -81,14 +81,30 @@
 #' amount means unknown spend. The same budget rules apply as when the
 #' runner returns an unknown cost.
 #'
-#' **A run that was interrupted.** A run that was going when the experiment
-#' was stopped (the process was killed, or the session was lost) has no line
-#' in `results.jsonl`, only its folder. The next call does that run again,
-#' and first counts what the abandoned attempt spent. A saved worker record takes priority
-#' over `spent_usd.txt`. A missing or unusable amount means unknown cost. The attempt is written as one line of `interrupted.jsonl` in `dir`
-#' and its folder is removed, so every later call counts it too. The
-#' `interrupted` attribute lists the attempts. `interrupted = "ignore"`
-#' counts none of them, as earlier versions did.
+#' **An interrupted run.** Each attempt gets an ID in
+#' `.experiment-pending` before the runner starts. On restart, the
+#' experiment counts unfinished attempts even when you select different
+#' arms, tasks or seeds. A saved worker record takes priority over
+#' `spent_usd.txt`. A missing or unusable amount means unknown cost.
+#' The experiment writes each interruption once to `interrupted.jsonl`
+#' before removing its run folder. The `interrupted` attribute lists
+#' the counted attempts. `interrupted = "ignore"` excludes their costs
+#' on this call. Retrying a run in that mode discards its pending attempt.
+#'
+#' Older versions left only the run folder. For an older interrupted
+#' experiment, resume once with the original arms, tasks and seeds to
+#' count those folders before changing the selection.
+#'
+#' Use one coordinator per experiment directory. A second call stops
+#' while the first holds `.experiment-writer`. This does not limit the
+#' number of workers in that call. After a process exits unexpectedly,
+#' the package can check a previous owner's process ID on the same Unix
+#' host. Otherwise verify that the earlier process and its workers have
+#' stopped before removing the stale writer claim. Recovery of an
+#' unfinished parallel attempt requires a worker exit check on the
+#' original Unix host. Reconcile those attempts there before moving
+#' the experiment. Where worker exit cannot be verified, recovery
+#' stops with `hr_experiment_busy` and keeps the attempt files.
 #'
 #' **A worker that dies.** The runs of the other workers of its batch go on
 #' to their end and are written with their own results; only the run of the
@@ -211,6 +227,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) {
     gr_abort("`dir` must be one folder path.", class = "gr_bad_setting")
   }
+  # Expand the home directory once. Cleanup deliberately treats all
+  # remaining characters literally, even when a path contains a wildcard.
+  dir <- path.expand(dir)
   # A seed beyond the integer range would become NA below.
   if (!is.numeric(seeds) || !length(seeds) || anyNA(seeds) || any(!is.finite(seeds)) ||
       any(seeds != round(seeds)) || any(abs(seeds) > .Machine$integer.max) ||
@@ -239,6 +258,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   exp_check_reruns(arm_hash, reruns)
 
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  claim <- exp_claim(dir)
+  on.exit(exp_release(claim), add = TRUE)
+  coordinator <- Sys.getpid()
   manifest <- exp_manifest(dir, arm_hash, task_list, seeds, tasks_changed)
   done <- hr_experiment_read(dir)
   done_keys <- if (nrow(done)) paste(done$arm, done$arm_hash, done$task, done$seed) else character(0)
@@ -267,6 +289,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   # A queued run that has a folder was interrupted. What it spent is written
   # to interrupted.jsonl before the folder goes, and counted on every call.
   left <- exp_interrupted_none()
+  exp_pending_recover(dir, manifest, done_keys, identical(interrupted, "count"))
   if (identical(interrupted, "count")) {
     exp_interrupted_note(dir, grid, arm_hash, vapply(seq_len(nrow(grid)), run_dir_of, ""))
     left <- exp_interrupted_read(dir)
@@ -277,13 +300,19 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   # What a worker leaves in the run's folder, so a finished run outlives
   # the death of another worker of its batch.
   rec_file <- function(i) file.path(run_dir_of(i), "record.rds")
-  one <- function(i) {
+  prepare <- function(i, worker) {
     g <- grid[i, ]
     run_dir <- run_dir_of(i)
     # A folder left by an interrupted run is started over.
-    unlink(run_dir, recursive = TRUE)
-    dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
-    exp_run_one(runner, arms[[g$arm]], task_list[[g$task]], g, arm_hash[[g$arm]], run_dir)
+    unlink(run_dir, recursive = TRUE, expand = FALSE)
+    if (!dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)) {
+      gr_abort("Cannot prepare an empty experiment run folder.", class = "hr_experiment_busy")
+    }
+    exp_pending_start(dir, g, arm_hash[[g$arm]], coordinator, worker)
+  }
+  one <- function(i) {
+    g <- grid[i, ]
+    exp_run_one(runner, arms[[g$arm]], task_list[[g$task]], g, arm_hash[[g$arm]], run_dir_of(i))
   }
   fits <- function(n) {
     if (is.null(max_usd)) return(TRUE)
@@ -297,7 +326,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   cl <- NULL
   if (parallel_ok) {
     cl <- exp_cluster(workers, worker_setup)
-    on.exit(exp_cluster_stop(cl), add = TRUE)
+    on.exit(exp_cluster_stop(cl), add = TRUE, after = FALSE)
   }
   i <- 1L
   stopped <- "done"
@@ -309,6 +338,10 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       break
     }
     idx <- seq.int(i, length.out = n)
+    # Publish the whole batch before any worker receives it. A coordinator
+    # can die after sending a job but before its worker enters the runner.
+    owners <- if (n > 1L) attr(cl, "pids")[seq_len(n)] else coordinator
+    for (k in seq_along(idx)) prepare(idx[k], owners[k])
     recs <- if (n > 1L) {
       out_n <- tryCatch(
         parallel::parLapply(cl[seq_len(n)], idx, function(j) {
@@ -332,7 +365,6 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
         })
         cl <- exp_cluster(workers, worker_setup)
       }
-      unlink(vapply(idx, rec_file, ""))
       out_n
     } else {
       lapply(idx, one)
@@ -352,6 +384,8 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                                 Sys.time())
       }
       exp_append(results, rec)
+      if (n > 1L) unlink(rec_file(idx[k]), expand = FALSE)
+      exp_pending_clear(exp_pending_file(dir, grid[idx[k], ]))
       count_spend(if (is.null(rec[["spent_usd"]])) 0 else rec[["spent_usd"]])
     }
     if (any(changed)) {
@@ -411,9 +445,9 @@ exp_interrupted_none <- function() {
 #' interrupted.jsonl, with `spent_usd` NA where the attempt left no figure.
 #' A line that cannot be read is left out, as hr_experiment_read() does.
 #' @noRd
-exp_interrupted_read <- function(dir) {
+exp_interrupted_read <- function(dir, ids = FALSE) {
   f <- file.path(dir, "interrupted.jsonl")
-  if (!file.exists(f)) return(exp_interrupted_none())
+  if (!file.exists(f)) return(if (ids) character() else exp_interrupted_none())
   lines <- readLines(f, warn = FALSE, encoding = "UTF-8")
   lines <- lines[grepl("[^[:space:]]", lines, useBytes = TRUE)]
   rows <- lapply(lines, function(ln) {
@@ -421,28 +455,29 @@ exp_interrupted_read <- function(dir) {
     if (!is.list(r) || is.null(r[["arm"]])) return(NULL)
     chr <- function(nm) if (is.null(r[[nm]])) NA_character_ else as.character(r[[nm]])[1]
     num <- function(nm) if (is.null(r[[nm]])) NA_real_ else suppressWarnings(as.numeric(r[[nm]])[1])
+    if (ids) return(chr("attempt_id"))
     data.frame(arm = chr("arm"), arm_hash = chr("arm_hash"), task = chr("task"),
                seed = as.integer(num("seed")), spent_usd = num("spent_usd"),
                stringsAsFactors = FALSE)
   })
   rows <- rows[!vapply(rows, is.null, logical(1))]
+  if (ids) return(unlist(rows, use.names = FALSE))
   if (!length(rows)) return(exp_interrupted_none())
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
   out
 }
 
-#' Put the queued runs that have a folder on record as interrupted, then
-#' remove the folder. The line is written first: a crash between the two
-#' counts the attempt twice, never not at all.
+#' Record changed inputs immediately. Earlier versions left no marker,
+#' so retain the original same-grid recovery for legacy experiments.
 #' @noRd
 exp_interrupted_note <- function(dir, grid, arm_hash, run_dirs) {
   for (i in which(dir.exists(run_dirs))) {
-    exp_append(file.path(dir, "interrupted.jsonl"),
-               list(arm = grid$arm[i], arm_hash = arm_hash[[grid$arm[i]]], task = grid$task[i],
-                    seed = as.integer(grid$seed[i]), spent_usd = exp_left_spend(run_dirs[i]),
-                    found = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")))
-    unlink(run_dirs[i], recursive = TRUE)
+    g <- grid[i, ]
+    path <- exp_pending_file(dir, g)
+    x <- if (file.exists(path)) jsonlite::fromJSON(path, simplifyVector = FALSE)
+         else exp_pending_start(dir, g, arm_hash[[g$arm]], Sys.getpid())
+    exp_pending_record(dir, x, run_dirs[i], character())
   }
   invisible(NULL)
 }
@@ -997,7 +1032,7 @@ exp_check_reruns <- function(arm_hash, reruns) {
 #' Names usable as folder names.
 #' @noRd
 exp_check_name <- function(x, what) {
-  if (any(!grepl("^[A-Za-z0-9_.-]+$", x))) {
+  if (any(x %in% c(".", "..")) || any(!grepl("^[A-Za-z0-9_.-]+$", x))) {
     gr_abort(sprintf("The %s must use only letters, digits, '.', '_' and '-'.", what),
              class = "gr_bad_setting")
   }
@@ -1124,7 +1159,7 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error") {
   mf <- list(created = old[["created"]] %||% format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
              arms = arms, tasks = as.list(task_ids), task_hashes = task_hashes,
              seeds = as.list(as.integer(seeds)))
-  writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE), f, useBytes = TRUE)
+  write_text_atomic(as.character(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE)), f)
   invisible(mf)
 }
 

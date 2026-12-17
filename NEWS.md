@@ -1,5 +1,23 @@
 # harnessr 0.7.0.9000
 
+## Restarting experiments
+
+* `hr_experiment()` now counts pending attempts before starting a
+  different selection of arms, tasks or seeds. Previously those earlier
+  attempts could disappear from the budget. For an experiment interrupted
+  on an older version, resume with its original selection once before
+  changing it.
+* One coordinator can write an experiment directory at a time. Its workers
+  can still run in parallel. Each attempt gets an ID before dispatch so
+  an interruption during cleanup cannot charge the same attempt twice.
+
+## Coding profiles
+
+* When a profile supplies the model for a coding run, `ag_run()` now
+  checks that model's price before starting. A priced client default
+  previously let this check pass even if the selected model lacked a price.
+  Explicit model choices still take precedence.
+
 ## Evidence from local files
 
 * `gr_prepare_sources()` reads a named set of text and Markdown files
