@@ -10,6 +10,14 @@
 * Replay ignores malformed recipe notes. A misspelled field such as
   `chosen` can no longer override a later valid choice.
 
+## Reading benchmarks
+
+* A failed read no longer earns credit for reporting a missing answer.
+  You can distinguish errors from refusals and budget stops in `failure_kind`.
+* Numeric answers in reading sets keep their plain digits. The answer
+  scorer rejects false matches such as `-5` in the range `3-5` and
+  `1` in `1e+05`.
+
 ## Fixes from the third review
 
 * With `hr_context_replay()`, set `cache_options` to compare costs

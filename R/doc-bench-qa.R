@@ -151,23 +151,27 @@ qa_answers <- function(answers, n) {
              class = "hr_bad_reference")
   }
   lapply(as.list(answers), function(a) {
-    if (is.null(a)) return(character(0))
-    if (is.list(a)) a <- unlist(a, use.names = FALSE)
-    if (!is.atomic(a)) {
-      gr_abort("Each element of `answers` must be text, numbers or NA.",
-               class = "hr_bad_reference")
-    }
-    # One number at a time: format() gives a vector a common number of
-    # decimals, which would turn 1204 into "1204.0" beside 45.2.
-    a <- if (is.numeric(a)) {
-      vapply(a, function(v) format(v, scientific = FALSE, trim = TRUE, digits = 15),
-             character(1))
-    } else {
-      as.character(a)
-    }
+    a <- qa_answer_text(a)
     a <- unname(a[!is.na(a)])
     to_utf8(a[nzchar(trimws(a))])
   })
+}
+
+#' Format each numeric answer separately so its alternatives do not change
+#' its decimal places. Keep missing values for the caller's validation.
+#' @noRd
+qa_answer_text <- function(a) {
+  if (is.null(a)) return(character(0))
+  if (is.list(a)) return(unlist(lapply(a, qa_answer_text), use.names = FALSE))
+  if (!is.atomic(a)) {
+    gr_abort("Each element of `answers` must be text, numbers or NA.",
+             class = "hr_bad_reference")
+  }
+  if (!is.numeric(a)) return(as.character(a))
+  vapply(a, function(v) {
+    if (is.na(v)) NA_character_
+    else format(v, scientific = FALSE, trim = TRUE, digits = 15, decimal.mark = ".")
+  }, character(1), USE.NAMES = FALSE)
 }
 
 #' Which questions are unanswerable, as one logical per question.
@@ -201,7 +205,10 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #' and `"12"` is not found in `".12"` (the decimal 0.12) or in
 #' `"-12"`. A unit written against a number does not hide it (`"45.2m"` and
 #' `"5mg"` contain `"45.2"` and `"5"`), and a hyphen between two numbers is
-#' a range, not a minus sign (`"12-15"` contains `"15"`). On an unanswerable
+#' a range, not a minus sign (`"12-15"` contains `"15"`). A decimal label
+#' keeps its written digits (`"0.6"` does not match `".6"` or `"0.600"`).
+#' An exponent is part of its number (`"1"` does not match `"1e+05"`).
+#' On an unanswerable
 #' item, labelled `"NOT_IN_DOCUMENT"`, the answer is right when
 #' [is_not_found()] says it reports the document does not hold the answer.
 #'
@@ -217,6 +224,7 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #'   \item{`"refusal"`}{A model refused a request of the run: a step of the
 #'     answer's trace finished with reason `"refusal"` or `"content_filter"`,
 #'     or the output is a refused [gr_result].}
+#'   \item{`"error"`}{The reader reported a failed outcome.}
 #'   \item{`"not_in_document"`}{An answer was expected and the reader said
 #'     the document does not hold one.}
 #'   \item{`"wrong"`}{Anything else, an answer to an unanswerable question
@@ -261,7 +269,7 @@ score_answer <- function(item, output, label) {
   if (is.na(text) || !nzchar(trimws(text))) return(fail("parse_failure"))
   seen <- fold_answer(text)
 
-  accepted <- label_text(label)
+  accepted <- label_text(qa_answer_text(label))
   accepted <- accepted[!is.na(accepted) & nzchar(trimws(accepted))]
   sentinel <- vapply(accepted, is_not_found, logical(1))
   # Only the label says an item is unanswerable: the item is what the arm is
@@ -344,10 +352,12 @@ contains_answer <- function(needle, text) {
   word_end <- grepl("[[:alnum:]]$", needle)
   digit_start <- grepl("^[0-9]", needle)
   digit_end <- grepl("[0-9]$", needle)
-  if (!word_start && !word_end) return(TRUE)
+  signed_start <- grepl("^[-+]([.,])?[0-9]", needle)
+  decimal_start <- grepl("^[.,][0-9]", needle)
+  if (!word_start && !word_end && !signed_start && !decimal_start) return(TRUE)
   len <- nchar(needle)
   for (s in at) {
-    before <- substr(text, max(1L, s - 2L), s - 1L)
+    before <- substr(text, max(1L, s - 4L), s - 1L)
     after <- substr(text, s + len, s + len + 1L)
     rest <- substr(text, s + len, nchar(text))
     zeros <- digit_end && !grepl("[.,]", needle) &&
@@ -355,8 +365,11 @@ contains_answer <- function(needle, text) {
     dated <- digit_start && digit_end && grepl("[0-9]-$", before) &&
       grepl("^-[0-9]", after)
     clash_before <- (word_start && grepl("[[:alnum:]]$", before)) ||
-      (digit_start && grepl("([.,]|(^|[^0-9])[-\u2212])$", before))
-    clash_after <- if (digit_end) !zeros && grepl("^([0-9]|[.,][0-9])", after)
+      ((digit_start || decimal_start) && grepl("([.,]|(^|[^0-9])[-\u2212])$", before)) ||
+      ((signed_start || decimal_start) && grepl("[0-9]$", before)) ||
+      ((digit_start || signed_start) && grepl("[0-9][.]?e[+-]?$", before))
+    exponent <- digit_end && grepl("^([.]0*|,0+)?e[+-]?[0-9]", rest)
+    clash_after <- if (digit_end) exponent || (!zeros && grepl("^([0-9]|[.,][0-9])", after))
                    else word_end && grepl("^[[:alnum:]]", after)
     if (!clash_before && !clash_after && !dated) return(TRUE)
   }
@@ -372,7 +385,7 @@ is_refusal_reason <- function(x) {
 
 #' What stopped a reader before it could answer: "budget_stop" for a limit
 #' noted on a partial answer, "refusal" for a refused request on its trace,
-#' else NA.
+#' or "error" for a failed read, else NA.
 #' @noRd
 answer_stop <- function(output) {
   if (!is.list(output)) return(NA_character_)
@@ -388,6 +401,9 @@ answer_stop <- function(output) {
       is.list(st) && is_refusal_reason(st[["finish_reason", exact = TRUE]])
     }, logical(1))
     if (any(refused)) return("refusal")
+  }
+  if (inherits(output, "gr_answer") && identical(output[["outcome", exact = TRUE]], "failed")) {
+    return("error")
   }
   NA_character_
 }

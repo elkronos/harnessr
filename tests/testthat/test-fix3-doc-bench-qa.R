@@ -53,3 +53,23 @@ test_that("a typeset minus sign is read as a minus", {
   expect_true(fix3_qa_score("scores of 3\u20135 points", "3-5")$correct)
   expect_true(fix3_qa_score("scores of 3 \u2013 5 points", "5")$correct)
 })
+
+test_that("numeric labels match whole signed, decimal and exponential forms", {
+  expect_false(fix3_qa_score("Range 3-5", "-5")$correct)
+  expect_false(fix3_qa_score("Date 2023-12-05", "-12")$correct)
+  expect_false(fix3_qa_score("Dose 25.6mg", ".6")$correct)
+  expect_false(fix3_qa_score("Rate 25.6%", ".6%")$correct)
+  expect_true(fix3_qa_score("Dose .6mg", ".6")$correct)
+  expect_false(fix3_qa_score("Dose 25,6mg", ",6")$correct)
+  expect_false(fix3_qa_score("Dose -.6mg", ".6")$correct)
+  expect_true(fix3_qa_score("Dose -.6mg", "-.6")$correct)
+  for (exponent in c("1e5", "1E+05", "1e-05", "1.e+05", "1.00e+05")) {
+    expect_false(fix3_qa_score(exponent, "1")$correct, info = exponent)
+    expect_true(fix3_qa_score(exponent, exponent)$correct, info = exponent)
+  }
+  expect_false(fix3_qa_score("Value 1E+05", "05")$correct)
+  expect_false(fix3_qa_score("Value 1E-05", "-05")$correct)
+  expect_true(fix3_qa_score("Value 1eV", "1")$correct)
+  expect_false(fix3_qa_score("Dose 0.600", "0.6")$correct)
+  expect_false(fix3_qa_score("Dose .6", "0.6")$correct)
+})

@@ -202,6 +202,19 @@ test_that("a model refusal on the answer's trace is scored as a refusal", {
   expect_identical(s$fn(list(unanswerable = TRUE), a, "NOT_IN_DOCUMENT")$failure_kind, "refusal")
 })
 
+test_that("a failed read is an error even when its fallback text reports absence", {
+  chunks <- quiet(gr_segment("There were 25 participants."))
+  down <- hr_mock_client(function(m, p) stop("unavailable"))
+  a <- quiet(gr_read(chunks, "Who funded the study?", down, "stuff"))
+  expect_identical(a$outcome, "failed")
+  expect_identical(a$answer, "NOT_IN_DOCUMENT")
+  for (label in c("NOT_IN_DOCUMENT", "Smith LLP")) {
+    got <- gr_scorer_answer()$fn(list(), a, label)
+    expect_false(got$correct)
+    expect_identical(got$failure_kind, "error")
+  }
+})
+
 # ---- gr_arm and gr_arms ------------------------------------------------------
 
 test_that("gr_arm wraps a recipe as an hr_arm with its settings as params", {

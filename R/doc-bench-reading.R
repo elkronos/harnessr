@@ -143,7 +143,7 @@ reading_spec_check <- function(s) {
     gr_abort(sprintf("Question '%s': `document` must be a path inside `root`.", id),
              class = "gr_bad_setting")
   }
-  answers <- as.character(unlist(s$answers))
+  answers <- qa_answer_text(s$answers)
   if (!length(answers) || anyNA(answers) || any(!nzchar(trimws(answers)))) {
     gr_abort(sprintf("Question '%s' needs `answers`: the accepted answers, or NOT_IN_DOCUMENT.",
                      id), class = "gr_bad_setting")
@@ -204,10 +204,7 @@ gr_reading_set_read <- function(path) {
   if (!is.list(raw) || is.null(raw$specs) || is.null(raw$documents)) {
     gr_abort(sprintf("'%s' is not a reading set file.", path), class = "gr_bad_setting")
   }
-  specs <- lapply(raw$specs, function(s) {
-    s$answers <- as.character(unlist(s$answers))
-    reading_spec_check(s)
-  })
+  specs <- lapply(raw$specs, reading_spec_check)
   documents <- lapply(raw$documents, as.character)
   set <- reading_set_new(as.character(raw$name), documents, specs)
   if (!identical(set$version, as.character(raw$version))) {

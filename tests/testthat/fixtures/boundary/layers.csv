@@ -2931,6 +2931,7 @@
 "protocol_drift","doc","function"
 "protocol_outline","doc","function"
 "protocol_schema","doc","function"
+"qa_answer_text","doc","function"
 "qa_answers","doc","function"
 "qa_documents","doc","function"
 "qa_item","doc","function"
