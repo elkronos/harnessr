@@ -390,7 +390,12 @@ example document, an annual report:
 ```{r}
 ans <- answer_document(gr_example(), "What was revenue in 2024?", client = cl)
 ans$answer
+hr_decisions(ans$trace)[, c("choice", "reason")]
 ```
+
+With the default settings, you should see `fast`. The report fits in one
+request. You can check the recorded token count and limit in the reason.
+If you use a hosted client, that request includes the whole report.
 
 That call ran three stages in order. `gr_ingest()` handed a `gr_document` to
 `gr_segment()`, which handed a `gr_chunks` to `gr_read()`. Each request to the
@@ -447,10 +452,9 @@ after every run. harnessr also keeps any warnings
 raised along the way in `ans$warnings` as well as printing them, so you can read
 them after the console has scrolled past.
 
-**`is_not_found()` says whether the document had the answer at all.** Every
-reading strategy tells the model to reply with a fixed marker when the text it
-was shown does not answer the question. That lets you tell "the document does
-not say" apart from an answer:
+**Use `is_not_found()` to check whether you got an answer.** The reader
+may have seen only part of the document. Check `partial` and the evidence
+before concluding that the source lacks the information.
 
 ```{r}
 is_not_found(ans$answer)
@@ -740,10 +744,10 @@ run
 cat(run$patch)
 ```
 
-The run passed: after the model finished, the tests ran in the sandbox and
-passed. The patch is the change against the commit the run started from, and
-nothing was written to `repo`. Every run also writes one folder, the *run
-folder*:
+Check `run$status`. In this example the tests ran in the sandbox and
+passed. A run that ends `"submitted"` gives you no such assurance.
+The patch shows changes since the starting commit. You can leave it in
+the run folder without changing `repo`.
 
 ```{r eval = has_git}
 list.files(run_dir)

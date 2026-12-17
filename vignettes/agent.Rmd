@@ -104,8 +104,13 @@ res
 cat(res$patch)
 ```
 
-The run passed: after the model finished, the tests ran in the copy and
-passed. The patch is the change against the commit the run started from.
+Check `res$status` before using the patch. In this example the tests
+passed in the copy. If you omit the test command, a run can end
+`"submitted"` without running a test. For a failed run, open
+`file.path(run_dir, "report.html")` and inspect the test rounds before
+retrying. To discard the proposed edit, leave `patch.diff` unapplied.
+
+The patch shows changes since the starting commit.
 It also holds the new text files a `.gitignore` covers, which git would
 leave out (`safety.ignored_files`, `"include"` by default, with `"flag"`
 and `"fail"` as the other choices); those it leaves out all the same, such

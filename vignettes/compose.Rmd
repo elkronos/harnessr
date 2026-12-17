@@ -624,6 +624,11 @@ file, so a draft that writes the file itself, then quits, still passes.
 
 ### Run your own tests on the recipes
 
+If you want to test the recipe that ran on a particular document, check
+the `auto_recipe` row in `hr_decisions(answer$trace)`, where `answer`
+is your result from `answer_document()`. Pass the recorded recipe name
+to `gr_arm()` to keep that choice fixed across the comparison.
+
 Here you sweep a recipe over a grid of its settings and run your own arm
 beside it, on the same questions and under one spending limit ("A governor
 for one run" in `vignette("runs")`). Given a
