@@ -220,6 +220,41 @@ test_that("the store is keyed on everything that changes the result", {
   expect_gt(n, base)
 })
 
+test_that("an edit with unchanged size and timestamp reaches the prompt and store", {
+  local_registries()
+  local_clean_cache()
+  path <- withr::local_tempfile(fileext = ".txt")
+  store <- withr::local_tempdir()
+  writeLines("Revenue was 41 million in the year under review.", path)
+  Sys.setFileTime(path, as.POSIXct("2020-01-01", tz = "UTC"))
+  before <- file.info(path)
+  expect_match(quiet(gr_ingest(path, cache = TRUE))$text, "41 million")
+
+  seen <- character()
+  client <- hr_mock_client(function(messages, params) {
+    prompt <- paste(vapply(messages, function(m) paste(m$content, collapse = " "), ""),
+                    collapse = " ")
+    labels <- c("41 million", "42 million")
+    answer <- labels[vapply(labels, grepl, logical(1), x = prompt, fixed = TRUE)]
+    stopifnot(length(answer) == 1L)
+    seen <<- c(seen, answer)
+    answer
+  })
+  run <- function() {
+    quiet(gr_read_many(path, "What was revenue?", "fast", client = client, store = store))$summary
+  }
+  old <- run()
+  writeLines("Revenue was 42 million in the year under review.", path)
+  Sys.setFileTime(path, before$mtime)
+  expect_identical(file.info(path)$mtime, before$mtime)
+  expect_identical(file.size(path), before$size)
+  new <- run()
+  again <- run()
+  expect_identical(seen, c("41 million", "42 million"))
+  expect_identical(c(old$status, new$status, again$status), c("ok", "ok", "restored"))
+  expect_identical(c(old$answer, new$answer, again$answer), c(seen, "42 million"))
+})
+
 test_that("a corrupt store entry is re-read, not an error", {
   local_registries()
   d <- withr::local_tempdir()
