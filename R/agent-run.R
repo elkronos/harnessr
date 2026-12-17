@@ -496,15 +496,18 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   if (!inherits(config, "hr_config")) {
     ag_abort("`config` must come from hr_config().", "gr_bad_setting")
   }
-  # The model the run's sizes and profile are chosen for: the one asked
-  # for, else the configuration's, else the client's own.
-  info_model <- model %ag||% config$values[["model.actor"]] %ag||% ag_client_model(client)
+  # Choose a profile once, using the requested model or the current default.
+  client_model <- ag_client_model(client)
+  initial <- model %ag||% config$values[["model.actor"]] %ag||% client_model
   # Kept to tell, for the setup events, what a chosen profile changed and
   # which settings came as arguments.
   config_given <- config
   args_given <- c(if (!is.null(model)) "model.actor", if (!is.null(sandbox)) "safety.sandbox")
-  chosen <- ag_choose_profile(config, task, info_model)
+  chosen <- ag_choose_profile(config, task, initial)
   config <- chosen$config
+  # A profile can supply the actor. Check the model the loop will use.
+  model <- model %ag||% config$values[["model.actor"]]
+  info_model <- model %ag||% client_model
   pre <- ag_preflight(client, config, sandbox, allow_uncapped, model = info_model)
   # The configuration's options hold for the whole run: secret_guard refuses
   # a request that carries a credential's value, and mask_secrets masks keys
@@ -514,7 +517,6 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   on.exit(hr_options(old_opts), add = TRUE)
   values <- config$values
   knowledge <- ag_knowledge_files(values[["knowledge.sources"]], pin = TRUE)
-  model <- model %ag||% values[["model.actor"]]
   run_id <- sprintf("%s-%s-%s", task$id, format(Sys.time(), "%Y%m%d-%H%M%S"),
                     basename(tempfile(pattern = "")))
   run_dir <- ag_run_dir(run_dir, run_id)
@@ -580,7 +582,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
     stage <- "prepare"
     ctx <- ag_run_ctx(task, client, config, model, sb, tr, run_dir, approve,
                       knowledge = knowledge)
-    meta$environment <- ag_run_environment(ctx, sb, model %ag||% info_model)
+    meta$environment <- ag_run_environment(ctx, sb, info_model)
     ag_write_json(meta, file.path(run_dir, "run.json"))
     state <- ag_loop_state(messages)
     stage <- "baseline"

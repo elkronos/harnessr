@@ -130,7 +130,12 @@ stop_if_no_credentials <- function(client) {
 #' @param extra_body Named list merged into every request body. A reasoning
 #'   effort set here (`list(reasoning = list(effort = "low"))`) is the client's
 #'   default; the `effort` setting of [gr_read_spec()] replaces it for the
-#'   calls it covers.
+#'   calls it covers. Extra fields cannot replace or remove the selected
+#'   model. Use the client's `model` argument or pass `model` to [hr_call()].
+#'   If you override the output limit, the final request must contain one
+#'   positive whole number in the field for that API. Chat accepts either
+#'   `max_tokens` or `max_completion_tokens`. Responses uses `max_output_tokens`
+#'   and Messages uses `max_tokens`. The governor checks the final limit.
 #' @param headers Named character vector of extra HTTP headers, for endpoints
 #'   that do not authenticate with a bearer token. Defaults to the `api_headers`
 #'   option. `NA` as a value suppresses a header, which is how you drop the

@@ -37,7 +37,12 @@ Anthropic's Messages API (see the section below).}
 \item{extra_body}{Named list merged into every request body. A reasoning
 effort set here (\code{list(reasoning = list(effort = "low"))}) is the client's
 default; the \code{effort} setting of \code{\link[=gr_read_spec]{gr_read_spec()}} replaces it for the
-calls it covers.}
+calls it covers. Extra fields cannot replace or remove the selected
+model. Use the client's \code{model} argument or pass \code{model} to \code{\link[=hr_call]{hr_call()}}.
+If you override the output limit, the final request must contain one
+positive whole number in the field for that API. Chat accepts either
+\code{max_tokens} or \code{max_completion_tokens}. Responses uses \code{max_output_tokens}
+and Messages uses \code{max_tokens}. The governor checks the final limit.}
 
 \item{headers}{Named character vector of extra HTTP headers, for endpoints
 that do not authenticate with a bearer token. Defaults to the \code{api_headers}

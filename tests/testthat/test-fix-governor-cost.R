@@ -383,3 +383,36 @@ test_that("a run whose time is up sends no batch to workers", {
   expect_identical(harnessr:::batch_shortfall(hr_trace(governor = hr_governor(max_calls = 1)), 2),
                    "call cap")
 })
+
+test_that("the prompt bound covers cache reads, writes and ordinary input", {
+  worst <- harnessr:::worst_case_usd
+  for (read in c(0.5, 10)) {
+    for (write in c(0.25, 4, 12)) {
+      id <- paste0("test-cache-rate-", read, "-", write)
+      hr_register_model(id, context_window = 100000L, max_output = 1024L, input_usd = 1,
+                        output_usd = 3, cached_input_usd = read, cache_write_usd = write)
+      bound <- worst(id, 1000, 10)
+      expect_equal(bound, (1000 * max(1, read, write) + 30) / 1e6)
+      mixed <- hr_estimate_cost(id, 1000, 10, cached_input_tokens = 500,
+                                cache_write_tokens = 200)
+      expect_lte(mixed, bound)
+      expect_equal(mixed, (500 * read + 200 * write + 300 + 30) / 1e6)
+    }
+  }
+})
+
+test_that("a high prompt cache read rate can stop a call before dispatch", {
+  id <- "test-expensive-cache-read"
+  hr_register_model(id, context_window = 100000L, max_output = 1024L,
+                    input_usd = 1, output_usd = 1, cached_input_usd = 10)
+  prompt <- paste(rep("widget", 80), collapse = " ")
+  n <- sum(hr_count_tokens(prompt, model = id))
+  limit <- 5 * n / 1e6
+  tr <- hr_trace(governor = hr_governor(max_cost_usd = limit, allow_unpriced = FALSE))
+  cl <- hr_mock_client("ok")
+  out <- hr_call(cl, prompt, model = id, max_output = 1L, trace = tr)
+  expect_true(isTRUE(out$refused))
+  expect_identical(tr$stop_reason, "cost")
+  expect_length(cl$calls(), 0L)
+  expect_equal(tr$spent_usd, 0)
+})

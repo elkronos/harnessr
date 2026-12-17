@@ -83,6 +83,59 @@ test_that("a retry is refused when the prompts owed would pass the token ceiling
   expect_identical(tr$stop_reason, "tokens")
 })
 
+test_that("a retry reserves the same tools and schema that a timeout charges", {
+  model <- fix2_model()
+  sent <- 0L
+  local_mocked_bindings(POST = function(...) {
+    sent <<- sent + 1L
+    simpleError(fix2_timeout)
+  }, .package = "httr")
+  long <- strrep("A long description. ", 150L)
+  tools <- list(hr_tool("create", long))
+  schema <- list(type = "object", properties = list(answer = list(type = "string",
+                                                                  description = long)))
+  check <- function(tools = NULL, schema = NULL) {
+    ask <- function(tr) {
+      hr_call(fix2_client(model, max_retries = 1L), "hi", max_output = 1L, trace = tr,
+              tools = tools, schema = schema)
+    }
+    # Both attempts run with room to spare. Allow one and a half prompts
+    # below, checking the two limits independently.
+    both <- hr_trace()
+    expect_identical(ask(both)$attempts, 2L)
+    expect_gt(both$tokens_in, 500L)
+    limits <- list(tokens = hr_governor(max_tokens_total = floor(0.75 * both$tokens_in)),
+                   cost = hr_governor(max_cost_usd = 0.75 * both$spent_usd))
+    for (kind in names(limits)) {
+      tr <- hr_trace(governor = limits[[kind]])
+      before <- sent
+      r <- ask(tr)
+      expect_identical(sent - before, 1L)
+      expect_identical(r$retry_refused, kind)
+      expect_equal(tr$tokens_in, both$tokens_in / 2)
+      expect_equal(tr$spent_usd, both$spent_usd / 2)
+    }
+  }
+  check(tools = tools)
+  check(schema = schema)
+  check(tools = tools, schema = schema)
+})
+
+test_that("a cache miss after the deadline sends no request", {
+  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 30))
+  cl <- hr_cache_client(hr_mock_client(function(m, p) "ok"), hr_cache(write = FALSE))
+  local_mocked_bindings(cache_get = function(...) {
+    tr$started <- tr$started - 60
+    NULL
+  }, .package = "harnessr")
+  r <- hr_call(cl, "hi", trace = tr)
+  expect_true(r$refused)
+  expect_identical(tr$stop_reason, "wall_clock")
+  expect_length(tr$refusals, 1L)
+  expect_length(cl$calls(), 0L)
+  expect_length(tr$steps, 0L)
+})
+
 test_that("a run past its time limit makes no further attempt", {
   model <- fix2_model()
   sent <- 0L

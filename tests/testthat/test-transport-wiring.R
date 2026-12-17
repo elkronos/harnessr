@@ -300,3 +300,69 @@ test_that("a coloured testthat summary is read as a plain one", {
   expect_identical(nrow(failures), 1L)
   expect_identical(failures$location, "test-a.R:2:3")
 })
+
+test_that("extra fields cannot change the model after pricing", {
+  model <- "gpt-4o"
+  msgs <- list(list(role = "user", content = "q"))
+  for (api in c("chat", "responses", "messages")) {
+    assemble <- function(defaults, fields = list()) {
+      client <- hr_client(model = model, api = api, extra_body = defaults)
+      harnessr:::build_request_body(client, msgs, model, 20L, NULL, NULL, "answer",
+                                    hr_model_info(model), fields)
+    }
+    same <- list(model = model, user = "example")
+    conflict <- list(model = "other-model")
+    expect_identical(assemble(same)$model, model)
+    expect_identical(assemble(same)$user, "example")
+    expect_identical(assemble(conflict, same)$model, model)
+    for (bad in list(conflict, list(model = NULL), list(model = c(model, "other-model")))) {
+      expect_error(assemble(bad), class = "gr_bad_setting")
+      expect_error(assemble(same, bad), class = "gr_bad_setting")
+    }
+  }
+})
+
+test_that("HTTP admission can read one numeric output cap from the final body", {
+  model <- "gpt-4o"
+  msgs <- list(list(role = "user", content = "q"))
+  field <- function(name, value) stats::setNames(list(value), name)
+  for (api in c("chat", "responses", "messages")) {
+    assemble <- function(defaults = list(), fields = list()) {
+      cl <- hr_client(model = model, api = api, extra_body = defaults)
+      harnessr:::build_request_body(cl, msgs, model, 20L, NULL, NULL, "answer",
+                                    hr_model_info(model), fields)
+    }
+    allowed <- switch(api, responses = "max_output_tokens", messages = "max_tokens",
+                      chat = c("max_tokens", "max_completion_tokens"))
+    for (name in allowed) {
+      good <- field(name, 27)
+      expect_identical(assemble(good)[[name]], 27)
+      expect_identical(assemble(field(name, NULL), good)[[name]], 27)
+      expect_equal(as.integer(assemble(field(name, jsonlite::unbox(8L)))[[name]]), 8L)
+      for (value in list(NULL, 0L, -1, 1.5, NA_real_, Inf, "8", TRUE, c(1, 2),
+                         list(8), matrix(8), I(8), .Machine$integer.max + 1)) {
+        expect_error(assemble(field(name, value)), class = "gr_bad_setting")
+        expect_error(assemble(good, field(name, value)), class = "gr_bad_setting")
+      }
+    }
+    foreign <- if (api == "responses") "max_tokens" else "max_output_tokens"
+    expect_error(assemble(field(foreign, 1L)), class = "gr_bad_setting")
+    expect_error(assemble(field(allowed[1], NULL), field(foreign, 1L)), class = "gr_bad_setting")
+  }
+  api <- "chat"
+  expect_error(assemble(list(max_tokens = 4L), list(max_completion_tokens = 40L)),
+               class = "gr_bad_setting")
+  keep <- assemble(list(max_tokens = 4L), list(max_tokens = NULL, max_completion_tokens = 40L))
+  expect_identical(keep$max_completion_tokens, 40L)
+  expect_null(keep$max_tokens)
+})
+
+test_that("a chat gateway's final output cap reaches the governor before dispatch", {
+  fake_http(function(...) stop("Unexpected HTTP dispatch."))
+  cl <- hr_client(model = "gpt-4o", api = "chat", extra_body = list(max_completion_tokens = 30))
+  tr <- hr_trace(governor = hr_governor(max_output_tokens = 20))
+  res <- quiet(hr_call(cl, "q", max_output = 8, trace = tr))
+  expect_true(res$refused)
+  expect_identical(tr$stop_reason, "output")
+  expect_identical(tr$calls, 0L)
+})

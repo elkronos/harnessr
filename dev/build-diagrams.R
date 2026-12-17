@@ -440,6 +440,11 @@ must(lengths(regmatches(gov_body, gregexpr(late_call, gov_body, fixed = TRUE))) 
 gov_body <- sub(late_call, paste(c(late_call, late_reads), collapse = " "), gov_body, fixed = TRUE)
 gov_split <- strsplit(gov_body, "if (stage %in% c(\"both\", \"send\"))", fixed = TRUE)[[1]]
 must(length(gov_split) == 2, "governor_check() has a call stage and a send stage")
+# Checks before either branch apply at entry and again on a cache miss.
+gov_prefix <- strsplit(gov_split[[1]], 'if (stage %in% c("both", "call"))', fixed = TRUE)[[1]]
+must(length(gov_prefix) == 2 && grepl(late_call, gov_prefix[[1]], fixed = TRUE),
+     "governor_check() checks elapsed time before choosing either stage")
+gov_split[[2]] <- paste(gov_prefix[[1]], gov_split[[2]])
 gov_limits <- lapply(gov_split, function(part) {
   hits <- regmatches(part, gregexpr("gov\\$[a-z_]+", part))[[1]]
   unique(sub("^gov\\$", "", hits))
@@ -461,7 +466,7 @@ must(length(readers_budget) > 0, "readers size prompts with hr_budget()")
 cache_documents <- isTRUE(ns$hr_options("cache_documents"))
 
 draw_document_run <- function() {
-  cv <- canvas("document-run", 768.9)
+  cv <- canvas("document-run", 785.8)
   heading(cv, "A document run",
           sprintf("%s() runs the stages of %s() in order: %s.", fn("answer_document", "doc"),
                   fn("gr_recipe", "doc"), paste(stages, collapse = ", ")))
@@ -939,7 +944,7 @@ must("prompt is too long" %in% overflow_phrases, "\"prompt is too long\" names a
 
 draw_request <- function() {
   # The height is checked at the end, as for document-run.svg.
-  cv <- canvas("request", 1016)
+  cv <- canvas("request", 1033)
   heading(cv, "The life of one request",
           sprintf("%s() takes each request down these steps; a refusal, a hit or no room ends it early.",
                   fn("hr_call", "core")))

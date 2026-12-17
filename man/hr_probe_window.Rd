@@ -86,9 +86,9 @@ can be built, and the probe stops with an error of class
 Before any request, the probe estimates its cost: every length and depth,
 each prompt priced as the governor prices its request, and a short reply.
 That is the count of the text that will be sent, with message framing and
-\code{hr_options("safety_margin")} on top, at the input price, or at the
-model's \code{cache_write_usd} when that is higher, since a provider may write
-a whole prompt to its cache. The estimate is the sum, so it is an upper
+\code{hr_options("safety_margin")} on top. Each prompt uses the highest
+registered rate for ordinary input, cache reads or cache writes.
+The estimate is the sum, so it is an upper
 bound and never below what the governor holds any request to; the money
 spent is usually less. The reply is priced at the output cap a request can
 be billed up to: 32 tokens, or for a model registered with

@@ -153,8 +153,9 @@ against those. \code{agentic} always asks for citations, whatever \code{cite} sa
 its evidence is the chunks the answer cites.}
 
 \item{skim_model, summary_model}{Optional cheaper models for the per-chunk
-stages. \code{skim_model} is used by \code{skim}'s extraction \strong{and} \code{rerank}'s
-relevance scoring; \code{summary_model} by \code{hierarchical}'s summarisation.}
+stages. The \code{skim} reader uses \code{skim_model} to extract evidence,
+\code{rerank} uses it to score relevance and \code{preview} uses it to skim.
+The \code{hierarchical} reader uses \code{summary_model} to summarise chunks.}
 
 \item{parallel}{Run per-chunk calls in parallel. Needs the \code{future} and
 \code{future.apply} packages; without them the run is sequential and says so.
