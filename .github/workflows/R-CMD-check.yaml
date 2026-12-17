@@ -21,17 +21,14 @@ jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
     name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
-    # Linux and macOS have both hit an hour while rebuilding the guides
-    # after the tests passed. Allow time for the full rebuild on each.
     timeout-minutes: ${{ matrix.config.timeout }}
-
     strategy:
       fail-fast: false
       matrix:
+        # Keep the artifact IDs from the original three-platform matrix.
         config:
-          - {os: macos-latest,   r: 'release',  timeout: 90}
-          - {os: ubuntu-latest,  r: 'release',  timeout: 75}
-          - {os: ubuntu-latest,  r: 'oldrel-1', timeout: 75}
+          - {os: ubuntu-latest, r: 'release',  timeout: 75, id: '1'}
+          - {os: ubuntu-latest, r: 'oldrel-1', timeout: 75, id: '2'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -47,38 +44,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: r-lib/actions/setup-r@v2
+      - uses: ./.github/actions/check-r-package
         with:
           r-version: ${{ matrix.config.r }}
-          use-public-rspm: true
-
-      # Building a vignette runs it through pandoc. Without this the build step
-      # fails before check ever starts.
-      - uses: r-lib/actions/setup-pandoc@v2
-
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          # Hard dependencies only, plus what the suite itself needs.
-          #
-          # Both the source build and the vignette checks need knitr and
-          # rmarkdown. A hard-dependency install alone omits them.
-          dependencies: '"hard"'
-          extra-packages: |
-            any::testthat
-            any::withr
-            any::rcmdcheck
-            any::knitr
-            any::rmarkdown
-
-      - uses: r-lib/actions/check-r-package@v2
-        with:
-          upload-snapshots: true
-          # The vignette IS built and re-run. It is the one place the three
-          # axes are exercised end to end against a document, and CRAN will
-          # build it whether or not this does.
-          args: 'c("--no-manual")'
-          # NOTEs are tolerated (the only one is "suggested packages not
-          # available", which is expected given dependencies: "hard"). If a
-          # runner ever produces an environment-specific WARNING you do not
-          # care about, relax this to '"error"'.
-          error-on: '"warning"'

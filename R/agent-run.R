@@ -25,7 +25,7 @@
 #' @noRd
 ag_terminal_states <- function() {
   c(passed = "The tests pass.",
-    failed = "The tests still fail after the repair rounds; the best attempt is kept.",
+    failed = "The deciding tests did not pass.",
     submitted = paste("The model finished and the task has no tests to check it with,",
                       "or it stopped to ask questions."),
     budget = "A cap stopped the run: steps, calls, dollars, tokens or the wall clock.",
@@ -322,10 +322,24 @@ ag_offline_client <- function(client) {
 #' killed between two writes of its trace, so that the file stops short of
 #' the checkpoint: `traces_partial` names it.
 #'
-#' The terminal states: `"passed"`, `"failed"` (repair rounds spent, the
-#' best attempt kept), `"submitted"` (no tests to run, or the model stopped
+#' The terminal states include `"passed"`, `"failed"` (the deciding tests
+#' did not pass), `"submitted"` (no tests to run, or the model stopped
 #' to ask questions under `oversight.on_underspecified`), `"budget"`,
 #' `"guard"`, `"denied"`, `"stopped"` and `"error"`.
+#'
+#' @section Repair rounds:
+#' The default `repair.policy = "fixed"` allows up to `repair.rounds` retries.
+#' Use `"observe"` to log decisions without acting on them. Use `"adaptive"`
+#' to ask for a different approach or stop retries on repeated, identical
+#' visible failures with the same patch. The hidden tests still decide the
+#' result when present. Exit codes alone cannot establish a repeat.
+#'
+#' `repair.patience` pins the number of consecutive repeats before stopping.
+#' Zero selects one for a small task with a single initial failure and two
+#' otherwise. In adaptive mode, `repair.proposals = TRUE` lets the actor
+#' suggest a difficulty and which test count to track at the first handoff
+#' to tests. A routine forecast can also select one repeat for a task with
+#' no size and a single initial failure. See `vignette("agent")`.
 #'
 #' @section Failure kinds:
 #' `status` says how the run ended and `failure_kind` why: whether the tests
@@ -842,6 +856,10 @@ ag_setup_text <- function(v) {
 #' @noRd
 ag_log_setup <- function(tr, config, given, resolved = list(), args = character(0)) {
   keys <- .ag_setup_keys
+  if (!is.null(config$values[["repair.policy"]]) &&
+      !identical(config$values[["repair.policy"]], "fixed")) {
+    keys <- c(keys, "repair.policy", "repair.patience", "repair.proposals")
+  }
   if (!is.null(config$values[["model.initial_output_tokens"]])) {
     keys <- c(keys, "model.initial_output_tokens")
   }
@@ -1088,6 +1106,13 @@ ag_run_messages <- function(task, sb, values, model) {
                             "follow the instruction files, then the task, then any reference",
                             "material."),
       NULL))
+  repair <- ag_repair_settings(unclass(task), values)
+  if (identical(repair$policy, "adaptive") && repair$counts && repair$proposals && repair$rounds > 0L) {
+    how <- paste(how,
+        paste("At the first handoff to tests, include a line like 'Repair plan: complex failures'.",
+            "Estimate routine or complex from your planned work. Choose failures or passes",
+            "as the visible count to track. The harness checks the results."))
+  }
   system <- paste(c(how, if (nzchar(inst$text %ag||% "")) c("", inst$text)), collapse = "\n")
   system <- hr_data_framing(system, on = isTRUE(values[["safety.data_framing"]]))
   src <- paste(c("harness", if (nrow(inst$files)) paste0("instructions:", inst$files$file)),
@@ -1180,6 +1205,7 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
                      stop_file = file.path(run_dir, "STOP"),
                      checkpoint = function(state) ag_checkpoint_save(state, ctx_ref$ctx, run_dir))
   ctx$hidden <- task$hidden
+  ctx$repair <- ag_repair_settings(unclass(task), v)
   ctx$scratch_file <- v[["scratch.file"]]
   # Asking a person is possible only in a run that is not automated and not
   # unattended: otherwise the policy's asks are denials. A configuration
@@ -2101,6 +2127,9 @@ ag_governor_left <- function(config, cp) {
 #' whose starting commit is no longer in the repository is refused (class
 #' `ag_not_resumable`).
 #'
+#' For observed and adaptive repairs, replay checks the recorded decisions
+#' against fresh visible test results. A difference raises `ag_replay_mismatch`.
+#'
 #' @param run_dir A run folder from [ag_run()] that ended without a resume.
 #' @param ... Passed to the sandbox, such as `image` for `"container"`. An
 #'   argument the sandbox does not take is refused (class `gr_bad_setting`).
@@ -2171,6 +2200,16 @@ ag_replay <- function(run_dir, ..., sandbox = NULL) {
   }
   state <- ag_loop_state(ag_run_messages(task, sb, config$values, meta[["model"]] %ag||% NULL))
   ag_run_loop(state, ctx, config$values)
+  if (!is.null(ctx[["repair"]])) {
+    decisions <- function(x) {
+      steps <- Filter(function(step) identical(step$label, "event.guard") &&
+                        identical(step$detail$guard, "repair_progress"), x$steps)
+      vapply(steps, function(s) s$detail$decision %ag||% "", "", USE.NAMES = FALSE)
+    }
+    if (!identical(decisions(recorded), decisions(tr))) {
+      ag_abort("Visible repair decisions differ from the saved run.", "ag_replay_mismatch")
+    }
+  }
   pf <- file.path(run_dir, "patch.diff")
   want <- if (file.exists(pf)) ag_bytes_text(readBin(pf, "raw", file.size(pf))) else ""
   # The patch as ag_finish() takes it: without the model's own test files.

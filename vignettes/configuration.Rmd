@@ -95,6 +95,13 @@ profile, the overlay or you gave.
 One setting was renamed: `safety.auto_approve` is now `safety.unattended`.
 The old name still works and warns with class `hr_setting_renamed`.
 
+`repair.rounds` sets the maximum number of retries. The default
+`repair.policy = "fixed"` ignores `repair.patience` and `repair.proposals`.
+Use `"observe"` to log the rule or `"adaptive"` to let it shorten repairs.
+Only adaptive mode asks for proposals. Nondefault values still change the
+configuration hash even if inactive. Keep inactive settings at their
+defaults when comparing runs. See `vignette("agent")` for an example.
+
 ## Who may change a setting {#who-sets-what}
 
 Each setting declares who may change it:

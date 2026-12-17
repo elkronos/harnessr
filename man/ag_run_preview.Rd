@@ -45,6 +45,10 @@ It does not inspect tool descriptions or validate a sandbox on this
 computer. Reference tools appear separately in \code{conditional_tools}
 because the preview never opens the reference files. Output settings
 describe what the loop can request before the governor checks a call.
+
+For a task with tests and an observed or adaptive repair policy, the
+\code{repair} field shows the configured limits, task size and whether the
+test format can supply counts. Actual failures are unknown until a run.
 }
 \examples{
 client <- hr_mock_client()

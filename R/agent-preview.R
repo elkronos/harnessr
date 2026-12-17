@@ -23,6 +23,10 @@
 #' because the preview never opens the reference files. Output settings
 #' describe what the loop can request before the governor checks a call.
 #'
+#' For a task with tests and an observed or adaptive repair policy, the
+#' `repair` field shows the configured limits, task size and whether the
+#' test format can supply counts. Actual failures are unknown until a run.
+#'
 #' @param task A task from [ag_task()].
 #' @param config A configuration from [hr_config()].
 #' @param model An explicit actor model as in [ag_run()]. This overrides
@@ -86,6 +90,7 @@ ag_run_preview <- function(task, config, model = NULL) {
         !identical(attr(entry$tool, "class"), "hr_tool") ||
         !identical(unclass(entry$tool)[["name"]], name)) bad("A built-in tool has been replaced.")
   }
+  plan$repair <- ag_repair_settings(item, v)
   tests <- !is.null(item[["test"]])
   hidden <- length(item[["hidden"]]) > 0L
   apply <- v[["safety.apply_patch"]]
@@ -139,6 +144,21 @@ print.ag_run_preview <- function(x, ...) {
   }
   if (!is.null(x$output_ceiling)) {
     cat(sprintf("The session refuses requests above %.0f output tokens.\n", x$output_ceiling))
+  }
+  if (!is.null(x[["repair"]])) {
+    r <- x$repair
+    cap <- if (!r$patience) "automatic (1 or 2)" else as.character(r$patience)
+    if (r$rounds == 0L) {
+      cat("Repair decisions are inactive. No repair rounds allowed.\n")
+    } else if (!r$counts) {
+      cat("Repair decisions are inactive. Exit codes alone cannot identify repeated failures.\n")
+    } else {
+      cat(sprintf("Repair policy %s. At most %d repairs. Repeat limit %s.\n",
+                  r$policy, r$rounds, cap))
+    }
+    if (r$counts && r$proposals && r$policy == "adaptive" && r$rounds > 0L) {
+      cat("The actor can suggest a difficulty and a visible test count to track.\n")
+    }
   }
   if (x$can_run_commands) cat("Shell commands can read and change files. This run cannot be read-only.\n")
   cat("The actor may receive the task, code, instructions, tool output and visible test results.\n")

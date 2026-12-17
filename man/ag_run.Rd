@@ -165,11 +165,27 @@ sum of the segments that are there. The same holds for a segment that was
 killed between two writes of its trace, so that the file stops short of
 the checkpoint: \code{traces_partial} names it.
 
-The terminal states: \code{"passed"}, \code{"failed"} (repair rounds spent, the
-best attempt kept), \code{"submitted"} (no tests to run, or the model stopped
+The terminal states include \code{"passed"}, \code{"failed"} (the deciding tests
+did not pass), \code{"submitted"} (no tests to run, or the model stopped
 to ask questions under \code{oversight.on_underspecified}), \code{"budget"},
 \code{"guard"}, \code{"denied"}, \code{"stopped"} and \code{"error"}.
 }
+\section{Repair rounds}{
+
+The default \code{repair.policy = "fixed"} allows up to \code{repair.rounds} retries.
+Use \code{"observe"} to log decisions without acting on them. Use \code{"adaptive"}
+to ask for a different approach or stop retries on repeated, identical
+visible failures with the same patch. The hidden tests still decide the
+result when present. Exit codes alone cannot establish a repeat.
+
+\code{repair.patience} pins the number of consecutive repeats before stopping.
+Zero selects one for a small task with a single initial failure and two
+otherwise. In adaptive mode, \code{repair.proposals = TRUE} lets the actor
+suggest a difficulty and which test count to track at the first handoff
+to tests. A routine forecast can also select one repeat for a task with
+no size and a single initial failure. See \code{vignette("agent")}.
+}
+
 \section{Failure kinds}{
 
 \code{status} says how the run ended and \code{failure_kind} why: whether the tests

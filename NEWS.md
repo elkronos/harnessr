@@ -1,5 +1,19 @@
 # harnessr 0.7.0.9000
 
+## Stopping repeated repairs
+
+* Set `repair.policy = "observe"` to see when the coding loop would stop
+  retrying the same patch. Choose `"adaptive"` to act on repeated visible
+  failures. You can set the repeat limit or let the actor suggest a
+  difficulty and a count to track. The default remains `"fixed"`.
+
+## Checking numbers in rewrites
+
+* `gr_repair()` now checks whole numbers and decimals, including their
+  signs, against the draft sentence and the verified quotes it cites.
+  A source value of 45.2 no longer supports 5.2 or -45.2, and citing
+  study 1 no longer lets a rewrite claim a value of 1.
+
 ## Selecting the right repository
 
 * Git operations in the coding runner now ignore settings inherited

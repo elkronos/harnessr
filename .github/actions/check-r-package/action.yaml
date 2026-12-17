@@ -1,0 +1,38 @@
+name: Check the R package
+description: Install R and dependencies, then check the package and rebuild its guides.
+inputs:
+  r-version:
+    description: R release to install
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: r-lib/actions/setup-r@v2
+      with:
+        r-version: ${{ inputs.r-version }}
+        use-public-rspm: true
+
+    # Pandoc builds the guides before the package check.
+    - uses: r-lib/actions/setup-pandoc@v2
+
+    - uses: r-lib/actions/setup-r-dependencies@v2
+      with:
+        # Hard dependencies only, plus what the suite itself needs.
+        #
+        # Both the source build and the vignette checks need knitr and
+        # rmarkdown. A hard-dependency install alone omits them.
+        dependencies: '"hard"'
+        extra-packages: |
+          any::testthat
+          any::withr
+          any::rcmdcheck
+          any::knitr
+          any::rmarkdown
+
+    - uses: r-lib/actions/check-r-package@v2
+      with:
+        upload-snapshots: true
+        # Keep the examples, tests and rebuilt guides on each platform.
+        args: 'c("--no-manual")'
+        # Missing optional dependencies can cause a NOTE. Warnings fail.
+        error-on: '"warning"'

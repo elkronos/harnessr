@@ -1,0 +1,47 @@
+name: R-CMD-check-macos
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A Mac that never gets a runner can be retried as soon as this workflow
+# finishes, even when Linux is still checking the same commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  R-CMD-check:
+    runs-on: ${{ matrix.config.os }}
+    name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+    timeout-minutes: ${{ matrix.config.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The check action uses the release and ID to label its artifacts.
+        config:
+          - {os: macos-latest, r: 'release', timeout: 90, id: '0'}
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      # Optional packages (pdftools, tesseract, magick, xml2, ...) are not
+      # installed here, so their tests skip. tests.yaml installs xml2; the rest
+      # need poppler, leptonica or ImageMagick on every runner.
+      _R_CHECK_FORCE_SUGGESTS_: false
+      # No key on CI: every test uses the offline mock client, so a leaked or
+      # missing key must never change the outcome.
+      OPENAI_API_KEY: ''
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/check-r-package
+        with:
+          r-version: ${{ matrix.config.r }}
