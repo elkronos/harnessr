@@ -232,6 +232,13 @@ trace_from_json <- function(obj, source = "<object>") {
   e <- new.env(parent = emptyenv())
   e$run_id <- as_chr1(obj[["run_id"]], NA_character_)
   e$started <- parse_started(obj[["started"]])
+  # A fractional second can round down when converted to a double. Keep the
+  # original UTC text for a later save. The time parser accepts trailing text.
+  stamp <- as_chr1(obj[["started"]], NA_character_)
+  if (!is.na(e$started) &&
+      grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?Z$", stamp)) {
+    e$started_stamp <- stamp
+  }
   e$utc_offset <- as_num1(obj[["utc_offset"]], NA_real_)
   e$actor <- trace_actor(obj[["actor"]])
   e$config <- obj[["config"]]

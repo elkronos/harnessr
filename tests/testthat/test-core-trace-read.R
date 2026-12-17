@@ -155,6 +155,59 @@ test_that("the governor is read back as an hr_governor and saved again", {
   expect_identical(jsonlite::read_json(f2)$governor, jsonlite::read_json(f)$governor)
 })
 
+test_that("printing and JSON agree on the saved start time", {
+  j <- jsonlite::read_json(tr_saved(hr_trace()))
+  stamp <- "2025-12-02T00:18:09.942Z"
+  j$started <- stamp
+  y <- hr_trace_read(j)
+  expect_true(any(grepl(stamp, capture.output(print(y)), fixed = TRUE)))
+  expect_identical(jsonlite::parse_json(as_json(y))$started, stamp)
+  y$started <- as.POSIXct("2026-12-17 02:03:04", tz = "UTC")
+  expect_identical(jsonlite::read_json(tr_saved(y))$started, "2026-12-17T02:03:04.000Z")
+
+  j$started <- paste0(stamp, " trailing text")
+  y <- hr_trace_read(j)
+  expect_false(any(grepl("trailing text", capture.output(print(y)), fixed = TRUE)))
+  expect_false(grepl("trailing text", as_json(y), fixed = TRUE))
+  for (bad in list(NULL, "unreadable")) {
+    j$started <- bad
+    y <- hr_trace_read(j)
+    expect_true(is.na(y$started))
+    expect_null(jsonlite::read_json(tr_saved(y))$started)
+  }
+})
+
+test_that("a read-then-save round trip keeps `started` byte-identical", {
+  # Stamps whose millisecond reads back as a double just below it, which a
+  # second save used to truncate to the millisecond before.
+  stamps <- c("2025-12-02T00:18:09.942Z", "2026-01-15T12:34:56.123Z",
+              "2026-03-01T23:59:59.999Z", "2026-07-04T08:00:00.001Z")
+  j <- jsonlite::read_json(tr_saved(hr_trace()))
+  for (s in stamps) {
+    j$started <- s
+    f2 <- withr::local_tempfile(fileext = ".json")
+    hr_trace_save(hr_trace_read(j), f2)
+    expect_identical(jsonlite::read_json(f2)$started, s)
+    f3 <- withr::local_tempfile(fileext = ".json")
+    hr_trace_save(hr_trace_read(f2), f3)
+    expect_identical(jsonlite::read_json(f3)$started, s)
+  }
+  # Live traces, read back and saved again, any number of times.
+  for (i in 1:50) {
+    f <- tr_saved(hr_trace())
+    f2 <- withr::local_tempfile(fileext = ".json")
+    hr_trace_save(hr_trace_read(f), f2)
+    expect_identical(jsonlite::read_json(f2)$started, jsonlite::read_json(f)$started)
+  }
+  # A `started` changed after the read is written as the new time.
+  j$started <- "2026-07-04T08:00:00.001Z"
+  y <- hr_trace_read(j)
+  y$started <- y$started + 60
+  f4 <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(y, f4)
+  expect_match(jsonlite::read_json(f4)$started, "^2026-07-04T08:01:00\\.00[01]Z$")
+})
+
 test_that("the summary's counters win over the steps, which are the fallback", {
   run <- tr_run()
   j <- jsonlite::read_json(tr_saved(run$tr))
