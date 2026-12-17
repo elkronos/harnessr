@@ -189,15 +189,30 @@ caught error. An existing file that reports `NA` or has no usable amount
 means unknown spend. The same budget rules apply as when the runner
 returns an unknown cost.
 
-**A run that was interrupted.** A run that was going when the experiment
-was stopped (the process was killed, or the session was lost) has no
-line in `results.jsonl`, only its folder. The next call does that run
-again, and first counts what the abandoned attempt spent. A saved worker
-record takes priority over `spent_usd.txt`. A missing or unusable amount
-means unknown cost. The attempt is written as one line of
-`interrupted.jsonl` in `dir` and its folder is removed, so every later
-call counts it too. The `interrupted` attribute lists the attempts.
-`interrupted = "ignore"` counts none of them, as earlier versions did.
+**An interrupted run.** Each attempt gets an ID in `.experiment-pending`
+before the runner starts. On restart, the experiment counts unfinished
+attempts even when you select different arms, tasks or seeds. A saved
+worker record takes priority over `spent_usd.txt`. A missing or unusable
+amount means unknown cost. The experiment writes each interruption once
+to `interrupted.jsonl` before removing its run folder. The `interrupted`
+attribute lists the counted attempts. `interrupted = "ignore"` excludes
+their costs on this call. Retrying a run in that mode discards its
+pending attempt.
+
+Older versions left only the run folder. For an older interrupted
+experiment, resume once with the original arms, tasks and seeds to count
+those folders before changing the selection.
+
+Use one coordinator per experiment directory. A second call stops while
+the first holds `.experiment-writer`. This does not limit the number of
+workers in that call. After a process exits unexpectedly, the package
+can check a previous owner's process ID on the same Unix host. Otherwise
+verify that the earlier process and its workers have stopped before
+removing the stale writer claim. Recovery of an unfinished parallel
+attempt requires a worker exit check on the original Unix host.
+Reconcile those attempts there before moving the experiment. Where
+worker exit cannot be verified, recovery stops with `hr_experiment_busy`
+and keeps the attempt files.
 
 **A worker that dies.** The runs of the other workers of its batch go on
 to their end and are written with their own results; only the run of the

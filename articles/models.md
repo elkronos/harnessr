@@ -462,12 +462,11 @@ month. Four rules hold for every price:
   because a cost with half its price missing cannot be estimated. An
   embedding model needs only `input_usd`, since it returns no output
   tokens.
-- `cached_input_usd` sets a rate for input the provider served from its
-  prompt cache, and `cache_write_usd` a rate for input written to it,
-  which some providers charge above the plain input price. Without them,
-  both are priced as other input. For cached input that never
-  undercounts; for a cache write it can, so give `cache_write_usd` for a
-  provider that charges one.
+- Set `cached_input_usd` for input read from the provider’s prompt cache
+  and `cache_write_usd` for input written to it. A missing rate defaults
+  to the ordinary input price. Before a request, the governor uses the
+  highest of the three rates for the whole prompt. The trace uses each
+  rate for the tokens the provider reports in that category.
 - A local model costs nothing: give it `input_usd = 0` and
   `output_usd = 0`. Its cost is then 0, not `NA`, and the spending limit
   counts it at zero with no warning.
@@ -631,7 +630,7 @@ bad <- file.path(tempdir(), "models-guide-bad.csv")
 writeLines(c("id,input_usd,output_usd", "gpt-4.1,2,8", "gpt-4.1-mini,two,1.6"), bad)
 err <- tryCatch(hr_load_models(bad), hr_bad_models_file = function(e) e)
 conditionMessage(err)
-#> [1] "Models file '/tmp/RtmpQEoATL/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpRU33v7/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 c(row = err$row, column = err$column)
 #>         row      column 
 #>         "2" "input_usd"

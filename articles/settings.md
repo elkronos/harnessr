@@ -424,7 +424,7 @@ explain.
 | `preview_tokens` | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `1200` | advanced | untested | For preview: the cap on the outline the planner sees. |
 | `members` | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `NULL` | advanced | untested | For ensemble: the reader names to combine. |
 | [`cite`](https://elkronos.github.io/harnessr/articles/readers.html#set-verify) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `FALSE` | basic | untested | Ask for chunk-level citations in the answer. |
-| [`skim_model`](https://elkronos.github.io/harnessr/articles/readers.html#set-reader) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `NULL` | advanced | untested | A cheaper model for skim’s extraction and rerank’s scoring. |
+| [`skim_model`](https://elkronos.github.io/harnessr/articles/readers.html#set-reader) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `NULL` | advanced | untested | An optional model for extraction, reranking and preview skims. |
 | [`summary_model`](https://elkronos.github.io/harnessr/articles/readers.html#set-reader) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `NULL` | advanced | untested | A cheaper model for hierarchical’s summaries. |
 | `parallel` | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `NULL` | advanced | untested | Run per-chunk calls in parallel. |
 | `delay_between_calls` | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `0` | advanced | untested | Seconds to sleep between sequential calls. |

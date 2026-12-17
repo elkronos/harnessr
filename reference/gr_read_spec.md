@@ -196,9 +196,10 @@ gr_read_spec(
 
 - skim_model, summary_model:
 
-  Optional cheaper models for the per-chunk stages. `skim_model` is used
-  by `skim`'s extraction **and** `rerank`'s relevance scoring;
-  `summary_model` by `hierarchical`'s summarisation.
+  Optional cheaper models for the per-chunk stages. The `skim` reader
+  uses `skim_model` to extract evidence, `rerank` uses it to score
+  relevance and `preview` uses it to skim. The `hierarchical` reader
+  uses `summary_model` to summarise chunks.
 
 - parallel:
 

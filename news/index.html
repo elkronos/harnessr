@@ -71,6 +71,24 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.0.9000" id="harnessr-0709000">harnessr 0.7.0.9000<a class="anchor" aria-label="anchor" href="#harnessr-0709000"></a></h2>
 <div class="section level3">
+<h3 id="matching-the-request-to-the-budget-0-7-0-9000">Matching the request to the budget<a class="anchor" aria-label="anchor" href="#matching-the-request-to-the-budget-0-7-0-9000"></a></h3>
+<ul><li><p>On a retry after a possible timeout charge, the governor now counts the earlier prompt’s tool definitions and schema against the token and spending limits. It checks the time again after a cache miss.</p></li>
+<li><p>The cost check allows for the highest registered rate for plain input, cache reads or cache writes. A higher cache read price could previously put a request over budget.</p></li>
+<li><p>An HTTP request must carry one valid output limit for its API. Extra fields that remove the limit or leave two different fields now stop the call before dispatch.</p></li>
+<li><p>HTTP requests now stop before dispatch if extra fields would replace or remove the selected model. This keeps the request consistent with the model used to check costs and limits. If you supplied another model in <code>extra_body</code>, set <code>model</code> on the client or the call instead.</p></li>
+<li><p>The help for <code>skim_model</code> now lists the <code>preview</code> reader alongside <code>skim</code> and <code>rerank</code>.</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="restarting-experiments-0-7-0-9000">Restarting experiments<a class="anchor" aria-label="anchor" href="#restarting-experiments-0-7-0-9000"></a></h3>
+<ul><li>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> now counts pending attempts before starting a different selection of arms, tasks or seeds. Previously those earlier attempts could disappear from the budget. For an experiment interrupted on an older version, resume with its original selection once before changing it.</li>
+<li>One coordinator can write an experiment directory at a time. Its workers can still run in parallel. Each attempt gets an ID before dispatch so an interruption during cleanup cannot charge the same attempt twice.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="coding-profiles-0-7-0-9000">Coding profiles<a class="anchor" aria-label="anchor" href="#coding-profiles-0-7-0-9000"></a></h3>
+<ul><li>When a profile supplies the model for a coding run, <code><a href="../reference/ag_run.html">ag_run()</a></code> now checks that model’s price before starting. A priced client default previously let this check pass even if the selected model lacked a price. Explicit model choices still take precedence.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="evidence-from-local-files-0-7-0-9000">Evidence from local files<a class="anchor" aria-label="anchor" href="#evidence-from-local-files-0-7-0-9000"></a></h3>
 <ul><li>
 <code><a href="../reference/gr_prepare_sources.html">gr_prepare_sources()</a></code> reads a named set of text and Markdown files locally. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> lists excluded files and explains why. Use <code><a href="../reference/gr_prepare_sources.html">gr_source_chunks()</a></code> to read a prepared copy and <code><a href="../reference/gr_prepare_sources.html">gr_locate_quote()</a></code> to find exact UTF-8 byte ranges in the extracted text. A saved reference stops matching after the file or preparation changes.</li>

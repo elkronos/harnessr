@@ -251,7 +251,7 @@ back, and the second edit is right.</p>
 <span><span class="co">#&gt;   7 steps, 7 model calls, 0.044598 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: failed, passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmppX9wLg/runs-72d85e3dd7f/repaired</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmpXLOZvd/runs-7690294b420e/repaired</span></span>
 <span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="va">res</span><span class="op">$</span><span class="va">trace</span></span></code></pre></div>
 <p><code>res$trace</code> is the trace. The run folder holds the same
 trace as <code>trace.json</code>; “Later and elsewhere” reads it
@@ -266,16 +266,16 @@ returns the same numbers as one row of a data frame, to bind with other
 runs.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace add-one-20261217-145039-72d86bfdfeec&gt;  48 steps, 7 model calls, 21687 in / 153 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace add-one-20261217-170632-76904bc389b6&gt;  48 steps, 7 model calls, 21687 in / 153 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: agent.step.1 x1, agent.step.2 x1, agent.step.3 x1, agent.step.4 x1, agent.step.5 x1, agent.step.6 x1, agent.step.7 x1, event.checkpoint x7, event.compaction x1, event.guard x2, event.policy x5, event.repair x3, event.setup x18, event.tool x5 </span></span>
 <span><span class="co">#&gt;   cost: $0.0446 across priced-mock, prices as of 2026-12</span></span>
-<span><span class="co">#&gt;   time: 1.69 s (requests 0%, local 9%, overhead 90%)</span></span>
+<span><span class="co">#&gt;   time: 2.21 s (requests 0%, local 9%, overhead 91%)</span></span>
 <span><span class="co">#&gt;   usage: estimated locally for 100% of requests (the provider reported none)</span></span>
 <span><span class="co">#&gt;   actor: purpose = agent run </span></span>
-<span><span class="co">#&gt;   started: 2026-12-17T14:50:39.158Z</span></span>
+<span><span class="co">#&gt;   started: 2026-12-17T17:06:32.616Z</span></span>
 <span><span class="fu"><a href="../reference/hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"calls"</span>, <span class="st">"steps"</span>, <span class="st">"tokens_in"</span>, <span class="st">"tokens_out"</span>, <span class="st">"errors"</span>, <span class="st">"elapsed_s"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   calls steps tokens_in tokens_out errors elapsed_s</span></span>
-<span><span class="co">#&gt; 1     7    48     21687        153      0      1.69</span></span></code></pre></div>
+<span><span class="co">#&gt; 1     7    48     21687        153      0      2.21</span></span></code></pre></div>
 <p><code>as.data.frame(tr)</code> lists the requests (“The trace” in
 <code><a href="../articles/core.html">vignette("core")</a></code>). <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> lists
 everything else, one row each, in the order it happened. The first rows
@@ -540,12 +540,12 @@ it started and the tokens it carried. The list columns
 <span><span class="va">req</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"label"</span>, <span class="st">"at_s"</span>, <span class="st">"tokens_in"</span>, <span class="st">"tokens_out"</span>, <span class="st">"cached_in"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   step        label  at_s tokens_in tokens_out cached_in</span></span>
 <span><span class="co">#&gt; 1   19 agent.step.1 0.000      1482         19        NA</span></span>
-<span><span class="co">#&gt; 2   23 agent.step.2 0.086      3111         17        NA</span></span>
-<span><span class="co">#&gt; 3   27 agent.step.3 0.147      3146         19        NA</span></span>
-<span><span class="co">#&gt; 4   32 agent.step.4 0.224      3229         43        NA</span></span>
-<span><span class="co">#&gt; 5   36 agent.step.5 0.298      3282          7        NA</span></span>
-<span><span class="co">#&gt; 6   41 agent.step.6 0.982      3692         43        NA</span></span>
-<span><span class="co">#&gt; 7   45 agent.step.7 1.078      3745          5        NA</span></span></code></pre></div>
+<span><span class="co">#&gt; 2   23 agent.step.2 0.112      3111         17        NA</span></span>
+<span><span class="co">#&gt; 3   27 agent.step.3 0.190      3146         19        NA</span></span>
+<span><span class="co">#&gt; 4   32 agent.step.4 0.292      3229         43        NA</span></span>
+<span><span class="co">#&gt; 5   36 agent.step.5 0.389      3282          7        NA</span></span>
+<span><span class="co">#&gt; 6   41 agent.step.6 1.322      3692         43        NA</span></span>
+<span><span class="co">#&gt; 7   45 agent.step.7 1.449      3745          5        NA</span></span></code></pre></div>
 <p>The prompt grows from request to request, so most of each prompt
 repeats the one before. A provider’s prompt cache charges less for that
 repeated prefix. <code><a href="../reference/hr_cache_sim.html">hr_cache_sim()</a></code> replays the recorded
@@ -802,7 +802,7 @@ depth. Printing it gives the statuses and the findings in words.</p>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 2 run(s), 0 issue(s)</span></span>
 <span><span class="co">#&gt;   status: failed 1, passed 1</span></span>
 <span><span class="co">#&gt; - 1 view(s) repeated the same lines of a file no call had changed.</span></span>
-<span><span class="co">#&gt; - Of 3 second(s) in all, 0% went waiting on the model, 7% on tools (0% on test runs the model asked for) and 93% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
+<span><span class="co">#&gt; - Of 4 second(s) in all, 0% went waiting on the model, 5% on tools (0% on test runs the model asked for) and 95% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">runs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"stop_reason"</span>, <span class="st">"steps"</span>, <span class="st">"tool_calls"</span>, <span class="st">"compactions"</span>, <span class="st">"repeat_views"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   status   stop_reason steps tool_calls compactions repeat_views</span></span>
 <span><span class="co">#&gt; 1 failed repair_rounds     3          1           0            0</span></span>

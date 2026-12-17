@@ -136,7 +136,12 @@ Anthropic's Messages API (see the section below).</p></dd>
 <dd><p>Named list merged into every request body. A reasoning
 effort set here (<code>list(reasoning = list(effort = "low"))</code>) is the client's
 default; the <code>effort</code> setting of <code><a href="gr_read_spec.html">gr_read_spec()</a></code> replaces it for the
-calls it covers.</p></dd>
+calls it covers. Extra fields cannot replace or remove the selected
+model. Use the client's <code>model</code> argument or pass <code>model</code> to <code><a href="hr_call.html">hr_call()</a></code>.
+If you override the output limit, the final request must contain one
+positive whole number in the field for that API. Chat accepts either
+<code>max_tokens</code> or <code>max_completion_tokens</code>. Responses uses <code>max_output_tokens</code>
+and Messages uses <code>max_tokens</code>. The governor checks the final limit.</p></dd>
 
 
 <dt id="arg-headers">headers<a class="anchor" aria-label="anchor" href="#arg-headers"></a></dt>

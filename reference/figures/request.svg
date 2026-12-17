@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1016" viewBox="0 0 900 1016" role="img" aria-labelledby="request-title request-desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1033" viewBox="0 0 900 1033" role="img" aria-labelledby="request-title request-desc">
 <title id="request-title">The life of one request</title>
-<desc id="request-desc">hr_call() takes a request through eight steps. 1: it refuses, with an error and nothing sent, tools to a client that cannot send them (hr_tools_unsupported) and, under secret_guard, a credential's value in the request (hr_secret_outbound). 2: it counts the prompt and caps the reply; a prompt that leaves no room is a failed step, not sent. 3: the governor checks max_wall_clock_s, allowed_models, max_output_tokens, max_calls and reserve_calls; a refused request is not sent and not a step. 4: the cache of hr_cache_client() returns a hit with nothing paid; a replay client answers from its recording. 5: on a miss, under offline_only, a client that is not a mock or replay is refused (hr_offline_only); then the governor checks max_tokens_total, max_cost_usd, allow_unpriced and reserve_usd. A closing request may spend the reserves. 6: the client sends it; hr_client() retries a dropped connection and HTTP 408, 409, 425, 429, 500, 502, 503, 504 up to 4 times, and the cache keeps a usable reply. 7: trace_record() adds the step. 8: a provider's refusal of a prompt that is too long signals hr_context_overflow, and an on_overflow function can retry it once with a smaller prompt. The call returns a gr_result.</desc>
+<desc id="request-desc">hr_call() takes a request through eight steps. 1: it refuses, with an error and nothing sent, tools to a client that cannot send them (hr_tools_unsupported) and, under secret_guard, a credential's value in the request (hr_secret_outbound). 2: it counts the prompt and caps the reply; a prompt that leaves no room is a failed step, not sent. 3: the governor checks max_wall_clock_s, allowed_models, max_output_tokens, max_calls and reserve_calls; a refused request is not sent and not a step. 4: the cache of hr_cache_client() returns a hit with nothing paid; a replay client answers from its recording. 5: on a miss, under offline_only, a client that is not a mock or replay is refused (hr_offline_only); then the governor checks max_wall_clock_s, max_tokens_total, max_cost_usd, allow_unpriced and reserve_usd. A closing request may spend the reserves. 6: the client sends it; hr_client() retries a dropped connection and HTTP 408, 409, 425, 429, 500, 502, 503, 504 up to 4 times, and the cache keeps a usable reply. 7: trace_record() adds the step. 8: a provider's refusal of a prompt that is too long signals hr_context_overflow, and an on_overflow function can retry it once with a smaller prompt. The call returns a gr_result.</desc>
 <defs>
 <marker id="request-arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
 <marker id="request-arrow-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
@@ -8,7 +8,7 @@
 <marker id="request-arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8250df"/></marker>
 <marker id="request-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#bc4c00"/></marker>
 </defs>
-<rect width="900" height="1016" rx="14" fill="#ffffff"/>
+<rect width="900" height="1033" rx="14" fill="#ffffff"/>
 <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" fill="#1f2328">
 <text x="24" y="36" font-size="20" font-weight="bold">The life of one request</text>
 <text x="24" y="60" fill="#57606a">hr_call() takes each request down these steps; a refusal, a hit or no room ends it early.</text>
@@ -58,47 +58,48 @@
 <text x="720" y="483.9" font-size="13" text-anchor="middle">returned with cached = TRUE and</text>
 <text x="720" y="500.8" font-size="13" text-anchor="middle">attempts = 0; nothing is paid</text>
 <path d="M274 511 L274 531" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
-<rect x="24" y="531" width="500" height="98" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
-<text x="274" y="550.8" text-anchor="middle" font-weight="bold" class="step">5. governor, on a cache miss</text>
-<text x="274" y="568" font-size="13" text-anchor="middle" class="fn">first, under hr_options(offline_only = TRUE), a</text>
-<text x="274" y="584.9" font-size="13" text-anchor="middle">client that is not a mock or replay: hr_offline_only</text>
-<text x="274" y="601.8" font-size="13" text-anchor="middle" class="limits-send">max_tokens_total, max_cost_usd, allow_unpriced</text>
-<text x="274" y="618.7" font-size="13" text-anchor="middle" fill="#57606a" class="reserve-send">reserve_usd, kept for closing = TRUE requests</text>
-<path d="M524 580 L564 580" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#request-arrow-accent)"/>
-<rect x="564" y="531" width="312" height="98" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
-<text x="720" y="567.7" text-anchor="middle" font-weight="bold" fill="#953800">refused</text>
-<text x="720" y="584.9" font-size="13" text-anchor="middle">as at step 3, or under offline_only</text>
-<text x="720" y="601.8" font-size="13" text-anchor="middle">an error; nothing is sent or paid</text>
-<path d="M274 629 L274 649" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
-<rect x="24" y="649" width="500" height="98" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
-<text x="274" y="668.8" text-anchor="middle" font-weight="bold" class="step">6. the client sends it</text>
-<text x="274" y="686" font-size="13" text-anchor="middle" class="fn">hr_client() retries a dropped connection and HTTP</text>
-<text x="274" y="702.9" font-size="13" text-anchor="middle" class="retry-status">408, 409, 425, 429, 500, 502, 503 and 504</text>
-<text x="274" y="719.8" font-size="13" text-anchor="middle">up to max_retries = 4 times, pausing between tries;</text>
-<text x="274" y="736.7" font-size="13" text-anchor="middle">an account out of quota is not retried</text>
-<path d="M524 698 L564 698" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#request-arrow-core)"/>
-<rect x="564" y="649" width="312" height="98" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
-<text x="720" y="685.7" text-anchor="middle" font-weight="bold">the reply is cached</text>
-<text x="720" y="702.9" font-size="13" text-anchor="middle">unless it failed, was cut off at</text>
-<text x="720" y="719.8" font-size="13" text-anchor="middle">its cap or fails the caller's check</text>
-<path d="M274 747 L274 767" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
-<rect x="24" y="767" width="500" height="64" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
-<text x="274" y="786.7" text-anchor="middle" font-weight="bold" class="step">7. trace_record()</text>
-<text x="274" y="803.9" font-size="13" text-anchor="middle">adds one step: tokens, cost, seconds, when it started</text>
-<text x="274" y="820.8" font-size="13" text-anchor="middle">and ended, and the overflow fields when there is one</text>
-<path d="M274 831 L274 851" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
-<rect x="24" y="851" width="500" height="81" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
-<text x="274" y="879.2" text-anchor="middle" font-weight="bold" class="step">8. context overflow</text>
-<text x="274" y="896.4" font-size="13" text-anchor="middle">a 400 or 413 whose body says the prompt is too long</text>
-<text x="274" y="913.3" font-size="13" text-anchor="middle">signals hr_context_overflow</text>
-<path d="M524 891.5 L564 891.5" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#request-arrow-core)"/>
-<rect x="564" y="851" width="312" height="81" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
-<text x="720" y="870.8" text-anchor="middle" font-weight="bold" class="fn">hr_options(on_overflow = fn)</text>
-<text x="720" y="888" font-size="13" text-anchor="middle">fn makes a smaller prompt, sent</text>
-<text x="720" y="904.9" font-size="13" text-anchor="middle">once, from step 2 again; the default</text>
-<text x="720" y="921.8" font-size="13" text-anchor="middle">&quot;error&quot; returns the failure</text>
-<path d="M274 932 L274 952" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
-<rect x="24" y="952" width="852" height="44" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
-<text x="450" y="978.6" text-anchor="middle">the result: a gr_result with $ok, $text, $usage, $cached, $attempts and more</text>
+<rect x="24" y="531" width="500" height="115" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="274" y="550.9" text-anchor="middle" font-weight="bold" class="step">5. governor, on a cache miss</text>
+<text x="274" y="568.1" font-size="13" text-anchor="middle" class="fn">first, under hr_options(offline_only = TRUE), a</text>
+<text x="274" y="585" font-size="13" text-anchor="middle">client that is not a mock or replay: hr_offline_only</text>
+<text x="274" y="601.9" font-size="13" text-anchor="middle" class="limits-send">max_wall_clock_s, max_tokens_total, max_cost_usd</text>
+<text x="274" y="618.8" font-size="13" text-anchor="middle" class="limits-send">allow_unpriced</text>
+<text x="274" y="635.7" font-size="13" text-anchor="middle" fill="#57606a" class="reserve-send">reserve_usd, kept for closing = TRUE requests</text>
+<path d="M524 588.5 L564 588.5" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#request-arrow-accent)"/>
+<rect x="564" y="531" width="312" height="115" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="576.2" text-anchor="middle" font-weight="bold" fill="#953800">refused</text>
+<text x="720" y="593.4" font-size="13" text-anchor="middle">as at step 3, or under offline_only</text>
+<text x="720" y="610.3" font-size="13" text-anchor="middle">an error; nothing is sent or paid</text>
+<path d="M274 646 L274 666" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
+<rect x="24" y="666" width="500" height="98" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="274" y="685.8" text-anchor="middle" font-weight="bold" class="step">6. the client sends it</text>
+<text x="274" y="703" font-size="13" text-anchor="middle" class="fn">hr_client() retries a dropped connection and HTTP</text>
+<text x="274" y="719.9" font-size="13" text-anchor="middle" class="retry-status">408, 409, 425, 429, 500, 502, 503 and 504</text>
+<text x="274" y="736.8" font-size="13" text-anchor="middle">up to max_retries = 4 times, pausing between tries;</text>
+<text x="274" y="753.7" font-size="13" text-anchor="middle">an account out of quota is not retried</text>
+<path d="M524 715 L564 715" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#request-arrow-core)"/>
+<rect x="564" y="666" width="312" height="98" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="720" y="702.7" text-anchor="middle" font-weight="bold">the reply is cached</text>
+<text x="720" y="719.9" font-size="13" text-anchor="middle">unless it failed, was cut off at</text>
+<text x="720" y="736.8" font-size="13" text-anchor="middle">its cap or fails the caller's check</text>
+<path d="M274 764 L274 784" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
+<rect x="24" y="784" width="500" height="64" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="274" y="803.7" text-anchor="middle" font-weight="bold" class="step">7. trace_record()</text>
+<text x="274" y="820.9" font-size="13" text-anchor="middle">adds one step: tokens, cost, seconds, when it started</text>
+<text x="274" y="837.8" font-size="13" text-anchor="middle">and ended, and the overflow fields when there is one</text>
+<path d="M274 848 L274 868" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
+<rect x="24" y="868" width="500" height="81" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="274" y="896.2" text-anchor="middle" font-weight="bold" class="step">8. context overflow</text>
+<text x="274" y="913.4" font-size="13" text-anchor="middle">a 400 or 413 whose body says the prompt is too long</text>
+<text x="274" y="930.3" font-size="13" text-anchor="middle">signals hr_context_overflow</text>
+<path d="M524 908.5 L564 908.5" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#request-arrow-core)"/>
+<rect x="564" y="868" width="312" height="81" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="720" y="887.8" text-anchor="middle" font-weight="bold" class="fn">hr_options(on_overflow = fn)</text>
+<text x="720" y="905" font-size="13" text-anchor="middle">fn makes a smaller prompt, sent</text>
+<text x="720" y="921.9" font-size="13" text-anchor="middle">once, from step 2 again; the default</text>
+<text x="720" y="938.8" font-size="13" text-anchor="middle">&quot;error&quot; returns the failure</text>
+<path d="M274 949 L274 969" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
+<rect x="24" y="969" width="852" height="44" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="450" y="995.6" text-anchor="middle">the result: a gr_result with $ok, $text, $usage, $cached, $attempts and more</text>
 </g>
 </svg>

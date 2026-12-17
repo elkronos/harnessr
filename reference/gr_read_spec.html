@@ -263,8 +263,9 @@ its evidence is the chunks the answer cites.</p></dd>
 
 <dt id="arg-skim-model-summary-model">skim_model, summary_model<a class="anchor" aria-label="anchor" href="#arg-skim-model-summary-model"></a></dt>
 <dd><p>Optional cheaper models for the per-chunk
-stages. <code>skim_model</code> is used by <code>skim</code>'s extraction <strong>and</strong> <code>rerank</code>'s
-relevance scoring; <code>summary_model</code> by <code>hierarchical</code>'s summarisation.</p></dd>
+stages. The <code>skim</code> reader uses <code>skim_model</code> to extract evidence,
+<code>rerank</code> uses it to score relevance and <code>preview</code> uses it to skim.
+The <code>hierarchical</code> reader uses <code>summary_model</code> to summarise chunks.</p></dd>
 
 
 <dt id="arg-parallel">parallel<a class="anchor" aria-label="anchor" href="#arg-parallel"></a></dt>

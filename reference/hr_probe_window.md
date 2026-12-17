@@ -105,21 +105,21 @@ stops with an error of class `hr_probe_unsized`.
 Before any request, the probe estimates its cost: every length and
 depth, each prompt priced as the governor prices its request, and a
 short reply. That is the count of the text that will be sent, with
-message framing and `hr_options("safety_margin")` on top, at the input
-price, or at the model's `cache_write_usd` when that is higher, since a
-provider may write a whole prompt to its cache. The estimate is the sum,
-so it is an upper bound and never below what the governor holds any
-request to; the money spent is usually less. The reply is priced at the
-output cap a request can be billed up to: 32 tokens, or for a model
-registered with `reasoning = TRUE` the larger cap such a request is sent
-with (`hr_options("reasoning_floor")`, 2048 unless set, within the
-model's output limit), which is also what the governor counts. A model
-with no price is refused (class `hr_probe_unpriced`), and so is an
-estimate above `max_usd`, less any session `reserve_usd` (class
-`hr_probe_over_budget`, with the estimate in the message). Every request
-is also held to `max_usd` by a governor. A request that fails (a refused
-key, a bad request) stops the probe with an error of class
-`hr_probe_failed`, since a failure says nothing about recall.
+message framing and `hr_options("safety_margin")` on top. Each prompt
+uses the highest registered rate for ordinary input, cache reads or
+cache writes. The estimate is the sum, so it is an upper bound and never
+below what the governor holds any request to; the money spent is usually
+less. The reply is priced at the output cap a request can be billed up
+to: 32 tokens, or for a model registered with `reasoning = TRUE` the
+larger cap such a request is sent with (`hr_options("reasoning_floor")`,
+2048 unless set, within the model's output limit), which is also what
+the governor counts. A model with no price is refused (class
+`hr_probe_unpriced`), and so is an estimate above `max_usd`, less any
+session `reserve_usd` (class `hr_probe_over_budget`, with the estimate
+in the message). Every request is also held to `max_usd` by a governor.
+A request that fails (a refused key, a bad request) stops the probe with
+an error of class `hr_probe_failed`, since a failure says nothing about
+recall.
 
 The estimate is not a promise: a provider that counts more tokens than
 the local tokenizer can still bring a request up against `max_usd`. The

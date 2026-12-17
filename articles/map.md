@@ -304,7 +304,7 @@ replay](https://elkronos.github.io/harnessr/articles/runs.html#limits)
 | `reserve_calls` | `hr_options("reserve_calls")` | Calls held back from max_calls for closing requests, a whole number of 0 or more, at most max_calls. 0 holds none back. |
 | `reserve_usd` | `hr_options("reserve_usd")` | Dollars held back from max_cost_usd for closing requests, 0 or more, at most max_cost_usd. 0 holds none back. |
 | `max_steps` | `NULL` | Loop steps the run may take, a whole number of 1 or more, counted by hr_governor_tick(); NULL or Inf for no limit. |
-| `max_wall_clock_s` | `NULL` | Seconds the run may last from the start of its trace, above 0; NULL or Inf for no limit. Checked before each request and each loop step. |
+| `max_wall_clock_s` | `NULL` | Seconds the run may last from the start of its trace. Use a positive number, or NULL or Inf for no limit. The governor checks each request and loop step. |
 
 Arguments {.table .map-args}
 

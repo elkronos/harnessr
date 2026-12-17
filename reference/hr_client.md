@@ -61,7 +61,15 @@ hr_client(
   (`list(reasoning = list(effort = "low"))`) is the client's default;
   the `effort` setting of
   [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
-  replaces it for the calls it covers.
+  replaces it for the calls it covers. Extra fields cannot replace or
+  remove the selected model. Use the client's `model` argument or pass
+  `model` to
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md).
+  If you override the output limit, the final request must contain one
+  positive whole number in the field for that API. Chat accepts either
+  `max_tokens` or `max_completion_tokens`. Responses uses
+  `max_output_tokens` and Messages uses `max_tokens`. The governor
+  checks the final limit.
 
 - headers:
 
