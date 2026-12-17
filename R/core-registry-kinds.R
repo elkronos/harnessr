@@ -158,8 +158,15 @@ registry_set <- function(slot, name, entry, state) {
 #' `name` left out, the whole registry comes back, in the order its entries
 #' were registered.
 #' @noRd
-registry_get <- function(slot, name, what = slot, state = NULL) {
-  reg <- if (is.null(state)) kind_access(slot, "get")() else state[[slot]]
+registry_get <- function(slot, name, what = slot, state = NULL, expected_get = NULL) {
+  reg <- if (is.null(state)) {
+    getter <- kind_access(slot, "get")
+    # A preview must check the getter before a replacement can run.
+    if (!is.null(expected_get) && !identical(getter, expected_get)) {
+      gr_abort("This preview needs the built-in registry.", class = "hr_preview_unsupported")
+    }
+    getter()
+  } else state[[slot]]
   if (missing(name)) return(reg)
   if (!is_nonblank(name) || is.null(reg[[name]])) {
     gr_abort(sprintf("Unknown %s '%s'. Registered: %s.",

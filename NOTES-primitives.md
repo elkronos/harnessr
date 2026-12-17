@@ -33,6 +33,7 @@ removed or gains or loses its last caller.
 | `hr_effort_escalate()` | `read_escalation()`, under a read's `effort_mode = "escalate"` | test-effort-escalate.R, test-fix2-core-effort-escalate.R |
 | `hr_effort_event()` | `read_ensemble()`, `read_iterative()` and `read_screen()`, which report triggers | test-effort-escalate.R |
 | `hr_embed()` | `check_embedder()`, `read_iterative()`, `rerank_prefilter()` and 2 more | test-backend.R, test-cache-replay.R and 14 more |
+| `hr_preview_call()` | `gr_read_preview()`, `gr_check_preview()` | test-question-preview.R |
 | `hr_estimate_cost()` | `batch_item_usd()`, `extract_item_usd()`, `gr_inventory()` and 3 more | test-compare-cost.R, test-core-ledger-records.R and 15 more |
 | `hr_ht_estimate()` | `screening_recall()` | test-core-stats.R |
 | `hr_mock_client()` | `check_client()` | test-adversarial.R, test-audit-header.R and 124 more |
@@ -263,6 +264,8 @@ why they are core.
 | Function | Callers | Tests |
 |---|---|---|
 | `gr_prepare_sources()` | `vignette("ingest")` | test-source-locations.R |
+| `gr_read_preview()` | `vignette("ingest")` | test-question-preview.R |
+| `gr_check_preview()` | `vignette("ingest")` | test-question-preview.R |
 | `gr_source_chunks()` | `gr_read()` accepts the result | test-source-locations.R |
 | `gr_locate_quote()` | `vignette("ingest")` | test-source-locations.R |
 | `gr_source_projection()` | `vignette("agent")` | test-source-locations.R |

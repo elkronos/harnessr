@@ -144,6 +144,10 @@
       "formals": ["screening", "reference", "positive = \"include\"", "min_positives = 10L", "of = NULL", "recall_target = 0.95", "conf = 0.95", "max_lost = NULL", "max_width = 0.1"],
       "type": "function"
     },
+    "gr_check_preview": {
+      "formals": ["preview", "sources", "source", "question", "spec", "...", "allow_local = FALSE"],
+      "type": "function"
+    },
     "gr_check_reader": {
       "formals": ["reader", "client = NULL"],
       "type": "function"
@@ -298,6 +302,10 @@
     },
     "gr_read_many": {
       "formals": ["sources", "question", "recipe = \"thorough\"", "client = NULL", "store = NULL", "on_error = c(\"continue\", \"stop\")", "max_total_usd = NULL", "max_total_calls = NULL", "keep_answers = TRUE", "recursive = FALSE", "trace = NULL", "..."],
+      "type": "function"
+    },
+    "gr_read_preview": {
+      "formals": ["sources", "source", "question", "spec"],
       "type": "function"
     },
     "gr_read_spec": {
@@ -956,6 +964,10 @@
       "formals": ["yhat_unlabelled", "yhat_labelled", "y_labelled", "pi = NULL", "conf = 0.95", "tune = TRUE", "cluster = NULL"],
       "type": "function"
     },
+    "hr_preview_call": {
+      "formals": ["model", "max_output", "effort = NULL", "temperature = NULL", "messages = NULL"],
+      "type": "function"
+    },
     "hr_probe_window": {
       "formals": ["client", "model", "max_usd", "lengths = NULL", "depths = c(0.1, 0.5, 0.9)", "threshold = 1", "register = FALSE"],
       "type": "function"
@@ -1596,6 +1608,11 @@
     },
     "print.gr_protocol": {
       "class": "gr_protocol",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.gr_read_preview": {
+      "class": "gr_read_preview",
       "formals": ["x", "..."],
       "generic": "print"
     },

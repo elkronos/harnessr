@@ -404,6 +404,39 @@ text. Check the summary before reading. A missing or unsupported file
 has an exclusion reason. Keep the prepared object private because it
 holds both paths and text.
 
+### Check a question before sending any text
+
+For a short document, the `stuff` reader puts the question and every
+prepared passage in one request. Choose a model and ask the reader to
+stop if the passages do not fit. This example uses an offline client
+to register a model with zero prices.
+
+```{r}
+offline <- hr_mock_client()
+question <- "What happens to leading zeros?"
+direct <- gr_read_spec("stuff", model = "mock-model", on_overflow = "error")
+plan <- gr_read_preview(sources, "invoices", question, direct)
+print(plan)
+```
+
+The preview uses the saved metadata. To check the file and count the
+prompt, allow a local read for this check. If the file changed, prepare
+it again and review the new preview.
+
+```{r}
+checked <- gr_check_preview(plan, sources, "invoices", question, direct,
+                            allow_local = TRUE)
+print(checked)
+length(offline$calls())
+```
+
+The estimate assumes one request at the output limit. An unknown price
+leaves the cost unknown. The check sends nothing and gives no permission
+to make a later request. Keep the record private if someone could guess
+your question from its hash.
+
+### Check which passages a reader saw
+
 Here a scripted reader asks for the first chunk and cites it. You can
 use this read on its own to answer a question in a chat application.
 It has no editing tools.

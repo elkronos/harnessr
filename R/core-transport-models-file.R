@@ -344,8 +344,25 @@ model_entry <- function(id, given, as_of = NULL) {
     gr_abort(sprintf("`effective_window` must be a positive integer no larger than `context_window` (%d).",
                      context_window), class = "gr_bad_setting", column = "effective_window")
   }
-  input_usd <- as_num1(pick("input_usd"))
-  output_usd <- as_num1(pick("output_usd"))
+  # A negative rate makes the estimate at the output limit smaller
+  # than the cost of a shorter reply. Validate updates as well as new
+  # entries, before the registry can change.
+  rate <- function(nm) {
+    x <- pick(nm)
+    if (is.null(x) || (!is.object(x) && is.atomic(x) && !length(x))) return(NA_real_)
+    if (!is.object(x) && is.null(dim(x)) && length(x) == 1L &&
+        typeof(x) %in% c("integer", "double", "character", "logical")) {
+      if (is.na(x) && !is.nan(x)) return(NA_real_)
+      value <- suppressWarnings(as.numeric(x))
+      if (!is.logical(x) && is.finite(value) && value >= 0) return(value)
+    }
+    gr_abort(sprintf("`%s` must be one finite price of zero or more, or NA.", nm),
+             class = "gr_bad_setting", column = nm)
+  }
+  input_usd <- rate("input_usd")
+  output_usd <- rate("output_usd")
+  cached_input_usd <- rate("cached_input_usd")
+  cache_write_usd <- rate("cache_write_usd")
   # Half a price is refused here, where the omission is made, rather than
   # discovered later as a cost that cannot be computed. Pricing the missing
   # half as free is what this used to do: output_usd left out costed a run's
@@ -400,8 +417,8 @@ model_entry <- function(id, given, as_of = NULL) {
     reasoning = isTRUE(pick("reasoning")),
     supports_temperature = isTRUE(pick("supports_temperature")), kind = kind,
     dimensions = as_int1(pick("dimensions")), certain = TRUE, as_of = as_of,
-    cached_input_usd = as_num1(pick("cached_input_usd")),
-    cache_write_usd = as_num1(pick("cache_write_usd")),
+    cached_input_usd = cached_input_usd,
+    cache_write_usd = cache_write_usd,
     effective_window = effective_window,
     family = model_family_check(pick("family")),
     effort_levels = model_levels_check(pick("effort_levels")),

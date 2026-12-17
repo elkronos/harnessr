@@ -1,6 +1,18 @@
 # harnessr 0.7.0.9000
 
+## Checking a question offline
+
+* `gr_read_preview()` shows the model, effort and output limit for one
+  question about a prepared document. With your permission,
+  `gr_check_preview()` checks that the file is current and the whole
+  document fits. It estimates the input size and the cost of one request
+  with `hr_preview_call()`. None of these functions sends your text.
+
 ## Matching the request to the budget
+
+* `hr_register_model()` now rejects negative, infinite and malformed
+  prices for input, output, cache reads and cache writes. A negative
+  output price could let a request exceed its spending limit.
 
 * On a retry after a possible timeout charge, the governor now counts
   the earlier prompt's tool definitions and schema against the token and

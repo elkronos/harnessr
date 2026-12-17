@@ -528,7 +528,12 @@ test_that("the budget uses the system prompt the call actually sends", {
   # Every reader that goes on to call answer_messages(cite = spec$cite,
   # premise = spec$premise) budgets against the same function with the same
   # arguments, not against the short prompt by name.
-  for (fn in c("read_stuff", "read_skim", "read_retrieve", "read_rerank", "read_preview")) {
+  # The direct reader and its local preview share a fit calculation.
+  for (fn in c("read_stuff", "gr_check_preview")) {
+    src <- squash(deparse(get(fn, envir = asNamespace("harnessr"))))
+    expect_match(src, "stuff_fit(d, question, spec)", fixed = TRUE, info = fn)
+  }
+  for (fn in c("stuff_fit", "read_skim", "read_retrieve", "read_rerank", "read_preview")) {
     src <- squash(deparse(get(fn, envir = asNamespace("harnessr"))))
     expect_match(src, "prompt_overhead(question, answer_system(spec$cite, spec$premise)",
                  fixed = TRUE, info = fn)

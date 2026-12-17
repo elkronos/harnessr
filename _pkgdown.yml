@@ -216,6 +216,7 @@ reference:
   - hr_probe_window
   - hr_register_model
   - hr_load_models
+  - hr_preview_call
   - hr_estimate_cost
   - hr_count_tokens
   - hr_tokenizer
@@ -494,6 +495,8 @@ reference:
   - gr_ingest
   - gr_ingest_spec
   - gr_prepare_sources
+  - gr_read_preview
+  - gr_check_preview
   - gr_source_chunks
   - gr_locate_quote
   - gr_source_projection

@@ -189,10 +189,11 @@ model_family <- function(model) {
 #'   the current entry's.
 #' @param max_output Maximum tokens the model will emit in one response. Leave
 #'   it out to keep the current entry's.
-#' @param input_usd,output_usd Price per 1M tokens, in USD; used for cost
-#'   estimates and the `max_cost_usd` limit. Give both or neither for a chat
-#'   model: one without the other is an error, since a cost with half its
-#'   price missing cannot be estimated. An embedding model needs only
+#' @param input_usd,output_usd Price in US dollars per million tokens for
+#'   cost estimates and the `max_cost_usd` limit. Give one finite number of
+#'   zero or more for each price, including cache rates. Use `NA` for an
+#'   unknown price. A chat model needs both input and output prices for
+#'   the cost estimate. Give both or neither. An embedding model needs only
 #'   `input_usd`. A price you leave out keeps its current value if you change
 #'   an existing entry.
 #' @param reasoning Whether this is a reasoning model. Only a reasoning
@@ -584,6 +585,16 @@ hr_estimate_cost <- function(model, input_tokens, output_tokens = 0, cached_inpu
                       stringsAsFactors = FALSE))
   }
   info <- hr_model_info(model)
+  usd <- token_cost_usd(info, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens)
+  if (!is.na(usd)) warn_stale_price(model, info)
+  usd
+}
+
+#' Pure calculation. A preview must leave the session's price warning
+#' available for the next actual estimate.
+#' @noRd
+token_cost_usd <- function(info, input_tokens, output_tokens, cached_input_tokens = 0,
+                           cache_write_tokens = 0) {
   if (is.na(info$input_usd)) return(NA_real_)
   # An UNKNOWN token count is not a zero one. `sum(na.rm = TRUE)` made
   # hr_estimate_cost(m, NA, NA) return 0: a run reported as free because
@@ -627,7 +638,5 @@ hr_estimate_cost <- function(model, input_tokens, output_tokens = 0, cached_inpu
     written <- min(written, tin - taken)
     usd <- usd + written / 1e6 * (write_usd - info$input_usd)
   }
-  # A figure computed from old prices is the one to warn about; NA is not.
-  warn_stale_price(model, info)
   usd
 }
