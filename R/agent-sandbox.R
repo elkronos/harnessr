@@ -107,6 +107,27 @@ print.ag_sandbox <- function(x, ...) {
   invisible(x)
 }
 
+#' Let Git find the selected checkout without a parent command's repository
+#' paths or temporary configuration. Keep these separate from credentials
+#' so a short setting such as a count cannot mask a piece of command output.
+#' @noRd
+ag_without_git_context <- function(expr) {
+  context <- c("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_NAMESPACE",
+               "GIT_IMPLICIT_WORK_TREE",
+               "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+               "GIT_SHALLOW_FILE", "GIT_REPLACE_REF_BASE", "GIT_GRAFT_FILE", "GIT_PREFIX",
+               "GIT_QUARANTINE_PATH", "GIT_CONFIG", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS")
+  vars <- names(Sys.getenv())
+  names_upper <- if (.Platform$OS.type == "windows") toupper(vars) else vars
+  keep_out <- names_upper %in% context | grepl("^GIT_CONFIG_(KEY|VALUE)_[0-9]+$", names_upper)
+  if (any(keep_out)) {
+    inherited <- Sys.getenv(vars[keep_out], names = TRUE)
+    on.exit(do.call(Sys.setenv, as.list(inherited)), add = TRUE)
+    Sys.unsetenv(names(inherited))
+  }
+  force(expr)
+}
+
 #' Run git with arguments, from R, for the sandbox's own bookkeeping (never a
 #' model's command). Returns stdout; an error of class ag_sandbox_error when
 #' git fails.
@@ -131,8 +152,16 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
   env <- c("GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0",
            "GIT_AUTHOR_NAME=harnessr", "GIT_AUTHOR_EMAIL=harnessr@localhost",
            "GIT_COMMITTER_NAME=harnessr", "GIT_COMMITTER_EMAIL=harnessr@localhost")
-  out <- suppressWarnings(system2(git, shQuote(c(pre, args)), stdout = stdout_file %ag||% TRUE,
-                                  stderr = err, env = env, input = input))
+  # A caller running inside another Git command can inherit that repository's
+  # index, objects and refs. Even git -C then reads the wrong commit. Resolve
+  # the arguments before changing the process environment and restore it on
+  # both success and error. Keep explicit git_dir and work_tree in pre.
+  argv <- shQuote(c(pre, args))
+  force(stdout_file)
+  force(input)
+  out <- ag_without_git_context(suppressWarnings(
+    system2(git, argv, stdout = stdout_file %ag||% TRUE, stderr = err, env = env, input = input)
+  ))
   status <- attr(out, "status") %ag||% 0L
   if (!identical(as.integer(status), 0L)) {
     msg <- paste(readLines(err, warn = FALSE), collapse = " ")
@@ -908,7 +937,10 @@ sandbox_run_local <- function(root) {
     on.exit(hr_options(old), add = TRUE)
     step <- hr_step_command("exec", argv, parse = parse,
                             timeout = if (grouped) timeout + 5 else timeout, wd = root)
-    res <- step(list(), list())$check
+    # With an explicit keep list, core applies the caller's rules.
+    res <- if (is.null(hr_options("command_env_keep"))) {
+      ag_without_git_context(step(list(), list())$check)
+    } else step(list(), list())$check
     if (grouped && file.exists(pidfile)) {
       pgid <- suppressWarnings(as.integer(readLines(pidfile, warn = FALSE)[1]))
       # tools::pskill() takes no group; the kill program does, as -pgid.

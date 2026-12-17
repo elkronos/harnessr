@@ -1,5 +1,11 @@
 # harnessr 0.7.0.9000
 
+## Selecting the right repository
+
+* Git operations in the coding runner now ignore settings inherited
+  from another checkout or index. Sandbox commands drop those settings
+  by default. An explicit `command_env_keep` still applies to commands.
+
 ## Checking reply lengths
 
 * `hr_trace_targets()` compares replies with output token targets you
