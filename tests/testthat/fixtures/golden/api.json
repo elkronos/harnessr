@@ -1423,6 +1423,16 @@
       "formals": ["client", "req"],
       "generic": "client_sent_params"
     },
+    "exp_input_md5.default": {
+      "class": "default",
+      "formals": ["task"],
+      "generic": "exp_input_md5"
+    },
+    "exp_input_md5.gr_reading_task": {
+      "class": "gr_reading_task",
+      "formals": ["task"],
+      "generic": "exp_input_md5"
+    },
     "format.hr_config": {
       "class": "hr_config",
       "formals": ["x", "..."],
