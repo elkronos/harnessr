@@ -20,7 +20,9 @@
 #' the cut-off with [hr_options()].
 #'
 #' The runs are paid model requests, so the run is capped: `max_usd` for
-#' the whole calibration, and `run_usd` and `max_calls` for each run. Each
+#' the whole calibration, and `run_usd` and `max_calls` for each run. A run
+#' starts only while what is spent so far plus `run_usd` fits `max_usd`, so
+#' the calibration ends within its budget (see `reserve_run`). Each
 #' cell of the table is one route on one length bucket, and a bucket with
 #' few questions says little: a warning of class `gr_route_small_sample`
 #' names any cell with fewer than 10 scored runs. The answers are scored
@@ -66,7 +68,9 @@
 #'   buckets, from 0 to `Inf`.
 #' @param seeds The seeds each route runs each question with.
 #' @param max_usd The most the whole calibration may spend, in US dollars.
-#' @param run_usd The most one run may spend, in US dollars.
+#' @param run_usd The most one run may spend, in US dollars. With
+#'   `reserve_run`, a `run_usd` above `max_usd` is held to `max_usd`, and
+#'   the result's `caps` give the cap used.
 #' @param tolerance How far below the best piecewise route `"stuff"` may
 #'   score, as a share of questions, and still count as good enough.
 #' @param model The model to read with, or `NULL` for the client's.
@@ -88,6 +92,13 @@
 #'   of [gr_reading_tasks()] are told apart by their question, their set and
 #'   the content of their document, not by where `root` is, so a moved
 #'   document folder needs none of this.
+#' @param reserve_run `TRUE` (the default) starts a run only while what is
+#'   spent so far plus `run_usd` fits `max_usd`, so the calibration cannot
+#'   end above `max_usd`. A run of unknown cost (an unpriced model) then
+#'   counts as `run_usd`. `FALSE` starts a run while anything is left of
+#'   `max_usd`, as earlier versions did: the calibration can then end above
+#'   `max_usd` by up to one run's cap. With `run_usd = Inf` there is nothing
+#'   to reserve and the rule of `FALSE` applies.
 #' @return An object of class `gr_route_calibration`, a list with:
 #'   \describe{
 #'     \item{`table`}{One row per bucket and route: `bucket`, `route`,
@@ -129,7 +140,11 @@ gr_route_calibrate <- function(set, root, client, dir,
                                buckets = c(0, 4000, 16000, 64000, Inf), seeds = 1L,
                                max_usd = 5, run_usd = 0.5, tolerance = 0.05, model = NULL,
                                max_calls = NULL,
-                               tasks_changed = c("error", "warning", "ignore")) {
+                               tasks_changed = c("error", "warning", "ignore"),
+                               reserve_run = TRUE) {
+  if (!is.logical(reserve_run) || length(reserve_run) != 1L || is.na(reserve_run)) {
+    gr_abort("`reserve_run` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   if (!inherits(set, "gr_reading_set")) {
     gr_abort("`set` must be a gr_reading_set.", class = "gr_bad_setting")
   }
@@ -167,6 +182,15 @@ gr_route_calibrate <- function(set, root, client, dir,
     gr_abort(paste0("`max_calls` must be one positive number, Inf to switch the cap off, or ",
                     "NULL to size it from the longest document."), class = "gr_bad_setting")
   }
+  if (!is.numeric(run_usd) || length(run_usd) != 1L || is.na(run_usd) || run_usd <= 0) {
+    gr_abort("`run_usd` must be one positive number, or Inf to switch the cap off.",
+             class = "gr_bad_setting")
+  }
+  # The experiment starts a run only while the spend plus one run's cap fits
+  # the budget. A run that may cost more than the whole budget is held to
+  # the budget, or none could start.
+  reserve <- reserve_run && is.finite(run_usd)
+  if (reserve) run_usd <- min(run_usd, max_usd)
   model <- model %||% as_chr1(client[["model", exact = TRUE]], hr_options("model"))
   tasks <- gr_reading_tasks(set, root)
   docs <- unique(vapply(tasks, function(t) t$document, character(1)))
@@ -184,7 +208,8 @@ gr_route_calibrate <- function(set, root, client, dir,
   max_calls <- max_calls %||% route_calls_default(docs)
   res <- hr_experiment(arms, tasks,
                        gr_experiment_runner(client, max_usd = run_usd, max_calls = max_calls),
-                       dir, seeds = seeds, max_usd = max_usd, tasks_changed = tasks_changed)
+                       dir, seeds = seeds, max_usd = max_usd,
+                       run_usd = if (reserve) run_usd, tasks_changed = tasks_changed)
   table <- route_calibration_table(as.data.frame(res), task_tokens, buckets, task_docs)
   proposal <- route_proposal(table, model, tolerance, route_bucket_levels(buckets))
   if (!is.na(proposal$gap_at)) {
@@ -329,7 +354,9 @@ route_proposal <- function(table, model, tolerance, levels = unique(table$bucket
     stuff <- cell$accuracy[cell$route == "stuff"]
     other <- cell$accuracy[cell$route != "stuff"]
     if (!length(stuff) || is.na(stuff) || !length(other) || all(is.na(other))) break
-    if (stuff < max(other, na.rm = TRUE) - tolerance) break
+    # The accuracies are ratios of counts, so a gap of exactly `tolerance`
+    # can come out a hair above it in floating point. Such a gap is within.
+    if (max(other, na.rm = TRUE) - stuff > tolerance + 1e-9) break
     cutoff <- max(cell$max_tokens)
     last_ok <- i
   }

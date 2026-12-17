@@ -335,13 +335,18 @@ test_that("cost per item and per correct item, with the estimated share flagged"
 })
 
 test_that("variance components compare within-item run variance with between-item variance", {
-  # p = 1, 0.6, 0, 0.4: within mean(p (1 - p)) = 0.12, between variance 0.13.
+  # p = 1, 0.6, 0, 0.4 over 5 runs and 4 items: the plain moments are
+  # mean(p (1 - p)) = 0.12 and variance 0.13. Corrected for the runs:
+  # within 0.12 * 5 / 4 = 0.15, between 0.13 * 4 / 3 - 0.15 / 5.
   d <- counts_bench(c(5, 3, 0, 2), c(2, 2))
   r <- hr_report(d, B = 200)
   p <- c(1, 0.6, 0, 0.4)
-  expect_equal(r$variance$within, mean(p * (1 - p)))
-  expect_equal(r$variance$between, mean((p - mean(p))^2))
-  expect_equal(r$variance$within_share, 0.12 / 0.25)
+  expect_equal(r$variance$within, 0.15)
+  expect_equal(r$variance$between, 0.13 * 4 / 3 - 0.03)
+  expect_equal(r$variance$within_share, 0.15 / (0.15 + 0.13 * 4 / 3 - 0.03))
+  expect_equal(r$variance$uncorrected$within, mean(p * (1 - p)))
+  expect_equal(r$variance$uncorrected$between, mean((p - mean(p))^2))
+  expect_equal(r$variance$uncorrected$within_share, 0.12 / 0.25)
   expect_identical(r$variance$recommend_runs, 10L)
   expect_true(any(grepl("use runs = 10", r$notes)))
   stable <- counts_bench(c(5, 5, 0, 0), c(2, 2))

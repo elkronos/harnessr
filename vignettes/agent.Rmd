@@ -292,8 +292,9 @@ m$surprises
 ```
 
 This run was short and clean: no tool result repeated an earlier one, and
-there are no surprises. In a longer one, `m$failure_streaks` lists two or more failed tool calls or visible test
-runs in a row. `m$surprises` has three kinds: `regression`, a visible
+there are no surprises. In a longer one, `m$failure_streaks` lists two or
+more failed tool calls in a row. It counts `run_tests` calls and excludes
+tests from the repair loop. `m$surprises` has three kinds: `regression`, a visible
 repair round that passed fewer tests than an earlier one;
 `repeat_failure`, the same call failing twice in a row; and
 `claimed_success`, a final reply that claims success when the last visible

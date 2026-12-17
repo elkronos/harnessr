@@ -497,16 +497,20 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
     startup <- command_env_set(c(
       R_ENVIRON_USER = empty, R_PROFILE_USER = empty,
       R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)))
+    # Run before the hidden variables are put back (after = FALSE): when
+    # one of the three was hidden, `startup` has it unset, and putting the
+    # hidden ones back first would have it unset again here.
     on.exit({
       command_env_restore(startup)
       unlink(empty)
-    }, add = TRUE)
+    }, add = TRUE, after = FALSE)
   }
   if (testthat) {
     # testthat switches to a reporter without test names when it sees one of
     # these, as it does when the session runs inside a coding agent.
     markers <- command_env_set(unset = .hr_command_agent_markers)
-    on.exit(command_env_restore(markers), add = TRUE)
+    # after = FALSE for the same reason: a marker can be a hidden variable.
+    on.exit(command_env_restore(markers), add = TRUE, after = FALSE)
   }
   if (isTRUE(hr_options("command_temp_home"))) {
     home <- tempfile("hr-cmd-home-")

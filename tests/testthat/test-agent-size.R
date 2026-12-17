@@ -92,3 +92,12 @@ test_that("a test run out of memory ends the run as an error, not a failure", {
   g <- hr_trace_events(tr)
   expect_true(any(grepl("outcome=out_of_memory", g$detail, fixed = TRUE)))
 })
+
+test_that("incomplete tests cannot size a sandbox", {
+  for (s in c("error", "timeout", "no_tests")) {
+    runs <- data.frame(task = "a", status = s, seconds = 1, memory_mb = 100, oom = FALSE)
+    size <- ag_sandbox_size_suggest(runs, list(), "8g")
+    expect_true(is.na(size$workers) && is.na(size$memory))
+    expect_match(size$note, "did not finish")
+  }
+})

@@ -22,7 +22,8 @@ ag_calibrate(
   worker_setup = NULL,
   min_runs = 3L,
   adjust = c("bonferroni", "none"),
-  tasks_changed = c("error", "warning", "ignore")
+  tasks_changed = c("error", "warning", "ignore"),
+  sandbox_args = list()
 )
 
 \method{print}{ag_calibration}(x, ...)
@@ -30,14 +31,20 @@ ag_calibrate(
 \arguments{
 \item{client}{The client, or a function \verb{(arm, seed)} returning one.}
 
-\item{model}{The model to ask.}
+\item{model}{The model to ask. An arm whose grid row sets \code{model.actor}
+to another value than \code{base} has is asked on that model instead; the
+pairing check runs on \code{model} only, so check such a model with a
+calibration of its own first, and give \code{client} as a function when
+one client cannot reach both.}
 
 \item{tasks}{A list of \code{\link[=ag_task]{ag_task()}}s, or an \code{\link[=ag_task_set]{ag_task_set()}} (with \code{repo}
 for mined tasks).}
 
 \item{grid}{A named list of setting values to try, crossed, such as
 \code{list(tools.catalog = "bash_only", repair.rounds = c(1, 5))}, or a data
-frame with one row per arm. Names are \code{\link[=hr_config]{hr_config()}} settings.}
+frame with one row per arm. Names are \code{\link[=hr_config]{hr_config()}} settings.
+\code{safety.sandbox} may be in the grid only when \code{sandbox} is not given:
+the argument would hold for every arm, and the arm would test nothing.}
 
 \item{dir}{The calibration's folder.}
 
@@ -86,6 +93,11 @@ although the calibration hides the experiments' other warnings, and
 content, not by where its repository sits, so a moved or newly cloned
 repository needs none of this.}
 
+\item{sandbox_args}{A named list of arguments for every run's sandbox,
+such as \code{list(image = "my-image:1", memory = "6g")} for \code{"container"}
+(see \code{\link[=ag_sandbox]{ag_sandbox()}} and \code{\link[=ag_sandbox_size]{ag_sandbox_size()}}). The pairing check uses
+them too.}
+
 \item{x}{An \code{ag_calibration}.}
 
 \item{...}{Ignored.}
@@ -96,7 +108,9 @@ runs), \code{experiment} (the \code{\link[=hr_experiment]{hr_experiment()}}), \c
 \code{\link[=hr_experiment_report]{hr_experiment_report()}}, or \code{NULL} when the budget left too little to
 compare), \code{proposals} (a data frame: \code{setting}, \code{current}, \code{proposed},
 \code{change}, \code{basis}, \code{label}, \code{estimate}, \code{lower}, \code{upper}, \code{arm},
-\code{n_tasks}, \code{seeds}, \code{separable}: \code{TRUE} when a proposed change
+\code{n_tasks}, \code{seeds} (the seeds the report compared, which are fewer
+than those asked for when the budget ended inside a seed),
+\code{separable}: \code{TRUE} when a proposed change
 rests on an arm that changes that setting alone, \code{FALSE} when it rests
 on an arm that changes other settings too, \code{NA} when the value is
 kept, and \code{selected_from}: how many compared arms change this setting,
@@ -111,11 +125,21 @@ Runs in three steps, all inside \code{dir}, all under \code{max_usd}:
 guard stops for malformed tool calls, means the model and the
 harness do not work together (tool-call format, output cap); the
 calibration stops there with an error of class \code{ag_pairing_failed}
-and spends nothing more.
+and spends nothing more. The failed check is a gate, not a
+measurement: its runs are moved to \verb{pairing-failed-<n>} in \code{dir}, so
+the next call with the same \code{dir} runs the check again, and what
+they spent still counts toward \code{max_usd}. When the budget admits
+fewer pairing runs than there are pairing tasks, nothing was
+checked, and the calibration stops with an error of class
+\code{ag_pairing_not_run}.
 \item \strong{Grid.} One arm per row of \code{grid} (each row's settings applied
 to \code{base}), with \code{base} itself as the reference and again as its
 rerun, on every task and seed, through \code{\link[=hr_experiment]{hr_experiment()}}, so an
-interrupted calibration resumes.
+interrupted calibration resumes. A run is taken to cost at most the
+largest \code{budget.max_usd} of any arm, so an arm that raises that cap
+cannot take the calibration past \code{max_usd}; it also means fewer
+runs of the other arms are started. When the budget admits no grid
+run at all, the calibration warns (class \code{ag_calibration_empty}).
 \item \strong{Proposals.} \code{\link[=hr_experiment_report]{hr_experiment_report()}} compares each arm with
 the reference. There is one proposal per setting, and an arm is
 evidence about a setting only when the arm changes it away from the
@@ -136,7 +160,8 @@ at once was better, each of them is proposed with the label
 one setting of it. A setting is not credited when the same arm
 without its change was tested and was better too. Otherwise the base
 value is kept, and the proposal says whether the arms were shown
-equivalent, the experiment was too small to tell, the setting was
+equivalent, an arm was detected worse (\code{"detected: worse: keep"}),
+the experiment was too small to tell, the setting was
 never varied from the base (\code{"not varied from the base: keep"}), or
 the grid varied it but none of those arms could be compared, as when
 the budget ran out before they had a run

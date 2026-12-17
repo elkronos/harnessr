@@ -59,7 +59,8 @@ check) can need more, so leave headroom above the suggestion.
 Memory is measured in the \code{"container"} sandbox, which reads its
 cgroup's peak when the tests end. A run killed for running out of memory
 is marked \code{oom}; then no limit is suggested: raise \code{memory} and measure
-again. In \code{\link[=ag_run]{ag_run()}} such a run ends \code{"error"} with stop reason
+again. An error, a timeout or a task without tests also leaves the
+recommendation empty. In \code{\link[=ag_run]{ag_run()}} an out-of-memory run ends \code{"error"} with stop reason
 \code{"out_of_memory"}, never as a failure of the change.
 }
 \examples{

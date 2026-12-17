@@ -14,13 +14,22 @@ An object of class \code{ag_diagnosis}, a list with:
 \describe{
 \item{\code{runs}}{One row per run: \code{run_dir}, \code{task}, \code{status},
 \code{stop_reason}, \code{steps} (model requests), \code{usd}, \code{seconds},
-\code{model_s}, \code{tool_s} and \code{test_s} (seconds waiting on each),
+\code{model_s} and \code{tool_s} (seconds waiting on the model and on tool
+calls), \code{test_s} (the part of \code{tool_s} spent in \code{run_tests} calls
+the model made; the test gate's own runs are not in it),
 \code{tokens_in}, \code{tokens_out}, \code{tokens_cached}, \code{tokens_cache_write},
 \code{tool_calls}, \code{tool_errors}, \code{denials}, \code{put_backs}, \code{test_runs},
 \code{tests_unrun}, \code{compactions}, \code{cache_rewrites}, \code{tokens_rewritten}
 and \code{repeat_views} (views of the same lines of a file no call had
 changed since; a shell command may change any file, so one resets
-the count).}
+the count), \code{gate_runs} (test runs the harness made itself and
+recorded: the baseline, each round of the test gate and the hidden
+tests; these decide the result and are in neither \code{test_runs} nor
+\code{tool_calls}), \code{gate_s} (their seconds; \code{NA} when the trace did
+not time them, and then that time is in none of the columns
+above) and \code{trace_read} (\code{FALSE} when \code{trace.json} is missing or
+a trace file could not be read; the counts read from the trace
+are then missing or short, and \code{findings} says so).}
 \item{\code{issues}}{One row per problem: \code{run_dir}, \code{task}, \code{step},
 \code{tool}, \code{kind}, \code{what} and \code{detail}.}
 \item{\code{findings}}{A character vector: what stands out, in words.}
@@ -79,6 +88,12 @@ writes; the lost cache is still counted in \code{cache_rewrites}, listed in
 
 A line of text from a run that holds the value of a credential this
 session knows (see \code{\link[=hr_secrets_found]{hr_secrets_found()}}) is withheld.
+
+\code{model_s}, \code{tool_s} and \code{gate_s} do not add up to \code{seconds}: the rest is
+setup, the harness's own work and any gate run the trace did not time.
+The time sentence of \code{findings} gives that rest as its own share. A
+\code{result.json} that cannot be read, or that holds no single value for a
+field, gives \code{NA} there and does not stop the diagnosis.
 }
 \examples{
 \dontrun{

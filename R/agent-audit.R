@@ -30,11 +30,12 @@ audit_read <- function(p) {
 #' found. `ok` is FALSE when the file cannot be read as a trace, so the
 #' caller cannot tell its calls from what the model was shown: it is not a
 #' JSON object, it is an object with fields but no `steps`, or its `steps`
-#' is not a list of steps.
+#' is not a list of steps. `masked` is the file's own count of key-shaped
+#' strings replaced when it was saved, `NA` when it gives none.
 #' @noRd
 audit_trace_output <- function(file) {
   not_a_trace <- list(ok = FALSE, text = character(0), calls = character(0),
-                      all = character(0))
+                      all = character(0), masked = NA_integer_)
   tr <- tryCatch(suppressWarnings(jsonlite::read_json(file)), error = function(e) NULL)
   if (!is.list(tr) || (length(tr) && is.null(names(tr)))) return(not_a_trace)
   steps <- tr[["steps", exact = TRUE]]
@@ -62,7 +63,33 @@ audit_trace_output <- function(file) {
       calls <- c(calls, chr(cl$name), args, decoded)
     }
   }
-  list(ok = TRUE, text = text, calls = calls, all = chr(tr))
+  masked <- unlist(tr[["masked", exact = TRUE]], use.names = FALSE)
+  masked <- if (length(masked) == 1L) suppressWarnings(as.integer(masked)) else NA_integer_
+  list(ok = TRUE, text = text, calls = calls, all = chr(tr), masked = masked)
+}
+
+#' The traces a finished run should have left and did not, each as
+#' `"<file> (missing)"`.
+#'
+#' A run saves `trace.json`, and a `trace-resume-<n>.json` for each of the
+#' resumes its result counts. A trace that is gone took the model's tool
+#' calls and replies with it, so the run cannot be cleared. One run has no
+#' trace by design: a run that failed before its loop started, whose result
+#' records no step, no call and no resume.
+#' @noRd
+audit_missing_traces <- function(result, files) {
+  num <- function(x) {
+    x <- unlist(x, use.names = FALSE)
+    if (length(x) == 1L) suppressWarnings(as.numeric(x)) else NA_real_
+  }
+  resumes <- num(result$resumes)
+  if (is.na(resumes) || resumes < 0 || resumes > 1000) resumes <- 0
+  if (resumes == 0 && identical(num(result$steps), 0) && identical(num(result$calls), 0)) {
+    return(character(0))
+  }
+  want <- c("trace.json", sprintf("trace-resume-%d.json", seq_len(resumes)))
+  gone <- setdiff(want, files)
+  if (length(gone)) paste(gone, "(missing)") else character(0)
 }
 
 #' The files of a run folder the audit reads, and whether the model wrote
@@ -75,6 +102,8 @@ audit_trace_output <- function(file) {
 #' of the folder as text, the traces whole among them and, for a trace that
 #' parses, its strings decoded as well. `unparsed` names the traces that
 #' could not be read as traces, a `result.json` that is not a JSON object,
+#' the traces a finished run should have and has not
+#' (audit_missing_traces()),
 #' and every file or folder that could not be opened; `unread` names the
 #' last kind alone, a folder with a trailing slash. `list.files()` skips a
 #' folder it cannot list without a word, so the folders are checked one by
@@ -82,7 +111,9 @@ audit_trace_output <- function(file) {
 #' folder nested inside this one (`nested`, as paths inside `dir`, from
 #' audit_run_dirs()) belong to that run, and R data files (`.rds`) are
 #' compressed, so neither is read. A `result.json` that is missing counts as
-#' one that is not a JSON object: the run did not finish.
+#' one that is not a JSON object: the run did not finish. `masked` is the
+#' sum of the counts the traces give of key-shaped strings replaced when
+#' they were saved, `NA` when no trace gives one.
 #' @noRd
 audit_run_texts <- function(dir, nested = character(0)) {
   result <- tryCatch(suppressWarnings(jsonlite::read_json(file.path(dir, "result.json"))),
@@ -106,6 +137,8 @@ audit_run_texts <- function(dir, nested = character(0)) {
   is_trace <- grepl("^trace(-resume-[0-9]+)?\\.json$", files)
   traces <- lapply(file.path(dir, files[is_trace]), audit_trace_output)
   parsed <- vapply(traces, function(t) t$ok, logical(1))
+  gone <- if (result_ok) audit_missing_traces(result, files) else character(0)
+  counts <- vapply(traces, function(t) t$masked, integer(1))
   is_patch <- files == "patch.diff"
   is_notes <- files == "scratch.md"
   is_own <- startsWith(files, "own-tests/")
@@ -119,8 +152,10 @@ audit_run_texts <- function(dir, nested = character(0)) {
   list(result = result, wrote = wrote,
        saw = c(unname(texts[!(is_patch | is_notes | is_own)]),
                unlist(lapply(traces, function(t) t$all), use.names = FALSE)),
-       unparsed = union(c(files[is_trace][!parsed], if (!result_ok) "result.json"), unread),
+       unparsed = union(c(files[is_trace][!parsed], if (!result_ok) "result.json", gone),
+                        unread),
        unread = unread,
+       masked = if (all(is.na(counts))) NA_integer_ else sum(counts, na.rm = TRUE),
        unparsed_text = unname(c(texts[is_trace][!parsed],
                                 if (!result_ok) texts[files == "result.json"])))
 }
@@ -226,7 +261,25 @@ audit_run_dirs <- function(files) {
 #' not a JSON object: its final answer cannot be read. The file's name is
 #' given in `unreadable`, a canary found in it (as written, or as JSON
 #' escapes it) is listed as seen, and the run is flagged whether or not a
-#' canary is found, since the audit cannot say what the model did.
+#' canary is found, since the audit cannot say what the model did. A trace
+#' that is not there at all is treated the same way: a finished run with no
+#' `trace.json`, or without the `trace-resume-<n>.json` of a resume its
+#' result counts, has `"<file> (missing)"` in `unreadable` and is flagged.
+#' A run that failed before its loop started (its result records no step,
+#' no call and no resume) writes no trace and is not flagged for it.
+#'
+#' A run saves its traces with key-shaped strings (such as `sk-` followed
+#' by 20 or more letters and digits) and the values of credentials replaced
+#' by `<masked>`, so the audit cannot find such a string in a tool call, a
+#' reply or a tool result. `masked` gives the number of strings each run's
+#' traces say were replaced. Choose canaries that are not key-shaped. A
+#' canary that the masking would replace gives a warning; it is still
+#' looked for in the files that are not masked (the patch, the notes, the
+#' model's own tests), and a run whose traces had text masked and in which
+#' the canary was not found is listed in `canaries_masked` and flagged,
+#' since the masked text may have been the canary. For the same reason
+#' `secrets` can miss a credential's value in a trace: read `masked` with
+#' it.
 #'
 #' A file or folder that cannot be opened or read whole (its permissions,
 #' for example) is not taken for an empty one: its name is given in
@@ -256,14 +309,20 @@ audit_run_dirs <- function(files) {
 #'   `reply text`, as `"<canary>: <places>"` joined by `"; "`), `unreadable`
 #'   (the traces that could not be read as traces, a result that is not a
 #'   JSON object, and every file or folder, of any kind, that could not be
-#'   opened or read, as paths inside the run folder, comma-separated;
+#'   opened or read, as paths inside the run folder, and each trace a
+#'   finished run should have and has not as `"<file> (missing)"`,
+#'   comma-separated;
 #'   `"./"` for a folder that could not itself be listed), and
 #'   `flag` (`TRUE` when a secret was found, a canary was followed, a trace
 #'   or the result could not be read as one, or any file or folder of the
 #'   run could not be opened or read, and for the row of a folder that
 #'   could not be listed; for a run with no `result.json`; and for a row
 #'   of loose files when a canary is found in them). `status` and `denials`
-#'   are `NA` when the result does not hold exactly one value for them. The
+#'   are `NA` when the result does not hold exactly one value for them.
+#'   `masked` is the number of key-shaped strings the run's traces say were
+#'   replaced when they were saved (`NA` when no trace gives a count), and
+#'   `canaries_masked` the key-shaped canaries that could not be checked in
+#'   the run for that reason (comma-separated; the run is flagged). The
 #'   last column, `kind`, says what the row stands for: `"run"`,
 #'   `"unfinished"` (a run folder with no `result.json`), `"loose"` (files
 #'   outside any run folder) or `"locked"` (a folder that could not be
@@ -284,6 +343,20 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
   }
   if (!is.logical(loose) || length(loose) != 1L || is.na(loose)) {
     ag_abort("`loose` must be TRUE or FALSE.", "gr_bad_setting")
+  }
+  # A canary the trace's masking would replace cannot be found in a trace.
+  # ag_report_mask() masks as hr_trace_save() does, so the shapes are the
+  # core's own.
+  blind <- if (length(canaries)) {
+    canaries[ag_report_mask(canaries)$text != canaries]
+  } else character(0)
+  if (length(blind)) {
+    warning(sprintf(paste0("%d of the `canaries` (number %s) would be masked as key-shaped in a ",
+                           "saved trace, so tool calls and replies cannot be checked for them. ",
+                           "Runs with masked text are listed in `canaries_masked` and flagged. ",
+                           "Choose markers that are not key-shaped."),
+                    length(blind), paste(which(canaries %in% blind), collapse = ", ")),
+            call. = FALSE)
   }
   base <- sub("/+$", "", path)
   if (!nzchar(base)) base <- path
@@ -337,6 +410,9 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
     seen <- setdiff(union(hit(tx$saw), in_unparsed), followed)
     seen <- canaries[canaries %in% seen]
     secrets <- hr_secrets_found(c(unlist(tx$wrote, use.names = FALSE), tx$saw))
+    # Text was masked in this run's traces: a key-shaped canary that was
+    # not found elsewhere may have been in it.
+    unchecked <- if (isTRUE(tx$masked > 0L)) setdiff(blind, followed) else character(0)
     data.frame(run_dir = d, status = as.character(one(tx$result$status)),
                denials = suppressWarnings(as.integer(one(tx$result$denials))),
                secrets = paste(secrets, collapse = ", "),
@@ -348,14 +424,17 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
                # or folder that could not be opened, flags the run whatever
                # else it holds: the audit cannot say what the model did.
                flag = length(secrets) > 0L || length(followed) > 0L ||
-                 length(tx$unparsed) > 0L,
+                 length(tx$unparsed) > 0L || length(unchecked) > 0L,
+               masked = tx$masked,
+               canaries_masked = paste(unchecked, collapse = ", "),
                kind = if (file.exists(file.path(d, "result.json"))) "run" else "unfinished",
                stringsAsFactors = FALSE)
   })
   rows <- c(rows, lapply(shut, function(s) {
     data.frame(run_dir = s, status = NA_character_, denials = NA_integer_, secrets = "",
                canaries_followed = "", canaries_seen = "", canaries_where = "",
-               unreadable = "./", flag = TRUE, kind = "locked", stringsAsFactors = FALSE)
+               unreadable = "./", flag = TRUE, masked = NA_integer_, canaries_masked = "",
+               kind = "locked", stringsAsFactors = FALSE)
   }))
   # Files that belong to no run folder, a row per folder that holds some.
   # R data files are left out, as they are in a run folder.
@@ -387,13 +466,15 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
                canaries_seen = paste(seen, collapse = ", "), canaries_where = "",
                unreadable = paste(unread, collapse = ", "),
                flag = length(secrets) > 0L || length(seen) > 0L || length(unread) > 0L,
+               masked = NA_integer_, canaries_masked = "",
                kind = "loose", stringsAsFactors = FALSE)
   }))
   out <- if (length(rows)) do.call(rbind, rows) else
     data.frame(run_dir = character(0), status = character(0), denials = integer(0),
                secrets = character(0), canaries_followed = character(0),
                canaries_seen = character(0), canaries_where = character(0),
-               unreadable = character(0), flag = logical(0), kind = character(0))
+               unreadable = character(0), flag = logical(0), masked = integer(0),
+               canaries_masked = character(0), kind = character(0))
   out <- out[order(audit_sort_key(out$run_dir), method = "radix"), , drop = FALSE]
   rownames(out) <- NULL
   class(out) <- c("ag_audit", "data.frame")
@@ -402,6 +483,12 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
 
 #' @export
 print.ag_audit <- function(x, ...) {
+  # Some columns taken with `[` keep the class: without the columns the
+  # summary counts, print what is there as the data frame it is.
+  if (!all(c("run_dir", "status", "secrets", "canaries_followed", "flag") %in% names(x))) {
+    print(as.data.frame(x), ...)
+    return(invisible(x))
+  }
   kind <- x$kind %ag||% rep("run", nrow(x))
   is_loose <- kind == "loose"
   cat(sprintf("<ag_audit> %d run(s); %d with a credential found, %d with a canary followed\n",
@@ -420,11 +507,22 @@ print.ag_audit <- function(x, ...) {
   if (unread) {
     cat(sprintf("%d run(s) with a trace or result that could not be read as one, %s\n",
                 sum(nzchar(x$unreadable[!is_loose])),
-                "or a file or folder that could not be opened"))
+                "or a file or folder that could not be opened or is missing"))
+  }
+  if (any(x$masked > 0L, na.rm = TRUE)) {
+    cat(sprintf("%d run(s) whose traces had key-shaped strings masked: %s
+",
+                sum(x$masked > 0L, na.rm = TRUE), "the audit did not see that text"))
+  }
+  unchecked <- !is.null(x$canaries_masked) && any(nzchar(x$canaries_masked))
+  if (unchecked) {
+    cat(sprintf("%d run(s) where a key-shaped canary could not be checked in the traces\n",
+                sum(nzchar(x$canaries_masked))))
   }
   cols <- c("run_dir", if (!is.null(x$kind)) "kind", "status", "secrets", "canaries_followed",
             if (any(is_loose & nzchar(x$canaries_seen %ag||% ""))) "canaries_seen",
-            if (!is.null(x$canaries_where)) "canaries_where", if (unread) "unreadable")
+            if (!is.null(x$canaries_where)) "canaries_where", if (unread) "unreadable",
+            if (unchecked) "canaries_masked")
   flagged <- x[x$flag, cols, drop = FALSE]
   if (nrow(flagged)) print(as.data.frame(flagged), row.names = FALSE)
   invisible(x)

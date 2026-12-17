@@ -104,7 +104,7 @@ as test (a), and \code{df2} (K - 1 under the F reference, else \code{NA}).}
 \code{"items_t"}).}
 \item{\code{replicate_pairs}, \code{cross_pairs}}{The flip rate over items of each
 pair of frozen runs, and of each frozen run with each live run.}
-\item{\code{drift}}{\code{TRUE} when either test rejected.}
+\item{\code{drift}}{\code{TRUE} when either test rejected, \code{NA} when neither test ran.}
 \item{\code{alert_crossed}}{\code{TRUE} when the interval of test (a) lies wholly
 beyond the alert, a change at least that large; \code{NA} without \code{alert}
 or without an interval.}

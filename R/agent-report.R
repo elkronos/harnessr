@@ -15,6 +15,14 @@
 #' rounds and checkpoints (see [hr_trace_event()]). [ag_run()] writes it to
 #' `report.html` in the run folder.
 #'
+#' The page of a resumed run covers the whole run: the trace's report has
+#' one section per segment, the first (`trace.json`) and then each resume
+#' (`trace-resume-<n>.json`), and a table in the run's section says which
+#' section is which segment and names a segment whose trace is missing or
+#' could not be read. The decisions listed are those of every segment. The
+#' page is the same whether [ag_resume()] wrote it or it is rebuilt from
+#' the folder.
+#'
 #' The page has no timeline. For one, write the trace's own report:
 #' `hr_trace_html(file.path(run_dir, "trace.json"), timeline = TRUE)`.
 #'
@@ -59,24 +67,96 @@ ag_report <- function(result, path = NULL, mask = TRUE) {
     ag_abort("`mask` must be TRUE or FALSE.", "gr_bad_setting")
   }
   path <- path %ag||% file.path(result$run_dir, "report.html")
-  tr <- result$trace
-  if (is.null(tr)) {
-    tf <- file.path(result$run_dir, "trace.json")
-    if (file.exists(tf)) tr <- hr_trace_read(tf)
-  }
-  body <- if (!is.null(tr)) {
-    f <- hr_trace_html(tr, title = sprintf("Trace of run %s", result$run_id))
+  segs <- ag_report_traces(result)
+  trs <- Filter(Negate(is.null), lapply(segs, function(s) s$trace))
+  body <- if (length(trs)) {
+    f <- hr_trace_html(if (length(segs) == 1L) trs[[1]] else unname(trs),
+                       title = sprintf("Trace of run %s", result$run_id))
     on.exit(unlink(f), add = TRUE)
     paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   } else {
     paste0("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Run</title></head>",
            "<body><main><p>The run left no trace.</p></main></body></html>")
   }
+  # The decisions of every segment, so a page built from the folder has the
+  # table the run's own page has, and a resumed run's covers the whole run.
+  if (is.null(result$decisions)) result$decisions <- ag_report_decisions(segs)
+  if (length(segs) > 1L) result$trace_segments <- ag_report_segments(segs)
   summary <- ag_report_summary(result, mask = mask)
   html <- sub("<main>", paste0("<main>\n", summary), body, fixed = TRUE)
   if (identical(html, body)) html <- sub("<body>", paste0("<body>\n", summary), body, fixed = TRUE)
   writeLines(enc2utf8(html), path, useBytes = TRUE)
   invisible(path)
+}
+
+#' The traces of a run, one entry per segment in the order they ran: the
+#' first segment (trace.json), then each resume by its number, up to the
+#' resume the result is of. Each entry is a list with `segment`, `file`,
+#' `trace` (NULL when there is none to show) and `state`. The result's own
+#' trace, when it holds one, is its last segment's; the others are read
+#' from the run folder. A result with no count of resumes has one segment.
+#' @noRd
+ag_report_traces <- function(result) {
+  n <- suppressWarnings(as.integer(unlist(result$resumes))[1])
+  if (length(n) != 1L || is.na(n) || n < 0L) n <- 0L
+  dir <- result$run_dir
+  partial <- as.character(unlist(result$traces_partial))
+  lapply(0:n, function(k) {
+    file <- if (k > 0L) sprintf("trace-resume-%d.json", k) else "trace.json"
+    tr <- if (k == n) result$trace
+    state <- "shown"
+    if (is.null(tr)) {
+      tf <- if (ag_is_string(dir)) file.path(dir, file) else ""
+      if (!file.exists(tf)) {
+        state <- "missing"
+      } else {
+        # In a page of one trace an unreadable trace is an error, as before.
+        tr <- if (n == 0L) hr_trace_read(tf) else tryCatch(hr_trace_read(tf), error = function(e) NULL)
+        if (is.null(tr)) state <- "not readable"
+      }
+    }
+    if (identical(state, "shown") && file %in% partial) state <- "shown, stops short"
+    list(segment = k, file = file, trace = tr, state = state)
+  })
+}
+
+#' The decisions of every segment as one data frame, or NULL when no trace
+#' could be read. A resumed run's rows say which segment they are of.
+#' @noRd
+ag_report_decisions <- function(segs) {
+  rows <- lapply(segs, function(s) {
+    if (is.null(s$trace)) return(NULL)
+    d <- tryCatch(hr_decisions(s$trace), error = function(e) NULL)
+    if (!is.data.frame(d)) return(NULL)
+    if (length(segs) > 1L) d$segment <- rep(ag_report_segment_name(s$segment), nrow(d))
+    d
+  })
+  rows <- Filter(Negate(is.null), rows)
+  if (!length(rows)) return(NULL)
+  tryCatch(do.call(rbind, rows), error = function(e) NULL)
+}
+
+#' What a segment is called on the page.
+#' @noRd
+ag_report_segment_name <- function(k) {
+  if (k > 0L) sprintf("resume %d", k) else "first segment"
+}
+
+#' The segments of a resumed run as a table: which section of the trace's
+#' report each is, and which have no trace to show.
+#' @noRd
+ag_report_segments <- function(segs) {
+  at <- 0L
+  data.frame(
+    segment = vapply(segs, function(s) ag_report_segment_name(s$segment), ""),
+    file = vapply(segs, function(s) s$file, ""),
+    section = vapply(segs, function(s) {
+      if (is.null(s$trace)) return("none")
+      at <<- at + 1L
+      sprintf("Trace %d", at)
+    }, ""),
+    state = vapply(segs, function(s) s$state, ""),
+    stringsAsFactors = FALSE)
 }
 
 #' Escape text for HTML.
@@ -216,6 +296,8 @@ ag_report_mask_result <- function(r) {
 ag_report_summary <- function(r, mask = TRUE) {
   # The decisions come from the trace, so they are read before the masking
   # and masked with the rest.
+  # ag_report() reads them from every segment; a result given here alone
+  # has its own trace only.
   if (is.null(r$decisions) && !is.null(r$trace)) {
     r$decisions <- tryCatch(hr_decisions(r$trace), error = function(e) NULL)
   }
@@ -225,6 +307,7 @@ ag_report_summary <- function(r, mask = TRUE) {
     r <- m$result
     masked <- m$n
   }
+  files <- function(v) paste(as.character(unlist(v)), collapse = ", ")
   row <- function(k, v) sprintf("<tr><th>%s</th><td>%s</td></tr>", ag_html(k), ag_html(v))
   rounds <- if (length(r$rounds)) {
     paste0("<h2>Test rounds</h2>\n<table>\n<tr><th>Round</th><th>Verdict</th><th>Failures</th>",
@@ -271,6 +354,21 @@ ag_report_summary <- function(r, mask = TRUE) {
             row("Sandbox", r$sandbox %ag||% ""), row("Model", r$model %ag||% ""),
             row("Resumes", r$resumes %ag||% 0),
             row("Patch applied", if (isTRUE(r$applied)) "yes" else "no"),
+            # What the patch left out or took in, and the traces the totals
+            # could not be summed from: shown only when there is something.
+            if (length(r$ignored_files)) {
+              row("New files not in the patch (a .gitignore covers them)", files(r$ignored_files))
+            },
+            if (length(r$ignored_included)) {
+              row("New files in the patch that a .gitignore covers", files(r$ignored_included))
+            },
+            if (length(r$traces_missing)) {
+              row("Traces missing (the token counts are not known)", files(r$traces_missing))
+            },
+            if (length(r$traces_partial)) {
+              row("Traces that stop short (the token counts are not known)",
+                  files(r$traces_partial))
+            },
             row("Profile", r$profile %ag||% "none (the configuration as given)"),
             row("Tokens", ag_report_tokens(r$metrics)),
             row("Configuration hash", r$config_hash %ag||% ""),
@@ -278,9 +376,16 @@ ag_report_summary <- function(r, mask = TRUE) {
     "\n</table>\n", rounds,
     ag_report_table("Settings that differ from the reference", r$settings_changed,
                     c(setting = "Setting", value = "This run", reference = "Reference")),
+    if (!is.null(r$trace_segments)) {
+      paste0(ag_report_table("Segments of the run", r$trace_segments,
+                             c(segment = "Segment", file = "File",
+                               section = "Section below", state = "Trace")),
+             "<p class=\"segments\">The figures above are of the whole run. The trace of ",
+             "each segment has its own section below, in the order of this table.</p>\n")
+    },
     ag_report_table("Decisions", r$decisions,
-                    c(point = "Point", choice = "Choice", reason = "Reason",
-                      config_key = "Setting")),
+                    c(segment = "Segment", point = "Point", choice = "Choice",
+                      reason = "Reason", config_key = "Setting")),
     ag_report_table("Context at the end", r$segments,
                     c(index = "#", role = "Role", source = "Source", tokens = "Tokens")),
     ag_report_list("Assumptions the model made", r$assumptions),

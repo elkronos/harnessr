@@ -1517,7 +1517,7 @@ study_weight <- function(used) {
   # is not missing data, and as.numeric() made it NA. NA then scored 0, the
   # bottom of the scale, so a 900-participant study weighed LESS than one with
   # 25, and claim_order() put the small study's claim first.
-  n <- n_column(used$n %||% rep(NA, nrow(used)))
+  n <- n_column(used[["n"]] %||% rep(NA, nrow(used)))
   # log1p, because the difference between 20 and 200 participants matters far
   # more than the difference between 2000 and 2180.
   size <- log1p(ifelse(is.na(n) | n < 0, NA_real_, n))
@@ -1528,8 +1528,8 @@ study_weight <- function(used) {
   # punished a study for a cell the extraction could not fill.
   mid <- if (any(!is.na(size))) mean(size, na.rm = TRUE) else 0
   size[is.na(size)] <- mid
-  filled <- suppressWarnings(as.numeric(used$n_filled %||% rep(NA, nrow(used))))
-  unver <- suppressWarnings(as.numeric(used$n_unverified %||% rep(0, nrow(used))))
+  filled <- suppressWarnings(as.numeric(used[["n_filled"]] %||% rep(NA, nrow(used))))
+  unver <- suppressWarnings(as.numeric(used[["n_unverified"]] %||% rep(0, nrow(used))))
   unver[is.na(unver)] <- 0
   # A row whose values are there and whose quotes were found is worth more than
   # one held together by misses. NA filled counts as neither good nor bad.

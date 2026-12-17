@@ -436,7 +436,11 @@ param_resolve <- function(x, p, params) {
   bound <- function(b, d) if (is.null(b)) d else if (is.function(b)) b(params) else b
   switch(p$type,
     integer = , number = {
+      if (is.factor(x) || (is.logical(x) && any(!is.na(x)))) {
+        gr_abort(sprintf("`%s` needs a number.", name), class = "gr_bad_setting")
+      }
       x <- na_default(x, p$default, name)
+      if (is.character(x)) x <- as.numeric(x)
       if (is.null(p$min) && is.null(p$max)) {
         if (identical(p$type, "integer")) as_int1(x, p$default) else x
       } else {

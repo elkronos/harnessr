@@ -273,9 +273,11 @@ tool_loop_run1 <- function(call, handlers, max_chars) {
     return(list(ok = FALSE, text = sprintf("Error: there is no tool named '%s'. The tools are: %s.",
                                            name, paste(names(handlers), collapse = ", "))))
   }
-  args <- tryCatch(jsonlite::parse_json(as_chr1(call$arguments, "{}"), simplifyVector = TRUE),
+  raw <- trimws(as_chr1(call$arguments, "{}"))
+  if (!nzchar(raw)) raw <- "{}"
+  args <- tryCatch(jsonlite::parse_json(raw, simplifyVector = TRUE),
                    error = function(e) NULL)
-  if (!is.list(args) || (length(args) && is.null(names(args)))) {
+  if (!startsWith(raw, "{") || !is.list(args) || (length(args) && is.null(names(args)))) {
     return(list(ok = FALSE, text = "Error: the arguments must be a JSON object."))
   }
   out <- tryCatch(fn(args), error = function(e) structure(conditionMessage(e), class = "tool_error"))

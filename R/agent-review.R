@@ -57,7 +57,8 @@
 #' @param max_output The most tokens a review's reply may have. The default
 #'   is 4000.
 #' @return A list of class `ag_task_review` with `review`, a data frame with
-#'   one row per task (`id`, `unstated`, the names the interface check found
+#'   one row per task (`id`, `interface_checked`, whether the repository
+#'   and solution were available to compare, `unstated`, the names the interface check found
 #'   unstated, joined with `"; "`, `model_findings`, the model's items as
 #'   `kind: detail` joined with `"; "`, `""` when the review found nothing,
 #'   and `NA` when there was no review; `review_error`, `NA` or why a review
@@ -146,7 +147,8 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
                                                                    method = "radix")
     specs[[i]] <- s
     rows[[i]] <- data.frame(
-      id = s$id, unstated = paste(unstated$all, collapse = "; "),
+      id = s$id, interface_checked = !is.null(found),
+      unstated = paste(unstated$all, collapse = "; "),
       # NA when no review was read: none asked for, the call failed, or the
       # cap stopped it. "" is a review that found nothing.
       model_findings = if (is.null(client) || !is.na(error)) NA_character_ else
@@ -167,6 +169,9 @@ print.ag_task_review <- function(x, ...) {
   r <- x$review
   cat(sprintf("<ag_task_review> %d task(s): %d with unstated names", nrow(r),
               sum(nzchar(r$unstated))))
+  if (!is.null(r$interface_checked) && any(!r$interface_checked)) {
+    cat(sprintf(", %d without an interface check", sum(!r$interface_checked)))
+  }
   if (any(!is.na(r$model_findings))) {
     cat(sprintf(", %d with model findings, %s US dollars spent",
                 sum(nzchar(r$model_findings) & !is.na(r$model_findings)),

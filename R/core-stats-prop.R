@@ -87,7 +87,7 @@ hr_prop_ci <- function(x, n, method = c("wilson", "clopper_pearson", "jeffreys")
              class = "gr_bad_setting")
   }
   x <- rep_len(x, len); n <- rep_len(n, len)
-  whole <- function(v) all(abs(v - round(v)) < 1e-8)
+  whole <- function(v) all(is.finite(v)) && all(abs(v - round(v)) < 1e-8)
   if (!whole(x) || !whole(n) || any(n < 0) || any(x < 0) || any(x > n)) {
     gr_abort("`x` and `n` must be whole numbers with 0 <= x <= n.", class = "gr_bad_setting")
   }
@@ -137,10 +137,12 @@ check_conf <- function(conf) {
 #' Stop unless `B` is a whole number of resamples, at least `min`.
 #' @noRd
 check_boot <- function(B, seed, min = 0L) {
-  if (!is.numeric(B) || length(B) != 1L || is.na(B) || B < min || B != round(B)) {
+  if (!is.numeric(B) || length(B) != 1L || !is.finite(B) ||
+      B > .Machine$integer.max || B < min || B != round(B)) {
     gr_abort(sprintf("`B` must be a whole number, at least %d.", min), class = "gr_bad_setting")
   }
-  if (!is.numeric(seed) || length(seed) != 1L || is.na(seed)) {
+  if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) ||
+      abs(seed) > .Machine$integer.max) {
     gr_abort("`seed` must be one number.", class = "gr_bad_setting")
   }
   invisible(B)

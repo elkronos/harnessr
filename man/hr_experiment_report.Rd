@@ -16,7 +16,8 @@ hr_experiment_report(
   seed = 1,
   min_runs = 5L,
   balance = c("seeds", "tasks"),
-  adjust = c("bonferroni", "none")
+  adjust = c("bonferroni", "none"),
+  mdd_from = c("tasks", "runs")
 )
 
 \method{print}{hr_experiment_report}(x, ...)
@@ -53,6 +54,12 @@ some seed. Passed to \code{\link[=hr_experiment_bench]{hr_experiment_bench()}}; 
 as one family, \code{"none"} takes each comparison on its own. See "The
 family" above.}
 
+\item{mdd_from}{The variance the design MDD rests on: \code{"tasks"} (the
+default) is that of each task's difference in solved share over its
+seeds, the quantity the interval is on; \code{"runs"} is the share of task
+and seed pairs that differ, the earlier behaviour. See the design MDD
+above.}
+
 \item{...}{Ignored.}
 }
 \value{
@@ -63,7 +70,8 @@ An object of class \code{hr_experiment_report}, a list with
 \code{lower}, \code{upper}, \code{p_disc}, \code{mdd}, \code{margin}, \code{margin_below_mdd},
 \code{label}, \code{usd_per_solved} of the arm and of the reference, and
 \code{lower_family}, \code{upper_family} (the interval the label is read
-from) and \code{family} (the number of comparisons it allows for).}
+from), \code{family} (the number of comparisons it allows for) and
+\code{diff_var} (the variance the MDD rests on).}
 \item{\code{rerun}}{\code{flip_rate} and \code{estimate} of the rerun against the
 reference, or \code{NULL}.}
 \item{\code{metrics}}{\code{\link[=hr_experiment_metrics]{hr_experiment_metrics()}} of the runs compared.}
@@ -113,10 +121,20 @@ arm whose hash differs from the reference's warns (class
 \code{hr_rerun_differs}).
 
 The design MDD comes from \code{\link[=hr_mdd]{hr_mdd()}} with the tasks as items, their
-clusters, the share of task and seed pairs on which the two arms'
-outcomes differ as \code{p_disc} (at least one pair's worth), one-sided alpha \code{(1 - conf) / 2}, power 0.8 and Holm over the comparisons other than the rerun (one
-comparison with \code{adjust = "none"}).
-Clustered tasks (more than one per cluster) need \code{icc}.
+clusters, one-sided alpha \code{(1 - conf) / 2}, power 0.8 and Holm over the
+comparisons other than the rerun (one comparison with \code{adjust = "none"}).
+The variance it is given (as \code{p_disc}) is that of the quantity the
+interval is on: with \code{mdd_from = "tasks"} (the default) the mean square
+of each task's difference in solved share over its seeds, in the column
+\code{diff_var} (at least one differing pair's worth). With one seed that is
+the share of tasks on which the arms differ; with several seeds and
+run-to-run noise it is smaller, as the seeds average the noise out. The
+column \code{p_disc} stays the share of task and seed pairs on which the two
+arms' outcomes differ. \code{mdd_from = "runs"} gives that share to
+\code{\link[=hr_mdd]{hr_mdd()}} instead, as before: the MDD of a design with one seed per
+task, too large for this one by up to the square root of the seeds.
+Clustered tasks (more than one per cluster) need \code{icc}: without it there
+is no MDD, no comparison is called equivalent, and a note says so.
 }
 \examples{
 set.seed(1)

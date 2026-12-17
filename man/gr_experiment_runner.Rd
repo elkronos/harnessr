@@ -49,7 +49,9 @@ in that text, which for an arm with another cleaner may not be the text
 the arm read. A run also records the tokens and calls it used, and its
 answer and trace in \code{run_dir} (\code{answer.json}, \code{trace.json}). It writes
 its running spend to \code{spent_usd.txt}, so a run that fails is still
-counted against the experiment's budget.
+counted against the experiment's budget. If a paid request has no
+known price, the run reports \code{NA} for spending. See \code{\link[=hr_experiment]{hr_experiment()}}
+for how the budget counts a run of unknown cost.
 
 Caps are on by default. A person may raise one, or switch it off with
 \code{Inf}, on purpose.

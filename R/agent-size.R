@@ -21,7 +21,8 @@
 #' Memory is measured in the `"container"` sandbox, which reads its
 #' cgroup's peak when the tests end. A run killed for running out of memory
 #' is marked `oom`; then no limit is suggested: raise `memory` and measure
-#' again. In [ag_run()] such a run ends `"error"` with stop reason
+#' again. An error, a timeout or a task without tests also leaves the
+#' recommendation empty. In [ag_run()] an out-of-memory run ends `"error"` with stop reason
 #' `"out_of_memory"`, never as a failure of the change.
 #'
 #' @param tasks A list of [ag_task()]s, or an [ag_task_set()] (with `repo`).
@@ -112,6 +113,9 @@ ag_sandbox_size_suggest <- function(runs, resources, measured_under) {
   peak <- suppressWarnings(max(runs$memory_mb, na.rm = TRUE))
   if (!is.finite(peak)) {
     return(none("No memory was measured; only the \"container\" sandbox measures it."))
+  }
+  if (any(runs$status %in% c("error", "timeout", "no_tests"))) {
+    return(none("At least one task did not finish its tests. Run it again before sizing the container."))
   }
   mb <- max(1024, ceiling(peak * 1.5 / 512) * 512)
   limit <- if (mb %% 1024 == 0) sprintf("%dg", as.integer(mb / 1024)) else sprintf("%dm", as.integer(mb))

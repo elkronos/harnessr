@@ -88,19 +88,28 @@ gr_stop_test <- function(screened_order, target = 0.95, alpha = 0.05, n_total = 
   y <- relevance_labels(screened_order[seq_len(t_max)], what = "screened_order")
   if (is.null(n_total)) n_total <- length(screened_order)
   if (!is.numeric(n_total) || length(n_total) != 1L || is.na(n_total) ||
+      !is.finite(n_total) || n_total > .Machine$integer.max ||
       n_total != round(n_total) || n_total < length(screened_order)) {
     gr_abort("`n_total` must be a whole number, at least the length of `screened_order`.",
              class = "gr_bad_setting")
   }
   found <- cumsum(y)
+  hits <- which(y == 1L)
   p <- vapply(seq_len(t_max), function(t) {
     r <- found[t]
     # The small tolerance keeps r / target from landing just under a whole
     # number in floating point (19 / 0.95), which would test recall = target.
     k_tar <- floor(r / target + 1e-9) + 1
     if (k_tar - r > n_total - t) return(0)
-    m <- seq_len(t)
-    k <- cumsum(y[t:1])
+    # At fixed k, extending a window by a negative adds one failure
+    # to the urn and one draw. The chance of at most k hits cannot
+    # increase. Only the longest window for each k can set the minimum.
+    m <- c(t, t - hits[seq_len(r)])
+    k <- r:0
+    if (m[length(m)] == 0L) {
+      m <- m[-length(m)]
+      k <- k[-length(k)]
+    }
     urn <- n_total - t + m
     white <- k_tar - r + k
     min(stats::phyper(k, white, urn - white, m))

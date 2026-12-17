@@ -145,7 +145,9 @@ test_that("an arm reading a name that is not ASCII keeps its hash under C", {
     list(hash = arm$hash, old = arm_hash_locale(arm),
          names = names(arm_parts(arm)$run$env))
   })
-  expect_identical(got$old, got$hash)
+  # The order is the one C gave. The hash is not the earlier one: the name
+  # in the code is now spelled without the locale ("<U+00E9>Fx2q").
+  expect_false(identical(got$old, got$hash))
   expect_identical(lapply(got$names, charToRaw),
                    lapply(c("K", "alpha", "zz", raw_name()), charToRaw))
 })

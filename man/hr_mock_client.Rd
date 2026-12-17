@@ -7,7 +7,7 @@
 hr_mock_client(handler = NULL, embed_handler = NULL, mode = NULL)
 }
 \arguments{
-\item{handler}{Function of \verb{(messages, params)} returning a string or a
+\item{handler}{A fixed reply string, or a function of \verb{(messages, params)} returning a string or a
 \link{gr_result}.}
 
 \item{embed_handler}{Function of \verb{(texts, params)} returning a numeric matrix

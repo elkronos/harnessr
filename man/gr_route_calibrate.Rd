@@ -17,7 +17,8 @@ gr_route_calibrate(
   tolerance = 0.05,
   model = NULL,
   max_calls = NULL,
-  tasks_changed = c("error", "warning", "ignore")
+  tasks_changed = c("error", "warning", "ignore"),
+  reserve_run = TRUE
 )
 }
 \arguments{
@@ -40,7 +41,9 @@ buckets, from 0 to \code{Inf}.}
 
 \item{max_usd}{The most the whole calibration may spend, in US dollars.}
 
-\item{run_usd}{The most one run may spend, in US dollars.}
+\item{run_usd}{The most one run may spend, in US dollars. With
+\code{reserve_run}, a \code{run_usd} above \code{max_usd} is held to \code{max_usd}, and
+the result's \code{caps} give the cap used.}
 
 \item{tolerance}{How far below the best piecewise route \code{"stuff"} may
 score, as a share of questions, and still count as good enough.}
@@ -66,6 +69,14 @@ one first run under its id, passed to \code{\link[=hr_experiment]{hr_experiment(
 of \code{\link[=gr_reading_tasks]{gr_reading_tasks()}} are told apart by their question, their set and
 the content of their document, not by where \code{root} is, so a moved
 document folder needs none of this.}
+
+\item{reserve_run}{\code{TRUE} (the default) starts a run only while what is
+spent so far plus \code{run_usd} fits \code{max_usd}, so the calibration cannot
+end above \code{max_usd}. A run of unknown cost (an unpriced model) then
+counts as \code{run_usd}. \code{FALSE} starts a run while anything is left of
+\code{max_usd}, as earlier versions did: the calibration can then end above
+\code{max_usd} by up to one run's cap. With \code{run_usd = Inf} there is nothing
+to reserve and the rule of \code{FALSE} applies.}
 }
 \value{
 An object of class \code{gr_route_calibration}, a list with:
@@ -107,7 +118,9 @@ the cut-off with \code{\link[=hr_options]{hr_options()}}.
 }
 \details{
 The runs are paid model requests, so the run is capped: \code{max_usd} for
-the whole calibration, and \code{run_usd} and \code{max_calls} for each run. Each
+the whole calibration, and \code{run_usd} and \code{max_calls} for each run. A run
+starts only while what is spent so far plus \code{run_usd} fits \code{max_usd}, so
+the calibration ends within its budget (see \code{reserve_run}). Each
 cell of the table is one route on one length bucket, and a bucket with
 few questions says little: a warning of class \code{gr_route_small_sample}
 names any cell with fewer than 10 scored runs. The answers are scored

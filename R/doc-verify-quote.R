@@ -452,7 +452,8 @@ char_kind <- function(cp) {
 #' Letters of the scripts written without spaces are no boundary at all
 #' (.gr_unspaced). A number is not ended either while it carries on in a form
 #' quote_numbers() reads as one number (number_goes_on(), which `scale` is
-#' passed to).
+#' passed to), and does not start where it is the rest of such a number
+#' (number_comes_before()).
 #' @noRd
 boundaries_ok <- function(at, sc, src, scale = FALSE) {
   if (!length(at)) return(logical(0))
@@ -498,10 +499,11 @@ boundaries_ok <- function(at, sc, src, scale = FALSE) {
       dash_ok[dash_ok] <- long & vapply(q[dash_ok], function(a)
         a >= 7L && grepl("^\\p{Ll}{5}$", intToUtf8(cp[(a - 4L):a]), perl = TRUE), logical(1))
     }
-    ok <- number_starts(dash_ok) & !(group(b1) & k2 == 2L & three)
+    ok <- number_starts(dash_ok) & !(group(b1) & k2 == 2L & three) &
+      !number_comes_before(q, src, scale)
   } else if (n >= 2L && sc[1L] == 46L && sc[2L] >= 48L && sc[2L] <= 57L) {
     # ".45": the full stop is the number's, so what is before it must not be.
-    ok <- number_starts() & !(b1 == 46L)
+    ok <- number_starts() & !(b1 == 46L) & !number_comes_before(q, src, scale)
   }
   if (ends[2L] > 0L) {
     e <- at + n + 1L                      # the last character of the span, padded
@@ -560,8 +562,9 @@ boundaries_ok <- function(at, sc, src, scale = FALSE) {
 #' decimal point, the comma and the grouping spaces boundaries_ok() reads
 #' itself, a number is not over where what follows it is:
 #' * a middle dot (U+00B7), a dot operator (U+22C5) or a bullet operator
-#'   (U+2219), or an apostrophe, and a digit: the Lancet's decimal point
-#'   ("3<middle dot>5 days") and the Swiss thousands mark ("3'500");
+#'   (U+2219), an Arabic decimal or thousands mark (U+066B, U+066C), or an
+#'   apostrophe, and a digit: the Lancet's decimal point ("3<middle dot>5
+#'   days") and the Swiss thousands mark ("3'500");
 #' * a caret or "**", with or without a space either side, and an exponent,
 #'   signed or in a round or curly bracket ("10^6", "10^-6", "10 ^ 6",
 #'   "10^(6)", "10^{-6}");
@@ -578,7 +581,12 @@ boundaries_ok <- function(at, sc, src, scale = FALSE) {
 #' 6.9 million dollars against 4.1", cut before "million the year before",
 #' is the document's words and a quotation of them, and the labelled
 #' quotation set counts it as one. It is for a caller that certifies the
-#' number itself, where 4.1 is not what the document states.
+#' number itself, where 4.1 is not what the document states. So is the first
+#' number of a range or a ratio, for the same caller only: a hyphen, an en
+#' dash, a minus sign or a colon and a digit, with no space ("12-15 mg",
+#' "aged 18-65", "10:1"). "The dose was 12" is the document's words, and 12
+#' is not the dose it states. The other end of a range is refused for every
+#' caller (boundaries_ok()).
 #'
 #' An ASCII space and three digits ("3 500") is not read here as a group: it
 #' is as often two numbers ("arm 1 200 patients", a table row "120 118"),
@@ -609,7 +617,7 @@ number_goes_on <- function(e, src, scale = FALSE) {
   spacing <- function(x) x == 32L | x == 10L | x == 0xa0L | x == 0x2007L | x == 0x2009L |
     x == 0x202fL
   dot <- function(x) x == 0xB7L | x == 0x22C5L | x == 0x2219L
-  out <- (dot(a1) | a1 == 39L | a1 == 0x2019L) & digit(e + 2L)
+  out <- (dot(a1) | a1 == 39L | a1 == 0x2019L | a1 == 0x66BL | a1 == 0x66CL) & digit(e + 2L)
   # An operator, past one space: where it is, and where what it applies to is.
   o <- e + 1L + spacing(a1)
   op <- at(o)
@@ -619,6 +627,11 @@ number_goes_on <- function(e, src, scale = FALSE) {
     (op == 94L & exponent(after(o + 1L))) |
     (op == 42L & at(o + 1L) == 42L & exponent(after(o + 2L)))
   if (!isTRUE(scale)) return(out)
+  # A range or a ratio: 45 hyphen, 58 colon, and the en dash and minus sign.
+  # A hyphen or an en dash may end the line, as in boundaries_ok().
+  dash <- a1 == 45L | a1 == 0x2013L | a1 == 0x2212L
+  out <- out | ((dash | a1 == 58L) & digit(e + 2L)) |
+    ((a1 == 45L | a1 == 0x2013L) & at(e + 2L) == 10L & digit(e + 3L))
   out <- out | a1 == 0x5343L | a1 == 0x4e07L | a1 == 0x842cL | a1 == 0x4ebfL | a1 == 0x5104L
   # A scale word, past one space: only where a letter that starts one
   # follows, so a number before any other word costs nothing more.
@@ -628,6 +641,46 @@ number_goes_on <- function(e, src, scale = FALSE) {
   for (i in which(!out & spacing(a1) & first %in% .gr_scale_initials)) {
     tail <- fold_numerals(intToUtf8(cp[w[i]:min(src$n + 2L, w[i] + 12L)]))
     out[i] <- grepl(.gr_scale_follows, tail, perl = TRUE)
+  }
+  out
+}
+
+#' Is the number a span starts with the rest of a number the source writes?
+#'
+#' number_goes_on() at the other end. `q` is where the character two before
+#' the span sits in the padded `cp` of `src`, so `cp[q + 1L]` is the one
+#' before it; one answer for each. The number has started before the span
+#' where what is before it is:
+#' * a digit and a middle dot, a dot or bullet operator, an Arabic decimal or
+#'   thousands mark, or an apostrophe: "5% of patients" is not what "Only
+#'   0<middle dot>5% of patients died." says, nor "500 francs" what "3'500
+#'   francs" does;
+#' * a number and a caret or "**", with or without a space either side, a
+#'   bracket or a sign: the 6 of "10^6 cells";
+#' * a digit and a multiplication sign, a slash or a division sign, with or
+#'   without a space either side: the 5 of "2/5 mg" and of "2 x 5 mg".
+#' With `scale = TRUE`, for a caller that certifies the number, also a digit
+#' and a colon: the 1 of "10:1".
+#' @noRd
+number_comes_before <- function(q, src, scale = FALSE) {
+  cp <- src$cp
+  out <- logical(length(q))
+  marks <- c(0xB7L, 0x22C5L, 0x2219L, 0x66BL, 0x66CL, 39L, 0x2019L, 94L, 42L, 0xD7L, 47L,
+             0xF7L, 120L, 88L, if (isTRUE(scale)) 58L)
+  # Only where one of the marks is among the three characters before the
+  # span, so a number after a word costs nothing more.
+  near <- cp[q + 1L] %in% marks | cp[q] %in% marks | cp[pmax(q - 1L, 1L)] %in% marks
+  if (!any(near)) return(out)
+  sp <- "[ \\n\u00a0\u2007\u2009\u202f]"
+  pat <- paste0(
+    "\\p{Nd}(?:[\u00b7\u22c5\u2219\u066b\u066c'\u2019]",
+    "|", sp, "?[\u00d7*\u00b7\u22c5\u2219/\u00f7]", sp, "?",
+    "|", sp, "[xX]", sp, "?",
+    "|", sp, "?(?:\\^|\\*\\*)", sp, "?[({]?[-+\u2212]?",
+    if (isTRUE(scale)) "|:", ")$")
+  for (i in which(near)) {
+    before <- intToUtf8(cp[max(1L, q[i] - 6L):(q[i] + 1L)])
+    out[i] <- grepl(pat, before, perl = TRUE)
   }
   out
 }
@@ -1783,18 +1836,33 @@ cited_ids <- function(text, word) {
   unique(as.integer(ids))
 }
 
-#' Brackets that open like a citation and do not parse as one.
+#' Brackets that read like a citation and do not parse as one.
 #'
 #' `[chunk nine]`, `[studies 1 to 7]`: whatever the model meant, the ids in it
 #' cannot be checked, and a check that silently skips what it cannot read is
 #' how a fabricated citation passed as clean. Callers report these and mark the
 #' result partial rather than treat them as citing nothing.
+#'
+#' A bracket reads like a citation where it opens with the word, and also
+#' where it holds the word beside a number anywhere: after a lead-in ("[see
+#' chunk 99]", "[source: chunk 99]"), joined to it ("[chunk-99]", "[chunk:
+#' 99]", "[Chunk99]"), in bold, or in the lenticular or full-width brackets
+#' of Chinese and Japanese text. Those used to be read by neither pattern,
+#' so a chunk never sent was cited and the answer came back clean. A round
+#' bracket is prose as often as a citation and is left alone.
 #' @noRd
 unparsed_citations <- function(text, word) {
   txt <- as_chr1(text, "")
   g <- cite_grammar(word)
-  loose <- regmatches(txt, gregexpr(sprintf("\\[%s%s[^\\]\\[]*\\]", g$word, g$space), txt,
-                                    perl = TRUE, ignore.case = TRUE))[[1]]
+  # Either the word opens the bracket, or it stands beside a number within
+  # it: at most three marks between them, or "no.", "nr." or "id".
+  inside <- "[^\\]\\[\u3010\u3011\uff3b\uff3d]"
+  beside <- sprintf(paste0("%s{0,60}?(?<![\\p{L}\\p{N}])%s(?:[^\\]\\[,;\\p{L}\\p{N}]{0,3}|",
+                           "%s*(?:no|nr|num|number|id)\\b[.:#]?%s*)[0-9]"),
+                    inside, g$word, g$space, g$space)
+  pat <- sprintf("[\\[\u3010\uff3b](?:%s%s|%s)%s*[\\]\u3011\uff3d]",
+                 g$word, g$space, beside, inside)
+  loose <- regmatches(txt, gregexpr(pat, txt, perl = TRUE, ignore.case = TRUE))[[1]]
   if (!length(loose)) return(character(0))
   ok <- grepl(sprintf("^%s$", g$marker), loose, perl = TRUE, ignore.case = TRUE)
   unique(loose[!ok])

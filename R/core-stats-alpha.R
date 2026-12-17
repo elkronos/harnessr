@@ -19,6 +19,9 @@ agreement_coders <- function(coders, level, B, conf, seed) {
     alpha <- NA_real_
   } else if (is.na(alpha)) {
     notes <- c(notes, "Every value is the same, so alpha is undefined; percent agreement is reported instead.")
+  } else if (B > 0 && ka$po == 1) {
+    notes <- c(notes, paste("The coders agreed on every pair. Resampling these items cannot",
+                            "estimate uncertainty, so the interval is missing."))
   } else if (B > 0) {
     ci <- kripp_boot(ka, B = B, conf = conf, seed = seed)
   }

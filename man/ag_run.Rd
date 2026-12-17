@@ -136,8 +136,9 @@ reference settings; warning class \code{ag_profile_fallback}), and a
 Messages API (a \code{"thinking"} guard event; warning class
 \code{ag_thinking_dropped}).
 
-The run folder holds \code{run.json} (with \code{extra_tools}, the name, version
-and description of each tool offered through \code{tools.extra}),
+The run folder holds \code{run.json} (with \code{base_commit}, the commit the
+task's \code{ref} named when the run started, and \code{extra_tools}, the name,
+version and description of each tool offered through \code{tools.extra}),
 \code{config.rds} (the run configuration), \code{checkpoint.rds} (the state after
 the latest step), \code{trace.json}, \verb{spill/} (the full text of tool output
 too long to show the model), \code{spent_usd.txt} (the running spend),

@@ -43,7 +43,8 @@ is 4000.}
 }
 \value{
 A list of class \code{ag_task_review} with \code{review}, a data frame with
-one row per task (\code{id}, \code{unstated}, the names the interface check found
+one row per task (\code{id}, \code{interface_checked}, whether the repository
+and solution were available to compare, \code{unstated}, the names the interface check found
 unstated, joined with \code{"; "}, \code{model_findings}, the model's items as
 \code{kind: detail} joined with \code{"; "}, \code{""} when the review found nothing,
 and \code{NA} when there was no review; \code{review_error}, \code{NA} or why a review

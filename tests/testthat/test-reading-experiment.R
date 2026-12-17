@@ -197,3 +197,16 @@ test_that("a reading experiment runs gr_arm() end to end and restarts where it s
                                               dir = dir, seeds = 1:2)),
                class = "hr_experiment_changed")
 })
+
+test_that("a reading run with an unpriced request records unknown spend on disk too", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE))
+  task <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)[[1]]
+  cl <- hr_backend_client(function(messages, params) "Sheffield produced 12,400 units.",
+                          model = "unpriced-reading-model")
+  dir <- withr::local_tempdir()
+  result <- suppressWarnings(gr_experiment_runner(cl)(gr_arm("fast"), task, 1L, dir))
+  expect_gt(result$calls, 0)
+  expect_true(is.na(result$spent_usd))
+  expect_identical(readLines(file.path(dir, "spent_usd.txt")), "NA")
+})

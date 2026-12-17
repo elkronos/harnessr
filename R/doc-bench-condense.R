@@ -266,9 +266,10 @@ condense_plant <- function(paras, n_facts, n_lures, correction, seed) {
     if (identical(kind, "correction")) {
       # Stated wrongly near the start, corrected near the end.
       old <- condense_value(m, i, seed, shift = 3L)
-      add[[min(2L, n)]] <- c(add[[min(2L, n)]], sentence(m, ent, old))
+      earlier <- min(2L, n - 1L)
+      add[[earlier]] <- c(add[[earlier]], sentence(m, ent, old))
       fix <- sprintf(.gr_condense_measures[[m]], ent, value)
-      place <- max(n - 1L, 1L)
+      place <- max(n - 1L, earlier + 1L)
       msg <- sprintf("Correction: %s. The figure of %s given earlier was wrong.", fix, old)
       add[[place]] <- c(add[[place]], msg)
     } else {

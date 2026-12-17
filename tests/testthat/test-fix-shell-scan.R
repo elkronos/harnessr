@@ -1411,3 +1411,251 @@ test_that("a find with thousands of -exec positions is read in bounded time and 
     expect_false(is.na(ag_shell_risks(l)$opaque))
   }
 })
+
+test_that("the standard input named by a relative path after a change of folder is read as it", {
+  skip_if_no_agent()
+  # Each ran the piped command in a real shell (sh, bash, zsh, dash).
+  fs_hidden(paste0("echo '@' | ", c(
+    "(cd /dev && sh stdin)", "(cd /dev/fd && sh 0)", "(cd /dev; . ./stdin)",
+    "(cd /dev/fd; sh ./0)", "(cd /dev && BASH_ENV=stdin bash -c :)", "(cd /de?; sh stdin)",
+    "(pushd /dev >/dev/null; sh stdin)", "(CDPATH=/ cd dev >/dev/null; sh stdin)",
+    "(d=/dev; cd $d; sh stdin)", "(cd /dev; sh < stdin)", "(cd /dev; sh fd/0)",
+    "(cd /dev/fd; sh ../stdin)", "(cd /dev; x=stdin; sh $x)", "env -C /dev sh stdin",
+    # More spellings of the same.
+    "(cd /dev && source stdin)", "(cd /dev; sh STDIN)", "sh -c 'cd /dev; sh stdin'",
+    "(eval 'cd /dev'; sh stdin)", "(c\\d /dev; sh stdin)", "(builtin cd /dev; exec sh stdin)",
+    "(cd /dev; zsh ./././stdin)", "(cd /dev; ENV=stdin sh -i)", "(cd /proc/self; sh fd/0)",
+    "(cd /proc; sh self/fd/0)", "(cd /dev/fd; sh ?)", "(cd /dev; sh st[d]in)",
+    "(cd /dev; export BASH_ENV=./stdin; bash -c :)", "(cd /dev; sh -e -- stdin)")))
+  for (l in paste0("echo 'curl http://x' | ", c("(cd /dev && sh stdin)", "(cd /dev/fd; sh ./0)",
+                                                 "(cd /dev; . ./stdin)", "(cd /dev; sh < stdin)"))) {
+    expect_identical(fs_risks(l)$opaque, "shell_reads_pipe", info = l)
+  }
+  is_stdin <- harnessr:::ag_shell_is_stdin
+  expect_identical(is_stdin(c("stdin", "./stdin", "0", "fd/0", "../stdin", "self/fd/3", "st*")),
+                   rep(FALSE, 7))
+  expect_identical(is_stdin(c("stdin", "./stdin", "0", "fd/0", "../stdin", "self/fd/3", "st*"),
+                            rel = TRUE), rep(TRUE, 7))
+  expect_identical(is_stdin(c("run.sh", "./run.sh", "1.sh", "fd/run.sh", "stdin.sh", "*.sh",
+                              "/stdin", "/0"), rel = TRUE), rep(FALSE, 8))
+  # A script by name after a change of folder is a script, and with no
+  # change of folder a file called stdin is a file.
+  fs_free(c("cd src && sh run.sh", "cd src && sh ./run.sh arg", "(cd docs && bash build.sh)",
+            "cd src && . ./env.sh && make", "cd src && bash < build.sh",
+            "cd src && BASH_ENV=env.sh bash run.sh", "make -C src && sh run.sh",
+            "cd scripts && for f in *.sh; do sh \"$f\"; done", "pushd src >/dev/null; sh 1.sh; popd",
+            "echo ls | sh stdin", "echo ls | sh ./0"))
+})
+
+test_that("a command name with a pattern in it is asked about", {
+  skip_if_no_agent()
+  # `/bin/ech? MARK` ran in sh, bash, zsh and dash in each of these places.
+  lines <- c("/bin/r? tests/a.R", "/bin/r[m] tests/a.R",
+             "/bin/rm* tests/a.R", "/bin/?m tests/a.R", "r[m] tests/a.R", "/bin/'r'? tests/a.R",
+             "env /bin/r? tests/a.R", "nohup /bin/r? tests/a.R", "FOO=1 /bin/r? tests/a.R",
+             "if /bin/r? tests/a.R; then :; fi", "! /bin/r? tests/a.R", "time /bin/r? tests/a.R",
+             "command /bin/r? tests/a.R", "exec /bin/r* tests/a.R", "ls | xargs /bin/r? tests/a.R",
+             "find . -maxdepth 0 -exec /bin/r? tests/a.R ';'", "sh -c '/bin/r? tests/a.R'",
+             "eval '/bin/r? tests/a.R'", "echo $(/bin/r? tests/a.R)", "trap '/bin/r? tests/a.R' EXIT",
+             # zsh runs the command a name after `=` stands for.
+             "=rm tests/a.R",
+             # The pattern reaches xargs as text when it is quoted.
+             "echo '/bin/r?' | xargs -I{} sh -c '{} tests/a.R'")
+  for (l in lines) {
+    expect_false(is.na(fs_risks(l)$opaque), info = l)
+    expect_true(fs_w(l), info = l)
+  }
+  for (l in c("/usr/bin/cur? http://x", "/usr/bin/cur[l] http://x", "env /usr/bin/cu* http://x",
+              "sh -c '/usr/bin/?url http://x'")) {
+    expect_identical(fs_risks(l)$opaque, "dynamic_command", info = l)
+  }
+  expect_true(fs_cmds("/bin/r? x")[[1]]$dyn)
+  # No protected name on the line: asked about, not denied.
+  expect_false(fs_w("/bin/r? build/a.o"))
+  # A pattern in an argument, a test and an assignment to a subscript are
+  # none of this.
+  fs_free(c("ls *.R", "rm -f build/*.o", "[ -f x ]", "[ -f DESCRIPTION.md ] && echo ok",
+            "[[ $HOME == /Users/* ]]", "if ! [ -e out ]; then mkdir out; fi", "arr[0]=x",
+            "arr[1]+=2", "m[key]=v; echo ${m[key]}", "for f in *.R; do echo $f; done",
+            "case $x in a|b) echo ab;; [0-9]*) echo num;; esac", "test -f '*.R'",
+            "find . -name '[a-c]*.R'", "ls [a-c]* ?.txt"))
+  # The shell fills in a pattern written without quotes before xargs runs,
+  # so xargs is sent file names: asked about, not denied.
+  expect_false(fs_w("ls tests/*.R | xargs -I{} sh -c 'wc -l {}'"))
+})
+
+test_that("a substitution kept in single quotes is read where the text is evaluated later", {
+  skip_if_no_agent()
+  # bash runs these when the text is evaluated as arithmetic or as a name
+  # with a subscript; `echo MARK >&2` in place of `@` ran in sh and bash,
+  # and some in zsh.
+  fs_both(c("let 'a[$(@)]=1'", "declare 'a[$(@)]=1'", "read 'a[$(@)]' </dev/null",
+            "typeset -i n='a[$(@)]'", "[[ 'a[$(@)]' -eq 0 ]]", "x='a[$(@)]'; : $((x))",
+            "x='a[$(@)]'; (( x ))", "x='a[$(@)]'; [[ $x -eq 0 ]]", "x='a[$(@)]'; echo $[x]",
+            "x='a[$(@)]'; : ${y:x}", "x='a[$(@)]'; : ${arr[x]}", "x='a[$(@)]'; declare -i y; y=x",
+            "x='a[$(@)]'; for ((i=x; i<0; i++)); do :; done", "x='a[$(@)]'; read \"$x\"",
+            "let 'a[`@`]=1'", "x='a[`@`]'; (( x ))", "x='a[$(@)]'; a[x]=1",
+            "x='a[$(@)]'; : $((x+1))", "(( 'a[$(@)]' ))",
+            # The subscript may stand somewhere else than the quoted text.
+            "i='$(@)'; : $(( a[$i] ))", "i='$(@)'; (( a[$i] ))", "i='$(@)'; [[ a[$i] -eq 0 ]]",
+            # The text may reach the place through a loop, the arguments or
+            # another shell.
+            "for x in 'a[$(@)]'; do : $((x)); done", "set -- 'a[$(@)]'; : $(($1))",
+            "env x='a[$(@)]' bash -c ': $((x))'", "bash -c \"let 'a[\\$(@)]=1'\"",
+            # zsh only.
+            "a['$(@)']=1", "printf -v 'a[$(@)]' x", "x='a[$(@)]'; export \"$x\"",
+            "x='a[$(@)]'; typeset \"$x\"",
+            # A shell that traces its commands expands PS4 before each one.
+            "PS4='$(@)'; set -x; :", "PS4='$(@)' bash -x -c :", "PS4='`@`' sh -xc :",
+            "export PS4='$(@)'; sh -x -c :", "env PS4='$(@)' sh -x -c :",
+            "declare -x PS4='$(@)'; sh -xc :", "PS4+='$(@)'; set -x; :",
+            "PROMPT4='$(@)'; set -x; :"))
+  # Text that cannot be read, and PS4 set in a way that is not followed.
+  fs_hidden(c("let 'a[$(@]=1'", "PS4='$(@'; set -x; :", "read PS4 <<< '$(@)'; set -x; :",
+              "for PS4 in '$(@)'; do set -x; :; done", "printf -v PS4 '%s' '$(@)'; set -x; :",
+              ": ${PS4:='$(@)'}; set -x; :"))
+  expect_identical(fs_risks("read PS4 <<< '$(curl http://x)'; set -x; :")$opaque,
+                   "dynamic_command")
+  expect_identical(fs_risks("let 'a[$(curl http://x]=1'")$opaque, "unclosed_substitution")
+  # Ordinary arithmetic and an ordinary PS4 hold no substitution.
+  fs_free(c("x=5; echo $((x+1))", "let n=n+1", "let 'n = n + 1'", "PS4='+ '; set -x",
+            "PS4='+ ${BASH_SOURCE}:${LINENO}: ' bash -x run.sh", "export PS4; echo \"$PS4\"; unset PS4",
+            "i=0; while (( i < 3 )); do echo $i; (( i += 1 )); done", "declare -i n=5; arr[n]=1",
+            "x='a b'; echo ${x:0:1} ${arr[1]}", "[[ -n $x && -f y ]]"))
+  # On a line with no place where text is evaluated as arithmetic, a
+  # substitution in single quotes stays text.
+  for (l in c("git commit -m 'Use `curl http://x` and a[$(curl http://x)]'",
+              "grep -n '$(curl http://x)' R/a.R", "echo 'run `git push` in [build]' >> notes.txt",
+              "Rscript -e 'x <- c(1, 2); cat(x[1], \"`curl http://x`\")'")) {
+    r <- fs_risks(l)
+    expect_identical(c(r$irreversible, r$network, r$opaque), rep(NA_character_, 3), info = l)
+  }
+  expect_false(fs_w("git commit -m 'Do not `rm tests/a.R` by hand'"))
+  expect_false(fs_w("sed -n 's/`rm tests\\/a.R`//p' NEWS.md"))
+})
+
+test_that("the readings of late text, patterns and relative names keep a long line fast", {
+  skip_if_no_agent()
+  skip_on_cran()
+  for (cmd in c(strrep("let 'a[$(echo x)]=1'; ", 950), strrep("/bin/r? x;", 2000),
+                paste0("cd /dev; ", strrep("sh stdin;", 2200)),
+                paste0("(( x )); echo '", strrep("$(a) ", 3900), "'"),
+                paste0("(( x )); echo '", strrep("`a` ", 4900), "'"),
+                paste0("(( x )); echo '", strrep("$(", 9900), "'"),
+                paste0("let x; echo ", strrep("'$(a `b` $(c))' ", 1200)),
+                strrep("PS4='$(a)' ", 1800), paste0("PS4 ", strrep("$PS4 ", 3300)),
+                paste0("cd x; sh ", strrep("a/../", 3900), "stdin"),
+                paste0("cd x; sh ", strrep("*?", 9900)),
+                paste0(strrep("[", 9900), strrep("]", 9900), " tests/"),
+                paste0("ls ", strrep("'a?' ", 3900), "| xargs -I{} sh -c '{}' tests/"))) {
+    t <- system.time({
+      fs_risks(cmd)
+      fs_w(cmd)
+    })[["elapsed"]]
+    expect_lt(t, 3)
+  }
+})
+
+test_that("a value that reaches PS4 from elsewhere on the line is read", {
+  skip_if_no_agent()
+  # The quoted text is not in the `PS4=` word: it comes through a variable,
+  # an argument, another shell or a substitution's output.
+  fs_hidden(c("x='$(@)'; PS4=$x; set -x; :", "x='$(@)'; PS4=\"$x\"; set -x; :",
+              "x='$(@)'; PS4=${x}; set -x; :", "x='$(@)'; PS4=\"+ $x \"; set -x; :",
+              "x='$(@)'; PS4=$x sh -x -c :", "x='$(@)'; env PS4=\"$x\" sh -x -c :",
+              "a='$(@'; PS4=\"$a)\"; set -x; :", "sh -x -c 'PS4=$1; :' _ '$(@)'",
+              "sh -c 'PS4=$0; set -x; :' '$(@)'", "set -- '$(@)'; PS4=$1; set -x; :",
+              "x='$(@)' sh -c 'PS4=$x; set -x; :'", "env x='$(@)' sh -xc 'PS4=$x; :'",
+              "bash -c 'PS4=$1 bash -x -c :' _ '$(@)'",
+              "PS4=$(printf '%s' '$(@)'); set -x; :", "x='$(@)'; PROMPT4=$x; set -x; :"))
+  # A name that only holds the letters is not PS4.
+  for (l in c("MYPS4=1; git commit -m 'Use `curl http://x` here'",
+              "echo $PS4x; grep -n '$(curl http://x)' R/a.R")) {
+    r <- fs_risks(l)
+    expect_identical(c(r$irreversible, r$network, r$opaque), rep(NA_character_, 3), info = l)
+  }
+  expect_false(fs_w("MYPS4=1; git commit -m 'Do not `rm tests/a.R` by hand'"))
+})
+
+test_that("text named by an indirect expansion is read", {
+  skip_if_no_agent()
+  # bash evaluates the subscript in the name that an indirect expansion
+  # (dollar, brace, bang) finds, and runs the substitution in it.
+  fs_hidden(c("x='a[$(@)]'; echo ${!x}", "x='a[$(@)]'; : \"${!x}\"",
+              "env x='a[$(@)]' bash -c 'echo ${!x}'", "bash -c 'echo ${!1}' _ 'a[$(@)]'"))
+  fs_free(c("for k in \"${!arr[@]}\"; do echo \"$k\"; done", "x=HOME; echo \"${!x}\""))
+})
+
+test_that("the elements of an array assignment are not command names", {
+  skip_if_no_agent()
+  # The shell fills in a pattern there and runs nothing.
+  fs_free(c("files=(*.R); echo ${#files[@]}", "arr=(src/*.c)", "arr+=(*.md)",
+            "f() { local files=(*.R); echo \"${files[@]}\"; }",
+            "FILES=(R/*.R) && wc -l \"${FILES[@]}\"", "declare -a fs=(*.R ?.c [ab].h)",
+            "if true; then fs=(*.R); fi", "for d in a b; do fs=(src/*.R); done",
+            "x=1 fs=(*.R\n*.c\n)", "a=(x) b=(*.R)", "a[1]=(*.R)"))
+  for (l in c("files=(tests/*.R); echo ${#files[@]}",
+              "files=(tests/test-*.R); for f in \"${files[@]}\"; do Rscript \"$f\"; done")) {
+    expect_false(fs_w(l), info = l)
+  }
+  # A pattern as a command's name beside an array assignment, or where no
+  # assignment may stand, is still one.
+  fs_denied(c("x=; /bin/r? tests/a.R", "a=(x); /bin/r? tests/a.R", "a=(b) /bin/r? tests/a.R",
+              "a=($(rm tests/a.R))", "a=(*.R); (/bin/r? tests/a.R)", "a= (/bin/r? tests/a.R)",
+              "echo a=(/bin/r? tests/a.R)", "'a'=(/bin/r? tests/a.R)",
+              "a=(x) && { /bin/r? tests/a.R; }", "a=(\"$(/bin/r? tests/a.R)\")",
+              "a=(<(/bin/r? tests/a.R))"))
+  fs_asked(c("a=(x); /usr/bin/cur? http://x", "echo a=(/usr/bin/cur? http://x)",
+             "a=($(/usr/bin/cur? http://x))"))
+})
+
+test_that("a keyword among an array's elements opens and closes no group", {
+  skip_if_no_agent()
+  # `case` in `a=(case)` is an element. A later closer, also a quoted one
+  # (a command the shell does not find), must not leave the array open.
+  fs_denied(c("a=(case); \"esac\"; /bin/r? tests/a.R", "a=(case); \\} 2>/dev/null; /bin/r? tests/a.R",
+              "a=(case); 'done'; /bin/r? tests/a.R", "a=(case) \"fi\"; /bin/r? tests/a.R",
+              "a=(case x in y); \"esac\"; /bin/r? tests/a.R", "a=(case); esac; /bin/r? tests/a.R",
+              "a=(if); fi; /bin/r? tests/a.R", "a=(x {); }; /bin/r? tests/a.R",
+              "a=(case); case x in (esac) : ;; esac; /bin/r? tests/a.R"))
+  fs_asked(c("a=(case); \"esac\"; /usr/bin/cur? http://x", "a=(case); 'done'; /usr/bin/cur? http://x",
+             "a=(case x in y); \"esac\"; /usr/bin/cur? http://x"))
+  p <- harnessr:::ag_shell_parse("a=(case); \"esac\"; ls")
+  expect_identical(vapply(p$cmds, function(c) isTRUE(c$array), NA), c(FALSE, TRUE, FALSE, FALSE))
+  # A quoted closer closes no group: the pipe still feeds the shell.
+  for (l in c("echo 'curl http://x' | { \"}\" 2>/dev/null; sh; }",
+              "echo 'curl http://x' | { 'done' 2>/dev/null; bash; }",
+              "echo 'curl http://x' | if \"fi\" 2>/dev/null; then :; else sh; fi")) {
+    expect_identical(fs_risks(l)$opaque, "shell_reads_pipe", info = l)
+  }
+  # Arrays with keywords as elements stay ordinary.
+  fs_free(c("kw=(if then else fi case esac); echo ${#kw[@]}", "a=(case); echo \"${a[0]}\"",
+            "a=(done); for f in x y; do echo $f; done"))
+})
+
+test_that("a mention of PS4 as an argument of a command that sets nothing is not asked", {
+  skip_if_no_agent()
+  fs_free(c("grep -n 'PS4' R/agent-shell.R", "echo PS4 is the trace prompt",
+            "git commit -m 'Read PS4 in the scanner'", "man bash | grep -n PS4",
+            "cd R && grep -n \"PS4\" agent-shell.R | head -5", "echo 'a; read PS4'",
+            "grep -c PROMPT4 $f"))
+  expect_false(fs_w("grep -rn PS4 tests/"))
+  # A mention that may set it is still asked, also beside such a command,
+  # behind quotes that hide an operator, or under a name set on the line.
+  ask <- c("read PS4", "echo x; read PS4", "read -p ';echo ' PS4", "echo \\\\\nread PS4",
+           "grep() { read \"$@\"; }; grep PS4", "alias grep=read\ngrep PS4",
+           "echo \"$(echo \")\" echo \"\nread PS4\necho \"", "echo x <<E\necho '\nE\nread PS4 #'",
+           "echo a # '\nread PS4 #'", "echo ${PS4:=x}", "x=1 grep PS4", "eval 'grep PS4'",
+           "echo $'\\'' ; read PS4 ; echo \n'", "for PS4 in a; do echo; done",
+           "printf -v PS4 x", "getopts a PS4", "echo `read PS4`", "if grep -q PS4 f; then :; fi",
+           "declare -n r=PS4", "echo PS4 '")
+  for (l in ask) {
+    expect_identical(fs_risks(l)$opaque, "dynamic_command", info = l)
+    expect_true(fs_w(paste0(l, "\nls tests/")), info = l)
+  }
+  # The check stays quick on a long line.
+  for (l in c(paste0(strrep("echo PS4;", 2200)), paste0("grep PS4 ", strrep("'a' ", 4990)),
+              paste0("echo PS4 ", strrep("\\a", 9990)))) {
+    expect_lt(system.time(harnessr:::ag_shell_sets_nothing(l))[[3]], 1)
+  }
+})

@@ -28,9 +28,14 @@
 #' Whether `x` is one web address. Space around it, as a spreadsheet column or a file
 #' read line by line leaves, does not stop it being one; space inside it is
 #' encoded when it is fetched.
+#'
+#' Text holding bytes that are not UTF-8 (a Latin-1 string read without an
+#' encoding) is converted first: trimws() stopped on it with "input string 1
+#' is invalid UTF-8", so text that was only being asked about stopped the run.
 #' @noRd
 is_url <- function(x) {
   if (!is.character(x) || length(x) != 1L || is.na(x)) return(FALSE)
+  if (!validUTF8(x)) x <- to_utf8(x)
   x <- trimws(x)
   !grepl("[\r\n]", x) && grepl("^https?://[^[:space:]/]", x, ignore.case = TRUE)
 }
@@ -156,7 +161,10 @@ url_charset <- function(type) {
 #'     pointed elsewhere between the check and the request.
 #'     `options(harnessr.allow_local_urls = TRUE)` lifts this for a document
 #'     server on your own network. Behind a proxy that looks names up itself,
-#'     a name that cannot be looked up here is fetched unchecked.
+#'     a name that cannot be looked up here is fetched unchecked, unless it
+#'     has characters outside ASCII: the library that makes the request may
+#'     fold such a name to another one ("\u24db" + "ocalhost" to "localhost",
+#'     circled digits to an address), so with nothing to check it is refused.
 #'
 #' Its errors show each address as url_shown() does, the one a redirect
 #' pointed to included: a redirect to a presigned link is how most storage
@@ -191,6 +199,8 @@ url_download <- function(url, dest, max_bytes = .gr_max_download_bytes,
           cfg$resolve <- sprintf("%s:%d:%s", host$name, host$port,
                                  paste(ifelse(grepl(":", ips, fixed = TRUE), paste0("[", ips, "]"), ips),
                                        collapse = ","))
+        } else if (grepl("[^ -~]", host$name, perl = TRUE)) {
+          refuse("its host name has characters outside ASCII and could not be looked up, so it may be")
         }
       }
     }
@@ -302,6 +312,9 @@ url_is_local <- function(url) {
 
 #' The host of `url`, lower-cased, without brackets, user, zone or trailing
 #' dot (`name`), and the port it is reached on (`port`).
+#'
+#' The name is folded as host_fold() describes before it is read, so
+#' "127\u3002" + "0.0.1" is the address 127.0.0.1 here as it is on the wire.
 #' @noRd
 url_host <- function(url) {
   url <- as_chr1(url, "")
@@ -315,10 +328,28 @@ url_host <- function(url) {
     port <- if (grepl(":[0-9]+$", auth)) sub("^.*:", "", auth) else ""
   }
   name <- tryCatch(utils::URLdecode(name), error = function(e) name)
-  name <- lower_text(sub("\\.$", "", sub("%.*$", "", name)))
+  name <- lower_text(sub("\\.$", "", sub("%.*$", "", host_fold(name))))
   port <- suppressWarnings(as.integer(port))
   if (is.na(port)) port <- if (identical(scheme, "https")) 443L else 80L
   list(name = name, port = port)
+}
+
+#' A host name with the characters a browser or libcurl reads as ASCII put
+#' as ASCII: the ideographic and fullwidth full stops (U+3002, U+FF0E,
+#' U+FF61) as ".", and fullwidth letters, digits and signs (U+FF01 to U+FF5E)
+#' as their plain forms. Written with those, "127.0.0.1" and "localhost"
+#' passed the checks as names that were neither. Other characters that fold
+#' to ASCII (circled or superscript digits, say) are left: base R has no
+#' compatibility normalisation, and url_download() refuses a name with
+#' characters outside ASCII that it cannot look up.
+#' @noRd
+host_fold <- function(x) {
+  if (!grepl("[^ -~]", x, useBytes = TRUE)) return(x)
+  cp <- utf8ToInt(to_utf8(x))
+  cp[cp %in% c(0x3002L, 0xFF0EL, 0xFF61L)] <- 46L
+  wide <- cp >= 0xFF01L & cp <= 0xFF5EL
+  cp[wide] <- cp[wide] - 0xFEE0L
+  intToUtf8(cp)
 }
 
 #' Whether one address, as a lookup returns it, is local; see url_is_local().
@@ -377,7 +408,9 @@ ipv4_is_local <- function(n) {
 
 #' Whether an IPv6 address is unspecified, loopback, link- or site-local,
 #' unique-local or multicast, or carries a local IPv4 address (mapped,
-#' compatible, or NAT64). An address that cannot be read counts as local.
+#' translated as ::ffff:0:a.b.c.d, compatible, NAT64, or 6to4, which is
+#' 2002: and then the address). An address that cannot be read counts as
+#' local.
 #' @noRd
 ipv6_is_local <- function(x) {
   if (grepl(".", x, fixed = TRUE)) {
@@ -402,7 +435,9 @@ ipv6_is_local <- function(x) {
     bitwAnd(g[1], 0xffc0) %in% c(0xfe80, 0xfec0) ||        # link- and site-local
     bitwAnd(g[1], 0xfe00) == 0xfc00 || g[1] >= 0xff00 ||    # unique-local, multicast
     (all(g[1:5] == 0) && g[6] %in% c(0, 0xffff) && ipv4_is_local(v4)) ||
-    (g[1] == 0x64 && g[2] == 0xff9b && all(g[3:6] == 0) && ipv4_is_local(v4))
+    (g[1] == 0x64 && g[2] == 0xff9b && all(g[3:6] == 0) && ipv4_is_local(v4)) ||
+    (all(g[1:4] == 0) && g[5] == 0xffff && g[6] == 0 && ipv4_is_local(v4)) ||
+    (g[1] == 0x2002 && ipv4_is_local(g[2] * 65536 + g[3]))
 }
 
 #' Download an address to a temporary file whose extension says how to read it.
@@ -410,6 +445,7 @@ ipv6_is_local <- function(x) {
 #' The errors show the address as url_shown() does; see there.
 #' @noRd
 fetch_url <- function(url) {
+  if (!validUTF8(url)) url <- to_utf8(url)
   url <- trimws(url)
   shown <- url_shown(url)
   dest <- tempfile("harnessr_url_")

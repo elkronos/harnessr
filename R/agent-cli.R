@@ -32,6 +32,32 @@ ag_run_file_test <- function(test) {
   as.character(unlist(test, use.names = FALSE))
 }
 
+#' The `settings` of a run file, as hr_config() takes them. JSON has no
+#' vector: an array is read as a list. An array becomes a vector, at the
+#' top level and one level down, inside an object such as
+#' `params.model_bounds`. An empty array is an empty character vector where
+#' the setting holds text (`"instructions.files": []` reads no instruction
+#' files), as character(0) is in R.
+#' @noRd
+ag_run_file_settings <- function(settings) {
+  flat <- function(v) if (is.list(v) && is.null(names(v))) unlist(v, use.names = FALSE) else v
+  defaults <- NULL
+  for (n in names(settings)) {
+    v <- settings[[n]]
+    if (!is.list(v)) next
+    if (!is.null(names(v))) {
+      v <- lapply(v, flat)
+    } else if (length(v)) {
+      v <- flat(v)
+    } else {
+      if (is.null(defaults)) defaults <- hr_config()$values
+      v <- if (is.character(defaults[[n]])) character(0)
+    }
+    settings[n] <- list(v)
+  }
+  settings
+}
+
 #' Run a coding-agent task from a run file
 #'
 #' `ag_run_file()` reads a run file, a JSON object that describes one task
@@ -53,7 +79,9 @@ ag_run_file_test <- function(test) {
 #'   \item{`settings`}{An object of run configuration settings, such as
 #'     `{"budget.max_usd": 2}`, given to [hr_config()]. They are checked as
 #'     a person's own settings would be; a profile's tighten-only floors
-#'     hold.}
+#'     hold. An array is a vector: `{"instructions.files": []}` reads no
+#'     instruction files, and a pair of bounds is
+#'     `{"params.model_bounds": {"context.trigger_fraction": [0.5, 0.8]}}`.}
 #'   \item{`client`}{An object of arguments for [hr_client()], such as
 #'     `{"model": "claude-sonnet-5-5", "api": "messages"}`.}
 #'   \item{`offline`}{`true` to run with an offline client that answers
@@ -69,7 +97,9 @@ ag_run_file_test <- function(test) {
 #' unknown field is refused.
 #'
 #' @param path The run file.
-#' @return The [ag_run()] result.
+#' @return The [ag_run()] result. A run whose sandbox, instruction files,
+#'   prepare step or baseline failed does not stop with an error: the result
+#'   has status `"error"`, no steps, and `error_kind` naming the stage.
 #' @seealso [ag_run()], [hr_config()]
 #' @family agent
 #' @export
@@ -112,7 +142,7 @@ ag_run_file <- function(path) {
   if (!is.list(settings) || (length(settings) && is.null(names(settings)))) {
     ag_abort("`settings` must be an object of run configuration settings.", "gr_bad_setting")
   }
-  settings <- lapply(settings, function(v) if (is.list(v) && is.null(names(v))) unlist(v) else v)
+  settings <- ag_run_file_settings(settings)
   profile <- spec$profile %ag||% "automated"
   # `caps` and `overlay` are hr_config() arguments, not settings: through
   # them a file could switch a cap off, which only a person in R may do.

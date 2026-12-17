@@ -269,6 +269,10 @@ coerce_field <- function(value, field) {
   # the same way on every retry. One level deeper ([[]], [{}]) is no value
   # either.
   if (!length(value) || (length(value) == 1L && is.na(value))) return(NULL)
+  # An array of different values ([120, 118]) is not one value, and taking its
+  # first element reported the field as filled with nothing to say a second
+  # value was dropped. A miss, as "120 (60 per arm)" is: see unreadable_value().
+  if (several_values(value)) return(NULL)
   v <- value[[1]]
   if (is.list(v) || length(v) != 1L || is.na(v)) return(NULL)
   if (is.character(v) && !nzchar(trimws(v))) return(NULL)
@@ -330,13 +334,31 @@ coerce_field <- function(value, field) {
 #' ("null", "N/A") or a way of saying the field is not reported. A field left
 #' empty for such a value is not a field the document does not report: the
 #' model found something there, and nothing here could read it.
+#'
+#' TRUE as well for an array or object of different values ([120, 118]): the
+#' model gave more than the one value the field holds (several_values()).
 #' @noRd
 unreadable_value <- function(raw) {
   if (!length(raw)) return(FALSE)
+  if (several_values(raw)) return(TRUE)
   v <- raw[[1]]
   if (is.list(v) || length(v) != 1L || is.na(v)) return(FALSE)
   if (!is.character(v)) return(TRUE)
   nzchar(trimws(v)) && !is_one_of_words(v, c(.gr_placeholder_words, .gr_unreported_words))
+}
+
+#' Does `value`, one field of a reply, hold more than one distinct value?
+#'
+#' A JSON array or object where one value was asked for. Missing and blank
+#' elements are not values, and the same value given twice ([120, 120]) is
+#' one value.
+#' @noRd
+several_values <- function(value) {
+  if (length(value) < 2L && !is.list(value)) return(FALSE)
+  flat <- unlist(value, use.names = FALSE)
+  if (length(flat) < 2L) return(FALSE)
+  flat <- trimws(as.character(flat))
+  length(unique(flat[!is.na(flat) & nzchar(flat)])) > 1L
 }
 
 #' The one number in a string, or nothing.
@@ -373,7 +395,13 @@ unreadable_value <- function(raw) {
 #'   quote check passed because that check drops signs. A sign after a space, a
 #'   bracket or "=" is still a sign ("about -3 points"), and so is a true minus
 #'   sign (U+2212) joined to a word, which is never a hyphen. A minus sign
-#'   that opens an exponent ("1.2e" U+2212 "3") belongs to its number.
+#'   that opens an exponent ("1.2e" U+2212 "3") belongs to its number;
+#' * a bound is a miss: "<5", ">100", a number after U+2264, U+2265 or U+00B1,
+#'   "at least 30", "up to 12", "more than 5", "5+", "5 or more". 5 is where
+#'   the value stops, not the value, and a suppressed small cell ("<5") became
+#'   a count of 5. An approximation ("about 1,200", "~50") still reads as its
+#'   number: it states the value, to the precision the document gives;
+#' * "minus" or "negative" before a number is its sign: "minus 5" read as 5.
 #' @noRd
 numeric_token <- function(x, exponent = FALSE) {
   x <- as_chr1(x, "")
@@ -421,9 +449,35 @@ numeric_token <- function(x, exponent = FALSE) {
   } else if (!grepl("^(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)$", body, perl = TRUE)) {
     return(NULL)
   }
-  if (scaled_after(substring(x, end + 1L))) return(NULL)
+  tail <- substring(x, end + 1L)
+  if (scaled_after(tail)) return(NULL)
+  if (nzchar(tail) && grepl(.gr_bound_after, tail, ignore.case = TRUE, perl = TRUE)) return(NULL)
+  if (m > 1L) {
+    head <- substr(x, 1L, m - 1L)
+    if (grepl(.gr_minus_word, head, ignore.case = TRUE, perl = TRUE)) {
+      # "minus -5" says the sign twice, and which is meant is a guess.
+      if (nzchar(sign)) return(NULL)
+      sign <- "-"
+      head <- sub(.gr_minus_word, "", head, ignore.case = TRUE, perl = TRUE)
+    }
+    if (grepl(.gr_bound_before, head, ignore.case = TRUE, perl = TRUE)) return(NULL)
+  }
   as.numeric(paste0(sign, body, exp))
 }
+
+#' What ends the text before a number that is a bound, not a value: a
+#' comparison sign ("<", ">=", U+2264, U+2265), plus-or-minus (U+00B1, "+/-")
+#' or a comparison word. What opens the text after one: "+" or "or more".
+#' And the words before a number that are its minus sign.
+#' @noRd
+.gr_bound_before <- paste0(
+  "(?:[<>\u2264\u2265\u2266\u2267\u2a7d\u2a7e\u00b1]=?|=<|\\+/?|(?<![\\p{L}\\p{M}])",
+  "(?:at least|at most|up to|(?:more|fewer|less|greater) than|over|under|above|below))\\s*$")
+
+.gr_bound_after <- paste0(
+  "^\\s?\\+|^\\s*(?:or|and) (?:more|fewer|less|greater|over|under|above|below)(?![\\p{L}\\p{M}])")
+
+.gr_minus_word <- "(?<![\\p{L}\\p{M}])(?:minus|negative)\\s*$"
 
 #' Does `tail`, the text straight after a number, open with a scale word or
 #' suffix: "million", "k", "bn", "Mio.", U+4E07 and the like?

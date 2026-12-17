@@ -41,7 +41,8 @@ vector read as text, paste it into one string. A directory is an error
 \item{spec}{A \code{gr_ingest_spec}, a bare preset name, or \code{NULL} for defaults.}
 
 \item{cache}{Use the session document cache. The cache key includes the file's
-size and mtime plus every ingestion option; for a web address, the address,
+size and a hash of its bytes plus every ingestion option, so a file that
+changed is read again even when its size and timestamp did not; for a web address, the address,
 so it is downloaded once a session. Registering a cleaner or extractor the
 ingestion uses again (as when fixing it) starts a new cache entry. The
 cache lives in memory for the session, is shared by everything running in

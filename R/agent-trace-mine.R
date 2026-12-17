@@ -123,7 +123,8 @@ ag_mine_streaks <- function(x) {
 #'     `after_compaction`, the tokens each compaction left.}
 #'   \item{`near_budget`}{Whether the near-budget guard fired.}
 #'   \item{`failure_streaks`}{A data frame of 2 or more consecutive failed
-#'     tool calls or visible test runs: `from_step`, `to_step` and
+#'     tool calls, including `run_tests`. Tests from the repair loop do
+#'     not count toward a streak. Columns are `from_step`, `to_step` and
 #'     `length`.}
 #'   \item{`has_visible_tests`}{Whether the run had visible tests: a
 #'     `run_tests` call or a visible repair round.}
@@ -276,7 +277,7 @@ ag_trace_mine <- function(trace, cut_actions = c("stubbed", "removed", "summaris
     !isTRUE(d$hidden) && as.character(d$outcome %ag||% "") %in% c("passed", "failed")
   }, repairs)
 
-  # Failure streaks: consecutive failed tool calls or visible test runs.
+  # Failure streaks count tool calls, including run_tests.
   streak_pos <- ag_mine_streaks(failed)
   streaks <- data.frame(from_step = tstep[streak_pos$start], to_step = tstep[streak_pos$end],
                         length = streak_pos$length)

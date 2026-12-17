@@ -7,12 +7,15 @@
 is_not_found(x)
 }
 \arguments{
-\item{x}{An answer string, \code{ans$answer}, or a \link{gr_answer}.}
+\item{x}{An answer string, \code{ans$answer}, or a \link{gr_answer}. A character
+vector of several answers (a column of them) is tested element by
+element.}
 }
 \value{
 \code{TRUE} if the string is the not-found sentinel (or blank), or opens
 with it as described above; for an answer with an outcome, whether the
-outcome is \code{"not_found"}.
+outcome is \code{"not_found"}. For a vector of more than one string, one value
+per element, a missing element counted as blank.
 }
 \description{
 Every reader's prompt tells the model to reply with exactly

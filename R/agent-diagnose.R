@@ -50,18 +50,33 @@
 #' A line of text from a run that holds the value of a credential this
 #' session knows (see [hr_secrets_found()]) is withheld.
 #'
+#' `model_s`, `tool_s` and `gate_s` do not add up to `seconds`: the rest is
+#' setup, the harness's own work and any gate run the trace did not time.
+#' The time sentence of `findings` gives that rest as its own share. A
+#' `result.json` that cannot be read, or that holds no single value for a
+#' field, gives `NA` there and does not stop the diagnosis.
+#'
 #' @param path A run folder, or a folder of run folders at any depth.
 #' @return An object of class `ag_diagnosis`, a list with:
 #'   \describe{
 #'     \item{`runs`}{One row per run: `run_dir`, `task`, `status`,
 #'       `stop_reason`, `steps` (model requests), `usd`, `seconds`,
-#'       `model_s`, `tool_s` and `test_s` (seconds waiting on each),
+#'       `model_s` and `tool_s` (seconds waiting on the model and on tool
+#'       calls), `test_s` (the part of `tool_s` spent in `run_tests` calls
+#'       the model made; the test gate's own runs are not in it),
 #'       `tokens_in`, `tokens_out`, `tokens_cached`, `tokens_cache_write`,
 #'       `tool_calls`, `tool_errors`, `denials`, `put_backs`, `test_runs`,
 #'       `tests_unrun`, `compactions`, `cache_rewrites`, `tokens_rewritten`
 #'       and `repeat_views` (views of the same lines of a file no call had
 #'       changed since; a shell command may change any file, so one resets
-#'       the count).}
+#'       the count), `gate_runs` (test runs the harness made itself and
+#'       recorded: the baseline, each round of the test gate and the hidden
+#'       tests; these decide the result and are in neither `test_runs` nor
+#'       `tool_calls`), `gate_s` (their seconds; `NA` when the trace did
+#'       not time them, and then that time is in none of the columns
+#'       above) and `trace_read` (`FALSE` when `trace.json` is missing or
+#'       a trace file could not be read; the counts read from the trace
+#'       are then missing or short, and `findings` says so).}
 #'     \item{`issues`}{One row per problem: `run_dir`, `task`, `step`,
 #'       `tool`, `kind`, `what` and `detail`.}
 #'     \item{`findings`}{A character vector: what stands out, in words.}
@@ -150,15 +165,14 @@ ag_diag_dup_rows <- function() {
 #' share of its tool-result tokens that repeated an earlier result.
 #' @noRd
 ag_diag_monitor <- function(dir) {
-  files <- c(file.path(dir, "trace.json"),
-             sort(list.files(dir, pattern = "^trace-resume-[0-9]+\\.json$", full.names = TRUE)))
-  files <- files[file.exists(files)]
+  files <- ag_diag_trace_files(dir)
   traces <- lapply(files, function(f) tryCatch(hr_trace_read(f), error = function(e) NULL))
+  segment <- as.integer(names(files))
   mods <- lapply(seq_along(traces), function(i) {
     if (is.null(traces[[i]])) return(NULL)
-    m <- hr_module_indicators(traces[[i]])
-    if (!nrow(m)) return(NULL)
-    cbind(data.frame(run_dir = rep(dir, nrow(m)), segment = rep(i - 1L, nrow(m)),
+    m <- tryCatch(hr_module_indicators(traces[[i]]), error = function(e) NULL)
+    if (is.null(m) || !nrow(m)) return(NULL)
+    cbind(data.frame(run_dir = rep(dir, nrow(m)), segment = rep(segment[i], nrow(m)),
                      stringsAsFactors = FALSE), m)
   })
   mods <- Filter(Negate(is.null), mods)
@@ -222,6 +236,7 @@ ag_diag_run_row <- function() {
              put_backs = integer(0), test_runs = integer(0), tests_unrun = integer(0),
              compactions = integer(0), cache_rewrites = integer(0),
              tokens_rewritten = numeric(0), repeat_views = integer(0),
+             gate_runs = integer(0), gate_s = numeric(0), trace_read = logical(0),
              stringsAsFactors = FALSE)
 }
 
@@ -246,17 +261,43 @@ ag_diag_line <- function(text) {
   if (length(hr_secrets_found(text[1]))) "[withheld: it holds a credential's value]" else line
 }
 
+#' The trace files a run folder holds: `trace.json`, then each resume by its
+#' number (resume 10 after resume 9, which sorting the names would not
+#' give). Named by segment: "0" is the first, "<k>" is resume k.
+#' @noRd
+ag_diag_trace_files <- function(dir) {
+  more <- list.files(dir, pattern = "^trace-resume-[0-9]+\\.json$")
+  k <- suppressWarnings(as.numeric(sub("^trace-resume-([0-9]+)\\.json$", "\\1", more)))
+  keep <- order(k, more)
+  files <- c(file.path(dir, "trace.json"), file.path(dir, more[keep]))
+  names(files) <- c("0", format(k[keep], scientific = FALSE, trim = TRUE))
+  files[file.exists(files)]
+}
+
+#' A run's traces read for a diagnosis: `steps`, the steps of the first
+#' segment and any resumes, in order, and `read`, FALSE when `trace.json` is
+#' missing or a trace file did not parse or holds no list of steps. A step
+#' that is not a list is dropped.
+#' @noRd
+ag_diag_trace <- function(dir) {
+  files <- ag_diag_trace_files(dir)
+  read <- file.exists(file.path(dir, "trace.json"))
+  steps <- list()
+  for (f in files) {
+    tr <- tryCatch(jsonlite::read_json(f), error = function(e) NULL)
+    st <- if (is.list(tr)) tr$steps else NULL
+    if (!is.list(tr) || !(is.null(st) || is.list(st))) read <- FALSE
+    if (is.list(st)) {
+      if (!all(vapply(st, is.list, logical(1)))) read <- FALSE
+      steps <- c(steps, Filter(is.list, st))
+    }
+  }
+  list(steps = unname(steps), read = read)
+}
+
 #' The steps of a run's traces, the first segment and any resumes, in order.
 #' @noRd
-ag_diag_steps <- function(dir) {
-  files <- c(file.path(dir, "trace.json"),
-             sort(list.files(dir, pattern = "^trace-resume-[0-9]+\\.json$", full.names = TRUE)))
-  files <- files[file.exists(files)]
-  unlist(lapply(files, function(f) {
-    tr <- tryCatch(jsonlite::read_json(f), error = function(e) NULL)
-    tr$steps %ag||% list()
-  }), recursive = FALSE)
-}
+ag_diag_steps <- function(dir) ag_diag_trace(dir)$steps
 
 #' Whether a tool's observation says the tests could not run.
 #' @noRd
@@ -284,9 +325,20 @@ ag_diag_own_requests <- function(steps) {
 #' @noRd
 ag_diag_run <- function(dir) {
   res <- tryCatch(jsonlite::read_json(file.path(dir, "result.json")), error = function(e) list())
-  steps <- ag_diag_steps(dir)
-  task <- as.character(res$task %ag||% NA_character_)
-  num <- function(x) { x <- suppressWarnings(as.numeric(x %ag||% 0)); if (length(x)) x[1] else 0 }
+  if (!is.list(res)) res <- list()
+  trace <- ag_diag_trace(dir)
+  steps <- trace$steps
+  # A field of result.json as one string: NA when it is missing, empty or
+  # not a single value, so a malformed file gives one row and no error.
+  one <- function(x) {
+    x <- tryCatch(as.character(unlist(x)), error = function(e) character(0))
+    if (length(x) == 1L) x else NA_character_
+  }
+  task <- one(res$task)
+  num <- function(x) {
+    x <- suppressWarnings(as.numeric(unlist(x %ag||% 0)))
+    if (length(x)) x[1] else 0
+  }
   iss <- list()
   add <- function(step, tool, kind, what, detail) {
     iss[[length(iss) + 1L]] <<- list(step = as.integer(step %ag||% NA), tool = tool %ag||% "",
@@ -295,7 +347,18 @@ ag_diag_run <- function(dir) {
   }
   calls <- list()
   tin <- tout <- tcache <- twrite <- 0
-  model_s <- tool_s <- test_s <- 0
+  model_s <- tool_s <- test_s <- gate_s <- 0
+  n_gate <- n_gate_timed <- 0L
+  # A test run the harness made itself, with its seconds when the trace
+  # recorded them.
+  gate <- function(d) {
+    n_gate <<- n_gate + 1L
+    secs <- suppressWarnings(as.numeric(unlist(d$seconds)))
+    if (length(secs) == 1L && is.finite(secs)) {
+      n_gate_timed <<- n_gate_timed + 1L
+      gate_s <<- gate_s + secs
+    }
+  }
   n_model <- n_tools <- n_err <- n_denied <- n_put <- n_tests <- n_unrun <- 0L
   n_compact <- n_drop <- n_views <- 0L
   rewritten <- 0
@@ -342,6 +405,11 @@ ag_diag_run <- function(dir) {
       compacted <- TRUE
     } else if (identical(ev, "policy") && !identical(d$decision, "allow")) {
       n_denied <- n_denied + 1L
+    } else if (identical(ev, "repair") && isTRUE(d$outcome %in% c("passed", "failed"))) {
+      # One event for each run of the gate's tests, visible or hidden.
+      gate(d)
+    } else if (identical(ev, "guard") && identical(d$guard, "baseline")) {
+      gate(d)
     } else if (identical(ev, "guard") && identical(d$guard, "protected_diff")) {
       n_put <- n_put + 1L
       add(s$step, d$tool, "put_back",
@@ -387,10 +455,9 @@ ag_diag_run <- function(dir) {
       }
     }
   }
-  m <- res$metrics %ag||% list()
+  m <- if (is.list(res$metrics)) res$metrics else list()
   run <- data.frame(run_dir = dir, task = task,
-                    status = as.character(res$status %ag||% NA_character_),
-                    stop_reason = as.character(res$stop_reason %ag||% NA_character_),
+                    status = one(res$status), stop_reason = one(res$stop_reason),
                     steps = n_model, usd = num(res$spent_usd), seconds = num(m$seconds),
                     model_s = round(model_s, 1), tool_s = round(tool_s, 1),
                     test_s = round(test_s, 1), tokens_in = tin, tokens_out = tout,
@@ -399,7 +466,9 @@ ag_diag_run <- function(dir) {
                     denials = as.integer(num(res$denials %ag||% n_denied)), put_backs = n_put,
                     test_runs = n_tests, tests_unrun = n_unrun, compactions = n_compact,
                     cache_rewrites = n_drop, tokens_rewritten = rewritten,
-                    repeat_views = n_views, stringsAsFactors = FALSE)
+                    repeat_views = n_views, gate_runs = n_gate,
+                    gate_s = if (n_gate && !n_gate_timed) NA_real_ else round(gate_s, 1),
+                    trace_read = trace$read, stringsAsFactors = FALSE)
   issues <- if (length(iss)) {
     ag_diag_issue_rows(run_dir = dir, task = task,
                        step = vapply(iss, function(i) i$step, integer(1)),
@@ -416,6 +485,11 @@ ag_diag_run <- function(dir) {
 ag_diag_findings <- function(runs, issues) {
   if (!nrow(runs)) return("No runs found.")
   out <- character(0)
+  if (any(!runs$trace_read)) {
+    out <- c(out, sprintf(paste0("%d run(s) had a trace that was missing or could not be read: ",
+                                 "the counts and times read from it are missing or short."),
+                          sum(!runs$trace_read)))
+  }
   tr <- sum(runs$test_runs)
   if (sum(runs$tests_unrun)) {
     out <- c(out, sprintf(paste0("%d of %d test runs could not run the tests, in %d run(s): ",
@@ -464,16 +538,33 @@ ag_diag_findings <- function(runs, issues) {
   }
   odd <- runs$stop_reason[!runs$status %in% c("passed", "failed")]
   if (length(odd)) {
+    odd[is.na(odd)] <- "no reason recorded"
     n <- sort(table(substr(odd, 1L, 60L)), decreasing = TRUE)
     out <- c(out, sprintf("%d run(s) ended other than passed or failed: %s.", length(odd),
                           paste(sprintf("%s (%d)", names(n), as.integer(n)), collapse = ", ")))
   }
-  total <- sum(runs$seconds)
+  # Where the time went, over the runs whose trace was read. The shares add
+  # up: what is not the model, a tool or a timed gate run is given as the
+  # rest, and the sentence says when gate runs are in it.
+  timed <- runs[runs$trace_read & !is.na(runs$seconds), , drop = FALSE]
+  total <- sum(timed$seconds)
   if (total > 0) {
-    out <- c(out, sprintf(paste0("Of %s second(s) in all, %.0f%% went waiting on the model, ",
-                                 "%.0f%% on tools (%.0f%% on test runs)."),
-                          format(round(total), big.mark = ","), 100 * sum(runs$model_s) / total,
-                          100 * sum(runs$tool_s) / total, 100 * sum(runs$test_s) / total))
+    share <- function(x) 100 * sum(x, na.rm = TRUE) / total
+    untimed <- sum(timed$gate_runs[is.na(timed$gate_s)])
+    rest <- max(0, 100 - share(timed$model_s) - share(timed$tool_s) - share(timed$gate_s))
+    out <- c(out, paste0(
+      sprintf(paste0("Of %s second(s) in all, %.0f%% went waiting on the model, %.0f%% on ",
+                     "tools (%.0f%% on test runs the model asked for)"),
+              format(round(total), big.mark = ","), share(timed$model_s), share(timed$tool_s),
+              share(timed$test_s)),
+      if (sum(timed$gate_runs) > untimed) {
+        sprintf(", %.0f%% on the harness's own test runs", share(timed$gate_s))
+      },
+      sprintf(" and %.0f%% elsewhere (", rest),
+      if (untimed) {
+        sprintf("%d of the harness's own test runs, which these traces do not time, ", untimed)
+      },
+      "setup and the harness)."))
   }
   if (!length(out)) out <- "Nothing stands out."
   out

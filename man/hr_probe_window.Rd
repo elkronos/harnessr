@@ -83,16 +83,21 @@ counts less than one token per filler sentence no prompt of a set length
 can be built, and the probe stops with an error of class
 \code{hr_probe_unsized}.
 
-Before any request, the probe estimates its cost (every length and depth,
-each prompt at the count of the text that will be sent, plus a margin of
-five percent, and a short reply) with
-\code{\link[=hr_estimate_cost]{hr_estimate_cost()}}. The reply is priced at the output cap a request can
+Before any request, the probe estimates its cost: every length and depth,
+each prompt priced as the governor prices its request, and a short reply.
+That is the count of the text that will be sent, with message framing and
+\code{hr_options("safety_margin")} on top, at the input price, or at the
+model's \code{cache_write_usd} when that is higher, since a provider may write
+a whole prompt to its cache. The estimate is the sum, so it is an upper
+bound and never below what the governor holds any request to; the money
+spent is usually less. The reply is priced at the output cap a request can
 be billed up to: 32 tokens, or for a model registered with
 \code{reasoning = TRUE} the larger cap such a request is sent with
 (\code{hr_options("reasoning_floor")}, 2048 unless set, within the model's
 output limit), which is also what the governor counts. A model with no
 price is refused (class
-\code{hr_probe_unpriced}), and so is an estimate above \code{max_usd} (class
+\code{hr_probe_unpriced}), and so is an estimate above \code{max_usd}, less any
+session \code{reserve_usd} (class
 \code{hr_probe_over_budget}, with the estimate in the message). Every request
 is also held to \code{max_usd} by a governor. A request that fails (a refused
 key, a bad request) stops the probe with an error of class

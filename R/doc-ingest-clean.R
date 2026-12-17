@@ -83,6 +83,9 @@ gr_register_cleaner <- function(name, fn, stage = c("early", "late"), descriptio
 #' cannot tell a word split at a line end from a compound broken at its own
 #' hyphen ("placebo-" / "controlled"); it keeps the hyphen when the document
 #' writes the compound whole somewhere, and otherwise joins the two halves.
+#' A hyphen left hanging before a joining word ("pre-" / "and
+#' post-intervention") is kept, with a space after it, and a word broken at a
+#' soft hyphen is always joined.
 #' `headers_footers` finds running heads by where they stand on their pages
 #' (a PDF's, form feeds in text, or `.pages` given to [gr_clean()]). Without
 #' pages there is no position to go by, and what it does is set by
@@ -91,7 +94,12 @@ gr_register_cleaner <- function(name, fn, stage = c("early", "late"), descriptio
 #' two or more lines, and never a line that is the whole of its block, since
 #' a repeated answer ("Yes"), sub-heading ("Methods") or list item looks the
 #' same; `"edges"` takes those too, as every release before this did; `"off"`
-#' takes nothing.
+#' takes nothing. Under `"attached"` the line must also recur as a running
+#' head does: at least half of its copies stand `cleaner_opts$header_min_gap`
+#' lines or more (15 by default) after the copy before, and a line that ends
+#' in a colon is never taken. An answer under each question of a checklist,
+#' or a speaker's name over each turn of an interview, is so kept.
+#' `header_min_gap = 0` asks for neither.
 #'
 #' `page_numbers` drops a line that is only a number and a full stop ("12.")
 #' when the line is the first or last on a page the caller knows (a PDF's, or
@@ -99,7 +107,18 @@ gr_register_cleaner <- function(name, fn, stage = c("early", "late"), descriptio
 #' into it. Text with no pages (inline text, txt, md, html, docx) keeps such
 #' a line: it is as likely an answer, a year or a list value.
 #' `cleaner_opts$page_number_stop = "always"` drops it without a page, as
-#' every release before this did.
+#' every release before this did. A line that is only "\[12\]" is kept when
+#' the line before runs on into it (a citation), when a line of text follows
+#' it directly (the label of a list entry) and, where pages are known, when
+#' it is not the first or last line of its page. "page 14" or "p. 14" in
+#' lower case is kept when the line before runs on into it.
+#' `cleaner_opts$page_number_lines = "always"` drops all of these wherever
+#' they stand, as before.
+#'
+#' `captions` drops a caption's first line and the lines it wraps onto: up to
+#' three lines that follow directly and start with a lower-case letter, until
+#' one ends a sentence. `cleaner_opts$caption_wrapped = "keep"` drops the
+#' first line alone, as before.
 #'
 #' `references` cuts at a References, Bibliography or Works cited heading on
 #' its own line, indented or not, since PDF and plain text indent headings. In
@@ -366,13 +385,11 @@ register_builtin_cleaners <- function() {
                          "at the top or bottom of a known page unless the line before runs on ",
                          "into it); bare numbers are kept"),
     fn = function(x, o) {
-      x <- gsub("(?mi)^[ \t]*(page|p\\.)[ \t]*\\d+[ \t]*(of[ \t]*\\d+)?[ \t]*$", "", x, perl = TRUE)
       # A bare number on its own line is only treated as a page number when it
       # is DECORATED (- 12 -, [12], 12.) . An undecorated number is far more
       # often a table cell, and stripping those silently gutted numeric columns
-      # under the default preset.
-      x <- gsub("(?m)^[ \t]*(?:[-\u2013\u2014][ \t]*\\d{1,4}[ \t]*[-\u2013\u2014]|\\[[ \t]*\\d{1,4}[ \t]*\\])[ \t]*$",
-                "", x, perl = TRUE)
+      # under the default preset. drop_numbered_lines() says where each form
+      # is taken for a page number.
       drop_numbered_lines(x, o)
     })
 
@@ -386,7 +403,7 @@ register_builtin_cleaners <- function() {
       # the body, and matching any line that started with the label deleted
       # it: a whole paragraph of a DOCX, the first line of one in a PDF.
       # drop_caption_lines() also leaves a label the line before runs on into.
-      drop_caption_lines(x)
+      drop_caption_lines(x, o)
     })
 
   gr_register_cleaner("urls", stage = "early", default_on = FALSE,
@@ -507,10 +524,7 @@ register_builtin_cleaners <- function() {
 
   gr_register_cleaner("ascii_only", stage = "late", default_on = FALSE,
     description = "Transliterate to ASCII (drops accents and non-Latin scripts)",
-    fn = function(x, o) {
-      out <- iconv(x, from = "UTF-8", to = "ASCII//TRANSLIT")
-      if (is.na(out)) gsub("[^\\x01-\\x7f]", " ", x, perl = TRUE) else out
-    })
+    fn = function(x, o) to_ascii(x))
 
   gr_register_cleaner("lowercase", stage = "late", default_on = FALSE,
     description = "Lowercase everything (loses proper-noun and acronym signal)",
@@ -519,6 +533,27 @@ register_builtin_cleaners <- function() {
     fn = function(x, o) lower_text(x))
 
   invisible(NULL)
+}
+
+#' Text in ASCII: what the `ascii_only` cleaner does.
+#'
+#' iconv()'s "//TRANSLIT" is the platform's: macOS wrote the accent as a quote
+#' mark ("Caf'e Z\"urich"), glibc dropped it, and where a block held one
+#' character iconv could not write (a Chinese one) the whole block came back
+#' NA and every accented letter in it became a space ("Caf  Z rich"). So one
+#' word came out two ways in one document, and differently on another
+#' machine. The letters are folded here instead, the same everywhere:
+#' fold_latin() takes the accents off Latin letters and spells out ligatures
+#' and letters such as the sharp s, curly quotes and dashes become their ASCII
+#' marks, and only what is still not ASCII becomes a space.
+#' @noRd
+to_ascii <- function(x) {
+  x <- fold_latin(x)
+  x <- gsub("[\u2018\u2019\u201a\u201b\u2032]", "'", x, perl = TRUE)
+  x <- gsub("[\u201c\u201d\u201e\u201f\u2033\u00ab\u00bb]", "\"", x, perl = TRUE)
+  x <- gsub("[\u2010-\u2015\u2212]", "-", x, perl = TRUE)
+  x <- gsub("\u2026", "...", x, fixed = TRUE)
+  gsub("[^\\x01-\\x7f]", " ", x, perl = TRUE)
 }
 
 #' Which of `lines` end a sentence: a full stop, question or exclamation
@@ -542,8 +577,27 @@ cleaner_choice <- function(o, name, choices) {
   choices[1L]
 }
 
-#' Drop lines that are a number and a full stop ("12."), as a page number is
-#' set, but not where the line before runs on into it.
+#' Drop the lines the `page_numbers` cleaner takes for page numbers: "Page
+#' 12", "p. 12", "- 12 -", "[12]" and "12.".
+#'
+#' The first four went wherever they stood. A line that is only "[12]" is a
+#' citation wrapped onto its own line, or the label of a reference list entry,
+#' far more often than a page number, and "page 14" wraps onto a line of its
+#' own inside a sentence ("the details are given on" / "page 14" / "of the
+#' supplement"). Both were cut out of the text. So, unless
+#' `o$page_number_lines` (`cleaner_opts`) is `"always"`, which is the rule as
+#' it was:
+#'
+#' - "[12]" stays when the line before runs on into it (a citation) or a line
+#'   of text follows it directly (a list label), and, where the block's page
+#'   is known, when it is not the first or last line of that page.
+#' - "page 14" and "p. 14" written in lower case stay when the line before
+#'   runs on into them. "Page 14" with a capital is a foot or head whatever
+#'   stands before it: a running title often does.
+#' - "- 12 -" goes as before.
+#'
+#' Then the lines that are a number and a full stop ("12."), as a page number
+#' is set, but not where the line before runs on into it.
 #'
 #' Hard-wrapped text puts the number a sentence ends on alone on its last line
 #' ("the total enrolled was" / "1200.", "shown in Table" / "3."), and dropping
@@ -563,24 +617,55 @@ cleaner_choice <- function(o, name, choices) {
 #' what this did before; the default is `"page_edge"`.
 #' @noRd
 drop_numbered_lines <- function(x, o = list()) {
-  if (!grepl("(?m)^[ \t]*\\d{1,4}[ \t]*\\.[ \t]*$", x, perl = TRUE)) return(x)
-  when <- cleaner_choice(o, "page_number_stop", c("page_edge", "always"))
+  form <- c(
+    page = "^[ \t]*(?i:page|p\\.)[ \t]*\\d+[ \t]*(?i:of[ \t]*\\d+)?[ \t]*$",
+    dash = "^[ \t]*[-\u2013\u2014][ \t]*\\d{1,4}[ \t]*[-\u2013\u2014][ \t]*$",
+    bracket = "^[ \t]*\\[[ \t]*\\d{1,4}[ \t]*\\][ \t]*$",
+    stop = "^[ \t]*\\d{1,4}[ \t]*\\.[ \t]*$")
+  if (!grepl(paste0("(?m)(?:", paste(form, collapse = "|"), ")"), x, perl = TRUE)) return(x)
   # A trailing "\n" makes strsplit() keep a final empty line, so pasting the
   # lines back with "\n" gives `x` again exactly.
-  lines <- strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]]
-  hit <- which(grepl("^[ \t]*\\d{1,4}[ \t]*\\.[ \t]*$", lines, perl = TRUE))
-  prev <- c("", lines)[hit]
-  alone <- !has_visible(prev) | line_ends_sentence(prev)
-  if (identical(when, "page_edge")) alone <- alone & hit %in% page_edge_lines(lines, o)
-  lines[hit[alone]] <- ""
+  lines <- mark_utf8(strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]])
+  is <- function(f) which(grepl(form[[f]], lines, perl = TRUE))
+  # The line before each of `at` is text that does not end a sentence.
+  run_on <- function(at) {
+    prev <- c("", lines)[at]
+    has_visible(prev) & !line_ends_sentence(prev)
+  }
+  page <- is("page"); dash <- is("dash"); bracket <- is("bracket")
+  if (length(page) || length(bracket)) {
+    how <- cleaner_choice(o, "page_number_lines", c("standalone", "always"))
+    if (identical(how, "standalone")) {
+      lower <- grepl("^[ \t]*p", lines[page], perl = TRUE)
+      page <- page[!(lower & run_on(page))]
+      if (length(bracket)) {
+        label <- has_visible(c(lines, "")[bracket + 1L])
+        edge <- page_edge_lines(lines, o)
+        bracket <- bracket[!run_on(bracket) & !label & (is.null(edge) | bracket %in% edge)]
+      }
+    }
+  }
+  lines[c(page, dash, bracket)] <- ""
+  hit <- is("stop")
+  if (length(hit)) {
+    when <- cleaner_choice(o, "page_number_stop", c("page_edge", "always"))
+    alone <- !run_on(hit)
+    if (identical(when, "page_edge")) alone <- alone & hit %in% page_edge_lines(lines, o)
+    lines[hit[alone]] <- ""
+  }
   paste(lines, collapse = "\n")
 }
 
 #' Which of a block's `lines` are the first or the last line with text on the
 #' block's page: the first of the first block on that page, the last of the
-#' last. None when the block's page is not known, that is without `o$.pages`
+#' last. NULL when the block's page is not known, that is without `o$.pages`
 #' (a page per block of `o$.blocks`), `o$.index` (the block's place among
 #' them) or a page for this block.
+#'
+#' The first and last block with text on each page are worked out once for
+#' the step and kept in `o$.memo` (see gr_clean()). Working them out for each
+#' block that asked took time in proportion to the square of the number of
+#' blocks: a numbered list of 8,000 blocks took eight seconds.
 #' @noRd
 page_edge_lines <- function(lines, o) {
   blocks <- o[[".blocks", exact = TRUE]]
@@ -588,15 +673,24 @@ page_edge_lines <- function(lines, o) {
   b <- o[[".index", exact = TRUE]]
   if (is.null(blocks) || is.null(b) || length(b) != 1L || is.na(b) ||
       length(pages) != length(blocks) || b < 1L || b > length(blocks)) {
-    return(integer(0))
+    return(NULL)
   }
-  pages <- suppressWarnings(as.integer(pages))
-  if (is.na(pages[b])) return(integer(0))
+  memo <- o[[".memo", exact = TRUE]]
+  at <- if (is.environment(memo)) memo$page_edges
+  if (is.null(at)) {
+    page <- suppressWarnings(as.integer(pages))
+    on <- which(!is.na(page) & has_visible(blocks))
+    at <- list(page = page, first = tapply(on, page[on], min), last = tapply(on, page[on], max))
+    if (is.environment(memo)) memo$page_edges <- at
+  }
+  if (is.na(at$page[b])) return(NULL)
   shown <- which(has_visible(lines))
   if (!length(shown)) return(integer(0))
-  same <- which(!is.na(pages) & pages == pages[b] & has_visible(blocks))
-  same <- union(same, b)
-  c(if (b == min(same)) shown[1L], if (b == max(same)) shown[length(shown)])
+  key <- as.character(at$page[b])
+  # A block with no text of its own left is still on its page.
+  first <- min(b, at$first[key], na.rm = TRUE)
+  last <- max(b, at$last[key], na.rm = TRUE)
+  c(if (b == first) shown[1L], if (b == last) shown[length(shown)], integer(0))
 }
 
 #' Drop a block's caption lines: what the `captions` cleaner does.
@@ -610,8 +704,18 @@ page_edge_lines <- function(lines, o) {
 #' follows a blank line, another caption, or a line that ends a sentence. And
 #' a label closed by ")" is no caption while a "(" before it in the block is
 #' still open: that bracket is a reference to the table.
+#'
+#' Most captions in PDF text are longer than a line, and only the line with
+#' the label went: "Table 2. Baseline characteristics of the" was dropped and
+#' "participants, by treatment arm (n = 240)" stayed, a fragment with a figure
+#' in it and nothing to say what it belongs to. The lines a caption wraps onto
+#' go with it: up to three lines that follow directly, each starting with a
+#' lower-case letter, until one ends a sentence. A line that starts with a
+#' capital or a digit stays, since a table's first row looks like that.
+#' `o$caption_wrapped = "keep"` (`cleaner_opts`) drops the label's line alone,
+#' as before.
 #' @noRd
-drop_caption_lines <- function(x) {
+drop_caption_lines <- function(x, o = list()) {
   label <- "^[ \t]*(?i:figure|fig\\.|table|tbl\\.|exhibit|chart)[ \t]*S?\\d+[A-Za-z]?"
   pat <- paste0(label, "(?:[ \t]*$|[ \t]*[.:|)\u2013\u2014].*$|[ \t]+-[ \t].*$|[ \t]+\\p{Lu}.*$)")
   if (!grepl(paste0("(?m)", pat), x, perl = TRUE)) return(x)
@@ -622,10 +726,19 @@ drop_caption_lines <- function(x) {
   # Brackets opened and not yet closed before each line.
   open_before <- c(0L, cumsum(count("(") - count(")")))[seq_along(lines)]
   starts <- c(TRUE, !has_visible(lines[-length(lines)]) | line_ends_sentence(lines[-length(lines)]))
+  wrapped <- identical(cleaner_choice(o, "caption_wrapped", c("drop", "keep")), "drop")
+  runs_on <- !hit & grepl("^[ \t]*\\p{Ll}", lines, perl = TRUE)
   drop <- logical(length(lines))
   for (i in which(hit)) {
     can_start <- starts[i] || (i > 1L && drop[i - 1L])
-    if (can_start && !(closes[i] && open_before[i] > 0L)) drop[i] <- TRUE
+    if (!can_start || (closes[i] && open_before[i] > 0L)) next
+    drop[i] <- TRUE
+    j <- i
+    while (wrapped && j < length(lines) && j - i < 3L && runs_on[j + 1L] &&
+           !line_ends_sentence(lines[j])) {
+      j <- j + 1L
+      drop[j] <- TRUE
+    }
   }
   lines[drop] <- ""
   paste(lines, collapse = "\n")
@@ -731,7 +844,13 @@ references_after <- function(o) {
 #'   head is in text where pages ran together. A line that is the whole of
 #'   its block is kept: the blocks are joined by blank lines, so every
 #'   one-line block stood at an "edge", and every repeated answer ("Yes"),
-#'   sub-heading ("Methods") and list item went.
+#'   sub-heading ("Methods") and list item went. The same answer under its
+#'   question, and a speaker's name over each turn of an interview, are the
+#'   edge of a block of two lines too. So the line must also recur as a
+#'   running head does, about a page apart: at least half of its copies stand
+#'   `o$header_min_gap` lines or more (15 by default) after the copy before.
+#'   And a line that ends in a colon is never taken: it introduces what
+#'   follows it. `header_min_gap = 0` asks for neither, the rule as it was.
 #' - `"edges"`: a line that is the whole of its block is taken too, as
 #'   before. That is a guess, and takes a repeated label for a running head.
 #' - `"off"`: nothing is taken without pages.
@@ -747,7 +866,12 @@ drop_running_heads <- function(x, o) {
   } else {
     how <- cleaner_choice(o, "header_no_pages", c("attached", "edges", "off"))
     if (identical(how, "off")) return(x)
-    running_at_edges(lines, max_chars, times, whole = identical(how, "edges"))
+    gap <- 0L
+    if (identical(how, "attached")) {
+      gap <- o[["header_min_gap", exact = TRUE]]
+      gap <- if (is.null(gap)) 15L else max(0L, as.integer(na_default(gap, 15L, "header_min_gap")))
+    }
+    running_at_edges(lines, max_chars, times, whole = identical(how, "edges"), min_gap = gap)
   }
   if (!any(drop)) return(x)
   paste(lines[!drop], collapse = "\n")
@@ -804,9 +928,12 @@ running_on_pages <- function(lines, page, max_chars, times) {
 #' Short lines with a letter in them, repeated `times` times or more, each
 #' time at the edge of its block (the first or last line of a block of two or
 #' more lines; with `whole = TRUE` also a line that is the whole of its
-#' block): the running heads of text whose pages are not known.
+#' block): the running heads of text whose pages are not known. With
+#' `min_gap` above 0, a line that ends in a colon is no candidate, and at
+#' least half of a line's copies must stand `min_gap` lines or more after the
+#' copy before.
 #' @noRd
-running_at_edges <- function(lines, max_chars, times, whole = FALSE) {
+running_at_edges <- function(lines, max_chars, times, whole = FALSE, min_gap = 0L) {
   trimmed <- mark_utf8(trimws(lines))
   text <- has_visible(trimmed)
   n <- length(lines)
@@ -815,10 +942,15 @@ running_at_edges <- function(lines, max_chars, times, whole = FALSE) {
   edge <- text & (!above | !below)
   if (!whole) edge <- edge & (above | below)
   cand <- edge & nchar(trimmed) <= max_chars & grepl("\\p{L}", trimmed, perl = TRUE)
+  if (min_gap > 0L) cand <- cand & !grepl("[:\uff1a]$", trimmed, perl = TRUE)
   drop <- logical(n)
   if (!any(cand)) return(drop)
-  count <- table(trimmed[cand])
-  drop[cand & trimmed %in% names(count)[count >= times]] <- TRUE
+  at <- split(which(cand), trimmed[cand])
+  at <- at[lengths(at) >= times]
+  if (min_gap > 0L) {
+    at <- at[vapply(at, function(p) mean(diff(p) >= min_gap) >= 0.5, logical(1))]
+  }
+  drop[cand & trimmed %in% names(at)] <- TRUE
   drop
 }
 
@@ -873,6 +1005,17 @@ running_at_edges <- function(lines, max_chars, times, whole = FALSE) {
 #' writes nowhere is still joined: a limitation of the step, which a spec can
 #' avoid by leaving `hyphenation` out of `clean`.
 #'
+#' A hyphen left hanging before a joining word is no break either: "pre-" /
+#' "and post-intervention" is "pre- and post-intervention", and joining it
+#' made "preand". So the hyphen stays, with one space after it, when the next
+#' line starts with such a word and more text follows it (`.gr_hung_hyphen`).
+#' "to", "en" and "bis" are also the last syllable of words ("pota-" / "to",
+#' "wood-" / "en", "canna-" / "bis"), so they count only where the word after
+#' them has a hyphen of its own ("low-" / "to middle-income").
+#'
+#' A soft hyphen (U+00AD) before the line break is the layout's own mark for a
+#' split word, so that pair is always joined, whatever case follows.
+#'
 #' `compounds` is those compounds, or a function that returns them, called
 #' only when the text has a break to decide; by default, the compounds of `x`
 #' itself.
@@ -896,20 +1039,26 @@ rejoin_hyphenated <- function(x, compounds = NULL) {
     if (!length(lexicon())) return(rep(FALSE, length(left)))
     lower_text(mark_utf8(paste(left, right, sep = "-"))) %in% lexicon()
   }
+  # A soft hyphen marks a place where a word may be broken, and is never
+  # part of the word: at a line end the two halves are one word.
+  if (grepl("\u00ad", x, fixed = TRUE)) {
+    x <- gsub("\u00ad[ \t]*\r?\n[ \t]*(?=\\p{L})", "", x, perl = TRUE)
+  }
   brk <- "(?<=\\p{L})[-\u2010\u2011][ \t]*\r?\n[ \t]*(?=\\p{Ll})"
   if (grepl(brk, x, perl = TRUE)) {
-    keep <- FALSE
+    # Cut at the breaks; each break's words are the letters that end the
+    # piece before it and start the piece after it.
+    pieces <- split_perl(x, brk)
+    k <- length(pieces)
+    hung <- grepl(.gr_hung_hyphen, pieces[-1L], perl = TRUE)
+    keep <- rep(FALSE, k - 1L)
     if (length(lexicon())) {
-      # Cut at the breaks; each break's words are the letters that end the
-      # piece before it and start the piece after it.
-      pieces <- split_perl(x, brk)
-      k <- length(pieces)
       left <- regmatches(pieces[-k], regexpr("\\p{L}+$", pieces[-k], perl = TRUE))
       right <- regmatches(pieces[-1L], regexpr("^\\p{L}+", pieces[-1L], perl = TRUE))
       if (length(left) == k - 1L && length(right) == k - 1L) keep <- written(left, right)
     }
-    x <- if (!any(keep)) gsub(brk, "", x, perl = TRUE)
-         else paste0(c(rbind(pieces[-k], ifelse(keep, "-", "")), pieces[k]), collapse = "")
+    glue <- ifelse(keep, "-", ifelse(hung, "- ", ""))
+    x <- paste0(c(rbind(pieces[-k], glue), pieces[k]), collapse = "")
   }
   if (!grepl("\\p{Lu}[-\u2010\u2011][ \t]*\r?\n[ \t]*\\p{Lu}", x, perl = TRUE)) return(x)
   # A trailing "\n" makes strsplit() keep a final empty line, so pasting the
@@ -937,13 +1086,23 @@ rejoin_hyphenated <- function(x, compounds = NULL) {
                    perl = TRUE)
   head_word <- trimws(substring(lines[j + 1L], 1L, attr(head_at, "match.length")[j + 1L]))
   keep <- written(tail_word, head_word)
+  hung <- !keep & grepl(.gr_hung_hyphen, sub("^[ \t]+", "", lines[j + 1L], perl = TRUE),
+                        perl = TRUE)
   lines[j] <- ifelse(keep, sub("[ \t]*\r?$", "", lines[j], perl = TRUE),
-                     sub("[-\u2010\u2011][ \t]*\r?$", "", lines[j], perl = TRUE))
+                     ifelse(hung, sub("[ \t]*\r?$", " ", lines[j], perl = TRUE),
+                            sub("[-\u2010\u2011][ \t]*\r?$", "", lines[j], perl = TRUE)))
   lines[j + 1L] <- sub("^[ \t]+", "", lines[j + 1L], perl = TRUE)
   sep <- rep("\n", n - 1L)
   sep[j] <- ""
   paste0(lines, c(sep, ""), collapse = "")
 }
+
+#' What starts the line after a hyphen that was left hanging ("pre-" / "and
+#' post-intervention"): a joining word and more text. See rejoin_hyphenated().
+#' @noRd
+.gr_hung_hyphen <- paste0(
+  "^(?i:(?:and|or|nor|versus|vs\\.?|und|oder|et|ou|y|o|e)(?=[ \t]+\\S|[ \t]*\r?\n[ \t]*\\S)",
+  "|(?:to|en|bis)(?=[ \t]+[\\p{L}\\p{N}]+[-\u2010\u2011]))")
 
 #' Named cleaning presets.
 #' @noRd

@@ -10,8 +10,11 @@ ag_restart_brief_from_trace(trace, workspace = NULL, constraints = NULL)
 \item{trace}{A trace from \code{\link[=hr_trace]{hr_trace()}} or \code{\link[=hr_trace_read]{hr_trace_read()}}, as
 \code{\link[=ag_run]{ag_run()}} writes it.}
 
-\item{workspace}{\code{NULL}, or the run's workspace folder, a git checkout,
-whose changed files are listed.}
+\item{workspace}{\code{NULL}, or the run's workspace, whose changed files are
+listed: a folder that is a git checkout, or a sandbox from
+\code{\link[=ag_sandbox]{ag_sandbox()}} or its workspace folder. git is run without the user's
+settings; for a sandbox it reads the sandbox's own base, never a
+repository a command made in the workspace.}
 
 \item{constraints}{\code{NULL}, or the constraints to list, word for word.}
 }
@@ -28,7 +31,7 @@ else the latest constraints a compaction restated, else none.}
 \item{Files changed so far}{From the workspace's git status when
 \code{workspace} is given; else the paths of successful \code{edit} and
 \code{create} calls and the workspace files shell commands plainly wrote
-(\code{>}, \verb{>>} and \code{tee} to a relative path). Other writes by a shell
+(\code{>}, \verb{>>}, \verb{>|} and \code{tee} to a relative path). Other writes by a shell
 command, such as a script that writes a file, are not seen without
 a workspace.}
 \item{Last visible test result}{The last test output the model was

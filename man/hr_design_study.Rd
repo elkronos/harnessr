@@ -40,7 +40,7 @@ model cannot change it.}
 
 \item{margin}{The margin when the model's is unusable.}
 
-\item{seeds}{Seeds per arm and task.}
+\item{seeds}{Seeds per arm and task, a whole number of 1 or more.}
 
 \item{model}{The model, or \code{NULL} for the client's.}
 
@@ -71,8 +71,9 @@ for both arms over \code{seeds} seeds. It runs nothing: the result is a design
 for a person to approve, with the \code{\link[=hr_propose]{hr_propose()}} call it would register.
 }
 \details{
-The design is \code{runnable} only when the tasks it needs are available and
-its cost fits \code{max_usd}. A model's margin outside (0, 1) is replaced by
+The design is \code{runnable} only when the tasks it needs are available, its
+cost fits \code{max_usd} and its two arms have names that differ, as
+\code{\link[=hr_experiment]{hr_experiment()}} needs. A model's margin outside (0, 1) is replaced by
 \code{margin}.
 }
 \section{How the study is sized}{

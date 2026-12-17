@@ -716,3 +716,14 @@ test_that("a sentence citing a contradicting study for its claim, unhedged, is f
   expect_identical(flags("Exercise improved mood in adults and lowered anxiety [study 1] [study 3]."), 1L)
   expect_identical(flags("Exercise did not improve mood in adults [study 1] [study 3]."), 0L)
 })
+
+test_that("a moderator needs values on every cited study and counts the declared family", {
+  used <- data.frame(study = 1:6, design = c("a", "a", NA, "b", "b", "b"))
+  expect_match(moderator_split(used, "design", 1:3, 4:6), "every study")
+  used$design[3] <- "a"
+  claims <- data.frame(claim_id = 1L, moderator = "design")
+  claims$.support <- list(1:3)
+  claims$.contradict <- list(4:6)
+  mt <- moderator_tests(claims, used, c("design", "setting", "age"))
+  expect_equal(mt$holm_p, 3 * mt$fisher_p)
+})

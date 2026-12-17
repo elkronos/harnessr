@@ -61,7 +61,8 @@ removed or gains or loses its last caller.
 
 A person builds a run with these: a client, its cache or replay, the model
 registry and the tokenizer. The document layer receives the client and
-the trace they make and does not call these itself. Nothing in them knows
+the trace they make. Reading benchmarks and methods reports also call
+`hr_trace_save()` directly. Nothing in these functions knows
 about documents, which is why they are core.
 
 | Function | Tests | Why it is core |
@@ -84,13 +85,13 @@ about documents, which is why they are core.
 | `hr_trace_read()` | test-core-trace-read.R | Reads any trace file back as a trace that takes no new requests. |
 | `hr_trace_save()` | test-cache-replay.R, test-core-bench.R and 16 more | Writes any trace to a file that hr_replay_client() reads. |
 
-## Called by the tests only
+## Evaluation and shared tools
 
-These are the evaluation harness. The document layer produces the runs; a
-person uses these functions to compare runs, and the guides `evaluate`,
-`compare` and `review` show them doing it. Nothing in the document layer
-needs to call them, and nothing in them knows about documents, which is why
-they are core. Each has tests of its own.
+The tests below exercise each function. Reading benchmarks use
+`hr_experiment()`, `hr_hash()` and `hr_governor()`. Document tools use
+`hr_card()`, `hr_register()` and `hr_tool()`. The agentic reader uses
+`hr_tool_fn()` and `hr_tool_loop()`. Synthesis uses `hr_judge()`, and
+quotation checks use `hr_verify()`.
 
 | Function | Tests | Why it is core |
 |---|---|---|

@@ -189,6 +189,11 @@ models_file_read <- function(file, shipped = FALSE) {
     error = function(e) fail(NA_integer_, NA_character_,
                              paste0("could not be read: ", conditionMessage(e)))
   )
+  if (!all(validUTF8(names(raw)))) fail(NA_integer_, NA_character_, "Save the header as UTF-8.")
+  for (i in seq_along(raw)) {
+    bad <- which(!validUTF8(raw[[i]]))
+    if (length(bad)) fail(bad[1L], names(raw)[i], "Save the file as UTF-8.")
+  }
   columns <- trimws(names(raw))
   unknown <- setdiff(columns, names(models_file_columns))
   if (length(unknown)) {

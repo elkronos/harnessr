@@ -58,7 +58,7 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
   }
   if (!is.null(screening)) {
     t <- screening$table
-    own <- is.na(t$duplicate_of)
+    own <- is.na(t[["duplicate_of"]] %||% rep(NA_character_, nrow(t)))
     dup <- sum(!own)
     add("sources given", nrow(t))
     add("duplicates removed", dup, "same cleaned text as a document already seen")

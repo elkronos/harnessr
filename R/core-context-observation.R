@@ -15,7 +15,8 @@
 #' many lines and tokens were cut and, with `dir`, the file the full output
 #' was written to. That line counts toward the cap; with a long folder path
 #' and a small cap it can take most of it. When no whole line fits, the text
-#' is cut inside a line instead, with [hr_truncate()].
+#' is cut inside a line instead, with [hr_truncate()], and the line that says
+#' what was cut still sits where the cut is.
 #'
 #' @param text The output, one string.
 #' @param n The cap in tokens. `Inf` keeps every output whole.
@@ -98,11 +99,27 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
   }
   if (h + t == 0L) {
     # One line, or lines each longer than the room: cut inside the text.
-    inner <- hr_truncate(text, room, keep = keep, marker = "")
-    cut <- full - as.integer(hr_count_tokens(inner, model = model))
-    out <- if (identical(keep, "tail")) paste(note(0L, cut), inner, sep = "\n")
-           else paste(inner, note(0L, cut), sep = "\n")
-    return(done(out, TRUE, spill))
+    if (!identical(keep, "both")) {
+      inner <- hr_truncate(text, room, keep = keep, marker = "")
+      cut <- full - as.integer(hr_count_tokens(inner, model = model))
+      out <- if (identical(keep, "tail")) paste(note(0L, cut), inner, sep = "\n")
+             else paste(inner, note(0L, cut), sep = "\n")
+      return(done(out, TRUE, spill))
+    }
+    # "both": the start and the end are cut here, not by hr_truncate() with
+    # keep = "both", so the note goes between them, where the cut is. A note
+    # after the end told the reader the output stopped there and left the
+    # gap in the middle unmarked.
+    first <- hr_truncate(text, max(room %/% 2L, 1L), keep = "head", marker = "")
+    if (!nzchar(first)) first <- hr_truncate(text, room, keep = "head", marker = "")
+    rest <- substr(text, nchar(first) + 1L, nchar(text))
+    last <- hr_truncate(rest, max(room - as.integer(hr_count_tokens(first, model = model)), 0L),
+                        keep = "tail", marker = "")
+    # The end is a suffix of the text, so what lies between is what was cut.
+    cut <- as.integer(hr_count_tokens(
+      substr(text, nchar(first) + 1L, nchar(text) - nchar(last)), model = model))
+    parts <- c(first, note(0L, cut), last)
+    return(done(paste(parts[nzchar(parts)], collapse = "\n"), TRUE, spill))
   }
   cut_lines <- length(lines) - h - t
   # The cut text counted as one text, as `full` is. The per-line counts in

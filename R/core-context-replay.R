@@ -152,6 +152,8 @@ ctx_replay_new_messages <- function(prompts) {
 #'   at each step, whether each is in what the request would send.
 #' @param prices `NULL`, or prices as [hr_cache_sim()] takes them, to price
 #'   the replayed requests under a prefix cache.
+#' @param cache_options Named list of [hr_cache_sim()] settings for priced
+#'   replay. Choose `ttl_s`, `min_prefix`, `breakpoints` or `tool_tokens`.
 #' @param client `NULL`, or a mock client for a strategy that writes
 #'   summaries.
 #' @param labels `NULL`, or a regular expression: the requests to replay
@@ -210,7 +212,14 @@ ctx_replay_new_messages <- function(prompts) {
 #' attr(rp, "summary")$plants
 hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraints = NULL,
                               task = NULL, plant = NULL, prices = NULL, client = NULL,
-                              labels = NULL, ..., summary_output_tokens = NULL) {
+                              labels = NULL, ..., cache_options = list(), summary_output_tokens = NULL) {
+  if (length(cache_options) &&
+      (!is.list(cache_options) || is.null(names(cache_options)) || anyDuplicated(names(cache_options)) ||
+       !all(names(cache_options) %in% c("ttl_s", "min_prefix", "breakpoints", "tool_tokens")) ||
+       is.null(prices))) {
+    gr_abort("Supply prices and name each cache setting once in cache_options.",
+             class = "gr_bad_setting")
+  }
   if (!inherits(trace, "gr_trace")) {
     gr_abort("`trace` must be a trace from hr_trace().", class = "gr_bad_setting")
   }
@@ -348,7 +357,7 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
   if (!is.null(prices)) {
     sim_req <- req
     sim_req$prompt <- prompts
-    cache <- hr_cache_sim(sim_req, prices)
+    cache <- do.call(hr_cache_sim, c(list(requests = sim_req, prices = prices), cache_options))
     # The strategy's own requests: nothing read from the cache, the prompt
     # at the input price and the reply at the output price. With no such
     # request the cost is 0 whatever the prices; an unknown price leaves NA.

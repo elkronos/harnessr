@@ -390,9 +390,9 @@ print.hr_n_needed <- function(x, ...) {
   } else {
     cl <- ceiling(x$n_clusters)
     items <- ceiling(cl * x$m - 1e-9)
-    where <- sprintf(" in %d clusters of %s", cl, format(x$m))
+    where <- sprintf(" in %.0f clusters of %s", cl, format(x$m))
   }
-  cat(sprintf("  n_eff %d effective items; DE %s, so %d items%s\n", ceiling(x$n_eff),
+  cat(sprintf("  n_eff %.0f effective items; DE %s, so %.0f items%s\n", ceiling(x$n_eff),
               format(signif(x$de, 4)), items, where))
   if (identical(x$set_by, "floor")) {
     cat(sprintf(paste0("  Set by the bound for no discordant item, not the closed form ",
@@ -656,7 +656,7 @@ check_no_dev <- function(bench) {
   # Exploratory rows serve a first look and calibration rows set signal
   # thresholds; only the test and final splits are evidence.
   if ("split" %in% names(bench)) {
-    other <- !is.na(bench$split) & !bench$split %in% c("dev", "test", "final")
+    other <- !bench$split %in% c("dev", "test", "final")
     if (any(other)) {
       gr_abort(sprintf(paste0(
         "%d row(s) come from the %s split(s), which are not evidence: confirmatory and ",

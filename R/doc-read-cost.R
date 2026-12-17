@@ -141,8 +141,8 @@ cost_preview <- function(stats, params) {
   # not known before the plan, so every chunk is counted.
   # reread_on = "not_found" can send one more answer request.
   reread <- identical(as_chr1(params$reread_on, "never"), "not_found")
-  if (reread) return(hr_cost(calls = stats$n_chunks, calls_max = stats$n_chunks + 1L))
-  hr_cost(calls = stats$n_chunks)
+  calls <- stats$n_chunks + 2L
+  hr_cost(calls = calls, calls_max = calls + as.integer(reread))
 }
 
 #' @noRd

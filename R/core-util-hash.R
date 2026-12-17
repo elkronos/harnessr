@@ -9,7 +9,7 @@
 #' corpus store). Changing it would orphan every one of them. Never returns NA.
 #' @noRd
 gr_hash <- function(x) {
-  s <- paste(hash_parts(x), collapse = "\u0001")
+  s <- paste(hash_parts(x, exact = FALSE), collapse = "\u0001")
   if (requireNamespace("digest", quietly = TRUE)) {
     return(digest::digest(s, algo = "xxhash64"))
   }
@@ -31,15 +31,33 @@ gr_hash <- function(x) {
 #' long-lived response cache. When digest is not installed a pure-R hash is
 #' used instead. Never `NA`.
 #'
+#' Values that differ hash apart. A missing string is not the text `"NA"`, a
+#' double is written in full where 15 digits do not give it back, an empty
+#' vector is not an empty string, and names, dimensions and factor levels all
+#' count. Each of these is written in a form that no other value can spell,
+#' and a value that needed none of them hashes as it did before, so keys made
+#' by an earlier version are still found. `exact = FALSE` gives the earlier
+#' serialisation, in which those pairs shared a hash: use it only to
+#' recompute a key that was stored before the change.
+#'
+#' Attributes other than names, dimensions and factor levels are not hashed,
+#' and a classed value such as a date-time goes in as `as.character()`
+#' prints it.
+#'
 #' @param x Any R value.
+#' @param exact `TRUE`, the default, tells apart the values described above.
+#'   `FALSE` hashes as earlier versions did.
 #' @return One string of 64 hex digits.
 #' @seealso [hr_config_hash()]
 #' @export
 #' @examples
 #' hr_hash(list(a = 1, b = "x"))
 #' identical(hr_hash(list(a = 1)), hr_hash(list(a = 1)))
-hr_hash <- function(x) {
-  s <- paste(hash_parts(x, envid = env_name), collapse = "\u0001")
+hr_hash <- function(x, exact = TRUE) {
+  if (!isTRUE(exact) && !isFALSE(exact)) {
+    gr_abort("`exact` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
+  s <- paste(hash_parts(x, envid = env_name, exact = exact), collapse = "\u0001")
   if (!requireNamespace("digest", quietly = TRUE)) return(hash_fallback(s))
   digest::digest(charToRaw(enc2utf8(s)), algo = "sha256", serialize = FALSE)
 }
@@ -59,8 +77,18 @@ hr_hash <- function(x) {
 #'
 #' `envid` names a function's environment: env_identity() for gr_hash(),
 #' env_name() for hr_hash().
+#'
+#' `exact` closes the collisions the first form left. as.character() wrote a
+#' missing string as the text NA and a double to 15 digits, an empty vector
+#' as an empty string, and nothing for dimensions or factor levels. Names
+#' went in unquoted, so c(a = "x") read as the string "[a]x", a list name
+#' "1" read as the first unnamed element, and a list name holding "=" could
+#' pass for a value. Each case is now written with U+0003, which
+#' hash_escape() keeps out of every real string, so no value can spell
+#' another, and a value that hits none of the cases serialises as before.
+#' gr_hash() is frozen and passes `exact = FALSE`.
 #' @noRd
-hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity) {
+hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact = TRUE) {
   if (depth > 32L) return(paste0(prefix, "=<depth>"))
   if (is.null(x)) return(paste0(prefix, "=<null>"))
   if (is.list(x)) {
@@ -68,11 +96,12 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity) {
     nms <- names(x)
     if (is.null(nms)) nms <- rep("", length(x))
     nms <- hash_escape(nms)
+    if (exact) nms <- hash_list_names(nms)
     return(c(sprintf("%s=<%s:%d>", prefix, class(x)[1], length(x)),
              unlist(lapply(seq_along(x), function(i) {
                hash_parts(x[[i]],
                           paste0(prefix, "/", if (nzchar(nms[i])) nms[i] else i),
-                          depth + 1L, envid)
+                          depth + 1L, envid, exact)
              }), use.names = FALSE)))
   }
   if (is.function(x)) {
@@ -89,9 +118,84 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity) {
   }
   v <- hash_escape(tryCatch(as.character(x), error = function(e) class(x)[1]))
   nms <- hash_escape(names(x))
+  if (!exact) {
+    return(paste0(prefix, "=", class(x)[1], ":",
+                  if (is.null(nms)) "" else paste0("[", paste(nms, collapse = ","), "]"),
+                  paste(v, collapse = "\u0002")))
+  }
+  v <- hash_values(x, v)
+  if (is.null(nms)) {
+    # An unnamed value that opens with "[" would read as a block of names.
+    if (length(v) && isTRUE(startsWith(v[1], "["))) v[1] <- paste0("\u0003", v[1])
+  } else {
+    nms[is.na(nms)] <- "\u0003NA"
+    nms <- gsub(",", "\u0003c", nms, fixed = TRUE, useBytes = TRUE)
+    nms <- gsub("]", "\u0003b", nms, fixed = TRUE, useBytes = TRUE)
+  }
   paste0(prefix, "=", class(x)[1], ":",
          if (is.null(nms)) "" else paste0("[", paste(nms, collapse = ","), "]"),
-         paste(v, collapse = "\u0002"))
+         hash_shape(x),
+         if (length(v) || hash_plain_number(x)) paste(v, collapse = "\u0002") else "\u0003<0>")
+}
+
+#' The names of a list's elements, written so that none can pass for
+#' something else: a missing name for the name "NA", a name of digits for the
+#' index of an unnamed element, or a name holding "=" for the end of the name
+#' and the start of a value. `nms` has been through hash_escape().
+#' @noRd
+hash_list_names <- function(nms) {
+  nms[is.na(nms)] <- "\u0003NA"
+  nms <- gsub("=", "\u0003e", nms, fixed = TRUE, useBytes = TRUE)
+  idx <- grepl("^[0-9]+$", nms, useBytes = TRUE)
+  nms[idx] <- paste0("\u0003#", nms[idx])
+  nms
+}
+
+#' The elements of an atomic vector as text, each value apart from every
+#' other. `v` is as.character(x) after hash_escape().
+#'
+#' A number that is missing still reads "NA": no number prints that way, and
+#' the class is written beside it. Anything else that is missing gets a
+#' marker no string can equal. A double that as.character() rounded (it
+#' keeps 15 significant digits) is written with 17, which always reads back
+#' exactly; one that 15 digits give back keeps its text and so its old key.
+#' An empty vector that is not a number is marked in hash_parts(), apart
+#' from one empty string.
+#' @noRd
+hash_values <- function(x, v) {
+  if (length(v) != length(x)) return(v)
+  if (is.double(x) && is.null(oldClass(x))) {
+    back <- suppressWarnings(as.numeric(v))
+    off <- which(is.finite(x) & (is.na(back) | back != x))
+    if (length(off)) v[off] <- sprintf("%.17g", x[off])
+  } else if (is.complex(x) && is.null(oldClass(x))) {
+    back <- suppressWarnings(as.complex(v))
+    off <- which(is.finite(x) & (is.na(back) | back != x))
+    if (length(off)) v[off] <- sprintf("%.17g%+.17gi", Re(x[off]), Im(x[off]))
+  } else if (!hash_plain_number(x)) {
+    v[is.na(v)] <- "\u0003NA"
+  }
+  v
+}
+
+#' Whether `x` is a number or a logical: as text it is never "NA" unless
+#' missing and never empty, so it needs no marker for either.
+#' @noRd
+hash_plain_number <- function(x) is.numeric(x) || is.logical(x) || is.complex(x)
+
+#' The dimensions of an array and the levels of a factor, for hash_parts():
+#' empty for a value that has neither.
+#' @noRd
+hash_shape <- function(x) {
+  d <- dim(x)
+  lv <- if (is.factor(x)) levels(x)
+  paste0(
+    if (!is.null(d)) paste0("\u0003d", paste(d, collapse = ","), ";"),
+    if (!is.null(lv)) {
+      lv <- hash_escape(lv)
+      lv[is.na(lv)] <- "\u0003NA"
+      paste0("\u0003l", length(lv), ";", paste(lv, collapse = "\u0002"), "\u0002")
+    })
 }
 
 #' Escape the characters hash_parts() and gr_hash() join with.

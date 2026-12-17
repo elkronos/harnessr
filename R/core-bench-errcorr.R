@@ -88,7 +88,8 @@
 #'       stratum), `both_wrong`, `both_answered` (of those, the items where
 #'       both gave an outcome), `same_wrong` and `same_wrong_rate`.}
 #'     \item{`check`}{The hand-check sample: `item` and one column per arm
-#'       holding its wrong outcome.}
+#'       holding its wrong outcome. The column of an arm named `"item"` is
+#'       named `"item.1"`, so the items stay in `item`.}
 #'     \item{`all_wrong`}{The number of items every arm got wrong.}
 #'     \item{`strata`}{Each item's stratum, named by item, when every pair
 #'       uses the same strata (`strata` given, one stratum, or two arms);
@@ -147,17 +148,32 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
   items <- unique(as.character(d$item))
   # One result per arm and item: wrong on more than half of its runs. And
   # its most frequent wrong outcome, for comparing wrong answers.
-  wrong <- matrix(NA, length(items), length(arms), dimnames = list(items, arms))
-  said <- matrix(NA_character_, length(items), length(arms), dimnames = list(items, arms))
-  for (a in arms) {
-    da <- d[d$arm == a, , drop = FALSE]
-    for (it in unique(as.character(da$item))) {
-      r <- da[da$item == it, , drop = FALSE]
-      wrong[it, a] <- mean(!r$correct) > 0.5
-      o <- as.character(r$outcome[!r$correct])
-      o <- o[!is.na(o)]
-      if (length(o)) said[it, a] <- names(sort(table(o), decreasing = TRUE))[1]
-    }
+  # The runs are counted once into item by arm tables. Subsetting the rows
+  # for every arm and item made the work grow with the square of the items.
+  dims <- list(items, arms)
+  cell <- (match(as.character(d$arm), arms) - 1L) * length(items) +
+    match(as.character(d$item), items)
+  is_wrong <- !d$correct
+  n_runs <- matrix(tabulate(cell, length(items) * length(arms)), length(items),
+                   dimnames = dims)
+  n_wrong <- matrix(tabulate(cell[is_wrong], length(items) * length(arms)), length(items),
+                    dimnames = dims)
+  wrong <- n_wrong / n_runs > 0.5
+  wrong[n_runs == 0L] <- NA
+  said <- matrix(NA_character_, length(items), length(arms), dimnames = dims)
+  o <- as.character(d$outcome[is_wrong])
+  o_cell <- cell[is_wrong][!is.na(o)]
+  o <- o[!is.na(o)]
+  if (length(o)) {
+    # Count each wrong outcome in each cell, then keep the most frequent; a
+    # tie goes to the outcome that sorts first, as sort(table()) gives it.
+    answers <- sort(unique(o))
+    counts <- rle(sort((o_cell - 1) * length(answers) + match(o, answers)))
+    in_cell <- (counts$values - 1) %/% length(answers) + 1
+    answer <- (counts$values - 1) %% length(answers) + 1
+    first <- order(in_cell, -counts$lengths, answer)
+    first <- first[!duplicated(in_cell[first])]
+    said[in_cell[first]] <- answers[answer[first]]
   }
   # Strata: the caller's, or for each pair the difficulty the other arms'
   # runs show. The pair's own runs are left out: counting them conditions phi
@@ -183,9 +199,9 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
                      "unstratified phi; give `strata` to adjust by a difficulty from outside ",
                      "the runs.")
       strata_of <- function(p) {
-        rest <- d[!(as.character(d$arm) %in% p), , drop = FALSE]
-        difficulty <- vapply(items, function(it) mean(!rest$correct[rest$item == it]),
-                             numeric(1))
+        rest <- !(arms %in% p)
+        difficulty <- rowSums(n_wrong[, rest, drop = FALSE]) /
+          rowSums(n_runs[, rest, drop = FALSE])
         rated <- !is.na(difficulty)
         out <- stats::setNames(rep("unrated", length(items)), items)
         if (!any(rated)) return(out)
@@ -247,8 +263,11 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
                        rowSums(wrong %in% TRUE & !is.na(wrong)) == length(arms)]
   pick <- if (!length(all_wrong) || n_check == 0) character(0) else
     with_private_rng(seed, sample(all_wrong, min(length(all_wrong), n_check)))
+  # An arm named "item" must not replace the item column: make.unique() gives
+  # its column the name "item.1" (and keeps every arm's column apart).
   check <- data.frame(item = pick, stringsAsFactors = FALSE)
-  for (a in arms) check[[a]] <- unname(said[pick, a])
+  arm_cols <- make.unique(c("item", arms))[-1L]
+  for (j in seq_along(arms)) check[[arm_cols[j]]] <- unname(said[pick, arms[j]])
   rownames(check) <- NULL
   structure(list(
     phi = { out <- do.call(rbind, phi_rows); rownames(out) <- NULL; out },

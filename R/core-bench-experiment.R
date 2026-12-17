@@ -61,7 +61,9 @@
 #'
 #' **What a run records.** `runner(arm, task, seed, run_dir)` does one run
 #' in its own empty folder `run_dir` and returns a list. `correct` (`TRUE`,
-#' `FALSE`, or `NA` when the task cannot be scored) is required; numbers and
+#' `FALSE`, or `NA` when the task cannot be scored) is required, and a
+#' `correct` that is none of these (several values, or a string such as
+#' `"pass"`) records the run as an error; numbers and
 #' strings among `status`, `stop_reason`, `spent_usd`, `steps`, `calls`,
 #' `seconds`, `tokens_in`, `tokens_out`, `tokens_cached`,
 #' `tokens_reasoning`, `rounds`, `denials`, `patch_lines`, `compactions`,
@@ -76,6 +78,21 @@
 #' running spend in US dollars, one number, to `spent_usd.txt` in `run_dir`
 #' as it goes has that counted instead of 0; the coding agent's runs
 #' do.
+#'
+#' **A run that was interrupted.** A run that was going when the experiment
+#' was stopped (the process was killed, or the session was lost) has no line
+#' in `results.jsonl`, only its folder. The next call does that run again,
+#' and first counts what the abandoned attempt spent: the number in its
+#' `spent_usd.txt`, or an unknown cost (see above) when the folder has
+#' none. The attempt is written as one line of `interrupted.jsonl` in `dir`
+#' and its folder is removed, so every later call counts it too. The
+#' `interrupted` attribute lists the attempts. `interrupted = "ignore"`
+#' counts none of them, as earlier versions did.
+#'
+#' **A worker that dies.** The runs of the other workers of its batch go on
+#' to their end and are written with their own results; only the run of the
+#' worker that died is recorded as an error. Elsewhere than on Unix the
+#' runs still going when the worker died are recorded as errors too.
 #'
 #' **What may not change.** The first run writes `experiment.json` with
 #' each arm's hash, the tasks and each task's hash. A restart whose arm of
@@ -132,13 +149,18 @@
 #'   (the default) refuses with class `hr_experiment_changed`, `"warning"`
 #'   warns with class `hr_experiment_task_changed` and goes on, `"ignore"`
 #'   does not check. The hash first recorded is kept in each case.
+#' @param interrupted What to do with the spend of a run an earlier call
+#'   left unfinished: `"count"` (the default) counts it toward the budget,
+#'   `"ignore"` does not. See above.
 #' @param x An `hr_experiment`.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment`: the data frame
 #'   [hr_experiment_read()] returns, with the attributes `dir`, `stopped`
 #'   (`"done"` or `"budget"`), `not_started` (the runs the budget left out,
-#'   as `arm`, `task` and `seed`), `spent_usd` (what the budget counted) and
-#'   `spend_unknown` (how many runs did not say what they cost).
+#'   as `arm`, `task` and `seed`), `spent_usd` (what the budget counted),
+#'   `spend_unknown` (how many runs did not say what they cost) and
+#'   `interrupted` (the interrupted attempts the budget counted, as `arm`,
+#'   `task`, `seed` and `spent_usd`).
 #' @seealso [hr_experiment_read()], [hr_experiment_bench()],
 #'   [hr_experiment_metrics()], [hr_experiment_report()]
 #' @family harness
@@ -157,8 +179,10 @@
 #' nrow(hr_experiment(arms, tasks, runner, dir, seeds = 1:2))
 hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                           run_usd = NULL, workers = 1L, worker_setup = NULL,
-                          reruns = NULL, tasks_changed = c("error", "warning", "ignore")) {
+                          reruns = NULL, tasks_changed = c("error", "warning", "ignore"),
+                          interrupted = c("count", "ignore")) {
   tasks_changed <- match.arg(tasks_changed)
+  interrupted <- match.arg(interrupted)
   if (!is.null(worker_setup) && !is.function(worker_setup)) {
     gr_abort("`worker_setup` must be a function with no arguments, or NULL.",
              class = "gr_bad_setting")
@@ -175,7 +199,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) {
     gr_abort("`dir` must be one folder path.", class = "gr_bad_setting")
   }
-  if (!is.numeric(seeds) || !length(seeds) || anyNA(seeds) || any(seeds != round(seeds)) ||
+  # A seed beyond the integer range would become NA below.
+  if (!is.numeric(seeds) || !length(seeds) || anyNA(seeds) || any(!is.finite(seeds)) ||
+      any(seeds != round(seeds)) || any(abs(seeds) > .Machine$integer.max) ||
       anyDuplicated(seeds)) {
     gr_abort("`seeds` must be distinct whole numbers.", class = "gr_bad_setting")
   }
@@ -222,11 +248,25 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   grid <- grid[!paste(grid$arm, arm_hash[grid$arm], grid$task, grid$seed) %in% done_keys, ,
                drop = FALSE]
   rownames(grid) <- NULL
+  run_dir_of <- function(i) {
+    file.path(dir, "runs", grid$arm[i], grid$task[i], paste0("seed-", grid$seed[i]))
+  }
+  # A queued run that has a folder was interrupted. What it spent is written
+  # to interrupted.jsonl before the folder goes, and counted on every call.
+  left <- exp_interrupted_none()
+  if (identical(interrupted, "count")) {
+    exp_interrupted_note(dir, grid, arm_hash, vapply(seq_len(nrow(grid)), run_dir_of, ""))
+    left <- exp_interrupted_read(dir)
+    if (nrow(left)) count_spend(left$spent_usd)
+  }
 
   results <- file.path(dir, "results.jsonl")
+  # What a worker leaves in the run's folder, so a finished run outlives
+  # the death of another worker of its batch.
+  rec_file <- function(i) file.path(run_dir_of(i), "record.rds")
   one <- function(i) {
     g <- grid[i, ]
-    run_dir <- file.path(dir, "runs", g$arm, g$task, paste0("seed-", g$seed))
+    run_dir <- run_dir_of(i)
     # A folder left by an interrupted run is started over.
     unlink(run_dir, recursive = TRUE)
     dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
@@ -259,18 +299,28 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     recs <- if (n > 1L) {
       out_n <- tryCatch(
         parallel::parLapply(cl[seq_len(n)], idx, function(j) {
-          tryCatch(one(j), error = function(e) e)
+          rec <- tryCatch(one(j), error = function(e) e)
+          try(saveRDS(rec, rec_file(j)), silent = TRUE)
+          rec
         }),
         error = function(e) e)
       if (inherits(out_n, "error")) {
-        # A worker died: its batch is recorded as failed and the workers
-        # are started again for the rest.
+        # A worker died. The other runs of the batch go on to their end and
+        # keep their own results; a run with no record is the failed one.
+        # The workers are started again for the rest.
+        files <- vapply(idx, rec_file, "")
+        pids <- attr(cl, "pids")[seq_len(n)]
         exp_cluster_stop(cl)
+        exp_workers_wait(pids, files)
+        failed <- out_n
+        out_n <- lapply(files, function(f) {
+          r <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
+          if (is.null(r)) failed else r
+        })
         cl <- exp_cluster(workers, worker_setup)
-        rep(list(out_n), n)
-      } else {
-        out_n
       }
+      unlink(vapply(idx, rec_file, ""))
+      out_n
     } else {
       lapply(idx, one)
     }
@@ -279,8 +329,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       if (!is.list(rec) || inherits(rec, "condition")) {
         # A worker that failed returns an error, not a record.
         g <- grid[idx[k], ]
-        rec <- exp_error_record(g, arm_hash[[g$arm]], task_list[[g$task]],
-                                file.path(dir, "runs", g$arm, g$task, paste0("seed-", g$seed)),
+        rec <- exp_error_record(g, arm_hash[[g$arm]], task_list[[g$task]], run_dir_of(idx[k]),
                                 paste("The worker failed:",
                                       if (inherits(rec, "condition")) conditionMessage(rec)
                                       else paste(format(rec), collapse = " ")),
@@ -297,8 +346,12 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   blind <- !is.null(max_usd) && is.null(run_usd) && unknown > 0L &&
     identical(stopped, "budget")
   if (unknown > 0L) {
+    left_unknown <- sum(exp_spend(left$spent_usd)$unknown)
     gr_warn(sprintf(paste0(
-      "%d run(s) did not say what they cost (`spent_usd` NA or negative). %s"), unknown,
+      "%d run(s) did not say what they cost (`spent_usd` NA or negative). %s%s"), unknown,
+      if (left_unknown) {
+        sprintf("%d of them were interrupted and left no `spent_usd.txt`. ", left_unknown)
+      } else "",
       if (!is.null(run_usd)) {
         sprintf("Each is counted as `run_usd`, %s US dollars.", format(run_usd))
       } else if (blind) {
@@ -320,7 +373,86 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   attr(out, "not_started") <- not_started
   attr(out, "spent_usd") <- spent
   attr(out, "spend_unknown") <- unknown
+  attr(out, "interrupted") <- left[c("arm", "task", "seed", "spent_usd")]
   out
+}
+
+#' No interrupted attempts: the columns of interrupted.jsonl, no rows.
+#' @noRd
+exp_interrupted_none <- function() {
+  data.frame(arm = character(0), arm_hash = character(0), task = character(0),
+             seed = integer(0), spent_usd = numeric(0), stringsAsFactors = FALSE)
+}
+
+#' The interrupted attempts on record in `dir`: one row per line of
+#' interrupted.jsonl, with `spent_usd` NA where the attempt left no figure.
+#' A line that cannot be read is left out, as hr_experiment_read() does.
+#' @noRd
+exp_interrupted_read <- function(dir) {
+  f <- file.path(dir, "interrupted.jsonl")
+  if (!file.exists(f)) return(exp_interrupted_none())
+  lines <- readLines(f, warn = FALSE, encoding = "UTF-8")
+  lines <- lines[grepl("[^[:space:]]", lines, useBytes = TRUE)]
+  rows <- lapply(lines, function(ln) {
+    r <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
+    if (!is.list(r) || is.null(r[["arm"]])) return(NULL)
+    chr <- function(nm) if (is.null(r[[nm]])) NA_character_ else as.character(r[[nm]])[1]
+    num <- function(nm) if (is.null(r[[nm]])) NA_real_ else suppressWarnings(as.numeric(r[[nm]])[1])
+    data.frame(arm = chr("arm"), arm_hash = chr("arm_hash"), task = chr("task"),
+               seed = as.integer(num("seed")), spent_usd = num("spent_usd"),
+               stringsAsFactors = FALSE)
+  })
+  rows <- rows[!vapply(rows, is.null, logical(1))]
+  if (!length(rows)) return(exp_interrupted_none())
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  out
+}
+
+#' Put the queued runs that have a folder on record as interrupted, then
+#' remove the folder. The line is written first: a crash between the two
+#' counts the attempt twice, never not at all.
+#' @noRd
+exp_interrupted_note <- function(dir, grid, arm_hash, run_dirs) {
+  for (i in which(dir.exists(run_dirs))) {
+    exp_append(file.path(dir, "interrupted.jsonl"),
+               list(arm = grid$arm[i], arm_hash = arm_hash[[grid$arm[i]]], task = grid$task[i],
+                    seed = as.integer(grid$seed[i]), spent_usd = exp_left_spend(run_dirs[i]),
+                    found = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")))
+    unlink(run_dirs[i], recursive = TRUE)
+  }
+  invisible(NULL)
+}
+
+#' What an interrupted run is known to have spent: the cost in the record
+#' its worker left, else the number in its `spent_usd.txt`, else NA. Unlike
+#' exp_spent_so_far(), no figure is unknown, not 0: nobody caught this run.
+#' @noRd
+exp_left_spend <- function(run_dir) {
+  ok <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x >= 0
+  f <- file.path(run_dir, "record.rds")
+  if (file.exists(f)) {
+    r <- tryCatch(readRDS(f), error = function(e) NULL)
+    if (is.list(r) && !inherits(r, "condition") && ok(r[["spent_usd"]])) return(r[["spent_usd"]])
+  }
+  f <- file.path(run_dir, "spent_usd.txt")
+  if (!file.exists(f)) return(NA_real_)
+  x <- suppressWarnings(as.numeric(readLines(f, n = 1L, warn = FALSE)))
+  if (ok(x)) x else NA_real_
+}
+
+#' Wait for the runs of a batch whose cluster has been stopped: until each
+#' has its record file or its worker is gone. A worker that is told to stop
+#' in the middle of a run finishes the run first. Only Unix can ask whether
+#' a process is there; elsewhere this returns at once.
+#' @noRd
+exp_workers_wait <- function(pids, files) {
+  if (!identical(.Platform$OS.type, "unix") || length(pids) != length(files)) {
+    return(invisible(NULL))
+  }
+  alive <- function(pid) isTRUE(tools::pskill(pid, 0L))
+  while (any(!file.exists(files) & vapply(pids, alive, logical(1)))) Sys.sleep(0.2)
+  invisible(NULL)
 }
 
 #' What runs count toward the experiment's budget. `x` is their `spent_usd`.
@@ -353,13 +485,15 @@ exp_cluster <- function(n, setup = NULL) {
       TRUE
     })
     if (is.function(setup)) parallel::clusterCall(cl, setup)
-    TRUE
+    # Each worker's process id, to wait for its run when another worker dies.
+    as.integer(unlist(parallel::clusterCall(cl, function() Sys.getpid())))
   }, error = function(e) e)
   if (inherits(ok, "error")) {
     exp_cluster_stop(cl)
     gr_abort(paste("The experiment's worker setup failed:", conditionMessage(ok)),
              class = "hr_experiment_workers")
   }
+  attr(cl, "pids") <- ok
   cl
 }
 
@@ -463,12 +597,23 @@ print.hr_experiment <- function(x, ...) {
       # A run of unknown cost is not in the total, and the line says so.
       cost <- exp_known_usd(d)
       n_unknown <- sum(!cost$known)
-      cat(sprintf("  %-20s %3d run(s), %s solved, %s US dollars%s\n", a, nrow(d),
-                  if (length(sc)) sprintf("%.0f%%", 100 * mean(sc)) else "-",
+      # The share is of the scored runs, so the line gives that count too.
+      cat(sprintf("  %-20s %3d run(s), %s, %s US dollars%s\n", a, nrow(d),
+                  if (length(sc)) {
+                    sprintf("%d of %d scored solved (%.0f%%)", sum(sc), length(sc),
+                            100 * mean(sc))
+                  } else "none scored",
                   format(round(sum(cost$usd[cost$known]), 4)),
                   if (n_unknown) sprintf(", %d run(s) of unknown cost not counted", n_unknown)
                   else ""))
     }
+  }
+  left <- attr(x, "interrupted")
+  if (is.data.frame(left) && nrow(left)) {
+    known <- exp_known_usd(left)
+    cat(sprintf("  %d interrupted attempt(s) counted toward the budget: %s US dollars%s\n",
+                nrow(left), format(round(sum(known$usd[known$known]), 4)),
+                if (any(!known$known)) sprintf(", %d of unknown cost", sum(!known$known)) else ""))
   }
   if (identical(attr(x, "stopped"), "budget")) {
     cat(sprintf("  Stopped by the budget; %d run(s) not started.\n",
@@ -718,11 +863,17 @@ hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "z
   }
   unknown_usd <- unknown_usd[[1]]
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
+  if (!is.character(by) || anyNA(by)) {
+    gr_abort("`by` must be column names.", class = "gr_bad_setting")
+  }
   if (!all(by %in% names(df))) {
     gr_abort(sprintf("`by` names column(s) the results lack: %s.",
                      paste(setdiff(by, names(df)), collapse = ", ")), class = "gr_bad_setting")
   }
-  key <- do.call(paste, c(unname(as.list(df[by])), sep = "\r"))
+  # No `by` column is one group of every run.
+  key <- if (length(by)) {
+    do.call(paste, c(unname(as.list(df[by])), sep = "\r"))
+  } else rep("", nrow(df))
   groups <- unique(key)
   # Columns are read by their exact name: `$` would take `status_code` for a
   # missing `status`.
@@ -732,8 +883,7 @@ hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "z
     v <- as.numeric(d[[col]])
     if (all(is.na(v))) NA_real_ else mean(v, na.rm = TRUE)
   }
-  rows <- lapply(groups, function(g) {
-    d <- df[key == g, , drop = FALSE]
+  one_group <- function(d) {
     ok <- d[["correct"]]
     sc <- ok[!is.na(ok)]
     cost <- exp_known_usd(d)
@@ -764,8 +914,10 @@ hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "z
     row$usd_per_solved <- if (has_usd && solved_n > 0) usd / solved_n else NA_real_
     row$usd_unknown <- sum(!known)
     row
-  })
-  out <- do.call(rbind, rows)
+  }
+  # No run at all: the same columns, no rows.
+  if (!length(groups)) return(one_group(df)[0L, , drop = FALSE])
+  out <- do.call(rbind, lapply(groups, function(g) one_group(df[key == g, , drop = FALSE])))
   rownames(out) <- NULL
   out
 }
@@ -919,9 +1071,21 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   if (inherits(res, "error")) {
     return(exp_error_record(g, hash, task, run_dir, conditionMessage(res), started))
   }
+  # A result that cannot be recorded is an error, with the cost it gives
+  # when it gives one.
+  refuse <- function(msg) {
+    rec <- exp_error_record(g, hash, task, run_dir, msg, started)
+    usd <- if (is.list(res)) res[["spent_usd"]]
+    if (is.numeric(usd) && length(usd) == 1L && is.finite(usd) && usd >= 0) rec$spent_usd <- usd
+    rec
+  }
   if (!is.list(res) || !"correct" %in% names(res)) {
-    return(exp_error_record(g, hash, task, run_dir,
-                            "The runner did not return a list with `correct`.", started))
+    return(refuse("The runner did not return a list with `correct`."))
+  }
+  correct <- exp_correct(res[["correct"]])
+  if (is.null(correct)) {
+    return(refuse(paste0("The runner's `correct` must be one TRUE, FALSE or NA; it returned ",
+                         exp_describe(res[["correct"]]), ".")))
   }
   keep <- Filter(function(v) (is.atomic(v) && length(v) == 1L) || is.null(v), res)
   keep <- keep[!vapply(keep, is.null, logical(1))]
@@ -929,7 +1093,7 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   # The runner's fields are read by their exact name: `$` matches the start
   # of a name, so `status_code` would be taken for a missing `status` and
   # `spent_usd_cap` for a missing `spent_usd`.
-  rec$correct <- as.logical(res[["correct"]])[1]
+  rec$correct <- correct
   rec$status <- if (!is.null(res[["status"]])) as.character(res[["status"]])[1] else {
     if (isTRUE(rec$correct)) "passed" else if (isFALSE(rec$correct)) "failed" else "submitted"
   }
@@ -939,6 +1103,29 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   rec$spent_usd <- if (is.finite(usd) && usd >= 0) usd else NA_real_
   extra <- keep[setdiff(names(keep), names(rec))]
   c(rec, extra)
+}
+
+#' A runner's `correct` as TRUE, FALSE or NA, or NULL when it is none of
+#' them. One value is wanted: a logical, 0 or 1, or the text TRUE or FALSE.
+#' @noRd
+exp_correct <- function(v) {
+  if (!is.atomic(v) || is.factor(v) || length(v) != 1L) return(NULL)
+  if (is.na(v)) return(NA)
+  if (is.logical(v)) return(v)
+  if (is.numeric(v) && v %in% c(0, 1)) return(v == 1)
+  if (is.character(v) && toupper(trimws(v)) %in% c("TRUE", "FALSE")) {
+    return(toupper(trimws(v)) == "TRUE")
+  }
+  NULL
+}
+
+#' A short description of a value for an error message.
+#' @noRd
+exp_describe <- function(v) {
+  shown <- if (is.atomic(v) && length(v)) {
+    paste0(": ", paste(utils::head(format(v), 3L), collapse = ", "))
+  } else ""
+  sprintf("%s of length %d%s", class(v)[1], length(v), shown)
 }
 
 #' The fields every record has.

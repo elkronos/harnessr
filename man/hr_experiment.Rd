@@ -16,7 +16,8 @@ hr_experiment(
   workers = 1L,
   worker_setup = NULL,
   reruns = NULL,
-  tasks_changed = c("error", "warning", "ignore")
+  tasks_changed = c("error", "warning", "ignore"),
+  interrupted = c("count", "ignore")
 )
 
 \method{print}{hr_experiment}(x, ...)
@@ -63,6 +64,10 @@ task of the same id had when the experiment first ran it: \code{"error"}
 warns with class \code{hr_experiment_task_changed} and goes on, \code{"ignore"}
 does not check. The hash first recorded is kept in each case.}
 
+\item{interrupted}{What to do with the spend of a run an earlier call
+left unfinished: \code{"count"} (the default) counts it toward the budget,
+\code{"ignore"} does not. See above.}
+
 \item{x}{An \code{hr_experiment}.}
 
 \item{...}{Ignored.}
@@ -71,8 +76,10 @@ does not check. The hash first recorded is kept in each case.}
 An object of class \code{hr_experiment}: the data frame
 \code{\link[=hr_experiment_read]{hr_experiment_read()}} returns, with the attributes \code{dir}, \code{stopped}
 (\code{"done"} or \code{"budget"}), \code{not_started} (the runs the budget left out,
-as \code{arm}, \code{task} and \code{seed}), \code{spent_usd} (what the budget counted) and
-\code{spend_unknown} (how many runs did not say what they cost).
+as \code{arm}, \code{task} and \code{seed}), \code{spent_usd} (what the budget counted),
+\code{spend_unknown} (how many runs did not say what they cost) and
+\code{interrupted} (the interrupted attempts the budget counted, as \code{arm},
+\code{task}, \code{seed} and \code{spent_usd}).
 }
 \description{
 Runs every arm on every task once per seed, through \code{runner}, and writes
@@ -125,7 +132,9 @@ errors and is replaced.
 
 \strong{What a run records.} \code{runner(arm, task, seed, run_dir)} does one run
 in its own empty folder \code{run_dir} and returns a list. \code{correct} (\code{TRUE},
-\code{FALSE}, or \code{NA} when the task cannot be scored) is required; numbers and
+\code{FALSE}, or \code{NA} when the task cannot be scored) is required, and a
+\code{correct} that is none of these (several values, or a string such as
+\code{"pass"}) records the run as an error; numbers and
 strings among \code{status}, \code{stop_reason}, \code{spent_usd}, \code{steps}, \code{calls},
 \code{seconds}, \code{tokens_in}, \code{tokens_out}, \code{tokens_cached},
 \code{tokens_reasoning}, \code{rounds}, \code{denials}, \code{patch_lines}, \code{compactions},
@@ -140,6 +149,21 @@ worker dies, has no result to report its cost. A runner that writes its
 running spend in US dollars, one number, to \code{spent_usd.txt} in \code{run_dir}
 as it goes has that counted instead of 0; the coding agent's runs
 do.
+
+\strong{A run that was interrupted.} A run that was going when the experiment
+was stopped (the process was killed, or the session was lost) has no line
+in \code{results.jsonl}, only its folder. The next call does that run again,
+and first counts what the abandoned attempt spent: the number in its
+\code{spent_usd.txt}, or an unknown cost (see above) when the folder has
+none. The attempt is written as one line of \code{interrupted.jsonl} in \code{dir}
+and its folder is removed, so every later call counts it too. The
+\code{interrupted} attribute lists the attempts. \code{interrupted = "ignore"}
+counts none of them, as earlier versions did.
+
+\strong{A worker that dies.} The runs of the other workers of its batch go on
+to their end and are written with their own results; only the run of the
+worker that died is recorded as an error. Elsewhere than on Unix the
+runs still going when the worker died are recorded as errors too.
 
 \strong{What may not change.} The first run writes \code{experiment.json} with
 each arm's hash, the tasks and each task's hash. A restart whose arm of

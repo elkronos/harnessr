@@ -16,7 +16,8 @@ ag_task(
   replaced = c("remove", "keep"),
   family = NULL,
   size = NULL,
-  tags = NULL
+  tags = NULL,
+  test_parse = c("testthat", "exit")
 )
 }
 \arguments{
@@ -26,7 +27,8 @@ ag_task(
 
 \item{test}{How to check the result: \code{NULL} for no check, \code{"testthat"} to
 run \code{testthat::test_dir("tests/testthat")}, or the command itself as a
-character vector, run in the workspace.}
+character vector, run in the workspace. How the command's result is
+read is \code{test_parse}: by default it must print a testthat summary line.}
 
 \item{ref}{The commit to start from.}
 
@@ -70,6 +72,15 @@ whose tests call a function the prompt never names, or \code{NULL}. A tag
 changes nothing about the run: experiment records carry it, and
 \code{\link[=hr_findings]{hr_findings()}} reports tagged tasks apart. Each is letters, digits,
 \code{.}, \verb{_} and \code{-}.}
+
+\item{test_parse}{How the result of the test command is read.
+\code{"testthat"} (the default) reads the last testthat summary line the
+command prints, \verb{[ FAIL n | WARN n | SKIP n | PASS n ]}: a command that
+prints none is judged an error whatever its exit code, so the run can
+never pass. \code{"exit"} reads the exit code, for a command such as
+\verb{make test} or \code{pytest}: 0 is a pass and anything else one failure. The
+command then runs through \code{sh}, which must be there where it runs. It
+is part of the task's \code{hash} only when it is \code{"exit"}.}
 }
 \value{
 An object of class \code{ag_task}. Its \code{hash} covers everything the

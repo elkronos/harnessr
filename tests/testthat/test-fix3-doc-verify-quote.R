@@ -1,0 +1,98 @@
+# The start of a quoted number, the first number of a range, and citation
+# brackets the grammar does not read (R/doc-verify-quote.R).
+
+test_that("a quotation does not start on the rest of a number", {
+  cut <- list(
+    c("5% of patients", "Only 0\u00b75% of patients died."),
+    c("5 days", "The mean stay was 3\u00b75 days."),
+    c("500 francs", "It cost 3'500 francs."),
+    c("500 francs", "It cost 3\u2019500 francs."),
+    c("6 cells", "about 10^6 cells"),
+    c("6 cells", "about 10 ^ 6 cells"),
+    c("6 cells", "about 10**6 cells"),
+    c("6 cells", "about 10^(6 cells"),
+    c("5 mg", "a dose of 0\u22195 mg"),
+    c("5 mg", "a dose of 0\u066b5 mg"),
+    c("5 mg", "a dose of 2/5 mg"),
+    c("5 mg", "a dose of 2 x 5 mg"),
+    c("5 mg", "a dose of 2 \u00d7 5 mg"),
+    c("5 mg", "a dose of 0.5 mg"),
+    c("5 mg", "a dose of 0,5 mg"))
+  for (p in cut) expect_false(span_match(p[1], p[2])$verified, label = paste(p, collapse = " <- "))
+  # The same marks before a number that starts there.
+  whole <- list(
+    c("5 mg", "a dose of 5 mg"),
+    c("5 mg", "the box 5 mg"),
+    c("5 mg", "said '5 mg' twice"),
+    c("5 mg", "ratio a/5 mg"),
+    c("90s were", "the '90s were"),
+    c("12 patients", "group x 12 patients"),
+    c("12 patients", "Table 2: 12 patients"),
+    c("0\u00b75% of patients", "Only 0\u00b75% of patients died."),
+    c("3'500 francs", "It cost 3'500 francs."),
+    c("10^6 cells", "about 10^6 cells"))
+  for (p in whole) expect_true(span_match(p[1], p[2])$verified, label = paste(p, collapse = " <- "))
+  # The Arabic decimal mark ends no number either.
+  expect_false(span_match("dose of 0", "a dose of 0\u066b5 mg")$verified)
+})
+
+test_that("the cut number is not certified as the value", {
+  f <- gr_field("x", "number", "d")
+  expect_false(quote_backs_value(5, "5% of patients", "Only 0\u00b75% of patients died.", f))
+  expect_false(quote_backs_value(5, "5 days", "The mean stay was 3\u00b75 days.", f))
+  expect_false(quote_backs_value(500, "500 francs", "It cost 3'500 francs.", f))
+  expect_true(quote_backs_value(0.5, "0\u00b75% of patients", "Only 0\u00b75% of patients died.", f))
+})
+
+test_that("the first number of a range or a ratio is not certified", {
+  f <- gr_field("x", "number", "d")
+  no <- list(
+    list(12, "The dose was 12", "The dose was 12-15 mg daily."),
+    list(12, "The dose was 12", "The dose was 12\u201315 mg daily."),
+    list(18, "aged 18", "Participants were aged 18-65 years."),
+    list(18, "aged 18", "Participants were aged 18-\n65 years."),
+    list(3, "stay was 3", "The mean stay was 3-4 days."),
+    list(10, "a ratio of 10", "a ratio of 10:1 was used"),
+    list(1, "1 was used", "a ratio of 10:1 was used"))
+  for (p in no) expect_false(quote_backs_value(p[[1]], p[[2]], p[[3]], f), label = p[[2]])
+  yes <- list(
+    list(12, "The dose was 12-15 mg", "The dose was 12-15 mg daily."),
+    list(18, "aged 18-65 years", "Participants were aged 18-65 years."),
+    list(10, "a 10", "a 10-year follow-up"),
+    list(42, "cohort of 42", "the cohort of 42\u2014all adults"),
+    list(42, "cohort of 42", "the cohort of 42--all adults"),
+    list(42, "cohort of 42", "the cohort of 42: all adults"),
+    list(42, "were 42", "There were 42 - 12 of them women"))
+  for (p in yes) expect_true(quote_backs_value(p[[1]], p[[2]], p[[3]], f), label = p[[2]])
+  # The words are the document's: as a quotation it still verifies, and a
+  # string field may quote them.
+  expect_true(span_match("The dose was 12", "The dose was 12-15 mg daily.")$verified)
+  s <- normalise_for_match("The dose was 12")
+  expect_true(found_whole(s, "The dose was 12-15 mg daily."))
+  expect_false(found_whole(s, "The dose was 12-15 mg daily.", scale = TRUE))
+})
+
+test_that("a bracket that names an id anywhere is reported, not passed as clean", {
+  tr <- hr_trace()
+  odd <- c("[see chunk 99]", "[e.g. chunk 99]", "[source: chunk 99]", "[chunk: 99]", "[chunk-99]",
+           "[Chunk99]", "[chunk_99]", "[**chunk 99**]", "[see chunk no. 99]", "[chunk #99]",
+           "\u3010chunk 99\u3011", "\uff3bchunk 99\uff3d", "[chunk nine]")
+  for (b in odd) {
+    txt <- paste0("Revenue rose 12% ", b, ".")
+    expect_identical(unparsed_citations(txt, "chunk"), b, label = b)
+    a <- new_answer(txt, "r", "q", chunks_used = 1L, trace = tr)
+    expect_true(a$partial, label = b)
+    expect_identical(a$notes$cited_unparsed, b, label = b)
+  }
+  expect_identical(unparsed_citations("as [see studies 2 and 99] and [study 1] show", "study"),
+                   "[see studies 2 and 99]")
+  # What the grammar reads is still read, and a bracket that cites nothing
+  # is still nothing.
+  clean <- paste("Up [chunk 1] and [chunks 1 and 2] and [chunk 1 p.2, \u00a7 Methods];",
+                 "[a chunk of 12 pages] [12] [note 3] [the chunks, 3 of them] [substudy 2] (chunk 9)")
+  expect_length(unparsed_citations(clean, "chunk"), 0L)
+  expect_length(unparsed_citations("[substudy 2] and [a study of 40 patients]", "study"), 0L)
+  a <- new_answer("Revenue rose [chunk 1].", "r", "q", chunks_used = 1L, trace = tr)
+  expect_false(a$partial)
+  expect_null(a$notes$cited_unparsed)
+})

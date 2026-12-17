@@ -40,14 +40,14 @@ retrieve_select <- function(d, question, client, spec, trace) {
   # below the floor could still displace one above it and then be dropped,
   # leaving fewer chunks than asked for and no way to see why.
   rel <- scores
-  if (is.finite(min_score)) rel[rel < min_score] <- -Inf
+  if (min_score > -Inf) rel[rel < min_score] <- -Inf
   chunk_emb <- if (nrow(emb) >= 2L) emb[-1, , drop = FALSE] else NULL
   lambda <- as_num1(spec$mmr, 1)
   keep <- mmr_select(mmr_relevance(rel, spec, lambda), chunk_emb, k, lambda)
   # head(), not [1]: of no scores that is nothing rather than NA, and d[NA, ]
   # is a row of NAs that fits any budget. Recorded, because a min_score that
   # passed no chunk otherwise left the run looking like an ordinary top-1.
-  below <- !length(keep) && is.finite(min_score) && length(scores) > 0L
+  below <- !length(keep) && min_score > -Inf && length(scores) > 0L
   if (!length(keep)) keep <- utils::head(order(scores, decreasing = TRUE), 1L)
   list(keep = keep, scores = scores, source = ranked$source, degraded = ranked$degraded,
        k = k, mmr = lambda, below_min_score = below)

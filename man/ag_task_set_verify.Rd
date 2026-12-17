@@ -57,7 +57,9 @@ seconds its slower test run took, to compare with the \code{tools.timeout_s}
 of the runs. \code{reason} is
 \code{NA} for a kept task and otherwise says why the task was dropped: the
 tests passed before the change, the change did not apply, the tests
-still failed with it, or they could not run. A run that could not
+still failed with it, or they could not run. When no task is kept the
+error, of class \code{ag_no_tasks}, carries the same \code{verification} and
+\code{test_seconds}, so the reasons are not lost. A run that could not
 run names the cause it found in the output, such as a timeout, a
 package that did not install, a missing package, or an installed
 package older than another package requires (common when the
@@ -68,7 +70,13 @@ For each task of a set from \code{\link[=ag_mine_tasks]{ag_mine_tasks()}}, runs 
 twice in a fresh sandbox at the task's start: as it is, where they must
 fail, and with the commit's own change applied, where they must pass.
 When they already pass as it is, the second run is skipped (\code{after} is
-\code{"not run"}), since the task is dropped either way. A
+\code{"not run"}), since the task is dropped either way. The same holds when
+the first run says nothing about the code: it timed out, ran out of
+memory, could not start, or reported no expectations (every test was
+skipped). Such a run does not show that the tests fail without the
+change, so the task is dropped; a first run that ended by itself with an
+error (a test file that does not load without the change, say) counts as
+failing. A
 task that passes before (the test checks nothing the change made) or
 fails after (the test needs more than the change, such as a package the
 sandbox lacks) cannot tell a good patch from a bad one, and is dropped.

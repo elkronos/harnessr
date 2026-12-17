@@ -36,7 +36,9 @@ names from \code{gr_cleaners()}.}
 needing OCR under \code{ocr = "auto"}. Zero or more; \code{Inf} marks every page.
 Anything else warns and uses 40.}
 
-\item{min_chars}{Refuse the document if less than this much text survives.}
+\item{min_chars}{Refuse the document if less than this much text survives.
+A whole number of characters, zero or more; a value outside what an
+integer holds (\code{Inf}, say) warns and uses the nearest one that fits.}
 
 \item{extractor}{Force a specific extractor name instead of dispatching on
 the file extension.}
@@ -61,7 +63,22 @@ taken for a running head or foot. Untested.}
 \item{\code{header_min_repeats} (3)}{For \code{headers_footers}: how many times a
 line must recur to be taken for one. Values below 3 are read as 3,
 and a text of fewer than 8 lines is left alone. Untested.}
-}}
+}
+The built-in extractors read these two from the same list:
+\describe{
+\item{\code{scripts} (\code{"mark"})}{For Word and HTML files: how superscript
+and subscript text is read. \code{"mark"} keeps what it is, so "10" with
+a superscript 6 is not read as "106": a whole number becomes Unicode
+superscript digits, other text follows a \code{^}, and a subscript next to
+a digit is written the same way with \verb{_}. \code{"plain"} joins it to the
+text around it, as before. Untested.}
+\item{\code{tab_cells} (\code{"tsv"})}{For plain text files: which are read as
+tables, one block of kind \code{"table"} per row with the tabs as cell
+edges. \code{"tsv"} only a file named \code{.tsv}, \code{"always"} any plain text
+file with tabs inside its lines, \code{"never"} none, as before.
+Untested.}
+}
+Any other value of these two warns and uses the default.}
 
 \item{layout}{How a PDF page's text is put in reading order. \code{"auto"} drops
 running heads and feet (short lines repeated at the top or bottom of many

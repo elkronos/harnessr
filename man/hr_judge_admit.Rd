@@ -6,7 +6,13 @@
 \alias{print.hr_judge_admission}
 \title{Admit a validated judge for a claim}
 \usage{
-hr_judge_admit(validation, registration = NULL, alt_test = NULL, ...)
+hr_judge_admit(
+  validation,
+  registration = NULL,
+  alt_test = NULL,
+  ...,
+  clustered = TRUE
+)
 
 \method{as_json}{hr_judge_admission}(x, pretty = TRUE, ...)
 
@@ -23,8 +29,13 @@ thresholds in \code{...}.}
 
 \item{...}{Without \code{registration}, the thresholds, named as in
 \code{\link[=hr_judge_registration]{hr_judge_registration()}}: \code{sens_min} and \code{spec_min} (required),
-\code{swap_max} and \code{kappa_margin} (0.10 each by default), \code{claim} and
-\code{route}. With \code{registration}, nothing.}
+\code{swap_max} and \code{kappa_margin} (0.10 each by default), \code{claim}, \code{route},
+\code{alt_epsilon} and \code{alt_q}. With \code{registration}, nothing.}
+
+\item{clustered}{\code{TRUE} (the default) reads the record's cluster bootstrap
+intervals for sensitivity and specificity where it holds them. \code{FALSE}
+reads the Wilson or design-weighted intervals alone, as before the
+cluster bootstrap intervals were read. Name it in full.}
 
 \item{x}{An \code{hr_judge_admission}.}
 
@@ -59,7 +70,12 @@ Conditions, by claim:
 reach \code{sens_min} and \code{spec_min}. If the record holds design-weighted
 rates (\code{inclusion_prob} in \code{\link[=hr_judge_validate]{hr_judge_validate()}}), their bootstrap
 intervals are read in place of the Wilson intervals, since they estimate
-the population the sample was drawn from.
+the population the sample was drawn from. If the record holds cluster
+bootstrap intervals (\code{cluster} in \code{\link[=hr_judge_validate]{hr_judge_validate()}}), the smaller of
+the two lower ends is tested, and the reason names the interval read:
+items from one cluster are not independent, so an interval that counts
+them one by one is too narrow. \code{clustered = FALSE} leaves the cluster
+bootstrap intervals unread, and the reason says so.
 \item \code{swap}: the swap-inconsistency rate must be at most \code{swap_max}. A
 one-order judge has no swap check, and the condition fails as not
 tested.
@@ -77,6 +93,18 @@ comparison can favour the judge.
 \item \code{alt_test}: \code{alt_test} must be a passing \code{\link[=hr_alt_test]{hr_alt_test()}}. Without one
 the condition is not tested, and the reason says how many raters the
 record's ceiling holds when that is fewer than the 3 the test needs.
+A larger \code{epsilon} or \code{q} makes that test easier to pass, and both are
+chosen when it is run. So a test run at an \code{epsilon} above the
+registered \code{alt_epsilon}, or at a \code{q} above the registered \code{alt_q},
+leaves the condition not tested. Without a registered value the limits
+are the rule of thumb for the test's \code{expertise} (0.2 for experts,
+0.15 for skilled annotators, 0.1 for crowd workers) and a \code{q} of 0.05.
+An \code{\link[=hr_alt_test]{hr_alt_test()}} result names neither the judge nor the labels it
+was run on, so admission cannot check that it tested this judge, and
+the reason says so. Its figures are checked against each other
+(\code{passed} against \code{omega}, \code{omega} against the annotators' adjusted
+p-values and \code{q}); a result that no longer agrees with itself is
+refused.
 }
 }
 
@@ -101,7 +129,8 @@ A record changed after it was made or read stops with
 \code{hr_judge_validation_hash_mismatch}, and a changed registration with
 \code{hr_judge_registration_hash_mismatch}. Thresholds in both \code{registration}
 and \code{...}, in neither, or an unknown name in \code{...} stop with class
-\code{gr_bad_setting}.
+\code{gr_bad_setting}. An \code{alt_test} whose figures no longer agree with each
+other stops with class \code{hr_alt_test_inconsistent}.
 }
 
 \examples{

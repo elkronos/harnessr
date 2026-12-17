@@ -33,11 +33,17 @@ extract_verbatim_source <- function(d) {
 #' they were quoted for. So every reading below is added to the others:
 #'
 #' * digits with comma thousands, a decimal point and an exponent; ".05" is
-#'   0.05, as APA style writes p-values;
+#'   0.05, as APA style writes p-values. A comma is a thousands separator
+#'   only in a well-formed group ("1,204", "3,120,000", the Indian
+#'   "1,20,000"): "12,5" is never 125. In an English quotation it is 12 and 5,
+#'   as a list writes them, besides 12.5;
 #' * thousands grouped by a space (thin and no-break spaces included), an
 #'   apostrophe or, with a decimal comma, a dot: "1 204", "1'204", "1.204,5";
 #' * a decimal comma ("0,45") and the Lancet's middle-dot decimal point
-#'   (U+00B7);
+#'   (U+00B7). A figure that is a thousands group as well ("120,000") is
+#'   read as a decimal too only where commas are decimal: in a quotation
+#'   that is not English, or beside a figure that can be nothing else
+#'   ("0,45", "12,5");
 #' * scientific notation: "3.2 x 10^-5", with a multiplication sign (U+00D7)
 #'   and a superscript exponent (U+207B U+2075), and "3.2 x 10-5" as a PDF
 #'   text layer flattens the superscript;
@@ -72,7 +78,7 @@ quote_numbers <- function(s, lang = NULL) {
   # not 0 and 1, nor Dutch "ten" 10.
   foreign <- all(lang %in% names(.gr_numeral_languages))
   words <- if (foreign) function(f) foreign_numbers(f, lang) else word_numbers
-  out <- unlist(lapply(forms, function(f) c(digit_numbers(f), words(f), han_numbers(f),
+  out <- unlist(lapply(forms, function(f) c(digit_numbers(f, lang), words(f), han_numbers(f),
                                              roman_numbers(f))),
                 use.names = FALSE)
   unique(abs(out[is.finite(out)]))
@@ -127,22 +133,54 @@ fold_numerals <- function(s) {
               "stttuuuuu", "uwyzzz"))
 
 #' Every number written in digits, in each of the forms quote_numbers() lists.
+#'
+#' `lang` is quote_language() of the quotation `s` is from, and of `s` when
+#' not given. It decides what a comma may be. English writes "120,000" for a
+#' hundred and twenty thousand and "arms 1,2 and 3" for a list. The other
+#' languages write "12,5" for 12.5, and "120,000" may be 120 there. Reading
+#' every comma both ways let "12,5 mg" back 125 and "120,000" back 120.
 #' @noRd
-digit_numbers <- function(s) {
+digit_numbers <- function(s, lang = NULL) {
+  if (is.null(lang)) lang <- quote_language(s, folded = TRUE)
+  english <- identical(lang, "en")
+  # One thousands group, which is a decimal too where commas are decimal:
+  # in another language, or beside a figure that is no thousands group.
+  group <- "^[1-9][0-9]{0,2},[0-9]{3}$"
+  comma_decimal <- !english ||
+    grepl("(?<![0-9.,])(?:0,[0-9]+|[0-9]+,(?:[0-9]{1,2}|[0-9]{4,}))(?![0-9]|[.,][0-9])", s,
+          perl = TRUE)
+  # Comma thousands, western ("3,120,000") or Indian ("1,20,000").
+  thousands <- "^[1-9](?:[0-9]{0,2}(?:,[0-9]{3})+|[0-9]?(?:,[0-9]{2})+,[0-9]{3})$"
   num <- function(x) suppressWarnings(as.numeric(x))
   grab <- function(pat) regmatches(s, gregexpr(pat, s, perl = TRUE))[[1]]
   groups <- function(pat) lapply(grab(pat), function(x)
     regmatches(x, regexec(pat, x, perl = TRUE))[[1]][-1L])
   # A figure before a scale word may use either comma: "1,200 million" is
   # 1.2e9 in English and "1,2 millions" 1.2e6 in French.
-  figure <- function(x) c(if (grepl("^[0-9]{1,3}(?:,[0-9]{3})+(?:\\.[0-9]+)?$", x, perl = TRUE))
+  figure <- function(x) c(if (grepl("^[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\\.[0-9]+)?$", x, perl = TRUE))
                             num(gsub(",", "", x, fixed = TRUE)),
-                          num(chartr(",", ".", x)))
+                          if (comma_decimal || !grepl(group, x, perl = TRUE))
+                            num(chartr(",", ".", x)))
   fig <- "([0-9]+(?:[.,][0-9]+)?)"
 
-  # As written: digits, comma thousands, a decimal point, an exponent.
-  out <- num(gsub(",", "", grab("(?:[0-9][0-9,]*(?:\\.[0-9]+)?|\\.[0-9]+)(?:e[-+]?[0-9]+)?"),
-                  fixed = TRUE))
+  # As written: digits, comma thousands, a decimal point, an exponent. A
+  # comma that groups no thousands joins a list ("1,2,3" is 1, 2 and 3).
+  # Two figures and one comma are a list in English only: elsewhere "12,5" is
+  # the decimal read below, and so is "0,75" anywhere.
+  written <- grab("(?:[0-9][0-9,]*(?:\\.[0-9]+)?|\\.[0-9]+)(?:e[-+]?[0-9]+)?")
+  commas <- grepl(",", written, fixed = TRUE)
+  out <- c(num(written[!commas]), unlist(lapply(written[commas], function(x) {
+      whole <- sub(",+$", "", sub("[.e].*$", "", x, perl = TRUE))
+      rest <- substring(x, nchar(sub("[.e].*$", "", x, perl = TRUE)) + 1L)
+      if (grepl(thousands, whole, perl = TRUE)) {
+        return(num(paste0(gsub(",", "", whole, fixed = TRUE), rest)))
+      }
+      parts <- strsplit(whole, ",+", perl = TRUE)[[1]]
+      k <- length(parts)
+      if (k == 2L && (!english || grepl("^0+$", parts[1]))) return(numeric(0))
+      parts[k] <- paste0(parts[k], rest)
+      num(parts)
+    }), use.names = FALSE))
   # Thousands grouped by spaces or apostrophes: every run of two to five
   # groups, since a table row "120 118" is two numbers as well as a grouping.
   # Five groups reach 999 trillion; a longer run is a row of a table, and
@@ -161,8 +199,10 @@ digit_numbers <- function(s) {
   }
   # Dots for thousands with a decimal comma, and a decimal comma alone.
   eur <- grab("(?<![0-9.,])[1-9][0-9]{0,2}(?:\\.[0-9]{3})+(?:,[0-9]+)?(?![0-9]|\\.[0-9])")
+  lone <- grab("(?<![0-9.,])[0-9]+,[0-9]+(?![0-9]|[.,][0-9])")
+  if (!comma_decimal) lone <- lone[!grepl(group, lone, perl = TRUE)]
   out <- c(out, num(chartr(",", ".", gsub(".", "", eur, fixed = TRUE))),
-           num(chartr(",", ".", grab("(?<![0-9.,])[0-9]+,[0-9]+(?![0-9]|[.,][0-9])"))))
+           num(chartr(",", ".", lone)))
   # a x 10^b, and 10^b alone. The caret is optional straight after "10" once
   # an "x" has said this is a power, because a PDF's text layer writes the
   # superscript exponent of 3.2 x 10^-5 as "10-5".
@@ -227,11 +267,12 @@ fraction_readings <- function(whole, frac) {
     1 / 8, 3 / 8, 5 / 8, 7 / 8),
   strsplit(intToUtf8(c(0xBC, 0xBD, 0xBE, 0x2153:0x215E)), "")[[1]])
 
-#' The words for a million and a billion in the languages foreign_numbers()
-#' reads, as a figure is followed by them ("1,2 millions", "1,2 Mio."),
-#' spelled as fold_numerals() leaves them.
+#' The words for a thousand, a million and a billion in the languages
+#' foreign_numbers() reads, as a figure is followed by them ("5 mil", "1,2
+#' millions", "1,2 Mio."), spelled as fold_numerals() leaves them.
 #' @noRd
-.gr_foreign_scale <- c(millones = 1e6, millon = 1e6, milhoes = 1e6, milhao = 1e6,
+.gr_foreign_scale <- c(mil = 1e3, mille = 1e3, mila = 1e3,
+                       millones = 1e6, millon = 1e6, milhoes = 1e6, milhao = 1e6,
                        millionen = 1e6, milioni = 1e6, milione = 1e6, miljoen = 1e6,
                        miljoenen = 1e6, mio = 1e6, milliards = 1e9, milliard = 1e9,
                        milliarden = 1e9, milliarde = 1e9, miliardi = 1e9, miliardo = 1e9,

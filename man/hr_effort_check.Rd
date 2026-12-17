@@ -14,7 +14,8 @@ hr_effort_check(
   cost_test = TRUE,
   B = 2000,
   seed = 1,
-  budget_stops = c("withhold", "drop_items", "count_wrong")
+  budget_stops = c("withhold", "drop_items", "count_wrong"),
+  min_runs = 5L
 )
 
 \method{print}{hr_effort_check}(x, ...)
@@ -43,6 +44,8 @@ a budget stop, passed to \code{\link[=hr_report]{hr_report()}}:
 \code{"drop_items"} or \code{"count_wrong"}. See "Budget stops" there. A
 comparison that was not tested has an \code{NA} verdict and prints as "not
 tested" with the reason.}
+
+\item{min_runs}{Minimum runs for inference, passed to \code{\link[=hr_report]{hr_report()}}.}
 
 \item{x}{An \code{hr_effort_check}.}
 

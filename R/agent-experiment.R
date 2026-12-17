@@ -66,6 +66,8 @@
 ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
   force(client); force(model); force(sandbox)
   sandbox_args <- list(...)
+  seen <- character(0)
+  warned <- FALSE
   function(arm, task, seed, run_dir) {
     if (!inherits(arm, "hr_config")) {
       ag_abort("Each arm of an agent experiment must be an hr_config().", "gr_bad_setting")
@@ -74,11 +76,27 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
       ag_abort("Each task of an agent experiment must be an ag_task().", "gr_bad_setting")
     }
     cl <- if (is.function(client)) client(arm, seed) else client
+    # The seed is the run's draw, so a response cache keys each seed apart.
+    # Without a draw a second run of a task whose requests are the same is
+    # the first run's replies again: one sample counted twice.
+    draw <- if ("draw_index" %in% names(formals(ag_run))) {
+      list(draw_index = ag_seed_draw(seed))
+    }
+    if (is.null(draw) && !warned && task$id %in% seen && ag_client_cached(cl)) {
+      warned <<- TRUE
+      warning(structure(class = c("ag_cache_one_sample", "warning", "condition"), list(
+        message = paste0("The client has a response cache (hr_cache_client()) and an agent ",
+                         "run has no draw index: runs of a task whose requests are the same ",
+                         "(other seeds, a rerun arm) replay the first run from the cache. ",
+                         "They are one sample, not several. Detach the cache with ",
+                         "hr_cache_client(client, NULL) to sample each run."), call = NULL)))
+    }
+    seen <<- union(seen, task$id)
     res <- do.call(ag_run, c(list(task, cl, arm, model = model, run_dir = run_dir,
-                                  sandbox = sandbox), sandbox_args))
+                                  sandbox = sandbox), draw, sandbox_args))
     m <- res$metrics %ag||% list()
     cap <- if (identical(res$status, "budget")) as.character(res$stop_reason %ag||% NA) else NA
-    c(list(correct = switch(res$status, passed = TRUE, submitted = NA, FALSE),
+    rec <- c(list(correct = switch(res$status, passed = TRUE, submitted = NA, FALSE),
            status = res$status, stop_reason = res$stop_reason %ag||% NA,
            # NA, a cost that is not known, is passed on as it is.
            spent_usd = res$spent_usd %ag||% 0, steps = res$steps %ag||% NA,
@@ -90,7 +108,27 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
            ignored_files = length(res$ignored_files),
            ignored_included = length(res$ignored_included)),
       m[vapply(m, function(v) is.atomic(v) && length(v) == 1L, logical(1))])
+    # A run that failed before its loop started has no metrics: its failure
+    # kind is on the result itself.
+    if (is.null(rec$failure_kind)) rec$failure_kind <- res$failure_kind %ag||% NA
+    rec
   }
+}
+
+#' A seed as a draw index: a whole number above 0, a different one for each
+#' whole seed from 0 up. Any other seed gives 1.
+#' @noRd
+ag_seed_draw <- function(seed) {
+  ok <- is.numeric(seed) && length(seed) == 1L && !is.na(seed) && seed >= 0 &&
+    seed == round(seed) && seed < .Machine$integer.max
+  if (ok) as.integer(seed) + 1L else 1L
+}
+
+#' Whether a client has a response cache attached: detaching it changes the
+#' client only when it has one.
+#' @noRd
+ag_client_cached <- function(client) {
+  tryCatch(!identical(hr_cache_client(client, NULL), client), error = function(e) FALSE)
 }
 
 #' Versioned task sets
@@ -357,6 +395,19 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
   }
   # Ordered by bytes, as every other part of a specification is, so the
   # set's version does not depend on the locale.
+  # ag_task() takes each of these as one string, and JSON keeps nothing
+  # else as it was given: a number or NA would be written as a file that
+  # reads back as a different set.
+  for (nm in c("ref", "cluster", "family", "size")) {
+    if (!is.null(s[[nm]]) && !ag_is_string(s[[nm]])) {
+      ag_abort(sprintf("Task '%s': `%s` must be one string.", s$id, nm), "gr_bad_setting")
+    }
+  }
+  for (nm in c("test", "protected")) {
+    if (anyNA(unlist(s[[nm]]))) {
+      ag_abort(sprintf("Task '%s': `%s` must not hold NA.", s$id, nm), "gr_bad_setting")
+    }
+  }
   protected <- if (length(s$protected)) {
     p <- as.character(unlist(s$protected))
     if (isTRUE(protected_as_given)) p else sort(p, method = "radix")
@@ -367,9 +418,19 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
               protected = protected,
               hidden = named_text(s$hidden, "hidden"), cluster = s$cluster %ag||% s$id,
               files = named_text(s$files, "files"), repo = isTRUE(s$repo),
-              source = s$source, family = s$family, size = s$size, tags = ag_task_tags(s$tags),
+              source = ag_json_form(s$source), family = s$family, size = s$size, tags = ag_task_tags(s$tags),
               replaced = if (!is.null(s$replaced)) ag_task_replaced(as.character(unlist(s$replaced))))
   out[!vapply(out, is.null, logical(1))]
+}
+
+#' A value in the form JSON keeps it: what reading it back from a written
+#' set gives. A vector becomes a list, a whole number an integer, NA and an
+#' empty value NULL. Hashed in this form, a set has the version its file has.
+#' @noRd
+ag_json_form <- function(x) {
+  if (is.null(x)) return(NULL)
+  txt <- jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA)
+  jsonlite::fromJSON(txt, simplifyVector = FALSE)
 }
 
 #' A specification as read from JSON: lists of one string back to strings.

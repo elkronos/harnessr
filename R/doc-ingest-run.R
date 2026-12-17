@@ -15,8 +15,8 @@
 # control over how information is broken up) unreachable: whichever settings
 # ran first won for the rest of the session.
 #
-# The cache key here covers the file identity (path + size + mtime) AND every
-# option that can change the output. Ingestion also now stops at clean text:
+# The cache key here covers the file identity (path + size + a hash of its
+# bytes) AND every option that can change the output. Ingestion also now stops at clean text:
 # segmentation is a separate axis with its own cache, so re-chunking a document
 # a dozen different ways costs one extraction, not twelve.
 
@@ -44,6 +44,8 @@
 #'   (the default) skips that pass, so OCR runs once per page, and
 #'   the blocks have no such column. Untested.
 #' @param min_chars Refuse the document if less than this much text survives.
+#'   A whole number of characters, zero or more; a value outside what an
+#'   integer holds (`Inf`, say) warns and uses the nearest one that fits.
 #' @param extractor Force a specific extractor name instead of dispatching on
 #'   the file extension.
 #' @param parallel Parallelise page-level OCR.
@@ -66,6 +68,21 @@
 #'       line must recur to be taken for one. Values below 3 are read as 3,
 #'       and a text of fewer than 8 lines is left alone. Untested.}
 #'   }
+#'   The built-in extractors read these two from the same list:
+#'   \describe{
+#'     \item{`scripts` (`"mark"`)}{For Word and HTML files: how superscript
+#'       and subscript text is read. `"mark"` keeps what it is, so "10" with
+#'       a superscript 6 is not read as "106": a whole number becomes Unicode
+#'       superscript digits, other text follows a `^`, and a subscript next to
+#'       a digit is written the same way with `_`. `"plain"` joins it to the
+#'       text around it, as before. Untested.}
+#'     \item{`tab_cells` (`"tsv"`)}{For plain text files: which are read as
+#'       tables, one block of kind `"table"` per row with the tabs as cell
+#'       edges. `"tsv"` only a file named `.tsv`, `"always"` any plain text
+#'       file with tabs inside its lines, `"never"` none, as before.
+#'       Untested.}
+#'   }
+#'   Any other value of these two warns and uses the default.
 #' @param layout How a PDF page's text is put in reading order. `"auto"` drops
 #'   running heads and feet (short lines repeated at the top or bottom of many
 #'   pages), reads a page set in two columns one column after the other, and
@@ -239,7 +256,9 @@ check_layout_opts <- function(x, p, params) {
            help = "A page with fewer characters is OCRed under ocr = 'auto'.",
            evidence = ev_untested("Set when OCR was added; not tuned."),
            resolve = function(x, p, params) ocr_threshold(x)),
-  hr_param("min_chars", "integer", default = 20L,
+  # With a range: without one a value no integer holds (Inf, 1e10) became the
+  # default with no warning, so the largest floor refused the least.
+  hr_param("min_chars", "integer", default = 20L, min = 0, max = .Machine$integer.max,
            help = "Refuse the document if less text than this survives.",
            evidence = ev_untested("A floor that catches an empty extraction; not tuned.")),
   hr_param("extractor", "module_ref", default = NULL, kind = "extractor", tier = "advanced",
@@ -380,7 +399,8 @@ ingest_many_sources <- function(source, known_ext) {
 #'   (`gr_is_directory`) unless the spec names an extractor.
 #' @param spec A `gr_ingest_spec`, a bare preset name, or `NULL` for defaults.
 #' @param cache Use the session document cache. The cache key includes the file's
-#'   size and mtime plus every ingestion option; for a web address, the address,
+#'   size and a hash of its bytes plus every ingestion option, so a file that
+#'   changed is read again even when its size and timestamp did not; for a web address, the address,
 #'   so it is downloaded once a session. Registering a cleaner or extractor the
 #'   ingestion uses again (as when fixing it) starts a new cache entry. The
 #'   cache lives in memory for the session, is shared by everything running in
@@ -509,9 +529,8 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
   # document the broken one produced kept coming back from the cache.
   code <- ingest_code(spec, is_path = is_path, url = url, source = source)
   if (is_path) {
-    fi <- file.info(source)
     key <- gr_hash(list(normalizePath(source, winslash = "/", mustWork = FALSE),
-                        fi$size, as.numeric(fi$mtime), unclass(spec), code))
+                        ingest_file_identity(source), unclass(spec), code))
   } else if (url) {
     # The address, not what it serves today: a page that changes during a
     # session is read as it was the first time, as a file is until it is saved.
@@ -600,8 +619,11 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
     # Before cleaning: the control_chars cleaner strips some of these
     # characters, and what it strips was hidden all the same.
     hc <- hidden_chars_scan(blocks$text, blocks$page, hidden_mode)
+    # The headings copied into `section` too: they reach the model from there.
+    hs <- ingest_section_hidden(blocks$section, blocks$text, blocks$page, hidden_mode)
     blocks$text <- hc$text
-    hidden <- rbind(if (is.data.frame(hidden)) hidden else hidden_empty(), hc$found)
+    blocks$section <- hs$section
+    hidden <- rbind(if (is.data.frame(hidden)) hidden else hidden_empty(), hc$found, hs$found)
     withCallingHandlers(hidden_warn(hidden, hidden_mode, label), gr_warning = rec$record)
   } else {
     hidden <- NULL
@@ -678,6 +700,54 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
   gr_msg(sprintf("Ingested %d block(s), ~%d tokens (%d chars removed by cleaning).",
                  doc$stats$blocks, doc$stats$tokens, doc$stats$chars_removed))
   doc
+}
+
+#' What tells one state of a file from another, for the document cache key.
+#'
+#' The size and a hash of the bytes, as corpus_key() uses. The size and mtime
+#' alone were not enough: a file replaced by one of the same size with its
+#' timestamp kept (`cp -p`, `rsync -t`, an archive unpacked over it, a rewrite
+#' within one tick of a filesystem that keeps mtime to the second) came back
+#' from the cache as its old text, and gr_read_many(), whose store key is the
+#' hash, then filed the answer to the old text under the new content. What
+#' cannot be hashed (a folder a named extractor reads) keeps the mtime.
+#' @noRd
+ingest_file_identity <- function(path) {
+  fi <- file.info(path)
+  md5 <- tryCatch(unname(suppressWarnings(tools::md5sum(path))), error = function(e) NA_character_)
+  if (length(md5) != 1L || is.na(md5)) return(list(fi$size, as.numeric(fi$mtime)))
+  list(fi$size, md5)
+}
+
+#' The hidden-character scan of gr_ingest(), on the blocks' `section` column.
+#'
+#' The extractors copy each heading into the `section` of the blocks under it,
+#' and the structural segmenter writes it back into each chunk's text. The
+#' scan read `text` only, so under "drop" a finding said `removed = TRUE`
+#' while the characters stayed in `section` and went to the model from there.
+#' Under "drop" every section is stripped. A section whose words are not in
+#' any block's text (a PDF bookmark, a heading block an extractor did not
+#' keep) is reported too; one that is there was reported with its block.
+#' @param section,text,page The blocks' columns, `text` as it was before the
+#'   scan of it.
+#' @return list(section, found).
+#' @noRd
+ingest_section_hidden <- function(section, text, page, mode) {
+  out <- list(section = section, found = hidden_empty())
+  ok <- !is.na(section)
+  if (!is.character(section) || !any(ok)) return(out)
+  section[ok] <- to_utf8(section[ok])
+  hit <- ok
+  hit[ok] <- section[ok] != hidden_chars_strip(section[ok])
+  if (!any(hit)) return(out)
+  at <- which(hit & !duplicated(section))
+  own <- vapply(section[at], function(s) !any(grepl(s, text, fixed = TRUE)), logical(1),
+                USE.NAMES = FALSE)
+  # Scanned with "flag" so the values stay whole for the strip below.
+  found <- hidden_chars_scan(section[at[own]], page[at[own]], "flag")$found
+  found$removed <- rep(identical(mode, "drop"), nrow(found))
+  if (identical(mode, "drop")) section[hit] <- hidden_chars_strip(section[hit])
+  list(section = section, found = found)
 }
 
 #' @noRd

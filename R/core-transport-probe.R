@@ -32,16 +32,21 @@
 #' can be built, and the probe stops with an error of class
 #' `hr_probe_unsized`.
 #'
-#' Before any request, the probe estimates its cost (every length and depth,
-#' each prompt at the count of the text that will be sent, plus a margin of
-#' five percent, and a short reply) with
-#' [hr_estimate_cost()]. The reply is priced at the output cap a request can
+#' Before any request, the probe estimates its cost: every length and depth,
+#' each prompt priced as the governor prices its request, and a short reply.
+#' That is the count of the text that will be sent, with message framing and
+#' `hr_options("safety_margin")` on top, at the input price, or at the
+#' model's `cache_write_usd` when that is higher, since a provider may write
+#' a whole prompt to its cache. The estimate is the sum, so it is an upper
+#' bound and never below what the governor holds any request to; the money
+#' spent is usually less. The reply is priced at the output cap a request can
 #' be billed up to: 32 tokens, or for a model registered with
 #' `reasoning = TRUE` the larger cap such a request is sent with
 #' (`hr_options("reasoning_floor")`, 2048 unless set, within the model's
 #' output limit), which is also what the governor counts. A model with no
 #' price is refused (class
-#' `hr_probe_unpriced`), and so is an estimate above `max_usd` (class
+#' `hr_probe_unpriced`), and so is an estimate above `max_usd`, less any
+#' session `reserve_usd` (class
 #' `hr_probe_over_budget`, with the estimate in the message). Every request
 #' is also held to `max_usd` by a governor. A request that fails (a refused
 #' key, a bad request) stops the probe with an error of class
@@ -172,22 +177,44 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
   # prompt, its largest, so the estimate is never below what any one request
   # is held to, and is the same in both estimates.
   out_cap <- max(reply, as_num1(reasoning_output_cap(reply, info, 0), reply))
-  priced <- function(input) {
-    as.numeric(hr_estimate_cost(model, input_tokens = input * 1.05,
-                                output_tokens = out_cap * length(lengths) * length(depths)))
+  # Each prompt is priced as the governor prices its request, with the same
+  # two functions: the prompt count with message framing and `safety_margin`
+  # on top (governor_input_tokens()), at the dearest rate a prompt token is
+  # charged at, which is the cache-write price where the model has one
+  # (worst_case_usd()). The sum is then never below what the governor holds
+  # the last request to. Priced at the input rate with a margin of its own,
+  # the estimate let through a probe that the governor refused part-way,
+  # after the money for the shorter lengths was spent.
+  priced <- function(tokens) {
+    sum(vapply(tokens, function(n) {
+      req <- list(model = model, params = list(prompt_tokens = n),
+                  messages = list(list(role = "user", content = "")))
+      worst_case_usd(model, governor_input_tokens(client, req), out_cap)
+    }, numeric(1)))
   }
+  gov <- NULL
+  hold <- 0
   over_budget <- function(est) {
-    gr_abort(sprintf(paste0("The probe would cost about %s US dollars at these lengths, above ",
-                            "`max_usd` (%s). Raise `max_usd` or give fewer or shorter ",
-                            "`lengths`."), format(signif(est, 3)), format(max_usd)),
+    kept <- if (hold > 0) {
+      sprintf(" less the %s that `reserve_usd` keeps back", format(hold))
+    } else ""
+    gr_abort(sprintf(paste0("The probe could cost up to %s US dollars at these lengths, above ",
+                            "`max_usd` (%s)%s. Raise `max_usd` or give fewer or shorter ",
+                            "`lengths`."), format(signif(est, 3)), format(max_usd), kept),
              class = "hr_probe_over_budget")
   }
-  est <- priced(sum(lengths) * length(depths))
+  est <- priced(rep(lengths, each = length(depths)))
   if (is.na(est)) {
     gr_abort(sprintf("Model '%s' has no price, so the probe cannot be held to `max_usd`. Register its prices with hr_register_model().",
                      model), class = "hr_probe_unpriced")
   }
-  if (est > max_usd) over_budget(est)
+  # The governor the requests will be checked by, made before the estimate is
+  # compared: a session `reserve_usd` is held back from `max_usd`, so the
+  # probe has that much less to spend. The billionth of a dollar is the slack
+  # the governor's own comparison has.
+  gov <- hr_governor(max_cost_usd = max_usd, max_calls = length(lengths) * length(depths) + 1L)
+  hold <- governor_hold(gov, "reserve_usd", max_usd)
+  if (est > max_usd - hold + 1e-9) over_budget(est)
   # Where the result will be stored is settled before anything is spent: a
   # probe that paid for every request and then could not store its figure
   # stopped at the last line and returned nothing.
@@ -208,11 +235,10 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
       prompts[[k]] <- c(probe_prompt(filler, len, d, 100L + k, code, model), list(code = code))
     }
   }
-  est <- priced(sum(vapply(prompts, function(p) as.numeric(p$tokens), numeric(1))))
-  if (est > max_usd) over_budget(est)
+  est <- priced(vapply(prompts, function(p) as.numeric(p$tokens), numeric(1)))
+  if (est > max_usd - hold + 1e-9) over_budget(est)
   tr <- hr_trace(run_id = paste0("window-probe-", model), purpose = "effective window probe",
-                 governor = hr_governor(max_cost_usd = max_usd, max_calls = length(lengths) *
-                                          length(depths) + 1L))
+                 governor = gov)
   rows <- list()
   passed <- integer(0)
   stopped_at <- NA_integer_

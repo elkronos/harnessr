@@ -218,7 +218,7 @@
         "source": "annual_report.md",
         "step": 4,
         "tokens": {
-          "input": 191,
+          "input": 767,
           "output": 26,
           "provenance": "estimated"
         },
@@ -238,7 +238,7 @@
       "errors": 0,
       "steps": 4,
       "tokens_cached_in": 0,
-      "tokens_in": 191,
+      "tokens_in": 767,
       "tokens_out": 26,
       "tokens_reasoning": 0,
       "usage_estimated": 1

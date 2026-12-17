@@ -324,7 +324,9 @@ gr_reading_tasks <- function(set, root) {
 #' the arm read. A run also records the tokens and calls it used, and its
 #' answer and trace in `run_dir` (`answer.json`, `trace.json`). It writes
 #' its running spend to `spent_usd.txt`, so a run that fails is still
-#' counted against the experiment's budget.
+#' counted against the experiment's budget. If a paid request has no
+#' known price, the run reports `NA` for spending. See [hr_experiment()]
+#' for how the budget counts a run of unknown cost.
 #'
 #' Caps are on by default. A person may raise one, or switch it off with
 #' `Inf`, on purpose.
@@ -379,7 +381,12 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
                    meta = list(task = task$id, arm = arm$name, seed = seed))
     started <- Sys.time()
     spent_file <- file.path(run_dir, "spent_usd.txt")
-    on.exit(writeLines(format(tr$spent_usd %||% 0, digits = 10), spent_file), add = TRUE)
+    spend <- function() {
+      cost <- tryCatch(hr_trace_cost(tr), error = function(e) NULL)
+      if (is.null(cost) || anyNA(cost$usd)) return(NA_real_)
+      as.numeric(tr$spent_usd %||% 0)
+    }
+    on.exit(writeLines(format(spend(), digits = 10), spent_file), add = TRUE)
     item <- list(question = task$question, document = task$document)
     ctx <- list(client = cl, trace = tr, params = arm$params, draw_index = as.integer(seed),
                 governor = gov)
@@ -407,7 +414,7 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
     tryCatch(hr_trace_save(tr, file.path(run_dir, "trace.json")), error = function(e) NULL)
     list(correct = score$correct, status = status,
          failure_kind = score$failure_kind %||% NA_character_,
-         spent_usd = as.numeric(tr$spent_usd %||% 0),
+         spent_usd = spend(),
          calls = length(Filter(function(s) !is.null(s$model), tr$steps)),
          tokens_in = tok("paid_in"), tokens_out = tok("paid_out"),
          tokens_cached = tok("paid_cached_in"),

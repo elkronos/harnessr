@@ -30,7 +30,9 @@ cut to a stub or folded into a summary during a run, and reads its full
 text back from the prompts the trace stored. A compaction event records
 what changed (see \code{\link[=hr_context_apply]{hr_context_apply()}}) but not the text itself: the text
 is already in the prompt of an earlier request, and is found there by its
-role, its call id and the SHA-256 of its text.
+role, its call id and the SHA-256 of its text. The hash is of the text
+with CRLF line ends read as LF, the form a store keeps, so a run read
+back with \code{\link[=hr_store_get]{hr_store_get()}} finds the same text as the run itself.
 }
 \details{
 A trace from a store created with \code{content = "none"} keeps no text and no

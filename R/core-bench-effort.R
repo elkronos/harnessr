@@ -38,6 +38,7 @@
 #' @param registration `NULL`, or an [hr_register_contrasts()] result.
 #' @param cost_test `TRUE` if a verdict also needs `candidate` to be cheaper
 #'   (for contrasts built here).
+#' @param min_runs Minimum runs for inference, passed to [hr_report()].
 #' @param B,seed Bootstrap resamples and seed, passed to [hr_report()].
 #' @param budget_stops What the test does when a run of an arm the
 #'   registration names (without one: `candidate` or a comparator) ended in
@@ -98,7 +99,8 @@
 #' chk
 hr_effort_check <- function(bench, candidate, comparators = NULL, margin = 0.05,
                             registration = NULL, cost_test = TRUE, B = 2000, seed = 1,
-                            budget_stops = c("withhold", "drop_items", "count_wrong")) {
+                            budget_stops = c("withhold", "drop_items", "count_wrong"),
+                            min_runs = 5L) {
   budget_stops <- match.arg(budget_stops)
   if (!is.data.frame(bench) || !all(c("arm", "item", "correct") %in% names(bench))) {
     gr_abort("`bench` must be an hr_benchmark() result.", class = "gr_bad_setting")
@@ -123,7 +125,7 @@ hr_effort_check <- function(bench, candidate, comparators = NULL, margin = 0.05,
                                           isTRUE(cost_test))
   }
   rep <- hr_report(bench, registration = registration, B = B, seed = seed,
-                   budget_stops = budget_stops)
+                   budget_stops = budget_stops, min_runs = min_runs)
   ni <- rep$ni
   ni <- ni[ni$new == candidate & ni$reference %in% comparators, , drop = FALSE]
   keep <- c("new", "reference", "label", "margin", "estimate", "lower", "level",
@@ -222,6 +224,7 @@ print.hr_effort_check <- function(x, ...) {
     if (anyNA(ct$verdict)) {
       why <- grep("^The registered (contrasts were not tested|differences are not shown)",
                   x$report$notes, value = TRUE)
+      why <- c(why, grep("descriptive only, without intervals", x$report$notes, value = TRUE))
       if (!length(why)) why <- "The report gives no verdict; see its notes."
       for (w in why) cat("  not tested: ", w, "\n", sep = "")
     }

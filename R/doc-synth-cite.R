@@ -437,6 +437,7 @@ bib_is_given <- function(x) {
 #' Initials on both sides is neither, and gives NA.
 #' @noRd
 bib_one_name <- function(e) {
+  if (grepl("[0-9]", e)) return(NA_character_)
   w <- strsplit(trimws(e), "[[:space:]]+")[[1]]
   w <- w[nzchar(w) & !grepl(.gr_bib_suffix_re, w)]
   if (!length(w)) return(NA_character_)

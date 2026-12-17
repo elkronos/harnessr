@@ -210,7 +210,18 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$mark <- function(paths) {
     for (p in paths) {
       f <- file.path(sb$root, p)
-      sb$pending[[p]] <- if (file.exists(f) && !dir.exists(f)) unname(tools::md5sum(f)) else ""
+      link <- Sys.readlink(f)
+      if (!is.na(link) && nzchar(link)) {
+        # A link is not hashed: it may lead out of the workspace, to a pipe
+        # or to an endless device, and a container resolves it its own way.
+        sb$pending <- sb$pending[names(sb$pending) != p]
+      } else if (!file.exists(f) || dir.exists(f)) {
+        sb$pending[[p]] <- ""
+      } else if (sandbox_is_file(f)) {
+        sb$pending[[p]] <- unname(tools::md5sum(f))
+      } else {
+        sb$pending <- sb$pending[names(sb$pending) != p]
+      }
     }
     invisible(NULL)
   }
@@ -235,6 +246,12 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     p <- sb$path(path)
     if (!file.exists(p) || dir.exists(p)) {
       ag_abort(sprintf("No file '%s' in the workspace.", path), "ag_no_file")
+    }
+    # Opening a named pipe waits for a writer, for ever, and this read runs
+    # in this R process, where no command timeout ends it.
+    if (!sandbox_is_file(p)) {
+      ag_abort(sprintf(paste("'%s' is not a regular file (it is a pipe, a socket or a",
+                             "device), so it is not read."), path), "ag_no_file")
     }
     readBin(p, "raw", file.size(p))
   }
@@ -282,7 +299,17 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$track <- function(code) {
     snap <- function() {
       f <- sb$files()
-      stats::setNames(if (length(f)) unname(tools::md5sum(file.path(sb$root, f))) else character(0), f)
+      if (!length(f)) return(stats::setNames(character(0), character(0)))
+      full <- file.path(sb$root, f)
+      # A link is compared by where it points, as git does, and never
+      # opened: it may lead to a file outside the workspace or to a device
+      # that never ends. files() lists no pipe, socket or device.
+      link <- Sys.readlink(full)
+      is_link <- !is.na(link) & nzchar(link)
+      sums <- paste0("link:", link)
+      if (any(!is_link)) sums[!is_link] <- unname(tools::md5sum(full[!is_link]))
+      sums[is.na(sums)] <- ""
+      stats::setNames(sums, f)
     }
     before <- snap()
     force(code)
@@ -293,10 +320,8 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     sb$mark(changed)
     invisible(changed)
   }
-  sb$files <- function() {
-    f <- list.files(sb$root, recursive = TRUE, all.files = TRUE, no.. = TRUE)
-    sort(f[!grepl("(^|/)\\.git(/|$)", f)], method = "radix")
-  }
+  sb$files <- function() sandbox_files(sb$root)
+  sb$search_files <- function() sandbox_files(sb$root, aliases = TRUE)
   sb$diff <- function() sandbox_diff(sb)
   sb$changed <- function(paths, leftovers = FALSE) sandbox_changed(sb, paths, leftovers)
   sb$ignored <- function(paths = NULL, leftovers = FALSE) sandbox_ignored(sb, paths, leftovers)
@@ -315,6 +340,124 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   }
   class(sb) <- "ag_sandbox"
   sb
+}
+
+#' The workspace's files, as names relative to `root`, sorted: regular
+#' files, and links by their own names. The tree is walked folder by folder
+#' and a link to a folder is never walked into, as git never does, so a link
+#' to a large folder elsewhere costs nothing and its files are not listed.
+#' Such a link is listed by its own name when it does not resolve to a
+#' folder of the workspace (a caller can then say it was left out); one
+#' that does is not listed, since its files are listed under their own
+#' names. A named pipe, a socket or a device is not listed, nor is a link
+#' that resolves to one in the workspace: opening one can block for ever.
+#' Nothing named `.git` is listed, nor anything beneath it.
+#' For search, `aliases` adds names under internal directory links from
+#' the regular listing. Never descend into a link or expand aliases again.
+#' @noRd
+sandbox_files <- function(root, aliases = FALSE) {
+  real_of <- function(p) {
+    vapply(p, function(x) {
+      tryCatch(normalizePath(x, winslash = "/", mustWork = TRUE),
+               error = function(e) NA_character_, warning = function(w) NA_character_)
+    }, "", USE.NAMES = FALSE)
+  }
+  real_root <- real_of(root)
+  inside <- function(real) !is.na(real_root) & !is.na(real) & startsWith(real, paste0(real_root, "/"))
+  special <- sandbox_special(root)
+  special_real <- if (length(special)) file.path(real_root, special) else character(0)
+  dirs <- character(0)
+  out <- character(0)
+  todo <- ""
+  while (length(todo)) {
+    rel <- todo[[1L]]
+    todo <- todo[-1L]
+    here <- if (nzchar(rel)) file.path(root, rel) else root
+    names <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
+    names <- names[names != ".git"]
+    if (!length(names)) next
+    full <- file.path(here, names)
+    rels <- if (nzchar(rel)) paste0(rel, "/", names) else names
+    link <- Sys.readlink(full)
+    is_link <- !is.na(link) & nzchar(link)
+    is_dir <- dir.exists(full)
+    # Without `find` an entry of size 0 may be a pipe: none is listed.
+    plain <- if (is.null(special)) !file.size(full) %in% 0 else !rels %in% special
+    keep <- !is_dir & !is_link & plain
+    if (any(is_link)) {
+      real <- rep(NA_character_, length(full))
+      real[is_link] <- real_of(full[is_link])
+      if (aliases) {
+        alias <- is_link & is_dir & inside(real)
+        dirs[rels[alias]] <- substring(real[alias], nchar(real_root) + 2L)
+      }
+      keep <- keep | (is_link & !(is_dir & inside(real)) & !real %in% special_real &
+                        (is_dir | plain | !inside(real)))
+    }
+    out <- c(out, rels[keep])
+    sub <- rels[is_dir & !is_link]
+    if (length(sub)) todo <- c(sub, todo)
+  }
+  if (length(dirs)) {
+    extra <- lapply(names(dirs), function(link) {
+      target <- dirs[[link]]
+      if (startsWith(target, ".harnessr/") || target == ".harnessr" ||
+          startsWith(paste0(link, "/"), paste0(target, "/"))) return(character())
+      paths <- out[startsWith(out, paste0(target, "/"))]
+      if (length(paths)) file.path(link, substring(paths, nchar(target) + 2L))
+    })
+    out <- c(out, unlist(extra, use.names = FALSE))
+  }
+  sort(out, method = "radix")
+}
+
+#' The entries beneath `root` that are neither a regular file, a folder nor
+#' a link (named pipes, sockets, devices), as names relative to `root`. R
+#' cannot tell these from an empty file, so `find` does, in one call that
+#' follows no link and opens no file. Windows has none to list. NULL where
+#' `find` cannot be run: sandbox_files() then leaves out every entry of
+#' size 0, which loses nothing a search would find.
+#' @noRd
+sandbox_special <- function(root) {
+  if (identical(.Platform$OS.type, "windows")) return(character(0))
+  find <- Sys.which("find")
+  if (!nzchar(find)) return(NULL)
+  f <- tempfile("ag-find-")
+  on.exit(unlink(f), add = TRUE)
+  status <- suppressWarnings(tryCatch(
+    system2(find, c(shQuote(root), "-name", ".git", "-prune", "-o", "!", "-type", "f",
+                    "!", "-type", "d", "!", "-type", "l", "-print0"),
+            stdout = f, stderr = FALSE),
+    error = function(e) 127L))
+  # Another status is a folder `find` could not read: what it listed holds.
+  if (identical(as.integer(status), 127L) || !file.exists(f)) return(NULL)
+  raw <- readBin(f, "raw", file.size(f))
+  if (!length(raw)) return(character(0))
+  ends <- which(raw == as.raw(0L))
+  starts <- c(1L, ends + 1L)[seq_along(ends)]
+  hits <- vapply(seq_along(ends), function(i) {
+    if (ends[i] <= starts[i]) "" else rawToChar(raw[starts[i]:(ends[i] - 1L)])
+  }, character(1))
+  Encoding(hits) <- "UTF-8"
+  pre <- paste0(sub("/+$", "", root), "/")
+  hits <- hits[startsWith(hits, pre)]
+  substring(hits, nchar(pre) + 1L)
+}
+
+#' Whether the path `p`, links followed, is a regular file: one that can be
+#' opened and read to its end. A named pipe, a socket or a device is not.
+#' R's own file tests take those for files, so `test -f` answers. On
+#' Windows, which has none of them, any path that is not a folder is one.
+#' @noRd
+sandbox_is_file <- function(p) {
+  if (!file.exists(p) || dir.exists(p)) return(FALSE)
+  if (identical(.Platform$OS.type, "windows")) return(TRUE)
+  status <- suppressWarnings(tryCatch(
+    system2("test", c("-f", shQuote(p)), stdout = FALSE, stderr = FALSE),
+    error = function(e) 127L))
+  # Where `test` cannot be run, only a file with bytes in it counts.
+  if (identical(as.integer(status), 127L)) return(isTRUE(file.size(p) > 0))
+  identical(as.integer(status), 0L)
 }
 
 #' The full path of `path` inside the workspace `root`, or an error of class
@@ -927,7 +1070,7 @@ sandbox_container <- function(repo, ref = "HEAD", dir = NULL, image = ag_image_d
     # Killing the docker client does not stop its container, so each command
     # runs under a name and the container is removed by name afterwards.
     cname <- paste0("harnessr-", basename(prep$dir), "-",
-                    paste(sample(c(letters, 0:9), 8, TRUE), collapse = ""))
+                    basename(tempfile(pattern = "")))
     on.exit(suppressWarnings(system2(bin, c(if (!is.null(host)) c("-H", host), "rm", "-f", cname),
                                      stdout = FALSE, stderr = FALSE)), add = TRUE)
     if (measure) argv <- sandbox_container_measure(argv)

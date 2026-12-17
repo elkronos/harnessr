@@ -38,27 +38,109 @@ ag_brief_cap <- function(text, cap = .ag_brief_test_tokens) {
         collapse = "\n")
 }
 
-#' Paths a shell command plainly writes: the targets of `>`, `>>` and `tee`.
+#' Paths a shell command plainly writes: the targets of `>`, `>>`, `>|` and
+#' `tee`. The command is read by the shell reader, so a `>` inside a quoted
+#' string or a here-document is text, and a quoted target keeps its spaces.
+#' A script given to `sh -c` is read too. A target the shell builds (`$F`)
+#' names no file and is left out, and so is one for the error stream.
 #' @noRd
 ag_brief_bash_writes <- function(cmd) {
   if (!nzchar(cmd)) return(character(0))
-  redir <- regmatches(cmd, gregexpr("(?<![0-9&])>>?\\s*([^\\s;&|<>]+)", cmd, perl = TRUE))[[1]]
-  redir <- sub("^>>?\\s*", "", redir)
-  tee <- regmatches(cmd, gregexpr("\\btee\\s+(?:-a\\s+)?([^\\s;&|<>]+)", cmd, perl = TRUE))[[1]]
-  tee <- sub("^tee\\s+(-a\\s+)?", "", tee)
-  out <- gsub("^['\"]|['\"]$", "", c(redir, tee))
+  built <- function(x) grepl("[$`]", x)
+  redirs <- function(text) {
+    unlist(lapply(ag_shell_parse(text)$cmds, function(cm) {
+      fd <- cm$redir_fd %ag||% character(0)
+      dyn <- cm$redir_dyn %ag||% logical(0)
+      unlist(lapply(seq_along(cm$redirs), function(k) {
+        r <- cm$redirs[[k]]
+        if (!r[1] %in% c(">", ">>", ">|") || !(fd[k] %ag||% "") %in% c("", "1")) return(NULL)
+        if (isTRUE(dyn[k]) || built(r[2])) return(NULL)
+        r[2]
+      }))
+    }))
+  }
+  out <- tryCatch({
+    cmds <- ag_shell_commands(cmd)
+    shells <- c("sh", "bash", "zsh", "dash", "ksh")
+    scripts <- unlist(lapply(cmds, function(c) {
+      args <- as.character(c$args %ag||% character(0))
+      at <- match("-c", args)
+      if (!as.character(c$verb %ag||% "") %in% shells || is.na(at) || at >= length(args)) return(NULL)
+      args[at + 1L]
+    }))
+    redir <- unlist(lapply(unique(c(cmd, scripts)), redirs))
+    tee <- unlist(lapply(cmds, function(c) {
+      if (!identical(as.character(c$verb %ag||% ""), "tee")) return(NULL)
+      args <- as.character(c$args %ag||% character(0))
+      end <- match("--", args)
+      opt <- startsWith(args, "-") & nchar(args) > 1L
+      if (!is.na(end)) opt <- (opt & seq_along(args) < end) | seq_along(args) == end
+      args[!opt & !built(args)]
+    }))
+    as.character(c(redir, tee))
+  }, error = function(e) character(0))
   # Paths outside the workspace (absolute, or under the home folder) are
   # scratch files, not part of the change.
-  out[nzchar(out) & !startsWith(out, "/") & !startsWith(out, "~")]
+  unique(out[nzchar(out) & !startsWith(out, "/") & !startsWith(out, "~")])
 }
 
-#' The files a diff changes, from its `diff --git` headers.
+#' A name as git quotes it (`"R/a \303\251.R"`), as it is on disk. A name
+#' with no quotes comes back as it is.
+#' @noRd
+ag_brief_unquote <- function(x) {
+  if (!grepl("^\".*\"$", x)) return(x)
+  b <- as.integer(charToRaw(substr(x, 2L, nchar(x) - 1L)))
+  esc <- c(a = 7L, b = 8L, t = 9L, n = 10L, v = 11L, f = 12L, r = 13L)
+  out <- integer(0)
+  i <- 1L
+  while (i <= length(b)) {
+    if (b[i] != 92L || i == length(b)) {
+      out <- c(out, b[i])
+      i <- i + 1L
+      next
+    }
+    nx <- b[i + 1L]
+    oct <- b[seq.int(i + 1L, min(i + 3L, length(b)))]
+    if (length(oct) == 3L && all(oct >= 48L & oct <= 55L)) {
+      out <- c(out, sum((oct - 48L) * c(64L, 8L, 1L)) %% 256L)
+      i <- i + 4L
+    } else {
+      key <- rawToChar(as.raw(nx))
+      out <- c(out, if (key %in% names(esc)) esc[[key]] else nx)
+      i <- i + 2L
+    }
+  }
+  res <- rawToChar(as.raw(out[out != 0L]))
+  Encoding(res) <- "UTF-8"
+  res
+}
+
+#' The files a diff changes, from its `diff --git` headers. A name git put
+#' in quotes (one with a character outside ASCII, a quote or a tab) is read
+#' back as it is on disk.
 #' @noRd
 ag_brief_diff_files <- function(diff) {
   if (!length(diff) || !nzchar(paste(diff, collapse = ""))) return(character(0))
   lines <- strsplit(paste(diff, collapse = "\n"), "\n", fixed = TRUE)[[1]]
-  heads <- lines[startsWith(lines, "diff --git ")]
-  unique(sub("^diff --git a/.* b/", "", heads))
+  heads <- substring(lines[startsWith(lines, "diff --git ")], 12L)
+  quoted <- "\"(?:[^\"\\\\]|\\\\.)*\""
+  one <- function(h) {
+    # The new name is the second of the two; either may be in quotes.
+    m <- regmatches(h, regexpr(paste0(quoted, "$"), h, perl = TRUE))
+    if (length(m)) return(sub("^b/", "", ag_brief_unquote(m)))
+    if (startsWith(h, "\"")) return(sub("^b/", "", sub(paste0("^", quoted, " "), "", h, perl = TRUE)))
+    # `a/x b/x`: when both names are the same, the name is half the text,
+    # whatever it holds; else it follows the last ` b/`.
+    n <- nchar(h)
+    half <- (n - 1L) %/% 2L
+    if (n %% 2L == 1L && startsWith(h, "a/") &&
+        identical(substring(h, 3L, half), substring(h, half + 4L, n)) &&
+        identical(substring(h, half + 1L, half + 3L), " b/")) {
+      return(substring(h, half + 4L, n))
+    }
+    sub("^a/.* b/", "", h)
+  }
+  unique(vapply(heads, one, character(1), USE.NAMES = FALSE))
 }
 
 #' The files a run's trace shows it changed: the paths of edit and create
@@ -86,18 +168,57 @@ ag_brief_trace_files <- function(steps) {
   unique(out[nzchar(out)])
 }
 
-#' The files a workspace's git status shows changed or added.
+#' The base git folder of the sandbox a folder is in, or NULL: a sandbox
+#' keeps its workspace in `workspace/` beside `base.git/`.
+#' @noRd
+ag_brief_sandbox_of <- function(path) {
+  at <- normalizePath(path, winslash = "/", mustWork = FALSE)
+  repeat {
+    base <- file.path(dirname(at), "base.git")
+    if (identical(basename(at), "workspace") && file.exists(file.path(base, "HEAD"))) {
+      return(list(root = at, base_dir = base))
+    }
+    up <- dirname(at)
+    if (identical(up, at)) return(NULL)
+    at <- up
+  }
+}
+
+#' The files a workspace's git status shows changed or added, or NULL when
+#' git cannot say. `workspace` is a folder or a sandbox.
+#'
+#' git runs through ag_git(), so the user's settings are not read, and
+#' with the file monitor and the hooks off: a `core.fsmonitor` in the
+#' workspace's own settings is a command git would run here, outside the
+#' policy. A sandbox's workspace is read against the sandbox's base folder,
+#' which a command in the workspace does not write; a `.git` a command
+#' made there is not read at all. Names come NUL-separated (`-z`), as they
+#' are on disk.
 #' @noRd
 ag_brief_workspace_files <- function(workspace) {
-  st <- tryCatch(suppressWarnings(system2("git", c("-C", shQuote(workspace), "status",
-                                                   "--porcelain", "--untracked-files=all"),
-                                          stdout = TRUE, stderr = FALSE)),
-                 error = function(e) character(0))
-  if (!is.null(attr(st, "status"))) return(NULL)
-  st <- st[nzchar(st)]
-  path <- substring(st, 4L)
-  path <- sub("^.* -> ", "", path)
-  unique(gsub("^\"|\"$", "", path))
+  sb <- if (inherits(workspace, "ag_sandbox")) {
+    list(root = workspace$root, base_dir = workspace$base_dir)
+  } else ag_brief_sandbox_of(workspace)
+  null_device <- if (identical(.Platform$OS.type, "windows")) "NUL" else "/dev/null"
+  pre <- c("-c", "core.fsmonitor=false", "-c", paste0("core.hooksPath=", null_device),
+           "--no-optional-locks", if (is.null(sb)) c("-C", workspace))
+  # Asked first whether this is a repository at all: the call that reads
+  # into a file does not report a failure of git.
+  st <- tryCatch({
+    ag_git(c(pre, "rev-parse", "--git-dir"), git_dir = sb$base_dir, work_tree = sb$root)
+    ag_git_z(c(pre, "status", "--porcelain", "-z", "--untracked-files=all"),
+             git_dir = sb$base_dir, work_tree = sb$root)
+  }, error = function(e) NULL)
+  if (is.null(st)) return(NULL)
+  # A renamed or copied file has two entries: the new name with its status,
+  # then the old name alone.
+  out <- character(0)
+  i <- 1L
+  while (i <= length(st)) {
+    out <- c(out, substring(st[i], 4L))
+    i <- i + if (grepl("[RC]", substr(st[i], 1L, 2L))) 2L else 1L
+  }
+  unique(out[nzchar(out)])
 }
 
 #' The last test result the model was shown: a run_tests result or the
@@ -195,7 +316,7 @@ ag_restart_brief <- function(state, ctx) {
 #'   \item{Files changed so far}{From the workspace's git status when
 #'     `workspace` is given; else the paths of successful `edit` and
 #'     `create` calls and the workspace files shell commands plainly wrote
-#'     (`>`, `>>` and `tee` to a relative path). Other writes by a shell
+#'     (`>`, `>>`, `>|` and `tee` to a relative path). Other writes by a shell
 #'     command, such as a script that writes a file, are not seen without
 #'     a workspace.}
 #'   \item{Last visible test result}{The last test output the model was
@@ -210,8 +331,11 @@ ag_restart_brief <- function(state, ctx) {
 #'
 #' @param trace A trace from [hr_trace()] or [hr_trace_read()], as
 #'   [ag_run()] writes it.
-#' @param workspace `NULL`, or the run's workspace folder, a git checkout,
-#'   whose changed files are listed.
+#' @param workspace `NULL`, or the run's workspace, whose changed files are
+#'   listed: a folder that is a git checkout, or a sandbox from
+#'   [ag_sandbox()] or its workspace folder. git is run without the user's
+#'   settings; for a sandbox it reads the sandbox's own base, never a
+#'   repository a command made in the workspace.
 #' @param constraints `NULL`, or the constraints to list, word for word.
 #' @return The brief, a string of class `"ag_brief"`, in Markdown.
 #' @seealso [ag_trace_mine()], [ag_resume()]
@@ -228,8 +352,9 @@ ag_restart_brief_from_trace <- function(trace, workspace = NULL, constraints = N
   if (!inherits(trace, "gr_trace")) {
     ag_abort("`trace` must be a trace from hr_trace() or hr_trace_read().", "gr_bad_setting")
   }
-  if (!is.null(workspace) && (!ag_is_string(workspace) || !dir.exists(workspace))) {
-    ag_abort("`workspace` must be a folder, or NULL.", "gr_bad_setting")
+  if (!is.null(workspace) && !inherits(workspace, "ag_sandbox") &&
+      (!ag_is_string(workspace) || !dir.exists(workspace))) {
+    ag_abort("`workspace` must be a folder, a sandbox, or NULL.", "gr_bad_setting")
   }
   if (!is.null(constraints) && (!is.character(constraints) || anyNA(constraints))) {
     ag_abort("`constraints` must be a character vector, or NULL.", "gr_bad_setting")

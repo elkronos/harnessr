@@ -196,7 +196,7 @@
 #'     `"items_t"`).}
 #'   \item{`replicate_pairs`, `cross_pairs`}{The flip rate over items of each
 #'     pair of frozen runs, and of each frozen run with each live run.}
-#'   \item{`drift`}{`TRUE` when either test rejected.}
+#'   \item{`drift`}{`TRUE` when either test rejected, `NA` when neither test ran.}
 #'   \item{`alert_crossed`}{`TRUE` when the interval of test (a) lies wholly
 #'     beyond the alert, a change at least that large; `NA` without `alert`
 #'     or without an interval.}
@@ -622,7 +622,8 @@ drift_compare <- function(fz, lv, arm, reference_hash, alpha, alert, B, seed, li
     frozen_runs = Rf, live_runs = Rl, n_items = I, n_clusters = C, alpha = alpha,
     alert = alert, B = B, seed = seed, items = items, accuracy = acc, mcnemar = mc,
     instability = ins, replicate_pairs = replicate_pairs, cross_pairs = cross_pairs,
-    drift = isTRUE(acc$detected) || isTRUE(ins$detected),
+    drift = if (is.na(acc$detected) && is.na(ins$detected)) NA else
+      isTRUE(acc$detected) || isTRUE(ins$detected),
     alert_crossed = alert_crossed, alert_not_ruled_out = alert_not_ruled_out, live = live, notes = notes,
     method = method, mcnemar_reference = mcnemar_reference),
     class = "hr_drift_check")
@@ -652,7 +653,7 @@ print.hr_drift_check <- function(x, digits = 3, ...) {
   cat(sprintf("    Frozen pairs flip %s to %s; frozen-live pairs %s to %s\n",
               f(min(x$replicate_pairs$flip_rate)), f(max(x$replicate_pairs$flip_rate)),
               f(min(x$cross_pairs$flip_rate)), f(max(x$cross_pairs$flip_rate))))
-  cat(sprintf("Drift: %s", if (x$drift) "yes" else "no"))
+  cat(sprintf("Drift: %s", yn(x$drift)))
   if (!is.null(x$alert)) {
     cat(sprintf("; alert at %s: %s", f(x$alert),
                 if (is.na(x$alert_crossed)) "not judged" else if (x$alert_crossed) "crossed"

@@ -16,6 +16,7 @@ hr_context_replay(
   client = NULL,
   labels = NULL,
   ...,
+  cache_options = list(),
   summary_output_tokens = NULL
 )
 }
@@ -54,6 +55,9 @@ and those whose label ends \code{".summarise"}. A request that is history
 under such a label is replayed only when \code{labels} names it.}
 
 \item{...}{Passed to \code{\link[=hr_context_apply]{hr_context_apply()}}, such as \code{keep} or \code{recent}.}
+
+\item{cache_options}{Named list of \code{\link[=hr_cache_sim]{hr_cache_sim()}} settings for priced
+replay. Choose \code{ttl_s}, \code{min_prefix}, \code{breakpoints} or \code{tool_tokens}.}
 
 \item{summary_output_tokens}{\code{NULL} (the default) to count the tokens of
 each reply the mock client gave to a request the strategy made, or one

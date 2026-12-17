@@ -237,3 +237,13 @@ test_that("another arm, reference or scorer, or a cached rerun, is refused", {
   expect_error(hr_drift_check(frozen2, arm, client = cached, reference = ref),
                class = "hr_drift_not_live")
 })
+
+test_that("one cluster leaves drift untested", {
+  ref <- drift_ref(1, 6)
+  arm <- drift_arm()
+  frozen <- hr_benchmark(arm, ref, runs = 5, client = drift_client())
+  d <- hr_drift_check(frozen, arm, reference = ref, B = 200,
+                      client = drift_client(sprintf("q%03d", 1:6)))
+  expect_true(is.na(d$drift))
+  expect_output(print(d), "Drift: not run")
+})

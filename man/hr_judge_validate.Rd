@@ -216,7 +216,11 @@ item once, so they describe the sample. With \code{inclusion_prob} the record
 also holds \code{sensitivity_weighted} and \code{specificity_weighted}: the
 design-weighted ratio estimates of \code{\link[=hr_ht_estimate]{hr_ht_estimate()}} (\code{estimand = "ratio"}), with a bootstrap interval under \code{B}, \code{conf} and \code{seed}, which
 estimate the rates over the population the sample was drawn from. The
-print labels them as weighted.
+print labels them as weighted. When the judge is right, or wrong, on
+every item of a class, every bootstrap replicate is the same and the
+interval would have no width; the record then holds the Wilson interval
+at the class's effective sample size, \code{sum(w)^2 / sum(w^2)} with
+\code{w = 1 / inclusion_prob}.
 
 Constant probabilities weight every item alike, so the weighted ratios
 equal the plain rates and the record is the one made without

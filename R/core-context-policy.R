@@ -83,7 +83,7 @@ hr_truncate <- function(text, n, keep = c("head", "tail", "both", "scored"), sco
 
 #' hr_truncate() with its arguments checked and a marker that is plain text.
 #' @noRd
-truncate_keep <- function(text, n, keep, scores, marker, trace, where, piece) {
+truncate_keep <- function(text, n, keep, scores, marker, trace, where, piece, info = NULL) {
   if (!identical(keep, "scored") || length(text) <= 1L) text <- as_chr1(text, "")
   if (identical(keep, "head")) {
     out <- hr_truncate_tokens(text, n, marker)
@@ -95,7 +95,7 @@ truncate_keep <- function(text, n, keep, scores, marker, trace, where, piece) {
   n <- suppressWarnings(as.numeric(n)[1])
   if (is.na(n)) n <- 0
   if (identical(keep, "scored")) return(truncate_scored(text, n, scores, marker, trace, where,
-                                                        piece))
+                                                        piece, info))
   text <- mark_utf8(text)
   if (is.infinite(n) && n > 0) return(text)
   n <- as.integer(clamp(n, 0, .Machine$integer.max))
@@ -193,12 +193,17 @@ marker_units <- function(text) {
 #' then written in: `{tokens_dropped}`, the tokens of the text not kept, and
 #' `{units_dropped}`, the units not kept whole. A filled marker that leaves
 #' the result over `n` tokens is dropped, as an over-long marker is.
+#'
+#' Units are counted by position, not by searching the kept text for each
+#' unit: a dropped unit whose text also appears inside a kept one, or twice
+#' in the text, is still counted as dropped.
 #' @noRd
 truncate_counted <- function(text, n, keep, scores, marker, trace, where, piece) {
   units <- marker_units(text)
   whole <- if (identical(keep, "scored")) paste(units, collapse = "\n\n") else as_chr1(text, "")
   worst <- fill_marker(marker, hr_count_tokens(whole), length(units))
-  out <- truncate_keep(text, n, keep, scores, worst, trace, where, piece)
+  info <- new.env(parent = emptyenv())
+  out <- truncate_keep(text, n, keep, scores, worst, trace, where, piece, info)
   mk <- trimws(worst)
   if (!nzchar(mk) || identical(out, whole) || identical(out, as_chr1(text, ""))) return(out)
   hits <- gregexpr(mk, out, fixed = TRUE)[[1]]
@@ -210,10 +215,37 @@ truncate_counted <- function(text, n, keep, scores, marker, trace, where, piece)
   after <- substr(out, at + nchar(mk), nchar(out))
   kept <- trimws(paste0(before, after))
   gone <- max(hr_count_tokens(whole) - hr_count_tokens(kept), 0L)
-  body <- units[nzchar(trimws(units))]
-  lost <- sum(!vapply(trimws(body), function(u) grepl(u, kept, fixed = TRUE), logical(1)))
+  has_text <- nzchar(trimws(units))
+  lost <- if (identical(keep, "scored") && !is.null(info$kept)) {
+    sum(has_text & !(seq_along(units) %in% info$kept))
+  } else {
+    sum(has_text) - units_kept_whole(trimws(units[has_text]), before, after)
+  }
   res <- paste0(before, trimws(fill_marker(marker, gone, lost)), after)
   if (hr_count_tokens(res) > as_num1(n, 0)) kept else res
+}
+
+#' How many of `units` a cut kept whole. `before` is the start of the text
+#' the cut kept and `after` the end it kept; either may be "". Units are
+#' matched in order from the start of `before`, then the rest in reverse order
+#' from the end of `after`, so each unit is counted where it stands in the
+#' text and at most once.
+#' @noRd
+units_kept_whole <- function(units, before, after) {
+  n <- length(units)
+  front <- 0L
+  rest <- sub("^[[:space:]]+", "", before)
+  while (front < n && startsWith(rest, units[front + 1L])) {
+    front <- front + 1L
+    rest <- sub("^[[:space:]]+", "", substr(rest, nchar(units[front]) + 1L, nchar(rest)))
+  }
+  back <- 0L
+  rest <- sub("[[:space:]]+$", "", after)
+  while (front + back < n && endsWith(rest, units[n - back])) {
+    back <- back + 1L
+    rest <- sub("[[:space:]]+$", "", substr(rest, 1L, nchar(rest) - nchar(units[n - back + 1L])))
+  }
+  front + back
 }
 
 #' The end of `text` that fits `n` tokens, starting at a word where the text
@@ -246,7 +278,7 @@ tail_tokens <- function(text, n) {
 
 #' keep = "scored": the units with the highest scores that fit, in order.
 #' @noRd
-truncate_scored <- function(text, n, scores, marker, trace, where, piece) {
+truncate_scored <- function(text, n, scores, marker, trace, where, piece, info = NULL) {
   units <- if (length(text) > 1L) as.character(text) else {
     u <- strsplit(as_chr1(text, ""), "\n[[:space:]]*\n")[[1]]
     if (!length(u)) "" else u
@@ -283,6 +315,8 @@ truncate_scored <- function(text, n, scores, marker, trace, where, piece) {
   out <- if (length(kept) && nzchar(mk)) paste0(body, "\n\n", mk) else body
   if (hr_count_tokens(out) > n) out <- body
   gone <- setdiff(seq_along(units), kept)
+  # The units kept, for a caller that counts the ones dropped.
+  if (is.environment(info)) info$kept <- kept
   log_cut(trace, where, piece, "scored", whole, body, n, "",
           if (length(gone)) paste("units", paste(gone, collapse = ", ")) else "none")
   out
@@ -546,8 +580,10 @@ hr_context_fit <- function(pieces, budget, policy = hr_context_policy(), scores 
   units <- setdiff(nm, policy$pin)
   had_text <- nzchar(pieces)
   names(had_text) <- nm
-  size <- function() sum(hr_count_tokens(pieces))
-  total <- size()
+  # Each piece is counted once here and again only when it is cut.
+  tok <- hr_count_tokens(pieces)
+  names(tok) <- nm
+  total <- sum(tok)
   cut <- character(0)
   dropped <- 0
   # The room the notice may take, set aside only when something is cut.
@@ -559,7 +595,7 @@ hr_context_fit <- function(pieces, budget, policy = hr_context_policy(), scores 
     for (p in seq_cut) {
       excess <- total - room
       if (excess <= 0) break
-      had <- hr_count_tokens(pieces[[p]])
+      had <- tok[[p]]
       if (had <= 0) next
       target <- had - excess
       sc <- scores[[p]]
@@ -573,8 +609,10 @@ hr_context_fit <- function(pieces, budget, policy = hr_context_policy(), scores 
                     where = paste0(where, ".", p), piece = p)
       }
       cut <- c(cut, p)
-      dropped <- dropped + max(had - hr_count_tokens(pieces[[p]]), 0)
-      total <- size()
+      now <- hr_count_tokens(pieces[[p]])
+      dropped <- dropped + max(had - now, 0)
+      total <- total - had + now
+      tok[[p]] <- now
     }
   }
   omitted <- units[had_text[units] & !nzchar(pieces[units])]

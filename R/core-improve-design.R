@@ -18,8 +18,9 @@
 #' for both arms over `seeds` seeds. It runs nothing: the result is a design
 #' for a person to approve, with the [hr_propose()] call it would register.
 #'
-#' The design is `runnable` only when the tasks it needs are available and
-#' its cost fits `max_usd`. A model's margin outside (0, 1) is replaced by
+#' The design is `runnable` only when the tasks it needs are available, its
+#' cost fits `max_usd` and its two arms have names that differ, as
+#' [hr_experiment()] needs. A model's margin outside (0, 1) is replaced by
 #' `margin`.
 #'
 #' @section How the study is sized:
@@ -56,7 +57,7 @@
 #' @param max_usd The budget of the study, in US dollars. Fixed here: the
 #'   model cannot change it.
 #' @param margin The margin when the model's is unusable.
-#' @param seeds Seeds per arm and task.
+#' @param seeds Seeds per arm and task, a whole number of 1 or more.
 #' @param model The model, or `NULL` for the client's.
 #' @param trace A `gr_trace` to record the request in, or `NULL`.
 #' @param power The chance that the gate passes equal arms, in (0, 1).
@@ -110,6 +111,10 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   pos(run_usd, "run_usd")
   pos(max_usd, "max_usd")
   pos(seeds, "seeds")
+  # Half a seed is no run at all: as.integer() would price the study at 0.
+  if (seeds < 1 || seeds != floor(seeds) || seeds > .Machine$integer.max) {
+    gr_abort("`seeds` must be a whole number, 1 or more.", class = "gr_bad_setting")
+  }
   arm <- list(type = "object", additionalProperties = FALSE, required = list("name", "settings"),
               properties = list(name = list(type = "string"),
                                 settings = list(type = "object")))
@@ -157,9 +162,16 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   if (length(m) != 1L || is.na(m) || m <= 0 || m >= 1) m <- margin
   size <- design_size(m, p_disc, power, size_by)
   n_tasks <- size$n_tasks
-  runs <- n_tasks * 2L * as.integer(seeds)
+  # Counted as a double first: a large study is past the largest integer.
+  runs <- n_tasks * 2 * seeds
+  if (runs <= .Machine$integer.max) runs <- as.integer(runs)
   cost <- runs * run_usd
-  why <- c(if (n_tasks > tasks_available)
+  # hr_experiment() takes its arms by name, so two arms need two names.
+  arm_names <- trimws(c(arms$new$name, arms$reference$name))
+  why <- c(if (!all(nzchar(arm_names))) "an arm has no name",
+           if (all(nzchar(arm_names)) && arm_names[1] == arm_names[2])
+             sprintf("both arms are named %s", arm_names[1]),
+           if (n_tasks > tasks_available)
              sprintf("it needs %d held-out tasks and %d are available", n_tasks, as.integer(tasks_available)),
            if (cost > max_usd)
              sprintf("it would cost up to %s US dollars, over the budget of %s",
@@ -284,7 +296,7 @@ gate_power <- function(n, p_disc, margin, conf = 0.95, min_width = "exact") {
 print.hr_study_design <- function(x, ...) {
   cat(sprintf("<hr_study_design> %s vs %s, margin %s\n  %s\n", x$new$name, x$reference$name,
               format(x$margin), x$hypothesis))
-  cat(sprintf("  %d task(s) x %d seed(s) x 2 arms = %d runs, up to %s US dollars (budget %s)\n",
+  cat(sprintf("  %d task(s) x %d seed(s) x 2 arms = %.0f runs, up to %s US dollars (budget %s)\n",
               x$n_tasks, x$seeds, x$runs, format(signif(x$cost_usd, 4)), format(x$max_usd)))
   if (!is.null(x$set_by)) {
     cat(sprintf("  Size set by %s%s\n", switch(x$set_by,

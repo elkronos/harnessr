@@ -37,7 +37,8 @@ the earlier result by then.}
 \code{after_compaction}, the tokens each compaction left.}
 \item{\code{near_budget}}{Whether the near-budget guard fired.}
 \item{\code{failure_streaks}}{A data frame of 2 or more consecutive failed
-tool calls or visible test runs: \code{from_step}, \code{to_step} and
+tool calls, including \code{run_tests}. Tests from the repair loop do
+not count toward a streak. Columns are \code{from_step}, \code{to_step} and
 \code{length}.}
 \item{\code{has_visible_tests}}{Whether the run had visible tests: a
 \code{run_tests} call or a visible repair round.}

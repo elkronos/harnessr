@@ -10,7 +10,9 @@ ag_run_file(path)
 \item{path}{The run file.}
 }
 \value{
-The \code{\link[=ag_run]{ag_run()}} result.
+The \code{\link[=ag_run]{ag_run()}} result. A run whose sandbox, instruction files,
+prepare step or baseline failed does not stop with an error: the result
+has status \code{"error"}, no steps, and \code{error_kind} naming the stage.
 }
 \description{
 \code{ag_run_file()} reads a run file, a JSON object that describes one task
@@ -32,7 +34,9 @@ command is an array of strings, such as
 \item{\code{settings}}{An object of run configuration settings, such as
 \code{{"budget.max_usd": 2}}, given to \code{\link[=hr_config]{hr_config()}}. They are checked as
 a person's own settings would be; a profile's tighten-only floors
-hold.}
+hold. An array is a vector: \verb{\{"instructions.files": []\}} reads no
+instruction files, and a pair of bounds is
+\verb{\{"params.model_bounds": \{"context.trigger_fraction": [0.5, 0.8]\}\}}.}
 \item{\code{client}}{An object of arguments for \code{\link[=hr_client]{hr_client()}}, such as
 \verb{\{"model": "claude-sonnet-5-5", "api": "messages"\}}.}
 \item{\code{offline}}{\code{true} to run with an offline client that answers

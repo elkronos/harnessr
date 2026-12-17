@@ -118,7 +118,10 @@ test_that("prompt_cache = 'none' marks nothing and '1h' marks with the longer li
   expect_null(b$system[[1]]$cache_control)
   expect_null(b$messages[[1]]$content[[1]]$cache_control)
   st2 <- local_messages_http("messages-answer.json", prompt_cache = "1h")
-  hr_call(st2$client, "Q?", tools = list(msg_read_tool()))
+  # The fixture model has the five-minute write price, so a one-hour cache
+  # warns about it (once per session, so the warning is not asserted here).
+  suppressWarnings(hr_call(st2$client, "Q?", tools = list(msg_read_tool())),
+                   classes = "hr_cache_write_price")
   b2 <- st2$bodies[[1]]
   # No system prompt: the tools end the stable prefix.
   expect_identical(b2$tools[[1]]$cache_control, list(type = "ephemeral", ttl = "1h"))

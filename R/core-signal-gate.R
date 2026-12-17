@@ -199,7 +199,7 @@ hr_gate_threshold <- function(cal, action, risk = c("error_among_accepted", "mis
   half <- cal$data[cal$data$half == "calibration", , drop = FALSE]
   p <- half$p
   wrong <- !half$correct
-  n_min <- ceiling(log(delta) / log(1 - alpha))
+  n_min <- ceiling(log(delta) / log1p(-alpha))
 
   cluster <- as.character(half$cluster)
   acted <- vapply(grid, function(t) sum(p >= t), numeric(1))
@@ -259,7 +259,7 @@ hr_gate_threshold <- function(cal, action, risk = c("error_among_accepted", "mis
                                     grep("^gate: ", cal$reasons, value = TRUE)))
   if (status == "too few items") {
     reasons <- c(reasons, sprintf(
-      "gate: no threshold has the %d %s that a bound of %.3g at delta %.3g needs",
+      "gate: no threshold has the %.0f %s that a bound of %.3g at delta %.3g needs",
       n_min, if (risk == "miss_rate") "items on which acting is wrong" else "acted-on items",
       alpha, delta))
   } else if (status == "none passed") {
@@ -269,12 +269,12 @@ hr_gate_threshold <- function(cal, action, risk = c("error_among_accepted", "mis
         clusters[start] < n[start] && clusters[start] < n_min) {
       reasons <- c(reasons, sprintf(
         paste0("gate: the first threshold tested has no error among %d items in %d clusters, ",
-               "and a bound that counts clusters needs %d of them"),
+               "and a bound that counts clusters needs %.0f of them"),
         n[start], clusters[start], n_min))
     } else if (floored[start] && clusters[start] < n_min) {
       reasons <- c(reasons, sprintf(
         paste0("gate: the first threshold tested has %d of %d items wrong in %d clusters, ",
-               "and a bound that counts clusters needs %d of them"),
+               "and a bound that counts clusters needs %.0f of them"),
         k[start], n[start], clusters[start], n_min))
     }
   }

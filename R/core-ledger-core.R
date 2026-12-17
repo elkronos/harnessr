@@ -385,10 +385,10 @@ trace_record <- function(trace, label, messages, result, params = list(), second
   trace$calls <- trace$calls + 1L
   if (isTRUE(result$cached)) trace$cached <- trace$cached + 1L
   if (isTRUE(embedding)) {
-    trace$embed_tokens <- (trace$embed_tokens %||% 0L) + as.integer(result$usage$input %||% 0L)
+    trace$embed_tokens <- token_count_add(trace$embed_tokens, result$usage$input)
   } else {
-    trace$tokens_in <- trace$tokens_in + as.integer(result$usage$input %||% 0L)
-    trace$tokens_out <- trace$tokens_out + as.integer(result$usage$output %||% 0L)
+    trace$tokens_in <- token_count_add(trace$tokens_in, result$usage$input)
+    trace$tokens_out <- token_count_add(trace$tokens_out, result$usage$output)
   }
   # Priced by the model the step records, as hr_trace_cost() prices it. A call
   # answered from a cache or a replay spent nothing.
@@ -612,6 +612,33 @@ trace_inherit_draw <- function(child, parent) {
   invisible(child)
 }
 
+#' Add to one of a trace's token counters without integer overflow.
+#'
+#' The sum is made in doubles, which hold whole numbers exactly up to 2^53.
+#' An integer sum past 2,147,483,647 is NA with only a warning, and the token
+#' ceiling read an NA counter as 0, so a long shared trace stopped counting
+#' its prompt tokens. The result is an integer while it fits, as it always
+#' was, and a whole double past that. A missing counter starts at 0. An
+#' addend that is missing or not a number adds 0.
+#' @noRd
+token_count_add <- function(total, add) {
+  token_count(as.numeric(total %||% 0L)[1] + trunc(as_num1(add, 0)))
+}
+
+#' A token count as an integer when it fits, else as a whole double.
+#' @noRd
+token_count <- function(x) {
+  x <- as.numeric(x %||% 0L)[1]
+  if (!is.na(x) && abs(x) <= .Machine$integer.max) as.integer(x) else x
+}
+
+#' A token count as text for a print line: whole, never in e notation.
+#' @noRd
+format_token_count <- function(x) {
+  x <- as.numeric(x)[1]
+  if (is.na(x)) "NA" else format(x, scientific = FALSE, trim = TRUE)
+}
+
 #' Fold a child trace's steps and counters into a parent.
 #'
 #' Used by `gr_compare()` so each recipe is budgeted independently while the
@@ -636,9 +663,9 @@ trace_absorb <- function(parent, child) {
   }))
   parent$calls <- parent$calls + child$calls
   parent$cached <- (parent$cached %||% 0L) + (child$cached %||% 0L)
-  parent$tokens_in <- parent$tokens_in + child$tokens_in
-  parent$tokens_out <- parent$tokens_out + child$tokens_out
-  parent$embed_tokens <- (parent$embed_tokens %||% 0L) + (child$embed_tokens %||% 0L)
+  parent$tokens_in <- token_count_add(parent$tokens_in, child$tokens_in)
+  parent$tokens_out <- token_count_add(parent$tokens_out, child$tokens_out)
+  parent$embed_tokens <- token_count_add(parent$embed_tokens, child$embed_tokens)
   # An error names its step by number, so it moves with the steps: left as it
   # was, it pointed at one of the parent's own steps, and trace_mark_recovered()
   # marked that step instead of the one that failed.
@@ -802,7 +829,7 @@ hr_trace_summary <- function(trace) {
     # they were.
     embed_calls = sum(vapply(trace$steps, function(st) identical(st$kind, "embedding"),
                              logical(1))),
-    embed_tokens = as.integer(trace$embed_tokens %||% 0L),
+    embed_tokens = token_count(trace$embed_tokens),
     # The breakdowns the provider reported: parts of tokens_out and
     # tokens_in, not additions to them.
     tokens_reasoning = sum_step_tokens(trace$steps, "reasoning"),
@@ -939,7 +966,8 @@ request_steps <- function(steps) {
 #' @noRd
 sum_step_tokens <- function(steps, field) {
   req <- Filter(function(s) !identical(s$kind, "embedding"), request_steps(steps))
-  as.integer(sum(vapply(req, function(s) as_int1(s$tokens[[field]], 0L), integer(1))))
+  # Summed in doubles: an integer sum past 2,147,483,647 is NA.
+  token_count(sum(as.numeric(vapply(req, function(s) as_int1(s$tokens[[field]], 0L), integer(1)))))
 }
 
 #' The share of requests whose token counts were estimated here rather than
@@ -1073,13 +1101,14 @@ print.gr_trace <- function(x, ...) {
   # Model calls and embeddings requests apart: both are requests the limits
   # count, but only the first are model calls, and the two are priced and
   # tokenised differently.
-  cat(sprintf("<gr_trace %s>  %d steps, %d model calls%s%s, %d in / %d out tokens, %d error(s)%s\n",
+  cat(sprintf("<gr_trace %s>  %d steps, %d model calls%s%s, %s in / %s out tokens, %d error(s)%s\n",
               s$run_id, s$steps, s$calls - s$embed_calls,
               if (s$cached > 0L) sprintf(" (%d cached)", s$cached) else "",
               if (s$embed_calls > 0L)
-                sprintf(", %d embeddings request(s) (%d tokens)", s$embed_calls, s$embed_tokens)
+                sprintf(", %d embeddings request(s) (%s tokens)", s$embed_calls,
+                        format_token_count(s$embed_tokens))
               else "",
-              s$tokens_in, s$tokens_out, s$errors,
+              format_token_count(s$tokens_in), format_token_count(s$tokens_out), s$errors,
               if (recovered > 0L) sprintf(" (%d recovered by a fallback)", recovered) else ""))
   labs <- vapply(x$steps, function(st) as_chr1(st$label), character(1))
   if (length(labs)) {

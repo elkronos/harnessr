@@ -105,3 +105,12 @@ test_that("arguments are checked, and toy tasks are skipped", {
   r <- ag_task_set_review(toy, x$repo)
   expect_true(all(r$review$unstated == ""))
 })
+
+test_that("an unavailable commit leaves the task interface unchecked", {
+  skip_if_not(nzchar(Sys.which("git")))
+  x <- review_spec()
+  x$spec$ref <- "unavailable-commit"
+  r <- ag_task_set_review(ag_task_set(list(x$spec), "rv"), x$repo)
+  expect_false(r$review$interface_checked)
+  expect_output(print(r), "1 without an interface check")
+})

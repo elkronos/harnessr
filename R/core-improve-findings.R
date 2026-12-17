@@ -77,7 +77,7 @@ hr_findings <- function(x) {
   }
   unstable <- if (length(unstable)) do.call(rbind, unstable) else
     data.frame(arm = character(0), task = character(0), runs = integer(0), passed = integer(0))
-  failures <- if (!is.null(runs$failure_kind) && any(!is.na(runs$failure_kind))) {
+  failures <- if ("failure_kind" %in% names(runs) && any(!is.na(runs$failure_kind))) {
     f <- runs[!is.na(runs$failure_kind), , drop = FALSE]
     as.data.frame(table(arm = f$arm, failure_kind = f$failure_kind), stringsAsFactors = FALSE)
   } else data.frame(arm = character(0), failure_kind = character(0), Freq = integer(0))
@@ -166,12 +166,51 @@ improve_runs <- function(x) {
              class = "gr_bad_setting")
   }
   runs <- as.data.frame(runs, stringsAsFactors = FALSE)
-  if (is.null(runs$status)) runs$status <- NA_character_
-  if (is.null(runs$spent_usd)) runs$spent_usd <- NA_real_
-  runs$tags <- if (is.null(runs$tags)) "" else ifelse(is.na(runs$tags), "", as.character(runs$tags))
-  runs$arm <- as.character(runs$arm)
-  runs$task <- as.character(runs$task)
+  if (!nrow(runs)) {
+    gr_abort("`x` has no runs: an experiment with no readable run has nothing to review.",
+             class = "gr_bad_setting")
+  }
+  # Columns are read by their exact names: `$` on a data frame also matches
+  # the start of a longer name, so `status_code` would be read as `status`.
+  has <- function(col) col %in% names(runs)
+  runs[["correct"]] <- improve_correct(runs[["correct"]])
+  if (!has("status")) runs[["status"]] <- NA_character_
+  if (!has("spent_usd")) runs[["spent_usd"]] <- NA_real_
+  runs[["tags"]] <- if (!has("tags")) "" else {
+    ifelse(is.na(runs[["tags"]]), "", as.character(runs[["tags"]]))
+  }
+  runs[["arm"]] <- as.character(runs[["arm"]])
+  runs[["task"]] <- as.character(runs[["task"]])
   runs
+}
+
+#' A `correct` column as TRUE, FALSE or NA. It may be logical, 0 and 1, or
+#' the text R reads as a logical ("TRUE", "false", "T"); empty text is NA.
+#' Anything else stops: read with as.logical() it would become NA and the
+#' run would count as not scored without a word.
+#' @noRd
+improve_correct <- function(v) {
+  if (is.factor(v)) v <- as.character(v)
+  if (is.logical(v)) return(v)
+  bad <- NULL
+  if (is.numeric(v)) {
+    wrong <- !is.na(v) & !v %in% c(0, 1)
+    if (!any(wrong)) return(v == 1)
+    bad <- v[wrong]
+  } else if (is.character(v)) {
+    txt <- trimws(v)
+    out <- as.logical(txt)
+    wrong <- is.na(out) & !is.na(txt) & nzchar(txt) & txt != "NA"
+    if (!any(wrong)) return(out)
+    bad <- v[wrong]
+  }
+  shown <- if (is.null(bad)) sprintf("a %s column", class(v)[1L]) else {
+    u <- unique(as.character(bad))
+    paste0(paste(sprintf("\"%s\"", utils::head(u, 3L)), collapse = ", "),
+           if (length(u) > 3L) sprintf(" and %d more", length(u) - 3L) else "")
+  }
+  gr_abort(sprintf("The `correct` column must be TRUE, FALSE or NA (or 0 and 1); it holds %s.", shown),
+           class = "gr_bad_setting")
 }
 
 #' A share as a percentage, or "no runs".

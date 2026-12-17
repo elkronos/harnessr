@@ -33,8 +33,13 @@
 #' computed. `min_known` applies to zero-width intervals only; an interval
 #' with width already reflects how many values it was built from. For the
 #' pass rate, `pass_interval = "newcombe"` gives an interval that keeps its
-#' width at 0 and 1, so it never needs the floor. A window with no known
-#' outcome has no interval, and the metric is not marked as drifted.
+#' width at 0 and 1, so it never needs the floor.
+#'
+#' A metric can have no interval at all: the pass rate when a window has no
+#' known outcome, the cost or the denials when a window has fewer than two
+#' known values. Such a metric keeps its row in the table, with `NA` for the
+#' interval, is not marked as drifted, and is listed in `undecided` and
+#' named in the printed report: the monitor could not compare the windows.
 #'
 #' With `mode = "report"` the result says what drifted. With
 #' `mode = "propose"` it also drafts, for each drift, a hypothesis to test
@@ -51,7 +56,8 @@
 #'   as `"pass"` and `"fail"` or a partial score between 0 and 1, is refused
 #'   (class `gr_bad_setting`): turn it into `TRUE` and `FALSE` first.
 #'   `spent_usd` and `denials` are numbers; a value that is not a number is
-#'   refused the same way.
+#'   refused the same way. An infinite value is counted as unknown, like
+#'   `NA`, with a warning that says how many.
 #' @param window How many runs each window holds.
 #' @param mode `"report"`, `"propose"` or `"off"`. When not given, the
 #'   `improve.mode` of `config`, or `"report"` without one.
@@ -79,8 +85,9 @@
 #' @return An object of class `hr_monitor`: a list with `table` (one row per
 #'   metric: `metric`, `before`, `recent`, `change`, `lower`, `upper`,
 #'   `drifted`), `drifted` (the metrics that drifted), `undecided` (the
-#'   metrics whose zero-width interval leaves out zero but has fewer than
-#'   `min_known` known values in a window, so they were not judged),
+#'   metrics that were not judged: a zero-width interval that leaves out
+#'   zero but has fewer than `min_known` known values in a window, or no
+#'   interval at all because a window has too few known values),
 #'   `min_known` (the floor used), `proposals` (under `"propose"`, a data
 #'   frame of `metric` and `hypothesis`), `mode` and `window`.
 #'   `NULL`, invisibly, under `"off"`.
@@ -162,7 +169,12 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
     v <- monitor_number(runs[[col]], col)
     a <- v[before][!is.na(v[before])]
     b <- v[recent][!is.na(v[recent])]
-    if (length(a) < 2L || length(b) < 2L) return(NULL)
+    # Too few known values for a variance: the row stays, with no interval,
+    # so the metric is reported as not judged and not as free of drift.
+    if (length(a) < 2L || length(b) < 2L) {
+      return(monitor_row(nm, if (length(a)) mean(a) else NA_real_,
+                         if (length(b)) mean(b) else NA_real_, NA_real_, NA_real_))
+    }
     se <- sqrt(stats::var(a) / length(a) + stats::var(b) / length(b))
     df <- if (se > 0) se^4 / ((stats::var(a) / length(a))^2 / (length(a) - 1) +
                                 (stats::var(b) / length(b))^2 / (length(b) - 1)) else Inf
@@ -231,15 +243,26 @@ monitor_outcome <- function(v, col) {
 #' A cost or count column as numbers. Text that reads as a number is
 #' taken as that number, and a factor by its labels, not its codes. A value
 #' that is not a number is refused: dropped in silence, it would leave the
-#' metric out of the report as if the column were not there.
+#' metric out of the report as if the column were not there. An infinite
+#' value becomes unknown, with a warning that says how many.
 #' @noRd
 monitor_number <- function(v, col) {
   if (is.factor(v)) v <- as.character(v)
-  if (is.numeric(v) || is.logical(v)) return(as.numeric(v))
-  out <- if (is.character(v)) suppressWarnings(as.numeric(v)) else NULL
-  if (is.null(out) || any(!is.na(v) & !trimws(v) %in% c("", "NA") & is.na(out))) {
-    gr_abort(sprintf("The `%s` column of `runs` must hold numbers; it is of class %s.",
-                     col, class(v)[1]), class = "gr_bad_setting")
+  if (is.numeric(v) || is.logical(v)) {
+    out <- as.numeric(v)
+  } else {
+    out <- if (is.character(v)) suppressWarnings(as.numeric(v)) else NULL
+    if (is.null(out) || any(!is.na(v) & !trimws(v) %in% c("", "NA") & is.na(out))) {
+      gr_abort(sprintf("The `%s` column of `runs` must hold numbers; it is of class %s.",
+                       col, class(v)[1]), class = "gr_bad_setting")
+    }
+  }
+  # An infinite value has no mean and no variance to compare.
+  odd <- is.infinite(out)
+  if (any(odd)) {
+    gr_warn(sprintf("The `%s` column of `runs` has %d infinite value(s); counted as unknown.",
+                    col, sum(odd)))
+    out[odd] <- NA_real_
   }
   out
 }
@@ -250,7 +273,8 @@ monitor_number <- function(v, col) {
 #' interval with no width too (two windows, each constant): it is the change
 #' itself, so the metric drifted when the windows differ. Two constants that
 #' differ only by rounding in their means are the same constant. An interval
-#' that could not be computed marks nothing.
+#' that could not be computed is no drift and no finding of no drift: the
+#' metric is `undecided`.
 #'
 #' A zero-width interval is trusted only when the smaller window has at
 #' least `min_known` known values (`known` is that smaller count). With
@@ -267,7 +291,7 @@ monitor_row <- function(metric, before, recent, lower, upper, known = Inf, min_k
   thin <- point && !(known >= min_known)
   data.frame(metric = metric, before = before, recent = recent, change = change,
              lower = lower, upper = upper,
-             drifted = out && !thin, undecided = out && thin,
+             drifted = out && !thin, undecided = !computed || (out && thin),
              stringsAsFactors = FALSE)
 }
 
@@ -300,9 +324,18 @@ print.hr_monitor <- function(x, ...) {
   cat(sprintf("<hr_monitor> %s, two windows of %d runs: %s\n", x$mode, x$window,
               if (length(x$drifted)) paste("drifted:", paste(x$drifted, collapse = ", "))
               else "no drift"))
-  if (length(x$undecided)) {
+  # An undecided metric with no interval had too few known values to
+  # compare; one with an interval had a zero-width interval under the floor.
+  bare <- x$table$metric[!is.finite(x$table$lower) | !is.finite(x$table$upper)]
+  none <- intersect(x$undecided, bare)
+  thin <- setdiff(x$undecided, bare)
+  if (length(thin)) {
     cat(sprintf("not judged, too few known values (fewer than %d in a window): %s\n",
-                x$min_known, paste(x$undecided, collapse = ", ")))
+                x$min_known, paste(thin, collapse = ", ")))
+  }
+  if (length(none)) {
+    cat(sprintf("not judged, a window has too few known values to compare: %s\n",
+                paste(none, collapse = ", ")))
   }
   print(x$table, row.names = FALSE, digits = 3)
   invisible(x)

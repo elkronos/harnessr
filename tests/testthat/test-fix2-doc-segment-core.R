@@ -130,3 +130,11 @@ test_that("pack_units cuts at the cap with no overlap, and overlap_room = FALSE 
   expect_true(all(hr_count_tokens(big) <= 200L))
   expect_lte(length(big), 2L * ceiling(hr_count_tokens(txt) / 80))
 })
+
+test_that("a block of short table rows keeps its line breaks when the rows fit", {
+  rows <- sprintf("record %03d amount %03d", 1:50, 51:100)
+  pieces <- hard_split(paste(rows, collapse = "\n"), 100)
+  expect_gt(length(pieces), 1L)
+  expect_identical(unlist(strsplit(pieces, "\n", fixed = TRUE)), rows)
+  expect_true(all(hr_count_tokens(pieces) <= 100))
+})

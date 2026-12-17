@@ -115,7 +115,13 @@ ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_l
 #' twice in a fresh sandbox at the task's start: as it is, where they must
 #' fail, and with the commit's own change applied, where they must pass.
 #' When they already pass as it is, the second run is skipped (`after` is
-#' `"not run"`), since the task is dropped either way. A
+#' `"not run"`), since the task is dropped either way. The same holds when
+#' the first run says nothing about the code: it timed out, ran out of
+#' memory, could not start, or reported no expectations (every test was
+#' skipped). Such a run does not show that the tests fail without the
+#' change, so the task is dropped; a first run that ended by itself with an
+#' error (a test file that does not load without the change, say) counts as
+#' failing. A
 #' task that passes before (the test checks nothing the change made) or
 #' fails after (the test needs more than the change, such as a package the
 #' sandbox lacks) cannot tell a good patch from a bad one, and is dropped.
@@ -151,7 +157,9 @@ ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_l
 #'   of the runs. `reason` is
 #'   `NA` for a kept task and otherwise says why the task was dropped: the
 #'   tests passed before the change, the change did not apply, the tests
-#'   still failed with it, or they could not run. A run that could not
+#'   still failed with it, or they could not run. When no task is kept the
+#'   error, of class `ag_no_tasks`, carries the same `verification` and
+#'   `test_seconds`, so the reasons are not lost. A run that could not
 #'   run names the cause it found in the output, such as a timeout, a
 #'   package that did not install, a missing package, or an installed
 #'   package older than another package requires (common when the
@@ -238,7 +246,10 @@ ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
   kept <- specs[keep]
   ver <- do.call(rbind, rows)
   if (!length(kept)) {
-    ag_abort("No task passed verification.", "ag_no_tasks")
+    # The rows say why each task was dropped: the condition carries them.
+    stop(structure(class = c("ag_no_tasks", "gr_error", "error", "condition"),
+                   list(message = "No task passed verification.", call = sys.call(),
+                        verification = ver, test_seconds = test_seconds)))
   }
   out <- ag_task_set(kept, name)
   attr(out, "verification") <- ver
@@ -274,16 +285,18 @@ ag_mine_one <- function(top, sha, parents, subject, body, max_r_files, max_r_lin
   tests <- path[is_test]
   tests <- tests[vapply(tests, exists_at, logical(1))]
   if (length(tests) < 1L || length(tests) > max_test_files) return(NULL)
+  # A name the test command cannot carry safely: the commit is passed over.
+  if (!all(ag_mine_name_ok(tests))) return(NULL)
   hidden_paths <- path[is_tests]
   hidden_paths <- hidden_paths[vapply(hidden_paths, exists_at, logical(1))]
-  hidden <- lapply(hidden_paths, function(p) {
-    paste(ag_git(c("-C", top, "show", paste0(sha, ":", p))), collapse = "\n")
-  })
+  hidden <- lapply(hidden_paths, function(p) ag_mine_file(top, sha, p))
   names(hidden) <- hidden_paths
   # Only what the hidden test files can use stays hidden; a file they never
   # name (a generated record, say) is left as it was at the start, so the
   # model's workspace keeps it.
   hidden <- hidden[ag_mine_hidden_used(names(hidden), hidden[tests])]
+  # A hidden file with a nul byte is not text, and a task set cannot keep it.
+  if (anyNA(unlist(hidden, use.names = FALSE))) return(NULL)
   solution <- paste(ag_git(c("-C", top, "diff", "--no-renames", parents, sha, "--", "R/")),
                     collapse = "\n")
   short <- substr(sha, 1L, 10L)
@@ -291,6 +304,22 @@ ag_mine_one <- function(top, sha, parents, subject, body, max_r_files, max_r_lin
        test = ag_mine_test_command(tests), ref = parents, hidden = hidden, repo = TRUE,
        cluster = paste0(prefix, short),
        source = list(commit = sha, subject = subject, solution = paste0(solution, "\n")))
+}
+
+#' One file as it is at a commit, byte for byte, as one string: the final
+#' newline and the line endings are the commit's, so a fixture compared by
+#' size or hash is the one the commit had. NA for a file with a nul byte,
+#' which no string can hold.
+#' @noRd
+ag_mine_file <- function(top, sha, path) {
+  f <- tempfile("ag-mine-")
+  on.exit(unlink(f), add = TRUE)
+  ag_git(c("-C", top, "show", paste0(sha, ":", path)), stdout_file = f)
+  raw <- readBin(f, "raw", file.size(f))
+  if (any(raw == as.raw(0L))) return(NA_character_)
+  out <- rawToChar(raw)
+  if (validUTF8(out)) Encoding(out) <- "UTF-8"
+  out
 }
 
 #' Which of a task's hidden paths its hidden test files can use: the test
@@ -333,7 +362,8 @@ ag_mine_prompt <- function(subject, body) {
 #' @noRd
 ag_mine_test_command <- function(tests) {
   stems <- sub("^test-", "", sub("[.][Rr]$", "", basename(tests)))
-  filter <- paste0("^(", paste(gsub("([.])", "[.]", stems), collapse = "|"), ")$")
+  filter <- paste0("^(", paste(vapply(stems, ag_mine_filter_stem, character(1)),
+                                 collapse = "|"), ")$")
   script <- paste0(
     "L=\"${TMPDIR:-/tmp}/ag-lib-$$\"; mkdir -p \"$L\"; ",
     "PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION); export PKG; ",
@@ -343,6 +373,26 @@ ag_mine_test_command <- function(tests) {
     "R_LIBS=\"$L\" Rscript -e \"testthat::test_dir('tests/testthat', filter = '", filter,
     "', package = Sys.getenv('PKG'), load_package = 'installed', reporter = 'check')\"")
   c("sh", "-c", script)
+}
+
+#' One test file's stem as a pattern that matches exactly it: each
+#' character with a meaning in a pattern goes in a bracket. No backslash is
+#' used, since the command passes through a shell and `Rscript -e`, which
+#' do not all keep one.
+#' @noRd
+ag_mine_filter_stem <- function(stem) {
+  ch <- strsplit(stem, "", fixed = TRUE)[[1]]
+  bracket <- ch %in% c(".", "+", "*", "?", "(", ")", "[", "]", "{", "}", "|")
+  ch[bracket] <- paste0("[", ch[bracket], "]")
+  paste(ch, collapse = "")
+}
+
+#' Whether a test file's name can go in the test command: not when it holds
+#' a character that would end the command's quoted text or that no bracket
+#' can hold (a quote, a backtick, a dollar sign, a backslash, a caret).
+#' @noRd
+ag_mine_name_ok <- function(tests) {
+  !grepl("[\"'`$^\\\\]", basename(tests))
 }
 
 #' Run a mined task's hidden tests before and after its own solution.
@@ -356,9 +406,18 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
                                            sb$exec(s$test, timeout = timeout, parse = "testthat")))
     sec <- as.numeric(res$seconds %ag||% NA_real_)
     if (length(sec) == 1L && !is.na(sec) && (is.na(slowest) || sec > slowest)) slowest <<- sec
-    list(status = hr_tests_verdict(res)$status, cause = ag_verify_cause(res))
+    list(status = hr_tests_verdict(res)$status, cause = ag_verify_cause(res),
+         silent = ag_verify_silent(res))
   }
   before <- run()
+  if (identical(before$status, "error") && !is.na(before$silent)) {
+    # Such a run does not show the tests fail without the change, and the
+    # after run cannot make up for it, so it is not spent.
+    return(list(before = "error", after = "not run", test_seconds = slowest,
+                reason = paste0("The hidden tests could not run before the change (",
+                                before$silent, "), so they do not show that they fail ",
+                                "without it.")))
+  }
   if (identical(before$status, "passed")) {
     # The after run cannot make the task usable, so it is not spent.
     return(list(before = "passed", after = "not run", test_seconds = slowest,
@@ -398,6 +457,23 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
 #' @noRd
 ag_run_test_timeout <- function() {
   as.numeric(hr_config("automated")$values[["tools.timeout_s"]] %ag||% 300)
+}
+
+#' Why a test run with the verdict "error" says nothing about the code: it
+#' timed out, ran out of memory, did not end as a test run that failed (it
+#' could not start, say), or ended well with no expectation counted. NA for
+#' a run that ended by itself with a failure and no counts, such as a test
+#' file that stopped while loading: that one did fail.
+#' @noRd
+ag_verify_silent <- function(res) {
+  if (isTRUE(res$oom)) return("the run ran out of memory")
+  status <- as.character(res$status %ag||% NA_character_)[1]
+  if (identical(status, "timeout")) return("the run timed out")
+  if (identical(status, "passed")) return("the run reported no expectations")
+  if (!identical(status, "failed")) {
+    return(sprintf("the run ended with status '%s'", if (is.na(status)) "unknown" else status))
+  }
+  NA_character_
 }
 
 #' Why a test run could not give a verdict, read from its output: a

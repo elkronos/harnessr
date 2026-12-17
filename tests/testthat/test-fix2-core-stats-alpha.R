@@ -154,3 +154,11 @@ test_that("interval alpha keeps its digits when close scores sit on a large offs
     expect_equal(c(st$lower, st$upper), c(ref_st$lower, ref_st$upper), tolerance = 1e-8)
   }
 })
+
+test_that("perfect coder agreement gives no bootstrap interval", {
+  x <- rep(1:2, 30)
+  a <- hr_agreement(coders = cbind(x, x, x), B = 200)
+  expect_equal(a$alpha, 1)
+  expect_true(all(is.na(a$stats$lower)) && all(is.na(a$stats$upper)))
+  expect_match(a$notes[1], "agreed on every pair")
+})

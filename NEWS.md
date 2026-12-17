@@ -1,5 +1,50 @@
 # harnessr 0.7.0.9000
 
+## Fixes from the third review
+
+* With `hr_context_replay()`, set `cache_options` to compare costs
+  under different cache lifetimes, minimum prefix lengths and tool sizes.
+* Trace reports count masked values across the whole trace and skip
+  path replacement in prompts that the report omits. Saved judge
+  validations keep their original hashes.
+
+* `gr_stop_test()` skips redundant windows between relevant records.
+  It reports the same stopping probabilities and rejects invalid totals.
+* `hr_effort_check()` accepts `min_runs` so you can set the minimum
+  number of runs for inference. Large sample sizes print in full.
+* `hr_mock_client("yes")` returns the same reply on every call.
+  A tool with no arguments accepts a blank argument string as an
+  empty object. The tool loop rejects JSON arrays.
+* Reading cost previews include planning and answer calls. Skimming
+  drops explicit missing answers. Citation formatting falls back to
+  numbered references when digits make a surname ambiguous.
+
+* When the cost of a model's longest reply would exhaust your budget,
+  set `model.initial_output_tokens` in `hr_config()` to reserve less per
+  coding step. The truncation guard can raise the reservation on a retry.
+  The run keeps its spending limits.
+
+* You can select a context strategy you registered after loading the
+  package in `hr_config()`. When you resume a coding task, the report
+  includes calls and decisions from earlier parts of the run.
+* The shell scanner spends less time copying long words and argument
+  lists. It checks which variables a command line might set in one pass
+  before looking at individual references.
+* If a test changes a protected test file, the agent restores the file
+  and rejects the run. An audit flags missing traces and cases where
+  masking could hide a marker you asked it to find.
+* `hr_experiment()` counts spending from interrupted runs on restart.
+  Token estimates include tool definitions and calls when the provider
+  omits usage. Embedding retries count toward the budget.
+* `hr_hash()` distinguishes missing values from the text "NA" and
+  preserves differences in numeric precision, names and dimensions.
+  Use `exact = FALSE` to reproduce the earlier hashes.
+* Benchmark scoring and quotation matching use separate case conversion
+  functions. Exact scoring handles accented letters in a C locale.
+* Sentence boundaries at line breaks can change the passages a reader
+  selects, so some requests get new cache keys. Number checks distinguish
+  decimal commas from thousands separators.
+
 ## Fixes found by a second review
 
 A second review, by class of error and by edge case, found these.

@@ -299,13 +299,14 @@ docx_heading_styles <- function(path) {
 #' Footnotes or endnotes by ID. The separators Word keeps in the same part carry
 #' a `w:type` and are not notes.
 #' @noRd
-docx_notes <- function(path, what, scripts = character(0)) {
+docx_notes <- function(path, what, scripts = character(0), hidden = "off") {
   if (!file.exists(path)) return(list())
   x <- tryCatch(xml2::read_xml(path), error = function(e) NULL)
   if (is.null(x)) return(list())
   ns <- docx_ns(x)
   notes <- xml2::xml_find_all(x, sprintf("//w:%s[not(@w:type) or @w:type='normal']", what), ns)
   if (!length(notes)) return(list())
+  found <- if (hidden != "off") docx_hidden_runs(x, ns, hidden)
   ns <- c(ns, mc = "http://schemas.openxmlformats.org/markup-compatibility/2006")
   scripts <- docx_part_scripts(x, ns, scripts)
   txt <- vapply(notes, function(n) {
@@ -315,7 +316,9 @@ docx_notes <- function(path, what, scripts = character(0)) {
   }, character(1))
   ids <- xml2::xml_attr(notes, "w:id", ns)
   keep <- nzchar(txt) & !is.na(ids)
-  stats::setNames(as.list(txt[keep]), ids[keep])
+  out <- stats::setNames(as.list(txt[keep]), ids[keep])
+  if (!is.null(found)) attr(out, "gr_hidden") <- found
+  out
 }
 
 #' The blocks of an unzipped Word file, in reading order.
@@ -343,8 +346,11 @@ docx_blocks <- function(dir, hidden = "off", scripts = "mark") {
     docx_script_styles(file.path(dir, "word", "styles.xml"))
   }
   notes <- list(
-    footnote = docx_notes(file.path(dir, "word", "footnotes.xml"), "footnote", script_styles),
-    endnote = docx_notes(file.path(dir, "word", "endnotes.xml"), "endnote", script_styles))
+    footnote = docx_notes(file.path(dir, "word", "footnotes.xml"), "footnote", script_styles, hidden),
+    endnote = docx_notes(file.path(dir, "word", "endnotes.xml"), "endnote", script_styles, hidden))
+  if (hidden != "off") {
+    for (part in notes) found <- rbind(found, attr(part, "gr_hidden"))
+  }
   scripts <- docx_part_scripts(x, ns, script_styles)
   cited <- list(footnote = character(0), endnote = character(0))
   label <- c(footnote = "Footnote", endnote = "Endnote")

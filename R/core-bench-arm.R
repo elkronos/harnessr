@@ -158,16 +158,19 @@ hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0
 arm_parts <- function(arm, values = TRUE, locale_order = FALSE) {
   arm <- unclass(arm)[c("name", "run", "params", "derived_from", "version")]
   arm$run <- fn_fingerprint(arm$run, values, follow = values, locale_order = locale_order)
-  arm$params <- fingerprint_value(arm$params)
+  arm$params <- fingerprint_value(arm$params, locale_order)
   arm
 }
 
 #' The hash hr_arm() gave an arm before the names its function reads were
-#' put in byte order: the same parts, with those names in the order of the
-#' session's locale. It differs from the arm's hash only when the names
-#' collate differently in the locale than by bytes ("K" and "alpha" under
-#' en_US.UTF-8). It is for a caller that compares a stored hash and wants
-#' to accept one recorded by an earlier version in the same locale.
+#' put in byte order and before its code was written without the locale:
+#' the same parts, with those names in the order of the session's locale and
+#' the code as deparse() writes it in this session. It differs from the
+#' arm's hash only when the names collate differently in the locale than by
+#' bytes ("K" and "alpha" under en_US.UTF-8), or when the code or a value
+#' it reads holds a character that is not ASCII. It is for a caller that
+#' compares a stored hash and wants to accept one recorded by an earlier
+#' version in the same locale.
 #' @noRd
 arm_hash_locale <- function(arm) {
   hr_hash(arm_parts(arm, values = TRUE, locale_order = TRUE))
@@ -192,11 +195,14 @@ arm_hash_locale <- function(arm) {
 #' The order is by bytes (fp_sort()), not the locale's, so the order is the
 #' same under C and under en_US.UTF-8. `locale_order = TRUE` gives the
 #' earlier, locale-ordered result (see arm_hash_locale()).
+#' The code is deparsed from a copy with every character that is not ASCII
+#' spelled out (fp_ascii_fn()), so the text is the same in every locale;
+#' `locale_order = TRUE` deparses the function as it is, as before.
 #' `depth` stops a chain longer than eight.
 #' @noRd
 fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, depth = 0L,
                            locale_order = FALSE) {
-  code <- deparse(f)
+  code <- deparse(if (isTRUE(locale_order)) f else fp_ascii_fn(f))
   env <- environment(f)
   if (is.null(env)) return(list(code = code, env = "<primitive>"))
   nm <- environmentName(env)
@@ -227,14 +233,111 @@ fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, de
     x <- hit$value
     if (follow && is.function(x)) {
       if (depth >= 8L || any(vapply(visited$fns, identical, logical(1), x))) {
-        return(fn_fingerprint(x, values = FALSE))
+        return(fn_fingerprint(x, values = FALSE, locale_order = locale_order))
       }
       return(fn_fingerprint(x, values = TRUE, follow = TRUE, visited = visited,
                             depth = depth + 1L, locale_order = locale_order))
     }
-    fingerprint_value(x)
+    fingerprint_value(x, locale_order)
   })
-  list(code = code, env = stats::setNames(vals, used))
+  list(code = code,
+       env = stats::setNames(vals, if (isTRUE(locale_order)) used else fp_mark_utf8(used)))
+}
+
+#' Strings that are valid UTF-8 but carry no encoding mark (read from a
+#' script under LC_ALL=C), marked UTF-8. Without the mark hr_hash() reads
+#' the bytes by the session's locale, and the same prompt or name hashed
+#' differently under C. The bytes are not changed.
+#' @noRd
+fp_mark_utf8 <- function(x) {
+  if (!is.character(x)) return(x)
+  bare <- which(!is.na(x) & Encoding(x) == "unknown" & validUTF8(x) &
+                  grepl("[^\001-\177]", x, useBytes = TRUE))
+  if (length(bare)) Encoding(x)[bare] <- "UTF-8"
+  x
+}
+
+#' Strings with every character that is not ASCII spelled out as its code
+#' point, "<U+00E9>" for an e with an acute accent, so the result is plain
+#' ASCII. deparse() writes such a character by the session's locale: as
+#' itself under UTF-8, as "<U+00E9>" or "\303\251" under C, and it breaks
+#' its lines by the width it sees. So the same code had one hash in an
+#' interactive session and another under LC_ALL=C (cron, CI, a container).
+#' A string that is valid UTF-8 and not marked latin1 is read as UTF-8
+#' whatever its mark, as fp_sort() does; a latin1 one is converted; any
+#' other is spelled byte by byte, "<e9>". A "<U+" already in a string has
+#' its "<" spelled out, so no two strings come out the same. A string that
+#' is all ASCII and holds no "<U+" is returned as it is.
+#' @noRd
+fp_ascii <- function(x) {
+  hit <- which(!is.na(x) & (grepl("[^\001-\177]", x, useBytes = TRUE) |
+                              grepl("<U+", x, fixed = TRUE, useBytes = TRUE)))
+  for (i in hit) {
+    s <- x[[i]]
+    enc <- Encoding(s)
+    if (enc == "latin1") s <- iconv(s, "latin1", "UTF-8")
+    if (is.na(s)) s <- x[[i]]
+    s <- gsub("<U+", "<U+003C>U+", s, fixed = TRUE, useBytes = TRUE)
+    if (enc == "bytes" || !validUTF8(s)) {
+      b <- as.integer(charToRaw(s))
+      out <- sprintf("<%02x>", b)
+      out[b < 128L] <- rawToChar(as.raw(b[b < 128L]), multiple = TRUE)
+    } else {
+      Encoding(s) <- "UTF-8"
+      cp <- utf8ToInt(s)
+      out <- character(length(cp))
+      low <- cp < 128L
+      out[low] <- rawToChar(as.raw(cp[low]), multiple = TRUE)
+      out[!low] <- sprintf("<U+%04X>", cp[!low])
+    }
+    x[[i]] <- paste(out, collapse = "")
+  }
+  x
+}
+
+#' A function with the strings and names in its code passed through
+#' fp_ascii(), for deparse() only: it is never called. The walk covers the
+#' body, the defaults and names of the arguments, and a function or a
+#' character vector placed in the code as a value. A function that needs no
+#' change is returned as it is, so its text is what deparse() always gave.
+#' @noRd
+fp_ascii_fn <- function(f) {
+  if (is.primitive(f)) return(f)
+  walk <- function(e) {
+    if (is.character(e)) {
+      e[] <- fp_ascii(e)
+      if (!is.null(names(e))) names(e) <- fp_ascii(names(e))
+      return(e)
+    }
+    if (is.name(e)) {
+      nm <- as.character(e)
+      new <- fp_ascii(nm)
+      return(if (identical(new, nm) || !nzchar(new)) e else as.name(new))
+    }
+    if (is.function(e)) return(fp_ascii_fn(e))
+    if (is.call(e) || is.pairlist(e) || is.expression(e)) {
+      for (i in seq_along(e)) {
+        if (identical(e[[i]], quote(expr = )) || is.null(e[[i]])) next
+        new <- walk(e[[i]])
+        if (!identical(new, e[[i]])) e[[i]] <- new
+      }
+      nms <- names(e)
+      if (!is.null(nms)) {
+        new <- fp_ascii(nms)
+        if (!identical(new, nms)) names(e) <- new
+      }
+    }
+    e
+  }
+  fm <- walk(formals(f))
+  bd <- body(f)
+  if (!is.null(bd)) bd <- walk(bd)
+  if (identical(fm, formals(f)) && identical(bd, body(f))) return(f)
+  # An address for the environment would be in the text of a function placed
+  # in code; the copy is deparsed, never run, so the global one will do.
+  out <- tryCatch(as.function(c(as.list(fm), list(bd)), envir = globalenv()),
+                  error = function(err) NULL)
+  if (is.null(out)) f else out
 }
 
 #' Names in an order that does not depend on the session's locale: by the
@@ -330,14 +433,20 @@ fp_names <- function(e) {
 #' A value with every function in it reduced to its code, so the hash of the
 #' value holds no address. Functions found here are not followed into their
 #' own environments, whose state (a client's counters) changes as it runs.
+#' Strings and the names of a list's elements go through fp_mark_utf8(), so
+#' they hash alike in every locale. `locale_order = TRUE` leaves strings and
+#' code as they were hashed before (see arm_hash_locale()).
 #' @noRd
-fingerprint_value <- function(x) {
-  if (is.function(x)) return(fn_fingerprint(x, values = FALSE))
+fingerprint_value <- function(x, locale_order = FALSE) {
+  if (is.function(x)) return(fn_fingerprint(x, values = FALSE, locale_order = locale_order))
   if (is.environment(x)) return("<environment>")
   if (is.list(x) && length(x)) {
     cls <- class(x)
-    x <- lapply(unclass(x), fingerprint_value)
+    x <- lapply(unclass(x), fingerprint_value, locale_order = locale_order)
+    if (!isTRUE(locale_order) && !is.null(names(x))) names(x) <- fp_mark_utf8(names(x))
     class(x) <- cls
+  } else if (is.character(x) && !isTRUE(locale_order)) {
+    x <- fp_mark_utf8(x)
   }
   x
 }

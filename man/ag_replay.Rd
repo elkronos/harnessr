@@ -4,12 +4,19 @@
 \alias{ag_replay}
 \title{Replay a recorded run}
 \usage{
-ag_replay(run_dir, ...)
+ag_replay(run_dir, ..., sandbox = NULL)
 }
 \arguments{
 \item{run_dir}{A run folder from \code{\link[=ag_run]{ag_run()}} that ended without a resume.}
 
-\item{...}{Passed to the sandbox.}
+\item{...}{Passed to the sandbox, such as \code{image} for \code{"container"}. An
+argument the sandbox does not take is refused (class \code{gr_bad_setting}).}
+
+\item{sandbox}{The sandbox kind to replay in; the kind the run was
+recorded in (the \code{sandbox} of run.json) when \code{NULL}. Pass \code{"copy"} to
+replay a run recorded in a container on this machine, on purpose: the
+copy sandbox does not stop network use or reads outside the workspace,
+and only the command policy stands in front of the recorded commands.}
 }
 \value{
 A list with \code{status}, the replay's terminal state; \code{patch}; and
@@ -18,12 +25,21 @@ A list with \code{status}, the replay's terminal state; \code{patch}; and
 \description{
 \code{ag_replay()} runs a recorded run again with no model: the model's replies
 come from the run's trace (\code{\link[=hr_replay_client]{hr_replay_client()}}), and the tools that
-change files (\code{bash}, \code{edit}, \code{create}) run again in a fresh sandbox,
-while the others hand back the observations recorded. A call the policy
+change files (\code{bash}, \code{edit}, \code{create}) run again in a fresh sandbox of
+the kind the run was recorded in, at the commit it started from, while
+the others hand back the observations recorded. A call the policy
 denied in the run is denied again and takes no recorded observation; a
 \code{set_parameter} call is applied again. It checks that the
 replay ends with the patch the run ended with, which is what makes a run
-reproducible.
+reproducible. The patch is taken as the run took it: test files the model
+added under \code{safety.new_tests} are left out.
+}
+\details{
+The recorded commands are the model's, so they run with the isolation the
+run had: a run recorded in the container sandbox replays in one, and
+fails with an error of class \code{ag_no_container} where there is none. A run
+whose starting commit is no longer in the repository is refused (class
+\code{ag_not_resumable}).
 }
 \examples{
 \dontrun{

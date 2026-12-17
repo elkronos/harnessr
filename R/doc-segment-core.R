@@ -156,7 +156,7 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
       # as before.
       room <- max_tokens
       if (isTRUE(overlap_room)) room <- max(max_tokens - overlap_tokens, max_tokens %/% 2L)
-      parts <- hard_split(units[i], room)
+      parts <- hard_split(units[i], room, keep_lines = isTRUE(overlap_room))
       for (p in parts) {
         exploded[[length(exploded) + 1L]] <- p
         emeta[[length(emeta) + 1L]] <- if (is.null(meta)) NULL else meta[i, , drop = FALSE]
@@ -503,7 +503,7 @@ combine_meta <- function(a, b) {
 #' times as many chunks as it needed. `pack = "sum"` keeps that earlier
 #' packing so the two can be compared.
 #' @noRd
-hard_split <- function(text, max_tokens, pack = c("joined", "sum")) {
+hard_split <- function(text, max_tokens, pack = c("joined", "sum"), keep_lines = TRUE) {
   pack <- match.arg(pack)
   text <- as_chr1(text)
   max_tokens <- as.integer(clamp(max_tokens, 16, Inf))
@@ -574,6 +574,15 @@ hard_split <- function(text, max_tokens, pack = c("joined", "sum")) {
   emit <- if (identical(pack, "sum")) emit_sum else emit_joined
   s <- sentences_of(text)
   if (length(s) > 1L) return(emit(s, " "))
+  # Keep rows when they meet the same 80% fill target as word packing.
+  # The legacy overlap and sum modes retain their original cuts.
+  if (keep_lines && pack == "joined" && grepl("\n", text, fixed = TRUE)) {
+    lines <- strsplit(text, "\n", fixed = TRUE)[[1]]
+    pieces <- emit_joined(lines, "\n")
+    if (length(pieces) && all(hr_count_tokens(utils::head(pieces, -1L)) >= 0.8 * max_tokens)) {
+      return(pieces)
+    }
+  }
   emit(words_of(text), " ")
 }
 

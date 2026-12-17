@@ -99,20 +99,31 @@ gr_seg_boundaries <- function(x, doc) {
 #' first segment, from the previous sentence's on, that holds its first
 #' character. Placing by position rather than by text keeps a repeated
 #' sentence, such as "See note 3.", in the segment it occurs in.
+#'
+#' Positions are byte offsets into the document as UTF-8, and each search
+#' reads a window of the document that widens only on a miss. Searching the
+#' rest of the document for every sentence and segment copied it each time,
+#' so the work grew with the square of the document's length. A match on
+#' bytes is a match on characters in UTF-8, and only the order of the
+#' positions is used, so the placing is the same.
 #' @noRd
 seg_owner_by_position <- function(units, segs, doc) {
-  find <- function(probe, from) {
-    at <- regexpr(probe, substr(doc, from, nchar(doc)), fixed = TRUE)
-    if (at < 1L) NA_integer_ else from + as.integer(at) - 1L
-  }
-  # Every start of `probe` in the document at or after `from`.
-  find_all <- function(probe, from) {
-    out <- integer(0)
+  units <- enc2utf8(units)
+  segs <- enc2utf8(segs)
+  bytes <- charToRaw(enc2utf8(doc))
+  n <- length(bytes)
+  # The first start of `probe` from byte `from` on, no later than `last`.
+  find <- function(probe, from, last = n) {
+    len <- nchar(probe, type = "bytes")
+    end <- min(n, last + len - 1)
+    width <- len + 256
     repeat {
-      at <- find(probe, from)
-      if (is.na(at)) return(out)
-      out <- c(out, at)
-      from <- at + 1L
+      if (from + len - 1 > end) return(NA_integer_)
+      to <- min(end, from + width - 1)
+      at <- regexpr(probe, rawToChar(bytes[from:to]), fixed = TRUE, useBytes = TRUE)
+      if (at > 0L) return(from + as.integer(at) - 1L)
+      if (to >= end) return(NA_integer_)
+      width <- width * 4
     }
   }
   s_start <- integer(length(units))
@@ -121,7 +132,7 @@ seg_owner_by_position <- function(units, segs, doc) {
     at <- find(units[j], from)
     if (is.na(at)) return(NULL)
     s_start[j] <- at
-    from <- at + nchar(units[j])
+    from <- at + nchar(units[j], type = "bytes")
   }
   g_start <- g_end <- integer(length(segs))
   for (i in seq_along(segs)) {
@@ -130,20 +141,36 @@ seg_owner_by_position <- function(units, segs, doc) {
       at <- find(segs[i], 1L)
       if (is.na(at)) return(NULL)
     } else {
-      cand <- find_all(segs[i], g_start[i - 1L] + 1L)
-      if (!length(cand)) return(NULL)
-      at <- cand[which.min(abs(cand - (g_end[i - 1L] + 1L)))]
+      # The start nearest `want`, the earlier one on a tie. Starts come in
+      # order, so the first at or past `want` ends the search, and after a
+      # start before it only a nearer one is looked for.
+      want <- g_end[i - 1L] + 1L
+      at <- NA_integer_
+      from <- g_start[i - 1L] + 1L
+      last <- n
+      repeat {
+        hit <- find(segs[i], from, last)
+        if (is.na(hit)) break
+        at <- hit
+        if (hit >= want) break
+        from <- hit + 1L
+        last <- min(last, 2 * want - hit - 1)
+      }
+      if (is.na(at)) return(NULL)
     }
     g_start[i] <- at
-    g_end[i] <- at + nchar(segs[i]) - 1L
+    g_end[i] <- at + nchar(segs[i], type = "bytes") - 1L
   }
   owner <- integer(length(units))
   cur <- 1L
   unplaced <- 0L
   for (j in seq_along(units)) {
-    i <- seq.int(cur, length(segs))
-    hit <- i[g_start[i] <= s_start[j] & s_start[j] <= g_end[i]]
-    if (length(hit)) cur <- hit[1] else unplaced <- unplaced + 1L
+    # Most sentences are in the segment the one before them is in.
+    if (!(g_start[cur] <= s_start[j] && s_start[j] <= g_end[cur])) {
+      i <- seq.int(cur, length(segs))
+      hit <- i[g_start[i] <= s_start[j] & s_start[j] <= g_end[i]]
+      if (length(hit)) cur <- hit[1] else unplaced <- unplaced + 1L
+    }
     owner[j] <- cur
   }
   structure(owner, unplaced = unplaced)
@@ -302,6 +329,17 @@ seg_boundary_vector <- function(x, what) {
 #' be compared for nothing (with the lexical embedder) or for one embedding
 #' request per question and segmenter.
 #'
+#' The whole comparison is one run, so its embedding requests count together
+#' against the limits on requests and spending: those of `governor`, or of
+#' [hr_options()] (`max_calls`, `max_cost_usd`) when none is given. A
+#' comparison with more questions times segmenters than `max_calls` needs a
+#' `governor` with room for it. A request the limits refuse, like any failed
+#' embedding request, is ranked on the lexical fallback of [hr_embed()], which
+#' is a different retriever. The `fallback` column counts those questions, and
+#' when some questions were ranked on the fallback and others were not, one
+#' warning of class `gr_seg_recall_mixed` names the segmenters: their recall
+#' is not comparable with the rest.
+#'
 #' A chunk holds the answer when its text (its `source_text`, when it has
 #' one) contains one of the item's accepted answers, matched as
 #' [gr_scorer_answer()] matches them: case, white space and thousands
@@ -332,11 +370,21 @@ seg_boundary_vector <- function(x, what) {
 #'   (and for segmenters that call no model).
 #' @param read Named list of [gr_read_spec()] settings for the ranking.
 #' @param split The split or splits of `reference` to use.
+#' @param governor The limits for the whole comparison, from [hr_governor()],
+#'   for example `hr_governor(max_calls = 2000)`. `NULL` takes those of
+#'   `trace` less what it has spent, or else those of [hr_options()].
+#' @param trace A trace from [hr_trace()] to fold the comparison's requests
+#'   and cost into, or `NULL`.
 #' @return A data frame with one row per segmenter and `k`: `segmenter`,
 #'   `k`, `hits`, `questions`, `recall`, `no_chunk` (questions whose answer
-#'   is in no chunk), `chunks` (mean chunks per document) and `documents`.
+#'   is in no chunk), `chunks` (mean chunks per document), `documents` and
+#'   `fallback` (questions ranked on the lexical fallback because an
+#'   embedding request failed or was refused; always 0 with `client = NULL`,
+#'   where the lexical embedder is the one asked for).
 #'   Attribute `ranks` holds one row per segmenter and question with the
-#'   rank of the first chunk holding the answer (`NA` when none does).
+#'   rank of the first chunk holding the answer (`NA` when none does) and
+#'   `fallback`, whether that ranking was made on the lexical fallback (`NA`
+#'   when no chunk holds the answer, so nothing was ranked).
 #' @seealso [gr_seg_pk()], [gr_chunk_stats()], [hr_benchmark()]
 #' @family segmentation functions
 #' @export
@@ -352,7 +400,7 @@ seg_boundary_vector <- function(x, what) {
 #'                         fixed = list(method = "fixed", max_tokens = 32)), k = 1:2)
 #' hr_options(old)
 gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, read = list(),
-                          split = "test") {
+                          split = "test", governor = NULL, trace = NULL) {
   check_reference(reference)
   if (!is.numeric(k) || !length(k) || anyNA(k) || any(k < 1) || any(k != round(k))) {
     gr_abort("`k` must be whole numbers of at least 1.", class = "gr_bad_setting")
@@ -406,7 +454,18 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
   }
   items <- lapply(sel, function(i) qa_item(reference$items[[i]]))
   doc_key <- vapply(items, function(it) gr_hash(it$document), character(1))
-  trace <- hr_trace(meta = list(stage = "seg_recall"))
+  if (!is.null(governor) && !inherits(governor, "hr_governor")) {
+    gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
+  }
+  # A given trace is the parent the comparison's accounting is folded into;
+  # the comparison records on a trace of its own, held to `governor`, or to
+  # the parent's governor less what the parent has spent.
+  parent <- as_parent_trace(trace)
+  trace <- hr_trace(meta = list(stage = "seg_recall"),
+                    governor = governor %||% fork_governor(parent))
+  trace_inherit_draw(trace, parent)
+  # on.exit, so requests made before an error still reach the parent.
+  if (!is.null(parent)) on.exit(trace_absorb(parent, trace), add = TRUE)
   docs <- list()
   for (j in seq_along(items)) {
     if (is.null(docs[[doc_key[j]]])) {
@@ -418,6 +477,9 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
   rows <- list()
   for (s in seq_along(specs)) {
     chunked <- lapply(docs, function(d) gr_segment(d, specs[[s]], client = client, trace = trace))
+    # Whether each question was ranked on the lexical fallback. With no
+    # client the lexical embedder is the one asked for, not a fallback.
+    fell <- rep(NA, length(items))
     first <- vapply(seq_along(items), function(j) {
       d <- chunked[[doc_key[j]]]$chunks
       own <- d[["source_text", exact = TRUE]]
@@ -425,19 +487,22 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
       holds <- vapply(body, function(t) any(vapply(wanted[[j]], contains_answer, logical(1),
                                                      text = t)), logical(1))
       if (!any(holds)) return(NA_integer_)
-      sc <- retrieve_scores(d$text, items[[j]]$question, client, spec, trace)$scores
+      ranked <- retrieve_scores(d$text, items[[j]]$question, client, spec, trace)
+      fell[j] <<- !is.null(client) && isTRUE(ranked$degraded)
+      sc <- ranked$scores
       ord <- order(-sc, seq_along(sc))
       as.integer(min(match(which(holds), ord)))
     }, integer(1))
     ranks[[s]] <- data.frame(segmenter = nms[s], item = reference$ids[sel], rank = first,
-                             stringsAsFactors = FALSE)
+                             fallback = fell, stringsAsFactors = FALSE)
     n_chunks <- mean(vapply(chunked, function(ch) nrow(ch$chunks), integer(1)))
     for (kk in k) {
       hits <- sum(!is.na(first) & first <= kk)
       rows[[length(rows) + 1L]] <- data.frame(
         segmenter = nms[s], k = kk, hits = hits, questions = length(first),
         recall = hits / length(first), no_chunk = sum(is.na(first)),
-        chunks = round(n_chunks, 1), documents = length(docs), stringsAsFactors = FALSE)
+        chunks = round(n_chunks, 1), documents = length(docs),
+        fallback = sum(fell, na.rm = TRUE), stringsAsFactors = FALSE)
     }
   }
   out <- do.call(rbind, rows)
@@ -445,5 +510,19 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
   r <- do.call(rbind, ranks)
   rownames(r) <- NULL
   attr(out, "ranks") <- r
+  # Some questions ranked by the embedder and some by the fallback: two
+  # retrievers in one table. Said once, with the segmenters it touched.
+  fell <- r$fallback[!is.na(r$fallback)]
+  if (any(fell) && !all(fell)) {
+    by <- tapply(r$fallback, factor(r$segmenter, levels = nms), sum, na.rm = TRUE)
+    by <- by[by > 0]
+    gr_warn(sprintf(paste0(
+      "%d of %d ranked question(s) were ranked on the lexical fallback, not by the embedder ",
+      "(%s). Recall for those segmenters is not comparable with the rest. If a limit on ",
+      "requests or spending was reached, give `governor` room for the whole comparison, ",
+      "for example hr_governor(max_calls = ...)."),
+      sum(fell), length(fell), paste(sprintf("%s: %d", names(by), as.integer(by)), collapse = ", ")),
+      class = "gr_seg_recall_mixed")
+  }
   out
 }

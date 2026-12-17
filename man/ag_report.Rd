@@ -29,6 +29,14 @@ rounds and checkpoints (see \code{\link[=hr_trace_event]{hr_trace_event()}}). \c
 \code{report.html} in the run folder.
 }
 \details{
+The page of a resumed run covers the whole run: the trace's report has
+one section per segment, the first (\code{trace.json}) and then each resume
+(\verb{trace-resume-<n>.json}), and a table in the run's section says which
+section is which segment and names a segment whose trace is missing or
+could not be read. The decisions listed are those of every segment. The
+page is the same whether \code{\link[=ag_resume]{ag_resume()}} wrote it or it is rebuilt from
+the folder.
+
 The page has no timeline. For one, write the trace's own report:
 \code{hr_trace_html(file.path(run_dir, "trace.json"), timeline = TRUE)}.
 

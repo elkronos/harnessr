@@ -9,14 +9,22 @@ ag_policy_check(policy, call, ctx = list())
 \arguments{
 \item{policy}{An \code{\link[=ag_policy]{ag_policy()}}.}
 
-\item{call}{A tool call: a list with \code{name} and \code{arguments} (JSON text).}
+\item{call}{A tool call: a list with \code{name} and \code{arguments} (JSON text,
+or the arguments already parsed, as a named list). Text that is not a
+JSON object is judged as a call with no arguments: no tool runs it,
+each answers that its arguments are bad.}
 
-\item{ctx}{A list the rules may read, such as \code{tools}, the names offered.}
+\item{ctx}{A list the rules may read. The default rules read
+\code{tool_names}, the names of the tools offered (or \code{tools}, those names
+or the tool definitions); \code{sandbox} and \code{root}, the workspace a path is
+resolved in; and \code{approve}, a function of the call and the reason that
+returns \code{TRUE} when a person approves an "ask". With none of them, any
+tool name passes rule \code{unknown_tool} and a path is read by its text.}
 }
 \value{
 A list with \code{decision} (\code{"allow"} or \code{"deny"}; an "ask" in an
 automated run comes back as \code{"deny"}), \code{rule} (the id of the rule that
-decided) and \code{reason}.
+decided) and \code{reason}. A rule that fails on a call denies it.
 }
 \description{
 Check one tool call against a policy

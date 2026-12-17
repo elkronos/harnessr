@@ -229,3 +229,26 @@ test_that("the scale profile's container is a starting value, not a floor", {
   expect_error(harnessr:::ag_preflight(cl, hr_config("scale", safety.sandbox = "copy")),
                class = "ag_unsafe")
 })
+
+test_that("a smaller reply reservation lets a step fit the budget and appears in the trace", {
+  skip_if_no_agent()
+  local_registries()
+  hr_register_model("large-reply", context_window = 500000L, max_output = 128000L,
+                    input_usd = 3, output_usd = 75)
+  expect_null(hr_config()$values[["model.initial_output_tokens"]])
+  expect_error(hr_config(model.initial_output_tokens = 0))
+  calls <- integer()
+  cl <- hr_mock_client(function(messages, params) {
+    calls <<- c(calls, params$max_output)
+    "Done."
+  })
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "true")
+  cfg <- hr_config("automated", model.initial_output_tokens = 1000L,
+                   guards.empty_patch = FALSE, repair.rounds = 0L)
+  res <- ag_run(task, cl, cfg, model = "large-reply", run_dir = withr::local_tempdir())
+  expect_identical(calls, 1000L)
+  d <- hr_decisions(res$trace)
+  i <- which(d$config_key == "model.initial_output_tokens")
+  expect_identical(d$choice[i], "model.initial_output_tokens = 1000")
+  expect_identical(d$actor[i], "user")
+})

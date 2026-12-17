@@ -13,10 +13,13 @@
 # keeps an honest model from wasting steps and a tampering one on record.
 
 #' The paths a run may not change by default: the tests that grade it, and
-#' the files that say how it is graded or built.
+#' the files that say how it is graded or built. `.Rprofile` and `.Renviron`
+#' at the root are among them: R reads both when it starts in the workspace,
+#' so a profile that prints a passing summary and quits would pass the tests.
 #' @noRd
 ag_protected_default <- function() {
-  c("tests/", "DESCRIPTION", "NAMESPACE", ".github/", "AGENTS.md", "CLAUDE.md")
+  c("tests/", "DESCRIPTION", "NAMESPACE", ".github/", "AGENTS.md", "CLAUDE.md", ".Rprofile",
+    ".Renviron")
 }
 
 #' A run's tool policy
@@ -30,9 +33,12 @@ ag_protected_default <- function() {
 #'   \item{`unknown_tool`}{A tool not offered in this run is denied.}
 #'   \item{`protected_path`}{`edit` and `create` may not touch a path under
 #'     `protected`: by default `tests/`, `DESCRIPTION`, `NAMESPACE`,
-#'     `.github/`, `AGENTS.md` and `CLAUDE.md`, so a run cannot pass by
-#'     changing its tests. Paths are compared without regard to case, as
-#'     macOS and Windows filesystems treat them.}
+#'     `.github/`, `AGENTS.md`, `CLAUDE.md`, `.Rprofile` and `.Renviron`, so
+#'     a run cannot pass by changing its tests or what R runs when the tests
+#'     start. Paths are compared without regard to case, as macOS and
+#'     Windows filesystems treat them, and with `..` steps resolved. A
+#'     `path` that is not one string is denied when any name in it is
+#'     protected.}
 #'   \item{`irreversible`}{A shell command that reaches outside the workspace
 #'     or cannot be undone is denied: `git push`, `git remote`,
 #'     `git config --global`, `sudo`, `rm -rf /`, `mkfs`, `dd`, `shutdown`
@@ -81,7 +87,8 @@ ag_protected_default <- function() {
 #'   of being denied (`FALSE`). It never allows one outright, so an automated
 #'   run denies it either way, and the container and seatbelt sandboxes deny
 #'   network use whatever this says.
-#' @param max_denials Denials after which the run stops.
+#' @param max_denials Denials after which the run stops: a whole number of 1
+#'   or more.
 #' @param automated Whether no person is there to ask.
 #' @param allowlist `NULL` (the default) for no allowlist, or the command
 #'   names a shell command may run, such as [ag_command_allowlist()]. With
@@ -124,8 +131,9 @@ ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_d
     }
   }
   if (!is.numeric(max_denials) || length(max_denials) != 1L || is.na(max_denials) ||
-      max_denials < 1) {
-    ag_abort("`max_denials` must be one number of 1 or more.", "gr_bad_setting")
+      max_denials < 1 || max_denials > .Machine$integer.max ||
+      max_denials != round(max_denials)) {
+    ag_abort("`max_denials` must be one whole number of 1 or more.", "gr_bad_setting")
   }
   if (!is.list(rules) || (length(rules) && (is.null(names(rules)) ||
                                             !all(vapply(rules, is.function, logical(1)))))) {
@@ -164,7 +172,10 @@ print.ag_policy <- function(x, ...) {
 
 #' A tool's path relative to the workspace root, as the sandbox resolves
 #' it: its absolute names stripped, "./" steps and doubled slashes dropped.
-#' The path as given when the sandbox would refuse it (the tool says why).
+#' With no sandbox, or for a path the sandbox would refuse (the tool says
+#' why), the path is read by its text alone: ".." steps are resolved, so
+#' "R/../tests/x.R" is judged as "tests/x.R". A path that is not one string
+#' comes back as it is.
 #' @noRd
 ag_policy_rel_path <- function(path, ctx) {
   if (!ag_is_string(path)) return(path)
@@ -172,15 +183,40 @@ ag_policy_rel_path <- function(path, ctx) {
   root <- ctx$root %ag||% sb$root
   if (is.function(sb$path) && ag_is_string(root)) {
     full <- tryCatch(sb$path(path), error = function(e) NULL)
-    if (!is.null(full)) {
+    if (ag_is_string(full)) {
       if (identical(full, root)) return(".")
       if (startsWith(full, paste0(root, "/"))) return(substring(full, nchar(root) + 2L))
     }
-    return(path)
   }
-  parts <- strsplit(gsub("\\\\", "/", path), "/", fixed = TRUE)[[1]]
-  parts <- parts[nzchar(parts) & parts != "."]
-  if (!length(parts)) "." else paste(parts, collapse = "/")
+  out <- character(0)
+  for (part in strsplit(gsub("\\\\", "/", path), "/", fixed = TRUE)[[1]]) {
+    if (!nzchar(part) || identical(part, ".")) next
+    if (identical(part, "..") && length(out) && !identical(out[length(out)], "..")) {
+      out <- out[-length(out)]
+    } else {
+      out <- c(out, part)
+    }
+  }
+  if (!length(out)) "." else paste(out, collapse = "/")
+}
+
+#' The arguments of a tool call as the rules read them: a list as it is,
+#' JSON text parsed. Text that is not a JSON object gives an empty list; no
+#' tool runs such a call, each answers that its arguments are bad.
+#' @noRd
+ag_policy_args <- function(arguments) {
+  if (is.list(arguments)) return(arguments)
+  args <- tryCatch(jsonlite::fromJSON(arguments %ag||% "{}", simplifyVector = FALSE),
+                   error = function(e) list())
+  if (is.list(args)) args else list()
+}
+
+#' Every string in a tool argument that should have been one string, so a
+#' JSON array or object is judged by each name in it.
+#' @noRd
+ag_policy_strings <- function(x) {
+  out <- tryCatch(as.character(unlist(x, use.names = FALSE)), error = function(e) character(0))
+  out[!is.na(out)]
 }
 
 #' Whether `path` names a test file the model may add with new_tests on:
@@ -195,11 +231,19 @@ ag_own_test_path <- function(path) {
 #' Check one tool call against a policy
 #'
 #' @param policy An [ag_policy()].
-#' @param call A tool call: a list with `name` and `arguments` (JSON text).
-#' @param ctx A list the rules may read, such as `tools`, the names offered.
+#' @param call A tool call: a list with `name` and `arguments` (JSON text,
+#'   or the arguments already parsed, as a named list). Text that is not a
+#'   JSON object is judged as a call with no arguments: no tool runs it,
+#'   each answers that its arguments are bad.
+#' @param ctx A list the rules may read. The default rules read
+#'   `tool_names`, the names of the tools offered (or `tools`, those names
+#'   or the tool definitions); `sandbox` and `root`, the workspace a path is
+#'   resolved in; and `approve`, a function of the call and the reason that
+#'   returns `TRUE` when a person approves an "ask". With none of them, any
+#'   tool name passes rule `unknown_tool` and a path is read by its text.
 #' @return A list with `decision` (`"allow"` or `"deny"`; an "ask" in an
 #'   automated run comes back as `"deny"`), `rule` (the id of the rule that
-#'   decided) and `reason`.
+#'   decided) and `reason`. A rule that fails on a call denies it.
 #' @seealso [ag_policy()]
 #' @family agent
 #' @export
@@ -208,16 +252,24 @@ ag_own_test_path <- function(path) {
 ag_policy_check <- function(policy, call, ctx = list()) {
   if (!inherits(policy, "ag_policy")) ag_abort("`policy` must come from ag_policy().",
                                                "gr_bad_setting")
-  args <- tryCatch(jsonlite::fromJSON(call$arguments %ag||% "{}", simplifyVector = FALSE),
-                   error = function(e) list())
-  if (!is.list(args)) args <- list()
+  if (!is.list(call) || !ag_is_string(call$name)) {
+    return(list(decision = "deny", rule = "unknown_tool",
+                reason = "The call does not name a tool."))
+  }
+  args <- ag_policy_args(call$arguments)
   rules <- c(ag_policy_denials(policy), policy$rules,
              list(default_allow = function(call, args, ctx) {
                list(decision = "allow", reason = "no rule objects")
              }))
   for (id in names(rules)) {
-    got <- rules[[id]](call, args, ctx)
+    # A rule that fails on what a model wrote denies the call; it must not
+    # end the run or let the call through unjudged.
+    got <- tryCatch(rules[[id]](call, args, ctx), error = function(e) {
+      list(decision = "deny", reason = paste0("The rule could not read this call (",
+                                              conditionMessage(e), ")."))
+    })
     if (is.null(got)) next
+    if (!is.list(got)) got <- list()
     decision <- got$decision %ag||% "deny"
     if (!decision %in% c("allow", "deny", "ask")) decision <- "deny"
     reason <- got$reason %ag||% ""
@@ -290,10 +342,24 @@ ag_policy_denials <- function(policy) {
       else identical(p, pr)
     }, logical(1)))
   }
-  cmd_of <- function(call, args) if (identical(call$name, "bash")) args$command %ag||% "" else NULL
+  # A command that is not one string (a JSON array) is judged whole, each
+  # element a line; the tool itself answers that the argument is bad.
+  cmd_of <- function(call, args) {
+    if (!identical(call$name, "bash")) return(NULL)
+    cmd <- args$command
+    if (ag_is_string(cmd)) cmd else paste(ag_policy_strings(cmd), collapse = "\n")
+  }
   list(
     unknown_tool = function(call, args, ctx) {
       offered <- ctx$tool_names
+      if (is.null(offered)) {
+        # `tools` may hold the names, or the tool definitions as in a run.
+        tools <- ctx$tools
+        offered <- if (is.character(tools)) tools else if (is.list(tools) && length(tools)) {
+          nms <- lapply(tools, function(t) if (is.list(t)) t$name)
+          if (all(vapply(nms, ag_is_string, logical(1)))) unlist(nms)
+        }
+      }
       if (!is.null(offered) && !call$name %in% offered) {
         list(decision = "deny", reason = sprintf("'%s' is not a tool of this run.", call$name))
       }
@@ -302,6 +368,15 @@ ag_policy_denials <- function(policy) {
       if (!call$name %in% c("edit", "create")) return(NULL)
       # The path as the sandbox will resolve it, so "/work/tests/x.R" or
       # "././tests/x.R" is judged as "tests/x.R".
+      if (!is.null(args$path) && !ag_is_string(args$path)) {
+        # Not one string (a JSON array, say): the tool will answer that the
+        # argument is bad, but a protected name in it is still a denial.
+        rels <- vapply(ag_policy_strings(args$path), ag_policy_rel_path, "", ctx = ctx)
+        hit <- rels[vapply(rels, under, logical(1))]
+        if (!length(hit)) return(NULL)
+        return(list(decision = "deny", reason = sprintf(
+          "%s is protected: a run may not change its tests or how it is graded.", hit[[1]])))
+      }
       rel <- ag_policy_rel_path(args$path, ctx)
       # With new_tests, a new test file of the model's own may be created.
       if (identical(call$name, "create") && isTRUE(policy$new_tests) &&

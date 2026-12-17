@@ -155,11 +155,18 @@
 #' accuracy above; a sensitivity line gives accuracy with parse failures and
 #' refusals left out instead.
 #'
-#' **Variance components**, on the probability scale. With p_ia the accuracy
-#' of item i under arm a over runs, the within-item run variance is the mean
-#' of p_ia (1 - p_ia) over item-arm cells, and the between-item variance is
-#' the variance of p_ia over items, averaged over arms. Above a within share
-#' of 10%, the report recommends runs = 10.
+#' **Variance components**, on the probability scale, corrected for the
+#' number of runs. With p_ia the accuracy of item i under arm a over R runs
+#' and I items, the within-item run variance is R / (R - 1) times the mean of
+#' p_ia (1 - p_ia) over items, and the between-item variance is I / (I - 1)
+#' times the variance of p_ia over items, less the within variance / R, and
+#' not below 0. Both are averaged over arms. Without the correction the
+#' within part is too small by the factor (R - 1) / R and the between part
+#' holds a share of the run noise, so the within share is understated most
+#' at few runs. With one run the within variance and the share are `NA`.
+#' Above a within share of 10%, the report recommends runs = 10.
+#' `uncorrected` holds the plain moments, the mean of p_ia (1 - p_ia) and the
+#' variance of p_ia over items, which were reported before.
 #'
 #' **Non-inferiority.** With a `registration` from [hr_register_contrasts()],
 #' each registered contrast is tested. The verdict holds only if (1) the
@@ -376,7 +383,8 @@
 #'   \item{`failures`}{Per arm: counts by failure kind, `accuracy` and
 #'     `accuracy_without_parse_refusal`.}
 #'   \item{`variance`}{`within`, `between`, `within_share` overall and per
-#'     arm, and `recommend_runs`.}
+#'     arm (`by_arm`), corrected for the number of runs, `recommend_runs`,
+#'     and `uncorrected`, the same three overall without the correction.}
 #'   \item{`ni`}{With a registration, per registered contrast: `new`,
 #'     `reference`, `label`, `margin`, `estimate`, the one-sided `lower`
 #'     bound at the one-sided `level` it was tested at, `accuracy_holds`,
@@ -440,7 +448,8 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     at <- at[c("items", "clusters")]
   }
   at <- stats::setNames(as.numeric(at), c("items", "clusters"))
-  if (!is.numeric(min_runs) || length(min_runs) != 1L || is.na(min_runs) || min_runs < 2) {
+  if (!is.numeric(min_runs) || length(min_runs) != 1L || !is.finite(min_runs) ||
+      min_runs > .Machine$integer.max || min_runs != floor(min_runs) || min_runs < 2) {
     gr_abort("`min_runs` must be one whole number, 2 or more.", class = "gr_bad_setting")
   }
   min_runs <- as.integer(floor(min_runs))
@@ -788,14 +797,28 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   fail$runs_dropped <- vapply(seq_len(A), function(a) sum(drop[, a, ]), integer(1))
 
   # Variance components on the probability scale.
-  within_a <- colMeans(p * (1 - p))
-  between_a <- apply(p, 2L, function(v) mean((v - mean(v))^2))
-  share <- function(w, b) if (w + b > 0) w / (w + b) else NA_real_
-  within <- mean(within_a); between <- mean(between_a)
-  var_tab <- data.frame(arm = arms, within = within_a, between = between_a,
-                        within_share = mapply(share, within_a, between_a),
+  # The moments of the item means over R runs are biased: mean(p (1 - p))
+  # is (R - 1) / R of the run variance, and the variance of p over items
+  # holds the run variance / R on top of the item variance. Both are
+  # corrected here (one-way components). One run cannot show run variance:
+  # the within part and the share are then NA. `uncorrected` keeps the
+  # plain moments.
+  within_raw <- colMeans(p * (1 - p))
+  between_raw <- apply(p, 2L, function(v) mean((v - mean(v))^2))
+  share <- function(w, b) if (!is.na(w) && !is.na(b) && w + b > 0) w / (w + b) else NA_real_
+  within_a <- if (R > 1L) within_raw * R / (R - 1L) else rep(NA_real_, A)
+  # Not floored at 0 yet: the mean over arms is floored once, below.
+  between_u <- if (R > 1L) {
+    between_raw * (if (I > 1L) I / (I - 1L) else 1) - within_a / R
+  } else between_raw
+  between_a <- pmax(0, between_u)
+  within <- mean(within_a); between <- max(0, mean(between_u))
+  var_tab <- data.frame(arm = arms, within = unname(within_a), between = unname(between_a),
+                        within_share = unname(mapply(share, within_a, between_a)),
                         stringsAsFactors = FALSE, row.names = NULL)
   wshare <- share(within, between)
+  uncorrected <- list(within = mean(within_raw), between = mean(between_raw),
+                      within_share = share(mean(within_raw), mean(between_raw)))
   recommend <- if (!is.na(wshare) && wshare > 0.10) 10L else NA_integer_
   if (!is.na(recommend) && R < 10L) {
     notes <- c(notes, sprintf(paste0(
@@ -975,7 +998,8 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     accuracy = acc, bayes = bayes, contrasts = contr, simultaneous = simult,
     stability = stab, pass_k = passk, cost = cost, frontier = front, failures = fail,
     variance = list(within = within, between = between, within_share = wshare,
-                    by_arm = var_tab, recommend_runs = recommend),
+                    by_arm = var_tab, recommend_runs = recommend,
+                    uncorrected = uncorrected),
     ni = ni,
     budget_stops = if (n_stop_runs) {
       list(runs = as.integer(n_stop_runs), items = as.integer(n_stop_items),

@@ -601,10 +601,13 @@ as_json.gr_answer <- function(x, pretty = TRUE, ...) {
 #' or read back from before the field existed) falls back to the sentinel
 #' test on `$answer`.
 #'
-#' @param x An answer string, `ans$answer`, or a [gr_answer].
+#' @param x An answer string, `ans$answer`, or a [gr_answer]. A character
+#'   vector of several answers (a column of them) is tested element by
+#'   element.
 #' @return `TRUE` if the string is the not-found sentinel (or blank), or opens
 #'   with it as described above; for an answer with an outcome, whether the
-#'   outcome is `"not_found"`.
+#'   outcome is `"not_found"`. For a vector of more than one string, one value
+#'   per element, a missing element counted as blank.
 #' @seealso [gr_answer], [gr_compare()], whose `summary$not_found` column is
 #'   this predicate applied per recipe
 #' @family reading functions
@@ -629,8 +632,20 @@ is_not_found <- function(x) {
   if (is.list(x)) {
     oc <- x[["outcome", exact = TRUE]]
     if (is.character(oc) && length(oc) == 1L && !is.na(oc)) return(identical(oc, "not_found"))
-    x <- x[["answer", exact = TRUE]]
+    # One answer, whatever the length of its text.
+    return(not_found_text(x[["answer", exact = TRUE]]))
   }
+  # A column of answers: one value per element, a missing one counted as
+  # blank. Joining them would let the first element decide for all.
+  if (is.atomic(x) && length(x) > 1L) {
+    return(vapply(as.character(x), not_found_text, logical(1), USE.NAMES = FALSE))
+  }
+  not_found_text(x)
+}
+
+#' is_not_found() for one answer string.
+#' @noRd
+not_found_text <- function(x) {
   x <- trimws(to_utf8(as_chr1(x)))
   if (!nzchar(x)) return(TRUE)
   # The sentinel alone, modulo surrounding punctuation and formatting, and a

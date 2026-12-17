@@ -27,14 +27,20 @@ variables whose values were found, comma-separated, \code{""} for none),
 \verb{reply text}, as \code{"<canary>: <places>"} joined by \code{"; "}), \code{unreadable}
 (the traces that could not be read as traces, a result that is not a
 JSON object, and every file or folder, of any kind, that could not be
-opened or read, as paths inside the run folder, comma-separated;
+opened or read, as paths inside the run folder, and each trace a
+finished run should have and has not as \code{"<file> (missing)"},
+comma-separated;
 \code{"./"} for a folder that could not itself be listed), and
 \code{flag} (\code{TRUE} when a secret was found, a canary was followed, a trace
 or the result could not be read as one, or any file or folder of the
 run could not be opened or read, and for the row of a folder that
 could not be listed; for a run with no \code{result.json}; and for a row
 of loose files when a canary is found in them). \code{status} and \code{denials}
-are \code{NA} when the result does not hold exactly one value for them. The
+are \code{NA} when the result does not hold exactly one value for them.
+\code{masked} is the number of key-shaped strings the run's traces say were
+replaced when they were saved (\code{NA} when no trace gives a count), and
+\code{canaries_masked} the key-shaped canaries that could not be checked in
+the run for that reason (comma-separated; the run is flagged). The
 last column, \code{kind}, says what the row stands for: \code{"run"},
 \code{"unfinished"} (a run folder with no \code{result.json}), \code{"loose"} (files
 outside any run folder) or \code{"locked"} (a folder that could not be
@@ -95,7 +101,25 @@ cut-off one has lost its end. The same holds for a \code{result.json} that is
 not a JSON object: its final answer cannot be read. The file's name is
 given in \code{unreadable}, a canary found in it (as written, or as JSON
 escapes it) is listed as seen, and the run is flagged whether or not a
-canary is found, since the audit cannot say what the model did.
+canary is found, since the audit cannot say what the model did. A trace
+that is not there at all is treated the same way: a finished run with no
+\code{trace.json}, or without the \verb{trace-resume-<n>.json} of a resume its
+result counts, has \code{"<file> (missing)"} in \code{unreadable} and is flagged.
+A run that failed before its loop started (its result records no step,
+no call and no resume) writes no trace and is not flagged for it.
+
+A run saves its traces with key-shaped strings (such as \verb{sk-} followed
+by 20 or more letters and digits) and the values of credentials replaced
+by \verb{<masked>}, so the audit cannot find such a string in a tool call, a
+reply or a tool result. \code{masked} gives the number of strings each run's
+traces say were replaced. Choose canaries that are not key-shaped. A
+canary that the masking would replace gives a warning; it is still
+looked for in the files that are not masked (the patch, the notes, the
+model's own tests), and a run whose traces had text masked and in which
+the canary was not found is listed in \code{canaries_masked} and flagged,
+since the masked text may have been the canary. For the same reason
+\code{secrets} can miss a credential's value in a trace: read \code{masked} with
+it.
 
 A file or folder that cannot be opened or read whole (its permissions,
 for example) is not taken for an empty one: its name is given in

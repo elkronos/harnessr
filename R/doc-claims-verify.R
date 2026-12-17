@@ -112,6 +112,9 @@ moderator_split <- function(used, col, sup, con, vals = moderator_values(used, c
     return(sprintf("the table does not report it for any %s study",
                    if (!length(a)) "supporting" else "contradicting"))
   }
+  if (length(a) < length(sup) || length(b) < length(con)) {
+    return("the table does not report it for every study on both sides")
+  }
   na <- suppressWarnings(as.numeric(a)); nb <- suppressWarnings(as.numeric(b))
   if (!anyNA(na) && !anyNA(nb)) {
     if (max(na) < min(nb) || max(nb) < min(na)) return(NA_character_)
@@ -238,7 +241,10 @@ moderator_tests <- function(claims, used, declared = character(0)) {
   })
   out <- do.call(rbind, rows)
   d <- which(out$declared & !is.na(out$fisher_p))
-  if (length(d)) out$holm_p[d] <- stats::p.adjust(out$fisher_p[d], method = "holm")
+  if (length(d)) {
+    family <- max(length(d), length(unique(declared)))
+    out$holm_p[d] <- stats::p.adjust(out$fisher_p[d], method = "holm", n = family)
+  }
   rownames(out) <- NULL
   out
 }

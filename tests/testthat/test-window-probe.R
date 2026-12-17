@@ -187,10 +187,15 @@ test_that("the estimate prices the prompts that are sent, not their labels", {
   p <- hr_probe_window(cl, "probe-test", max_usd = 1, lengths = c(205, 2000),
                        depths = c(0.1, 0.9))
   expect_gt(p$results$prompt_tokens[[1]], 205 * 1.05)
-  expect_equal(p$estimate_usd,
-               as.numeric(hr_estimate_cost("probe-test",
-                                           input_tokens = sum(p$results$prompt_tokens) * 1.05,
-                                           output_tokens = 32 * nrow(p$results))))
+  # Each prompt is priced as the governor prices its request: message framing
+  # and `safety_margin` on top of the count, the reply at its cap.
+  framing <- harnessr:::.gr_message_overhead + harnessr:::.gr_reply_overhead
+  bound <- vapply(p$results$prompt_tokens, function(n) {
+    as.numeric(hr_estimate_cost("probe-test", output_tokens = 32,
+                                input_tokens = ceiling((n + framing) *
+                                                         (1 + hr_options("safety_margin")))))
+  }, numeric(1))
+  expect_equal(p$estimate_usd, sum(bound))
   # A limit that the labels fit under and the prompts do not is refused
   # before any request, where the governor used to refuse the request
   # itself and the length was recorded as falling short.

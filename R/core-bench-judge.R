@@ -725,7 +725,11 @@ print.hr_judgement <- function(x, ...) {
 #' design-weighted ratio estimates of [hr_ht_estimate()] (`estimand =
 #' "ratio"`), with a bootstrap interval under `B`, `conf` and `seed`, which
 #' estimate the rates over the population the sample was drawn from. The
-#' print labels them as weighted.
+#' print labels them as weighted. When the judge is right, or wrong, on
+#' every item of a class, every bootstrap replicate is the same and the
+#' interval would have no width; the record then holds the Wilson interval
+#' at the class's effective sample size, `sum(w)^2 / sum(w^2)` with
+#' `w = 1 / inclusion_prob`.
 #'
 #' Constant probabilities weight every item alike, so the weighted ratios
 #' equal the plain rates and the record is the one made without
@@ -1272,7 +1276,24 @@ validation_weighted <- function(inclusion_prob, stats, B, conf, seed) {
   one <- function(y, den, n) {
     e <- hr_ht_estimate(as.numeric(y), pi, estimand = "ratio", den = as.numeric(den),
                         B = B, conf = conf, seed = seed)
-    data.frame(estimate = e$estimate, lower = e$lower, upper = e$upper, n = as.integer(n))
+    lower <- e$lower
+    upper <- e$upper
+    # A judge right, or wrong, on every item of the class gives the same
+    # ratio in every bootstrap replicate, so the percentile interval has no
+    # width. That is no evidence the rate is exactly 0 or 1. The interval is
+    # then the Wilson one at the class's effective sample size (Kish), which
+    # is never narrower than the plain Wilson interval of the same rate.
+    if (is.finite(lower) && is.finite(upper) && upper - lower < 1e-12) {
+      w <- 1 / pi[as.logical(den)]
+      n_eff <- sum(w)^2 / sum(w^2)
+      z2 <- stats::qnorm(1 - (1 - conf) / 2)^2
+      mid <- (e$estimate + z2 / (2 * n_eff)) / (1 + z2 / n_eff)
+      half <- sqrt(z2 * (e$estimate * (1 - e$estimate) / n_eff + z2 / (4 * n_eff^2))) /
+        (1 + z2 / n_eff)
+      lower <- max(0, mid - half)
+      upper <- min(1, mid + half)
+    }
+    data.frame(estimate = e$estimate, lower = lower, upper = upper, n = as.integer(n))
   }
   pos_h <- stats$pos_h
   pos_j <- stats$pos_j
@@ -1288,7 +1309,8 @@ validation_hash <- function(rec) {
                       "n_dropped", "kappa", "sensitivity", "specificity", "sens_halfwidth",
                       "swap_inconsistency", "conf", "validated_at")]
   x <- lapply(x, function(v) if (is.data.frame(v)) as.list(v) else v)
-  hr_hash(x)
+  # Persisted validation records use the original numeric encoding.
+  hr_hash(x, exact = FALSE)
 }
 
 #' @rdname hr_judge_validate
@@ -1442,7 +1464,14 @@ validation_ceiling_text <- function(x) {
 #'
 #' The judge's requests are recorded in the scorer's own trace (`$trace`),
 #' held to `governor`, and never in the runs' traces, so a benchmark's cost
-#' columns leave judging out. Report judge-estimated accuracy corrected
+#' columns leave judging out. That one trace lasts the whole benchmark, and
+#' the `governor` given to [hr_benchmark()] does not reach it. With
+#' `governor = NULL` the judge is held to the session's [hr_options()]
+#' limits, which are set for one run of a reader: give a governor with
+#' limits for every judge request of the benchmark (runs times orders). A
+#' run whose judge request the governor refused is a `"budget_stop"` with
+#' outcome `"judge_budget_stop"`, and the scorer warns once (class
+#' `hr_judge_budget_stopped`) naming the limit. Report judge-estimated accuracy corrected
 #' against human labels with [hr_judge_ppi()].
 #'
 #' @param judge_config A grade-mode [hr_judge_config()].
@@ -1609,6 +1638,7 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
     meta$admission <- list(record_sha256 = admission$record_sha256, admitted = admitted)
   }
   jt <- hr_trace(governor = governor, meta = meta)
+  stop_warned <- FALSE
   fn <- function(item, output, label) {
     given <- output_failure(output)
     if (!is.na(given)) return(list(correct = FALSE, outcome = NA_character_,
@@ -1623,7 +1653,19 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
                                        failure_kind = NA_character_))
     ref <- if (length(accepted) == 1L) accepted
            else paste(c("Any of these is right:", paste("-", accepted)), collapse = "\n")
+    refused <- length(jt$refusals)
     j <- judge_run(cfg, text, ref, client, jt, draw_index = draw_index)
+    # A judge request its governor refused is a budget stop, not a fault of
+    # the judge or of the run: hr_benchmark() warns of those and hr_report()
+    # counts them apart.
+    if (length(jt$refusals) > refused) {
+      if (!stop_warned) {
+        stop_warned <<- TRUE
+        gr_warn(judge_stop_message(jt, is.null(governor)), class = "hr_judge_budget_stopped")
+      }
+      return(list(correct = FALSE, outcome = "judge_budget_stop",
+                  failure_kind = "budget_stop"))
+    }
     pass <- judge_passes(cfg, j$value)
     switch(j$outcome,
       answered = list(correct = pass, outcome = j$value,
@@ -1647,6 +1689,30 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
       "Shown once per session."), class = "hr_judge_not_admitted")
   }
   sc
+}
+
+#' The warning a judge scorer gives the first time its governor refuses a
+#' request. It names the limit and its value, and, when the limits came from
+#' hr_options(), says they are sized for one run of a reader.
+#' @noRd
+judge_stop_message <- function(jt, from_options) {
+  last <- jt$refusals[[length(jt$refusals)]]
+  limit <- as.character(last$limit %||% NA_character_)[1L]
+  if (is.na(limit)) limit <- "unknown"
+  msg <- sprintf(paste0(
+    "The judge scorer's own limits stopped it after %s request(s) (limit: %s). This run and ",
+    "every later one the judge cannot grade is recorded as `failure_kind = \"budget_stop\"` ",
+    "with outcome \"judge_budget_stop\" and counted wrong. The judge keeps one trace for ",
+    "the whole benchmark, and the `governor` given to hr_benchmark() does not reach it."),
+    format(jt$calls %||% 0L, scientific = FALSE), limit)
+  msg <- paste0(msg, if (from_options) {
+    paste0(" Its limits came from hr_options(), whose call and spending limits are set for ",
+           "one run of a reader; pass `governor = hr_governor(...)` to hr_scorer_judge() ",
+           "with limits for every judge request of the benchmark.")
+  } else {
+    " Raise the limits of the `governor` given to hr_scorer_judge()."
+  })
+  paste(msg, "Shown once per scorer.")
 }
 
 #' Whether a judge scorer's admission passed: `TRUE` or `FALSE`, or `NA`

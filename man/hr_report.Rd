@@ -128,7 +128,8 @@ names in an \code{\link[=hr_benchmark]{hr_benchmark()}} result, \code{NA} for a 
 \item{\code{failures}}{Per arm: counts by failure kind, \code{accuracy} and
 \code{accuracy_without_parse_refusal}.}
 \item{\code{variance}}{\code{within}, \code{between}, \code{within_share} overall and per
-arm, and \code{recommend_runs}.}
+arm (\code{by_arm}), corrected for the number of runs, \code{recommend_runs},
+and \code{uncorrected}, the same three overall without the correction.}
 \item{\code{ni}}{With a registration, per registered contrast: \code{new},
 \code{reference}, \code{label}, \code{margin}, \code{estimate}, the one-sided \code{lower}
 bound at the one-sided \code{level} it was tested at, \code{accuracy_holds},
@@ -308,11 +309,18 @@ share is harnessr's own addition.
 accuracy above; a sensitivity line gives accuracy with parse failures and
 refusals left out instead.
 
-\strong{Variance components}, on the probability scale. With p_ia the accuracy
-of item i under arm a over runs, the within-item run variance is the mean
-of p_ia (1 - p_ia) over item-arm cells, and the between-item variance is
-the variance of p_ia over items, averaged over arms. Above a within share
-of 10\%, the report recommends runs = 10.
+\strong{Variance components}, on the probability scale, corrected for the
+number of runs. With p_ia the accuracy of item i under arm a over R runs
+and I items, the within-item run variance is R / (R - 1) times the mean of
+p_ia (1 - p_ia) over items, and the between-item variance is I / (I - 1)
+times the variance of p_ia over items, less the within variance / R, and
+not below 0. Both are averaged over arms. Without the correction the
+within part is too small by the factor (R - 1) / R and the between part
+holds a share of the run noise, so the within share is understated most
+at few runs. With one run the within variance and the share are \code{NA}.
+Above a within share of 10\%, the report recommends runs = 10.
+\code{uncorrected} holds the plain moments, the mean of p_ia (1 - p_ia) and the
+variance of p_ia over items, which were reported before.
 
 \strong{Non-inferiority.} With a \code{registration} from \code{\link[=hr_register_contrasts]{hr_register_contrasts()}},
 each registered contrast is tested. The verdict holds only if (1) the

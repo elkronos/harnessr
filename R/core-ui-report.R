@@ -337,6 +337,12 @@ report_prepare <- function(item, text, title = NULL, k = NULL) {
   # report_withhold_trace().
   body <- m$value$trace
   if (identical(text, "none")) {
+    # Count masked values in the complete trace above. No view in
+    # this mode displays prompts, so omit them before matching paths.
+    body$steps <- lapply(body$steps, function(s) {
+      if (is.list(s)) s$prompt <- NULL
+      s
+    })
     body <- report_withhold_trace(body, list(text = text, withheld = withheld))
   }
   masked <- trace_from_json(body, m$value$source)

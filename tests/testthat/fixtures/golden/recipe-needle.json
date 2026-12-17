@@ -1,10 +1,10 @@
 {
   "calls": [
     {
-      "cache_key": "a7902a9718ff7804a580b9129471d27d7fe659cebbf3c8355bf4e44b04edf413",
+      "cache_key": "14feaa355e30c7c6ced1bea356b8c1fb109a02b4f7159ad2c9bd502011a59fc0",
       "chars": [302, 2080, 35],
       "label": "retrieve.answer",
-      "messages": "dd0360d6e8997255",
+      "messages": "11248be44cd38413",
       "model": "mock-model",
       "params": {
         "max_output": 1500,
@@ -13,7 +13,7 @@
         "schema_name": "result",
         "temperature": null
       },
-      "request": "fc1c3bdbd577deac",
+      "request": "febcd0929498900a",
       "roles": ["system", "user", "user"],
       "schema": null
     }
@@ -92,7 +92,7 @@
       {
         "detail": {
           "dim": 64,
-          "n": 28,
+          "n": 30,
           "source": "api"
         },
         "kind": "local",
@@ -106,8 +106,8 @@
         "detail": {
           "boundaries": 3,
           "embedding_source": "api",
-          "threshold": 0.104,
-          "units": 28
+          "threshold": 0.0986,
+          "units": 30
         },
         "kind": "local",
         "label": "segment.semantic",
@@ -181,8 +181,8 @@
           "kept": 2,
           "mmr": 1,
           "top_scores": [
-            0.8791,
-            0.866
+            0.8792,
+            0.8671
           ]
         },
         "kind": "local",
@@ -220,9 +220,9 @@
           "schema_name": null,
           "temperature": null
         },
-        "prompt": "dd0360d6e8997255",
+        "prompt": "11248be44cd38413",
         "recipe": "needle",
-        "replay_key": "4c91e428acd2cbe3096c3c07885b17dddfe2cea491f12c47cf31726111b9b31d",
+        "replay_key": "b65773b31a41e43024c55ca1ad33637e05cad08dc7542d1d8ad73d11747a1b55",
         "response": "5e372c1edd7906c1",
         "response_id": null,
         "served_model": null,

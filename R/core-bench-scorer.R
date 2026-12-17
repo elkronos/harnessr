@@ -193,12 +193,67 @@ answer_utf8 <- function(x) {
   repair_utf8(enc2utf8(mark_utf8(x)))
 }
 
-#' Fold case and white space.
+#' Fold case and white space. The case is folded with fold_answer_case(), so the
+#' same answer scores the same in every locale.
 #' @noRd
 normalise_answer <- function(x) {
   x <- gsub("[[:space:]]+", " ", answer_utf8(as.character(x)), perl = TRUE)
-  tolower(trimws(x))
+  fold_answer_case(trimws(x))
 }
+
+#' Lower case that does not depend on the session's locale.
+#'
+#' tolower() lowers what the C library's locale calls a letter. In a C locale
+#' on Linux (cron, containers, R CMD check) that is A-Z alone, so "ZURICH"
+#' written with a capital U with diaeresis did not match its lower-case label
+#' there and did match in a UTF-8 session: the accuracy of a benchmark hung on
+#' the locale it was scored in. In a Turkish locale tolower("I") may be the
+#' dotless i. So the letters are mapped here code point by code point
+#' (case_map_lower()), which chartr() does the same way in every locale, and
+#' tolower() then does what else the locale can. The text is labelled UTF-8
+#' first: chartr() reads an unlabelled string as native bytes. NA stays NA.
+#' @noRd
+fold_answer_case <- function(x) {
+  if (!is.character(x) || !length(x)) return(x)
+  tolower(case_map_lower(x))
+}
+
+#' The part of fold_answer_case() that no locale changes: the letters of
+#' .hr_case_map, each mapped to its lower case. Text that is not valid UTF-8
+#' is left as it came, since chartr() stops on it.
+#' @noRd
+case_map_lower <- function(x) {
+  x <- stats::setNames(mark_utf8(x), names(x))
+  ok <- !is.na(x) & validUTF8(x)
+  if (any(ok)) x[ok] <- chartr(.hr_case_map$upper, .hr_case_map$lower, x[ok])
+  x
+}
+
+#' Upper- and lower-case letters for fold_answer_case(), as two strings of the same
+#' length: ASCII, Latin-1, Latin Extended-A and Additional (Vietnamese),
+#' Greek, Cyrillic and Armenian. Pairs whose lower case is not one code point
+#' (the Turkish dotted capital I) are left to tolower().
+#' @noRd
+.hr_case_map <- local({
+  plus <- function(from, by) list(up = from, low = from + by)
+  pairs <- list(
+    plus(0x41:0x5A, 32L),                                                 # ASCII
+    plus(c(0xC0:0xD6, 0xD8:0xDE), 32L),                                   # Latin-1
+    plus(c(seq(0x100L, 0x12EL, 2L), seq(0x132L, 0x136L, 2L), seq(0x139L, 0x147L, 2L),
+           seq(0x14AL, 0x176L, 2L), 0x179L, 0x17BL, 0x17DL), 1L),          # Latin Extended-A
+    list(up = 0x178L, low = 0xFFL),                                       # Y with diaeresis
+    plus(c(seq(0x1E00L, 0x1E94L, 2L), seq(0x1EA0L, 0x1EFEL, 2L)), 1L),    # Latin Extended Additional
+    plus(c(0x391:0x3A1, 0x3A3:0x3AB), 32L),                               # Greek
+    list(up = c(0x386L, 0x388:0x38A, 0x38CL, 0x38EL, 0x38FL),
+         low = c(0x3ACL, 0x3AD:0x3AF, 0x3CCL, 0x3CDL, 0x3CEL)),           # Greek with tonos
+    plus(0x400:0x40F, 80L), plus(0x410:0x42F, 32L),                       # Cyrillic
+    plus(c(seq(0x460L, 0x480L, 2L), seq(0x48AL, 0x4BEL, 2L), seq(0x4D0L, 0x52EL, 2L)), 1L),
+    plus(seq(0x4C1L, 0x4CDL, 2L), 1L),
+    plus(0x531:0x556, 48L)                                                # Armenian
+  )
+  list(upper = intToUtf8(unlist(lapply(pairs, `[[`, "up"))),
+       lower = intToUtf8(unlist(lapply(pairs, `[[`, "low"))))
+})
 
 #' The failure an output reports about itself, or NA: its own failure_kind,
 #' or "error" for a failed gr_result.
