@@ -13,6 +13,9 @@
   To remove these characters, use
   `gr_ingest_spec(cleaner_opts = list(nul_bytes = "remove"))`. The
   document records a warning so you can check for joined words or digits.
+  `gr_read_many()` checks older local text entries before restoring an
+  answer. It reprocesses files with embedded NULs and compressed UTF-16
+  or UTF-32 files whose encoding earlier versions could miss.
 * Reading experiments save `partial` and `read_coverage` alongside
   accuracy. For the agentic reader, the counts distinguish whole chunks,
   cut chunks and search snippets. Existing scores stay the same.

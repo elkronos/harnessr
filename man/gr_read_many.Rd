@@ -47,7 +47,10 @@ again by the next run. An entry is restored only for the same document,
 question, recipe, tokenizer and client configuration: model, endpoint,
 \code{extra_body}, embedding model and embedder. A file is the same document
 when its path, size and content are, whatever its modification time or
-the session's time zone. An entry that is not plain
+the session's time zone. For older entries, local text and Markdown
+are checked for embedded NULs before reuse. Affected files go through
+ingestion again, as do older entries for compressed UTF-16 or UTF-32
+files. An entry that is not plain
 data, as a file planted in a shared directory could be, is ignored and the
 document read again.}
 

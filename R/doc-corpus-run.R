@@ -140,7 +140,10 @@ corpus_models_have <- function(models) {
 #'   question, recipe, tokenizer and client configuration: model, endpoint,
 #'   `extra_body`, embedding model and embedder. A file is the same document
 #'   when its path, size and content are, whatever its modification time or
-#'   the session's time zone. An entry that is not plain
+#'   the session's time zone. For older entries, local text and Markdown
+#'   are checked for embedded NULs before reuse. Affected files go through
+#'   ingestion again, as do older entries for compressed UTF-16 or UTF-32
+#'   files. An entry that is not plain
 #'   data, as a file planted in a shared directory could be, is ignored and the
 #'   document read again.
 #' @param on_error `"continue"` (default) records the failure and moves on;
@@ -467,6 +470,9 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
     # marked every paper already in the store "skipped", with no values.
     key <- if (is.null(store)) NULL else corpus_key(src, question, rec, client)
     restored <- if (is.null(key)) NULL else corpus_restore(store, key)
+    if (!is.null(restored) && !restored$text_checked && !corpus_legacy_text_ok(src, rec$ingest)) {
+      restored <- NULL
+    }
     # The record this run pairs the source with, and what a stored check must
     # have been made against to hold in this run (see restored_identity()).
     src_record <- if (check_identity) source_record(src, from_records) else NULL

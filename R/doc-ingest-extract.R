@@ -119,7 +119,7 @@ as_blocks <- function(x) {
 # Built-in extractors
 # ---------------------------------------------------------------------------
 
-#' Read a text file and guarantee valid UTF-8 before anything looks at it.
+#' Read the encoding sample and contents from one decompressed stream.
 #'
 #' `readLines(encoding = "UTF-8")` LABELS the bytes as UTF-8; it does not
 #' convert them. A latin1 or CP1252 file therefore arrived mislabelled, and the
@@ -136,7 +136,7 @@ as_blocks <- function(x) {
 #' otherwise latin1 and CP1252 are recognised as before. A UTF-8 byte-order
 #' mark is dropped rather than kept as the text's first character.
 #' @noRd
-read_text_lines <- function(path, opts = list()) {
+read_text_snapshot <- function(path) {
   # Work on a single snapshot. A compressed file's size and first bytes
   # on disk say nothing about its decoded length or byte-order mark.
   con <- gzfile(path, "rb")
@@ -147,7 +147,7 @@ read_text_lines <- function(path, opts = list()) {
     if (!length(part)) break
     parts[[length(parts) + 1L]] <- part
   }
-  if (!length(parts)) return(character(0))
+  if (!length(parts)) return(list(bytes = raw(), head = raw(), from = NULL))
   bytes <- if (length(parts) == 1L) parts[[1L]] else do.call(c, parts)
   parts <- NULL
   head <- bytes[seq_len(min(length(bytes), 4096L))]
@@ -167,6 +167,14 @@ read_text_lines <- function(path, opts = list()) {
     decoded <- iconv(list(bytes), from = from, to = "UTF-8", sub = "\ufffd", toRaw = TRUE)[[1L]]
     if (!is.null(decoded)) bytes <- decoded
   }
+  list(bytes = bytes, head = head, from = from)
+}
+
+#' Read lines only after checking the decoded bytes for embedded NULs.
+#' @noRd
+read_text_lines <- function(path, opts = list()) {
+  bytes <- read_text_snapshot(path)$bytes
+  if (!length(bytes)) return(character(0))
   n <- sum(bytes == as.raw(0))
   if (n > 0) {
     what <- sprintf("%d NUL character%s", n, if (n == 1L) "" else "s")
