@@ -25,8 +25,16 @@ hr_monitor(
 
 - runs:
 
-  A data frame of runs, oldest first, with `passed` (logical) or
-  `correct`, and optionally `spent_usd` and `denials`.
+  A data frame of runs, oldest first, with `passed` or `correct`
+  (`passed` is used when both are there), and optionally `spent_usd` and
+  `denials`. Columns are found by their exact name. The outcome column
+  is logical, or the numbers 0 and 1, or the text `TRUE` and `FALSE`;
+  `NA` is a run with no known outcome. Anything else, such as `"pass"`
+  and `"fail"` or a partial score between 0 and 1, is refused (class
+  `gr_bad_setting`): turn it into `TRUE` and `FALSE` first. `spent_usd`
+  and `denials` are numbers; a value that is not a number is refused the
+  same way. An infinite value is counted as unknown, like `NA`, with a
+  warning that says how many.
 
 - window:
 
@@ -75,11 +83,12 @@ hr_monitor(
 An object of class `hr_monitor`: a list with `table` (one row per
 metric: `metric`, `before`, `recent`, `change`, `lower`, `upper`,
 `drifted`), `drifted` (the metrics that drifted), `undecided` (the
-metrics whose zero-width interval leaves out zero but has fewer than
-`min_known` known values in a window, so they were not judged),
-`min_known` (the floor used), `proposals` (under `"propose"`, a data
-frame of `metric` and `hypothesis`), `mode` and `window`. `NULL`,
-invisibly, under `"off"`.
+metrics that were not judged: a zero-width interval that leaves out zero
+but has fewer than `min_known` known values in a window, or no interval
+at all because a window has too few known values), `min_known` (the
+floor used), `proposals` (under `"propose"`, a data frame of `metric`
+and `hypothesis`), `mode` and `window`. `NULL`, invisibly, under
+`"off"`.
 
 ## Details
 
@@ -100,9 +109,13 @@ monitor could not judge it. The table still shows the change and the
 interval as computed. `min_known` applies to zero-width intervals only;
 an interval with width already reflects how many values it was built
 from. For the pass rate, `pass_interval = "newcombe"` gives an interval
-that keeps its width at 0 and 1, so it never needs the floor. A window
-with no known outcome has no interval, and the metric is not marked as
-drifted.
+that keeps its width at 0 and 1, so it never needs the floor.
+
+A metric can have no interval at all: the pass rate when a window has no
+known outcome, the cost or the denials when a window has fewer than two
+known values. Such a metric keeps its row in the table, with `NA` for
+the interval, is not marked as drifted, and is listed in `undecided` and
+named in the printed report: the monitor could not compare the windows.
 
 With `mode = "report"` the result says what drifted. With
 `mode = "propose"` it also drafts, for each drift, a hypothesis to test

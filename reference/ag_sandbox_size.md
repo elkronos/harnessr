@@ -53,7 +53,12 @@ ag_sandbox_size(
 
 - timeout:
 
-  Seconds each test run may take.
+  Seconds each test run may take. It is set well above the limit of a
+  run (`tools.timeout_s`, 300 seconds by default) on purpose, so a slow
+  test run is measured, not cut short; when the slowest one took longer
+  than that limit, the note says so, since
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+  would stop it.
 
 - repo:
 
@@ -69,18 +74,20 @@ ag_sandbox_size(
 An object of class `ag_sandbox_size`: `runs`, a data frame with one row
 per test run (`task`, `repeat_n`, `status`, `seconds`, `memory_mb`,
 `oom`); `resources`, the sandbox's limits and its machine's CPUs and
-memory; and `suggest`, a list of `memory` (such as `"2g"`), `workers`
-and `note`.
+memory; and `suggest`, a list of `memory` (such as `"2g"`), `workers`,
+`note` and `slow_tasks` (the tasks whose test run took longer than the
+reference `tools.timeout_s`).
 
 ## Details
 
 Memory is measured in the `"container"` sandbox, which reads its
 cgroup's peak when the tests end. A run killed for running out of memory
 is marked `oom`; then no limit is suggested: raise `memory` and measure
-again. In
-[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
-such a run ends `"error"` with stop reason `"out_of_memory"`, never as a
-failure of the change.
+again. An error, a timeout or a task without tests also leaves the
+recommendation empty. In
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) an
+out-of-memory run ends `"error"` with stop reason `"out_of_memory"`,
+never as a failure of the change.
 
 ## See also
 

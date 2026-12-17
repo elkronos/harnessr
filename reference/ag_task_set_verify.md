@@ -6,10 +6,15 @@ runs its hidden tests twice in a fresh sandbox at the task's start: as
 it is, where they must fail, and with the commit's own change applied,
 where they must pass. When they already pass as it is, the second run is
 skipped (`after` is `"not run"`), since the task is dropped either way.
-A task that passes before (the test checks nothing the change made) or
-fails after (the test needs more than the change, such as a package the
-sandbox lacks) cannot tell a good patch from a bad one, and is dropped.
-No model is called.
+The same holds when the first run says nothing about the code: it timed
+out, ran out of memory, could not start, or reported no expectations
+(every test was skipped). Such a run does not show that the tests fail
+without the change, so the task is dropped; a first run that ended by
+itself with an error (a test file that does not load without the change,
+say) counts as failing. A task that passes before (the test checks
+nothing the change made) or fails after (the test needs more than the
+change, such as a package the sandbox lacks) cannot tell a good patch
+from a bad one, and is dropped. No model is called.
 
 ## Usage
 
@@ -21,7 +26,9 @@ ag_task_set_verify(
   timeout = 900,
   name = set$name,
   progress = interactive(),
-  workers = 1L
+  workers = 1L,
+  ...,
+  run_timeout = NULL
 )
 ```
 
@@ -45,7 +52,8 @@ ag_task_set_verify(
 
 - timeout:
 
-  Seconds each test run may take.
+  Seconds each test run may take, at most; `run_timeout` usually sets a
+  lower limit.
 
 - name:
 
@@ -61,19 +69,44 @@ ag_task_set_verify(
   forked R processes (on Unix; elsewhere one at a time), each with its
   own sandbox. The kept tasks and the rows keep the set's order.
 
+- ...:
+
+  Passed to each sandbox, as
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+  passes them: `image`, `memory` or `cpus` for `"container"`, so the
+  tests are checked in the sandbox the runs will have.
+
+- run_timeout:
+
+  The seconds the runs will allow these tests: the `tools.timeout_s` of
+  their configuration. `NULL`, the default, is the reference
+  configuration's, 300 seconds. Each test run here gets the lower of
+  this and `timeout`, as
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+  would give it, so a task whose tests need longer, and could never pass
+  in such a run, is dropped with the reason that the run timed out. To
+  keep slower tasks give the limit your runs will have, and set
+  `tools.timeout_s` to it in their configuration; `Inf` leaves `timeout`
+  as the only limit.
+
 ## Value
 
 An
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
 of the tasks kept, with the attribute `verification`: a data frame with
 one row per task, `id`, `before` and `after` (the verdicts), `kept`,
-`seconds` and `reason`. `reason` is `NA` for a kept task and otherwise
-says why the task was dropped: the tests passed before the change, the
-change did not apply, the tests still failed with it, or they could not
-run. A run that could not run names the cause it found in the output,
-such as a timeout, a package that did not install, a missing package, or
-an installed package older than another package requires (common when
-the repository is itself a dependency of testthat).
+`seconds` (the whole check) and `reason`; and the attribute
+`test_seconds`: for each task, by id, the seconds its slower test run
+took, to compare with the `tools.timeout_s` of the runs. `reason` is
+`NA` for a kept task and otherwise says why the task was dropped: the
+tests passed before the change, the change did not apply, the tests
+still failed with it, or they could not run. When no task is kept the
+error, of class `ag_no_tasks`, carries the same `verification` and
+`test_seconds`, so the reasons are not lost. A run that could not run
+names the cause it found in the output, such as a timeout, a package
+that did not install, a missing package, or an installed package older
+than another package requires (common when the repository is itself a
+dependency of testthat).
 
 ## See also
 

@@ -293,6 +293,12 @@ that cannot turn it off stops before its first request.
 <code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers both, and a conversation’s
 summariser has its own <code>summary_effort</code> (see
 <code><a href="../articles/context.html">vignette("context")</a></code>).</p>
+<p>Before each coding step, the governor reserves enough money for the
+longest reply the model can give. If that would use up your budget, try
+<code>hr_config(model.initial_output_tokens = 4000L)</code>. The
+truncation guard can raise this limit on a retry. Use
+<code>guards.continue_truncated = FALSE</code> to prevent those retries.
+Check <code>hr_decisions(res$trace)</code> for the starting value.</p>
 <p>Calls in a run differ. A run that reads forty chunks and then writes
 one answer makes forty small requests and one that judges. Name each
 call with <code>label</code>, and give <code>effort</code> a character

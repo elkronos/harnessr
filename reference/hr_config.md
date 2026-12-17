@@ -30,8 +30,9 @@ hr_config(
 
   A named list of settings for a model, applied before `...`. It may
   change a cap but not switch one off: a cap set to `Inf` or `"off"` in
-  it is an error of class `hr_cap_off_refused`. It is kept in
-  `$overlay`, so
+  it is an error of class `hr_cap_off_refused`. A cap it raises above
+  the profile's value is listed in `$caps_raised` and in the print,
+  since a very large cap limits nothing. It is kept in `$overlay`, so
   [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md)
   lays it on again over a profile's settings.
 
@@ -48,8 +49,9 @@ hr_config(
 An object of class `hr_config`: a list with `version`, `profile`,
 `automated`, `values` (one resolved value per setting), `set` (the names
 set by the profile, the overlay or you), `caps_off` (the caps set to
-`Inf`), `given` (the names you set, by name or through `caps`) and, when
-one was given, `overlay`.
+`Inf`), `caps_raised` (the caps the overlay raised above the profile's
+value, where you did not set them yourself), `given` (the names you set,
+by name or through `caps`) and, when one was given, `overlay`.
 
 ## Details
 

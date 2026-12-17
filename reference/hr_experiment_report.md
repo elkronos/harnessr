@@ -40,7 +40,8 @@ hr_experiment_report(
   seed = 1,
   min_runs = 5L,
   balance = c("seeds", "tasks"),
-  adjust = c("bonferroni", "none")
+  adjust = c("bonferroni", "none"),
+  mdd_from = c("tasks", "runs")
 )
 
 # S3 method for class 'hr_experiment_report'
@@ -109,6 +110,13 @@ print(x, ...)
   default) takes the comparisons other than the rerun as one family,
   `"none"` takes each comparison on its own. See "The family" above.
 
+- mdd_from:
+
+  The variance the design MDD rests on: `"tasks"` (the default) is that
+  of each task's difference in solved share over its seeds, the quantity
+  the interval is on; `"runs"` is the share of task and seed pairs that
+  differ, the earlier behaviour. See the design MDD above.
+
 - ...:
 
   Ignored.
@@ -123,8 +131,8 @@ An object of class `hr_experiment_report`, a list with
   (whether it is the rerun arm), `estimate`, `lower`, `upper`, `p_disc`,
   `mdd`, `margin`, `margin_below_mdd`, `label`, `usd_per_solved` of the
   arm and of the reference, and `lower_family`, `upper_family` (the
-  interval the label is read from) and `family` (the number of
-  comparisons it allows for).
+  interval the label is read from), `family` (the number of comparisons
+  it allows for) and `diff_var` (the variance the MDD rests on).
 
 - `rerun`:
 
@@ -176,12 +184,22 @@ arm whose hash differs from the reference's warns (class
 
 The design MDD comes from
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
-with the tasks as items, their clusters, the share of task and seed
-pairs on which the two arms' outcomes differ as `p_disc` (at least one
-pair's worth), one-sided alpha `(1 - conf) / 2`, power 0.8 and Holm over
-the comparisons other than the rerun (one comparison with
-`adjust = "none"`). Clustered tasks (more than one per cluster) need
-`icc`.
+with the tasks as items, their clusters, one-sided alpha
+`(1 - conf) / 2`, power 0.8 and Holm over the comparisons other than the
+rerun (one comparison with `adjust = "none"`). The variance it is given
+(as `p_disc`) is that of the quantity the interval is on: with
+`mdd_from = "tasks"` (the default) the mean square of each task's
+difference in solved share over its seeds, in the column `diff_var` (at
+least one differing pair's worth). With one seed that is the share of
+tasks on which the arms differ; with several seeds and run-to-run noise
+it is smaller, as the seeds average the noise out. The column `p_disc`
+stays the share of task and seed pairs on which the two arms' outcomes
+differ. `mdd_from = "runs"` gives that share to
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+instead, as before: the MDD of a design with one seed per task, too
+large for this one by up to the square root of the seeds. Clustered
+tasks (more than one per cluster) need `icc`: without it there is no
+MDD, no comparison is called equivalent, and a note says so.
 
 ## See also
 
@@ -284,16 +302,16 @@ ex <- hr_experiment(arms, tasks, runner, tempfile("exp-"), seeds = 1:5)
 rpt <- suppressWarnings(hr_experiment_report(ex, "ref", rerun = "ref_rerun", B = 200))
 rpt
 #> <hr_experiment_report> 2 arm(s) against 'ref', 20 task(s), 5 seed(s)
-#>   ref_rerun           +6.0 points [ -7.6, +19.6]  MDD 42.8  not detected (rerun)
-#>   better             +34.0 points [+20.7, +47.3]  MDD 39.6  detected: better
+#>   ref_rerun           +6.0 points [ -7.6, +19.6]  MDD 19.1  not detected (rerun)
+#>   better             +34.0 points [+20.7, +47.3]  MDD 28.9  detected: better
 #>   The rerun arm's configuration differs from the reference's. 
-#>   At 20 task(s) the smallest difference the design detects is 39.6
+#>   At 20 task(s) the smallest difference the design detects is 19.1
 #>     points, above the 10-point margin, so no comparison is called
 #>     equivalent: "not detected" there means the experiment is too small
 #>     to tell, not that the arms are alike. 
 #>   The rerun flipped 42% of task and seed pairs; a difference no larger
 #>     than the rerun's (+6.0 points) is noise. 
-#>   Run-to-run variance is 56% of the total, above 10%: use runs = 10. 
+#>   Run-to-run variance is 68% of the total, above 10%: use runs = 10. 
 #>   Cost, pass^k, frontier share and rank intervals come from the cluster
 #>     bootstrap, which can undercover below 300 items or 30 clusters;
 #>     read them as rough. 

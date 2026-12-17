@@ -282,7 +282,11 @@ the design-weighted ratio estimates of
 [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
 (`estimand = "ratio"`), with a bootstrap interval under `B`, `conf` and
 `seed`, which estimate the rates over the population the sample was
-drawn from. The print labels them as weighted.
+drawn from. The print labels them as weighted. When the judge is right,
+or wrong, on every item of a class, every bootstrap replicate is the
+same and the interval would have no width; the record then holds the
+Wilson interval at the class's effective sample size,
+`sum(w)^2 / sum(w^2)` with `w = 1 / inclusion_prob`.
 
 Constant probabilities weight every item alike, so the weighted ratios
 equal the plain rates and the record is the one made without
@@ -368,7 +372,7 @@ judge[c(5, 70)] <- NA   # two items unresolved
 v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
 v
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 e980db5c3310
+#>   origin: session, record_sha256 e9cb9156e56e
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]

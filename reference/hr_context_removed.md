@@ -7,7 +7,10 @@ records what changed (see
 [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md))
 but not the text itself: the text is already in the prompt of an earlier
 request, and is found there by its role, its call id and the SHA-256 of
-its text.
+its text. The hash is of the text with CRLF line ends read as LF, the
+form a store keeps, so a run read back with
+[`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
+finds the same text as the run itself.
 
 ## Usage
 
@@ -143,7 +146,8 @@ msgs <- list(
   list(role = "tool", tool_call_id = "c1", content = strrep("x <- 1\n", 200)),
   list(role = "assistant", content = "Found it."))
 hr_call(hr_mock_client("Done."), msgs, trace = tr, label = "step.1")
-#> <gr_result> ok=FALSE model=mock-model in=1028 out=0 error=attempt to apply non-function
+#> <gr_result> ok=TRUE model=mock-model in=1028 out=5
+#> Done.  
 out <- hr_context_apply("clear_tool_outputs", msgs, budget = 400, recent = 1, trace = tr)
 gone <- hr_context_removed(tr)
 gone[, c("step", "request_ref", "call_id", "action", "found")]

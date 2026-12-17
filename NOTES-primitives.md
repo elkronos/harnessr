@@ -22,8 +22,8 @@ loses its last caller.
 
 | Function | Callers in the document layer | Tests |
 |----|----|----|
-| [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md) | `agreement_part()`, `reviewer_summary()` | test-core-stats.R, test-screen-reviewers.R |
-| [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md) | [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md) | test-core-bench.R, test-core-bench-report.R, test-fix-experiment-arm.R |
+| [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md) | `agreement_part()`, `reviewer_summary()` | test-core-stats.R, test-screen-reviewers.R, test-fix2-core-stats-alpha.R |
+| [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md) | [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md) | test-core-bench.R, test-core-bench-report.R, test-fix-experiment-arm.R, test-fix2-core-bench-arm.R |
 | [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md) | `cost_stuff()`, [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md), [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) and 14 more | test-adversarial.R, test-claims.R and 8 more |
 | [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md) | `answer_request()`, `ledger_answer()`, `read_ensemble()` and 8 more | test-adversarial.R, test-backend.R and 43 more |
 | [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md) | [`gr_check_reader()`](https://elkronos.github.io/harnessr/reference/gr_check_reader.md), [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md) | test-core-contract.R |
@@ -32,7 +32,7 @@ loses its last caller.
 | [`hr_context_policy()`](https://elkronos.github.io/harnessr/reference/hr_context_policy.md) | `check_context_policy()`, which resolves the `context_policy` of a read and of [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | test-context-policy.R, test-synth-context.R |
 | [`hr_cost()`](https://elkronos.github.io/harnessr/reference/hr_cost.md) | the reader cost functions: `cost_extract()`, `cost_map_reduce()` and the rest | test-conformance.R, test-core-schema.R |
 | [`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md) | [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md), `call_failure()`, `cap_gap_lines()` and 36 more | test-adversarial.R, test-claims.R and 24 more |
-| [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md) | `read_escalation()`, under a read’s `effort_mode = "escalate"` | test-effort-escalate.R |
+| [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md) | `read_escalation()`, under a read’s `effort_mode = "escalate"` | test-effort-escalate.R, test-fix2-core-effort-escalate.R |
 | [`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md) | `read_ensemble()`, `read_iterative()` and `read_screen()`, which report triggers | test-effort-escalate.R |
 | [`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md) | `check_embedder()`, `read_iterative()`, `rerank_prefilter()` and 2 more | test-backend.R, test-cache-replay.R and 14 more |
 | [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md) | `batch_item_usd()`, `extract_item_usd()`, [`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md) and 3 more | test-compare-cost.R, test-core-ledger-records.R and 15 more |
@@ -47,8 +47,8 @@ loses its last caller.
 | [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md) | `register_doc_layer()`, which adds corpus summaries and label sheets to the run store | test-core-store-kinds.R, test-doc-store-kinds.R |
 | [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md) | `label_rubric()`, which checks the rubric [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md) and [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md) take | test-core-rubric.R, test-labels.R |
 | [`hr_schema()`](https://elkronos.github.io/harnessr/reference/hr_schema.md) | the read, segment and ingest schemas | test-core-schema.R, test-settings.R |
-| [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md) | test-core-bench.R |
-| [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md) | [`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md), [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md) | test-core-scores.R, test-label-studio.R, test-labels.R |
+| [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md) | test-core-bench.R, test-fix2-core-bench-scorer.R |
+| [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md) | [`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md), [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md) | test-core-scores.R, test-label-studio.R, test-labels.R, test-fix2-core-bench-scores.R |
 | [`hr_signal()`](https://elkronos.github.io/harnessr/reference/hr_signal.md) | `read_ensemble()`, `read_iterative()`, `read_preview()` | test-core-signals.R, test-fix-util-store.R |
 | [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md) | [`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md), [`gr_step_retrieve()`](https://elkronos.github.io/harnessr/reference/gr_step.md) | test-compose.R, test-reading-options.R |
 | [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md) | [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md) | test-core.R, test-parallel.R and 1 more |
@@ -63,8 +63,11 @@ loses its last caller.
 
 A person builds a run with these: a client, its cache or replay, the
 model registry and the tokenizer. The document layer receives the client
-and the trace they make and does not call these itself. Nothing in them
-knows about documents, which is why they are core.
+and the trace they make. Reading benchmarks and methods reports also
+call
+[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+directly. Nothing in these functions knows about documents, which is why
+they are core.
 
 | Function | Tests | Why it is core |
 |----|----|----|
@@ -82,17 +85,30 @@ knows about documents, which is why they are core.
 | [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md) | test-adversarial.R, test-backend.R and 22 more | A client that answers from a saved trace, for any run. |
 | [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md) | test-adversarial.R, test-core.R and 5 more | Chooses the tokenizer every token count uses. |
 | [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md) | test-core-trace-events.R | Lists the events of any trace, its local steps under whatever label they carry, its errors, refusals and budget stop. |
-| [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md) | test-core-trace-html.R, test-fix-ui-report.R | Writes one trace, several traces, a benchmark or a conversation as a single HTML page with no script, for a reader without R. |
+| [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md) | test-core-trace-html.R, test-fix-ui-report.R, test-fix2-core-ledger-json.R | Writes one trace, several traces, a benchmark or a conversation as a single HTML page with no script, for a reader without R. |
 | [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md) | test-core-trace-read.R | Reads any trace file back as a trace that takes no new requests. |
 | [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md) | test-cache-replay.R, test-core-bench.R and 16 more | Writes any trace to a file that hr_replay_client() reads. |
 
-## Called by the tests only
+## Evaluation and shared tools
 
-These are the evaluation harness. The document layer produces the runs;
-a person uses these functions to compare runs, and the guides
-`evaluate`, `compare` and `review` show them doing it. Nothing in the
-document layer needs to call them, and nothing in them knows about
-documents, which is why they are core. Each has tests of its own.
+The tests below exercise each function. Reading benchmarks use
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+[`hr_hash()`](https://elkronos.github.io/harnessr/reference/hr_hash.md)
+and
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md).
+Document tools use
+[`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
+and
+[`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md).
+The agentic reader uses
+[`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md)
+and
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md).
+Synthesis uses
+[`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+and quotation checks use
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md).
 
 | Function | Tests | Why it is core |
 |----|----|----|
@@ -105,17 +121,17 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md) | test-core-bench-file.R | Reads any benchmark file back as the benchmark it was saved from. |
 | [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md) | test-core-bench-file.R | Writes any benchmark, its column types, attributes and traces to one JSON file. |
 | [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) | test-core-bench.R, the other test-core-bench files, test-scorer-provenance.R | Runs any arms against a reference set and records the scorer’s provenance. |
-| [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md) | test-experiment.R, test-run-metrics.R, test-calibrate.R, test-fix-experiment-arm.R | Runs any arms on any tasks and seeds through a runner function, one line per finished run, resumable and under one budget; the agent layer gives it a runner. |
+| [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md) | test-experiment.R, test-run-metrics.R, test-calibrate.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R | Runs any arms on any tasks and seeds through a runner function, one line per finished run, resumable and under one budget; the agent layer gives it a runner. |
 | [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md) | test-experiment.R, test-experiment-report.R | Turns any experiment into the table [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) reads, on the task and seed pairs every arm finished. |
-| [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md) | test-experiment.R | Sums any experiment’s runs per arm: success, terminal states, steps, tokens, dollars, cost per solved task. |
-| [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md) | test-experiment.R, test-fix-experiment-arm.R | Reads any experiment’s results file, leaving out a line a crash cut off. |
+| [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md) | test-experiment.R, test-fix2-core-bench-experiment.R | Sums any experiment’s runs per arm: success, terminal states, steps, tokens, dollars, cost per solved task; a run of unknown cost is left out of the cost columns and counted in `usd_unknown`. |
+| [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md) | test-experiment.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R | Reads any experiment’s results file, leaving out a line a crash cut off. |
 | [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md) | test-experiment-report.R, test-calibrate.R, test-fix-calibrate-intervals.R | Labels each arm of any experiment against a reference and its rerun, from an interval that allows for the number of arms compared unless `adjust = "none"`: detected, equivalent within a margin, or not detected. |
 | [`hr_hash()`](https://elkronos.github.io/harnessr/reference/hr_hash.md) | test-command.R, test-task-sets.R; the agent layer’s [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md) versions task sets with it | A stable SHA-256 hash of any R value, the one the core’s cache keys use. |
-| [`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md) | test-window-probe.R, test-fix-probe.R | Measures how much of any model’s window it uses well, priced and capped before any request. |
+| [`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md) | test-window-probe.R, test-fix-probe.R, test-fix2-core-transport-probe.R | Measures how much of any model’s window it uses well, priced and capped before any request. |
 | [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md) | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |
 | [`hr_calibration_valid()`](https://elkronos.github.io/harnessr/reference/hr_calibration_valid.md) | test-core-signals.R | Says whether a calibration record is valid for a run. |
 | [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md) | test-compose.R | Runs any steps in order as one arm, and derives a chain by dropping or replacing a step. |
-| [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md) | test-command.R, test-hardening-secrets.R | Turns any command step’s result into masked text of a set length for a prompt. |
+| [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md) | test-command.R, test-hardening-secrets.R, test-fix2-core-verify-command.R | Turns any command step’s result into masked text of a set length for a prompt. |
 | [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) | test-config.R, test-fix-run-loop.R | One validated run configuration with the evidence and permissions of every setting, for the agent layer and the experiment runner. |
 | [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md) | test-config.R | Lists the settings two run configurations differ on, for reports and experiments. |
 | [`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md) | test-governor-loop.R | The governor a run configuration’s budget caps set, for the agent loop. |
@@ -141,18 +157,18 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md) | test-injection-suite.R | A system prompt line saying that any file, tool output or document is data, not instructions; off by default. |
 | [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md) | test-secret-canary.R | The credential variables whose values appear in any text, by name only, so a run withholds output that carries one. |
 | [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md) | test-trace-decisions.R | The choices the harness, a model or a person made during any run, read back from its trace with their reasons. |
-| [`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md) | test-core-bench-drift.R | Checks an arm for drift against a frozen benchmark. |
+| [`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md) | test-core-bench-drift.R, test-fix2-core-bench-drift.R | Checks an arm for drift against a frozen benchmark. |
 | [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md) | test-findings.R | What any experiment’s runs show per arm, read-only: pass rates, costs, unstable and unsolved tasks. |
 | [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md) | test-propose-gate.R | Registers a proposed change as a contrast, hashed before it is tested, with its search tasks and budget. |
-| [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md) | test-propose-gate.R, test-fix-gates.R | Decides a proposal on held-out tasks run after it was registered, within its budget. |
-| [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md) | test-propose-gate.R, test-fix-gates.R | Records the person who accepts a passed gate; changes nothing. |
-| [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md) | test-monitor.R | Compares two windows of any run log for drift in pass rate, cost and denials; reports or proposes, never applies. |
-| [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md) | test-study-designer.R | A model proposes a hypothesis and arms; the code sizes and prices the study. |
-| [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md) | test-proposals-scope.R | Writes a proposed code change as a patch into a drafts folder; the repository is only read. |
+| [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md) | test-propose-gate.R, test-fix-gates.R, test-fix2-core-improve-gate.R | Decides a proposal on held-out tasks run after it was registered, within its budget; by default it fails when a run of either arm has no score, ended in an error or a budget stop, or was never started. |
+| [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md) | test-propose-gate.R, test-fix-gates.R, test-fix2-core-improve-gate.R | Records the person who accepts a passed gate; changes nothing. |
+| [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md) | test-monitor.R, test-fix2-core-bench-experiment.R | Compares two windows of any run log for drift in pass rate, cost and denials; reports or proposes, never applies. |
+| [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md) | test-study-designer.R, test-fix2-core-bench-ni.R | A model proposes a hypothesis and arms; the code sizes and prices the study. |
+| [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md) | test-proposals-scope.R, test-fix2-core-improve-patch.R | Writes a proposed code change as a patch into a drafts folder; the repository is only read. |
 | [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md) | test-effort-escalate.R | Compares any effort policy with fixed efforts on a benchmark, with the non-inferiority test. |
-| [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md) | test-effort-escalate.R | The effort raises an escalation policy made on any run’s trace. |
+| [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md) | test-effort-escalate.R, test-fix2-core-effort-escalate.R | The effort raises an escalation policy made on any run’s trace. |
 | [`hr_error_correlation()`](https://elkronos.github.io/harnessr/reference/hr_error_correlation.md) | test-pipeline-options.R | Says how far any benchmark’s arms fail on the same items. |
-| [`hr_gate_threshold()`](https://elkronos.github.io/harnessr/reference/hr_gate_threshold.md) | test-core-signals.R, test-fix-gates.R | Chooses a gate threshold by Learn-then-Test. |
+| [`hr_gate_threshold()`](https://elkronos.github.io/harnessr/reference/hr_gate_threshold.md) | test-core-signals.R, test-fix-gates.R, test-fix2-core-signal-gate.R | Chooses a gate threshold by Learn-then-Test. |
 | [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md) | test-core-bench.R, test-claims.R, test-fix-governor-cost.R | Limits on what a run may send, which a benchmark shares across its arms. |
 | [`hr_governor_tick()`](https://elkronos.github.io/harnessr/reference/hr_governor_tick.md) | test-governor-loop.R, test-fix-governor-cost.R | Counts a loop step against any run’s step and time limits, and records the refusal past them. |
 | [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md) | test-instructions.R | Reads a repository’s instruction files, such as AGENTS.md, in order under a size cap, and keeps their rules as constraints. |
@@ -169,28 +185,28 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md) | test-judge-validation-file.R | Recomputes a shared validation record’s figures from its label table, with no model calls. |
 | [`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md) | test-judge-validation-file.R | Reads a judge validation file as plain data, checks its SHA-256 and marks the record as from a file. |
 | [`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md) | test-judge-validation-file.R | Writes a judge validation record as a canonical JSON file another language can check. |
-| [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md) | test-core-bench-ni.R | The minimum detectable difference of a paired, clustered design. |
+| [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md) | test-core-bench-ni.R, test-fix2-core-bench-ni.R | The minimum detectable difference of a paired, clustered design. |
 | [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md) | test-card.R | Reads back the card a module of any kind was registered with; the core keeps cards apart from the kinds’ own registries. |
 | [`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md) | test-card.R | Attaches a card to a module of any kind already registered; the agent layer carded its built-in tools and loop with it, through the core only. |
 | [`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md) | test-card.R | Draws the registered modules as an SVG, on or off under a configuration by the cards alone; the printed configuration’s “Modules on:” line uses the same rule. |
 | [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md) | test-agent-diagnose.R, test-card.R | Counts each carded module’s events in any trace, by the card alone; [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md) lists it per run. |
 | [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md) | test-registry-modules.R | Lists the registered modules of every kind in one table, through each kind’s `get` function; nothing in it names a kind. |
-| [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md) | test-core-bench-ni.R | The number of items needed to detect a given difference. |
-| [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md) | test-observation-cap.R | Caps any tool output at a token count, keeping its start and end, and spills the full text to a file. |
+| [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md) | test-core-bench-ni.R, test-fix2-core-bench-ni.R | The number of items needed to detect a given difference. |
+| [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md) | test-observation-cap.R, test-fix2-core-context-observation.R | Caps any tool output at a token count, keeping its start and end, and spills the full text to a file. |
 | [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md) | test-core-stats.R, test-core-judge.R | Prediction-powered inference on any scores. |
 | [`hr_reference_add()`](https://elkronos.github.io/harnessr/reference/hr_reference.md) | test-core-bench.R | Adds items to a reference set. |
 | [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md) | test-registry-modules.R | Registers a module of any kind through the `set` function the kind’s layer gave; the document layer’s kinds run their gr_register\_\*() checks. |
-| [`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md) | test-core-bench-ni.R, test-core-bench-sim.R | Registers contrasts with a reference before scoring. |
+| [`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md) | test-core-bench-ni.R, test-core-bench-sim.R, test-fix2-core-bench-ni.R | Registers contrasts with a reference before scoring. |
 | [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) | test-core-bench-report.R and the other test-core-bench files, test-fix-judge-report.R | Reports a benchmark with intervals. |
 | [`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md) | test-core-bench-review.R | Draws any benchmark’s outputs for people to review: a stratified random sample with known probabilities for estimates, or an order by priority for triage. |
 | [`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md) | test-judge-validation-file.R | Adds a judge validation record to a rubric for sharing, leaving `rubric_sha256` as it was. |
 | [`hr_rubric_read()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md) | test-core-rubric.R, test-judge-validation-file.R | Reads a rubric file as plain data and checks its SHA-256. |
 | [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md) | test-core-rubric.R | Writes a rubric as a canonical JSON file another language can check. |
-| [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | test-core-bench.R, test-core-judge.R | A scoring rule for exact matches, for any outputs. |
+| [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | test-core-bench.R, test-core-judge.R, test-fix2-core-bench-scorer.R | A scoring rule for exact matches, for any outputs. |
 | [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md) | test-core-judge.R, test-judge-rubric.R, test-admission-gate.R | Scores benchmark runs with a validated judge, gated by its admission. |
 | [`hr_scores_agreement()`](https://elkronos.github.io/harnessr/reference/hr_scores_agreement.md) | test-core-scores-views.R | Krippendorff’s alpha between the raters of any scores, through [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md). |
-| [`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md) | test-core-scores-views.R | Spreads any scores into the items by raters matrix the agreement, alternative annotator and reference functions take. |
-| [`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md) | test-core-scores-views.R | One value per item from several raters on any scale; ties and unsettled disagreements stay `NA` and are counted. |
+| [`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md) | test-core-scores-views.R, test-fix2-core-bench-scores.R | Spreads any scores into the items by raters matrix the agreement, alternative annotator and reference functions take. |
+| [`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md) | test-core-scores-views.R, test-fix2-core-bench-scores.R | One value per item from several raters on any scale; ties and unsettled disagreements stay `NA` and are counted. |
 | [`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md) | test-core-scores-views.R | Pairs any judge’s verdicts with the consensus of people’s scores for [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md), checking the rubric when the judge has one. |
 | [`hr_scores_read()`](https://elkronos.github.io/harnessr/reference/hr_scores_read.md) | test-core-scores.R | Reads human scores from any UTF-8 CSV file into the long table. |
 | [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md) | test-compose.R, test-sweep.R | Builds a step or a chain again with some settings changed by “step.setting” path, for any steps with schemas. |
@@ -198,13 +214,13 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md) | test-skill.R | Reads a skill folder a person chose, for a step of any chain; nothing in it knows about documents. |
 | [`hr_signal_policy()`](https://elkronos.github.io/harnessr/reference/hr_signal_policy.md) | test-core-signals.R | What a signal may do, and what happens when it may not. |
 | [`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md) | test-core-signals.R, test-fix-util-store.R | The self-signals a run recorded. |
-| [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | test-command.R, test-settings-table.R | A chain step that runs a program the user names and reads its result, for any chain. |
+| [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | test-command.R, test-settings-table.R, test-fix2-core-verify-command.R | A chain step that runs a program the user names and reads its result, for any chain. |
 | [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md) | test-sweep.R | Builds one arm per row of a grid of settings, for any module with a schema. |
 | [`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md) | test-sweep.R | Finds the settings of a sweep that changed nothing that was sent. |
 | [`hr_tfidf()`](https://elkronos.github.io/harnessr/reference/hr_tfidf.md) | test-core-baseline.R | Tf-idf features from any texts, behind the baselines. |
 | [`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md) | test-tool-keys.R | A tool definition any request may offer a model through `hr_call(tools =)`; the calls come back unrun. |
 | [`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md) | test-tool-loop.R | A tool definition paired with the function that answers it, marked read-only or not, for any loop that runs tools. |
-| [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md) | test-tool-loop.R | Lets a model call read-only tools until it answers, under caps on steps, dollars and tokens, for any reader or check. |
+| [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md) | test-tool-loop.R, test-fix2-core-tool-loop.R | Lets a model call read-only tools until it answers, under caps on steps, dollars and tokens and, on a trace with no governor, the session’s limits, for any reader or check. |
 | [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md) | test-trace-events.R, test-fix-ui-report.R | Records a typed event of any run on a trace: a tool call, policy decision, compaction, cap, guard or checkpoint. |
 | [`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md) | test-verifier-kind.R | What any verifier returns: passed, failed, or error when it could not tell. |
 | [`hr_tests_verdict()`](https://elkronos.github.io/harnessr/reference/hr_tests_verdict.md) | test-verifier-kind.R | The verdict on a parsed test run, wherever it ran; no expectations, out of memory or an odd ending is an error. |
@@ -222,17 +238,17 @@ which is why they are core.
 | Function | Tests | Why it is core |
 |----|----|----|
 | [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md) | test-conversation.R | Adds a turn to any conversation without sending it, such as a tool’s output. |
-| [`hr_chat_turn()`](https://elkronos.github.io/harnessr/reference/hr_chat_turn.md) | test-chat-turn.R, test-core-trace-html.R | Sends one user turn of any conversation and returns the rows it added, for a chat interface. |
+| [`hr_chat_turn()`](https://elkronos.github.io/harnessr/reference/hr_chat_turn.md) | test-chat-turn.R, test-core-trace-html.R, test-fix2-closing.R | Sends one user turn of any conversation and returns the rows it added, for a chat interface. |
 | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | test-conversation.R | Keeps the turns of a chat with any client, under one trace and one governor. |
 | [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md) | test-conversation-check.R | Builds benchmark arms that play one scripted dialogue under each way of condensing a conversation, with any client. |
 | [`hr_dialogue_summary()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md) | test-conversation-check.R | Reads recall, lure intrusion, correction uptake and cost per arm from a dialogue check’s benchmark. |
 | [`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md) | test-conversation-ledger.R | Returns the decisions ledger of any conversation, items or the log of changes. |
-| [`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md) | test-conversation-ledger.R | Adds an item to any conversation’s ledger, citing the turns it rests on. |
+| [`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md) | test-conversation-ledger.R, test-fix2-closing.R | Adds an item to any conversation’s ledger, citing the turns it rests on. |
 | [`hr_ledger_edit()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md) | test-conversation-ledger.R | Changes an item of any conversation’s ledger in place. |
 | [`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md) | test-conversation-ledger.R | Asks the conversation’s model for ledger changes and applies those that pass code checks. |
 | [`hr_ledger_supersede()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md) | test-conversation-ledger.R | Replaces an item of any conversation’s ledger and keeps the old one, marked. |
 | [`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md) | test-conversation-restart.R | Starts any conversation over from one message that carries the user’s own words and the ledger. |
-| [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) | test-conversation.R | Sends the next user turn of a conversation through [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md) and records the reply. |
+| [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) | test-conversation.R, test-fix2-closing.R | Sends the next user turn of a conversation through [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md) and records the reply. |
 | [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md) | test-script-client.R, test-conversation-mask.R | An offline client that plays a script of replies and checks each request against its turn, for any multi-turn exchange. |
 | [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md) | test-conversation-mask.R, test-conversation-summary.R | Returns any turn of a conversation by id, a masked or summarised one included. |
 | [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md) | test-conversation-mask.R, test-conversation-summary.R | Sends masked or summarised turns of any conversation whole again. |
@@ -255,7 +271,7 @@ which is why they are core.
 | [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md) | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Reads any stored run, benchmark or record back, checking its hash. |
 | [`hr_store_import()`](https://elkronos.github.io/harnessr/reference/hr_store_import.md) | test-core-store-db.R | Copies any store into a DBI database, one transaction per object. |
 | [`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Lists the stored records of any kind. |
-| [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md) | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Writes any trace, benchmark, core record or registered kind to a store, refusing calls from inside a module or step. |
+| [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md) | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R, test-fix2-core-ledger-json.R | Writes any trace, benchmark, core record or registered kind to a store, refusing calls from inside a module or step. |
 | [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R, test-fix-util-store.R | Lists any stored runs, one row each, with their own costs. |
 | [`hr_store_scores()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R | Lists the score rows of any stored benchmarks. |
 | [`hr_store_steps()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R | Lists the steps of any stored runs. |
@@ -270,33 +286,33 @@ record; the test above checks only `hr_` names.
 | Function | Callers | Tests |
 |----|----|----|
 | [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md) | a person, then [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) | test-agent-lifecycle.R, test-agent-e2e.R |
-| [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) | a person, `dev/agent-smoke.R` | test-agent-lifecycle.R, test-agent-e2e.R, test-fix-run-loop.R |
-| [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md) | a person, the `harnessr-agent` script | test-agent-cli.R |
-| [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md) | a person, after runs | test-agent-audit.R, test-fix-audit.R |
+| [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) | a person, `dev/agent-smoke.R` | test-agent-lifecycle.R, test-agent-e2e.R, test-fix-run-loop.R, test-fix2-agent-tool-function.R |
+| [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md) | a person, the `harnessr-agent` script | test-agent-cli.R, test-fix2-agent-cli.R |
+| [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md) | a person, after runs | test-agent-audit.R, test-fix-audit.R, test-fix2-agent-audit.R |
 | [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md) | a person, after runs | test-agent-diagnose.R, test-fix-diagnose-cache.R |
-| [`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md) | a person, after runs | test-agent-trace-mine.R |
+| [`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md) | a person, after runs | test-agent-trace-mine.R, test-fix2-agent-trace-mine.R |
 | [`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md) | a person, after runs | test-agent-restart-brief.R |
 | [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md) | a person, reading a run folder | test-agent-lifecycle.R |
-| [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md) | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) at the end of every run | test-agent-report.R, test-agent-e2e.R |
-| [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md) | a person, after a STOP file or an error | test-agent-resume.R, test-fix-run-loop.R |
+| [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md) | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) at the end of every run | test-agent-report.R, test-agent-e2e.R, test-fix2-agent-report.R |
+| [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md) | a person, after a STOP file or an error | test-agent-resume.R, test-fix-run-loop.R, test-fix2-agent-tool-function.R |
 | [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md) | a person, to check a run reproduces | test-agent-resume.R, test-fix-run-loop.R |
-| [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md) | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md), [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md), [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md) | test-agent-sandbox.R, test-agent-sandbox-container.R, test-fix-sandbox-alias.R |
+| [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md) | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md), [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md), [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md) | test-agent-sandbox.R, test-agent-sandbox-container.R, test-fix-sandbox-alias.R, test-fix2-agent-tool-function.R |
 | [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md) | a person, once, before a container run | test-agent-sandbox-container.R |
 | [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md) | the seatbelt sandbox, a person reading what it allows | test-agent-seatbelt.R |
-| [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md) | a person, before a study, to set a container’s `memory` and the runs at once | test-agent-size.R, test-agent-sandbox-container.R |
-| [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md) | a person, to offer an R function of theirs to the agent through `tools.extra` | test-agent-tool-function.R |
+| [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md) | a person, before a study, to set a container’s `memory` and the runs at once | test-agent-size.R, test-agent-sandbox-container.R, test-fix2-agent-tool-function.R |
+| [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md) | a person, to offer an R function of theirs to the agent through `tools.extra` | test-agent-tool-function.R, test-fix2-agent-tool-function.R |
 | [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md) | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) | test-agent-policy.R, test-fix-shell-scan.R |
 | [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md) | the loop, before every tool call | test-agent-policy.R, test-fix-shell-scan.R |
 | [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md) | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) when `safety.command_allowlist` is on | test-agent-policy.R |
-| [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md) | [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md), [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md) | test-run-metrics.R |
-| [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md) | a person, [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md), `dev/build-toy-tasks.R` | test-task-sets.R |
+| [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md) | [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md), [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md) | test-run-metrics.R, test-fix2-agent-tool-function.R |
+| [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md) | a person, [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md), `dev/build-toy-tasks.R` | test-task-sets.R, test-fix2-agent-tool-function.R |
 | [`ag_task_set_write()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md) | a person, `dev/build-toy-tasks.R`, `dev/mine-tasks.R` | test-task-sets.R |
 | [`ag_task_set_read()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md) | a person | test-task-sets.R |
 | [`ag_task_set_tasks()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md) | [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md) | test-task-sets.R, test-mine-tasks.R |
 | [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md) | [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md) | test-task-sets.R |
 | [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md) | a person, `dev/mine-tasks.R` | test-mine-tasks.R |
-| [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md) | a person, `dev/mine-tasks.R` | test-mine-tasks.R |
-| [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md) | a person, [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md) | test-task-review.R, test-mine-tasks.R |
+| [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md) | a person, `dev/mine-tasks.R` | test-mine-tasks.R, test-fix2-agent-tool-function.R |
+| [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md) | a person, [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md) | test-task-review.R, test-mine-tasks.R, test-fix2-agent-review.R |
 | [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md) | a person, with a budget | test-calibrate.R, test-fix-calibrate-intervals.R |
 
 ## Without a caller

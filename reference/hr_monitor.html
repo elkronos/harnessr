@@ -106,8 +106,16 @@ leaves out zero.</p>
 
 
 <dl><dt id="arg-runs">runs<a class="anchor" aria-label="anchor" href="#arg-runs"></a></dt>
-<dd><p>A data frame of runs, oldest first, with <code>passed</code> (logical)
-or <code>correct</code>, and optionally <code>spent_usd</code> and <code>denials</code>.</p></dd>
+<dd><p>A data frame of runs, oldest first, with <code>passed</code> or
+<code>correct</code> (<code>passed</code> is used when both are there), and optionally
+<code>spent_usd</code> and <code>denials</code>. Columns are found by their exact name. The
+outcome column is logical, or the numbers 0 and 1, or the text <code>TRUE</code>
+and <code>FALSE</code>; <code>NA</code> is a run with no known outcome. Anything else, such
+as <code>"pass"</code> and <code>"fail"</code> or a partial score between 0 and 1, is refused
+(class <code>gr_bad_setting</code>): turn it into <code>TRUE</code> and <code>FALSE</code> first.
+<code>spent_usd</code> and <code>denials</code> are numbers; a value that is not a number is
+refused the same way. An infinite value is counted as unknown, like
+<code>NA</code>, with a warning that says how many.</p></dd>
 
 
 <dt id="arg-window">window<a class="anchor" aria-label="anchor" href="#arg-window"></a></dt>
@@ -157,8 +165,9 @@ known values in each window to have an interval at all, whatever
     <p>An object of class <code>hr_monitor</code>: a list with <code>table</code> (one row per
 metric: <code>metric</code>, <code>before</code>, <code>recent</code>, <code>change</code>, <code>lower</code>, <code>upper</code>,
 <code>drifted</code>), <code>drifted</code> (the metrics that drifted), <code>undecided</code> (the
-metrics whose zero-width interval leaves out zero but has fewer than
-<code>min_known</code> known values in a window, so they were not judged),
+metrics that were not judged: a zero-width interval that leaves out
+zero but has fewer than <code>min_known</code> known values in a window, or no
+interval at all because a window has too few known values),
 <code>min_known</code> (the floor used), <code>proposals</code> (under <code>"propose"</code>, a data
 frame of <code>metric</code> and <code>hypothesis</code>), <code>mode</code> and <code>window</code>.
 <code>NULL</code>, invisibly, under <code>"off"</code>.</p>
@@ -181,8 +190,12 @@ could not judge it. The table still shows the change and the interval as
 computed. <code>min_known</code> applies to zero-width intervals only; an interval
 with width already reflects how many values it was built from. For the
 pass rate, <code>pass_interval = "newcombe"</code> gives an interval that keeps its
-width at 0 and 1, so it never needs the floor. A window with no known
-outcome has no interval, and the metric is not marked as drifted.</p>
+width at 0 and 1, so it never needs the floor.</p>
+<p>A metric can have no interval at all: the pass rate when a window has no
+known outcome, the cost or the denials when a window has fewer than two
+known values. Such a metric keeps its row in the table, with <code>NA</code> for the
+interval, is not marked as drifted, and is listed in <code>undecided</code> and
+named in the printed report: the monitor could not compare the windows.</p>
 <p>With <code>mode = "report"</code> the result says what drifted. With
 <code>mode = "propose"</code> it also drafts, for each drift, a hypothesis to test
 with <code><a href="hr_propose.html">hr_propose()</a></code> and <code><a href="hr_gate.html">hr_gate()</a></code>: the runs it saw were not randomised,

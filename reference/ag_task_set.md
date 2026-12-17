@@ -81,6 +81,13 @@ history, whose `ref` is the commit it starts from). The toy set shipped
 with the package is
 `system.file("agent-tasks", "toy.json", package = "harnessr")`.
 
+The names in `files` and `hidden` are paths inside the repository:
+relative, with no `..` or `.git` step, each given once. Any other name
+is refused with an error of class `gr_bad_setting`. The version is the
+same in every locale. A set written by an earlier version of harnessr,
+whose `protected` paths were ordered by the locale it was written in,
+still reads: it keeps the version in its file.
+
 `ag_task_set_write()` writes plain ASCII JSON: other characters, and the
 second hyphen of a double hyphen, are `\u` escapes, so the file reads
 the same in every locale and code quoted in a task passes text checks.

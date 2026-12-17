@@ -20,7 +20,8 @@ hr_experiment(
   workers = 1L,
   worker_setup = NULL,
   reruns = NULL,
-  tasks_changed = c("error", "warning", "ignore")
+  tasks_changed = c("error", "warning", "ignore"),
+  interrupted = c("count", "ignore")
 )
 
 # S3 method for class 'hr_experiment'
@@ -96,6 +97,12 @@ print(x, ...)
   `hr_experiment_task_changed` and goes on, `"ignore"` does not check.
   The hash first recorded is kept in each case.
 
+- interrupted:
+
+  What to do with the spend of a run an earlier call left unfinished:
+  `"count"` (the default) counts it toward the budget, `"ignore"` does
+  not. See above.
+
 - x:
 
   An `hr_experiment`.
@@ -110,8 +117,9 @@ An object of class `hr_experiment`: the data frame
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md)
 returns, with the attributes `dir`, `stopped` (`"done"` or `"budget"`),
 `not_started` (the runs the budget left out, as `arm`, `task` and
-`seed`), `spent_usd` (what the budget counted) and `spend_unknown` (how
-many runs did not say what they cost).
+`seed`), `spent_usd` (what the budget counted), `spend_unknown` (how
+many runs did not say what they cost) and `interrupted` (the interrupted
+attempts the budget counted, as `arm`, `task`, `seed` and `spent_usd`).
 
 ## Details
 
@@ -161,12 +169,14 @@ has its runs recorded as errors and is replaced.
 
 **What a run records.** `runner(arm, task, seed, run_dir)` does one run
 in its own empty folder `run_dir` and returns a list. `correct` (`TRUE`,
-`FALSE`, or `NA` when the task cannot be scored) is required; numbers
-and strings among `status`, `stop_reason`, `spent_usd`, `steps`,
-`calls`, `seconds`, `tokens_in`, `tokens_out`, `tokens_cached`,
-`tokens_reasoning`, `rounds`, `denials`, `patch_lines`, `compactions`,
-`refusals` and `cap_hit` are kept, and so is any other single value. A
-runner that raises an error records the run as `status = "error"`,
+`FALSE`, or `NA` when the task cannot be scored) is required, and a
+`correct` that is none of these (several values, or a string such as
+`"pass"`) records the run as an error; numbers and strings among
+`status`, `stop_reason`, `spent_usd`, `steps`, `calls`, `seconds`,
+`tokens_in`, `tokens_out`, `tokens_cached`, `tokens_reasoning`,
+`rounds`, `denials`, `patch_lines`, `compactions`, `refusals` and
+`cap_hit` are kept, and so is any other single value. A runner that
+raises an error records the run as `status = "error"`,
 `correct = FALSE`, with the message. Each line also holds the arm, its
 hash, the task, its cluster, the seed, the run folder and the times, and
 the task's tags when it has any.
@@ -175,6 +185,21 @@ the task's tags when it has any.
 worker dies, has no result to report its cost. A runner that writes its
 running spend in US dollars, one number, to `spent_usd.txt` in `run_dir`
 as it goes has that counted instead of 0; the coding agent's runs do.
+
+**A run that was interrupted.** A run that was going when the experiment
+was stopped (the process was killed, or the session was lost) has no
+line in `results.jsonl`, only its folder. The next call does that run
+again, and first counts what the abandoned attempt spent: the number in
+its `spent_usd.txt`, or an unknown cost (see above) when the folder has
+none. The attempt is written as one line of `interrupted.jsonl` in `dir`
+and its folder is removed, so every later call counts it too. The
+`interrupted` attribute lists the attempts. `interrupted = "ignore"`
+counts none of them, as earlier versions did.
+
+**A worker that dies.** The runs of the other workers of its batch go on
+to their end and are written with their own results; only the run of the
+worker that died is recorded as an error. Elsewhere than on Unix the
+runs still going when the worker died are recorded as errors too.
 
 **What may not change.** The first run writes `experiment.json` with
 each arm's hash, the tasks and each task's hash. A restart whose arm of
@@ -302,8 +327,8 @@ dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:2)
 ex[, c("arm", "task", "seed", "correct")]
 #> <hr_experiment> 12 run(s) in ?
-#>   plain                  6 run(s), 100% solved, 0 US dollars
-#>   bonus                  6 run(s), 50% solved, 0 US dollars
+#>   plain                  6 run(s), 6 of 6 scored solved (100%), 0 US dollars, 6 run(s) of unknown cost not counted
+#>   bonus                  6 run(s), 3 of 6 scored solved (50%), 0 US dollars, 6 run(s) of unknown cost not counted
 # A second call skips what is written.
 nrow(hr_experiment(arms, tasks, runner, dir, seeds = 1:2))
 #> [1] 12

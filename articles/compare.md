@@ -231,6 +231,7 @@ hr_mdd(32, n_clusters = 8, icc = 0.1, p_disc = 0.15)
 #> <hr_mdd> 25.5 points at 80% power, one-sided alpha 0.025
 #>   32 items in 8 clusters (m = 4, 4 after cv 0), ICC_D 0.1: DE 1.3, n_eff 24.6
 #>   p_disc 0.15
+#>   Note: about 4.8 discordant items are expected, fewer than 5, so the normal closed form is not reliable here; check the power by simulation.
 hr_n_needed(0.05, m = 4, icc = 0.1, p_disc = 0.15)
 #> <hr_n_needed> 5.0 points at 80% power, one-sided alpha 0.025
 #>   n_eff 477 effective items; DE 1.3, so 624 items in 156 clusters of 4
@@ -239,7 +240,12 @@ hr_n_needed(0.05, m = 4, icc = 0.1, p_disc = 0.15)
 No comparison below is designed to detect a difference smaller than
 about 25.5 points. A 5 point difference would need about 624 questions
 in 156 reports. At this size, a difference the report calls uncertain is
-not evidence that the arms are the same.
+not evidence that the arms are the same. The note under the first figure
+says it is rough: the two arms are expected to disagree on fewer than 5
+questions, too few for the formula to be reliable. When the arms agree
+on nearly every question, both functions are also held to the bound the
+report gives when no question differs, and the print says so;
+`zero_floor = FALSE` gives the formula alone.
 
 ## Readers on the same questions
 
@@ -538,10 +544,11 @@ The difference is far below the 25.5-point minimum detectable difference
 above, and the interval still excludes 0. The two figures do not
 contradict each other. The 25.5 points is the true difference this
 design would detect 80% of the time, on an assumed disagreement of 15%
-and a correlation of 0.1. It is a planning figure: this design detects a
-smaller true difference less often, and here it detected one. The
-interval rests on what these two arms did. Plan with values measured in
-a pilot on dev, and read the result from the report.
+and a correlation of 0.1. It is a planning figure, and a rough one, as
+its note said: this design detects a smaller true difference less often,
+and here it detected one. The interval rests on what these two arms did.
+Plan with values measured in a pilot on dev, and read the result from
+the report.
 
 ## The same comparison as an experiment
 
@@ -631,15 +638,15 @@ hr_experiment_metrics(ex)[, c("arm", "runs", "solved", "usd")]
 #> 3 top_k_4_rerun  160  0.919 0.0399
 hr_experiment_report(ex, reference = "top_k_4", rerun = "top_k_4_rerun", icc = 0.1, B = 200)
 #> <hr_experiment_report> 2 arm(s) against 'top_k_4', 32 task(s), 5 seed(s)
-#>   top_k_2             +1.2 points [ -7.3,  +9.8]  MDD 28.5  not detected
-#>   top_k_4_rerun       +3.1 points [ -8.7, +14.9]  MDD 28.0  not detected (rerun)
-#>   At 32 task(s) the smallest difference the design detects is 28
+#>   top_k_2             +1.2 points [ -7.3,  +9.8]  MDD 14.9  not detected
+#>   top_k_4_rerun       +3.1 points [ -8.7, +14.9]  MDD 14.9  not detected (rerun)
+#>   At 32 task(s) the smallest difference the design detects is 14.9
 #>     points, above the 10-point margin, so no comparison is called
 #>     equivalent: "not detected" there means the experiment is too small
 #>     to tell, not that the arms are alike. 
 #>   The rerun flipped 18% of task and seed pairs; a difference no larger
 #>     than the rerun's (+3.1 points) is noise. 
-#>   Run-to-run variance is 79% of the total, above 10%: use runs = 10. 
+#>   Run-to-run variance is 99% of the total, above 10%: use runs = 10. 
 #>   Cost, pass^k, frontier share and rank intervals come from the cluster
 #>     bootstrap, which can undercover below 300 items or 30 clusters;
 #>     read them as rough. 
@@ -871,7 +878,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200, cluster = co$place[pick])
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 afc53ca9c28d
+#>   origin: session, record_sha256 a2bd603a5709
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]
@@ -937,12 +944,26 @@ judged <- hr_benchmark(readers[3], qa, runs = 10, client = reader,
 #> against its validation record. Its rows stay reportable for now; pass
 #> `admission = hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown
 #> once per session.
+#> Warning in scorer$fn(item, output, label): The judge scorer's own limits
+#> stopped it after 400 request(s) (limit: calls). This run and every later one
+#> the judge cannot grade is recorded as `failure_kind = "budget_stop"` with
+#> outcome "judge_budget_stop" and counted wrong. The judge keeps one trace for
+#> the whole benchmark, and the `governor` given to hr_benchmark() does not reach
+#> it. Its limits came from hr_options(), whose call and spending limits are set
+#> for one run of a reader; pass `governor = hr_governor(...)` to
+#> hr_scorer_judge() with limits for every judge request of the benchmark. Shown
+#> once per scorer.
+#> Warning in warn_budget_stops(out, stop_limit, governor, from_options): 120 of
+#> 320 runs were stopped by the benchmark's limits (unknown: 120). All of them are
+#> counted wrong in the accuracy, intervals and comparisons. The first was item
+#> 'Jarrow_revenue', arm 'retrieve', run 1.
 table(judged$self_judged, useNA = "ifany")
 #> 
 #> TRUE 
 #>  320
 cat(hr_report(judged, B = 200)$notes, sep = "\n")
 #> 320 of 320 runs were graded by a judge on the arm's own model (retrieve: 320). A model grading its own output can favour it; compare with a judge on another model, or with human labels (hr_judge_ppi()).
+#> 120 run(s) on 12 of 32 item(s) ended in a budget stop and count as wrong for their arm. An item stopped for both arms of a contrast adds a difference of 0 and one stopped for a single arm counts against that arm alone, so the contrasts here are not the difference the arms would show on every item. Run the benchmark again with a governor sized for it.
 #> More than 5% of the cost of retrieve rests on estimated token counts; read its cost as approximate.
 #> Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough.
 #> The frontier share (how often an arm is on the cost-accuracy frontier over resamples) is an extension, not a published standard.

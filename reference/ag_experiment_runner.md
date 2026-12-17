@@ -45,11 +45,17 @@ ag_experiment_runner(client, model = NULL, sandbox = NULL, ...)
 ## Value
 
 A function `(arm, task, seed, run_dir)` returning the run's record:
-`correct`, `status`, `stop_reason`, `spent_usd`, `steps`, `calls`,
-`rounds` (test rounds), `denials`, `patch_lines`, and the metrics of
-`result.json` (tokens, seconds, compactions, refusals), with `cap_hit`
-naming the cap that stopped a `"budget"` run, and `failure_kind`, why a
-run that did not pass failed (`NA` for one that passed or had no tests).
+`correct`, `status`, `stop_reason`, `spent_usd` (`NA` when the run asked
+a model with no registered price, so its cost is unknown and
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+counts it as `run_usd`), `steps`, `calls`, `rounds` (test rounds),
+`denials`, `patch_lines`, and the metrics of `result.json` (tokens,
+seconds, compactions, refusals), with `cap_hit` naming the cap that
+stopped a `"budget"` run, `ignored_files` and `ignored_included` (how
+many new files a `.gitignore` covers the patch leaves out, and how many
+it holds; with the first above 0 a pass may not follow from the patch
+alone), and `failure_kind`, why a run that did not pass failed (`NA` for
+one that passed or had no tests).
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
 uses it. The kinds: `"no_patch"` (no change to the code);
 `"tests_failed:visible"` (the tests the model could run still failed);

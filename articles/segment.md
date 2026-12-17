@@ -257,7 +257,7 @@ do.call(rbind, lapply(c(0, 30, 60), function(ov)
                                       overlap_tokens = ov)))))
 #>     method n total_tokens min median mean max over_cap
 #> 1 sentence 6          534  47   92.5 89.0 107        0
-#> 2 sentence 7          668  74   99.0 95.4 107        0
+#> 2 sentence 7          656  74   99.0 93.7 107        0
 #> 3 sentence 9          863  79   94.0 95.9 109        0
 ```
 
@@ -430,7 +430,7 @@ cl <- hr_mock_client(function(messages, params) "unused")
 sem <- gr_segment(doc, list(method = "semantic", max_tokens = 120), client = cl)
 gr_chunk_stats(sem)
 #>              method n total_tokens min median  mean max over_cap
-#> 1 semantic->lexical 5          528  93    106 105.6 116        0
+#> 1 semantic->lexical 5          529  90    113 105.8 117        0
 sem$extra$embedding_source
 #> [1] "lexical"
 ```
@@ -629,8 +629,8 @@ their own, from 500 (`"needle"`) to 4000 (`"fast"`).
 bench <- sweep(hr_sweep(gr_arm("needle"), list(max_tokens = c(100, 200, 500))))
 aggregate(tokens_in ~ param.max_tokens, bench, mean)
 #>   param.max_tokens tokens_in
-#> 1              100       829
-#> 2              200       737
+#> 1              100       783
+#> 2              200       752
 #> 3              500       676
 ```
 
@@ -666,9 +666,9 @@ bench <- sweep(hr_sweep(gr_arm("needle", list(max_tokens = 100)),
                         list(overlap_tokens = c(0, 20, 50))))
 aggregate(tokens_in ~ param.overlap_tokens, bench, mean)
 #>   param.overlap_tokens tokens_in
-#> 1                    0       669
-#> 2                   20       769
-#> 3                   50       829
+#> 1                    0       668
+#> 2                   20       731
+#> 3                   50       783
 ```
 
 At 100-token chunks, 50 tokens of overlap sent 24% more prompt tokens
@@ -832,10 +832,9 @@ by_packing <- lapply(c(rows = "rows", grouped = "grouped"), function(p) {
 lapply(by_packing, function(ch) ch$chunks[, c("chunk_id", "tokens", "table_id", "table_rows")])
 #> $rows
 #>   chunk_id tokens table_id table_rows
-#> 1        1    101        1       1-31
-#> 2        2    138        1       1-31
-#> 3        3    138        1       1-31
-#> 4        4     15        1       1-31
+#> 1        1    147        1       1-31
+#> 2        2    147        1       1-31
+#> 3        3     99        1       1-31
 #> 
 #> $grouped
 #>   chunk_id tokens table_id table_rows
@@ -915,8 +914,8 @@ bench <- sweep(hr_sweep(gr_arm("needle", list(max_tokens = 100)),
                         list(method = c("paragraph", "contextual"))))
 aggregate(tokens_in ~ param.method, bench, mean)
 #>   param.method tokens_in
-#> 1   contextual       726
-#> 2    paragraph       807
+#> 1   contextual       712
+#> 2    paragraph       790
 ```
 
 `contextual` sent 81 fewer prompt tokens here. The room it holds back

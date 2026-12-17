@@ -104,10 +104,10 @@ res <- ag_run(task, model, config, model = "priced-mock",
 res
 #> <ag_result> passed: The tests pass.
 #>   stopped because: tests_pass
-#>   7 steps, 7 model calls, 0.025124 US dollars spent
+#>   7 steps, 7 model calls, 0.044598 US dollars spent
 #>   test rounds: failed, passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpqBj5Ju/runs-5ebd6bb9ff19/repaired
+#>   folder: /tmp/Rtmpx0ghH5/runs-76e01b56c461/repaired
 tr <- res$trace
 ```
 
@@ -125,16 +125,16 @@ runs.
 ``` r
 
 tr
-#> <gr_trace add-one-20261216-132422-wl4d>  48 steps, 7 model calls, 11950 in / 153 out tokens, 0 error(s)
+#> <gr_trace add-one-20261217-060955-76e05bc9ba08>  48 steps, 7 model calls, 21687 in / 153 out tokens, 0 error(s)
 #>   steps: agent.step.1 x1, agent.step.2 x1, agent.step.3 x1, agent.step.4 x1, agent.step.5 x1, agent.step.6 x1, agent.step.7 x1, event.checkpoint x7, event.compaction x1, event.guard x2, event.policy x5, event.repair x3, event.setup x18, event.tool x5 
-#>   cost: $0.0251 across priced-mock, prices as of 2026-12
-#>   time: 2.13 s (requests 0%, local 7%, overhead 93%)
+#>   cost: $0.0446 across priced-mock, prices as of 2026-12
+#>   time: 1.78 s (requests 0%, local 10%, overhead 90%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = agent run 
-#>   started: 2026-12-16T13:24:22.467Z
+#>   started: 2026-12-17T06:09:55.513Z
 hr_trace_summary(tr)[, c("calls", "steps", "tokens_in", "tokens_out", "errors", "elapsed_s")]
 #>   calls steps tokens_in tokens_out errors elapsed_s
-#> 1     7    48     11950        153      0      2.13
+#> 1     7    48     21687        153      0      1.78
 ```
 
 `as.data.frame(tr)` lists the requests (“The trace” in
@@ -233,6 +233,44 @@ stated confidence when `oversight.self_confidence` is on.
 `hr_signals(tr)` lists them; this run recorded none. See “Signals” in
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md).
 
+### Which recipe did the reader use?
+
+Ask two questions about the same report and keep both decisions on one
+trace. This example uses a fixed reply so you can inspect the choices
+offline. The reply is wrong for 2023, when revenue was 38.7 million. Use
+the trace to check the route and the report itself to check the answer.
+
+``` r
+
+reading <- hr_trace()
+client <- hr_mock_client("45.2 million dollars")
+questions <- c("What was revenue in 2024?", "What was revenue in 2023?")
+for (q in questions) {
+  answer_document(gr_example(), q, client = client, trace = reading)
+}
+#> Extracting 'annual_report.md' with the 'md' extractor.
+#> Ingested 17 block(s), ~574 tokens (12 chars removed by cleaning).
+#> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
+#> Reading with 'stuff' (all|1|none) over 1 chunk(s).
+#> Using cached ingestion for this document + settings.
+#> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
+#> Reading with 'stuff' (all|1|none) over 1 chunk(s).
+choices <- hr_decisions(reading)
+choices[choices$point == "auto_recipe", c("step", "choice", "reason")]
+#>   step choice                  reason
+#> 1    2   fast 523 tokens, limit 50000
+#> 2    7   fast 523 tokens, limit 50000
+reading_page <- hr_trace_html(reading)
+```
+
+Open `reading_page` in a browser and find **Automatic reading choices**.
+Both questions use `fast` because the example fits within the token
+limit. If the model’s input limit is unknown, the reader chooses
+`thorough`. If your tokenizer fails, the run can stop before the reader
+chooses a recipe. The report marks missing measurements as unknown. A
+replay uses the saved choice. Check the original trace for the
+measurements.
+
 ### The same readers on a core trace
 
 None of this needs the coding agent. Here is a trace made with one
@@ -305,7 +343,7 @@ the prices registered for the model.
 
 hr_trace_cost(tr)[, c("model", "calls", "paid_in", "paid_out", "usd", "priced")]
 #>         model calls paid_in paid_out      usd priced
-#> 1 priced-mock     7   11950      153 0.025124   TRUE
+#> 1 priced-mock     7   21687      153 0.044598   TRUE
 ```
 
 [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md)
@@ -317,13 +355,13 @@ The list columns `prompt` and `tools` hold what was sent.
 req <- hr_trace_requests(tr)
 req[, c("step", "label", "at_s", "tokens_in", "tokens_out", "cached_in")]
 #>   step        label  at_s tokens_in tokens_out cached_in
-#> 1   19 agent.step.1 0.000        91         19        NA
-#> 2   23 agent.step.2 0.068      1720         17        NA
-#> 3   27 agent.step.3 0.116      1755         19        NA
-#> 4   32 agent.step.4 0.202      1838         43        NA
-#> 5   36 agent.step.5 0.254      1891          7        NA
-#> 6   41 agent.step.6 1.228      2301         43        NA
-#> 7   45 agent.step.7 1.289      2354          5        NA
+#> 1   19 agent.step.1 0.000      1482         19        NA
+#> 2   23 agent.step.2 0.089      3111         17        NA
+#> 3   27 agent.step.3 0.154      3146         19        NA
+#> 4   32 agent.step.4 0.236      3229         43        NA
+#> 5   36 agent.step.5 0.314      3282          7        NA
+#> 6   41 agent.step.6 1.017      3692         43        NA
+#> 7   45 agent.step.7 1.120      3745          5        NA
 ```
 
 The prompt grows from request to request, so most of each prompt repeats
@@ -374,9 +412,9 @@ tokens, so `recorded_hit` and `recorded_write` are `NA` here;
 chk <- hr_cache_sim_check(tr, "priced-mock")
 chk[1:3, c("step", "recorded_prompt", "simulated_prompt", "recorded_hit", "simulated_hit")]
 #>   step recorded_prompt simulated_prompt recorded_hit simulated_hit
-#> 1   19              91               93           NA             0
-#> 2   23            1720             1731           NA             0
-#> 3   27            1755             1776           NA          1731
+#> 1   19            1482               93           NA             0
+#> 2   23            3111             1731           NA             0
+#> 3   27            3146             1776           NA          1731
 ```
 
 This prompt cache is the provider’s. harnessr’s own response cache,
@@ -639,7 +677,7 @@ d
 #> <ag_diagnosis> 2 run(s), 0 issue(s)
 #>   status: failed 1, passed 1
 #> - 1 view(s) repeated the same lines of a file no call had changed.
-#> - Of 5 second(s) in all, 0% went waiting on the model, 2% on tools (0% on test runs).
+#> - Of 3 second(s) in all, 0% went waiting on the model, 6% on tools (0% on test runs the model asked for) and 94% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "stop_reason", "steps", "tool_calls", "compactions", "repeat_views")]
 #>   status   stop_reason steps tool_calls compactions repeat_views
 #> 1 failed repair_rounds     3          1           0            0
@@ -657,9 +695,9 @@ tokens that repeated an earlier result.
 
 cbind(run = basename(d$fill$run_dir),
       d$fill[, c("requests", "max_tokens", "fill_max", "share_over_half")])
-#>        run requests max_tokens fill_max share_over_half
-#> 1   failed        3     240000   0.0023       0.0000000
-#> 2 repaired        7       4000   0.5885       0.2857143
+#>        run requests max_tokens    fill_max share_over_half
+#> 1   failed        3     240000 0.008095833       0.0000000
+#> 2 repaired        7       4000 0.936250000       0.8571429
 cbind(run = basename(d$duplicate_share$run_dir),
       d$duplicate_share[, c("results", "tokens", "duplicate_tokens", "duplicate_share")])
 #>        run results tokens duplicate_tokens duplicate_share

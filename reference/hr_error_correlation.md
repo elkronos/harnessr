@@ -76,7 +76,8 @@ A list of class `hr_error_correlation`:
 - `check`:
 
   The hand-check sample: `item` and one column per arm holding its wrong
-  outcome.
+  outcome. The column of an arm named `"item"` is named `"item.1"`, so
+  the items stay in `item`.
 
 - `all_wrong`:
 

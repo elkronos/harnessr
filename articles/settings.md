@@ -590,6 +590,7 @@ hr_config()
 #>   model.summarizer               NULL                   inferred
 #>   model.effort                   provider_default       inferred
 #>   model.thinking                 auto                   inferred
+#>   model.initial_output_tokens    NULL                   practice
 #>   loop.kind                      react_min              inferred
 #>   loop.max_tool_retries          3                      inferred
 #>   tools.catalog                  bash_plus_atomic       inferred
@@ -621,6 +622,7 @@ hr_config()
 #>   instructions.precedence        none                   inferred
 #>   params.model_may_set           FALSE                  inferred
 #> Settings that are guesses, to calibrate:
+#>   loop.trace_save                throttled              guess
 #>   tools.extra                                           guess
 #>   tools.test_filter              FALSE                  guess
 #>   tools.view_unchanged           FALSE                  guess
@@ -636,6 +638,7 @@ hr_config()
 #>   budget.max_calls               120                    guess
 #>   budget.max_tokens              2e+06                  guess
 #>   safety.new_tests               FALSE                  guess
+#>   safety.ignored_files           include                guess
 #>   safety.data_framing            FALSE                  guess
 #>   safety.max_denials             5                      guess
 #>   objective.max_quality_loss     0.02                   guess

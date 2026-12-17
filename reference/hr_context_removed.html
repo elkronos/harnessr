@@ -4,12 +4,16 @@ cut to a stub or folded into a summary during a run, and reads its full
 text back from the prompts the trace stored. A compaction event records
 what changed (see hr_context_apply()) but not the text itself: the text
 is already in the prompt of an earlier request, and is found there by its
-role, its call id and the SHA-256 of its text."><meta property="og:description" content="hr_context_removed() lists each message that a context strategy removed,
+role, its call id and the SHA-256 of its text. The hash is of the text
+with CRLF line ends read as LF, the form a store keeps, so a run read
+back with hr_store_get() finds the same text as the run itself."><meta property="og:description" content="hr_context_removed() lists each message that a context strategy removed,
 cut to a stub or folded into a summary during a run, and reads its full
 text back from the prompts the trace stored. A compaction event records
 what changed (see hr_context_apply()) but not the text itself: the text
 is already in the prompt of an earlier request, and is found there by its
-role, its call id and the SHA-256 of its text."></head><body>
+role, its call id and the SHA-256 of its text. The hash is of the text
+with CRLF line ends read as LF, the form a store keeps, so a run read
+back with hr_store_get() finds the same text as the run itself."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -85,7 +89,9 @@ cut to a stub or folded into a summary during a run, and reads its full
 text back from the prompts the trace stored. A compaction event records
 what changed (see <code><a href="hr_context_apply.html">hr_context_apply()</a></code>) but not the text itself: the text
 is already in the prompt of an earlier request, and is found there by its
-role, its call id and the SHA-256 of its text.</p>
+role, its call id and the SHA-256 of its text. The hash is of the text
+with CRLF line ends read as LF, the form a store keeps, so a run read
+back with <code><a href="hr_store_get.html">hr_store_get()</a></code> finds the same text as the run itself.</p>
     </div>
 
     <div class="section level2">
@@ -219,7 +225,8 @@ step labels, so nothing can be read back: the result has no rows.</p>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"tool"</span>, tool_call_id <span class="op">=</span> <span class="st">"c1"</span>, content <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/strrep.html" class="external-link">strrep</a></span><span class="op">(</span><span class="st">"x &lt;- 1\n"</span>, <span class="fl">200</span><span class="op">)</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"assistant"</span>, content <span class="op">=</span> <span class="st">"Found it."</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="hr_call.html">hr_call</a></span><span class="op">(</span><span class="fu"><a href="hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="st">"Done."</span><span class="op">)</span>, <span class="va">msgs</span>, trace <span class="op">=</span> <span class="va">tr</span>, label <span class="op">=</span> <span class="st">"step.1"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_result&gt; ok=FALSE model=mock-model in=1028 out=0 error=attempt to apply non-function</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_result&gt; ok=TRUE model=mock-model in=1028 out=5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Done.  </span>
 <span class="r-in"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_context_apply.html">hr_context_apply</a></span><span class="op">(</span><span class="st">"clear_tool_outputs"</span>, <span class="va">msgs</span>, budget <span class="op">=</span> <span class="fl">400</span>, recent <span class="op">=</span> <span class="fl">1</span>, trace <span class="op">=</span> <span class="va">tr</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">gone</span> <span class="op">&lt;-</span> <span class="fu">hr_context_removed</span><span class="op">(</span><span class="va">tr</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">gone</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"request_ref"</span>, <span class="st">"call_id"</span>, <span class="st">"action"</span>, <span class="st">"found"</span><span class="op">)</span><span class="op">]</span></span></span>

@@ -8,7 +8,7 @@ name a cache entry or version a set of tasks.
 ## Usage
 
 ``` r
-hr_hash(x)
+hr_hash(x, exact = TRUE)
 ```
 
 ## Arguments
@@ -16,6 +16,11 @@ hr_hash(x)
 - x:
 
   Any R value.
+
+- exact:
+
+  `TRUE`, the default, tells apart the values described above. `FALSE`
+  hashes as earlier versions did.
 
 ## Value
 
@@ -30,6 +35,19 @@ the joined parts, so a string's declared encoding cannot change the
 hash. xxhash64, the older key, was too short to rule out a collision
 over a long-lived response cache. When digest is not installed a pure-R
 hash is used instead. Never `NA`.
+
+Values that differ hash apart. A missing string is not the text `"NA"`,
+a double is written in full where 15 digits do not give it back, an
+empty vector is not an empty string, and names, dimensions and factor
+levels all count. Each of these is written in a form that no other value
+can spell, and a value that needed none of them hashes as it did before,
+so keys made by an earlier version are still found. `exact = FALSE`
+gives the earlier serialisation, in which those pairs shared a hash: use
+it only to recompute a key that was stored before the change.
+
+Attributes other than names, dimensions and factor levels are not
+hashed, and a classed value such as a date-time goes in as
+[`as.character()`](https://rdrr.io/r/base/character.html) prints it.
 
 ## See also
 

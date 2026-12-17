@@ -24,7 +24,9 @@ hr_drift_check(
   scorer = hr_scorer_exact(),
   governor = NULL,
   B = 2000,
-  seed = NULL
+  seed = NULL,
+  method = c("cluster_t", "bca"),
+  mcnemar_reference = c("f", "chisq")
 )
 
 # S3 method for class 'hr_drift_check'
@@ -90,13 +92,27 @@ print(x, digits = 3, ...)
 
 - B:
 
-  The number of cluster resamples, at least 100.
+  The number of cluster resamples, at least 100. Used under
+  `method = "bca"`.
 
 - seed:
 
   The seed of the live runs' private random stream and of the resamples.
   `NULL` takes the frozen benchmark's seed plus 1, so an arm that
   samples makes fresh draws rather than replaying the frozen ones.
+
+- method:
+
+  How both tests are run. `"cluster_t"`, the default, uses
+  cluster-robust t bounds on C - 1 degrees of freedom, which hold the
+  level with few clusters. `"bca"` uses the BCa cluster bootstrap, the
+  method of earlier versions, kept so that it can be compared.
+
+- mcnemar_reference:
+
+  The distribution the clustered McNemar statistic is referred to:
+  `"f"`, the default, for F(1, K - 1), or `"chisq"` for chi-squared on 1
+  degree of freedom, as in earlier versions.
 
 - x:
 
@@ -136,18 +152,22 @@ An object of class `hr_drift_check`, a list with
 
 - `accuracy`:
 
-  Test (a): `frozen`, `live`, `change`, `lower`, `upper`, `bca` (`FALSE`
-  when the percentile interval stood in), `p_value`, `detected`.
+  Test (a): `frozen`, `live`, `change`, `lower`, `upper`, `bca` (`NA`
+  unless the bootstrap was used; `FALSE` when the percentile interval
+  stood in), `p_value`, `detected`, and `method` (`"cluster_robust_t"`,
+  `"bca"` or `"tango_items"`).
 
 - `mcnemar`:
 
-  The cross-check: `statistic`, `df`, `p_value`, `detected`, and
-  `agrees`, whether it reaches the same decision as test (a).
+  The clustered McNemar test: `statistic`, `df`, `p_value`, `detected`,
+  `agrees`, whether it reaches the same decision as test (a), and `df2`
+  (K - 1 under the F reference, else `NA`).
 
 - `instability`:
 
   Test (b): `replicate_flip`, `live_flip`, `cross_flip`, `excess`,
-  `lower` (the one-sided bound), `bca`, `p_value`, `detected`.
+  `lower` (the one-sided bound), `bca`, `p_value`, `detected`, and
+  `method` (`"cluster_robust_t"`, `"bca"` or `"items_t"`).
 
 - `replicate_pairs`, `cross_pairs`:
 
@@ -156,7 +176,7 @@ An object of class `hr_drift_check`, a list with
 
 - `drift`:
 
-  `TRUE` when either test rejected.
+  `TRUE` when either test rejected, `NA` when neither test ran.
 
 - `alert_crossed`:
 
@@ -177,6 +197,10 @@ An object of class `hr_drift_check`, a list with
 
   Remarks on the result.
 
+- `method`, `mcnemar_reference`:
+
+  The arguments of those names.
+
 ## Details
 
 `hr_drift_check()` runs two tests. You fix `alpha` and `alert` in the
@@ -186,24 +210,45 @@ the result.
 **(a) Accuracy change.** For item i, p_i is the share of the frozen runs
 that were correct and q_i the share of the live runs. The change is
 mean(q_i - p_i) over items, live minus frozen. Its two-sided interval at
-level 1 - `alpha` is a BCa cluster bootstrap: each of the `B` resamples
-draws whole clusters with replacement, with all their items and runs, so
-the frozen and live values of an item stay paired. Accuracy changed when
-the interval excludes 0.
+level 1 - `alpha` is the cluster-robust t interval
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+gives a paired difference: the change plus and minus t on C - 1 degrees
+of freedom times the linearised standard error from the C cluster sums
+of q_i - p_i, so the frozen and live values of an item stay paired.
+Accuracy changed when the interval excludes 0. With `method = "bca"` the
+interval is a BCa cluster bootstrap instead: each of the `B` resamples
+draws whole clusters with replacement. That was the only method before,
+and with few clusters it rejects far more often than `alpha` when
+nothing changed (about 1 time in 5 at 5 clusters of 10 items and `alpha`
+0.05).
 
-As a cross-check the clustered McNemar test is run on the same item
-accuracies. With x_1k and x_2k the sums of p_i and q_i over the items of
-cluster k, n_k its items, N the items and K the clusters, the estimates
-are P_j = sum_k x_jk / N and
+When every cluster gives the same mean change per item, the cluster
+variance is 0 and neither interval is defined. That is a property of the
+items, not evidence that the change is known, so the interval is then
+Tango's score interval with items as pairs, the item count scaled for
+C - 1 degrees of freedom, as in
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md);
+`accuracy$method` is `"tango_items"` and a note says so.
+
+The clustered McNemar test is reported on the same item accuracies. With
+x_1k and x_2k the sums of p_i and q_i over the items of cluster k, n_k
+its items, N the items and K the clusters, the estimates are P_j = sum_k
+x_jk / N and
 
 X^2 = (P_1 - P_2)^2 / (V_1 + V_2 - 2 V_12),
 
 V_j = K / ((K - 1) N^2) sum_k (x_jk - n_k P_j)^2, V_12 = K / ((K - 1)
 N^2) sum_k (x_1k - n_k P_1) (x_2k - n_k P_2),
 
-referred to a chi-squared distribution on 1 degree of freedom. An
-unclustered McNemar test is not offered: it treats items from one
-document as independent and overstates the evidence.
+referred to F(1, K - 1). X^2 is the square of the t statistic of test
+(a), so under the default `method` it restates test (a) in its published
+form; it is a separate check of the bootstrap under `method = "bca"`.
+`mcnemar_reference = "chisq"` refers X^2 to chi-squared on 1 degree of
+freedom, the large-sample form, which rejects too often with few
+clusters. When the clusters show no spread but the accuracies differ,
+the variance is not estimated and the statistic and its p-value are
+`NA`. An unclustered McNemar test is not offered: it treats items from
+one document as independent and overstates the evidence.
 
 **(b) Excess instability.** A model that answers differently from run to
 run flips items between any two runs, frozen or live. Test (b) therefore
@@ -234,14 +279,21 @@ and noisy items that turn deterministic. The live replicate flips h_i
 enter beside the frozen ones because g_i - f_i alone estimates (q - p)
 (1 - 2 p), which is 0 for an item at p = 0.5 whatever q is and below 0
 when an item settles toward 0 or 1. The test is one-sided: instability
-is in excess when the lower BCa bound of mean(e_i) at one-sided level
-`alpha`, from the same cluster resamples, is above 0. The flip rate of
-every pair of frozen runs and of every frozen-live pair is returned too,
-so the frozen replicate distribution can be read directly.
+is in excess when the lower bound of mean(e_i) at one-sided level
+`alpha` is above 0. The bound is the cluster-robust t bound on C - 1
+degrees of freedom, or under `method = "bca"` the BCa bound from the
+cluster resamples. When every cluster gives the same mean excess per
+item, the bound takes the spread over items instead, with the t quantile
+on C - 1 degrees of freedom (`instability$method` is `"items_t"`); when
+every item has the same excess, not 0, test (b) is not judged. The flip
+rate of every pair of frozen runs and of every frozen-live pair is
+returned too, so the frozen replicate distribution can be read directly.
 
-**P-values** of the bootstrap tests are the smallest level at which the
-test rejects, found by bisection over \[1 / (B + 1), 0.5\]; 1 when it
-does not reject even at 0.5.
+**P-values** of the t tests are read from the t distribution. Those of
+the bootstrap tests are the smallest level at which the test rejects,
+found by bisection over \[1 / (B + 1), 0.5\]; 1 when it does not reject
+even at 0.5. The Tango interval's p-value is found the same way, down to
+1e-6.
 
 **Drift and alert.** `drift` is `TRUE` when either test rejects. Each
 test runs at `alpha`, so the chance that `drift` is `TRUE` with no
@@ -267,9 +319,9 @@ job. A live run any of whose requests a cache or a recording answered
 (class `hr_drift_not_live`): that is the frozen reply again, not the
 model today. Turn cache reads off for the drift check.
 
-The cluster bootstrap can undercover below 300 items or 30 clusters, and
-the result notes it. With one cluster there is nothing to resample, and
-both tests are left `NA`.
+Under `method = "bca"` the cluster bootstrap can undercover below 300
+items or 30 clusters, and the result notes it. With one cluster there is
+no spread between clusters to measure, and both tests are left `NA`.
 
 ## See also
 
@@ -381,19 +433,18 @@ frozen <- hr_benchmark(ask, ref, runs = 5, client = answer(capitals))
 today <- capitals
 today[c("Chad", "Laos")] <- c("Ndjamena", "Luang Prabang")
 drift <- hr_drift_check(frozen, ask, client = answer(today), reference = ref,
-                        alert = 0.1, B = 500)
+                        alert = 0.1)
 drift
 #> <hr_drift_check> arm 'ask': 5 frozen run(s) vs 5 live, 6 item(s) in 3 cluster(s); alpha 0.05
-#> (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-0.500, -0.167], p 0.0122; changed: yes
-#>     Clustered McNemar: X^2 4.000, p 0.0455; agrees: yes
-#> (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower 0.000), p 0.333; in excess: no
+#> (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-1.000, 0.384], p 0.184; changed: no
+#>     Clustered McNemar: X^2 4.000, p 0.184; agrees: yes
+#> (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower -0.153), p 0.0918; in excess: no
 #>     Frozen pairs flip 0.000 to 0.000; frozen-live pairs 0.333 to 0.333
-#> Drift: yes; alert at 0.100: crossed
+#> Drift: no; alert at 0.100: not crossed, but cannot be ruled out
 #> Items: lost 2, gained 0, worse 0, better 0, same 4 
 #>  item cluster change frozen live  frozen_outcome live_outcome 
 #>  q3   b       lost   1.000  0.000 n'djamena      ndjamena     
 #>  q6   c       lost   1.000  0.000 vientiane      luang prabang
-#> Note: 6 items in 3 clusters fall short of 300 items and 30 clusters, where the cluster bootstrap can undercover; read the tests as approximate. 
 drift$items[drift$items$change != "same", ]
 #>   cluster item frozen_accuracy live_accuracy change frozen_outcome
 #> 3       b   q3               1             0   lost      n'djamena

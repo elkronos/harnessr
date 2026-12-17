@@ -16,9 +16,9 @@ fresh start of the run could begin from. Its sections, in order:
 
   From the workspace's git status when `workspace` is given; else the
   paths of successful `edit` and `create` calls and the workspace files
-  shell commands plainly wrote (`>`, `>>` and `tee` to a relative path).
-  Other writes by a shell command, such as a script that writes a file,
-  are not seen without a workspace.
+  shell commands plainly wrote (`>`, `>>`, `>|` and `tee` to a relative
+  path). Other writes by a shell command, such as a script that writes a
+  file, are not seen without a workspace.
 
 - Last visible test result:
 
@@ -58,8 +58,12 @@ ag_restart_brief_from_trace(trace, workspace = NULL, constraints = NULL)
 
 - workspace:
 
-  `NULL`, or the run's workspace folder, a git checkout, whose changed
-  files are listed.
+  `NULL`, or the run's workspace, whose changed files are listed: a
+  folder that is a git checkout, or a sandbox from
+  [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
+  or its workspace folder. git is run without the user's settings; for a
+  sandbox it reads the sandbox's own base, never a repository a command
+  made in the workspace.
 
 - constraints:
 

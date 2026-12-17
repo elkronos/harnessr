@@ -381,7 +381,7 @@ duplicated tokens, which <code><a href="../reference/gr_chunk_stats.html">gr_chu
 <span>                                      overlap_tokens <span class="op">=</span> <span class="va">ov</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     method n total_tokens min median mean max over_cap</span></span>
 <span><span class="co">#&gt; 1 sentence 6          534  47   92.5 89.0 107        0</span></span>
-<span><span class="co">#&gt; 2 sentence 7          668  74   99.0 95.4 107        0</span></span>
+<span><span class="co">#&gt; 2 sentence 7          656  74   99.0 93.7 107        0</span></span>
 <span><span class="co">#&gt; 3 sentence 9          863  79   94.0 95.9 109        0</span></span></code></pre></div>
 <p>The document is the same 534 tokens each time. At 60 tokens of
 overlap the model would be sent 863, about 60% more.</p>
@@ -549,7 +549,7 @@ it, and warns.</li>
 <span><span class="va">sem</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_segment.html">gr_segment</a></span><span class="op">(</span><span class="va">doc</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"semantic"</span>, max_tokens <span class="op">=</span> <span class="fl">120</span><span class="op">)</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/gr_chunk_stats.html">gr_chunk_stats</a></span><span class="op">(</span><span class="va">sem</span><span class="op">)</span></span>
 <span><span class="co">#&gt;              method n total_tokens min median  mean max over_cap</span></span>
-<span><span class="co">#&gt; 1 semantic-&gt;lexical 5          528  93    106 105.6 116        0</span></span>
+<span><span class="co">#&gt; 1 semantic-&gt;lexical 5          529  90    113 105.8 117        0</span></span>
 <span><span class="va">sem</span><span class="op">$</span><span class="va">extra</span><span class="op">$</span><span class="va">embedding_source</span></span>
 <span><span class="co">#&gt; [1] "lexical"</span></span></code></pre></div>
 <p><code>embedding_source</code> is <code>"lexical"</code> here, so the
@@ -713,8 +713,8 @@ was set when the segmenters were written and not tuned
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"needle"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>max_tokens <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">200</span>, <span class="fl">500</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.max_tokens</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   param.max_tokens tokens_in</span></span>
-<span><span class="co">#&gt; 1              100       829</span></span>
-<span><span class="co">#&gt; 2              200       737</span></span>
+<span><span class="co">#&gt; 1              100       783</span></span>
+<span><span class="co">#&gt; 2              200       752</span></span>
 <span><span class="co">#&gt; 3              500       676</span></span></code></pre></div>
 <p>Under <code>retrieve</code>, smaller chunks sent more here: 829
 prompt tokens at 100 against 676 at 500. At 100 the report became eight
@@ -746,9 +746,9 @@ size.</p>
 <span>                        <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>overlap_tokens <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">20</span>, <span class="fl">50</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.overlap_tokens</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   param.overlap_tokens tokens_in</span></span>
-<span><span class="co">#&gt; 1                    0       669</span></span>
-<span><span class="co">#&gt; 2                   20       769</span></span>
-<span><span class="co">#&gt; 3                   50       829</span></span></code></pre></div>
+<span><span class="co">#&gt; 1                    0       668</span></span>
+<span><span class="co">#&gt; 2                   20       731</span></span>
+<span><span class="co">#&gt; 3                   50       783</span></span></code></pre></div>
 <p>At 100-token chunks, 50 tokens of overlap sent 24% more prompt tokens
 than none (829 against 669).</p>
 </div>
@@ -910,10 +910,9 @@ cost:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">by_packing</span>, <span class="kw">function</span><span class="op">(</span><span class="va">ch</span><span class="op">)</span> <span class="va">ch</span><span class="op">$</span><span class="va">chunks</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chunk_id"</span>, <span class="st">"tokens"</span>, <span class="st">"table_id"</span>, <span class="st">"table_rows"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt; $rows</span></span>
 <span><span class="co">#&gt;   chunk_id tokens table_id table_rows</span></span>
-<span><span class="co">#&gt; 1        1    101        1       1-31</span></span>
-<span><span class="co">#&gt; 2        2    138        1       1-31</span></span>
-<span><span class="co">#&gt; 3        3    138        1       1-31</span></span>
-<span><span class="co">#&gt; 4        4     15        1       1-31</span></span>
+<span><span class="co">#&gt; 1        1    147        1       1-31</span></span>
+<span><span class="co">#&gt; 2        2    147        1       1-31</span></span>
+<span><span class="co">#&gt; 3        3     99        1       1-31</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $grouped</span></span>
 <span><span class="co">#&gt;   chunk_id tokens table_id table_rows</span></span>
@@ -995,8 +994,8 @@ with the segmenter it builds on:</p>
 <span>                        <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"paragraph"</span>, <span class="st">"contextual"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.method</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   param.method tokens_in</span></span>
-<span><span class="co">#&gt; 1   contextual       726</span></span>
-<span><span class="co">#&gt; 2    paragraph       807</span></span></code></pre></div>
+<span><span class="co">#&gt; 1   contextual       712</span></span>
+<span><span class="co">#&gt; 2    paragraph       790</span></span></code></pre></div>
 <p><code>contextual</code> sent 81 fewer prompt tokens here. The room it
 holds back for its lines makes its chunks smaller, 73 tokens on average
 against 81, so the recipe’s eight chunks hold less text.</p>

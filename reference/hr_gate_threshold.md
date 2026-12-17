@@ -15,7 +15,8 @@ hr_gate_threshold(
   alpha,
   delta = 0.05,
   grid = NULL,
-  zero_errors = c("clusters", "items")
+  zero_errors = c("clusters", "items"),
+  cluster_floor = TRUE
 )
 ```
 
@@ -58,16 +59,25 @@ hr_gate_threshold(
   `"clusters"` (the default; see "Clustered items") or `"items"`, the
   plain Clopper-Pearson bound on items.
 
+- cluster_floor:
+
+  With `zero_errors = "clusters"`, whether the bound at a threshold with
+  errors is kept at or above the bound its clusters get with none
+  (`TRUE`, the default; see "Clustered items"). `FALSE` takes the bound
+  on the estimated design effect alone. It has no effect with
+  `zero_errors = "items"`.
+
 ## Value
 
 `cal` with `$gate` set: a list of `action`, `risk`, `alpha`, `delta`,
 `n_min`, `threshold` (`NA` when none passed), `n`, `k`, `deff` (the
 design effect), `n_eff` (`n / deff`), `ucb` and `coverage` (the share of
 the calibration half acted on) at that threshold, `status` (`"passed"`,
-`"none passed"` or `"too few items"`), `zero_errors` and `path`, a data
-frame of every threshold with its `n`, `k`, `clusters` (those holding
-units), `deff`, `ucb`, whether it was `tested` and whether it `passed`.
-`$status`, `$reasons` and `$notes` are updated.
+`"none passed"` or `"too few items"`), `zero_errors`, `cluster_floor`
+and `path`, a data frame of every threshold with its `n`, `k`,
+`clusters` (those holding units), `deff`, `ucb`, whether it was
+`tested`, whether it `passed` and whether its `ucb` is the cluster floor
+(`floored`). `$status`, `$reasons` and `$notes` are updated.
 
 ## The procedure
 
@@ -129,8 +139,25 @@ its own cluster it is the Clopper-Pearson bound unchanged.
 `zero_errors = "items"` keeps the bound on items (`deff = 1`), for a set
 whose errors are known not to cluster or to measure what the choice
 costs; the record's `notes` then say when the threshold that passed
-rests on it. The clustered bound is the stricter of the two, so a
-threshold with one error may pass where one with none does not.
+rests on it.
+
+One error must not make a threshold easier to pass than none. A single
+error, or a few in different clusters, has an estimated `deff` near 1,
+so its bound on all `n` items can be far below the bound the same
+clusters get with no error. With 9 documents of 30 items and 10 of one
+item, each wholly wrong with probability 0.12, a gate at `alpha = 0.10`
+and `delta = 0.05` then passed in about 24 percent of draws: never with
+no error, always with one or two. So with `zero_errors = "clusters"` and
+`cluster_floor = TRUE`, the default, the bound at a threshold whose
+units are in two or more clusters is never below `1 - delta^(1 / G)`,
+whatever `k`: evidence with errors cannot beat the same evidence without
+them. A threshold then needs `G >= n_min` clusters to pass at any `k`.
+With every item its own cluster the floor is the Clopper-Pearson bound
+at `k = 0` and changes nothing. `path$floored` marks the thresholds
+whose `ucb` is the floor; their `deff` is still the estimate.
+`cluster_floor = FALSE` gives the bound without the floor, where a
+threshold with one error may pass where one with none does not, to
+measure what the floor costs.
 
 A single cluster gives no spread between clusters to measure: `deff = 1`
 whatever `k`, and the bound is only as good as the assumption that the
@@ -149,12 +176,13 @@ Even with no errors the bound reaches `alpha` only from
 threshold that acts on at least `n_min` items and, with
 `zero_errors = "clusters"`, on items from at least `n_min` clusters (or
 from a single cluster), since with no error a bound that counts clusters
-cannot pass on fewer and the sequence would stop at its first test. When
-no threshold has that many clusters it starts at the strictest with
-`n_min` items, as `zero_errors = "items"` always does. Both counts use
-only the scores and the clusters, not the labels, so starting there
-keeps the guarantee. For `"miss_rate"` the set needs at least `n_min`
-items on which acting is wrong.
+cannot pass on fewer (nor, with `cluster_floor = TRUE`, can one with
+errors) and the sequence would stop at its first test. When no threshold
+has that many clusters it starts at the strictest with `n_min` items, as
+`zero_errors = "items"` always does. Both counts use only the scores and
+the clusters, not the labels, so starting there keeps the guarantee. For
+`"miss_rate"` the set needs at least `n_min` items on which acting is
+wrong.
 
 The record becomes `"gating"` only when a threshold passes and none of
 the reasons

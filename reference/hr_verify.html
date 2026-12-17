@@ -110,7 +110,7 @@ rather than stopping the caller.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Two verifiers are built in:</p>
+    <p>These verifiers are built in:</p>
 <dl><dt><code>"tests"</code></dt>
 <dd><p>Runs a test command with <code><a href="hr_step_command.html">hr_step_command()</a></code> under
 <code>parse = "testthat"</code>. The candidate is a list with <code>argv</code> (the
@@ -122,7 +122,13 @@ command result is the verdict's evidence.</p></dd>
 <dt><code>"quote"</code></dt>
 <dd><p>The candidate is a list with <code>quote</code> and <code>source</code>. It
 passes when the quote appears in the source, with runs of white space
-counted as one space. An empty quote is an <code>"error"</code>.</p></dd>
+counted as one space. Letter case, typographic quote marks and dashes,
+no-break spaces and one sentence mark added at the end of the quote do
+not count as differences. The quote must stand as whole words and
+whole numbers: <code>"2.1 million"</code> is not found in <code>"12.1 million"</code>. Give
+<code>ctx = list(match = "exact")</code> for the plain test, which takes the
+quote as a run of characters, case and all. An empty quote is an
+<code>"error"</code>.</p></dd>
 
 <dt><code>"entailment"</code></dt>
 <dd><p>Advisory. The candidate is a list with <code>claim</code>

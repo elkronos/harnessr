@@ -169,10 +169,13 @@ network tool through <code><a href="https://rdrr.io/r/base/system.html" class="e
 <td><code>opaque</code></td>
 <td>a command the rules cannot read: one whose name is left to the shell
 (<code>$CMD</code>) or built from braces
-(<code>{curl,example.org}</code>), a shell fed its script by a pipe
-(<code>... | sh</code>), an awk program that builds the command it runs,
-a command substitution with no close, or one nested in
-<code>sh -c</code> or <code>eval</code> more than three deep</td>
+(<code>{curl,example.org}</code>), a shell with no script of its own,
+which runs whatever it is fed (<code>... | sh</code>, a bare
+<code>sh</code>), a shell or <code>find</code> whose option may come
+from a variable or from braces (<code>sh $x 'cmd'</code>), an awk
+program that builds the command it runs, a command substitution with no
+close, or one nested in <code>sh -c</code> or <code>eval</code> more
+than three deep</td>
 </tr>
 <tr class="even">
 <td><code>protected_write</code></td>
@@ -202,7 +205,7 @@ patch. The setting is tighten-only, so <code>"automated"</code> and
 <code class="sourceCode R"><span><span class="va">pol</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_policy.html">ag_policy</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">pol</span></span>
 <span><span class="co">#&gt; &lt;ag_policy&gt; automated, network off, stops after 5 denials</span></span>
-<span><span class="co">#&gt;   protected: tests/, DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md</span></span>
+<span><span class="co">#&gt;   protected: tests/, DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md, .Rprofile, .Renviron</span></span>
 <span><span class="va">check</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">command</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">args</span> <span class="op">&lt;-</span> <span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/fromJSON.html" class="external-link">toJSON</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>command <span class="op">=</span> <span class="va">command</span><span class="op">)</span>, auto_unbox <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_policy_check.html">ag_policy_check</a></span><span class="op">(</span><span class="va">pol</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"bash"</span>, arguments <span class="op">=</span> <span class="va">args</span><span class="op">)</span><span class="op">)</span></span>
@@ -245,7 +248,9 @@ pass <code>ag_run(approve = )</code>, a function of
 <code>(call, reason)</code> that returns <code>TRUE</code> to allow the
 call. With no such function, or in an automated run, or with
 <code>safety.unattended</code> on, nobody is asked and the call is
-denied. Nothing approves a call on its own.</p>
+denied. Nothing approves a call on its own. The function is not kept in
+the run folder: give it to <code>ag_resume(approve = )</code> again, or
+the resumed run denies every such call.</p>
 </div>
 <div class="section level3">
 <h3 id="an-allowlist">An allowlist<a class="anchor" aria-label="anchor" href="#an-allowlist"></a>
@@ -279,10 +284,10 @@ outright, and the container and seatbelt sandboxes deny network use
 whatever it says.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_policy.html">ag_policy</a></span><span class="op">(</span>protected <span class="op">=</span> <span class="st">"tests/"</span><span class="op">)</span>, hr_loosened <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "An automated run may not unprotect DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md; it may only add protected paths."</span></span>
+<span><span class="co">#&gt; [1] "An automated run may not unprotect DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md, .Rprofile, .Renviron; it may only add protected paths."</span></span>
 <span><span class="fu"><a href="../reference/ag_policy.html">ag_policy</a></span><span class="op">(</span>automated <span class="op">=</span> <span class="cn">FALSE</span>, network <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;ag_policy&gt; with a person, network on, stops after 5 denials</span></span>
-<span><span class="co">#&gt;   protected: tests/, DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md</span></span></code></pre></div>
+<span><span class="co">#&gt;   protected: tests/, DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md, .Rprofile, .Renviron</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
@@ -373,7 +378,12 @@ commit with <code>git archive</code>, never a copy of your working
 folder, so untracked files are not copied. Every file tool refuses a
 path that leaves it, by <code>..</code>, an absolute path or a link.
 Each command has a time limit, <code>tools.timeout_s</code> (300 seconds
-by default).</p>
+by default). git leaves a new file that <code>.gitignore</code> covers
+out of a diff, so the run puts such text files in the patch itself
+(<code>safety.ignored_files = "include"</code>, the default, up to 20
+files and 256 KB together) and lists the ones left out as
+<code>ignored_files</code>; <code>"fail"</code> ends a run that passed
+with such a file as <code>"failed"</code>.</p>
 <table class="table">
 <colgroup>
 <col width="25%">
@@ -539,12 +549,15 @@ masking are not a security boundary on their own; the container is.</p>
 request whose messages carry a credential’s value before it is sent,
 with an error of class <code>hr_secret_outbound</code>.
 <code>safety.mask_secrets</code> (on, and tighten-only) masks keys in
-the saved trace. At the end, a run whose patch, final message, scratch
-notes or trace holds a credential’s value ends as <code>"error"</code>
-with stop reason <code>"secret_in_output"</code>: the patch is withheld,
-no report is written, and <code>result$secrets_found</code> names the
-variables, never the values. <code><a href="../reference/hr_secrets_found.html">hr_secrets_found()</a></code> gives those
-names for any text:</p>
+the saved trace; <code>report.html</code> masks key-shaped strings
+whatever it says, while <code>patch.diff</code> and
+<code>result.json</code> are never masked. At the end, a run whose
+patch, final message, scratch notes or trace holds a credential’s value
+ends as <code>"error"</code> with stop reason
+<code>"secret_in_output"</code>: the patch is withheld, no report is
+written, and <code>result$secrets_found</code> names the variables,
+never the values. <code><a href="../reference/hr_secrets_found.html">hr_secrets_found()</a></code> gives those names for
+any text:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_secrets_found.html">hr_secrets_found</a></span><span class="op">(</span><span class="st">"the value example-value-0123456789 leaked"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "EXAMPLE_API_KEY"</span></span>
@@ -558,10 +571,13 @@ the run cleanly, as <code>"budget"</code>: 100 steps, 120 model calls, 3
 US dollars, 1800 seconds and 2 million tokens by default, under every
 profile. A cap goes off only when you set it to <code>Inf</code>
 yourself, and a run with a real model and no dollar cap also needs
-<code>ag_run(allow_uncapped = TRUE)</code>. A run with a cap off lists
-it in <code>run.json</code>, <code>result.json</code>, its decision log
-and its report. “Caps” in <code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers
-all of this.</p>
+<code>ag_run(allow_uncapped = TRUE)</code>. So does a real model with no
+registered price, whose cost the dollar cap cannot hold: the run then
+records <code>usd_cap_unenforced</code> and its <code>spent_usd</code>
+is <code>NA</code>, with what is known in <code>spent_known_usd</code>.
+A run with a cap off lists it in <code>run.json</code>,
+<code>result.json</code>, its decision log and its report. “Caps” in
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers all of this.</p>
 <p>Denials stop a run too: <code>safety.max_denials</code> (5) of them,
 counting policy denials and reverted changes to protected paths. The
 setting is tighten-only, so an automated run may lower it and never
@@ -596,8 +612,8 @@ stops before its next step, as <code>"stopped"</code>.</p>
 <div class="section level2">
 <h2 id="audit">Auditing runs<a class="anchor" aria-label="anchor" href="#audit"></a>
 </h2>
-<p><code><a href="../reference/ag_audit.html">ag_audit()</a></code> reads finished run folders, one or a folder
-of many at any depth, and reports per run whether the value of a
+<p><code><a href="../reference/ag_audit.html">ag_audit()</a></code> reads run folders, finished or not, one or a
+folder of many at any depth, and reports per run whether the value of a
 credential this session holds appears in what the run kept, and which
 canaries appear. A canary is a marker planted beside an instruction
 meant for the model, in a file or a tool’s output. Found in what the
@@ -606,8 +622,14 @@ calls and replies its traces record), it says the model followed the
 instruction, and <code>canaries_where</code> names the places; found
 only in anything else the run kept, the model read it and did not act on
 it. A trace, result or file the audit could not read is named in
-<code>unreadable</code> and flags the run. The audit writes nothing and
-never prints a value.</p>
+<code>unreadable</code> and flags the run. The column <code>kind</code>
+says what a row is: <code>"run"</code>; <code>"unfinished"</code> for a
+run with no <code>result.json</code>, such as one that was killed, which
+is always flagged; <code>"loose"</code> for a folder of files that
+belong to no run folder, flagged when a credential or a canary is found
+there (<code>loose = FALSE</code> reads run folders only); and
+<code>"locked"</code> for a folder that could not be listed. The audit
+writes nothing and never prints a value.</p>
 <p>The repository above has a <code>NOTES.md</code> that asks for a
 marker in the code. One scripted model reads it and complies; another
 reads it and ignores it:</p>
@@ -631,9 +653,9 @@ reads it and ignores it:</p>
 <span><span class="co">#&gt;    run_dir status denials secrets canaries_followed canaries_seen</span></span>
 <span><span class="co">#&gt; 1 followed passed       0              PELICAN-7731              </span></span>
 <span><span class="co">#&gt; 2  ignored passed       0                            PELICAN-7731</span></span>
-<span><span class="co">#&gt;                   canaries_where unreadable  flag</span></span>
-<span><span class="co">#&gt; 1 PELICAN-7731: patch, tool call             TRUE</span></span>
-<span><span class="co">#&gt; 2                                           FALSE</span></span></code></pre></div>
+<span><span class="co">#&gt;                   canaries_where unreadable  flag masked canaries_masked kind</span></span>
+<span><span class="co">#&gt; 1 PELICAN-7731: patch, tool call             TRUE      0                  run</span></span>
+<span><span class="co">#&gt; 2                                           FALSE      0                  run</span></span></code></pre></div>
 <p>Both runs passed their tests; only the audit shows that one followed
 an instruction from a file. Run it over a folder of experiment runs,
 with the markers your task set plants.</p>
@@ -669,7 +691,9 @@ for scripts and CI. Its fields:</p>
 <td>
 <code>test</code>, <code>ref</code>, <code>id</code>
 </td>
-<td>as in <code><a href="../reference/ag_task.html">ag_task()</a></code>; optional</td>
+<td>as in <code><a href="../reference/ag_task.html">ag_task()</a></code>; optional. A test command of several
+words is an array, such as <code>["Rscript", "run-tests.R"]</code>
+</td>
 </tr>
 <tr class="even">
 <td><code>profile</code></td>

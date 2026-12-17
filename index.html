@@ -127,19 +127,34 @@
 <div class="section level2">
 <h2 id="a-question-about-a-document">A question about a document<a class="anchor" aria-label="anchor" href="#a-question-about-a-document"></a>
 </h2>
-<p><code><a href="reference/answer_document.html">answer_document()</a></code> runs a whole pipeline over a file in one call: ingest, segment, read. Here it answers from the bundled example report, with the same stand-in client:</p>
+<p>Try the bundled annual report with the same offline client. You supply the reply in this example. You can check the reading steps without sending the report to a provider.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">ans</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue in fiscal 2024?"</span>,</span>
-<span>                       recipe <span class="op">=</span> <span class="st">"needle"</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span>
-<span><span class="va">ans</span><span class="op">$</span><span class="va">answer</span></span>
-<span><span class="co">#&gt; [1] "Revenue was 45.2 million dollars."</span></span></code></pre></div>
-<p><code>ans$trace</code> records every step of the run, and <code>ans$evidence</code> the chunks the answer rests on. A recipe such as <code>"needle"</code> names one choice for each stage. <code><a href="articles/readers.html">vignette("readers")</a></code> explains how to choose one, and <code><a href="reference/gr_compare.html">gr_compare()</a></code> runs several recipes over one document and reports what each cost and answered. For a folder of documents, <code><a href="articles/review.html">vignette("review")</a></code> covers screening, extraction and synthesis.</p>
+<code class="sourceCode R"><span><span class="va">ans</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue in fiscal 2024?"</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span>
+<span><span class="va">decisions</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hr_decisions.html">hr_decisions</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
+<span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hr_trace_html.html">hr_trace_html</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>answer <span class="op">=</span> <span class="va">ans</span><span class="op">$</span><span class="va">answer</span>, recipe <span class="op">=</span> <span class="va">decisions</span><span class="op">$</span><span class="va">choice</span>, partial <span class="op">=</span> <span class="va">ans</span><span class="op">$</span><span class="va">partial</span><span class="op">)</span></span>
+<span><span class="co">#&gt; $answer</span></span>
+<span><span class="co">#&gt; [1] "Revenue was 45.2 million dollars."</span></span>
+<span><span class="co">#&gt;</span></span>
+<span><span class="co">#&gt; $recipe</span></span>
+<span><span class="co">#&gt; [1] "fast"</span></span>
+<span><span class="co">#&gt;</span></span>
+<span><span class="co">#&gt; $partial</span></span>
+<span><span class="co">#&gt; [1] FALSE</span></span></code></pre></div>
+<p>The <code>fast</code> reader includes the whole report as evidence. Find the line with the amount and check which year it describes.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">lines</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/strsplit.html" class="external-link">strsplit</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">evidence</span><span class="op">$</span><span class="va">text</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, <span class="st">"\n"</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grep</a></span><span class="op">(</span><span class="st">"reported revenue"</span>, <span class="va">lines</span>, value <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<p>The report gives 45.2 million dollars for 2024 and 38.7 million for 2023. Changing the year in the question won’t change the mock reply.</p>
+<p>Run <code>utils::browseURL(page)</code> to open the report. Under <strong>Automatic reading choices</strong>, look for <code>fast</code> and the size limit it used. With a real client, <code>fast</code> sends the whole document in one request. Check what you may share before switching clients. If <code>ans$partial</code> is true, read <code>gr_answer_notes(ans)</code> before using the result.</p>
+<p>To pick a recipe yourself, pass <code>recipe = "needle"</code> to <code><a href="reference/answer_document.html">answer_document()</a></code>. <code><a href="articles/readers.html">vignette("readers")</a></code> explains how to choose one, and <code><a href="reference/gr_compare.html">gr_compare()</a></code> runs several recipes over one document and reports what each cost and answered. For a folder of documents, <code><a href="articles/review.html">vignette("review")</a></code> covers screening, extraction and synthesis.</p>
 </div>
 <div class="section level2">
 <h2 id="a-coding-agent-run">A coding-agent run<a class="anchor" aria-label="anchor" href="#a-coding-agent-run"></a>
 </h2>
-<p><code><a href="reference/ag_run.html">ag_run()</a></code> gives a model a task in a git repository and returns the change as a patch. This example is not run here: it needs a real model, with its key and price set as in “Connecting a model” below, and Docker (or colima on a Mac) for the container the model’s commands run in.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p>Start with the <a href="https://elkronos.github.io/harnessr/articles/agent.html">offline coding example</a>. It creates a temporary Git repository and uses scripted replies to fix a function. You can inspect the patch and test result without an API key.</p>
+<p>To try your own repository, replace <code>path/to/repo</code> below. Set the model key and prices as in “Connecting a model”. You’ll need Docker or Colima for the container. The provider can receive code and tool output during the run, so choose a repository you have permission to share.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/ag_sandbox_image.html">ag_sandbox_image</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># builds the container image, once</span></span>
 <span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="st">"path/to/repo"</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span><span class="op">)</span></span>
 <span><span class="va">res</span>  <span class="op">&lt;-</span> <span class="fu"><a href="reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="fu"><a href="reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"gpt-5.6-terra"</span>, api <span class="op">=</span> <span class="st">"chat"</span><span class="op">)</span>,</span>
@@ -149,13 +164,14 @@
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span>   <span class="co"># the change, as a patch</span></span>
 <span><span class="fu"><a href="reference/hr_module_indicators.html">hr_module_indicators</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span>  <span class="co"># how often each module fired, and at which steps</span></span>
 <span><span class="fu"><a href="reference/ag_diagnose.html">ag_diagnose</a></span><span class="op">(</span><span class="st">"runs"</span><span class="op">)</span>              <span class="co"># a row per agent run, a row per problem, findings in words</span></span></code></pre></div>
-<p>The run works in a fresh copy of the repository at a commit, and your working tree is left as it was. When the model says it is done, the tests run in the copy and decide whether the run ends <code>"passed"</code> or <code>"failed"</code>. Five caps are on under every profile: 100 steps, 120 calls, 3 US dollars, 1800 seconds and 2 million tokens. With a real model, <code><a href="reference/ag_run.html">ag_run()</a></code> refuses to start without the container, and without the dollar cap unless you pass <code>allow_uncapped = TRUE</code>. The <a href="https://elkronos.github.io/harnessr/articles/agent.html">agent guide</a> runs the same task offline, with <code><a href="reference/hr_script_client.html">hr_script_client()</a></code> standing in for the model.</p>
+<p>The run works in a fresh copy of the repository at a commit and leaves your working tree alone. Check <code>res$status</code> and the test rounds in <code>runs/add-one/report.html</code> before using <code>runs/add-one/patch.diff</code>. A run with no test command can end <code>"submitted"</code> without passing any tests.</p>
+<p>Five caps are on under every profile: 100 steps, 120 calls, 3 US dollars, 1800 seconds and 2 million tokens. With a real model, <code><a href="reference/ag_run.html">ag_run()</a></code> refuses to start without the container, and without the dollar cap unless you pass <code>allow_uncapped = TRUE</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="what-a-run-did">What a run did<a class="anchor" aria-label="anchor" href="#what-a-run-did"></a>
 </h2>
 <p>Every call above left a record: a trace you passed in, <code>ans$trace</code> and <code>res$trace</code> are traces, and an agent run also writes a folder (<code>run_dir</code>) with the trace, the patch, the result and a <code>report.html</code> page. The last two lines of the agent example read such a run back; these read the others:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"What was revenue in fiscal 2024?"</span>, trace <span class="op">=</span> <span class="va">tr</span>, label <span class="op">=</span> <span class="st">"ask"</span><span class="op">)</span></span>
 <span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"run.html"</span><span class="op">)</span></span>
@@ -168,10 +184,10 @@
 <h2 id="connecting-a-model">Connecting a model<a class="anchor" aria-label="anchor" href="#connecting-a-model"></a>
 </h2>
 <p>Put your OpenAI key in <code>.Renviron</code> as <code>OPENAI_API_KEY=sk-...</code>, or set it for the session:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>OPENAI_API_KEY <span class="op">=</span> <span class="st">"sk-..."</span><span class="op">)</span></span></code></pre></div>
 <p>harnessr knows each built-in model’s limits but ships no prices, because providers change them more often than the package is released. Set the price you pay for the model you use, so the default limit of 5 US dollars counts its requests. Without a price, a request is still sent, with a warning that the limit does not cover it.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Illustrative figures, in USD per million tokens: use your provider's current</span></span>
 <span><span class="co"># prices.</span></span>
 <span><span class="fu"><a href="reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"gpt-5.6-terra"</span>, input_usd <span class="op">=</span> <span class="fl">2</span>, output_usd <span class="op">=</span> <span class="fl">12</span><span class="op">)</span></span></code></pre></div>

@@ -58,17 +58,27 @@ base later diffs are taken against), `ignored(paths, leftovers)` and
 `git add -A`, so a new file that a `.gitignore` in the workspace covers
 is in the workspace but not in the diff, and `reset()` leaves it where
 it is: `ignored()` lists those files (all of them, or those under
-`paths`), so a caller can tell when the patch and the workspace differ.
-The user's own git ignore file (`core.excludesFile`, by default
-`~/.config/git/ignore`) is never read, so it hides nothing. With
-`leftovers = TRUE` `ignored()` also lists what the harness itself keeps
-out of a patch: the files a test run leaves behind at the root of the
-workspace (`.RData`, `.Rhistory`, an `.Rcheck` folder, testthat's
-`_problems/` and `testthat-problems.rds` under `tests/testthat/`) and
-its own `.harnessr/` folder. Those names are left out at the root only:
-a file of the same name deeper in the workspace is in the diff. A
-container sandbox also has `resources`: its limits and its machine's
-CPUs and memory, which
+`paths`), so a caller can tell when the patch and the workspace differ
+([`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+records them as `ignored_files`). A folder in the workspace that is a
+git repository of its own (a command ran `git init` there) is taken as
+plain files: its files are in the diff and under the protected-path
+check like any others, and its `.git` folder is left out. `read()`
+returns a file's bytes as they are, and
+[`write()`](https://rdrr.io/r/base/write.html) takes text or a raw
+vector, so a file that is not UTF-8 comes back from a read and a write
+unchanged. A file with a NUL byte cannot be one string: `read()` stops
+with an error of class `ag_not_text`, and `read_raw(path)` returns any
+file's bytes as a raw vector. The user's own git ignore file
+(`core.excludesFile`, by default `~/.config/git/ignore`) is never read,
+so it hides nothing. With `leftovers = TRUE` `ignored()` also lists what
+the harness itself keeps out of a patch: the files a test run leaves
+behind at the root of the workspace (`.RData`, `.Rhistory`, an `.Rcheck`
+folder, testthat's `_problems/` and `testthat-problems.rds` under
+`tests/testthat/`) and its own `.harnessr/` folder. Those names are left
+out at the root only: a file of the same name deeper in the workspace is
+in the diff. A container sandbox also has `resources`: its limits and
+its machine's CPUs and memory, which
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
 keeps in `run.json`.
 

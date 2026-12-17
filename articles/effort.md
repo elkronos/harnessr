@@ -243,6 +243,13 @@ covers both, and a conversation’s summariser has its own
 `summary_effort` (see
 [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)).
 
+Before each coding step, the governor reserves enough money for the
+longest reply the model can give. If that would use up your budget, try
+`hr_config(model.initial_output_tokens = 4000L)`. The truncation guard
+can raise this limit on a retry. Use `guards.continue_truncated = FALSE`
+to prevent those retries. Check `hr_decisions(res$trace)` for the
+starting value.
+
 Calls in a run differ. A run that reads forty chunks and then writes one
 answer makes forty small requests and one that judges. Name each call
 with `label`, and give `effort` a character vector named by label:

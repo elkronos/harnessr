@@ -195,7 +195,7 @@ you use:</p>
 </td>
 </tr>
 <tr class="even">
-<td>use a provider other than OpenAI</td>
+<td>connect through an ellmer chat object</td>
 <td><code>ellmer</code></td>
 </tr>
 <tr class="odd">
@@ -264,12 +264,11 @@ and <code>NA</code> suppresses one, which keeps a personal
 key optional, so a client that authenticates through headers needs no
 key. <code>hr_options(api_headers = )</code> sets the same headers for
 every client, the form for a project’s <code>.Rprofile</code>.</p>
-<p>The built-in client speaks to OpenAI-compatible
-<code>/responses</code> and <code>/chat/completions</code> endpoints.
-For other providers, <code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> hands the transport
-to the <a href="https://ellmer.tidyverse.org/" class="external-link">ellmer</a> package, which
-covers about twenty providers, local models through Ollama among
-them.</p>
+<p>You can use the built-in client with OpenAI-compatible
+<code>/responses</code> and <code>/chat/completions</code> endpoints or
+the Messages API (<code>api = "messages"</code>). For other providers,
+<code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> hands the transport to the <a href="https://ellmer.tidyverse.org/" class="external-link">ellmer</a> package, which covers
+about twenty providers, local models through Ollama among them.</p>
 <p>The spending limit is on by default, and it can hold only for a model
 with a registered price. harnessr ships no prices, so register the model
 you built the ellmer object with, at your provider’s current prices in
@@ -515,7 +514,14 @@ harnessr includes a short example document, an annual report:</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue in 2024?"</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span>
 <span><span class="va">ans</span><span class="op">$</span><span class="va">answer</span></span>
-<span><span class="co">#&gt; [1] "Revenue was 45.2 million dollars."</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "Revenue was 45.2 million dollars."</span></span>
+<span><span class="fu"><a href="../reference/hr_decisions.html">hr_decisions</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"choice"</span>, <span class="st">"reason"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   choice                  reason</span></span>
+<span><span class="co">#&gt; 1   fast 523 tokens, limit 50000</span></span></code></pre></div>
+<p>With the default settings, you should see <code>fast</code>. The
+report fits in one request. You can check the recorded token count and
+limit in the reason. If you use a hosted client, that request includes
+the whole report.</p>
 <p>That call ran three stages in order. <code><a href="../reference/gr_ingest.html">gr_ingest()</a></code> handed
 a <code>gr_document</code> to <code><a href="../reference/gr_segment.html">gr_segment()</a></code>, which handed a
 <code>gr_chunks</code> to <code><a href="../reference/gr_read.html">gr_read()</a></code>. Each request to the
@@ -574,11 +580,10 @@ outage would:</p>
 <code>partial</code> after every run. harnessr also keeps any warnings
 raised along the way in <code>ans$warnings</code> as well as printing
 them, so you can read them after the console has scrolled past.</p>
-<p><strong><code><a href="../reference/is_not_found.html">is_not_found()</a></code> says whether the document had the
-answer at all.</strong> Every reading strategy tells the model to reply
-with a fixed marker when the text it was shown does not answer the
-question. That lets you tell “the document does not say” apart from an
-answer:</p>
+<p><strong>Use <code><a href="../reference/is_not_found.html">is_not_found()</a></code> to check whether you got an
+answer.</strong> The reader may have seen only part of the document.
+Check <code>partial</code> and the evidence before concluding that the
+source lacks the information.</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/is_not_found.html">is_not_found</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">answer</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] FALSE</span></span>
@@ -1152,7 +1157,7 @@ the run then says so in its record and its report. The
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpGF0Qri/run-5c9543e420fd</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmpRbmxka/run-7419478e89f4</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">run</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -1161,15 +1166,16 @@ the run then says so in its record and its report. The
 <span><span class="co">#&gt; @@ -1 +1 @@</span></span>
 <span><span class="co">#&gt; -f &lt;- function(x) x + 0</span></span>
 <span><span class="co">#&gt; +f &lt;- function(x) x + 1</span></span></code></pre></div>
-<p>The run passed: after the model finished, the tests ran in the
-sandbox and passed. The patch is the change against the commit the run
-started from, and nothing was written to <code>repo</code>. Every run
-also writes one folder, the <em>run folder</em>:</p>
+<p>Check <code>run$status</code>. In this example the tests ran in the
+sandbox and passed. A run that ends <code>"submitted"</code> gives you
+no such assurance. The patch shows changes since the starting commit.
+You can leave it in the run folder without changing
+<code>repo</code>.</p>
 <div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">run_dir</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "checkpoint.rds" "config.rds"     "patch.diff"     "report.html"   </span></span>
-<span><span class="co">#&gt; [5] "result.json"    "run.json"       "spent_usd.txt"  "spill"         </span></span>
-<span><span class="co">#&gt; [9] "trace.json"</span></span></code></pre></div>
+<span><span class="co">#&gt;  [1] "checkpoint.rds"  "config.rds"      "patch.diff"      "report.html"    </span></span>
+<span><span class="co">#&gt;  [5] "result.json"     "run.json"        "spent_usd.txt"   "spill"          </span></span>
+<span><span class="co">#&gt;  [9] "trace.json"      "trace.json.step"</span></span></code></pre></div>
 <p><code><a href="../articles/agent.html">vignette("agent")</a></code> covers tasks, sandboxes, tools and
 each file of the run folder. <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
 covers <code><a href="../reference/hr_config.html">hr_config()</a></code>, its profiles, its caps and who may

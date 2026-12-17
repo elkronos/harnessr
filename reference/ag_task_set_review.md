@@ -27,7 +27,9 @@ ag_task_set_review(
   client = NULL,
   model = NULL,
   max_usd = 1,
-  name = set$name
+  name = set$name,
+  max_test_tokens = NULL,
+  max_output = 4000L
 )
 ```
 
@@ -65,16 +67,36 @@ ag_task_set_review(
 
   The name of the returned set.
 
+- max_test_tokens:
+
+  The most tokens of a task's hidden tests the model review sends,
+  counted with
+  [`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md).
+  `NULL` (the default) sends what the model's window leaves, from
+  [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md).
+  A number sends at most that many, and never more than the window
+  leaves. Earlier versions cut at 40,000 characters, about 10,000
+  tokens.
+
+- max_output:
+
+  The most tokens a review's reply may have. The default is 4000.
+
 ## Value
 
 A list of class `ag_task_review` with `review`, a data frame with one
-row per task (`id`, `unstated`, the names the interface check found
-unstated, joined with `"; "`, `model_findings`, the model's items as
-`kind: detail` joined with `"; "`, `""` when the review found nothing,
-and `NA` when there was no review; `review_error`, `NA` or why a review
-is missing, such as a failed call; and `tags`, the tags given), `set`,
-the set with `apply` applied, `spent_usd` and `stopped`, `TRUE` when the
-cap stopped the review early.
+row per task (`id`, `interface_checked`, whether the repository and
+solution were available to compare, `unstated`, the names the interface
+check found unstated, joined with `"; "`, `model_findings`, the model's
+items as `kind: detail` joined with `"; "`, `""` when the review found
+nothing, and `NA` when there was no review; `review_error`, `NA` or why
+a review is missing, such as a failed call; `tags`, the tags given;
+`tests_cut`, `TRUE` when the model read only part of the hidden tests,
+`FALSE` when it read them all and `NA` when no review was read; and
+`tests_chars` and `tests_chars_sent`, the characters of hidden tests the
+task has and the model was sent, `NA` when nothing was sent), `set`, the
+set with `apply` applied, `spent_usd` and `stopped`, `TRUE` when the cap
+stopped the review early.
 
 ## Details
 
@@ -89,6 +111,14 @@ prompt: they are not checked against the code, so a person reads them.
 reports tagged tasks apart.
 
 A task without `source$solution` (a toy task) is not checked.
+
+The model review sends a task's hidden tests whole when they fit the
+model's context window, after the prompt and `max_output` tokens for the
+reply. Tests that do not fit are cut, and the row says so: `tests_cut`
+is `TRUE`, and `tests_chars_sent` of `tests_chars` characters were read.
+A review of cut tests that found nothing is not a clean review: the part
+the model never saw was not checked.
+[`print()`](https://rdrr.io/r/base/print.html) counts those reviews.
 
 ## See also
 

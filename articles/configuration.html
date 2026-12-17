@@ -510,6 +510,11 @@ loss measured against the reference. A run uses the most specific
 profile for its model and task family whose measured loss is at most
 <code>objective.max_quality_loss</code> (0.02 by default). No profile
 ships with the package.</p>
+<p>Choose the coding model first. The profile lookup uses that model and
+the task family to select settings at the start of the run. A cost goal
+alone won’t switch providers or shop for a cheaper model. For a record
+of the settings the run used, check the setup rows in
+<code><a href="../reference/hr_decisions.html">hr_decisions()</a></code>.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_register_profile.html">hr_register_profile</a></span><span class="op">(</span><span class="st">"lean-context"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>context.strategy <span class="op">=</span> <span class="st">"clear_then_summary"</span><span class="op">)</span>,</span>
 <span>                    objective <span class="op">=</span> <span class="st">"cost"</span>,</span>
@@ -654,6 +659,7 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   model.summarizer               NULL                   inferred</span></span>
 <span><span class="co">#&gt;   model.effort                   provider_default       inferred</span></span>
 <span><span class="co">#&gt;   model.thinking                 auto                   inferred</span></span>
+<span><span class="co">#&gt;   model.initial_output_tokens    NULL                   practice</span></span>
 <span><span class="co">#&gt;   loop.kind                      react_min              inferred</span></span>
 <span><span class="co">#&gt;   loop.max_tool_retries          3                      inferred</span></span>
 <span><span class="co">#&gt;   tools.catalog                  bash_plus_atomic       inferred</span></span>
@@ -685,6 +691,7 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   instructions.precedence        none                   inferred</span></span>
 <span><span class="co">#&gt;   params.model_may_set           FALSE                  inferred</span></span>
 <span><span class="co">#&gt; Settings that are guesses, to calibrate:</span></span>
+<span><span class="co">#&gt;   loop.trace_save                throttled              guess</span></span>
 <span><span class="co">#&gt;   tools.extra                                           guess</span></span>
 <span><span class="co">#&gt;   tools.test_filter              FALSE                  guess</span></span>
 <span><span class="co">#&gt;   tools.view_unchanged           FALSE                  guess</span></span>
@@ -700,6 +707,7 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   budget.max_calls               120                    guess</span></span>
 <span><span class="co">#&gt;   budget.max_tokens              2e+06                  guess</span></span>
 <span><span class="co">#&gt;   safety.new_tests               FALSE                  guess</span></span>
+<span><span class="co">#&gt;   safety.ignored_files           include                guess</span></span>
 <span><span class="co">#&gt;   safety.data_framing            FALSE                  guess</span></span>
 <span><span class="co">#&gt;   safety.max_denials             5                      guess</span></span>
 <span><span class="co">#&gt;   objective.max_quality_loss     0.02                   guess</span></span>

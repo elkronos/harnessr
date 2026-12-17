@@ -2,9 +2,7 @@
 
 `hr_design_study()` asks a model for one hypothesis about a change and
 the two arms that test it, as a JSON object. The code then sizes the
-study with
-[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
-from the margin and `p_disc`, the share of tasks on which two runs
+study from the margin and `p_disc`, the share of tasks on which two runs
 disagree (measured beforehand, such as the flip rate between reruns of
 the reference), and prices it at `run_usd` a run for both arms over
 `seeds` seeds. It runs nothing: the result is a design for a person to
@@ -26,7 +24,9 @@ hr_design_study(
   margin = 0.05,
   seeds = 1L,
   model = NULL,
-  trace = NULL
+  trace = NULL,
+  power = 0.8,
+  size_by = c("gate", "formula")
 )
 ```
 
@@ -68,7 +68,7 @@ hr_design_study(
 
 - seeds:
 
-  Seeds per arm and task.
+  Seeds per arm and task, a whole number of 1 or more.
 
 - model:
 
@@ -78,18 +78,61 @@ hr_design_study(
 
   A `gr_trace` to record the request in, or `NULL`.
 
+- power:
+
+  The chance that the gate passes equal arms, in (0, 1).
+
+- size_by:
+
+  `"gate"` (the default) to size the study by the gate's own rule, or
+  `"formula"` for the closed form of
+  [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+  alone.
+
 ## Value
 
 An object of class `hr_study_design`: a list with `hypothesis`, `new`
 and `reference` (each a name and settings), `margin`, `n_tasks`,
 `seeds`, `runs`, `cost_usd`, `max_usd`, `runnable`, `why` (when not
-runnable) and `rationale`.
+runnable) and `rationale`, then `size_by`, `set_by`, `n_formula` (the
+closed form, rounded up), `n_floor` (the tasks the gate needs for the
+margin when no task differs), `power` (the gate's exact power at
+`n_tasks` under the model above, `NA` when the design is too large to
+enumerate), `power_target`, `expected_discordant` and `note`.
 
 ## Details
 
-The design is `runnable` only when the tasks it needs are available and
-its cost fits `max_usd`. A model's margin outside (0, 1) is replaced by
-`margin`.
+The design is `runnable` only when the tasks it needs are available, its
+cost fits `max_usd` and its two arms have names that differ, as
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+needs. A model's margin outside (0, 1) is replaced by `margin`.
+
+## How the study is sized
+
+With `size_by = "gate"`, the default, the number of tasks is the fewest
+at which
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+with its defaults passes equal arms with probability `power`. The search
+starts at the larger of two bounds: the closed form of
+[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+and the tasks the gate needs for the margin when no task differs (36 for
+a margin of 0.10 and 72 for 0.05), since the gate never gives an
+interval narrower than that. From there the power is computed exactly,
+not simulated: each task is taken as its own cluster with one paired
+difference, discordant with probability `p_disc` and then as often
+better as worse, and the gate's rule is applied to every count of better
+and worse tasks. Tasks are added until the power reaches `power` (one at
+a time, or 1% at a time above 100 tasks). `set_by` says which bound set
+the size: `"formula"`, `"floor"` or `"power"`. More than one seed a task
+makes the differences smaller than this model takes them, so the size is
+then on the safe side.
+
+The closed form alone is far too small when the arms mostly agree: at a
+margin of 0.10 and `p_disc = 0.02` it gives 18 tasks, with which the
+gate passes equal arms about 1% of the time. `size_by = "formula"` keeps
+that earlier sizing, to compare; the design then still reports the
+gate's `power` at it. A design that expects fewer than 5 discordant
+tasks carries a `note`.
 
 ## See also
 
@@ -194,5 +237,6 @@ hr_design_study(client, "Is a short prompt enough?",
 #> <hr_study_design> short vs long, margin 0.1
 #>   A short prompt passes as often.
 #>   120 task(s) x 1 seed(s) x 2 arms = 240 runs, up to 48 US dollars (budget 100)
+#>   Size set by the closed form of hr_n_needed(); the gate passes equal arms 80% of the time
 #>   Runnable once a person approves it.
 ```

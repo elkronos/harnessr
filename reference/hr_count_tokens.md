@@ -28,6 +28,14 @@ short).
 
 ## Details
 
+A tokenizer registered with
+[`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md)
+must return one whole number from 0 up for each text. A count that is
+`NA` for text with content, negative, past the integer range or not a
+number stops the call with an error of class `hr_tokenizer_failed`: it
+is never read as 0, because 0 passes every budget check. A fraction is
+rounded up.
+
 The default `"heuristic"` tokenizer over-estimates on purpose: it
 classifies each word, sums the per-script contributions, and adds a
 small per-message framing allowance. For numbers, tables, code and short

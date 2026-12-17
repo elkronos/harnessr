@@ -17,7 +17,9 @@ gr_seg_recall(
   k = c(1, 3, 5),
   client = NULL,
   read = list(),
-  split = "test"
+  split = "test",
+  governor = NULL,
+  trace = NULL
 )
 ```
 
@@ -56,15 +58,48 @@ gr_seg_recall(
 
   The split or splits of `reference` to use.
 
+- governor:
+
+  The limits for the whole comparison, from
+  [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
+  for example `hr_governor(max_calls = 2000)`. `NULL` takes those of
+  `trace` less what it has spent, or else those of
+  [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
+
+- trace:
+
+  A trace from
+  [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
+  to fold the comparison's requests and cost into, or `NULL`.
+
 ## Value
 
 A data frame with one row per segmenter and `k`: `segmenter`, `k`,
 `hits`, `questions`, `recall`, `no_chunk` (questions whose answer is in
-no chunk), `chunks` (mean chunks per document) and `documents`.
-Attribute `ranks` holds one row per segmenter and question with the rank
-of the first chunk holding the answer (`NA` when none does).
+no chunk), `chunks` (mean chunks per document), `documents` and
+`fallback` (questions ranked on the lexical fallback because an
+embedding request failed or was refused; always 0 with `client = NULL`,
+where the lexical embedder is the one asked for). Attribute `ranks`
+holds one row per segmenter and question with the rank of the first
+chunk holding the answer (`NA` when none does) and `fallback`, whether
+that ranking was made on the lexical fallback (`NA` when no chunk holds
+the answer, so nothing was ranked).
 
 ## Details
+
+The whole comparison is one run, so its embedding requests count
+together against the limits on requests and spending: those of
+`governor`, or of
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+(`max_calls`, `max_cost_usd`) when none is given. A comparison with more
+questions times segmenters than `max_calls` needs a `governor` with room
+for it. A request the limits refuse, like any failed embedding request,
+is ranked on the lexical fallback of
+[`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md),
+which is a different retriever. The `fallback` column counts those
+questions, and when some questions were ranked on the fallback and
+others were not, one warning of class `gr_seg_recall_mixed` names the
+segmenters: their recall is not comparable with the rest.
 
 A chunk holds the answer when its text (its `source_text`, when it has
 one) contains one of the item's accepted answers, matched as
@@ -120,10 +155,10 @@ ref <- gr_qa_reference(c(rev = "What was revenue?", units = "How many units?"),
                        split = "test")
 gr_seg_recall(ref, list(sentence = list(method = "sentence", max_tokens = 40),
                         fixed = list(method = "fixed", max_tokens = 32)), k = 1:2)
-#>   segmenter k hits questions recall no_chunk chunks documents
-#> 1  sentence 1    2         2      1        0      2         1
-#> 2  sentence 2    2         2      1        0      2         1
-#> 3     fixed 1    2         2      1        0      2         1
-#> 4     fixed 2    2         2      1        0      2         1
+#>   segmenter k hits questions recall no_chunk chunks documents fallback
+#> 1  sentence 1    2         2      1        0      2         1        0
+#> 2  sentence 2    2         2      1        0      2         1        0
+#> 3     fixed 1    2         2      1        0      2         1        0
+#> 4     fixed 2    2         2      1        0      2         1        0
 hr_options(old)
 ```

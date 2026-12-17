@@ -99,7 +99,9 @@ request per question and segmenter.</p>
 <span>  k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span>,</span>
 <span>  client <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  read <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  split <span class="op">=</span> <span class="st">"test"</span></span>
+<span>  split <span class="op">=</span> <span class="st">"test"</span>,</span>
+<span>  governor <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  trace <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -135,18 +137,44 @@ segmentation. Unnamed entries are named by their method and size, as
 <dt id="arg-split">split<a class="anchor" aria-label="anchor" href="#arg-split"></a></dt>
 <dd><p>The split or splits of <code>reference</code> to use.</p></dd>
 
+
+<dt id="arg-governor">governor<a class="anchor" aria-label="anchor" href="#arg-governor"></a></dt>
+<dd><p>The limits for the whole comparison, from <code><a href="hr_governor.html">hr_governor()</a></code>,
+for example <code>hr_governor(max_calls = 2000)</code>. <code>NULL</code> takes those of
+<code>trace</code> less what it has spent, or else those of <code><a href="hr_options.html">hr_options()</a></code>.</p></dd>
+
+
+<dt id="arg-trace">trace<a class="anchor" aria-label="anchor" href="#arg-trace"></a></dt>
+<dd><p>A trace from <code><a href="hr_trace.html">hr_trace()</a></code> to fold the comparison's requests
+and cost into, or <code>NULL</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data frame with one row per segmenter and <code>k</code>: <code>segmenter</code>,
 <code>k</code>, <code>hits</code>, <code>questions</code>, <code>recall</code>, <code>no_chunk</code> (questions whose answer
-is in no chunk), <code>chunks</code> (mean chunks per document) and <code>documents</code>.
+is in no chunk), <code>chunks</code> (mean chunks per document), <code>documents</code> and
+<code>fallback</code> (questions ranked on the lexical fallback because an
+embedding request failed or was refused; always 0 with <code>client = NULL</code>,
+where the lexical embedder is the one asked for).
 Attribute <code>ranks</code> holds one row per segmenter and question with the
-rank of the first chunk holding the answer (<code>NA</code> when none does).</p>
+rank of the first chunk holding the answer (<code>NA</code> when none does) and
+<code>fallback</code>, whether that ranking was made on the lexical fallback (<code>NA</code>
+when no chunk holds the answer, so nothing was ranked).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>A chunk holds the answer when its text (its <code>source_text</code>, when it has
+    <p>The whole comparison is one run, so its embedding requests count together
+against the limits on requests and spending: those of <code>governor</code>, or of
+<code><a href="hr_options.html">hr_options()</a></code> (<code>max_calls</code>, <code>max_cost_usd</code>) when none is given. A
+comparison with more questions times segmenters than <code>max_calls</code> needs a
+<code>governor</code> with room for it. A request the limits refuse, like any failed
+embedding request, is ranked on the lexical fallback of <code><a href="hr_embed.html">hr_embed()</a></code>, which
+is a different retriever. The <code>fallback</code> column counts those questions, and
+when some questions were ranked on the fallback and others were not, one
+warning of class <code>gr_seg_recall_mixed</code> names the segmenters: their recall
+is not comparable with the rest.</p>
+<p>A chunk holds the answer when its text (its <code>source_text</code>, when it has
 one) contains one of the item's accepted answers, matched as
 <code><a href="gr_scorer_answer.html">gr_scorer_answer()</a></code> matches them: case, white space and thousands
 separators folded, numbers matched whole. An answer cut in two by a chunk
@@ -190,11 +218,11 @@ segmenters on the same questions, and on a split you did not tune on.</p>
 <span class="r-in"><span>                       split <span class="op">=</span> <span class="st">"test"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">gr_seg_recall</span><span class="op">(</span><span class="va">ref</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>sentence <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"sentence"</span>, max_tokens <span class="op">=</span> <span class="fl">40</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                        fixed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"fixed"</span>, max_tokens <span class="op">=</span> <span class="fl">32</span><span class="op">)</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   segmenter k hits questions recall no_chunk chunks documents</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  sentence 1    2         2      1        0      2         1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  sentence 2    2         2      1        0      2         1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3     fixed 1    2         2      1        0      2         1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4     fixed 2    2         2      1        0      2         1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   segmenter k hits questions recall no_chunk chunks documents fallback</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  sentence 1    2         2      1        0      2         1        0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  sentence 2    2         2      1        0      2         1        0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3     fixed 1    2         2      1        0      2         1        0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4     fixed 2    2         2      1        0      2         1        0</span>
 <span class="r-in"><span><span class="fu"><a href="hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">old</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

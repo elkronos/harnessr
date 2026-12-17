@@ -109,7 +109,8 @@ network use whatever this says.</p></dd>
 
 
 <dt id="arg-max-denials">max_denials<a class="anchor" aria-label="anchor" href="#arg-max-denials"></a></dt>
-<dd><p>Denials after which the run stops.</p></dd>
+<dd><p>Denials after which the run stops: a whole number of 1
+or more.</p></dd>
 
 
 <dt id="arg-automated">automated<a class="anchor" aria-label="anchor" href="#arg-automated"></a></dt>
@@ -151,9 +152,12 @@ hidden tests run and out of the patch. Off by default.</p></dd>
 <dt><code>protected_path</code></dt>
 <dd><p><code>edit</code> and <code>create</code> may not touch a path under
 <code>protected</code>: by default <code>tests/</code>, <code>DESCRIPTION</code>, <code>NAMESPACE</code>,
-<code>.github/</code>, <code>AGENTS.md</code> and <code>CLAUDE.md</code>, so a run cannot pass by
-changing its tests. Paths are compared without regard to case, as
-macOS and Windows filesystems treat them.</p></dd>
+<code>.github/</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.Rprofile</code> and <code>.Renviron</code>, so
+a run cannot pass by changing its tests or what R runs when the tests
+start. Paths are compared without regard to case, as macOS and
+Windows filesystems treat them, and with <code>..</code> steps resolved. A
+<code>path</code> that is not one string is denied when any name in it is
+protected.</p></dd>
 
 <dt><code>irreversible</code></dt>
 <dd><p>A shell command that reaches outside the workspace

@@ -164,8 +164,10 @@ limit of the governor did, <code>"complete"</code> when every length ran),
 <code>refused_at</code> (the length at which a limit refused a request, or <code>NA</code>),
 <code>refused_by</code> (the limit that refused it, as the governor names it:
 <code>"cost"</code> for the spending limit, or <code>"model"</code>, <code>"tokens"</code>, <code>"output"</code>,
-<code>"calls"</code>; <code>NA</code> when no request was refused) and <code>refusal</code> (the
-governor's message for that request, or <code>NA</code>).</p>
+<code>"calls"</code>; <code>NA</code> when no request was refused), <code>refusal</code> (the
+governor's message for that request, or <code>NA</code>) and <code>registered_as</code> (the
+id of the registry entry the effective window was stored in, or <code>NA</code>
+when it was not stored).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -182,16 +184,21 @@ With a tokenizer that
 counts less than one token per filler sentence no prompt of a set length
 can be built, and the probe stops with an error of class
 <code>hr_probe_unsized</code>.</p>
-<p>Before any request, the probe estimates its cost (every length and depth,
-each prompt at the count of the text that will be sent, plus a margin of
-five percent, and a short reply) with
-<code><a href="hr_estimate_cost.html">hr_estimate_cost()</a></code>. The reply is priced at the output cap a request can
+<p>Before any request, the probe estimates its cost: every length and depth,
+each prompt priced as the governor prices its request, and a short reply.
+That is the count of the text that will be sent, with message framing and
+<code>hr_options("safety_margin")</code> on top, at the input price, or at the
+model's <code>cache_write_usd</code> when that is higher, since a provider may write
+a whole prompt to its cache. The estimate is the sum, so it is an upper
+bound and never below what the governor holds any request to; the money
+spent is usually less. The reply is priced at the output cap a request can
 be billed up to: 32 tokens, or for a model registered with
 <code>reasoning = TRUE</code> the larger cap such a request is sent with
 (<code>hr_options("reasoning_floor")</code>, 2048 unless set, within the model's
 output limit), which is also what the governor counts. A model with no
 price is refused (class
-<code>hr_probe_unpriced</code>), and so is an estimate above <code>max_usd</code> (class
+<code>hr_probe_unpriced</code>), and so is an estimate above <code>max_usd</code>, less any
+session <code>reserve_usd</code> (class
 <code>hr_probe_over_budget</code>, with the estimate in the message). Every request
 is also held to <code>max_usd</code> by a governor. A request that fails (a refused
 key, a bad request) stops the probe with an error of class
@@ -217,7 +224,15 @@ from <code>max_usd</code>; a refusal it causes is a spending refusal, <code>"bud
 <p>With <code>register = TRUE</code> the effective window is stored in the model's
 registry entry (<code><a href="hr_register_model.html">hr_register_model()</a></code> with <code>effective_window</code>), where
 <code><a href="hr_model_info.html">hr_model_info()</a></code> and <code><a href="hr_models.html">hr_models()</a></code> report it for this session. Save
-it in a models file (<code><a href="hr_load_models.html">hr_load_models()</a></code>) to keep it.</p>
+it in a models file (<code><a href="hr_load_models.html">hr_load_models()</a></code>) to keep it. The entry is the one
+the model's limits and prices were read from: for a gateway's spelling of
+a registered model (<code>"openrouter/my-model"</code> with <code>"my-model"</code> registered)
+that is the entry of the bare id, and for an alias the entry of the model
+it names. <code>registered_as</code> in the result is the id of that entry, and the
+printed result names it when it is not <code>model</code>. A model with no entry
+that can take the figure is refused before any request (class
+<code>gr_bad_setting</code>). Should storing fail after the requests, the probe warns
+(class <code>hr_probe_not_registered</code>) and still returns what it measured.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -255,7 +270,7 @@ it in a models file (<code><a href="hr_load_models.html">hr_load_models()</a></c
 <span class="r-out co"><span class="r-pr">#&gt;</span>      2,000 tokens  100% recalled</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      4,000 tokens  100% recalled</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      8,000 tokens   67% recalled</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Spent 0.0422 US dollars (estimate 0.0953).</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Spent 0.0422 US dollars (estimate 0.0999).</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

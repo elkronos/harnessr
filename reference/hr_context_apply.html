@@ -182,7 +182,8 @@ any were cut; <code>tokens_before</code> and <code>tokens_after</code>; <code>ev
 the decisions made, each a list with <code>point</code> ("compaction"), <code>choice</code>,
 and the numbers behind it; and <code>changes</code>, one list for each message
 given that is gone or whose text changed: its <code>index</code>, <code>role</code>, <code>source</code>,
-<code>call_id</code>, <code>tokens</code>, the <code>sha256</code> of its text, and <code>action</code>
+<code>call_id</code>, <code>tokens</code>, the <code>sha256</code> of its text (with CRLF line ends
+read as LF), and <code>action</code>
 (<code>"removed"</code>, <code>"stubbed"</code> or <code>"summarised"</code>). The compaction event on
 <code>trace</code> carries the same <code>changes</code>, with <code>request_ref</code>, the label of the
 last request recorded before it, whose prompt held them in full; read

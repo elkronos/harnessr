@@ -28,13 +28,22 @@ An object of class `ag_diagnosis`, a list with:
 - `runs`:
 
   One row per run: `run_dir`, `task`, `status`, `stop_reason`, `steps`
-  (model requests), `usd`, `seconds`, `model_s`, `tool_s` and `test_s`
-  (seconds waiting on each), `tokens_in`, `tokens_out`, `tokens_cached`,
+  (model requests), `usd`, `seconds`, `model_s` and `tool_s` (seconds
+  waiting on the model and on tool calls), `test_s` (the part of
+  `tool_s` spent in `run_tests` calls the model made; the test gate's
+  own runs are not in it), `tokens_in`, `tokens_out`, `tokens_cached`,
   `tokens_cache_write`, `tool_calls`, `tool_errors`, `denials`,
   `put_backs`, `test_runs`, `tests_unrun`, `compactions`,
   `cache_rewrites`, `tokens_rewritten` and `repeat_views` (views of the
   same lines of a file no call had changed since; a shell command may
-  change any file, so one resets the count).
+  change any file, so one resets the count), `gate_runs` (test runs the
+  harness made itself and recorded: the baseline, each round of the test
+  gate and the hidden tests; these decide the result and are in neither
+  `test_runs` nor `tool_calls`), `gate_s` (their seconds; `NA` when the
+  trace did not time them, and then that time is in none of the columns
+  above) and `trace_read` (`FALSE` when `trace.json` is missing or a
+  trace file could not be read; the counts read from the trace are then
+  missing or short, and `findings` says so).
 
 - `issues`:
 
@@ -113,6 +122,12 @@ A line of text from a run that holds the value of a credential this
 session knows (see
 [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md))
 is withheld.
+
+`model_s`, `tool_s` and `gate_s` do not add up to `seconds`: the rest is
+setup, the harness's own work and any gate run the trace did not time.
+The time sentence of `findings` gives that rest as its own share. A
+`result.json` that cannot be read, or that holds no single value for a
+field, gives `NA` there and does not stop the diagnosis.
 
 ## See also
 

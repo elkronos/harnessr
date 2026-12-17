@@ -180,9 +180,10 @@ it needs are installed:</p>
 <tbody>
 <tr class="odd">
 <td><code>txt</code></td>
-<td>paragraphs, split at blank lines; <code>.csv</code>,
-<code>.tsv</code> and <code>.log</code> files are read the same way, as
-plain text</td>
+<td>paragraphs, split at blank lines; <code>.csv</code> and
+<code>.log</code> files are read the same way, as plain text; each row
+of a <code>.tsv</code> file is one block of kind <code>table</code>, its
+cells joined by a vertical bar</td>
 <td>nothing</td>
 </tr>
 <tr class="even">
@@ -227,6 +228,15 @@ headings as sections; pages with no text are read by OCR</td>
 such as an old <code>.doc</code> or an <code>.xlsx</code> spreadsheet.
 <code><a href="../reference/gr_inventory.html">gr_inventory()</a></code>, below, finds those files before a run, not
 during one.</p>
+<p>A superscript or subscript in a Word or HTML file is kept as one, so
+“5 x 10” with a raised 6 is read as “10⁶”, not “106”, and a footnote
+mark after “482” as “482¹”. A raised expression with a digit is written
+with a caret (“x^2n”), and a subscript is marked only next to a digit
+(“101₂”, but “H2O”). <code>cleaner_opts = list(scripts = "plain")</code>
+in <code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code> joins them to the text, and
+<code>cleaner_opts = list(tab_cells = "never")</code> reads a
+<code>.tsv</code> file as plain text; <code>tab_cells = "always"</code>
+reads the tabs of any plain text file as cell edges.</p>
 <p>You can also pass text directly. <code><a href="../reference/gr_ingest.html">gr_ingest()</a></code> reads a
 string that is not the path of an existing file as the document
 itself:</p>
@@ -262,6 +272,13 @@ file name:</p>
 <p><code>source</code> tells the two apart. It holds the path when
 <code><a href="../reference/gr_ingest.html">gr_ingest()</a></code> read a file, and
 <code>&lt;inline text&gt;</code> when it read the string itself.</p>
+<p><code><a href="../reference/gr_ingest.html">gr_ingest()</a></code> reads one document. A folder is an error
+(<code>gr_is_directory</code>), and so is a vector of two or more
+strings that are all files, web addresses or names that look like paths
+(<code>gr_many_sources</code>). Both messages point to
+<code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>, which <code><a href="../articles/review.html">vignette("review")</a></code>
+covers. To have such a vector read as text, paste it into one
+string.</p>
 <p><code><a href="../reference/gr_ingest.html">gr_ingest()</a></code> downloads a web address and reads it with
 the extractor for what the server sent back. It looks, in order, at:</p>
 <ol style="list-style-type: decimal">
@@ -613,7 +630,7 @@ your model’s price, which harnessr does not ship (“Prices” in
 <span></span>
 <span><span class="va">inv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_inventory.html">gr_inventory</a></span><span class="op">(</span><span class="va">inbox</span><span class="op">)</span></span>
 <span><span class="va">inv</span></span>
-<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/RtmprFtfzh/inbox</span></span>
+<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/Rtmpgr5Tg1/inbox</span></span>
 <span><span class="co">#&gt;   4 file(s), 1.9 KB; 2 readable</span></span>
 <span><span class="co">#&gt;   2 ready, 1 no_extractor, 1 empty</span></span>
 <span><span class="co">#&gt;   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12</span></span>

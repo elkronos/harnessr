@@ -322,13 +322,15 @@ probe
 #>      2,000 tokens  100% recalled
 #>      4,000 tokens  100% recalled
 #>      8,000 tokens    0% recalled
-#>   Spent 0.0042 US dollars (estimate 0.00961).
+#>   Spent 0.0042 US dollars (estimate 0.0101).
 hr_model_info("probe-mock")$effective_window
 #> [1] 4000
 ```
 
 `register = TRUE` stores the result in the model’s entry for the
-session; put it in a models file to keep it.
+session; put it in a models file to keep it. For a gateway id or an
+alias, that is the entry its limits and prices were read from, and
+`registered_as` in the result names it.
 `hr_options(auto_threshold = "effective_window")` routes a document by
 it
 ([`?hr_options`](https://elkronos.github.io/harnessr/reference/hr_options.md)),
@@ -629,7 +631,7 @@ bad <- file.path(tempdir(), "models-guide-bad.csv")
 writeLines(c("id,input_usd,output_usd", "gpt-4.1,2,8", "gpt-4.1-mini,two,1.6"), bad)
 err <- tryCatch(hr_load_models(bad), hr_bad_models_file = function(e) e)
 conditionMessage(err)
-#> [1] "Models file '/tmp/RtmpfPU918/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpXk55ZM/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 c(row = err$row, column = err$column)
 #>         row      column 
 #>         "2" "input_usd"
@@ -854,7 +856,7 @@ old_prices <- file.path(tempdir(), "models-guide-old.csv")
 writeLines(c("id,input_usd,output_usd,as_of", "gpt-4.1,2,8,2025-01"), old_prices)
 hr_load_models(old_prices)
 hr_estimate_cost("gpt-4.1", 120000, 4000)
-#> Warning: The prices of model 'gpt-4.1' are as of 2025-01, 714 days ago, more
+#> Warning: The prices of model 'gpt-4.1' are as of 2025-01, 715 days ago, more
 #> than the 120 days of hr_options(price_max_age_days =). Check your provider's
 #> current prices and set them with hr_register_model(input_usd =, output_usd =)
 #> or hr_load_models(). Shown once per model per session.
@@ -994,10 +996,13 @@ hr_count_tokens(txt)
 [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md)
 registers the function under the name and makes it the active counter;
 from then on, `hr_set_tokenizer("three_chars")` switches back to it by
-name. The counter gets the text alone, not the model. harnessr sets a
-negative or `NA` count to 0, and stops if the function returns the wrong
-number of counts. A counter you register is copied to the workers of a
-parallel run, with the models you registered.
+name. The counter gets the text alone, not the model. A count must be a
+whole number from 0 up: harnessr rounds a fraction up, and stops with an
+error of class `hr_tokenizer_failed` on a count that is negative, not a
+number, or `NA` for text that is not blank, since a count read as 0
+would pass every budget check. It also stops if the function returns the
+wrong number of counts. A counter you register is copied to the workers
+of a parallel run, with the models you registered.
 
 Switch back to the counter in use before, the default heuristic, for the
 rest of the guide:
@@ -1128,18 +1133,18 @@ p <- m[!is.na(m$input_usd_per_1m), c("id", "as_of")]
 p$age_days <- as.numeric(Sys.Date() - as.Date(paste0(p$as_of, "-01")))
 p
 #>                 id   as_of age_days
-#> 1   claude-example 2026-12       15
-#> 11 claude-opus-5-5 2026-12       15
-#> 20         gpt-4.1 2025-01      714
-#> 23          gpt-4o 2026-12       15
-#> 24     gpt-4o-mini 2026-12       15
-#> 33   gpt-5.6-terra 2026-12       15
-#> 34     local-llama 2026-12       15
-#> 35      mock-model 2026-12       15
-#> 37   partner-model 2026-10       76
-#> 38      probe-mock 2026-12       15
-#> 40   gateway-embed 2026-12       15
-#> 41      mock-embed 2026-12       15
+#> 1   claude-example 2026-12       16
+#> 11 claude-opus-5-5 2026-12       16
+#> 20         gpt-4.1 2025-01      715
+#> 23          gpt-4o 2026-12       16
+#> 24     gpt-4o-mini 2026-12       16
+#> 33   gpt-5.6-terra 2026-12       16
+#> 34     local-llama 2026-12       16
+#> 35      mock-model 2026-12       16
+#> 37   partner-model 2026-10       77
+#> 38      probe-mock 2026-12       16
+#> 40   gateway-embed 2026-12       16
+#> 41      mock-embed 2026-12       16
 ```
 
 To see the option at work, load a price checked in January 2025 for a
@@ -1158,7 +1163,7 @@ hr_estimate_cost("contract-model", 100000, 2000)
 #> [1] 0.108
 hr_options(prev_age)
 hr_estimate_cost("contract-model", 100000, 2000)
-#> Warning: The prices of model 'contract-model' are as of 2025-01, 714 days ago,
+#> Warning: The prices of model 'contract-model' are as of 2025-01, 715 days ago,
 #> more than the 120 days of hr_options(price_max_age_days =). Check your
 #> provider's current prices and set them with hr_register_model(input_usd =,
 #> output_usd =) or hr_load_models(). Shown once per model per session.
@@ -1225,7 +1230,10 @@ The coding agent reads the same entry. It plans its conversation for the
 model’s `context_window` less its `max_output`, for no more than its
 `effective_window` when the entry has one, and for no more than
 `context.max_tokens`. Its cap in US dollars, `budget.max_usd`, counts
-with these prices
+with these prices, so
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+refuses a real model with no price under that cap, with class
+`ag_unsafe`, unless you pass `allow_uncapped = TRUE`
 ([`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)).
 
 ## Next

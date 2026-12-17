@@ -7,13 +7,24 @@ Runs in three steps, all inside `dir`, all under `max_usd`:
     guard stops for malformed tool calls, means the model and the
     harness do not work together (tool-call format, output cap); the
     calibration stops there with an error of class `ag_pairing_failed`
-    and spends nothing more.
+    and spends nothing more. The failed check is a gate, not a
+    measurement: its runs are moved to `pairing-failed-<n>` in `dir`, so
+    the next call with the same `dir` runs the check again, and what
+    they spent still counts toward `max_usd`. When the budget admits
+    fewer pairing runs than there are pairing tasks, nothing was
+    checked, and the calibration stops with an error of class
+    `ag_pairing_not_run`.
 
 2.  **Grid.** One arm per row of `grid` (each row's settings applied to
     `base`), with `base` itself as the reference and again as its rerun,
     on every task and seed, through
     [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
-    so an interrupted calibration resumes.
+    so an interrupted calibration resumes. A run is taken to cost at
+    most the largest `budget.max_usd` of any arm, so an arm that raises
+    that cap cannot take the calibration past `max_usd`; it also means
+    fewer runs of the other arms are started. When the budget admits no
+    grid run at all, the calibration warns (class
+    `ag_calibration_empty`).
 
 3.  **Proposals.**
     [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
@@ -36,10 +47,11 @@ Runs in three steps, all inside `dir`, all under `max_usd`:
     one setting of it. A setting is not credited when the same arm
     without its change was tested and was better too. Otherwise the base
     value is kept, and the proposal says whether the arms were shown
-    equivalent, the experiment was too small to tell, the setting was
-    never varied from the base (`"not varied from the base: keep"`), or
-    the grid varied it but none of those arms could be compared, as when
-    the budget ran out before they had a run
+    equivalent, an arm was detected worse (`"detected: worse: keep"`),
+    the experiment was too small to tell, the setting was never varied
+    from the base (`"not varied from the base: keep"`), or the grid
+    varied it but none of those arms could be compared, as when the
+    budget ran out before they had a run
     (`"not compared (no runs): keep"`). Each proposal has
     `basis = "tested"` and the numbers behind it; a kept row names in
     `arm` the arm it rests on, and has `NA` there and in the numbers
@@ -76,7 +88,8 @@ ag_calibrate(
   worker_setup = NULL,
   min_runs = 3L,
   adjust = c("bonferroni", "none"),
-  tasks_changed = c("error", "warning", "ignore")
+  tasks_changed = c("error", "warning", "ignore"),
+  sandbox_args = list()
 )
 
 # S3 method for class 'ag_calibration'
@@ -91,7 +104,11 @@ print(x, ...)
 
 - model:
 
-  The model to ask.
+  The model to ask. An arm whose grid row sets `model.actor` to another
+  value than `base` has is asked on that model instead; the pairing
+  check runs on `model` only, so check such a model with a calibration
+  of its own first, and give `client` as a function when one client
+  cannot reach both.
 
 - tasks:
 
@@ -107,7 +124,9 @@ print(x, ...)
   `list(tools.catalog = "bash_only", repair.rounds = c(1, 5))`, or a
   data frame with one row per arm. Names are
   [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
-  settings.
+  settings. `safety.sandbox` may be in the grid only when `sandbox` is
+  not given: the argument would hold for every arm, and the arm would
+  test nothing.
 
 - dir:
 
@@ -194,6 +213,15 @@ print(x, ...)
   is told apart by its content, not by where its repository sits, so a
   moved or newly cloned repository needs none of this.
 
+- sandbox_args:
+
+  A named list of arguments for every run's sandbox, such as
+  `list(image = "my-image:1", memory = "6g")` for `"container"` (see
+  [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
+  and
+  [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md)).
+  The pairing check uses them too.
+
 - x:
 
   An `ag_calibration`.
@@ -211,12 +239,13 @@ A list of class `ag_calibration` with `pairing` (the pairing runs),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 or `NULL` when the budget left too little to compare), `proposals` (a
 data frame: `setting`, `current`, `proposed`, `change`, `basis`,
-`label`, `estimate`, `lower`, `upper`, `arm`, `n_tasks`, `seeds`,
-`separable`: `TRUE` when a proposed change rests on an arm that changes
-that setting alone, `FALSE` when it rests on an arm that changes other
-settings too, `NA` when the value is kept, and `selected_from`: how many
-compared arms change this setting, `NA` when none was compared) and
-`spent_usd`.
+`label`, `estimate`, `lower`, `upper`, `arm`, `n_tasks`, `seeds` (the
+seeds the report compared, which are fewer than those asked for when the
+budget ended inside a seed), `separable`: `TRUE` when a proposed change
+rests on an arm that changes that setting alone, `FALSE` when it rests
+on an arm that changes other settings too, `NA` when the value is kept,
+and `selected_from`: how many compared arms change this setting, `NA`
+when none was compared) and `spent_usd`.
 
 ## Details
 

@@ -93,7 +93,7 @@ test results are never read.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">ag_trace_mine</span><span class="op">(</span><span class="va">trace</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">ag_trace_mine</span><span class="op">(</span><span class="va">trace</span>, cut_actions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"stubbed"</span>, <span class="st">"removed"</span>, <span class="st">"summarised"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -104,6 +104,14 @@ test results are never read.</p>
 <dd><p>A trace from <code><a href="hr_trace.html">hr_trace()</a></code> or <code><a href="hr_trace_read.html">hr_trace_read()</a></code>, as
 <code><a href="ag_run.html">ag_run()</a></code> writes it.</p></dd>
 
+
+<dt id="arg-cut-actions">cut_actions<a class="anchor" aria-label="anchor" href="#arg-cut-actions"></a></dt>
+<dd><p>Which recorded actions of <code><a href="hr_context_removed.html">hr_context_removed()</a></code> count
+as a tool result cut from the context: any of <code>"stubbed"</code>, <code>"removed"</code>
+and <code>"summarised"</code> (folded into a summary). The default is all three.
+<code>c("stubbed", "removed")</code> leaves out results folded into a summary, as
+earlier versions did.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -111,8 +119,8 @@ test results are never read.</p>
 <dd><p><code>count</code>, and <code>steps</code>, the steps they happened at.</p></dd>
 
 <dt><code>recall_need</code></dt>
-<dd><p><code>cut</code>, the tool results compaction stubbed or
-removed, <code>needed</code>, those whose paths or identifiers a later reply or
+<dd><p><code>cut</code>, the tool results compaction stubbed,
+removed or folded into a summary, <code>needed</code>, those whose paths or identifiers a later reply or
 call mentioned, and <code>share</code>, <code>needed</code> over <code>cut</code> (<code>NA</code> when nothing
 was cut).</p></dd>
 
@@ -138,7 +146,8 @@ the earlier result by then.</p></dd>
 
 <dt><code>failure_streaks</code></dt>
 <dd><p>A data frame of 2 or more consecutive failed
-tool calls or visible test runs: <code>from_step</code>, <code>to_step</code> and
+tool calls, including <code>run_tests</code>. Tests from the repair loop do
+not count toward a streak. Columns are <code>from_step</code>, <code>to_step</code> and
 <code>length</code>.</p></dd>
 
 <dt><code>has_visible_tests</code></dt>
@@ -161,6 +170,9 @@ file path or identifier in it (a word of 6 or more characters with an
 underscore or an inner capital letter) appears in a later reply or tool
 call. Mentioning a name is not proof the cut text was needed: the model
 may have known it from elsewhere.</p>
+<p>A result counts as cut once, at the first compaction that took it out,
+however many later compactions touched it again. The summary a compaction
+writes is not a later reply: a name in it does not make a result needed.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

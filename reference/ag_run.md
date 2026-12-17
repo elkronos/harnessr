@@ -75,11 +75,13 @@ ag_run(
 - allow_uncapped:
 
   Whether a run with a real model may run with its dollar cap switched
-  off (`budget.max_usd = Inf`). `FALSE`, the default, refuses such a run
-  with an error of class `ag_unsafe`. Only a person passing `TRUE` here
-  allows it: no profile, overlay or setting can. The run records it in
-  run.json, and the report and decision log list the cap as switched
-  off.
+  off (`budget.max_usd = Inf`), or on a model with no registered price,
+  whose cost the dollar cap cannot hold. `FALSE`, the default, refuses
+  such a run with an error of class `ag_unsafe`. Only a person passing
+  `TRUE` here allows it: no profile, overlay or setting can. The run
+  records it in run.json (`uncapped`, and `usd_cap_unenforced` for a
+  model with no price), and the report and decision log list the cap as
+  switched off.
 
 - ...:
 
@@ -106,7 +108,10 @@ state, why the run stopped, the numbers and the folder. Its main fields:
 - `steps`, `calls`, `spent_usd`:
 
   The steps taken, the model calls made and the US dollars spent, summed
-  over a resumed run's segments.
+  over a resumed run's segments. `spent_usd` is `NA` when a real model
+  with no registered price was asked: the cost is unknown, not zero.
+  `spent_known_usd` is then the part that is known, and `spend_unknown`
+  is `TRUE`.
 
 - `rounds`:
 
@@ -124,6 +129,19 @@ state, why the run stopped, the numbers and the folder. Its main fields:
 
   The change as a diff against the starting commit, its length in lines,
   and whether it was applied to your repository (`safety.apply_patch`).
+
+- `ignored_files`:
+
+  New files in the workspace that are not in the patch because a
+  `.gitignore` covers them, if any. A run that passed with one of them
+  may not pass from its patch alone. Under
+  `safety.ignored_files = "include"`, the default, new text files a
+  `.gitignore` covers are put in the patch (up to 20 files and 256 KB
+  together) and named in `ignored_included`; binary files, files past
+  the limits and what a test run leaves behind stay out and are listed
+  here. `"flag"` puts none in the patch, and `"fail"` ends a run
+  `"failed"`, with the stop reason `"ignored_files"`, when its tests
+  passed with such a text file.
 
 - `caps_off`:
 
@@ -167,8 +185,14 @@ any file under `_snaps/`, `Rplots.pdf`, `.Rout` files, and every file a
 
 Before it starts, the run is checked. A client that calls a real model
 needs a sandbox that isolates (`"container"`) and a dollar cap; the copy
-sandbox is for offline clients only. The caps and safety settings come
-from `config` (see
+sandbox is for offline clients only. A dollar cap holds only a model
+with a registered price, so a real model with none is refused too (class
+`ag_unsafe`) unless `allow_uncapped = TRUE`; register its prices with
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
+While `hr_options(offline_only = TRUE)` is on, a client that calls a
+real model is refused (class `hr_offline_only`): a run turns that switch
+on for an offline client and never off. The caps and safety settings
+come from `config` (see
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)):
 100 steps, 120 calls, 3 US dollars, 1800 seconds and 2 million tokens by
 default.
@@ -183,20 +207,35 @@ and a `model.thinking` other than `"auto"` on a client that is not on
 the Messages API (a `"thinking"` guard event; warning class
 `ag_thinking_dropped`).
 
-The run folder holds `run.json` (with `extra_tools`, the name, version
-and description of each tool offered through `tools.extra`),
+The run folder holds `run.json` (with `base_commit`, the commit the
+task's `ref` named when the run started, and `extra_tools`, the name,
+version and description of each tool offered through `tools.extra`),
 `config.rds` (the run configuration), `checkpoint.rds` (the state after
 the latest step), `trace.json`, `spill/` (the full text of tool output
 too long to show the model), `spent_usd.txt` (the running spend),
 `patch.diff`, `result.json` and `report.html` (see
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)).
-Write a file named `STOP` into it to stop the run before its next step;
+The trace is written with the checkpoint after a step, so a run that is
+killed leaves the steps it took. Each write replaces the whole file, so
+once a write takes more than 0.05 seconds the trace is written only as
+often as keeps that near 2% of the run's time (`loop.trace_save`:
+`"every_step"` writes it every step, `"end"` only at the end), and the
+time the writes take is not counted in the run's `seconds`. Write a file
+named `STOP` into it to stop the run before its next step;
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
 starts it again. `result.json` holds the terminal state and the run's
 `metrics`, summed over a resumed run's segments: `tokens_in`,
 `tokens_out`, `tokens_cached` and `tokens_reasoning` (as the provider
-reported them), `seconds`, `compactions`, `refusals` (replies the
-provider marked as refusals) and `governor_refusals`.
+reported them), `seconds` (the time the run was running: the time it sat
+stopped before a resume is not counted; the result's
+`seconds_since_start` is the time since it first started),
+`compactions`, `refusals` (replies the provider marked as refusals) and
+`governor_refusals`. When an earlier segment left no trace (a run killed
+by a version of harnessr that wrote the trace only at the end),
+`traces_missing` names the files and the token counts are `NA`, not the
+sum of the segments that are there. The same holds for a segment that
+was killed between two writes of its trace, so that the file stops short
+of the checkpoint: `traces_partial` names it.
 
 The terminal states: `"passed"`, `"failed"` (repair rounds spent, the
 best attempt kept), `"submitted"` (no tests to run, or the model stopped
@@ -361,7 +400,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpOj9VTt/run-1f29475321ed
+#>   folder: /tmp/Rtmpyy7t7E/run-1e5b382fbf5d
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -370,9 +409,9 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #> @@ -1 +1 @@
 #> -f <- function(x) x + 0
 #> +f <- function(x) x + 1
-#> [1] "checkpoint.rds" "config.rds"     "patch.diff"     "report.html"   
-#> [5] "result.json"    "run.json"       "spent_usd.txt"  "spill"         
-#> [9] "trace.json"    
+#>  [1] "checkpoint.rds"  "config.rds"      "patch.diff"      "report.html"    
+#>  [5] "result.json"     "run.json"        "spent_usd.txt"   "spill"          
+#>  [9] "trace.json"      "trace.json.step"
 
 if (FALSE) { # \dontrun{
 # Not run: a real model costs money, and needs a key and a container.

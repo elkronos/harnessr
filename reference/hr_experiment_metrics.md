@@ -10,7 +10,7 @@ given.
 ## Usage
 
 ``` r
-hr_experiment_metrics(x, by = "arm")
+hr_experiment_metrics(x, by = "arm", unknown_usd = c("leave_out", "zero"))
 ```
 
 ## Arguments
@@ -27,6 +27,11 @@ hr_experiment_metrics(x, by = "arm")
 
   The columns to group by; `"arm"` by default.
 
+- unknown_usd:
+
+  How a run of unknown cost enters the cost columns: `"leave_out"` (the
+  default) or `"zero"`. See above.
+
 ## Value
 
 A data frame with one row per group and the columns `runs`, `solved`
@@ -36,8 +41,24 @@ terminal state as `status_<state>`, the means of `steps`, `calls`,
 `tokens_reasoning`, `patch_lines`, `rounds`, `compactions` and `denials`
 (`NA` when no run recorded one), `refusal_rate` (the share of runs with
 at least one refusal), `cap_hit_rate` (the share of runs a cap stopped,
-as `status = "budget"`), `usd` (total), `usd_per_run` and
-`usd_per_solved` (total over the runs solved; `NA` when none was).
+as `status = "budget"`), `usd` (total), `usd_per_run`, `usd_per_solved`
+(total over the runs solved; `NA` when none was) and `usd_unknown` (the
+count of runs of unknown cost). See above for how those runs are
+counted.
+
+## Details
+
+**Runs of unknown cost.** A run can have no known cost: `spent_usd` is
+`NA` for a model without a price, or for a run whose runner did not know
+it. Such a run is not a free run. `usd_unknown` counts them per group,
+and with `unknown_usd = "leave_out"` (the default) the three cost
+columns are taken over the runs of known cost only: `usd` is their
+total, `usd_per_run` divides it by their count, and `usd_per_solved`
+divides it by the solved runs among them. A group with no run of known
+cost has `NA` in all three. `unknown_usd = "zero"` counts a run of
+unknown cost as a run that cost nothing, as earlier versions did:
+`usd_per_run` divides by every run and `usd_per_solved` by every solved
+run, so both read lower than the truth; `usd_unknown` is still given.
 
 ## See also
 
@@ -141,4 +162,6 @@ hr_experiment_metrics(ex)
 #> 1       900        120            NA               NA          NA     NA
 #>   compactions denials refusal_rate cap_hit_rate  usd usd_per_run usd_per_solved
 #> 1          NA      NA           NA            0 0.12        0.02           0.03
+#>   usd_unknown
+#> 1           0
 ```

@@ -441,11 +441,16 @@ chunk of a section. It answers from what it read, citing
 <code>[chunk N]</code>, or with <code>NOT_IN_DOCUMENT</code>.</p>
 <p>Each request is one step of a tool loop, and
 <code>max_tool_steps</code> (8) caps the steps, searches, reads and
-answer together. The run’s own limits still hold, and the reader adds a
-backstop of 5 US dollars and 2 million tokens. A loop that reaches its
-step cap before an answer returns <code>NOT_IN_DOCUMENT</code>, marked
-partial. A tool call that fails, such as a chunk id that does not exist,
-returns the error to the model, which can try again;
+answer together. The run’s own limits still hold (its trace’s, or the
+session’s from <code><a href="../reference/hr_options.html">hr_options()</a></code> when the trace has none), and
+the reader adds a backstop of 5 US dollars and 2 million tokens. A loop
+that reaches its step cap before an answer returns
+<code>NOT_IN_DOCUMENT</code>, marked partial. A reply made before any
+tool call ran is marked partial too, whether it answers or says
+<code>NOT_IN_DOCUMENT</code>, with <code>notes$reason</code> “the model
+answered without reading the document”; so is an answer after searches
+that matched nothing. A tool call that fails, such as a chunk id that
+does not exist, returns the error to the model, which can try again;
 <code>notes$failed_tool_calls</code> counts them.</p>
 <p>One tool result holds 8,000 characters. A section longer than that is
 shown up to the last chunk that fits, and the result ends with a line
@@ -690,10 +695,14 @@ offline on a two-question set over the example report:</p>
 <span><span class="fu"><a href="../reference/gr_route_calibrate.html">gr_route_calibrate</a></span><span class="op">(</span><span class="va">example_set</span>, <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">dirname</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>, <span class="va">units_reader</span>, dir <span class="op">=</span> <span class="va">cal_dir</span>,</span>
 <span>                   seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;gr_route_calibration&gt; mock-model on northwind (0b62a8c53623)</span></span>
-<span><span class="co">#&gt;    bucket      route documents runs stopped accuracy mean_usd max_tokens</span></span>
-<span><span class="co">#&gt;  [0,4000] map_reduce         1   10       0        1        0        574</span></span>
-<span><span class="co">#&gt;  [0,4000]   retrieve         1   10       0        1        0        574</span></span>
-<span><span class="co">#&gt;  [0,4000]      stuff         1   10       0        1        0        574</span></span>
+<span><span class="co">#&gt;    bucket      route documents runs stopped unscored accuracy mean_usd</span></span>
+<span><span class="co">#&gt;  [0,4000] map_reduce         1   10       0        0        1        0</span></span>
+<span><span class="co">#&gt;  [0,4000]   retrieve         1   10       0        0        1        0</span></span>
+<span><span class="co">#&gt;  [0,4000]      stuff         1   10       0        0        1        0</span></span>
+<span><span class="co">#&gt;  max_tokens</span></span>
+<span><span class="co">#&gt;         574</span></span>
+<span><span class="co">#&gt;         574</span></span>
+<span><span class="co">#&gt;         574</span></span>
 <span><span class="co">#&gt; Proposed cut-off: 574 tokens. Nothing is applied; to apply it:</span></span>
 <span><span class="co">#&gt;   hr_options(auto_threshold = "fixed", auto_max_tokens = 574L)</span></span></code></pre></div>
 <p>One document can only propose its own length. A useful set holds
@@ -1339,8 +1348,9 @@ so add <code>overlap_tokens</code>
 <code>failed_calls</code> (transport), <code>dropped_chunks</code>
 (did not fit), <code>call_cap_reached</code> or
 <code>cost_cap_reached</code> (<code><a href="../articles/runs.html">vignette("runs")</a></code>),
-<code>unread_pages</code> (no text layer and no OCR), or a merge that
-fell back to joining the answers</td>
+<code>unread_pages</code> (no text layer and no OCR), a merge that fell
+back to joining the answers, or <code>reason</code> (no chunks to read,
+or an <code>agentic</code> reply made without reading)</td>
 </tr>
 <tr class="even">
 <td>

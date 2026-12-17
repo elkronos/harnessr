@@ -34,7 +34,7 @@ An
 
 ## Details
 
-Two verifiers are built in:
+These verifiers are built in:
 
 - `"tests"`:
 
@@ -50,7 +50,13 @@ Two verifiers are built in:
 
   The candidate is a list with `quote` and `source`. It passes when the
   quote appears in the source, with runs of white space counted as one
-  space. An empty quote is an `"error"`.
+  space. Letter case, typographic quote marks and dashes, no-break
+  spaces and one sentence mark added at the end of the quote do not
+  count as differences. The quote must stand as whole words and whole
+  numbers: `"2.1 million"` is not found in `"12.1 million"`. Give
+  `ctx = list(match = "exact")` for the plain test, which takes the
+  quote as a run of characters, case and all. An empty quote is an
+  `"error"`.
 
 - `"entailment"`:
 

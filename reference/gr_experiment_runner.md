@@ -68,7 +68,10 @@ text, which for an arm with another cleaner may not be the text the arm
 read. A run also records the tokens and calls it used, and its answer
 and trace in `run_dir` (`answer.json`, `trace.json`). It writes its
 running spend to `spent_usd.txt`, so a run that fails is still counted
-against the experiment's budget.
+against the experiment's budget. If a paid request has no known price,
+the run reports `NA` for spending. See
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+for how the budget counts a run of unknown cost.
 
 Caps are on by default. A person may raise one, or switch it off with
 `Inf`, on purpose.
@@ -192,6 +195,6 @@ ex <- hr_experiment(list(fast = gr_arm("fast")), gr_reading_tasks(set, root), ru
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 ex[, c("arm", "task", "correct", "status")]
 #> <hr_experiment> 5 run(s) in ?
-#>   fast                   5 run(s), 100% solved, 0 US dollars
+#>   fast                   5 run(s), 5 of 5 scored solved (100%), 0 US dollars, 5 run(s) of unknown cost not counted
 unlink(root, recursive = TRUE)
 ```

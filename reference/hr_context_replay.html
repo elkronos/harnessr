@@ -105,6 +105,7 @@ the constraints stays where the compaction that wrote it put it.</p>
 <span>  client <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span>,</span>
+<span>  cache_options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  summary_output_tokens <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -168,6 +169,11 @@ under such a label is replayed only when <code>labels</code> names it.</p></dd>
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Passed to <code><a href="hr_context_apply.html">hr_context_apply()</a></code>, such as <code>keep</code> or <code>recent</code>.</p></dd>
+
+
+<dt id="arg-cache-options">cache_options<a class="anchor" aria-label="anchor" href="#arg-cache-options"></a></dt>
+<dd><p>Named list of <code><a href="hr_cache_sim.html">hr_cache_sim()</a></code> settings for priced
+replay. Choose <code>ttl_s</code>, <code>min_prefix</code>, <code>breakpoints</code> or <code>tool_tokens</code>.</p></dd>
 
 
 <dt id="arg-summary-output-tokens">summary_output_tokens<a class="anchor" aria-label="anchor" href="#arg-summary-output-tokens"></a></dt>

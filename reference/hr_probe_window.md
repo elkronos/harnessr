@@ -81,8 +81,10 @@ another limit of the governor did, `"complete"` when every length ran),
 `refused_at` (the length at which a limit refused a request, or `NA`),
 `refused_by` (the limit that refused it, as the governor names it:
 `"cost"` for the spending limit, or `"model"`, `"tokens"`, `"output"`,
-`"calls"`; `NA` when no request was refused) and `refusal` (the
-governor's message for that request, or `NA`).
+`"calls"`; `NA` when no request was refused), `refusal` (the governor's
+message for that request, or `NA`) and `registered_as` (the id of the
+registry entry the effective window was stored in, or `NA` when it was
+not stored).
 
 ## Details
 
@@ -100,16 +102,20 @@ lengths listed. With a tokenizer that counts less than one token per
 filler sentence no prompt of a set length can be built, and the probe
 stops with an error of class `hr_probe_unsized`.
 
-Before any request, the probe estimates its cost (every length and
-depth, each prompt at the count of the text that will be sent, plus a
-margin of five percent, and a short reply) with
-[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md).
-The reply is priced at the output cap a request can be billed up to: 32
-tokens, or for a model registered with `reasoning = TRUE` the larger cap
-such a request is sent with (`hr_options("reasoning_floor")`, 2048
-unless set, within the model's output limit), which is also what the
-governor counts. A model with no price is refused (class
-`hr_probe_unpriced`), and so is an estimate above `max_usd` (class
+Before any request, the probe estimates its cost: every length and
+depth, each prompt priced as the governor prices its request, and a
+short reply. That is the count of the text that will be sent, with
+message framing and `hr_options("safety_margin")` on top, at the input
+price, or at the model's `cache_write_usd` when that is higher, since a
+provider may write a whole prompt to its cache. The estimate is the sum,
+so it is an upper bound and never below what the governor holds any
+request to; the money spent is usually less. The reply is priced at the
+output cap a request can be billed up to: 32 tokens, or for a model
+registered with `reasoning = TRUE` the larger cap such a request is sent
+with (`hr_options("reasoning_floor")`, 2048 unless set, within the
+model's output limit), which is also what the governor counts. A model
+with no price is refused (class `hr_probe_unpriced`), and so is an
+estimate above `max_usd`, less any session `reserve_usd` (class
 `hr_probe_over_budget`, with the estimate in the message). Every request
 is also held to `max_usd` by a governor. A request that fails (a refused
 key, a bad request) stops the probe with an error of class
@@ -149,7 +155,15 @@ and
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md)
 report it for this session. Save it in a models file
 ([`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md))
-to keep it.
+to keep it. The entry is the one the model's limits and prices were read
+from: for a gateway's spelling of a registered model
+(`"openrouter/my-model"` with `"my-model"` registered) that is the entry
+of the bare id, and for an alias the entry of the model it names.
+`registered_as` in the result is the id of that entry, and the printed
+result names it when it is not `model`. A model with no entry that can
+take the figure is refused before any request (class `gr_bad_setting`).
+Should storing fail after the requests, the probe warns (class
+`hr_probe_not_registered`) and still returns what it measured.
 
 ## See also
 
@@ -189,5 +203,5 @@ p
 #>      2,000 tokens  100% recalled
 #>      4,000 tokens  100% recalled
 #>      8,000 tokens   67% recalled
-#>   Spent 0.0422 US dollars (estimate 0.0953).
+#>   Spent 0.0422 US dollars (estimate 0.0999).
 ```

@@ -943,7 +943,7 @@ passes, and a check of finished runs for leaked secrets. See
 - [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md)
   : The commands an allowlist permits by default
 - [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md)
-  : Audit finished runs for leaks and followed canaries
+  : Audit runs for leaks and followed canaries
 
 ### Tools
 

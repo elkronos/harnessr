@@ -14,7 +14,14 @@ when the new arm also cost less per run.
 ## Usage
 
 ``` r
-hr_gate(proposal, experiment, conf = 0.95, min_width = c("exact", "none"))
+hr_gate(
+  proposal,
+  experiment,
+  conf = 0.95,
+  min_width = c("exact", "none"),
+  unscored = c("fail", "drop", "unmatched"),
+  errors = c("fail", "drop", "count_wrong")
+)
 ```
 
 ## Arguments
@@ -41,6 +48,22 @@ hr_gate(proposal, experiment, conf = 0.95, min_width = c("exact", "none"))
   or `"none"`. See "No variation between clusters". A result with no
   variation uses the exact bound whatever this is.
 
+- unscored:
+
+  What the gate does when a run of either arm has no score, a run the
+  experiment was meant to make was not started, or a task or task and
+  seed pair is not scored under both arms: `"fail"` (the default) fails
+  the gate, `"drop"` decides on the matched pairs, `"unmatched"` counts
+  every scored run without matching seeds. See "Runs with no score, and
+  runs that ended in an error".
+
+- errors:
+
+  What the gate does with a run of either arm whose `status` is
+  `"error"` or `"budget"`: `"fail"` (the default) fails the gate,
+  `"drop"` leaves its task and seed pair out, `"count_wrong"` counts it
+  as wrong.
+
 ## Value
 
 An object of class `hr_gate`: a list with `verdict` (`"pass"` or
@@ -52,7 +75,15 @@ runs that say what they cost; `NA` for an arm with none), `spent_usd`
 what it cost, so the spend could be held against the proposal's
 `max_usd`), `spend_unknown` (how many did not), `registration_checked`
 (whether every run carried a start time that could be compared with the
-proposal's), `runs_unstamped`, `notes`, `proposal_hash` and `hash`.
+proposal's), `runs_unstamped`, `coverage_checked` (whether every run of
+both arms was made, scored and used), `runs_unscored` (runs with no
+score, apart from the next), `runs_errored` (runs that ended in an error
+or a budget stop), `runs_not_started` (runs the experiment was meant to
+make for the two arms that have no row), `pairs_dropped` (task and seed
+pairs, or tasks when the runs record no seed, left out), `tasks_dropped`
+(tasks left out), `tasks_uneven` (tasks whose arms were scored on
+different runs, when pairs are not matched), `unscored` and `errors`
+(the arguments), `notes`, `proposal_hash` and `hash`.
 
 ## No variation between clusters
 
@@ -127,6 +158,62 @@ still decides, with `registration_checked` `FALSE`, the count in
 `runs_unstamped` and a line in `notes`, and
 [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
 carries `registration_checked` into the signature.
+
+## Runs with no score, and runs that ended in an error
+
+The arms are compared on the same work. A task and seed pair counts only
+when both arms have a score on it (`correct` is not `NA`); without a
+`seed` column the pair is the task. Each task's difference is taken over
+its matched pairs. A score on part of the held-out tasks is not a score
+on them, since the tasks an arm was not scored on are seldom a random
+part, so by default (`unscored = "fail"`) the gate fails when any run of
+the two arms has no score or any pair or task is left out. The estimate
+and interval are still given, on the matched pairs. `unscored = "drop"`
+decides on the matched pairs. `unscored = "unmatched"` is the behaviour
+before these checks: every scored run counts, and an arm's task mean is
+over the seeds that arm was scored on.
+
+A run whose `status` is `"error"` or `"budget"` was not scored on what
+the arm can do:
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+records a runner that raised an error as `correct = FALSE`. Counted as
+wrong, a task that errored under both arms adds a difference of exactly
+0, which pulls the estimate toward 0 and narrows the interval. By
+default (`errors = "fail"`) the gate fails when the two arms have any
+such run; the estimate and interval are given without those runs' pairs.
+`errors = "drop"` leaves those pairs out and decides on the rest,
+whatever `unscored` is. `errors = "count_wrong"` counts them as wrong,
+as the gate did before.
+
+A run that was never started has no row, so the rows alone cannot show
+that it is missing.
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+queues its runs seed by seed and task by task, so a budget that stops it
+leaves whole tasks out of both arms, and the tasks that did run would be
+matched and complete. The gate therefore reads what the experiment was
+meant to run: the `not_started` attribute of an
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+result, and the tasks and seeds in the folder's `experiment.json` (the
+`manifest` attribute of
+[`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md)),
+each expected under both arms, apart from the proposal's `search_tasks`.
+A run that was expected and has no row is counted in `runs_not_started`,
+and its pair and task are left out and fall under `unscored` like any
+other pair with no score: `"fail"` fails the gate, `"drop"` and
+`"unmatched"` decide on the rest with a note. A folder lists every task
+and seed any of its calls ran, so a folder that also holds other tasks
+for other arms fails by default; give the gate the rows as a plain data
+frame, which has no such record and is judged on its rows alone, or use
+`unscored = "drop"`.
+
+Whatever the choice, the result counts what was left out
+(`runs_unscored`, `runs_errored`, `runs_not_started`, `pairs_dropped`,
+`tasks_dropped`, `tasks_uneven`), `notes` says it, and
+`coverage_checked` is `FALSE` unless every run of both arms was made,
+scored and used;
+[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
+carries `coverage_checked` into the signature. When fewer than two tasks
+are left the gate stops with an error.
 
 ## See also
 
@@ -229,7 +316,7 @@ g
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-16T13:15:48.287Z
-#>   gate 4c4a64356719
+#> <hr_signoff> short, signed by A. Person at 2026-12-17T06:04:24.559Z
+#>   gate 52c5602bc5c0
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

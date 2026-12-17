@@ -18,8 +18,10 @@ found in `"145.2"` or `"45.25"`, and `"12"` is not found in `".12"` (the
 decimal 0.12) or in `"-12"`. A unit written against a number does not
 hide it (`"45.2m"` and `"5mg"` contain `"45.2"` and `"5"`), and a hyphen
 between two numbers is a range, not a minus sign (`"12-15"` contains
-`"15"`). On an unanswerable item, labelled `"NOT_IN_DOCUMENT"`, the
-answer is right when
+`"15"`). A decimal label keeps its written digits (`"0.6"` does not
+match `".6"` or `"0.600"`). An exponent is part of its number (`"1"`
+does not match `"1e+05"`). On an unanswerable item, labelled
+`"NOT_IN_DOCUMENT"`, the answer is right when
 [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
 says it reports the document does not hold the answer.
 
@@ -58,6 +60,10 @@ applies:
   finished with reason `"refusal"` or `"content_filter"`, or the output
   is a refused
   [gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md).
+
+- `"error"`:
+
+  The reader reported a failed outcome.
 
 - `"not_in_document"`:
 

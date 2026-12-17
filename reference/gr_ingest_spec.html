@@ -122,7 +122,9 @@ Anything else warns and uses 40.</p></dd>
 
 
 <dt id="arg-min-chars">min_chars<a class="anchor" aria-label="anchor" href="#arg-min-chars"></a></dt>
-<dd><p>Refuse the document if less than this much text survives.</p></dd>
+<dd><p>Refuse the document if less than this much text survives.
+A whole number of characters, zero or more; a value outside what an
+integer holds (<code>Inf</code>, say) warns and uses the nearest one that fits.</p></dd>
 
 
 <dt id="arg-extractor">extractor<a class="anchor" aria-label="anchor" href="#arg-extractor"></a></dt>
@@ -158,7 +160,23 @@ line must recur to be taken for one. Values below 3 are read as 3,
 and a text of fewer than 8 lines is left alone. Untested.</p></dd>
 
 
-</dl></dd>
+</dl><p>The built-in extractors read these two from the same list:</p><dl><dt><code>scripts</code> (<code>"mark"</code>)</dt>
+<dd><p>For Word and HTML files: how superscript
+and subscript text is read. <code>"mark"</code> keeps what it is, so "10" with
+a superscript 6 is not read as "106": a whole number becomes Unicode
+superscript digits, other text follows a <code>^</code>, and a subscript next to
+a digit is written the same way with <code>_</code>. <code>"plain"</code> joins it to the
+text around it, as before. Untested.</p></dd>
+
+<dt><code>tab_cells</code> (<code>"tsv"</code>)</dt>
+<dd><p>For plain text files: which are read as
+tables, one block of kind <code>"table"</code> per row with the tabs as cell
+edges. <code>"tsv"</code> only a file named <code>.tsv</code>, <code>"always"</code> any plain text
+file with tabs inside its lines, <code>"never"</code> none, as before.
+Untested.</p></dd>
+
+
+</dl><p>Any other value of these two warns and uses the default.</p></dd>
 
 
 <dt id="arg-layout">layout<a class="anchor" aria-label="anchor" href="#arg-layout"></a></dt>

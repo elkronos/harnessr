@@ -25,6 +25,7 @@ hr_context_replay(
   client = NULL,
   labels = NULL,
   ...,
+  cache_options = list(),
   summary_output_tokens = NULL
 )
 ```
@@ -95,6 +96,13 @@ hr_context_replay(
   Passed to
   [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
   such as `keep` or `recent`.
+
+- cache_options:
+
+  Named list of
+  [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
+  settings for priced replay. Choose `ttl_s`, `min_prefix`,
+  `breakpoints` or `tool_tokens`.
 
 - summary_output_tokens:
 

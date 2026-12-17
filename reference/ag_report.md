@@ -14,7 +14,7 @@ writes it to `report.html` in the run folder.
 ## Usage
 
 ``` r
-ag_report(result, path = NULL)
+ag_report(result, path = NULL, mask = TRUE)
 ```
 
 ## Arguments
@@ -31,14 +31,40 @@ ag_report(result, path = NULL)
 
   Where to write the page; `report.html` in the run folder when `NULL`.
 
+- mask:
+
+  Whether the run's own section masks key-shaped strings. `TRUE` by
+  default.
+
 ## Value
 
 `path`, invisibly.
 
 ## Details
 
+The page of a resumed run covers the whole run: the trace's report has
+one section per segment, the first (`trace.json`) and then each resume
+(`trace-resume-<n>.json`), and a table in the run's section says which
+section is which segment and names a segment whose trace is missing or
+could not be read. The decisions listed are those of every segment. The
+page is the same whether
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+wrote it or it is rebuilt from the folder.
+
 The page has no timeline. For one, write the trace's own report:
 `hr_trace_html(file.path(run_dir, "trace.json"), timeline = TRUE)`.
+
+The page masks key-shaped strings, such as an API key the model read
+from a file and repeated, whatever `hr_options("mask_secrets")` and
+`safety.mask_secrets` say, as
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+does: in the run's own section (the final message, the patch as shown,
+the task, the test rounds and the other text) as well as in the trace's.
+The run's section says how many it masked. Only the page is masked.
+`patch.diff` and `result.json` in the run folder hold the text as the
+run wrote it, since a masked patch would not apply, so look at them
+before you share the folder. `mask = FALSE` shows the run's section as
+it is; the trace's section is masked either way.
 
 ## See also
 

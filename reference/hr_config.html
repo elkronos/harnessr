@@ -107,7 +107,9 @@ values; each layer wins over the one before.</p>
 <dt id="arg-overlay">overlay<a class="anchor" aria-label="anchor" href="#arg-overlay"></a></dt>
 <dd><p>A named list of settings for a model, applied before <code>...</code>.
 It may change a cap but not switch one off: a cap set to <code>Inf</code> or
-<code>"off"</code> in it is an error of class <code>hr_cap_off_refused</code>. It is kept in
+<code>"off"</code> in it is an error of class <code>hr_cap_off_refused</code>. A cap it
+raises above the profile's value is listed in <code>$caps_raised</code> and in
+the print, since a very large cap limits nothing. It is kept in
 <code>$overlay</code>, so <code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code> lays it on again over a
 profile's settings.</p></dd>
 
@@ -125,8 +127,9 @@ default, leaves the caps as the profile sets them.</p></dd>
     <p>An object of class <code>hr_config</code>: a list with <code>version</code>, <code>profile</code>,
 <code>automated</code>, <code>values</code> (one resolved value per setting), <code>set</code> (the names
 set by the profile, the overlay or you), <code>caps_off</code> (the caps set to
-<code>Inf</code>), <code>given</code> (the names you set, by name or through <code>caps</code>) and, when
-one was given, <code>overlay</code>.</p>
+<code>Inf</code>), <code>caps_raised</code> (the caps the overlay raised above the profile's
+value, where you did not set them yourself), <code>given</code> (the names you set,
+by name or through <code>caps</code>) and, when one was given, <code>overlay</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

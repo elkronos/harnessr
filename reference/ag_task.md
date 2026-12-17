@@ -18,7 +18,8 @@ ag_task(
   replaced = c("remove", "keep"),
   family = NULL,
   size = NULL,
-  tags = NULL
+  tags = NULL,
+  test_parse = c("testthat", "exit")
 )
 ```
 
@@ -36,7 +37,9 @@ ag_task(
 
   How to check the result: `NULL` for no check, `"testthat"` to run
   `testthat::test_dir("tests/testthat")`, or the command itself as a
-  character vector, run in the workspace.
+  character vector, run in the workspace. How the command's result is
+  read is `test_parse`: by default it must print a testthat summary
+  line.
 
 - ref:
 
@@ -99,6 +102,17 @@ ag_task(
   nothing about the run: experiment records carry it, and
   [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
   reports tagged tasks apart. Each is letters, digits, `.`, `_` and `-`.
+
+- test_parse:
+
+  How the result of the test command is read. `"testthat"` (the default)
+  reads the last testthat summary line the command prints,
+  `[ FAIL n | WARN n | SKIP n | PASS n ]`: a command that prints none is
+  judged an error whatever its exit code, so the run can never pass.
+  `"exit"` reads the exit code, for a command such as `make test` or
+  `pytest`: 0 is a pass and anything else one failure. The command then
+  runs through `sh`, which must be there where it runs. It is part of
+  the task's `hash` only when it is `"exit"`.
 
 ## Value
 

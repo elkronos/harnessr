@@ -45,10 +45,10 @@ arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/RtmpJNmrtU/exp-4be034e248b7
-#>   reference             60 run(s), 50% solved, 1.2 US dollars
-#>   reference_rerun       60 run(s), 62% solved, 1.2 US dollars
-#>   cheaper               60 run(s), 55% solved, 0.6 US dollars
+#> <hr_experiment> 180 run(s) in /tmp/Rtmp4XSgik/exp-51f069c2a36
+#>   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars
+#>   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars
+#>   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars
 ```
 
 The rules the driver keeps:
@@ -106,7 +106,9 @@ reads, on the task and seed pairs every arm finished.
 
 [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md)
 sums each arm: runs, solved share, terminal states, steps, tokens,
-dollars, cap hits and the cost per solved task.
+dollars, cap hits and the cost per solved task. A run of unknown cost is
+left out of the cost columns and counted in `usd_unknown`;
+`unknown_usd = "zero"` counts it as free.
 
 ``` r
 
@@ -142,15 +144,15 @@ rpt <- hr_experiment_report(ex, "reference", rerun = "reference_rerun", margin =
                             B = 200)
 rpt
 #> <hr_experiment_report> 2 arm(s) against 'reference', 12 task(s), 5 seed(s)
-#>   reference_rerun    +11.7 points [ -8.9, +32.3]  MDD 59.6  not detected (rerun)
-#>   cheaper             +5.0 points [ -9.5, +19.5]  MDD 50.0  not detected
-#>   At 12 task(s) the smallest difference the design detects is 50
+#>   reference_rerun    +11.7 points [ -8.9, +32.3]  MDD 29.5  not detected (rerun)
+#>   cheaper             +5.0 points [ -9.5, +19.5]  MDD 28.8  not detected
+#>   At 12 task(s) the smallest difference the design detects is 28.8
 #>     points, above the 10-point margin, so no comparison is called
 #>     equivalent: "not detected" there means the experiment is too small
 #>     to tell, not that the arms are alike. 
 #>   The rerun flipped 45% of task and seed pairs; a difference no larger
 #>     than the rerun's (+11.7 points) is noise. 
-#>   Run-to-run variance is 64% of the total, above 10%: use runs = 10. 
+#>   Run-to-run variance is 77% of the total, above 10%: use runs = 10. 
 #>   Cost, pass^k, frontier share and rank intervals come from the cluster
 #>     bootstrap, which can undercover below 300 items or 30 clusters;
 #>     read them as rough. 
@@ -164,7 +166,10 @@ margin, and the report says so.
 gives the smallest difference a design detects, and
 [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
 the tasks a margin needs, from `p_disc`, the share of tasks on which two
-runs disagree:
+runs disagree. When the arms mostly agree, so that a run with no
+discordant task is likely, both are held to the bound the report gives
+such a run (`zero_floor = FALSE` gives the closed form alone), and a
+note says when fewer than 5 discordant tasks are expected, as here:
 
 ``` r
 
@@ -172,6 +177,7 @@ hr_mdd(12, p_disc = 0.3)
 #> <hr_mdd> 48.6 points at 80% power, one-sided alpha 0.025
 #>   12 items in 12 clusters (m = 1, 1 after cv 0), ICC_D 0: DE 1, n_eff 12
 #>   p_disc 0.3
+#>   Note: about 3.6 discordant items are expected, fewer than 5, so the normal closed form is not reliable here; check the power by simulation.
 hr_n_needed(0.1, p_disc = 0.3)
 #> <hr_n_needed> 10.0 points at 80% power, one-sided alpha 0.025
 #>   n_eff 238 effective items; DE 1, so 238 items
@@ -274,10 +280,15 @@ pass; it is `NA` for a run that passed. “Why a run did not pass” in
 lists the kinds.
 
 With a real model, give one client, a model and the container sandbox.
-`...` reaches every run’s sandbox, such as `memory` and `cpus`:
+`...` reaches every run’s sandbox, such as `memory` and `cpus`. Register
+the model’s prices first: harnessr ships none, and a run under a dollar
+cap is refused (`ag_unsafe`) for a model with no price, since the cap
+cannot hold what cannot be priced.
 
 ``` r
 
+# Illustrative prices, in US dollars per million tokens: use your provider's.
+hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 runner <- ag_experiment_runner(client, model = "claude-sonnet-5-5", sandbox = "container",
                                memory = "8g")
@@ -347,8 +358,10 @@ tasks that start at the parent commit, ask in the commit’s words, and
 check with the commit’s tests as hidden files the model never sees.
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md)
 keeps a task only when its tests fail before the fix and pass after it,
-in the sandbox, and says why it dropped each of the others. Both read
-your repository and change nothing in it.
+in the sandbox, and says why it dropped each of the others. A task whose
+test run takes longer than a run allows (`run_timeout`, 300 seconds by
+default, the reference `tools.timeout_s`) is dropped too, since no run
+could pass it. Both read your repository and change nothing in it.
 
 ``` r
 
@@ -371,7 +384,9 @@ runs the same check on any set, and, given a client, adds a model
 review: one call per task, under a cap, that lists what else the tests
 demand and the prompt does not say, such as exact wording. The model’s
 findings tag a task but never change its prompt, since they are not
-checked against the code; a person reads them.
+checked against the code; a person reads them. Hidden tests too long for
+the model’s window are cut, and `tests_cut` marks those rows: a review
+of cut tests that found nothing is not a clean review.
 
 ``` r
 
@@ -446,7 +461,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 #> comparison will be descriptive only, so this calibration can estimate but
 #> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpJNmrtU/cal-4be04892935e
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmp4XSgik/cal-51f057adcafe
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -569,18 +584,18 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-16T13:23:01.334Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-17T06:09:05.451Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate
 
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
 decides a proposal on an experiment with both arms. Per task it takes
-each arm’s mean result over the seeds and the difference, new minus
-reference, with a cluster-robust interval over the tasks’ clusters. The
-proposal passes when the lower end of the interval is above minus the
-margin and, when the contrast asks for it, the new arm cost less per
-run.
+each arm’s mean result over the seeds both arms were scored on, and the
+difference, new minus reference, with a cluster-robust interval over the
+tasks’ clusters. The proposal passes when the lower end of the interval
+is above minus the margin and, when the contrast asks for it, the new
+arm cost less per run.
 
 It refuses, each with its own error class:
 
@@ -618,6 +633,20 @@ carries `budget_checked` into the signature. The gate fails a contrast
 with `cost_test = TRUE` when either arm has such a run, since the arms’
 costs cannot then be compared. A `spent_usd` of `Inf` is refused as over
 budget.
+
+The arms are compared on the same work, so by default the gate fails,
+still giving its estimate, when a run of either arm has no score
+(`unscored = "fail"`) or ended in an error or a budget stop
+(`errors = "fail"`). Given an
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+result or its folder, a run the experiment was meant to make and never
+started counts as unscored. `"drop"` for either argument decides on the
+task and seed pairs that are left. The result counts what was left out
+(`runs_unscored`, `runs_errored`, `runs_not_started`, `pairs_dropped`,
+`tasks_dropped`), and `coverage_checked` says whether every run of both
+arms was made, scored and used;
+[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
+carries it into the signature.
 
 A few clusters cannot support a narrow interval, so the half-width of
 the t interval is never less than an exact bound that depends only on
@@ -734,7 +763,9 @@ Pass a run configuration as `config` and, when you give no `mode`, its
 `improve.mode` sets it: `"report"` says what drifted, `"propose"` also
 drafts a hypothesis for each drift to test with
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
-and `"off"` does nothing. Runs over time are not randomised between
+and `"off"` does nothing. The outcome column, `passed` or `correct`,
+must be logical, 0 and 1, or the text `TRUE` and `FALSE`; other text or
+a partial score is refused. Runs over time are not randomised between
 configurations, so a drift can start an experiment but cannot justify a
 change. The monitor has no mode that applies one, and refuses `"apply"`.
 
@@ -756,12 +787,16 @@ m$proposals$hypothesis[1]
 
 [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
 asks a model for one hypothesis and two arms, chosen only from the
-settings and values you list. The code then sizes the study with
-[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
-from the margin and your measured `p_disc` (such as the rerun’s flip
-rate), prices it at `run_usd` a run, and checks it against the held-out
-tasks you have and the budget you fixed. The model chooses what to test,
-never the size or the budget. It runs nothing.
+settings and values you list. The code then sizes the study by the
+gate’s own rule, from the margin and your measured `p_disc` (such as the
+rerun’s flip rate): it starts at the larger of the closed form of
+[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+and the tasks the gate needs when no task differs, and adds tasks until
+the gate passes equal arms with probability `power` (0.8).
+`size_by = "formula"` keeps the closed form alone. It prices the study
+at `run_usd` a run, and checks it against the held-out tasks you have
+and the budget you fixed. The model chooses what to test, never the size
+or the budget. It runs nothing.
 
 ``` r
 
@@ -779,6 +814,7 @@ hr_design_study(designer, "Does a summary strategy cost less without losing pass
 #> <hr_study_design> summary vs reference, margin 0.1
 #>   Clearing old output with a summary passes as often and costs less.
 #>   159 task(s) x 1 seed(s) x 2 arms = 318 runs, up to 95.4 US dollars (budget 100)
+#>   Size set by the closed form of hr_n_needed(); the gate passes equal arms 80% of the time
 #>   Not runnable: it needs 159 held-out tasks and 150 are available.
 ```
 

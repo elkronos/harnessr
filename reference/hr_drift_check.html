@@ -98,7 +98,9 @@ fresh draws, and is returned in <code>$live</code>; you can report it with
 <span>  scorer <span class="op">=</span> <span class="fu"><a href="hr_scorer.html">hr_scorer_exact</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  governor <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  B <span class="op">=</span> <span class="fl">2000</span>,</span>
-<span>  seed <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cluster_t"</span>, <span class="st">"bca"</span><span class="op">)</span>,</span>
+<span>  mcnemar_reference <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"f"</span>, <span class="st">"chisq"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'hr_drift_check'</span></span>
@@ -154,13 +156,27 @@ to take the limits from <code><a href="hr_options.html">hr_options()</a></code>.
 
 
 <dt id="arg-b">B<a class="anchor" aria-label="anchor" href="#arg-b"></a></dt>
-<dd><p>The number of cluster resamples, at least 100.</p></dd>
+<dd><p>The number of cluster resamples, at least 100. Used under
+<code>method = "bca"</code>.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
 <dd><p>The seed of the live runs' private random stream and of the
 resamples. <code>NULL</code> takes the frozen benchmark's seed plus 1, so an arm
 that samples makes fresh draws rather than replaying the frozen ones.</p></dd>
+
+
+<dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
+<dd><p>How both tests are run. <code>"cluster_t"</code>, the default, uses
+cluster-robust t bounds on C - 1 degrees of freedom, which hold the
+level with few clusters. <code>"bca"</code> uses the BCa cluster bootstrap, the
+method of earlier versions, kept so that it can be compared.</p></dd>
+
+
+<dt id="arg-mcnemar-reference">mcnemar_reference<a class="anchor" aria-label="anchor" href="#arg-mcnemar-reference"></a></dt>
+<dd><p>The distribution the clustered McNemar statistic
+is referred to: <code>"f"</code>, the default, for F(1, K - 1), or <code>"chisq"</code> for
+chi-squared on 1 degree of freedom, as in earlier versions.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
@@ -199,25 +215,27 @@ flip.</p></dd>
 
 <dt><code>accuracy</code></dt>
 <dd><p>Test (a): <code>frozen</code>, <code>live</code>, <code>change</code>, <code>lower</code>,
-<code>upper</code>, <code>bca</code> (<code>FALSE</code> when the percentile interval stood in),
-<code>p_value</code>, <code>detected</code>.</p></dd>
+<code>upper</code>, <code>bca</code> (<code>NA</code> unless the bootstrap was used; <code>FALSE</code> when the
+percentile interval stood in), <code>p_value</code>, <code>detected</code>, and <code>method</code>
+(<code>"cluster_robust_t"</code>, <code>"bca"</code> or <code>"tango_items"</code>).</p></dd>
 
 <dt><code>mcnemar</code></dt>
-<dd><p>The cross-check: <code>statistic</code>, <code>df</code>, <code>p_value</code>,
-<code>detected</code>, and <code>agrees</code>, whether it reaches the same decision as
-test (a).</p></dd>
+<dd><p>The clustered McNemar test: <code>statistic</code>, <code>df</code>,
+<code>p_value</code>, <code>detected</code>, <code>agrees</code>, whether it reaches the same decision
+as test (a), and <code>df2</code> (K - 1 under the F reference, else <code>NA</code>).</p></dd>
 
 <dt><code>instability</code></dt>
 <dd><p>Test (b): <code>replicate_flip</code>, <code>live_flip</code>,
 <code>cross_flip</code>, <code>excess</code>, <code>lower</code> (the one-sided bound), <code>bca</code>, <code>p_value</code>,
-<code>detected</code>.</p></dd>
+<code>detected</code>, and <code>method</code> (<code>"cluster_robust_t"</code>, <code>"bca"</code> or
+<code>"items_t"</code>).</p></dd>
 
 <dt><code>replicate_pairs</code>, <code>cross_pairs</code></dt>
 <dd><p>The flip rate over items of each
 pair of frozen runs, and of each frozen run with each live run.</p></dd>
 
 <dt><code>drift</code></dt>
-<dd><p><code>TRUE</code> when either test rejected.</p></dd>
+<dd><p><code>TRUE</code> when either test rejected, <code>NA</code> when neither test ran.</p></dd>
 
 <dt><code>alert_crossed</code></dt>
 <dd><p><code>TRUE</code> when the interval of test (a) lies wholly
@@ -235,6 +253,9 @@ for <code>alert_crossed</code>.</p></dd>
 <dt><code>notes</code></dt>
 <dd><p>Remarks on the result.</p></dd>
 
+<dt><code>method</code>, <code>mcnemar_reference</code></dt>
+<dd><p>The arguments of those names.</p></dd>
+
 
 </dl></div>
     <div class="section level2">
@@ -245,18 +266,35 @@ the result.</p>
 <p><strong>(a) Accuracy change.</strong> For item i, p_i is the share of the frozen runs
 that were correct and q_i the share of the live runs. The change is
 mean(q_i - p_i) over items, live minus frozen. Its two-sided interval at
-level 1 - <code>alpha</code> is a BCa cluster bootstrap: each of the <code>B</code>
-resamples draws whole clusters with replacement, with all their items and
-runs, so the frozen and live values of an item stay paired. Accuracy
-changed when the interval excludes 0.</p>
-<p>As a cross-check the clustered McNemar test is run
+level 1 - <code>alpha</code> is the cluster-robust t interval <code><a href="hr_report.html">hr_report()</a></code> gives a
+paired difference: the change plus and minus t on C - 1 degrees of
+freedom times the linearised standard error from the C cluster sums of
+q_i - p_i, so the frozen and live values of an item stay paired. Accuracy
+changed when the interval excludes 0. With <code>method = "bca"</code> the interval
+is a BCa cluster bootstrap instead: each of the <code>B</code> resamples draws whole
+clusters with replacement. That was the only method before, and with few
+clusters it rejects far more often than <code>alpha</code> when nothing changed
+(about 1 time in 5 at 5 clusters of 10 items and <code>alpha</code> 0.05).</p>
+<p>When every cluster gives the same mean change per item, the cluster
+variance is 0 and neither interval is defined. That is a property of the
+items, not evidence that the change is known, so the interval is then
+Tango's score interval with items as pairs, the item count scaled for
+C - 1 degrees of freedom, as in <code><a href="hr_report.html">hr_report()</a></code>; <code>accuracy$method</code> is
+<code>"tango_items"</code> and a note says so.</p>
+<p>The clustered McNemar test is reported
 on the same item accuracies. With x_1k and x_2k the sums of p_i and q_i
 over the items of cluster k, n_k its items, N the items and K the
 clusters, the estimates are P_j = sum_k x_jk / N and</p>
 <p>X^2 = (P_1 - P_2)^2 / (V_1 + V_2 - 2 V_12),</p>
 <p>V_j = K / ((K - 1) N^2) sum_k (x_jk - n_k P_j)^2,
 V_12 = K / ((K - 1) N^2) sum_k (x_1k - n_k P_1) (x_2k - n_k P_2),</p>
-<p>referred to a chi-squared distribution on 1 degree of freedom. An
+<p>referred to F(1, K - 1). X^2 is the square of the t statistic of test
+(a), so under the default <code>method</code> it restates test (a) in its published
+form; it is a separate check of the bootstrap under <code>method = "bca"</code>.
+<code>mcnemar_reference = "chisq"</code> refers X^2 to chi-squared on 1 degree of
+freedom, the large-sample form, which rejects too often with few
+clusters. When the clusters show no spread but the accuracies differ, the
+variance is not estimated and the statistic and its p-value are <code>NA</code>. An
 unclustered McNemar test is not offered: it treats items from one document
 as independent and overstates the evidence.</p>
 <p><strong>(b) Excess instability.</strong> A model that answers differently from run to
@@ -280,13 +318,20 @@ and noisy items that turn deterministic. The live replicate flips h_i
 enter beside the frozen ones because g_i - f_i alone estimates
 (q - p) (1 - 2 p), which is 0 for an item at p = 0.5 whatever q is and
 below 0 when an item settles toward 0 or 1. The test is one-sided:
-instability is in excess when the lower BCa bound of mean(e_i) at
-one-sided level <code>alpha</code>, from the same cluster resamples, is above 0. The
+instability is in excess when the lower bound of mean(e_i) at one-sided
+level <code>alpha</code> is above 0. The bound is the cluster-robust t bound on
+C - 1 degrees of freedom, or under <code>method = "bca"</code> the BCa bound from the
+cluster resamples. When every cluster gives the same mean excess per
+item, the bound takes the spread over items instead, with the t quantile
+on C - 1 degrees of freedom (<code>instability$method</code> is <code>"items_t"</code>); when
+every item has the same excess, not 0, test (b) is not judged. The
 flip rate of every pair of frozen runs and of every frozen-live pair is
 returned too, so the frozen replicate distribution can be read directly.</p>
-<p><strong>P-values</strong> of the bootstrap tests are the smallest level at which the
-test rejects, found by bisection over [1 / (B + 1), 0.5]; 1 when it does
-not reject even at 0.5.</p>
+<p><strong>P-values</strong> of the t tests are read from the t distribution. Those of
+the bootstrap tests are the smallest level at which the test rejects,
+found by bisection over [1 / (B + 1), 0.5]; 1 when it does not reject
+even at 0.5. The Tango interval's p-value is found the same way, down to
+1e-6.</p>
 <p><strong>Drift and alert.</strong> <code>drift</code> is <code>TRUE</code> when either test rejects. Each test
 runs at <code>alpha</code>, so the chance that <code>drift</code> is <code>TRUE</code> with no change at
 all can reach 2 <code>alpha</code>; pass <code>alpha / 2</code> to hold it at <code>alpha</code>. <code>alert</code>,
@@ -307,9 +352,9 @@ those would compare two configurations, which is <code><a href="hr_report.html">
 live run any of whose requests a cache or a recording answered (class
 <code>hr_drift_not_live</code>): that is the frozen reply again, not the model
 today. Turn cache reads off for the drift check.</p>
-<p>The cluster bootstrap can undercover below 300 items or 30 clusters, and
-the result notes it. With one cluster there is nothing to resample, and
-both tests are left <code>NA</code>.</p>
+<p>Under <code>method = "bca"</code> the cluster bootstrap can undercover below 300
+items or 30 clusters, and the result notes it. With one cluster there is
+no spread between clusters to measure, and both tests are left <code>NA</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -417,19 +462,18 @@ both tests are left <code>NA</code>.</p>
 <span class="r-in"><span><span class="va">today</span> <span class="op">&lt;-</span> <span class="va">capitals</span></span></span>
 <span class="r-in"><span><span class="va">today</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Chad"</span>, <span class="st">"Laos"</span><span class="op">)</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Ndjamena"</span>, <span class="st">"Luang Prabang"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">drift</span> <span class="op">&lt;-</span> <span class="fu">hr_drift_check</span><span class="op">(</span><span class="va">frozen</span>, <span class="va">ask</span>, client <span class="op">=</span> <span class="fu">answer</span><span class="op">(</span><span class="va">today</span><span class="op">)</span>, reference <span class="op">=</span> <span class="va">ref</span>,</span></span>
-<span class="r-in"><span>                        alert <span class="op">=</span> <span class="fl">0.1</span>, B <span class="op">=</span> <span class="fl">500</span><span class="op">)</span></span></span>
+<span class="r-in"><span>                        alert <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">drift</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_drift_check&gt; arm 'ask': 5 frozen run(s) vs 5 live, 6 item(s) in 3 cluster(s); alpha 0.05</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-0.500, -0.167], p 0.0122; changed: yes</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     Clustered McNemar: X^2 4.000, p 0.0455; agrees: yes</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower 0.000), p 0.333; in excess: no</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-1.000, 0.384], p 0.184; changed: no</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     Clustered McNemar: X^2 4.000, p 0.184; agrees: yes</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower -0.153), p 0.0918; in excess: no</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     Frozen pairs flip 0.000 to 0.000; frozen-live pairs 0.333 to 0.333</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Drift: yes; alert at 0.100: crossed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Drift: no; alert at 0.100: not crossed, but cannot be ruled out</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Items: lost 2, gained 0, worse 0, better 0, same 4 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  item cluster change frozen live  frozen_outcome live_outcome </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  q3   b       lost   1.000  0.000 n'djamena      ndjamena     </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  q6   c       lost   1.000  0.000 vientiane      luang prabang</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Note: 6 items in 3 clusters fall short of 300 items and 30 clusters, where the cluster bootstrap can undercover; read the tests as approximate. </span>
 <span class="r-in"><span><span class="va">drift</span><span class="op">$</span><span class="va">items</span><span class="op">[</span><span class="va">drift</span><span class="op">$</span><span class="va">items</span><span class="op">$</span><span class="va">change</span> <span class="op">!=</span> <span class="st">"same"</span>, <span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   cluster item frozen_accuracy live_accuracy change frozen_outcome</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 3       b   q3               1             0   lost      n'djamena</span>

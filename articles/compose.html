@@ -777,6 +777,13 @@ that writes the file itself, then quits, still passes.</p>
 <div class="section level3">
 <h3 id="run-your-own-tests-on-the-recipes">Run your own tests on the recipes<a class="anchor" aria-label="anchor" href="#run-your-own-tests-on-the-recipes"></a>
 </h3>
+<p>If you saved the result of <code><a href="../reference/answer_document.html">answer_document()</a></code> as
+<code>answer</code>, use <code>gr_arm(answer$recipe)</code> to compare
+that base recipe with others. If you changed settings such as
+<code>max_tokens</code>, pass the same overrides in
+<code><a href="../reference/gr_arm.html">gr_arm()</a></code>’s <code>settings</code> list. Use
+<code>hr_decisions(answer$trace)</code> to see why the reader chose a
+recipe for each question on a shared trace.</p>
 <p>Here you sweep a recipe over a grid of its settings and run your own
 arm beside it, on the same questions and under one spending limit (“A
 governor for one run” in <code><a href="../articles/runs.html">vignette("runs")</a></code>). Given a

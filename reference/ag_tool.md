@@ -20,6 +20,11 @@ ag_tool(name, fn, description, args = NULL, version = NULL, example = NULL)
 
   The tool's name, as in
   [`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md).
+  The name of a built-in tool (`bash`, `search`, `view`, `edit`,
+  `create`, `run_tests`, `set_parameter`, `search_knowledge`,
+  `read_knowledge`) is refused, with an error of class `gr_bad_setting`:
+  a tool of yours is offered beside the built-in ones, never in place of
+  one.
 
 - fn:
 

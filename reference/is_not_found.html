@@ -107,14 +107,17 @@ or space around it), and treats a blank answer as not-found too.</p>
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>An answer string, <code>ans$answer</code>, or a <a href="gr_answer.html">gr_answer</a>.</p></dd>
+<dd><p>An answer string, <code>ans$answer</code>, or a <a href="gr_answer.html">gr_answer</a>. A character
+vector of several answers (a column of them) is tested element by
+element.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p><code>TRUE</code> if the string is the not-found sentinel (or blank), or opens
 with it as described above; for an answer with an outcome, whether the
-outcome is <code>"not_found"</code>.</p>
+outcome is <code>"not_found"</code>. For a vector of more than one string, one value
+per element, a missing element counted as blank.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

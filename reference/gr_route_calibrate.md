@@ -5,8 +5,9 @@
 groups the documents by length into buckets, and proposes a per-model
 cut-off for automatic routing: the longest document at which `"stuff"`
 (the whole document in one request) is, in every bucket up to it, within
-`tolerance` of the most accurate route that reads in pieces. It proposes
-and applies nothing; the result says how to apply the cut-off with
+`tolerance` of the most accurate route that reads in pieces. The
+function leaves your settings unchanged. The result shows how to apply a
+recommendation with
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
 
 ## Usage
@@ -25,7 +26,8 @@ gr_route_calibrate(
   tolerance = 0.05,
   model = NULL,
   max_calls = NULL,
-  tasks_changed = c("error", "warning", "ignore")
+  tasks_changed = c("error", "warning", "ignore"),
+  reserve_run = TRUE
 )
 ```
 
@@ -69,7 +71,9 @@ gr_route_calibrate(
 
 - run_usd:
 
-  The most one run may spend, in US dollars.
+  The most one run may spend, in US dollars. With `reserve_run`, a
+  `run_usd` above `max_usd` is held to `max_usd`, and the result's
+  `caps` give the cap used.
 
 - tolerance:
 
@@ -108,6 +112,16 @@ gr_route_calibrate(
   document, not by where `root` is, so a moved document folder needs
   none of this.
 
+- reserve_run:
+
+  `TRUE` (the default) starts a run only while what is spent so far plus
+  `run_usd` fits `max_usd`, so the calibration cannot end above
+  `max_usd`. A run of unknown cost (an unpriced model) then counts as
+  `run_usd`. `FALSE` starts a run while anything is left of `max_usd`,
+  as earlier versions did: the calibration can then end above `max_usd`
+  by up to one run's cap. With `run_usd = Inf` there is nothing to
+  reserve and the rule of `FALSE` applies.
+
 ## Value
 
 An object of class `gr_route_calibration`, a list with:
@@ -117,7 +131,8 @@ An object of class `gr_route_calibration`, a list with:
   One row per bucket and route: `bucket`, `route`, `documents` (the
   distinct documents in the bucket, however many questions each has),
   `runs` (scored runs, without those a cap stopped), `stopped` (runs a
-  cap stopped), `accuracy` (of the scored runs, `NA` with none),
+  per-run cap stopped), `unscored` (other requested runs without a
+  usable score), `accuracy` (of the scored runs, `NA` with none),
   `mean_usd` (the mean cost in US dollars of the scored runs, the same
   runs as `accuracy`, and `NA` with none: a run a cap stopped is not in
   it, so a run refused before its first request does not lower it) and
@@ -127,15 +142,16 @@ An object of class `gr_route_calibration`, a list with:
 
   A list with `model`, `cutoff` (tokens; 0 when whole-document reading
   was not good enough in the shortest bucket, or could not be compared
-  there), `above` (the most accurate route above the cut-off among the
-  routes no cap stopped there; with a cut-off of 0 every bucket lies
-  above it; `NA` when no bucket lies above the cut-off or a cap stopped
-  every route there), `tolerance`, `stopped_at` (the bucket at which
-  stopped runs ended the proposal, or `NA`), `gap_at` (the bucket with
-  no documents at which the proposal ended although longer buckets were
-  measured, or `NA`) and `apply`, the
+  there), `above` (the most accurate route above the cut-off among
+  routes scored in full there, or `NA` if none qualify. With a cut-off
+  of 0 every bucket lies above it), `tolerance`, `stopped_at` (the
+  bucket at which stopped runs ended the proposal, or `NA`),
+  `incomplete_at` (the bucket at which unscored runs ended it, or `NA`),
+  `gap_at` (the bucket with no documents at which the proposal ended
+  despite longer documents in the set, or `NA`) and `apply`, the
   [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
-  call that would set it.
+  call that would set it, or `NA` if no runs were scored or if unscored
+  runs prevented a comparison in the shortest bucket.
 
 - `caps`:
 
@@ -154,14 +170,24 @@ An object of class `gr_route_calibration`, a list with:
 ## Details
 
 The runs are paid model requests, so the run is capped: `max_usd` for
-the whole calibration, and `run_usd` and `max_calls` for each run. Each
-cell of the table is one route on one length bucket, and a bucket with
-few questions says little: a warning of class `gr_route_small_sample`
-names any cell with fewer than 10 scored runs. The answers are scored
-with
+the whole calibration, and `run_usd` and `max_calls` for each run. A run
+starts only while what is spent so far plus `run_usd` fits `max_usd`, so
+the calibration ends within its budget (see `reserve_run`). Each cell of
+the table is one route on one length bucket, and a bucket with few
+questions says little: a warning of class `gr_route_small_sample` names
+any cell with fewer than 10 scored runs. The answers are scored with
 [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md)
 by
 [`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md).
+
+The comparison covers the requested routes, questions and seeds. On
+resuming, earlier runs outside that selection still count toward
+`max_usd` and stay in `experiment`. A run the overall budget left
+unstarted, an error, a missing score or duplicate records for one run
+count as `unscored`. The warning class is `gr_route_incomplete`. The
+proposal stops if it reaches such a bucket and records its name in
+`proposal$incomplete_at`. Raise `max_usd` and reuse `dir` to finish runs
+that never started. Use a new folder to retry recorded errors.
 
 A run that a cap stopped (`status = "budget"`: refused for its request
 count under `max_calls`, or stopped by `run_usd`) gave no answer, so it
@@ -175,14 +201,13 @@ which cap to raise. Runs already written are kept when a calibration is
 run again with the same `dir`, stopped runs included, so calibrate again
 with a new `dir` after raising a cap.
 
-A bucket no document of the set falls in was not measured at all. When
-longer buckets were measured, the proposal does not step across it: the
-cut-off is the last bucket measured below the gap, `proposal$gap_at`
-names the empty bucket, and a warning of class `gr_route_bucket_gap`
-says so. When the shortest bucket is the empty one, nothing below it was
-measured and the cut-off is 0. Add documents of that length, or pass
-`buckets` the set fills. Empty buckets past the longest document are not
-a gap: the cut-off then is the longest document measured.
+When the set skips a length range but includes longer documents, the
+proposal stops below the gap. `proposal$gap_at` names the empty bucket
+and a `gr_route_bucket_gap` warning reports it. If the shortest bucket
+is empty, the cut-off field is 0. Add documents of that length or choose
+`buckets` the set fills. If no run in any bucket has a usable score, the
+result gives no recommendation and `proposal$apply` is `NA`. Empty
+buckets past the longest document do not count as gaps.
 
 What is compared are the readers named in `routes`, each at the default
 segmentation

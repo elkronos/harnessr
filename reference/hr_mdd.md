@@ -26,7 +26,8 @@ hr_mdd(
   power = 0.8,
   alpha = 0.025,
   n_contrasts = 1,
-  holm = TRUE
+  holm = TRUE,
+  zero_floor = TRUE
 )
 
 hr_n_needed(
@@ -39,7 +40,8 @@ hr_n_needed(
   alpha = 0.025,
   n_contrasts = 1,
   holm = TRUE,
-  true_diff = 0
+  true_diff = 0,
+  zero_floor = TRUE
 )
 
 # S3 method for class 'hr_mdd'
@@ -96,6 +98,13 @@ print(x, ...)
 
   `TRUE` to adjust alpha for Holm over `n_contrasts`.
 
+- zero_floor:
+
+  `TRUE` (the default) to hold the result to the bound
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+  gives when no item is discordant, where that is likely (see the
+  section on arms that mostly agree); `FALSE` for the closed form alone.
+
 - delta:
 
   The difference to detect, as a proportion (0.08 for 8 points).
@@ -121,14 +130,21 @@ the design it rests on: `n_items`, `n_clusters`, `m`, `m_adj` (the size
 after the cv correction), `icc`, `cv`, `de`, `n_eff`, `p_disc`, `power`,
 `alpha`, `alpha_adj`, `n_contrasts`, `holm`, `df` (C - 1), the t
 quantiles `t_alpha` and `t_power` the MDD uses, and the normal quantiles
-`z_alpha` and `z_power` beside them. `hr_n_needed()` returns an object
-of class `hr_n_needed` with `n_eff`, `n_items` (n_eff x DE) and
-`n_clusters` (n_items / m, `NA` when `m` is not given), unrounded,
-beside the same design values, `df` (n_items / m - 1) and the quantiles.
-[`print()`](https://rdrr.io/r/base/print.html) rounds them up: with `m`
-given it rounds the clusters up first and prints that many clusters of m
-as the items, so n_items 837.8 at m = 6 prints as 840 items in 140
-clusters.
+`z_alpha` and `z_power` beside them, then `mdd_formula` (the closed
+form), `floor` (the width of the report's bound when no item is
+discordant), `p_none` (the chance of that), `expected_discordant`
+(n_items x p_disc), `zero_floor`, `set_by` and `note` (`""` when there
+is nothing to say). `hr_n_needed()` returns an object of class
+`hr_n_needed` with `n_eff`, `n_items` (n_eff x DE) and `n_clusters`
+(n_items / m, `NA` when `m` is not given), unrounded, beside the same
+design values, `df` (n_items / m - 1), the quantiles, and `n_formula`,
+`n_floor` (the items at which the bound for no discordant item is within
+`delta`), `n_none` (the items at which the chance of no discordant item
+is 1 - `power`), `expected_discordant`, `zero_floor`, `set_by` and
+`note`. [`print()`](https://rdrr.io/r/base/print.html) rounds them up:
+with `m` given it rounds the clusters up first and prints that many
+clusters of m as the items, so n_items 837.8 at m = 6 prints as 840
+items in 140 clusters.
 
 ## Details
 
@@ -163,6 +179,26 @@ MDD 78.55% and 78.30%) and 0.25 points above it at 40 unequal clusters
 (81.60%). Normal quantiles in place of the t quantiles were 0.26 and
 0.41 points below at 80 clusters (77.20% and 76.05%) and 0.04 points
 below at 40 (79.85%).
+
+## When the arms mostly agree
+
+The closed form takes the mean paired difference as normal. That does
+not hold when few items are expected to disagree, and it knows nothing
+of the rule
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+applies when no item disagrees: the standard error is then 0, and the
+bound is Tango's score interval on the items, with a lower end of about
+`-z^2 / (n + z^2)` whatever `p_disc` is. A margin inside that bound
+fails every time no item disagrees. So with `zero_floor = TRUE`, the
+default, when the chance of no discordant item, (1 - p_disc)^n_eff, is
+above 1 - `power`, the MDD is at least the width of that bound (`floor`
+in the result), and `hr_n_needed()` asks for enough items that either
+the bound is within `delta` or the chance of no discordant item is at
+most 1 - `power`. `set_by` says which bound set the result (`"formula"`
+or `"floor"`), `mdd_formula` and `n_formula` keep the closed form, and
+`note` says when fewer than 5 discordant items are expected, where the
+closed form is not reliable. `zero_floor = FALSE` gives the closed form
+alone, as before.
 
 ## See also
 

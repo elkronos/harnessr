@@ -51,7 +51,9 @@ gr_ingest_spec(
 
 - min_chars:
 
-  Refuse the document if less than this much text survives.
+  Refuse the document if less than this much text survives. A whole
+  number of characters, zero or more; a value outside what an integer
+  holds (`Inf`, say) warns and uses the nearest one that fits.
 
 - extractor:
 
@@ -89,6 +91,26 @@ gr_ingest_spec(
   :   For `headers_footers`: how many times a line must recur to be
       taken for one. Values below 3 are read as 3, and a text of fewer
       than 8 lines is left alone. Untested.
+
+  The built-in extractors read these two from the same list:
+
+  `scripts` (`"mark"`)
+
+  :   For Word and HTML files: how superscript and subscript text is
+      read. `"mark"` keeps what it is, so "10" with a superscript 6 is
+      not read as "106": a whole number becomes Unicode superscript
+      digits, other text follows a `^`, and a subscript next to a digit
+      is written the same way with `_`. `"plain"` joins it to the text
+      around it, as before. Untested.
+
+  `tab_cells` (`"tsv"`)
+
+  :   For plain text files: which are read as tables, one block of kind
+      `"table"` per row with the tabs as cell edges. `"tsv"` only a file
+      named `.tsv`, `"always"` any plain text file with tabs inside its
+      lines, `"never"` none, as before. Untested.
+
+  Any other value of these two warns and uses the default.
 
 - layout:
 

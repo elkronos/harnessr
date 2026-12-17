@@ -94,7 +94,7 @@ install only what you use:
 | read PDFs | `pdftools` |
 | read Word documents and web pages | `xml2` (or `readtext`, for Word only) |
 | read scanned pages and images (OCR) | `tesseract` and `magick` |
-| use a provider other than OpenAI | `ellmer` |
+| connect through an ellmer chat object | `ellmer` |
 | run many requests at once | `future` and `future.apply` |
 | count tokens with OpenAI’s own tokenizer | `reticulate`, with Python’s `tiktoken` |
 | use the point-and-click app | `shiny` |
@@ -168,8 +168,9 @@ Naming any header makes the key optional, so a client that authenticates
 through headers needs no key. `hr_options(api_headers = )` sets the same
 headers for every client, the form for a project’s `.Rprofile`.
 
-The built-in client speaks to OpenAI-compatible `/responses` and
-`/chat/completions` endpoints. For other providers,
+You can use the built-in client with OpenAI-compatible `/responses` and
+`/chat/completions` endpoints or the Messages API (`api = "messages"`).
+For other providers,
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 hands the transport to the [ellmer](https://ellmer.tidyverse.org/)
 package, which covers about twenty providers, local models through
@@ -477,7 +478,14 @@ document, an annual report:
 ans <- answer_document(gr_example(), "What was revenue in 2024?", client = cl)
 ans$answer
 #> [1] "Revenue was 45.2 million dollars."
+hr_decisions(ans$trace)[, c("choice", "reason")]
+#>   choice                  reason
+#> 1   fast 523 tokens, limit 50000
 ```
+
+With the default settings, you should see `fast`. The report fits in one
+request. You can check the recorded token count and limit in the reason.
+If you use a hosted client, that request includes the whole report.
 
 That call ran three stages in order.
 [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
@@ -559,11 +567,11 @@ The run finished and recorded the failure on the result, so check
 the way in `ans$warnings` as well as printing them, so you can read them
 after the console has scrolled past.
 
-**[`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
-says whether the document had the answer at all.** Every reading
-strategy tells the model to reply with a fixed marker when the text it
-was shown does not answer the question. That lets you tell “the document
-does not say” apart from an answer:
+**Use
+[`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
+to check whether you got an answer.** The reader may have seen only part
+of the document. Check `partial` and the evidence before concluding that
+the source lacks the information.
 
 ``` r
 
@@ -955,7 +963,7 @@ run
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpGF0Qri/run-5c9543e420fd
+#>   folder: /tmp/RtmpRbmxka/run-7419478e89f4
 cat(run$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -966,17 +974,17 @@ cat(run$patch)
 #> +f <- function(x) x + 1
 ```
 
-The run passed: after the model finished, the tests ran in the sandbox
-and passed. The patch is the change against the commit the run started
-from, and nothing was written to `repo`. Every run also writes one
-folder, the *run folder*:
+Check `run$status`. In this example the tests ran in the sandbox and
+passed. A run that ends `"submitted"` gives you no such assurance. The
+patch shows changes since the starting commit. You can leave it in the
+run folder without changing `repo`.
 
 ``` r
 
 list.files(run_dir)
-#> [1] "checkpoint.rds" "config.rds"     "patch.diff"     "report.html"   
-#> [5] "result.json"    "run.json"       "spent_usd.txt"  "spill"         
-#> [9] "trace.json"
+#>  [1] "checkpoint.rds"  "config.rds"      "patch.diff"      "report.html"    
+#>  [5] "result.json"     "run.json"        "spent_usd.txt"   "spill"          
+#>  [9] "trace.json"      "trace.json.step"
 ```
 
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)

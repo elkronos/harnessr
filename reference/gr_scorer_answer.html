@@ -10,7 +10,10 @@ number is matched whole: &quot;45.2&quot; is not found in &quot;145.2&quot; or &
 and &quot;12&quot; is not found in &quot;.12&quot; (the decimal 0.12) or in
 &quot;-12&quot;. A unit written against a number does not hide it (&quot;45.2m&quot; and
 &quot;5mg&quot; contain &quot;45.2&quot; and &quot;5&quot;), and a hyphen between two numbers is
-a range, not a minus sign (&quot;12-15&quot; contains &quot;15&quot;). On an unanswerable
+a range, not a minus sign (&quot;12-15&quot; contains &quot;15&quot;). A decimal label
+keeps its written digits (&quot;0.6&quot; does not match &quot;.6&quot; or &quot;0.600&quot;).
+An exponent is part of its number (&quot;1&quot; does not match &quot;1e+05&quot;).
+On an unanswerable
 item, labelled &quot;NOT_IN_DOCUMENT&quot;, the answer is right when
 is_not_found() says it reports the document does not hold the answer."><meta property="og:description" content="An hr_scorer() for the gr_answers that gr_arm() returns, against a
 reference from gr_qa_reference(). An answer is right when its text
@@ -23,7 +26,10 @@ number is matched whole: &quot;45.2&quot; is not found in &quot;145.2&quot; or &
 and &quot;12&quot; is not found in &quot;.12&quot; (the decimal 0.12) or in
 &quot;-12&quot;. A unit written against a number does not hide it (&quot;45.2m&quot; and
 &quot;5mg&quot; contain &quot;45.2&quot; and &quot;5&quot;), and a hyphen between two numbers is
-a range, not a minus sign (&quot;12-15&quot; contains &quot;15&quot;). On an unanswerable
+a range, not a minus sign (&quot;12-15&quot; contains &quot;15&quot;). A decimal label
+keeps its written digits (&quot;0.6&quot; does not match &quot;.6&quot; or &quot;0.600&quot;).
+An exponent is part of its number (&quot;1&quot; does not match &quot;1e+05&quot;).
+On an unanswerable
 item, labelled &quot;NOT_IN_DOCUMENT&quot;, the answer is right when
 is_not_found() says it reports the document does not hold the answer."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -107,7 +113,10 @@ number is matched whole: <code>"45.2"</code> is not found in <code>"145.2"</code
 and <code>"12"</code> is not found in <code>".12"</code> (the decimal 0.12) or in
 <code>"-12"</code>. A unit written against a number does not hide it (<code>"45.2m"</code> and
 <code>"5mg"</code> contain <code>"45.2"</code> and <code>"5"</code>), and a hyphen between two numbers is
-a range, not a minus sign (<code>"12-15"</code> contains <code>"15"</code>). On an unanswerable
+a range, not a minus sign (<code>"12-15"</code> contains <code>"15"</code>). A decimal label
+keeps its written digits (<code>"0.6"</code> does not match <code>".6"</code> or <code>"0.600"</code>).
+An exponent is part of its number (<code>"1"</code> does not match <code>"1e+05"</code>).
+On an unanswerable
 item, labelled <code>"NOT_IN_DOCUMENT"</code>, the answer is right when
 <code><a href="is_not_found.html">is_not_found()</a></code> says it reports the document does not hold the answer.</p>
     </div>
@@ -138,6 +147,9 @@ stopped it: the spending limit (<code>cost_cap_reached</code>), the call limit
 <dd><p>A model refused a request of the run: a step of the
 answer's trace finished with reason <code>"refusal"</code> or <code>"content_filter"</code>,
 or the output is a refused <a href="gr_result.html">gr_result</a>.</p></dd>
+
+<dt><code>"error"</code></dt>
+<dd><p>The reader reported a failed outcome.</p></dd>
 
 <dt><code>"not_in_document"</code></dt>
 <dd><p>An answer was expected and the reader said

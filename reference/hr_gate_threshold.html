@@ -88,7 +88,8 @@ with confidence <code>1 - delta</code>, on the calibration half of the record.</
 <span>  <span class="va">alpha</span>,</span>
 <span>  delta <span class="op">=</span> <span class="fl">0.05</span>,</span>
 <span>  grid <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  zero_errors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"clusters"</span>, <span class="st">"items"</span><span class="op">)</span></span>
+<span>  zero_errors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"clusters"</span>, <span class="st">"items"</span><span class="op">)</span>,</span>
+<span>  cluster_floor <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -130,6 +131,14 @@ half (<code>cal$grid</code>).</p></dd>
 among its units: <code>"clusters"</code> (the default; see "Clustered items") or
 <code>"items"</code>, the plain Clopper-Pearson bound on items.</p></dd>
 
+
+<dt id="arg-cluster-floor">cluster_floor<a class="anchor" aria-label="anchor" href="#arg-cluster-floor"></a></dt>
+<dd><p>With <code>zero_errors = "clusters"</code>, whether the bound
+at a threshold with errors is kept at or above the bound its clusters
+get with none (<code>TRUE</code>, the default; see "Clustered items"). <code>FALSE</code>
+takes the bound on the estimated design effect alone. It has no effect
+with <code>zero_errors = "items"</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -137,10 +146,11 @@ among its units: <code>"clusters"</code> (the default; see "Clustered items") or
 <code>delta</code>, <code>n_min</code>, <code>threshold</code> (<code>NA</code> when none passed), <code>n</code>, <code>k</code>,
 <code>deff</code> (the design effect), <code>n_eff</code> (<code>n / deff</code>), <code>ucb</code> and <code>coverage</code>
 (the share of the calibration half acted on) at that threshold, <code>status</code>
-(<code>"passed"</code>, <code>"none passed"</code> or <code>"too few items"</code>), <code>zero_errors</code> and
-<code>path</code>, a data
+(<code>"passed"</code>, <code>"none passed"</code> or <code>"too few items"</code>), <code>zero_errors</code>,
+<code>cluster_floor</code> and <code>path</code>, a data
 frame of every threshold with its <code>n</code>, <code>k</code>, <code>clusters</code> (those holding
-units), <code>deff</code>, <code>ucb</code>, whether it was <code>tested</code> and whether it <code>passed</code>.
+units), <code>deff</code>, <code>ucb</code>, whether it was <code>tested</code>, whether it <code>passed</code> and
+whether its <code>ucb</code> is the cluster floor (<code>floored</code>).
 <code>$status</code>, <code>$reasons</code> and <code>$notes</code> are updated.</p>
     </div>
     <div class="section level2">
@@ -202,9 +212,24 @@ with every item its own cluster it is the Clopper-Pearson bound
 unchanged. <code>zero_errors = "items"</code> keeps the bound on items
 (<code>deff = 1</code>), for a set whose errors are known not to cluster or to
 measure what the choice costs; the record's <code>notes</code> then say when the
-threshold that passed rests on it. The clustered bound is the stricter of
-the two, so a threshold with one error may pass where one with none does
-not.</p>
+threshold that passed rests on it.</p>
+<p>One error must not make a threshold easier to pass than none. A single
+error, or a few in different clusters, has an estimated <code>deff</code> near 1,
+so its bound on all <code>n</code> items can be far below the bound the same
+clusters get with no error. With 9 documents of 30 items and 10 of one
+item, each wholly wrong with probability 0.12, a gate at <code>alpha = 0.10</code>
+and <code>delta = 0.05</code> then passed in about 24 percent of draws: never with no
+error, always with one or two. So with <code>zero_errors = "clusters"</code> and
+<code>cluster_floor = TRUE</code>, the default, the bound at a threshold whose
+units are in two or more clusters is never below <code>1 - delta^(1 / G)</code>,
+whatever <code>k</code>: evidence with errors cannot beat the same evidence
+without them. A threshold then needs <code>G &gt;= n_min</code> clusters to pass at
+any <code>k</code>. With every item its own cluster the floor is the
+Clopper-Pearson bound at <code>k = 0</code> and changes nothing. <code>path$floored</code>
+marks the thresholds whose <code>ucb</code> is the floor; their <code>deff</code> is still
+the estimate. <code>cluster_floor = FALSE</code> gives the bound without the
+floor, where a threshold with one error may pass where one with none
+does not, to measure what the floor costs.</p>
 <p>A single cluster gives no spread between clusters to measure: <code>deff = 1</code>
 whatever <code>k</code>, and the bound is only as good as the assumption that the
 items are independent. A record made without a <code>cluster</code> column has one
@@ -221,7 +246,8 @@ and 299 at <code>alpha = 0.01</code>, with <code>delta = 0.05</code>. For
 threshold that acts on at least <code>n_min</code> items and, with
 <code>zero_errors = "clusters"</code>, on items from at least <code>n_min</code> clusters (or
 from a single cluster), since with no error a bound that counts clusters
-cannot pass on fewer and the sequence would stop at its first test. When
+cannot pass on fewer (nor, with <code>cluster_floor = TRUE</code>, can one with
+errors) and the sequence would stop at its first test. When
 no threshold has that many clusters it starts at the strictest with
 <code>n_min</code> items, as <code>zero_errors = "items"</code> always does. Both counts use
 only the scores and the clusters, not the labels, so starting there keeps

@@ -133,7 +133,9 @@ Other harness:
 ``` r
 tr <- hr_trace()
 cl <- hr_mock_client(function(messages, params) {
-  gr_result(TRUE, "ok", usage = list(input = 1500L, output = 5L, cached_input = 1200L))
+  structure(list(ok = TRUE, text = "ok",
+                 usage = list(input = 1500L, output = 5L, cached_input = 1200L)),
+            class = "gr_result")
 })
 msgs <- list(list(role = "system", content = strrep("You fix bugs. ", 400)),
              list(role = "user", content = "Fix it."))
@@ -144,8 +146,8 @@ prices <- list(input_usd = 3, output_usd = 15, cached_input_usd = 0.3,
                cache_write_usd = 3.75)
 hr_cache_sim_check(tr, prices)
 #>   step recorded_prompt simulated_prompt recorded_hit simulated_hit
-#> 1    1            1610             1612           NA             0
-#> 2    2            1615             1619           NA          1612
+#> 1    1            1500             1612         1200             0
+#> 2    2            1500             1619         1200          1612
 #>   recorded_write simulated_write
 #> 1             NA            1612
 #> 2             NA               7

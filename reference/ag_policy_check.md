@@ -17,17 +17,25 @@ ag_policy_check(policy, call, ctx = list())
 
 - call:
 
-  A tool call: a list with `name` and `arguments` (JSON text).
+  A tool call: a list with `name` and `arguments` (JSON text, or the
+  arguments already parsed, as a named list). Text that is not a JSON
+  object is judged as a call with no arguments: no tool runs it, each
+  answers that its arguments are bad.
 
 - ctx:
 
-  A list the rules may read, such as `tools`, the names offered.
+  A list the rules may read. The default rules read `tool_names`, the
+  names of the tools offered (or `tools`, those names or the tool
+  definitions); `sandbox` and `root`, the workspace a path is resolved
+  in; and `approve`, a function of the call and the reason that returns
+  `TRUE` when a person approves an "ask". With none of them, any tool
+  name passes rule `unknown_tool` and a path is read by its text.
 
 ## Value
 
 A list with `decision` (`"allow"` or `"deny"`; an "ask" in an automated
 run comes back as `"deny"`), `rule` (the id of the rule that decided)
-and `reason`.
+and `reason`. A rule that fails on a call denies it.
 
 ## See also
 

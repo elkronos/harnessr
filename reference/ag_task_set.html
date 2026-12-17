@@ -162,6 +162,12 @@ contents from which a small git repository is made (a toy task), or
 <code>ag_task_set_tasks()</code> (a task mined from that repository's history,
 whose <code>ref</code> is the commit it starts from). The toy set shipped with the
 package is <code>system.file("agent-tasks", "toy.json", package = "harnessr")</code>.</p>
+<p>The names in <code>files</code> and <code>hidden</code> are paths inside the repository:
+relative, with no <code>..</code> or <code>.git</code> step, each given once. Any other name is
+refused with an error of class <code>gr_bad_setting</code>. The version is the same
+in every locale. A set written by an earlier version of harnessr, whose
+<code>protected</code> paths were ordered by the locale it was written in, still
+reads: it keeps the version in its file.</p>
 <p><code>ag_task_set_write()</code> writes plain ASCII JSON: other characters, and the
 second hyphen of a double hyphen, are <code>\u</code> escapes, so the file reads
 the same in every locale and code quoted in a task passes text checks.</p>

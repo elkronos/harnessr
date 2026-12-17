@@ -546,9 +546,9 @@ rpt
 #>  small 10    0.750                
 #>  large  0    1.000                
 #> 
-#> Variance on the probability scale: within-item runs 0.075, between items 0.019, within share 0.800.
+#> Variance on the probability scale: within-item runs 0.094, between items 0.003, within share 0.972.
 #> Note: More than 5% of the cost of small, large rests on estimated token counts; read its cost as approximate. 
-#> Note: Run-to-run variance is 80% of the total, above 10%: use runs = 10. 
+#> Note: Run-to-run variance is 97% of the total, above 10%: use runs = 10. 
 #> Note: Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough. 
 #> Note: Accuracy of large is 0, 1 or the same in every cluster, where the t interval is not defined; its interval is Korn and Graubard's, one-sided from 0 or 1 at those bounds. 
 #> Note: The frontier share (how often an arm is on the cost-accuracy frontier over resamples) is an extension, not a published standard.
@@ -874,7 +874,12 @@ Both use t quantiles on C - 1 degrees of freedom, the ones the report
 tests with. Normal quantiles would understate the MDD when clusters are
 few; the power simulation `dev/sim-power.R` checks the formula, and
 [`?hr_mdd`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
-gives its figures.
+gives its figures. When the arms mostly agree, a run may well have no
+item on which they differ, and the report then gives a bound that no
+formula narrows. Both functions hold their result to that bound
+(`zero_floor = TRUE`, the default) and say so in `set_by` and `note`;
+`zero_floor = FALSE` gives the closed form alone. The designs here
+expect many discordant items and are not affected.
 
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md)
 states a contrast: the new arm, the reference arm, the margin and
@@ -889,9 +894,10 @@ in a pilot.
 [`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md)
 refuses a confirmatory margin below the design’s MDD after Holm, with
 class `hr_margin_below_mdd`, since such a margin claims more than the
-items can show. `confirmatory = FALSE` registers it as exploratory
-instead. It also refuses a reference a benchmark has already begun to
-score, with class `hr_registration_after_scoring`.
+items can show. It takes the MDD with `zero_floor = TRUE`, whatever the
+design was computed with. `confirmatory = FALSE` registers it as
+exploratory instead. It also refuses a reference a benchmark has already
+begun to score, with class `hr_registration_after_scoring`.
 
 ``` r
 
@@ -903,10 +909,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-16T13:21:27.301Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-17T06:07:58.181Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 7a29c7a3c6f5
+#>   Margins and MDD in points; reference d453122a93af; hash 5e414abf558e
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -1455,32 +1461,41 @@ answers <- function(table) {
 
 frozen <- hr_benchmark(capital, six, runs = 5, client = answers(then))
 drift <- hr_drift_check(frozen, capital, client = answers(now), reference = six,
-                        alert = 0.1, B = 500)
+                        alert = 0.1)
 drift
 #> <hr_drift_check> arm 'capital': 5 frozen run(s) vs 5 live, 6 item(s) in 3 cluster(s); alpha 0.05
-#> (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-0.500, -0.167], p 0.0122; changed: yes
-#>     Clustered McNemar: X^2 4.000, p 0.0455; agrees: yes
-#> (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower 0.000), p 0.333; in excess: no
+#> (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-1.000, 0.384], p 0.184; changed: no
+#>     Clustered McNemar: X^2 4.000, p 0.184; agrees: yes
+#> (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower -0.153), p 0.0918; in excess: no
 #>     Frozen pairs flip 0.000 to 0.000; frozen-live pairs 0.333 to 0.333
-#> Drift: yes; alert at 0.100: crossed
+#> Drift: no; alert at 0.100: not crossed, but cannot be ruled out
 #> Items: lost 2, gained 0, worse 0, better 0, same 4 
 #>  item cluster change frozen live  frozen_outcome live_outcome 
 #>  q3   b       lost   1.000  0.000 n'djamena      ndjamena     
 #>  q6   c       lost   1.000  0.000 vientiane      luang prabang
-#> Note: 6 items in 3 clusters fall short of 300 items and 30 clusters, where the cluster bootstrap can undercover; read the tests as approximate.
 ```
 
-Test (a) is the change in accuracy, live minus frozen, by a cluster
-bootstrap over documents, with the clustered McNemar test beside it.
+Test (a) is the change in accuracy, live minus frozen, with the
+cluster-robust t interval on C - 1 degrees of freedom that
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+gives a paired difference, and the clustered McNemar test beside it.
 Test (b) checks whether frozen and live runs disagree more than
 replicate runs disagree among themselves. Per item it estimates the
 squared change, so it also catches losses and gains that cancel in
 accuracy.
 
-Here (a) finds the two lost items: a change of -0.333 with an interval
-that lies wholly beyond the alert of 0.1. Test (b) does not reject,
-since with three clusters its one-sided bound reaches 0. The live rerun
-is in `drift$live`, an `hr_bench` you can report, or save with
+Here the change is -0.333 and the item table names the two lost items,
+but six items in three documents cannot show drift: on 2 degrees of
+freedom the interval of (a) runs from -1 to 0.384, so it includes 0. It
+also reaches beyond the alert of 0.1, so the check prints “not crossed,
+but cannot be ruled out”: the frozen sample is too small to vouch for
+the arm either way. Test (b) does not reject either, since with three
+clusters its one-sided bound reaches 0. A real frozen sample needs many
+more documents; size it with
+[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md).
+`method = "bca"` gives the cluster bootstrap of earlier versions, which
+rejects too often with few clusters. The live rerun is in `drift$live`,
+an `hr_bench` you can report, or save with
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
 as the next frozen sample. A frozen benchmark read back with
 [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
@@ -1529,10 +1544,16 @@ says what the runs show,
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
 registers a change before it is tested, and
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
-decides it on held-out tasks within a fixed budget.
+decides it on held-out tasks within a fixed budget. By default the gate
+fails when a run of either arm has no score, ended in an error or a
+budget stop, or was never started.
 [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
-sizes such a study with
-[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md).
+sizes such a study by the gate’s own rule: it starts at the larger of
+the
+[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+closed form and the tasks the gate needs when no task differs, and adds
+tasks until the gate passes equal arms with probability `power`
+(`size_by = "formula"` keeps the closed form alone).
 [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
 covers all of these, and
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
@@ -1617,9 +1638,12 @@ clusters, not items (`zero_errors = "clusters"`, the default): it can
 pass only with at least `n_min = ceiling(log(delta) / log(1 - alpha))`
 clusters, 29 here, and the sequence starts at the strictest threshold
 that acts on that many items from that many clusters when one exists.
-`zero_errors = "items"` keeps the plain bound on items, and the record’s
-`notes` say when a passing threshold rests on it. `alpha` has no
-default, since you set it for the task:
+With that default a threshold with errors is also held to the bound its
+clusters get with none, so it needs `n_min` clusters whatever its
+errors; `cluster_floor = FALSE` turns that off, to measure what it
+costs. `zero_errors = "items"` keeps the plain bound on items, and the
+record’s `notes` say when a passing threshold rests on it. `alpha` has
+no default, since you set it for the task:
 
 ``` r
 

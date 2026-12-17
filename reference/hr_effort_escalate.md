@@ -46,7 +46,8 @@ print(x, ...)
 
 - max_escalations:
 
-  The most raises in one run.
+  The most raises in one run: a whole number, 0 or more, or `Inf` for no
+  limit.
 
 - replies:
 

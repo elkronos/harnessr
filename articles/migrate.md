@@ -214,6 +214,13 @@ defined again.
 
 ## What still loads
 
+When you open an older trace,
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+can now include a row for each recorded automatic reading choice. Filter
+by `point` if you count decisions in a script. You don’t need to
+regenerate the trace. A trace without the original choice has no
+`auto_recipe` row.
+
 harnessr writes new cache entries under the key `harnessr-cache-v3` and
 records replay steps under `harnessr-replay-v2`. When a call finds
 nothing under the new key, harnessr looks it up under the old one, and a

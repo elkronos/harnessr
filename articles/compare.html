@@ -299,13 +299,19 @@ correlated at 0.1:</p>
 <span><span class="co">#&gt; &lt;hr_mdd&gt; 25.5 points at 80% power, one-sided alpha 0.025</span></span>
 <span><span class="co">#&gt;   32 items in 8 clusters (m = 4, 4 after cv 0), ICC_D 0.1: DE 1.3, n_eff 24.6</span></span>
 <span><span class="co">#&gt;   p_disc 0.15</span></span>
+<span><span class="co">#&gt;   Note: about 4.8 discordant items are expected, fewer than 5, so the normal closed form is not reliable here; check the power by simulation.</span></span>
 <span><span class="fu"><a href="../reference/hr_mdd.html">hr_n_needed</a></span><span class="op">(</span><span class="fl">0.05</span>, m <span class="op">=</span> <span class="fl">4</span>, icc <span class="op">=</span> <span class="fl">0.1</span>, p_disc <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_n_needed&gt; 5.0 points at 80% power, one-sided alpha 0.025</span></span>
 <span><span class="co">#&gt;   n_eff 477 effective items; DE 1.3, so 624 items in 156 clusters of 4</span></span></code></pre></div>
 <p>No comparison below is designed to detect a difference smaller than
 about 25.5 points. A 5 point difference would need about 624 questions
 in 156 reports. At this size, a difference the report calls uncertain is
-not evidence that the arms are the same.</p>
+not evidence that the arms are the same. The note under the first figure
+says it is rough: the two arms are expected to disagree on fewer than 5
+questions, too few for the formula to be reliable. When the arms agree
+on nearly every question, both functions are also held to the bound the
+report gives when no question differs, and the print says so;
+<code>zero_floor = FALSE</code> gives the formula alone.</p>
 </div>
 <div class="section level2">
 <h2 id="readers-on-the-same-questions">Readers on the same questions<a class="anchor" aria-label="anchor" href="#readers-on-the-same-questions"></a>
@@ -580,10 +586,11 @@ of 213.</p>
 difference above, and the interval still excludes 0. The two figures do
 not contradict each other. The 25.5 points is the true difference this
 design would detect 80% of the time, on an assumed disagreement of 15%
-and a correlation of 0.1. It is a planning figure: this design detects a
-smaller true difference less often, and here it detected one. The
-interval rests on what these two arms did. Plan with values measured in
-a pilot on dev, and read the result from the report.</p>
+and a correlation of 0.1. It is a planning figure, and a rough one, as
+its note said: this design detects a smaller true difference less often,
+and here it detected one. The interval rests on what these two arms did.
+Plan with values measured in a pilot on dev, and read the result from
+the report.</p>
 </div>
 <div class="section level2">
 <h2 id="reading-set-experiment">The same comparison as an experiment<a class="anchor" aria-label="anchor" href="#reading-set-experiment"></a>
@@ -662,15 +669,15 @@ it to measure how often a rerun alone changes a result:</p>
 <span><span class="co">#&gt; 3 top_k_4_rerun  160  0.919 0.0399</span></span>
 <span><span class="fu"><a href="../reference/hr_experiment_report.html">hr_experiment_report</a></span><span class="op">(</span><span class="va">ex</span>, reference <span class="op">=</span> <span class="st">"top_k_4"</span>, rerun <span class="op">=</span> <span class="st">"top_k_4_rerun"</span>, icc <span class="op">=</span> <span class="fl">0.1</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_experiment_report&gt; 2 arm(s) against 'top_k_4', 32 task(s), 5 seed(s)</span></span>
-<span><span class="co">#&gt;   top_k_2             +1.2 points [ -7.3,  +9.8]  MDD 28.5  not detected</span></span>
-<span><span class="co">#&gt;   top_k_4_rerun       +3.1 points [ -8.7, +14.9]  MDD 28.0  not detected (rerun)</span></span>
-<span><span class="co">#&gt;   At 32 task(s) the smallest difference the design detects is 28</span></span>
+<span><span class="co">#&gt;   top_k_2             +1.2 points [ -7.3,  +9.8]  MDD 14.9  not detected</span></span>
+<span><span class="co">#&gt;   top_k_4_rerun       +3.1 points [ -8.7, +14.9]  MDD 14.9  not detected (rerun)</span></span>
+<span><span class="co">#&gt;   At 32 task(s) the smallest difference the design detects is 14.9</span></span>
 <span><span class="co">#&gt;     points, above the 10-point margin, so no comparison is called</span></span>
 <span><span class="co">#&gt;     equivalent: "not detected" there means the experiment is too small</span></span>
 <span><span class="co">#&gt;     to tell, not that the arms are alike. </span></span>
 <span><span class="co">#&gt;   The rerun flipped 18% of task and seed pairs; a difference no larger</span></span>
 <span><span class="co">#&gt;     than the rerun's (+3.1 points) is noise. </span></span>
-<span><span class="co">#&gt;   Run-to-run variance is 79% of the total, above 10%: use runs = 10. </span></span>
+<span><span class="co">#&gt;   Run-to-run variance is 99% of the total, above 10%: use runs = 10. </span></span>
 <span><span class="co">#&gt;   Cost, pass^k, frontier share and rank intervals come from the cluster</span></span>
 <span><span class="co">#&gt;     bootstrap, which can undercover below 300 items or 30 clusters;</span></span>
 <span><span class="co">#&gt;     read them as rough. </span></span>
@@ -873,7 +880,7 @@ negative:</p>
 <span>                            positive <span class="op">=</span> <span class="st">"A"</span>, B <span class="op">=</span> <span class="fl">200</span>, cluster <span class="op">=</span> <span class="va">co</span><span class="op">$</span><span class="va">place</span><span class="op">[</span><span class="va">pick</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">v_pair</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 9c12c6f5550d (pairwise, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 afc53ca9c28d</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 a2bd603a5709</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 53c4d3bb8dc5</span></span>
 <span><span class="co">#&gt;   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.814 [0.719, 0.897]</span></span>
@@ -931,12 +938,26 @@ the model the arm reads with. Its validation record is simulated, as in
 <span><span class="co">#&gt; against its validation record. Its rows stay reportable for now; pass</span></span>
 <span><span class="co">#&gt; `admission = hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown</span></span>
 <span><span class="co">#&gt; once per session.</span></span>
+<span><span class="co">#&gt; Warning in scorer$fn(item, output, label): The judge scorer's own limits</span></span>
+<span><span class="co">#&gt; stopped it after 400 request(s) (limit: calls). This run and every later one</span></span>
+<span><span class="co">#&gt; the judge cannot grade is recorded as `failure_kind = "budget_stop"` with</span></span>
+<span><span class="co">#&gt; outcome "judge_budget_stop" and counted wrong. The judge keeps one trace for</span></span>
+<span><span class="co">#&gt; the whole benchmark, and the `governor` given to hr_benchmark() does not reach</span></span>
+<span><span class="co">#&gt; it. Its limits came from hr_options(), whose call and spending limits are set</span></span>
+<span><span class="co">#&gt; for one run of a reader; pass `governor = hr_governor(...)` to</span></span>
+<span><span class="co">#&gt; hr_scorer_judge() with limits for every judge request of the benchmark. Shown</span></span>
+<span><span class="co">#&gt; once per scorer.</span></span>
+<span><span class="co">#&gt; Warning in warn_budget_stops(out, stop_limit, governor, from_options): 120 of</span></span>
+<span><span class="co">#&gt; 320 runs were stopped by the benchmark's limits (unknown: 120). All of them are</span></span>
+<span><span class="co">#&gt; counted wrong in the accuracy, intervals and comparisons. The first was item</span></span>
+<span><span class="co">#&gt; 'Jarrow_revenue', arm 'retrieve', run 1.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">judged</span><span class="op">$</span><span class="va">self_judged</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; TRUE </span></span>
 <span><span class="co">#&gt;  320</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="va">judged</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span><span class="op">$</span><span class="va">notes</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; 320 of 320 runs were graded by a judge on the arm's own model (retrieve: 320). A model grading its own output can favour it; compare with a judge on another model, or with human labels (hr_judge_ppi()).</span></span>
+<span><span class="co">#&gt; 120 run(s) on 12 of 32 item(s) ended in a budget stop and count as wrong for their arm. An item stopped for both arms of a contrast adds a difference of 0 and one stopped for a single arm counts against that arm alone, so the contrasts here are not the difference the arms would show on every item. Run the benchmark again with a governor sized for it.</span></span>
 <span><span class="co">#&gt; More than 5% of the cost of retrieve rests on estimated token counts; read its cost as approximate.</span></span>
 <span><span class="co">#&gt; Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough.</span></span>
 <span><span class="co">#&gt; The frontier share (how often an arm is on the cost-accuracy frontier over resamples) is an extension, not a published standard.</span></span></code></pre></div>

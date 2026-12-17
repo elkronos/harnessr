@@ -96,7 +96,8 @@ raised effort included.</p>
 <span>  cost_test <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  B <span class="op">=</span> <span class="fl">2000</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  budget_stops <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"withhold"</span>, <span class="st">"drop_items"</span>, <span class="st">"count_wrong"</span><span class="op">)</span></span>
+<span>  budget_stops <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"withhold"</span>, <span class="st">"drop_items"</span>, <span class="st">"count_wrong"</span><span class="op">)</span>,</span>
+<span>  min_runs <span class="op">=</span> <span class="fl">5L</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'hr_effort_check'</span></span>
@@ -145,6 +146,10 @@ a budget stop, passed to <code><a href="hr_report.html">hr_report()</a></code>:
 <code>"drop_items"</code> or <code>"count_wrong"</code>. See "Budget stops" there. A
 comparison that was not tested has an <code>NA</code> verdict and prints as "not
 tested" with the reason.</p></dd>
+
+
+<dt id="arg-min-runs">min_runs<a class="anchor" aria-label="anchor" href="#arg-min-runs"></a></dt>
+<dd><p>Minimum runs for inference, passed to <code><a href="hr_report.html">hr_report()</a></code>.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>

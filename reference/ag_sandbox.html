@@ -134,7 +134,16 @@ built with <code>git add -A</code>, so a new file that a <code>.gitignore</code>
 workspace covers is in the workspace but not in the diff, and
 <code>reset()</code> leaves it where it is: <code>ignored()</code> lists those files (all of
 them, or those under <code>paths</code>), so a caller can tell when the patch and
-the workspace differ. The user's own git ignore file
+the workspace differ (<code><a href="ag_run.html">ag_run()</a></code> records them as <code>ignored_files</code>). A
+folder in the workspace that is a git repository of its own (a command
+ran <code>git init</code> there) is taken as plain files: its files are in the
+diff and under the protected-path check like any others, and its
+<code>.git</code> folder is left out. <code>read()</code> returns a file's bytes as they
+are, and <code><a href="https://rdrr.io/r/base/write.html" class="external-link">write()</a></code> takes text or a raw vector, so a file that is not
+UTF-8 comes back from a read and a write unchanged. A file with a NUL
+byte cannot be one string: <code>read()</code> stops with an error of class
+<code>ag_not_text</code>, and <code>read_raw(path)</code> returns any file's bytes as a raw
+vector. The user's own git ignore file
 (<code>core.excludesFile</code>, by default <code>~/.config/git/ignore</code>) is never
 read, so it hides nothing. With <code>leftovers = TRUE</code> <code>ignored()</code> also
 lists what the harness itself keeps out of a patch: the files a test

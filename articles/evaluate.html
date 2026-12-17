@@ -565,9 +565,9 @@ uses fewer, so the guide builds quickly.</p>
 <span><span class="co">#&gt;  small 10    0.750                </span></span>
 <span><span class="co">#&gt;  large  0    1.000                </span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Variance on the probability scale: within-item runs 0.075, between items 0.019, within share 0.800.</span></span>
+<span><span class="co">#&gt; Variance on the probability scale: within-item runs 0.094, between items 0.003, within share 0.972.</span></span>
 <span><span class="co">#&gt; Note: More than 5% of the cost of small, large rests on estimated token counts; read its cost as approximate. </span></span>
-<span><span class="co">#&gt; Note: Run-to-run variance is 80% of the total, above 10%: use runs = 10. </span></span>
+<span><span class="co">#&gt; Note: Run-to-run variance is 97% of the total, above 10%: use runs = 10. </span></span>
 <span><span class="co">#&gt; Note: Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough. </span></span>
 <span><span class="co">#&gt; Note: Accuracy of large is 0, 1 or the same in every cluster, where the t interval is not defined; its interval is Korn and Graubard's, one-sided from 0 or 1 at those bounds. </span></span>
 <span><span class="co">#&gt; Note: The frontier share (how often an arm is on the cost-accuracy frontier over resamples) is an extension, not a published standard.</span></span></code></pre></div>
@@ -867,7 +867,13 @@ the items needed for a margin:</p>
 <p>Both use t quantiles on C - 1 degrees of freedom, the ones the report
 tests with. Normal quantiles would understate the MDD when clusters are
 few; the power simulation <code>dev/sim-power.R</code> checks the
-formula, and <code><a href="../reference/hr_mdd.html">?hr_mdd</a></code> gives its figures.</p>
+formula, and <code><a href="../reference/hr_mdd.html">?hr_mdd</a></code> gives its figures. When the arms
+mostly agree, a run may well have no item on which they differ, and the
+report then gives a bound that no formula narrows. Both functions hold
+their result to that bound (<code>zero_floor = TRUE</code>, the default)
+and say so in <code>set_by</code> and <code>note</code>;
+<code>zero_floor = FALSE</code> gives the closed form alone. The designs
+here expect many discordant items and are not affected.</p>
 <p><code><a href="../reference/hr_contrast.html">hr_contrast()</a></code> states a contrast: the new arm, the
 reference arm, the margin and whether the new arm must also be cheaper.
 <code><a href="../reference/hr_contrast.html">hr_register_contrasts()</a></code> fixes the contrasts against the
@@ -877,10 +883,11 @@ M1 the reference arm’s advantage over a minimal baseline in a pilot.</p>
 <p><code><a href="../reference/hr_contrast.html">hr_register_contrasts()</a></code> refuses a confirmatory margin
 below the design’s MDD after Holm, with class
 <code>hr_margin_below_mdd</code>, since such a margin claims more than
-the items can show. <code>confirmatory = FALSE</code> registers it as
-exploratory instead. It also refuses a reference a benchmark has already
-begun to score, with class
-<code>hr_registration_after_scoring</code>.</p>
+the items can show. It takes the MDD with
+<code>zero_floor = TRUE</code>, whatever the design was computed with.
+<code>confirmatory = FALSE</code> registers it as exploratory instead.
+It also refuses a reference a benchmark has already begun to score, with
+class <code>hr_registration_after_scoring</code>.</p>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">300</span></span>
 <span><span class="va">ids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"q%03d"</span>, <span class="fl">1</span><span class="op">:</span><span class="va">n</span><span class="op">)</span></span>
@@ -890,10 +897,10 @@ begun to score, with class
 <span><span class="va">design</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mdd.html">hr_mdd</a></span><span class="op">(</span><span class="va">n</span>, n_clusters <span class="op">=</span> <span class="fl">50</span>, icc <span class="op">=</span> <span class="fl">0.1</span>, p_disc <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span></span>
 <span><span class="va">reg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_contrast.html">hr_register_contrasts</a></span><span class="op">(</span><span class="va">plan</span>, <span class="fu"><a href="../reference/hr_contrast.html">hr_contrast</a></span><span class="op">(</span><span class="st">"small"</span>, <span class="st">"large"</span>, margin <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span></span>
 <span><span class="va">reg</span></span>
-<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-16T13:21:27.301Z</span></span>
+<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-17T06:07:58.181Z</span></span>
 <span><span class="co">#&gt;  contrast       label        margin mdd cost_test</span></span>
 <span><span class="co">#&gt;  small vs large confirmatory 10.0   7.8 yes      </span></span>
-<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 7a29c7a3c6f5</span></span></code></pre></div>
+<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 5e414abf558e</span></span></code></pre></div>
 <p>Here the stand-in model finds each item easier or harder by document
 and by item, and <code>mock-small</code> is a little worse on every one.
 The governor allows the 3000 calls the benchmark needs:</p>
@@ -1387,32 +1394,39 @@ wrong:</p>
 <span></span>
 <span><span class="va">frozen</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">capital</span>, <span class="va">six</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="fu">answers</span><span class="op">(</span><span class="va">then</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">drift</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_drift_check.html">hr_drift_check</a></span><span class="op">(</span><span class="va">frozen</span>, <span class="va">capital</span>, client <span class="op">=</span> <span class="fu">answers</span><span class="op">(</span><span class="va">now</span><span class="op">)</span>, reference <span class="op">=</span> <span class="va">six</span>,</span>
-<span>                        alert <span class="op">=</span> <span class="fl">0.1</span>, B <span class="op">=</span> <span class="fl">500</span><span class="op">)</span></span>
+<span>                        alert <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span>
 <span><span class="va">drift</span></span>
 <span><span class="co">#&gt; &lt;hr_drift_check&gt; arm 'capital': 5 frozen run(s) vs 5 live, 6 item(s) in 3 cluster(s); alpha 0.05</span></span>
-<span><span class="co">#&gt; (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-0.500, -0.167], p 0.0122; changed: yes</span></span>
-<span><span class="co">#&gt;     Clustered McNemar: X^2 4.000, p 0.0455; agrees: yes</span></span>
-<span><span class="co">#&gt; (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower 0.000), p 0.333; in excess: no</span></span>
+<span><span class="co">#&gt; (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-1.000, 0.384], p 0.184; changed: no</span></span>
+<span><span class="co">#&gt;     Clustered McNemar: X^2 4.000, p 0.184; agrees: yes</span></span>
+<span><span class="co">#&gt; (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower -0.153), p 0.0918; in excess: no</span></span>
 <span><span class="co">#&gt;     Frozen pairs flip 0.000 to 0.000; frozen-live pairs 0.333 to 0.333</span></span>
-<span><span class="co">#&gt; Drift: yes; alert at 0.100: crossed</span></span>
+<span><span class="co">#&gt; Drift: no; alert at 0.100: not crossed, but cannot be ruled out</span></span>
 <span><span class="co">#&gt; Items: lost 2, gained 0, worse 0, better 0, same 4 </span></span>
 <span><span class="co">#&gt;  item cluster change frozen live  frozen_outcome live_outcome </span></span>
 <span><span class="co">#&gt;  q3   b       lost   1.000  0.000 n'djamena      ndjamena     </span></span>
-<span><span class="co">#&gt;  q6   c       lost   1.000  0.000 vientiane      luang prabang</span></span>
-<span><span class="co">#&gt; Note: 6 items in 3 clusters fall short of 300 items and 30 clusters, where the cluster bootstrap can undercover; read the tests as approximate.</span></span></code></pre></div>
-<p>Test (a) is the change in accuracy, live minus frozen, by a cluster
-bootstrap over documents, with the clustered McNemar test beside it.
-Test (b) checks whether frozen and live runs disagree more than
-replicate runs disagree among themselves. Per item it estimates the
-squared change, so it also catches losses and gains that cancel in
-accuracy.</p>
-<p>Here (a) finds the two lost items: a change of -0.333 with an
-interval that lies wholly beyond the alert of 0.1. Test (b) does not
-reject, since with three clusters its one-sided bound reaches 0. The
-live rerun is in <code>drift$live</code>, an <code>hr_bench</code> you
-can report, or save with <code><a href="../reference/hr_bench_save.html">hr_bench_save()</a></code> as the next frozen
-sample. A frozen benchmark read back with <code><a href="../reference/hr_bench_save.html">hr_bench_read()</a></code>
-gives the same check as the one in your session.</p>
+<span><span class="co">#&gt;  q6   c       lost   1.000  0.000 vientiane      luang prabang</span></span></code></pre></div>
+<p>Test (a) is the change in accuracy, live minus frozen, with the
+cluster-robust t interval on C - 1 degrees of freedom that
+<code><a href="../reference/hr_report.html">hr_report()</a></code> gives a paired difference, and the clustered
+McNemar test beside it. Test (b) checks whether frozen and live runs
+disagree more than replicate runs disagree among themselves. Per item it
+estimates the squared change, so it also catches losses and gains that
+cancel in accuracy.</p>
+<p>Here the change is -0.333 and the item table names the two lost
+items, but six items in three documents cannot show drift: on 2 degrees
+of freedom the interval of (a) runs from -1 to 0.384, so it includes 0.
+It also reaches beyond the alert of 0.1, so the check prints “not
+crossed, but cannot be ruled out”: the frozen sample is too small to
+vouch for the arm either way. Test (b) does not reject either, since
+with three clusters its one-sided bound reaches 0. A real frozen sample
+needs many more documents; size it with <code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code>.
+<code>method = "bca"</code> gives the cluster bootstrap of earlier
+versions, which rejects too often with few clusters. The live rerun is
+in <code>drift$live</code>, an <code>hr_bench</code> you can report, or
+save with <code><a href="../reference/hr_bench_save.html">hr_bench_save()</a></code> as the next frozen sample. A
+frozen benchmark read back with <code><a href="../reference/hr_bench_save.html">hr_bench_read()</a></code> gives the
+same check as the one in your session.</p>
 <p><code><a href="../reference/hr_drift_check.html">hr_drift_check()</a></code> refuses fewer than 5 frozen runs, a
 changed arm, another reference or scorer, and a live rerun answered from
 a cache or a recording. That last one would return the frozen reply
@@ -1451,10 +1465,15 @@ change will be announced in NEWS. See “Where defaults come from” in
 <code><a href="../reference/hr_findings.html">hr_findings()</a></code> says what the runs show,
 <code><a href="../reference/hr_propose.html">hr_propose()</a></code> registers a change before it is tested, and
 <code><a href="../reference/hr_gate.html">hr_gate()</a></code> decides it on held-out tasks within a fixed
-budget. <code><a href="../reference/hr_design_study.html">hr_design_study()</a></code> sizes such a study with
-<code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code>. <code><a href="../articles/experiments.html">vignette("experiments")</a></code> covers
-all of these, and <code><a href="../articles/agent.html">vignette("agent")</a></code> the runner for
-coding-agent runs.</p>
+budget. By default the gate fails when a run of either arm has no score,
+ended in an error or a budget stop, or was never started.
+<code><a href="../reference/hr_design_study.html">hr_design_study()</a></code> sizes such a study by the gate’s own
+rule: it starts at the larger of the <code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code> closed
+form and the tasks the gate needs when no task differs, and adds tasks
+until the gate passes equal arms with probability <code>power</code>
+(<code>size_by = "formula"</code> keeps the closed form alone).
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code> covers all of these, and
+<code><a href="../articles/agent.html">vignette("agent")</a></code> the runner for coding-agent runs.</p>
 </div>
 <div class="section level2">
 <h2 id="signals-calibration-and-gate-thresholds">Signals, calibration and gate thresholds<a class="anchor" aria-label="anchor" href="#signals-calibration-and-gate-thresholds"></a>
@@ -1525,10 +1544,13 @@ has no spread to measure, so there the bound counts clusters, not items
 with at least <code>n_min = ceiling(log(delta) / log(1 - alpha))</code>
 clusters, 29 here, and the sequence starts at the strictest threshold
 that acts on that many items from that many clusters when one exists.
-<code>zero_errors = "items"</code> keeps the plain bound on items, and
-the record’s <code>notes</code> say when a passing threshold rests on
-it. <code>alpha</code> has no default, since you set it for the
-task:</p>
+With that default a threshold with errors is also held to the bound its
+clusters get with none, so it needs <code>n_min</code> clusters whatever
+its errors; <code>cluster_floor = FALSE</code> turns that off, to
+measure what it costs. <code>zero_errors = "items"</code> keeps the
+plain bound on items, and the record’s <code>notes</code> say when a
+passing threshold rests on it. <code>alpha</code> has no default, since
+you set it for the task:</p>
 <div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_gate_threshold.html">hr_gate_threshold</a></span><span class="op">(</span><span class="va">cal</span>, <span class="st">"stop"</span>, alpha <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">cal</span><span class="op">$</span><span class="va">gate</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"threshold"</span>, <span class="st">"n"</span>, <span class="st">"k"</span>, <span class="st">"deff"</span>, <span class="st">"ucb"</span>, <span class="st">"coverage"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>

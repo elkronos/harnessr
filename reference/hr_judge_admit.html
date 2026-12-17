@@ -84,7 +84,13 @@ changes it.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">hr_judge_admit</span><span class="op">(</span><span class="va">validation</span>, registration <span class="op">=</span> <span class="cn">NULL</span>, alt_test <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">hr_judge_admit</span><span class="op">(</span></span>
+<span>  <span class="va">validation</span>,</span>
+<span>  registration <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  alt_test <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span>,</span>
+<span>  clustered <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'hr_judge_admission'</span></span>
 <span><span class="fu"><a href="as_json.html">as_json</a></span><span class="op">(</span><span class="va">x</span>, pretty <span class="op">=</span> <span class="cn">TRUE</span>, <span class="va">...</span><span class="op">)</span></span>
@@ -114,8 +120,15 @@ thresholds in <code>...</code>.</p></dd>
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Without <code>registration</code>, the thresholds, named as in
 <code><a href="hr_judge_registration.html">hr_judge_registration()</a></code>: <code>sens_min</code> and <code>spec_min</code> (required),
-<code>swap_max</code> and <code>kappa_margin</code> (0.10 each by default), <code>claim</code> and
-<code>route</code>. With <code>registration</code>, nothing.</p></dd>
+<code>swap_max</code> and <code>kappa_margin</code> (0.10 each by default), <code>claim</code>, <code>route</code>,
+<code>alt_epsilon</code> and <code>alt_q</code>. With <code>registration</code>, nothing.</p></dd>
+
+
+<dt id="arg-clustered">clustered<a class="anchor" aria-label="anchor" href="#arg-clustered"></a></dt>
+<dd><p><code>TRUE</code> (the default) reads the record's cluster bootstrap
+intervals for sensitivity and specificity where it holds them. <code>FALSE</code>
+reads the Wilson or design-weighted intervals alone, as before the
+cluster bootstrap intervals were read. Name it in full.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
@@ -149,7 +162,12 @@ invisibly.</p>
 reach <code>sens_min</code> and <code>spec_min</code>. If the record holds design-weighted
 rates (<code>inclusion_prob</code> in <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>), their bootstrap
 intervals are read in place of the Wilson intervals, since they estimate
-the population the sample was drawn from.</p></li>
+the population the sample was drawn from. If the record holds cluster
+bootstrap intervals (<code>cluster</code> in <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>), the smaller of
+the two lower ends is tested, and the reason names the interval read:
+items from one cluster are not independent, so an interval that counts
+them one by one is too narrow. <code>clustered = FALSE</code> leaves the cluster
+bootstrap intervals unread, and the reason says so.</p></li>
 <li><p><code>swap</code>: the swap-inconsistency rate must be at most <code>swap_max</code>. A
 one-order judge has no swap check, and the condition fails as not
 tested.</p></li>
@@ -164,7 +182,19 @@ cleaned consensus label holds less noise than one person's, so the
 comparison can favour the judge.</p></li>
 <li><p><code>alt_test</code>: <code>alt_test</code> must be a passing <code><a href="hr_alt_test.html">hr_alt_test()</a></code>. Without one
 the condition is not tested, and the reason says how many raters the
-record's ceiling holds when that is fewer than the 3 the test needs.</p></li>
+record's ceiling holds when that is fewer than the 3 the test needs.
+A larger <code>epsilon</code> or <code>q</code> makes that test easier to pass, and both are
+chosen when it is run. So a test run at an <code>epsilon</code> above the
+registered <code>alt_epsilon</code>, or at a <code>q</code> above the registered <code>alt_q</code>,
+leaves the condition not tested. Without a registered value the limits
+are the rule of thumb for the test's <code>expertise</code> (0.2 for experts,
+0.15 for skilled annotators, 0.1 for crowd workers) and a <code>q</code> of 0.05.
+An <code><a href="hr_alt_test.html">hr_alt_test()</a></code> result names neither the judge nor the labels it
+was run on, so admission cannot check that it tested this judge, and
+the reason says so. Its figures are checked against each other
+(<code>passed</code> against <code>omega</code>, <code>omega</code> against the annotators' adjusted
+p-values and <code>q</code>); a result that no longer agrees with itself is
+refused.</p></li>
 </ul></li>
 </ul><p>A <code>"scoring"</code> claim checks the first three only and needs no ceiling. The
 judge is admitted when every condition passes; a condition not tested
@@ -188,7 +218,8 @@ labels.</p>
 <code>hr_judge_validation_hash_mismatch</code>, and a changed registration with
 <code>hr_judge_registration_hash_mismatch</code>. Thresholds in both <code>registration</code>
 and <code>...</code>, in neither, or an unknown name in <code>...</code> stop with class
-<code>gr_bad_setting</code>.</p>
+<code>gr_bad_setting</code>. An <code>alt_test</code> whose figures no longer agree with each
+other stops with class <code>hr_alt_test_inconsistent</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -229,8 +260,8 @@ and <code>...</code>, in neither, or an unknown name in <code>...</code> stop wi
 <span class="r-in"><span>                       registration <span class="op">=</span> <span class="va">reg</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">hr_judge_admit</span><span class="op">(</span><span class="va">v</span>, <span class="va">reg</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_admission&gt; admitted for a scoring claim</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   thresholds: registered (from the registration); the registration was made at 2026-12-16T13:15:50.310Z, before the record (2026-12-16T13:15:50.330Z); the record has no import time for its scores, so its order against labelling is not shown</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 4f3e95492ae8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   thresholds: registered (from the registration); the registration was made at 2026-12-17T06:04:25.837Z, before the record (2026-12-17T06:04:25.858Z); the record has no import time for its scores, so its order against labelling is not shown</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 247bd0c74031</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap        pass       swap inconsistency 0.000 is at or below 0.10</span>
@@ -242,7 +273,7 @@ and <code>...</code>, in neither, or an unknown name in <code>...</code> stop wi
 <span class="r-in"><span><span class="fu">hr_judge_admit</span><span class="op">(</span><span class="va">v</span>, sens_min <span class="op">=</span> <span class="fl">0.75</span>, spec_min <span class="op">=</span> <span class="fl">0.70</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_admission&gt; admitted for a scoring claim</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 4f3e95492ae8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 247bd0c74031</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap        pass       swap inconsistency 0.000 is at or below 0.10</span>
@@ -254,7 +285,7 @@ and <code>...</code>, in neither, or an unknown name in <code>...</code> stop wi
 <span class="r-in"><span><span class="fu">hr_judge_admit</span><span class="op">(</span><span class="va">v</span>, sens_min <span class="op">=</span> <span class="fl">0.75</span>, spec_min <span class="op">=</span> <span class="fl">0.70</span>, claim <span class="op">=</span> <span class="st">"replacement"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_admission&gt; not admitted for a replacement claim by the ceiling route</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 4f3e95492ae8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 247bd0c74031</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap        pass       swap inconsistency 0.000 is at or below 0.10</span>

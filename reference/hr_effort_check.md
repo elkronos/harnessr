@@ -21,7 +21,8 @@ hr_effort_check(
   cost_test = TRUE,
   B = 2000,
   seed = 1,
-  budget_stops = c("withhold", "drop_items", "count_wrong")
+  budget_stops = c("withhold", "drop_items", "count_wrong"),
+  min_runs = 5L
 )
 
 # S3 method for class 'hr_effort_check'
@@ -74,6 +75,11 @@ print(x, ...)
   `"drop_items"` or `"count_wrong"`. See "Budget stops" there. A
   comparison that was not tested has an `NA` verdict and prints as "not
   tested" with the reason.
+
+- min_runs:
+
+  Minimum runs for inference, passed to
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md).
 
 - x:
 

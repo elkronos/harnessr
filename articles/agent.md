@@ -79,7 +79,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/Rtmpkrp7Iw/toy-3c6b4b2e0574 (HEAD)
+#> <ag_task> add-one at /tmp/Rtmp87LNHU/toy-3eaf9733e57 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -122,7 +122,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmpkrp7Iw/run-3c6b9507125
+#>   folder: /tmp/Rtmp87LNHU/run-3eaf58f4ad5
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -133,12 +133,20 @@ cat(res$patch)
 #> +f <- function(x) x + 1
 ```
 
-The run passed: after the model finished, the tests ran in the copy and
-passed. The patch is the change against the commit the run started from.
-Nothing was written to `repo`; with `safety.apply_patch = TRUE` (not
-allowed in the `"automated"` profile) the patch of a run that ends
-`"passed"` is applied to your working tree, and no other status applies
-one.
+Check `res$status` before using the patch. In this example the tests
+passed in the copy. If you omit the test command, a run can end
+`"submitted"` without running a test. For a failed run, open
+`file.path(run_dir, "report.html")` and inspect the test rounds before
+retrying. To discard the proposed edit, leave `patch.diff` unapplied.
+
+The patch shows changes since the starting commit. It also holds the new
+text files a `.gitignore` covers, which git would leave out
+(`safety.ignored_files`, `"include"` by default, with `"flag"` and
+`"fail"` as the other choices); those it leaves out all the same, such
+as binary files, are listed in the result as `ignored_files`. Nothing
+was written to `repo`; with `safety.apply_patch = TRUE` (not allowed in
+the `"automated"` profile) the patch of a run that ends `"passed"` is
+applied to your working tree, and no other status applies one.
 
 ## The run folder
 
@@ -147,18 +155,20 @@ Every run writes one folder:
 ``` r
 
 list.files(run_dir)
-#> [1] "checkpoint.rds" "config.rds"     "patch.diff"     "report.html"   
-#> [5] "result.json"    "run.json"       "spent_usd.txt"  "spill"         
-#> [9] "trace.json"
+#>  [1] "checkpoint.rds"  "config.rds"      "patch.diff"      "report.html"    
+#>  [5] "result.json"     "run.json"        "spent_usd.txt"   "spill"          
+#>  [9] "trace.json"      "trace.json.step"
 ```
 
 `run.json` holds the task, the hash of the configuration and what the
 run ran with; `config.rds` the configuration itself; `checkpoint.rds`
-the state after the latest step; `trace.json` every request and event;
-`spill/` the full output of tool calls too long to show the model whole;
-`spent_usd.txt` the running spend; `patch.diff` the change;
-`result.json` the terminal state and the numbers; and `report.html` a
-page for reading the run.
+the state after the latest step; `trace.json` every request and event,
+written with the checkpoint so that a run that is killed leaves its
+trace (`loop.trace_save` says how often), and `trace.json.step` the step
+that file reaches; `spill/` the full output of tool calls too long to
+show the model whole; `spent_usd.txt` the running spend; `patch.diff`
+the change; `result.json` the terminal state and the numbers; and
+`report.html` a page for reading the run.
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md)
 reads a folder back as the object
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
@@ -228,8 +238,10 @@ configuration, the decisions, the context at the end, any assumptions or
 questions the model listed, the final message and the patch. Below that
 comes the trace: cost, every request, and the typed events (run setup,
 tool calls, policy decisions, guards, checkpoints and repair rounds).
-`ag_report(res)` builds the page again, at another path if you give one.
-“A report of a run” in
+The page masks key-shaped strings, such as an API key the model read and
+repeated, and says how many it masked; `patch.diff` and `result.json` in
+the folder are not masked. `ag_report(res)` builds the page again, at
+another path if you give one. “A report of a run” in
 [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
 covers the trace part and its options.
 
@@ -317,7 +329,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 2 second(s) in all, 0% went waiting on the model, 0% on tools (0% on test runs).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 12% on tools (0% on test runs the model asked for) and 88% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0
@@ -340,8 +352,8 @@ d$modules[d$modules$fires > 0, c("kind", "name", "fires", "first_step", "last_st
 #> 19 tool      view     1         21        21
 #> 20 loop react_min     6         20        30
 d$fill[, c("requests", "max_tokens", "fill_max", "share_over_half")]
-#>   requests max_tokens     fill_max share_over_half
-#> 1        3     240000 0.0007458333               0
+#>   requests max_tokens    fill_max share_over_half
+#> 1        3     240000 0.006541667               0
 d$duplicate_share[, c("results", "tokens", "duplicate_tokens", "duplicate_share")]
 #>   results tokens duplicate_tokens duplicate_share
 #> 1       2     28                0               0
@@ -388,15 +400,16 @@ m$surprises
 
 This run was short and clean: no tool result repeated an earlier one,
 and there are no surprises. In a longer one, `m$failure_streaks` lists
-two or more failed tool calls or visible test runs in a row.
-`m$surprises` has three kinds: `regression`, a visible repair round that
-passed fewer tests than an earlier one; `repeat_failure`, the same call
-failing twice in a row; and `claimed_success`, a final reply that claims
-success when the last visible test result did not pass. Only test
-results the model was shown are read, never hidden ones. `m$recall_need`
-counts the tool results a compaction cut whose file paths or identifiers
-came up again later. It is an upper bound: a name mentioned again is not
-proof that the cut text was needed.
+two or more failed tool calls in a row. It counts `run_tests` calls and
+excludes tests from the repair loop. `m$surprises` has three kinds:
+`regression`, a visible repair round that passed fewer tests than an
+earlier one; `repeat_failure`, the same call failing twice in a row; and
+`claimed_success`, a final reply that claims success when the last
+visible test result did not pass. Only test results the model was shown
+are read, never hidden ones. `m$recall_need` counts the tool results a
+compaction cut whose file paths or identifiers came up again later. It
+is an upper bound: a name mentioned again is not proof that the cut text
+was needed.
 
 [`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md)
 writes what a fresh start would need to know as Markdown: the task, its
@@ -468,8 +481,8 @@ To hand the agent a function of your own,
 registers it as such a tool. Its arguments and their defaults become the
 tool’s arguments, its code’s hash its version, and what it returns the
 text the model reads; an argument named `.ctx` receives the workspace.
-The function runs in your R session, so the agent can call it but never
-edit it:
+The name of a built-in tool, such as `view`, is refused. The function
+runs in your R session, so the agent can call it but never edit it:
 
 ``` r
 
@@ -700,9 +713,11 @@ To stop a run, write a file named `STOP` into its folder; the run stops
 before its next step, as `"stopped"`.
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
 starts it again from its checkpoint, with what is left of its caps. A
-run that ended `"stopped"` or `"error"`, or that was killed while
-running, can resume; one that ended in any other state is done. So is a
-run whose error is the harness’s own verdict, stop reason
+run that asks a person to approve calls needs its `approve` function
+given again; without it a resume denies every call the policy would ask
+about. A run that ended `"stopped"` or `"error"`, or that was killed
+while running, can resume; one that ended in any other state is done. So
+is a run whose error is the harness’s own verdict, stop reason
 `"task_invalid"` or `"secret_in_output"`: it is final, and
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
 refuses it with an error of class `ag_not_resumable`. A configuration
@@ -741,12 +756,20 @@ shows them.
 
 ## Running with a real model
 
-A run with a real model needs two things, and
+A run with a real model needs three things, and
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
 refuses to start without them (an error of class `ag_unsafe`):
 
 - A dollar cap, `budget.max_usd`, which is 3 US dollars unless you
   switch it off and pass `allow_uncapped = TRUE`.
+- A price for the model, since the cap cannot hold what cannot be
+  priced. harnessr ships no prices: set yours with
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+  (see
+  [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
+  `allow_uncapped = TRUE` runs a model with no price all the same; the
+  result’s `spent_usd` is then `NA`, and `run.json` says
+  `usd_cap_unenforced`.
 - The container sandbox. The copy sandbox used above runs commands on
   your machine with your credentials hidden, but it cannot stop network
   use or reads outside the copy, so it runs offline clients only. The
@@ -772,6 +795,8 @@ runs tools itself and is refused for tool calls.
 ``` r
 
 ag_sandbox_image()
+# Illustrative prices, in US dollars per million tokens: use your provider's.
+hr_register_model("claude-sonnet-5-5", input_usd = 2, output_usd = 10)
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 res <- ag_run(task, client, hr_config("automated"),
               model = "claude-sonnet-5-5", sandbox = "container")

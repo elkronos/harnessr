@@ -3,7 +3,13 @@
 twice in a fresh sandbox at the task's start: as it is, where they must
 fail, and with the commit's own change applied, where they must pass.
 When they already pass as it is, the second run is skipped (after is
-&quot;not run&quot;), since the task is dropped either way. A
+&quot;not run&quot;), since the task is dropped either way. The same holds when
+the first run says nothing about the code: it timed out, ran out of
+memory, could not start, or reported no expectations (every test was
+skipped). Such a run does not show that the tests fail without the
+change, so the task is dropped; a first run that ended by itself with an
+error (a test file that does not load without the change, say) counts as
+failing. A
 task that passes before (the test checks nothing the change made) or
 fails after (the test needs more than the change, such as a package the
 sandbox lacks) cannot tell a good patch from a bad one, and is dropped.
@@ -11,7 +17,13 @@ No model is called."><meta property="og:description" content="For each task of a
 twice in a fresh sandbox at the task's start: as it is, where they must
 fail, and with the commit's own change applied, where they must pass.
 When they already pass as it is, the second run is skipped (after is
-&quot;not run&quot;), since the task is dropped either way. A
+&quot;not run&quot;), since the task is dropped either way. The same holds when
+the first run says nothing about the code: it timed out, ran out of
+memory, could not start, or reported no expectations (every test was
+skipped). Such a run does not show that the tests fail without the
+change, so the task is dropped; a first run that ended by itself with an
+error (a test file that does not load without the change, say) counts as
+failing. A
 task that passes before (the test checks nothing the change made) or
 fails after (the test needs more than the change, such as a package the
 sandbox lacks) cannot tell a good patch from a bad one, and is dropped.
@@ -90,7 +102,13 @@ No model is called."></head><body>
 twice in a fresh sandbox at the task's start: as it is, where they must
 fail, and with the commit's own change applied, where they must pass.
 When they already pass as it is, the second run is skipped (<code>after</code> is
-<code>"not run"</code>), since the task is dropped either way. A
+<code>"not run"</code>), since the task is dropped either way. The same holds when
+the first run says nothing about the code: it timed out, ran out of
+memory, could not start, or reported no expectations (every test was
+skipped). Such a run does not show that the tests fail without the
+change, so the task is dropped; a first run that ended by itself with an
+error (a test file that does not load without the change, say) counts as
+failing. A
 task that passes before (the test checks nothing the change made) or
 fails after (the test needs more than the change, such as a package the
 sandbox lacks) cannot tell a good patch from a bad one, and is dropped.
@@ -106,7 +124,9 @@ No model is called.</p>
 <span>  timeout <span class="op">=</span> <span class="fl">900</span>,</span>
 <span>  name <span class="op">=</span> <span class="va">set</span><span class="op">$</span><span class="va">name</span>,</span>
 <span>  progress <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/interactive.html" class="external-link">interactive</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  workers <span class="op">=</span> <span class="fl">1L</span></span>
+<span>  workers <span class="op">=</span> <span class="fl">1L</span>,</span>
+<span>  <span class="va">...</span>,</span>
+<span>  run_timeout <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -128,7 +148,8 @@ tests where the agent runs would.</p></dd>
 
 
 <dt id="arg-timeout">timeout<a class="anchor" aria-label="anchor" href="#arg-timeout"></a></dt>
-<dd><p>Seconds each test run may take.</p></dd>
+<dd><p>Seconds each test run may take, at most; <code>run_timeout</code>
+usually sets a lower limit.</p></dd>
 
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
@@ -144,15 +165,37 @@ tests where the agent runs would.</p></dd>
 that many forked R processes (on Unix; elsewhere one at a time), each
 with its own sandbox. The kept tasks and the rows keep the set's order.</p></dd>
 
+
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>Passed to each sandbox, as <code><a href="ag_run.html">ag_run()</a></code> passes them: <code>image</code>,
+<code>memory</code> or <code>cpus</code> for <code>"container"</code>, so the tests are checked in the
+sandbox the runs will have.</p></dd>
+
+
+<dt id="arg-run-timeout">run_timeout<a class="anchor" aria-label="anchor" href="#arg-run-timeout"></a></dt>
+<dd><p>The seconds the runs will allow these tests: the
+<code>tools.timeout_s</code> of their configuration. <code>NULL</code>, the default, is the
+reference configuration's, 300 seconds. Each test run here gets the
+lower of this and <code>timeout</code>, as <code><a href="ag_run.html">ag_run()</a></code> would give it, so a task
+whose tests need longer, and could never pass in such a run, is dropped
+with the reason that the run timed out. To keep slower tasks give the
+limit your runs will have, and set <code>tools.timeout_s</code> to it in their
+configuration; <code>Inf</code> leaves <code>timeout</code> as the only limit.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An <code><a href="ag_task_set.html">ag_task_set()</a></code> of the tasks kept, with the attribute
 <code>verification</code>: a data frame with one row per task, <code>id</code>, <code>before</code> and
-<code>after</code> (the verdicts), <code>kept</code>, <code>seconds</code> and <code>reason</code>. <code>reason</code> is
+<code>after</code> (the verdicts), <code>kept</code>, <code>seconds</code> (the whole check) and
+<code>reason</code>; and the attribute <code>test_seconds</code>: for each task, by id, the
+seconds its slower test run took, to compare with the <code>tools.timeout_s</code>
+of the runs. <code>reason</code> is
 <code>NA</code> for a kept task and otherwise says why the task was dropped: the
 tests passed before the change, the change did not apply, the tests
-still failed with it, or they could not run. A run that could not
+still failed with it, or they could not run. When no task is kept the
+error, of class <code>ag_no_tasks</code>, carries the same <code>verification</code> and
+<code>test_seconds</code>, so the reasons are not lost. A run that could not
 run names the cause it found in the output, such as a timeout, a
 package that did not install, a missing package, or an installed
 package older than another package requires (common when the

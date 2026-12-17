@@ -135,10 +135,10 @@ random, so the reference and its rerun differ by noise alone and
 <span><span class="va">dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"exp-"</span><span class="op">)</span></span>
 <span><span class="va">ex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_experiment.html">hr_experiment</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">tasks</span>, <span class="va">runner</span>, <span class="va">dir</span>, seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, reruns <span class="op">=</span> <span class="st">"reference_rerun"</span><span class="op">)</span></span>
 <span><span class="va">ex</span></span>
-<span><span class="co">#&gt; &lt;hr_experiment&gt; 180 run(s) in /tmp/RtmpJNmrtU/exp-4be034e248b7</span></span>
-<span><span class="co">#&gt;   reference             60 run(s), 50% solved, 1.2 US dollars</span></span>
-<span><span class="co">#&gt;   reference_rerun       60 run(s), 62% solved, 1.2 US dollars</span></span>
-<span><span class="co">#&gt;   cheaper               60 run(s), 55% solved, 0.6 US dollars</span></span></code></pre></div>
+<span><span class="co">#&gt; &lt;hr_experiment&gt; 180 run(s) in /tmp/Rtmp4XSgik/exp-51f069c2a36</span></span>
+<span><span class="co">#&gt;   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars</span></span>
+<span><span class="co">#&gt;   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars</span></span>
+<span><span class="co">#&gt;   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars</span></span></code></pre></div>
 <p>The rules the driver keeps:</p>
 <ul>
 <li>
@@ -199,7 +199,9 @@ finished.</p>
 </h2>
 <p><code><a href="../reference/hr_experiment_metrics.html">hr_experiment_metrics()</a></code> sums each arm: runs, solved
 share, terminal states, steps, tokens, dollars, cap hits and the cost
-per solved task.</p>
+per solved task. A run of unknown cost is left out of the cost columns
+and counted in <code>usd_unknown</code>;
+<code>unknown_usd = "zero"</code> counts it as free.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_experiment_metrics.html">hr_experiment_metrics</a></span><span class="op">(</span><span class="va">ex</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arm"</span>, <span class="st">"runs"</span>, <span class="st">"solved"</span>, <span class="st">"usd"</span>, <span class="st">"usd_per_solved"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;               arm runs    solved usd usd_per_solved</span></span>
@@ -228,15 +230,15 @@ intervals are the same.</p>
 <span>                            B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="va">rpt</span></span>
 <span><span class="co">#&gt; &lt;hr_experiment_report&gt; 2 arm(s) against 'reference', 12 task(s), 5 seed(s)</span></span>
-<span><span class="co">#&gt;   reference_rerun    +11.7 points [ -8.9, +32.3]  MDD 59.6  not detected (rerun)</span></span>
-<span><span class="co">#&gt;   cheaper             +5.0 points [ -9.5, +19.5]  MDD 50.0  not detected</span></span>
-<span><span class="co">#&gt;   At 12 task(s) the smallest difference the design detects is 50</span></span>
+<span><span class="co">#&gt;   reference_rerun    +11.7 points [ -8.9, +32.3]  MDD 29.5  not detected (rerun)</span></span>
+<span><span class="co">#&gt;   cheaper             +5.0 points [ -9.5, +19.5]  MDD 28.8  not detected</span></span>
+<span><span class="co">#&gt;   At 12 task(s) the smallest difference the design detects is 28.8</span></span>
 <span><span class="co">#&gt;     points, above the 10-point margin, so no comparison is called</span></span>
 <span><span class="co">#&gt;     equivalent: "not detected" there means the experiment is too small</span></span>
 <span><span class="co">#&gt;     to tell, not that the arms are alike. </span></span>
 <span><span class="co">#&gt;   The rerun flipped 45% of task and seed pairs; a difference no larger</span></span>
 <span><span class="co">#&gt;     than the rerun's (+11.7 points) is noise. </span></span>
-<span><span class="co">#&gt;   Run-to-run variance is 64% of the total, above 10%: use runs = 10. </span></span>
+<span><span class="co">#&gt;   Run-to-run variance is 77% of the total, above 10%: use runs = 10. </span></span>
 <span><span class="co">#&gt;   Cost, pass^k, frontier share and rank intervals come from the cluster</span></span>
 <span><span class="co">#&gt;     bootstrap, which can undercover below 300 items or 30 clusters;</span></span>
 <span><span class="co">#&gt;     read them as rough. </span></span>
@@ -246,12 +248,17 @@ intervals are the same.</p>
 margin, and the report says so. <code><a href="../reference/hr_mdd.html">hr_mdd()</a></code> gives the smallest
 difference a design detects, and <code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code> the tasks a
 margin needs, from <code>p_disc</code>, the share of tasks on which two
-runs disagree:</p>
+runs disagree. When the arms mostly agree, so that a run with no
+discordant task is likely, both are held to the bound the report gives
+such a run (<code>zero_floor = FALSE</code> gives the closed form
+alone), and a note says when fewer than 5 discordant tasks are expected,
+as here:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_mdd.html">hr_mdd</a></span><span class="op">(</span><span class="fl">12</span>, p_disc <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_mdd&gt; 48.6 points at 80% power, one-sided alpha 0.025</span></span>
 <span><span class="co">#&gt;   12 items in 12 clusters (m = 1, 1 after cv 0), ICC_D 0: DE 1, n_eff 12</span></span>
 <span><span class="co">#&gt;   p_disc 0.3</span></span>
+<span><span class="co">#&gt;   Note: about 3.6 discordant items are expected, fewer than 5, so the normal closed form is not reliable here; check the power by simulation.</span></span>
 <span><span class="fu"><a href="../reference/hr_mdd.html">hr_n_needed</a></span><span class="op">(</span><span class="fl">0.1</span>, p_disc <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_n_needed&gt; 10.0 points at 80% power, one-sided alpha 0.025</span></span>
 <span><span class="co">#&gt;   n_eff 238 effective items; DE 1, so 238 items</span></span></code></pre></div>
@@ -340,9 +347,14 @@ arm with no repair rounds cannot take that second chance.</p>
 <code><a href="../articles/agent.html">vignette("agent")</a></code> lists the kinds.</p>
 <p>With a real model, give one client, a model and the container
 sandbox. <code>...</code> reaches every run’s sandbox, such as
-<code>memory</code> and <code>cpus</code>:</p>
+<code>memory</code> and <code>cpus</code>. Register the model’s prices
+first: harnessr ships none, and a run under a dollar cap is refused
+(<code>ag_unsafe</code>) for a model with no price, since the cap cannot
+hold what cannot be priced.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, api <span class="op">=</span> <span class="st">"messages"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="co"># Illustrative prices, in US dollars per million tokens: use your provider's.</span></span>
+<span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"claude-sonnet-5-5"</span>, input_usd <span class="op">=</span> <span class="fl">3</span>, output_usd <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span>
+<span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, api <span class="op">=</span> <span class="st">"messages"</span><span class="op">)</span></span>
 <span><span class="va">runner</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_experiment_runner.html">ag_experiment_runner</a></span><span class="op">(</span><span class="va">client</span>, model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, sandbox <span class="op">=</span> <span class="st">"container"</span>,</span>
 <span>                               memory <span class="op">=</span> <span class="st">"8g"</span><span class="op">)</span></span>
 <span><span class="va">ex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_experiment.html">hr_experiment</a></span><span class="op">(</span><span class="va">agent_arms</span>, <span class="va">tasks</span>, <span class="va">runner</span>, <span class="st">"runs/repair"</span>, seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>,</span>
@@ -396,8 +408,10 @@ start at the parent commit, ask in the commit’s words, and check with
 the commit’s tests as hidden files the model never sees.
 <code><a href="../reference/ag_task_set_verify.html">ag_task_set_verify()</a></code> keeps a task only when its tests fail
 before the fix and pass after it, in the sandbox, and says why it
-dropped each of the others. Both read your repository and change nothing
-in it.</p>
+dropped each of the others. A task whose test run takes longer than a
+run allows (<code>run_timeout</code>, 300 seconds by default, the
+reference <code>tools.timeout_s</code>) is dropped too, since no run
+could pass it. Both read your repository and change nothing in it.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mined</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_mine_tasks.html">ag_mine_tasks</a></span><span class="op">(</span><span class="st">"."</span>, <span class="st">"mine"</span>, max_tasks <span class="op">=</span> <span class="fl">60</span><span class="op">)</span></span>
 <span><span class="va">kept</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task_set_verify.html">ag_task_set_verify</a></span><span class="op">(</span><span class="va">mined</span>, <span class="st">"."</span>, sandbox <span class="op">=</span> <span class="st">"container"</span><span class="op">)</span></span>
@@ -415,7 +429,9 @@ set, and, given a client, adds a model review: one call per task, under
 a cap, that lists what else the tests demand and the prompt does not
 say, such as exact wording. The model’s findings tag a task but never
 change its prompt, since they are not checked against the code; a person
-reads them.</p>
+reads them. Hidden tests too long for the model’s window are cut, and
+<code>tests_cut</code> marks those rows: a review of cut tests that
+found nothing is not a clean review.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task_set_review.html">ag_task_set_review</a></span><span class="op">(</span><span class="va">kept</span>, <span class="st">"."</span>, apply <span class="op">=</span> <span class="st">"state"</span>,</span>
 <span>                        client <span class="op">=</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span><span class="op">)</span>, model <span class="op">=</span> <span class="st">"claude-haiku-5-5"</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
@@ -485,7 +501,7 @@ so the runs fit <code>max_usd</code>:</p>
 <span><span class="co">#&gt; comparison will be descriptive only, so this calibration can estimate but</span></span>
 <span><span class="co">#&gt; cannot propose a change. Give 3 seeds or more, or lower `min_runs`.</span></span>
 <span><span class="va">cal</span></span>
-<span><span class="co">#&gt; &lt;ag_calibration&gt; 3 arm(s), 0 US dollars spent, in /tmp/RtmpJNmrtU/cal-4be04892935e</span></span>
+<span><span class="co">#&gt; &lt;ag_calibration&gt; 3 arm(s), 0 US dollars spent, in /tmp/Rtmp4XSgik/cal-51f057adcafe</span></span>
 <span><span class="co">#&gt;   repair.rounds                3 -&gt; keep  (too few seeds to tell: keep)</span></span>
 <span><span class="co">#&gt;   Nothing was changed; see proposals.json.</span></span></code></pre></div>
 <p>Two seeds are fewer than <code>min_runs</code>, so the calibration
@@ -592,17 +608,17 @@ default that the new arm also cost less per run
 <span><span class="va">p</span></span>
 <span><span class="co">#&gt; &lt;hr_proposal&gt; cheaper: cheaper vs reference, margin 0.15, and cheaper</span></span>
 <span><span class="co">#&gt;   Summaries cost less a run and pass within 15 points.</span></span>
-<span><span class="co">#&gt;   registered 2026-12-16T13:23:01.334Z, at most 5 US dollars, 12 search task(s) held out</span></span></code></pre></div>
+<span><span class="co">#&gt;   registered 2026-12-17T06:09:05.451Z, at most 5 US dollars, 12 search task(s) held out</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="gate">The gate<a class="anchor" aria-label="anchor" href="#gate"></a>
 </h3>
 <p><code><a href="../reference/hr_gate.html">hr_gate()</a></code> decides a proposal on an experiment with both
-arms. Per task it takes each arm’s mean result over the seeds and the
-difference, new minus reference, with a cluster-robust interval over the
-tasks’ clusters. The proposal passes when the lower end of the interval
-is above minus the margin and, when the contrast asks for it, the new
-arm cost less per run.</p>
+arms. Per task it takes each arm’s mean result over the seeds both arms
+were scored on, and the difference, new minus reference, with a
+cluster-robust interval over the tasks’ clusters. The proposal passes
+when the lower end of the interval is above minus the margin and, when
+the contrast asks for it, the new arm cost less per run.</p>
 <p>It refuses, each with its own error class:</p>
 <ul>
 <li>a proposal whose content changed since it was registered
@@ -639,6 +655,18 @@ contrast with <code>cost_test = TRUE</code> when either arm has such a
 run, since the arms’ costs cannot then be compared. A
 <code>spent_usd</code> of <code>Inf</code> is refused as over
 budget.</p>
+<p>The arms are compared on the same work, so by default the gate fails,
+still giving its estimate, when a run of either arm has no score
+(<code>unscored = "fail"</code>) or ended in an error or a budget stop
+(<code>errors = "fail"</code>). Given an <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>
+result or its folder, a run the experiment was meant to make and never
+started counts as unscored. <code>"drop"</code> for either argument
+decides on the task and seed pairs that are left. The result counts what
+was left out (<code>runs_unscored</code>, <code>runs_errored</code>,
+<code>runs_not_started</code>, <code>pairs_dropped</code>,
+<code>tasks_dropped</code>), and <code>coverage_checked</code> says
+whether every run of both arms was made, scored and used;
+<code><a href="../reference/hr_signoff.html">hr_signoff()</a></code> carries it into the signature.</p>
 <p>A few clusters cannot support a narrow interval, so the half-width of
 the t interval is never less than an exact bound that depends only on
 the confidence level and the number of clusters C,
@@ -747,10 +775,13 @@ configuration as <code>config</code> and, when you give no
 <code>mode</code>, its <code>improve.mode</code> sets it:
 <code>"report"</code> says what drifted, <code>"propose"</code> also
 drafts a hypothesis for each drift to test with
-<code><a href="../reference/hr_propose.html">hr_propose()</a></code>, and <code>"off"</code> does nothing. Runs
-over time are not randomised between configurations, so a drift can
-start an experiment but cannot justify a change. The monitor has no mode
-that applies one, and refuses <code>"apply"</code>.</p>
+<code><a href="../reference/hr_propose.html">hr_propose()</a></code>, and <code>"off"</code> does nothing. The
+outcome column, <code>passed</code> or <code>correct</code>, must be
+logical, 0 and 1, or the text <code>TRUE</code> and <code>FALSE</code>;
+other text or a partial score is refused. Runs over time are not
+randomised between configurations, so a drift can start an experiment
+but cannot justify a change. The monitor has no mode that applies one,
+and refuses <code>"apply"</code>.</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>passed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="fl">17</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">FALSE</span>, <span class="fl">3</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="cn">FALSE</span><span class="op">)</span>, <span class="fl">10</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                   spent_usd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0.10</span>, <span class="fl">20</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0.18</span>, <span class="fl">20</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.01</span>, <span class="fl">0.01</span><span class="op">)</span>, <span class="fl">20</span><span class="op">)</span><span class="op">)</span></span>
@@ -768,9 +799,13 @@ that applies one, and refuses <code>"apply"</code>.</p>
 </h3>
 <p><code><a href="../reference/hr_design_study.html">hr_design_study()</a></code> asks a model for one hypothesis and
 two arms, chosen only from the settings and values you list. The code
-then sizes the study with <code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code>, from the margin
-and your measured <code>p_disc</code> (such as the rerun’s flip rate),
-prices it at <code>run_usd</code> a run, and checks it against the
+then sizes the study by the gate’s own rule, from the margin and your
+measured <code>p_disc</code> (such as the rerun’s flip rate): it starts
+at the larger of the closed form of <code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code> and the
+tasks the gate needs when no task differs, and adds tasks until the gate
+passes equal arms with probability <code>power</code> (0.8).
+<code>size_by = "formula"</code> keeps the closed form alone. It prices
+the study at <code>run_usd</code> a run, and checks it against the
 held-out tasks you have and the budget you fixed. The model chooses what
 to test, never the size or the budget. It runs nothing.</p>
 <div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
@@ -788,6 +823,7 @@ to test, never the size or the budget. It runs nothing.</p>
 <span><span class="co">#&gt; &lt;hr_study_design&gt; summary vs reference, margin 0.1</span></span>
 <span><span class="co">#&gt;   Clearing old output with a summary passes as often and costs less.</span></span>
 <span><span class="co">#&gt;   159 task(s) x 1 seed(s) x 2 arms = 318 runs, up to 95.4 US dollars (budget 100)</span></span>
+<span><span class="co">#&gt;   Size set by the closed form of hr_n_needed(); the gate passes equal arms 80% of the time</span></span>
 <span><span class="co">#&gt;   Not runnable: it needs 159 held-out tasks and 150 are available.</span></span></code></pre></div>
 <p>The design needs more held-out tasks than there are, so it is not
 marked runnable. A runnable design is still for a person to approve.</p>

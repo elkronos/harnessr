@@ -20,7 +20,9 @@ hr_judge_registration(
   kappa_margin = 0.1,
   claim = c("scoring", "replacement"),
   route = c("ceiling", "alt_test"),
-  task = NULL
+  task = NULL,
+  alt_epsilon = NULL,
+  alt_q = NULL
 )
 
 hr_judge_registration_save(x, path)
@@ -63,6 +65,17 @@ print(x, ...)
 
   Optional. One string naming the task, kept and printed.
 
+- alt_epsilon, alt_q:
+
+  For the `"alt_test"` route only: the largest `epsilon` (in \[0, 1))
+  and `q` (strictly between 0 and 1) the
+  [`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md)
+  given to
+  [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+  may have been run with. `NULL`, the default, leaves the limit to
+  admission: the rule of thumb for the test's `expertise`, and a `q` of
+  0.05.
+
 - x:
 
   For `hr_judge_registration_save()`,
@@ -91,9 +104,10 @@ print(x, ...)
 `hr_judge_registration()` and `hr_judge_registration_read()` return an
 object of class `hr_judge_registration`: a list of `sens_min`,
 `spec_min`, `swap_max`, `kappa_margin`, `claim`, `route` (`NULL` for a
-scoring claim), `task` (when given), `created_utc` (UTC text), `origin`
-(`"session"` or `"file"`) and `record_sha256`.
-`hr_judge_registration_save()` returns `path`, invisibly.
+scoring claim), `task`, `alt_epsilon` and `alt_q` (each when given),
+`created_utc` (UTC text), `origin` (`"session"` or `"file"`) and
+`record_sha256`. `hr_judge_registration_save()` returns `path`,
+invisibly.
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
 returns the file's JSON as a `json`-classed string.
 [`print()`](https://rdrr.io/r/base/print.html) returns `x` invisibly.
@@ -115,7 +129,12 @@ Two claims:
   [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)).
   `"alt_test"` needs a passing
   [`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md),
-  which takes 3 or more annotators with 30 or more items each.
+  which takes 3 or more annotators with 30 or more items each. That
+  test's verdict depends on its `epsilon` and `q`, which are chosen when
+  it is run, so register them here as `alt_epsilon` and `alt_q`:
+  admission then takes no test run at a larger one. Left out, the limits
+  are the test's rule of thumb for the annotators' expertise and its
+  default `q`, 0.05.
 
 The registration records `created_utc`, the time it was made, and
 `record_sha256`, the SHA-256 of its file's canonical JSON without
@@ -138,9 +157,10 @@ earlier `created_utc`.
 
 ## Errors
 
-A threshold outside \[0, 1\], an unknown claim or route, and a `route`
-given with a scoring claim stop with class `gr_bad_setting`. The reader
-refuses a file as
+A threshold outside \[0, 1\], an unknown claim or route, a `route` given
+with a scoring claim, and `alt_epsilon` or `alt_q` out of range or given
+without the `"alt_test"` route stop with class `gr_bad_setting`. The
+reader refuses a file as
 [`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
 does, and a stored `record_sha256` that differs from the one computed
 again with `hr_judge_registration_hash_mismatch` (and
@@ -182,7 +202,7 @@ reg <- hr_judge_registration(sens_min = 0.80, spec_min = 0.80,
                              task = "revenue questions")
 reg
 #> <hr_judge_registration> scoring claim
-#>   origin: session, record_sha256 ac50271bf70e, created 2026-12-16T13:15:51.979Z
+#>   origin: session, record_sha256 9035dacbf445, created 2026-12-17T06:04:26.922Z
 #>   task: revenue questions
 #>   sensitivity lower bound >= 0.80, specificity lower bound >= 0.80
 #>   swap inconsistency <= 0.10
@@ -190,7 +210,7 @@ reg
 # A replacement claim adds a route.
 hr_judge_registration(0.85, 0.85, claim = "replacement", route = "ceiling")
 #> <hr_judge_registration> replacement claim, route ceiling
-#>   origin: session, record_sha256 01290e3fc82d, created 2026-12-16T13:15:51.983Z
+#>   origin: session, record_sha256 e57af8ca2ed4, created 2026-12-17T06:04:26.925Z
 #>   sensitivity lower bound >= 0.85, specificity lower bound >= 0.85
 #>   swap inconsistency <= 0.10
 #>   judge kappa within 0.10 of the human kappa (one fixed pair)

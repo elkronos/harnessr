@@ -148,11 +148,13 @@ call the policy wants approved, for runs that are not automated.</p></dd>
 
 <dt id="arg-allow-uncapped">allow_uncapped<a class="anchor" aria-label="anchor" href="#arg-allow-uncapped"></a></dt>
 <dd><p>Whether a run with a real model may run with its
-dollar cap switched off (<code>budget.max_usd = Inf</code>). <code>FALSE</code>, the default,
-refuses such a run with an error of class <code>ag_unsafe</code>. Only a person
-passing <code>TRUE</code> here allows it: no profile, overlay or setting can. The
-run records it in run.json, and the report and decision log list the
-cap as switched off.</p></dd>
+dollar cap switched off (<code>budget.max_usd = Inf</code>), or on a model with
+no registered price, whose cost the dollar cap cannot hold. <code>FALSE</code>,
+the default, refuses such a run with an error of class <code>ag_unsafe</code>.
+Only a person passing <code>TRUE</code> here allows it: no profile, overlay or
+setting can. The run records it in run.json (<code>uncapped</code>, and
+<code>usd_cap_unenforced</code> for a model with no price), and the report and
+decision log list the cap as switched off.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -177,7 +179,10 @@ kinds".</p></dd>
 
 <dt><code>steps</code>, <code>calls</code>, <code>spent_usd</code></dt>
 <dd><p>The steps taken, the model calls
-made and the US dollars spent, summed over a resumed run's segments.</p></dd>
+made and the US dollars spent, summed over a resumed run's segments.
+<code>spent_usd</code> is <code>NA</code> when a real model with no registered price was
+asked: the cost is unknown, not zero. <code>spent_known_usd</code> is then the
+part that is known, and <code>spend_unknown</code> is <code>TRUE</code>.</p></dd>
 
 <dt><code>rounds</code></dt>
 <dd><p>The test rounds, each with its verdict.</p></dd>
@@ -193,6 +198,18 @@ listed above.</p></dd>
 <dd><p>The change as a diff against
 the starting commit, its length in lines, and whether it was applied
 to your repository (<code>safety.apply_patch</code>).</p></dd>
+
+<dt><code>ignored_files</code></dt>
+<dd><p>New files in the workspace that are not in the
+patch because a <code>.gitignore</code> covers them, if any. A run that passed
+with one of them may not pass from its patch alone. Under
+<code>safety.ignored_files = "include"</code>, the default, new text files a
+<code>.gitignore</code> covers are put in the patch (up to 20 files and 256 KB
+together) and named in <code>ignored_included</code>; binary files, files past
+the limits and what a test run leaves behind stay out and are
+listed here. <code>"flag"</code> puts none in the patch, and <code>"fail"</code> ends a
+run <code>"failed"</code>, with the stop reason <code>"ignored_files"</code>, when its
+tests passed with such a text file.</p></dd>
 
 <dt><code>caps_off</code></dt>
 <dd><p>The caps the run had switched off, if any.</p></dd>
@@ -227,7 +244,12 @@ file under <code>_snaps/</code>, <code>Rplots.pdf</code>, <code>.Rout</code> fil
 <code>run_tests</code> call, or a shell command that runs tests, adds.</p>
 <p>Before it starts, the run is checked. A client that calls a real model
 needs a sandbox that isolates (<code>"container"</code>) and a dollar cap; the copy
-sandbox is for offline clients only. The caps and safety settings come
+sandbox is for offline clients only. A dollar cap holds only a model with
+a registered price, so a real model with none is refused too (class
+<code>ag_unsafe</code>) unless <code>allow_uncapped = TRUE</code>; register its prices with
+<code><a href="hr_register_model.html">hr_register_model()</a></code>. While <code>hr_options(offline_only = TRUE)</code> is on, a
+client that calls a real model is refused (class <code>hr_offline_only</code>): a
+run turns that switch on for an offline client and never off. The caps and safety settings come
 from <code>config</code> (see <code><a href="hr_config.html">hr_config()</a></code>): 100 steps, 120 calls, 3 US dollars,
 1800 seconds and 2 million tokens by default.</p>
 <p>A run with no <code>model</code> and no <code>model.actor</code> sizes its context and replies,
@@ -239,19 +261,34 @@ reference settings; warning class <code>ag_profile_fallback</code>), and a
 <code>model.thinking</code> other than <code>"auto"</code> on a client that is not on the
 Messages API (a <code>"thinking"</code> guard event; warning class
 <code>ag_thinking_dropped</code>).</p>
-<p>The run folder holds <code>run.json</code> (with <code>extra_tools</code>, the name, version
-and description of each tool offered through <code>tools.extra</code>),
+<p>The run folder holds <code>run.json</code> (with <code>base_commit</code>, the commit the
+task's <code>ref</code> named when the run started, and <code>extra_tools</code>, the name,
+version and description of each tool offered through <code>tools.extra</code>),
 <code>config.rds</code> (the run configuration), <code>checkpoint.rds</code> (the state after
 the latest step), <code>trace.json</code>, <code>spill/</code> (the full text of tool output
 too long to show the model), <code>spent_usd.txt</code> (the running spend),
-<code>patch.diff</code>, <code>result.json</code> and <code>report.html</code> (see <code><a href="ag_report.html">ag_report()</a></code>). Write
+<code>patch.diff</code>, <code>result.json</code> and <code>report.html</code> (see <code><a href="ag_report.html">ag_report()</a></code>). The
+trace is written with the checkpoint after a step, so a run that is
+killed leaves the steps it took. Each write replaces the whole file, so
+once a write takes more than 0.05 seconds the trace is written only as
+often as keeps that near 2% of the run's time (<code>loop.trace_save</code>:
+<code>"every_step"</code> writes it every step, <code>"end"</code> only at the end), and the
+time the writes take is not counted in the run's <code>seconds</code>. Write
 a file named <code>STOP</code> into it to stop the run before
 its next step; <code><a href="ag_resume.html">ag_resume()</a></code> starts it again. <code>result.json</code> holds the
 terminal state and the run's <code>metrics</code>, summed over a resumed run's
 segments: <code>tokens_in</code>, <code>tokens_out</code>, <code>tokens_cached</code> and
-<code>tokens_reasoning</code> (as the provider reported them), <code>seconds</code>,
+<code>tokens_reasoning</code> (as the provider reported them), <code>seconds</code> (the time
+the run was running: the time it sat stopped before a resume is not
+counted; the result's <code>seconds_since_start</code> is the time since it first
+started),
 <code>compactions</code>, <code>refusals</code> (replies the provider marked as refusals) and
-<code>governor_refusals</code>.</p>
+<code>governor_refusals</code>. When an earlier segment left no trace (a run killed
+by a version of harnessr that wrote the trace only at the end),
+<code>traces_missing</code> names the files and the token counts are <code>NA</code>, not the
+sum of the segments that are there. The same holds for a segment that was
+killed between two writes of its trace, so that the file stops short of
+the checkpoint: <code>traces_partial</code> names it.</p>
 <p>The terminal states: <code>"passed"</code>, <code>"failed"</code> (repair rounds spent, the
 best attempt kept), <code>"submitted"</code> (no tests to run, or the model stopped
 to ask questions under <code>oversight.on_underspecified</code>), <code>"budget"</code>,
@@ -405,7 +442,7 @@ a finished run back from its folder, <code><a href="ag_report.html">ag_report()<
 <span class="r-out co"><span class="r-pr">#&gt;</span>   3 steps, 3 model calls, 0.00 US dollars spent</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   test rounds: passed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   patch: 7 lines</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/RtmpOj9VTt/run-1f29475321ed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/Rtmpyy7t7E/run-1e5b382fbf5d</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> diff --git a/R/a.R b/R/a.R</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> index a2a3ff6..93a350e 100644</span>
@@ -414,9 +451,9 @@ a finished run back from its folder, <code><a href="ag_report.html">ag_report()<
 <span class="r-out co"><span class="r-pr">#&gt;</span> @@ -1 +1 @@</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> -f &lt;- function(x) x + 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> +f &lt;- function(x) x + 1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "checkpoint.rds" "config.rds"     "patch.diff"     "report.html"   </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [5] "result.json"    "run.json"       "spent_usd.txt"  "spill"         </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [9] "trace.json"    </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [1] "checkpoint.rds"  "config.rds"      "patch.diff"      "report.html"    </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [5] "result.json"     "run.json"        "spent_usd.txt"   "spill"          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [9] "trace.json"      "trace.json.step"</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="co"># Not run: a real model costs money, and needs a key and a container.</span></span></span>

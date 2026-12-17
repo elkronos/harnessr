@@ -41,7 +41,14 @@ gr_ingest(source, spec = NULL, cache = NULL, trace = NULL)
   (`gr_file_not_found`) when no such file exists. Any other string is
   read as text; one that looks like a path (a directory separator and an
   extension no extractor claims) also raises a `gr_path_as_text`
-  warning.
+  warning. `gr_ingest()` reads one document: a vector of two or more
+  strings that are all files, addresses or path-like names is an error
+  (`gr_many_sources`) that points to
+  [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
+  and a vector of text in which some lines are existing files is read as
+  text with a `gr_path_as_text` warning. To have such a vector read as
+  text, paste it into one string. A directory is an error
+  (`gr_is_directory`) unless the spec names an extractor.
 
 - spec:
 
@@ -50,13 +57,15 @@ gr_ingest(source, spec = NULL, cache = NULL, trace = NULL)
 - cache:
 
   Use the session document cache. The cache key includes the file's size
-  and mtime plus every ingestion option; for a web address, the address,
-  so it is downloaded once a session. Registering a cleaner or extractor
-  the ingestion uses again (as when fixing it) starts a new cache entry.
-  The cache lives in memory for the session, is shared by everything
-  running in the R process (every Shiny session of one app, say), and
-  holds about 256 MB of documents; past that the documents used least
-  recently are dropped, and read again when next asked for.
+  and a hash of its bytes plus every ingestion option, so a file that
+  changed is read again even when its size and timestamp did not; for a
+  web address, the address, so it is downloaded once a session.
+  Registering a cleaner or extractor the ingestion uses again (as when
+  fixing it) starts a new cache entry. The cache lives in memory for the
+  session, is shared by everything running in the R process (every Shiny
+  session of one app, say), and holds about 256 MB of documents; past
+  that the documents used least recently are dropped, and read again
+  when next asked for.
 
 - trace:
 

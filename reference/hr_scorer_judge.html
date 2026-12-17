@@ -169,7 +169,14 @@ not settle. Outputs that report their own failure, or have no text, are
 sorted as <code><a href="hr_scorer.html">hr_scorer_exact()</a></code> sorts them, with no judge call.</p>
 <p>The judge's requests are recorded in the scorer's own trace (<code>$trace</code>),
 held to <code>governor</code>, and never in the runs' traces, so a benchmark's cost
-columns leave judging out. Report judge-estimated accuracy corrected
+columns leave judging out. That one trace lasts the whole benchmark, and
+the <code>governor</code> given to <code><a href="hr_benchmark.html">hr_benchmark()</a></code> does not reach it. With
+<code>governor = NULL</code> the judge is held to the session's <code><a href="hr_options.html">hr_options()</a></code>
+limits, which are set for one run of a reader: give a governor with
+limits for every judge request of the benchmark (runs times orders). A
+run whose judge request the governor refused is a <code>"budget_stop"</code> with
+outcome <code>"judge_budget_stop"</code>, and the scorer warns once (class
+<code>hr_judge_budget_stopped</code>) naming the limit. Report judge-estimated accuracy corrected
 against human labels with <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>.</p>
     </div>
     <div class="section level2">
@@ -285,7 +292,7 @@ a different model to it.</p>
 <span class="r-in"><span><span class="va">shared</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_judge_validation_save.html">hr_judge_validation_read</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu">hr_scorer_judge</span><span class="op">(</span><span class="va">cfg</span>, <span class="va">shared</span>, <span class="va">grader</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Error in hr_scorer_judge(cfg, shared, grader) : </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   This validation record was read from a file (record_sha256 240e0a4dc359). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   This validation record was read from a file (record_sha256 388a3c06b1be). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.</span>
 <span class="r-in"><span><span class="va">trusted</span> <span class="op">&lt;-</span> <span class="fu">hr_scorer_judge</span><span class="op">(</span><span class="va">cfg</span>, <span class="va">shared</span>, <span class="va">grader</span>, trust <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">trusted</span><span class="op">$</span><span class="va">trace</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">validation</span><span class="op">$</span><span class="va">trusted</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>

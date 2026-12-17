@@ -142,6 +142,14 @@ choice was made), <code>choice</code>,
     <p>A data frame, with no rows when nothing was decided.</p>
     </div>
     <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>When you let the package choose a reading recipe, look for
+<code>"auto_recipe"</code> in <code>point</code>. The reason gives the document's estimated
+token count and the limit for <code>"fast"</code> when the trace records them.
+A replay reuses the saved choice without measuring the document again.
+If you name a recipe yourself, there is no automatic choice to report.</p>
+    </div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="hr_effort_log.html">hr_effort_log()</a></code>, <code><a href="hr_config.html">hr_config()</a></code></p>
 <p>Other harness:

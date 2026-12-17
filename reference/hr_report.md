@@ -216,8 +216,9 @@ An object of class `hr_bench_report`, a list with
 
 - `variance`:
 
-  `within`, `between`, `within_share` overall and per arm, and
-  `recommend_runs`.
+  `within`, `between`, `within_share` overall and per arm (`by_arm`),
+  corrected for the number of runs, `recommend_runs`, and `uncorrected`,
+  the same three overall without the correction.
 
 - `ni`:
 
@@ -397,11 +398,18 @@ frontier. The share is harnessr's own addition.
 the accuracy above; a sensitivity line gives accuracy with parse
 failures and refusals left out instead.
 
-**Variance components**, on the probability scale. With p_ia the
-accuracy of item i under arm a over runs, the within-item run variance
-is the mean of p_ia (1 - p_ia) over item-arm cells, and the between-item
-variance is the variance of p_ia over items, averaged over arms. Above a
-within share of 10%, the report recommends runs = 10.
+**Variance components**, on the probability scale, corrected for the
+number of runs. With p_ia the accuracy of item i under arm a over R runs
+and I items, the within-item run variance is R / (R - 1) times the mean
+of p_ia (1 - p_ia) over items, and the between-item variance is I /
+(I - 1) times the variance of p_ia over items, less the within variance
+/ R, and not below 0. Both are averaged over arms. Without the
+correction the within part is too small by the factor (R - 1) / R and
+the between part holds a share of the run noise, so the within share is
+understated most at few runs. With one run the within variance and the
+share are `NA`. Above a within share of 10%, the report recommends runs
+= 10. `uncorrected` holds the plain moments, the mean of p_ia (1 - p_ia)
+and the variance of p_ia over items, which were reported before.
 
 **Non-inferiority.** With a `registration` from
 [`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
@@ -690,8 +698,8 @@ rpt
 #>  short 64    0.644                
 #>  long  34    0.811                
 #> 
-#> Variance on the probability scale: within-item runs 0.158, between items 0.033, within share 0.825.
-#> Note: Run-to-run variance is 83% of the total, above 10%: use runs = 10. 
+#> Variance on the probability scale: within-item runs 0.197, between items 0.000, within share 1.000.
+#> Note: Run-to-run variance is 100% of the total, above 10%: use runs = 10. 
 #> Note: Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough. 
 #> Note: The frontier share (how often an arm is on the cost-accuracy frontier over resamples) is an extension, not a published standard. 
 rpt$accuracy

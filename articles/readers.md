@@ -336,11 +336,17 @@ read, citing `[chunk N]`, or with `NOT_IN_DOCUMENT`.
 
 Each request is one step of a tool loop, and `max_tool_steps` (8) caps
 the steps, searches, reads and answer together. The run’s own limits
-still hold, and the reader adds a backstop of 5 US dollars and 2 million
-tokens. A loop that reaches its step cap before an answer returns
-`NOT_IN_DOCUMENT`, marked partial. A tool call that fails, such as a
-chunk id that does not exist, returns the error to the model, which can
-try again; `notes$failed_tool_calls` counts them.
+still hold (its trace’s, or the session’s from
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+when the trace has none), and the reader adds a backstop of 5 US dollars
+and 2 million tokens. A loop that reaches its step cap before an answer
+returns `NOT_IN_DOCUMENT`, marked partial. A reply made before any tool
+call ran is marked partial too, whether it answers or says
+`NOT_IN_DOCUMENT`, with `notes$reason` “the model answered without
+reading the document”; so is an answer after searches that matched
+nothing. A tool call that fails, such as a chunk id that does not exist,
+returns the error to the model, which can try again;
+`notes$failed_tool_calls` counts them.
 
 One tool result holds 8,000 characters. A section longer than that is
 shown up to the last chunk that fits, and the result ends with a line
@@ -531,10 +537,14 @@ cal_dir <- file.path(tempdir(), "route-calibration")
 gr_route_calibrate(example_set, dirname(gr_example()), units_reader, dir = cal_dir,
                    seeds = 1:5, max_usd = 1)
 #> <gr_route_calibration> mock-model on northwind (0b62a8c53623)
-#>    bucket      route documents runs stopped accuracy mean_usd max_tokens
-#>  [0,4000] map_reduce         1   10       0        1        0        574
-#>  [0,4000]   retrieve         1   10       0        1        0        574
-#>  [0,4000]      stuff         1   10       0        1        0        574
+#>    bucket      route documents runs stopped unscored accuracy mean_usd
+#>  [0,4000] map_reduce         1   10       0        0        1        0
+#>  [0,4000]   retrieve         1   10       0        0        1        0
+#>  [0,4000]      stuff         1   10       0        0        1        0
+#>  max_tokens
+#>         574
+#>         574
+#>         574
 #> Proposed cut-off: 574 tokens. Nothing is applied; to apply it:
 #>   hr_options(auto_threshold = "fixed", auto_max_tokens = 574L)
 ```
@@ -1081,7 +1091,7 @@ lists causes from the most common to the least:
 |----|----|----|
 | `NOT_IN_DOCUMENT`, but you can see the answer in the file | `nrow(ans$evidence)`, then [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md) | the chunk holding it never reached the model. Lower `max_tokens`, raise `top_k`, or switch to a reader whose `signature` starts `all\|` |
 | the answer is right but thin | `ans$notes$chunks` against `length(ans$chunks_used)` | most chunks answered `NOT_IN_DOCUMENT`. That is usually correct; if not, the chunk boundaries are cutting the evidence in half, so add `overlap_tokens` ([`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md)) |
-| `ans$partial` is `TRUE` | `print(ans)`, then `ans$notes` and `print(ans$trace)` | `failed_calls` (transport), `dropped_chunks` (did not fit), `call_cap_reached` or `cost_cap_reached` ([`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)), `unread_pages` (no text layer and no OCR), or a merge that fell back to joining the answers |
+| `ans$partial` is `TRUE` | `print(ans)`, then `ans$notes` and `print(ans$trace)` | `failed_calls` (transport), `dropped_chunks` (did not fit), `call_cap_reached` or `cost_cap_reached` ([`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)), `unread_pages` (no text layer and no OCR), a merge that fell back to joining the answers, or `reason` (no chunks to read, or an `agentic` reply made without reading) |
 | `ans$notes$unverified_evidence` is set | `gr_verify_evidence(ans)` | the model wrote a quotation that is not in the chunk it is attributed to. `match` says how far off: near 1 is a typo, near 0 is invention |
 | `ans$notes$cited_unknown` is set | that value against `ans$chunks_used` | the answer cited a chunk that was never sent to it |
 | figures, dates or percentages are missing | `doc$stats$clean_log` | a cleaning step removed them. `remove_numbers` is off by default; the `legacy` preset turns it on ([`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md)) |

@@ -35,8 +35,9 @@ An object of class `hr_signoff`: a list with `proposal`,
 `FALSE` when some run carried no start time, so the gate could not check
 it was made after the proposal was registered), `budget_checked` (from
 the gate: `FALSE` when some run did not say what it cost, so the gate
-could not check the proposal's budget), `by`, `note`, `signed_at` and
-`hash`.
+could not check the proposal's budget), `coverage_checked` (from the
+gate: `FALSE` when some run of the two arms was left out of the test or
+counted as wrong without a score), `by`, `note`, `signed_at` and `hash`.
 
 ## See also
 
@@ -133,7 +134,7 @@ p <- hr_propose("short", hr_contrast("short", "long", margin = 0.1),
 runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:40), each = 2),
                    correct = TRUE, spent_usd = rep(c(0.01, 0.02), 40))
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
-#> <hr_signoff> short, signed by A. Person at 2026-12-16T13:16:11.660Z
-#>   gate 248439c134fe
+#> <hr_signoff> short, signed by A. Person at 2026-12-17T06:04:39.170Z
+#>   gate 522e0b9bf3ff
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

@@ -48,6 +48,13 @@ hr_embed(
   before it is sent and recorded in the trace, priced, once it is made;
   its tokens are counted in the trace's `embed_tokens`, not `tokens_in`.
   A request the limits refuse is a failure, handled by `fallback`. A
+  retry is checked against the limits as the first attempt was, and one
+  they refuse is not made. An attempt that ended in a transport error
+  after the request may have reached the provider (a timeout while
+  waiting for the reply) is charged the batch's locally counted tokens,
+  as
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+  charges the prompt; so is a client's embed function that raised. A
   failed request that the lexical fallback replaces is marked
   `recovered = TRUE` in the trace's `errors`: the text was still
   embedded, on word overlap, so nothing was left unread.
@@ -74,7 +81,12 @@ hr_embed(
   does, and the warning names the HTTP status and the provider's
   message. A refused key (HTTP 401 or 403) is a failure like the others
   rather than a stop, since a key can be allowed to chat and not to
-  embed; a missing key stops the run.
+  embed; a missing key stops the run. Under
+  `hr_options(secret_guard = TRUE)` a text that carries the value of a
+  credential variable is a failure too, found before any embedder is
+  given the texts: nothing is sent, `"lexical"` embeds them with the
+  built-in hashed vectors, and `"error"` raises `hr_secret_outbound`.
+  The built-in `"lexical"` embedder sends nothing and is not checked.
 
 - embedder:
 

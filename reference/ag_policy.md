@@ -34,7 +34,7 @@ ag_policy(
 
 - max_denials:
 
-  Denials after which the run stops.
+  Denials after which the run stops: a whole number of 1 or more.
 
 - automated:
 
@@ -82,10 +82,12 @@ The default rules, in order:
 - `protected_path`:
 
   `edit` and `create` may not touch a path under `protected`: by default
-  `tests/`, `DESCRIPTION`, `NAMESPACE`, `.github/`, `AGENTS.md` and
-  `CLAUDE.md`, so a run cannot pass by changing its tests. Paths are
+  `tests/`, `DESCRIPTION`, `NAMESPACE`, `.github/`, `AGENTS.md`,
+  `CLAUDE.md`, `.Rprofile` and `.Renviron`, so a run cannot pass by
+  changing its tests or what R runs when the tests start. Paths are
   compared without regard to case, as macOS and Windows filesystems
-  treat them.
+  treat them, and with `..` steps resolved. A `path` that is not one
+  string is denied when any name in it is protected.
 
 - `irreversible`:
 

@@ -15,7 +15,8 @@ hr_mock_client(handler = NULL, embed_handler = NULL, mode = NULL)
 
 - handler:
 
-  Function of `(messages, params)` returning a string or a
+  A fixed reply string, or a function of `(messages, params)` returning
+  a string or a
   [gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md).
 
 - embed_handler:

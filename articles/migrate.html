@@ -529,6 +529,11 @@ again.</p>
 <div class="section level2">
 <h2 id="what-still-loads">What still loads<a class="anchor" aria-label="anchor" href="#what-still-loads"></a>
 </h2>
+<p>When you open an older trace, <code><a href="../reference/hr_decisions.html">hr_decisions()</a></code> can now
+include a row for each recorded automatic reading choice. Filter by
+<code>point</code> if you count decisions in a script. You don’t need to
+regenerate the trace. A trace without the original choice has no
+<code>auto_recipe</code> row.</p>
 <p>harnessr writes new cache entries under the key
 <code>harnessr-cache-v3</code> and records replay steps under
 <code>harnessr-replay-v2</code>. When a call finds nothing under the new

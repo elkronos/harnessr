@@ -100,7 +100,7 @@ gr_extractors()[, c("name", "extensions", "available")]
 
 | extractor | what it keeps | needs |
 |----|----|----|
-| `txt` | paragraphs, split at blank lines; `.csv`, `.tsv` and `.log` files are read the same way, as plain text | nothing |
+| `txt` | paragraphs, split at blank lines; `.csv` and `.log` files are read the same way, as plain text; each row of a `.tsv` file is one block of kind `table`, its cells joined by a vertical bar | nothing |
 | `md` | paragraphs, plus headings as sections and code blocks and tables marked as such | nothing |
 | `html` | the text of the page in reading order, with `<h1>` to `<h6>` as sections and each table row as one block, its cells joined by a vertical bar; scripts, styles, navigation bars and footers are dropped | `xml2` |
 | `docx` | paragraphs, with headings as sections in any interface language; each table row as one block, its cells joined by a vertical bar; footnotes and endnotes after the paragraph that cites them; images inside the file are read by OCR when `tesseract` is installed | `xml2` |
@@ -111,6 +111,16 @@ harnessr does not read a file whose extension no extractor claims, such
 as an old `.doc` or an `.xlsx` spreadsheet.
 [`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md),
 below, finds those files before a run, not during one.
+
+A superscript or subscript in a Word or HTML file is kept as one, so “5
+x 10” with a raised 6 is read as “10⁶”, not “106”, and a footnote mark
+after “482” as “482¹”. A raised expression with a digit is written with
+a caret (“x^2n”), and a subscript is marked only next to a digit
+(“101₂”, but “H2O”). `cleaner_opts = list(scripts = "plain")` in
+[`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
+joins them to the text, and `cleaner_opts = list(tab_cells = "never")`
+reads a `.tsv` file as plain text; `tab_cells = "always"` reads the tabs
+of any plain text file as cell edges.
 
 You can also pass text directly.
 [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
@@ -160,6 +170,15 @@ typo$source
 `source` tells the two apart. It holds the path when
 [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
 read a file, and `<inline text>` when it read the string itself.
+
+[`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
+reads one document. A folder is an error (`gr_is_directory`), and so is
+a vector of two or more strings that are all files, web addresses or
+names that look like paths (`gr_many_sources`). Both messages point to
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
+which
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
+covers. To have such a vector read as text, paste it into one string.
 
 [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
 downloads a web address and reads it with the extractor for what the
@@ -513,7 +532,7 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/RtmprFtfzh/inbox
+#> <gr_inventory> /tmp/Rtmpgr5Tg1/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
 #>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12

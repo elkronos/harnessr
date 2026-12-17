@@ -109,11 +109,11 @@ were cut; `tokens_before` and `tokens_after`; `events`, a list of the
 decisions made, each a list with `point` ("compaction"), `choice`, and
 the numbers behind it; and `changes`, one list for each message given
 that is gone or whose text changed: its `index`, `role`, `source`,
-`call_id`, `tokens`, the `sha256` of its text, and `action`
-(`"removed"`, `"stubbed"` or `"summarised"`). The compaction event on
-`trace` carries the same `changes`, with `request_ref`, the label of the
-last request recorded before it, whose prompt held them in full; read
-their text back with
+`call_id`, `tokens`, the `sha256` of its text (with CRLF line ends read
+as LF), and `action` (`"removed"`, `"stubbed"` or `"summarised"`). The
+compaction event on `trace` carries the same `changes`, with
+`request_ref`, the label of the last request recorded before it, whose
+prompt held them in full; read their text back with
 [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md).
 
 ## Details

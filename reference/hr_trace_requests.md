@@ -126,6 +126,6 @@ invisible(hr_call(cl, "First question.", trace = tr, label = "q1"))
 invisible(hr_call(cl, "Second question.", trace = tr, label = "q2"))
 hr_trace_requests(tr)[, c("step", "label", "tokens_in", "tokens_out")]
 #>   step label tokens_in tokens_out
-#> 1    1    q1         7          0
-#> 2    2    q2         7          0
+#> 1    1    q1         7          4
+#> 2    2    q2         7          4
 ```

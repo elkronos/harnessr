@@ -146,7 +146,7 @@ also give any command as a character vector.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span>
 <span><span class="va">task</span></span>
-<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/Rtmpkrp7Iw/toy-3c6b4b2e0574 (HEAD)</span></span>
+<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/Rtmp87LNHU/toy-3eaf9733e57 (HEAD)</span></span>
 <span><span class="co">#&gt;   test: testthat</span></span>
 <span><span class="co">#&gt;   prompt: Make f() add one to its argument.</span></span></code></pre></div>
 </div>
@@ -181,7 +181,7 @@ profiles and settings.</p>
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/Rtmpkrp7Iw/run-3c6b9507125</span></span>
+<span><span class="co">#&gt;   folder: /tmp/Rtmp87LNHU/run-3eaf58f4ad5</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -190,12 +190,21 @@ profiles and settings.</p>
 <span><span class="co">#&gt; @@ -1 +1 @@</span></span>
 <span><span class="co">#&gt; -f &lt;- function(x) x + 0</span></span>
 <span><span class="co">#&gt; +f &lt;- function(x) x + 1</span></span></code></pre></div>
-<p>The run passed: after the model finished, the tests ran in the copy
-and passed. The patch is the change against the commit the run started
-from. Nothing was written to <code>repo</code>; with
-<code>safety.apply_patch = TRUE</code> (not allowed in the
-<code>"automated"</code> profile) the patch of a run that ends
-<code>"passed"</code> is applied to your working tree, and no other
+<p>Check <code>res$status</code> before using the patch. In this example
+the tests passed in the copy. If you omit the test command, a run can
+end <code>"submitted"</code> without running a test. For a failed run,
+open <code>file.path(run_dir, "report.html")</code> and inspect the test
+rounds before retrying. To discard the proposed edit, leave
+<code>patch.diff</code> unapplied.</p>
+<p>The patch shows changes since the starting commit. It also holds the
+new text files a <code>.gitignore</code> covers, which git would leave
+out (<code>safety.ignored_files</code>, <code>"include"</code> by
+default, with <code>"flag"</code> and <code>"fail"</code> as the other
+choices); those it leaves out all the same, such as binary files, are
+listed in the result as <code>ignored_files</code>. Nothing was written
+to <code>repo</code>; with <code>safety.apply_patch = TRUE</code> (not
+allowed in the <code>"automated"</code> profile) the patch of a run that
+ends <code>"passed"</code> is applied to your working tree, and no other
 status applies one.</p>
 </div>
 <div class="section level2">
@@ -204,20 +213,23 @@ status applies one.</p>
 <p>Every run writes one folder:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">run_dir</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "checkpoint.rds" "config.rds"     "patch.diff"     "report.html"   </span></span>
-<span><span class="co">#&gt; [5] "result.json"    "run.json"       "spent_usd.txt"  "spill"         </span></span>
-<span><span class="co">#&gt; [9] "trace.json"</span></span></code></pre></div>
+<span><span class="co">#&gt;  [1] "checkpoint.rds"  "config.rds"      "patch.diff"      "report.html"    </span></span>
+<span><span class="co">#&gt;  [5] "result.json"     "run.json"        "spent_usd.txt"   "spill"          </span></span>
+<span><span class="co">#&gt;  [9] "trace.json"      "trace.json.step"</span></span></code></pre></div>
 <p><code>run.json</code> holds the task, the hash of the configuration
 and what the run ran with; <code>config.rds</code> the configuration
 itself; <code>checkpoint.rds</code> the state after the latest step;
-<code>trace.json</code> every request and event; <code>spill/</code> the
-full output of tool calls too long to show the model whole;
-<code>spent_usd.txt</code> the running spend; <code>patch.diff</code>
-the change; <code>result.json</code> the terminal state and the numbers;
-and <code>report.html</code> a page for reading the run.
-<code><a href="../reference/ag_result.html">ag_result()</a></code> reads a folder back as the object
-<code><a href="../reference/ag_run.html">ag_run()</a></code> returned. The next section says how to read what
-is in it.</p>
+<code>trace.json</code> every request and event, written with the
+checkpoint so that a run that is killed leaves its trace
+(<code>loop.trace_save</code> says how often), and
+<code>trace.json.step</code> the step that file reaches;
+<code>spill/</code> the full output of tool calls too long to show the
+model whole; <code>spent_usd.txt</code> the running spend;
+<code>patch.diff</code> the change; <code>result.json</code> the
+terminal state and the numbers; and <code>report.html</code> a page for
+reading the run. <code><a href="../reference/ag_result.html">ag_result()</a></code> reads a folder back as the
+object <code><a href="../reference/ag_run.html">ag_run()</a></code> returned. The next section says how to read
+what is in it.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/fromJSON.html" class="external-link">fromJSON</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="st">"result.json"</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"stop_reason"</span>, <span class="st">"steps"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt; List of 3</span></span>
@@ -278,7 +290,10 @@ reference configuration, the decisions, the context at the end, any
 assumptions or questions the model listed, the final message and the
 patch. Below that comes the trace: cost, every request, and the typed
 events (run setup, tool calls, policy decisions, guards, checkpoints and
-repair rounds). <code>ag_report(res)</code> builds the page again, at
+repair rounds). The page masks key-shaped strings, such as an API key
+the model read and repeated, and says how many it masked;
+<code>patch.diff</code> and <code>result.json</code> in the folder are
+not masked. <code>ag_report(res)</code> builds the page again, at
 another path if you give one. “A report of a run” in
 <code><a href="../articles/sharing.html">vignette("sharing")</a></code> covers the trace part and its
 options.</p>
@@ -416,7 +431,7 @@ words:</p>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 1 run(s), 0 issue(s)</span></span>
 <span><span class="co">#&gt;   status: passed 1</span></span>
-<span><span class="co">#&gt; - Of 2 second(s) in all, 0% went waiting on the model, 0% on tools (0% on test runs).</span></span>
+<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 12% on tools (0% on test runs the model asked for) and 88% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">runs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"steps"</span>, <span class="st">"tool_calls"</span>, <span class="st">"tool_errors"</span>, <span class="st">"tests_unrun"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   status steps tool_calls tool_errors tests_unrun</span></span>
 <span><span class="co">#&gt; 1 passed     3          2           0           0</span></span></code></pre></div>
@@ -435,8 +450,8 @@ run:</p>
 <span><span class="co">#&gt; 19 tool      view     1         21        21</span></span>
 <span><span class="co">#&gt; 20 loop react_min     6         20        30</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">fill</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"requests"</span>, <span class="st">"max_tokens"</span>, <span class="st">"fill_max"</span>, <span class="st">"share_over_half"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;   requests max_tokens     fill_max share_over_half</span></span>
-<span><span class="co">#&gt; 1        3     240000 0.0007458333               0</span></span>
+<span><span class="co">#&gt;   requests max_tokens    fill_max share_over_half</span></span>
+<span><span class="co">#&gt; 1        3     240000 0.006541667               0</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">duplicate_share</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"results"</span>, <span class="st">"tokens"</span>, <span class="st">"duplicate_tokens"</span>, <span class="st">"duplicate_share"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   results tokens duplicate_tokens duplicate_share</span></span>
 <span><span class="co">#&gt; 1       2     28                0               0</span></span></code></pre></div>
@@ -477,8 +492,9 @@ three surprises.</p>
 <span><span class="co">#&gt; &lt;0 rows&gt; (or 0-length row.names)</span></span></code></pre></div>
 <p>This run was short and clean: no tool result repeated an earlier one,
 and there are no surprises. In a longer one,
-<code>m$failure_streaks</code> lists two or more failed tool calls or
-visible test runs in a row. <code>m$surprises</code> has three kinds:
+<code>m$failure_streaks</code> lists two or more failed tool calls in a
+row. It counts <code>run_tests</code> calls and excludes tests from the
+repair loop. <code>m$surprises</code> has three kinds:
 <code>regression</code>, a visible repair round that passed fewer tests
 than an earlier one; <code>repeat_failure</code>, the same call failing
 twice in a row; and <code>claimed_success</code>, a final reply that
@@ -555,7 +571,8 @@ and version.</p>
 registers it as such a tool. Its arguments and their defaults become the
 tool’s arguments, its code’s hash its version, and what it returns the
 text the model reads; an argument named <code>.ctx</code> receives the
-workspace. The function runs in your R session, so the agent can call it
+workspace. The name of a built-in tool, such as <code>view</code>, is
+refused. The function runs in your R session, so the agent can call it
 but never edit it:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">count_lines</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">path</span>, <span class="va">.ctx</span><span class="op">)</span> <span class="op">{</span></span>
@@ -765,12 +782,14 @@ Nothing acts on it. Check it against outcomes with
 <p>To stop a run, write a file named <code>STOP</code> into its folder;
 the run stops before its next step, as <code>"stopped"</code>.
 <code><a href="../reference/ag_resume.html">ag_resume()</a></code> starts it again from its checkpoint, with what
-is left of its caps. A run that ended <code>"stopped"</code> or
-<code>"error"</code>, or that was killed while running, can resume; one
-that ended in any other state is done. So is a run whose error is the
-harness’s own verdict, stop reason <code>"task_invalid"</code> or
-<code>"secret_in_output"</code>: it is final, and
-<code><a href="../reference/ag_resume.html">ag_resume()</a></code> refuses it with an error of class
+is left of its caps. A run that asks a person to approve calls needs its
+<code>approve</code> function given again; without it a resume denies
+every call the policy would ask about. A run that ended
+<code>"stopped"</code> or <code>"error"</code>, or that was killed while
+running, can resume; one that ended in any other state is done. So is a
+run whose error is the harness’s own verdict, stop reason
+<code>"task_invalid"</code> or <code>"secret_in_output"</code>: it is
+final, and <code><a href="../reference/ag_resume.html">ag_resume()</a></code> refuses it with an error of class
 <code>ag_not_resumable</code>. A configuration other than the one the
 run started with is an error of class
 <code>ag_config_mismatch</code>.</p>
@@ -794,13 +813,19 @@ offline” in <code><a href="../articles/observe.html">vignette("observe")</a></
 <div class="section level2">
 <h2 id="running-with-a-real-model">Running with a real model<a class="anchor" aria-label="anchor" href="#running-with-a-real-model"></a>
 </h2>
-<p>A run with a real model needs two things, and <code><a href="../reference/ag_run.html">ag_run()</a></code>
+<p>A run with a real model needs three things, and <code><a href="../reference/ag_run.html">ag_run()</a></code>
 refuses to start without them (an error of class
 <code>ag_unsafe</code>):</p>
 <ul>
 <li>A dollar cap, <code>budget.max_usd</code>, which is 3 US dollars
 unless you switch it off and pass
 <code>allow_uncapped = TRUE</code>.</li>
+<li>A price for the model, since the cap cannot hold what cannot be
+priced. harnessr ships no prices: set yours with
+<code><a href="../reference/hr_register_model.html">hr_register_model()</a></code> (see <code><a href="../articles/models.html">vignette("models")</a></code>).
+<code>allow_uncapped = TRUE</code> runs a model with no price all the
+same; the result’s <code>spent_usd</code> is then <code>NA</code>, and
+<code>run.json</code> says <code>usd_cap_unenforced</code>.</li>
 <li>The container sandbox. The copy sandbox used above runs commands on
 your machine with your credentials hidden, but it cannot stop network
 use or reads outside the copy, so it runs offline clients only. The
@@ -820,6 +845,8 @@ full price or less. An <code><a href="../reference/hr_ellmer_client.html">hr_ell
 and is refused for tool calls.</p>
 <div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_sandbox_image.html">ag_sandbox_image</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co"># Illustrative prices, in US dollars per million tokens: use your provider's.</span></span>
+<span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"claude-sonnet-5-5"</span>, input_usd <span class="op">=</span> <span class="fl">2</span>, output_usd <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, api <span class="op">=</span> <span class="st">"messages"</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">client</span>, <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>,</span>
 <span>              model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, sandbox <span class="op">=</span> <span class="st">"container"</span><span class="op">)</span></span></code></pre></div>

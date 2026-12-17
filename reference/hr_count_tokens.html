@@ -102,7 +102,12 @@ can fall short).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The default <code>"heuristic"</code> tokenizer over-estimates on purpose: it classifies
+    <p>A tokenizer registered with <code><a href="hr_set_tokenizer.html">hr_set_tokenizer()</a></code> must return one whole
+number from 0 up for each text. A count that is <code>NA</code> for text with content,
+negative, past the integer range or not a number stops the call with an
+error of class <code>hr_tokenizer_failed</code>: it is never read as 0, because 0
+passes every budget check. A fraction is rounded up.</p>
+<p>The default <code>"heuristic"</code> tokenizer over-estimates on purpose: it classifies
 each word, sums the per-script contributions, and
 adds a small per-message framing allowance. For numbers, tables, code and
 short lines it also counts the pieces a BPE tokenizer splits text into first

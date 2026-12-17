@@ -116,11 +116,13 @@ benchmark: an <code>hr_bench</code> from <code><a href="hr_benchmark.html">hr_be
 
 <dt id="arg-text">text<a class="anchor" aria-label="anchor" href="#arg-text"></a></dt>
 <dd><p>What the report holds of the run's text. <code>"none"</code>, the
-default, leaves out every prompt, reply and local step's detail, the
+default, leaves out prompts, replies, raw local step details, the
 actor names (<code>owner</code>, <code>run_by</code>, <code>approved_by</code>), the <code>cache_dir</code> and
 <code>api_base</code> the run was configured with, the <code>base_url</code> each request was
 sent to, the host of either address and the folder of the source file;
 it keeps numbers, labels, models, errors, refusal reasons and notes.
+For an automatic reading choice you see the recipe and the recorded
+token count and limit when available, or a note that this was a replay.
 Errors and refusal reasons are shown as recorded, with only those names,
 paths and addresses replaced by <code>[withheld]</code>. A value is replaced
 whatever its length, and only as a whole word: an owner <code>"Ann"</code> is
@@ -173,6 +175,7 @@ locale.</p>
 time (UTC), models, the version of harnessr that recorded it, the name of
 the file it was read from and two masking counts; a summary table; the
 cost by model; the refusals, budget stop and errors, when the run had any;
+automatic reading choices when the trace records them (see <code><a href="hr_decisions.html">hr_decisions()</a></code>);
 the requests another model answered than the one asked for, when there are
 any; each request in a disclosure you open with a click; the events of
 <code><a href="hr_trace_events.html">hr_trace_events()</a></code>; a section for each type of event recorded with

@@ -106,7 +106,8 @@ non-inferiority with.</p>
 <span>  power <span class="op">=</span> <span class="fl">0.8</span>,</span>
 <span>  alpha <span class="op">=</span> <span class="fl">0.025</span>,</span>
 <span>  n_contrasts <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  holm <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  holm <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  zero_floor <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">hr_n_needed</span><span class="op">(</span></span>
@@ -119,7 +120,8 @@ non-inferiority with.</p>
 <span>  alpha <span class="op">=</span> <span class="fl">0.025</span>,</span>
 <span>  n_contrasts <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  holm <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  true_diff <span class="op">=</span> <span class="fl">0</span></span>
+<span>  true_diff <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  zero_floor <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'hr_mdd'</span></span>
@@ -180,6 +182,13 @@ a one-sided 97.5% bound.</p></dd>
 <dd><p><code>TRUE</code> to adjust alpha for Holm over <code>n_contrasts</code>.</p></dd>
 
 
+<dt id="arg-zero-floor">zero_floor<a class="anchor" aria-label="anchor" href="#arg-zero-floor"></a></dt>
+<dd><p><code>TRUE</code> (the default) to hold the result to the bound
+<code><a href="hr_report.html">hr_report()</a></code> gives when no item is discordant, where that is likely
+(see the section on arms that mostly agree); <code>FALSE</code> for the closed
+form alone.</p></dd>
+
+
 <dt id="arg-delta">delta<a class="anchor" aria-label="anchor" href="#arg-delta"></a></dt>
 <dd><p>The difference to detect, as a proportion (0.08 for 8
 points).</p></dd>
@@ -206,11 +215,19 @@ is delta + true_diff.</p></dd>
 (the size after the cv correction), <code>icc</code>, <code>cv</code>, <code>de</code>, <code>n_eff</code>,
 <code>p_disc</code>, <code>power</code>, <code>alpha</code>, <code>alpha_adj</code>, <code>n_contrasts</code>, <code>holm</code>, <code>df</code>
 (C - 1), the t quantiles <code>t_alpha</code> and <code>t_power</code> the MDD uses, and the
-normal quantiles <code>z_alpha</code> and <code>z_power</code> beside them.
+normal quantiles <code>z_alpha</code> and <code>z_power</code> beside them, then
+<code>mdd_formula</code> (the closed form), <code>floor</code> (the width of the report's
+bound when no item is discordant), <code>p_none</code> (the chance of that),
+<code>expected_discordant</code> (n_items x p_disc), <code>zero_floor</code>, <code>set_by</code> and
+<code>note</code> (<code>""</code> when there is nothing to say).
 <code>hr_n_needed()</code> returns an object of class <code>hr_n_needed</code> with <code>n_eff</code>,
 <code>n_items</code> (n_eff x DE) and <code>n_clusters</code> (n_items / m, <code>NA</code> when <code>m</code> is
 not given), unrounded, beside the same design values, <code>df</code>
-(n_items / m - 1) and the quantiles. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> rounds them up: with <code>m</code>
+(n_items / m - 1), the quantiles, and <code>n_formula</code>, <code>n_floor</code> (the items
+at which the bound for no discordant item is within <code>delta</code>), <code>n_none</code>
+(the items at which the chance of no discordant item is 1 - <code>power</code>),
+<code>expected_discordant</code>, <code>zero_floor</code>, <code>set_by</code> and <code>note</code>. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>
+rounds them up: with <code>m</code>
 given it rounds the clusters up first and prints that many clusters of
 m as the items, so n_items 837.8 at m = 6 prints as 840 items in 140
 clusters.</p>
@@ -245,6 +262,26 @@ power at the formula's MDD 78.55% and 78.30%) and 0.25 points above it at
 40 unequal clusters (81.60%). Normal quantiles in place of the t
 quantiles were 0.26 and 0.41 points below at 80 clusters (77.20% and
 76.05%) and 0.04 points below at 40 (79.85%).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="when-the-arms-mostly-agree">When the arms mostly agree<a class="anchor" aria-label="anchor" href="#when-the-arms-mostly-agree"></a></h2>
+
+
+<p>The closed form takes the mean paired difference as normal. That does
+not hold when few items are expected to disagree, and it knows nothing
+of the rule <code><a href="hr_report.html">hr_report()</a></code> applies when no item disagrees: the standard
+error is then 0, and the bound is Tango's score interval on the items,
+with a lower end of about <code>-z^2 / (n + z^2)</code> whatever <code>p_disc</code> is. A
+margin inside that bound fails every time no item disagrees. So with
+<code>zero_floor = TRUE</code>, the default, when the chance of no discordant item,
+(1 - p_disc)^n_eff, is above 1 - <code>power</code>, the MDD is at least the width
+of that bound (<code>floor</code> in the result), and <code>hr_n_needed()</code> asks for
+enough items that either the bound is within <code>delta</code> or the chance of
+no discordant item is at most 1 - <code>power</code>. <code>set_by</code> says which bound set
+the result (<code>"formula"</code> or <code>"floor"</code>), <code>mdd_formula</code> and <code>n_formula</code>
+keep the closed form, and <code>note</code> says when fewer than 5 discordant
+items are expected, where the closed form is not reliable.
+<code>zero_floor = FALSE</code> gives the closed form alone, as before.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

@@ -96,7 +96,14 @@ its contrast asks for it, when the new arm also cost less per run.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">hr_gate</span><span class="op">(</span><span class="va">proposal</span>, <span class="va">experiment</span>, conf <span class="op">=</span> <span class="fl">0.95</span>, min_width <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"exact"</span>, <span class="st">"none"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">hr_gate</span><span class="op">(</span></span>
+<span>  <span class="va">proposal</span>,</span>
+<span>  <span class="va">experiment</span>,</span>
+<span>  conf <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  min_width <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"exact"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
+<span>  unscored <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fail"</span>, <span class="st">"drop"</span>, <span class="st">"unmatched"</span><span class="op">)</span>,</span>
+<span>  errors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fail"</span>, <span class="st">"drop"</span>, <span class="st">"count_wrong"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -122,6 +129,22 @@ default), the half-width of the exact bound for no variation on the
 same clusters, or <code>"none"</code>. See "No variation between clusters". A
 result with no variation uses the exact bound whatever this is.</p></dd>
 
+
+<dt id="arg-unscored">unscored<a class="anchor" aria-label="anchor" href="#arg-unscored"></a></dt>
+<dd><p>What the gate does when a run of either arm has no score,
+a run the experiment was meant to make was not started, or a task or
+task and seed pair is not scored under both arms: <code>"fail"</code>
+(the default) fails the gate, <code>"drop"</code> decides on the matched pairs,
+<code>"unmatched"</code> counts every scored run without matching seeds. See "Runs
+with no score, and runs that ended in an error".</p></dd>
+
+
+<dt id="arg-errors">errors<a class="anchor" aria-label="anchor" href="#arg-errors"></a></dt>
+<dd><p>What the gate does with a run of either arm whose <code>status</code>
+is <code>"error"</code> or <code>"budget"</code>: <code>"fail"</code> (the default) fails the gate,
+<code>"drop"</code> leaves its task and seed pair out, <code>"count_wrong"</code> counts it
+as wrong.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -134,7 +157,16 @@ result with no variation uses the exact bound whatever this is.</p></dd>
 could be held against the proposal's <code>max_usd</code>), <code>spend_unknown</code> (how
 many did not), <code>registration_checked</code> (whether every
 run carried a start time that could be compared with the proposal's),
-<code>runs_unstamped</code>, <code>notes</code>, <code>proposal_hash</code> and <code>hash</code>.</p>
+<code>runs_unstamped</code>, <code>coverage_checked</code> (whether every run of both arms
+was made, scored and used), <code>runs_unscored</code> (runs with no score, apart from
+the next), <code>runs_errored</code> (runs that ended in an error or a budget
+stop), <code>runs_not_started</code> (runs the experiment was meant to make for
+the two arms that have no row), <code>pairs_dropped</code> (task and seed pairs,
+or tasks when the runs
+record no seed, left out), <code>tasks_dropped</code> (tasks left out),
+<code>tasks_uneven</code> (tasks whose arms were scored on different runs, when
+pairs are not matched), <code>unscored</code> and <code>errors</code> (the arguments),
+<code>notes</code>, <code>proposal_hash</code> and <code>hash</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="no-variation-between-clusters">No variation between clusters<a class="anchor" aria-label="anchor" href="#no-variation-between-clusters"></a></h2>
@@ -205,6 +237,54 @@ cannot be made on it. Runs with no stamp, or no <code>started</code> column, can
 be checked: the gate still decides, with <code>registration_checked</code> <code>FALSE</code>,
 the count in <code>runs_unstamped</code> and a line in <code>notes</code>, and <code><a href="hr_signoff.html">hr_signoff()</a></code>
 carries <code>registration_checked</code> into the signature.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="runs-with-no-score-and-runs-that-ended-in-an-error">Runs with no score, and runs that ended in an error<a class="anchor" aria-label="anchor" href="#runs-with-no-score-and-runs-that-ended-in-an-error"></a></h2>
+
+
+<p>The arms are compared on the same work. A task and seed pair counts only
+when both arms have a score on it (<code>correct</code> is not <code>NA</code>); without a
+<code>seed</code> column the pair is the task. Each task's difference is taken over
+its matched pairs. A score on part of the held-out tasks is not a score
+on them, since the tasks an arm was not scored on are seldom a random
+part, so by default (<code>unscored = "fail"</code>) the gate fails when any run of
+the two arms has no score or any pair or task is left out. The estimate
+and interval are still given, on the matched pairs. <code>unscored = "drop"</code>
+decides on the matched pairs. <code>unscored = "unmatched"</code> is the behaviour
+before these checks: every scored run counts, and an arm's task mean is
+over the seeds that arm was scored on.</p>
+<p>A run whose <code>status</code> is <code>"error"</code> or <code>"budget"</code> was not scored on what
+the arm can do: <code><a href="hr_experiment.html">hr_experiment()</a></code> records a runner that raised an error
+as <code>correct = FALSE</code>. Counted as wrong, a task that errored under both
+arms adds a difference of exactly 0, which pulls the estimate toward 0
+and narrows the interval. By default (<code>errors = "fail"</code>) the gate fails
+when the two arms have any such run; the estimate and interval are given
+without those runs' pairs. <code>errors = "drop"</code> leaves those pairs out and
+decides on the rest, whatever <code>unscored</code> is. <code>errors = "count_wrong"</code>
+counts them as wrong, as the gate did before.</p>
+<p>A run that was never started has no row, so the rows alone cannot show
+that it is missing. <code><a href="hr_experiment.html">hr_experiment()</a></code> queues its runs seed by seed and
+task by task, so a budget that stops it leaves whole tasks out of both
+arms, and the tasks that did run would be matched and complete. The gate
+therefore reads what the experiment was meant to run: the <code>not_started</code>
+attribute of an <code><a href="hr_experiment.html">hr_experiment()</a></code> result, and the tasks and seeds in the
+folder's <code>experiment.json</code> (the <code>manifest</code> attribute of
+<code><a href="hr_experiment_read.html">hr_experiment_read()</a></code>), each expected under both arms, apart from the
+proposal's <code>search_tasks</code>. A run that was expected and has no row is
+counted in <code>runs_not_started</code>, and its pair and task are left out and
+fall under <code>unscored</code> like any other pair with no score: <code>"fail"</code> fails
+the gate, <code>"drop"</code> and <code>"unmatched"</code> decide on the rest with a note. A
+folder lists every task and seed any of its calls ran, so a folder that
+also holds other tasks for other arms fails by default; give the gate the
+rows as a plain data frame, which has no such record and is judged on its
+rows alone, or use <code>unscored = "drop"</code>.</p>
+<p>Whatever the choice, the result counts what was left out
+(<code>runs_unscored</code>, <code>runs_errored</code>, <code>runs_not_started</code>, <code>pairs_dropped</code>,
+<code>tasks_dropped</code>,
+<code>tasks_uneven</code>), <code>notes</code> says it, and <code>coverage_checked</code> is <code>FALSE</code>
+unless every run of both arms was made, scored and used; <code><a href="hr_signoff.html">hr_signoff()</a></code>
+carries <code>coverage_checked</code> into the signature. When fewer than two tasks
+are left the gate stops with an error.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -305,8 +385,8 @@ carries <code>registration_checked</code> into the signature.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered</span>
 <span class="r-in"><span><span class="fu"><a href="hr_signoff.html">hr_signoff</a></span><span class="op">(</span><span class="va">g</span>, by <span class="op">=</span> <span class="st">"A. Person"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-16T13:15:48.287Z</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   gate 4c4a64356719</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-17T06:04:24.559Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   gate 52c5602bc5c0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: the gate could not check that every run was made after the proposal was registered</span>
 </code></pre></div>
     </div>

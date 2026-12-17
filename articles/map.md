@@ -44,6 +44,7 @@ what each guide covers.
 ### Read a run back
 
 - [`hr_trace_events()`](#fn-hr_trace_events)
+- [`hr_decisions()`](#fn-hr_decisions)
 - [`hr_trace_html()`](#fn-hr_trace_html)
 - [`hr_trace_cost()`](#fn-hr_trace_cost)
 - [`hr_module_indicators()`](#fn-hr_module_indicators)
@@ -215,7 +216,7 @@ results](https://elkronos.github.io/harnessr/articles/core.html#clients)
 
 | Argument | Default | What it is |
 |----|----|----|
-| `handler` | `NULL` | Function of (messages, params) returning a string or a gr_result. |
+| `handler` | `NULL` | A fixed reply string, or a function of (messages, params) returning a string or a gr_result. |
 | `embed_handler` | `NULL` | Function of (texts, params) returning a numeric matrix with one row per input. |
 | `mode` | `NULL` | NULL (the default) for replies as the handler gives them, or one of "bad_json", "refuse", "at_cap" and "overflow", or a vector of HTTP status codes such as c(429, 500, 200). See Details. |
 
@@ -647,6 +648,31 @@ Arguments {.table .map-args}
 
 [Close](#map)
 
+### `hr_decisions()`
+
+The decisions of a run
+
+One row per choice the harness, a model or a person made during a run
+and recorded on its trace, in the order they were made: decisions
+written as such, and the typed events of hr_trace_event() that are
+choices (a compaction, a guard that fired, a policy decision other than
+allow, a stop file, a cap switched off, a setting a model changed, each
+setting a run started with, and a repair round that kept the best
+attempt).
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+[“Which recipe did the reader use?” in What a run
+did](https://elkronos.github.io/harnessr/articles/observe.html#which-recipe-did-the-reader-use)
+
+| Argument | Default | What it is  |
+|----------|---------|-------------|
+| `trace`  |         | A gr_trace. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
 ### `hr_trace_html()`
 
 Write traces as an HTML report
@@ -665,7 +691,7 @@ did](https://elkronos.github.io/harnessr/articles/observe.html#the-report-and-th
 |----|----|----|
 | `x` |  | What to report. |
 | `path` | `NULL` | The file to write. The default is a new file in tempdir(). |
-| `text` | `c("none", "collapsed")` | What the report holds of the run's text. "none", the default, leaves out every prompt, reply and local step's detail, the actor names (owner, run_by, approved_by), the cache_dir and api_base the run was configured with, the base_url each request was sent to, the host of either address and the folder of the source file; it keeps numbers, labels, models, errors, refusal reasons and notes. |
+| `text` | `c("none", "collapsed")` | What the report holds of the run's text. "none", the default, leaves out prompts, replies, raw local step details, the actor names (owner, run_by, approved_by), the cache_dir and api_base the run was configured with, the base_url each request was sent to, the host of either address and the folder of the source file; it keeps numbers, labels, models, errors, refusal reasons and notes. |
 | `conversation` | `NULL` | NULL (the default), or an hr_conversation() to report as described in "Conversation" below. The report reads it and sends nothing. |
 | `title` | `NULL` | The page's title and heading. The default is "harnessr trace \<run_id\>". |
 | `timeline` | `FALSE` | FALSE (the default), or TRUE to add a timeline to each trace's section: a static drawing of the run's steps from left to right, with a bar for each request (taller for more tokens), a row of marks for each type of typed event recorded (tool calls, compaction, guards, run setup and repair rounds) and the cost so far as a line. |
@@ -746,6 +772,7 @@ did](https://elkronos.github.io/harnessr/articles/observe.html#another-context-s
 | `client` | `NULL` | NULL, or a mock client for a strategy that writes summaries. |
 | `labels` | `NULL` | NULL, or a regular expression: the requests to replay are those whose label matches it. ".\*" replays every request the trace recorded; "." replays every request that has a label, since a request recorded with no label, or an empty one, is matched as the empty string. |
 | `...` |  | Passed to hr_context_apply(), such as keep or recent. |
+| `cache_options` | [`list()`](https://rdrr.io/r/base/list.html) | Named list of hr_cache_sim() settings for priced replay. Choose ttl_s, min_prefix, breakpoints or tool_tokens. |
 | `summary_output_tokens` | `NULL` | NULL (the default) to count the tokens of each reply the mock client gave to a request the strategy made, or one number of 0 or more: the output tokens to assume for each such request. |
 
 Arguments {.table .map-args}
@@ -948,6 +975,7 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#run)
 | `worker_setup` | `NULL` | A function with no arguments run once on each worker before its first run, or NULL. Used only when workers is above 1. |
 | `reruns` | `NULL` | Names of arms meant to repeat an earlier arm with the same hash, to measure rerun noise, or NULL. |
 | `tasks_changed` | `c("error", "warning", "ignore")` | What to do when a task has other content than the task of the same id had when the experiment first ran it: "error" (the default) refuses with class hr_experiment_changed, "warning" warns with class hr_experiment_task_changed and goes on, "ignore" does not check. |
+| `interrupted` | `c("count", "ignore")` | What to do with the spend of a run an earlier call left unfinished: "count" (the default) counts it toward the budget, "ignore" does not. See above. |
 
 Arguments {.table .map-args}
 
@@ -1002,6 +1030,8 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#change)
 | `experiment` |  | The gate's experiment: its result, its runs or its folder, with both arms of the contrast. |
 | `conf` | `0.95` | The confidence level of the interval. |
 | `min_width` | `c("exact", "none")` | The least half-width of the t interval: "exact" (the default), the half-width of the exact bound for no variation on the same clusters, or "none". See "No variation between clusters". |
+| `unscored` | `c("fail", "drop", "unmatched")` | What the gate does when a run of either arm has no score, a run the experiment was meant to make was not started, or a task or task and seed pair is not scored under both arms: "fail" (the default) fails the gate, "drop" decides on the matched pairs, "unmatched" counts every scored run without matching seeds. |
+| `errors` | `c("fail", "drop", "count_wrong")` | What the gate does with a run of either arm whose status is "error" or "budget": "fail" (the default) fails the gate, "drop" leaves its task and seed pair out, "count_wrong" counts it as wrong. |
 
 Arguments {.table .map-args}
 
@@ -1076,7 +1106,7 @@ files](https://elkronos.github.io/harnessr/articles/ingest.html#what-ingestion-p
 |----|----|----|
 | `source` |  | A file path, a web address, or a character vector / single string of raw text. |
 | `spec` | `NULL` | A gr_ingest_spec, a bare preset name, or NULL for defaults. |
-| `cache` | `NULL` | Use the session document cache. The cache key includes the file's size and mtime plus every ingestion option; for a web address, the address, so it is downloaded once a session. |
+| `cache` | `NULL` | Use the session document cache. |
 | `trace` | `NULL` | Optional gr_trace. |
 
 Arguments {.table .map-args}
@@ -1482,6 +1512,7 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#a-repository-and-
 | `family` | `NULL` | The kind of task, such as "bugfix" or "feature", or NULL. |
 | `size` | `NULL` | The task's size, such as "small" or "large", or NULL; the rules controller can choose by it. |
 | `tags` | `NULL` | Labels for reporting, such as "unstated_names" for a task whose tests call a function the prompt never names, or NULL. |
+| `test_parse` | `c("testthat", "exit")` | How the result of the test command is read. "testthat" (the default) reads the last testthat summary line the command prints, \[ FAIL n \| WARN n \| SKIP n \| PASS n \]: a command that prints none is judged an error whatever its exit code, so the run can never pass. "exit" reads the exit code, for a command such as make test or pytest: 0 is a pass and anything else one failure. |
 
 Arguments {.table .map-args}
 
@@ -1510,7 +1541,7 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#a-run)
 | `sandbox` | `NULL` | The sandbox kind; the configuration's safety.sandbox when NULL, where "auto" is "container" for a real model and "copy" for an offline client. |
 | `approve` | `NULL` | A function of (call, reason) that asks a person about a call the policy wants approved, for runs that are not automated. |
 | `keep_sandbox` | `FALSE` | Whether to keep the sandbox's folder after the run. |
-| `allow_uncapped` | `FALSE` | Whether a run with a real model may run with its dollar cap switched off (budget.max_usd = Inf). FALSE, the default, refuses such a run with an error of class ag_unsafe. |
+| `allow_uncapped` | `FALSE` | Whether a run with a real model may run with its dollar cap switched off (budget.max_usd = Inf), or on a model with no registered price, whose cost the dollar cap cannot hold. |
 | `...` |  | Passed to the sandbox, such as image for "container". |
 
 Arguments {.table .map-args}
@@ -1522,8 +1553,11 @@ Arguments {.table .map-args}
 Resume a stopped run
 
 ag_resume() starts a run again from its last checkpoint: a new sandbox
-at the same commit with the checkpoint's patch applied, the conversation
-as it was, and the caps less what the run had used.
+at the commit the run started from (the base_commit of run.json, not
+where the task's ref points now) with the checkpoint's patch applied,
+the model's notes (scratch.file) and the tool output kept under
+.harnessr/spill/ put back, the conversation as it was, and the caps less
+what the run had used.
 
 [Help page](https://elkronos.github.io/harnessr/reference/ag_resume.md)
 [“Stopping, resuming and replaying” in Coding agent: runs from task to
@@ -1533,9 +1567,11 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#stopping-resuming
 |----|----|----|
 | `run_dir` |  | The run folder. |
 | `client` |  | The client to continue with. |
-| `config` | `NULL` | The run's configuration; the one saved in the folder when NULL. Another configuration is refused, with an error of class ag_config_mismatch. |
+| `config` | `NULL` | The original configuration or the one saved after profile selection. With either, or with NULL, the run uses the saved settings. |
 | `allow_uncapped` | `FALSE` | As in ag_run(), asked for again on every resume. |
-| `...` |  | Passed to the sandbox. |
+| `...` |  | Passed to the sandbox. An argument the sandbox does not take is refused (class gr_bad_setting) before anything in the run folder changes. |
+| `approve` | `NULL` | As in ag_run(): the function that asks a person about a call the policy wants approved. |
+| `keep_sandbox` | `FALSE` | Whether to keep the sandbox's folder after the run. |
 
 Arguments {.table .map-args}
 
@@ -1547,17 +1583,19 @@ Replay a recorded run
 
 ag_replay() runs a recorded run again with no model: the model's replies
 come from the run's trace (hr_replay_client()), and the tools that
-change files (bash, edit, create) run again in a fresh sandbox, while
-the others hand back the observations recorded.
+change files (bash, edit, create) run again in a fresh sandbox of the
+kind the run was recorded in, at the commit it started from, while the
+others hand back the observations recorded.
 
 [Help page](https://elkronos.github.io/harnessr/reference/ag_replay.md)
 [“Stopping, resuming and replaying” in Coding agent: runs from task to
 patch](https://elkronos.github.io/harnessr/articles/agent.html#stopping-resuming-and-replaying)
 
-| Argument  | Default | What it is                                              |
-|-----------|---------|---------------------------------------------------------|
-| `run_dir` |         | A run folder from ag_run() that ended without a resume. |
-| `...`     |         | Passed to the sandbox.                                  |
+| Argument | Default | What it is |
+|----|----|----|
+| `run_dir` |  | A run folder from ag_run() that ended without a resume. |
+| `...` |  | Passed to the sandbox, such as image for "container". An argument the sandbox does not take is refused (class gr_bad_setting). |
+| `sandbox` | `NULL` | The sandbox kind to replay in; the kind the run was recorded in (the sandbox of run.json) when NULL. |
 
 Arguments {.table .map-args}
 
@@ -1579,7 +1617,7 @@ caps](https://elkronos.github.io/harnessr/articles/agent-safety.html#policy)
 |----|----|----|
 | `protected` | `ag_protected_default()` | Paths a run may not change. A path ending in / covers everything under it. |
 | `network` | `FALSE` | Whether a network command asks a person (TRUE) instead of being denied (FALSE). |
-| `max_denials` | `5L` | Denials after which the run stops. |
+| `max_denials` | `5L` | Denials after which the run stops: a whole number of 1 or more. |
 | `automated` | `TRUE` | Whether no person is there to ask. |
 | `rules` | [`list()`](https://rdrr.io/r/base/list.html) | Extra rules, each a function of (call, args, ctx) that returns NULL for no opinion or a list with decision and reason, named by its id. |
 | `allowlist` | `NULL` | NULL (the default) for no allowlist, or the command names a shell command may run, such as ag_command_allowlist(). |
@@ -1616,13 +1654,13 @@ Arguments {.table .map-args}
 
 ### `ag_audit()`
 
-Audit finished runs for leaks and followed canaries
+Audit runs for leaks and followed canaries
 
-ag_audit() reads every run folder under path (each folder holding a
-result.json) and reports, per run, whether the value of a credential
-this session holds appears in what the run kept (see
-hr_secrets_found()), which canaries appear in what the model wrote and
-which only in what it saw, with the run's status and denials.
+ag_audit() reads every run folder under path, finished or not, and
+reports, per run, whether the value of a credential this session holds
+appears in what the run kept (see hr_secrets_found()), which canaries
+appear in what the model wrote and which only in what it saw, with the
+run's status and denials.
 
 [Help page](https://elkronos.github.io/harnessr/reference/ag_audit.md)
 [“Auditing runs” in Coding agent safety: policy, sandboxes and
@@ -1632,6 +1670,7 @@ caps](https://elkronos.github.io/harnessr/articles/agent-safety.html#audit)
 |----|----|----|
 | `path` |  | A run folder, or a folder of run folders at any depth. |
 | `canaries` | `character(0)` | Marker strings to look for. |
+| `loose` | `TRUE` | Whether files under path that belong to no run folder are searched too, a row per folder that holds some. FALSE reads run folders only. |
 
 Arguments {.table .map-args}
 
@@ -1703,6 +1742,7 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#what-a-run-did)
 |----|----|----|
 | `result` |  | An ag_result from ag_run() or ag_result(), or a run folder. |
 | `path` | `NULL` | Where to write the page; report.html in the run folder when NULL. |
+| `mask` | `TRUE` | Whether the run's own section masks key-shaped strings. TRUE by default. |
 
 Arguments {.table .map-args}
 
@@ -1747,6 +1787,7 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#what-a-run-did)
 | Argument | Default | What it is |
 |----|----|----|
 | `trace` |  | A trace from hr_trace() or hr_trace_read(), as ag_run() writes it. |
+| `cut_actions` | `c("stubbed", "removed", "summarised")` | Which recorded actions of hr_context_removed() count as a tool result cut from the context: any of "stubbed", "removed" and "summarised" (folded into a summary). |
 
 Arguments {.table .map-args}
 
@@ -1822,7 +1863,7 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#calibra
 | `client` |  | The client, or a function (arm, seed) returning one. |
 | `model` |  | The model to ask. |
 | `tasks` |  | A list of ag_task()s, or an ag_task_set() (with repo for mined tasks). |
-| `grid` |  | A named list of setting values to try, crossed, such as list(tools.catalog = "bash_only", repair.rounds = c(1, 5)), or a data frame with one row per arm. Names are hr_config() settings. |
+| `grid` |  | A named list of setting values to try, crossed, such as list(tools.catalog = "bash_only", repair.rounds = c(1, 5)), or a data frame with one row per arm. |
 | `dir` |  | The calibration's folder. |
 | `max_usd` |  | The budget for the whole calibration, in US dollars. |
 | `base` | `NULL` | The configuration calibrated against; ag_reference_config() by default. |
@@ -1836,5 +1877,6 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#calibra
 | `min_runs` | `3L` | The fewest seeds for intervals, passed to hr_experiment_report(): a whole number, 2 or more. |
 | `adjust` | `c("bonferroni", "none")` | How the labels allow for the several arms of the grid, passed to hr_experiment_report(): "bonferroni" (the default) or "none", which reads each arm on its own and proposes more often by chance as the grid grows. |
 | `tasks_changed` | `c("error", "warning", "ignore")` | What to do when the calibration is run again with the same dir and a task has other content than the one first run under its id, passed to both hr_experiment() calls (the pairing check and the grid): "error" (the default) refuses, "warning" goes on with a warning of class hr_experiment_task_changed, which is shown although the calibration hides the experiments' other warnings, and "ignore" goes on silently. |
+| `sandbox_args` | [`list()`](https://rdrr.io/r/base/list.html) | A named list of arguments for every run's sandbox, such as list(image = "my-image:1", memory = "6g") for "container" (see ag_sandbox() and ag_sandbox_size()). The pairing check uses them too. |
 
 Arguments {.table .map-args}

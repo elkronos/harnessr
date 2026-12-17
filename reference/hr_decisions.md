@@ -37,6 +37,14 @@ hr_decisions(trace)
 
 A data frame, with no rows when nothing was decided.
 
+## Details
+
+When you let the package choose a reading recipe, look for
+`"auto_recipe"` in `point`. The reason gives the document's estimated
+token count and the limit for `"fast"` when the trace records them. A
+replay reuses the saved choice without measuring the document again. If
+you name a recipe yourself, there is no automatic choice to report.
+
 ## See also
 
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md),

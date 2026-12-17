@@ -169,8 +169,11 @@ Registering it with <code>confirmatory = FALSE</code> labels it exploratory inst
 it is then tested at the unadjusted alpha and stays out of the Holm
 family. The MDD checked is <code>mdd</code> recomputed with <code>n_contrasts</code> raised to
 the number of confirmatory contrasts when it was lower, <code>holm = TRUE</code>,
-<code>power</code> raised to 0.8 when it was lower, and <code>alpha</code> lowered to 0.025
-when it was higher; <code><a href="hr_report.html">hr_report()</a></code> tests at that alpha. The design may not
+<code>power</code> raised to 0.8 when it was lower, <code>alpha</code> lowered to 0.025
+when it was higher, and <code>zero_floor = TRUE</code>; <code><a href="hr_report.html">hr_report()</a></code> tests at that
+alpha. So where a run with no discordant item is likely, a margin inside
+the bound the report gives such a run is refused too, and the error says
+so: the design could not pass it with arms that agree. The design may not
 hold more items or clusters than the reference has on the test and final
 splits (an error of class <code>gr_bad_setting</code>).</p>
 <p>A reference that a benchmark has begun to score in this session, or one
@@ -279,11 +282,11 @@ hash or that names another reference.</p>
 <span class="r-in"><span>  <span class="fu">hr_contrast</span><span class="op">(</span><span class="st">"short"</span>, <span class="st">"long"</span>, margin <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="fu">hr_contrast</span><span class="op">(</span><span class="st">"skim"</span>, <span class="st">"long"</span>, margin <span class="op">=</span> <span class="fl">0.05</span>, confirmatory <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">reg</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_contrast_registration&gt; 2 contrast(s), 1 confirmatory; registered 2026-12-16T13:15:35.666Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_contrast_registration&gt; 2 contrast(s), 1 confirmatory; registered 2026-12-17T06:04:16.420Z</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  contrast      label        margin mdd cost_test</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  short vs long confirmatory 10.0   8.2 yes      </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  skim vs long  exploratory  5.0    8.2 yes      </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Margins and MDD in points; reference db69600f91ae; hash e333437af504</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Margins and MDD in points; reference db69600f91ae; hash 1eb14880df80</span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu">hr_register_contrasts</span><span class="op">(</span><span class="va">ref</span>, <span class="fu">hr_contrast</span><span class="op">(</span><span class="st">"skim"</span>, <span class="st">"long"</span>, margin <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Error in hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05),  : </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   The margin of skim vs long (5.0 points) is below the design MDD of 8.2 points (80% power, one-sided alpha 0.025 after Holm over 1 contrast(s)), so the design cannot support a non-inferiority claim at it. Widen the margin, enlarge the design, or register the contrast with confirmatory = FALSE as exploratory.</span>

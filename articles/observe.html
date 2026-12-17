@@ -248,10 +248,10 @@ back, and the second edit is right.</p>
 <span><span class="va">res</span></span>
 <span><span class="co">#&gt; &lt;ag_result&gt; passed: The tests pass.</span></span>
 <span><span class="co">#&gt;   stopped because: tests_pass</span></span>
-<span><span class="co">#&gt;   7 steps, 7 model calls, 0.025124 US dollars spent</span></span>
+<span><span class="co">#&gt;   7 steps, 7 model calls, 0.044598 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: failed, passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpqBj5Ju/runs-5ebd6bb9ff19/repaired</span></span>
+<span><span class="co">#&gt;   folder: /tmp/Rtmpx0ghH5/runs-76e01b56c461/repaired</span></span>
 <span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="va">res</span><span class="op">$</span><span class="va">trace</span></span></code></pre></div>
 <p><code>res$trace</code> is the trace. The run folder holds the same
 trace as <code>trace.json</code>; “Later and elsewhere” reads it
@@ -266,16 +266,16 @@ returns the same numbers as one row of a data frame, to bind with other
 runs.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace add-one-20261216-132422-wl4d&gt;  48 steps, 7 model calls, 11950 in / 153 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace add-one-20261217-060955-76e05bc9ba08&gt;  48 steps, 7 model calls, 21687 in / 153 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: agent.step.1 x1, agent.step.2 x1, agent.step.3 x1, agent.step.4 x1, agent.step.5 x1, agent.step.6 x1, agent.step.7 x1, event.checkpoint x7, event.compaction x1, event.guard x2, event.policy x5, event.repair x3, event.setup x18, event.tool x5 </span></span>
-<span><span class="co">#&gt;   cost: $0.0251 across priced-mock, prices as of 2026-12</span></span>
-<span><span class="co">#&gt;   time: 2.13 s (requests 0%, local 7%, overhead 93%)</span></span>
+<span><span class="co">#&gt;   cost: $0.0446 across priced-mock, prices as of 2026-12</span></span>
+<span><span class="co">#&gt;   time: 1.78 s (requests 0%, local 10%, overhead 90%)</span></span>
 <span><span class="co">#&gt;   usage: estimated locally for 100% of requests (the provider reported none)</span></span>
 <span><span class="co">#&gt;   actor: purpose = agent run </span></span>
-<span><span class="co">#&gt;   started: 2026-12-16T13:24:22.467Z</span></span>
+<span><span class="co">#&gt;   started: 2026-12-17T06:09:55.513Z</span></span>
 <span><span class="fu"><a href="../reference/hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"calls"</span>, <span class="st">"steps"</span>, <span class="st">"tokens_in"</span>, <span class="st">"tokens_out"</span>, <span class="st">"errors"</span>, <span class="st">"elapsed_s"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   calls steps tokens_in tokens_out errors elapsed_s</span></span>
-<span><span class="co">#&gt; 1     7    48     11950        153      0      2.13</span></span></code></pre></div>
+<span><span class="co">#&gt; 1     7    48     21687        153      0      1.78</span></span></code></pre></div>
 <p><code>as.data.frame(tr)</code> lists the requests (“The trace” in
 <code><a href="../articles/core.html">vignette("core")</a></code>). <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> lists
 everything else, one row each, in the order it happened. The first rows
@@ -433,12 +433,49 @@ stated confidence when <code>oversight.self_confidence</code> is on.
 <code>hr_signals(tr)</code> lists them; this run recorded none. See
 “Signals” in <code><a href="../articles/core.html">vignette("core")</a></code>.</p>
 <div class="section level3">
+<h3 id="which-recipe-did-the-reader-use">Which recipe did the reader use?<a class="anchor" aria-label="anchor" href="#which-recipe-did-the-reader-use"></a>
+</h3>
+<p>Ask two questions about the same report and keep both decisions on
+one trace. This example uses a fixed reply so you can inspect the
+choices offline. The reply is wrong for 2023, when revenue was 38.7
+million. Use the trace to check the route and the report itself to check
+the answer.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">reading</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="st">"45.2 million dollars"</span><span class="op">)</span></span>
+<span><span class="va">questions</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"What was revenue in 2024?"</span>, <span class="st">"What was revenue in 2023?"</span><span class="op">)</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">q</span> <span class="kw">in</span> <span class="va">questions</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="va">q</span>, client <span class="op">=</span> <span class="va">client</span>, trace <span class="op">=</span> <span class="va">reading</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="co">#&gt; Extracting 'annual_report.md' with the 'md' extractor.</span></span>
+<span><span class="co">#&gt; Ingested 17 block(s), ~574 tokens (12 chars removed by cleaning).</span></span>
+<span><span class="co">#&gt; Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).</span></span>
+<span><span class="co">#&gt; Reading with 'stuff' (all|1|none) over 1 chunk(s).</span></span>
+<span><span class="co">#&gt; Using cached ingestion for this document + settings.</span></span>
+<span><span class="co">#&gt; Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).</span></span>
+<span><span class="co">#&gt; Reading with 'stuff' (all|1|none) over 1 chunk(s).</span></span>
+<span><span class="va">choices</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_decisions.html">hr_decisions</a></span><span class="op">(</span><span class="va">reading</span><span class="op">)</span></span>
+<span><span class="va">choices</span><span class="op">[</span><span class="va">choices</span><span class="op">$</span><span class="va">point</span> <span class="op">==</span> <span class="st">"auto_recipe"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"choice"</span>, <span class="st">"reason"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   step choice                  reason</span></span>
+<span><span class="co">#&gt; 1    2   fast 523 tokens, limit 50000</span></span>
+<span><span class="co">#&gt; 2    7   fast 523 tokens, limit 50000</span></span>
+<span><span class="va">reading_page</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace_html.html">hr_trace_html</a></span><span class="op">(</span><span class="va">reading</span><span class="op">)</span></span></code></pre></div>
+<p>Open <code>reading_page</code> in a browser and find
+<strong>Automatic reading choices</strong>. Both questions use
+<code>fast</code> because the example fits within the token limit. If
+the model’s input limit is unknown, the reader chooses
+<code>thorough</code>. If your tokenizer fails, the run can stop before
+the reader chooses a recipe. The report marks missing measurements as
+unknown. A replay uses the saved choice. Check the original trace for
+the measurements.</p>
+</div>
+<div class="section level3">
 <h3 id="the-same-readers-on-a-core-trace">The same readers on a core trace<a class="anchor" aria-label="anchor" href="#the-same-readers-on-a-core-trace"></a>
 </h3>
 <p>None of this needs the coding agent. Here is a trace made with one
 <code><a href="../reference/hr_call.html">hr_call()</a></code> and one event recorded by hand, read with the
 same functions.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">small</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">ans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="st">"Revenue was 45.2."</span><span class="op">)</span>,</span>
 <span>               <span class="st">"What was revenue?"</span>,</span>
@@ -462,7 +499,7 @@ same functions.</p>
 <p><code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> writes the run as one HTML file that
 opens without R. With <code>timeline = TRUE</code> the page starts with
 a drawing of the run from left to right.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace_html.html">hr_trace_html</a></span><span class="op">(</span><span class="va">tr</span>, timeline <span class="op">=</span> <span class="cn">TRUE</span>, path <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".html"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="va">page</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span>
@@ -491,31 +528,31 @@ one.</p>
 </h2>
 <p><code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code> gives a row per model: the calls, the
 tokens paid for and the cost at the prices registered for the model.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_trace_cost.html">hr_trace_cost</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"model"</span>, <span class="st">"calls"</span>, <span class="st">"paid_in"</span>, <span class="st">"paid_out"</span>, <span class="st">"usd"</span>, <span class="st">"priced"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;         model calls paid_in paid_out      usd priced</span></span>
-<span><span class="co">#&gt; 1 priced-mock     7   11950      153 0.025124   TRUE</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 priced-mock     7   21687      153 0.044598   TRUE</span></span></code></pre></div>
 <p><code><a href="../reference/hr_trace_requests.html">hr_trace_requests()</a></code> gives a row per request, with when
 it started and the tokens it carried. The list columns
 <code>prompt</code> and <code>tools</code> hold what was sent.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">req</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace_requests.html">hr_trace_requests</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span></span>
 <span><span class="va">req</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"label"</span>, <span class="st">"at_s"</span>, <span class="st">"tokens_in"</span>, <span class="st">"tokens_out"</span>, <span class="st">"cached_in"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   step        label  at_s tokens_in tokens_out cached_in</span></span>
-<span><span class="co">#&gt; 1   19 agent.step.1 0.000        91         19        NA</span></span>
-<span><span class="co">#&gt; 2   23 agent.step.2 0.068      1720         17        NA</span></span>
-<span><span class="co">#&gt; 3   27 agent.step.3 0.116      1755         19        NA</span></span>
-<span><span class="co">#&gt; 4   32 agent.step.4 0.202      1838         43        NA</span></span>
-<span><span class="co">#&gt; 5   36 agent.step.5 0.254      1891          7        NA</span></span>
-<span><span class="co">#&gt; 6   41 agent.step.6 1.228      2301         43        NA</span></span>
-<span><span class="co">#&gt; 7   45 agent.step.7 1.289      2354          5        NA</span></span></code></pre></div>
+<span><span class="co">#&gt; 1   19 agent.step.1 0.000      1482         19        NA</span></span>
+<span><span class="co">#&gt; 2   23 agent.step.2 0.089      3111         17        NA</span></span>
+<span><span class="co">#&gt; 3   27 agent.step.3 0.154      3146         19        NA</span></span>
+<span><span class="co">#&gt; 4   32 agent.step.4 0.236      3229         43        NA</span></span>
+<span><span class="co">#&gt; 5   36 agent.step.5 0.314      3282          7        NA</span></span>
+<span><span class="co">#&gt; 6   41 agent.step.6 1.017      3692         43        NA</span></span>
+<span><span class="co">#&gt; 7   45 agent.step.7 1.120      3745          5        NA</span></span></code></pre></div>
 <p>The prompt grows from request to request, so most of each prompt
 repeats the one before. A provider’s prompt cache charges less for that
 repeated prefix. <code><a href="../reference/hr_cache_sim.html">hr_cache_sim()</a></code> replays the recorded
 requests against such a cache and prices each one. <code>prices</code>
 is a model id with registered prices, or a list of four prices per
 million tokens.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_cache_sim.html">hr_cache_sim</a></span><span class="op">(</span><span class="va">req</span>, <span class="st">"priced-mock"</span><span class="op">)</span></span>
 <span><span class="va">sim</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"prompt_tokens"</span>, <span class="st">"hit_tokens"</span>, <span class="st">"write_tokens"</span>, <span class="st">"plain_tokens"</span>, <span class="st">"usd"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   step prompt_tokens hit_tokens write_tokens plain_tokens       usd</span></span>
@@ -546,13 +583,13 @@ the simulated figures. The scripted client reports no cache tokens, so
 <code>recorded_hit</code> and <code>recorded_write</code> are
 <code>NA</code> here; <code>recorded_prompt</code> is the prompt size
 counted locally.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">chk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_cache_sim_check.html">hr_cache_sim_check</a></span><span class="op">(</span><span class="va">tr</span>, <span class="st">"priced-mock"</span><span class="op">)</span></span>
 <span><span class="va">chk</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"recorded_prompt"</span>, <span class="st">"simulated_prompt"</span>, <span class="st">"recorded_hit"</span>, <span class="st">"simulated_hit"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   step recorded_prompt simulated_prompt recorded_hit simulated_hit</span></span>
-<span><span class="co">#&gt; 1   19              91               93           NA             0</span></span>
-<span><span class="co">#&gt; 2   23            1720             1731           NA             0</span></span>
-<span><span class="co">#&gt; 3   27            1755             1776           NA          1731</span></span></code></pre></div>
+<span><span class="co">#&gt; 1   19            1482               93           NA             0</span></span>
+<span><span class="co">#&gt; 2   23            3111             1731           NA             0</span></span>
+<span><span class="co">#&gt; 3   27            3146             1776           NA          1731</span></span></code></pre></div>
 <p>This prompt cache is the provider’s. harnessr’s own response cache,
 which answers a repeated request without sending it, is a different
 thing; see “Paying once” in <code><a href="../articles/runs.html">vignette("runs")</a></code>. “Prices” in
@@ -567,14 +604,14 @@ modules did: the configuration says which are on, a card says what one
 may do, and the trace says how often each fired.</p>
 <p>Printing a configuration names the modules it switches on, on its
 second line.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu">utils</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/utils/capture.output.html" class="external-link">capture.output</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">config</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_config 0.3&gt; profile automated (automated), hash 54996d09a873</span></span>
 <span><span class="co">#&gt; Modules on: tests (verifier); clear_tool_outputs (context_strategy); bash, create, edit, run_tests, search, view (tool); react_min (loop)</span></span></code></pre></div>
 <p><code><a href="../reference/hr_module_card.html">hr_module_card()</a></code> shows the card of one of them: when it
 acts, the setting that switches it, whether it changes requests or makes
 calls of its own, and the events it records.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_module_card.html">hr_module_card</a></span><span class="op">(</span><span class="st">"context_strategy"</span>, <span class="st">"clear_tool_outputs"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_card&gt;</span></span>
 <span><span class="co">#&gt;   purpose:   Replaces old tool results with stubs that keep their call id, so a long run stays within its context budget.</span></span>
@@ -591,7 +628,7 @@ calls of its own, and the events it records.</p>
 has a row for every module with a card, with <code>fires</code>, the
 count of its events in this run, and the steps of the first and
 last.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ind</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_module_indicators.html">hr_module_indicators</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span></span>
 <span><span class="va">ind</span><span class="op">[</span><span class="va">ind</span><span class="op">$</span><span class="va">fires</span> <span class="op">&gt;</span> <span class="fl">0</span> <span class="op">|</span> <span class="va">ind</span><span class="op">$</span><span class="va">name</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"bash"</span>, <span class="st">"search"</span>, <span class="st">"run_tests"</span>, <span class="st">"tests"</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"name"</span>, <span class="st">"fires"</span>, <span class="st">"first_step"</span>, <span class="st">"last_step"</span><span class="op">)</span><span class="op">]</span></span>
@@ -619,7 +656,7 @@ events, counted under the loop.</p>
 SVG and returns it as one string. The modules a configuration switches
 on have a heavier outline and the word “on”. Give <code>path</code> to
 write a file, or <code>kind</code> to draw some kinds only.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">svg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_module_graph.html">hr_module_graph</a></span><span class="op">(</span><span class="va">config</span>, kind <span class="op">=</span> <span class="st">"context_strategy"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/regmatches.html" class="external-link">regmatches</a></span><span class="op">(</span><span class="va">svg</span>, <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">regexpr</a></span><span class="op">(</span><span class="st">"&lt;desc[^&lt;]*"</span>, <span class="va">svg</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "&lt;desc id=\"mg-d\"&gt;5 modules of 1 kinds; 1 on under configuration 54996d09a873 (automated). On: context_strategy clear_tool_outputs."</span></span></code></pre></div>
@@ -627,7 +664,7 @@ write a file, or <code>kind</code> to draw some kinds only.</p>
 <code><a href="../reference/hr_context_removed.html">hr_context_removed()</a></code> gives a row per message a compaction
 removed, cut to a stub or folded into a summary, with its full text read
 back from the last request that held it.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gone</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_context_removed.html">hr_context_removed</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span></span>
 <span><span class="va">gone</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"request_ref"</span>, <span class="st">"source"</span>, <span class="st">"call_id"</span>, <span class="st">"tokens"</span>, <span class="st">"action"</span>, <span class="st">"found"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   step  request_ref    source call_id tokens  action found</span></span>
@@ -650,7 +687,7 @@ rebuilds the history the run grew, undoes the run’s own compaction, and
 applies the strategy you name at each request, as the loop would.
 <code>plant</code> names strings to look for in what each request would
 have sent.</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_context_replay.html">hr_context_replay</a></span><span class="op">(</span><span class="va">tr</span>, <span class="st">"none"</span>, budget <span class="op">=</span> <span class="fl">4000</span>,</span>
 <span>                        plant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>notes <span class="op">=</span> <span class="st">"Line 20 of the notes"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">rp</span></span>
@@ -677,7 +714,7 @@ is in every request from the first view of the notes on.
 <code><a href="../reference/hr_context_compare.html">hr_context_compare()</a></code> puts several strategies side by side,
 one row each. With <code>prices</code>, each replay is priced under the
 cache simulation above.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_context_compare.html">hr_context_compare</a></span><span class="op">(</span><span class="va">tr</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"clear_tool_outputs"</span>, <span class="st">"state_snapshot"</span><span class="op">)</span>,</span>
 <span>                   budget <span class="op">=</span> <span class="fl">4000</span>, prices <span class="op">=</span> <span class="st">"priced-mock"</span>,</span>
 <span>                   plant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>notes <span class="op">=</span> <span class="st">"Line 20 of the notes"</span>, task <span class="op">=</span> <span class="st">"add one"</span><span class="op">)</span><span class="op">)</span></span>
@@ -718,7 +755,7 @@ themselves.</p>
 </h2>
 <p>Here is a run that fails: one wrong edit, and a model that says
 “Done.” twice. One repair round is allowed.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stubborn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/edit.html" class="external-link">edit</a></span><span class="op">(</span><span class="st">"d1"</span>, <span class="st">"x + 0"</span>, <span class="st">"x + 2"</span><span class="op">)</span>, <span class="st">"Done."</span>, <span class="st">"Still done."</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">res2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">stubborn</span>, <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, repair.rounds <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
 <span>               model <span class="op">=</span> <span class="st">"priced-mock"</span>, run_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">runs</span>, <span class="st">"failed"</span><span class="op">)</span><span class="op">)</span></span>
@@ -741,7 +778,7 @@ mentioned again, repeated tool results and calls, the largest turns,
 streaks of failed calls, and three kinds of surprise, such as a final
 reply that claims success when the last visible test result did not
 pass.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mined</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_trace_mine.html">ag_trace_mine</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">mined</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "compactions"       "recall_need"       "duplicates"       </span></span>
@@ -759,13 +796,13 @@ first while the first result was still in the history
 (<code>visible</code>), and half of its view tokens were duplicates.</p>
 <p><code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code> reads every run under a folder, at any
 depth. Printing it gives the statuses and the findings in words.</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_diagnose.html">ag_diagnose</a></span><span class="op">(</span><span class="va">runs</span><span class="op">)</span></span>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 2 run(s), 0 issue(s)</span></span>
 <span><span class="co">#&gt;   status: failed 1, passed 1</span></span>
 <span><span class="co">#&gt; - 1 view(s) repeated the same lines of a file no call had changed.</span></span>
-<span><span class="co">#&gt; - Of 5 second(s) in all, 0% went waiting on the model, 2% on tools (0% on test runs).</span></span>
+<span><span class="co">#&gt; - Of 3 second(s) in all, 0% went waiting on the model, 6% on tools (0% on test runs the model asked for) and 94% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">runs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"stop_reason"</span>, <span class="st">"steps"</span>, <span class="st">"tool_calls"</span>, <span class="st">"compactions"</span>, <span class="st">"repeat_views"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   status   stop_reason steps tool_calls compactions repeat_views</span></span>
 <span><span class="co">#&gt; 1 failed repair_rounds     3          1           0            0</span></span>
@@ -776,12 +813,12 @@ problem) and <code>d$findings</code>, it has three tables.
 run. <code>d$fill</code> says how full the requests were against
 <code>context.max_tokens</code>. <code>d$duplicate_share</code> gives
 the share of tool-result tokens that repeated an earlier result.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>run <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">fill</span><span class="op">$</span><span class="va">run_dir</span><span class="op">)</span>,</span>
 <span>      <span class="va">d</span><span class="op">$</span><span class="va">fill</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"requests"</span>, <span class="st">"max_tokens"</span>, <span class="st">"fill_max"</span>, <span class="st">"share_over_half"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="co">#&gt;        run requests max_tokens fill_max share_over_half</span></span>
-<span><span class="co">#&gt; 1   failed        3     240000   0.0023       0.0000000</span></span>
-<span><span class="co">#&gt; 2 repaired        7       4000   0.5885       0.2857143</span></span>
+<span><span class="co">#&gt;        run requests max_tokens    fill_max share_over_half</span></span>
+<span><span class="co">#&gt; 1   failed        3     240000 0.008095833       0.0000000</span></span>
+<span><span class="co">#&gt; 2 repaired        7       4000 0.936250000       0.8571429</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>run <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">duplicate_share</span><span class="op">$</span><span class="va">run_dir</span><span class="op">)</span>,</span>
 <span>      <span class="va">d</span><span class="op">$</span><span class="va">duplicate_share</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"results"</span>, <span class="st">"tokens"</span>, <span class="st">"duplicate_tokens"</span>, <span class="st">"duplicate_share"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt;        run results tokens duplicate_tokens duplicate_share</span></span>
@@ -792,7 +829,7 @@ the share of tool-result tokens that repeated an earlier result.</p>
 to know, in Markdown, from the trace alone: the task, the constraints,
 the files changed, the last test result the model was shown and what was
 tried. Hidden test output is never read.</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">brief</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_restart_brief_from_trace.html">ag_restart_brief_from_trace</a></span><span class="op">(</span><span class="va">res2</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grep</a></span><span class="op">(</span><span class="st">"^## |^- "</span>, <span class="fu"><a href="https://rdrr.io/r/base/strsplit.html" class="external-link">strsplit</a></span><span class="op">(</span><span class="va">brief</span>, <span class="st">"\n"</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, value <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; ## Task</span></span>
@@ -817,7 +854,7 @@ markers in what runs kept, and “Findings” in
 <code><a href="../reference/hr_trace_read.html">hr_trace_read()</a></code> reads it back; a coding-agent run has
 already written <code>trace.json</code>. The readers in this guide work
 the same on a trace read from a file.</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">saved</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace_read.html">hr_trace_read</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">run_dir</span>, <span class="st">"trace.json"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_trace_events.html">hr_trace_events</a></span><span class="op">(</span><span class="va">saved</span><span class="op">)</span><span class="op">)</span> <span class="op">==</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">ev</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>

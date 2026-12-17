@@ -1,20 +1,34 @@
 # Resume a stopped run
 
 `ag_resume()` starts a run again from its last checkpoint: a new sandbox
-at the same commit with the checkpoint's patch applied, the conversation
-as it was, and the caps less what the run had used. A run that ended
-`"stopped"` or `"error"`, or that was killed while running, can resume;
-one that ended in another state is done, and so is one whose error is
-the harness's own verdict on the run: `stop_reason` `"task_invalid"`
-(the baseline found the hidden tests already pass) or
-`"secret_in_output"`. Those are refused with an error of class
-`ag_not_resumable`. The configuration must be the one the run started
-with: its hash is checked.
+at the commit the run started from (the `base_commit` of run.json, not
+where the task's `ref` points now) with the checkpoint's patch applied,
+the model's notes (`scratch.file`) and the tool output kept under
+`.harnessr/spill/` put back, the conversation as it was, and the caps
+less what the run had used. A run whose starting commit is no longer in
+the repository cannot resume (class `ag_not_resumable`). A run folder
+written before the commit was recorded resumes from where `ref` points
+now, and its trace says which commit that was (a `"base_commit"` guard
+event). A run that ended `"stopped"` or `"error"`, or that was killed
+while running, can resume; one that ended in another state is done, and
+so is one whose error is the harness's own verdict on the run:
+`stop_reason` `"task_invalid"` (the baseline found the hidden tests
+already pass) or `"secret_in_output"`. Those are refused with an error
+of class `ag_not_resumable`. The configuration must be the one the run
+started with: its hash is checked.
 
 ## Usage
 
 ``` r
-ag_resume(run_dir, client, config = NULL, allow_uncapped = FALSE, ...)
+ag_resume(
+  run_dir,
+  client,
+  config = NULL,
+  allow_uncapped = FALSE,
+  ...,
+  approve = NULL,
+  keep_sandbox = FALSE
+)
 ```
 
 ## Arguments
@@ -29,9 +43,9 @@ ag_resume(run_dir, client, config = NULL, allow_uncapped = FALSE, ...)
 
 - config:
 
-  The run's configuration; the one saved in the folder when `NULL`.
-  Another configuration is refused, with an error of class
-  `ag_config_mismatch`.
+  The original configuration or the one saved after profile selection.
+  With either, or with `NULL`, the run uses the saved settings. Another
+  configuration is refused, with an error of class `ag_config_mismatch`.
 
 - allow_uncapped:
 
@@ -41,7 +55,22 @@ ag_resume(run_dir, client, config = NULL, allow_uncapped = FALSE, ...)
 
 - ...:
 
-  Passed to the sandbox.
+  Passed to the sandbox. An argument the sandbox does not take is
+  refused (class `gr_bad_setting`) before anything in the run folder
+  changes.
+
+- approve:
+
+  As in
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md):
+  the function that asks a person about a call the policy wants
+  approved. It is not kept in the run folder, so give it again; a resume
+  without it denies every call the policy would ask about, and each
+  counts toward `safety.max_denials`.
+
+- keep_sandbox:
+
+  Whether to keep the sandbox's folder after the run.
 
 ## Value
 

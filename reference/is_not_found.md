@@ -23,12 +23,15 @@ is_not_found(x)
 
   An answer string, `ans$answer`, or a
   [gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md).
+  A character vector of several answers (a column of them) is tested
+  element by element.
 
 ## Value
 
 `TRUE` if the string is the not-found sentinel (or blank), or opens with
 it as described above; for an answer with an outcome, whether the
-outcome is `"not_found"`.
+outcome is `"not_found"`. For a vector of more than one string, one
+value per element, a missing element counted as blank.
 
 ## Details
 

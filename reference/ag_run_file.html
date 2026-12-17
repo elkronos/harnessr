@@ -100,7 +100,9 @@ and 2 when the file could not be read or the run could not start.</p>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>The <code><a href="ag_run.html">ag_run()</a></code> result.</p>
+    <p>The <code><a href="ag_run.html">ag_run()</a></code> result. A run whose sandbox, instruction files,
+prepare step or baseline failed does not stop with an error: the result
+has status <code>"error"</code>, no steps, and <code>error_kind</code> naming the stage.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -111,7 +113,9 @@ and 2 when the file could not be read or the run could not start.</p>
 <dd><p>The task, in words.</p></dd>
 
 <dt><code>test</code>, <code>ref</code>, <code>id</code></dt>
-<dd><p>As in <code><a href="ag_task.html">ag_task()</a></code>. Optional.</p></dd>
+<dd><p>As in <code><a href="ag_task.html">ag_task()</a></code>. Optional. A test
+command is an array of strings, such as
+<code>["Rscript", "run-tests.R"]</code>.</p></dd>
 
 <dt><code>profile</code></dt>
 <dd><p>The run configuration's profile: <code>"laptop"</code>,
@@ -121,7 +125,9 @@ and 2 when the file could not be read or the run could not start.</p>
 <dd><p>An object of run configuration settings, such as
 <code>{"budget.max_usd": 2}</code>, given to <code><a href="hr_config.html">hr_config()</a></code>. They are checked as
 a person's own settings would be; a profile's tighten-only floors
-hold.</p></dd>
+hold. An array is a vector: <code>{"instructions.files": []}</code> reads no
+instruction files, and a pair of bounds is
+<code>{"params.model_bounds": {"context.trigger_fraction": [0.5, 0.8]}}</code>.</p></dd>
 
 <dt><code>client</code></dt>
 <dd><p>An object of arguments for <code><a href="hr_client.html">hr_client()</a></code>, such as

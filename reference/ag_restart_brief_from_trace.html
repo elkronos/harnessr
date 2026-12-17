@@ -12,7 +12,7 @@ Files changed so far
 From the workspace's git status when
 workspace is given; else the paths of successful edit and
 create calls and the workspace files shell commands plainly wrote
-(&amp;gt;, &amp;gt;&amp;gt; and tee to a relative path). Other writes by a shell
+(&amp;gt;, &amp;gt;&amp;gt;, &amp;gt;| and tee to a relative path). Other writes by a shell
 command, such as a script that writes a file, are not seen without
 a workspace.
 
@@ -43,7 +43,7 @@ Files changed so far
 From the workspace's git status when
 workspace is given; else the paths of successful edit and
 create calls and the workspace files shell commands plainly wrote
-(&amp;gt;, &amp;gt;&amp;gt; and tee to a relative path). Other writes by a shell
+(&amp;gt;, &amp;gt;&amp;gt;, &amp;gt;| and tee to a relative path). Other writes by a shell
 command, such as a script that writes a file, are not seen without
 a workspace.
 
@@ -144,7 +144,7 @@ else the latest constraints a compaction restated, else none.</p></dd>
 <dd><p>From the workspace's git status when
 <code>workspace</code> is given; else the paths of successful <code>edit</code> and
 <code>create</code> calls and the workspace files shell commands plainly wrote
-(<code>&gt;</code>, <code>&gt;&gt;</code> and <code>tee</code> to a relative path). Other writes by a shell
+(<code>&gt;</code>, <code>&gt;&gt;</code>, <code>&gt;|</code> and <code>tee</code> to a relative path). Other writes by a shell
 command, such as a script that writes a file, are not seen without
 a workspace.</p></dd>
 
@@ -180,8 +180,11 @@ the visible tests that failed.</p></dd>
 
 
 <dt id="arg-workspace">workspace<a class="anchor" aria-label="anchor" href="#arg-workspace"></a></dt>
-<dd><p><code>NULL</code>, or the run's workspace folder, a git checkout,
-whose changed files are listed.</p></dd>
+<dd><p><code>NULL</code>, or the run's workspace, whose changed files are
+listed: a folder that is a git checkout, or a sandbox from
+<code><a href="ag_sandbox.html">ag_sandbox()</a></code> or its workspace folder. git is run without the user's
+settings; for a sandbox it reads the sandbox's own base, never a
+repository a command made in the workspace.</p></dd>
 
 
 <dt id="arg-constraints">constraints<a class="anchor" aria-label="anchor" href="#arg-constraints"></a></dt>

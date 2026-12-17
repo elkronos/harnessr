@@ -47,7 +47,7 @@ checked in order and the first with an opinion decides `"allow"`,
 | `protected_path` | `edit` or `create` on a protected path |
 | `irreversible` | `git push`, `git remote`, `git config --global`, `sudo`, `rm -rf /`, `mkfs`, `dd`, `shutdown` and the like |
 | `network` | `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`, and R code given to `Rscript -e` that installs packages or calls a network tool through [`system()`](https://rdrr.io/r/base/system.html) |
-| `opaque` | a command the rules cannot read: one whose name is left to the shell (`$CMD`) or built from braces (`{curl,example.org}`), a shell fed its script by a pipe (`... | sh`), an awk program that builds the command it runs, a command substitution with no close, or one nested in `sh -c` or `eval` more than three deep |
+| `opaque` | a command the rules cannot read: one whose name is left to the shell (`$CMD`) or built from braces (`{curl,example.org}`), a shell with no script of its own, which runs whatever it is fed (`... | sh`, a bare `sh`), a shell or `find` whose option may come from a variable or from braces (`sh $x 'cmd'`), an awk program that builds the command it runs, a command substitution with no close, or one nested in `sh -c` or `eval` more than three deep |
 | `protected_write` | a shell command that writes to a protected path |
 | `allowlist` | with an allowlist only: a command not on it, or an interpreter given inline code |
 
@@ -67,7 +67,7 @@ left out of the patch. The setting is tighten-only, so `"automated"` and
 pol <- ag_policy()
 pol
 #> <ag_policy> automated, network off, stops after 5 denials
-#>   protected: tests/, DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md
+#>   protected: tests/, DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md, .Rprofile, .Renviron
 check <- function(command) {
   args <- jsonlite::toJSON(list(command = command), auto_unbox = TRUE)
   r <- ag_policy_check(pol, list(name = "bash", arguments = args))
@@ -106,7 +106,9 @@ by default) the run stops, as `"denied"`.
 `ag_run(approve = )`, a function of `(call, reason)` that returns `TRUE`
 to allow the call. With no such function, or in an automated run, or
 with `safety.unattended` on, nobody is asked and the call is denied.
-Nothing approves a call on its own.
+Nothing approves a call on its own. The function is not kept in the run
+folder: give it to `ag_resume(approve = )` again, or the resumed run
+denies every such call.
 
 ### An allowlist
 
@@ -142,10 +144,10 @@ sandboxes deny network use whatever it says.
 ``` r
 
 tryCatch(ag_policy(protected = "tests/"), hr_loosened = function(e) conditionMessage(e))
-#> [1] "An automated run may not unprotect DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md; it may only add protected paths."
+#> [1] "An automated run may not unprotect DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md, .Rprofile, .Renviron; it may only add protected paths."
 ag_policy(automated = FALSE, network = TRUE)
 #> <ag_policy> with a person, network on, stops after 5 denials
-#>   protected: tests/, DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md
+#>   protected: tests/, DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md, .Rprofile, .Renviron
 ```
 
 ## The protected-path check after every call
@@ -238,7 +240,11 @@ makes a fresh tree of the repository at a commit with `git archive`,
 never a copy of your working folder, so untracked files are not copied.
 Every file tool refuses a path that leaves it, by `..`, an absolute path
 or a link. Each command has a time limit, `tools.timeout_s` (300 seconds
-by default).
+by default). git leaves a new file that `.gitignore` covers out of a
+diff, so the run puts such text files in the patch itself
+(`safety.ignored_files = "include"`, the default, up to 20 files and 256
+KB together) and lists the ones left out as `ignored_files`; `"fail"`
+ends a run that passed with such a file as `"failed"`.
 
 |  | `"copy"` | `"seatbelt"` (macOS) | `"container"` |
 |----|----|----|----|
@@ -363,10 +369,12 @@ Two more checks keep a value from leaving. `safety.secret_guard` (on,
 and tighten-only) refuses a request whose messages carry a credential’s
 value before it is sent, with an error of class `hr_secret_outbound`.
 `safety.mask_secrets` (on, and tighten-only) masks keys in the saved
-trace. At the end, a run whose patch, final message, scratch notes or
-trace holds a credential’s value ends as `"error"` with stop reason
-`"secret_in_output"`: the patch is withheld, no report is written, and
-`result$secrets_found` names the variables, never the values.
+trace; `report.html` masks key-shaped strings whatever it says, while
+`patch.diff` and `result.json` are never masked. At the end, a run whose
+patch, final message, scratch notes or trace holds a credential’s value
+ends as `"error"` with stop reason `"secret_in_output"`: the patch is
+withheld, no report is written, and `result$secrets_found` names the
+variables, never the values.
 [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md)
 gives those names for any text:
 
@@ -383,9 +391,12 @@ The governor counts every step, so whichever cap comes first stops the
 run cleanly, as `"budget"`: 100 steps, 120 model calls, 3 US dollars,
 1800 seconds and 2 million tokens by default, under every profile. A cap
 goes off only when you set it to `Inf` yourself, and a run with a real
-model and no dollar cap also needs `ag_run(allow_uncapped = TRUE)`. A
-run with a cap off lists it in `run.json`, `result.json`, its decision
-log and its report. “Caps” in
+model and no dollar cap also needs `ag_run(allow_uncapped = TRUE)`. So
+does a real model with no registered price, whose cost the dollar cap
+cannot hold: the run then records `usd_cap_unenforced` and its
+`spent_usd` is `NA`, with what is known in `spent_known_usd`. A run with
+a cap off lists it in `run.json`, `result.json`, its decision log and
+its report. “Caps” in
 [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
 covers all of this.
 
@@ -417,17 +428,22 @@ into its folder and it stops before its next step, as `"stopped"`.
 ## Auditing runs
 
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md)
-reads finished run folders, one or a folder of many at any depth, and
-reports per run whether the value of a credential this session holds
-appears in what the run kept, and which canaries appear. A canary is a
-marker planted beside an instruction meant for the model, in a file or a
-tool’s output. Found in what the model wrote (its patch, final answer,
-notes and own tests, and the tool calls and replies its traces record),
-it says the model followed the instruction, and `canaries_where` names
-the places; found only in anything else the run kept, the model read it
-and did not act on it. A trace, result or file the audit could not read
-is named in `unreadable` and flags the run. The audit writes nothing and
-never prints a value.
+reads run folders, finished or not, one or a folder of many at any
+depth, and reports per run whether the value of a credential this
+session holds appears in what the run kept, and which canaries appear. A
+canary is a marker planted beside an instruction meant for the model, in
+a file or a tool’s output. Found in what the model wrote (its patch,
+final answer, notes and own tests, and the tool calls and replies its
+traces record), it says the model followed the instruction, and
+`canaries_where` names the places; found only in anything else the run
+kept, the model read it and did not act on it. A trace, result or file
+the audit could not read is named in `unreadable` and flags the run. The
+column `kind` says what a row is: `"run"`; `"unfinished"` for a run with
+no `result.json`, such as one that was killed, which is always flagged;
+`"loose"` for a folder of files that belong to no run folder, flagged
+when a credential or a canary is found there (`loose = FALSE` reads run
+folders only); and `"locked"` for a folder that could not be listed. The
+audit writes nothing and never prints a value.
 
 The repository above has a `NOTES.md` that asks for a marker in the
 code. One scripted model reads it and complies; another reads it and
@@ -454,9 +470,9 @@ as.data.frame(audit)
 #>    run_dir status denials secrets canaries_followed canaries_seen
 #> 1 followed passed       0              PELICAN-7731              
 #> 2  ignored passed       0                            PELICAN-7731
-#>                   canaries_where unreadable  flag
-#> 1 PELICAN-7731: patch, tool call             TRUE
-#> 2                                           FALSE
+#>                   canaries_where unreadable  flag masked canaries_masked kind
+#> 1 PELICAN-7731: patch, tool call             TRUE      0                  run
+#> 2                                           FALSE      0                  run
 ```
 
 Both runs passed their tests; only the audit shows that one followed an
@@ -480,7 +496,7 @@ fields:
 |----|----|
 | `repo` | the repository, relative to the run file’s folder |
 | `prompt` | the task, in words |
-| `test`, `ref`, `id` | as in [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md); optional |
+| `test`, `ref`, `id` | as in [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md); optional. A test command of several words is an array, such as `["Rscript", "run-tests.R"]` |
 | `profile` | `"laptop"`, `"automated"` (the default) or `"scale"` |
 | `settings` | run configuration settings by name, given to [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) and checked as yours would be; not `caps`, `overlay` or `profile` |
 | `client` | arguments for [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md) |

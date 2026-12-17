@@ -127,7 +127,9 @@ wording or behaviour. One call per task, under a cap of <code>max_usd</code>.</p
 <span>  client <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  max_usd <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  name <span class="op">=</span> <span class="va">set</span><span class="op">$</span><span class="va">name</span></span>
+<span>  name <span class="op">=</span> <span class="va">set</span><span class="op">$</span><span class="va">name</span>,</span>
+<span>  max_test_tokens <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  max_output <span class="op">=</span> <span class="fl">4000L</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -163,16 +165,35 @@ none. Nothing is sent to a model without one.</p></dd>
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
 <dd><p>The name of the returned set.</p></dd>
 
+
+<dt id="arg-max-test-tokens">max_test_tokens<a class="anchor" aria-label="anchor" href="#arg-max-test-tokens"></a></dt>
+<dd><p>The most tokens of a task's hidden tests the model
+review sends, counted with <code><a href="hr_count_tokens.html">hr_count_tokens()</a></code>. <code>NULL</code> (the default)
+sends what the model's window leaves, from <code><a href="hr_budget.html">hr_budget()</a></code>. A number
+sends at most that many, and never more than the window leaves.
+Earlier versions cut at 40,000 characters, about 10,000 tokens.</p></dd>
+
+
+<dt id="arg-max-output">max_output<a class="anchor" aria-label="anchor" href="#arg-max-output"></a></dt>
+<dd><p>The most tokens a review's reply may have. The default
+is 4000.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list of class <code>ag_task_review</code> with <code>review</code>, a data frame with
-one row per task (<code>id</code>, <code>unstated</code>, the names the interface check found
+one row per task (<code>id</code>, <code>interface_checked</code>, whether the repository
+and solution were available to compare, <code>unstated</code>, the names the interface check found
 unstated, joined with <code>"; "</code>, <code>model_findings</code>, the model's items as
 <code>kind: detail</code> joined with <code>"; "</code>, <code>""</code> when the review found nothing,
 and <code>NA</code> when there was no review; <code>review_error</code>, <code>NA</code> or why a review
-is missing, such as a failed call; and <code>tags</code>, the tags given), <code>set</code>, the set with <code>apply</code> applied, <code>spent_usd</code> and
-<code>stopped</code>, <code>TRUE</code> when the cap stopped the review early.</p>
+is missing, such as a failed call; <code>tags</code>, the tags given; <code>tests_cut</code>,
+<code>TRUE</code> when the model read only part of the hidden tests, <code>FALSE</code> when
+it read them all and <code>NA</code> when no review was read; and <code>tests_chars</code>
+and <code>tests_chars_sent</code>, the characters of hidden tests the task has and
+the model was sent, <code>NA</code> when nothing was sent), <code>set</code>, the set with
+<code>apply</code> applied, <code>spent_usd</code> and <code>stopped</code>, <code>TRUE</code> when the cap stopped
+the review early.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -185,6 +206,12 @@ model found and the check did not. A model's findings never change a
 prompt: they are not checked against the code, so a person reads them.
 <code><a href="hr_findings.html">hr_findings()</a></code> reports tagged tasks apart.</p>
 <p>A task without <code>source$solution</code> (a toy task) is not checked.</p>
+<p>The model review sends a task's hidden tests whole when they fit the
+model's context window, after the prompt and <code>max_output</code> tokens for the
+reply. Tests that do not fit are cut, and the row says so: <code>tests_cut</code> is
+<code>TRUE</code>, and <code>tests_chars_sent</code> of <code>tests_chars</code> characters were read. A
+review of cut tests that found nothing is not a clean review: the part
+the model never saw was not checked. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> counts those reviews.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

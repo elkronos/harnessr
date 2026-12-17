@@ -819,6 +819,15 @@ that writes the file itself, then quits, still passes.
 
 ### Run your own tests on the recipes
 
+If you saved the result of
+[`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
+as `answer`, use `gr_arm(answer$recipe)` to compare that base recipe
+with others. If you changed settings such as `max_tokens`, pass the same
+overrides in
+[`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md)’s
+`settings` list. Use `hr_decisions(answer$trace)` to see why the reader
+chose a recipe for each question on a shared trace.
+
 Here you sweep a recipe over a grid of its settings and run your own arm
 beside it, on the same questions and under one spending limit (“A
 governor for one run” in

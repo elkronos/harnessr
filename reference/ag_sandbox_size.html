@@ -134,7 +134,11 @@ above what you expect, so the measure is not cut short.</p></dd>
 
 
 <dt id="arg-timeout">timeout<a class="anchor" aria-label="anchor" href="#arg-timeout"></a></dt>
-<dd><p>Seconds each test run may take.</p></dd>
+<dd><p>Seconds each test run may take. It is set well above the
+limit of a run (<code>tools.timeout_s</code>, 300 seconds by default) on purpose,
+so a slow test run is measured, not cut short; when the slowest one
+took longer than that limit, the note says so, since <code><a href="ag_run.html">ag_run()</a></code> would
+stop it.</p></dd>
 
 
 <dt id="arg-repo">repo<a class="anchor" aria-label="anchor" href="#arg-repo"></a></dt>
@@ -151,14 +155,16 @@ above what you expect, so the measure is not cut short.</p></dd>
 one row per test run (<code>task</code>, <code>repeat_n</code>, <code>status</code>, <code>seconds</code>,
 <code>memory_mb</code>, <code>oom</code>); <code>resources</code>, the sandbox's limits and its
 machine's CPUs and memory; and <code>suggest</code>, a list of <code>memory</code> (such as
-<code>"2g"</code>), <code>workers</code> and <code>note</code>.</p>
+<code>"2g"</code>), <code>workers</code>, <code>note</code> and <code>slow_tasks</code> (the tasks whose test run
+took longer than the reference <code>tools.timeout_s</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Memory is measured in the <code>"container"</code> sandbox, which reads its
 cgroup's peak when the tests end. A run killed for running out of memory
 is marked <code>oom</code>; then no limit is suggested: raise <code>memory</code> and measure
-again. In <code><a href="ag_run.html">ag_run()</a></code> such a run ends <code>"error"</code> with stop reason
+again. An error, a timeout or a task without tests also leaves the
+recommendation empty. In <code><a href="ag_run.html">ag_run()</a></code> an out-of-memory run ends <code>"error"</code> with stop reason
 <code>"out_of_memory"</code>, never as a failure of the change.</p>
     </div>
     <div class="section level2">

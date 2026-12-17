@@ -184,7 +184,14 @@ that names both; a dated snapshot of the same model, such as
 images or remote resources. Key-shaped strings are masked in every
 report, whatever `hr_options("mask_secrets")` says.
 
-By default the report leaves out every prompt, reply and event detail,
+If you let
+[`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
+choose the recipe, look for **Automatic reading choices**. Each row
+shows the step, the recipe and the estimated token count and limit when
+available. On replay you see a note that the reader reused the saved
+choice. Open the original trace for the measurements.
+
+By default the report leaves out prompts, replies, raw event details,
 the actor names, and the paths and addresses the run was configured
 with. The report keeps errors and refusal reasons as recorded, with
 those names, paths and addresses replaced, and a provider’s error body
@@ -376,7 +383,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261216132552.879_bd52e6 revenue, thorough     1      0  0.001318
+#> 1 run_20261217061051.975_0ad95e revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -462,7 +469,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-16 13:25:56
+#> 1 reference 2026-12-17 06:10:53
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"

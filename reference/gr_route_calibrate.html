@@ -4,14 +4,14 @@ hr_experiment(), groups the documents by length into buckets, and
 proposes a per-model cut-off for automatic routing: the longest document
 at which &quot;stuff&quot; (the whole document in one request) is, in every
 bucket up to it, within tolerance of the most accurate route that reads
-in pieces. It proposes and applies nothing; the result says how to apply
-the cut-off with hr_options()."><meta property="og:description" content="gr_route_calibrate() runs the reading routes over a reading set with
+in pieces. The function leaves your settings unchanged. The result
+shows how to apply a recommendation with hr_options()."><meta property="og:description" content="gr_route_calibrate() runs the reading routes over a reading set with
 hr_experiment(), groups the documents by length into buckets, and
 proposes a per-model cut-off for automatic routing: the longest document
 at which &quot;stuff&quot; (the whole document in one request) is, in every
 bucket up to it, within tolerance of the most accurate route that reads
-in pieces. It proposes and applies nothing; the result says how to apply
-the cut-off with hr_options()."></head><body>
+in pieces. The function leaves your settings unchanged. The result
+shows how to apply a recommendation with hr_options()."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -87,8 +87,8 @@ the cut-off with hr_options()."></head><body>
 proposes a per-model cut-off for automatic routing: the longest document
 at which <code>"stuff"</code> (the whole document in one request) is, in every
 bucket up to it, within <code>tolerance</code> of the most accurate route that reads
-in pieces. It proposes and applies nothing; the result says how to apply
-the cut-off with <code><a href="hr_options.html">hr_options()</a></code>.</p>
+in pieces. The function leaves your settings unchanged. The result
+shows how to apply a recommendation with <code><a href="hr_options.html">hr_options()</a></code>.</p>
     </div>
 
     <div class="section level2">
@@ -106,7 +106,8 @@ the cut-off with <code><a href="hr_options.html">hr_options()</a></code>.</p>
 <span>  tolerance <span class="op">=</span> <span class="fl">0.05</span>,</span>
 <span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  max_calls <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  tasks_changed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"ignore"</span><span class="op">)</span></span>
+<span>  tasks_changed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"ignore"</span><span class="op">)</span>,</span>
+<span>  reserve_run <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -150,7 +151,9 @@ buckets, from 0 to <code>Inf</code>.</p></dd>
 
 
 <dt id="arg-run-usd">run_usd<a class="anchor" aria-label="anchor" href="#arg-run-usd"></a></dt>
-<dd><p>The most one run may spend, in US dollars.</p></dd>
+<dd><p>The most one run may spend, in US dollars. With
+<code>reserve_run</code>, a <code>run_usd</code> above <code>max_usd</code> is held to <code>max_usd</code>, and
+the result's <code>caps</code> give the cap used.</p></dd>
 
 
 <dt id="arg-tolerance">tolerance<a class="anchor" aria-label="anchor" href="#arg-tolerance"></a></dt>
@@ -185,6 +188,16 @@ of <code><a href="gr_reading_set.html">gr_reading_tasks()</a></code> are told ap
 the content of their document, not by where <code>root</code> is, so a moved
 document folder needs none of this.</p></dd>
 
+
+<dt id="arg-reserve-run">reserve_run<a class="anchor" aria-label="anchor" href="#arg-reserve-run"></a></dt>
+<dd><p><code>TRUE</code> (the default) starts a run only while what is
+spent so far plus <code>run_usd</code> fits <code>max_usd</code>, so the calibration cannot
+end above <code>max_usd</code>. A run of unknown cost (an unpriced model) then
+counts as <code>run_usd</code>. <code>FALSE</code> starts a run while anything is left of
+<code>max_usd</code>, as earlier versions did: the calibration can then end above
+<code>max_usd</code> by up to one run's cap. With <code>run_usd = Inf</code> there is nothing
+to reserve and the rule of <code>FALSE</code> applies.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -192,7 +205,8 @@ document folder needs none of this.</p></dd>
 <dd><p>One row per bucket and route: <code>bucket</code>, <code>route</code>,
 <code>documents</code> (the distinct documents in the bucket, however many
 questions each has), <code>runs</code> (scored runs, without those a cap stopped),
-<code>stopped</code> (runs a cap stopped), <code>accuracy</code> (of the scored runs, <code>NA</code>
+<code>stopped</code> (runs a per-run cap stopped), <code>unscored</code> (other requested
+runs without a usable score), <code>accuracy</code> (of the scored runs, <code>NA</code>
 with none), <code>mean_usd</code> (the mean cost in US dollars of the scored
 runs, the same runs as <code>accuracy</code>, and <code>NA</code> with none: a run a cap
 stopped is not in it, so a run refused before its first request
@@ -203,14 +217,15 @@ bucket).</p></dd>
 <dd><p>A list with <code>model</code>, <code>cutoff</code> (tokens; 0 when
 whole-document reading was not good enough in the shortest bucket,
 or could not be compared there), <code>above</code> (the most accurate route
-above the cut-off among the routes no cap stopped there; with a
-cut-off of 0 every bucket lies above it; <code>NA</code> when no bucket lies
-above the cut-off or a cap stopped every route there),
+above the cut-off among routes scored in full there, or <code>NA</code> if
+none qualify. With a cut-off of 0 every bucket lies above it),
 <code>tolerance</code>, <code>stopped_at</code> (the bucket at which stopped runs ended
-the proposal, or <code>NA</code>), <code>gap_at</code> (the bucket with no documents at
-which the proposal ended although longer buckets were measured, or
+the proposal, or <code>NA</code>), <code>incomplete_at</code> (the bucket at which
+unscored runs ended it, or <code>NA</code>), <code>gap_at</code> (the bucket with no documents at
+which the proposal ended despite longer documents in the set, or
 <code>NA</code>) and <code>apply</code>, the <code><a href="hr_options.html">hr_options()</a></code> call that
-would set it.</p></dd>
+would set it, or <code>NA</code> if no runs were scored or if unscored runs
+prevented a comparison in the shortest bucket.</p></dd>
 
 <dt><code>caps</code></dt>
 <dd><p>The caps the runs were held to: <code>max_usd</code>, <code>run_usd</code>
@@ -227,11 +242,21 @@ and <code>max_calls</code>.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The runs are paid model requests, so the run is capped: <code>max_usd</code> for
-the whole calibration, and <code>run_usd</code> and <code>max_calls</code> for each run. Each
+the whole calibration, and <code>run_usd</code> and <code>max_calls</code> for each run. A run
+starts only while what is spent so far plus <code>run_usd</code> fits <code>max_usd</code>, so
+the calibration ends within its budget (see <code>reserve_run</code>). Each
 cell of the table is one route on one length bucket, and a bucket with
 few questions says little: a warning of class <code>gr_route_small_sample</code>
 names any cell with fewer than 10 scored runs. The answers are scored
 with <code><a href="gr_scorer_answer.html">gr_scorer_answer()</a></code> by <code><a href="gr_experiment_runner.html">gr_experiment_runner()</a></code>.</p>
+<p>The comparison covers the requested routes, questions and seeds. On
+resuming, earlier runs outside that selection still count toward
+<code>max_usd</code> and stay in <code>experiment</code>. A run the overall budget left
+unstarted, an error, a missing score or duplicate records for one
+run count as <code>unscored</code>. The warning class is <code>gr_route_incomplete</code>. The
+proposal stops if it reaches such a bucket and records its name in
+<code>proposal$incomplete_at</code>. Raise <code>max_usd</code> and reuse <code>dir</code> to finish
+runs that never started. Use a new folder to retry recorded errors.</p>
 <p>A run that a cap stopped (<code>status = "budget"</code>: refused for its request
 count under <code>max_calls</code>, or stopped by <code>run_usd</code>) gave no answer, so it
 is not an answer the route got wrong. Such runs are left out of <code>runs</code>
@@ -243,15 +268,13 @@ names the bucket, and a warning of class <code>gr_route_cap_stopped</code> says
 which cap to raise. Runs already written are kept when a calibration is
 run again with the same <code>dir</code>, stopped runs included, so calibrate again
 with a new <code>dir</code> after raising a cap.</p>
-<p>A bucket no document of the set falls in was not measured at all. When
-longer buckets were measured, the proposal does not step across it: the
-cut-off is the last bucket measured below the gap, <code>proposal$gap_at</code>
-names the empty bucket, and a warning of class <code>gr_route_bucket_gap</code>
-says so. When the shortest bucket is the empty one, nothing below it was
-measured and the cut-off is 0. Add documents of that length, or pass
-<code>buckets</code> the set fills.
-Empty buckets past the longest document are not a gap: the cut-off then
-is the longest document measured.</p>
+<p>When the set skips a length range but includes longer documents, the
+proposal stops below the gap. <code>proposal$gap_at</code> names the empty bucket
+and a <code>gr_route_bucket_gap</code> warning reports it. If the shortest bucket
+is empty, the cut-off field is 0. Add documents of that length or choose
+<code>buckets</code> the set fills. If no run in any bucket has a usable score,
+the result gives no recommendation and <code>proposal$apply</code> is <code>NA</code>.
+Empty buckets past the longest document do not count as gaps.</p>
 <p>What is compared are the readers named in <code>routes</code>, each at the default
 segmentation (<code><a href="gr_segment.html">gr_segment()</a></code>). Automatic routing switches between
 recipes, which also set the segmentation, and above the cut-off it uses

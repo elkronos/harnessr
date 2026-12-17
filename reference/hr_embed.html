@@ -117,7 +117,12 @@ request to the embeddings endpoint is checked against <code>max_calls</code> and
 <code>max_cost_usd</code> (see <code><a href="hr_options.html">hr_options()</a></code>) before it is sent and recorded in the
 trace, priced, once it is made; its tokens are counted in the trace's
 <code>embed_tokens</code>, not <code>tokens_in</code>. A request the limits refuse is a failure,
-handled by <code>fallback</code>. A failed request that the lexical fallback replaces
+handled by <code>fallback</code>. A retry is checked against the limits as the first
+attempt was, and one they refuse is not made. An attempt that ended in a
+transport error after the request may have reached the provider (a
+timeout while waiting for the reply) is charged the batch's locally
+counted tokens, as <code><a href="hr_call.html">hr_call()</a></code> charges the prompt; so is a client's embed
+function that raised. A failed request that the lexical fallback replaces
 is marked <code>recovered = TRUE</code> in the trace's <code>errors</code>: the text was still
 embedded, on word overlap, so nothing was left unread.</p></dd>
 
@@ -139,7 +144,12 @@ retries a rate limit (HTTP 429), a server error or a dropped connection up
 to the client's <code>max_retries</code>, as <code><a href="hr_call.html">hr_call()</a></code> does, and the warning names
 the HTTP status and the provider's message. A refused key (HTTP 401 or
 403) is a failure like the others rather than a stop, since a key can be
-allowed to chat and not to embed; a missing key stops the run.</p></dd>
+allowed to chat and not to embed; a missing key stops the run.
+Under <code>hr_options(secret_guard = TRUE)</code> a text that carries the value of
+a credential variable is a failure too, found before any embedder is
+given the texts: nothing is sent, <code>"lexical"</code> embeds them with the
+built-in hashed vectors, and <code>"error"</code> raises <code>hr_secret_outbound</code>. The
+built-in <code>"lexical"</code> embedder sends nothing and is not checked.</p></dd>
 
 
 <dt id="arg-embedder">embedder<a class="anchor" aria-label="anchor" href="#arg-embedder"></a></dt>

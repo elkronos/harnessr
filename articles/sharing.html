@@ -233,16 +233,21 @@ dated snapshot of the same model, such as
 <code>gpt-4o-2024-08-06</code>, counts as the same. The file holds no
 JavaScript, images or remote resources. Key-shaped strings are masked in
 every report, whatever <code>hr_options("mask_secrets")</code> says.</p>
-<p>By default the report leaves out every prompt, reply and event
-detail, the actor names, and the paths and addresses the run was
-configured with. The report keeps errors and refusal reasons as
-recorded, with those names, paths and addresses replaced, and a
-provider’s error body can quote the request: read the errors before you
-hand the file on. With <code>text = "collapsed"</code> each prompt and
-reply sits in a closed disclosure, and the file then holds all of them;
-share it as you would the prompts. The function returns the path and
-opens nothing; open the file with <code>utils::browseURL(report)</code>.
-<code>title</code> sets the page’s title and heading; the default is
+<p>If you let <code><a href="../reference/answer_document.html">answer_document()</a></code> choose the recipe, look for
+<strong>Automatic reading choices</strong>. Each row shows the step, the
+recipe and the estimated token count and limit when available. On replay
+you see a note that the reader reused the saved choice. Open the
+original trace for the measurements.</p>
+<p>By default the report leaves out prompts, replies, raw event details,
+the actor names, and the paths and addresses the run was configured
+with. The report keeps errors and refusal reasons as recorded, with
+those names, paths and addresses replaced, and a provider’s error body
+can quote the request: read the errors before you hand the file on. With
+<code>text = "collapsed"</code> each prompt and reply sits in a closed
+disclosure, and the file then holds all of them; share it as you would
+the prompts. The function returns the path and opens nothing; open the
+file with <code>utils::browseURL(report)</code>. <code>title</code> sets
+the page’s title and heading; the default is
 <code>"harnessr trace &lt;run_id&gt;"</code>.</p>
 <p>With <code>timeline = TRUE</code> each trace’s section gets a
 timeline under its summary: a drawing of the run’s steps from left to
@@ -428,7 +433,7 @@ store cannot change a request.</p>
 <span><span class="va">uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">first</span><span class="op">$</span><span class="va">trace</span>, name <span class="op">=</span> <span class="st">"revenue, thorough"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">store</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run_id"</span>, <span class="st">"name"</span>, <span class="st">"calls"</span>, <span class="st">"cached"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;                          run_id              name calls cached spent_usd</span></span>
-<span><span class="co">#&gt; 1 run_20261216132552.879_bd52e6 revenue, thorough     1      0  0.001318</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 run_20261217061051.975_0ad95e revenue, thorough     1      0  0.001318</span></span></code></pre></div>
 <p><code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> returns the run’s uid, the SHA-256 of
 what it wrote. Put the same trace again and nothing is written: you get
 the same uid back. A trace put again after more requests were recorded
@@ -501,7 +506,7 @@ side refuses the other’s objects:</p>
 <span><span class="va">ref_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">heldout</span>, <span class="va">capitals</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_objects</a></span><span class="op">(</span><span class="va">heldout</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"stored_utc"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;        kind          stored_utc</span></span>
-<span><span class="co">#&gt; 1 reference 2026-12-16 13:25:56</span></span>
+<span><span class="co">#&gt; 1 reference 2026-12-17 06:10:53</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">capitals</span><span class="op">)</span>,</span>
 <span>         hr_store_wrong_side <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused: a reference belongs on the heldout side"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "refused: a reference belongs on the heldout side"</span></span></code></pre></div>

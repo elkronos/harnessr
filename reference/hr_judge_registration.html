@@ -103,7 +103,9 @@ were imported, as post hoc.</p>
 <span>  kappa_margin <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  claim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"scoring"</span>, <span class="st">"replacement"</span><span class="op">)</span>,</span>
 <span>  route <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ceiling"</span>, <span class="st">"alt_test"</span><span class="op">)</span>,</span>
-<span>  task <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  task <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  alt_epsilon <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  alt_q <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">hr_judge_registration_save</span><span class="op">(</span><span class="va">x</span>, <span class="va">path</span><span class="op">)</span></span>
@@ -148,6 +150,14 @@ fall below the human kappa, in [0, 1].</p></dd>
 <dd><p>Optional. One string naming the task, kept and printed.</p></dd>
 
 
+<dt id="arg-alt-epsilon-alt-q">alt_epsilon, alt_q<a class="anchor" aria-label="anchor" href="#arg-alt-epsilon-alt-q"></a></dt>
+<dd><p>For the <code>"alt_test"</code> route only: the largest
+<code>epsilon</code> (in [0, 1)) and <code>q</code> (strictly between 0 and 1) the
+<code><a href="hr_alt_test.html">hr_alt_test()</a></code> given to <code><a href="hr_judge_admit.html">hr_judge_admit()</a></code> may have been run with.
+<code>NULL</code>, the default, leaves the limit to admission: the rule of thumb
+for the test's <code>expertise</code>, and a <code>q</code> of 0.05.</p></dd>
+
+
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>For <code>hr_judge_registration_save()</code>, <code><a href="as_json.html">as_json()</a></code> and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, an
 <code>hr_judge_registration</code>. For <code>hr_judge_registration_read()</code>, a path to a
@@ -172,7 +182,8 @@ the canonical text the file holds, without its final newline.</p></dd>
     <p><code>hr_judge_registration()</code> and <code>hr_judge_registration_read()</code>
 return an object of class <code>hr_judge_registration</code>: a list of
 <code>sens_min</code>, <code>spec_min</code>, <code>swap_max</code>, <code>kappa_margin</code>, <code>claim</code>, <code>route</code>
-(<code>NULL</code> for a scoring claim), <code>task</code> (when given), <code>created_utc</code> (UTC
+(<code>NULL</code> for a scoring claim), <code>task</code>, <code>alt_epsilon</code> and <code>alt_q</code> (each
+when given), <code>created_utc</code> (UTC
 text), <code>origin</code> (<code>"session"</code> or <code>"file"</code>) and <code>record_sha256</code>.
 <code>hr_judge_registration_save()</code> returns <code>path</code>, invisibly. <code><a href="as_json.html">as_json()</a></code>
 returns the file's JSON as a <code>json</code>-classed string. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> returns
@@ -189,7 +200,11 @@ adds one route, named in <code>route</code>. <code>"ceiling"</code> needs the ju
 with people to come within <code>kappa_margin</code> of the kappa between one fixed
 pair of people (see "Human ceiling" in <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>).
 <code>"alt_test"</code> needs a passing <code><a href="hr_alt_test.html">hr_alt_test()</a></code>, which takes 3 or more
-annotators with 30 or more items each.</p></li>
+annotators with 30 or more items each. That test's verdict depends on
+its <code>epsilon</code> and <code>q</code>, which are chosen when it is run, so register
+them here as <code>alt_epsilon</code> and <code>alt_q</code>: admission then takes no test run
+at a larger one. Left out, the limits are the test's rule of thumb for
+the annotators' expertise and its default <code>q</code>, 0.05.</p></li>
 </ul><p>The registration records <code>created_utc</code>, the time it was made, and
 <code>record_sha256</code>, the SHA-256 of its file's canonical JSON without
 <code>record_sha256</code> and <code>harnessr</code>. <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code> stores that hash in
@@ -206,8 +221,10 @@ does not show when the registration was made: anyone can write an earlier
     <h2 id="errors">Errors<a class="anchor" aria-label="anchor" href="#errors"></a></h2>
 
 
-<p>A threshold outside [0, 1], an unknown claim or route, and a <code>route</code>
-given with a scoring claim stop with class <code>gr_bad_setting</code>. The reader
+<p>A threshold outside [0, 1], an unknown claim or route, a <code>route</code>
+given with a scoring claim, and <code>alt_epsilon</code> or <code>alt_q</code> out of range or
+given without the <code>"alt_test"</code> route stop with class <code>gr_bad_setting</code>.
+The reader
 refuses a file as <code><a href="hr_judge_validation_save.html">hr_judge_validation_read()</a></code> does, and a stored
 <code>record_sha256</code> that differs from the one computed again with
 <code>hr_judge_registration_hash_mismatch</code> (and <code>hr_file_corrupt</code>). Saving a
@@ -247,7 +264,7 @@ registration changed after it was made stops with
 <span class="r-in"><span>                             task <span class="op">=</span> <span class="st">"revenue questions"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">reg</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_registration&gt; scoring claim</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 ac50271bf70e, created 2026-12-16T13:15:51.979Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 9035dacbf445, created 2026-12-17T06:04:26.922Z</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: revenue questions</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity lower bound &gt;= 0.80, specificity lower bound &gt;= 0.80</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap inconsistency &lt;= 0.10</span>
@@ -255,7 +272,7 @@ registration changed after it was made stops with
 <span class="r-in"><span><span class="co"># A replacement claim adds a route.</span></span></span>
 <span class="r-in"><span><span class="fu">hr_judge_registration</span><span class="op">(</span><span class="fl">0.85</span>, <span class="fl">0.85</span>, claim <span class="op">=</span> <span class="st">"replacement"</span>, route <span class="op">=</span> <span class="st">"ceiling"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_registration&gt; replacement claim, route ceiling</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 01290e3fc82d, created 2026-12-16T13:15:51.983Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 e57af8ca2ed4, created 2026-12-17T06:04:26.925Z</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity lower bound &gt;= 0.85, specificity lower bound &gt;= 0.85</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap inconsistency &lt;= 0.10</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   judge kappa within 0.10 of the human kappa (one fixed pair)</span>

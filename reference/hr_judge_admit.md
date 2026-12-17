@@ -9,7 +9,13 @@ never changes it.
 ## Usage
 
 ``` r
-hr_judge_admit(validation, registration = NULL, alt_test = NULL, ...)
+hr_judge_admit(
+  validation,
+  registration = NULL,
+  alt_test = NULL,
+  ...,
+  clustered = TRUE
+)
 
 # S3 method for class 'hr_judge_admission'
 as_json(x, pretty = TRUE, ...)
@@ -41,8 +47,15 @@ print(x, ...)
   Without `registration`, the thresholds, named as in
   [`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md):
   `sens_min` and `spec_min` (required), `swap_max` and `kappa_margin`
-  (0.10 each by default), `claim` and `route`. With `registration`,
-  nothing.
+  (0.10 each by default), `claim`, `route`, `alt_epsilon` and `alt_q`.
+  With `registration`, nothing.
+
+- clustered:
+
+  `TRUE` (the default) reads the record's cluster bootstrap intervals
+  for sensitivity and specificity where it holds them. `FALSE` reads the
+  Wilson or design-weighted intervals alone, as before the cluster
+  bootstrap intervals were read. Name it in full.
 
 - x:
 
@@ -81,7 +94,14 @@ Conditions, by claim:
   rates (`inclusion_prob` in
   [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)),
   their bootstrap intervals are read in place of the Wilson intervals,
-  since they estimate the population the sample was drawn from.
+  since they estimate the population the sample was drawn from. If the
+  record holds cluster bootstrap intervals (`cluster` in
+  [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)),
+  the smaller of the two lower ends is tested, and the reason names the
+  interval read: items from one cluster are not independent, so an
+  interval that counts them one by one is too narrow.
+  `clustered = FALSE` leaves the cluster bootstrap intervals unread, and
+  the reason says so.
 
 - `swap`: the swap-inconsistency rate must be at most `swap_max`. A
   one-order judge has no swap check, and the condition fails as not
@@ -103,7 +123,19 @@ Conditions, by claim:
     [`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md).
     Without one the condition is not tested, and the reason says how
     many raters the record's ceiling holds when that is fewer than the 3
-    the test needs.
+    the test needs. A larger `epsilon` or `q` makes that test easier to
+    pass, and both are chosen when it is run. So a test run at an
+    `epsilon` above the registered `alt_epsilon`, or at a `q` above the
+    registered `alt_q`, leaves the condition not tested. Without a
+    registered value the limits are the rule of thumb for the test's
+    `expertise` (0.2 for experts, 0.15 for skilled annotators, 0.1 for
+    crowd workers) and a `q` of 0.05. An
+    [`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md)
+    result names neither the judge nor the labels it was run on, so
+    admission cannot check that it tested this judge, and the reason
+    says so. Its figures are checked against each other (`passed`
+    against `omega`, `omega` against the annotators' adjusted p-values
+    and `q`); a result that no longer agrees with itself is refused.
 
 A `"scoring"` claim checks the first three only and needs no ceiling.
 The judge is admitted when every condition passes; a condition not
@@ -127,7 +159,8 @@ A record changed after it was made or read stops with
 `hr_judge_validation_hash_mismatch`, and a changed registration with
 `hr_judge_registration_hash_mismatch`. Thresholds in both `registration`
 and `...`, in neither, or an unknown name in `...` stop with class
-`gr_bad_setting`.
+`gr_bad_setting`. An `alt_test` whose figures no longer agree with each
+other stops with class `hr_alt_test_inconsistent`.
 
 ## See also
 
@@ -171,8 +204,8 @@ v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200,
                        registration = reg)
 hr_judge_admit(v, reg)
 #> <hr_judge_admission> admitted for a scoring claim
-#>   thresholds: registered (from the registration); the registration was made at 2026-12-16T13:15:50.310Z, before the record (2026-12-16T13:15:50.330Z); the record has no import time for its scores, so its order against labelling is not shown
-#>   record: config 76e45eaf9cc6, record_sha256 4f3e95492ae8
+#>   thresholds: registered (from the registration); the registration was made at 2026-12-17T06:04:25.837Z, before the record (2026-12-17T06:04:25.858Z); the record has no import time for its scores, so its order against labelling is not shown
+#>   record: config 76e45eaf9cc6, record_sha256 247bd0c74031
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -184,7 +217,7 @@ hr_judge_admit(v, reg)
 hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
 #> <hr_judge_admission> admitted for a scoring claim
 #>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
-#>   record: config 76e45eaf9cc6, record_sha256 4f3e95492ae8
+#>   record: config 76e45eaf9cc6, record_sha256 247bd0c74031
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -196,7 +229,7 @@ hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
 hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70, claim = "replacement")
 #> <hr_judge_admission> not admitted for a replacement claim by the ceiling route
 #>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
-#>   record: config 76e45eaf9cc6, record_sha256 4f3e95492ae8
+#>   record: config 76e45eaf9cc6, record_sha256 247bd0c74031
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10

@@ -47,28 +47,30 @@ hr_trace_html(
 - text:
 
   What the report holds of the run's text. `"none"`, the default, leaves
-  out every prompt, reply and local step's detail, the actor names
+  out prompts, replies, raw local step details, the actor names
   (`owner`, `run_by`, `approved_by`), the `cache_dir` and `api_base` the
   run was configured with, the `base_url` each request was sent to, the
   host of either address and the folder of the source file; it keeps
-  numbers, labels, models, errors, refusal reasons and notes. Errors and
-  refusal reasons are shown as recorded, with only those names, paths
-  and addresses replaced by `[withheld]`. A value is replaced whatever
-  its length, and only as a whole word: an owner `"Ann"` is replaced in
-  "Ann could not" and left alone in "Annual". A value with no letter or
-  digit in it, such as a folder `"/"`, is not replaced. The kind and
-  model of each step are kept as recorded even when one equals a
-  withheld value, so the counts, the cost and the event sections are the
-  run's own. A label is kept when the whole of it equals a withheld
-  value, and has the value replaced when it only contains it: with an
-  owner `"Annabel"`, a label `"draft for Annabel"` shows as
-  `"draft for [withheld]"`. The type of a typed event is kept, and so is
-  the status of a tool call that equals a withheld value; an event's
-  other fields are withheld. A provider's error can quote the request,
-  so it can hold part of a prompt. `"collapsed"` adds each prompt and
-  reply inside a closed disclosure, and the detail of each event as a
-  column, so the file then holds every prompt and reply of the run.
-  Share a collapsed report as you would the prompts themselves.
+  numbers, labels, models, errors, refusal reasons and notes. For an
+  automatic reading choice you see the recipe and the recorded token
+  count and limit when available, or a note that this was a replay.
+  Errors and refusal reasons are shown as recorded, with only those
+  names, paths and addresses replaced by `[withheld]`. A value is
+  replaced whatever its length, and only as a whole word: an owner
+  `"Ann"` is replaced in "Ann could not" and left alone in "Annual". A
+  value with no letter or digit in it, such as a folder `"/"`, is not
+  replaced. The kind and model of each step are kept as recorded even
+  when one equals a withheld value, so the counts, the cost and the
+  event sections are the run's own. A label is kept when the whole of it
+  equals a withheld value, and has the value replaced when it only
+  contains it: with an owner `"Annabel"`, a label `"draft for Annabel"`
+  shows as `"draft for [withheld]"`. The type of a typed event is kept,
+  and so is the status of a tool call that equals a withheld value; an
+  event's other fields are withheld. A provider's error can quote the
+  request, so it can hold part of a prompt. `"collapsed"` adds each
+  prompt and reply inside a closed disclosure, and the detail of each
+  event as a column, so the file then holds every prompt and reply of
+  the run. Share a collapsed report as you would the prompts themselves.
 
 - conversation:
 
@@ -102,9 +104,11 @@ The page of one trace lists, in order: a header with the run's id, start
 time (UTC), models, the version of harnessr that recorded it, the name
 of the file it was read from and two masking counts; a summary table;
 the cost by model; the refusals, budget stop and errors, when the run
-had any; the requests another model answered than the one asked for,
-when there are any; each request in a disclosure you open with a click;
-the events of
+had any; automatic reading choices when the trace records them (see
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md));
+the requests another model answered than the one asked for, when there
+are any; each request in a disclosure you open with a click; the events
+of
 [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md);
 a section for each type of event recorded with
 [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),

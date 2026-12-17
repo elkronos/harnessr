@@ -4,16 +4,18 @@
 replies come from the run's trace
 ([`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)),
 and the tools that change files (`bash`, `edit`, `create`) run again in
-a fresh sandbox, while the others hand back the observations recorded. A
+a fresh sandbox of the kind the run was recorded in, at the commit it
+started from, while the others hand back the observations recorded. A
 call the policy denied in the run is denied again and takes no recorded
 observation; a `set_parameter` call is applied again. It checks that the
 replay ends with the patch the run ended with, which is what makes a run
-reproducible.
+reproducible. The patch is taken as the run took it: test files the
+model added under `safety.new_tests` are left out.
 
 ## Usage
 
 ``` r
-ag_replay(run_dir, ...)
+ag_replay(run_dir, ..., sandbox = NULL)
 ```
 
 ## Arguments
@@ -26,12 +28,29 @@ ag_replay(run_dir, ...)
 
 - ...:
 
-  Passed to the sandbox.
+  Passed to the sandbox, such as `image` for `"container"`. An argument
+  the sandbox does not take is refused (class `gr_bad_setting`).
+
+- sandbox:
+
+  The sandbox kind to replay in; the kind the run was recorded in (the
+  `sandbox` of run.json) when `NULL`. Pass `"copy"` to replay a run
+  recorded in a container on this machine, on purpose: the copy sandbox
+  does not stop network use or reads outside the workspace, and only the
+  command policy stands in front of the recorded commands.
 
 ## Value
 
 A list with `status`, the replay's terminal state; `patch`; and
 `same_patch`, whether it equals the recorded `patch.diff`.
+
+## Details
+
+The recorded commands are the model's, so they run with the isolation
+the run had: a run recorded in the container sandbox replays in one, and
+fails with an error of class `ag_no_container` where there is none. A
+run whose starting commit is no longer in the repository is refused
+(class `ag_not_resumable`).
 
 ## See also
 

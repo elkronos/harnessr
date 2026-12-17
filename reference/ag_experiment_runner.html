@@ -116,10 +116,15 @@ that returns one, for arms that differ in model.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A function <code>(arm, task, seed, run_dir)</code> returning the run's
-record: <code>correct</code>, <code>status</code>, <code>stop_reason</code>, <code>spent_usd</code>, <code>steps</code>,
+record: <code>correct</code>, <code>status</code>, <code>stop_reason</code>, <code>spent_usd</code> (<code>NA</code> when the
+run asked a model with no registered price, so its cost is unknown and
+<code><a href="hr_experiment.html">hr_experiment()</a></code> counts it as <code>run_usd</code>), <code>steps</code>,
 <code>calls</code>, <code>rounds</code> (test rounds), <code>denials</code>, <code>patch_lines</code>, and the
 metrics of <code>result.json</code> (tokens, seconds, compactions, refusals),
-with <code>cap_hit</code> naming the cap that stopped a <code>"budget"</code> run, and
+with <code>cap_hit</code> naming the cap that stopped a <code>"budget"</code> run,
+<code>ignored_files</code> and <code>ignored_included</code> (how many new files a
+<code>.gitignore</code> covers the patch leaves out, and how many it holds; with
+the first above 0 a pass may not follow from the patch alone), and
 <code>failure_kind</code>, why a run that did not pass failed (<code>NA</code> for one that
 passed or had no tests). <code><a href="hr_experiment_bench.html">hr_experiment_bench()</a></code> uses it. The kinds:
 <code>"no_patch"</code> (no change to the code); <code>"tests_failed:visible"</code> (the

@@ -25,7 +25,9 @@ ag_run_file(path)
 
 The
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
-result.
+result. A run whose sandbox, instruction files, prepare step or baseline
+failed does not stop with an error: the result has status `"error"`, no
+steps, and `error_kind` naming the stage.
 
 ## Details
 
@@ -43,7 +45,8 @@ The fields:
 
   As in
   [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md).
-  Optional.
+  Optional. A test command is an array of strings, such as
+  `["Rscript", "run-tests.R"]`.
 
 - `profile`:
 
@@ -56,7 +59,10 @@ The fields:
   `{"budget.max_usd": 2}`, given to
   [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md).
   They are checked as a person's own settings would be; a profile's
-  tighten-only floors hold.
+  tighten-only floors hold. An array is a vector:
+  `{"instructions.files": []}` reads no instruction files, and a pair of
+  bounds is
+  `{"params.model_bounds": {"context.trigger_fraction": [0.5, 0.8]}}`.
 
 - `client`:
 
