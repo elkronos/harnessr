@@ -1905,6 +1905,7 @@
 "trace_absorb","core","function"
 "trace_actor","core","function"
 "trace_as_list","core","function"
+"trace_auto_recipe","core","function"
 "trace_can_call","core","function"
 "trace_config","core","function"
 "trace_counts","core","function"

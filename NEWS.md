@@ -1,5 +1,11 @@
 # harnessr 0.7.0.9000
 
+## Reading decisions
+
+* Use `hr_decisions()` to see which reading recipe ran for each question.
+  The `auto_recipe` row gives the estimated token count and the limit for
+  `fast` when available. On replay, it says you reused the saved choice.
+
 ## Fixes from the third review
 
 * With `hr_context_replay()`, set `cache_options` to compare costs
