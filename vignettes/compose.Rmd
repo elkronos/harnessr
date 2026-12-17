@@ -31,7 +31,7 @@ the trace, the limits and the cache apply to them as to any call
 from its schema and reach it as `ctx$step_params`. Only held steps may follow a
 held command step:
 
-```{r composition, echo = FALSE, out.width = "100%", fig.alt = "hr_chain() runs ingest (document in, doc out), segment (doc in, chunks out), retrieve (chunks in, chunks out) and read (chunks in, answer out), each step handing its output to the next. Settings declared with hr_param() and hr_schema() pass through hr_step() and hr_validate() to ctx$step_params; hr_settings() lists them by path, hr_set() changes them and hr_sweep() makes one arm per row. A draft, check and revise chain runs draft, visible check, revise and held check, and the held command step comes last."}
+```{r composition, echo = FALSE, purl = FALSE, out.width = "100%", fig.alt = "hr_chain() runs ingest (document in, doc out), segment (doc in, chunks out), retrieve (chunks in, chunks out) and read (chunks in, answer out), each step handing its output to the next. Settings declared with hr_param() and hr_schema() pass through hr_step() and hr_validate() to ctx$step_params; hr_settings() lists them by path, hr_set() changes them and hr_sweep() makes one arm per row. A draft, check and revise chain runs draft, visible check, revise and held check, and the held command step comes last."}
 knitr::include_graphics("../man/figures/composition.svg")
 ```
 

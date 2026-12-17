@@ -433,7 +433,7 @@ The registry holds the modules of every kind. `hr_register()` stores an entry
 with its version and contract, and a lookup such as `gr_read()` finds the entry
 by name and calls its function:
 
-```{r registry, echo = FALSE, out.width = "100%", fig.alt = "hr_register(kind, name, fn, ..., version) stores an entry in the registry under one of twelve kinds: extractor, cleaner, segmenter, reader, embedder, protocol, step, verifier, context_strategy, tool, sandbox and loop. The document layer registers the first six, the core the next three and the coding-agent layer the last three. hr_register() stamps each entry it stores with its version and module contract 0.4. A lookup such as gr_read() calls registry_get() with the kind and name and calls the entry's fn; an unknown name raises gr_unknown_method and an unknown kind hr_unknown_kind. Signal calibrations keep their own contract, 0.1."}
+```{r registry, echo = FALSE, purl = FALSE, out.width = "100%", fig.alt = "hr_register(kind, name, fn, ..., version) stores an entry in the registry under one of twelve kinds: extractor, cleaner, segmenter, reader, embedder, protocol, step, verifier, context_strategy, tool, sandbox and loop. The document layer registers the first six, the core the next three and the coding-agent layer the last three. hr_register() stamps each entry it stores with its version and module contract 0.4. A lookup such as gr_read() calls registry_get() with the kind and name and calls the entry's fn; an unknown name raises gr_unknown_method and an unknown kind hr_unknown_kind. Signal calibrations keep their own contract, 0.1."}
 knitr::include_graphics("../man/figures/registry.svg")
 ```
 
