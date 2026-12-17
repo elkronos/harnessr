@@ -1,5 +1,12 @@
 # harnessr 0.7.0.9000
 
+## Stopping repeated repairs
+
+* Set `repair.policy = "observe"` to see when the coding loop would stop
+  retrying the same patch. Choose `"adaptive"` to act on repeated visible
+  failures. You can set the repeat limit or let the actor suggest a
+  difficulty and a count to track. The default remains `"fixed"`.
+
 ## Selecting the right repository
 
 * Git operations in the coding runner now ignore settings inherited

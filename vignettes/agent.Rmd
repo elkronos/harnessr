@@ -460,13 +460,45 @@ dec <- hr_decisions(failed$trace)
 dec[dec$point != "setup", c("step", "point", "choice", "reason")]
 ```
 
+### When to stop retrying
+
+Start with `repair.policy = "observe"` to record what the rule would do.
+This leaves the prompts and retry decisions alone. Compare the
+`guard: repair_progress` rows in `hr_decisions(result$trace)` with the
+attempts you would have kept. To let the rule act, use adaptive mode.
+
+```{r}
+adaptive <- hr_config("automated", repair.policy = "adaptive",
+                      repair.rounds = 3L, repair.proposals = TRUE)
+```
+
+At the first handoff to tests the actor can include a line such as
+`Repair plan: routine passes`. The choices are `routine` or `complex` and
+`passes` or `failures`. The chosen count guides feedback. The harness
+measures both counts itself. It ignores malformed or competing proposals.
+Leave `repair.proposals` off to use only task size and test results.
+
+One repeat means two consecutive runs of the same patch with the same
+pass and fail counts and the same recorded failures. An initial single
+failure on a small task sets the limit to one repeat. A routine forecast
+can do the same if the task has no size. Otherwise the limit is two.
+To choose the limit yourself, set `repair.patience` to 1 through 5.
+No choice adds rounds. At the last allowed attempt the normal gate decides.
+
+A different patch resets the repeat count. So do missing failure details,
+skips and warnings. A worse count on a changed patch with the same total
+can prompt a change of approach. A count alone cannot end repairs early.
+An early stop can miss a later fix, even on an unchanged patch. Compare
+outcomes before relying on it. For tasks without hidden tests, the stop
+reason is `repair_unchanged` and the usual `repair.keep_best` setting applies.
+
 ### Hidden tests
 
 A task can carry tests the model never sees. `ag_task(hidden = )` takes a
 named list of file contents, each name a path inside the repository. The
 files are written into the copy only while the gate runs, and their output
 is never sent to the model. Repair rounds use the visible tests. Once
-those pass, or the rounds run out, the hidden tests run once and decide
+those pass or repairs end, the hidden tests run once and decide
 `"passed"` or `"failed"`.
 
 Here the visible test checks one value and the hidden one checks two. The

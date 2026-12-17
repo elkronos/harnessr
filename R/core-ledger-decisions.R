@@ -64,6 +64,7 @@ decision_event <- function(d) {
 #' The setting each guard of the agent loop answers to.
 #' @noRd
 .hr_guard_keys <- c(repeat_ = "guards.repeat_threshold", test_gate = "repair.rounds",
+                    repair_progress = "repair.policy",
                     protected_diff = "safety.max_denials", denials = "safety.max_denials",
                     near_budget = "guards.near_budget_fraction", empty_patch = "guards.empty_patch",
                     truncated = "guards.max_continuations", baseline = "verifier.baseline",

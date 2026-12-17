@@ -141,6 +141,77 @@ test_that("keeping the best attempt is a repair event and a decision", {
   expect_identical(row$config_key, "repair.rounds")
 })
 
+# Compare the real gate with its unchanged reference on the same checkout.
+check_repair_progress <- function() {
+  repo <- ag_toy_fix_repo()
+  cfg <- function(policy, ...) hr_config("automated", guards.empty_patch = FALSE,
+                                         repair.policy = policy, ...)
+  task <- ag_task(repo, "Fix f.", test = "testthat")
+  run <- function(config, job = task, script = list("Done.")) {
+    client <- hr_script_client(script, fallback = function(m, p) "Done.")
+    ag_run(job, client, config, model = "mock-model", run_dir = tempfile("progress-"))
+  }
+  keys <- function(x) {
+    steps <- Filter(function(s) !is.null(s$replay_key), x$trace$steps)
+    vapply(steps, function(s) s$replay_key, "")
+  }
+  fixed <- run(cfg("fixed", repair.rounds = 2L))
+  observed <- run(cfg("observe", repair.patience = 1L, repair.rounds = 2L))
+  expect_length(keys(fixed), 3L)
+  expect_identical(keys(observed), keys(fixed))
+  expect_identical(observed$patch, fixed$patch)
+  expect_identical(observed$status, fixed$status)
+  expect_identical(observed$rounds[[2]]$progress$action, "stop")
+  expect_identical(observed$rounds[[2]]$progress$applied, "retry")
+
+  forecast <- "Repair plan: routine passes"
+  active <- cfg("adaptive", repair.proposals = TRUE)
+  shorter <- run(active, script = list(forecast))
+  expect_identical(shorter$stop_reason, "repair_unchanged")
+  expect_identical(shorter$status, "failed")
+  expect_length(keys(shorter), 2L)
+  expect_identical(shorter$rounds[[1]]$progress$indicator, "passes")
+  decisions <- hr_decisions(shorter$trace)
+  rows <- decisions[decisions$point == "guard: repair_progress", ]
+  expect_identical(rows$choice, c("retry", "stop"))
+  expect_true(all(rows$config_key == "repair.policy"))
+  expect_match(rows$reason[2], "routine, unchanged, tracking passes, 1 of 1")
+  expect_true(ag_replay(shorter$run_dir)$same_patch)
+  # Keep the recorded requests and patch, change only a decision digest.
+  path <- file.path(shorter$run_dir, "trace.json")
+  old <- readLines(path, warn = FALSE)
+  guards <- Filter(function(s) identical(s$label, "event.guard") &&
+                     identical(s$detail$guard, "repair_progress"), shorter$trace$steps)
+  changed <- sub(guards[[1]]$detail$decision, "different", old, fixed = TRUE)
+  expect_false(identical(changed, old))
+  writeLines(changed, path)
+  expect_error(ag_replay(shorter$run_dir), class = "ag_replay_mismatch")
+  zero <- run(cfg("adaptive", repair.rounds = 0L))
+  expect_length(keys(zero), 1L)
+  expect_identical(zero$stop_reason, "repair_rounds")
+  expect_null(zero$rounds[[1]]$progress)
+
+  hidden <- list("tests/testthat/test-blind.R" = "test_that('private-case', expect_equal(f(1), 2))")
+  blind <- run(active, ag_task(repo, "Fix f.", test = "testthat", hidden = hidden),
+               list(forecast))
+  expect_identical(blind$stop_reason, "hidden_tests")
+  expect_identical(blind$rounds[[2]]$visible_progress, shorter$rounds[[2]]$progress)
+  expect_length(keys(blind), 2L)
+  expect_identical(sum(repair_events(blind$trace)$hidden), 1L)
+  requests <- Filter(function(s) !is.null(s$prompt), blind$trace$steps)
+  expect_false(any(grepl("private-case", capture.output(dput(requests)), fixed = TRUE)))
+
+  # Resume immediately after one visible failure. Its active policy and
+  # first forecast must survive even when trace writes are delayed.
+  rd <- tempfile("resume-repair-")
+  hook <- ag_hook_client(list(forecast), function(n) writeLines("stop", file.path(rd, "STOP")))
+  interrupted <- ag_run(task, hook, active, model = "mock-model", run_dir = rd)
+  expect_identical(interrupted$status, "stopped")
+  resumed <- ag_resume(rd, hr_script_client(list("Done.")))
+  expect_identical(resumed$stop_reason, shorter$stop_reason)
+  expect_identical(resumed$rounds[[2]]$progress, shorter$rounds[[2]]$progress)
+}
+
 test_that("a hidden gate run is marked hidden, and no visible tests means no repair rounds", {
   skip_if_no_agent()
   hidden <- list("tests/testthat/test-hidden.R" = "test_that('h', expect_equal(f(1), 3))\n")
@@ -169,6 +240,7 @@ test_that("a hidden gate run is marked hidden, and no visible tests means no rep
   expect_false("start" %in% ev$outcome)
   expect_identical(nrow(ev), 1L)
   expect_true(ev$hidden)
+  check_repair_progress()
 })
 
 test_that("a store with no text keeps the repair codes and counts", {

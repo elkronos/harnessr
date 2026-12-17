@@ -172,6 +172,19 @@ config_schema_build <- function() hr_schema(
   hr_param("repair.rounds", "integer", default = 3L, min = 0, max = 5,
            help = "Repair rounds after a failed test run.",
            evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("repair.policy", "enum", choices = c("fixed", "observe", "adaptive"), who = "locked",
+           help = paste("Keep the fixed repair limit, observe what an adaptive rule would do,",
+                        "or use it to stop repeated visible failures on an unchanged patch.",
+                        "All three modes respect repair.rounds and the final test gate."),
+           evidence = ev_config("untested", "compare with fixed rounds on the same tasks", "guess")),
+  hr_param("repair.patience", "integer", default = 0L, min = 0, max = 5, who = "locked",
+           help = paste("Consecutive exact repeats before stopping under adaptive repair.",
+                        "Zero lets the harness choose one or two repeats from the first visible result."),
+           evidence = ev_config("untested", "depends on the task and model", "guess")),
+  hr_param("repair.proposals", "boolean", default = FALSE, who = "locked",
+           help = paste("Accept a difficulty estimate and a preferred test count from the actor.",
+                        "Only adaptive mode requests the proposal. It cannot raise a limit."),
+           evidence = ev_config("untested", "an optional forecast checked against visible tests", "guess")),
   hr_param("repair.keep_best", "boolean", default = TRUE,
            help = "Whether the best candidate is kept when repair runs out.",
            evidence = ev_config("cited", "common practice", "inferred")),
@@ -863,6 +876,7 @@ hr_config_hash <- function(config) {
 config_late_defaults <- function() {
   list(improve.mode = "off", improve.propose_tools = FALSE, tools.view_unchanged = FALSE,
        safety.new_tests = FALSE, oversight.self_confidence = FALSE,
+       repair.policy = "fixed", repair.patience = 0L, repair.proposals = FALSE,
        repair.best_by = "passed", loop.trace_save = "throttled",
        safety.ignored_files = "include", model.initial_output_tokens = NULL)
 }

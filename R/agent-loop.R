@@ -456,7 +456,9 @@ ag_loop_gate <- function(state, ctx) {
   if (isTRUE(run$res$oom)) return(ag_loop_oom(state, ctx, run$verdict))
   verdict <- run$verdict
   fails <- ag_gate_fails(verdict, run$res)
+  decision <- if (!identical(verdict$status, "passed")) ag_repair_decision(state, ctx, run)
   state <- ag_gate_record(state, ctx, verdict, fails, verdict$detail, run$res)
+  if (!is.null(decision)) state$rounds[[state$round]]$progress <- decision
   attempt <- list(round = state$round, verdict = verdict$status, detail = verdict$detail,
                   fails = fails, passed = ag_gate_passes(verdict, run$res),
                   diff = sb$diff(), step = state$step)
@@ -468,7 +470,8 @@ ag_loop_gate <- function(state, ctx) {
     state$stop_reason <- "tests_pass"
     return(invisible(state))
   }
-  if (state$round > ctx$repair_rounds) {
+  early <- identical(decision$applied, "stop")
+  if (early || state$round > ctx$repair_rounds) {
     if (isTRUE(ctx$keep_best) && !identical(state$best$round, state$round)) {
       sb$reset(state$best$diff)
       hr_trace_event(ctx$trace, "checkpoint", ref = sprintf("best attempt, round %d",
@@ -477,7 +480,7 @@ ag_loop_gate <- function(state, ctx) {
       state$verdict <- state$best$verdict
     }
     state$status <- "failed"
-    state$stop_reason <- "repair_rounds"
+    state$stop_reason <- if (early) "repair_unchanged" else "repair_rounds"
     return(invisible(state))
   }
   ag_gate_ask_repair(state, ctx, state$round, run)
@@ -499,10 +502,15 @@ ag_loop_gate_hidden <- function(state, ctx) {
   # tests to run or they ran past the time limit: no repair changes that.
   no_tests <- any(grepl("No test files found", c(vis$res$stdout, vis$res$stderr), fixed = TRUE))
   stuck <- no_tests || identical(vis$res$status, "timeout")
+  decision <- NULL
   if (!identical(vis$verdict$status, "passed") && !stuck && repairs < ctx$repair_rounds) {
-    state <- ag_gate_record(state, ctx, vis$verdict, ag_gate_fails(vis$verdict, vis$res),
-                            paste0("visible tests: ", vis$verdict$detail), vis$res)
-    return(ag_gate_ask_repair(state, ctx, repairs + 1L, vis))
+    decision <- ag_repair_decision(state, ctx, vis)
+    if (!identical(decision$applied, "stop")) {
+      state <- ag_gate_record(state, ctx, vis$verdict, ag_gate_fails(vis$verdict, vis$res),
+                              paste0("visible tests: ", vis$verdict$detail), vis$res)
+      if (!is.null(decision)) state$rounds[[state$round]]$progress <- decision
+      return(ag_gate_ask_repair(state, ctx, repairs + 1L, vis))
+    }
   }
   # The visible run that sends the run on to the hidden tests is recorded
   # with the round the hidden run decides, so a reader can tell a hidden
@@ -517,6 +525,7 @@ ag_loop_gate_hidden <- function(state, ctx) {
   if (isTRUE(run$res$oom)) return(ag_loop_oom(state, ctx, run$verdict))
   state <- ag_gate_record(state, ctx, run$verdict, ag_gate_fails(run$verdict, run$res),
                           paste0("hidden tests: ", run$verdict$detail), run$res, hidden = TRUE)
+  if (!is.null(decision)) state$rounds[[state$round]]$visible_progress <- decision
   if (identical(run$verdict$status, "passed")) {
     state$status <- "passed"
     state$stop_reason <- "tests_pass"
@@ -544,6 +553,9 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL) {
   # Worked out before the hidden files are written: once in place, a hidden
   # test file is a new file under tests/ like one of the model's own.
   own <- ag_own_tests(ctx)
+  watch <- !hidden && is.environment(state) && !length(own) && isTRUE(ctx[["repair"]]$counts) &&
+    state$round < ctx$repair_rounds
+  if (watch) before <- hr_hash(sb$diff())
   held <- ag_gate_hold(sb, own)
   swapped <- character(0)
   go <- function() sb$exec(argv, timeout = ctx$timeout, parse = "testthat")
@@ -560,7 +572,11 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL) {
   })
   res <- ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
   undone <- if (isFALSE(ctx$gate_recheck)) character(0) else ag_gate_protect(ctx, held, swapped)
-  if (!length(undone)) return(list(res = res, verdict = hr_tests_verdict(res), tampered = FALSE))
+  if (!length(undone)) {
+    out <- list(res = res, verdict = hr_tests_verdict(res), tampered = FALSE)
+    if (watch && identical(before, hr_hash(sb$diff()))) out$visible_patch <- before
+    return(out)
+  }
   if (is.environment(state)) state$denials <- state$denials + 1L
   # Counts of tests the run itself changed are not counts of anything.
   res$status <- "error"
@@ -749,6 +765,9 @@ ag_gate_ask_repair <- function(state, ctx, n, run) {
     "The tests do not pass yet (repair round ", n, " of ", ctx$repair_rounds, "). ",
     run$verdict$detail, "\n\n",
     hr_command_digest(run$res, max_chars = ag_feedback_chars(ctx)),
+    if (identical(ctx[["repair"]]$policy, "adaptive")) {
+      ag_repair_feedback(state$rounds[[state$round]][["progress"]])
+    },
     "\n\nFix the code, not the tests, then finish again."), source = "gate")))
   invisible(state)
 }
