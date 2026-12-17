@@ -136,32 +136,55 @@ as_blocks <- function(x) {
 #' otherwise latin1 and CP1252 are recognised as before. A UTF-8 byte-order
 #' mark is dropped rather than kept as the text's first character.
 #' @noRd
-read_text_lines <- function(path) {
-  head <- tryCatch(readBin(path, "raw", 4096L), error = function(e) raw(0))
+read_text_lines <- function(path, opts = list()) {
+  # Work on a single snapshot. A compressed file's size and first bytes
+  # on disk say nothing about its decoded length or byte-order mark.
+  con <- gzfile(path, "rb")
+  on.exit(close(con), add = TRUE)
+  parts <- list()
+  repeat {
+    part <- readBin(con, "raw", 65536L)
+    if (!length(part)) break
+    parts[[length(parts) + 1L]] <- part
+  }
+  if (!length(parts)) return(character(0))
+  bytes <- if (length(parts) == 1L) parts[[1L]] else do.call(c, parts)
+  parts <- NULL
+  head <- bytes[seq_len(min(length(bytes), 4096L))]
   bom <- byte_order_mark(head)
   from <- if (!is.null(bom)) bom$enc else utf16_by_zeros(head)
-  if (is.null(from) || identical(from, "UTF-8")) {
+  if (is.null(from)) {
     declared <- charset_known(attr(path, "gr_charset", exact = TRUE))
-    if (!is.null(declared) && !declared %in% .gr_utf8_names && is.null(bom)) {
-      all <- readBin(path, "raw", file.info(path)$size)
-      if (any(all == as.raw(0)) || !validUTF8(rawToChar(all))) from <- declared
-    }
+    if (!is.null(declared) && !declared %in% .gr_utf8_names &&
+        (any(bytes == as.raw(0)) || !validUTF8(rawToChar(bytes)))) from <- declared
   }
-  if (is.null(from) || identical(from, "UTF-8")) {
-    lines <- to_utf8(readLines(path, warn = FALSE))
-    if (length(lines)) lines[1] <- sub("^\ufeff", "", lines[1])
-    return(lines)
-  }
-  bytes <- readBin(path, "raw", file.info(path)$size)
   if (!is.null(bom)) bytes <- bytes[-seq_len(bom$n)]
-  # A last character cut short is dropped, not allowed to spoil the rest.
-  unit <- if (grepl("^UTF-32", from)) 4L else if (grepl("^UTF-16", from)) 2L else 1L
-  bytes <- bytes[seq_len(length(bytes) - length(bytes) %% unit)]
-  txt <- iconv(list(bytes), from = from, to = "UTF-8", sub = "\ufffd")
-  if (is.na(txt)) return(to_utf8(readLines(path, warn = FALSE)))
-  lines <- strsplit(normalise_newlines(txt), "\n", fixed = TRUE)[[1]]
-  if (length(lines)) lines[1] <- sub("^\ufeff", "", lines[1])
-  to_utf8(lines)
+  if (!is.null(from) && !from %in% .gr_utf8_names) {
+    # Only a zero after decoding is a NUL. Keep the decoded result raw
+    # until this check because R strings cannot contain a NUL.
+    unit <- if (grepl("^UTF-32", from)) 4L else if (grepl("^UTF-16", from)) 2L else 1L
+    if (length(bytes) %% unit) bytes <- bytes[seq_len(length(bytes) - length(bytes) %% unit)]
+    decoded <- iconv(list(bytes), from = from, to = "UTF-8", sub = "\ufffd", toRaw = TRUE)[[1L]]
+    if (!is.null(decoded)) bytes <- decoded
+  }
+  n <- sum(bytes == as.raw(0))
+  if (n > 0) {
+    what <- sprintf("%d NUL character%s", n, if (n == 1L) "" else "s")
+    if (extract_opt(opts, "nul_bytes", c("error", "remove"), strict = TRUE) == "error") {
+      gr_abort(sprintf(paste0("The text contains %s. Removing NUL characters can join words or ",
+                              "digits. Check the file or set cleaner_opts = list(nul_bytes = ",
+                              '"remove") in gr_ingest_spec().'), what),
+               class = "gr_embedded_nul", count = n)
+    }
+    gr_warn(sprintf("Removed %s from the text. Check for joined words or digits.", what),
+            class = "gr_embedded_nul", count = n)
+    bytes <- bytes[bytes != as.raw(0)]
+  }
+  # Convert each line separately to preserve the existing treatment of
+  # files that mix UTF-8 and single-byte encodings.
+  input <- rawConnection(bytes)
+  on.exit(close(input), add = TRUE)
+  to_utf8(readLines(input, warn = FALSE))
 }
 
 #' Names under which a charset is UTF-8, or read as it (ASCII is a subset).
@@ -259,13 +282,19 @@ html_encoding <- function(bytes, declared = NULL) {
 #' `cleaner_opts`, the named list a caller can put any entry in. The first of
 #' `choices` is the default; a value that is none of them warns and uses it.
 #' @noRd
-extract_opt <- function(opts, name, choices) {
+extract_opt <- function(opts, name, choices, strict = FALSE) {
   v <- opts[[name, exact = TRUE]]
   if (is.null(v)) {
     more <- opts[["cleaner_opts", exact = TRUE]]
     if (is.list(more)) v <- more[[name, exact = TRUE]]
   }
   if (is.null(v)) return(choices[1])
+  # Dropping characters requires an explicit choice. Taking the first
+  # usable value from a vector can accidentally opt a caller in.
+  if (strict && (!is.character(v) || length(v) != 1L || is.na(v) || !v %in% choices)) {
+    gr_abort(sprintf("Set `%s` to one of %s.", name, paste(dQuote(choices), collapse = ", ")),
+             class = "gr_bad_setting")
+  }
   v <- as_chr1(v, "")
   if (v %in% choices) return(v)
   gr_warn(sprintf("`%s` must be one of %s; using \"%s\".", name,
@@ -288,7 +317,7 @@ extract_opt <- function(opts, name, choices) {
 #' as before.
 #' @noRd
 extract_txt <- function(path, opts) {
-  lines <- read_text_lines(path)
+  lines <- read_text_lines(path, opts)
   mode <- extract_opt(opts, "tab_cells", c("tsv", "always", "never"))
   tsv <- identical(tolower(tools::file_ext(as_chr1(path, ""))), "tsv")
   if ((identical(mode, "always") || (identical(mode, "tsv") && tsv)) &&
@@ -437,7 +466,7 @@ resolve_scripts <- function(s) {
 #' report.
 #' @noRd
 extract_md <- function(path, opts) {
-  lines <- read_text_lines(path)
+  lines <- read_text_lines(path, opts)
   n <- length(lines)
   if (!n) return(as_blocks(data.frame(text = character(0))))
   # Fences first: which lines open or close one. A closing fence is the

@@ -68,7 +68,7 @@
 #'       line must recur to be taken for one. Values below 3 are read as 3,
 #'       and a text of fewer than 8 lines is left alone. Untested.}
 #'   }
-#'   The built-in extractors read these two from the same list:
+#'   The built-in extractors also use this list.
 #'   \describe{
 #'     \item{`scripts` (`"mark"`)}{For Word and HTML files: how superscript
 #'       and subscript text is read. `"mark"` keeps what it is, so "10" with
@@ -81,8 +81,14 @@
 #'       edges. `"tsv"` only a file named `.tsv`, `"always"` any plain text
 #'       file with tabs inside its lines, `"never"` none, as before.
 #'       Untested.}
+#'     \item{`nul_bytes` (`"error"`)}{In plain text or Markdown, an embedded
+#'       NUL could hide the rest of a line. The default stops with
+#'       `gr_embedded_nul`. Set `"remove"` to join the text on either side
+#'       and record a warning with the count. Check the result for joined
+#'       words and numbers. This applies after decoding UTF-16 and UTF-32.}
 #'   }
-#'   Any other value of these two warns and uses the default.
+#'   Unknown values of `scripts` or `tab_cells` warn and use the default.
+#'   When a NUL is present, `nul_bytes` must be a single valid choice.
 #' @param layout How a PDF page's text is put in reading order. `"auto"` drops
 #'   running heads and feet (short lines repeated at the top or bottom of many
 #'   pages), reads a page set in two columns one column after the other, and
