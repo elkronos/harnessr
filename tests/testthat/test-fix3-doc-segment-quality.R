@@ -48,7 +48,8 @@ test_that("gr_seg_recall marks the questions a request limit sent to the lexical
   expect_equal(r$recall[1], 1)
   expect_lt(r$recall[2], 1)
   # The session's limit does the same when no governor is given.
-  hr_options(max_calls = 9, reserve_calls = 0)
+  limits <- hr_options(max_calls = 9, reserve_calls = 0)
+  on.exit(hr_options(limits), add = TRUE)
   session <- with_warning_classes(
     gr_seg_recall(fx$ref, list(first = fx$seg, second = fx$seg), k = 1, client = fx$client))
   expect_identical(session$value$fallback, c(0L, 3L))
