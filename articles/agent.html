@@ -146,7 +146,7 @@ also give any command as a character vector.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span>
 <span><span class="va">task</span></span>
-<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpVKEtiz/toy-3e755eae6f1e (HEAD)</span></span>
+<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpvhT821/toy-3af27340cb0d (HEAD)</span></span>
 <span><span class="co">#&gt;   test: testthat</span></span>
 <span><span class="co">#&gt;   prompt: Make f() add one to its argument.</span></span></code></pre></div>
 </div>
@@ -181,7 +181,7 @@ profiles and settings.</p>
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpVKEtiz/run-3e753e1bf6a4</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmpvhT821/run-3af221f998d2</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -208,10 +208,42 @@ ends <code>"passed"</code> is applied to your working tree, and no other
 status applies one.</p>
 </div>
 <div class="section level2">
+<h2 id="give-a-coding-task-one-reference">Give a coding task one reference<a class="anchor" aria-label="anchor" href="#give-a-coding-task-one-reference"></a>
+</h2>
+<p>A reader can answer a question about a document without starting a
+coding run. See <code><a href="../articles/ingest.html">vignette("ingest")</a></code> for a worked example. If
+you also want a patch, first decide whether the coding provider may
+receive the document. A projection includes <strong>every passage in the
+selected document</strong>, even if the answer cited only one.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">rule_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".txt"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"Preserve leading zeros in invoice identifiers."</span>, <span class="va">rule_file</span><span class="op">)</span></span>
+<span><span class="va">sources</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_prepare_sources.html">gr_prepare_sources</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>invoices <span class="op">=</span> <span class="va">rule_file</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">private_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">private_dir</span>, mode <span class="op">=</span> <span class="st">"0700"</span><span class="op">)</span></span>
+<span><span class="va">reference</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_prepare_sources.html">gr_source_projection</a></span><span class="op">(</span><span class="va">sources</span>, <span class="st">"invoices"</span>, <span class="va">private_dir</span><span class="op">)</span></span>
+<span><span class="va">invoice_config</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, knowledge.sources <span class="op">=</span> <span class="va">reference</span><span class="op">)</span></span></code></pre></div>
+<p>Use <code>invoice_config</code> as the configuration for
+<code><a href="../reference/ag_run.html">ag_run()</a></code> on the invoice task. This adds two read-only
+tools, <code>search_knowledge</code> and <code>read_knowledge</code>.
+The tools see the projection’s filename and its text, including passage
+IDs. Other files in the folder stay out of the set. Duplicate names stop
+the run. An individual file must be readable text and at most one
+million bytes. When you supply a folder, the tools skip hidden,
+oversized and binary files.</p>
+<p>Keep the projection until the run is finished. A changed projection
+stops a resume. If the original instructions change, prepare them again
+and start a new run. The coding run checks the file you passed to it. It
+cannot see changes to the original instructions behind that file.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">private_dir</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">rule_file</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
 <h2 id="the-run-folder">The run folder<a class="anchor" aria-label="anchor" href="#the-run-folder"></a>
 </h2>
 <p>Every run writes one folder:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">run_dir</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  [1] "checkpoint.rds"  "config.rds"      "patch.diff"      "report.html"    </span></span>
 <span><span class="co">#&gt;  [5] "result.json"     "run.json"        "spent_usd.txt"   "spill"          </span></span>
@@ -230,7 +262,7 @@ terminal state and the numbers; and <code>report.html</code> a page for
 reading the run. <code><a href="../reference/ag_result.html">ag_result()</a></code> reads a folder back as the
 object <code><a href="../reference/ag_run.html">ag_run()</a></code> returned. The next section says how to read
 what is in it.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/fromJSON.html" class="external-link">fromJSON</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="st">"result.json"</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"stop_reason"</span>, <span class="st">"steps"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt; List of 3</span></span>
 <span><span class="co">#&gt;  $ status     : chr "passed"</span></span>
@@ -262,7 +294,7 @@ one run in detail <code><a href="../reference/ag_trace_mine.html">ag_trace_mine(
 with what it cost and what each module changed.</p>
 <p>The result says how the run ended, in which state and for what
 reason, and how much it used:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"stop_reason"</span>, <span class="st">"failure_kind"</span>, <span class="st">"steps"</span>, <span class="st">"calls"</span>, <span class="st">"denials"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt; $status</span></span>
 <span><span class="co">#&gt; [1] "passed"</span></span>
@@ -304,7 +336,7 @@ verifier, the repair rounds, the sandbox and the caps), from the
 default, the profile, the configuration or an argument. The rows after
 that are the choices made while it ran: a test round’s outcome, a cap
 that stopped it, a best attempt that was kept.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_decisions.html">hr_decisions</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
 <span><span class="va">dec</span><span class="op">[</span><span class="va">dec</span><span class="op">$</span><span class="va">actor</span> <span class="op">==</span> <span class="st">"user"</span> <span class="op">|</span> <span class="va">dec</span><span class="op">$</span><span class="va">point</span> <span class="op">!=</span> <span class="st">"setup"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"point"</span>, <span class="st">"choice"</span>, <span class="st">"reason"</span>, <span class="st">"actor"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;    step            point                   choice            reason   actor</span></span>
@@ -315,7 +347,7 @@ that stopped it, a best attempt that was kept.</p>
 from left to right: a bar for each request, taller for more tokens, a
 row of marks for the tool calls, compactions, guards and repair rounds,
 and the cost so far. It returns the path of the page.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace_html.html">hr_trace_html</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".html"</span><span class="op">)</span>, timeline <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="va">page</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
@@ -426,7 +458,7 @@ tool errors, denials, test runs that could not run the tests,
 compactions and lost prompt caches), a row per problem with its step,
 tool and the first line of what the run was told, and a few findings in
 words:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_diagnose.html">ag_diagnose</a></span><span class="op">(</span><span class="va">run_dir</span><span class="op">)</span></span>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 1 run(s), 0 issue(s)</span></span>
@@ -443,7 +475,7 @@ throwing away the prompt cache. <code>d$issues</code> lists each one, so
 up most. A text that holds a credential’s value is withheld.</p>
 <p>Three more tables say what the parts of the harness did in each
 run:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d</span><span class="op">$</span><span class="va">modules</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">modules</span><span class="op">$</span><span class="va">fires</span> <span class="op">&gt;</span> <span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"name"</span>, <span class="st">"fires"</span>, <span class="st">"first_step"</span>, <span class="st">"last_step"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;    kind      name fires first_step last_step</span></span>
 <span><span class="co">#&gt; 11 tool      edit     1         25        25</span></span>
@@ -477,7 +509,7 @@ an earlier result word for word, which is what
 it went wrong: compactions, repeated tool results and calls, the largest
 turns, whether the near-budget guard fired, streaks of failures, and
 three surprises.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_trace_mine.html">ag_trace_mine</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "compactions"       "recall_need"       "duplicates"       </span></span>
@@ -509,7 +541,7 @@ would need to know as Markdown: the task, its constraints, the files
 changed so far, the last visible test result, what was tried and the
 open questions. It is not <code><a href="../reference/ag_resume.html">ag_resume()</a></code>, which goes on from
 the checkpoint with the whole conversation.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_restart_brief_from_trace.html">ag_restart_brief_from_trace</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; ## Task</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -574,7 +606,7 @@ text the model reads; an argument named <code>.ctx</code> receives the
 workspace. The name of a built-in tool, such as <code>view</code>, is
 refused. The function runs in your R session, so the agent can call it
 but never edit it:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">count_lines</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">path</span>, <span class="va">.ctx</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%s has %d lines."</span>, <span class="va">path</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">.ctx</span><span class="op">$</span><span class="fu">path</span><span class="op">(</span><span class="va">path</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
@@ -587,7 +619,7 @@ says what to fix.</p>
 whose rules are checked in order. A run may not change its tests or the
 files that say how it is graded, push, reach the network, or run
 commands that cannot be undone:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pol</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_policy.html">ag_policy</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ag_policy_check.html">ag_policy_check</a></span><span class="op">(</span><span class="va">pol</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"bash"</span>, arguments <span class="op">=</span> <span class="st">'{"command": "git push"}'</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">rule</span></span>
 <span><span class="co">#&gt; [1] "irreversible"</span></span>
@@ -617,7 +649,7 @@ best attempt is recorded as a decision, so <code><a href="../reference/hr_decisi
 and the report show it. In the run below both attempts fail the same
 test, so the last one is the best, nothing is put back, and the
 decisions hold only the two test runs.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stubborn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/call.html" class="external-link">call</a></span><span class="op">(</span><span class="st">"e1"</span>, <span class="st">"edit"</span>, path <span class="op">=</span> <span class="st">"R/a.R"</span>,</span>
 <span>                                          old_text <span class="op">=</span> <span class="st">"x + 0"</span>, new_text <span class="op">=</span> <span class="st">"x + 3"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -648,7 +680,7 @@ rounds run out, the hidden tests run once and decide
 <p>Here the visible test checks one value and the hidden one checks two.
 The scripted model makes <code>f()</code> return 2 whatever it is given,
 which is enough for the test it can see:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">held</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one-held"</span>,</span>
 <span>  hidden <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"tests/testthat/test-hidden.R"</span> <span class="op">=</span></span>
 <span>    <span class="st">"test_that('f adds one to each', expect_equal(f(c(1, 2)), c(2, 3)))"</span><span class="op">)</span><span class="op">)</span></span>
@@ -711,7 +743,7 @@ says whether it fired.</p>
 the run cleanly, as <code>"budget"</code>. “Caps” in
 <code><a href="../articles/configuration.html">vignette("configuration")</a></code> says how to switch one off on
 purpose and how a run records it.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">searching</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">10</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/call.html" class="external-link">call</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"s"</span>, <span class="va">i</span><span class="op">)</span>, <span class="st">"search"</span>, pattern <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"x"</span>, <span class="va">i</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
@@ -733,7 +765,7 @@ or the model was told to stop with its questions and did),
 <code>"stopped"</code> and <code>"error"</code>. Each writes its folder
 and its report. For a run that did not pass, <code>failure_kind</code>
 says why (see “Why a run did not pass” above):</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">capped</span><span class="op">$</span><span class="va">failure_kind</span></span>
 <span><span class="co">#&gt; [1] "cap:max_steps"</span></span></code></pre></div>
 </div>
@@ -750,7 +782,7 @@ to list its assumptions when it finishes.
 instead of guessing; a run whose model does so ends
 <code>"submitted"</code> with the stop reason <code>"questions"</code>.
 The result and the report carry either list.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">asking</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="st">"I changed nothing yet.\n\nQuestions:\n- Should f() accept character input?"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">asked</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">asking</span>,</span>
@@ -793,13 +825,13 @@ final, and <code><a href="../reference/ag_resume.html">ag_resume()</a></code> re
 <code>ag_not_resumable</code>. A configuration other than the one the
 run started with is an error of class
 <code>ag_config_mismatch</code>.</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"stop"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="st">"STOP"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_resume.html">ag_resume</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="va">model</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="../reference/ag_replay.html">ag_replay()</a></code> runs a recorded run again with no model: the
 replies come from the trace, the tools that change files run again, and
 the result says whether the replay ended with the same patch.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_replay.html">ag_replay</a></span><span class="op">(</span><span class="va">run_dir</span><span class="op">)</span><span class="op">$</span><span class="va">same_patch</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
 <p><code><a href="../reference/ag_replay.html">ag_replay()</a></code> checks that a recording reproduces its
@@ -843,7 +875,7 @@ caches it only on its own Messages API, which
 <code>api = "messages"</code> speaks; cached input costs a tenth of the
 full price or less. An <code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> runs tools itself
 and is refused for tool calls.</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_sandbox_image.html">ag_sandbox_image</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co"># Illustrative prices, in US dollars per million tokens: use your provider's.</span></span>
 <span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"claude-sonnet-5-5"</span>, input_usd <span class="op">=</span> <span class="fl">2</span>, output_usd <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span>
@@ -870,7 +902,7 @@ reference and a rerun of the reference with
 <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>. <code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> does
 this for a grid of settings on your model and writes what it found as
 proposals; it changes nothing.</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_reference_config.html">ag_reference_config</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reference <span class="op">=</span> <span class="va">ref</span>, reference_rerun <span class="op">=</span> <span class="va">ref</span>,</span>
 <span>             `repair-0` <span class="op">=</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, repair.rounds <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span>

@@ -671,12 +671,20 @@ results. Even if a short chunk fits in a snippet, a search alone counts
 as a snippet. A snippet followed by a full read counts once, as a full
 read.
 
-`empty` means there were no chunks and `unseen` means the tools returned
-none of the available text. `incomplete` includes snippets, cut chunks
-and unread chunks. `all_prepared_chunks` concerns the prepared text
-only. If extraction omitted a page, even reading every chunk misses it.
-An `unknown` value means coverage was not measured. Earlier runs may
-lack these fields altogether.
+A tool can run on the last allowed turn. Its text then counts in
+`read_coverage`, even though the loop stops before the reader can use
+it. Check `delivered_coverage` to count only results included in a
+subsequent request with a successful reply. The counts are
+`delivered_whole`, `delivered_cut` and `delivered_snippet_only`. A
+failed request leaves delivery unconfirmed. A cached reply can count
+without a network request. Earlier runs lack these measurements.
+
+For `read_coverage`, `empty` means there were no chunks and `unseen`
+means the tools returned none of the available text. `incomplete`
+includes snippets, cut chunks and unread chunks. `all_prepared_chunks`
+concerns the prepared text only. If extraction omitted a page, even
+reading every chunk misses it. An `unknown` value means coverage was not
+measured. Earlier runs may lack these fields altogether.
 
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
 turns the finished runs into the table
@@ -894,7 +902,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200, cluster = co$place[pick])
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 825a530c4433
+#>   origin: session, record_sha256 637e2d345b29
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]

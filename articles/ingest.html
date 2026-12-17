@@ -613,6 +613,66 @@ embedding vectors; the next ingestion of each file reads and cleans it
 again.</p>
 </div>
 <div class="section level2">
+<h2 id="find-the-passage-behind-an-answer">Find the passage behind an answer<a class="anchor" aria-label="anchor" href="#find-the-passage-behind-an-answer"></a>
+</h2>
+<p>Suppose an invoice reader turns <code>0017</code> into
+<code>17</code>. You want to know what the current instructions say and
+whether the reader saw that rule. Give each source a short name. Keep
+the same name when the file changes. The name can differ from the
+filename.</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">instructions</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".md"</span><span class="op">)</span></span>
+<span><span class="va">rule</span> <span class="op">&lt;-</span> <span class="st">"Preserve leading zeros in invoice identifiers."</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"# Invoices"</span>, <span class="st">""</span>, <span class="va">rule</span><span class="op">)</span>, <span class="va">instructions</span><span class="op">)</span></span>
+<span><span class="va">sources</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_prepare_sources.html">gr_prepare_sources</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>invoices <span class="op">=</span> <span class="va">instructions</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">sources</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"source"</span>, <span class="st">"state"</span>, <span class="st">"reason"</span>, <span class="st">"passages"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;     source    state reason passages</span></span>
+<span><span class="co">#&gt; 1 invoices prepared   &lt;NA&gt;        1</span></span></code></pre></div>
+<p>Preparation makes no model requests. It accepts local Markdown and
+plain text. Check the summary before reading. A missing or unsupported
+file has an exclusion reason. Keep the prepared object private because
+it holds both paths and text.</p>
+<p>Here a scripted reader asks for the first chunk and cites it. You can
+use this read on its own to answer a question in a chat application. It
+has no editing tools.</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">chunks</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_prepare_sources.html">gr_source_chunks</a></span><span class="op">(</span><span class="va">sources</span>, <span class="st">"invoices"</span><span class="op">)</span></span>
+<span><span class="va">request</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="st">"one"</span>, name <span class="op">=</span> <span class="st">"read_chunk"</span>, arguments <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>chunk_id <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">request</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>expect <span class="op">=</span> <span class="va">rule</span>, reply <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">rule</span>, <span class="st">"[chunk 1]"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">answer</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read.html">gr_read</a></span><span class="op">(</span><span class="va">chunks</span>, <span class="st">"What happens to leading zeros?"</span>, <span class="va">client</span>, <span class="st">"agentic"</span><span class="op">)</span></span>
+<span><span class="va">answer</span><span class="op">$</span><span class="va">answer</span></span>
+<span><span class="co">#&gt; [1] "Preserve leading zeros in invoice identifiers. [chunk 1]"</span></span>
+<span><span class="va">where</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_prepare_sources.html">gr_locate_quote</a></span><span class="op">(</span><span class="va">sources</span>, <span class="st">"invoices"</span>, <span class="va">rule</span>, answer <span class="op">=</span> <span class="va">answer</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">where</span>, <span class="st">"status"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "located"</span></span>
+<span><span class="va">where</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chunk_id"</span>, <span class="st">"first"</span>, <span class="st">"last"</span>, <span class="st">"overlap"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   chunk_id first last overlap</span></span>
+<span><span class="co">#&gt; 1        1    13   58   FALSE</span></span></code></pre></div>
+<p>The positions count UTF-8 bytes from one in the extracted text. Both
+ends count. One occurrence can appear in two overlapping chunks. If the
+same words appear at two different positions, the status can be
+<code>"ambiguous"</code>. Inspect the surrounding text before choosing a
+row. An incomplete view can hide another occurrence. Search snippets and
+results that never reached a subsequent successful request do not
+establish a location for the answer.</p>
+<p>To check a saved citation, pass a single row back as
+<code>reference</code>. By default, a changed or missing file stops the
+lookup. Use <code>mode = "snapshot"</code> to inspect what the earlier
+preparation held. This cannot tell you what a newer file says.</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">where</span>, <span class="st">"status"</span><span class="op">)</span>, <span class="st">"located"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">where</span><span class="op">)</span> <span class="op">==</span> <span class="fl">1L</span><span class="op">)</span></span>
+<span><span class="va">saved</span> <span class="op">&lt;-</span> <span class="va">where</span><span class="op">[</span><span class="fl">1</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">instructions</span><span class="op">)</span></span>
+<span><span class="va">old_view</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_prepare_sources.html">gr_locate_quote</a></span><span class="op">(</span><span class="va">sources</span>, <span class="st">"invoices"</span>, <span class="va">rule</span>, reference <span class="op">=</span> <span class="va">saved</span>,</span>
+<span>                            mode <span class="op">=</span> <span class="st">"snapshot"</span><span class="op">)</span></span>
+<span><span class="va">old_view</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"first"</span>, <span class="st">"last"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   first last</span></span>
+<span><span class="co">#&gt; 1    13   58</span></span></code></pre></div>
+</div>
+<div class="section level2">
 <h2 id="before-reading-a-whole-folder">Before reading a whole folder<a class="anchor" aria-label="anchor" href="#before-reading-a-whole-folder"></a>
 </h2>
 <p>In a folder of documents, problems that a single file makes obvious
@@ -622,7 +682,7 @@ about. <code><a href="../reference/gr_inventory.html">gr_inventory()</a></code> 
 without calling a model and without an API key. Its cost floor needs
 your model’s price, which harnessr does not ship (“Prices” in
 <code><a href="../articles/models.html">vignette("models")</a></code>), so the example sets one first:</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Illustrative figures, in USD per million tokens: use your provider's current</span></span>
 <span><span class="co"># prices.</span></span>
 <span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="st">"model"</span><span class="op">)</span>, input_usd <span class="op">=</span> <span class="fl">2</span>, output_usd <span class="op">=</span> <span class="fl">12</span><span class="op">)</span></span>
@@ -638,14 +698,14 @@ your model’s price, which harnessr does not ship (“Prices” in
 <span></span>
 <span><span class="va">inv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_inventory.html">gr_inventory</a></span><span class="op">(</span><span class="va">inbox</span><span class="op">)</span></span>
 <span><span class="va">inv</span></span>
-<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/RtmpZNiN5t/inbox</span></span>
+<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/RtmpeCq85U/inbox</span></span>
 <span><span class="co">#&gt;   4 file(s), 1.9 KB; 2 readable</span></span>
 <span><span class="co">#&gt;   2 ready, 1 no_extractor, 1 empty</span></span>
 <span><span class="co">#&gt;   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12</span></span>
 <span><span class="co">#&gt;   ! 1 file(s) would be skipped: .doc (1). gr_register_extractor() adds a format.</span></span></code></pre></div>
 <p>It lists every file, including the ones harnessr will not read, so
 you learn before the run that a file will be skipped:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">inv</span><span class="op">$</span><span class="va">files</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"file"</span>, <span class="st">"extractor"</span>, <span class="st">"status"</span>, <span class="st">"tokens"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;               file extractor       status tokens</span></span>
 <span><span class="co">#&gt; 1 annual_report.md        md        ready    531</span></span>
@@ -739,7 +799,7 @@ guide: the real cost can be higher or lower. Reading strategies that
 make several requests per document cost more, and short answers cost
 less. The total leaves out files whose size is unknown until OCR reads
 them; <code>tokens_unknown</code> counts those.</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">inv</span><span class="op">$</span><span class="va">totals</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"readable"</span>, <span class="st">"tokens"</span>, <span class="st">"cost_floor_usd"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt;       readable         tokens cost_floor_usd </span></span>
 <span><span class="co">#&gt;       2.000000     549.000000       0.013098</span></span></code></pre></div>
@@ -763,7 +823,7 @@ model that always gives the right answer. That shows how to build and
 read a sweep, but cannot show which value is better.
 <code><a href="../articles/compare.html">vignette("compare")</a></code> runs sweeps on a reference with dev and
 test splits and reads them with intervals.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">qa</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_qa_reference.html">gr_qa_reference</a></span><span class="op">(</span>questions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>revenue <span class="op">=</span> <span class="st">"What was revenue in 2024?"</span><span class="op">)</span>,</span>
 <span>                      documents <span class="op">=</span> <span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, answers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"45.2 million"</span><span class="op">)</span>,</span>
 <span>                      split <span class="op">=</span> <span class="st">"dev"</span><span class="op">)</span></span>
@@ -796,7 +856,7 @@ has not been compared with the others. <code>references_after</code> is
 <code>untested</code> in <code>gr_settings_table("ingest")</code>.</p>
 <p><strong>How to test it.</strong> Sweep the presets and look at what
 was sent:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"fast"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>clean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"standard"</span>, <span class="st">"academic"</span>, <span class="st">"scan"</span>, <span class="st">"none"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">qa</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">says</span>, split <span class="op">=</span> <span class="st">"dev"</span>,</span>
 <span>                      scorer <span class="op">=</span> <span class="fu"><a href="../reference/gr_scorer_answer.html">gr_scorer_answer</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
@@ -818,7 +878,7 @@ that <code>"scan"</code> sent exactly the requests
 that comparison would measure only run-to-run spread. The same check
 tells you whether a <code>references_after</code> sweep reaches your
 documents at all:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"fast"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>clean <span class="op">=</span> <span class="st">"academic"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                 <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>cleaner_opts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>references_after <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span>,</span>
 <span>                                                  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>references_after <span class="op">=</span> <span class="fl">0.8</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -892,7 +952,7 @@ keeps OCR to the one Tesseract pass it always ran. All of them except
 tesseract and magick packages, so run this on your own documents, with a
 reference you build from them with <code><a href="../reference/gr_qa_reference.html">gr_qa_reference()</a></code> and
 your own client:</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"scanned"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ocr_min_chars <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">200</span>, <span class="fl">1000</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">my_reference</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">my_client</span>, split <span class="op">=</span> <span class="st">"dev"</span>,</span>
 <span>                      scorer <span class="op">=</span> <span class="fu"><a href="../reference/gr_scorer_answer.html">gr_scorer_answer</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
@@ -905,7 +965,7 @@ read the documents the same way.</p>
 OCR reads before any request goes out, so
 <code>doc$stats$unread_pages</code> and the <code>"ocr"</code> blocks of
 each ingestion show its effect at no cost:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"scanned"</span><span class="op">)</span>,</span>
 <span>                 <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ocr_trigger <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"raw_text"</span>, <span class="st">"after_running_lines"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">my_reference</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">my_client</span>, split <span class="op">=</span> <span class="st">"dev"</span>,</span>
@@ -915,7 +975,7 @@ each ingestion show its effect at no cost:</p>
 sweep of it shows the same answers. You get the column and pay for the
 second pass; wrap each <code><a href="../reference/gr_ingest.html">gr_ingest()</a></code> in
 <code><a href="https://rdrr.io/r/base/system.time.html" class="external-link">system.time()</a></code> to see that cost:</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"scanned"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ocr_confidence <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">FALSE</span>, <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
@@ -925,7 +985,7 @@ second pass; wrap each <code><a href="../reference/gr_ingest.html">gr_ingest()</
 <p>You can add a format harnessr does not know, or a clean-up step your
 documents need, and then use it like a built-in one. This cleaner drops
 lines marked “CONFIDENTIAL”:</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_register_cleaner.html">gr_register_cleaner</a></span><span class="op">(</span><span class="st">"drop_confidential"</span>, stage <span class="op">=</span> <span class="st">"early"</span>,</span>
 <span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">opts</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">gsub</a></span><span class="op">(</span><span class="st">"(?mi)^\\s*CONFIDENTIAL.*$"</span>, <span class="st">""</span>, <span class="va">x</span>, perl <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
 <span>  description <span class="op">=</span> <span class="st">"Remove lines marked CONFIDENTIAL"</span><span class="op">)</span></span>

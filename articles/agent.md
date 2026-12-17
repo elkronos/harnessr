@@ -79,7 +79,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpVKEtiz/toy-3e755eae6f1e (HEAD)
+#> <ag_task> add-one at /tmp/RtmpvhT821/toy-3af27340cb0d (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -122,7 +122,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpVKEtiz/run-3e753e1bf6a4
+#>   folder: /tmp/RtmpvhT821/run-3af221f998d2
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -147,6 +147,46 @@ as binary files, are listed in the result as `ignored_files`. Nothing
 was written to `repo`; with `safety.apply_patch = TRUE` (not allowed in
 the `"automated"` profile) the patch of a run that ends `"passed"` is
 applied to your working tree, and no other status applies one.
+
+## Give a coding task one reference
+
+A reader can answer a question about a document without starting a
+coding run. See
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md)
+for a worked example. If you also want a patch, first decide whether the
+coding provider may receive the document. A projection includes **every
+passage in the selected document**, even if the answer cited only one.
+
+``` r
+
+rule_file <- tempfile(fileext = ".txt")
+writeLines("Preserve leading zeros in invoice identifiers.", rule_file)
+sources <- gr_prepare_sources(c(invoices = rule_file))
+private_dir <- tempfile()
+dir.create(private_dir, mode = "0700")
+reference <- gr_source_projection(sources, "invoices", private_dir)
+invoice_config <- hr_config("automated", knowledge.sources = reference)
+```
+
+Use `invoice_config` as the configuration for
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) on
+the invoice task. This adds two read-only tools, `search_knowledge` and
+`read_knowledge`. The tools see the projection’s filename and its text,
+including passage IDs. Other files in the folder stay out of the set.
+Duplicate names stop the run. An individual file must be readable text
+and at most one million bytes. When you supply a folder, the tools skip
+hidden, oversized and binary files.
+
+Keep the projection until the run is finished. A changed projection
+stops a resume. If the original instructions change, prepare them again
+and start a new run. The coding run checks the file you passed to it. It
+cannot see changes to the original instructions behind that file.
+
+``` r
+
+unlink(private_dir, recursive = TRUE)
+unlink(rule_file)
+```
 
 ## The run folder
 

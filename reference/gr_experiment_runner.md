@@ -85,6 +85,19 @@ the run reports `NA` for spending. See
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
 for how the budget counts a run of unknown cost.
 
+For an agentic read of
+[`gr_source_chunks()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md),
+`answer.json` also records the revision, passage IDs and confirmed UTF-8
+byte ranges under `source_views`. Search snippets have no exact
+interval. The prepared file must match the experiment input.
+
+`delivered_coverage`, `delivered_whole`, `delivered_cut` and
+`delivered_snippet_only` count only results included in a subsequent
+request with a successful reply. A read at the step limit can count as a
+tool return without reaching such a request. Here `"unseen"` means no
+confirmed delivery. A failed request may still have sent text, and a
+successful cached reply need not involve a network.
+
 The run records the answer's logical `partial` flag (`NA` if absent).
 `chunks_prepared` counts the chunks supplied to
 [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md).

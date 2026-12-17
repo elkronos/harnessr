@@ -5,12 +5,20 @@ The active tokenizer
 ## Usage
 
 ``` r
-hr_tokenizer()
+hr_tokenizer(details = FALSE)
 ```
+
+## Arguments
+
+- details:
+
+  If `TRUE`, also report whether a custom function handles this name. A
+  registered function can replace a built-in name.
 
 ## Value
 
-The name of the tokenizer currently in use, visibly.
+The active tokenizer's name. With `details = TRUE`, a list with `name`
+and the logical `custom` flag. No tokenizer runs.
 
 ## See also
 

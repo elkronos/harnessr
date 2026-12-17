@@ -2,6 +2,34 @@
 
 ## harnessr 0.7.0.9000
 
+### Evidence from local files
+
+- [`gr_prepare_sources()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+  reads a named set of text and Markdown files locally.
+  [`summary()`](https://rdrr.io/r/base/summary.html) lists excluded
+  files and explains why. Use
+  [`gr_source_chunks()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+  to read a prepared copy and
+  [`gr_locate_quote()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+  to find exact UTF-8 byte ranges in the extracted text. A saved
+  reference stops matching after the file or preparation changes.
+- [`gr_source_projection()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+  writes the passages of one selected document for a coding task. Pass
+  the resulting file to `knowledge.sources` only when the model may
+  receive the text. The coding tools reject duplicate names and unusable
+  files selected individually. They check the contents before returning
+  text, and
+  [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  checks the reference set before continuing.
+- Reading experiments now distinguish text a tool returned from text
+  that reached a later request with a successful reply. Compare
+  `read_coverage` with `delivered_coverage`. For prepared sources,
+  `answer.json` also lists the visible byte ranges.
+- `hr_tokenizer(details = TRUE)` reports whether a registered function
+  handles the current tokenizer. Calling
+  [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md)
+  still returns the name.
+
 ### Experiments and document imports
 
 - Reusing tasks from

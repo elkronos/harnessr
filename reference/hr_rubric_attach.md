@@ -109,7 +109,7 @@ hr_rubric_save(shared, path)
 back <- hr_rubric_read(path)
 back$validations[[1]]
 #> <hr_judge_validation> config 1cd1336f69cd (grade, mock-model)
-#>   origin: file, record_sha256 e73e419a66f2
+#>   origin: file, record_sha256 679984749bf0
 #>   task: not given, labels_sha256 136262ce7a9c
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative

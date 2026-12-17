@@ -652,6 +652,11 @@ See
   : Ingest a document into cleaned, provenance-bearing text blocks
 - [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
   : Describe an ingestion configuration
+- [`gr_locate_quote()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+  [`gr_prepare_sources()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+  [`gr_source_chunks()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+  [`gr_source_projection()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+  : Prepare local sources and locate exact quotations
 - [`gr_document`](https://elkronos.github.io/harnessr/reference/gr_document.md)
   : An ingested document
 - [`gr_extractors()`](https://elkronos.github.io/harnessr/reference/gr_extractors.md)

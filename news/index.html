@@ -71,6 +71,16 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.0.9000" id="harnessr-0709000">harnessr 0.7.0.9000<a class="anchor" aria-label="anchor" href="#harnessr-0709000"></a></h2>
 <div class="section level3">
+<h3 id="evidence-from-local-files-0-7-0-9000">Evidence from local files<a class="anchor" aria-label="anchor" href="#evidence-from-local-files-0-7-0-9000"></a></h3>
+<ul><li>
+<code><a href="../reference/gr_prepare_sources.html">gr_prepare_sources()</a></code> reads a named set of text and Markdown files locally. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> lists excluded files and explains why. Use <code><a href="../reference/gr_prepare_sources.html">gr_source_chunks()</a></code> to read a prepared copy and <code><a href="../reference/gr_prepare_sources.html">gr_locate_quote()</a></code> to find exact UTF-8 byte ranges in the extracted text. A saved reference stops matching after the file or preparation changes.</li>
+<li>
+<code><a href="../reference/gr_prepare_sources.html">gr_source_projection()</a></code> writes the passages of one selected document for a coding task. Pass the resulting file to <code>knowledge.sources</code> only when the model may receive the text. The coding tools reject duplicate names and unusable files selected individually. They check the contents before returning text, and <code><a href="../reference/ag_resume.html">ag_resume()</a></code> checks the reference set before continuing.</li>
+<li>Reading experiments now distinguish text a tool returned from text that reached a later request with a successful reply. Compare <code>read_coverage</code> with <code>delivered_coverage</code>. For prepared sources, <code>answer.json</code> also lists the visible byte ranges.</li>
+<li>
+<code>hr_tokenizer(details = TRUE)</code> reports whether a registered function handles the current tokenizer. Calling <code><a href="../reference/hr_tokenizer.html">hr_tokenizer()</a></code> still returns the name.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="experiments-and-document-imports-0-7-0-9000">Experiments and document imports<a class="anchor" aria-label="anchor" href="#experiments-and-document-imports-0-7-0-9000"></a></h3>
 <ul><li>Reusing tasks from <code><a href="../reference/gr_reading_set.html">gr_reading_tasks()</a></code> after a file changes now stops the experiment before a new run starts. Rebuild older saved tasks with <code><a href="../reference/gr_reading_set.html">gr_reading_tasks()</a></code>. Unchanged files keep their original task hashes. If the reader detects an edit during a batch, it keeps completed results and records the affected attempt’s spend before stopping.</li>
 <li>If a run fails after recording an unknown cost, <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> now applies the same budget limit as for a returned unknown cost. Previously it could count that run as free and start another one. Checkpoints retain the known portion of an unknown total for the agent to resume. The experiment sees an unknown amount. Both runners write decimal points in cost files regardless of the session’s display settings.</li>

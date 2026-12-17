@@ -721,6 +721,25 @@
 <td>Removes a kind <code><a href="reference/hr_register_store_kind.html">hr_register_store_kind()</a></code> added, so a package can register it again on its next load; the store’s own kinds cannot be removed.</td>
 </tr></tbody></table></div>
 <div class="section level2">
+<h2 id="preparing-documents">Preparing documents<a class="anchor" aria-label="anchor" href="#preparing-documents"></a></h2>
+<table class="table"><colgroup><col width="33%"><col width="33%"><col width="33%"></colgroup><thead><tr><th>Function</th>
+<th>Callers</th>
+<th>Tests</th>
+</tr></thead><tbody><tr><td><code><a href="reference/gr_prepare_sources.html">gr_prepare_sources()</a></code></td>
+<td><code><a href="articles/ingest.html">vignette("ingest")</a></code></td>
+<td>test-source-locations.R</td>
+</tr><tr><td><code><a href="reference/gr_prepare_sources.html">gr_source_chunks()</a></code></td>
+<td>
+<code><a href="reference/gr_read.html">gr_read()</a></code> accepts the result</td>
+<td>test-source-locations.R</td>
+</tr><tr><td><code><a href="reference/gr_prepare_sources.html">gr_locate_quote()</a></code></td>
+<td><code><a href="articles/ingest.html">vignette("ingest")</a></code></td>
+<td>test-source-locations.R</td>
+</tr><tr><td><code><a href="reference/gr_prepare_sources.html">gr_source_projection()</a></code></td>
+<td><code><a href="articles/agent.html">vignette("agent")</a></code></td>
+<td>test-source-locations.R</td>
+</tr></tbody></table></div>
+<div class="section level2">
 <h2 id="the-agent-layers-exports">The agent layer’s exports<a class="anchor" aria-label="anchor" href="#the-agent-layers-exports"></a></h2>
 <p>The coding-agent layer (<code>R/agent-*.R</code>, prefix <code>ag_</code>) uses only the core’s exports. Its own exports are listed here so each has a caller on record; the test above checks only <code>hr_</code> names.</p>
 <table class="table"><colgroup><col width="33%"><col width="33%"><col width="33%"></colgroup><thead><tr><th>Function</th>

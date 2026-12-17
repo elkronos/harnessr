@@ -511,6 +511,77 @@ empty it with
 which also empties the cache of embedding vectors; the next ingestion of
 each file reads and cleans it again.
 
+## Find the passage behind an answer
+
+Suppose an invoice reader turns `0017` into `17`. You want to know what
+the current instructions say and whether the reader saw that rule. Give
+each source a short name. Keep the same name when the file changes. The
+name can differ from the filename.
+
+``` r
+
+instructions <- tempfile(fileext = ".md")
+rule <- "Preserve leading zeros in invoice identifiers."
+writeLines(c("# Invoices", "", rule), instructions)
+sources <- gr_prepare_sources(c(invoices = instructions))
+summary(sources)[c("source", "state", "reason", "passages")]
+#>     source    state reason passages
+#> 1 invoices prepared   <NA>        1
+```
+
+Preparation makes no model requests. It accepts local Markdown and plain
+text. Check the summary before reading. A missing or unsupported file
+has an exclusion reason. Keep the prepared object private because it
+holds both paths and text.
+
+Here a scripted reader asks for the first chunk and cites it. You can
+use this read on its own to answer a question in a chat application. It
+has no editing tools.
+
+``` r
+
+chunks <- gr_source_chunks(sources, "invoices")
+request <- list(id = "one", name = "read_chunk", arguments = list(chunk_id = 1L))
+client <- hr_script_client(list(
+  list(reply = "", tool_calls = list(request)),
+  list(expect = rule, reply = paste(rule, "[chunk 1]"))
+))
+answer <- gr_read(chunks, "What happens to leading zeros?", client, "agentic")
+answer$answer
+#> [1] "Preserve leading zeros in invoice identifiers. [chunk 1]"
+where <- gr_locate_quote(sources, "invoices", rule, answer = answer)
+attr(where, "status")
+#> [1] "located"
+where[c("chunk_id", "first", "last", "overlap")]
+#>   chunk_id first last overlap
+#> 1        1    13   58   FALSE
+```
+
+The positions count UTF-8 bytes from one in the extracted text. Both
+ends count. One occurrence can appear in two overlapping chunks. If the
+same words appear at two different positions, the status can be
+`"ambiguous"`. Inspect the surrounding text before choosing a row. An
+incomplete view can hide another occurrence. Search snippets and results
+that never reached a subsequent successful request do not establish a
+location for the answer.
+
+To check a saved citation, pass a single row back as `reference`. By
+default, a changed or missing file stops the lookup. Use
+`mode = "snapshot"` to inspect what the earlier preparation held. This
+cannot tell you what a newer file says.
+
+``` r
+
+stopifnot(identical(attr(where, "status"), "located"), nrow(where) == 1L)
+saved <- where[1, , drop = FALSE]
+unlink(instructions)
+old_view <- gr_locate_quote(sources, "invoices", rule, reference = saved,
+                            mode = "snapshot")
+old_view[c("first", "last")]
+#>   first last
+#> 1    13   58
+```
+
 ## Before reading a whole folder
 
 In a folder of documents, problems that a single file makes obvious are
@@ -540,7 +611,7 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/RtmpZNiN5t/inbox
+#> <gr_inventory> /tmp/RtmpeCq85U/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
 #>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12

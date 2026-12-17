@@ -151,6 +151,16 @@ its running spend to <code>spent_usd.txt</code>, so a run that fails is still
 counted against the experiment's budget. If a paid request has no
 known price, the run reports <code>NA</code> for spending. See <code><a href="hr_experiment.html">hr_experiment()</a></code>
 for how the budget counts a run of unknown cost.</p>
+<p>For an agentic read of <code><a href="gr_prepare_sources.html">gr_source_chunks()</a></code>, <code>answer.json</code> also
+records the revision, passage IDs and confirmed UTF-8 byte ranges
+under <code>source_views</code>. Search snippets have no exact interval.
+The prepared file must match the experiment input.</p>
+<p><code>delivered_coverage</code>, <code>delivered_whole</code>, <code>delivered_cut</code> and
+<code>delivered_snippet_only</code> count only results included in a subsequent
+request with a successful reply. A read at the step limit can count
+as a tool return without reaching such a request. Here <code>"unseen"</code>
+means no confirmed delivery. A failed request may still have sent
+text, and a successful cached reply need not involve a network.</p>
 <p>The run records the answer's logical <code>partial</code> flag (<code>NA</code> if absent).
 <code>chunks_prepared</code> counts the chunks supplied to <code><a href="gr_read.html">gr_read()</a></code>. The agentic
 reader counts each chunk once. <code>chunks_whole</code> counts full reads and

@@ -277,6 +277,15 @@ which is why they are core.
 | [`hr_store_steps()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R | Lists the steps of any stored runs. |
 | [`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md) | test-core-store-kinds.R | Removes a kind [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md) added, so a package can register it again on its next load; the store’s own kinds cannot be removed. |
 
+## Preparing documents
+
+| Function | Callers | Tests |
+|----|----|----|
+| [`gr_prepare_sources()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) | test-source-locations.R |
+| [`gr_source_chunks()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md) | [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md) accepts the result | test-source-locations.R |
+| [`gr_locate_quote()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) | test-source-locations.R |
+| [`gr_source_projection()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md) | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) | test-source-locations.R |
+
 ## The agent layer’s exports
 
 The coding-agent layer (`R/agent-*.R`, prefix `ag_`) uses only the

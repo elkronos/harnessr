@@ -204,8 +204,8 @@ v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200,
                        registration = reg)
 hr_judge_admit(v, reg)
 #> <hr_judge_admission> admitted for a scoring claim
-#>   thresholds: registered (from the registration); the registration was made at 2026-12-17T13:46:49.957Z, before the record (2026-12-17T13:46:49.970Z); the record has no import time for its scores, so its order against labelling is not shown
-#>   record: config 76e45eaf9cc6, record_sha256 773e84a93f40
+#>   thresholds: registered (from the registration); the registration was made at 2026-12-17T14:44:55.785Z, before the record (2026-12-17T14:44:55.797Z); the record has no import time for its scores, so its order against labelling is not shown
+#>   record: config 76e45eaf9cc6, record_sha256 c97cb642e4e1
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -217,7 +217,7 @@ hr_judge_admit(v, reg)
 hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
 #> <hr_judge_admission> admitted for a scoring claim
 #>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
-#>   record: config 76e45eaf9cc6, record_sha256 773e84a93f40
+#>   record: config 76e45eaf9cc6, record_sha256 c97cb642e4e1
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -229,7 +229,7 @@ hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
 hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70, claim = "replacement")
 #> <hr_judge_admission> not admitted for a replacement claim by the ceiling route
 #>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
-#>   record: config 76e45eaf9cc6, record_sha256 773e84a93f40
+#>   record: config 76e45eaf9cc6, record_sha256 c97cb642e4e1
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10

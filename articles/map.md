@@ -101,7 +101,7 @@ do](https://elkronos.github.io/harnessr/reference/index.html#core)
 - [`gr_synthesise()`](#fn-gr_synthesise)
 - [`gr_audit_report()`](#fn-gr_audit_report)
 
-[See all 93 `gr_` functions, by what they
+[See all 97 `gr_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#documents)
 
 ## Coding agent
