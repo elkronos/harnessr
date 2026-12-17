@@ -35,6 +35,7 @@ loses its last caller.
 | [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md) | `read_escalation()`, under a read’s `effort_mode = "escalate"` | test-effort-escalate.R, test-fix2-core-effort-escalate.R |
 | [`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md) | `read_ensemble()`, `read_iterative()` and `read_screen()`, which report triggers | test-effort-escalate.R |
 | [`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md) | `check_embedder()`, `read_iterative()`, `rerank_prefilter()` and 2 more | test-backend.R, test-cache-replay.R and 14 more |
+| [`hr_preview_call()`](https://elkronos.github.io/harnessr/reference/hr_preview_call.md) | [`gr_read_preview()`](https://elkronos.github.io/harnessr/reference/gr_read_preview.md), [`gr_check_preview()`](https://elkronos.github.io/harnessr/reference/gr_read_preview.md) | test-question-preview.R |
 | [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md) | `batch_item_usd()`, `extract_item_usd()`, [`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md) and 3 more | test-compare-cost.R, test-core-ledger-records.R and 15 more |
 | [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md) | `screening_recall()` | test-core-stats.R |
 | [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md) | `check_client()` | test-adversarial.R, test-audit-header.R and 124 more |
@@ -282,6 +283,8 @@ which is why they are core.
 | Function | Callers | Tests |
 |----|----|----|
 | [`gr_prepare_sources()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) | test-source-locations.R |
+| [`gr_read_preview()`](https://elkronos.github.io/harnessr/reference/gr_read_preview.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) | test-question-preview.R |
+| [`gr_check_preview()`](https://elkronos.github.io/harnessr/reference/gr_read_preview.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) | test-question-preview.R |
 | [`gr_source_chunks()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md) | [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md) accepts the result | test-source-locations.R |
 | [`gr_locate_quote()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) | test-source-locations.R |
 | [`gr_source_projection()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md) | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) | test-source-locations.R |

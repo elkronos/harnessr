@@ -71,8 +71,14 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.0.9000" id="harnessr-0709000">harnessr 0.7.0.9000<a class="anchor" aria-label="anchor" href="#harnessr-0709000"></a></h2>
 <div class="section level3">
+<h3 id="checking-a-question-offline-0-7-0-9000">Checking a question offline<a class="anchor" aria-label="anchor" href="#checking-a-question-offline-0-7-0-9000"></a></h3>
+<ul><li>
+<code><a href="../reference/gr_read_preview.html">gr_read_preview()</a></code> shows the model, effort and output limit for one question about a prepared document. With your permission, <code><a href="../reference/gr_read_preview.html">gr_check_preview()</a></code> checks that the file is current and the whole document fits. It estimates the input size and the cost of one request with <code><a href="../reference/hr_preview_call.html">hr_preview_call()</a></code>. None of these functions sends your text.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="matching-the-request-to-the-budget-0-7-0-9000">Matching the request to the budget<a class="anchor" aria-label="anchor" href="#matching-the-request-to-the-budget-0-7-0-9000"></a></h3>
-<ul><li><p>On a retry after a possible timeout charge, the governor now counts the earlier prompt’s tool definitions and schema against the token and spending limits. It checks the time again after a cache miss.</p></li>
+<ul><li><p><code><a href="../reference/hr_register_model.html">hr_register_model()</a></code> now rejects negative, infinite and malformed prices for input, output, cache reads and cache writes. A negative output price could let a request exceed its spending limit.</p></li>
+<li><p>On a retry after a possible timeout charge, the governor now counts the earlier prompt’s tool definitions and schema against the token and spending limits. It checks the time again after a cache miss.</p></li>
 <li><p>The cost check allows for the highest registered rate for plain input, cache reads or cache writes. A higher cache read price could previously put a request over budget.</p></li>
 <li><p>An HTTP request must carry one valid output limit for its API. Extra fields that remove the limit or leave two different fields now stop the call before dispatch.</p></li>
 <li><p>HTTP requests now stop before dispatch if extra fields would replace or remove the selected model. This keeps the request consistent with the model used to check costs and limits. If you supplied another model in <code>extra_body</code>, set <code>model</code> on the client or the call instead.</p></li>

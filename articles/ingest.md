@@ -534,6 +534,53 @@ text. Check the summary before reading. A missing or unsupported file
 has an exclusion reason. Keep the prepared object private because it
 holds both paths and text.
 
+### Check a question before sending any text
+
+For a short document, the `stuff` reader puts the question and every
+prepared passage in one request. Choose a model and ask the reader to
+stop if the passages do not fit. This example uses an offline client to
+register a model with zero prices.
+
+``` r
+
+offline <- hr_mock_client()
+question <- "What happens to leading zeros?"
+direct <- gr_read_spec("stuff", model = "mock-model", on_overflow = "error")
+plan <- gr_read_preview(sources, "invoices", question, direct)
+print(plan)
+#> One question and one prepared passage. Stop if they do not fit.
+#> Fixed model mock-model, effort omitted, at most 1500 output tokens.
+#> File and fit unchecked. Use gr_check_preview() to check locally.
+#> Cost unknown until a local check.
+#> Local only. Nothing sent. No spending approved.
+```
+
+The preview uses the saved metadata. To check the file and count the
+prompt, allow a local read for this check. If the file changed, prepare
+it again and review the new preview.
+
+``` r
+
+checked <- gr_check_preview(plan, sources, "invoices", question, direct,
+                            allow_local = TRUE)
+print(checked)
+#> One question and one prepared passage. Stop if they do not fit.
+#> Fixed model mock-model, effort omitted, at most 1500 output tokens.
+#> Checked locally. About 108 input tokens.
+#> Estimated cost at the output limit is 0 US dollars for one request.
+#> Prices as of 2026-12.
+#> Local only. Nothing sent. No spending approved.
+length(offline$calls())
+#> [1] 0
+```
+
+The estimate assumes one request at the output limit. An unknown price
+leaves the cost unknown. The check sends nothing and gives no permission
+to make a later request. Keep the record private if someone could guess
+your question from its hash.
+
+### Check which passages a reader saw
+
 Here a scripted reader asks for the first chunk and cites it. You can
 use this read on its own to answer a question in a chat application. It
 has no editing tools.
@@ -611,7 +658,7 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/RtmpCmUxgK/inbox
+#> <gr_inventory> /tmp/Rtmp1VMZcR/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
 #>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12

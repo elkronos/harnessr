@@ -65,7 +65,7 @@ what each guide covers.
 - [`hr_judge()`](#fn-hr_judge)
 - [`hr_gate()`](#fn-hr_gate)
 
-[See all 192 `hr_` functions, by what they
+[See all 193 `hr_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#core)
 
 ## Documents
@@ -101,7 +101,7 @@ do](https://elkronos.github.io/harnessr/reference/index.html#core)
 - [`gr_synthesise()`](#fn-gr_synthesise)
 - [`gr_audit_report()`](#fn-gr_audit_report)
 
-[See all 97 `gr_` functions, by what they
+[See all 99 `gr_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#documents)
 
 ## Coding agent
@@ -397,8 +397,8 @@ tokens](https://elkronos.github.io/harnessr/articles/models.html#adding-a-model-
 | `id` |  | Model id string, exactly as the API expects it. |
 | `context_window` |  | Total context window in tokens. Leave it out to keep the current entry's. |
 | `max_output` |  | Maximum tokens the model will emit in one response. Leave it out to keep the current entry's. |
-| `input_usd` | `NA_real_` | Price per 1M tokens, in USD; used for cost estimates and the max_cost_usd limit. |
-| `output_usd` | `NA_real_` | Price per 1M tokens, in USD; used for cost estimates and the max_cost_usd limit. |
+| `input_usd` | `NA_real_` | Price in US dollars per million tokens for cost estimates and the max_cost_usd limit. Give one finite number of zero or more for each price, including cache rates. Use NA for an unknown price. |
+| `output_usd` | `NA_real_` | Price in US dollars per million tokens for cost estimates and the max_cost_usd limit. Give one finite number of zero or more for each price, including cache rates. Use NA for an unknown price. |
 | `reasoning` | `FALSE` | Whether this is a reasoning model. |
 | `supports_temperature` | `TRUE` | Whether the API accepts temperature for this model. |
 | `kind` | `c("chat", "embedding")` | "chat" or "embedding". |

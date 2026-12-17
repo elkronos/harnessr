@@ -48,12 +48,12 @@ hr_register_model(
 
 - input_usd, output_usd:
 
-  Price per 1M tokens, in USD; used for cost estimates and the
-  `max_cost_usd` limit. Give both or neither for a chat model: one
-  without the other is an error, since a cost with half its price
-  missing cannot be estimated. An embedding model needs only
-  `input_usd`. A price you leave out keeps its current value if you
-  change an existing entry.
+  Price in US dollars per million tokens for cost estimates and the
+  `max_cost_usd` limit. Give one finite number of zero or more for each
+  price, including cache rates. Use `NA` for an unknown price. A chat
+  model needs both input and output prices for the cost estimate. Give
+  both or neither. An embedding model needs only `input_usd`. A price
+  you leave out keeps its current value if you change an existing entry.
 
 - reasoning:
 

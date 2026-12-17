@@ -127,6 +127,8 @@ See
   : Register a model, or set the prices of a known one
 - [`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md)
   : Register models from a CSV file
+- [`hr_preview_call()`](https://elkronos.github.io/harnessr/reference/hr_preview_call.md)
+  : Inspect one fixed text request offline
 - [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
   : Estimate the USD cost of a set of calls
 - [`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md)
@@ -657,6 +659,9 @@ See
   [`gr_source_chunks()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
   [`gr_source_projection()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
   : Prepare local sources and locate exact quotations
+- [`gr_read_preview()`](https://elkronos.github.io/harnessr/reference/gr_read_preview.md)
+  [`gr_check_preview()`](https://elkronos.github.io/harnessr/reference/gr_read_preview.md)
+  : Preview one document question without sending it
 - [`gr_document`](https://elkronos.github.io/harnessr/reference/gr_document.md)
   : An ingested document
 - [`gr_extractors()`](https://elkronos.github.io/harnessr/reference/gr_extractors.md)
