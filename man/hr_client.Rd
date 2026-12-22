@@ -64,6 +64,13 @@ users with two keys in one R process. \code{Sys.setenv(OPENAI_API_KEY = ...)}
 sets the key for the whole process, so one user's requests would be billed
 to the other user's key.
 }
+\details{
+\strong{One provider's key never goes to another.} With no \code{base_url}, a Claude
+model needs \code{api = "messages"}, and an OpenAI model one of the other two.
+A client whose \code{model} and \code{api} disagree is refused with class
+\code{hr_provider_mismatch}. A client with its own \code{base_url} (a gateway), or a
+session whose \code{api_base} option names one, is not checked.
+}
 \section{Anthropic's Messages API}{
 
 \code{api = "messages"} sends requests to Anthropic's own API

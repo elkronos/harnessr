@@ -363,7 +363,18 @@ schema_arrays <- function(schema) {
 
 # Status codes worth retrying. 400 is NOT here: a malformed request will be
 # malformed on every attempt, and retrying it four times was pure waste.
-.retryable_status <- c(408L, 409L, 425L, 429L, 500L, 502L, 503L, 504L)
+# 529 is what Anthropic's API sends when it is overloaded.
+.retryable_status <- c(408L, 409L, 425L, 429L, 500L, 502L, 503L, 504L, 529L)
+
+#' Whether to retry a failed reply: what the server's `x-should-retry` header
+#' says, which the providers' own clients follow, else by its status.
+#' @noRd
+retryable_response <- function(resp, status) {
+  said <- tolower(trimws(as_chr1(httr::headers(resp)[["x-should-retry"]], "")))
+  if (identical(said, "true")) return(TRUE)
+  if (identical(said, "false")) return(FALSE)
+  status %in% .retryable_status
+}
 
 #' The timeout of one request: the client's, or longer when the request asks
 #' for many output tokens. A reply that is not streamed arrives all at once,
@@ -378,6 +389,17 @@ request_timeout <- function(timeout, body) {
                                          body$max_output_tokens %||% NA)[1])
   if (is.na(asked) || asked <= 0) return(timeout)
   max(timeout, min(3600, 60 + asked / 30))
+}
+
+#' A request's timeout held to the time the run has left, which the client's
+#' `.time_left` field gives (model_call() and hr_embed() set it): one request
+#' could wait an hour past the run's own time limit. Never under a second, so
+#' a request let through at the very end is still sent as one.
+#' @noRd
+timeout_within_run <- function(timeout, client) {
+  left <- client[[".time_left", exact = TRUE]]
+  left <- if (is.function(left)) left()
+  if (is.null(left)) timeout else max(1, min(timeout, left))
 }
 
 #'
@@ -407,6 +429,16 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
   # reached the provider (see transport_error_unsent()). A count, not a flag:
   # each such attempt is a request the provider may bill.
   maybe_billed <- 0L
+  # Where this request is, for a caller that must say what an interrupt cut
+  # off (record_interrupted()): `open` while a reply may be on its way, and
+  # `owed` the earlier attempts that may have been billed.
+  flight <- client[[".flight", exact = TRUE]]
+  track <- function(open) {
+    if (is.environment(flight)) {
+      flight$open <- open
+      flight$owed <- maybe_billed
+    }
+  }
   # Every attempt is a request the provider may bill, so the result says how
   # many there were.
   # A failed request left with gr_result()'s default usage read nothing from
@@ -425,11 +457,14 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
   # covers one and two are owed; a timeout and then a good reply owes one,
   # since the reply's reported usage is of the last request alone. The caller
   # that knows the prompt's size (client_send.gr_client()) adds one prompt
-  # for each one owed.
-  done <- function(r) {
+  # for each one owed. `outputs_owed` counts the replies that may have been
+  # written and billed and were never read, each charged at the output cap:
+  # every such attempt, and a 200 whose body could not be read.
+  done <- function(r, unread = 0L) {
     r$attempts <- attempt
     r$maybe_billed_attempts <- maybe_billed
     r$prompts_owed <- maybe_billed
+    r$outputs_owed <- maybe_billed + unread
     u <- r$usage
     if (!isTRUE(r$ok) && maybe_billed > 0L && is.null(u$provenance) &&
         identical(as_int1(u$input, NA_integer_), 0L) &&
@@ -460,21 +495,24 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
   }
   repeat {
     attempt <- attempt + 1L
+    wait_for <- timeout_within_run(timeout, client)
+    track(TRUE)
     resp <- tryCatch(
       if (identical(client$api, "messages")) {
-        httr::POST(url, httr::content_type_json(), hdr, httr::timeout(timeout),
+        httr::POST(url, httr::content_type_json(), hdr, httr::timeout(wait_for),
                    body = messages_json(body), encode = "raw")
       } else {
         httr::POST(url,
                    httr::content_type_json(),
                    hdr,
-                   httr::timeout(timeout),
+                   httr::timeout(wait_for),
                    body = body, encode = "json")
       },
       error = function(e) e
     )
     if (inherits(resp, "condition")) {
       if (!transport_error_unsent(conditionMessage(resp))) maybe_billed <- maybe_billed + 1L
+      track(FALSE)
       failed <- gr_result(FALSE, error = paste0("Transport error: ", conditionMessage(resp)),
                           status = 0L, retryable = TRUE)
       if (attempt > client$max_retries) return(done(failed))
@@ -492,13 +530,17 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
       # its body turns out to hold. An error here used to leave hr_call()
       # before trace_record(), and in a parallel map took the document with it.
       # Usage unknown, not zero, so hr_call() settles it against the prompt.
-      return(done(tryCatch(parse_response(resp, client$api), error = function(e) {
+      parsed <- tryCatch(parse_response(resp, client$api), error = function(e) {
         gr_result(FALSE, status = status,
                   usage = list(input = NA_integer_, output = NA_integer_),
                   error = paste0("Could not read the API response: ",
                                  repair_utf8(conditionMessage(e))))
-      })))
+      })
+      lost <- !isTRUE(parsed$ok) && !nzchar(as_chr1(parsed$text, "")) &&
+        is.na(as_int1(parsed$usage$output, NA_integer_))
+      return(done(parsed, if (lost) 1L else 0L))
     }
+    track(FALSE)
     body_text <- repair_utf8(as_chr1(tryCatch(httr::content(resp, as = "text", encoding = "UTF-8"),
                                               error = function(e) "<unreadable body>")))
     detail <- substr(body_text, 1, 800)
@@ -508,7 +550,8 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
                             error = sprintf("HTTP %d (the account is out of quota; not retried): %s",
                                             status, detail))))
     }
-    if (status %in% .retryable_status && attempt <= client$max_retries) {
+    again <- retryable_response(resp, status)
+    if (again && attempt <= client$max_retries) {
       wait <- retry_after(resp) %||% backoff_delay(client$retry_pause_base, attempt)
       failed <- gr_result(FALSE, error = sprintf("HTTP %d: %s", status, detail),
                           status = status, retryable = TRUE)
@@ -522,7 +565,7 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
       next
     }
     return(done(gr_result(FALSE, error = sprintf("HTTP %d: %s", status, detail),
-                          status = status, retryable = status %in% .retryable_status)))
+                          status = status, retryable = again)))
   }
 }
 
@@ -595,10 +638,18 @@ backoff_delay <- function(base, attempt) {
   with_private_rng(seed, stats::runif(1, cap * 0.5, cap))
 }
 
+#' The wait a server asks for in `retry-after`: seconds, or the HTTP date to
+#' wait until (RFC 9110). At most a minute; NULL when there is none to read.
 #' @noRd
-retry_after <- function(resp) {
-  h <- httr::headers(resp)
-  v <- suppressWarnings(as.numeric(h[["retry-after"]] %||% NA))
+retry_after <- function(resp, now = Sys.time()) {
+  said <- as_chr1(httr::headers(resp)[["retry-after"]], NA_character_)
+  v <- suppressWarnings(as.numeric(said))
+  if (is.na(v) && !is.na(said)) {
+    until <- suppressWarnings(httr::parse_http_date(said, failure = NA))
+    if (inherits(until, "POSIXct") && !is.na(until)) {
+      v <- max(0, as.numeric(difftime(until, now, units = "secs")))
+    }
+  }
   if (is.finite(v) && v >= 0) min(v, 60) else NULL
 }
 
@@ -645,6 +696,7 @@ parse_response <- function(resp, api) {
   # API shapes. Added only when present, so a reply without them reads as it
   # always did.
   reasoning <- int1(fld(fld(ug, "output_tokens_details"), "reasoning_tokens") %||%
+                    fld(fld(ug, "output_tokens_details"), "thinking_tokens") %||%
                     fld(fld(ug, "completion_tokens_details"), "reasoning_tokens") %||%
                     NA_integer_)
   cached_in <- int1(fld(fld(ug, "input_tokens_details"), "cached_tokens") %||%
@@ -706,13 +758,16 @@ parse_response <- function(resp, api) {
                      error = paste0("The model asked for a tool call that cannot be read: ",
                                     conditionMessage(calls))))
   }
+  thinking <- if (identical(api, "messages")) {
+    messages_reply_thinking(parsed, usage$output, text, calls)
+  }
   if (!is.null(calls)) {
     # The Responses API says "completed"; the call is what the reply is.
     if (is.na(finish) || identical(finish, "completed")) finish <- "tool_calls"
     return(gr_result(TRUE, text = text, status = httr::status_code(resp), usage = usage,
                      finish_reason = finish, raw = parsed, served_model = about$served_model,
                      response_id = about$response_id, fingerprint = about$fingerprint,
-                     tool_calls = calls))
+                     tool_calls = calls, thinking = thinking))
   }
   # An empty completion is a *successful* call with no content. Report it as
   # a failure so callers do not splice "" into a downstream prompt as evidence.
@@ -726,7 +781,8 @@ parse_response <- function(resp, api) {
   }
   gr_result(TRUE, text = text, status = httr::status_code(resp), usage = usage,
             finish_reason = finish, raw = parsed, served_model = about$served_model,
-            response_id = about$response_id, fingerprint = about$fingerprint)
+            response_id = about$response_id, fingerprint = about$fingerprint,
+            thinking = thinking)
 }
 
 #' One field of a parsed model reply, read EXACTLY and shaped.

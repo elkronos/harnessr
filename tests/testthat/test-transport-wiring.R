@@ -302,9 +302,9 @@ test_that("a coloured testthat summary is read as a plain one", {
 })
 
 test_that("extra fields cannot change the model after pricing", {
-  model <- "gpt-4o"
   msgs <- list(list(role = "user", content = "q"))
   for (api in c("chat", "responses", "messages")) {
+    model <- if (api == "messages") "claude-sonnet-5-5" else "gpt-4o"
     assemble <- function(defaults, fields = list()) {
       client <- hr_client(model = model, api = api, extra_body = defaults)
       harnessr:::build_request_body(client, msgs, model, 20L, NULL, NULL, "answer",
@@ -323,10 +323,10 @@ test_that("extra fields cannot change the model after pricing", {
 })
 
 test_that("HTTP admission can read one numeric output cap from the final body", {
-  model <- "gpt-4o"
   msgs <- list(list(role = "user", content = "q"))
   field <- function(name, value) stats::setNames(list(value), name)
   for (api in c("chat", "responses", "messages")) {
+    model <- if (api == "messages") "claude-sonnet-5-5" else "gpt-4o"
     assemble <- function(defaults = list(), fields = list()) {
       cl <- hr_client(model = model, api = api, extra_body = defaults)
       harnessr:::build_request_body(cl, msgs, model, 20L, NULL, NULL, "answer",
@@ -350,6 +350,7 @@ test_that("HTTP admission can read one numeric output cap from the final body", 
     expect_error(assemble(field(allowed[1], NULL), field(foreign, 1L)), class = "gr_bad_setting")
   }
   api <- "chat"
+  model <- "gpt-4o"
   expect_error(assemble(list(max_tokens = 4L), list(max_completion_tokens = 40L)),
                class = "gr_bad_setting")
   keep <- assemble(list(max_tokens = 4L), list(max_tokens = NULL, max_completion_tokens = 40L))

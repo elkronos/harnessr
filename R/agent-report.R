@@ -336,6 +336,15 @@ ag_report_summary <- function(r, mask = TRUE) {
                      "This run had no limit on them.</p>\n"),
               ag_html(paste(r$caps_off, collapse = ", ")))
     },
+    if (length(r$caps_raised)) {
+      sprintf(paste0("<p class=\"caps-raised\"><strong>Caps raised by a model's overlay:</strong> ",
+                     "%s.</p>\n"), ag_html(paste(unlist(r$caps_raised), collapse = ", ")))
+    },
+    if (length(r$safety_loosened)) {
+      sprintf(paste0("<p class=\"safety-loosened\"><strong>Safety settings looser than their ",
+                     "defaults:</strong> %s.</p>\n"),
+              ag_html(paste(unlist(r$safety_loosened), collapse = ", ")))
+    },
     if (isTRUE(r$new_tests)) {
       sprintf(paste0("<p class=\"new-tests\"><strong>The model could add test files</strong> ",
                      "(safety.new_tests). %s They ran in the visible rounds only, not with ",
@@ -351,6 +360,7 @@ ag_report_summary <- function(r, mask = TRUE) {
             row("Steps", r$steps), row("Model calls", r$calls),
             row("Spent", sprintf("%s US dollars", format(r$spent_usd %ag||% 0, nsmall = 2))),
             row("Policy denials", r$denials %ag||% 0),
+            if (length(r$approvals)) row("Asked for approval", ag_approvals_text(r$approvals)),
             row("Sandbox", r$sandbox %ag||% ""), row("Model", r$model %ag||% ""),
             row("Resumes", r$resumes %ag||% 0),
             row("Patch applied", if (isTRUE(r$applied)) "yes" else "no"),
@@ -395,4 +405,15 @@ ag_report_summary <- function(r, mask = TRUE) {
     if (nzchar(patch)) paste0("<pre class=\"patch\">", ag_html(patch), "</pre>")
     else "<p>No change.</p>",
     "\n</section>\n")
+}
+
+#' The approvals of a run in words: how many calls were asked about, and how
+#' many of those each approver allowed.
+#' @noRd
+ag_approvals_text <- function(approvals) {
+  by <- vapply(approvals, function(a) as.character(a$decided_by), "")
+  ok <- vapply(approvals, function(a) identical(as.character(a$decision), "allow"), logical(1))
+  paste(vapply(sort(unique(by), method = "radix"), function(b) {
+    sprintf("%d approved and %d refused by a %s", sum(ok & by == b), sum(!ok & by == b), b)
+  }, ""), collapse = "; ")
 }

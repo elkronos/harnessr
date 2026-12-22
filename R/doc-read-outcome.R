@@ -6,8 +6,7 @@
 # is_not_found() reads it when it is given an answer, and falls back to the
 # NOT_IN_DOCUMENT sentinel when it is given a string or an answer without it.
 #
-# How the answering requests report it is a setting (`answer_format`, owner
-# decision DEC-05). "parsed", the default, sends the free-text requests the
+# How the answering requests report it is a setting (`answer_format`). "parsed", the default, sends the free-text requests the
 # readers have always sent and reads the sentinel from the reply. "schema"
 # sends the answering requests with a JSON schema that asks for the answer and
 # an outcome field. The evidence on forcing a schema conflicts, so the default

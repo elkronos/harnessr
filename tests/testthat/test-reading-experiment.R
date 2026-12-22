@@ -589,3 +589,69 @@ test_that("prepared experiments save visible ranges and reject the wrong revisio
   writeLines("Corrected version.", f)
   expect_error(run(withr::local_tempdir()), class = "gr_stale_source")
 })
+
+test_that("a set versioned with the earlier hash of the same content loads unchanged", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE))
+  doc <- "AUTHOR=Lee__YEAR=2026.txt"
+  file.rename(file.path(root, "report.txt"), file.path(root, doc))
+  specs <- lapply(reading_specs(), function(s) utils::modifyList(s, list(document = doc)))
+  set <- gr_reading_set(specs, "s", root)
+  earlier <- harnessr:::reading_set_version(set$documents, set$specs, exact = FALSE)
+  expect_false(identical(earlier, set$version))
+  old <- set
+  old$version <- earlier
+  path <- gr_reading_set_write(old, root)
+  back <- gr_reading_set_read(path)
+  expect_identical(back$version, earlier)
+  expect_identical(back$specs, set$specs)
+  expect_identical(gr_reading_tasks(back, root)[[1]]$set_version, earlier)
+  # An edit under the earlier version is still refused.
+  writeLines(sub("How many units", "How many tonnes", readLines(path)), path)
+  expect_error(gr_reading_set_read(path), class = "gr_reading_set_changed")
+})
+
+test_that("a number is right by its value however its decimals are written", {
+  hit <- function(needle, text) harnessr:::contains_answer(needle, text)
+  for (text in c("0.600", "0.60", ".6", "0.6", "a rise of 0.600.")) expect_true(hit("0.6", text))
+  expect_true(hit("0.600", "about 0.6 points"))
+  expect_true(hit("5.0", "5 units"))
+  expect_true(hit("45.20", "45.2m"))
+  for (text in c("0.65", "-0.600", "0.06", "10.600", "1.0.60", "0.600.1")) {
+    expect_false(hit("0.6", text), info = text)
+  }
+  # Five thousand in many locales, so not read as 5 or 12.5.
+  expect_false(hit("5", "5.000"))
+  expect_false(hit("12.5", "12.500"))
+})
+
+test_that("each seed of a reading run is its own draw, also through a cache", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE))
+  asked <- 0L
+  cl <- hr_cache_client(hr_mock_client(function(m, p) {
+    asked <<- asked + 1L
+    "Sheffield produced 12,400 units."
+  }), hr_cache(tempfile("cache-")))
+  runner <- gr_experiment_runner(cl)
+  task <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)[[1]]
+  go <- function(seed) {
+    dir <- tempfile("run-")
+    dir.create(dir)
+    quiet(runner(gr_arm("fast"), task, seed, dir))
+  }
+  go(1L)
+  one <- asked
+  expect_gt(one, 0L)
+  go(2L)
+  expect_identical(asked, 2L * one)
+  go(1L)
+  expect_identical(asked, 2L * one)
+})
+
+test_that("an agentic read is estimated from what its tools can show", {
+  stats <- list(tokens = 100000, texts = strrep("x", 400000), n_chunks = 50L)
+  cost <- function(...) harnessr:::cost_agentic(stats, list(model = "m", ...))$sends[[1]]$tokens
+  expect_identical(cost(max_tool_steps = 5L, max_tool_result_chars = 10000L), 10000)
+  expect_identical(cost(max_tool_steps = 5L, max_tool_result_chars = 1e6), 100000)
+})

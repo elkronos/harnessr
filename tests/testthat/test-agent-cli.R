@@ -67,3 +67,15 @@ test_that("the script exits 0 for a submitted run and 2 for a bad file", {
   expect_null(attr(out, "status"))
   expect_match(paste(out, collapse = "\n"), "Usage")
 })
+
+test_that("a run file can say a test command is read by its exit code", {
+  skip_if(!nzchar(Sys.which("git")))
+  dir <- withr::local_tempdir()
+  harnessr:::ag_toy_repo(list("a.txt" = "a\n", "check.sh" = "test -f a.txt\n"),
+                         dir = file.path(dir, "repo"))
+  spec <- list(repo = "repo", prompt = "Leave it.", offline = TRUE, test = c("sh", "check.sh"),
+               test_parse = "exit", run_dir = "run")
+  expect_identical(quiet(ag_run_file(write_run_file(dir, spec)))$status, "passed")
+  spec$test_parse <- "junit"
+  expect_error(ag_run_file(write_run_file(dir, spec)), "test_parse", class = "gr_bad_setting")
+})

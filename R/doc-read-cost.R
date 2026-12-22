@@ -113,11 +113,16 @@ cost_iterative <- function(stats, params) {
 
 #' @noRd
 cost_agentic <- function(stats, params) {
-  # One request a step at most; each step's prompt grows with what the tools
-  # returned, up to the whole document read once.
+  # One request a step at most. The document reaches the model only through
+  # tool results: at one call a step, as the reader's prompt suggests, each
+  # step but the last can show one result, cut at its character cap. A step
+  # that makes several calls can show more; the run's limits hold as it goes.
   steps <- as.integer(params$max_tool_steps %||% 8L)
+  chars <- sum(nchar(stats$texts))
+  shown <- (steps - 1) * agentic_result_chars(params)
+  share <- if (chars > 0) min(1, shown / chars) else 1
   hr_cost(calls = steps, batched = FALSE,
-          sends = list(list(tokens = stats$tokens, model = params$model)))
+          sends = list(list(tokens = ceiling(stats$tokens * share), model = params$model)))
 }
 
 #' @noRd

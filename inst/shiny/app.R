@@ -107,6 +107,29 @@ plain_answer <- function(a) {
        notes = a$notes)
 }
 
+# The API a model answers on. Without it every model was asked through the
+# session's API, so a Claude key typed in the app went to OpenAI. NULL, the
+# session's own setting, for a gateway and for a model of neither provider.
+api_for_model <- function(model) {
+  gateway <- !identical(sub("/+$", "", hr_options("api_base")), "https://api.openai.com/v1")
+  if (gateway || !is.character(model) || length(model) != 1L) return(NULL)
+  if (grepl("^(claude|anthropic[./:])", model)) return("messages")
+  if (identical(hr_options("api"), "messages")) return("responses")
+  NULL
+}
+
+# What to say beside the cost cap when it cannot act: with no price for the
+# model, what a request costs is not known. NULL when the model has one.
+no_price_note <- function(model) {
+  if (!is.character(model) || length(model) != 1L || !nzchar(model)) return(NULL)
+  usd <- tryCatch(suppressWarnings(as.numeric(hr_estimate_cost(model, 1000, 1000))),
+                  error = function(e) NA_real_)
+  if (length(usd) == 1L && !is.na(usd)) return(NULL)
+  sprintf(paste("No price is registered for %s, so the cost cap cannot stop a run and spending",
+                "is not limited. Register its price with hr_register_model() before starting",
+                "the app."), model)
+}
+
 seg_choices <- gr_segmenters()$name
 # Not extract or screen: they answer a protocol (the fields to fill, the
 # criteria to judge by), not a question, and the app has nowhere to enter one,
@@ -180,6 +203,7 @@ ui <- fluidPage(
       numericInput("temperature", "Temperature (blank = model default)", NA, 0, 2, 0.1),
       passwordInput("api_key", "API key (this browser session only)"),
       numericInput("max_cost", cap_label, 2, 0, 1000, 0.5),
+      uiOutput("price_note"),
       checkboxInput("parallel", "Parallel per-chunk calls", FALSE),
       hr(),
       textAreaInput("question", "Question", "", rows = 3),
@@ -229,7 +253,12 @@ server <- function(input, output, session) {
   client <- reactive({
     key <- input$api_key
     if (!isTruthy(key)) return(NULL)
-    hr_client(model = input$model, api_key = key)
+    hr_client(model = input$model, api = api_for_model(input$model), api_key = key)
+  })
+
+  output$price_note <- renderUI({
+    note <- no_price_note(input$model)
+    if (!is.null(note)) div(class = "app-error", role = "alert", note)
   })
 
   # The chosen root's documents, listed once per root: the file menu shows
@@ -394,6 +423,8 @@ server <- function(input, output, session) {
     }
     cap <- cost_cap()
     if (identical(cap, NA)) return()
+    note <- no_price_note(input$model)
+    if (!is.null(note)) showNotification(note, type = "warning", duration = NULL)
     old <- hr_options(c(cap_option(cap), list(parallel = isTRUE(input$parallel))))
     on.exit(hr_options(old), add = TRUE)
 

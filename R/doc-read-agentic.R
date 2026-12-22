@@ -246,7 +246,9 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   # the evidence is the part shown and the answer is partial.
   part <- sort(setdiff(as.integer(names(seen$part)), read))
   shown <- sort(union(union(read, part), seen$searched))
-  answered <- identical(loop$stop, "answered") && has_visible(loop$text)
+  # A reply cut off at the output cap is an answer, and only part of one.
+  cut_off <- identical(loop$stop, "cut_off")
+  answered <- (cut_off || identical(loop$stop, "answered")) && has_visible(loop$text)
   text <- if (answered) loop$text else .NOT_FOUND
   seen_text <- sort(union(read, part))
   cited <- intersect(cited_chunks(text), seen_text)
@@ -258,7 +260,8 @@ read_agentic <- function(chunks, question, client, spec, trace) {
     ev_text[cut_row] <- substr(ev_text[cut_row], 1L,
                                unlist(seen$part[as.character(used[cut_row])], use.names = FALSE))
   }
-  why <- if (answered) NULL
+  why <- if (cut_off) "the answer was cut off at the output limit"
+         else if (answered) NULL
          else if (identical(loop$stop, "steps")) "the tool loop reached its step limit"
          else if (identical(loop$stop, "error")) paste("a request failed:", loop$error)
          else sprintf("the tool loop stopped at a limit (%s)", loop$stop)
@@ -279,7 +282,7 @@ read_agentic <- function(chunks, question, client, spec, trace) {
                     chunks_sent = shown,
                     evidence = evidence_table(d$chunk_id[rows], ev_text,
                                               d$page[rows], d$section[rows], kind = "verbatim"),
-                    partial = !answered || length(part) > 0L || unread,
+                    partial = !answered || cut_off || length(part) > 0L || unread,
                     notes = c(list(tool_steps = loop$steps, tool_calls = nrow(loop$calls),
                                    tool_stop = loop$stop,
                                    searches = sum(loop$calls$name == "search_document"),

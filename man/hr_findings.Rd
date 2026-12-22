@@ -15,6 +15,8 @@ An object of class \code{hr_findings}, a list with:
 \describe{
 \item{\code{arms}}{One row per arm: \code{arm}, \code{runs}, \code{scored}, \code{passed},
 \code{pass_rate}, \code{budget_stops}, \code{errors}, \code{mean_usd} and \code{total_usd}.}
+\item{\code{caps}}{Per arm, the runs a cap stopped and the runs with a cap
+off, as in \code{\link[=hr_experiment_report]{hr_experiment_report()}}.}
 \item{\code{unstable}}{One row per arm and task whose scored runs both
 passed and failed: \code{arm}, \code{task}, \code{runs} and \code{passed}.}
 \item{\code{failures}}{Counts of \code{failure_kind} per arm, when the runs

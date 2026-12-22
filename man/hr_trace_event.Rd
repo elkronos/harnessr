@@ -36,7 +36,9 @@ Each type needs some fields; any other named field is kept too.
 \code{"error"}, \code{"denied"} or \code{"timeout"}). Give \code{observation}, the text
 the tool returned, so a replay can hand it back, and \code{seconds}.}
 \item{\code{"policy"}}{\code{action}, \code{decision} (\code{"allow"}, \code{"deny"} or
-\code{"ask"}) and \code{rule}, the rule that decided.}
+\code{"ask"}) and \code{rule}, the rule that decided. For a call someone was
+asked about, \code{decided_by} (\code{"person"}, \code{"function"} or
+\code{"recording"}) and \code{reason}.}
 \item{\code{"compaction"}}{\code{strategy}, \code{tokens_before} and \code{tokens_after}.
 \code{\link[=hr_context_apply]{hr_context_apply()}} adds \code{changes}, one record for each message it
 removed, cut to a stub or folded into a summary (see its value);

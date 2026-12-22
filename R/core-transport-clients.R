@@ -183,6 +183,12 @@ stop_if_no_credentials <- function(client) {
 #' A rotating bearer or a per-request correlation id would otherwise make
 #' every cache lookup miss. If a header changes *which* model answers, give that
 #' client its own `base_url` or `model` so the cache can tell them apart.
+#' @details
+#' **One provider's key never goes to another.** With no `base_url`, a Claude
+#' model needs `api = "messages"`, and an OpenAI model one of the other two.
+#' A client whose `model` and `api` disagree is refused with class
+#' `hr_provider_mismatch`. A client with its own `base_url` (a gateway), or a
+#' session whose `api_base` option names one, is not checked.
 #' @return An object of class `gr_client`: a list of the settings above.
 #'   Constructing one makes no request and does not require a key; the key is
 #'   resolved at call time by [hr_api_key()].
@@ -214,6 +220,7 @@ hr_client <- function(model = NULL, api = NULL, api_key = NULL, base_url = NULL,
                       headers = NULL, prompt_cache = c("5m", "1h", "none")) {
   api <- match.arg(as_chr1(api %||% hr_options("api")), c("responses", "chat", "messages"))
   prompt_cache <- match.arg(prompt_cache)
+  check_client_provider(model, api, base_url)
   structure(list(
     model            = as_chr1(model %||% hr_options("model")),
     api              = api,
@@ -237,6 +244,42 @@ hr_client <- function(model = NULL, api = NULL, api_key = NULL, base_url = NULL,
     } else normalise_headers(headers)
   ), class = "gr_client")
 }
+
+#' Refuse a client whose key would go to another provider than its model's:
+#' a Claude model on the OpenAI root, or an OpenAI model on Anthropic's.
+#'
+#' Only the two built-in roots are judged. A `base_url`, or an `api_base`
+#' option pointed elsewhere, is a gateway, which may serve any model. A
+#' Messages client given no model keeps the session's default model without
+#' complaint, since its calls name their own.
+#' @noRd
+check_client_provider <- function(model, api, base_url) {
+  if (!is.null(base_url)) return(invisible(NULL))
+  messages <- identical(api, "messages")
+  if (messages && is.null(model)) return(invisible(NULL))
+  if (!messages && !identical(sub("/+$", "", as_chr1(hr_options("api_base"), "")),
+                              .hr_openai_base)) {
+    return(invisible(NULL))
+  }
+  id <- as_chr1(model %||% hr_options("model"), "")
+  family <- model_family(id)
+  if (identical(family, "anthropic") && !messages) {
+    gr_abort(sprintf(paste0("Model '%s' is Anthropic's, and this client would send its requests, ",
+                            "with the key, to OpenAI. Add api = \"messages\", or give the ",
+                            "`base_url` of the gateway that serves it."), id),
+             class = c("hr_provider_mismatch", "gr_bad_setting"))
+  }
+  if (identical(family, "openai") && messages) {
+    gr_abort(sprintf(paste0("Model '%s' is OpenAI's, and this client would send its requests, ",
+                            "with the key, to Anthropic. Use api = \"responses\" or \"chat\", or ",
+                            "give the `base_url` of the gateway that serves it."), id),
+             class = c("hr_provider_mismatch", "gr_bad_setting"))
+  }
+  invisible(NULL)
+}
+
+# OpenAI's API root, the default of the `api_base` option.
+.hr_openai_base <- "https://api.openai.com/v1"
 
 # Without a method, a client printed at the console as a plain list, so
 # `cl` echoed `api_key` in full, and would now echo every header value

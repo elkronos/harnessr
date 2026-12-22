@@ -58,7 +58,7 @@ test_that("the seatbelt sandbox passes the sandbox kind's rules, and is not for 
   expect_true("seatbelt" %in% mods$name)
   repo <- harnessr:::ag_toy_repo(list("a.txt" = "a\n"))
   on.exit(unlink(repo, recursive = TRUE))
-  real <- hr_client(model = "claude-sonnet-5-5", api_key = "sk-test-not-real")
+  real <- hr_client(model = "claude-sonnet-5-5", api = "messages", api_key = "sk-test-not-real")
   expect_error(ag_run(ag_task(repo, "Do it."), real, hr_config("automated"), sandbox = "seatbelt"),
                class = "ag_unsafe")
 })

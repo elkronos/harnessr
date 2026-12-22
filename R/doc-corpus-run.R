@@ -190,7 +190,9 @@ corpus_models_have <- function(models) {
 #'   sources as read, aligned row for row with `summary`; `summary$document` is
 #'   a display label and cannot be turned back into a path), `records` (the
 #'   [gr_records()] the corpus came from, or `NULL`), `trace` (every call
-#'   made *this run*) and `store`.
+#'   made *this run*), `store` and `unenforced` (the ceilings given that could
+#'   not act, as `max_total_usd` cannot for a model with no price; empty when
+#'   each did).
 #'
 #' @section The summary:
 #' `document`, `document_id`, `answer`, `not_found`, `partial`, `reader`,
@@ -738,6 +740,8 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
     # rather than letting an unpriced model run past a limit the user set.
     if (!is.null(max_total_usd) && length(unpriced_chat) && is.null(warned_unpriced)) {
       warned_unpriced <- TRUE
+      hr_trace_event(trace, "cap", limit = "max_total_usd", value = "not enforced",
+                     reason = sprintf("%s no registered price", corpus_models_have(unpriced_chat)))
       gr_warn(sprintf(paste0("`max_total_usd` cannot be enforced: %s no registered price, so ",
                              "what it costs is unknown rather than zero. Set its prices with ",
                              "hr_register_model(input_usd =, output_usd =) or hr_load_models(), ",
@@ -803,7 +807,10 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
                  # gets a report whose search section reads "Not recorded" and a
                  # flow diagram that begins at "sources given".
                  records = from_records,
-                 trace = trace, store = store), class = "gr_corpus")
+                 trace = trace, store = store,
+                 # The ceilings that could not act in this run, by name.
+                 unenforced = if (isTRUE(warned_unpriced)) "max_total_usd" else character(0)),
+            class = "gr_corpus")
 }
 
 #' @export
@@ -830,6 +837,10 @@ print.gr_corpus <- function(x, ...) {
   }
   cat(sprintf("  this run: %s, %s\n", format_call_counts(x$trace),
               format_trace_cost(x$trace)))
+  if (length(x$unenforced)) {
+    cat(sprintf("  ! %s could not act: a model has no registered price, so the run had no dollar ceiling\n",
+                paste(x$unenforced, collapse = ", ")))
+  }
   wrong <- if (is.null(s[["identity"]])) 0L else sum(s$identity %in% FALSE)
   if (wrong) {
     cat(sprintf(paste0("  ! %d document(s) may not be the paper their record names: the opening ",

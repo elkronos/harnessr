@@ -757,7 +757,7 @@ trace text cut short:
 {"attribute_order":["names","row.names","class","arms","reference_hash","runs","split","seed","scorer","trace","traces"],
  "attributes":[{"name":"runs","value":{"type":"integer","values":[1]}},
                {"name":"seed","value":{"type":"double","values":[1]}}],
- "class":["hr_bench","data.frame"],"format":"harnessr-bench","harnessr":"0.7.0.9000",
+ "class":["hr_bench","data.frame"],"format":"harnessr-bench","harnessr":"0.8.0",
  "hr_schema_version":1,
  "rows":{"columns":[{"name":"run","type":"integer","values":[1]},
                     {"name":"failure_kind","type":"character","values":[null]},

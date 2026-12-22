@@ -106,7 +106,9 @@ An object of class \code{gr_corpus}: \code{summary} (one row per document),
 sources as read, aligned row for row with \code{summary}; \code{summary$document} is
 a display label and cannot be turned back into a path), \code{records} (the
 \code{\link[=gr_records]{gr_records()}} the corpus came from, or \code{NULL}), \code{trace} (every call
-made \emph{this run}) and \code{store}.
+made \emph{this run}), \code{store} and \code{unenforced} (the ceilings given that could
+not act, as \code{max_total_usd} cannot for a model with no price; empty when
+each did).
 }
 \description{
 The counterpart to \code{\link[=gr_compare]{gr_compare()}}: that runs several recipes over one

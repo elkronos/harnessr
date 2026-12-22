@@ -135,7 +135,8 @@ tool_call_records <- function(calls) {
 }
 
 #' The tool fields of one message, checked, to add to its role and content:
-#' `tool_calls` on an assistant message, `tool_call_id` on a tool message.
+#' `tool_calls` and `thinking` on an assistant message, `tool_call_id` on a
+#' tool message.
 #' Empty for a message without them, so such a message is built as before.
 #' @noRd
 message_tool_fields <- function(m, role) {
@@ -147,6 +148,14 @@ message_tool_fields <- function(m, role) {
                class = "gr_bad_setting")
     }
     out$tool_calls <- calls
+  }
+  th <- thinking_record(if (is.list(m)) m[["thinking", exact = TRUE]])
+  if (!is.null(th)) {
+    if (!identical(role, "assistant")) {
+      gr_abort(sprintf("Only an assistant message can carry `thinking`, not a '%s' one.", role),
+               class = "gr_bad_setting")
+    }
+    out$thinking <- th
   }
   if (identical(role, "tool")) {
     id <- as_chr1(if (is.list(m)) m[["tool_call_id", exact = TRUE]], NA_character_)
@@ -170,7 +179,7 @@ request_has_tools <- function(messages, tools = NULL) {
 
 #' The text of messages as it goes into a cache or replay key: each message's
 #' role and content, then, only for a message that has them, its tool call id
-#' and a hash of its tool calls. A message without tool fields gives the same
+#' and a hash of its tool calls and of its thinking. A message without them gives the same
 #' parts it always did, so text-only keys do not move.
 #' @noRd
 message_key_parts <- function(messages) {
@@ -183,6 +192,9 @@ message_key_parts <- function(messages) {
         paste0("tool_calls:", hr_hash(lapply(m$tool_calls, function(cl) {
           c(key_text(cl$id), key_text(cl$name), key_text(cl$arguments))
         })))
+      },
+      if (!is.null(m[["thinking", exact = TRUE]])) {
+        paste0("thinking:", hr_hash(key_text(m$thinking$json)))
       })
   }), use.names = FALSE)
 }

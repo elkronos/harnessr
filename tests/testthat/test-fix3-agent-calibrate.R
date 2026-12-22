@@ -227,9 +227,9 @@ test_that("a proposal states the seeds the report compared", {
 test_that("sandbox_args reach every run's sandbox, and only the sandbox", {
   skip_if_no_agent()
   got <- list()
-  local_mocked_bindings(ag_experiment_runner = function(client, model = NULL, sandbox = NULL,
-                                                        ...) {
-    got[[length(got) + 1L]] <<- list(model = model, sandbox = sandbox, args = list(...))
+  local_mocked_bindings(ag_runner_build = function(client, model = NULL, sandbox = NULL,
+                                                   sandbox_args = list(), check = TRUE) {
+    got[[length(got) + 1L]] <<- list(model = model, sandbox = sandbox, args = sandbox_args)
     function(arm, task, seed, run_dir) list(correct = TRUE, status = "passed", spent_usd = 0)
   })
   cl <- hr_mock_client(function(m, p) "Done.")

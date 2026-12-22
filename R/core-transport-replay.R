@@ -552,6 +552,8 @@ replay_steps <- function(source) {
       # The tools the reply asked for, given back as recorded.
       tool_calls = tryCatch(tool_call_records(st[["tool_calls", exact = TRUE]]),
                             error = function(e) NULL),
+      thinking = tryCatch(thinking_record(st[["thinking", exact = TRUE]]),
+                          error = function(e) NULL),
       served_model = as_chr1(st$served_model, NA_character_),
       response_id = as_chr1(st$response_id, NA_character_),
       fingerprint = as_chr1(st$fingerprint, NA_character_),
@@ -768,6 +770,8 @@ replay_prompt <- function(p) {
     calls <- tryCatch(tool_call_records(m[["tool_calls", exact = TRUE]]),
                       error = function(e) NULL)
     if (!is.null(calls)) out$tool_calls <- calls
+    th <- tryCatch(thinking_record(m[["thinking", exact = TRUE]]), error = function(e) NULL)
+    if (!is.null(th)) out$thinking <- th
     id <- as_chr1(m[["tool_call_id", exact = TRUE]], NA_character_)
     if (!is.na(id)) out$tool_call_id <- id
     out
@@ -1013,7 +1017,8 @@ replay_lookup <- function(client, req) {
     response_id = st$response_id %||% NA_character_,
     fingerprint = st$fingerprint %||% NA_character_,
     attempts = 0L,
-    tool_calls = st[["tool_calls", exact = TRUE]]
+    tool_calls = st[["tool_calls", exact = TRUE]],
+    thinking = st[["thinking", exact = TRUE]]
   )
   # What the recorded call sent; model_call() records it in place of a record
   # of its own, since a replay sends nothing.

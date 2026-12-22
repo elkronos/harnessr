@@ -15,7 +15,11 @@ setting whose value differs, values shown as text. No rows when they
 agree.
 }
 \description{
-The settings two run configurations differ on
+Two configurations with different hashes (\code{\link[=hr_config_hash]{hr_config_hash()}}) differ on at
+least one row. Besides the settings, the hash covers three things a run
+also depends on, shown under their own names: \code{automated} (whether the
+profile is an automated one), \code{applied_profile} (a registered profile laid
+on) and \code{version} (of the settings' schema).
 }
 \examples{
 hr_config_diff(hr_config(), hr_config(budget.max_usd = 1))

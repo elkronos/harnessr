@@ -110,8 +110,10 @@ Each setting declares who may change it:
   this.
 - `"locked"`: only you, by name in `hr_config()`. An overlay that sets one
   is an error of class `hr_locked_setting`, so a model's overlay file
-  cannot turn it on. The locked settings are `params.model_may_set`,
-  `params.model_bounds` and `improve.propose_tools`.
+  cannot turn it on. A registered profile that holds one is refused when
+  it is registered. The locked settings are `repair.policy`,
+  `repair.patience`, `repair.proposals`, `improve.propose_tools`,
+  `params.model_may_set` and `params.model_bounds`.
 - `"llm_within_bounds"`: you, and the model during a run, inside bounds
   you give (see "Settings a model may change" below). Only
   `context.trigger_fraction` is marked this way.

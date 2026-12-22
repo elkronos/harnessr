@@ -21,8 +21,10 @@ number is matched whole: \code{"45.2"} is not found in \code{"145.2"} or \code{"
 and \code{"12"} is not found in \code{".12"} (the decimal 0.12) or in
 \code{"-12"}. A unit written against a number does not hide it (\code{"45.2m"} and
 \code{"5mg"} contain \code{"45.2"} and \code{"5"}), and a hyphen between two numbers is
-a range, not a minus sign (\code{"12-15"} contains \code{"15"}). A decimal label
-keeps its written digits (\code{"0.6"} does not match \code{".6"} or \code{"0.600"}).
+a range, not a minus sign (\code{"12-15"} contains \code{"15"}). A number matches
+by its value however its decimals are written (\code{"0.6"} matches \code{".6"} and
+\code{"0.600"}), except that three digits after a point following a whole part
+above 0 are left as written: \code{"5.000"} is five thousand in many locales.
 An exponent is part of its number (\code{"1"} does not match \code{"1e+05"}).
 On an unanswerable
 item, labelled \code{"NOT_IN_DOCUMENT"}, the answer is right when

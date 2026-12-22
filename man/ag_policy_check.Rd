@@ -18,13 +18,18 @@ each answers that its arguments are bad.}
 \code{tool_names}, the names of the tools offered (or \code{tools}, those names
 or the tool definitions); \code{sandbox} and \code{root}, the workspace a path is
 resolved in; and \code{approve}, a function of the call and the reason that
-returns \code{TRUE} when a person approves an "ask". With none of them, any
+returns \code{TRUE} when an "ask" is approved. It is asked once, after every
+rule has been heard, with the reasons of all the rules that asked: a
+call any rule denies is denied, and is not asked about. With none of them, any
 tool name passes rule \code{unknown_tool} and a path is read by its text.}
 }
 \value{
 A list with \code{decision} (\code{"allow"} or \code{"deny"}; an "ask" in an
 automated run comes back as \code{"deny"}), \code{rule} (the id of the rule that
-decided) and \code{reason}. A rule that fails on a call denies it.
+decided) and \code{reason}. When \code{approve} was asked, \code{decided_by} says who
+answered: \code{"function"}, or what the answer says for itself, as in
+\code{structure(TRUE, decided_by = "person")}. When more than one rule asked,
+\code{rules} names them all. A rule that fails on a call denies it.
 }
 \description{
 Check one tool call against a policy

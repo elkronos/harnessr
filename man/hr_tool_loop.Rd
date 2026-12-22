@@ -17,7 +17,8 @@ hr_tool_loop(
   trace = NULL,
   label = "tool_loop",
   effort = NULL,
-  temperature = NULL
+  temperature = NULL,
+  continue_cut = FALSE
 )
 }
 \arguments{
@@ -52,12 +53,18 @@ including a map named by label prefix, which matches \verb{<label>.<step>}.}
 \item{temperature}{The sampling temperature of every request of the loop,
 or \code{NULL} (the default) for the session's, as in \code{\link[=hr_call]{hr_call()}}, which also
 drops it for a model that takes none.}
+
+\item{continue_cut}{Whether to ask once for the rest of a reply that was
+cut off at the output cap, and return the two joined. \code{FALSE} by
+default: the loop stops with \code{"cut_off"}.}
 }
 \value{
 A list of class \code{hr_tool_loop}:
 \describe{
 \item{\code{text}}{The model's last reply, \code{""} when it gave none.}
-\item{\code{stop}}{Why the loop ended: \code{"answered"}, \code{"steps"}, \code{"cost"},
+\item{\code{stop}}{Why the loop ended: \code{"answered"}, \code{"cut_off"} (the
+reply ended at the output cap, so \code{text} is not all of it),
+\code{"steps"}, \code{"cost"},
 \code{"tokens"}, another limit of the trace's governor, or \code{"error"} when
 a request failed.}
 \item{\code{steps}}{The model requests made.}

@@ -453,7 +453,7 @@ trace_record <- function(trace, label, messages, result, params = list(), second
     prompt = lapply(messages, function(m) {
       c(list(role = m$role, content = mark_utf8(as_chr1(m$content))),
         # A tool message's fields, only on one that has them.
-        m[intersect(c("tool_calls", "tool_call_id"), names(m))])
+        m[intersect(c("tool_calls", "tool_call_id", "thinking"), names(m))])
     }),
     response = mark_utf8(as_chr1(result$text)),
     error = if (isTRUE(result$ok)) NULL else mark_utf8(as_chr1(result$error)),
@@ -490,6 +490,8 @@ trace_record <- function(trace, label, messages, result, params = list(), second
   # Only on steps that have them.
   if (!is.null(params$tools)) step$tools <- vapply(params$tools, function(t) t$name, character(1))
   if (!is.null(result[["tool_calls", exact = TRUE]])) step$tool_calls <- result$tool_calls
+  # Kept so that a replay gives it back and the next request is the same.
+  if (!is.null(result[["thinking", exact = TRUE]])) step$thinking <- result$thinking
   # The request as it went out (see client_sent_params()); `params` above is
   # what the caller asked for.
   if (is.list(sent)) step$params_sent <- sent

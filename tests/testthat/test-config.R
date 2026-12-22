@@ -185,3 +185,32 @@ test_that("a printed configuration lists the carded modules its settings switch 
   expect_false(grepl("entailment|quote", base))
   expect_output(print(hr_config("laptop")), "Modules on: ")
 })
+
+test_that("configurations with different hashes always show a difference", {
+  a <- hr_config("laptop")
+  b <- do.call(hr_config, c(list("laptop"), hr_config("automated")$values))
+  auto <- hr_config("automated")
+  expect_false(identical(hr_config_hash(b), hr_config_hash(auto)))
+  expect_true("automated" %in% hr_config_diff(b, auto)$setting)
+  local_registries()
+  hr_register_profile("p1", list(context.trigger_fraction = 0.6), objective = "cost")
+  p <- hr_config_profile_apply(a, "p1")
+  same <- hr_config("laptop", context.trigger_fraction = 0.6)
+  d <- hr_config_diff(same, p)
+  expect_identical(d$setting, "applied_profile")
+  expect_identical(d$b, "p1")
+})
+
+test_that("a count cap that is not whole is refused by the configuration", {
+  for (nm in c("budget.max_steps", "budget.max_calls", "budget.max_tokens")) {
+    expect_error(do.call(hr_config, stats::setNames(list(5.5), nm)), "whole number",
+                 class = "gr_bad_setting")
+  }
+  expect_error(hr_config(caps = list(steps = 5.5)), class = "gr_bad_setting")
+})
+
+test_that("a stop at the token cap names its setting", {
+  tr <- hr_trace(governor = hr_governor(max_tokens_total = 1))
+  hr_call(hr_mock_client("x"), "a prompt of some words", trace = tr)
+  expect_true("budget.max_tokens" %in% hr_decisions(tr)$config_key)
+})

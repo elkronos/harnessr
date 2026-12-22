@@ -528,6 +528,9 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
     }
   }
   if (stage %in% c("both", "send")) {
+    # With the replies earlier attempts of this request may have been billed
+    # for (retry_check()).
+    out_tokens <- out_tokens + as_num1(request$owed_output, 0)
     tokens <- finite_limit(gov$max_tokens_total)
     in_tokens <- as_num1(request$input_tokens, 0)
     if (!is.null(tokens) && tokens_used(trace) + in_tokens + out_tokens > tokens) {

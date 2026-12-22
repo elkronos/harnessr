@@ -115,10 +115,11 @@ reading_set_new <- function(name, documents, specs) {
 }
 
 #' The first 12 characters of the hash of a set's documents and questions.
+#' `exact = FALSE` is the hash earlier versions made (see hr_hash()).
 #' @noRd
-reading_set_version <- function(documents, specs) {
+reading_set_version <- function(documents, specs, exact = TRUE) {
   substr(hr_hash(list(documents = documents[sort(names(documents), method = "radix")],
-                      specs = specs)), 1L, 12L)
+                      specs = specs), exact = exact), 1L, 12L)
 }
 
 #' Check one question specification and return it in a fixed form, so the
@@ -207,7 +208,14 @@ gr_reading_set_read <- function(path) {
   specs <- lapply(raw$specs, reading_spec_check)
   documents <- lapply(raw$documents, as.character)
   set <- reading_set_new(as.character(raw$name), documents, specs)
-  if (!identical(set$version, as.character(raw$version))) {
+  # A set written before names holding "=" got a form of their own in
+  # hr_hash() carries the earlier hash of the same content. It is not an
+  # edited set, and it keeps the version its results are recorded under.
+  written <- as.character(raw$version)
+  if (identical(written, reading_set_version(documents, specs, exact = FALSE))) {
+    set$version <- written
+  }
+  if (!identical(set$version, written)) {
     stop(structure(class = c("gr_reading_set_changed", "gr_error", "error", "condition"), list(
       message = sprintf(paste0("The reading set in '%s' no longer matches its version %s (its ",
                                "content hashes to %s): it was edited by hand. Rebuild it with ",
@@ -392,6 +400,10 @@ reading_check_input <- function(task) {
 #' counts are `NA`. Coverage describes the prepared chunks and is recorded
 #' separately from answer accuracy, including on a partial answer.
 #'
+#' The seed is the draw index of every request of the run, so a client with
+#' a response cache asks again for each seed and answers a repeat of the
+#' same seed from the cache. Seed 0 is an ordinary request.
+#'
 #' Caps are on by default. A person may raise one, or switch it off with
 #' `Inf`, on purpose.
 #'
@@ -442,6 +454,9 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
     gov <- hr_governor(max_cost_usd = max_usd, max_calls = max_calls)
     tr <- hr_trace(purpose = "reading run", governor = gov,
                    meta = list(task = task$id, arm = arm$name, seed = seed))
+    # Each seed is a draw of its own on every request, so a response cache
+    # does not answer a second seed with the first one's reply.
+    tr$draw_index <- as.integer(seed)
     started <- Sys.time()
     spent_file <- file.path(run_dir, "spent_usd.txt")
     spend <- function() {

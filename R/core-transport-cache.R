@@ -477,6 +477,8 @@ cache_entry_result <- function(entry) {
   # calls do not pass it is not used.
   calls <- tryCatch(tool_call_records(.subset2(r, "tool_calls")), error = function(e) FALSE)
   if (isFALSE(calls)) return(NULL)
+  thinking <- tryCatch(thinking_record(.subset2(r, "thinking")), error = function(e) FALSE)
+  if (isFALSE(thinking)) return(NULL)
   gr_result(TRUE,
             text = as_chr1(.subset2(r, "text")),
             status = as_int1(.subset2(r, "status"), NA_integer_),
@@ -493,7 +495,7 @@ cache_entry_result <- function(entry) {
             cached = TRUE,
             served_model = chr("served_model"), response_id = chr("response_id"),
             fingerprint = chr("fingerprint"),
-            tool_calls = calls)
+            tool_calls = calls, thinking = thinking)
 }
 
 #' Whether `x` is plain data all the way down.

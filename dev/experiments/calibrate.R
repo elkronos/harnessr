@@ -12,7 +12,8 @@
 #       nothing. Checks the whole pipeline.
 #   Rscript dev/experiments/calibrate.R --yes <model> <max_usd> [seeds] [mined]
 #       spends real money, at most <max_usd> US dollars (40 at most here).
-#       [seeds] defaults to 1, [mined] (how many mined tasks) to 10.
+#       [seeds] defaults to 3, the fewest ag_calibrate() proposes from;
+#       [mined], how many mined tasks to use, defaults to 10.
 #
 # Results: dev/experiments/runs/calibrate-<model>/ (git-ignored). Run it
 # again with the same arguments to resume after an interruption.
@@ -26,7 +27,7 @@ pkgload::load_all(".", quiet = TRUE)
 
 model <- if (dry) "mock-model" else args[2]
 max_usd <- if (dry) 100 else as.numeric(args[3])  # the stand-in model costs nothing
-seeds <- if (!dry && length(args) >= 4L) seq_len(as.integer(args[4])) else 1L
+seeds <- if (!dry && length(args) >= 4L) seq_len(as.integer(args[4])) else if (dry) 1L else 1:3
 n_mined <- if (!dry && length(args) >= 5L) as.integer(args[5]) else 10L
 if (!dry && (!is.finite(max_usd) || max_usd <= 0 || max_usd > 40)) {
   stop("max_usd must be above 0 and at most 40 (the calibration budget).", call. = FALSE)

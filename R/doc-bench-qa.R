@@ -205,8 +205,10 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #' and `"12"` is not found in `".12"` (the decimal 0.12) or in
 #' `"-12"`. A unit written against a number does not hide it (`"45.2m"` and
 #' `"5mg"` contain `"45.2"` and `"5"`), and a hyphen between two numbers is
-#' a range, not a minus sign (`"12-15"` contains `"15"`). A decimal label
-#' keeps its written digits (`"0.6"` does not match `".6"` or `"0.600"`).
+#' a range, not a minus sign (`"12-15"` contains `"15"`). A number matches
+#' by its value however its decimals are written (`"0.6"` matches `".6"` and
+#' `"0.600"`), except that three digits after a point following a whole part
+#' above 0 are left as written: `"5.000"` is five thousand in many locales.
 #' An exponent is part of its number (`"1"` does not match `"1e+05"`).
 #' On an unanswerable
 #' item, labelled `"NOT_IN_DOCUMENT"`, the answer is right when
@@ -343,9 +345,34 @@ fold_answer <- function(x) {
 #' found in "-12". A hyphen with a digit right before it joins a range, so
 #' "15" is found in "12-15". A needle of digits with a hyphen and a digit on
 #' both sides is the middle of a date, so "12" is not found in "2023-12-05".
+#' A decimal matches by value (see plain_decimals()).
 #' @noRd
 contains_answer <- function(needle, text) {
   if (!nzchar(needle)) return(FALSE)
+  if (contains_written(needle, text)) return(TRUE)
+  # The same number written another way.
+  plain <- c(plain_decimals(needle), plain_decimals(text))
+  !identical(plain, c(needle, text)) && contains_written(plain[1L], plain[2L])
+}
+
+#' Folded text with each decimal in one form: a digit before the point and
+#' no zeros at the end ("0.600" and ".6" as "0.6", "5.0" as "5"). A part of
+#' a longer run of digits and points (a version, a date) is left alone, and
+#' so are three digits after a whole part above 0, which may be thousands.
+#' @noRd
+plain_decimals <- function(x) {
+  x <- gsub("(?<![0-9.,a-z])[.](?=[0-9]+(?![0-9.,]*[.,][0-9]))", "0.", x, perl = TRUE)
+  alone <- "(?<![0-9.,])"
+  end <- "(?![0-9]|[.,][0-9])"
+  x <- gsub(paste0(alone, "(0+[.][0-9]*[1-9])0+", end), "\\1", x, perl = TRUE)
+  x <- gsub(paste0(alone, "([0-9]+)[.](?![0-9]{3}", end, ")([0-9]*[1-9])0+", end),
+            "\\1.\\2", x, perl = TRUE)
+  gsub(paste0(alone, "([0-9]+)[.](?!000", end, ")0+", end), "\\1", x, perl = TRUE)
+}
+
+#' contains_answer() for the text as written.
+#' @noRd
+contains_written <- function(needle, text) {
   at <- gregexpr(needle, text, fixed = TRUE)[[1]]
   if (at[1L] < 0L) return(FALSE)
   word_start <- grepl("^[[:alnum:]]", needle)

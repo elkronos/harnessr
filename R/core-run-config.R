@@ -52,6 +52,14 @@ config_schema_build <- function() hr_schema(
            evidence = ev_config("cited",
                                 "common practice; auto leaves the API's default",
                                 "inferred")),
+  hr_param("model.thinking_history", "enum", choices = c("keep", "drop"),
+           help = paste("Whether the actor's reasoning goes back to it with each tool result:",
+                        "keep sends it as the Messages API asks, drop leaves it out, so a study",
+                        "can measure what it is worth. Other APIs carry none."),
+           evidence = ev_config("cited",
+                                paste("the Messages API documentation: without the thinking blocks",
+                                      "the model loses the reasoning that led to its calls"),
+                                "inferred")),
   hr_param("model.initial_output_tokens", "integer", default = NULL, min = 1,
            max = .Machine$integer.max,
            resolve = function(value, param, params) {
@@ -604,7 +612,8 @@ config_caps <- function(caps) {
 #'   `automated`, `values` (one resolved value per setting), `set` (the names
 #'   set by the profile, the overlay or you), `caps_off` (the caps set to
 #'   `Inf`), `caps_raised` (the caps the overlay raised above the profile's
-#'   value, where you did not set them yourself), `given` (the names you set,
+#'   value, where you did not set them yourself), `safety_loosened` (the
+#'   safety settings looser than their defaults), `given` (the names you set,
 #'   by name or through `caps`) and, when one was given, `overlay`.
 #' @seealso [hr_config_hash()], [hr_config_diff()], [hr_config_profile()];
 #'   [hr_module_graph()] and [hr_card()] for the modules a configuration
@@ -669,6 +678,15 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
   config_check_who(overlay %||% list())
   automated <- profile %in% .hr_config_automated
   resolved <- hr_validate(config_schema(), values, loosen = !automated)
+  # A count: the governor takes whole numbers only, and refused a run whose
+  # configuration had been accepted.
+  for (nm in c("budget.max_steps", "budget.max_calls", "budget.max_tokens")) {
+    v <- resolved[[nm]]
+    if (is.finite(v) && v != round(v)) {
+      gr_abort(sprintf("`%s` must be a whole number, or Inf; got %s.", nm, format(v)),
+               class = "gr_bad_setting")
+    }
+  }
   # In an automated run a tighten-only value the profile sets is a floor as
   # the default is: your own settings and the overlay may not loosen it.
   if (automated) {
@@ -698,9 +716,14 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
     before <- .hr_config_profiles[[profile]][[n]] %||% config_schema()[[n]]$default
     isTRUE(resolved[[n]] > before)
   }, logical(1))]
+  # Safety settings looser than their defaults: a laptop run may set them so,
+  # and says it did.
+  loosened <- names(Filter(function(p) {
+    startsWith(p$name, "safety.") && !is.null(p$tighten_only) && param_looser(resolved[[p$name]], p)
+  }, config_schema()))
   out <- list(version = .hr_config_version, profile = profile, automated = automated,
               values = resolved, set = names(values), caps_off = caps_off,
-              caps_raised = caps_raised,
+              caps_raised = caps_raised, safety_loosened = loosened %||% character(0),
               given = union(names(user), names(cap_values)))
   # The overlay is kept so hr_config_profile_apply() can lay it on again
   # over a profile's values. It is not hashed: its effect is in `values`.
@@ -878,7 +901,8 @@ config_late_defaults <- function() {
        safety.new_tests = FALSE, oversight.self_confidence = FALSE,
        repair.policy = "fixed", repair.patience = 0L, repair.proposals = FALSE,
        repair.best_by = "passed", loop.trace_save = "throttled",
-       safety.ignored_files = "include", model.initial_output_tokens = NULL)
+       safety.ignored_files = "include", model.initial_output_tokens = NULL,
+       model.thinking_history = "keep")
 }
 
 #' The governor a run configuration sets
@@ -937,6 +961,12 @@ hr_config_options <- function(config) {
 
 #' The settings two run configurations differ on
 #'
+#' Two configurations with different hashes ([hr_config_hash()]) differ on at
+#' least one row. Besides the settings, the hash covers three things a run
+#' also depends on, shown under their own names: `automated` (whether the
+#' profile is an automated one), `applied_profile` (a registered profile laid
+#' on) and `version` (of the settings' schema).
+#'
 #' @param a,b Two `hr_config` objects.
 #' @return A data frame with columns `setting`, `a` and `b`, one row per
 #'   setting whose value differs, values shown as text. No rows when they
@@ -949,11 +979,25 @@ hr_config_options <- function(config) {
 hr_config_diff <- function(a, b) {
   config_check(a, "a")
   config_check(b, "b")
-  nms <- names(config_schema())
-  differ <- nms[!vapply(nms, function(n) identical(a$values[[n]], b$values[[n]]), logical(1))]
+  # Everything hr_config_hash() reads. A setting newer than a saved
+  # configuration is at its default there, as the hash takes it.
+  hashed <- function(x) {
+    vals <- x$values
+    for (n in setdiff(names(config_late_defaults()), names(vals))) {
+      vals[n] <- list(config_late_defaults()[[n]])
+    }
+    vals["automated"] <- list(isTRUE(x$automated))
+    vals["applied_profile"] <- list(x$applied_profile)
+    vals["version"] <- list(x$version)
+    vals
+  }
+  va <- hashed(a)
+  vb <- hashed(b)
+  nms <- unique(c(names(config_schema()), names(va), names(vb)))
+  differ <- nms[!vapply(nms, function(n) identical(va[[n]], vb[[n]]), logical(1))]
   data.frame(setting = differ,
-             a = vapply(differ, function(n) config_show(a$values[[n]]), character(1)),
-             b = vapply(differ, function(n) config_show(b$values[[n]]), character(1)),
+             a = vapply(differ, function(n) config_show(va[[n]]), character(1)),
+             b = vapply(differ, function(n) config_show(vb[[n]]), character(1)),
              stringsAsFactors = FALSE, row.names = NULL)
 }
 
@@ -1004,6 +1048,10 @@ format.hr_config <- function(x, ...) {
               paste(sprintf("%s = %s", x$caps_raised,
                             vapply(x$caps_raised, function(n) config_show(x$values[[n]]),
                                    character(1))), collapse = ", "))
+    },
+    if (length(x$safety_loosened)) {
+      sprintf("Safety settings looser than their defaults: %s",
+              paste(x$safety_loosened, collapse = ", "))
     },
     config_modules_line(x$values),
     "Settings with evidence:",

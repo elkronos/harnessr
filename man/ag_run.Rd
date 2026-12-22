@@ -39,7 +39,10 @@ when \code{NULL}, where \code{"auto"} is \code{"container"} for a real model and
 \code{"copy"} for an offline client.}
 
 \item{approve}{A function of \verb{(call, reason)} that asks a person about a
-call the policy wants approved, for runs that are not automated.}
+call the policy wants approved, for runs that are not automated. It
+returns \code{TRUE} to approve. The run records each answer and who gave it:
+\code{"function"}, or \code{"person"} when the function returns
+\code{structure(TRUE, decided_by = "person")}.}
 
 \item{keep_sandbox}{Whether to keep the sandbox's folder after the run.}
 

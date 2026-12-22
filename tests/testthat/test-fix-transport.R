@@ -92,7 +92,7 @@ test_that("ellmer_usage() keeps the cached count when the input is counted local
 # requests that may have been billed
 # ---------------------------------------------------------------------------
 
-test_that("a timeout after the request was sent is charged the prompt", {
+test_that("a timeout after the request was sent is charged the prompt and the output cap", {
   fix_model()
   posts <- 0L
   testthat::local_mocked_bindings(POST = function(...) {
@@ -106,7 +106,7 @@ test_that("a timeout after the request was sent is charged the prompt", {
   expect_identical(r$attempts, 3L)
   expect_match(r$error, "Transport error")
   expect_gt(r$usage$input, 500L)
-  expect_identical(r$usage$output, 0L)
+  expect_identical(r$usage$output, 150L)
   expect_true(r$usage$provenance %in% c("counted", "estimated"))
 })
 
@@ -483,7 +483,7 @@ test_that("a timeout and then a good reply is charged the reply and one prompt",
   r <- hr_call(fix_client(max_retries = 2L), prompt, max_output = 50L)
   expect_true(r$ok)
   expect_identical(r$usage$input, 3L + one$usage$input)
-  expect_identical(r$usage$output, 2L)
+  expect_identical(r$usage$output, 2L + 50L)
   # Part of the figure is a local count now, and the record says so.
   expect_true(r$usage$provenance %in% c("counted", "estimated"))
 })
@@ -557,7 +557,7 @@ test_that("hr_call() charges one prompt for every attempt that may have been bil
   r <- hr_call(fix_client(max_retries = 2L), prompt, max_output = 50L)
   expect_true(r$ok)
   expect_identical(r$usage$input, 3L + 2L * p)
-  expect_identical(r$usage$output, 2L)
+  expect_identical(r$usage$output, 2L + 100L)
   expect_true(r$usage$provenance %in% c("counted", "estimated"))
   # A timeout and then a 200 that cannot be read: both may have been billed.
   fix_script_post(list(fix_timeout, fix_resp("<html></html>", type = "text/html")))

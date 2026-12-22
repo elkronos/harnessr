@@ -441,7 +441,9 @@ the rounds run out, the run ends `"failed"` and the best attempt is put
 back: the one with the most passed expectations, then the fewest failed,
 the later one on a tie (`repair.keep_best`, on by default; off leaves the
 last attempt; `repair.best_by = "fails"` restores the earlier rule, the
-fewest failed alone and the earliest on a tie). Keeping the best attempt
+fewest failed alone and the earliest on a tie). On a task with hidden
+tests the attempts are ranked by the task's own visible tests, and the best
+one is what the hidden tests judge. Keeping the best attempt
 is recorded as a decision, so `hr_decisions()` and the report show it. In
 the run below both attempts fail the same test, so the last one is the
 best, nothing is put back, and the decisions hold only the two test runs.

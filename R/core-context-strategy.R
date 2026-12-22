@@ -93,7 +93,9 @@ print.hr_constraints <- function(x, ...) {
 #'     the summary request fails, is cut off at the output cap
 #'     (`summary_max_output`, or the client's own) or comes back no shorter,
 #'     it stops after clearing and says so in an event with choice
-#'     `"summary_skipped"` and the `reason`.}
+#'     `"summary_skipped"` and the `reason`. With a `trace`, a summary that
+#'     was paid for and not used is logged once as a `"guard"` event, and no
+#'     other is asked for until the part to fold is a quarter larger.}
 #'   \item{`"state_snapshot"`}{Clears first the tool results a later call
 #'     made stale. A result is stale when a later call is the same call
 #'     again (the same tool with the same arguments), when the call named a
@@ -409,6 +411,16 @@ context_run <- function(fn, name, messages, ctx) {
   changes <- if (!changed) list() else if (is.list(out$changes)) out$changes else {
     context_changes(base, out$messages, ctx$model, ctx$counts)
   }
+  # Thinking after a changed message is no longer valid (see
+  # thinking_drop_changed()); compared with the messages as given.
+  if (!identical(msgs, messages)) {
+    kept <- thinking_drop_changed(msgs, messages)
+    msgs <- kept$messages
+    if (kept$n > 0L) {
+      events[[length(events) + 1L]] <- list(point = "compaction", choice = "thinking_dropped",
+                                            messages = kept$n)
+    }
+  }
   # Nothing changed and nothing added: the count before is the count after.
   after <- if (identical(msgs, base)) before else context_tokens(msgs, ctx$model, ctx$counts)
   list(messages = msgs, changed = changed, tokens_before = before,
@@ -520,7 +532,7 @@ context_tokens <- function(messages, model, counts = NULL) {
   text <- vapply(messages, message_count_text, character(1))
   # Without the counts of a run (context_ctx()), every text is counted anew.
   if (!is.environment(counts) || anyNA(text)) {
-    return(as.integer(sum(hr_count_tokens(text, model = model))))
+    return(as.integer(sum(hr_count_tokens(text, model = model)) + thinking_tokens(messages)))
   }
   at <- match(text, counts$text)
   if (anyNA(at)) {
@@ -530,7 +542,7 @@ context_tokens <- function(messages, model, counts = NULL) {
     counts$n <- c(counts$n, n)
     at <- match(text, counts$text)
   }
-  as.integer(sum(counts$n[at]))
+  as.integer(sum(counts$n[at]) + thinking_tokens(messages))
 }
 
 #' The indexes of the messages a strategy may cut: not a system message, not
@@ -793,6 +805,16 @@ context_clear_then_summary <- function(messages, ctx) {
     return(list(messages = messages, events = events))
   }
   folded <- messages[run]
+  folded_tokens <- context_tokens(folded, ctx$model, ctx$counts)
+  # A summary of this part was paid for and not used: asking again at every
+  # request would pay again for the same answer.
+  refused <- context_summary_rejected(ctx$trace)
+  if (!is.null(refused) && folded_tokens < .hr_summary_regrow * refused) {
+    events[[length(events) + 1L]] <- list(
+      point = "compaction", choice = "summary_skipped",
+      reason = "an earlier summary of this part was not used, and it has grown little since")
+    return(list(messages = messages, events = events))
+  }
   text <- paste(vapply(folded, function(m) {
     calls <- m[["tool_calls", exact = TRUE]]
     paste0(toupper(m$role), ": ", m$content,
@@ -806,12 +828,18 @@ context_clear_then_summary <- function(messages, ctx) {
       "every file path, decision, error message and open question. Plain text.")),
     list(role = "user", content = text)), model = ctx$summary_model,
     max_output = ctx$summary_max_output, trace = ctx$trace, label = "context.summary")
-  skip <- function(reason, ...) {
+  skip <- function(reason, ..., outcome = "rejected") {
+    if (inherits(ctx$trace, "gr_trace")) {
+      hr_trace_event(ctx$trace, "guard", guard = "summary", outcome = outcome, reason = reason,
+                     folded_tokens = folded_tokens)
+    }
     events[[length(events) + 1L]] <- list(point = "compaction", choice = "summary_skipped",
                                           reason = reason, ...)
     list(messages = messages, events = events)
   }
-  if (!isTRUE(res$ok) || !nzchar(trimws(res$text))) return(skip("the summary request failed"))
+  if (!isTRUE(res$ok) || !nzchar(trimws(res$text))) {
+    return(skip("the summary request failed", outcome = "failed"))
+  }
   # A summary cut off at the output cap has lost its end: not used, as in a
   # conversation's summaries.
   if (identical(as_chr1(res$finish_reason, ""), "length")) {
@@ -819,7 +847,6 @@ context_clear_then_summary <- function(messages, ctx) {
   }
   summary <- list(role = "user", content = paste0(.hr_summary_prefix, "\n", res$text),
                   source = "summary")
-  folded_tokens <- context_tokens(folded, ctx$model, ctx$counts)
   summary_tokens <- context_tokens(list(summary), ctx$model, ctx$counts)
   if (summary_tokens >= folded_tokens) {
     return(skip("the summary is no shorter than the messages it replaces",
@@ -833,6 +860,27 @@ context_clear_then_summary <- function(messages, ctx) {
                                         tokens_before = total, tokens_after = after,
                                         budget = ctx$budget)
   list(messages = out, events = events)
+}
+
+# How much larger, in tokens, the part to fold must be than one whose summary
+# was rejected before another summary is asked for. Each request of an agent
+# adds a little to it, so "larger at all" would ask at every request.
+.hr_summary_regrow <- 1.25
+
+#' The tokens of the folded part whose summary was last rejected on this
+#' trace, or NULL when none was, or one has been used since.
+#' @noRd
+context_summary_rejected <- function(trace) {
+  if (!inherits(trace, "gr_trace")) return(NULL)
+  for (s in rev(trace$steps)) {
+    d <- s[["detail", exact = TRUE]]
+    if (identical(s$label, "event.compaction") && "summary" %in% unlist(d$choices)) return(NULL)
+    if (identical(s$label, "event.guard") && identical(d$guard, "summary") &&
+        identical(d$outcome, "rejected")) {
+      return(as_num1(d$folded_tokens, 0))
+    }
+  }
+  NULL
 }
 
 #' The `set` of the context strategy kind. `fn` is a function of

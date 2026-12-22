@@ -21,7 +21,9 @@ it was made after the proposal was registered), \code{budget_checked} (from
 the gate: \code{FALSE} when some run did not say what it cost, so the gate
 could not check the proposal's budget), \code{coverage_checked} (from the
 gate: \code{FALSE} when some run of the two arms was left out of the test or
-counted as wrong without a score), \code{by}, \code{note}, \code{signed_at} and
+counted as wrong without a score), \code{heldout_checked} and
+\code{change_checked} (from the gate), \code{capped_runs} (how many runs a cap
+stopped), \code{caps_off} (the caps that were off in some run), \code{by}, \code{note}, \code{signed_at} and
 \code{hash}.
 }
 \description{

@@ -805,7 +805,7 @@
       "type": "function"
     },
     "hr_gate": {
-      "formals": ["proposal", "experiment", "conf = 0.95", "min_width = c(\"exact\", \"none\")", "unscored = c(\"fail\", \"drop\", \"unmatched\")", "errors = c(\"fail\", \"drop\", \"count_wrong\")"],
+      "formals": ["proposal", "experiment", "conf = 0.95", "min_width = c(\"exact\", \"none\")", "unscored = c(\"fail\", \"drop\", \"unmatched\")", "errors = c(\"fail\", \"drop\", \"count_wrong\")", "arms = NULL"],
       "type": "function"
     },
     "hr_gate_threshold": {
@@ -1225,7 +1225,7 @@
       "type": "function"
     },
     "hr_tool_loop": {
-      "formals": ["client", "messages", "tools", "model = NULL", "max_steps = 8L", "max_usd = 0.5", "max_tokens = 2e+05", "max_output = NULL", "max_result_chars = 8000L", "trace = NULL", "label = \"tool_loop\"", "effort = NULL", "temperature = NULL"],
+      "formals": ["client", "messages", "tools", "model = NULL", "max_steps = 8L", "max_usd = 0.5", "max_tokens = 2e+05", "max_output = NULL", "max_result_chars = 8000L", "trace = NULL", "label = \"tool_loop\"", "effort = NULL", "temperature = NULL", "continue_cut = FALSE"],
       "type": "function"
     },
     "hr_trace": {

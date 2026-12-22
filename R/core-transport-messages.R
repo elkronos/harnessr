@@ -118,13 +118,105 @@ messages_tool_input <- function(args) {
   stats::setNames(list(), character(0))
 }
 
+#' The thinking a reply carries, as stored on a result and on the assistant
+#' message that goes back: `json`, the reply's whole content as JSON text, and
+#' `tokens`, what its thinking counts as input on a later request. NULL for a
+#' reply with no thinking block. The content is kept whole because the API
+#' wants the message back as it sent it, blocks in order. It is text so that
+#' a cache file, a trace and a checkpoint give it back unchanged.
+#' @noRd
+thinking_record <- function(x) {
+  if (is.null(x)) return(NULL)
+  json <- if (is.list(x)) as_chr1(x[["json", exact = TRUE]], NA_character_) else NA_character_
+  if (is.na(json) || is.null(thinking_blocks(json))) {
+    gr_abort("`thinking` must be the `thinking` of an earlier reply, unchanged.",
+             class = "gr_bad_setting")
+  }
+  tokens <- as_int1(x[["tokens", exact = TRUE]], NA_integer_)
+  list(json = mark_utf8(json), tokens = if (is.na(tokens) || tokens < 0L) 0L else tokens)
+}
+
+#' The content blocks of stored thinking, or NULL when they cannot be read.
+#' @noRd
+thinking_blocks <- function(json) {
+  v <- tryCatch(jsonlite::parse_json(json, simplifyVector = FALSE), error = function(e) NULL)
+  if (!is.list(v) || !length(v) || !is.null(names(v)) || !all(vapply(v, is.list, logical(1)))) {
+    return(NULL)
+  }
+  v
+}
+
+#' Whether a content block holds thinking.
+#' @noRd
+is_thinking_block <- function(b) {
+  is.list(b) && as_chr1(b[["type", exact = TRUE]], "") %in% c("thinking", "redacted_thinking")
+}
+
+#' The thinking of a Messages reply (see thinking_record()). Its tokens are
+#' the reply's output less its text and calls: that includes progress
+#' updates, which `thinking_tokens` leaves out.
+#' @noRd
+messages_reply_thinking <- function(parsed, output, text, calls) {
+  cont <- if (is.list(parsed)) parsed[["content", exact = TRUE]] else NULL
+  if (!is.list(cont) || !any(vapply(cont, is_thinking_block, logical(1)))) return(NULL)
+  json <- wire_json(unname(cont))
+  output <- as_int1(output, NA_integer_)
+  tokens <- if (is.na(output)) ceiling(nchar(json, type = "bytes") / 4)
+            else max(0, output - sum(hr_count_tokens(reply_counted_text(text, calls))))
+  list(json = json, tokens = as.integer(tokens))
+}
+
+#' The input tokens the thinking on messages counts for.
+#' @noRd
+thinking_tokens <- function(messages) {
+  sum(vapply(messages, function(m) {
+    th <- m[["thinking", exact = TRUE]]
+    if (is.null(th)) 0L else as_int1(th[["tokens", exact = TRUE]], 0L)
+  }, integer(1)))
+}
+
+#' An assistant message's own blocks as the API sent them, or NULL when it
+#' has no thinking or its text or calls were changed since: thinking is only
+#' valid beside what the model wrote with it.
+#' @noRd
+messages_own_blocks <- function(m) {
+  th <- m[["thinking", exact = TRUE]]
+  if (is.null(th)) return(NULL)
+  blocks <- thinking_blocks(th$json)
+  if (is.null(blocks)) return(NULL)
+  own <- list(content = blocks)
+  ids <- function(calls) vapply(calls %||% list(), function(cl) as_chr1(cl$id, ""), character(1))
+  same <- identical(messages_reply_text(own), trimws(as_chr1(m$content, ""))) &&
+    identical(ids(messages_reply_calls(own)), ids(m[["tool_calls", exact = TRUE]]))
+  if (same) blocks else NULL
+}
+
+#' Drop the thinking on messages that no longer follow what they followed
+#' when the model wrote them. Some models refuse a thinking block when
+#' anything before it changed, so from the first message that differs from
+#' `before`, none is kept; the thinking ahead of it stays valid. Returns
+#' `messages` and `n`, how many messages lost theirs.
+#' @noRd
+thinking_drop_changed <- function(messages, before) {
+  has <- vapply(messages, function(m) !is.null(m[["thinking", exact = TRUE]]), logical(1))
+  if (!any(has)) return(list(messages = messages, n = 0L))
+  sent <- function(m) m[intersect(c("role", "content", "tool_calls", "tool_call_id"), names(m))]
+  at <- 1L
+  while (at <= min(length(messages), length(before)) &&
+         identical(sent(messages[[at]]), sent(before[[at]]))) at <- at + 1L
+  gone <- which(has & seq_along(messages) >= at)
+  for (i in gone) messages[[i]]$thinking <- NULL
+  list(messages = messages, n = length(gone))
+}
+
 #' Messages as the Messages API takes them: the leading system and developer
 #' messages joined into the system prompt; every other message as a list of
 #' content blocks, a tool message as a `tool_result` block in a user turn,
 #' an assistant's tool calls as `tool_use` blocks after its text, a system
 #' message later in the conversation as a user text block; then turns of the
 #' same role merged, since the API wants user and assistant to alternate.
-#' Empty text blocks are left out, since the API refuses them.
+#' Empty text blocks are left out, since the API refuses them. An assistant
+#' message that carries its thinking goes back as the API sent it.
 #' @noRd
 messages_convert <- function(messages) {
   lead <- 0L
@@ -146,7 +238,7 @@ messages_convert <- function(messages) {
     } else if (identical(m$role, "assistant")) {
       role <- "assistant"
       calls <- m[["tool_calls", exact = TRUE]]
-      blocks <- c(text_block(content), lapply(calls %||% list(), function(cl) {
+      blocks <- messages_own_blocks(m) %||% c(text_block(content), lapply(calls %||% list(), function(cl) {
         list(type = "tool_use", id = cl$id, name = cl$name, input = messages_tool_input(cl$arguments))
       }))
     } else {
@@ -201,8 +293,9 @@ messages_request_body <- function(client, messages, model, max_output, schema, t
     # The end of the conversation, so the next request reads all of it.
     n <- length(body$messages)
     if (n) {
-      k <- length(body$messages[[n]]$content)
-      body$messages[[n]]$content[[k]]$cache_control <- mark
+      # A thinking block takes no mark.
+      k <- which(!vapply(body$messages[[n]]$content, is_thinking_block, logical(1)))
+      if (length(k)) body$messages[[n]]$content[[max(k)]]$cache_control <- mark
     }
   }
   if (!is.null(schema)) {
