@@ -86,6 +86,8 @@ package check still runs its own suite in one session and rebuilds the
 guides.
 
 GitHub sometimes cancels a macOS job before assigning it a runner.
+`retry-macos.yaml` starts such a run again, up to five attempts in all. If
+the last one also got no runner, retry it by hand.
 Check the annotations and step list. If no step started and GitHub reports
 a runner allocation failure, retry the macOS job on the same commit.
 You can do this while Linux runs. If a step failed, inspect its log first.
