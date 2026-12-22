@@ -15,7 +15,7 @@ tests (&quot;submitted&quot;), and as not solved otherwise."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -101,11 +101,14 @@ that returns one, for arms that differ in model.</p></dd>
 
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
 <dd><p>The model to ask, or <code>NULL</code> for each configuration's
-<code>model.actor</code>.</p></dd>
+<code>model.actor</code>. Given together with an arm whose <code>model.actor</code> names
+another model, it stops the experiment before its first run (class
+<code>ag_arm_overridden</code>): every arm would be the same model.</p></dd>
 
 
 <dt id="arg-sandbox">sandbox<a class="anchor" aria-label="anchor" href="#arg-sandbox"></a></dt>
-<dd><p>The sandbox kind, as in <code><a href="ag_run.html">ag_run()</a></code>.</p></dd>
+<dd><p>The sandbox kind, as in <code><a href="ag_run.html">ag_run()</a></code>. Not to be given when
+the arms differ on <code>safety.sandbox</code>, for the same reason.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -121,7 +124,9 @@ run asked a model with no registered price, so its cost is unknown and
 <code><a href="hr_experiment.html">hr_experiment()</a></code> counts it as <code>run_usd</code>), <code>steps</code>,
 <code>calls</code>, <code>rounds</code> (test rounds), <code>denials</code>, <code>patch_lines</code>, and the
 metrics of <code>result.json</code> (tokens, seconds, compactions, refusals),
-with <code>cap_hit</code> naming the cap that stopped a <code>"budget"</code> run,
+with <code>cap_hit</code> naming the cap that stopped a <code>"budget"</code> run, <code>model</code>
+the model that ran, <code>caps_off</code> the caps that were off or could not act
+(joined with <code>;</code>, <code>NA</code> for none), <code>usd_cap_unenforced</code>,
 <code>ignored_files</code> and <code>ignored_included</code> (how many new files a
 <code>.gitignore</code> covers the patch leaves out, and how many it holds; with
 the first above 0 a pass may not follow from the patch alone), and

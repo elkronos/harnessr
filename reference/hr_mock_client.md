@@ -92,9 +92,9 @@ are left as they are.
   Call `i` gets the `i`-th status, and every call after the last gets
   the last one. A status from 200 to 299 gives the handler's reply; any
   other gives a failed result with that status, marked retryable for the
-  statuses the HTTP transport retries (408, 409, 425, 429, 500, 502, 503
-  and 504). The mock does not retry, so each status is one call.
-  `$reset()` starts the sequence again.
+  statuses the HTTP transport retries (408, 409, 425, 429, 500, 502,
+  503, 504 and 529). The mock does not retry, so each status is one
+  call. `$reset()` starts the sequence again.
 
 ## See also
 

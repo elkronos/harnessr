@@ -22,7 +22,8 @@ hr_tool_loop(
   trace = NULL,
   label = "tool_loop",
   effort = NULL,
-  temperature = NULL
+  temperature = NULL,
+  continue_cut = FALSE
 )
 ```
 
@@ -89,6 +90,12 @@ hr_tool_loop(
   [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
   which also drops it for a model that takes none.
 
+- continue_cut:
+
+  Whether to ask once for the rest of a reply that was cut off at the
+  output cap, and return the two joined. `FALSE` by default: the loop
+  stops with `"cut_off"`.
+
 ## Value
 
 A list of class `hr_tool_loop`:
@@ -99,9 +106,10 @@ A list of class `hr_tool_loop`:
 
 - `stop`:
 
-  Why the loop ended: `"answered"`, `"steps"`, `"cost"`, `"tokens"`,
-  another limit of the trace's governor, or `"error"` when a request
-  failed.
+  Why the loop ended: `"answered"`, `"cut_off"` (the reply ended at the
+  output cap, so `text` is not all of it), `"steps"`, `"cost"`,
+  `"tokens"`, another limit of the trace's governor, or `"error"` when a
+  request failed.
 
 - `steps`:
 

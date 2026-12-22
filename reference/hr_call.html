@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -205,7 +205,10 @@ for tools returns them in the result's <code>tool_calls</code>, each with <code>
 <code>name</code> and <code>arguments</code> (the JSON text it wrote); nothing runs them. To
 answer, send the conversation back with the assistant message carrying
 <code>tool_calls</code> and one message per call with role <code>"tool"</code>, its
-<code>tool_call_id</code> and the result as <code>content</code>. A client that cannot send
+<code>tool_call_id</code> and the result as <code>content</code>. When the result also has
+<code>thinking</code> (a Messages API reply from a model that reasoned first), copy
+it unchanged to the assistant message, or the model loses that
+reasoning. Drop it from every message after one you edit. A client that cannot send
 tools refuses such a request with an error of class
 <code>hr_tools_unsupported</code>. Must be named in full, since it follows <code>...</code>.</p></dd>
 

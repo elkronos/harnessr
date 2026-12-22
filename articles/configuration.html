@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -149,8 +149,8 @@ behaves: the object records <code>automated = TRUE</code>, validation
 refuses a looser value, and the policy runs with nobody to ask.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_config_diff.html">hr_config_diff</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"laptop"</span><span class="op">)</span>, <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] setting a       b      </span></span>
-<span><span class="co">#&gt; &lt;0 rows&gt; (or 0-length row.names)</span></span>
+<span><span class="co">#&gt;     setting     a    b</span></span>
+<span><span class="co">#&gt; 1 automated FALSE TRUE</span></span>
 <span><span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span><span class="op">$</span><span class="va">automated</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
 <p>Because the same values behave differently in an automated run,
@@ -209,9 +209,11 @@ overlay. Most settings are this.</li>
 <code>"locked"</code>: only you, by name in
 <code><a href="../reference/hr_config.html">hr_config()</a></code>. An overlay that sets one is an error of class
 <code>hr_locked_setting</code>, so a model’s overlay file cannot turn it
-on. The locked settings are <code>params.model_may_set</code>,
-<code>params.model_bounds</code> and
-<code>improve.propose_tools</code>.</li>
+on. A registered profile that holds one is refused when it is
+registered. The locked settings are <code>repair.policy</code>,
+<code>repair.patience</code>, <code>repair.proposals</code>,
+<code>improve.propose_tools</code>, <code>params.model_may_set</code>
+and <code>params.model_bounds</code>.</li>
 <li>
 <code>"llm_within_bounds"</code>: you, and the model during a run,
 inside bounds you give (see “Settings a model may change” below). Only
@@ -467,23 +469,24 @@ and <code>run.json</code> records <code>model_may_set</code>.</p>
 <span><span class="co">#&gt; 1             setup                 model.actor = mock-model    user</span></span>
 <span><span class="co">#&gt; 2             setup          model.effort = provider_default harness</span></span>
 <span><span class="co">#&gt; 3             setup                    model.thinking = auto harness</span></span>
-<span><span class="co">#&gt; 4             setup                    loop.kind = react_min harness</span></span>
-<span><span class="co">#&gt; 5             setup         tools.catalog = bash_plus_atomic harness</span></span>
-<span><span class="co">#&gt; 6             setup                       tools.extra = none harness</span></span>
-<span><span class="co">#&gt; 7             setup             tools.view_unchanged = FALSE harness</span></span>
-<span><span class="co">#&gt; 8             setup    context.strategy = clear_tool_outputs harness</span></span>
-<span><span class="co">#&gt; 9             setup           context.trigger_fraction = 0.7 harness</span></span>
-<span><span class="co">#&gt; 10            setup                    verifier.kind = tests harness</span></span>
-<span><span class="co">#&gt; 11            setup                        repair.rounds = 3 harness</span></span>
-<span><span class="co">#&gt; 12            setup                    safety.sandbox = copy harness</span></span>
-<span><span class="co">#&gt; 13            setup                   budget.max_steps = 100 harness</span></span>
-<span><span class="co">#&gt; 14            setup                       budget.max_usd = 3 harness</span></span>
-<span><span class="co">#&gt; 15            setup           budget.max_wall_clock_s = 1800 harness</span></span>
-<span><span class="co">#&gt; 16            setup                   budget.max_calls = 120 harness</span></span>
-<span><span class="co">#&gt; 17            setup                budget.max_tokens = 2e+06 harness</span></span>
-<span><span class="co">#&gt; 18            setup        oversight.self_confidence = FALSE harness</span></span>
-<span><span class="co">#&gt; 19        parameter context.trigger_fraction from 0.7 to 0.8   model</span></span>
-<span><span class="co">#&gt; 20 guard: test_gate                                   passed harness</span></span>
+<span><span class="co">#&gt; 4             setup            model.thinking_history = keep harness</span></span>
+<span><span class="co">#&gt; 5             setup                    loop.kind = react_min harness</span></span>
+<span><span class="co">#&gt; 6             setup         tools.catalog = bash_plus_atomic harness</span></span>
+<span><span class="co">#&gt; 7             setup                       tools.extra = none harness</span></span>
+<span><span class="co">#&gt; 8             setup             tools.view_unchanged = FALSE harness</span></span>
+<span><span class="co">#&gt; 9             setup    context.strategy = clear_tool_outputs harness</span></span>
+<span><span class="co">#&gt; 10            setup           context.trigger_fraction = 0.7 harness</span></span>
+<span><span class="co">#&gt; 11            setup                    verifier.kind = tests harness</span></span>
+<span><span class="co">#&gt; 12            setup                        repair.rounds = 3 harness</span></span>
+<span><span class="co">#&gt; 13            setup                    safety.sandbox = copy harness</span></span>
+<span><span class="co">#&gt; 14            setup                   budget.max_steps = 100 harness</span></span>
+<span><span class="co">#&gt; 15            setup                       budget.max_usd = 3 harness</span></span>
+<span><span class="co">#&gt; 16            setup           budget.max_wall_clock_s = 1800 harness</span></span>
+<span><span class="co">#&gt; 17            setup                   budget.max_calls = 120 harness</span></span>
+<span><span class="co">#&gt; 18            setup                budget.max_tokens = 2e+06 harness</span></span>
+<span><span class="co">#&gt; 19            setup        oversight.self_confidence = FALSE harness</span></span>
+<span><span class="co">#&gt; 20        parameter context.trigger_fraction from 0.7 to 0.8   model</span></span>
+<span><span class="co">#&gt; 21 guard: test_gate                                   passed harness</span></span>
 <span><span class="co">#&gt;                reason</span></span>
 <span><span class="co">#&gt; 1   from the argument</span></span>
 <span><span class="co">#&gt; 2    from the default</span></span>
@@ -503,8 +506,9 @@ and <code>run.json</code> records <code>model_may_set</code>.</p>
 <span><span class="co">#&gt; 16   from the default</span></span>
 <span><span class="co">#&gt; 17   from the default</span></span>
 <span><span class="co">#&gt; 18   from the default</span></span>
-<span><span class="co">#&gt; 19 The task is small.</span></span>
-<span><span class="co">#&gt; 20          1 passed.</span></span></code></pre></div>
+<span><span class="co">#&gt; 19   from the default</span></span>
+<span><span class="co">#&gt; 20 The task is small.</span></span>
+<span><span class="co">#&gt; 21          1 passed.</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="objectives">Objectives and measured profiles<a class="anchor" aria-label="anchor" href="#objectives"></a>
@@ -667,6 +671,7 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   model.summarizer               NULL                   inferred</span></span>
 <span><span class="co">#&gt;   model.effort                   provider_default       inferred</span></span>
 <span><span class="co">#&gt;   model.thinking                 auto                   inferred</span></span>
+<span><span class="co">#&gt;   model.thinking_history         keep                   inferred</span></span>
 <span><span class="co">#&gt;   model.initial_output_tokens    NULL                   practice</span></span>
 <span><span class="co">#&gt;   loop.kind                      react_min              inferred</span></span>
 <span><span class="co">#&gt;   loop.max_tool_retries          3                      inferred</span></span>

@@ -909,10 +909,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-17T22:29:47.255Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-22T23:47:32.633Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash ef6aebc77b5f
+#>   Margins and MDD in points; reference d453122a93af; hash 198ae00a3170
 ```
 
 Here the stand-in model finds each item easier or harder by document and

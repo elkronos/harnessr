@@ -35,8 +35,9 @@ version. Where they differ, CONTRIBUTING.md wins.
 
 ## Rules
 
-- Every exported function has a row in NOTES-primitives.md and an entry
-  in `_pkgdown.yml` (the tests check both).
+- Every exported function is on a help page listed in `_pkgdown.yml`,
+  and every exported `hr_` and `ag_` function has a row in
+  NOTES-primitives.md whose test files use it (the tests check both).
 - No unescaped dollar sign before a digit in NEWS.md prose: pkgdown
   reads it as TeX (a test checks). Write “3 US dollars”.
 - No em dashes in added lines (the `dashes` CI step checks).

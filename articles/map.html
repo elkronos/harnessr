@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -482,6 +482,11 @@ each guide covers.</p>
 <td><code>temperature</code></td>
 <td><code>NULL</code></td>
 <td>The sampling temperature of every request of the loop, or NULL (the default) for the session's, as in hr_call(), which also drops it for a model that takes none.</td>
+</tr>
+<tr>
+<td><code>continue_cut</code></td>
+<td><code>FALSE</code></td>
+<td>Whether to ask once for the rest of a reply that was cut off at the output cap, and return the two joined. FALSE by default: the loop stops with "cut_off".</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-hr_governor" aria-label="hr_governor()"><a class="map-close" href="#map" aria-label="Close">Close</a>
@@ -1745,6 +1750,11 @@ each guide covers.</p>
 <td><code>c("fail", "drop", "count_wrong")</code></td>
 <td>What the gate does with a run of either arm whose status is "error" or "budget": "fail" (the default) fails the gate, "drop" leaves its task and seed pair out, "count_wrong" counts it as wrong.</td>
 </tr>
+<tr>
+<td><code>arms</code></td>
+<td><code>NULL</code></td>
+<td>The experiment's arms, a named list of hr_config() objects, or NULL.</td>
+</tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-answer_document" aria-label="answer_document()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>answer_document()</code></h3>
@@ -2734,7 +2744,7 @@ each guide covers.</p>
 <tr>
 <td><code>approve</code></td>
 <td><code>NULL</code></td>
-<td>A function of (call, reason) that asks a person about a call the policy wants approved, for runs that are not automated.</td>
+<td>A function of (call, reason) that asks a person about a call the policy wants approved, for runs that are not automated. It returns TRUE to approve.</td>
 </tr>
 <tr>
 <td><code>keep_sandbox</code></td>
@@ -3128,7 +3138,7 @@ each guide covers.</p>
 <tr>
 <td><code>sandbox</code></td>
 <td><code>NULL</code></td>
-<td>The sandbox kind, as in ag_run().</td>
+<td>The sandbox kind, as in ag_run(). Not to be given when the arms differ on safety.sandbox, for the same reason.</td>
 </tr>
 <tr>
 <td><code>...</code></td>

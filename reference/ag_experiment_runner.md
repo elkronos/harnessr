@@ -28,11 +28,16 @@ ag_experiment_runner(client, model = NULL, sandbox = NULL, ...)
 - model:
 
   The model to ask, or `NULL` for each configuration's `model.actor`.
+  Given together with an arm whose `model.actor` names another model, it
+  stops the experiment before its first run (class `ag_arm_overridden`):
+  every arm would be the same model.
 
 - sandbox:
 
   The sandbox kind, as in
   [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md).
+  Not to be given when the arms differ on `safety.sandbox`, for the same
+  reason.
 
 - ...:
 
@@ -51,9 +56,11 @@ a model with no registered price, so its cost is unknown and
 counts it as `run_usd`), `steps`, `calls`, `rounds` (test rounds),
 `denials`, `patch_lines`, and the metrics of `result.json` (tokens,
 seconds, compactions, refusals), with `cap_hit` naming the cap that
-stopped a `"budget"` run, `ignored_files` and `ignored_included` (how
-many new files a `.gitignore` covers the patch leaves out, and how many
-it holds; with the first above 0 a pass may not follow from the patch
+stopped a `"budget"` run, `model` the model that ran, `caps_off` the
+caps that were off or could not act (joined with `;`, `NA` for none),
+`usd_cap_unenforced`, `ignored_files` and `ignored_included` (how many
+new files a `.gitignore` covers the patch leaves out, and how many it
+holds; with the first above 0 a pass may not follow from the patch
 alone), and `failure_kind`, why a run that did not pass failed (`NA` for
 one that passed or had no tests).
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)

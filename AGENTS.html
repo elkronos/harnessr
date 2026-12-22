@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -93,7 +93,7 @@
 </ul></div>
 <div class="section level2">
 <h2 id="rules">Rules<a class="anchor" aria-label="anchor" href="#rules"></a></h2>
-<ul><li>Every exported function has a row in NOTES-primitives.md and an entry in <code>_pkgdown.yml</code> (the tests check both).</li>
+<ul><li>Every exported function is on a help page listed in <code>_pkgdown.yml</code>, and every exported <code>hr_</code> and <code>ag_</code> function has a row in NOTES-primitives.md whose test files use it (the tests check both).</li>
 <li>No unescaped dollar sign before a digit in NEWS.md prose: pkgdown reads it as TeX (a test checks). Write “3 US dollars”.</li>
 <li>No em dashes in added lines (the <code>dashes</code> CI step checks).</li>
 <li>New behaviour gets a NEWS.md entry under the development version.</li>

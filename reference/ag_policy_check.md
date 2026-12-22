@@ -28,14 +28,20 @@ ag_policy_check(policy, call, ctx = list())
   names of the tools offered (or `tools`, those names or the tool
   definitions); `sandbox` and `root`, the workspace a path is resolved
   in; and `approve`, a function of the call and the reason that returns
-  `TRUE` when a person approves an "ask". With none of them, any tool
-  name passes rule `unknown_tool` and a path is read by its text.
+  `TRUE` when an "ask" is approved. It is asked once, after every rule
+  has been heard, with the reasons of all the rules that asked: a call
+  any rule denies is denied, and is not asked about. With none of them,
+  any tool name passes rule `unknown_tool` and a path is read by its
+  text.
 
 ## Value
 
 A list with `decision` (`"allow"` or `"deny"`; an "ask" in an automated
 run comes back as `"deny"`), `rule` (the id of the rule that decided)
-and `reason`. A rule that fails on a call denies it.
+and `reason`. When `approve` was asked, `decided_by` says who answered:
+`"function"`, or what the answer says for itself, as in
+`structure(TRUE, decided_by = "person")`. When more than one rule asked,
+`rules` names them all. A rule that fails on a call denies it.
 
 ## See also
 

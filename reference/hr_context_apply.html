@@ -13,7 +13,7 @@ before each request."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -214,7 +214,9 @@ and shorter than the messages it replaces. Without a client, or when
 the summary request fails, is cut off at the output cap
 (<code>summary_max_output</code>, or the client's own) or comes back no shorter,
 it stops after clearing and says so in an event with choice
-<code>"summary_skipped"</code> and the <code>reason</code>.</p></dd>
+<code>"summary_skipped"</code> and the <code>reason</code>. With a <code>trace</code>, a summary that
+was paid for and not used is logged once as a <code>"guard"</code> event, and no
+other is asked for until the part to fold is a quarter larger.</p></dd>
 
 <dt><code>"state_snapshot"</code></dt>
 <dd><p>Clears first the tool results a later call

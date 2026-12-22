@@ -590,6 +590,7 @@ hr_config()
 #>   model.summarizer               NULL                   inferred
 #>   model.effort                   provider_default       inferred
 #>   model.thinking                 auto                   inferred
+#>   model.thinking_history         keep                   inferred
 #>   model.initial_output_tokens    NULL                   practice
 #>   loop.kind                      react_min              inferred
 #>   loop.max_tool_retries          3                      inferred

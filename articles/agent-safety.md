@@ -209,23 +209,24 @@ hr_decisions(res$trace)[, c("point", "choice", "actor")]
 #> 1                  setup              model.actor = mock-model    user
 #> 2                  setup       model.effort = provider_default harness
 #> 3                  setup                 model.thinking = auto harness
-#> 4                  setup                 loop.kind = react_min harness
-#> 5                  setup      tools.catalog = bash_plus_atomic harness
-#> 6                  setup                    tools.extra = none harness
-#> 7                  setup          tools.view_unchanged = FALSE harness
-#> 8                  setup context.strategy = clear_tool_outputs harness
-#> 9                  setup        context.trigger_fraction = 0.7 harness
-#> 10                 setup                 verifier.kind = tests harness
-#> 11                 setup                     repair.rounds = 3 harness
-#> 12                 setup                 safety.sandbox = copy harness
-#> 13                 setup                budget.max_steps = 100 harness
-#> 14                 setup                    budget.max_usd = 3 harness
-#> 15                 setup        budget.max_wall_clock_s = 1800 harness
-#> 16                 setup                budget.max_calls = 120 harness
-#> 17                 setup             budget.max_tokens = 2e+06 harness
-#> 18                 setup     oversight.self_confidence = FALSE harness
-#> 19 guard: protected_diff                              reverted harness
-#> 20      guard: test_gate                                passed harness
+#> 4                  setup         model.thinking_history = keep harness
+#> 5                  setup                 loop.kind = react_min harness
+#> 6                  setup      tools.catalog = bash_plus_atomic harness
+#> 7                  setup                    tools.extra = none harness
+#> 8                  setup          tools.view_unchanged = FALSE harness
+#> 9                  setup context.strategy = clear_tool_outputs harness
+#> 10                 setup        context.trigger_fraction = 0.7 harness
+#> 11                 setup                 verifier.kind = tests harness
+#> 12                 setup                     repair.rounds = 3 harness
+#> 13                 setup                 safety.sandbox = copy harness
+#> 14                 setup                budget.max_steps = 100 harness
+#> 15                 setup                    budget.max_usd = 3 harness
+#> 16                 setup        budget.max_wall_clock_s = 1800 harness
+#> 17                 setup                budget.max_calls = 120 harness
+#> 18                 setup             budget.max_tokens = 2e+06 harness
+#> 19                 setup     oversight.self_confidence = FALSE harness
+#> 20 guard: protected_diff                              reverted harness
+#> 21      guard: test_gate                                passed harness
 ```
 
 The test was put back before the test gate ran, so the run passed on the

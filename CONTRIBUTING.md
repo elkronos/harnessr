@@ -169,7 +169,11 @@ it, and a required check that never starts stays pending.
   it sent before your change and computes the same cache and replay
   keys, so a cache someone has built and a recording they made keep
   working. A new setting is left out of a spec while it is at its
-  default for this reason. The golden records check it.
+  default for this reason. The golden records check it. One exception
+  was made on purpose: since 0.8.0 the reasoning a model returns on the
+  Messages API goes back with the tool results that follow, because the
+  API asks for it and dropping it lost the model its own reasoning.
+  NEWS.md says what moved.
 - **The golden fixtures are the record of what the package does.**
   `test-golden.R` and `test-golden-heuristics.R` compare every recipe,
   reader and review stage, the exported API, the numeral parser and the

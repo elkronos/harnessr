@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -321,10 +321,10 @@
 <td>test-core-bench.R, the other test-core-bench files, test-scorer-provenance.R</td>
 <td>Runs any arms against a reference set and records the scorer’s provenance.</td>
 </tr><tr><td><code><a href="reference/hr_experiment.html">hr_experiment()</a></code></td>
-<td>test-experiment.R, test-run-metrics.R, test-calibrate.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R</td>
+<td>test-experiment.R, test-run-metrics.R, test-study-honesty.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R</td>
 <td>Runs any arms on any tasks and seeds through a runner function, one line per finished run, resumable and under one budget; the agent layer gives it a runner.</td>
 </tr><tr><td><code><a href="reference/hr_experiment_bench.html">hr_experiment_bench()</a></code></td>
-<td>test-experiment.R, test-experiment-report.R</td>
+<td>test-experiment.R, test-fix-calibrate-intervals.R</td>
 <td>Turns any experiment into the table <code><a href="reference/hr_report.html">hr_report()</a></code> reads, on the task and seed pairs every arm finished.</td>
 </tr><tr><td><code><a href="reference/hr_experiment_metrics.html">hr_experiment_metrics()</a></code></td>
 <td>test-experiment.R, test-fix2-core-bench-experiment.R</td>
@@ -333,10 +333,10 @@
 <td>test-experiment.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R</td>
 <td>Reads any experiment’s results file, leaving out a line a crash cut off.</td>
 </tr><tr><td><code><a href="reference/hr_experiment_report.html">hr_experiment_report()</a></code></td>
-<td>test-experiment-report.R, test-calibrate.R, test-fix-calibrate-intervals.R</td>
+<td>test-experiment-report.R, test-experiment.R, test-fix-calibrate-intervals.R</td>
 <td>Labels each arm of any experiment against a reference and its rerun, from an interval that allows for the number of arms compared unless <code>adjust = "none"</code>: detected, equivalent within a margin, or not detected.</td>
 </tr><tr><td><code><a href="reference/hr_hash.html">hr_hash()</a></code></td>
-<td>test-command.R, test-task-sets.R; the agent layer’s <code><a href="reference/ag_task_set.html">ag_task_set()</a></code> versions task sets with it</td>
+<td>test-command.R, test-fix3-core-util-hash.R; the agent layer’s <code><a href="reference/ag_task_set.html">ag_task_set()</a></code> versions task sets with it</td>
 <td>A stable SHA-256 hash of any R value, the one the core’s cache keys use.</td>
 </tr><tr><td><code><a href="reference/hr_probe_window.html">hr_probe_window()</a></code></td>
 <td>test-window-probe.R, test-fix-probe.R, test-fix2-core-transport-probe.R</td>
@@ -366,7 +366,8 @@
 <td>test-governor-loop.R</td>
 <td>The governor a run configuration’s budget caps set, for the agent loop.</td>
 </tr><tr><td><code><a href="reference/hr_config_options.html">hr_config_options()</a></code></td>
-<td>test-secret-canary.R</td>
+<td>the agent layer’s <code><a href="reference/ag_run.html">ag_run()</a></code>
+</td>
 <td>The session options a run configuration sets: secret masking and the outbound secret guard.</td>
 </tr><tr><td><code><a href="reference/hr_config_hash.html">hr_config_hash()</a></code></td>
 <td>test-config.R, test-fix-run-loop.R</td>
@@ -531,7 +532,7 @@
 <td>test-card.R</td>
 <td>Draws the registered modules as an SVG, on or off under a configuration by the cards alone; the printed configuration’s “Modules on:” line uses the same rule.</td>
 </tr><tr><td><code><a href="reference/hr_module_indicators.html">hr_module_indicators()</a></code></td>
-<td>test-agent-diagnose.R, test-card.R</td>
+<td>test-agent-diagnose.R</td>
 <td>Counts each carded module’s events in any trace, by the card alone; <code><a href="reference/ag_diagnose.html">ag_diagnose()</a></code> lists it per run.</td>
 </tr><tr><td><code><a href="reference/hr_modules.html">hr_modules()</a></code></td>
 <td>test-registry-modules.R</td>
@@ -591,7 +592,7 @@
 <td>test-core-scores.R</td>
 <td>Reads human scores from any UTF-8 CSV file into the long table.</td>
 </tr><tr><td><code><a href="reference/hr_set.html">hr_set()</a></code></td>
-<td>test-compose.R, test-sweep.R</td>
+<td>test-compose.R, test-command.R</td>
 <td>Builds a step or a chain again with some settings changed by “step.setting” path, for any steps with schemas.</td>
 </tr><tr><td><code><a href="reference/hr_settings.html">hr_settings()</a></code></td>
 <td>test-compose.R</td>

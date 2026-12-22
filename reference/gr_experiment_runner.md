@@ -113,6 +113,10 @@ returned whole, and `"incomplete"` for other measured views. It is
 Coverage describes the prepared chunks and is recorded separately from
 answer accuracy, including on a partial answer.
 
+The seed is the draw index of every request of the run, so a client with
+a response cache asks again for each seed and answers a repeat of the
+same seed from the cache. Seed 0 is an ordinary request.
+
 Caps are on by default. A person may raise one, or switch it off with
 `Inf`, on purpose.
 

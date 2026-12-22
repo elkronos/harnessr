@@ -50,7 +50,8 @@ An object of class `hr_config`: a list with `version`, `profile`,
 `automated`, `values` (one resolved value per setting), `set` (the names
 set by the profile, the overlay or you), `caps_off` (the caps set to
 `Inf`), `caps_raised` (the caps the overlay raised above the profile's
-value, where you did not set them yourself), `given` (the names you set,
+value, where you did not set them yourself), `safety_loosened` (the
+safety settings looser than their defaults), `given` (the names you set,
 by name or through `caps`) and, when one was given, `overlay`.
 
 ## Details

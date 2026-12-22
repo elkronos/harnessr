@@ -1,6 +1,11 @@
 # The settings two run configurations differ on
 
-The settings two run configurations differ on
+Two configurations with different hashes
+([`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md))
+differ on at least one row. Besides the settings, the hash covers three
+things a run also depends on, shown under their own names: `automated`
+(whether the profile is an automated one), `applied_profile` (a
+registered profile laid on) and `version` (of the settings' schema).
 
 ## Usage
 

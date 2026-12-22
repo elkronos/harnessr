@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -146,7 +146,7 @@ also give any command as a character vector.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span>
 <span><span class="va">task</span></span>
-<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpkRpG5T/toy-3fe71c3ad3af (HEAD)</span></span>
+<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpgVb5no/toy-3c7054899578 (HEAD)</span></span>
 <span><span class="co">#&gt;   test: testthat</span></span>
 <span><span class="co">#&gt;   prompt: Make f() add one to its argument.</span></span></code></pre></div>
 </div>
@@ -202,7 +202,7 @@ gives no permission to run.</p>
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpkRpG5T/run-3fe739163750</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmpgVb5no/run-3c70299f582a</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -362,7 +362,7 @@ that stopped it, a best attempt that was kept.</p>
 <span><span class="va">dec</span><span class="op">[</span><span class="va">dec</span><span class="op">$</span><span class="va">actor</span> <span class="op">==</span> <span class="st">"user"</span> <span class="op">|</span> <span class="va">dec</span><span class="op">$</span><span class="va">point</span> <span class="op">!=</span> <span class="st">"setup"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"point"</span>, <span class="st">"choice"</span>, <span class="st">"reason"</span>, <span class="st">"actor"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;    step            point                   choice            reason   actor</span></span>
 <span><span class="co">#&gt; 1     1            setup model.actor = mock-model from the argument    user</span></span>
-<span><span class="co">#&gt; 19   28 guard: test_gate                   passed         1 passed. harness</span></span></code></pre></div>
+<span><span class="co">#&gt; 20   29 guard: test_gate                   passed         1 passed. harness</span></span></code></pre></div>
 <p>The report has no timeline. <code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> with
 <code>timeline = TRUE</code> writes a separate page that draws the steps
 from left to right: a bar for each request, taller for more tokens, a
@@ -484,7 +484,7 @@ words:</p>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 1 run(s), 0 issue(s)</span></span>
 <span><span class="co">#&gt;   status: passed 1</span></span>
-<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
+<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 11% on tools (0% on test runs the model asked for) and 89% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">runs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"steps"</span>, <span class="st">"tool_calls"</span>, <span class="st">"tool_errors"</span>, <span class="st">"tests_unrun"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   status steps tool_calls tool_errors tests_unrun</span></span>
 <span><span class="co">#&gt; 1 passed     3          2           0           0</span></span></code></pre></div>
@@ -499,9 +499,9 @@ run:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d</span><span class="op">$</span><span class="va">modules</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">modules</span><span class="op">$</span><span class="va">fires</span> <span class="op">&gt;</span> <span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"name"</span>, <span class="st">"fires"</span>, <span class="st">"first_step"</span>, <span class="st">"last_step"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;    kind      name fires first_step last_step</span></span>
-<span><span class="co">#&gt; 11 tool      edit     1         25        25</span></span>
-<span><span class="co">#&gt; 19 tool      view     1         21        21</span></span>
-<span><span class="co">#&gt; 20 loop react_min     6         20        30</span></span>
+<span><span class="co">#&gt; 11 tool      edit     1         26        26</span></span>
+<span><span class="co">#&gt; 19 tool      view     1         22        22</span></span>
+<span><span class="co">#&gt; 20 loop react_min     6         21        31</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">fill</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"requests"</span>, <span class="st">"max_tokens"</span>, <span class="st">"fill_max"</span>, <span class="st">"share_over_half"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   requests max_tokens    fill_max share_over_half</span></span>
 <span><span class="co">#&gt; 1        3     240000 0.006541667               0</span></span>
@@ -665,11 +665,13 @@ back to the model and the loop goes on, up to <code>repair.rounds</code>
 most passed expectations, then the fewest failed, the later one on a tie
 (<code>repair.keep_best</code>, on by default; off leaves the last
 attempt; <code>repair.best_by = "fails"</code> restores the earlier
-rule, the fewest failed alone and the earliest on a tie). Keeping the
-best attempt is recorded as a decision, so <code><a href="../reference/hr_decisions.html">hr_decisions()</a></code>
-and the report show it. In the run below both attempts fail the same
-test, so the last one is the best, nothing is put back, and the
-decisions hold only the two test runs.</p>
+rule, the fewest failed alone and the earliest on a tie). On a task with
+hidden tests the attempts are ranked by the task’s own visible tests,
+and the best one is what the hidden tests judge. Keeping the best
+attempt is recorded as a decision, so <code><a href="../reference/hr_decisions.html">hr_decisions()</a></code> and
+the report show it. In the run below both attempts fail the same test,
+so the last one is the best, nothing is put back, and the decisions hold
+only the two test runs.</p>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stubborn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/call.html" class="external-link">call</a></span><span class="op">(</span><span class="st">"e1"</span>, <span class="st">"edit"</span>, path <span class="op">=</span> <span class="st">"R/a.R"</span>,</span>
@@ -686,8 +688,8 @@ decisions hold only the two test runs.</p>
 <span><span class="va">dec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_decisions.html">hr_decisions</a></span><span class="op">(</span><span class="va">failed</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
 <span><span class="va">dec</span><span class="op">[</span><span class="va">dec</span><span class="op">$</span><span class="va">point</span> <span class="op">!=</span> <span class="st">"setup"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"point"</span>, <span class="st">"choice"</span>, <span class="st">"reason"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;    step            point choice              reason</span></span>
-<span><span class="co">#&gt; 19   24 guard: test_gate failed 1 failed, 0 passed.</span></span>
-<span><span class="co">#&gt; 20   29 guard: test_gate failed 1 failed, 0 passed.</span></span></code></pre></div>
+<span><span class="co">#&gt; 20   25 guard: test_gate failed 1 failed, 0 passed.</span></span>
+<span><span class="co">#&gt; 21   30 guard: test_gate failed 1 failed, 0 passed.</span></span></code></pre></div>
 <div class="section level3">
 <h3 id="when-to-stop-retrying">When to stop retrying<a class="anchor" aria-label="anchor" href="#when-to-stop-retrying"></a>
 </h3>

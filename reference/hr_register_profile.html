@@ -4,12 +4,16 @@ showed suits a model and a kind of task for an objective. A run whose
 configuration asks for that objective (objective.goal in
 hr_config()) uses the profile when its measured quality loss is within
 objective.max_quality_loss. A profile may not change caps, safety,
-acceptance, repair or who may set what: objectives never trade those."><meta property="og:description" content="hr_register_profile() records a set of run settings that measurement
+acceptance, repair or who may set what: objectives never trade those. A
+setting marked locked (see hr_config()) is refused too (class
+hr_locked_setting)."><meta property="og:description" content="hr_register_profile() records a set of run settings that measurement
 showed suits a model and a kind of task for an objective. A run whose
 configuration asks for that objective (objective.goal in
 hr_config()) uses the profile when its measured quality loss is within
 objective.max_quality_loss. A profile may not change caps, safety,
-acceptance, repair or who may set what: objectives never trade those."></head><body>
+acceptance, repair or who may set what: objectives never trade those. A
+setting marked locked (see hr_config()) is refused too (class
+hr_locked_setting)."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -17,7 +21,7 @@ acceptance, repair or who may set what: objectives never trade those."></head><b
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -85,7 +89,9 @@ showed suits a model and a kind of task for an objective. A run whose
 configuration asks for that objective (<code>objective.goal</code> in
 <code><a href="hr_config.html">hr_config()</a></code>) uses the profile when its measured quality loss is within
 <code>objective.max_quality_loss</code>. A profile may not change caps, safety,
-acceptance, repair or who may set what: objectives never trade those.</p>
+acceptance, repair or who may set what: objectives never trade those. A
+setting marked locked (see <code><a href="hr_config.html">hr_config()</a></code>) is refused too (class
+<code>hr_locked_setting</code>).</p>
     </div>
 
     <div class="section level2">

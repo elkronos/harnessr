@@ -272,6 +272,7 @@ results](https://elkronos.github.io/harnessr/articles/core.html#tools)
 | `label` | `"tool_loop"` | The label of the requests; each is \<label\>.\<step\>. |
 | `effort` | `NULL` | Reasoning effort for every request of the loop, or NULL (the default) to send none; the same values as effort in hr_call(), including a map named by label prefix, which matches \<label\>.\<step\>. |
 | `temperature` | `NULL` | The sampling temperature of every request of the loop, or NULL (the default) for the session's, as in hr_call(), which also drops it for a model that takes none. |
+| `continue_cut` | `FALSE` | Whether to ask once for the rest of a reply that was cut off at the output cap, and return the two joined. FALSE by default: the loop stops with "cut_off". |
 
 Arguments {.table .map-args}
 
@@ -1032,6 +1033,7 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#change)
 | `min_width` | `c("exact", "none")` | The least half-width of the t interval: "exact" (the default), the half-width of the exact bound for no variation on the same clusters, or "none". See "No variation between clusters". |
 | `unscored` | `c("fail", "drop", "unmatched")` | What the gate does when a run of either arm has no score, a run the experiment was meant to make was not started, or a task or task and seed pair is not scored under both arms: "fail" (the default) fails the gate, "drop" decides on the matched pairs, "unmatched" counts every scored run without matching seeds. |
 | `errors` | `c("fail", "drop", "count_wrong")` | What the gate does with a run of either arm whose status is "error" or "budget": "fail" (the default) fails the gate, "drop" leaves its task and seed pair out, "count_wrong" counts it as wrong. |
+| `arms` | `NULL` | The experiment's arms, a named list of hr_config() objects, or NULL. |
 
 Arguments {.table .map-args}
 
@@ -1539,7 +1541,7 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#a-run)
 | `model` | `NULL` | The model to ask; the configuration's model.actor, or the client's, when NULL. |
 | `run_dir` | `NULL` | The run folder. A new folder under tools::R_user_dir("harnessr", "data") by default. |
 | `sandbox` | `NULL` | The sandbox kind; the configuration's safety.sandbox when NULL, where "auto" is "container" for a real model and "copy" for an offline client. |
-| `approve` | `NULL` | A function of (call, reason) that asks a person about a call the policy wants approved, for runs that are not automated. |
+| `approve` | `NULL` | A function of (call, reason) that asks a person about a call the policy wants approved, for runs that are not automated. It returns TRUE to approve. |
 | `keep_sandbox` | `FALSE` | Whether to keep the sandbox's folder after the run. |
 | `allow_uncapped` | `FALSE` | Whether a run with a real model may run with its dollar cap switched off (budget.max_usd = Inf), or on a model with no registered price, whose cost the dollar cap cannot hold. |
 | `...` |  | Passed to the sandbox, such as image for "container". |
@@ -1839,7 +1841,7 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#agent-r
 |----|----|----|
 | `client` |  | The client every run uses, or a function (arm, seed) that returns one, for arms that differ in model. |
 | `model` | `NULL` | The model to ask, or NULL for each configuration's model.actor. |
-| `sandbox` | `NULL` | The sandbox kind, as in ag_run(). |
+| `sandbox` | `NULL` | The sandbox kind, as in ag_run(). Not to be given when the arms differ on safety.sandbox, for the same reason. |
 | `...` |  | Passed to every run's sandbox, such as memory and cpus for "container" (see ag_sandbox() and ag_sandbox_size()). |
 
 Arguments {.table .map-args}

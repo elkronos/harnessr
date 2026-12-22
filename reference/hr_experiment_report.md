@@ -139,6 +139,14 @@ An object of class `hr_experiment_report`, a list with
   `flip_rate` and `estimate` of the rerun against the reference, or
   `NULL`.
 
+- `caps`:
+
+  One row per arm: `runs`, `capped` (runs a cap stopped) and
+  `capped_by`, `caps_off_runs` and `caps_off` (runs with a cap off or
+  unable to act, and which), and `usd_cap_unenforced` (runs whose dollar
+  cap could not act, as the model has no price). Scores do not depend on
+  it; `notes` says it in words.
+
 - `metrics`:
 
   [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md)

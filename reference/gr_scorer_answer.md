@@ -18,8 +18,10 @@ found in `"145.2"` or `"45.25"`, and `"12"` is not found in `".12"` (the
 decimal 0.12) or in `"-12"`. A unit written against a number does not
 hide it (`"45.2m"` and `"5mg"` contain `"45.2"` and `"5"`), and a hyphen
 between two numbers is a range, not a minus sign (`"12-15"` contains
-`"15"`). A decimal label keeps its written digits (`"0.6"` does not
-match `".6"` or `"0.600"`). An exponent is part of its number (`"1"`
+`"15"`). A number matches by its value however its decimals are written
+(`"0.6"` matches `".6"` and `"0.600"`), except that three digits after a
+point following a whole part above 0 are left as written: `"5.000"` is
+five thousand in many locales. An exponent is part of its number (`"1"`
 does not match `"1e+05"`). On an unanswerable item, labelled
 `"NOT_IN_DOCUMENT"`, the answer is right when
 [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)

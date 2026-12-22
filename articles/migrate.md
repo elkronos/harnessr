@@ -2,13 +2,13 @@
 
 Read this page if you have code written for readgpt, the package’s name
 up to version 0.6.0, or for its first version (v1), and want it to run
-on harnessr 0.7.0 or the development version. “From harnessr 0.7.0”
-covers the two changes the development version makes to code written for
-0.7.0. Each table lists an old name, the name that replaced it and what
-to change in your code. None of the old names has an alias: calling an
-old function stops with “could not find function”. One section has no
-table: from 0.7.0 built-in models carry no prices, so you set the prices
-you pay. `NEWS.md` lists every change release by release.
+on harnessr 0.7.0 or later. “From harnessr 0.7.0” covers the two changes
+0.8.0 makes to code written for 0.7.0. Each table lists an old name, the
+name that replaced it and what to change in your code. None of the old
+names has an alias: calling an old function stops with “could not find
+function”. One section has no table: from 0.7.0 built-in models carry no
+prices, so you set the prices you pay. `NEWS.md` lists every change
+release by release.
 
 “What still loads”, at the end of this page, lists the old files
 harnessr still reads. harnessr does not read a response cache that

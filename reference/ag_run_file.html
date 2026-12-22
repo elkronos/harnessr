@@ -15,7 +15,7 @@ and 2 when the file could not be read or the run could not start."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -112,9 +112,10 @@ has status <code>"error"</code>, no steps, and <code>error_kind</code> naming th
 <dt><code>prompt</code></dt>
 <dd><p>The task, in words.</p></dd>
 
-<dt><code>test</code>, <code>ref</code>, <code>id</code></dt>
-<dd><p>As in <code><a href="ag_task.html">ag_task()</a></code>. Optional. A test
-command is an array of strings, such as
+<dt><code>test</code>, <code>test_parse</code>, <code>ref</code>, <code>id</code></dt>
+<dd><p>As in <code><a href="ag_task.html">ag_task()</a></code>. Optional.
+<code>"test_parse": "exit"</code> judges a test command by its exit code, for
+tests that are not testthat's (pytest, make). A test command is an array of strings, such as
 <code>["Rscript", "run-tests.R"]</code>.</p></dd>
 
 <dt><code>profile</code></dt>

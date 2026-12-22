@@ -383,7 +383,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261217223458.770_3ca646 revenue, thorough     1      0  0.001318
+#> 1 run_20261222235105.090_c243b3 revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -469,7 +469,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-17 22:35:02
+#> 1 reference 2026-12-22 23:51:07
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"
@@ -957,7 +957,7 @@ the trace text cut short:
 {"attribute_order":["names","row.names","class","arms","reference_hash","runs","split","seed","scorer","trace","traces"],
  "attributes":[{"name":"runs","value":{"type":"integer","values":[1]}},
                {"name":"seed","value":{"type":"double","values":[1]}}],
- "class":["hr_bench","data.frame"],"format":"harnessr-bench","harnessr":"0.7.0.9000",
+ "class":["hr_bench","data.frame"],"format":"harnessr-bench","harnessr":"0.8.0",
  "hr_schema_version":1,
  "rows":{"columns":[{"name":"run","type":"integer","values":[1]},
                     {"name":"failure_kind","type":"character","values":[null]},

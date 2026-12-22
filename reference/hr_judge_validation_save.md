@@ -175,7 +175,7 @@ hr_judge_validation_save(v, path)
 back <- hr_judge_validation_read(path)
 back
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: file, record_sha256 7cd058f0ab87
+#>   origin: file, record_sha256 dd4b3596748c
 #>   task: revenue questions, labels_sha256 bab2912e0127
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.867 [0.766, 0.950]

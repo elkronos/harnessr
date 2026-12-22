@@ -91,6 +91,15 @@ Constructing one makes no request and does not require a key; the key is
 resolved at call time by
 [`hr_api_key()`](https://elkronos.github.io/harnessr/reference/hr_api_key.md).
 
+## Details
+
+**One provider's key never goes to another.** With no `base_url`, a
+Claude model needs `api = "messages"`, and an OpenAI model one of the
+other two. A client whose `model` and `api` disagree is refused with
+class `hr_provider_mismatch`. A client with its own `base_url` (a
+gateway), or a session whose `api_base` option names one, is not
+checked.
+
 ## Anthropic's Messages API
 
 `api = "messages"` sends requests to Anthropic's own API

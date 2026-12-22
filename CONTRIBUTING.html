@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -153,7 +153,7 @@
 <div class="section level3">
 <h3 id="what-must-stay-true">What must stay true<a class="anchor" aria-label="anchor" href="#what-must-stay-true"></a></h3>
 <ul><li>
-<strong>Requests and cache keys do not move at the defaults.</strong> With every setting at its default, the package sends byte for byte the requests it sent before your change and computes the same cache and replay keys, so a cache someone has built and a recording they made keep working. A new setting is left out of a spec while it is at its default for this reason. The golden records check it.</li>
+<strong>Requests and cache keys do not move at the defaults.</strong> With every setting at its default, the package sends byte for byte the requests it sent before your change and computes the same cache and replay keys, so a cache someone has built and a recording they made keep working. A new setting is left out of a spec while it is at its default for this reason. The golden records check it. One exception was made on purpose: since 0.8.0 the reasoning a model returns on the Messages API goes back with the tool results that follow, because the API asks for it and dropping it lost the model its own reasoning. NEWS.md says what moved.</li>
 <li>
 <strong>The golden fixtures are the record of what the package does.</strong> <code>test-golden.R</code> and <code>test-golden-heuristics.R</code> compare every recipe, reader and review stage, the exported API, the numeral parser and the PDF layout pass with <code>fixtures/golden/</code> and <code>fixtures/golden-heuristics/</code>. When a change in behaviour is intended, rerun <code>dev/record-golden.R</code> and say in the commit message what changed and why. Never rerun it to make a failure go away that you cannot explain.</li>
 <li>

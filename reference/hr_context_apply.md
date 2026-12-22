@@ -144,7 +144,10 @@ with the call it answers.
   it replaces. Without a client, or when the summary request fails, is
   cut off at the output cap (`summary_max_output`, or the client's own)
   or comes back no shorter, it stops after clearing and says so in an
-  event with choice `"summary_skipped"` and the `reason`.
+  event with choice `"summary_skipped"` and the `reason`. With a
+  `trace`, a summary that was paid for and not used is logged once as a
+  `"guard"` event, and no other is asked for until the part to fold is a
+  quarter larger.
 
 - `"state_snapshot"`:
 

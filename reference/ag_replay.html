@@ -4,7 +4,8 @@ come from the run's trace (hr_replay_client()), and the tools that
 change files (bash, edit, create) run again in a fresh sandbox of
 the kind the run was recorded in, at the commit it started from, while
 the others hand back the observations recorded. A call the policy
-denied in the run is denied again and takes no recorded observation; a
+denied in the run is denied again and takes no recorded observation, and
+one that was approved is approved from the record, with nobody asked; a
 set_parameter call is applied again. It checks that the
 replay ends with the patch the run ended with, which is what makes a run
 reproducible. The patch is taken as the run took it: test files the model
@@ -13,7 +14,8 @@ come from the run's trace (hr_replay_client()), and the tools that
 change files (bash, edit, create) run again in a fresh sandbox of
 the kind the run was recorded in, at the commit it started from, while
 the others hand back the observations recorded. A call the policy
-denied in the run is denied again and takes no recorded observation; a
+denied in the run is denied again and takes no recorded observation, and
+one that was approved is approved from the record, with nobody asked; a
 set_parameter call is applied again. It checks that the
 replay ends with the patch the run ended with, which is what makes a run
 reproducible. The patch is taken as the run took it: test files the model
@@ -25,7 +27,7 @@ added under safety.new_tests are left out."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -93,7 +95,8 @@ come from the run's trace (<code><a href="hr_replay_client.html">hr_replay_clien
 change files (<code>bash</code>, <code>edit</code>, <code>create</code>) run again in a fresh sandbox of
 the kind the run was recorded in, at the commit it started from, while
 the others hand back the observations recorded. A call the policy
-denied in the run is denied again and takes no recorded observation; a
+denied in the run is denied again and takes no recorded observation, and
+one that was approved is approved from the record, with nobody asked; a
 <code>set_parameter</code> call is applied again. It checks that the
 replay ends with the patch the run ended with, which is what makes a run
 reproducible. The patch is taken as the run took it: test files the model

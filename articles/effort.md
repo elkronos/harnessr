@@ -237,9 +237,12 @@ default, sends none, and `"low"`, `"medium"`, `"high"`, `"xhigh"` or
 alone; `"auto"` sends nothing, and on another API a run warns once with
 class `ag_thinking_dropped`. `"off"` sends what the model’s registry
 entry says turns thinking off, and a run on a model that cannot turn it
-off stops before its first request.
+off stops before its first request. `model.thinking_history` (`"keep"`,
+the default, or `"drop"`) says whether the reasoning a model returns
+goes back to it with the tool results that follow, as the Messages API
+asks.
 [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
-covers both, and a conversation’s summariser has its own
+covers them, and a conversation’s summariser has its own
 `summary_effort` (see
 [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)).
 

@@ -66,7 +66,10 @@ ag_run(
 - approve:
 
   A function of `(call, reason)` that asks a person about a call the
-  policy wants approved, for runs that are not automated.
+  policy wants approved, for runs that are not automated. It returns
+  `TRUE` to approve. The run records each answer and who gave it:
+  `"function"`, or `"person"` when the function returns
+  `structure(TRUE, decided_by = "person")`.
 
 - keep_sandbox:
 
@@ -417,7 +420,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmp8I8Bba/run-1f21549d7b54
+#>   folder: /tmp/RtmpcSifva/run-1b8a295a8593
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

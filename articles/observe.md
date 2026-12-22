@@ -107,7 +107,7 @@ res
 #>   7 steps, 7 model calls, 0.044598 US dollars spent
 #>   test rounds: failed, passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpRIDjQT/runs-77f86b07a850/repaired
+#>   folder: /tmp/Rtmp2Pmoeu/runs-74534aee2eaa/repaired
 tr <- res$trace
 ```
 
@@ -125,16 +125,16 @@ runs.
 ``` r
 
 tr
-#> <gr_trace add-one-20261217-223315-77f86be8186b>  48 steps, 7 model calls, 21687 in / 153 out tokens, 0 error(s)
-#>   steps: agent.step.1 x1, agent.step.2 x1, agent.step.3 x1, agent.step.4 x1, agent.step.5 x1, agent.step.6 x1, agent.step.7 x1, event.checkpoint x7, event.compaction x1, event.guard x2, event.policy x5, event.repair x3, event.setup x18, event.tool x5 
+#> <gr_trace add-one-20261222-234953-745371be0618>  49 steps, 7 model calls, 21687 in / 153 out tokens, 0 error(s)
+#>   steps: agent.step.1 x1, agent.step.2 x1, agent.step.3 x1, agent.step.4 x1, agent.step.5 x1, agent.step.6 x1, agent.step.7 x1, event.checkpoint x7, event.compaction x1, event.guard x2, event.policy x5, event.repair x3, event.setup x19, event.tool x5 
 #>   cost: $0.0446 across priced-mock, prices as of 2026-12
-#>   time: 2.94 s (requests 0%, local 10%, overhead 90%)
+#>   time: 1.96 s (requests 0%, local 9%, overhead 91%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = agent run 
-#>   started: 2026-12-17T22:33:15.654Z
+#>   started: 2026-12-22T23:49:53.744Z
 hr_trace_summary(tr)[, c("calls", "steps", "tokens_in", "tokens_out", "errors", "elapsed_s")]
 #>   calls steps tokens_in tokens_out errors elapsed_s
-#> 1     7    48     21687        153      0      2.94
+#> 1     7    49     21687        153      0      1.96
 ```
 
 `as.data.frame(tr)` lists the requests (“The trace” in
@@ -149,29 +149,29 @@ records at its start; here are the rest.
 ev <- hr_trace_events(tr)
 ev[ev$label != "event.setup", c("step", "label", "note")]
 #>    step            label                                    note
-#> 19   20     event.policy             allow: view (default_allow)
-#> 20   21       event.tool                             view c1: ok
-#> 21   22 event.checkpoint        checkpoint checkpoint.rds#step-1
-#> 22   24     event.policy             allow: view (default_allow)
-#> 23   25       event.tool                             view c2: ok
-#> 24   26 event.checkpoint        checkpoint checkpoint.rds#step-2
-#> 25   28     event.policy             allow: view (default_allow)
-#> 26   29       event.tool                             view c3: ok
-#> 27   30 event.checkpoint        checkpoint checkpoint.rds#step-3
-#> 28   31 event.compaction clear_tool_outputs: 3384 to 1838 tokens
-#> 29   33     event.policy             allow: edit (default_allow)
-#> 30   34       event.tool                             edit c4: ok
-#> 31   35 event.checkpoint        checkpoint checkpoint.rds#step-4
-#> 32   37      event.guard                       test_gate: failed
-#> 33   38     event.repair                         round 1: failed
-#> 34   39     event.repair                          round 2: start
-#> 35   40 event.checkpoint        checkpoint checkpoint.rds#step-5
-#> 36   42     event.policy             allow: edit (default_allow)
-#> 37   43       event.tool                             edit c5: ok
-#> 38   44 event.checkpoint        checkpoint checkpoint.rds#step-6
-#> 39   46      event.guard                       test_gate: passed
-#> 40   47     event.repair                         round 2: passed
-#> 41   48 event.checkpoint        checkpoint checkpoint.rds#step-7
+#> 20   21     event.policy             allow: view (default_allow)
+#> 21   22       event.tool                             view c1: ok
+#> 22   23 event.checkpoint        checkpoint checkpoint.rds#step-1
+#> 23   25     event.policy             allow: view (default_allow)
+#> 24   26       event.tool                             view c2: ok
+#> 25   27 event.checkpoint        checkpoint checkpoint.rds#step-2
+#> 26   29     event.policy             allow: view (default_allow)
+#> 27   30       event.tool                             view c3: ok
+#> 28   31 event.checkpoint        checkpoint checkpoint.rds#step-3
+#> 29   32 event.compaction clear_tool_outputs: 3384 to 1838 tokens
+#> 30   34     event.policy             allow: edit (default_allow)
+#> 31   35       event.tool                             edit c4: ok
+#> 32   36 event.checkpoint        checkpoint checkpoint.rds#step-4
+#> 33   38      event.guard                       test_gate: failed
+#> 34   39     event.repair                         round 1: failed
+#> 35   40     event.repair                          round 2: start
+#> 36   41 event.checkpoint        checkpoint checkpoint.rds#step-5
+#> 37   43     event.policy             allow: edit (default_allow)
+#> 38   44       event.tool                             edit c5: ok
+#> 39   45 event.checkpoint        checkpoint checkpoint.rds#step-6
+#> 40   47      event.guard                       test_gate: passed
+#> 41   48     event.repair                         round 2: passed
+#> 42   49 event.checkpoint        checkpoint checkpoint.rds#step-7
 ```
 
 Read down the `note` column: three views, a compaction that cut the
@@ -215,17 +215,17 @@ some <- c("model.actor", "context.strategy", "budget.max_usd")
 dec[dec$point == "setup" & dec$config_key %in% some, c("point", "choice", "reason", "actor")]
 #>    point                                choice            reason   actor
 #> 1  setup             model.actor = priced-mock from the argument    user
-#> 8  setup context.strategy = clear_tool_outputs  from the default harness
-#> 14 setup                    budget.max_usd = 3  from the default harness
+#> 9  setup context.strategy = clear_tool_outputs  from the default harness
+#> 15 setup                    budget.max_usd = 3  from the default harness
 dec[dec$point != "setup", c("step", "point", "choice", "reason", "config_key")]
 #>    step            point             choice
-#> 19   31       compaction clear_tool_outputs
-#> 20   37 guard: test_gate             failed
-#> 21   46 guard: test_gate             passed
+#> 20   32       compaction clear_tool_outputs
+#> 21   38 guard: test_gate             failed
+#> 22   47 guard: test_gate             passed
 #>                                              reason       config_key
-#> 19 context reached the trigger: 3384 to 1838 tokens context.strategy
-#> 20                              1 failed, 0 passed.    repair.rounds
-#> 21                                        1 passed.    repair.rounds
+#> 20 context reached the trigger: 3384 to 1838 tokens context.strategy
+#> 21                              1 failed, 0 passed.    repair.rounds
+#> 22                                        1 passed.    repair.rounds
 ```
 
 A run can also carry signals, advisory numbers such as the model’s
@@ -310,7 +310,7 @@ file.exists(page)
 #> [1] TRUE
 html <- paste(readLines(page), collapse = "\n")
 regmatches(html, regexpr("<desc id=\"timeline[^<]*", html))
-#> [1] "<desc id=\"timeline-1-d\">7 request(s), 5 tool event(s), 1 compaction event(s), 2 guard event(s), 18 setup event(s), 3 repair event(s) over 48 steps."
+#> [1] "<desc id=\"timeline-1-d\">7 request(s), 5 tool event(s), 1 compaction event(s), 2 guard event(s), 19 setup event(s), 3 repair event(s) over 49 steps."
 ```
 
 The drawing has a bar for each request, taller for more tokens; a row of
@@ -412,13 +412,13 @@ The list columns `prompt` and `tools` hold what was sent.
 req <- hr_trace_requests(tr)
 req[, c("step", "label", "at_s", "tokens_in", "tokens_out", "cached_in")]
 #>   step        label  at_s tokens_in tokens_out cached_in
-#> 1   19 agent.step.1 0.000      1482         19        NA
-#> 2   23 agent.step.2 0.162      3111         17        NA
-#> 3   27 agent.step.3 0.271      3146         19        NA
-#> 4   32 agent.step.4 0.421      3229         43        NA
-#> 5   36 agent.step.5 0.546      3282          7        NA
-#> 6   41 agent.step.6 1.811      3692         43        NA
-#> 7   45 agent.step.7 1.906      3745          5        NA
+#> 1   20 agent.step.1 0.000      1482         19        NA
+#> 2   24 agent.step.2 0.104      3111         17        NA
+#> 3   28 agent.step.3 0.175      3146         19        NA
+#> 4   33 agent.step.4 0.276      3229         43        NA
+#> 5   37 agent.step.5 0.359      3282          7        NA
+#> 6   42 agent.step.6 1.145      3692         43        NA
+#> 7   46 agent.step.7 1.249      3745          5        NA
 ```
 
 The prompt grows from request to request, so most of each prompt repeats
@@ -434,13 +434,13 @@ per million tokens.
 sim <- hr_cache_sim(req, "priced-mock")
 sim[, c("step", "prompt_tokens", "hit_tokens", "write_tokens", "plain_tokens", "usd")]
 #>   step prompt_tokens hit_tokens write_tokens plain_tokens       usd
-#> 1   19            93          0            0           93 0.0003380
-#> 2   23          1731          0         1731            0 0.0044635
-#> 3   27          1776       1731           45            0 0.0006107
-#> 4   32          1870          0         1870            0 0.0050190
-#> 5   36          1932       1870           62            0 0.0005850
-#> 6   41          2348       1932          416            0 0.0017704
-#> 7   45          2410       2348           62            0 0.0006646
+#> 1   20            93          0            0           93 0.0003380
+#> 2   24          1731          0         1731            0 0.0044635
+#> 3   28          1776       1731           45            0 0.0006107
+#> 4   33          1870          0         1870            0 0.0050190
+#> 5   37          1932       1870           62            0 0.0005850
+#> 6   42          2348       1932          416            0 0.0017704
+#> 7   46          2410       2348           62            0 0.0006646
 attr(sim, "summary")[c("total_usd", "hit_share")]
 #> $total_usd
 #> [1] 0.0134512
@@ -469,9 +469,9 @@ tokens, so `recorded_hit` and `recorded_write` are `NA` here;
 chk <- hr_cache_sim_check(tr, "priced-mock")
 chk[1:3, c("step", "recorded_prompt", "simulated_prompt", "recorded_hit", "simulated_hit")]
 #>   step recorded_prompt simulated_prompt recorded_hit simulated_hit
-#> 1   19            1482               93           NA             0
-#> 2   23            3111             1731           NA             0
-#> 3   27            3146             1776           NA          1731
+#> 1   20            1482               93           NA             0
+#> 2   24            3111             1731           NA             0
+#> 3   28            3146             1776           NA          1731
 ```
 
 This prompt cache is the provider’s. harnessr’s own response cache,
@@ -531,14 +531,14 @@ ind <- hr_module_indicators(tr)
 ind[ind$fires > 0 | ind$name %in% c("bash", "search", "run_tests", "tests"),
     c("kind", "name", "fires", "first_step", "last_step")]
 #>                kind               name fires first_step last_step
-#> 2  context_strategy clear_tool_outputs     1         31        31
+#> 2  context_strategy clear_tool_outputs     1         32        32
 #> 8          verifier              tests     0         NA        NA
 #> 9              tool               bash     0         NA        NA
-#> 11             tool               edit     2         34        43
+#> 11             tool               edit     2         35        44
 #> 14             tool          run_tests     0         NA        NA
 #> 15             tool             search     0         NA        NA
-#> 19             tool               view     3         21        29
-#> 20             loop          react_min    15         20        48
+#> 19             tool               view     3         22        30
+#> 20             loop          react_min    15         21        49
 ```
 
 A row with 0 for a module that was on is the useful one: `bash`,
@@ -576,7 +576,7 @@ held it.
 gone <- hr_context_removed(tr)
 gone[, c("step", "request_ref", "source", "call_id", "tokens", "action", "found")]
 #>   step  request_ref    source call_id tokens  action found
-#> 1   31 agent.step.3 tool:view      c1   1610 stubbed  TRUE
+#> 1   32 agent.step.3 tool:view      c1   1610 stubbed  TRUE
 substr(gone$text, 1, 60)
 #> [1] "     1  # Notes\n     2  Line 1 of the notes: f() feeds the b"
 ```
@@ -604,13 +604,13 @@ rp <- hr_context_replay(tr, "none", budget = 4000,
                         plant = c(notes = "Line 20 of the notes"))
 rp
 #>   step tokens messages compacted summary_requests summary_tokens
-#> 1   19     91        2     FALSE                0              0
-#> 2   23   1720        4     FALSE                0              0
-#> 3   27   1755        6     FALSE                0              0
-#> 4   32   3384        8     FALSE                0              0
-#> 5   36   3437       10     FALSE                0              0
-#> 6   41   3847       12     FALSE                0              0
-#> 7   45   3900       14     FALSE                0              0
+#> 1   20     91        2     FALSE                0              0
+#> 2   24   1720        4     FALSE                0              0
+#> 3   28   1755        6     FALSE                0              0
+#> 4   33   3384        8     FALSE                0              0
+#> 5   37   3437       10     FALSE                0              0
+#> 6   42   3847       12     FALSE                0              0
+#> 7   46   3900       14     FALSE                0              0
 #>   summary_output_tokens plant_notes
 #> 1                     0       FALSE
 #> 2                     0        TRUE
@@ -712,7 +712,7 @@ names(mined)
 #> [7] "failure_streaks"   "has_visible_tests" "surprises"
 mined$repeated_steps
 #>   step name first_step visible
-#> 1   29 view         21    TRUE
+#> 1   30 view         22    TRUE
 mined$duplicates[, c("tools", "results", "duplicates", "duplicate_tokens", "share")]
 #>   tools results duplicates duplicate_tokens     share
 #> 1  view       3          1             1422 0.4968553
@@ -734,7 +734,7 @@ d
 #> <ag_diagnosis> 2 run(s), 0 issue(s)
 #>   status: failed 1, passed 1
 #> - 1 view(s) repeated the same lines of a file no call had changed.
-#> - Of 6 second(s) in all, 0% went waiting on the model, 5% on tools (0% on test runs the model asked for) and 95% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 3 second(s) in all, 0% went waiting on the model, 6% on tools (0% on test runs the model asked for) and 94% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "stop_reason", "steps", "tool_calls", "compactions", "repeat_views")]
 #>   status   stop_reason steps tool_calls compactions repeat_views
 #> 1 failed repair_rounds     3          1           0            0

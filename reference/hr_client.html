@@ -13,7 +13,7 @@ to the other user's key."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -162,6 +162,14 @@ Ignored by the other APIs, whose providers cache without being asked.</p></dd>
     <p>An object of class <code>gr_client</code>: a list of the settings above.
 Constructing one makes no request and does not require a key; the key is
 resolved at call time by <code><a href="hr_api_key.html">hr_api_key()</a></code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p><strong>One provider's key never goes to another.</strong> With no <code>base_url</code>, a Claude
+model needs <code>api = "messages"</code>, and an OpenAI model one of the other two.
+A client whose <code>model</code> and <code>api</code> disagree is refused with class
+<code>hr_provider_mismatch</code>. A client with its own <code>base_url</code> (a gateway), or a
+session whose <code>api_base</code> option names one, is not checked.</p>
     </div>
     <div class="section level2">
     <h2 id="anthropic-s-messages-api">Anthropic's Messages API<a class="anchor" aria-label="anchor" href="#anthropic-s-messages-api"></a></h2>

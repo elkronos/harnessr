@@ -120,7 +120,7 @@ items <- data.frame(item_id = c("s1", "s2", "s3"),
 path <- file.path(tempdir(), "graded.csv")
 gr_label_sheet("judge", items, path = path, rubric = r,
                reviewers = c("r01", "r02"))
-#> Wrote 3 item(s) to '/tmp/Rtmp8I8Bba/graded_r01.csv', '/tmp/Rtmp8I8Bba/graded_r02.csv', with instructions in '/tmp/Rtmp8I8Bba/graded_instructions.txt'. Read the filled sheets back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpcSifva/graded_r01.csv', '/tmp/RtmpcSifva/graded_r02.csv', with instructions in '/tmp/RtmpcSifva/graded_instructions.txt'. Read the filled sheets back with gr_read_labels().
 
 # Two people fill in their sheets; here the filling is simulated.
 files <- file.path(tempdir(), c("graded_r01.csv", "graded_r02.csv"))

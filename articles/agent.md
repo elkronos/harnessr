@@ -79,7 +79,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpkRpG5T/toy-3fe71c3ad3af (HEAD)
+#> <ag_task> add-one at /tmp/RtmpgVb5no/toy-3c7054899578 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -148,7 +148,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpkRpG5T/run-3fe739163750
+#>   folder: /tmp/RtmpgVb5no/run-3c70299f582a
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -326,7 +326,7 @@ dec <- hr_decisions(res$trace)
 dec[dec$actor == "user" | dec$point != "setup", c("step", "point", "choice", "reason", "actor")]
 #>    step            point                   choice            reason   actor
 #> 1     1            setup model.actor = mock-model from the argument    user
-#> 19   28 guard: test_gate                   passed         1 passed. harness
+#> 20   29 guard: test_gate                   passed         1 passed. harness
 ```
 
 The report has no timeline.
@@ -395,7 +395,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 11% on tools (0% on test runs the model asked for) and 89% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0
@@ -414,9 +414,9 @@ Three more tables say what the parts of the harness did in each run:
 
 d$modules[d$modules$fires > 0, c("kind", "name", "fires", "first_step", "last_step")]
 #>    kind      name fires first_step last_step
-#> 11 tool      edit     1         25        25
-#> 19 tool      view     1         21        21
-#> 20 loop react_min     6         20        30
+#> 11 tool      edit     1         26        26
+#> 19 tool      view     1         22        22
+#> 20 loop react_min     6         21        31
 d$fill[, c("requests", "max_tokens", "fill_max", "share_over_half")]
 #>   requests max_tokens    fill_max share_over_half
 #> 1        3     240000 0.006541667               0
@@ -596,7 +596,9 @@ attempt is put back: the one with the most passed expectations, then the
 fewest failed, the later one on a tie (`repair.keep_best`, on by
 default; off leaves the last attempt; `repair.best_by = "fails"`
 restores the earlier rule, the fewest failed alone and the earliest on a
-tie). Keeping the best attempt is recorded as a decision, so
+tie). On a task with hidden tests the attempts are ranked by the task’s
+own visible tests, and the best one is what the hidden tests judge.
+Keeping the best attempt is recorded as a decision, so
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
 and the report show it. In the run below both attempts fail the same
 test, so the last one is the best, nothing is put back, and the
@@ -619,8 +621,8 @@ failed$failure_kind
 dec <- hr_decisions(failed$trace)
 dec[dec$point != "setup", c("step", "point", "choice", "reason")]
 #>    step            point choice              reason
-#> 19   24 guard: test_gate failed 1 failed, 0 passed.
-#> 20   29 guard: test_gate failed 1 failed, 0 passed.
+#> 20   25 guard: test_gate failed 1 failed, 0 passed.
+#> 21   30 guard: test_gate failed 1 failed, 0 passed.
 ```
 
 ### When to stop retrying

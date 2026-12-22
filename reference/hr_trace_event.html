@@ -21,7 +21,7 @@ with no typed events reads and prints as before."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -131,7 +131,9 @@ the tool returned, so a replay can hand it back, and <code>seconds</code>.</p></
 
 <dt><code>"policy"</code></dt>
 <dd><p><code>action</code>, <code>decision</code> (<code>"allow"</code>, <code>"deny"</code> or
-<code>"ask"</code>) and <code>rule</code>, the rule that decided.</p></dd>
+<code>"ask"</code>) and <code>rule</code>, the rule that decided. For a call someone was
+asked about, <code>decided_by</code> (<code>"person"</code>, <code>"function"</code> or
+<code>"recording"</code>) and <code>reason</code>.</p></dd>
 
 <dt><code>"compaction"</code></dt>
 <dd><p><code>strategy</code>, <code>tokens_before</code> and <code>tokens_after</code>.

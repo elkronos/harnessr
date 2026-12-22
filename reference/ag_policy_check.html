@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -98,7 +98,9 @@ each answers that its arguments are bad.</p></dd>
 <code>tool_names</code>, the names of the tools offered (or <code>tools</code>, those names
 or the tool definitions); <code>sandbox</code> and <code>root</code>, the workspace a path is
 resolved in; and <code>approve</code>, a function of the call and the reason that
-returns <code>TRUE</code> when a person approves an "ask". With none of them, any
+returns <code>TRUE</code> when an "ask" is approved. It is asked once, after every
+rule has been heard, with the reasons of all the rules that asked: a
+call any rule denies is denied, and is not asked about. With none of them, any
 tool name passes rule <code>unknown_tool</code> and a path is read by its text.</p></dd>
 
 </dl></div>
@@ -106,7 +108,10 @@ tool name passes rule <code>unknown_tool</code> and a path is read by its text.<
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with <code>decision</code> (<code>"allow"</code> or <code>"deny"</code>; an "ask" in an
 automated run comes back as <code>"deny"</code>), <code>rule</code> (the id of the rule that
-decided) and <code>reason</code>. A rule that fails on a call denies it.</p>
+decided) and <code>reason</code>. When <code>approve</code> was asked, <code>decided_by</code> says who
+answered: <code>"function"</code>, or what the answer says for itself, as in
+<code>structure(TRUE, decided_by = "person")</code>. When more than one rule asked,
+<code>rules</code> names them all. A rule that fails on a call denies it.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

@@ -63,8 +63,8 @@ and the policy runs with nobody to ask.
 ``` r
 
 hr_config_diff(hr_config("laptop"), hr_config("automated"))
-#> [1] setting a       b      
-#> <0 rows> (or 0-length row.names)
+#>     setting     a    b
+#> 1 automated FALSE TRUE
 hr_config("automated")$automated
 #> [1] TRUE
 ```
@@ -129,9 +129,11 @@ Each setting declares who may change it:
 - `"locked"`: only you, by name in
   [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md).
   An overlay that sets one is an error of class `hr_locked_setting`, so
-  a model’s overlay file cannot turn it on. The locked settings are
-  `params.model_may_set`, `params.model_bounds` and
-  `improve.propose_tools`.
+  a model’s overlay file cannot turn it on. A registered profile that
+  holds one is refused when it is registered. The locked settings are
+  `repair.policy`, `repair.patience`, `repair.proposals`,
+  `improve.propose_tools`, `params.model_may_set` and
+  `params.model_bounds`.
 - `"llm_within_bounds"`: you, and the model during a run, inside bounds
   you give (see “Settings a model may change” below). Only
   `context.trigger_fraction` is marked this way.
@@ -343,23 +345,24 @@ hr_decisions(res$trace)[, c("point", "choice", "actor", "reason")]
 #> 1             setup                 model.actor = mock-model    user
 #> 2             setup          model.effort = provider_default harness
 #> 3             setup                    model.thinking = auto harness
-#> 4             setup                    loop.kind = react_min harness
-#> 5             setup         tools.catalog = bash_plus_atomic harness
-#> 6             setup                       tools.extra = none harness
-#> 7             setup             tools.view_unchanged = FALSE harness
-#> 8             setup    context.strategy = clear_tool_outputs harness
-#> 9             setup           context.trigger_fraction = 0.7 harness
-#> 10            setup                    verifier.kind = tests harness
-#> 11            setup                        repair.rounds = 3 harness
-#> 12            setup                    safety.sandbox = copy harness
-#> 13            setup                   budget.max_steps = 100 harness
-#> 14            setup                       budget.max_usd = 3 harness
-#> 15            setup           budget.max_wall_clock_s = 1800 harness
-#> 16            setup                   budget.max_calls = 120 harness
-#> 17            setup                budget.max_tokens = 2e+06 harness
-#> 18            setup        oversight.self_confidence = FALSE harness
-#> 19        parameter context.trigger_fraction from 0.7 to 0.8   model
-#> 20 guard: test_gate                                   passed harness
+#> 4             setup            model.thinking_history = keep harness
+#> 5             setup                    loop.kind = react_min harness
+#> 6             setup         tools.catalog = bash_plus_atomic harness
+#> 7             setup                       tools.extra = none harness
+#> 8             setup             tools.view_unchanged = FALSE harness
+#> 9             setup    context.strategy = clear_tool_outputs harness
+#> 10            setup           context.trigger_fraction = 0.7 harness
+#> 11            setup                    verifier.kind = tests harness
+#> 12            setup                        repair.rounds = 3 harness
+#> 13            setup                    safety.sandbox = copy harness
+#> 14            setup                   budget.max_steps = 100 harness
+#> 15            setup                       budget.max_usd = 3 harness
+#> 16            setup           budget.max_wall_clock_s = 1800 harness
+#> 17            setup                   budget.max_calls = 120 harness
+#> 18            setup                budget.max_tokens = 2e+06 harness
+#> 19            setup        oversight.self_confidence = FALSE harness
+#> 20        parameter context.trigger_fraction from 0.7 to 0.8   model
+#> 21 guard: test_gate                                   passed harness
 #>                reason
 #> 1   from the argument
 #> 2    from the default
@@ -379,8 +382,9 @@ hr_decisions(res$trace)[, c("point", "choice", "actor", "reason")]
 #> 16   from the default
 #> 17   from the default
 #> 18   from the default
-#> 19 The task is small.
-#> 20          1 passed.
+#> 19   from the default
+#> 20 The task is small.
+#> 21          1 passed.
 ```
 
 ## Objectives and measured profiles
@@ -570,6 +574,7 @@ hr_config()
 #>   model.summarizer               NULL                   inferred
 #>   model.effort                   provider_default       inferred
 #>   model.thinking                 auto                   inferred
+#>   model.thinking_history         keep                   inferred
 #>   model.initial_output_tokens    NULL                   practice
 #>   loop.kind                      react_min              inferred
 #>   loop.max_tool_retries          3                      inferred

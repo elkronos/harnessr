@@ -51,7 +51,7 @@ cluster: no interval.
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -240,6 +240,13 @@ from), <code>family</code> (the number of comparisons it allows for) and
 <dt><code>rerun</code></dt>
 <dd><p><code>flip_rate</code> and <code>estimate</code> of the rerun against the
 reference, or <code>NULL</code>.</p></dd>
+
+<dt><code>caps</code></dt>
+<dd><p>One row per arm: <code>runs</code>, <code>capped</code> (runs a cap stopped)
+and <code>capped_by</code>, <code>caps_off_runs</code> and <code>caps_off</code> (runs with a cap
+off or unable to act, and which), and <code>usd_cap_unenforced</code> (runs
+whose dollar cap could not act, as the model has no price). Scores
+do not depend on it; <code>notes</code> says it in words.</p></dd>
 
 <dt><code>metrics</code></dt>
 <dd><p><code><a href="hr_experiment_metrics.html">hr_experiment_metrics()</a></code> of the runs compared.</p></dd>

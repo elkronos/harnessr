@@ -52,7 +52,8 @@ Each type needs some fields; any other named field is kept too.
 - `"policy"`:
 
   `action`, `decision` (`"allow"`, `"deny"` or `"ask"`) and `rule`, the
-  rule that decided.
+  rule that decided. For a call someone was asked about, `decided_by`
+  (`"person"`, `"function"` or `"recording"`) and `reason`.
 
 - `"compaction"`:
 

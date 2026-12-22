@@ -115,7 +115,7 @@ checked <- hr_chain(segment = gr_step("segment"),
 checked
 #> <hr_arm checked> version 0.0.1
 #>   params: retrieve.top_k = 4, read.reader = stuff 
-#>   hash: c2034769726b
+#>   hash: ae14515f0aaa
 ```
 
 The arm records each step’s settings as `"step.setting"`, so a benchmark

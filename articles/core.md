@@ -103,10 +103,10 @@ offline_only, a client that is not a mock or replay is refused with
 hr_offline_only; then the governor checks max_tokens_total,
 max_cost_usd, allow_unpriced and reserve_usd; a request with closing =
 TRUE may spend the reserves. 6, the client sends it, and hr_client()
-retries a dropped connection and HTTP 408, 409, 425, 429, 500, 502, 503
-and 504 up to max_retries = 4 times; the cache keeps a usable reply. 7,
-trace_record() adds the step to the trace. 8, a 400 or 413 that says the
-prompt is too long signals hr_context_overflow, and an on_overflow
+retries a dropped connection and HTTP 408, 409, 425, 429, 500, 502, 503,
+504 and 529 up to max_retries = 4 times; the cache keeps a usable reply.
+7, trace_record() adds the step to the trace. 8, a 400 or 413 that says
+the prompt is too long signals hr_context_overflow, and an on_overflow
 function can retry it once with a smaller prompt. The call returns a
 gr_result.](../reference/figures/request.svg)
 
@@ -638,13 +638,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261217222905.623_98ea39>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261222234702.707_7f6305>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.01 s (requests 33%, local 0%, overhead 67%)
+#>   time: 0.01 s (requests 38%, local 0%, overhead 62%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-17T22:29:05.624Z
+#>   started: 2026-12-22T23:47:02.707Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -726,7 +726,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1      0.01         0       0          0        0.3333         0.6667
+#> 1      0.01         0       0          0        0.3775         0.6225
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -1749,7 +1749,7 @@ to.
 **What they control.**
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 retries a request that failed with a status worth retrying (408, 409,
-425, 429, 500, 502, 503 and 504) or with no response at all, up to
+425, 429, 500, 502, 503, 504 and 529) or with no response at all, up to
 `max_retries` times (4 by default). It waits a random time between half
 and all of `retry_pause_base` times 2 to the power of n - 1 after the
 n-th failed attempt. With the default of 2 seconds that is 1 to 2

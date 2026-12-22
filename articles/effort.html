@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -290,7 +290,10 @@ and on another API a run warns once with class
 <code>ag_thinking_dropped</code>. <code>"off"</code> sends what the
 model’s registry entry says turns thinking off, and a run on a model
 that cannot turn it off stops before its first request.
-<code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers both, and a conversation’s
+<code>model.thinking_history</code> (<code>"keep"</code>, the default,
+or <code>"drop"</code>) says whether the reasoning a model returns goes
+back to it with the tool results that follow, as the Messages API asks.
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers them, and a conversation’s
 summariser has its own <code>summary_effort</code> (see
 <code><a href="../articles/context.html">vignette("context")</a></code>).</p>
 <p>Before each coding step, the governor reserves enough money for the

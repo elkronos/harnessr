@@ -963,7 +963,7 @@ run
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmprmOYZr/run-752dea0ddcf
+#>   folder: /tmp/RtmpmTdywg/run-71877c86060b
 cat(run$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -1027,7 +1027,7 @@ table(hr_trace_events(run$trace)$label)
 #> event.checkpoint      event.guard     event.policy     event.repair 
 #>                3                1                2                1 
 #>      event.setup       event.tool 
-#>               18                2
+#>               19                2
 ```
 
 A run configuration switches modules on: the tools, the loop, the way

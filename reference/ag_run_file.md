@@ -41,12 +41,13 @@ The fields:
 
   The task, in words.
 
-- `test`, `ref`, `id`:
+- `test`, `test_parse`, `ref`, `id`:
 
   As in
   [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md).
-  Optional. A test command is an array of strings, such as
-  `["Rscript", "run-tests.R"]`.
+  Optional. `"test_parse": "exit"` judges a test command by its exit
+  code, for tests that are not testthat's (pytest, make). A test command
+  is an array of strings, such as `["Rscript", "run-tests.R"]`.
 
 - `profile`:
 

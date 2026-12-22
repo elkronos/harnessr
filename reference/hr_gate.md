@@ -20,7 +20,8 @@ hr_gate(
   conf = 0.95,
   min_width = c("exact", "none"),
   unscored = c("fail", "drop", "unmatched"),
-  errors = c("fail", "drop", "count_wrong")
+  errors = c("fail", "drop", "count_wrong"),
+  arms = NULL
 )
 ```
 
@@ -64,6 +65,14 @@ hr_gate(
   `"drop"` leaves its task and seed pair out, `"count_wrong"` counts it
   as wrong.
 
+- arms:
+
+  The experiment's arms, a named list of
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  objects, or `NULL`. With them the gate checks that the two arms ran
+  with these configurations and differ by the proposed `change` alone,
+  and stops with class `hr_gate_change_differs` when they do not.
+
 ## Value
 
 An object of class `hr_gate`: a list with `verdict` (`"pass"` or
@@ -75,15 +84,21 @@ runs that say what they cost; `NA` for an arm with none), `spent_usd`
 what it cost, so the spend could be held against the proposal's
 `max_usd`), `spend_unknown` (how many did not), `registration_checked`
 (whether every run carried a start time that could be compared with the
-proposal's), `runs_unstamped`, `coverage_checked` (whether every run of
-both arms was made, scored and used), `runs_unscored` (runs with no
-score, apart from the next), `runs_errored` (runs that ended in an error
-or a budget stop), `runs_not_started` (runs the experiment was meant to
-make for the two arms that have no row), `pairs_dropped` (task and seed
-pairs, or tasks when the runs record no seed, left out), `tasks_dropped`
-(tasks left out), `tasks_uneven` (tasks whose arms were scored on
-different runs, when pairs are not matched), `unscored` and `errors`
-(the arguments), `notes`, `proposal_hash` and `hash`.
+proposal's), `runs_unstamped`, `heldout_checked` (`FALSE` when the
+proposal lists no `search_tasks`, so nothing shows the tasks are new to
+the change), `change_checked` (whether `arms` showed that the arms
+differ by the proposed change alone), `caps` (per arm, the runs a cap
+stopped and the runs with a cap off, as in
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)),
+`coverage_checked` (whether every run of both arms was made, scored and
+used), `runs_unscored` (runs with no score, apart from the next),
+`runs_errored` (runs that ended in an error or a budget stop),
+`runs_not_started` (runs the experiment was meant to make for the two
+arms that have no row), `pairs_dropped` (task and seed pairs, or tasks
+when the runs record no seed, left out), `tasks_dropped` (tasks left
+out), `tasks_uneven` (tasks whose arms were scored on different runs,
+when pairs are not matched), `unscored` and `errors` (the arguments),
+`notes`, `proposal_hash` and `hash`.
 
 ## No variation between clusters
 
@@ -316,7 +331,7 @@ g
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-17T22:23:12.692Z
-#>   gate 3959325532f4
+#> <hr_signoff> short, signed by A. Person at 2026-12-22T23:42:59.135Z
+#>   gate df5d46df80f3
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

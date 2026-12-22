@@ -159,8 +159,11 @@ hr_call(
   `id`, `name` and `arguments` (the JSON text it wrote); nothing runs
   them. To answer, send the conversation back with the assistant message
   carrying `tool_calls` and one message per call with role `"tool"`, its
-  `tool_call_id` and the result as `content`. A client that cannot send
-  tools refuses such a request with an error of class
+  `tool_call_id` and the result as `content`. When the result also has
+  `thinking` (a Messages API reply from a model that reasoned first),
+  copy it unchanged to the assistant message, or the model loses that
+  reasoning. Drop it from every message after one you edit. A client
+  that cannot send tools refuses such a request with an error of class
   `hr_tools_unsupported`. Must be named in full, since it follows `...`.
 
 ## Value

@@ -6,7 +6,10 @@ configuration asks for that objective (`objective.goal` in
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md))
 uses the profile when its measured quality loss is within
 `objective.max_quality_loss`. A profile may not change caps, safety,
-acceptance, repair or who may set what: objectives never trade those.
+acceptance, repair or who may set what: objectives never trade those. A
+setting marked locked (see
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md))
+is refused too (class `hr_locked_setting`).
 
 ## Usage
 

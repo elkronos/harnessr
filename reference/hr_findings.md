@@ -33,6 +33,11 @@ An object of class `hr_findings`, a list with:
   One row per arm: `arm`, `runs`, `scored`, `passed`, `pass_rate`,
   `budget_stops`, `errors`, `mean_usd` and `total_usd`.
 
+- `caps`:
+
+  Per arm, the runs a cap stopped and the runs with a cap off, as in
+  [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md).
+
 - `unstable`:
 
   One row per arm and task whose scored runs both passed and failed:

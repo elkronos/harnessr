@@ -1,6 +1,103 @@
 # Changelog
 
-## harnessr 0.7.0.9000
+## harnessr 0.8.0
+
+### A model’s reasoning goes back to it
+
+- **Default requests change for models that think.** On the Messages
+  API, the reasoning a model returns now goes back with the tool results
+  that follow it, whole and in order, as the API asks. It was dropped
+  before, so the model lost it between tool calls. Requests that carry
+  no reasoning are the same bytes as before.
+- For those models token use, cache keys and replay keys change too. A
+  cache or a recording made before may not match, and a coding study run
+  before this version is not comparable with one run after it.
+- When compaction edits an earlier message, the reasoning after it is
+  dropped and the trace says so. `model.thinking_history = "drop"` in
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  gives the earlier behaviour.
+
+### Studies that compare what they say they compare
+
+- [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  refuses a coding study in which an arm’s model or sandbox would be
+  overridden by the runner (class `ag_arm_overridden`). Two arms could
+  run the same model unnoticed.
+- Reports, findings and gates say when a run had a cap switched off, had
+  a dollar cap that could not be enforced, or was stopped by a cap.
+- `hr_gate(arms = )` checks that the arms differ only in the registered
+  change (class `hr_gate_change_differs`).
+  [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
+  records whether the held-out tasks and the change were checked.
+- [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md)
+  shows every difference the configuration hash sees: also `automated`,
+  `applied_profile` and `version`.
+
+### Keys, limits and time
+
+- [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+  refuses a model of one provider at the other provider’s default
+  address (class `hr_provider_mismatch`), so a key no longer goes to the
+  wrong company. The app picks the address from the model, and warns
+  when a model has no price.
+- Status 529 (overloaded) is retried, a `retry-after` date is read, and
+  the provider’s `x-should-retry` is followed.
+- A request’s timeout and its retries stay inside the run’s time cap.
+- A reply that was probably billed but never read is charged at its
+  output cap, once for each lost reply, so spending may read higher than
+  before. A failed call of your own client function still counts its
+  prompt only.
+
+### Approvals and loosened limits
+
+- Every deny rule is now heard before an approval counts. Approving one
+  part of a command could let a later part through, such as a hidden
+  `git push`.
+- `run.json`, the result and the report list each approval asked for,
+  who or what decided it, the caps an overlay raised and the safety
+  settings looser than their defaults.
+- [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+  says when its spending cap could not be enforced.
+
+### The coding loop
+
+- **Default results can change on tasks with hidden tests.** The hidden
+  tests now judge the attempt the task’s own visible tests rank best,
+  not always the last one. `repair.keep_best = FALSE` judges the last
+  attempt, as before.
+- `"clear_then_summary"` no longer pays again at each step for a summary
+  it already turned down. It logs the refusal once, and asks again when
+  the part to fold is a quarter larger.
+- A run file takes `test_parse`, so a test command read by its exit code
+  works from a file.
+- `budget.max_steps`, `budget.max_calls` and `budget.max_tokens` must be
+  whole numbers. A run used to refuse 5.5 after the configuration had
+  accepted it. A stop at the token cap names its setting.
+- [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md)
+  refuses a locked setting when the profile is registered.
+
+### Answers cut off at the output limit
+
+- [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md)
+  stops with `"cut_off"` when the last reply ended at the output cap. It
+  said `"answered"` before. `continue_cut = TRUE` asks once for the
+  rest. The agentic reader marks such an answer partial.
+
+### Reading studies
+
+- A question set saved by an earlier version loads again when a
+  document’s name holds “=”. It keeps its version. An edited set is
+  still refused.
+- [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md)
+  compares numbers by value: 0.600 is right for 0.6. Three digits after
+  a whole part above 0, as in 5.000, are left as written, since they are
+  thousands in many places.
+- Each seed of
+  [`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md)
+  is a draw of its own, so a cache no longer answers every seed with one
+  reply.
+- The cost estimate of the agentic reader counts what its tools can
+  show, not the whole document.
 
 ### Stopping repeated repairs
 

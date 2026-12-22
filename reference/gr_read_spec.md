@@ -761,8 +761,8 @@ existed.
 
 - `answer_format` (default `"parsed"`, advanced): untested. "parsed",
   the requests sent before the setting existed. Published comparisons of
-  forced schemas and free text disagree; owner decision DEC-05 keeps the
-  question open until a live comparison.
+  forced schemas and free text disagree, and the two have not been
+  compared here on a live model.
 
 - `premise_verdict` (default `"sentence"`, advanced): untested.
   "sentence", the requests premise = TRUE sent before the setting
