@@ -93,7 +93,8 @@ hr_preview_call <- function(model, max_output, effort = NULL, temperature = NULL
     refuse("Use a list of plain text messages, each with role and content in that order.")
   }
   messages <- normalise_messages(messages)
-  tokens <- sum(hr_count_tokens(vapply(messages, message_count_text, character(1)), model = model))
+  tokens <- sum(hr_count_tokens(vapply(messages, message_count_text, character(1)), model = model)) +
+    thinking_tokens(messages)
   cap <- call_cap(max_output, info, tokens)
   if (cap != max_output) refuse("The prompt leaves too little room for the selected output limit.")
   params <- list(model = model, max_output = cap, temperature = temperature,

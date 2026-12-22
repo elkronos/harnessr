@@ -20,7 +20,9 @@
 #' configuration asks for that objective (`objective.goal` in
 #' [hr_config()]) uses the profile when its measured quality loss is within
 #' `objective.max_quality_loss`. A profile may not change caps, safety,
-#' acceptance, repair or who may set what: objectives never trade those.
+#' acceptance, repair or who may set what: objectives never trade those. A
+#' setting marked locked (see [hr_config()]) is refused too (class
+#' `hr_locked_setting`).
 #'
 #' @param name The profile's name.
 #' @param values A named list of [hr_config()] settings.
@@ -64,6 +66,9 @@ hr_register_profile <- function(name, values, model = "*", task_family = "*",
                            "acceptance, repair or who may set what."),
                      paste(barred, collapse = ", ")), class = "gr_bad_setting")
   }
+  # A profile is laid on as an overlay, which may not set a locked setting:
+  # refused here, not at the run that chooses it.
+  config_check_who(values)
   # Each value must be one the configuration accepts.
   do.call(hr_config, c(list("laptop"), values))
   loss <- evidence$quality_loss

@@ -256,6 +256,10 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   exp_check_inputs(task_list)
   arm_hash <- vapply(arms, exp_arm_hash, character(1))
   exp_check_reruns(arm_hash, reruns)
+  # A runner may refuse arms it would not run as they are written, before
+  # anything is written or spent.
+  check_arms <- attr(runner, "check_arms", exact = TRUE)
+  if (is.function(check_arms)) check_arms(arms)
 
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   claim <- exp_claim(dir)
@@ -979,6 +983,52 @@ hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "z
   out <- do.call(rbind, lapply(groups, function(g) one_group(df[key == g, , drop = FALSE])))
   rownames(out) <- NULL
   out
+}
+
+#' What the caps did in each arm's runs: how many runs a cap stopped, how
+#' many ran with a cap off or unable to act, and which caps. Runs that
+#' record no `caps_off` (another runner's) count as none.
+#' @noRd
+exp_caps <- function(d) {
+  col <- function(nm) if (nm %in% names(d)) d[[nm]] else rep(NA, nrow(d))
+  off <- as.character(col("caps_off"))
+  off[is.na(off)] <- ""
+  stopped <- as.character(col("status")) %in% "budget"
+  hit <- as.character(col("cap_hit"))
+  blind <- as.character(col("usd_cap_unenforced")) %in% "TRUE"
+  arm <- as.character(d[["arm"]])
+  words <- function(v, sep = NULL) {
+    v <- v[!is.na(v) & nzchar(v)]
+    if (!is.null(sep)) v <- as.character(unlist(strsplit(v, sep, fixed = TRUE)))
+    paste(sort(unique(v), method = "radix"), collapse = ", ")
+  }
+  out <- do.call(rbind, lapply(unique(arm), function(a) {
+    i <- arm == a
+    data.frame(arm = a, runs = sum(i), capped = sum(stopped & i), capped_by = words(hit[stopped & i]),
+               caps_off_runs = sum(nzchar(off) & i), caps_off = words(off[i], ";"),
+               usd_cap_unenforced = sum(blind & i), stringsAsFactors = FALSE)
+  }))
+  rownames(out) <- NULL
+  out
+}
+
+#' exp_caps() in words, one line for each arm with something to say.
+#' @noRd
+exp_caps_notes <- function(caps) {
+  unlist(lapply(seq_len(NROW(caps)), function(i) {
+    r <- caps[i, ]
+    c(if (r$capped > 0L) {
+      sprintf(paste0("Arm %s: a cap%s stopped %d of %d run(s). They are scored on what they had ",
+                     "done by then, so part of a difference may be the cap."), r$arm,
+              if (nzchar(r$capped_by)) paste0(" (", r$capped_by, ")") else "", r$capped, r$runs)
+    }, if (r$caps_off_runs > 0L) {
+      sprintf("Arm %s: %d of %d run(s) had no limit on %s%s.", r$arm, r$caps_off_runs, r$runs,
+              r$caps_off, if (r$usd_cap_unenforced > 0L) {
+                sprintf(" (in %d, the model has no price, so the dollar cap could not act)",
+                        r$usd_cap_unenforced)
+              } else "")
+    })
+  }), use.names = FALSE)
 }
 
 #' The cost of each run of `d`, and which runs have a known one. A cost is

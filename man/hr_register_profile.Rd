@@ -42,7 +42,9 @@ showed suits a model and a kind of task for an objective. A run whose
 configuration asks for that objective (\code{objective.goal} in
 \code{\link[=hr_config]{hr_config()}}) uses the profile when its measured quality loss is within
 \code{objective.max_quality_loss}. A profile may not change caps, safety,
-acceptance, repair or who may set what: objectives never trade those.
+acceptance, repair or who may set what: objectives never trade those. A
+setting marked locked (see \code{\link[=hr_config]{hr_config()}}) is refused too (class
+\code{hr_locked_setting}).
 }
 \examples{
 hr_register_profile("cheap-summaries", list(context.strategy = "clear_then_summary"),

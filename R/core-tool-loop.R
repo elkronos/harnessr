@@ -96,10 +96,15 @@ print.hr_tool_fn <- function(x, ...) {
 #' @param temperature The sampling temperature of every request of the loop,
 #'   or `NULL` (the default) for the session's, as in [hr_call()], which also
 #'   drops it for a model that takes none.
+#' @param continue_cut Whether to ask once for the rest of a reply that was
+#'   cut off at the output cap, and return the two joined. `FALSE` by
+#'   default: the loop stops with `"cut_off"`.
 #' @return A list of class `hr_tool_loop`:
 #'   \describe{
 #'     \item{`text`}{The model's last reply, `""` when it gave none.}
-#'     \item{`stop`}{Why the loop ended: `"answered"`, `"steps"`, `"cost"`,
+#'     \item{`stop`}{Why the loop ended: `"answered"`, `"cut_off"` (the
+#'       reply ended at the output cap, so `text` is not all of it),
+#'       `"steps"`, `"cost"`,
 #'       `"tokens"`, another limit of the trace's governor, or `"error"` when
 #'       a request failed.}
 #'     \item{`steps`}{The model requests made.}
@@ -131,7 +136,10 @@ print.hr_tool_fn <- function(x, ...) {
 hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, max_usd = 0.5,
                          max_tokens = 200000, max_output = NULL, max_result_chars = 8000L,
                          trace = NULL, label = "tool_loop", effort = NULL,
-                         temperature = NULL) {
+                         temperature = NULL, continue_cut = FALSE) {
+  if (!is.logical(continue_cut) || length(continue_cut) != 1L || is.na(continue_cut)) {
+    gr_abort("`continue_cut` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   effort <- check_effort(effort)
   if (inherits(tools, "hr_tool_fn")) tools <- list(tools)
   if (!is.list(tools) || !length(tools) || !all(vapply(tools, inherits, logical(1), "hr_tool_fn"))) {
@@ -189,6 +197,7 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
   text <- ""
   stop_reason <- NA_character_
   error <- NA_character_
+  begun <- NULL  # the start of a reply that was cut off and is being continued
   repeat {
     if (step >= max_steps) {
       stop_reason <- "steps"
@@ -214,11 +223,22 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
     calls <- res$tool_calls
     msg <- list(role = "assistant", content = text)
     if (length(calls)) msg$tool_calls <- calls
+    msg$thinking <- res[["thinking", exact = TRUE]]
     messages <- c(messages, list(msg))
     if (!length(calls)) {
-      stop_reason <- "answered"
+      cut <- identical(as_chr1(res$finish_reason, ""), "length")
+      if (cut && continue_cut && is.null(begun)) {
+        begun <- text
+        hr_trace_event(trace, "guard", guard = "truncated", outcome = "continued")
+        messages <- c(messages, list(list(role = "user", content = paste(
+          "Your reply was cut off at the output limit. Continue from where it stopped."))))
+        next
+      }
+      stop_reason <- if (cut) "cut_off" else "answered"
+      if (cut) hr_trace_event(trace, "guard", guard = "truncated", outcome = "stopped")
       break
     }
+    begun <- NULL
     for (call in calls) {
       started <- Sys.time()
       out <- tool_loop_run(call, handlers, max_result_chars)
@@ -233,6 +253,15 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
                                         content = out$text)))
     }
     text <- ""
+  }
+  # A continued reply is one reply: its start goes back in front, also when
+  # the rest never came.
+  if (!is.null(begun)) {
+    if (stop_reason %in% c("answered", "cut_off")) text <- paste0(begun, text)
+    else {
+      text <- begun
+      if (!identical(stop_reason, "error")) stop_reason <- "cut_off"
+    }
   }
   calls_df <- if (length(calls_log)) do.call(rbind, calls_log) else
     data.frame(step = integer(0), name = character(0), arguments = character(0),

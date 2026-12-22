@@ -550,7 +550,7 @@ keeps the store and cache keys it had before they existed.
 \item \code{low_score} (default \code{"not_found"}, advanced): untested. "not_found", the behaviour before the setting existed: no answer request. Not measured.
 \item \code{fusion} (default \code{"default"}, advanced): untested. "default" keeps the 0.6.0 ranking of each reader. Reciprocal rank fusion is not compared with it here.
 \item \code{rrf_k} (default \code{60}, advanced): cited. 60 is the value published with reciprocal rank fusion. Not tuned here.
-\item \code{answer_format} (default \code{"parsed"}, advanced): untested. "parsed", the requests sent before the setting existed. Published comparisons of forced schemas and free text disagree; owner decision DEC-05 keeps the question open until a live comparison.
+\item \code{answer_format} (default \code{"parsed"}, advanced): untested. "parsed", the requests sent before the setting existed. Published comparisons of forced schemas and free text disagree, and the two have not been compared here on a live model.
 \item \code{premise_verdict} (default \code{"sentence"}, advanced): untested. "sentence", the requests premise = TRUE sent before the setting existed. Not measured.
 \item \code{findings} (default \code{"text"}, advanced): untested. "text", the requests sent before the setting existed. Not measured.
 \item \code{context_policy} (default \code{NULL}, advanced): untested. NULL: each reader cuts as it did before the setting existed, keeping the start of what it cuts. No policy has been compared with it.

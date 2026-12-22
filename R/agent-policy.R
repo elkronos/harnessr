@@ -239,11 +239,16 @@ ag_own_test_path <- function(path) {
 #'   `tool_names`, the names of the tools offered (or `tools`, those names
 #'   or the tool definitions); `sandbox` and `root`, the workspace a path is
 #'   resolved in; and `approve`, a function of the call and the reason that
-#'   returns `TRUE` when a person approves an "ask". With none of them, any
+#'   returns `TRUE` when an "ask" is approved. It is asked once, after every
+#'   rule has been heard, with the reasons of all the rules that asked: a
+#'   call any rule denies is denied, and is not asked about. With none of them, any
 #'   tool name passes rule `unknown_tool` and a path is read by its text.
 #' @return A list with `decision` (`"allow"` or `"deny"`; an "ask" in an
 #'   automated run comes back as `"deny"`), `rule` (the id of the rule that
-#'   decided) and `reason`. A rule that fails on a call denies it.
+#'   decided) and `reason`. When `approve` was asked, `decided_by` says who
+#'   answered: `"function"`, or what the answer says for itself, as in
+#'   `structure(TRUE, decided_by = "person")`. When more than one rule asked,
+#'   `rules` names them all. A rule that fails on a call denies it.
 #' @seealso [ag_policy()]
 #' @family agent
 #' @export
@@ -261,6 +266,9 @@ ag_policy_check <- function(policy, call, ctx = list()) {
              list(default_allow = function(call, args, ctx) {
                list(decision = "allow", reason = "no rule objects")
              }))
+  # Every rule that denies is heard before an approval counts: an approval
+  # used to end the check, so a later rule's denial was never reached.
+  asks <- list()
   for (id in names(rules)) {
     # A rule that fails on what a model wrote denies the call; it must not
     # end the run or let the call through unjudged.
@@ -274,19 +282,38 @@ ag_policy_check <- function(policy, call, ctx = list()) {
     if (!decision %in% c("allow", "deny", "ask")) decision <- "deny"
     reason <- got$reason %ag||% ""
     if (identical(decision, "ask")) {
-      approve <- ctx$approve
-      if (!policy$automated && is.function(approve) && isTRUE(approve(call, reason))) {
-        decision <- "allow"
-        reason <- paste0(reason, " A person approved it.")
-      } else {
-        decision <- "deny"
-        reason <- paste0(reason, if (policy$automated)
-          " This needs a person, and none is asked in an automated run."
-          else " This needs a person, who did not approve it.")
-      }
+      asks[[id]] <- reason
+      next
     }
+    # An allow answers for itself, not for a rule that asked before it.
+    if (length(asks) && identical(decision, "allow")) next
     return(list(decision = decision, rule = id, reason = reason))
   }
+  ag_policy_ask(policy, call, asks, ctx$approve)
+}
+
+#' Ask about a call the rules in `asks` (id = reason) want approved, with
+#' every reason in the question. `decided_by` says who answered: what the
+#' approver's answer says in its `decided_by` attribute, else "function",
+#' since a function's TRUE does not show that a person was asked.
+#' @noRd
+ag_policy_ask <- function(policy, call, asks, approve) {
+  reason <- paste(unlist(asks), collapse = " Also: ")
+  out <- list(decision = "deny", rule = names(asks)[[1L]], reason = reason)
+  if (length(asks) > 1L) out$rules <- names(asks)
+  if (policy$automated || !is.function(approve)) {
+    out$reason <- paste0(reason, if (policy$automated)
+      " This needs a person, and none is asked in an automated run."
+      else " This needs a person, who did not approve it.")
+    return(out)
+  }
+  said <- approve(call, reason)
+  by <- attr(said, "decided_by", exact = TRUE)
+  out$decided_by <- if (ag_is_string(by)) by else "function"
+  if (isTRUE(said)) out$decision <- "allow"
+  out$reason <- paste0(reason, if (isTRUE(said)) " It was approved."
+                       else " This needs a person, who did not approve it.")
+  out
 }
 
 #' The commands an allowlist permits by default
@@ -413,7 +440,8 @@ ag_policy_denials <- function(policy) {
       hit <- ag_shell_risks(cmd)$opaque
       if (!is.na(hit)) {
         list(decision = "ask", reason = sprintf(paste0(
-          "The command cannot be checked (%s): %s. Name the command directly."), hit,
+          "The command cannot be checked (%s): %s. What it would do is not known. Name the ",
+          "command directly."), hit,
           if (identical(hit, "nested_too_deep")) {
             "it nests sh -c or eval more than three deep"
           } else "its name is left to the shell, as in $CMD or $(which x)"))

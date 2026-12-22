@@ -103,7 +103,10 @@ for tools returns them in the result's \code{tool_calls}, each with \code{id},
 \code{name} and \code{arguments} (the JSON text it wrote); nothing runs them. To
 answer, send the conversation back with the assistant message carrying
 \code{tool_calls} and one message per call with role \code{"tool"}, its
-\code{tool_call_id} and the result as \code{content}. A client that cannot send
+\code{tool_call_id} and the result as \code{content}. When the result also has
+\code{thinking} (a Messages API reply from a model that reasoned first), copy
+it unchanged to the assistant message, or the model loses that
+reasoning. Drop it from every message after one you edit. A client that cannot send
 tools refuses such a request with an error of class
 \code{hr_tools_unsupported}. Must be named in full, since it follows \code{...}.}
 }

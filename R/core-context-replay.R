@@ -82,7 +82,8 @@ ctx_replay_new_messages <- function(prompts) {
         left[[k]] <- left[[k]] - 1L
         next
       }
-      m <- m[intersect(c("role", "content", "tool_calls", "tool_call_id"), names(m))]
+      m <- m[intersect(c("role", "content", "tool_calls", "tool_call_id", "thinking"),
+                       names(m))]
       out[[length(out) + 1L]] <- m
       seen[[k]] <<- (seen[[k]] %||% 0L) + 1L
     }

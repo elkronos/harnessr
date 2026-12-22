@@ -103,7 +103,9 @@ and shorter than the messages it replaces. Without a client, or when
 the summary request fails, is cut off at the output cap
 (\code{summary_max_output}, or the client's own) or comes back no shorter,
 it stops after clearing and says so in an event with choice
-\code{"summary_skipped"} and the \code{reason}.}
+\code{"summary_skipped"} and the \code{reason}. With a \code{trace}, a summary that
+was paid for and not used is logged once as a \code{"guard"} event, and no
+other is asked for until the part to fold is a quarter larger.}
 \item{\code{"state_snapshot"}}{Clears first the tool results a later call
 made stale. A result is stale when a later call is the same call
 again (the same tool with the same arguments), when the call named a

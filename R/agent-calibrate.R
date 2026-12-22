@@ -255,10 +255,8 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   # model.actor, so an arm that sets model.actor away from the base is run
   # without the argument: on its own model.
   base_model <- base$values[["model.actor"]]
-  on_model <- do.call(ag_experiment_runner,
-                      c(list(client, model = model, sandbox = sandbox), sandbox_args))
-  on_arm <- do.call(ag_experiment_runner,
-                    c(list(client, model = NULL, sandbox = sandbox), sandbox_args))
+  on_model <- ag_runner_build(client, model, sandbox, sandbox_args, check = FALSE)
+  on_arm <- ag_runner_build(client, NULL, sandbox, sandbox_args, check = FALSE)
   runner <- function(arm, task, seed, run_dir) {
     own <- if (inherits(arm, "hr_config")) arm$values[["model.actor"]] else NULL
     if (!is.null(own) && !identical(own, base_model)) {

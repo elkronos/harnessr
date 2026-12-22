@@ -70,6 +70,6 @@ test_that("numeric labels match whole signed, decimal and exponential forms", {
   expect_false(fix3_qa_score("Value 1E+05", "05")$correct)
   expect_false(fix3_qa_score("Value 1E-05", "-05")$correct)
   expect_true(fix3_qa_score("Value 1eV", "1")$correct)
-  expect_false(fix3_qa_score("Dose 0.600", "0.6")$correct)
-  expect_false(fix3_qa_score("Dose .6", "0.6")$correct)
+  expect_true(fix3_qa_score("Dose 0.600", "0.6")$correct)
+  expect_true(fix3_qa_score("Dose .6", "0.6")$correct)
 })

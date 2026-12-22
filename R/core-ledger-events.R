@@ -45,7 +45,9 @@
 #'     `"error"`, `"denied"` or `"timeout"`). Give `observation`, the text
 #'     the tool returned, so a replay can hand it back, and `seconds`.}
 #'   \item{`"policy"`}{`action`, `decision` (`"allow"`, `"deny"` or
-#'     `"ask"`) and `rule`, the rule that decided.}
+#'     `"ask"`) and `rule`, the rule that decided. For a call someone was
+#'     asked about, `decided_by` (`"person"`, `"function"` or
+#'     `"recording"`) and `reason`.}
 #'   \item{`"compaction"`}{`strategy`, `tokens_before` and `tokens_after`.
 #'     [hr_context_apply()] adds `changes`, one record for each message it
 #'     removed, cut to a stub or folded into a summary (see its value);

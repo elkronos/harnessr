@@ -35,7 +35,8 @@ An object of class \code{hr_config}: a list with \code{version}, \code{profile},
 \code{automated}, \code{values} (one resolved value per setting), \code{set} (the names
 set by the profile, the overlay or you), \code{caps_off} (the caps set to
 \code{Inf}), \code{caps_raised} (the caps the overlay raised above the profile's
-value, where you did not set them yourself), \code{given} (the names you set,
+value, where you did not set them yourself), \code{safety_loosened} (the
+safety settings looser than their defaults), \code{given} (the names you set,
 by name or through \code{caps}) and, when one was given, \code{overlay}.
 }
 \description{

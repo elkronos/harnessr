@@ -20,8 +20,11 @@
 #' @param client The client every run uses, or a function `(arm, seed)`
 #'   that returns one, for arms that differ in model.
 #' @param model The model to ask, or `NULL` for each configuration's
-#'   `model.actor`.
-#' @param sandbox The sandbox kind, as in [ag_run()].
+#'   `model.actor`. Given together with an arm whose `model.actor` names
+#'   another model, it stops the experiment before its first run (class
+#'   `ag_arm_overridden`): every arm would be the same model.
+#' @param sandbox The sandbox kind, as in [ag_run()]. Not to be given when
+#'   the arms differ on `safety.sandbox`, for the same reason.
 #' @param ... Passed to every run's sandbox, such as `memory` and `cpus` for
 #'   `"container"` (see [ag_sandbox()] and [ag_sandbox_size()]).
 #' @return A function `(arm, task, seed, run_dir)` returning the run's
@@ -30,7 +33,9 @@
 #'   [hr_experiment()] counts it as `run_usd`), `steps`,
 #'   `calls`, `rounds` (test rounds), `denials`, `patch_lines`, and the
 #'   metrics of `result.json` (tokens, seconds, compactions, refusals),
-#'   with `cap_hit` naming the cap that stopped a `"budget"` run,
+#'   with `cap_hit` naming the cap that stopped a `"budget"` run, `model`
+#'   the model that ran, `caps_off` the caps that were off or could not act
+#'   (joined with `;`, `NA` for none), `usd_cap_unenforced`,
 #'   `ignored_files` and `ignored_included` (how many new files a
 #'   `.gitignore` covers the patch leaves out, and how many it holds; with
 #'   the first above 0 a pass may not follow from the patch alone), and
@@ -64,17 +69,53 @@
 #' hr_experiment_report(ex, "ref", rerun = "ref_rerun")
 #' }
 ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
-  force(client); force(model); force(sandbox)
-  sandbox_args <- list(...)
+  ag_runner_build(client, model, sandbox, list(...))
+}
+
+#' Refuse arms that a runner's own `model` or `sandbox` would run as
+#' something else than they say. One model for every arm is the same as no
+#' test of the model, so any arm naming another is refused; a sandbox may
+#' stand in for the one every arm names (a dry run on a copy), but not where
+#' the arms differ on it.
+#' @noRd
+ag_check_arms <- function(arms, model = NULL, sandbox = NULL) {
+  arms <- Filter(function(a) inherits(a, "hr_config"), arms)
+  own <- lapply(arms, function(a) a$values[["model.actor"]])
+  off <- names(arms)[vapply(own, function(m) {
+    !is.null(model) && !is.null(m) && !identical(m, model)
+  }, logical(1))]
+  if (length(off)) {
+    ag_abort(sprintf(paste0("Arm(s) %s set model.actor, and the runner's `model` (\"%s\") would ",
+                            "run in its place. Leave `model` out of ag_experiment_runner(), or ",
+                            "take model.actor out of the arms."), paste(off, collapse = ", "),
+                     model), c("ag_arm_overridden", "hr_experiment_input_changed", "gr_bad_setting"))
+  }
+  boxes <- unique(lapply(arms, function(a) a$values[["safety.sandbox"]]))
+  if (!is.null(sandbox) && length(boxes) > 1L) {
+    ag_abort(paste0("The arms differ on safety.sandbox, and the runner's `sandbox` would run in ",
+                    "place of each. Leave `sandbox` out of ag_experiment_runner(), or take ",
+                    "safety.sandbox out of the arms."),
+             c("ag_arm_overridden", "hr_experiment_input_changed", "gr_bad_setting"))
+  }
+  invisible(NULL)
+}
+
+#' The runner itself. `check = FALSE` is for a caller that has settled which
+#' arms run on `model` already (ag_calibrate()).
+#' @noRd
+ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args = list(),
+                            check = TRUE) {
+  force(client); force(model); force(sandbox); force(sandbox_args)
   seen <- character(0)
   warned <- FALSE
-  function(arm, task, seed, run_dir) {
+  runner <- function(arm, task, seed, run_dir) {
     if (!inherits(arm, "hr_config")) {
       ag_abort("Each arm of an agent experiment must be an hr_config().", "gr_bad_setting")
     }
     if (!inherits(task, "ag_task")) {
       ag_abort("Each task of an agent experiment must be an ag_task().", "gr_bad_setting")
     }
+    if (check) ag_check_arms(list(arm = arm), model)
     cl <- if (is.function(client)) client(arm, seed) else client
     # The seed is the run's draw, so a response cache keys each seed apart.
     # Without a draw a second run of a task whose requests are the same is
@@ -102,7 +143,13 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
            spent_usd = res$spent_usd %ag||% 0, steps = res$steps %ag||% NA,
            calls = res$calls %ag||% NA, rounds = length(res$rounds),
            denials = res$denials %ag||% 0L, patch_lines = res$patch_lines %ag||% 0L,
-           cap_hit = cap, run_id = res$run_id %ag||% NA,
+           cap_hit = cap,
+           # The model that ran, and the caps that could not stop the run.
+           model = res$model %ag||% ag_client_model(cl) %ag||% NA_character_,
+           caps_off = if (length(res$caps_off)) paste(res$caps_off, collapse = ";") else
+             NA_character_,
+           usd_cap_unenforced = isTRUE(res$usd_cap_unenforced),
+           run_id = res$run_id %ag||% NA,
            # New files a .gitignore covers: those the patch leaves out, so a
            # pass may not follow from the patch alone, and those it holds.
            ignored_files = length(res$ignored_files),
@@ -113,6 +160,9 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
     if (is.null(rec$failure_kind)) rec$failure_kind <- res$failure_kind %ag||% NA
     rec
   }
+  # hr_experiment() calls this with every arm before the first run.
+  if (check) attr(runner, "check_arms") <- function(arms) ag_check_arms(arms, model, sandbox)
+  runner
 }
 
 #' A seed as a draw index: a whole number above 0, a different one for each

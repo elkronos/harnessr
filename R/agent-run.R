@@ -392,7 +392,10 @@ ag_offline_client <- function(client) {
 #'   when `NULL`, where `"auto"` is `"container"` for a real model and
 #'   `"copy"` for an offline client.
 #' @param approve A function of `(call, reason)` that asks a person about a
-#'   call the policy wants approved, for runs that are not automated.
+#'   call the policy wants approved, for runs that are not automated. It
+#'   returns `TRUE` to approve. The run records each answer and who gave it:
+#'   `"function"`, or `"person"` when the function returns
+#'   `structure(TRUE, decided_by = "person")`.
 #' @param keep_sandbox Whether to keep the sandbox's folder after the run.
 #' @param allow_uncapped Whether a run with a real model may run with its
 #'   dollar cap switched off (`budget.max_usd = Inf`), or on a model with
@@ -506,6 +509,9 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
                    sandbox = NULL, approve = NULL, keep_sandbox = FALSE,
                    allow_uncapped = FALSE, ...) {
   ag_check_flag(allow_uncapped, "allow_uncapped")
+  if (!is.null(approve) && !is.function(approve)) {
+    ag_abort("`approve` must be NULL or a function of (call, reason).", "gr_bad_setting")
+  }
   if (!inherits(task, "ag_task")) ag_abort("`task` must come from ag_task().", "gr_bad_setting")
   if (!inherits(config, "hr_config")) {
     ag_abort("`config` must come from hr_config().", "gr_bad_setting")
@@ -540,6 +546,8 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
                offline = pre$offline, started = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
                harnessr = as.character(utils::packageVersion("harnessr")),
                caps_off = as.list(config$caps_off),
+               caps_raised = as.list(config$caps_raised),
+               safety_loosened = as.list(config$safety_loosened),
                model_may_set = isTRUE(config$values[["params.model_may_set"]]),
                profile_chosen = chosen$name, profile_by = chosen$by,
                uncapped = isTRUE(allow_uncapped) && !pre$offline &&
@@ -732,7 +740,8 @@ ag_segments <- function(messages, model = NULL) {
     role = vapply(messages, function(m) m$role %ag||% "user", ""),
     source = vapply(messages, function(m) m$source %ag||% "", ""),
     tokens = vapply(messages, function(m) {
-      as.integer(hr_count_tokens(ag_segment_text(m), model = model))
+      as.integer(hr_count_tokens(ag_segment_text(m), model = model) +
+                   (m[["thinking", exact = TRUE]]$tokens %ag||% 0L))
     }, 0L),
     stringsAsFactors = FALSE)
 }
@@ -833,7 +842,8 @@ ag_log_thinking_dropped <- function(tr, client, values) {
 #' The settings a run records as setup events at its start, in order. Later
 #' features append theirs.
 #' @noRd
-.ag_setup_keys <- c("model.actor", "model.effort", "model.thinking", "loop.kind",
+.ag_setup_keys <- c("model.actor", "model.effort", "model.thinking", "model.thinking_history",
+                    "loop.kind",
                     "tools.catalog", "tools.extra", "tools.view_unchanged",
                     "context.strategy", "context.trigger_fraction", "verifier.kind",
                     "repair.rounds", "safety.sandbox", "budget.max_steps", "budget.max_usd",
@@ -887,15 +897,40 @@ ag_log_setup <- function(tr, config, given, resolved = list(), args = character(
   invisible(tr)
 }
 
-#' Write each cap the configuration switches off to the trace, as a choice
-#' a person made, so the decision log lists it.
+#' Write each cap the configuration switches off, each an overlay raised and
+#' each safety setting looser than its default to the trace, so the decision
+#' log lists it.
 #' @noRd
 ag_log_caps_off <- function(tr, config) {
   for (k in config$caps_off) {
     hr_trace_event(tr, "cap", limit = k, value = "off", actor = "user",
                    reason = "switched off in the run configuration", config_key = k)
   }
+  for (k in config$caps_raised) {
+    hr_trace_event(tr, "cap", limit = k, value = "raised", actor = "harness",
+                   reason = "a model's overlay raised it above the profile's value",
+                   config_key = k)
+  }
+  for (k in config$safety_loosened) {
+    hr_trace_event(tr, "cap", limit = k, value = "loosened", actor = "user",
+                   reason = "a safety setting looser than its default", config_key = k)
+  }
   invisible(tr)
+}
+
+#' The calls of a run that someone was asked about, over every segment:
+#' action, rule, decision, who answered and why it was asked. NULL for none.
+#' @noRd
+ag_run_approvals <- function(traces) {
+  out <- list()
+  for (tr in traces) for (s in tr$steps) {
+    d <- s$detail
+    if (!identical(s$label, "event.policy") || is.null(d$decided_by)) next
+    out[[length(out) + 1L]] <- list(call_id = d$call_id %ag||% NA, action = d$action,
+                                    rule = d$rule, decision = d$decision,
+                                    decided_by = d$decided_by, reason = d$reason %ag||% "")
+  }
+  if (length(out)) out
 }
 
 #' The models the provider says served a run's calls, over every segment.
@@ -1183,6 +1218,7 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
                      knowledge_max_tokens = v[["knowledge.max_tokens"]] %ag||% 4000L,
                      effort = v[["model.effort"]] %ag||% "provider_default",
                      thinking = v[["model.thinking"]] %ag||% "auto",
+                     thinking_history = v[["model.thinking_history"]] %ag||% "keep",
                      model_bounds = if (isTRUE(v[["params.model_may_set"]])) {
                        v[["params.model_bounds"]] %ag||% list()
                      } else list(),
@@ -1532,6 +1568,11 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   metrics <- ag_run_metrics(tr, run_dir, segment, meta$started, elapsed = ag_elapsed(ctx),
                             complete = !length(traces_missing) && !length(traces_partial))
   metrics$failure_kind <- failure_kind
+  approvals <- ag_run_approvals(c(earlier, list(tr)))
+  if (length(approvals)) {
+    meta$approvals <- approvals
+    ag_write_json(meta, file.path(run_dir, "run.json"))
+  }
   result <- list(run_id = meta$run_id, task = task$id, status = state$status,
                  meaning = unname(ag_terminal_states()[state$status]),
                  stop_reason = state$stop_reason, steps = state$step, calls = calls,
@@ -1564,6 +1605,9 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                  caps_off = unique(c(as.character(unlist(meta$caps_off)),
                                      if (isTRUE(meta$usd_cap_unenforced)) "budget.max_usd")),
                  usd_cap_unenforced = if (isTRUE(meta$usd_cap_unenforced)) TRUE,
+                 caps_raised = as.character(unlist(meta$caps_raised)),
+                 safety_loosened = as.character(unlist(meta$safety_loosened)),
+                 approvals = approvals,
                  new_tests = isTRUE(ctx$policy$new_tests),
                  own_tests = if (length(own)) own,
                  segments = ag_segments(state$messages, ctx$model),
@@ -1893,6 +1937,13 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
   ag_restore_harness_files(sb, cp, run_dir, config$values[["scratch.file"]])
   # The run goes on from here, so the request to stop it is spent.
   unlink(file.path(run_dir, "STOP"))
+  # A model with no price may be new to this segment (its price was dropped,
+  # or the run was not allowed uncapped before): the run says so from here.
+  if (isTRUE(pre$unpriced) && !isTRUE(meta$usd_cap_unenforced)) {
+    meta$usd_cap_unenforced <- TRUE
+    meta$uncapped <- isTRUE(allow_uncapped) && !pre$offline
+    ag_write_json(meta, file.path(run_dir, "run.json"))
+  }
   governor <- ag_governor_left(config, cp)
   # One more than the segments there are: those result.json counts, and any
   # whose trace is in the folder. A resume that was killed left its trace
@@ -2115,7 +2166,8 @@ ag_governor_left <- function(config, cp) {
 #' change files (`bash`, `edit`, `create`) run again in a fresh sandbox of
 #' the kind the run was recorded in, at the commit it started from, while
 #' the others hand back the observations recorded. A call the policy
-#' denied in the run is denied again and takes no recorded observation; a
+#' denied in the run is denied again and takes no recorded observation, and
+#' one that was approved is approved from the record, with nobody asked; a
 #' `set_parameter` call is applied again. It checks that the
 #' replay ends with the patch the run ended with, which is what makes a run
 #' reproducible. The patch is taken as the run took it: test files the model
@@ -2181,8 +2233,12 @@ ag_replay <- function(run_dir, ..., sandbox = NULL) {
   scratch <- tempfile("ag-replay-")
   dir.create(file.path(scratch, "spill"), recursive = TRUE)
   on.exit(unlink(scratch, recursive = TRUE), add = TRUE)
-  ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, scratch)
+  # Nobody is asked in a replay: the recorded answers stand. Whether asking is
+  # possible at all is the configuration's to say, so a function goes in here.
+  ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, scratch,
+                    approve = function(call, reason) FALSE)
   ctx$checkpoint <- NULL
+  if (is.function(ctx$approve)) ctx$approve <- ag_recorded_approver(recorded, tr)
   pos <- 0L
   ctx$tool_runner <- function(call, ctx) {
     pos <<- pos + 1L
@@ -2216,6 +2272,23 @@ ag_replay <- function(run_dir, ..., sandbox = NULL) {
   ag_take_own_tests(ctx)
   patch <- sb$diff()
   list(status = state$status, patch = patch, same_patch = identical(patch, want))
+}
+
+#' An approver that gives the answers a recorded run was given. The replay
+#' judges the same calls in the same order, so the call being asked about is
+#' the recording's next policy event after those `tr` holds already. A call
+#' that does not match the recorded one is not approved.
+#' @noRd
+ag_recorded_approver <- function(recorded, tr) {
+  events <- function(x) Filter(function(s) identical(s$label, "event.policy"), x$steps)
+  given <- events(recorded)
+  function(call, reason) {
+    i <- length(events(tr)) + 1L
+    d <- if (i <= length(given)) given[[i]]$detail
+    same <- identical(d$action, call$name) &&
+      identical(as.character(d$call_id %ag||% NA), as.character(call$id %ag||% NA))
+    structure(same && identical(d$decision, "allow"), decided_by = "recording")
+  }
 }
 
 #' The tool events of a recorded trace for the calls that ran, in order:

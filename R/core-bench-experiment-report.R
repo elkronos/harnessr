@@ -105,6 +105,11 @@
 #'       `diff_var` (the variance the MDD rests on).}
 #'     \item{`rerun`}{`flip_rate` and `estimate` of the rerun against the
 #'       reference, or `NULL`.}
+#'     \item{`caps`}{One row per arm: `runs`, `capped` (runs a cap stopped)
+#'       and `capped_by`, `caps_off_runs` and `caps_off` (runs with a cap
+#'       off or unable to act, and which), and `usd_cap_unenforced` (runs
+#'       whose dollar cap could not act, as the model has no price). Scores
+#'       do not depend on it; `notes` says it in words.}
 #'     \item{`metrics`}{[hr_experiment_metrics()] of the runs compared.}
 #'     \item{`report`}{The [hr_report()] behind it.}
 #'     \item{`notes`}{What was left out and why, and how to read the labels.}
@@ -308,7 +313,9 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
   }
   keep <- x[x$arm %in% arms & paste(x$task, x$seed) %in% paste(bench$item, bench$run), ,
             drop = FALSE]
-  structure(list(comparisons = comp, rerun = rr, metrics = hr_experiment_metrics(keep),
+  caps <- exp_caps(keep)
+  notes <- c(notes, exp_caps_notes(caps))
+  structure(list(comparisons = comp, rerun = rr, caps = caps, metrics = hr_experiment_metrics(keep),
                  report = rpt, notes = unique(c(notes, rpt$notes))),
             class = "hr_experiment_report")
 }

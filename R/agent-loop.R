@@ -51,7 +51,8 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
                         max_context = Inf, test_filter = FALSE, extra_tools = character(0),
                         summary_model = NULL, search_max_hits = 100L, view_unchanged = FALSE,
                         model_bounds = list(),
-                        effort = NULL, thinking = "auto", on_underspecified = "none",
+                        effort = NULL, thinking = "auto", thinking_history = "keep",
+                        on_underspecified = "none",
                         knowledge = character(0), knowledge_max_tokens = 4000L,
                         feedback_tokens = 500L, keep = 0.5, recent = 4L,
                         test_tools = "run_tests", write_tools = c("edit", "create"),
@@ -125,7 +126,8 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
        search_max_hits = as.integer(search_max_hits), view_unchanged = isTRUE(view_unchanged),
        model_bounds = model_bounds, live = live,
        effort = if (identical(effort, "provider_default")) NULL else effort,
-       thinking = thinking, on_underspecified = on_underspecified,
+       thinking = thinking, thinking_history = thinking_history,
+       on_underspecified = on_underspecified,
        knowledge = knowledge, knowledge_max_tokens = as.integer(knowledge_max_tokens),
        tool_runner = tool_runner %ag||% ag_tool_run)
 }
@@ -334,12 +336,27 @@ ag_loop_react_min <- function(state, ctx) {
         ag_loop_checkpoint(state, ctx)
         next
       }
+      if (identical(res$status, 400L) && grepl("bound to a different conversation",
+                                               res$error %ag||% "", fixed = TRUE)) {
+        # Something before a thinking block changed since the model wrote it.
+        # Without its earlier thinking the run can go on; with none left to
+        # drop, the error stands.
+        had <- vapply(state$messages, function(m) !is.null(m[["thinking", exact = TRUE]]), NA)
+        if (any(had)) {
+          for (i in which(had)) state$messages[[i]]$thinking <- NULL
+          hr_trace_event(tr, "guard", guard = "thinking_rejected", outcome = "dropped",
+                         messages = sum(had))
+          ag_loop_checkpoint(state, ctx)
+          next
+        }
+      }
       state$error_kind <- "api"
       return(stop_with("error", paste("The model call failed:", res$error %ag||% res$status)))
     }
     calls <- res$tool_calls
     msg <- list(role = "assistant", content = res$text %ag||% "")
     if (length(calls)) msg$tool_calls <- calls
+    if (!identical(ctx$thinking_history, "drop")) msg$thinking <- res[["thinking", exact = TRUE]]
     state$messages <- c(state$messages, list(msg))
     if (!length(calls)) {
       cut <- identical(res$finish_reason, "length")
@@ -378,8 +395,13 @@ ag_loop_react_min <- function(state, ctx) {
     nudge <- FALSE
     for (call in calls) {
       decision <- ag_policy_check(ctx$policy, call, ctx)
-      hr_trace_event(tr, "policy", action = call$name, decision = decision$decision,
-                     rule = decision$rule, call_id = call$id)
+      do.call(hr_trace_event, c(
+        list(tr, "policy", action = call$name, decision = decision$decision,
+             rule = decision$rule, call_id = call$id),
+        # Who answered, for a call that was asked about.
+        if (!is.null(decision$decided_by)) {
+          list(decided_by = decision$decided_by, reason = decision$reason)
+        }))
       started <- Sys.time()
       if (identical(decision$decision, "allow")) {
         obs <- ctx$tool_runner(call, ctx)
@@ -490,7 +512,9 @@ ag_loop_gate <- function(state, ctx) {
 #' model: while repair rounds remain, the visible tests run, and their
 #' failures go back for repair as usual; once the visible tests pass (or
 #' there are none, or the rounds are spent), the hidden tests run once and
-#' decide the run, with nothing sent back.
+#' decide the run, with nothing sent back. With `keep_best` on, they judge
+#' the attempt the task's own visible tests rank best, which need not be the
+#' last one.
 #' @noRd
 ag_loop_gate_hidden <- function(state, ctx) {
   vis <- ag_gate_tests(ctx, state = state)
@@ -502,6 +526,7 @@ ag_loop_gate_hidden <- function(state, ctx) {
   # tests to run or they ran past the time limit: no repair changes that.
   no_tests <- any(grepl("No test files found", c(vis$res$stdout, vis$res$stderr), fixed = TRUE))
   stuck <- no_tests || identical(vis$res$status, "timeout")
+  if (!no_tests) ag_gate_note_attempt(state, ctx, vis)
   decision <- NULL
   if (!identical(vis$verdict$status, "passed") && !stuck && repairs < ctx$repair_rounds) {
     decision <- ag_repair_decision(state, ctx, vis)
@@ -521,6 +546,15 @@ ag_loop_gate_hidden <- function(state, ctx) {
                   if (identical(vis$verdict$status, "passed")) "passed" else "failed",
                   res = vis$res)
   }
+  # The best attempt by the visible tests is the one the hidden tests judge.
+  # It is chosen before they run, so nothing of theirs reaches the choice.
+  if (isTRUE(ctx$keep_best) && !is.null(state$best) &&
+      !identical(state$best$round, state$round + 1L)) {
+    ctx$sandbox$reset(state$best$diff)
+    hr_trace_event(ctx$trace, "checkpoint", ref = sprintf("best attempt, round %d",
+                                                          state$best$round))
+    ag_log_repair(ctx$trace, state$best$round, "kept_best")
+  }
   run <- ag_gate_tests(ctx, hidden = TRUE, state = state)
   if (isTRUE(run$res$oom)) return(ag_loop_oom(state, ctx, run$verdict))
   state <- ag_gate_record(state, ctx, run$verdict, ag_gate_fails(run$verdict, run$res),
@@ -536,6 +570,30 @@ ag_loop_gate_hidden <- function(state, ctx) {
   invisible(state)
 }
 
+#' Keep this attempt of a task with hidden tests as the best so far, when it
+#' is. `vis` is its visible run. Attempts are ranked on the visible tests the
+#' task came with: when the model has added test files of its own, those
+#' tests run again without them, since a run must not pick its own winner. An
+#' attempt with none of the task's tests to run is not ranked.
+#' @noRd
+ag_gate_note_attempt <- function(state, ctx, vis) {
+  if (!isTRUE(ctx$keep_best)) return(invisible(state))
+  if (length(ag_own_tests(ctx))) {
+    vis <- ag_gate_tests(ctx, own_tests = FALSE)
+    if (any(grepl("No test files found", c(vis$res$stdout, vis$res$stderr), fixed = TRUE))) {
+      return(invisible(state))
+    }
+  }
+  attempt <- list(round = state$round + 1L, verdict = vis$verdict$status,
+                  detail = vis$verdict$detail, fails = ag_gate_fails(vis$verdict, vis$res),
+                  passed = ag_gate_passes(vis$verdict, vis$res), diff = ctx$sandbox$diff(),
+                  step = state$step)
+  if (is.null(state$best) || ag_attempt_better(attempt, state$best, ctx$best_by)) {
+    state$best <- attempt
+  }
+  invisible(state)
+}
+
 #' Run the deciding tests once, the hidden ones put in place when `hidden`,
 #' and judge them: a list of `res` and `verdict`.
 #'
@@ -545,9 +603,10 @@ ag_loop_gate_hidden <- function(state, ctx) {
 #' is something a test run leaves behind, the run's result is not taken: the
 #' verdict is an "error" that says so, `tampered` is TRUE, and the denial is
 #' counted on `state` when one is given. `ctx$gate_recheck = FALSE` leaves
-#' the check out, as it was before, so the two can be compared.
+#' the check out, as it was before, so the two can be compared. With
+#' `own_tests = FALSE` a visible run leaves out the test files the model added.
 #' @noRd
-ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL) {
+ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden) {
   sb <- ctx$sandbox
   argv <- if (hidden) ctx$test_argv else ag_visible_test_argv(ctx)
   # Worked out before the hidden files are written: once in place, a hidden
@@ -559,6 +618,10 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL) {
   held <- ag_gate_hold(sb, own)
   swapped <- character(0)
   go <- function() sb$exec(argv, timeout = ctx$timeout, parse = "testthat")
+  if (!hidden && !own_tests) go <- local({
+    run <- go
+    function() ag_without_own_tests(ctx, run(), own = own)
+  })
   # The model's own test files never run with the hidden tests.
   if (hidden) go <- local({
     run <- go

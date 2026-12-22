@@ -637,3 +637,19 @@ test_that("a corpus run resolves evidence pages too", {
   expect_equal(nrow(ev), 1L)
   expect_identical(ev$page[[1]], 2L)
 })
+
+test_that("a dollar ceiling that could not act is named in the result and the audit report", {
+  local_registries()
+  cl <- hr_backend_client(function(m, p) "Revenue was 45.2 million dollars.",
+                          model = "no-price-model")
+  a <- withr::local_tempfile(fileext = ".txt", lines = "Revenue was 45.2 million.")
+  out <- suppressWarnings(gr_read_many(a, "What was revenue?", "fast", client = cl,
+                                       max_total_usd = 1))
+  expect_identical(out$unenforced, "max_total_usd")
+  expect_output(print(out), "max_total_usd could not act")
+  page <- withr::local_tempfile(fileext = ".html")
+  gr_audit_report(page, answer = out, open = FALSE)
+  expect_match(paste(readLines(page), collapse = "\n"), "max_total_usd (answer)", fixed = TRUE)
+  free <- suppressWarnings(gr_read_many(a, "What was revenue?", "fast", client = cl))
+  expect_identical(free$unenforced, character(0))
+})

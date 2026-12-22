@@ -28,7 +28,8 @@ come from the run's trace (\code{\link[=hr_replay_client]{hr_replay_client()}}),
 change files (\code{bash}, \code{edit}, \code{create}) run again in a fresh sandbox of
 the kind the run was recorded in, at the commit it started from, while
 the others hand back the observations recorded. A call the policy
-denied in the run is denied again and takes no recorded observation; a
+denied in the run is denied again and takes no recorded observation, and
+one that was approved is approved from the record, with nobody asked; a
 \code{set_parameter} call is applied again. It checks that the
 replay ends with the patch the run ended with, which is what makes a run
 reproducible. The patch is taken as the run took it: test files the model

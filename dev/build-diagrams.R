@@ -922,8 +922,10 @@ must(grepl("isTRUE(res$ok) && !identical(res$finish_reason, \"length\") && usabl
      "the cache keeps only a usable reply that was not cut off")
 # HTTP retries (R/core-transport-http.R).
 http_src <- paste(deparse(body(ns$http_call), width.cutoff = 500L), collapse = "\n")
-must(grepl("status %in% .retryable_status && attempt <= client$max_retries", http_src,
-           fixed = TRUE) && grepl("out_of_quota(status, body_text)", http_src, fixed = TRUE),
+must(all(vapply(c("retryable_response(resp, status)", "again && attempt <= client$max_retries"),
+                grepl, NA, x = http_src, fixed = TRUE)) &&
+       grepl("status %in% .retryable_status", paste(deparse(body(ns$retryable_response)),
+                                                    collapse = "\n"), fixed = TRUE) && grepl("out_of_quota(status, body_text)", http_src, fixed = TRUE),
      "http_call() retries the retryable statuses up to max_retries, and not an account out of quota")
 retry_status <- ns$.retryable_status
 max_retries <- ns$gr_defaults$max_retries

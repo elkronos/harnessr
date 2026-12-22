@@ -107,3 +107,31 @@ test_that("a failed request ends the loop with its error", {
   expect_identical(out$stop, "error")
   expect_false(is.na(out$error))
 })
+
+test_that("a reply cut off at the output cap is not reported as finished", {
+  cut <- function(text) gr_result(TRUE, text, finish_reason = "length")
+  script <- function(replies) {
+    n <- 0L
+    hr_mock_client(function(m, p) replies[[n <<- n + 1L]])
+  }
+  out <- hr_tool_loop(script(list(cut("The sum "))), ask, add_tool(), model = "mock-model")
+  expect_identical(out$stop, "cut_off")
+  expect_identical(out$text, "The sum ")
+  expect_identical(out$steps, 1L)
+  out <- hr_tool_loop(script(list(cut("The sum "), "is 5.")), ask, add_tool(),
+                      model = "mock-model", continue_cut = TRUE)
+  expect_identical(out$stop, "answered")
+  expect_identical(out$text, "The sum is 5.")
+  # Asked for the rest once, not again.
+  out <- hr_tool_loop(script(list(cut("The "), cut("sum "), "is 5.")), ask, add_tool(),
+                      model = "mock-model", continue_cut = TRUE)
+  expect_identical(out$stop, "cut_off")
+  expect_identical(out$text, "The sum ")
+  # The rest that never came leaves the start, marked cut.
+  out <- hr_tool_loop(script(list(cut("The sum "))), ask, add_tool(), model = "mock-model",
+                      continue_cut = TRUE, max_steps = 1)
+  expect_identical(out$stop, "cut_off")
+  expect_identical(out$text, "The sum ")
+  expect_error(hr_tool_loop(script(list("x")), ask, add_tool(), continue_cut = NA),
+               class = "gr_bad_setting")
+})

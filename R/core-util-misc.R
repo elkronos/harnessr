@@ -683,7 +683,8 @@ outbound_secret_check <- function(messages, tools = NULL, schema = NULL, schema_
     c(as_chr1(m$content, ""), m[["tool_call_id", exact = TRUE]],
       unlist(lapply(m[["tool_calls", exact = TRUE]] %||% list(), function(cl) {
         c(cl$id, cl$name, secret_list_texts(cl$arguments), secret_json_decoded(cl$arguments))
-      })))
+      })), m[["thinking", exact = TRUE]]$json,
+      secret_json_decoded(m[["thinking", exact = TRUE]]$json))
   }), use.names = FALSE)
   if (!is.null(tools)) {
     texts <- c(texts, unlist(lapply(tools, function(t) {

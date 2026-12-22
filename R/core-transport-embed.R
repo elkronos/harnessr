@@ -401,6 +401,7 @@ embed_api <- function(texts, params) {
           function(owed = 0L, wait = 0) retry_check(trace, gate, req, owed, wait)
         })
       }
+      client[[".time_left"]] <- function() run_time_left(trace)
       started <- Sys.time()
       resp <- embed_post(client, paste0(client$base_url, "/embeddings"), headers, body, admit)
       retry_refusal <- attr(resp, "retry_refusal", exact = TRUE)
@@ -478,7 +479,7 @@ embed_post <- function(client, url, headers, body, admit = NULL) {
       httr::POST(url,
                  httr::content_type_json(),
                  httr::add_headers(.headers = headers),
-                 httr::timeout(client$timeout),
+                 httr::timeout(timeout_within_run(client$timeout, client)),
                  body = body, encode = "json"),
       error = function(e) e)
     if (inherits(resp, "condition")) {
@@ -487,7 +488,7 @@ embed_post <- function(client, url, headers, body, admit = NULL) {
       wait <- backoff_delay(as_num1(client$retry_pause_base, 0), attempt)
     } else {
       status <- httr::status_code(resp)
-      if (!(status %in% .retryable_status) || attempt > retries) return(done(resp))
+      if (!retryable_response(resp, status) || attempt > retries) return(done(resp))
       wait <- retry_after(resp) %||% backoff_delay(as_num1(client$retry_pause_base, 0), attempt)
     }
     refusal <- may_retry(wait)

@@ -188,7 +188,9 @@ test_that("the policy fails closed on commands it cannot read", {
   expect_identical(d$rule, "opaque")
   expect_identical(chk("$(which curl) http://example.com")$decision, "deny")
   deep <- "eval 'eval \"eval \\\"eval \\\\\\\"eval ls\\\\\\\"\\\"\"'"
-  expect_identical(chk(deep)$rule, "opaque")
+  # Nested too deep to read: it may write anywhere, which no approval covers.
+  expect_identical(chk(deep)$decision, "deny")
+  expect_identical(chk(deep)$rule, "protected_write")
   # With a person there, it is asked rather than refused.
   pol <- ag_policy(automated = FALSE)
   d <- decide(pcall("bash", command = "$CMD x"), pol, list(approve = function(call, why) TRUE))
@@ -286,4 +288,46 @@ test_that("protected paths are judged as the sandbox resolves them", {
                           ag_policy(new_tests = TRUE)), "allow")
   expect_identical(decide("/work/tests/testthat/test-a.R", "create",
                           ag_policy(new_tests = TRUE)), "deny")
+})
+
+test_that("a deny rule is heard before an approval counts", {
+  asked <- list()
+  yes <- function(call, reason) { asked[[length(asked) + 1L]] <<- reason; TRUE }
+  pol <- ag_policy(automated = FALSE, network = TRUE)
+  # An unreadable part, then a write the policy denies: denied, unasked.
+  d <- decide(pcall("bash", command = "$CMD x; echo y > DESCRIPTION"), pol, list(approve = yes))
+  expect_identical(d$decision, "deny")
+  expect_identical(d$rule, "protected_write")
+  d <- decide(pcall("bash", command = "curl x; echo y > DESCRIPTION"), pol, list(approve = yes))
+  expect_identical(d$rule, "protected_write")
+  expect_length(asked, 0L)
+  # What an unreadable command does is not known, and the question says so.
+  d <- decide(pcall("bash", command = "X=git; $X push origin main"), pol, list(approve = yes))
+  expect_identical(d$decision, "allow")
+  expect_match(asked[[1]], "What it would do is not known", fixed = TRUE)
+  # A rule of one's own that denies is heard too.
+  mine <- ag_policy(automated = FALSE, network = TRUE, rules = list(
+    ok = function(call, args, ctx) list(decision = "allow", reason = "fine"),
+    never = function(call, args, ctx) list(decision = "deny", reason = "no")))
+  expect_identical(decide(pcall("bash", command = "curl x"), mine, list(approve = yes))$rule,
+                   "never")
+})
+
+test_that("the approver is asked once, with every rule that asked, and named", {
+  asked <- character()
+  pol <- ag_policy(automated = FALSE, network = TRUE, allowlist = ag_command_allowlist())
+  d <- decide(pcall("bash", command = "curl x"), pol, list(approve = function(call, reason) {
+    asked <<- c(asked, reason)
+    TRUE
+  }))
+  expect_length(asked, 1L)
+  expect_match(asked, "network")
+  expect_match(asked, "allowlist")
+  expect_identical(d$rules, c("network", "allowlist"))
+  expect_identical(d$decided_by, "function")
+  d <- decide(pcall("bash", command = "curl x"), pol, list(
+    approve = function(call, reason) structure(FALSE, decided_by = "person")))
+  expect_identical(d$decision, "deny")
+  expect_identical(d$decided_by, "person")
+  expect_null(decide(pcall("bash", command = "ls"), pol)$decided_by)
 })

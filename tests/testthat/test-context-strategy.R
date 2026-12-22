@@ -315,3 +315,29 @@ test_that("a store that keeps no text keeps only the counts of a compaction", {
   expect_false(grepl(sha, bytes, fixed = TRUE))
   expect_false(grepl("agent.step.1", bytes, fixed = TRUE))
 })
+
+test_that("a rejected summary is logged once and not paid for again until there is more to fold", {
+  asked <- 0L
+  cl <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1L
+    strrep("a summary longer than what it replaces ", 6000)
+  })
+  hist <- c(coding_history(), list(list(role = "user", content = strrep("more words ", 300))))
+  tr <- hr_trace()
+  rejected <- function() sum(vapply(tr$steps, function(s) {
+    identical(s$label, "event.guard") && identical(s$detail$guard, "summary")
+  }, logical(1)))
+  for (i in 1:3) {
+    out <- hr_context_apply("clear_then_summary", hist, budget = 400, recent = 1, client = cl,
+                            trace = tr)
+  }
+  expect_identical(asked, 1L)
+  expect_identical(rejected(), 1L)
+  expect_match(out$events[[length(out$events)]]$reason, "grown little")
+  # Far more to fold: asked again.
+  more <- c(coding_history(), list(list(role = "assistant", content = strrep("other words ", 6000))),
+            list(list(role = "user", content = strrep("more words ", 300))))
+  hr_context_apply("clear_then_summary", more, budget = 400, recent = 1, client = cl, trace = tr)
+  expect_identical(asked, 2L)
+  expect_identical(rejected(), 2L)
+})

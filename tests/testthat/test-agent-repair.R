@@ -257,3 +257,46 @@ test_that("a store with no text keeps the repair codes and counts", {
   }
   expect_false(grepl("\"failed\"", bytes, fixed = TRUE))
 })
+
+test_that("the hidden tests judge the attempt the task's own visible tests rank best", {
+  skip_if_no_agent()
+  repo <- harnessr:::ag_toy_repo(list(
+    "R/a.R" = "f <- function(x) x + 0\ng <- function(x) x * 0\nh <- function(x) x\n",
+    "tests/testthat/helper-load.R" = harnessr:::ag_toy_helper(),
+    "tests/testthat/test-a.R" = paste0("test_that('f', expect_equal(f(1), 2))\n",
+                                       "test_that('g', expect_equal(g(2), 4))\n",
+                                       "test_that('h', expect_equal(h(1), 9))\n")))
+  # The visible test of h cannot pass, so no attempt does: what is kept is
+  # the patch that came closest.
+  hidden <- list("tests/testthat/test-hid.R" = "test_that('secret-case', expect_equal(g(3), 6))\n")
+  # Attempt 1 passes f and g; attempt 2 breaks g.
+  script <- list(edit_to("e1", "x + 0", "x + 1"), edit_to("e2", "x * 0", "x * 2"), "One.",
+                 edit_to("e3", "x * 2", "x * 5"), "Two.")
+  run <- function(..., script. = script, profile = "automated") {
+    ag_run(ag_task(repo, "Fix it.", test = "testthat", id = "kb", hidden = hidden),
+           hr_script_client(script., fallback = function(m, p) "Done."),
+           hr_config(profile, repair.rounds = 1L, ...), model = "mock-model",
+           run_dir = tempfile("ag-run-"))
+  }
+  best <- run()
+  failed <- function(res) {
+    ev <- repair_events(res$trace)
+    ev$failed[ev$hidden %in% TRUE]
+  }
+  expect_match(best$patch, "x * 2", fixed = TRUE)
+  expect_identical(failed(best), 1L)
+  expect_true("kept_best" %in% repair_events(best$trace)$outcome)
+  sent <- Filter(function(s) !is.null(s$prompt), best$trace$steps)
+  expect_false(any(grepl("secret-case", capture.output(dput(sent)), fixed = TRUE)))
+  expect_true(ag_replay(best$run_dir)$same_patch)
+  # Without it the last attempt is judged, as before.
+  last <- run(repair.keep_best = FALSE)
+  expect_identical(last$stop_reason, "hidden_tests")
+  expect_match(last$patch, "x * 5", fixed = TRUE)
+  expect_identical(failed(last), 3L)
+  # A test the model wrote to praise attempt 2 does not count.
+  mine <- list(reply = "", tool_calls = list(tc("t1", "create", path = "tests/testthat/test-mine.R",
+    content = paste(rep("test_that('mine', expect_equal(g(1), 5))", 6), collapse = "\n"))))
+  own <- run(safety.new_tests = TRUE, profile = "laptop", script. = append(script, list(mine), after = 4L))
+  expect_match(own$patch, "x * 2", fixed = TRUE)
+})

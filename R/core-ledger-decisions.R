@@ -114,7 +114,10 @@ decision_from_event <- function(d) {
                      config_key = f("key")),
     policy = list(point = "policy", choice = paste0(f("decision"), ": ", f("action")),
                   reason = why(sprintf("rule %s", f("rule"))), config_key = "safety"),
-    cap = if (identical(f("value"), "off")) {
+    cap = if (f("value") %in% c("not enforced", "raised", "loosened")) {
+      list(point = "cap", choice = f("value"), reason = why("a limit did not hold as set"),
+           config_key = f("limit"))
+    } else if (identical(f("value"), "off")) {
       list(point = "cap off", choice = "off", reason = why("a person switched the cap off"),
            config_key = f("limit"))
     } else {
@@ -229,7 +232,8 @@ hr_decisions <- function(trace) {
     rows <- rows[ord]
   }
   cap_keys <- c(steps = "budget.max_steps", wall_clock = "budget.max_wall_clock_s",
-                calls = "budget.max_calls", cost = "budget.max_usd")
+                calls = "budget.max_calls", cost = "budget.max_usd",
+                tokens = "budget.max_tokens")
   for (r in trace$refusals) {
     lim <- as_chr1(r$limit, NA_character_)
     rows <- c(rows, list(data.frame(

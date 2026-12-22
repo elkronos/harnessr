@@ -1195,7 +1195,30 @@ audit_cost <- function(screening = NULL, extraction = NULL, synthesis = NULL, re
     "cost nothing, however large its prompt. A model with no price set makes its stage's",
     "cost unknown, shown as a dash, never as 0.</p>",
     html_table(tab, numeric_cols = c("calls", "cached", "tokens_in", "tokens_out", "usd"),
-               caption = "What each stage cost", scope = TRUE))
+               caption = "What each stage cost", scope = TRUE),
+    audit_unenforced(traces))
+}
+
+#' The dollar limits that could not act, stage by stage, or NULL for none: a
+#' ceiling a stage recorded as not enforced (gr_read_many()), and a run's
+#' max_cost_usd when a model it asked has no price.
+#' @noRd
+audit_unenforced <- function(traces) {
+  one <- function(tr) {
+    said <- unlist(lapply(tr$steps, function(s) {
+      if (identical(s$label, "event.cap") && identical(s$detail$value, "not enforced")) s$detail$limit
+    }))
+    lim <- tr[["governor"]]$max_cost_usd
+    cost <- hr_trace_cost(tr)
+    blind <- is.numeric(lim) && length(lim) == 1L && is.finite(lim) && nrow(cost) && anyNA(cost$usd)
+    unique(c(said, if (blind) "max_cost_usd"))
+  }
+  off <- Filter(length, lapply(traces, function(x) one(x$trace)))
+  if (!length(off)) return(NULL)
+  sprintf(paste0("<p class='flag'>A dollar limit was set and could not act, because a model has no ",
+                 "registered price: %s. The run was not held to it.</p>"),
+          esc(paste(sprintf("%s (%s)", vapply(off, paste, "", collapse = ", "), names(off)),
+                    collapse = "; ")))
 }
 
 #' The prices column of the cost table: the month of the prices behind a

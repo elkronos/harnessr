@@ -105,12 +105,12 @@ quotation checks use `hr_verify()`.
 | `hr_bench_read()` | test-core-bench-file.R | Reads any benchmark file back as the benchmark it was saved from. |
 | `hr_bench_save()` | test-core-bench-file.R | Writes any benchmark, its column types, attributes and traces to one JSON file. |
 | `hr_benchmark()` | test-core-bench.R, the other test-core-bench files, test-scorer-provenance.R | Runs any arms against a reference set and records the scorer's provenance. |
-| `hr_experiment()` | test-experiment.R, test-run-metrics.R, test-calibrate.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R | Runs any arms on any tasks and seeds through a runner function, one line per finished run, resumable and under one budget; the agent layer gives it a runner. |
-| `hr_experiment_bench()` | test-experiment.R, test-experiment-report.R | Turns any experiment into the table `hr_report()` reads, on the task and seed pairs every arm finished. |
+| `hr_experiment()` | test-experiment.R, test-run-metrics.R, test-study-honesty.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R | Runs any arms on any tasks and seeds through a runner function, one line per finished run, resumable and under one budget; the agent layer gives it a runner. |
+| `hr_experiment_bench()` | test-experiment.R, test-fix-calibrate-intervals.R | Turns any experiment into the table `hr_report()` reads, on the task and seed pairs every arm finished. |
 | `hr_experiment_metrics()` | test-experiment.R, test-fix2-core-bench-experiment.R | Sums any experiment's runs per arm: success, terminal states, steps, tokens, dollars, cost per solved task; a run of unknown cost is left out of the cost columns and counted in `usd_unknown`. |
 | `hr_experiment_read()` | test-experiment.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R | Reads any experiment's results file, leaving out a line a crash cut off. |
-| `hr_experiment_report()` | test-experiment-report.R, test-calibrate.R, test-fix-calibrate-intervals.R | Labels each arm of any experiment against a reference and its rerun, from an interval that allows for the number of arms compared unless `adjust = "none"`: detected, equivalent within a margin, or not detected. |
-| `hr_hash()` | test-command.R, test-task-sets.R; the agent layer's `ag_task_set()` versions task sets with it | A stable SHA-256 hash of any R value, the one the core's cache keys use. |
+| `hr_experiment_report()` | test-experiment-report.R, test-experiment.R, test-fix-calibrate-intervals.R | Labels each arm of any experiment against a reference and its rerun, from an interval that allows for the number of arms compared unless `adjust = "none"`: detected, equivalent within a margin, or not detected. |
+| `hr_hash()` | test-command.R, test-fix3-core-util-hash.R; the agent layer's `ag_task_set()` versions task sets with it | A stable SHA-256 hash of any R value, the one the core's cache keys use. |
 | `hr_probe_window()` | test-window-probe.R, test-fix-probe.R, test-fix2-core-transport-probe.R | Measures how much of any model's window it uses well, priced and capped before any request. |
 | `hr_calibrate_signal()` | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |
 | `hr_calibration_valid()` | test-core-signals.R | Says whether a calibration record is valid for a run. |
@@ -120,7 +120,7 @@ quotation checks use `hr_verify()`.
 | `hr_config_diff()` | test-config.R | Lists the settings two run configurations differ on, for reports and experiments. |
 | `hr_preview_config()` | `ag_run_preview()` | test-agent-preview.R |
 | `hr_config_governor()` | test-governor-loop.R | The governor a run configuration's budget caps set, for the agent loop. |
-| `hr_config_options()` | test-secret-canary.R | The session options a run configuration sets: secret masking and the outbound secret guard. |
+| `hr_config_options()` | the agent layer's `ag_run()` | The session options a run configuration sets: secret masking and the outbound secret guard. |
 | `hr_config_hash()` | test-config.R, test-fix-run-loop.R | A stable hash of a run configuration, recorded with each run so a result traces to its settings. |
 | `hr_config_profile()` | test-config.R | The settings a run profile (laptop, automated, scale) changes. |
 | `hr_config_profile_apply()` | test-profiles.R | Lays a registered profile under the settings a person gave, and records it in the hash. |
@@ -175,7 +175,7 @@ quotation checks use `hr_verify()`.
 | `hr_module_card()` | test-card.R | Reads back the card a module of any kind was registered with; the core keeps cards apart from the kinds' own registries. |
 | `hr_set_module_card()` | test-card.R | Attaches a card to a module of any kind already registered; the agent layer carded its built-in tools and loop with it, through the core only. |
 | `hr_module_graph()` | test-card.R | Draws the registered modules as an SVG, on or off under a configuration by the cards alone; the printed configuration's "Modules on:" line uses the same rule. |
-| `hr_module_indicators()` | test-agent-diagnose.R, test-card.R | Counts each carded module's events in any trace, by the card alone; `ag_diagnose()` lists it per run. |
+| `hr_module_indicators()` | test-agent-diagnose.R | Counts each carded module's events in any trace, by the card alone; `ag_diagnose()` lists it per run. |
 | `hr_modules()` | test-registry-modules.R | Lists the registered modules of every kind in one table, through each kind's `get` function; nothing in it names a kind. |
 | `hr_n_needed()` | test-core-bench-ni.R, test-fix2-core-bench-ni.R | The number of items needed to detect a given difference. |
 | `hr_observation_cap()` | test-observation-cap.R, test-fix2-core-context-observation.R | Caps any tool output at a token count, keeping its start and end, and spills the full text to a file. |
@@ -195,7 +195,7 @@ quotation checks use `hr_verify()`.
 | `hr_scores_consensus()` | test-core-scores-views.R, test-fix2-core-bench-scores.R | One value per item from several raters on any scale; ties and unsettled disagreements stay `NA` and are counted. |
 | `hr_scores_judge_labels()` | test-core-scores-views.R | Pairs any judge's verdicts with the consensus of people's scores for `hr_judge_validate()`, checking the rubric when the judge has one. |
 | `hr_scores_read()` | test-core-scores.R | Reads human scores from any UTF-8 CSV file into the long table. |
-| `hr_set()` | test-compose.R, test-sweep.R | Builds a step or a chain again with some settings changed by "step.setting" path, for any steps with schemas. |
+| `hr_set()` | test-compose.R, test-command.R | Builds a step or a chain again with some settings changed by "step.setting" path, for any steps with schemas. |
 | `hr_settings()` | test-compose.R | Lists every setting of a step or a chain by path, with its value, default, range and evidence. |
 | `hr_skill()` | test-skill.R | Reads a skill folder a person chose, for a step of any chain; nothing in it knows about documents. |
 | `hr_signal_policy()` | test-core-signals.R | What a signal may do, and what happens when it may not. |

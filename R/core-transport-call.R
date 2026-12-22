@@ -32,7 +32,7 @@ gr_result <- function(ok, text = "", error = NULL, status = NA_integer_,
                       finish_reason = NA_character_, retryable = FALSE, raw = NULL,
                       cached = FALSE, served_model = NA_character_,
                       response_id = NA_character_, fingerprint = NA_character_,
-                      attempts = NA_integer_, tool_calls = NULL) {
+                      attempts = NA_integer_, tool_calls = NULL, thinking = NULL) {
   res <- structure(list(
     ok = isTRUE(ok),
     # ALWAYS character(1); never NULL/character(0). And always LABELLED: bytes
@@ -71,6 +71,7 @@ gr_result <- function(ok, text = "", error = NULL, status = NA_integer_,
   # so every other result has the fields it always had.
   calls <- tool_call_records(tool_calls)
   if (!is.null(calls)) res$tool_calls <- calls
+  if (!is.null(thinking)) res$thinking <- thinking_record(thinking)
   res
 }
 
@@ -219,7 +220,10 @@ print.gr_result <- function(x, ...) {
 #'   `name` and `arguments` (the JSON text it wrote); nothing runs them. To
 #'   answer, send the conversation back with the assistant message carrying
 #'   `tool_calls` and one message per call with role `"tool"`, its
-#'   `tool_call_id` and the result as `content`. A client that cannot send
+#'   `tool_call_id` and the result as `content`. When the result also has
+#'   `thinking` (a Messages API reply from a model that reasoned first), copy
+#'   it unchanged to the assistant message, or the model loses that
+#'   reasoning. Drop it from every message after one you edit. A client that cannot send
 #'   tools refuses such a request with an error of class
 #'   `hr_tools_unsupported`. Must be named in full, since it follows `...`.
 #' @return A [gr_result]. **Never** `NULL`; `$text` is always a single string,
@@ -397,7 +401,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
 
   # Counted in the model's own encoding where the tokenizer has one (tiktoken).
   prompt_tokens <- sum(hr_count_tokens(vapply(messages, message_count_text, character(1)),
-                                       model = model))
+                                       model = model)) + thinking_tokens(messages)
   # A cap that cannot be read is the model's cap, as NULL is. clamp() maps NA
   # to its floor, so max_output = NA (a spec field left unset, text that is
   # not a number) sent every request capped at ONE token (below the
@@ -514,8 +518,14 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   if (is.null(refusal)) {
     req$admit <- function() governor_check(trace, gate, "send")
     req$admit_retry <- function(owed = 0L, wait = 0) retry_check(trace, gate, req, owed, wait)
+    req$time_left <- function() run_time_left(trace)
+    # An interrupt leaves by a jump, past the record of this request below.
+    # It may have been received and billed, so it is written down first.
+    req$flight <- new.env(parent = emptyenv())
     started <- Sys.time()
-    res <- client_dispatch(client, req)
+    res <- withCallingHandlers(client_dispatch(client, req), interrupt = function(c) {
+      record_interrupted(trace, client, req, params, label, messages, sent, started, rkey)
+    })
     ended <- Sys.time()
   } else {
     res <- refused_result(refusal, model)
@@ -773,8 +783,8 @@ governor_request <- function(client, req, sent) {
 #' ends in a timeout may still have been received and billed, and each one is
 #' charged a prompt when the call returns (client_send.gr_client()), so a
 #' retry is a new request on top of spend the trace does not show yet. `owed`
-#' is how many attempts so far may have been billed; their prompts are added
-#' to what the next attempt can cost, and the sum is held to the spending
+#' is how many attempts so far may have been billed; their prompts, and a
+#' reply at the output cap for each, are added to what the next attempt can cost, and the sum is held to the spending
 #' limit and the token ceiling. The limits of the "call" stage are asked
 #' again too, the time limit among them, and a retry whose pause (`wait`, in
 #' seconds) would end past the time limit is refused before the pause, not
@@ -787,6 +797,7 @@ retry_check <- function(trace, gate, req, owed = 0L, wait = 0) {
     # including the tools and schema. An embedding batch has only prompt_tokens.
     gate$input_tokens <- as_num1(gate$input_tokens, 0) +
       owed * request_sent_tokens(req, schema = TRUE)
+    gate$owed_output <- owed * as_num1(gate$output_tokens, 0)
   }
   refusal <- governor_check(trace, gate, "both")
   if (!is.null(refusal)) return(refusal)
@@ -1167,6 +1178,8 @@ client_send.gr_client <- function(client, req) {
   if (!identical(client[["gate_retries", exact = TRUE]], FALSE)) {
     client[[".admit_retry"]] <- req$admit_retry
   }
+  client[[".time_left"]] <- req$time_left
+  client[[".flight"]] <- req$flight
   out <- http_call(client, request_url(client), request_body(client, req))
   # The model asked for, which pricing and the trace key on. The one the
   # provider says answered is kept apart, in `served_model`.
@@ -1188,7 +1201,56 @@ client_send.gr_client <- function(client, req) {
     out$usage$provenance <- weaker_provenance(out$usage$provenance, local_provenance())
   }
   out$prompts_owed <- NULL
+  # A reply that may have been written and billed but never came back is
+  # charged at the request's output cap, the most it can have cost.
+  unread <- as_int1(out$outputs_owed, 0L)
+  if (!is.na(unread) && unread > 0L) {
+    out$usage$output <- out$usage$output + unread * request_output_cap(req)
+    out$usage$provenance <- weaker_provenance(out$usage$provenance, local_provenance())
+  }
+  out$outputs_owed <- NULL
   out
+}
+
+#' The output cap an HTTP request goes out with, as whole tokens.
+#' @noRd
+request_output_cap <- function(req) {
+  cap <- as_num1(reasoning_output_cap(req$max_output, req$info, request_window_tokens(req)), 0)
+  if (is.finite(cap) && cap > 0) as.integer(min(cap, .Machine$integer.max)) else 0L
+}
+
+#' The seconds a run has left before its time limit, or NULL with no limit.
+#' @noRd
+run_time_left <- function(trace) {
+  lim <- finite_limit(trace_governor(trace)$max_wall_clock_s)
+  if (is.null(lim) || !inherits(trace, "gr_trace") || !inherits(trace$started, "POSIXct")) {
+    return(NULL)
+  }
+  max(0, lim - as.numeric(difftime(Sys.time(), trace$started, units = "secs")))
+}
+
+#' Record a request an interrupt cut off, at the most it can have cost: its
+#' prompt and a reply at the output cap, for each attempt that may have been
+#' billed. Nothing is recorded when nothing had been sent, so an interrupt
+#' during a cache lookup adds no step.
+#' @noRd
+record_interrupted <- function(trace, client, req, params, label, messages, sent, started, rkey) {
+  n <- as_int1(req$flight$owed, 0L) + isTRUE(req$flight$open)
+  if (n < 1L) return(invisible(NULL))
+  # Not twice, should the interrupt be signalled again on its way out.
+  req$flight$open <- FALSE
+  req$flight$owed <- 0L
+  usage <- usage_record(n * request_sent_tokens(req, schema = TRUE), n * request_output_cap(req),
+                        local_provenance())
+  res <- gr_result(FALSE, model = req$model, usage = usage, attempts = n, error = paste0(
+    "The request was interrupted. It may have been billed, so it is counted at its prompt and ",
+    "its full output cap."))
+  ended <- Sys.time()
+  tryCatch(trace_record(trace, label, messages, res, params,
+                        seconds = as.numeric(difftime(ended, started, units = "secs")),
+                        sent = sent, started = started, ended = ended, replay_key = rkey),
+           error = function(e) NULL)
+  invisible(NULL)
 }
 
 #' The body an HTTP client sends for a prepared request.
@@ -1306,6 +1368,7 @@ json_sha256 <- function(x) {
 client_send.gr_backend_client <- function(client, req) {
   offline_refuse(client, req$model)
   params <- req$params
+  if (is.environment(req$flight)) req$flight$open <- TRUE
   out <- tryCatch(client$handler(req$messages, params), error = function(e) e)
   # The input a handler does not report is the request's: its tool
   # definitions with the message text.
@@ -1471,7 +1534,7 @@ handler_result <- function(out, model, prompt_tokens) {
                      response_id = out[["response_id", exact = TRUE]] %||% NA_character_,
                      fingerprint = out[["fingerprint", exact = TRUE]] %||% NA_character_,
                      attempts = out[["attempts", exact = TRUE]] %||% NA_integer_,
-                     tool_calls = calls)
+                     tool_calls = calls, thinking = out[["thinking", exact = TRUE]])
     # A handler that knows its failure is a context overflow says so, and
     # the mark is kept for is_context_overflow().
     if (!res$ok && overflow_marked(out)) res$error_class <- "hr_context_overflow"

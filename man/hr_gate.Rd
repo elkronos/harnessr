@@ -10,7 +10,8 @@ hr_gate(
   conf = 0.95,
   min_width = c("exact", "none"),
   unscored = c("fail", "drop", "unmatched"),
-  errors = c("fail", "drop", "count_wrong")
+  errors = c("fail", "drop", "count_wrong"),
+  arms = NULL
 )
 }
 \arguments{
@@ -37,6 +38,11 @@ with no score, and runs that ended in an error".}
 is \code{"error"} or \code{"budget"}: \code{"fail"} (the default) fails the gate,
 \code{"drop"} leaves its task and seed pair out, \code{"count_wrong"} counts it
 as wrong.}
+
+\item{arms}{The experiment's arms, a named list of \code{\link[=hr_config]{hr_config()}} objects,
+or \code{NULL}. With them the gate checks that the two arms ran with these
+configurations and differ by the proposed \code{change} alone, and stops
+with class \code{hr_gate_change_differs} when they do not.}
 }
 \value{
 An object of class \code{hr_gate}: a list with \code{verdict} (\code{"pass"} or
@@ -48,7 +54,11 @@ An object of class \code{hr_gate}: a list with \code{verdict} (\code{"pass"} or
 could be held against the proposal's \code{max_usd}), \code{spend_unknown} (how
 many did not), \code{registration_checked} (whether every
 run carried a start time that could be compared with the proposal's),
-\code{runs_unstamped}, \code{coverage_checked} (whether every run of both arms
+\code{runs_unstamped}, \code{heldout_checked} (\code{FALSE} when the proposal lists no
+\code{search_tasks}, so nothing shows the tasks are new to the change),
+\code{change_checked} (whether \code{arms} showed that the arms differ by the
+proposed change alone), \code{caps} (per arm, the runs a cap stopped and the
+runs with a cap off, as in \code{\link[=hr_experiment_report]{hr_experiment_report()}}), \code{coverage_checked} (whether every run of both arms
 was made, scored and used), \code{runs_unscored} (runs with no score, apart from
 the next), \code{runs_errored} (runs that ended in an error or a budget
 stop), \code{runs_not_started} (runs the experiment was meant to make for

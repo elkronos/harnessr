@@ -249,3 +249,28 @@ test_that("the page declares its language, a plain title and a named log for ans
   # The answers are rendered inside the log region.
   expect_match(html, "role=\"log\" aria-label=\"Answers\">\\s*<div id=\"chat\"")
 })
+
+test_that("the app asks each model on its own provider's API", {
+  local_registries()
+  e <- load_app()
+  expect_identical(e$api_for_model("claude-sonnet-5-5"), "messages")
+  expect_null(e$api_for_model("gpt-4o-mini"))
+  hr_options(api = "messages")
+  expect_identical(e$api_for_model("gpt-4o-mini"), "responses")
+  hr_options(api_base = "https://gw.invalid/v1")
+  expect_null(e$api_for_model("claude-sonnet-5-5"))
+})
+
+test_that("the app says beside the cap when the model has no price", {
+  local_registries()
+  a <- app_over_report(hr_mock_client(function(m, p) "ok"))
+  hr_register_model("priced-model", context_window = 1000, max_output = 100, input_usd = 1,
+                    output_usd = 1)
+  expect_null(a$app$no_price_note("priced-model"))
+  shiny::testServer(a$app$server, {
+    set_app_inputs(session, a$file, model = "some-unpriced-model")
+    expect_match(paste(unlist(output$price_note), collapse = " "), "cost cap cannot stop a run", fixed = TRUE)
+    set_app_inputs(session, a$file, model = "priced-model")
+    expect_no_match(paste(unlist(output$price_note), collapse = " "), "cost cap")
+  })
+})

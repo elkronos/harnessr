@@ -24,6 +24,8 @@
 #'   \describe{
 #'     \item{`arms`}{One row per arm: `arm`, `runs`, `scored`, `passed`,
 #'       `pass_rate`, `budget_stops`, `errors`, `mean_usd` and `total_usd`.}
+#'     \item{`caps`}{Per arm, the runs a cap stopped and the runs with a cap
+#'       off, as in [hr_experiment_report()].}
 #'     \item{`unstable`}{One row per arm and task whose scored runs both
 #'       passed and failed: `arm`, `task`, `runs` and `passed`.}
 #'     \item{`failures`}{Counts of `failure_kind` per arm, when the runs
@@ -87,6 +89,7 @@ hr_findings <- function(x) {
 
   by_tag <- improve_by_tag(runs, scored, arms)
 
+  caps <- exp_caps(runs)
   words <- character(0)
   for (i in seq_len(nrow(arm_tab))) {
     a <- arm_tab[i, ]
@@ -96,6 +99,9 @@ hr_findings <- function(x) {
                                                                format(signif(a$mean_usd, 3))) else ""))
     if (a$budget_stops) words <- c(words, sprintf("Arm %s stopped at its budget in %d run(s).",
                                                   a$arm, a$budget_stops))
+    off <- caps[caps$arm == a$arm, ]
+    off$capped <- 0L
+    words <- c(words, exp_caps_notes(off))
     if (a$errors) words <- c(words, sprintf("Arm %s ended in an error in %d run(s).", a$arm,
                                             a$errors))
     u <- unstable$task[unstable$arm == a$arm]
@@ -122,7 +128,7 @@ hr_findings <- function(x) {
                                 un$arm[i], un$passed[i], un$scored[i], improve_pct(un$pass_rate[i])))
     }
   }
-  structure(list(arms = arm_tab, unstable = unstable, failures = failures,
+  structure(list(arms = arm_tab, caps = caps, unstable = unstable, failures = failures,
                  all_failed = all_failed, by_tag = by_tag, findings = words),
             class = "hr_findings")
 }

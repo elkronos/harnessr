@@ -231,6 +231,10 @@ print.hr_proposal <- function(x, ...) {
 #'   is `"error"` or `"budget"`: `"fail"` (the default) fails the gate,
 #'   `"drop"` leaves its task and seed pair out, `"count_wrong"` counts it
 #'   as wrong.
+#' @param arms The experiment's arms, a named list of [hr_config()] objects,
+#'   or `NULL`. With them the gate checks that the two arms ran with these
+#'   configurations and differ by the proposed `change` alone, and stops
+#'   with class `hr_gate_change_differs` when they do not.
 #' @return An object of class `hr_gate`: a list with `verdict` (`"pass"` or
 #'   `"fail"`), `reasons` (why it failed), `estimate`, `lower`, `upper`, `min_width`,
 #'   `interval` (`"t"`, `"t, widened"` or `"exact"`), `tasks`, `clusters`, `margin`, `cost`
@@ -240,7 +244,11 @@ print.hr_proposal <- function(x, ...) {
 #'   could be held against the proposal's `max_usd`), `spend_unknown` (how
 #'   many did not), `registration_checked` (whether every
 #'   run carried a start time that could be compared with the proposal's),
-#'   `runs_unstamped`, `coverage_checked` (whether every run of both arms
+#'   `runs_unstamped`, `heldout_checked` (`FALSE` when the proposal lists no
+#'   `search_tasks`, so nothing shows the tasks are new to the change),
+#'   `change_checked` (whether `arms` showed that the arms differ by the
+#'   proposed change alone), `caps` (per arm, the runs a cap stopped and the
+#'   runs with a cap off, as in [hr_experiment_report()]), `coverage_checked` (whether every run of both arms
 #'   was made, scored and used), `runs_unscored` (runs with no score, apart from
 #'   the next), `runs_errored` (runs that ended in an error or a budget
 #'   stop), `runs_not_started` (runs the experiment was meant to make for
@@ -264,7 +272,7 @@ print.hr_proposal <- function(x, ...) {
 #' hr_signoff(g, by = "A. Person")
 hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "none"),
                     unscored = c("fail", "drop", "unmatched"),
-                    errors = c("fail", "drop", "count_wrong")) {
+                    errors = c("fail", "drop", "count_wrong"), arms = NULL) {
   min_width <- match.arg(min_width)
   unscored <- match.arg(unscored)
   errors <- match.arg(errors)
@@ -294,6 +302,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
              class = "gr_bad_setting")
   }
   runs <- runs[runs$arm %in% c(ct$new, ct$reference), , drop = FALSE]
+  change_checked <- improve_check_change(proposal, arms, runs)
   unstamped <- improve_check_registered(runs$started, proposal$registered_at, nrow(runs))
   reused <- intersect(unique(runs$task), proposal$search_tasks)
   if (length(reused)) {
@@ -485,6 +494,13 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
                                      "check that they were made after the proposal was registered"),
                               unstamped, nrow(runs)))
   }
+  heldout_checked <- length(proposal$search_tasks) > 0L
+  if (!heldout_checked) {
+    notes <- c(notes, paste0("no held-out check: the proposal lists no search tasks, so the gate ",
+                             "cannot tell whether the change was found on these tasks"))
+  }
+  caps <- exp_caps(runs)
+  notes <- c(notes, exp_caps_notes(caps))
   if (spend_unknown > 0L) {
     notes <- c(notes, sprintf(paste0("%d of %d run(s) do not say what they cost, so the gate could ",
                                      "not check the proposal's budget"), spend_unknown, nrow(runs)))
@@ -543,6 +559,8 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
               clusters = C, margin = ct$margin, cost = cost, spent_usd = spent,
               budget_checked = spend_unknown == 0L, spend_unknown = spend_unknown,
               registration_checked = unstamped == 0L, runs_unstamped = unstamped,
+              heldout_checked = heldout_checked, change_checked = change_checked,
+              caps = caps,
               coverage_checked = coverage_checked, runs_unscored = runs_unscored,
               runs_errored = runs_errored, runs_not_started = runs_not_started,
               pairs_dropped = pairs_dropped,
@@ -552,6 +570,46 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
               decided_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
   out$hash <- hr_hash(out)
   structure(out, class = "hr_gate")
+}
+
+#' Check that the arms that ran differ by the proposed change and nothing
+#' else. TRUE when they do, FALSE when it cannot be told: no `arms`, or a
+#' change given in words. A difference is an error.
+#' @noRd
+improve_check_change <- function(proposal, arms, runs) {
+  if (is.null(arms)) return(FALSE)
+  ct <- proposal$contrast
+  two <- c(ct$new, ct$reference)
+  if (!is.list(arms) || !all(two %in% names(arms)) ||
+      !all(vapply(arms[two], inherits, logical(1), what = "hr_config"))) {
+    gr_abort(sprintf("`arms` must hold an hr_config() for '%s' and for '%s'.", ct$new, ct$reference),
+             class = "gr_bad_setting")
+  }
+  differs <- function(msg) {
+    gr_abort(msg, class = c("hr_gate_change_differs", "gr_bad_setting"))
+  }
+  if ("arm_hash" %in% names(runs)) for (a in two) {
+    h <- unique(stats::na.omit(as.character(runs$arm_hash[runs$arm == a])))
+    if (length(h) && !identical(h, exp_arm_hash(arms[[a]]))) {
+      differs(sprintf("The runs of arm '%s' were not made with the configuration in `arms`.", a))
+    }
+  }
+  if (!is.list(proposal$change)) return(FALSE)
+  d <- hr_config_diff(arms[[ct$reference]], arms[[ct$new]])
+  want <- names(proposal$change)
+  extra <- setdiff(d$setting, want)
+  if (length(extra)) {
+    differs(sprintf("The arms also differ on %s, which the proposal does not name.",
+                    paste(extra, collapse = ", ")))
+  }
+  got <- vapply(want, function(n) {
+    n %in% d$setting && identical(config_show(proposal$change[[n]]), d$b[match(n, d$setting)])
+  }, logical(1))
+  if (!all(got)) {
+    differs(sprintf("Arm '%s' does not have the proposed value of %s, or '%s' has it too.", ct$new,
+                    paste(want[!got], collapse = ", "), ct$reference))
+  }
+  TRUE
 }
 
 #' The runs an experiment was meant to make for the two arms of a contrast:
@@ -682,7 +740,9 @@ print.hr_gate <- function(x, ...) {
 #'   the gate: `FALSE` when some run did not say what it cost, so the gate
 #'   could not check the proposal's budget), `coverage_checked` (from the
 #'   gate: `FALSE` when some run of the two arms was left out of the test or
-#'   counted as wrong without a score), `by`, `note`, `signed_at` and
+#'   counted as wrong without a score), `heldout_checked` and
+#'   `change_checked` (from the gate), `capped_runs` (how many runs a cap
+#'   stopped), `caps_off` (the caps that were off in some run), `by`, `note`, `signed_at` and
 #'   `hash`.
 #' @seealso [hr_gate()], [hr_propose()]
 #' @family harness
@@ -711,6 +771,10 @@ hr_signoff <- function(gate, by, note = "") {
               registration_checked = isTRUE(gate$registration_checked),
               budget_checked = isTRUE(gate$budget_checked),
               coverage_checked = isTRUE(gate$coverage_checked),
+              heldout_checked = isTRUE(gate$heldout_checked),
+              change_checked = isTRUE(gate$change_checked),
+              capped_runs = sum(gate$caps$capped),
+              caps_off = setdiff(unique(gate$caps$caps_off), ""),
               by = by, note = as_chr1(note, ""),
               signed_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
   out$hash <- hr_hash(out)
@@ -729,6 +793,13 @@ print.hr_signoff <- function(x, ...) {
   }
   if (!isTRUE(x$coverage_checked)) {
     cat("  note: the gate left out, or counted as wrong, runs that were not scored under both arms\n")
+  }
+  if (isFALSE(x$heldout_checked)) {
+    cat("  note: no held-out check was made: the proposal lists no search tasks\n")
+  }
+  if (isTRUE(x$capped_runs > 0)) cat(sprintf("  note: a cap stopped %d run(s)\n", x$capped_runs))
+  if (length(x$caps_off)) {
+    cat(sprintf("  note: some runs had no limit on %s\n", paste(x$caps_off, collapse = ", ")))
   }
   invisible(x)
 }

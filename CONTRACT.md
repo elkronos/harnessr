@@ -143,7 +143,9 @@ its key stays byte-identical, when the module contract moves.
   A context strategy is a function of `(messages, ctx)` that returns a list
   with `messages` and `events`; three are built in, `none`,
   `clear_tool_outputs` and `clear_then_summary`, and a fourth, `summary`,
-  serves conversations only. A strategy may carry a `conversation` packer,
+  serves conversations only. (A later release added `state_snapshot`, under
+  the same rules; `hr_modules("context_strategy")` lists what is
+  registered.) A strategy may carry a `conversation` packer,
   which `hr_conversation()` runs for its condense modes.
 - Kinds: `tool` (registry `tools`), `sandbox` (registry `sandboxes`) and
   `loop` (registry `loops`), kept by the coding-agent layer, which

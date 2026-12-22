@@ -11,9 +11,12 @@ ag_experiment_runner(client, model = NULL, sandbox = NULL, ...)
 that returns one, for arms that differ in model.}
 
 \item{model}{The model to ask, or \code{NULL} for each configuration's
-\code{model.actor}.}
+\code{model.actor}. Given together with an arm whose \code{model.actor} names
+another model, it stops the experiment before its first run (class
+\code{ag_arm_overridden}): every arm would be the same model.}
 
-\item{sandbox}{The sandbox kind, as in \code{\link[=ag_run]{ag_run()}}.}
+\item{sandbox}{The sandbox kind, as in \code{\link[=ag_run]{ag_run()}}. Not to be given when
+the arms differ on \code{safety.sandbox}, for the same reason.}
 
 \item{...}{Passed to every run's sandbox, such as \code{memory} and \code{cpus} for
 \code{"container"} (see \code{\link[=ag_sandbox]{ag_sandbox()}} and \code{\link[=ag_sandbox_size]{ag_sandbox_size()}}).}
@@ -25,7 +28,9 @@ run asked a model with no registered price, so its cost is unknown and
 \code{\link[=hr_experiment]{hr_experiment()}} counts it as \code{run_usd}), \code{steps},
 \code{calls}, \code{rounds} (test rounds), \code{denials}, \code{patch_lines}, and the
 metrics of \code{result.json} (tokens, seconds, compactions, refusals),
-with \code{cap_hit} naming the cap that stopped a \code{"budget"} run,
+with \code{cap_hit} naming the cap that stopped a \code{"budget"} run, \code{model}
+the model that ran, \code{caps_off} the caps that were off or could not act
+(joined with \verb{;}, \code{NA} for none), \code{usd_cap_unenforced},
 \code{ignored_files} and \code{ignored_included} (how many new files a
 \code{.gitignore} covers the patch leaves out, and how many it holds; with
 the first above 0 a pass may not follow from the patch alone), and

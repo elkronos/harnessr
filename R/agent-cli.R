@@ -9,7 +9,7 @@
 
 #' The fields a run file may have.
 #' @noRd
-.ag_run_file_fields <- c("repo", "prompt", "test", "ref", "id", "profile", "settings",
+.ag_run_file_fields <- c("repo", "prompt", "test", "test_parse", "ref", "id", "profile", "settings",
                          "client", "offline", "sandbox", "run_dir")
 
 #' The `test` field of a run file, as ag_task() takes it. JSON has no
@@ -71,8 +71,9 @@ ag_run_file_settings <- function(settings) {
 #' \describe{
 #'   \item{`repo`}{The repository, relative to the run file's folder.}
 #'   \item{`prompt`}{The task, in words.}
-#'   \item{`test`, `ref`, `id`}{As in [ag_task()]. Optional. A test
-#'     command is an array of strings, such as
+#'   \item{`test`, `test_parse`, `ref`, `id`}{As in [ag_task()]. Optional.
+#'     `"test_parse": "exit"` judges a test command by its exit code, for
+#'     tests that are not testthat's (pytest, make). A test command is an array of strings, such as
 #'     `["Rscript", "run-tests.R"]`.}
 #'   \item{`profile`}{The run configuration's profile: `"laptop"`,
 #'     `"automated"` (the default) or `"scale"`.}
@@ -163,7 +164,7 @@ ag_run_file <- function(path) {
     ag_abort("The run file's `run_dir` must be one folder path.", "gr_bad_setting")
   }
   task <- ag_task(here(spec$repo), spec$prompt, test = test, ref = spec$ref %ag||% "HEAD",
-                  id = spec$id)
+                  id = spec$id, test_parse = spec$test_parse %ag||% "testthat")
   client <- if (offline) {
     hr_mock_client(function(messages, params) "The task needs no change I can make here.")
   } else {

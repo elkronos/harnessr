@@ -74,6 +74,11 @@ from), \code{family} (the number of comparisons it allows for) and
 \code{diff_var} (the variance the MDD rests on).}
 \item{\code{rerun}}{\code{flip_rate} and \code{estimate} of the rerun against the
 reference, or \code{NULL}.}
+\item{\code{caps}}{One row per arm: \code{runs}, \code{capped} (runs a cap stopped)
+and \code{capped_by}, \code{caps_off_runs} and \code{caps_off} (runs with a cap
+off or unable to act, and which), and \code{usd_cap_unenforced} (runs
+whose dollar cap could not act, as the model has no price). Scores
+do not depend on it; \code{notes} says it in words.}
 \item{\code{metrics}}{\code{\link[=hr_experiment_metrics]{hr_experiment_metrics()}} of the runs compared.}
 \item{\code{report}}{The \code{\link[=hr_report]{hr_report()}} behind it.}
 \item{\code{notes}}{What was left out and why, and how to read the labels.}
