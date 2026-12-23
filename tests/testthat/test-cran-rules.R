@@ -109,9 +109,10 @@ test_that("the tests CRAN runs reach every exported function and fit its time li
   listed <- grep("^test-", readLines(test_path("..", "cran-tests.txt")), value = TRUE)
   expect_identical(anyDuplicated(listed), 0L)
   expect_identical(setdiff(listed, list.files(test_path("."))), character(0))
-  text <- paste(unlist(lapply(test_path(listed), readLines, warn = FALSE, encoding = "UTF-8")),
-                collapse = "\n")
-  words <- unique(regmatches(text, gregexpr("[A-Za-z.][A-Za-z0-9._]*", text))[[1]])
+  # Split line by line. Extracting every match from a single multibyte
+  # string repeatedly counts characters from the start of the suite.
+  text <- unlist(lapply(test_path(listed), readLines, warn = FALSE, encoding = "UTF-8"))
+  words <- unique(unlist(strsplit(text, "[^A-Za-z0-9._]+", perl = TRUE), use.names = FALSE))
   expect_identical(setdiff(getNamespaceExports("harnessr"), words), character(0))
   # In a checkout, the recorded durations too: seconds on GitHub's machines.
   times <- test_path("..", "..", "dev", "ci", "test-times.csv")

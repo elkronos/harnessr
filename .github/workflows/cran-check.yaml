@@ -1,8 +1,7 @@
 name: cran-check
 
-# The check CRAN runs: --as-cran, every suggested package installed, and only
-# the tests in tests/cran-tests.txt, in one process. A pull request runs it on the development version
-# of R; the weekly and manual runs add the release on Windows and macOS.
+# Check the release and development versions of R on all three systems.
+# The CRAN test selection runs in one process. The regular checks run every file.
 
 on:
   push:
@@ -22,16 +21,14 @@ concurrency:
 
 jobs:
   as-cran:
-    runs-on: ${{ matrix.config.os }}
-    name: as CRAN, ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+    runs-on: ${{ matrix.os }}
+    name: as CRAN, ${{ matrix.os }} (R ${{ matrix.r }})
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        config: >-
-          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-          && '[{"os":"ubuntu-latest","r":"devel"},{"os":"windows-latest","r":"release"},{"os":"macos-latest","r":"release"}]'
-          || '[{"os":"ubuntu-latest","r":"devel"}]') }}
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        r: [release, devel]
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       NOT_CRAN: 'false'
@@ -42,8 +39,8 @@ jobs:
 
       - uses: r-lib/actions/setup-r@v2
         with:
-          r-version: ${{ matrix.config.r }}
-          http-user-agent: ${{ matrix.config.r == 'devel' && 'release' || '' }}
+          r-version: ${{ matrix.r }}
+          http-user-agent: ${{ matrix.r == 'devel' && 'release' || '' }}
           use-public-rspm: true
 
       - uses: r-lib/actions/setup-pandoc@v2

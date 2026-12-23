@@ -1,8 +1,8 @@
 ## Test environments
 
 * macOS (Apple silicon), R 4.6.1, `R CMD check --as-cran`
-* GitHub Actions, `--as-cran` with every suggested package: Ubuntu with
-  R-devel on each change; Windows and macOS with R release every week
+* GitHub Actions, `--as-cran` with every suggested package: Ubuntu,
+  Windows and macOS with R release and R-devel
 * GitHub Actions, `R CMD check` with the hard dependencies only: Ubuntu with
   R release, R oldrel-1 and R 4.1, Windows and macOS with R release
 

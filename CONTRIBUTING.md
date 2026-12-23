@@ -81,7 +81,8 @@ A pull request runs these workflows:
 | `pr-lint.yaml` | `lint changed R files` | the `lint` mode |
 | `pkgdown.yaml` | `pkgdown` | builds the site without publishing it, only when the pull request changes a file the site is built from (the list is in the workflow) |
 | `wider-checks.yaml` | `ubuntu-latest (R 4.1)`, `windows-latest (R release)`, `SQLite and PDF tests` | the same package check on the oldest R the package supports and on Windows, and every test file that needs RSQLite, DBI or pdftools |
-| `cran-check.yaml` | `as CRAN, ubuntu-latest (R devel)` | the check CRAN runs, `--as-cran` with every suggested package on the development version of R; weekly and by hand also the release on Windows and macOS |
+| `cran-check.yaml` | `as CRAN` on Ubuntu, Windows and macOS | Runs `--as-cran` with suggested packages on both R release and R-devel |
+
 | `sandbox-image.yaml` | `image` | builds the coding agent's container image and runs the container tests in it, only when the pull request changes the image or the sandbox (the list is in the workflow); also weekly and by hand |
 
 For an early failure, open the failed `source` job. Its log names the
