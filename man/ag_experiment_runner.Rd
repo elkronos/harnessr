@@ -51,23 +51,29 @@ carried a credential and was withheld); \code{"task_invalid"}; and
 }
 \description{
 Makes the \code{runner} \code{\link[=hr_experiment]{hr_experiment()}} calls for coding-agent runs: each
-arm is an \code{\link[=hr_config]{hr_config()}}, each task an \code{\link[=ag_task]{ag_task()}}, and each run an
+arm is an \code{\link[=hr_config]{hr_config()}} (or an \code{\link[=ag_edits_arm]{ag_edits_arm()}}, which makes several runs
+of a task), each task an \code{\link[=ag_task]{ag_task()}}, and each run an
 \code{\link[=ag_run]{ag_run()}} in the run folder the experiment gives it. A run counts as
 solved when it ends \code{"passed"}, as unscored (\code{NA}) when the task has no
 tests (\code{"submitted"}), and as not solved otherwise.
 }
 \examples{
-\dontrun{
-runner <- ag_experiment_runner(hr_client(model = "m", api = "chat"))
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+runner <- ag_experiment_runner(scripted_model(2), model = "mock-model", sandbox = "copy")
 arms <- list(ref = hr_config("automated"),
-             ref_rerun = hr_config("automated"),
-             bash_only = hr_config("automated", tools.catalog = "bash_only"))
-tasks <- ag_task_set_tasks(ag_task_set_read(
-  system.file("agent-tasks", "toy.json", package = "harnessr")))
-ex <- hr_experiment(arms, tasks, runner, "my-experiment", seeds = 1:5,
-                    max_usd = 10, run_usd = 0.5)
-hr_experiment_report(ex, "ref", rerun = "ref_rerun")
-}
+             short = hr_config("automated", budget.max_steps = 10))
+ex <- hr_experiment(arms, list(task), runner, tempfile("experiment-"), seeds = 1,
+                    max_usd = 1, run_usd = 0.1)
+ex[, c("arm", "task", "correct", "status")]
+
+# A real study needs more: tasks from a set, five seeds or more, and the
+# reference again as a rerun arm, named in `reruns`:
+#   hr_experiment(arms, ag_task_set_tasks(set), runner, "study", seeds = 1:5,
+#                 reruns = "ref_rerun", max_usd = 10, run_usd = 0.5)
+#   hr_experiment_report(ex, "ref", rerun = "ref_rerun")
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_task_set]{ag_task_set()}}
@@ -78,6 +84,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},
 \code{\link{ag_policy_check}()},

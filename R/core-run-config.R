@@ -111,6 +111,9 @@ config_schema_build <- function() hr_schema(
   hr_param("tools.catalog", "enum", choices = c("bash_plus_atomic", "bash_only"),
            help = "The tools the model may call.",
            evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("tools.omit", "string_vector", default = character(0), who = "locked",
+           help = "Built-in tools to leave out of the selected catalog. Keep at least one.",
+           evidence = ev_config("untested", "offer the full catalog unless restricted", "guess")),
   hr_param("tools.extra", "string_vector", default = character(0),
            help = paste0("Registered read-only tools to offer beyond the catalog, by name: ",
                          "tools another layer or package adds with hr_register(\"tool\", ...)."),
@@ -198,6 +201,10 @@ config_schema_build <- function() hr_schema(
            resolve = config_resolve_effort,
            help = "Reasoning effort a compaction summary is asked for, as model.effort.",
            evidence = ev_config("untested", "sends none, as before", "guess")),
+  hr_param("context.restate_task", "boolean", default = TRUE, who = "locked",
+           help = paste("Repeat the original task alongside hard constraints after compaction.",
+                        "Turning this off still repeats the rule about tests."),
+           evidence = ev_config("untested", "repeat the task as before", "guess")),
   hr_param("context.restate_constraints", "boolean", default = TRUE, tighten_only = "higher",
            help = paste("Whether hard constraints are restated after compaction. Tighten-only:",
                         "an automated run cannot switch it off."),
@@ -1061,7 +1068,8 @@ config_late_defaults <- function() {
        repair.strategy = "continue", repair.best_by = "passed", loop.trace_save = "throttled",
        safety.ignored_files = "include", model.initial_output_tokens = NULL,
        model.thinking_history = "keep", context.keep_fraction = 0.5,
-       context.keep_recent = 4L, context.keep_steps = 0L, context.summary_max_tokens = NULL,
+       tools.omit = character(0), context.restate_task = TRUE, context.keep_recent = 4L, context.keep_steps = 0L,
+       context.summary_max_tokens = NULL,
        context.summary_effort = "provider_default", prompts.set = "2026-12.2",
        safety.sandbox_image = NULL, safety.sandbox_memory = 4, safety.sandbox_cpus = Inf,
        safety.allowlist_only = character(0), tools.feedback_tokens = 500L,
@@ -1112,11 +1120,9 @@ hr_config_governor <- function(config) {
 #' @export
 #' @examples
 #' hr_config_options(hr_config("automated"))
-#' \dontrun{
 #' old <- hr_options(hr_config_options(hr_config("automated")))
 #' # ... the run ...
 #' hr_options(old)
-#' }
 hr_config_options <- function(config) {
   config_check(config)
   v <- config$values

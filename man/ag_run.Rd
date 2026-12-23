@@ -33,8 +33,9 @@ runs tools itself, so it is refused for tool calls.}
 \item{model}{The model to ask; the configuration's \code{model.actor}, or the
 client's, when \code{NULL}.}
 
-\item{run_dir}{The run folder. A new folder under
-\code{tools::R_user_dir("harnessr", "data")} by default.}
+\item{run_dir}{The run folder, new or empty. Required: a run writes its
+record there and nowhere else, and harnessr never deletes it. A folder
+under \code{\link[=tempdir]{tempdir()}} is lost when R closes.}
 
 \item{sandbox}{The sandbox kind; the configuration's \code{safety.sandbox}
 when \code{NULL}, where \code{"auto"} is \code{"container"} for a real model and
@@ -300,7 +301,7 @@ task <- ag_task(".", "Fix the failing test in tests/testthat/test-add.R.",
                 test = "testthat")
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 res <- ag_run(task, client, hr_config("automated"), model = "claude-sonnet-5-5",
-              sandbox = "container")
+              sandbox = "container", run_dir = "runs/fix-add")
 res
 }
 }
@@ -316,6 +317,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

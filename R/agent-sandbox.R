@@ -83,14 +83,14 @@
 #' @seealso [ag_run()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' sb <- ag_sandbox(".")
-#' sb$files()[1:5]
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' sb <- ag_sandbox(repo)
+#' sb$files()
 #' sb$write("NOTES.txt", "a note")
 #' cat(sb$diff())
 #' sb$dispose()
-#' }
 ag_sandbox <- function(repo, ref = "HEAD", kind = "copy", dir = NULL, ...) {
   entry <- ag_entry("sandboxes", kind, "sandbox")
   sb <- entry$fn(repo, ref = ref, dir = dir, ...)
@@ -1082,6 +1082,8 @@ ag_image_default <- function() "harnessr-agent:r-4"
 #' @export
 #' @examples
 #' \dontrun{
+#' # Not run: it needs Docker and builds an image, which takes minutes and
+#' # downloads the base image.
 #' ag_sandbox_image()
 #' }
 ag_sandbox_image <- function(name = ag_image_default(), docker = "docker") {

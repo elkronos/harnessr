@@ -59,6 +59,10 @@ The judge's requests pass the same check as `hr_call()`, under the labels
 `judge.<mode>.o<k>`, and go into a trace of the judge's own. Their cost is in
 `j$judge_cost` and never in the trace of the run being judged.
 
+`effort` sets how hard a reasoning model thinks about each verdict, as in
+`hr_call()`, and is part of the judge's hash. `hr_judge_config()` has no such
+argument, so a judge you validate and score with runs at the model's own effort.
+
 ## Validating a judge
 
 `hr_judge_config()` holds everything that decides a judge's answers (model,
@@ -66,10 +70,13 @@ mode, rubric, the package's instructions, reply schema, orders, how verdicts
 are combined, the positive grade) with a hash of it. `hr_judge_validate()`
 compares the judge's decisions with blind human labels for one configuration.
 It refuses fewer than 50 human-positive or 50 human-negative items, with class
-`hr_judge_too_few_labels`, and you cannot lower those minimums. At 10%
-prevalence, 100 labels hold 10 positives, and sensitivity then has an interval
-of about plus or minus 0.3. Here the judge's simulated decisions are right 90%
-of the time:
+`hr_judge_too_few_labels`, and you cannot lower those minimums. The record
+gives the judge's sensitivity (the share of the answers people passed that the
+judge passed too), its specificity (the share of the answers people failed
+that the judge failed too) and kappa (agreement beyond what chance would
+give). If people pass 10% of the answers, 100 labels hold 10 positives, and
+sensitivity then has an interval of about plus or minus 0.3. Here the judge's
+simulated decisions are right 90% of the time:
 
 ```{r}
 # Illustrative prices for a stand-in model. For a real model, use your
@@ -510,9 +517,9 @@ inherits(hr_scorer_judge(cfg, mine, revenue_judge), "hr_scorer")
 
 The kappa figures match: the stand-in gives the verdicts the simulated judge
 gave, and the two items that judge left unresolved now fail, which counts the
-same way. The swap rate differs, since the stand-in never changes its verdict
-with the order. A large gap between a shared record and yours means the
-judge, the items or the labels are not what the record says.
+same way. The swap inconsistency differs, since the stand-in never changes its
+verdict with the order. A large gap between a shared record and yours means
+the judge, the items or the labels are not what the record says.
 
 A rubric file carries records in its `validations` array, each the object a
 validation file holds. `hr_rubric_attach()` adds one made for a configuration
@@ -810,11 +817,11 @@ queue
 Before anyone grades, register what the judge must show.
 `hr_judge_registration()` writes down the bounds and the claim with the time
 it was made and a SHA-256. A scoring claim uses the judge as a scorer whose
-figure people's grades correct, and needs sensitivity, specificity and swap
-inconsistency only. A replacement claim says the judge stands in for the
-people, and adds a route. The queue supports the ceiling route: its 40
-double-labelled runs go to one fixed pair, though 40 is under the 50 the
-design asks for.
+figure people's grades correct, and needs only sensitivity, specificity and
+swap inconsistency, the share of items whose verdict changed when the order
+did. A replacement claim says the judge stands in for the people, and adds a
+route. The queue supports the ceiling route: its 40 double-labelled runs go to
+one fixed pair, though 40 is under the 50 the design asks for.
 
 ```{r}
 sums_registration <- hr_judge_registration(sens_min = 0.85, spec_min = 0.50,

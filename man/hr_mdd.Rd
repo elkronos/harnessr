@@ -182,6 +182,20 @@ hr_mdd(480, n_clusters = 80, icc = 0.2, p_disc = 0.2, n_contrasts = 9)
 # Items and documents needed for an 8-point margin under that Holm family.
 hr_n_needed(0.08, m = 6, icc = 0.2, p_disc = 0.2, n_contrasts = 9)
 }
+\references{
+Cameron, A. C. and Miller, D. L. (2015). A practitioner's guide to
+cluster-robust inference. \emph{Journal of Human Resources}, 50(2), 317-372.
+\doi{10.3368/jhr.50.2.317}
+
+Holm, S. (1979). A simple sequentially rejective multiple test procedure.
+\emph{Scandinavian Journal of Statistics}, 6(2), 65-70.
+\url{https://www.jstor.org/stable/4615733}
+
+Tango, T. (1998). Equivalence test and confidence interval for the
+difference in proportions for the paired-sample design. \emph{Statistics in
+Medicine}, 17(8), 891-908.
+\doi{10.1002/(SICI)1097-0258(19980430)17:8<891::AID-SIM780>3.0.CO;2-B}
+}
 \seealso{
 \code{\link[=hr_register_contrasts]{hr_register_contrasts()}}, \code{\link[=hr_report]{hr_report()}}
 

@@ -104,6 +104,11 @@ hr_ppi(judged[-lab], judged[lab], truth[lab], tune = FALSE)
 doc <- rep(1:70, each = 30)
 hr_ppi(judged[-lab], judged[lab], truth[lab], cluster = c(doc[-lab], doc[lab]))
 }
+\references{
+Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
+(2023). Prediction-powered inference. \emph{Science}, 382(6671), 669-674.
+\doi{10.1126/science.adi6000}
+}
 \seealso{
 Other statistics: 
 \code{\link{hr_agreement}()},

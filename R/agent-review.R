@@ -73,13 +73,19 @@
 #' @seealso [ag_mine_tasks()], [hr_findings()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' set <- ag_task_set_read("dev/agent-tasks/mine-0123456789ab.json")
-#' r <- ag_task_set_review(set, ".")
-#' r$review[nzchar(r$review$unstated), ]
-#' fixed <- ag_task_set_review(set, ".", apply = "state")$set
-#' }
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' writeLines("g <- function(x) 2 * x", file.path(repo, "R", "b.R"))
+#' writeLines("test_that('g doubles', expect_equal(g(2), 4))",
+#'            file.path(repo, "tests", "testthat", "test-b.R"))
+#' git("add", "-A")
+#' git("commit", "--quiet", "--no-verify", "-m", "Add a function that doubles")
+#' set <- ag_mine_tasks(repo, "mine")
+#'
+#' # The tests call g(), a name the task never states.
+#' ag_task_set_review(set, repo)$review[, c("id", "unstated")]
+#' fixed <- ag_task_set_review(set, repo, apply = "state")$set
 ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), client = NULL,
                                model = NULL, max_usd = 1, name = set$name,
                                max_test_tokens = NULL, max_output = 4000L) {

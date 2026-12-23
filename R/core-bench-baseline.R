@@ -535,6 +535,11 @@ wss_at <- function(relevant_in_order, r = 0.95) {
 #'   `n_95`, `wss_95`, `random_n_95`, `prior` (the seed records), `n_fits`,
 #'   `n_total`, `n_relevant` and `settings`. [gr_stop_test()] accepts it
 #'   directly.
+#' @references
+#' Cohen, A. M., Hersh, W. R., Peterson, K. and Yen, P.-Y. (2006). Reducing
+#' workload in systematic review preparation using automated citation
+#' classification. *Journal of the American Medical Informatics Association*,
+#' 13(2), 206-219. \doi{10.1197/jamia.M1929}
 #' @family baselines
 #' @export
 #' @examples

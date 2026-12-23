@@ -275,7 +275,8 @@ The other readers decide what the model sees. `agentic` hands that choice to
 the model. Its first request carries the question and an outline (the number
 of chunks and the section names), never the document. The model then calls
 three read-only tools: `search_document` returns the chunks that best match
-some words (BM25, with each chunk's id and opening), `read_chunk` returns one
+some words (ranked by BM25, a standard score for how well the words of a text
+match a query, with each chunk's id and opening), `read_chunk` returns one
 chunk in full, and `read_section` returns every chunk of a section. It answers
 from what it read, citing `[chunk N]`, or with `NOT_IN_DOCUMENT`.
 
@@ -330,15 +331,16 @@ c(outcome = short$outcome, partial = short$partial, reason = short$notes$reason)
 
 How well `agentic` reads depends on the model: one that searches badly, or
 answers without reading, does worse than a reader that sends every chunk.
-`agentic` runs only when you name it, and no recipe uses it. The spec's
-`effort` and `temperature` reach each of its requests, which match the label
-`agentic`. It always asks for `[chunk N]` citations, whatever `cite` says,
-and `verify = TRUE` checks its evidence as for any reader; `premise = TRUE`
-has no effect on it, and the spec warns. The tool loop is `hr_tool_loop()`,
-which any layer can use with tools of its own; it takes an `effort` and a
-`temperature` too, and refuses a tool that is not read-only.
-`vignette("agent")` covers the coding agent, which reads a repository with
-tools in the same way.
+`agentic` runs only when you name it, as the reader or as what `"auto"` uses
+for a long document (`auto_above`, or `hr_options(auto_routes = )`). No
+built-in recipe uses it. The spec's `effort` and `temperature` reach each of
+its requests, which match the label `agentic`. It always asks for `[chunk N]`
+citations, whatever `cite` says, and `verify = TRUE` checks its evidence as
+for any reader; `premise = TRUE` has no effect on it, and the spec warns. The
+tool loop is `hr_tool_loop()`, which any layer can use with tools of its own;
+it takes an `effort` and a `temperature` too, and refuses a tool that is not
+read-only. `vignette("agent")` covers the coding agent, which reads a
+repository with tools in the same way.
 
 **Use it for** long documents where you cannot tell in advance which part
 answers, on a model you have measured with it. **Recipe:** none.
@@ -389,6 +391,21 @@ every chunk, and `ans$recipe` names the one used. `gr_read_many()`,
 `gr_compare()` and the review functions take one fixed recipe and refuse
 `"auto"`.
 
+Printing a recipe shows every setting on all three steps:
+
+```{r}
+gr_recipes("thorough")
+```
+
+You can override any of a recipe's settings by name in the call, as in
+`answer_document(file, question, "needle", top_k = 3)`. `gr_recipe()` builds a
+recipe from scratch, with an example under "Trying readers on your own
+documents" below.
+
+`"legacy"` reproduces the previous release's behaviour (digit stripping,
+3000-token paragraph chunks, no overlap), so you can measure the difference
+instead of assuming it.
+
 ### Calibrating the automatic choice {#route-calibrate}
 
 The cut-off of `"auto"` is `auto_max_tokens` in `hr_options()`, 50,000 tokens,
@@ -406,10 +423,13 @@ falls back to `auto_max_tokens`, and the trace note says so. The default is
 see "The same comparison as an experiment" in `vignette("compare")`), groups
 the documents by length, and proposes the longest length at which `stuff` is,
 in every bucket up to it, within `tolerance` (0.05) of the best reader that
-reads in pieces. It applies nothing unless `apply = TRUE`: the proposal
-carries the `hr_options()` call that would. The runs are paid requests, capped by `max_usd` (5 US
-dollars) for the whole calibration and `run_usd` (0.5) for each run. Here it
-runs offline on a two-question set over the example report:
+reads in pieces. By default it changes nothing. The proposal carries an
+`hr_options()` call that sets the cut-off for every model in the session.
+`apply = TRUE` instead sets the cut-off for the model it measured, and what
+reads a longer document, in `hr_options("auto_routes")` (see "Routing by
+recipe or by model" below). The runs are paid requests, capped by `max_usd` (5
+US dollars) for the whole calibration and `run_usd` (0.5) for each run. Here
+it runs offline on a two-question set over the example report:
 
 ```{r}
 example_set <- gr_reading_set(list(
@@ -469,21 +489,6 @@ auto_arms <- list(gr_arm("auto", name = "all chunks"),
                          name = "retrieve above 16,000"))
 vapply(auto_arms, function(a) a$name, "")
 ```
-
-Printing a recipe shows every setting on all three steps:
-
-```{r}
-gr_recipes("thorough")
-```
-
-You can override any of a recipe's settings by name in the call, as in
-`answer_document(file, question, "needle", top_k = 3)`. `gr_recipe()` builds a
-recipe from scratch, with an example under "Trying readers on your own
-documents" below.
-
-`"legacy"` reproduces the previous release's behaviour (digit stripping,
-3000-token paragraph chunks, no overlap), so you can measure the difference
-instead of assuming it.
 
 ## Choosing and placing chunks
 
@@ -545,9 +550,11 @@ on others, so test them on yours.
 (`vignette("segment")`) need *embeddings*. By default harnessr asks the model
 provider for them, which costs a little and needs an internet connection.
 `hr_options(embedder = "lexical")` computes word-matching vectors on your
-machine instead. They are free and exactly repeatable, but they match words, so
-"turnover" will not find "revenue". Use lexical vectors for practice and
-testing, and real embeddings for real work.
+machine instead. They are free and exactly repeatable, but they match words,
+so "turnover" will not find "revenue". Use lexical vectors for practice and
+testing, and real embeddings for real work. `embedder` in `gr_read_spec()`
+sets it for one recipe instead of the session, so two arms of a comparison can
+differ in it.
 
 ```{r}
 gr_embedders()[, c("name", "deterministic", "description")]
@@ -706,8 +713,10 @@ score.
 
 The second matcher never accepts a quotation whose numbers, number words,
 comparison signs or negations differ from the source. A swapped content word
-("Sheffield" for "Leipzig") can still score `near_verbatim`, so in this
-release it decides nothing: `verified` and `match` still decide.
+("Sheffield" for "Leipzig") can still score `near_verbatim`, so by default it
+decides nothing: `verified` and `match` still decide. `accept_near_verbatim =
+TRUE` lets such a quotation stop the `iterative` reader, and the evidence is
+still marked as not verified.
 
 The other columns of `ans$evidence` are `page`, filled in only for a PDF,
 `section`, `kind`, and `score`, which only `retrieve` (similarity) and
@@ -1217,8 +1226,8 @@ mention revenue" then counts as a not-found when the model says so in
 supports structured output.
 
 **Signs it needs changing.** Answers that say in words that the document is
-silent, counted as answers because they lack the sentinel, point to
-`"schema"`. Replies that fail to parse (`notes$structured$parsed` is
+silent, counted as answers because they lack the `NOT_IN_DOCUMENT` marker,
+point to `"schema"`. Replies that fail to parse (`notes$structured$parsed` is
 `FALSE`) point back to `"parsed"` for that provider.
 
 **Where the default came from.** `"parsed"` is what the readers sent before

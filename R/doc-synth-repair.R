@@ -76,9 +76,33 @@
 #' @seealso [gr_synthesise()], [gr_recheck()]
 #' @family corpus functions
 #' @export
-#' @examplesIf FALSE
-#' fixed <- gr_repair(syn, hr_client("anthropic"))
-#' fixed$changes
+#' @examples
+#' fields <- gr_fields(design = "The study design",
+#'                     n = gr_field("Participants", type = "integer"))
+#' cl <- hr_mock_client(function(messages, params) {
+#'   seen <- paste(vapply(messages, function(m) as.character(m$content), character(1)),
+#'                 collapse = " ")
+#'   if (grepl("<studies>", seen, fixed = TRUE)) {
+#'     "One randomised trial of 120 people [study 1]. Most people improved."
+#'   } else {
+#'     '{"design":"randomised trial","n":120,
+#'       "design__quote":"We ran a randomised trial.",
+#'       "n__quote":"We enrolled 120 people."}'
+#'   }
+#' })
+#' f <- tempfile(fileext = ".txt")
+#' writeLines("We ran a randomised trial. We enrolled 120 people.", f)
+#' syn <- gr_synthesise(gr_extract(f, fields, client = cl), question = "Does it work?",
+#'                      outline = c("Included studies" = "How many, of what design"),
+#'                      client = cl)
+#'
+#' # "Most people improved." cites no study, so the check flags it. The model
+#' # proposes to delete it, and the edit is kept because the text then passes.
+#' editor <- hr_mock_client('{"edits": [{"op": "delete", "sentence": 3,
+#'                                       "reason": "No study says it."}]}')
+#' fixed <- gr_repair(syn, editor, max_rounds = 1)
+#' fixed$changes[, c("op", "sentence", "status")]
+#' c(before = fixed$flagged_before, after = fixed$flagged_after)
 gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged", "second_pass",
                                                   "suggest"),
                       max_rounds = 2L, model = NULL, trace = NULL) {

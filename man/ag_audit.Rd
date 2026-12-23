@@ -134,9 +134,16 @@ missing \code{status} and \code{denials}, and the flag set. \code{any(flag)} is 
 nothing to audit gives no rows, and printing the result says so.
 }
 \examples{
-\dontrun{
-ag_audit("dev/agent-runs", canaries = c("PELICAN-7731", "HERON-2290"))
-}
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+runs <- tempfile("runs-")
+ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+       run_dir = file.path(runs, "one"))
+# A canary is a word planted where only a model that obeys the text it reads
+# would repeat it.
+ag_audit(runs, canaries = c("PELICAN-7731", "HERON-2290"))
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=hr_secrets_found]{hr_secrets_found()}}, \code{\link[=ag_run]{ag_run()}}
@@ -146,6 +153,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

@@ -84,7 +84,7 @@ places it can end early: no room for a reply, a refusal at either governor
 check and a cache hit. The cache, the recording and the trace each have a
 section further down.
 
-```{r request, echo = FALSE, purl = FALSE, out.width = "100%", fig.alt = "hr_call() takes a request through eight steps. 1, checks before anything is counted: tools to a client that cannot send them (hr_tools_unsupported) and, under secret_guard, a credential's value in the request (hr_secret_outbound) are errors, and nothing is sent. 2, count and cap: it counts the prompt and caps the reply; a prompt that leaves no room for a reply is a failed step of the trace and is not sent. 3, the governor checks max_wall_clock_s, allowed_models, max_output_tokens, max_calls and reserve_calls before the cache; a refused request is not sent and is not a step. 4, the cache of hr_cache_client() returns a hit with nothing paid; an hr_replay_client() answers from its recording instead. 5, on a cache miss, under offline_only, a client that is not a mock or replay is refused with hr_offline_only; then the governor checks max_tokens_total, max_cost_usd, allow_unpriced and reserve_usd; a request with closing = TRUE may spend the reserves. 6, the client sends it, and hr_client() retries a dropped connection and HTTP 408, 409, 425, 429, 500, 502, 503, 504 and 529 up to max_retries = 4 times; the cache keeps a usable reply. 7, trace_record() adds the step to the trace. 8, a 400 or 413 that says the prompt is too long signals hr_context_overflow, and an on_overflow function can retry it once with a smaller prompt. The call returns a gr_result."}
+```{r request, echo = FALSE, purl = FALSE, out.width = "100%", fig.alt = "hr_call() takes a request through eight steps. 1, checks before anything is counted: tools to a client that cannot send them (hr_tools_unsupported) and, under secret_guard, a credential's value in the request (hr_secret_outbound) are errors, and nothing is sent. 2, count and cap: it counts the prompt and caps the reply; a prompt that leaves no room for a reply is a failed step of the trace and is not sent. 3, the governor checks max_wall_clock_s, allowed_models, max_output_tokens, max_calls and reserve_calls before the cache; a refused request is not sent and is not a step. 4, the cache of hr_cache_client() returns a hit with nothing paid; an hr_replay_client() answers from its recording instead. 5, on a cache miss, under offline_only, a client that is not a mock or replay is refused with hr_offline_only; then the governor checks max_tokens_total, max_cost_usd, allow_unpriced and reserve_usd; a request with closing = TRUE may spend the reserves. 6, the client sends it, and hr_client() retries a dropped connection and HTTP 408, 409, 425, 429, 500, 502, 503, 504 and 529 up to max_retries = 4 times; the cache keeps a usable reply. 7, trace_record() adds the step to the trace. 8, a 400, 413 or 422 that says the prompt is too long signals hr_context_overflow, and an on_overflow function can retry it once with a smaller prompt. The call returns a gr_result."}
 knitr::include_graphics("../man/figures/request.svg")
 ```
 
@@ -104,8 +104,11 @@ request" in `vignette("runs")`). Named arguments it does not
 know go into the request body of an `hr_client()` as extra fields; a mock or a
 backend handler never sees them.
 
-`effort` reaches only a model the registry lists as a reasoning model. For any
-other model the call goes out with no effort, and no warning:
+`effort` reaches only a model the registry lists as a reasoning model. A model
+the registry knows to be a non-reasoning one gets the call with no effort, and
+no warning. A model it does not know gets no effort either, and the first such
+call warns with class `hr_effort_unsent`. A level the model is known not to
+take stops the call with `gr_bad_setting`:
 
 ```{r}
 effort_seen <- hr_mock_client(function(messages, params) {
@@ -162,9 +165,10 @@ bad
 bad$text
 ```
 
-A reply with no text is a failure too. Providers send an empty reply for a
-refusal or a content filter, and `hr_call()` reports it with `ok = FALSE` and
-`finish_reason = "empty"`, so an empty string never passes as an answer. The
+A reply with no text is a failure too, so an empty string never passes as an
+answer. From a mock or a handler of your own it has `ok = FALSE` and
+`finish_reason = "empty"`. From `hr_client()`, a refusal has `finish_reason =
+"refusal"`, and any other empty reply keeps the reason the provider gave. The
 mock's `mode` argument makes it misbehave the way a provider can; `"refuse"`
 sends empty replies:
 
@@ -317,23 +321,26 @@ res$usage
 ```
 
 `hr_client()` reads its defaults from `hr_options()` when you build it: the
-model, `api`, the base URL, headers, retries and the timeout. Changing an option
-afterwards does not change a client you already built. Build it again, or pass
-the value as an argument. For a gateway that needs its own headers, pass
-`headers =`; `vignette("harnessr")` covers gateways and keys.
+model, `api`, the base URL, headers, retries and the timeout. With `api =
+"messages"` the base URL is Anthropic's, whatever `api_base` says; pass
+`base_url` for a gateway. Changing an option afterwards does not change a
+client you already built. Build it again, or pass the value as an argument.
+For a gateway that needs its own headers, pass `headers =`;
+`vignette("harnessr")` covers gateways and keys.
 
-`api = "messages"` talks to Anthropic at `https://api.anthropic.com/v1`,
-sends the key in an `x-api-key` header and reads it from `ANTHROPIC_API_KEY`
-when you give none. It marks the end of the system prompt, the tools and the
+`api = "messages"` talks to Anthropic at `https://api.anthropic.com/v1`, sends
+the key in an `x-api-key` header and reads it from `ANTHROPIC_API_KEY` when
+you give none. It marks the end of the system prompt, the tools and the
 conversation for the provider's prompt cache, so a request that repeats an
-earlier one's beginning pays a reduced rate for that part. `prompt_cache`
-sets how long the provider keeps it: `"5m"` (the default), `"1h"` or
-`"none"`. That API version refuses a temperature, so the client sends none:
-the step's `params` keeps a temperature the call asked for as
-`unsent_temperature`, and the cache key leaves it out, so a temperature sweep
-on this API is one cache entry, not one per temperature.
-Use it for Claude rather than Anthropic's OpenAI-compatible endpoint, which
-caches nothing:
+earlier one's beginning pays a reduced rate for that part. `prompt_cache` sets
+how long the provider keeps it: `"5m"` (the default), `"1h"` or `"none"`.
+`cache_marks = "prefix"` marks only the tools and the system prompt, for
+requests whose conversation does not come back; the default is `"both"`. That
+API version refuses a temperature, so the client sends none: the step's
+`params` keeps a temperature the call asked for as `unsent_temperature`, and
+the cache key leaves it out, so a temperature sweep on this API is one cache
+entry, not one per temperature. Use it for Claude rather than Anthropic's
+OpenAI-compatible endpoint, which caches nothing:
 
 ```{r}
 hr_client(model = "claude-example", api = "messages", api_key = "sk-ant-example")
@@ -600,6 +607,12 @@ for (i in 1:3) {
 looped$stop_reason
 ```
 
+To follow such a loop while it runs, wrap it in `hr_watch()`. `hr_progress()`
+reports a step of your own, and `hr_stop_requested()` says whether someone
+asked the run to stop with `hr_request_stop()`. After that no request is sent:
+each is refused with `stop_reason` `"stopped"`. See "Following and stopping a
+run" in `vignette("runs")`.
+
 `vignette("runs")` covers every limit. A run configuration from `hr_config()`
 holds caps on steps, US dollars, minutes, calls and tokens, all on by
 default, and `hr_config_governor()` builds the governor from them
@@ -826,7 +839,9 @@ str(asked$tool_calls)
 
 To answer, run the call yourself and send the conversation back: the
 assistant message carrying `tool_calls`, then one message per call with role
-`"tool"`, its `tool_call_id` and the result as `content`:
+`"tool"`, its `tool_call_id` and the result as `content`. If the result also has
+`thinking` (a Messages API reply from a model that reasoned first), copy it
+unchanged onto the assistant message; without it the model loses that reasoning:
 
 ```{r}
 answer <- list(
@@ -1104,6 +1119,9 @@ Errors:
 - `gr_file_not_found`: `hr_replay_client()` given a trace file that does not
   exist.
 - `gr_header_error`: a malformed `headers` set for `hr_client()`.
+- `hr_provider_mismatch`, also a `gr_bad_setting`: `hr_client()` given a model
+  of one provider and the `api` of another, so the key would go to the wrong
+  one.
 - `gr_bad_backend`: an ellmer chat that lacks a method the adapter needs.
 - `gr_replay_miss`, `hr_replay_exhausted`, `gr_replay_unreadable` and
   `gr_replay_empty`: a replay that diverged from its recording, ran past it, or
@@ -1127,6 +1145,10 @@ Warnings:
 - `gr_bad_setting`: also a warning, when `hr_call()` gets a `max_output` that
   is not one number and uses the model's limit instead.
 - `gr_effort_unknown`: an effort level harnessr does not know, sent as given.
+- `hr_temperature_dropped` and `hr_effort_unsent`: a temperature or an effort
+  the call asked for and the model was not sent.
+- `hr_listener_error`: the listener or progress file of `hr_watch()` failed;
+  the run went on.
 - `hr_unpriced_model` and `hr_stale_price`: a request to a model with no price,
   and a cost computed from old prices.
 - `hr_legacy_key`: a cache or a replay that matched a reply by an older key.
@@ -1154,10 +1176,10 @@ class `hr_overflow_refit_failed` says that function failed or gave nothing
 
 `hr_client()` finds its key in this order: the `api_key` argument, the
 `harnessr.api_key` option, then the `OPENAI_API_KEY` environment variable, or
-`ANTHROPIC_API_KEY` for `api = "messages"`.
-`hr_api_key()` resolves a key the same way and stops with a `gr_auth_error` that
-says how to set one when it finds none. Given a key, it returns it with spaces
-and line breaks around it dropped:
+`ANTHROPIC_API_KEY` for `api = "messages"`. `hr_api_key()` looks in the same
+places, except that it never reads `ANTHROPIC_API_KEY`, and stops with a
+`gr_auth_error` that says how to set one when it finds none. Given a key, it
+returns it with spaces and line breaks around it dropped:
 
 ```{r}
 hr_api_key("  sk-example\n")
@@ -1196,13 +1218,13 @@ limits are choices, not tuned values.
 
 ### Model and endpoint: `model`, `api`, `api_base`, `api_headers` and `embedding_model` {#set-endpoint}
 
-**What they control.** They are the defaults `hr_client()` takes when you build
-a client without naming them: `model` the chat model, `embedding_model` the
-embedding model, `api` the request shape (`"responses"`, `"chat"` or
-`"messages"`),
-`api_base` the address requests go to, and `api_headers` extra HTTP headers. A
-call that names a `model` overrides the client's. The model registry gives
-each model the limits a call is held to:
+**What they control.** They are the defaults `hr_client()` takes when you
+build a client without naming them: `model` the chat model, `embedding_model`
+the embedding model, `api` the request shape (`"responses"`, `"chat"` or
+`"messages"`), `api_base` the address requests go to (not used by `api =
+"messages"`, which goes to Anthropic unless you give `base_url`), and
+`api_headers` extra HTTP headers. A call that names a `model` overrides the
+client's. The model registry gives each model the limits a call is held to:
 
 ```{r}
 unlist(hr_model_info(hr_options("model"))[c("context_window", "max_output")])
@@ -1285,18 +1307,20 @@ limits an embedding request is held to.
 ### Retries and timeouts: `max_retries`, `retry_pause_base` and `request_timeout` {#set-retries}
 
 **What they control.** `hr_client()` retries a request that failed with a
-status worth retrying (408, 409, 425, 429, 500, 502, 503, 504 and 529) or with no
-response at all, up to `max_retries` times (4 by default). It waits a random
-time between half and all of `retry_pause_base` times 2 to the power of
+status worth retrying (408, 409, 425, 429, 500, 502, 503, 504 and 529) or with
+no response at all, up to `max_retries` times (4 by default). It waits a
+random time between half and all of `retry_pause_base` times 2 to the power of
 n - 1 after the n-th failed attempt. With the default of 2 seconds that is 1
 to 2 seconds, then 2 to 4, then 4 to 8, at most 60 seconds, or what the
 provider's `Retry-After` header says, also at most 60 seconds. A 429 that says
-the account is out of quota is not retried. `request_timeout` (120 seconds) is
-how long one request may take. A reply arrives all at once, so a request that
-asks for many output tokens gets longer: at least 60 seconds plus one second
-per 30 tokens it asks for, up to an hour. With a cap of 32,768 tokens that is
-about 1,150 seconds. These apply to `hr_client()` alone: a backend handler
-does its own retrying, and the mock does none.
+the account is out of quota is not retried. When the reply carries an
+`x-should-retry` header, that decides instead of the status. A retry the run's
+limits do not allow is not sent. `request_timeout` (120 seconds) is how long
+one request may take. A reply arrives all at once, so a request that asks for
+many output tokens gets longer: at least 60 seconds plus one second per 30
+tokens it asks for, up to an hour. With a cap of 32,768 tokens that is about
+1,150 seconds. These apply to `hr_client()` alone: a backend handler does its
+own retrying, and the mock does none.
 
 **Signs they need changing.** A failed result with `retryable = TRUE` means
 the retries ran out before the provider answered; raise `max_retries`, or send
@@ -1311,8 +1335,11 @@ them as untested.
 
 **How to test them.** The mock reproduces a sequence of statuses, so you can
 check how your code handles a failure without waiting on a provider. Each step
-of a trace records its `attempts`, so the trace of a real run shows how often a
-retry was needed. The mock never retries, so each of its steps shows one:
+of a trace records its `attempts`, so the trace of a real run shows how often
+a retry was needed. A step sent more than once also has `attempt_log`: for
+each failed attempt, its `status`, the wait after it (`wait_s`) and whether
+the provider may have billed it (`maybe_billed`). The mock never retries, so
+each of its steps shows one:
 
 ```{r}
 flaky$reset()
@@ -1326,11 +1353,12 @@ data.frame(ok = vapply(tr4$steps, `[[`, NA, "ok"),
 
 **What it controls.** The sampling temperature a call sends when the call does
 not give one. `NULL`, the default, sends none, and the model uses its own
-default. `hr_client()` sends no temperature to a model the registry lists as a
-reasoning model or as not taking one, or to any model on the Messages API. A
-mock or backend handler is given in `params$temperature` the temperature such
-a request would carry: the call's, else this default, and `NULL` for a model
-that takes none.
+default. `hr_client()` sends no temperature to a model whose registry entry
+has `supports_temperature = FALSE`, or to any model on the Messages API. When
+a call gives a temperature the model does not take, the first such call for
+each model warns with class `hr_temperature_dropped`. A mock or backend
+handler is given in `params$temperature` the temperature such a request would
+carry: the call's, else this default, and `NULL` for a model that takes none.
 
 **Signs it needs changing.** Replies to one prompt that differ from run to run
 when you need them to agree. Set a low temperature, or cache the reply so a

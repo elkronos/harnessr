@@ -12,7 +12,8 @@
 #' Agent runs as experiment runs
 #'
 #' Makes the `runner` [hr_experiment()] calls for coding-agent runs: each
-#' arm is an [hr_config()], each task an [ag_task()], and each run an
+#' arm is an [hr_config()] (or an [ag_edits_arm()], which makes several runs
+#' of a task), each task an [ag_task()], and each run an
 #' [ag_run()] in the run folder the experiment gives it. A run counts as
 #' solved when it ends `"passed"`, as unscored (`NA`) when the task has no
 #' tests (`"submitted"`), and as not solved otherwise.
@@ -56,18 +57,21 @@
 #' @seealso [hr_experiment()], [ag_run()], [ag_task_set()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' runner <- ag_experiment_runner(hr_client(model = "m", api = "chat"))
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' runner <- ag_experiment_runner(scripted_model(2), model = "mock-model", sandbox = "copy")
 #' arms <- list(ref = hr_config("automated"),
-#'              ref_rerun = hr_config("automated"),
-#'              bash_only = hr_config("automated", tools.catalog = "bash_only"))
-#' tasks <- ag_task_set_tasks(ag_task_set_read(
-#'   system.file("agent-tasks", "toy.json", package = "harnessr")))
-#' ex <- hr_experiment(arms, tasks, runner, "my-experiment", seeds = 1:5,
-#'                     max_usd = 10, run_usd = 0.5)
-#' hr_experiment_report(ex, "ref", rerun = "ref_rerun")
-#' }
+#'              short = hr_config("automated", budget.max_steps = 10))
+#' ex <- hr_experiment(arms, list(task), runner, tempfile("experiment-"), seeds = 1,
+#'                     max_usd = 1, run_usd = 0.1)
+#' ex[, c("arm", "task", "correct", "status")]
+#'
+#' # A real study needs more: tasks from a set, five seeds or more, and the
+#' # reference again as a rerun arm, named in `reruns`:
+#' #   hr_experiment(arms, ag_task_set_tasks(set), runner, "study", seeds = 1:5,
+#' #                 reruns = "ref_rerun", max_usd = 10, run_usd = 0.5)
+#' #   hr_experiment_report(ex, "ref", rerun = "ref_rerun")
 ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
   ag_runner_build(client, model, sandbox, list(...))
 }
@@ -79,6 +83,8 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
 #' the arms differ on it.
 #' @noRd
 ag_check_arms <- function(arms, model = NULL, sandbox = NULL) {
+  # An arm that edits its harness for each task runs on its configuration.
+  arms <- lapply(arms, function(a) if (inherits(a, "ag_edits_arm")) a$config else a)
   arms <- Filter(function(a) inherits(a, "hr_config"), arms)
   own <- lapply(arms, function(a) a$values[["model.actor"]])
   off <- names(arms)[vapply(own, function(m) {
@@ -109,8 +115,10 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
   seen <- character(0)
   warned <- FALSE
   runner <- function(arm, task, seed, run_dir) {
-    if (!inherits(arm, "hr_config")) {
-      ag_abort("Each arm of an agent experiment must be an hr_config().", "gr_bad_setting")
+    edits <- inherits(arm, "ag_edits_arm")
+    if (!edits && !inherits(arm, "hr_config")) {
+      ag_abort("Each arm of an agent experiment must be an hr_config() or an ag_edits_arm().",
+               "gr_bad_setting")
     }
     if (!inherits(task, "ag_task")) {
       ag_abort("Each task of an agent experiment must be an ag_task().", "gr_bad_setting")
@@ -133,38 +141,48 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
                          "hr_cache_client(client, NULL) to sample each run."), call = NULL)))
     }
     seen <<- union(seen, task$id)
-    res <- do.call(ag_run, c(list(task, cl, arm, model = model, run_dir = run_dir,
-                                  sandbox = sandbox), draw, sandbox_args))
-    m <- res$metrics %ag||% list()
-    cap <- if (identical(res$status, "budget")) as.character(res$stop_reason %ag||% NA) else NA
-    rec <- c(list(correct = switch(res$status, passed = TRUE, submitted = NA, FALSE),
-           status = res$status, stop_reason = res$stop_reason %ag||% NA,
-           # NA, a cost that is not known, is passed on as it is.
-           spent_usd = res$spent_usd %ag||% 0, steps = res$steps %ag||% NA,
-           calls = res$calls %ag||% NA, rounds = length(res$rounds),
-           denials = res$denials %ag||% 0L, patch_lines = res$patch_lines %ag||% 0L,
-           cap_hit = cap,
-           # The model that ran, and the caps that could not stop the run.
-           model = res$model %ag||% ag_client_model(cl) %ag||% NA_character_,
-           caps_off = if (length(res$caps_off)) paste(res$caps_off, collapse = ";") else
-             NA_character_,
-           usd_cap_unenforced = isTRUE(res$usd_cap_unenforced),
-           run_id = res$run_id %ag||% NA,
-           # New files a .gitignore covers: those the patch leaves out, so a
-           # pass may not follow from the patch alone, and those it holds.
-           ignored_files = length(res$ignored_files),
-           ignored_included = length(res$ignored_included)),
-      m[vapply(m, function(v) is.atomic(v) && length(v) == 1L, logical(1))])
-    # A run that failed before its loop started has no metrics: its failure
-    # kind is on the result itself.
-    if (is.null(rec$failure_kind)) rec$failure_kind <- res$failure_kind %ag||% NA
-    rec
+    once <- function(config, dir) {
+      res <- do.call(ag_run, c(list(task, cl, config, model = model, run_dir = dir,
+                                    sandbox = sandbox), draw, sandbox_args))
+      list(res = res, rec = ag_runner_record(res, cl))
+    }
+    if (edits) return(ag_edits_run(arm, task, run_dir, once, cl, model))
+    once(arm, run_dir)$rec
   }
   # hr_experiment() calls this with every arm before the first run.
   attr(runner, "details") <- c(list(kind = "coding agent", client = client, model = model,
                                     sandbox = sandbox), sandbox_args)
   if (check) attr(runner, "check_arms") <- function(arms) ag_check_arms(arms, model, sandbox)
   runner
+}
+
+#' The record of one agent run, as [hr_experiment()] writes it.
+#' @noRd
+ag_runner_record <- function(res, cl) {
+  m <- res$metrics %ag||% list()
+  cap <- if (identical(res$status, "budget")) as.character(res$stop_reason %ag||% NA) else NA
+  rec <- c(list(correct = switch(res$status, passed = TRUE, submitted = NA, FALSE),
+         status = res$status, stop_reason = res$stop_reason %ag||% NA,
+         # NA, a cost that is not known, is passed on as it is.
+         spent_usd = res$spent_usd %ag||% 0, steps = res$steps %ag||% NA,
+         calls = res$calls %ag||% NA, rounds = length(res$rounds),
+         denials = res$denials %ag||% 0L, patch_lines = res$patch_lines %ag||% 0L,
+         cap_hit = cap,
+         # The model that ran, and the caps that could not stop the run.
+         model = res$model %ag||% ag_client_model(cl) %ag||% NA_character_,
+         caps_off = if (length(res$caps_off)) paste(res$caps_off, collapse = ";") else
+           NA_character_,
+         usd_cap_unenforced = isTRUE(res$usd_cap_unenforced),
+         run_id = res$run_id %ag||% NA,
+         # New files a .gitignore covers: those the patch leaves out, so a
+         # pass may not follow from the patch alone, and those it holds.
+         ignored_files = length(res$ignored_files),
+         ignored_included = length(res$ignored_included)),
+    m[vapply(m, function(v) is.atomic(v) && length(v) == 1L, logical(1))])
+  # A run that failed before its loop started has no metrics: its failure
+  # kind is on the result itself.
+  if (is.null(rec$failure_kind)) rec$failure_kind <- res$failure_kind %ag||% NA
+  rec
 }
 
 #' A seed as a draw index: a whole number above 0, a different one for each

@@ -114,24 +114,26 @@ Each request is one entry in `trace$steps`. Besides its label, prompt, reply and
 the model requested, a step records:
 
 - `params`, what the call asked for (with the temperature resolved as the
-  request resolves it, and a temperature the Messages API was not sent kept
-  as `unsent_temperature`), and `params_sent`, the request as it went
-  out with every default resolved: the model, `api`, `base_url`, the output cap
-  sent, the temperature (`NA` when none was sent), the effort, the
-  schema name, and SHA-256 hashes of the JSON schema and of any extra body
-  fields. A small cap sent to a reasoning model is raised to the
-  `reasoning_floor` option, 2048 tokens by default (`vignette("effort")`),
-  and `params_sent` shows the raised cap.
+  request resolves it, and a temperature the Messages API was not sent kept as
+  `unsent_temperature`), and `params_sent`, the request as it went out with
+  every default resolved: the model, `api`, `base_url`, the output cap sent,
+  the temperature (`NA` when none was sent), the effort, the schema name, and
+  SHA-256 hashes of the JSON schema and of any extra body fields. A small cap
+  sent to a reasoning model is raised to the `reasoning_floor` option, 2048
+  tokens by default (`vignette("effort")`), and `params_sent` shows the raised
+  cap.
 - `served_model`, `response_id` and `fingerprint`, where the provider returns
   them. `model` keeps the model requested, and the step is priced and replayed
   by that model.
-- `attempts`, the number of requests sent, retries included (0 for a reply from
-  a cache or a recording), and `started_utc` and `ended_utc` in ISO 8601 UTC.
+- `attempts`, the number of requests sent, retries included (0 for a reply
+  from a cache or a recording), and `started_utc` and `ended_utc` in ISO 8601
+  UTC. A request sent more than once also has `attempt_log`, one entry per
+  failed attempt with its `status`, `wait_s` and `maybe_billed`.
 - `tokens`, with `provenance`: `"reported"` by the provider, `"counted"` here
-  with the `"tiktoken"` tokenizer, or `"estimated"` with another one. Reasoning
-  and cached input tokens the provider reports are kept as `tokens$reasoning`
-  and `tokens$cached_input`, as parts of `output` and `input` rather than
-  additions.
+  with the `"tiktoken"` tokenizer, or `"estimated"` with another one.
+  Reasoning and cached input tokens the provider reports are kept as
+  `tokens$reasoning` and `tokens$cached_input`, as parts of `output` and
+  `input` rather than additions.
 
 ```{r}
 step <- ans$trace$steps[[length(ans$trace$steps)]]
@@ -253,8 +255,16 @@ Two limits are on by default: a run may spend 5 US dollars and make 400 calls.
 unlist(hr_options()[c("max_cost_usd", "max_calls")])
 ```
 
-They are checked at two points. Before the first request, a run is refused,
-with a classed error that names the option to change, when:
+Those two hold one read. A batch has a limit of its own: `gr_read_many()`,
+`gr_screen()` and `gr_extract()` stop once the batch has spent 25 US dollars in
+all, and keep every finished answer. The run says so before it starts. The
+check comes after each document, so the last one can take the total past the
+limit. `max_total_usd` changes it, and `Inf` switches it off.
+`max_total_calls` caps the calls of the whole batch and is off unless you set
+it.
+
+The limits of one read are checked at two points. Before the first request, a
+run is refused, with a classed error that names the option to change, when:
 
 - it would need more calls than `max_calls`, or
 - its reader sends every chunk, and sending them would already cost more than
@@ -313,14 +323,15 @@ fits$partial
 data.frame(calls = tr$calls, spent_usd = tr$spent_usd)
 ```
 
-A refused request adds nothing to the trace's calls, steps
-or spend. `hr_call()` first signals a condition of class `hr_budget_refused`,
-which you can catch to stop the run there. Otherwise it returns the request as a
-failed result with `refused = TRUE` and an error naming the limit. The trace
-lists the request in `refusals`, sets `budget_stop` and names the limit in
-`stop_reason`: `"calls"`, `"cost"`, `"tokens"`, `"output"`, `"model"` or
-`"unpriced"`. Readers and review stages mark the answer or section partial and
-do not count the refused request as failed.
+A refused request adds nothing to the trace's calls, steps or spend.
+`hr_call()` first signals a condition of class `hr_budget_refused`, which you
+can catch to stop the run there. Otherwise it returns the request as a failed
+result with `refused = TRUE` and an error naming the limit. The trace lists
+the request in `refusals`, sets `budget_stop` and names the limit in
+`stop_reason`: `"calls"`, `"cost"`, `"tokens"`, `"output"`, `"model"`,
+`"unpriced"`, `"steps"`, `"wall_clock"`, or `"stopped"` for a run asked to
+stop ([Following and stopping a run](#watch)). Readers and review stages mark
+the answer or section partial and do not count the refused request as failed.
 
 The check sits on the call path itself, so it covers every request: readers,
 judges, the ensemble's adjudication, conflict resolution in `gr_extract()`,
@@ -376,10 +387,12 @@ data.frame(refused = res$refused, stop_reason = tr$stop_reason)
 ```
 
 `gr_read_many()`, `gr_claims()`, `gr_outline()` and `gr_synthesise()` keep a
-trace of their own and fold it into the trace you pass them. Their requests are
-held to that trace's governor, less what it has already spent and the tokens it
-has used. `max_calls` stays a limit per document and per stage. `gr_compare()`
-holds the whole comparison to `max_cost_usd` and `max_tokens_total`.
+trace of their own and fold it into the trace you pass them. Their requests
+are held to that trace's governor, less the calls it has made, what it has
+spent and the tokens it has used. So `max_calls` in a governor holds the whole
+batch. Without a governor, `hr_options(max_calls = )` holds each document and
+each stage on its own. `gr_compare()` holds the whole comparison to
+`max_cost_usd` and `max_tokens_total`.
 
 ### A reserve for the closing request
 
@@ -455,11 +468,10 @@ hr_trace_events(loop$trace)[, c("label", "note")]
 ```
 
 Each cap must be a finite number, so a loop always has all three. Their
-defaults are new in this release and provisional: a measurement study now
-under way will inform them, and any change will be announced in NEWS. See
-"Where defaults come from" in `vignette("settings")`. The `agentic` reader
-runs such a loop over a document, with `max_tool_steps` as its step cap
-(`vignette("readers")`).
+defaults are provisional: a measurement study now under way will inform them,
+and any change will be announced in NEWS. See "Where defaults come from" in
+`vignette("settings")`. The `agentic` reader runs such a loop over a document,
+with `max_tool_steps` as its step cap (`vignette("readers")`).
 
 ### Refusing every request to a model
 
@@ -523,6 +535,12 @@ What was read is kept. With a `store`, the same call later reads only the
 rest. A coding run stopped this way ends as `"stopped"`, and `ag_resume()`
 continues it.
 
+A coding run needs no watch to be stopped: give `hr_request_stop()` its run
+folder. In a loop of your own, `hr_progress("step 3", "sorting")` adds an event
+to the watch, and `hr_stop_requested()` is `TRUE` once someone asked the run to
+stop, so the loop can end. If the listener failed, a warning of class
+`hr_listener_error` says so when the run is over.
+
 ## Paying once
 
 `hr_cache()` stores each successful response, keyed on the exact request. A
@@ -547,12 +565,11 @@ show how big the prompts were. A run with `cached == calls` cost nothing,
 though, so do not pass its totals to `hr_estimate_cost()` and call the result a
 bill.
 
-The key covers everything that can change the reply: the messages, the model,
-the resolved output cap, the temperature, the reasoning effort, the JSON
-schema, any extra body fields, the API shape and the base URL. It leaves out
-the API key, the headers, the timeout and the retry policy, since none of
-them reaches the model. If a header changes which model answers, give that
-client its own `base_url` or `model` so the two clients get different keys.
+The key covers everything that can change the reply; "A cache:
+`hr_cache_client()`" in `vignette("core")` lists it. It leaves out the API
+key, the headers, the timeout and the retry policy, since none of them reaches
+the model. If a header changes which model answers, give that client its own
+`base_url` or `model` so the two clients get different keys.
 
 These replies are never cached, so running again asks again:
 
@@ -644,7 +661,7 @@ records as `replay_key`. The key covers:
 - the prompt messages;
 - the model the call asked for, and its effort;
 - its temperature, once the session default is filled in;
-- the output cap asked for, and its JSON schema.
+- the output cap asked for, its JSON schema and the tools it offered.
 
 A prompt with no recorded reply raises `gr_replay_miss`: the replay has
 diverged from the recording, and a made-up reply would pass for the original.
@@ -780,18 +797,17 @@ limit to catch the run that does not. A refusal with `stop_reason = "output"`
 means a request's output cap was larger than `max_output_tokens` allows. Lower
 the reader's caps (`max_answer_tokens`, `max_chunk_tokens`) to fit it.
 
-**Where the defaults came from.** 5 US dollars and 400 calls are limits for one read,
-chosen so a mistake costs little. No measurement backs them, and
+**Where the defaults came from.** 5 US dollars and 400 calls are limits for
+one read, chosen so a mistake costs little. No measurement backs them, and
 `gr_settings_table("options")` declares no evidence for them. The other limits
-are off by default. `allow_unpriced` is `TRUE` because harnessr ships no prices:
-`FALSE` would refuse every request to a built-in model until you set its
-prices. Set it to `FALSE` when every request must count against the spending
-limit. The reserves are 0, so nothing is held back unless you ask. Set
-`reserve_calls = 1` when a run that works in rounds ends with no answer and
-`stop_reason` set. The reserves are new in this release, and their defaults
-are provisional: a measurement study now under way will inform them, and any
-change will be announced in NEWS. See "Where defaults come from" in
-`vignette("settings")`.
+are off by default. `allow_unpriced` is `TRUE` because harnessr ships no
+prices: `FALSE` would refuse every request to a built-in model until you set
+its prices. Set it to `FALSE` when every request must count against the
+spending limit. The reserves are 0, so nothing is held back unless you ask.
+Set `reserve_calls = 1` when a run that works in rounds ends with no answer
+and `stop_reason` set. The defaults of the reserves are provisional: a
+measurement study now under way will inform them, and any change will be
+announced in NEWS. See "Where defaults come from" in `vignette("settings")`.
 
 **How to test them.** A limit applies to the whole run, so a sweep can only test
 which settings fit under it. A reader's output caps set how much of the limit

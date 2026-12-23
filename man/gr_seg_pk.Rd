@@ -3,7 +3,7 @@
 \name{gr_seg_pk}
 \alias{gr_seg_pk}
 \alias{gr_seg_windowdiff}
-\title{Pk and WindowDiff: how far a segmentation's boundaries are from a reference}
+\title{Pk and WindowDiff: a segmentation's distance from a reference}
 \usage{
 gr_seg_pk(reference, hypothesis, k = NULL)
 
@@ -59,6 +59,15 @@ gr_seg_windowdiff("000100000010", "000010000100", k = 3)
 # an error for WindowDiff only.
 gr_seg_pk("0110", "0100", k = 2)
 gr_seg_windowdiff("0110", "0100", k = 2)
+}
+\references{
+Beeferman, D., Berger, A. and Lafferty, J. (1999). Statistical models for
+text segmentation. \emph{Machine Learning}, 34(1-3), 177-210.
+\doi{10.1023/A:1007506220214}
+
+Pevzner, L. and Hearst, M. A. (2002). A critique and improvement of an
+evaluation metric for text segmentation. \emph{Computational Linguistics},
+28(1), 19-36. \doi{10.1162/089120102317341756}
 }
 \seealso{
 \code{\link[=gr_seg_boundaries]{gr_seg_boundaries()}}, \code{\link[=gr_seg_recall]{gr_seg_recall()}}

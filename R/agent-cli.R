@@ -88,8 +88,9 @@ ag_run_file_settings <- function(settings) {
 #'   \item{`offline`}{`true` to run with an offline client that answers
 #'     at once, to check the file and the repository without a model.
 #'     Instead of `client`.}
-#'   \item{`sandbox`, `run_dir`}{As in [ag_run()]. A relative `run_dir` is
-#'     taken from the run file's folder.}
+#'   \item{`run_dir`}{The run folder, as in [ag_run()]. Required. A relative
+#'     path is taken from the run file's folder.}
+#'   \item{`sandbox`}{As in [ag_run()]. Optional.}
 #' }
 #'
 #' A run file cannot switch a cap off: `settings` may not hold `caps` or
@@ -106,8 +107,10 @@ ag_run_file_settings <- function(settings) {
 #' @export
 #' @examples
 #' \dontrun{
+#' # Not run: a run file names a real provider, which needs a key and costs money.
 #' writeLines('{"repo": ".", "prompt": "Fix the failing test.", "test": "testthat",
-#'   "settings": {"budget.max_usd": 2}, "client": {"api": "messages"}}', "run.json")
+#'   "settings": {"budget.max_usd": 2}, "client": {"api": "messages"},
+#'   "run_dir": "runs/first"}', "run.json")
 #' ag_run_file("run.json")
 #' }
 ag_run_file <- function(path) {
@@ -160,8 +163,9 @@ ag_run_file <- function(path) {
                      paste(config$caps_off, collapse = ", ")), "gr_bad_setting")
   }
   test <- ag_run_file_test(spec$test)
-  if (!is.null(spec$run_dir) && !ag_is_string(spec$run_dir)) {
-    ag_abort("The run file's `run_dir` must be one folder path.", "gr_bad_setting")
+  if (!ag_is_string(spec$run_dir)) {
+    ag_abort("The run file needs `run_dir`, one folder path for the run's record.",
+             "gr_bad_setting")
   }
   task <- ag_task(here(spec$repo), spec$prompt, test = test, ref = spec$ref %ag||% "HEAD",
                   id = spec$id, test_parse = spec$test_parse %ag||% "testthat")
@@ -170,6 +174,5 @@ ag_run_file <- function(path) {
   } else {
     do.call(hr_client, spec$client)
   }
-  run_dir <- if (!is.null(spec$run_dir)) here(spec$run_dir)
-  ag_run(task, client, config, run_dir = run_dir, sandbox = spec$sandbox)
+  ag_run(task, client, config, run_dir = here(spec$run_dir), sandbox = spec$sandbox)
 }

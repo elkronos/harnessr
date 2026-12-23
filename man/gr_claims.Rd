@@ -260,6 +260,21 @@ cm <- gr_claims(tab, question = "Does it work?", client = cl)
 cm$claims[, c("claim", "moderator", "n_support", "n_contradict")]
 cm$support
 }
+\references{
+Boon, M. H. and Thomson, H. (2021). The effect direction plot revisited:
+application of the 2019 Cochrane Handbook guidance on alternative
+synthesis methods. \emph{Research Synthesis Methods}, 12(1), 29-33.
+\doi{10.1002/jrsm.1458}
+
+Campbell, M. and others (2020). Synthesis without meta-analysis (SWiM) in
+systematic reviews: reporting guideline. \emph{BMJ}, l6890.
+\doi{10.1136/bmj.l6890}
+
+Schandelmaier, S. and others (2020). Development of the Instrument to
+assess the Credibility of Effect Modification Analyses (ICEMAN) in
+randomized controlled trials and meta-analyses. \emph{Canadian Medical
+Association Journal}, 192(32), E901-E906. \doi{10.1503/cmaj.200077}
+}
 \seealso{
 \code{\link[=gr_outline]{gr_outline()}} to derive sections from these claims,
 \code{\link[=gr_synthesise]{gr_synthesise()}} to write from them, \code{\link[=gr_gaps]{gr_gaps()}} for what they do not

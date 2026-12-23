@@ -99,7 +99,10 @@ test_that("verification keeps a task its test can tell apart and drops one it ca
   skip_if(!nzchar(Sys.which("R")), "R is not on the PATH")
   repo <- mine_fixture()
   set <- ag_mine_tasks(repo, "mine", prefix = "m")
+  scratch <- withr::local_tempdir()
+  withr::local_envvar(TMPDIR = scratch)
   kept <- ag_task_set_verify(set, repo, sandbox = "copy", timeout = 300)
+  expect_length(list.files(scratch, pattern = "^ag-lib-"), 0L)
   ver <- attr(kept, "verification")
   expect_identical(nrow(ver), 2L)
   subj <- function(id) set$specs[[match(id, vapply(set$specs, function(s) s$id, ""))]]$source$subject

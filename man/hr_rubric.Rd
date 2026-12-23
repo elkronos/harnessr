@@ -4,7 +4,7 @@
 \alias{hr_rubric}
 \alias{print.hr_rubric}
 \alias{as_json.hr_rubric}
-\title{A grading rubric: what a judge grades, on which scale, with a SHA-256}
+\title{A grading rubric: what a judge grades, and on which scale}
 \usage{
 hr_rubric(
   criterion,

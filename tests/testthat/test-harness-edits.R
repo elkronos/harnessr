@@ -1,0 +1,306 @@
+# test-harness-edits.R: an experiment arm that edits its harness for each
+# task. The editors and the agent are scripted, and every run is offline.
+
+# A client for a whole arm. `edits` and `combine` answer the editor;
+# `solve(system)` says what the agent changes `x + 0` to, given its system
+# prompt. Every request is kept in `seen`.
+edits_client <- function(method = NULL, domain = NULL, combine = NULL,
+                         solve = function(system) "x + 1", usage = c(50L, 10L)) {
+  seen <- new.env(parent = emptyenv())
+  seen$editor <- list()
+  seen$systems <- character(0)
+  say <- function(x) gr_result(TRUE, x, finish_reason = "stop",
+                               usage = list(input = usage[1], output = usage[2]))
+  edit <- function(setting, e) {
+    if (is.null(e)) e <- list(change = FALSE, text = "", why = "nothing to change")
+    e <- utils::modifyList(list(change = TRUE, setting = setting, text = "", why = "seen"), e)
+    say(as.character(jsonlite::toJSON(e, auto_unbox = TRUE)))
+  }
+  cl <- hr_mock_client(function(messages, params) {
+    system <- messages[[1]]$content
+    if (startsWith(system, "You improve the instructions")) {
+      seen$editor <- c(seen$editor, list(messages))
+      if (grepl("HOW TO WORK", system)) return(edit("prompts.set", method))
+      if (grepl("WHAT THIS KIND", system)) return(edit("knowledge.sources", domain))
+      return(say(as.character(jsonlite::toJSON(list(edits = combine), auto_unbox = TRUE))))
+    }
+    if (!any(vapply(messages, function(m) identical(m$role, "tool"), NA))) {
+      seen$systems <- c(seen$systems, system)
+      return(gr_result(TRUE, "", finish_reason = "tool_calls", tool_calls = list(
+        ag_tc("c1", "edit", path = "R/a.R", old_text = "x + 0", new_text = solve(system))),
+        usage = list(input = usage[1], output = usage[2])))
+    }
+    say("Finished.")
+  })
+  list(client = cl, seen = seen)
+}
+
+# The arm on the toy task, once. The visible test wants f(1) to be 2.
+edits_go <- function(x, config = hr_config("automated", repair.rounds = 0), hidden = NULL,
+                     dir = withr::local_tempdir(.local_envir = parent.frame()), ...) {
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy",
+                  hidden = hidden)
+  runner <- ag_experiment_runner(x$client, model = "mock-model")
+  rec <- runner(ag_edits_arm(config, ...), task, 1L, dir)
+  list(rec = rec, dir = dir,
+       edits = jsonlite::fromJSON(file.path(dir, "edits.json"), simplifyVector = FALSE)$edits)
+}
+
+keep <- function(id, text, quote) list(id = id, keep = TRUE, text = text, quote = quote)
+habit <- "Read the test before you edit."
+fact <- "Adding one means x + 1."
+
+test_that("an edit its run supports is kept, and that run is the answer", {
+  skip_if_no_agent()
+  x <- edits_client(method = list(text = habit),
+                    combine = list(keep("method", habit, "- Round 1: passed.")),
+                    solve = function(s) if (grepl(habit, s, fixed = TRUE)) "x + 1" else "x + 2")
+  got <- edits_go(x)
+  expect_identical(got$rec$edits_answer, "method")
+  expect_true(got$rec$correct)
+  # The edit as it was tried is not run a second time.
+  expect_equal(got$rec$edits_runs, 2)
+  expect_equal(got$rec$edits_calls, 3)
+  expect_identical(got$edits$method$outcome, "kept")
+  expect_match(got$edits$domain$outcome, "no change")
+  # The agent's own prompt text stays, with the edit after it.
+  expect_true(all(grepl(ag_prompt_set()$data, x$seen$systems, fixed = TRUE)))
+  expect_identical(grepl(habit, x$seen$systems, fixed = TRUE), c(FALSE, TRUE))
+})
+
+test_that("two supported edits are combined, and the note is there to read", {
+  skip_if_no_agent()
+  x <- edits_client(method = list(text = habit), domain = list(text = fact),
+                    combine = list(keep("method", habit, "- Round 1: passed."),
+                                   keep("domain", fact, "- Round 1: passed.")),
+                    solve = function(s) if (grepl(habit, s, fixed = TRUE) ||
+                                            grepl("task-notes.md", s, fixed = TRUE)) "x + 1" else "x + 2")
+  got <- edits_go(x)
+  expect_identical(got$rec$edits_answer, "combined")
+  expect_true(got$rec$correct)
+  expect_equal(c(got$rec$edits_runs, got$rec$edits_kept), c(4, 2))
+  expect_match(x$seen$systems[4], habit, fixed = TRUE)
+  expect_match(x$seen$systems[4], "task-notes.md", fixed = TRUE)
+  expect_identical(readLines(file.path(got$dir, "combined-notes", "task-notes.md")), fact)
+  used <- readRDS(file.path(got$dir, "combined", "config.rds"))$values
+  base <- hr_config("automated", repair.rounds = 0)$values
+  # Nothing but the two texts and what is left of the caps differs.
+  differ <- names(base)[!mapply(identical, base, used[names(base)])]
+  expect_true(all(c("prompts.set", "knowledge.sources") %in% differ))
+  expect_true(all(startsWith(setdiff(differ, c("prompts.set", "knowledge.sources")), "budget.")))
+  for (k in setdiff(differ, c("prompts.set", "knowledge.sources"))) {
+    expect_lte(used[[k]], base[[k]])
+  }
+})
+
+test_that("keeping the configuration as it was is an answer", {
+  skip_if_no_agent()
+  # The editors propose nothing.
+  got <- edits_go(edits_client())
+  expect_identical(got$rec$edits_answer, "reference")
+  expect_true(got$rec$correct)
+  expect_equal(c(got$rec$edits_runs, got$rec$edits_tried), c(1, 0))
+  # An edit was tried and the editor keeps none.
+  got <- edits_go(edits_client(method = list(text = habit),
+                               combine = list(list(id = "method", keep = FALSE, text = "", quote = ""))))
+  expect_identical(got$rec$edits_answer, "reference")
+  expect_equal(c(got$rec$edits_tried, got$rec$edits_kept), c(1, 0))
+})
+
+test_that("an edit to any other setting is refused", {
+  skip_if_no_agent()
+  x <- edits_client(method = list(setting = "safety.sandbox", text = "copy"),
+                    domain = list(text = fact, budget.max_usd = 100))
+  got <- edits_go(x)
+  expect_match(got$edits$method$outcome, "refused: it would change safety.sandbox", fixed = TRUE)
+  expect_match(got$edits$domain$outcome, "refused: it would change budget.max_usd", fixed = TRUE)
+  expect_equal(got$rec$edits_runs, 1)
+  # Too long, and a credential's value.
+  withr::local_envvar(TOY_API_KEY = "sk-toy-0123456789abcdefghij")
+  x <- edits_client(method = list(text = strrep("a ", 1500)),
+                    domain = list(text = "Use sk-toy-0123456789abcdefghij to log in."))
+  got <- edits_go(x)
+  expect_match(got$edits$method$outcome, "longer than 2000 characters")
+  expect_match(got$edits$domain$outcome, "credential")
+  expect_equal(got$rec$edits_tried, 0)
+  expect_false(any(grepl("sk-toy", readLines(file.path(got$dir, "edits.json")))))
+})
+
+test_that("nothing of the hidden tests reaches an editor or the choice", {
+  skip_if_no_agent()
+  # The visible test passes either way; the hidden one passes only for x + 1.
+  hidden <- list("tests/testthat/test-secretname.R" =
+                   "test_that('two', expect_equal(f(2), 3, info = 'HIDDENWORD'))\n")
+  ask <- function(fix) {
+    x <- edits_client(method = list(text = habit),
+                      combine = list(keep("method", habit, "- Round 1: passed.")),
+                      solve = function(s) fix)
+    got <- edits_go(x, hidden = hidden)
+    list(got = got, text = vapply(x$seen$editor, function(m) m[[2]]$content, ""))
+  }
+  right <- ask("x + 1")
+  wrong <- ask("x * 2")
+  expect_true(right$got$rec$correct)
+  expect_false(wrong$got$rec$correct)
+  expect_identical(wrong$got$rec$stop_reason, "hidden_tests")
+  expect_length(wrong$text, 3L)
+  for (t in c(right$text, wrong$text)) expect_no_match(t, "HIDDENWORD|secretname|[Hh]idden")
+  # What the editors read differs only by the change the agent made.
+  expect_identical(gsub("x + 1", "x * 2", right$text, fixed = TRUE), wrong$text)
+  expect_identical(right$got$rec$edits_answer, wrong$got$rec$edits_answer)
+})
+
+test_that("an edit whose run did worse, or whose support is not there, is dropped", {
+  skip_if_no_agent()
+  worse <- edits_client(method = list(text = habit),
+                        solve = function(s) if (grepl(habit, s, fixed = TRUE)) "x + 2" else "x + 1")
+  got <- edits_go(worse)
+  expect_match(got$edits$method$outcome, "did worse on the visible tests")
+  expect_identical(got$rec$edits_answer, "reference")
+  # The editor is not asked about an edit the rule has dropped.
+  expect_length(worse$seen$editor, 2L)
+  for (quote in c("a line no run has", "Finished.", "passed", "")) {
+    x <- edits_client(method = list(text = habit), combine = list(keep("method", habit, quote)))
+    got <- edits_go(x)
+    expect_match(got$edits$method$outcome, "quoted support", info = quote)
+    expect_identical(got$rec$edits_answer, "reference", info = quote)
+  }
+  # Two edits that help alone and not together: the unedited run answers.
+  x <- edits_client(method = list(text = habit), domain = list(text = fact),
+                    combine = list(keep("method", habit, "x + 1 + 0"), keep("domain", fact, "x + 1 + 0")),
+                    solve = function(s) {
+                      n <- grepl(habit, s, fixed = TRUE) + grepl("task-notes.md", s, fixed = TRUE)
+                      c("x + 1", "x + 1 + 0", "x + 2")[n + 1]
+                    })
+  got <- edits_go(x)
+  expect_equal(got$rec$edits_runs, 4)
+  expect_identical(got$rec$edits_answer, "reference")
+  expect_true(got$rec$correct)
+  expect_match(got$rec$edits_note, "combined run did worse")
+})
+
+test_that("visible results are compared by rule", {
+  worse <- harnessr:::ag_edit_worse
+  v <- function(passed, failed = NA, ended = TRUE) list(passed = passed, failed = failed, ended = ended)
+  expect_true(worse(v(FALSE, 1L), v(TRUE, 0L)))
+  expect_true(worse(v(FALSE, 3L), v(FALSE, 2L)))
+  expect_true(worse(v(TRUE, 0L, ended = FALSE), v(TRUE, 0L)))
+  expect_false(worse(v(TRUE, 0L), v(FALSE, 2L)))
+  expect_false(worse(v(FALSE, 2L), v(FALSE, 2L)))
+  expect_false(worse(v(NA), v(NA)))
+  expect_false(worse(v(FALSE), v(FALSE, 2L)))
+  # A round not marked visible is not read, and a best attempt put back is.
+  ev <- function(...) list(label = "event.repair", detail = list(...))
+  got <- harnessr:::ag_edit_visible(list(
+    ev(round = 1L, outcome = "failed", hidden = FALSE, tests_failed = 1L),
+    ev(round = 2L, outcome = "failed", hidden = FALSE, tests_failed = 4L),
+    ev(round = 1L, outcome = "kept_best", hidden = FALSE),
+    ev(round = 3L, outcome = "passed", hidden = TRUE, tests_failed = 0L),
+    ev(round = 4L, outcome = "passed", tests_failed = 0L)))
+  expect_identical(got$failed, 1L)
+  expect_false(got$passed)
+  expect_length(got$rounds, 2L)
+})
+
+test_that("one budget covers every run and every request of the editor", {
+  skip_if_no_agent()
+  local_registries()
+  hr_register_model("mock-model", input_usd = 1, output_usd = 1)
+  # A request reports 51,000 tokens, so it costs 5.1 cents. An agent run makes
+  # two, and the editor three in all.
+  both <- function(..., env = parent.frame()) {
+    x <- edits_client(method = list(text = habit), domain = list(text = fact),
+                      combine = list(keep("method", habit, "- Round 1: passed."),
+                                     keep("domain", fact, "- Round 1: passed.")),
+                      solve = function(s) if (grepl(habit, s, fixed = TRUE) ||
+                                              grepl("task-notes.md", s, fixed = TRUE)) "x + 1" else "x + 2",
+                      usage = c(50000L, 1000L))
+    edits_go(x, hr_config("automated", repair.rounds = 0, ...),
+             dir = withr::local_tempdir(.local_envir = env))
+  }
+  all <- both()$rec
+  expect_identical(all$edits_answer, "combined")
+  expect_equal(all$calls, 11)
+  expect_equal(all$edits_calls, 3)
+  expect_equal(all$tokens_in + all$tokens_out, 11 * 51000)
+  expect_equal(all$spent_usd, 11 * 0.051)
+  expect_equal(all$edits_usd, 3 * 0.051)
+  # Half of what the whole arm uses. A request is sent while its estimate
+  # fits, so dollars and tokens may pass the cap by what one reported.
+  for (cap in list(list(budget.max_calls = 6), list(budget.max_steps = 4),
+                   list(budget.max_usd = 0.28), list(budget.max_tokens = 280000))) {
+    got <- do.call(both, cap)
+    k <- names(cap)
+    used <- switch(k, budget.max_calls = got$rec$calls, budget.max_steps = got$rec$steps,
+                   budget.max_usd = got$rec$spent_usd,
+                   budget.max_tokens = got$rec$tokens_in + got$rec$tokens_out)
+    over <- switch(k, budget.max_usd = 0.051, budget.max_tokens = 51000, 0)
+    expect_lte(used, cap[[1]] + over)
+    expect_lt(got$rec$edits_runs, 4)
+    expect_equal(as.numeric(readLines(file.path(got$dir, "spent_usd.txt"))), got$rec$spent_usd,
+                 info = k)
+  }
+  # A budget the reference run uses up leaves its answer.
+  got <- both(budget.max_calls = 2)
+  expect_identical(got$rec$edits_answer, "reference")
+  expect_match(got$rec$edits_note, "nothing is left of budget.max_calls", fixed = TRUE)
+  expect_equal(got$rec$edits_calls, 0)
+})
+
+test_that("a failed editor request leaves the reference run, and says so", {
+  skip_if_no_agent()
+  local_registries()
+  hr_register_model("mock-editor", context_window = 128000, max_output = 4096)
+  bad <- hr_mock_client(function(m, p) gr_result(FALSE, error = "no such model", status = 404L))
+  got <- edits_go(edits_client(), client = bad, model = "mock-editor")
+  expect_identical(got$rec$edits_answer, "reference")
+  expect_match(got$edits$method$outcome, "the request failed")
+  got <- edits_go(edits_client(), client = hr_mock_client(function(m, p) "not JSON"),
+                  model = "mock-editor")
+  expect_match(got$edits$domain$outcome, "not the JSON")
+  # A real editor with no price is refused before anything runs.
+  dir <- withr::local_tempdir()
+  real <- hr_client(base_url = "http://127.0.0.1:9", api_key = "none", model = "no-price-model", api = "chat")
+  expect_error(edits_go(edits_client(), client = real, dir = dir), class = "ag_unsafe")
+  expect_length(list.files(dir), 0L)
+})
+
+test_that("a request to stop ends the arm, never as a pass", {
+  skip_if_no_agent()
+  dir <- withr::local_tempdir()
+  x <- edits_client(method = list(text = habit), solve = function(s) {
+    if (grepl(habit, s, fixed = TRUE)) hr_request_stop(dir)
+    "x + 1"
+  })
+  got <- edits_go(x, dir = dir)
+  expect_identical(got$rec$status, "stopped")
+  expect_false(got$rec$correct)
+  expect_equal(got$rec$edits_runs, 2)
+})
+
+test_that("the arm is an arm of its own in an experiment", {
+  skip_if_no_agent()
+  cfg <- hr_config("automated", repair.rounds = 0)
+  arm <- ag_edits_arm(cfg)
+  expect_false(identical(arm$hash, hr_config_hash(cfg)))
+  expect_identical(arm$hash, ag_edits_arm(cfg)$hash)
+  expect_false(identical(arm$hash, ag_edits_arm(cfg, model = "other")$hash))
+  expect_output(print(arm), "ag_edits_arm")
+  x <- edits_client()
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  ex <- hr_experiment(list(reference = cfg, edited = arm), list(task),
+                      ag_experiment_runner(x$client, model = "mock-model"),
+                      withr::local_tempdir(), seeds = 1:2)
+  d <- as.data.frame(ex)
+  expect_true(all(d$correct))
+  expect_identical(unique(d$edits_answer[d$arm == "edited"]), "reference")
+  expect_s3_class(suppressWarnings(hr_experiment_report(ex, "reference")), "hr_experiment_report")
+  # A runner's own model may not stand in for the one the arm names.
+  other <- ag_edits_arm(hr_config("automated", model.actor = "a"))
+  expect_error(hr_experiment(list(edited = other), list(task),
+                             ag_experiment_runner(x$client, model = "b"), withr::local_tempdir()),
+               class = "ag_arm_overridden")
+  expect_error(ag_edits_arm("laptop"), class = "gr_bad_setting")
+  expect_error(ag_edits_arm(cfg, model = 1), class = "gr_bad_setting")
+  expect_error(ag_edits_arm(cfg, client = "x"), class = "gr_bad_setting")
+})

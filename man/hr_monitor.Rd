@@ -116,6 +116,12 @@ hr_monitor(runs, window = 20)
 # The mode a run configuration sets.
 hr_monitor(runs, window = 20, config = hr_config(improve.mode = "propose"))$proposals
 }
+\references{
+Newcombe, R. G. (1998). Interval estimation for the difference between
+independent proportions: comparison of eleven methods. \emph{Statistics in
+Medicine}, 17(8), 873-890.
+\doi{10.1002/(SICI)1097-0258(19980430)17:8<873::AID-SIM779>3.0.CO;2-I}
+}
 \seealso{
 \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_drift_check]{hr_drift_check()}} for drift of a
 frozen benchmark

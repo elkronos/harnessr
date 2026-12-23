@@ -91,6 +91,11 @@
 #'   `min_known` (the floor used), `proposals` (under `"propose"`, a data
 #'   frame of `metric` and `hypothesis`), `mode` and `window`.
 #'   `NULL`, invisibly, under `"off"`.
+#' @references
+#' Newcombe, R. G. (1998). Interval estimation for the difference between
+#' independent proportions: comparison of eleven methods. *Statistics in
+#' Medicine*, 17(8), 873-890.
+#' \doi{10.1002/(SICI)1097-0258(19980430)17:8<873::AID-SIM779>3.0.CO;2-I}
 #' @seealso [hr_propose()], [hr_gate()], [hr_drift_check()] for drift of a
 #'   frozen benchmark
 #' @family harness

@@ -182,6 +182,10 @@
 #' with a reasoning effort (`effort` in [gr_read_spec()]), the cost table says
 #' which efforts each stage's requests carried, and the table of requests has
 #' an `effort` column.
+#' @references
+#' Page, M. J. and others (2021). The PRISMA 2020 statement: an updated
+#' guideline for reporting systematic reviews. *BMJ*, n71.
+#' \doi{10.1136/bmj.n71}
 #' @seealso [gr_flow()], [gr_screen()], [gr_extract()], [gr_synthesise()],
 #'   [gr_verify_evidence()], [answer_document()], [gr_read_many()]
 #' @export

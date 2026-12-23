@@ -50,7 +50,8 @@ An object of class \code{ag_policy}.
 }
 \description{
 \code{ag_policy()} builds the rules every tool call passes before it runs. The
-rules are checked in order and the first with an opinion decides. A
+rules are checked in order, and the first that denies decides. A person is
+asked only when a rule asks and none denies. A
 denied call is not run; the model is told which rule denied it and why.
 }
 \details{
@@ -124,6 +125,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy_check}()},

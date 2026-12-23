@@ -244,6 +244,10 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #'   (labelled), `N` (unlabelled), `lambda` and `method` (`"ppi"`, `"ppi++"`,
 #'   `"dsl"` or `"dsl tuned"`). With `cluster`, the method ends in
 #'   `" clustered"` and a `clusters` column gives C.
+#' @references
+#' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
+#' (2023). Prediction-powered inference. *Science*, 382(6671), 669-674.
+#' \doi{10.1126/science.adi6000}
 #' @family statistics
 #' @export
 #' @examples

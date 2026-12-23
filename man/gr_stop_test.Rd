@@ -86,6 +86,11 @@ st
 prod((500 - 0:5) / (900 - 0:5))
 st$steps$p_value[500]
 }
+\references{
+Callaghan, M. W. and Mueller-Hansen, F. (2020). Statistical stopping
+criteria for automated screening in systematic reviews. \emph{Systematic
+Reviews}, 9, 273. \doi{10.1186/s13643-020-01521-4}
+}
 \seealso{
 \code{\link[=hr_baseline_ranker]{hr_baseline_ranker()}} for a simulated screening order.
 }

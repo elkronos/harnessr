@@ -94,3 +94,14 @@ test_that("a tool, a compaction and a cap count for the settings behind them", {
   expect_identical(got[["tools.extra"]], TRUE)
   expect_true(is.na(got[["model.effort"]]))
 })
+
+test_that("the task reminder matters only when a compaction restates constraints", {
+  tr <- hr_trace()
+  acted <- function() harnessr:::exp_acted_run(list(tr), "context.restate_task")[[1L]]
+  expect_false(acted())
+  hr_trace_event(tr, "compaction", strategy = "clear_tool_outputs", tokens_before = 9, tokens_after = 3, choices = "clear_tool_outputs")
+  expect_false(acted())
+  hr_trace_event(tr, "compaction", strategy = "clear_tool_outputs", tokens_before = 9, tokens_after = 3,
+                 choices = c("clear_tool_outputs", "restate_constraints"))
+  expect_true(acted())
+})

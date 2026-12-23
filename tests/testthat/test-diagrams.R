@@ -1,8 +1,8 @@
 # test-diagrams.R: the SVG diagrams in man/figures match the package.
 #
 # dev/build-diagrams.R writes layers.svg, document-run.svg, composition.svg,
-# registry.svg, request.svg and agent-loop.svg from the code. The script is not part of the built
-# package, so these tests run from the source tree (run-tests.sh, the tests
+# registry.svg, request.svg, agent-loop.svg and the seven of the guide to how
+# the coding agent works from the code. The script is not part of the built package, so these tests run from the source tree (run-tests.sh, the tests
 # workflow) and skip under R CMD check, as test-contract-files.R does. After
 # a change to anything a diagram shows, rerun the script from the repository
 # root and commit the new files:
@@ -10,7 +10,9 @@
 #   Rscript dev/build-diagrams.R
 
 diagram_files <- c("layers.svg", "document-run.svg", "composition.svg", "registry.svg",
-                   "request.svg", "agent-loop.svg")
+                   "request.svg", "agent-loop.svg", "agent-run.svg", "agent-prepare.svg",
+                   "agent-tool-call.svg", "agent-context.svg", "agent-gate.svg",
+                   "agent-finish.svg", "agent-resume.svg")
 
 diagram_root <- function() {
   root <- test_path("..", "..")

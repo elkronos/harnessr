@@ -689,3 +689,34 @@ test_that("a batch has a total limit by default, and Inf is recorded as off", {
   expect_identical(free$max_total_usd, NA_real_)
   expect_output(print(free), "could not act")
 })
+
+test_that("a screening and an extraction say when they had no total spending limit", {
+  local_registries()
+  file <- withr::local_tempfile(fileext = ".txt", lines = "Revenue was 11 million.")
+  hr_register_model("priced-limit", context_window = 1e5, max_output = 1e3, input_usd = 1,
+                    output_usd = 1)
+  screen <- function(model, ...) {
+    cl <- hr_backend_client(function(m, p) {
+      '{"decision":"include","reason":"r","criterion":null,"quote":null}'
+    }, model = model)
+    suppressWarnings(suppressMessages(gr_screen(file, question = "Q?", include = "Reports revenue", client = cl,
+                                                model = model, ...)))
+  }
+  extract <- function(model, ...) {
+    cl <- hr_backend_client(function(m, p) '{"revenue":"11 million"}', model = model)
+    suppressWarnings(suppressMessages(gr_extract(file, gr_fields(revenue = "Revenue"),
+                                                 client = cl, model = model, ...)))
+  }
+  for (run in list(screen, extract)) {
+    off <- run("priced-limit", max_total_usd = Inf)
+    expect_identical(off$max_total_usd, Inf)
+    expect_output(print(off), "no total spending limit")
+    free <- run("no-price-limit")
+    expect_identical(free$max_total_usd, NA_real_)
+    expect_output(print(free), "could not act")
+    # A limit that acts leaves the result as it was.
+    held <- run("priced-limit")
+    expect_false("max_total_usd" %in% names(held))
+    expect_false(any(grepl("spending limit", capture.output(print(held)))))
+  }
+})

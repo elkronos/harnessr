@@ -83,11 +83,22 @@ sandbox lacks) cannot tell a good patch from a bad one, and is dropped.
 No model is called.
 }
 \examples{
-\dontrun{
-set <- ag_mine_tasks(".", "mine")
-kept <- ag_task_set_verify(set, ".", sandbox = "container")
-ag_task_set_write(kept, "dev/agent-tasks")
-}
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+writeLines("g <- function(x) 2 * x", file.path(repo, "R", "b.R"))
+writeLines("test_that('g doubles', expect_equal(g(2), 4))",
+           file.path(repo, "tests", "testthat", "test-b.R"))
+git("add", "-A")
+git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
+set <- ag_mine_tasks(repo, "mine")
+
+# Kept only if its tests fail before the change and pass after it. For code
+# you do not trust, use the default sandbox, "container".
+kept <- ag_task_set_verify(set, repo, sandbox = "copy")
+attr(kept, "verification")[, c("before", "after", "kept")]
+basename(ag_task_set_write(kept, tempfile("tasks-")))
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=ag_mine_tasks]{ag_mine_tasks()}}
@@ -98,6 +109,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

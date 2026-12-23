@@ -68,6 +68,15 @@ hr_prop_ci(46, 50, method = "clopper_pearson", side = "lower")
 # Vectorised: three rates at once.
 hr_prop_ci(c(0, 5, 20), c(20, 20, 20), method = "jeffreys")
 }
+\references{
+Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+fiducial limits illustrated in the case of the binomial. \emph{Biometrika},
+26(4), 404-413. \doi{10.1093/biomet/26.4.404}
+
+Wilson, E. B. (1927). Probable inference, the law of succession, and
+statistical inference. \emph{Journal of the American Statistical Association},
+22(158), 209-212. \doi{10.1080/01621459.1927.10502953}
+}
 \seealso{
 Other statistics: 
 \code{\link{hr_agreement}()},

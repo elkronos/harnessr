@@ -33,7 +33,6 @@ one module and returns an \code{\link[=hr_check_module]{hr_check_module()}} repo
 be \code{NULL}, and a kind without one cannot be used that way.
 }
 \examples{
-\dontrun{
 # Registers a kind for the rest of the session.
 store <- new.env()
 store$entries <- list()
@@ -46,7 +45,6 @@ hr_register_kind("demo", registry = "demos",
   })
 hr_register("demo", "one", fn = identity, description = "the first")
 hr_modules("demo")
-}
 }
 \seealso{
 \code{\link[=hr_register]{hr_register()}}, \code{\link[=hr_modules]{hr_modules()}}, \code{\link[=hr_check_module]{hr_check_module()}}

@@ -8,7 +8,12 @@ vignette: >
 ---
 
 ```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+# This guide makes thousands of offline calls. CRAN checks it again with every
+# release of R, within a time limit, so there it is rebuilt without running
+# them. R CMD build, and so the guide people read, always runs them.
+brief <- nzchar(Sys.getenv("_R_CHECK_PACKAGE_NAME_")) &&
+  !identical(Sys.getenv("NOT_CRAN"), "true")
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = !brief)
 ```
 
 Every choice in a configuration (the model, the prompt, the reasoning effort,
@@ -441,7 +446,7 @@ accuracy, with each arm's share of resamples on it.
 The report counts failures by kind, and each one counts as wrong. Beside them,
 the report gives accuracy recomputed without parse failures and refusals. The
 variance line splits the spread into within-item (run to run) and between-item
-parts. If runs account for more than 10% of it, as here at 80%, the report
+parts. If runs account for more than 10% of it, as here at 97%, the report
 says to use 10 runs.
 
 With fewer than 5 runs the report is descriptive only: point estimates and no
@@ -689,6 +694,11 @@ A report with a registration, or with `confirmatory = TRUE`, is evidence.
 `hr_report()` then refuses any row from the dev, exploratory or calibration
 split with class `hr_dev_not_evidence`. It refuses a registration edited after
 it was made too, with class `hr_registration_changed`.
+
+If a spending limit stopped a run of a registered arm, the registered test is
+not run and its verdict is `NA`. Stopped runs count as wrong elsewhere in the
+report, but here they could turn a failed test into a pass. Give the governor
+room for every run, or see `budget_stops` in `?hr_report`.
 
 ## Checks that run a program
 
@@ -1120,40 +1130,20 @@ answer today.
 ## Experiments over tasks and seeds
 
 A benchmark runs arms on items inside one R session. `hr_experiment()` runs
-arms on tasks once per seed through a runner function you give, such as a
-coding-agent run, and writes each finished run as one line of
-`results.jsonl` in a folder. Called again with the same folder, it skips the
-runs already written, so an interrupted experiment resumes. Runs go seed by
-seed and task by task, every arm in turn, so a budget (`max_usd`) that runs
-out stops every arm at the same place.
+arms on tasks, once per seed, through a runner function you give, such as a
+coding-agent run. It writes each finished run to a folder, so an interrupted
+experiment resumes where it stopped. It refuses to resume with a changed arm,
+task, model or harnessr version, so runs made under two setups are not mixed.
 
-`hr_experiment_report()` compares each arm with a reference arm through
-`hr_report()`, on the task and seed pairs every arm finished. It labels each
-comparison "detected: better", "detected: worse", "equivalent within margin",
-"not detected" or "descriptive only", and claims equivalence only when
-`margin` (0.10 by default) is at least the design's MDD from `hr_mdd()`.
-With two or more arms besides the rerun, those comparisons are one family
-(`adjust = "bonferroni"`, the default): each label is read from a wider
-interval, at level 1 - (1 - `conf`) / k for k comparisons, and that family
-interval is the one `print()` shows. `lower` and `upper` in `$comparisons`
-stay each comparison's own interval at `conf`, beside `lower_family` and
-`upper_family`. A
-rerun arm, the reference run a second time, shows how often a result flips
-by chance. These defaults are provisional: a measurement study now under way
-will inform them, and any change will be announced in NEWS. See "Where
-defaults come from" in `vignette("settings")`.
+`hr_experiment_preview()` says before you spend anything how many runs a study
+is and the most it can cost. `hr_experiment_report()` compares each arm with a
+reference through `hr_report()`. It can also compare the arms at equal spend,
+and it says whether the setting an arm changed ever acted.
 
 An experiment's runs also feed the path a proposed change takes:
-`hr_findings()` says what the runs show, `hr_propose()` registers a change
-before it is tested, and `hr_gate()` decides it on held-out tasks within a
-fixed budget. By default the gate fails when a run of either arm has no
-score, ended in an error or a budget stop, or was never started.
-`hr_design_study()` sizes such a study by the gate's own rule: it starts at
-the larger of the `hr_n_needed()` closed form and the tasks the gate needs
-when no task differs, and adds tasks until the gate passes equal arms with
-probability `power` (`size_by = "formula"` keeps the closed form alone).
+`hr_findings()`, `hr_propose()`, `hr_gate()` and `hr_signoff()`.
 `vignette("experiments")` covers all of these, and `vignette("agent")` the
-runner for coding-agent runs.
+coding-agent runs.
 
 ## Signals, calibration and gate thresholds
 
@@ -1179,12 +1169,16 @@ include unanswerable items. A signal measured only on answerable questions has
 never been tested on the case where "I can answer" is most often wrong.
 
 `hr_calibrate_signal()` fits a map from the signal to a probability on half of
-each cluster's items and measures it on the other half. It reports the Brier
-score, type-2 AUROC, the area under the risk-coverage curve and a debiased
-calibration error, each with a cluster bootstrap interval. The record is keyed
-by the served model, its version, the task, format, prompt hash, effort, module
-and contract version. The graded set here is simulated, 1200 items in 120
-documents:
+each cluster's items and measures it on the other half. It reports four
+figures: the Brier score (the squared error of the probabilities, lower is
+better), type-2 AUROC (how well the signal separates right answers from wrong
+ones, where 0.5 is chance and 1 is perfect), the area under the risk-coverage
+curve (the error left as you answer more items, lower is better) and a
+debiased calibration error (how far the probabilities are from the observed
+shares, lower is better). Each has a cluster bootstrap interval. The record is
+keyed by the served model, its version, the task, format, prompt hash, effort,
+module and contract version. The graded set here is simulated, 1200 items in
+120 documents:
 
 ```{r}
 set.seed(2)

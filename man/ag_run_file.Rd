@@ -43,8 +43,9 @@ instruction files, and a pair of bounds is
 \item{\code{offline}}{\code{true} to run with an offline client that answers
 at once, to check the file and the repository without a model.
 Instead of \code{client}.}
-\item{\code{sandbox}, \code{run_dir}}{As in \code{\link[=ag_run]{ag_run()}}. A relative \code{run_dir} is
-taken from the run file's folder.}
+\item{\code{run_dir}}{The run folder, as in \code{\link[=ag_run]{ag_run()}}. Required. A relative
+path is taken from the run file's folder.}
+\item{\code{sandbox}}{As in \code{\link[=ag_run]{ag_run()}}. Optional.}
 }
 
 A run file cannot switch a cap off: \code{settings} may not hold \code{caps} or
@@ -54,8 +55,10 @@ unknown field is refused.
 }
 \examples{
 \dontrun{
+# Not run: a run file names a real provider, which needs a key and costs money.
 writeLines('{"repo": ".", "prompt": "Fix the failing test.", "test": "testthat",
-  "settings": {"budget.max_usd": 2}, "client": {"api": "messages"}}', "run.json")
+  "settings": {"budget.max_usd": 2}, "client": {"api": "messages"},
+  "run_dir": "runs/first"}', "run.json")
 ag_run_file("run.json")
 }
 }
@@ -68,6 +71,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

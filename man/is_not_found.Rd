@@ -2,7 +2,7 @@
 % Please edit documentation in R/doc-read-answer.R
 \name{is_not_found}
 \alias{is_not_found}
-\title{Did the model report that the document does not contain the answer?}
+\title{Did the model report that the answer is not in the document?}
 \usage{
 is_not_found(x)
 }

@@ -31,12 +31,15 @@ questions below long after the run, on a machine with no API key.
 | What would another context strategy have sent? | `hr_context_replay()`, `hr_context_compare()` | Another context strategy, offline |
 | Why did it fail? | `res$failure_kind`, `ag_trace_mine()`, `ag_diagnose()` | Why did it fail? |
 
-The example is a coding-agent run, because one such run records most types
-of event: its setup, tool calls, policy decisions, a compaction,
-checkpoints, the test gate and its repair rounds. The functions that start with `hr_` belong to the core and
-read any trace, whichever code wrote it. "The same readers on a core trace"
-below shows them on a trace made with `hr_call()` alone. The three functions
-that start with `ag_` read coding-agent runs.
+The example is a coding-agent run, because one such run records most types of
+event: its setup, tool calls, policy decisions, a compaction, checkpoints, the
+test gate and its repair rounds. The test gate is the check at the end of the
+loop: when the model says it is done, the harness runs the tests. If they
+fail, a repair round sends the failure back to the model. The functions that
+start with `hr_` belong to the core and read any trace, whichever code wrote
+it. "The same readers on a core trace" below shows them on a trace made with
+`hr_call()` alone. The functions that start with `ag_` are for coding-agent
+runs.
 
 ## Setting up
 
@@ -157,11 +160,12 @@ The coding agent records them for you. A loop of your own records one with
 `hr_trace_event()`; `?hr_trace_event` gives every field.
 
 `hr_decisions()` keeps only the events that are choices, and says who made
-each one and which setting governs it. Requests the governor refused are
-listed after them. The setup rows answer "what did this run start with":
-one row for each setting the run records at its start, with where its
-value came from. Not every setting is recorded: `context.max_tokens`, set
-above, is not. `config.rds` in the run folder holds the whole configuration.
+each one and which setting governs it. Requests refused by the governor, the
+object that holds the run's limits (`vignette("runs")`), are listed after
+them. The setup rows answer "what did this run start with": one row for each
+setting the run records at its start, with where its value came from. Not
+every setting is recorded: `context.max_tokens`, set above, is not.
+`config.rds` in the run folder holds the whole configuration.
 
 ```{r}
 dec <- hr_decisions(tr)
@@ -219,9 +223,9 @@ hr_trace_cost(small)[, c("model", "calls", "paid_in", "paid_out", "usd")]
 
 ## The report and the timeline
 
-`hr_trace_html()` writes the run as one HTML file that opens without R.
-With `timeline = TRUE` the page starts with a drawing of the run from left
-to right.
+`hr_trace_html()` writes the run as one HTML file that opens without R. With
+`timeline = TRUE` it has a drawing of the run from left to right, under the
+summary.
 
 ```{r}
 page <- hr_trace_html(tr, timeline = TRUE, path = tempfile(fileext = ".html"))
@@ -230,14 +234,10 @@ html <- paste(readLines(page), collapse = "\n")
 regmatches(html, regexpr("<desc id=\"timeline[^<]*", html))
 ```
 
-The drawing has a bar for each request, taller for more tokens; a row of
-marks for each of these types the run recorded (tool calls, compactions,
-guards, run setup and repair rounds; policy decisions and checkpoints are
-in the tables only), so the compaction and the
-two test gates stand out among the tool calls; and a line for the cost so
-far. It is inline SVG with no script. Each mark names its step when you
-hover over it, and the tables below the drawing hold the same facts. Open
-the page with `utils::browseURL(page)`.
+The compaction and the two test gates stand out among the tool calls. Policy
+decisions and checkpoints are in the tables only. "A report of a run" in
+`vignette("sharing")` explains each row of the drawing. Open the page with
+`utils::browseURL(page)`.
 
 The default, `text = "none"`, leaves every prompt and reply out of the
 page; `text = "collapsed"` puts them in, folded shut. "A report of a run"
@@ -426,12 +426,12 @@ rp <- hr_context_replay(tr, "none", budget = 4000,
 rp
 ```
 
-Compare `tokens` with `tokens_in` in the table of requests above: with no
-strategy the last four requests would each have carried about 1,500 tokens
-more than the run sent. The planted line is in every request from the
-first view of the notes on.
-`hr_context_compare()` puts several strategies side by side, one row each.
-With `prices`, each replay is priced under the cache simulation above.
+Compare `tokens` with `prompt_tokens` in the cache simulation above. Both
+leave out the tool definitions, which `tokens_in` counts. With no strategy the
+last four requests would each have carried about 1,500 tokens more than the
+run sent. The planted line is in every request from the first view of the
+notes on. `hr_context_compare()` puts several strategies side by side, one row
+each. With `prices`, each replay is priced under the cache simulation above.
 
 ```{r}
 hr_context_compare(tr, c("none", "clear_tool_outputs", "state_snapshot"),
@@ -551,6 +551,9 @@ nrow(hr_trace_events(saved)) == nrow(ev)
 runs, and "Replaying a run" in `vignette("runs")` covers
 `hr_replay_client()`, which answers the same requests again from a saved
 trace.
+
+To follow a run while it goes on, or stop it, use `hr_watch()` and
+`hr_request_stop()`: "Following and stopping a run" in `vignette("runs")`.
 
 ## Next
 

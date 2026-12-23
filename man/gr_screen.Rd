@@ -150,6 +150,8 @@ the draws in \code{sample_decisions} into \code{decision}.}
 \item{\code{second_look}}{Only when \code{unclear} is not \code{"forward"}: a list of
 \code{how}, \code{model}, \code{tried}, \code{settled} and \code{table}, the second look's own
 table.}
+\item{\code{max_total_usd}}{Only when the total spending limit did not act:
+\code{Inf} when it was switched off, \code{NA} when the model has no price.}
 \item{\code{stopping}}{Only under \code{stop_rule = "act"}: a list of \code{target},
 \code{alpha}, \code{stopped} and \code{not_screened}, how many sources were left.}
 \item{\code{summary},\code{answers},\code{trace},\code{store}}{As \code{\link[=gr_extract]{gr_extract()}}.}

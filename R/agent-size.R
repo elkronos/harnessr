@@ -47,13 +47,12 @@
 #' @seealso [ag_sandbox()], [ag_run()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' set <- ag_task_set_read("tasks.json")
-#' size <- ag_sandbox_size(set, memory = "8g", repo = ".")
-#' size
-#' size$runs
-#' }
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' # The "copy" sandbox times the tests; only "container", the default, also
+#' # measures memory and can suggest a size.
+#' ag_sandbox_size(task, sandbox = "copy")$runs
 ag_sandbox_size <- function(tasks, memory = "8g", cpus = NULL, repeats = 1L,
                             sandbox = "container", timeout = 900, repo = NULL, ...) {
   if (inherits(tasks, "ag_task")) tasks <- list(tasks)

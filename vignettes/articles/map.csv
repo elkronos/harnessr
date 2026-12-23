@@ -6,6 +6,7 @@ Core,Call a model,hr_schema,core,Structured replies
 Core,Call a model,hr_tool_loop,core,Tool calls
 Core,Limit and pay once,hr_governor,runs,Limits
 Core,Limit and pay once,hr_options,runs,Limits
+Core,Limit and pay once,hr_watch,runs,Following and stopping a run
 Core,Limit and pay once,hr_cache_client,runs,Paying once
 Core,Limit and pay once,hr_replay_client,runs,Replaying a run
 Core,Models and context,hr_register_model,models,Adding a model or changing one
@@ -62,4 +63,5 @@ Coding agent,Read a run back,ag_diagnose,agent,What a run did
 Coding agent,Read a run back,ag_trace_mine,agent,What a run did
 Coding agent,Compare settings,ag_task_set,experiments,Task sets
 Coding agent,Compare settings,ag_experiment_runner,experiments,Coding-agent runs as experiment runs
+Coding agent,Compare settings,ag_edits_arm,experiments,An arm that edits its harness for each task
 Coding agent,Compare settings,ag_calibrate,experiments,Calibration

@@ -146,13 +146,16 @@
 #'   [ag_reference_config()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
-#' cal <- ag_calibrate(hr_client(model = "m", api = "chat"), "m", set,
-#'                     grid = list(tools.catalog = "bash_only"), dir = "calibration",
-#'                     max_usd = 10, sandbox = "container")
-#' cal$proposals
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' \donttest{
+#' # Slow: about ten seconds, since it makes five runs, each with its tests.
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' cal <- ag_calibrate(scripted_model(5), "mock-model", list(task),
+#'                     grid = list(budget.max_steps = 10), dir = tempfile("calibration-"),
+#'                     max_usd = 5, seeds = 1, pairing_tasks = 1, sandbox = "copy")
+#' # One seed can propose nothing, and the label says so.
+#' cal$proposals[, c("setting", "current", "proposed", "label")]
 #' }
 ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, seeds = 1:3,
                          margin = 0.10, pairing_tasks = 2L, sandbox = NULL, workers = 1L,

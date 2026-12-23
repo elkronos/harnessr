@@ -79,7 +79,6 @@ hr_state$store_kinds <- list()
 #' @family harness
 #' @export
 #' @examples
-#' \dontrun{
 #' # Registers a kind for the rest of the session.
 #' store <- new.env()
 #' store$entries <- list()
@@ -92,7 +91,6 @@ hr_state$store_kinds <- list()
 #'   })
 #' hr_register("demo", "one", fn = identity, description = "the first")
 #' hr_modules("demo")
-#' }
 hr_register_kind <- function(name, ..., get = NULL, set = NULL, check = NULL) {
   if (!is_nonblank(name)) gr_abort("A kind's name must be a non-empty string.")
   if ((!is.null(get) && !is.function(get)) || (!is.null(set) && !is.function(set)) ||

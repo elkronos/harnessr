@@ -144,11 +144,21 @@
 #'   `auto_threshold`), [hr_probe_window()]
 #' @family reading functions
 #' @export
-#' @examplesIf FALSE
-#' set <- gr_reading_set_read("reading-v1-e7f5a0eb5247.json")
-#' cal <- gr_route_calibrate(set, "docs", hr_client("anthropic"), dir = "route-cal",
-#'                           max_usd = 5)
+#' @examples
+#' root <- tempfile("docs-")
+#' dir.create(root)
+#' writeLines("Sheffield produced 12,400 units in 2024.", file.path(root, "report.txt"))
+#' set <- gr_reading_set(list(list(
+#'   id = "units", document = "report.txt", question = "How many units?",
+#'   answers = "12,400", quote = "Sheffield produced 12,400 units in 2024.")),
+#'   name = "example", root = root)
+#' client <- hr_mock_client(function(m, p) "Sheffield produced 12,400 units.")
+#' # One document says little, and the calibration warns so.
+#' cal <- suppressWarnings(
+#'   gr_route_calibrate(set, root, client, dir = tempfile("route-"),
+#'                      routes = c("stuff", "retrieve"), max_usd = 1))
 #' cal
+#' unlink(root, recursive = TRUE)
 gr_route_calibrate <- function(set, root, client, dir,
                                routes = c("stuff", "retrieve", "map_reduce"),
                                buckets = c(0, 4000, 16000, 64000, Inf), seeds = 1L,

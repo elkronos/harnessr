@@ -70,13 +70,21 @@ interrupted and may or may not have taken effect, since a provider
 refuses a conversation with an unanswered tool call.
 }
 \examples{
-\dontrun{
-# Not run: `run_dir` is the folder of a run in progress in another
-# session (the `run_dir` you gave ag_run()) and `client` the client it
-# was started with.
-writeLines("stop", file.path(run_dir, "STOP"))
-res2 <- ag_resume(run_dir, client)
-}
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+# A run that is told to stop: a file called STOP in its folder, which any
+# session can write, ends it before the next step.
+run_dir <- tempfile("run-")
+stopping <- hr_mock_client(function(messages, params) {
+  writeLines("stop", file.path(run_dir, "STOP"))
+  "Let me look at f() first."
+})
+res <- ag_run(task, stopping, hr_config("automated"), model = "mock-model",
+              run_dir = run_dir)
+res$status
+ag_resume(run_dir, scripted_model())$status
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_replay]{ag_replay()}}
@@ -87,6 +95,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

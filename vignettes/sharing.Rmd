@@ -375,16 +375,17 @@ refuses it unless you pass `trust = TRUE` or run the judge again with
 
 ### Document objects
 
-Objects from the document layer go into a store the same way. A
-`gr_read_many()` result belongs on the runs side, and the store keeps its
-summary rows, one per document. Each row carries the document's name, the
-answer text (and the premise, when the recipe checks premises), the status,
-counts and cost, so a store you share holds the model's answers. The answer
-objects with their sources, the traces and the document text stay out, and
-the corpus store the run wrote keeps its own files and keys. A label
-sheet from `gr_label_sheet()` or `gr_read_labels()` belongs on the heldout
-side and is kept whole, with its attributes. `hr_store_get()` gives back the
-summary rows or the sheet:
+Two objects of the document layer go into a store the same way: a
+`gr_read_many()` result and a label sheet. Others, such as a `gr_screen()`
+result, are refused with `hr_store_unknown_kind`. A `gr_read_many()` result
+belongs on the runs side, and the store keeps its summary rows, one per
+document. Each row carries the document's name, the answer text (and the
+premise, when the recipe checks premises), the status, counts and cost, so a
+store you share holds the model's answers. The answer objects with their
+sources, the traces and the document text stay out, and the corpus store the
+run wrote keeps its own files and keys. A label sheet from `gr_label_sheet()`
+or `gr_read_labels()` belongs on the heldout side and is kept whole, with its
+attributes. `hr_store_get()` gives back the summary rows or the sheet:
 
 ```{r}
 sheet <- gr_label_sheet("qa", data.frame(question = "What was revenue?",
@@ -641,13 +642,15 @@ PostgreSQL test runs only when the environment variable
 ## Files harnessr writes {#files}
 
 A trace saved with `hr_trace_save()` and a cache entry keep their older
-formats. File formats added after 0.7.0 share two things instead: one way of
-writing JSON, and one envelope around the content. With the rules
-and test vectors below, a program in another language can write the same
-bytes and check a file's SHA-256. The rubric file
+formats. The files you save to share, added after 0.7.0, have two things in
+common instead: one way of writing JSON, and one envelope around the content.
+The working files of a run are plain JSON without the envelope: `run.json` of
+a coding run, `experiment.json` of an experiment and the `progress.jsonl` of
+`hr_watch()`. With the rules and test vectors below, a program in another
+language can write the same bytes and check a file's SHA-256. The rubric file
 (`"harnessr-rubric"`) was the first of these formats, and "Rubrics" in
-`vignette("judges")` describes it with a test vector of its own. The
-benchmark file (`"harnessr-bench"`), the judge validation file
+`vignette("judges")` describes it with a test vector of its own. The benchmark
+file (`"harnessr-bench"`), the judge validation file
 (`"harnessr-judge-validation"`) and the judge registration file
 (`"harnessr-judge-registration"`) are described below, and the store's files
 in "The store's files" above.

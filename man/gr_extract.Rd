@@ -128,6 +128,8 @@ set of distinct documents.}
 including calls, tokens, cost and seconds.}
 \item{\code{answers}}{The \code{gr_answer} objects, when \code{keep_answers = TRUE}.}
 \item{\code{trace},\code{store}}{As \code{\link[=gr_read_many]{gr_read_many()}}.}
+\item{\code{max_total_usd}}{Only when the total spending limit did not act:
+\code{Inf} when it was switched off, \code{NA} when the model has no price.}
 }
 }
 \description{

@@ -60,6 +60,14 @@ prop_row <- function(name, hits, total, conf = 0.95) {
 #' @param conf Confidence level, strictly between 0 and 1.
 #' @return A data frame with one row per element: `x`, `n`, `est` (x / n),
 #'   `lower`, `upper`, `method`, `side` and `conf`.
+#' @references
+#' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+#' fiducial limits illustrated in the case of the binomial. *Biometrika*,
+#' 26(4), 404-413. \doi{10.1093/biomet/26.4.404}
+#'
+#' Wilson, E. B. (1927). Probable inference, the law of succession, and
+#' statistical inference. *Journal of the American Statistical Association*,
+#' 22(158), 209-212. \doi{10.1080/01621459.1927.10502953}
 #' @family statistics
 #' @export
 #' @examples

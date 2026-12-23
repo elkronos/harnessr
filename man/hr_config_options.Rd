@@ -22,11 +22,9 @@ in every profile.
 }
 \examples{
 hr_config_options(hr_config("automated"))
-\dontrun{
 old <- hr_options(hr_config_options(hr_config("automated")))
 # ... the run ...
 hr_options(old)
-}
 }
 \seealso{
 \code{\link[=hr_config]{hr_config()}}, \code{\link[=hr_config_governor]{hr_config_governor()}}, \code{\link[=hr_options]{hr_options()}}

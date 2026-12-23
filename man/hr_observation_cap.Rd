@@ -2,7 +2,7 @@
 % Please edit documentation in R/core-context-observation.R
 \name{hr_observation_cap}
 \alias{hr_observation_cap}
-\title{Cap a tool output, keeping its start and end, and spill the rest to a file}
+\title{Cap a tool output and spill the rest to a file}
 \usage{
 hr_observation_cap(
   text,

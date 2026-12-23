@@ -340,6 +340,19 @@ ref <- data.frame(document = paste0("d", 1:8, ".pdf"),
 gr_calibrate(structure(list(table = tab), class = "gr_screening"), ref,
              of = "all")
 }
+\references{
+Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+fiducial limits illustrated in the case of the binomial. \emph{Biometrika},
+26(4), 404-413. \doi{10.1093/biomet/26.4.404}
+
+Gwet, K. L. (2008). Computing inter-rater reliability and its variance in
+the presence of high agreement. \emph{British Journal of Mathematical and
+Statistical Psychology}, 61(1), 29-48. \doi{10.1348/000711006X126600}
+
+Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a
+standard reliability measure for coding data. \emph{Communication Methods and
+Measures}, 1(1), 77-89. \doi{10.1080/19312450709336664}
+}
 \seealso{
 \code{\link[=gr_reference]{gr_reference()}}, \code{\link[=gr_reference_consensus]{gr_reference_consensus()}}, \code{\link[=gr_screen_sample_size]{gr_screen_sample_size()}}, \code{\link[=gr_screen]{gr_screen()}},
 \code{\link[=gr_audit_report]{gr_audit_report()}}

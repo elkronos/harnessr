@@ -25,6 +25,8 @@ Dockerfile changes.
 }
 \examples{
 \dontrun{
+# Not run: it needs Docker and builds an image, which takes minutes and
+# downloads the base image.
 ag_sandbox_image()
 }
 }
@@ -37,6 +39,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

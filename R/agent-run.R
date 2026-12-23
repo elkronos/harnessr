@@ -100,10 +100,11 @@ ag_terminal_states <- function() {
 #' @seealso [ag_run()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' task <- ag_task(".", "Make add() return the sum of its arguments.", test = "testthat")
-#' }
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' # The script made its task with this call, on a repository in tempdir().
+#' ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 ag_task <- function(repo, prompt, test = NULL, ref = "HEAD", id = NULL, protected = NULL,
                     hidden = NULL, cluster = NULL, replaced = c("remove", "keep"),
                     family = NULL, size = NULL, tags = NULL,
@@ -392,8 +393,9 @@ ag_offline_client <- function(client) {
 #' @param config A run configuration from [hr_config()].
 #' @param model The model to ask; the configuration's `model.actor`, or the
 #'   client's, when `NULL`.
-#' @param run_dir The run folder. A new folder under
-#'   `tools::R_user_dir("harnessr", "data")` by default.
+#' @param run_dir The run folder, new or empty. Required: a run writes its
+#'   record there and nowhere else, and harnessr never deletes it. A folder
+#'   under [tempdir()] is lost when R closes.
 #' @param sandbox The sandbox kind; the configuration's `safety.sandbox`
 #'   when `NULL`, where `"auto"` is `"container"` for a real model and
 #'   `"copy"` for an offline client.
@@ -523,7 +525,7 @@ ag_offline_client <- function(client) {
 #'                 test = "testthat")
 #' client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 #' res <- ag_run(task, client, hr_config("automated"), model = "claude-sonnet-5-5",
-#'               sandbox = "container")
+#'               sandbox = "container", run_dir = "runs/fix-add")
 #' res
 #' }
 ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run_dir = NULL,
@@ -570,7 +572,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   prompt_set <- attr(ag_run_prompts(values, isTRUE(config$automated)), "id")
   run_id <- sprintf("%s-%s-%s", task$id, format(Sys.time(), "%Y%m%d-%H%M%S"),
                     basename(tempfile(pattern = "")))
-  run_dir <- ag_run_dir(run_dir, run_id)
+  run_dir <- ag_run_dir(run_dir)
   meta <- list(run_id = run_id, task = unclass(task), config_hash = hr_config_hash(config),
                config_given_hash = hr_config_hash(config_given),
                profile = config$profile, sandbox = pre$sandbox, model = model %ag||% NA,
@@ -591,7 +593,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   # Tools another layer or package registered are named in the configuration
   # but versioned by whoever registered them, so the run keeps their versions.
   extra <- ag_extra_tools(values[["tools.extra"]],
-                          ag_tool_profiles()[[ag_setting(values, "tools.catalog")]])
+                          ag_tool_profiles()[[ag_setting(values, "tools.catalog")]], values[["tools.omit"]])
   if (length(extra)) meta$extra_tools <- ag_extra_tool_record(extra)
   ag_write_json(meta, file.path(run_dir, "run.json"))
   saveRDS(config, file.path(run_dir, "config.rds"))
@@ -1169,11 +1171,15 @@ ag_trace_file <- function(segment = 0L) {
   if (segment > 0L) sprintf("trace-resume-%d.json", segment) else "trace.json"
 }
 
-#' The run folder: `run_dir`, or a new folder under the user data folder. It
-#' must be new or empty.
+#' The run folder a person named, made if it is new. It must be new or empty.
+#' There is no default: a package may not write to a home folder unasked, and
+#' in a temporary folder the record of a paid run would go when R closes.
 #' @noRd
-ag_run_dir <- function(run_dir, run_id) {
-  run_dir <- run_dir %ag||% file.path(tools::R_user_dir("harnessr", "data"), "agent-runs", run_id)
+ag_run_dir <- function(run_dir) {
+  if (!ag_is_string(run_dir)) {
+    ag_abort(paste0("Give `run_dir`, one folder path for the run's record, such as ",
+                    "run_dir = \"runs/first\". Nothing was sent or written."), "gr_bad_setting")
+  }
   if (dir.exists(run_dir) && length(list.files(run_dir, all.files = TRUE, no.. = TRUE))) {
     ag_abort(sprintf("The run folder '%s' is not empty.", run_dir), "gr_bad_setting")
   }
@@ -1217,7 +1223,7 @@ ag_run_messages <- function(task, sb, values, model) {
               ag_scratch_rel(values[["scratch.file"]]))
     },
     if (isTRUE(values[["tools.test_filter"]]) &&
-        "run_tests" %in% ag_tool_profiles()[[ag_setting(values, "tools.catalog")]])
+        "run_tests" %in% ag_tool_profiles(values[["tools.omit"]])[[ag_setting(values, "tools.catalog")]])
       "Run only the tests that cover your change with run_tests and `filter`; the whole suite is slow.",
     switch(ag_setting(values, "oversight.on_underspecified"),
       proceed_with_assumptions = paste(
@@ -1351,7 +1357,7 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
                       allowlist = ag_run_allowlist(v),
                       new_tests = isTRUE(v[["safety.new_tests"]]))
   constraints <- if (isTRUE(v[["context.restate_constraints"]])) {
-    hr_constraints(task$prompt, ag_tests_rule(v))
+    hr_constraints(if (!identical(v[["context.restate_task"]], FALSE)) task$prompt, ag_tests_rule(v))
   }
   ctx <- do.call(ag_loop_ctx, c(
     list(client, sb, tr, model = model, policy = policy),
@@ -1909,14 +1915,14 @@ ag_apply_patch <- function(repo, patch) {
 #'   what went wrong in one run or a folder of them
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' # Not run: `res` is the result of the scripted run in the examples of
-#' # ?ag_run, which needs git.
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' res <- ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+#'               run_dir = tempfile("run-"))
 #' back <- ag_result(res$run_dir)
 #' back$status
 #' back$stop_reason
-#' }
 ag_result <- function(run_dir) {
   res <- ag_read_result(run_dir)
   if (is.null(res)) ag_abort(sprintf("No result.json in '%s'.", run_dir), "gr_bad_setting")
@@ -2009,14 +2015,20 @@ print.ag_result <- function(x, ...) {
 #' @seealso [ag_run()], [ag_replay()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' # Not run: `run_dir` is the folder of a run in progress in another
-#' # session (the `run_dir` you gave ag_run()) and `client` the client it
-#' # was started with.
-#' writeLines("stop", file.path(run_dir, "STOP"))
-#' res2 <- ag_resume(run_dir, client)
-#' }
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' # A run that is told to stop: a file called STOP in its folder, which any
+#' # session can write, ends it before the next step.
+#' run_dir <- tempfile("run-")
+#' stopping <- hr_mock_client(function(messages, params) {
+#'   writeLines("stop", file.path(run_dir, "STOP"))
+#'   "Let me look at f() first."
+#' })
+#' res <- ag_run(task, stopping, hr_config("automated"), model = "mock-model",
+#'               run_dir = run_dir)
+#' res$status
+#' ag_resume(run_dir, scripted_model())$status
 ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ...,
                       approve = NULL, keep_sandbox = FALSE, approve_rules = NULL) {
   got <- ag_resume_once(run_dir, client, config = config, allow_uncapped = allow_uncapped, ...,
@@ -2050,7 +2062,7 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   config <- saved
   v <- config$values
   extra <- ag_extra_tools(v[["tools.extra"]],
-                          ag_tool_profiles()[[ag_setting(v, "tools.catalog")]])
+                          ag_tool_profiles()[[ag_setting(v, "tools.catalog")]], v[["tools.omit"]])
   now <- if (length(extra)) ag_extra_tool_record(extra) else NULL
   if (!identical(jsonlite::toJSON(now, auto_unbox = TRUE, null = "null"),
                  jsonlite::toJSON(meta$extra_tools, auto_unbox = TRUE, null = "null"))) {
@@ -2370,12 +2382,12 @@ ag_governor_left <- function(config, cp) {
 #'   strategy or cache price, and `vignette("observe")`
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' # Not run: `res` is the result of the scripted run in the examples of
-#' # ?ag_run, which needs git.
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' res <- ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+#'               run_dir = tempfile("run-"))
 #' ag_replay(res$run_dir)$same_patch
-#' }
 ag_replay <- function(run_dir, ..., sandbox = NULL) {
   meta <- ag_read_run(run_dir)
   config <- readRDS(file.path(run_dir, "config.rds"))

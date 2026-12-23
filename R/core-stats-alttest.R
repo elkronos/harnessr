@@ -65,6 +65,16 @@
 #'   `per_annotator` (a data frame: `annotator`, `n`, `rho_model`,
 #'   `rho_human`, `p_value`, `p_adjusted`, `rejected`), `sweep` (a data frame
 #'   of `epsilon`, `omega` and `passed`), `skipped` and `notes`.
+#' @references
+#' Benjamini, Y. and Yekutieli, D. (2001). The control of the false discovery
+#' rate in multiple testing under dependency. *The Annals of Statistics*,
+#' 29(4), 1165-1188. \doi{10.1214/aos/1013699998}
+#'
+#' Calderon, N., Reichart, R. and Dror, R. (2025). The alternative annotator
+#' test for LLM-as-a-judge: how to statistically justify replacing human
+#' annotators with LLMs. *Proceedings of the 63rd Annual Meeting of the
+#' Association for Computational Linguistics*, 16051-16081.
+#' \doi{10.18653/v1/2025.acl-long.782}
 #' @family statistics
 #' @export
 #' @examples

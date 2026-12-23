@@ -92,6 +92,17 @@ noisy <- function(p) ifelse(runif(80) < p, gold, sample(c("a", "b", "c"), 80, TR
 people <- sapply(1:4, function(j) noisy(0.75))
 hr_alt_test(noisy(0.95), people, expertise = "skilled")
 }
+\references{
+Benjamini, Y. and Yekutieli, D. (2001). The control of the false discovery
+rate in multiple testing under dependency. \emph{The Annals of Statistics},
+29(4), 1165-1188. \doi{10.1214/aos/1013699998}
+
+Calderon, N., Reichart, R. and Dror, R. (2025). The alternative annotator
+test for LLM-as-a-judge: how to statistically justify replacing human
+annotators with LLMs. \emph{Proceedings of the 63rd Annual Meeting of the
+Association for Computational Linguistics}, 16051-16081.
+\doi{10.18653/v1/2025.acl-long.782}
+}
 \seealso{
 Other statistics: 
 \code{\link{hr_agreement}()},

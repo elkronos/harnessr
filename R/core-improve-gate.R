@@ -290,6 +290,10 @@ print.hr_proposal <- function(x, ...) {
 #'   `tasks_uneven` (tasks whose arms were scored on different runs, when
 #'   pairs are not matched), `unscored` and `errors` (the arguments),
 #'   `notes`, `proposal_hash` and `hash`.
+#' @references
+#' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+#' fiducial limits illustrated in the case of the binomial. *Biometrika*,
+#' 26(4), 404-413. \doi{10.1093/biomet/26.4.404}
 #' @seealso [hr_propose()], [hr_signoff()]
 #' @family harness
 #' @export

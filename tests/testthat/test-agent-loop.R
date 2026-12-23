@@ -396,6 +396,11 @@ test_that("a run's configuration sets what a compaction keeps", {
     harnessr:::ag_run_ctx(task, hr_mock_client("Done."), hr_config("laptop", ...), "mock-model",
                           sb, hr_trace(), withr::local_tempdir())
   }
+  full <- ctx_of()$constraints
+  brief <- ctx_of(context.restate_task = FALSE)$constraints
+  expect_identical(full[1L], task$prompt)
+  expect_identical(brief[], full[-1L])
+  expect_true(length(brief) > 0L)
   keys <- c("keep", "recent", "keep_steps", "summary_max_output", "summary_effort")
   expect_equal(ctx_of()[keys], list(keep = 0.5, recent = 4L, keep_steps = 0L,
                                     summary_max_output = NULL, summary_effort = NULL))

@@ -70,7 +70,8 @@ real model, so it needs a key and the container sandbox; the examples of
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{task <- ag_task(".", "Fix the failing test.", test = "testthat")
 model <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 res <- ag_run(task, model, hr_config("automated"),
-              model = "claude-sonnet-5-5", sandbox = "container")
+              model = "claude-sonnet-5-5", sandbox = "container",
+              run_dir = "runs/fix-test")
 res                    # the terminal state, why it stopped, the patch
 }\if{html}{\out{</div>}}
 

@@ -48,8 +48,8 @@ as they are.
 \item{\code{"bad_json"}}{Every reply is a JSON object cut off part way, so a
 request with a JSON schema gets a reply that does not parse.}
 \item{\code{"refuse"}}{Every reply is empty, which \code{\link[=hr_call]{hr_call()}} reports as a
-failed result with \code{finish_reason = "empty"}, as it does a refusal from
-a provider.}
+failed result with \code{finish_reason = "empty"}. A refusal from a
+provider has \code{finish_reason = "refusal"}.}
 \item{\code{"at_cap"}}{Every reply is the handler's, marked as cut off at the
 output cap (\code{finish_reason = "length"}) and billed at the full cap. A
 failed \link{gr_result} from the handler comes back as it is.}

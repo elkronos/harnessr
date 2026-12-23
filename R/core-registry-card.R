@@ -503,6 +503,7 @@ hr_module_indicators <- function(trace) {
 card_is_on <- function(card, name, values) {
   sw <- card$switch
   if (is.na(sw)) return(NA)
+  if (identical(sw, "tools.catalog") && name %in% values[["tools.omit"]]) return(FALSE)
   if (!sw %in% names(values)) return(identical(card$default, "on"))
   for (r in card$requires %||% character(0)) {
     if (!card_value_set(values[[r]])) return(FALSE)

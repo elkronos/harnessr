@@ -21,13 +21,15 @@ state, why it stopped, its failure kind (see "Failure kinds" in
 \code{\link[=ag_run]{ag_run()}}), the numbers, and the patch.
 }
 \examples{
-\dontrun{
-# Not run: `res` is the result of the scripted run in the examples of
-# ?ag_run, which needs git.
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+res <- ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+              run_dir = tempfile("run-"))
 back <- ag_result(res$run_dir)
 back$status
 back$stop_reason
-}
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_report]{ag_report()}} for the run's page, \code{\link[=ag_diagnose]{ag_diagnose()}} for
@@ -39,6 +41,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

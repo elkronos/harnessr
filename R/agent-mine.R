@@ -64,11 +64,16 @@
 #' @seealso [ag_task_set_verify()], [ag_task_set()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' set <- ag_mine_tasks(".", "mine")
-#' kept <- ag_task_set_verify(set, ".", sandbox = "container")
-#' }
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' # A commit that changes a function and its test becomes a task.
+#' writeLines("g <- function(x) 2 * x", file.path(repo, "R", "b.R"))
+#' writeLines("test_that('g doubles', expect_equal(g(2), 4))",
+#'            file.path(repo, "tests", "testthat", "test-b.R"))
+#' git("add", "-A")
+#' git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
+#' ag_mine_tasks(repo, "mine")
 ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_lines = 300L,
                           max_test_files = 3L, prefix = "c",
                           interface = c("tag", "state", "none")) {
@@ -167,12 +172,21 @@ ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_l
 #' @seealso [ag_mine_tasks()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' set <- ag_mine_tasks(".", "mine")
-#' kept <- ag_task_set_verify(set, ".", sandbox = "container")
-#' ag_task_set_write(kept, "dev/agent-tasks")
-#' }
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' writeLines("g <- function(x) 2 * x", file.path(repo, "R", "b.R"))
+#' writeLines("test_that('g doubles', expect_equal(g(2), 4))",
+#'            file.path(repo, "tests", "testthat", "test-b.R"))
+#' git("add", "-A")
+#' git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
+#' set <- ag_mine_tasks(repo, "mine")
+#'
+#' # Kept only if its tests fail before the change and pass after it. For code
+#' # you do not trust, use the default sandbox, "container".
+#' kept <- ag_task_set_verify(set, repo, sandbox = "copy")
+#' attr(kept, "verification")[, c("before", "after", "kept")]
+#' basename(ag_task_set_write(kept, tempfile("tasks-")))
 ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
                                name = set$name, progress = interactive(), workers = 1L, ...,
                                run_timeout = NULL) {
@@ -373,16 +387,20 @@ ag_mine_test_command <- function(tests) {
   filter <- paste0("^(", paste(vapply(stems, ag_mine_filter_stem, character(1)),
                                  collapse = "|"), ")$")
   script <- paste0(
-    "L=\"${TMPDIR:-/tmp}/ag-lib-$$\"; mkdir -p \"$L\"; ",
+    "D=$(cd \"${TMPDIR:-/tmp}\" && mktemp -d \"$PWD/ag-lib-XXXXXXXX\") || exit 1; ",
+    "trap 'rm -rf \"$D\"' EXIT; L=$D; ",
+    # Use the running installation in a local check. A container without
+    # R_HOME supplies its own executables on PATH.
+    "BIN=\"${R_HOME:+$R_HOME/bin/}\"; ",
     # Give native R the Windows path when the shell uses Unix paths.
     "if command -v cygpath > /dev/null 2>&1; then L=$(cygpath -m \"$L\"); fi; ",
     "PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION | tr -d '[:space:]'); export PKG; ",
-    "if ! R CMD INSTALL --no-test-load --no-docs --no-html --no-help --no-byte-compile ",
-    "--library=\"$L\" . > \"$L.log\" 2>&1; then tail -n 30 \"$L.log\"; ",
+    "if ! \"${BIN}R\" CMD INSTALL --no-test-load --no-docs --no-html --no-help --no-byte-compile ",
+    "--library=\"$L\" . > \"$D/install.log\" 2>&1; then tail -n 30 \"$D/install.log\"; ",
     "echo '[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'; exit 1; fi; ",
     # R CMD check can reset library paths at startup. Add the installation
     # afterwards, keeping the libraries that supply testthat and dependencies.
-    "AG_TEST_LIB=\"$L\" Rscript -e \".libPaths(c(Sys.getenv('AG_TEST_LIB'), .libPaths())); ",
+    "AG_TEST_LIB=\"$L\" \"${BIN}Rscript\" -e \".libPaths(c(Sys.getenv('AG_TEST_LIB'), .libPaths())); ",
     "testthat::test_dir('tests/testthat', filter = '", filter,
     "', package = Sys.getenv('PKG'), load_package = 'installed', reporter = 'check')\"")
   c("sh", "-c", script)

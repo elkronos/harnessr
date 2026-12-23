@@ -2,7 +2,7 @@
 % Please edit documentation in R/doc-read-recipe.R
 \name{gr_recipe}
 \alias{gr_recipe}
-\title{Bind an ingestion, segmentation and reading configuration together}
+\title{Bind ingestion, segmentation and reading settings together}
 \usage{
 gr_recipe(name = NULL, ingest = NULL, segment = NULL, read = NULL)
 }

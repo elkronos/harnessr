@@ -801,6 +801,10 @@ finish_records <- function(df) {
 #'     \item{`unmatched_files`}{Documents on disk that no record claims, usually
 #'       a sign the export and the folder are out of step.}
 #'   }
+#' @references
+#' Page, M. J. and others (2021). The PRISMA 2020 statement: an updated
+#' guideline for reporting systematic reviews. *BMJ*, n71.
+#' \doi{10.1136/bmj.n71}
 #' @seealso [gr_search()], [gr_screen()], [gr_flow()], [gr_inventory()]
 #' @family corpus functions
 #' @export

@@ -224,6 +224,11 @@ cl2 <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
 ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl2)
 page <- gr_audit_report(tempfile(fileext = ".html"), answer = ans, open = FALSE)
 }
+\references{
+Page, M. J. and others (2021). The PRISMA 2020 statement: an updated
+guideline for reporting systematic reviews. \emph{BMJ}, n71.
+\doi{10.1136/bmj.n71}
+}
 \seealso{
 \code{\link[=gr_flow]{gr_flow()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_synthesise]{gr_synthesise()}},
 \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, \code{\link[=answer_document]{answer_document()}}, \code{\link[=gr_read_many]{gr_read_many()}}

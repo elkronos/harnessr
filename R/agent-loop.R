@@ -57,8 +57,8 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
                         feedback_tokens = 500L, keep = 0.5, recent = 4L,
                         test_tools = "run_tests", write_tools = c("edit", "create"),
                         gate_recheck = TRUE, keep_steps = 0L, summary_max_output = NULL,
-                        summary_effort = NULL, prompts = ag_prompt_set()) {
-  tools <- ag_tool_defs(profile, test_filter = test_filter, extra = extra_tools)
+                        summary_effort = NULL, prompts = ag_prompt_set(), omit_tools = character(0)) {
+  tools <- ag_tool_defs(profile, test_filter = test_filter, extra = extra_tools, omit = omit_tools)
   best_by <- match.arg(best_by)
   # Refused here, not at the first step of the run. A keep share above the
   # trigger is used as the trigger (see the loop).

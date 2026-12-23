@@ -1,64 +1,46 @@
 ## Test environments
 
-* Ubuntu 24.04, R 4.3.3 (development container)
-* GitHub Actions, via `r-lib/actions/check-r-package`: ubuntu-latest with
-  R release and R oldrel-1, and macOS-latest with R release
+* macOS (Apple silicon), R 4.6.1, `R CMD check --as-cran`
+* GitHub Actions, `--as-cran` with every suggested package: Ubuntu,
+  Windows and macOS with R release and R-devel
+* GitHub Actions, `R CMD check` with the hard dependencies only: Ubuntu with
+  R release, R oldrel-1 and R 4.1, Windows and macOS with R release
 
 ## R CMD check results
 
-0 errors | 0 warnings | 2 notes
-
-These are the results CRAN would see. The local check ran
-`R CMD check --no-manual` without `--as-cran`, so it gave the installed size
-NOTE and skipped the CRAN incoming check. That check gives the second NOTE.
+0 errors | 0 warnings | 1 note
 
 * checking CRAN incoming feasibility ... NOTE
 
   This is a new submission: harnessr has not been on CRAN before.
-
-* checking installed package size ... NOTE
-
-  ```
-  installed size is  7.9Mb
-  sub-directories of 1Mb or more:
-    doc    2.8Mb
-    help   1.2Mb
-    R      3.4Mb
-  ```
-
-  The R code and the guides in `doc` make up most of it.
-
-The check in the development container also gives a NOTE, "Packages
-suggested but not available for checking: 'ellmer', 'readtext',
-'tesseract'", because those packages are not installed there. CRAN has all
-three, so its check will not show that NOTE.
 
 ## Notes for the reviewer
 
 This package talks to language-model APIs. Nothing in the checked material makes
 a network request:
 
-* Every example that would reach an endpoint is wrapped in `\dontrun{}`. The
-  examples that make model calls outside it use a client whose handler is an
-  ordinary R function (`hr_mock_client()` or `hr_backend_client()`), or replay
-  a run recorded with one, so they run offline and deterministically.
-* The test suite needs no API key and sends nothing off the machine. Model
-  calls go to `hr_mock_client()` or a backend function. The tests of the HTTP
-  transport and of the ellmer adapter replace the request with a local fake.
-  One test of the download size limit, skipped on CRAN, starts a server on
-  127.0.0.1 in a child R process and downloads from it. The tests of key
-  lookup set a fake key for the length of one test.
-* The guides (vignettes) send every model call to an offline client, mostly
-  `hr_mock_client()`, so they build with no key and no network. Most also set
-  `hr_options(embedder = "lexical")` for a deterministic embedding backend.
-  Chunks that show a call to a real provider are not evaluated.
+* Examples that would call a paid API, or need Docker, are in `\dontrun{}`
+  and say why on their first line. One that takes about ten seconds is in
+  `\donttest{}`. All others run offline, against a client whose handler is an
+  ordinary R function, a scripted client, or a recorded run.
+* Examples of the coding agent need git and testthat, and run only where both
+  are found. They work on a small repository made under `tempdir()`.
+* The test suite needs no API key and sends nothing off the machine. The tests
+  of the HTTP transport and of the ellmer adapter replace the request with a
+  local fake. One test of the download size limit, skipped on CRAN, starts a
+  server on 127.0.0.1 in a child R process and downloads from it.
+* The guides (vignettes) send every model call to an offline client. Chunks
+  that show a call to a real provider are not evaluated.
 
-Files are written only under `tempdir()`. The response cache
-(`hr_cache()`) defaults to a directory under `tempdir()` and creates it on first
-write; a persistent location is opt-in via `hr_options(cache_dir = )`, and the
-documentation suggests `tools::R_user_dir("harnessr", "cache")` for it.
+To fit the time limit, CRAN runs the test files in `tests/cran-tests.txt`, which
+use every exported function, and rebuilds three long guides without running
+their code. The guides in the tarball were built with all code run. The whole
+suite and every guide run on GitHub for each change.
 
-`ellmer` is a suggested dependency used by a single exported function,
-`hr_ellmer_client()`. Every test that needs ellmer is guarded with
-`skip_if_not_installed("ellmer")`; the other tests of the adapter run
-without it.
+Examples, tests and guides write only under `tempdir()`. Functions that keep
+a record ask the user for its folder. The response cache defaults to a folder
+under `tempdir()`. One case writes to `tools::R_user_dir("harnessr", "cache")`:
+a coding run in a Docker container makes its workspace there, because Docker on
+macOS cannot see the temporary folder, and deletes it when the run ends.
+
+The installed size is about 14 MB, most of it R code, guides and help pages.

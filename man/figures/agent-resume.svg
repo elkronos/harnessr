@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" role="img" aria-labelledby="agent-resume-title agent-resume-desc">
+<title id="agent-resume-title">Stopping and resuming</title>
+<desc id="agent-resume-desc">After every step the run replaces checkpoint.rds: the conversation, the counters, the patch so far and the spend. When the run stops, because hr_request_stop() asked it to, the provider or the sandbox failed, or the process was killed, ag_resume() checks that the configuration is the same, makes a new sandbox from the recorded commit, puts the saved patch, notes and long outputs back, gives the governor what is left of the caps, and goes on with the saved conversation on a trace of its own. Runs that ended stopped or error, or were killed, can resume. Final: passed, failed, submitted, budget, guard, denied, and an error with the reason task_invalid or secret_in_output.</desc>
+<defs>
+<marker id="agent-resume-arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+<marker id="agent-resume-arrow-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+<marker id="agent-resume-arrow-doc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1a7f37"/></marker>
+<marker id="agent-resume-arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8250df"/></marker>
+<marker id="agent-resume-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#bc4c00"/></marker>
+</defs>
+<rect width="900" height="520" rx="14" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" fill="#1f2328">
+<text x="24" y="36" font-size="20" font-weight="bold">Stopping and resuming</text>
+<text x="24" y="60" fill="#57606a">The run saves itself after every step, so it can go on from the last one.</text>
+<rect x="24" y="84" width="150" height="44" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="99" y="110.6" text-anchor="middle" font-weight="bold">step 1</text>
+<path d="M174 106 L198 106" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-resume-arrow-agent)"/>
+<path d="M99 128 L99 156" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-resume-arrow-agent)"/>
+<rect x="198" y="84" width="150" height="44" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="273" y="110.6" text-anchor="middle" font-weight="bold">step 2</text>
+<path d="M348 106 L372 106" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-resume-arrow-agent)"/>
+<path d="M273 128 L273 156" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-resume-arrow-agent)"/>
+<rect x="372" y="84" width="150" height="44" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="447" y="110.6" text-anchor="middle" font-weight="bold">step 3</text>
+<path d="M447 128 L447 156" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-resume-arrow-agent)"/>
+<rect x="24" y="156" width="498" height="58" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="273" y="181.2" text-anchor="middle" font-weight="bold" class="step">checkpoint.rds, replaced each time</text>
+<text x="273" y="198.4" font-size="13" text-anchor="middle">the conversation, the counters, the patch so far, the spend</text>
+<path d="M522 106 L584 106" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-resume-arrow-accent)"/>
+<rect x="584" y="84" width="292" height="130" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="730" y="119.8" text-anchor="middle" font-weight="bold" fill="#953800" class="state">the run stops</text>
+<text x="730" y="137" font-size="13" text-anchor="middle">you ask it to, with</text>
+<text x="730" y="153.9" font-size="13" text-anchor="middle">hr_request_stop();</text>
+<text x="730" y="170.8" font-size="13" text-anchor="middle">the provider or the sandbox fails;</text>
+<text x="730" y="187.7" font-size="13" text-anchor="middle">or the process is killed</text>
+<path d="M730 214 L730 240" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#agent-resume-arrow-core)"/>
+<rect x="24" y="240" width="852" height="150" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="34" y="277.4" font-weight="bold" class="step">ag_resume(run_dir, client)</text>
+<text x="34" y="294.6" font-size="13">1. check that the configuration is the one the run started with</text>
+<text x="34" y="311.5" font-size="13">2. make a new sandbox from the commit the run recorded, wherever the branch is now</text>
+<text x="34" y="328.4" font-size="13">3. put the saved patch, the model's notes and the long outputs back in it</text>
+<text x="34" y="345.3" font-size="13">4. give the governor what is left of the caps, not a fresh set</text>
+<text x="34" y="362.2" font-size="13">5. go on with the saved conversation, on a trace of its own (trace-resume-1.json)</text>
+<rect x="24" y="410" width="416" height="90" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="232" y="451.2" text-anchor="middle" font-weight="bold" fill="#116329">can resume</text>
+<text x="232" y="468.4" font-size="13" text-anchor="middle" class="resumable">stopped, error, or killed while running</text>
+<rect x="460" y="410" width="416" height="90" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="668" y="434.3" text-anchor="middle" font-weight="bold" fill="#953800">final</text>
+<text x="668" y="451.5" font-size="13" text-anchor="middle" class="final">passed, failed, submitted, budget, guard, denied</text>
+<text x="668" y="468.4" font-size="13" text-anchor="middle">error with the reason</text>
+<text x="668" y="485.3" font-size="13" text-anchor="middle">task_invalid or secret_in_output</text>
+</g>
+</svg>

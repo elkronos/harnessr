@@ -101,6 +101,11 @@ gr_screen_sample_size(0.95, 0.95, prevalence = 0.05)
 # most floor(285 * 0.05 / 0.95) = 15 may have been lost.
 gr_screen_sample_size(frame = "stacked", max_lost = 15, frame_n = 9000)
 }
+\references{
+Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+fiducial limits illustrated in the case of the binomial. \emph{Biometrika},
+26(4), 404-413. \doi{10.1093/biomet/26.4.404}
+}
 \seealso{
 \code{\link[=gr_reference]{gr_reference()}}, \code{\link[=gr_calibrate]{gr_calibrate()}}
 

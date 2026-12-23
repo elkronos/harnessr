@@ -264,6 +264,18 @@ kappa_boot <- function(cells, n, conf) {
 #'   frame with columns `statistic`, `estimate`, `se`, `lower` and `upper`),
 #'   `po`, `kappa`, `alpha`, `paradox_flag`, `positive`, `notes`, `conf` and
 #'   `bootstrap` (`B` and `seed`). It has `print()` and [as_json()] methods.
+#' @references
+#' Cohen, J. (1960). A coefficient of agreement for nominal scales.
+#' *Educational and Psychological Measurement*, 20(1), 37-46.
+#' \doi{10.1177/001316446002000104}
+#'
+#' Gwet, K. L. (2008). Computing inter-rater reliability and its variance in
+#' the presence of high agreement. *British Journal of Mathematical and
+#' Statistical Psychology*, 61(1), 29-48. \doi{10.1348/000711006X126600}
+#'
+#' Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a
+#' standard reliability measure for coding data. *Communication Methods and
+#' Measures*, 1(1), 77-89. \doi{10.1080/19312450709336664}
 #' @family statistics
 #' @export
 #' @examples

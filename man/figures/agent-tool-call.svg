@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="573" viewBox="0 0 900 573" role="img" aria-labelledby="agent-tool-call-title agent-tool-call-desc">
+<title id="agent-tool-call-title">Stage 2: one tool call</title>
+<desc id="agent-tool-call-desc">Six steps for each tool call. 1: ag_policy_check() hears its rules in order (unknown_tool, protected_path, irreversible, network, opaque, protected_write, allowlist); a denied call does not run, the model is told why, and 5 denials end the run. 2: the arguments and the path are checked; a bad one comes back as an answer the model can act on. 3: the tool runs in the sandbox under a time limit, with credentials hidden. 4: long output is cut to its head and tail and the full text kept in .harnessr/spill. 5: the protected paths are compared again and any change put back, which counts as a denial unless a test run left it. 6: the result joins the conversation, events go on the trace, and the guards count repeated and malformed calls.</desc>
+<defs>
+<marker id="agent-tool-call-arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+<marker id="agent-tool-call-arrow-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+<marker id="agent-tool-call-arrow-doc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1a7f37"/></marker>
+<marker id="agent-tool-call-arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8250df"/></marker>
+<marker id="agent-tool-call-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#bc4c00"/></marker>
+</defs>
+<rect width="900" height="573" rx="14" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" fill="#1f2328">
+<text x="24" y="36" font-size="20" font-weight="bold">Stage 2: one tool call</text>
+<text x="24" y="60" fill="#57606a">What happens between the model asking for a tool and reading the answer.</text>
+<rect x="24" y="84" width="500" height="81" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="103.8" text-anchor="middle" font-weight="bold" class="step">1. the policy: ag_policy_check()</text>
+<text x="274" y="121" font-size="13" text-anchor="middle">rules read the call before anything runs, in this order:</text>
+<text x="274" y="137.9" font-size="13" text-anchor="middle" class="rule">unknown_tool, protected_path, irreversible, network, opaque</text>
+<text x="274" y="154.8" font-size="13" text-anchor="middle" class="rule">protected_write, allowlist</text>
+<path d="M524 124.5 L564 124.5" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-tool-call-arrow-accent)"/>
+<rect x="564" y="84" width="312" height="81" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="103.8" text-anchor="middle" font-weight="bold" fill="#953800" class="state">denied</text>
+<text x="720" y="121" font-size="13" text-anchor="middle">the call does not run; the model is</text>
+<text x="720" y="137.9" font-size="13" text-anchor="middle">told the rule and the reason;</text>
+<text x="720" y="154.8" font-size="13" text-anchor="middle">5 denials end the run</text>
+<path d="M274 165 L274 185" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-tool-call-arrow-agent)"/>
+<rect x="24" y="185" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="204.7" text-anchor="middle" font-weight="bold" class="step">2. the arguments and the path</text>
+<text x="274" y="221.9" font-size="13" text-anchor="middle">arguments must fit the tool's definition; a path may</text>
+<text x="274" y="238.8" font-size="13" text-anchor="middle">not leave the workspace, by .. or through a link</text>
+<path d="M524 217 L564 217" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#agent-tool-call-arrow-core)"/>
+<rect x="564" y="185" width="312" height="64" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="720" y="204.7" text-anchor="middle" font-weight="bold">an answer, not a crash</text>
+<text x="720" y="221.9" font-size="13" text-anchor="middle">the model reads what was wrong</text>
+<text x="720" y="238.8" font-size="13" text-anchor="middle">and can ask again</text>
+<path d="M274 249 L274 269" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-tool-call-arrow-agent)"/>
+<rect x="24" y="269" width="500" height="48" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="289.2" text-anchor="middle" font-weight="bold" class="step">3. the tool runs in the sandbox</text>
+<text x="274" y="306.4" font-size="13" text-anchor="middle">for at most 300 seconds, with credentials hidden</text>
+<path d="M274 317 L274 337" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-tool-call-arrow-agent)"/>
+<rect x="24" y="337" width="500" height="48" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="357.2" text-anchor="middle" font-weight="bold" class="step">4. long output is cut</text>
+<text x="274" y="374.4" font-size="13" text-anchor="middle">to 2,000 tokens, its head and its tail</text>
+<path d="M524 361 L564 361" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#agent-tool-call-arrow-core)"/>
+<rect x="564" y="337" width="312" height="48" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="720" y="357.2" text-anchor="middle" font-weight="bold">the full text is kept</text>
+<text x="720" y="374.4" font-size="13" text-anchor="middle">in .harnessr/spill, to view in parts</text>
+<path d="M274 385 L274 405" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-tool-call-arrow-agent)"/>
+<rect x="24" y="405" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="424.7" text-anchor="middle" font-weight="bold" class="step">5. protected paths are compared again</text>
+<text x="274" y="441.9" font-size="13" text-anchor="middle">the policy cannot see what a script writes, so any</text>
+<text x="274" y="458.8" font-size="13" text-anchor="middle">change to the tests or their rules is put back</text>
+<path d="M524 437 L564 437" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-tool-call-arrow-accent)"/>
+<rect x="564" y="405" width="312" height="64" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="433.2" text-anchor="middle" font-weight="bold" fill="#953800" class="state">counted as a denial</text>
+<text x="720" y="450.4" font-size="13" text-anchor="middle">unless a test run left it behind</text>
+<path d="M274 469 L274 489" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-tool-call-arrow-agent)"/>
+<rect x="24" y="489" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="508.7" text-anchor="middle" font-weight="bold" class="step">6. the result joins the conversation</text>
+<text x="274" y="525.9" font-size="13" text-anchor="middle">a policy event and a tool event go on the trace; the</text>
+<text x="274" y="542.8" font-size="13" text-anchor="middle">guards count repeated and malformed calls</text>
+<path d="M524 521 L564 521" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-tool-call-arrow-accent)"/>
+<rect x="564" y="489" width="312" height="64" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="508.7" text-anchor="middle" font-weight="bold" fill="#953800" class="state">guard</text>
+<text x="720" y="525.9" font-size="13" text-anchor="middle">the same call 3 times: a warning;</text>
+<text x="720" y="542.8" font-size="13" text-anchor="middle">3 more: the run ends</text>
+</g>
+</svg>

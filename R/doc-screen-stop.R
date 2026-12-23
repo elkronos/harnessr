@@ -54,6 +54,10 @@
 #'     reached there.
 #'   * `work_saved`: 1 - stop_at / n_total.
 #'   * `target`, `alpha`, `n_total` and `n_screened`.
+#' @references
+#' Callaghan, M. W. and Mueller-Hansen, F. (2020). Statistical stopping
+#' criteria for automated screening in systematic reviews. *Systematic
+#' Reviews*, 9, 273. \doi{10.1186/s13643-020-01521-4}
 #' @seealso [hr_baseline_ranker()] for a simulated screening order.
 #' @export
 #' @examples

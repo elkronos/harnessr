@@ -80,9 +80,10 @@ ag_run_preview <- function(task, config, model = NULL) {
   for (name in flags) ag_check_flag(v[[name]], name)
   ag_check_flag(config$automated, "automated")
   catalog <- v[["tools.catalog"]]
-  profiles <- ag_tool_profiles()
+  profiles <- ag_tool_profiles(v[["tools.omit"]])
   if (!ag_is_string(catalog) || !catalog %in% names(profiles)) bad("Unknown tool set.")
   tools <- profiles[[catalog]]
+  if (!length(tools)) bad("tools.omit leaves the catalog empty.")
   refs <- length(v[["knowledge.sources"]])
   conditional <- if (refs) vapply(ag_knowledge_tools(), "[[", "", "name") else character(0)
   for (name in c(tools, conditional)) {

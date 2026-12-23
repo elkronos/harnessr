@@ -299,8 +299,9 @@ unlist(hr_options()[c("max_cost_usd", "max_calls")])
 ```
 
 Change them with `hr_options()`, for example `hr_options(max_cost_usd = 20)`.
-`vignette("runs")` covers the other limits, a governor for one run, and how to
-cache a run so you pay for it once.
+`vignette("runs")` covers the other limits, how to give one run limits of its
+own with a *governor* (the object that checks every request against the
+limits), and how to cache a run so you pay for it once.
 
 ### Context
 
@@ -478,18 +479,12 @@ That sentence misleads when the answer is partial. For `bad` it reads
 and nothing was read. Show the reasons beside it, or in its place, so nobody
 takes a failed read as a finding about the document. Printing also says when the
 model reports that the document contradicts the question's premise; the notes
-leave that out, so check `answer$premise`, shown below.
+leave that out, so check `ans$premise`.
 
 A question can also assume something the document contradicts, such as "Why did
-revenue fall?" of a report in which revenue rose. The model then either answers
-as if the assumption were true or replies with the marker.
-
-Add `premise = TRUE` to the call and harnessr tells the model that, when the
-document says the opposite, it should say so in one sentence giving what the
-document states. That sentence is the answer and `ans$premise`, and
-`is_not_found()` is `FALSE` for it. A document that is silent on the point still
-gets the marker. `premise` is off by default. The correction is the model's own
-reading, and harnessr does not check it (`?gr_read_spec`).
+revenue fall?" of a report in which revenue rose. Add `premise = TRUE` to the
+call to have the model say so. It is off by default. "Questions that assume
+something false" in `vignette("readers")` shows it.
 
 **`evidence` shows what the answer rests on.** Each row is a chunk the answer
 drew on, with where it came from: the page, for a PDF, and the heading it sits
@@ -647,7 +642,7 @@ when to change each:
 | read | `top_k` (6) | the chunk with the answer is not among those sent (raise it), or the prompt carries many unrelated chunks (lower it) |
 | read | `cite` (`FALSE`) | you need to trace each statement to a chunk and a page |
 | read | `verify` (`FALSE`) | you will act on quotations without reading the source |
-| read | `recipe`, `store` and `max_total_usd` of `gr_read_many()` | a folder needs another recipe, a run long enough to be interrupted, or a cap on the whole run |
+| read | `recipe` (`"thorough"`), `store` (none) and `max_total_usd` (25 US dollars for the whole run) of `gr_read_many()` | a folder needs another recipe, a run is long enough to be interrupted, or the run should be allowed to spend more or less in all |
 | screen | `screen_tokens` of `gr_screen()` (all that fits) | you screen on titles and abstracts, or the deciding sentence lies past the cap |
 | screen | `recall_target` and `conf` (0.95 each), `n` and `of` of `gr_reference()` | your protocol promises a different recall, or the sample is too small to show it |
 | extract | `resolve` (`"first"`) | chunks of one document disagree and the later value is the right one |
@@ -666,11 +661,11 @@ are safety rules and stay on.
 
 `vignette("settings")` lists all 285 with their defaults and where each
 default came from, and `gr_settings_table()` returns them in R. The settings
-page links each setting that has a walkthrough to it; the walkthroughs sit at
-the end of ten guides.
-Each walkthrough says what the setting trades off, the signs that point to
-changing it and how to test a change. To compare the values of a setting,
-`hr_sweep()` builds one arm per value, as `vignette("compare")` shows.
+page links each setting that has a walkthrough to it; the walkthroughs are in
+ten guides, most of them near the end. Each walkthrough says what the setting
+trades off, the signs that point to changing it and how to test a change. To
+compare the values of a setting, `hr_sweep()` builds one arm per value, as
+`vignette("compare")` shows.
 
 ## More than one document
 
@@ -679,6 +674,12 @@ and returns one row per document. For a literature review, `gr_screen()` decides
 which documents meet your criteria, `gr_extract()` builds a table of the details
 you ask for, and `gr_synthesise()` writes up the findings with each statement
 citing the study it came from. `vignette("review")` covers each of these.
+
+In these runs the limits of 5 US dollars and 400 requests apply to each
+document. `gr_read_many()`, `gr_screen()` and `gr_extract()` also stop once the
+whole run has spent 25 US dollars, and keep every finished answer. Set
+`max_total_usd` to change that. `Inf` switches it off, and the result says so.
+The dollar limit needs a model with a registered price.
 
 ## A coding-agent run
 
@@ -744,10 +745,11 @@ run
 cat(run$patch)
 ```
 
-Check `run$status`. In this example the tests ran in the sandbox and
-passed. A run that ends `"submitted"` gives you no such assurance.
-The patch shows changes since the starting commit. You can leave it in
-the run folder without changing `repo`.
+Check `run$status`. In this example the tests ran in the sandbox and passed. A
+run that ends `"submitted"` gives you no such assurance. The patch shows
+changes since the starting commit. You can leave it in the run folder without
+changing `repo`. `ag_run(deliver = "branch")` puts a passed run's change on a
+new branch of your repository instead, and leaves your checkout as it is.
 
 ```{r eval = has_git}
 list.files(run_dir)
@@ -808,11 +810,13 @@ Pick the row that matches what you want to do:
 | call a model with limits and a record | `vignette("core")` | `vignette("runs")`, `vignette("models")` |
 | ask a question of one document | this guide (Get started) | `vignette("readers")` |
 | review a folder of documents | `vignette("review")` | `vignette("ingest")` |
-| run a coding agent on a repository | `vignette("agent")` | `vignette("configuration")`, `vignette("agent-safety")` |
+| run a coding agent on a repository | `vignette("agent")` | `vignette("agent-internals")`, `vignette("configuration")`, `vignette("agent-safety")` |
 | see what a run did, what it cost and why it failed | `vignette("observe")` | `vignette("sharing")`, `vignette("agent")` |
 | see which modules a configuration switches on, and whether they fired | `vignette("observe")` | `vignette("configuration")`, `vignette("extending")` |
 | replay a recorded run offline | `vignette("observe")` | `vignette("runs")`, `vignette("agent")` |
 | compare settings before changing one | `vignette("evaluate")` | `vignette("compare")`, `vignette("experiments")` |
+| follow a long run while it goes on, or ask it to stop | `vignette("runs")` | `vignette("automate")` |
+| let a rule or a model take over a step that waits for me | `vignette("automate")` | `vignette("agent-safety")`, `vignette("review")` |
 | add a reader, tool or step of my own | `vignette("extending")` | `vignette("compose")` |
 
 `vignette("articles")` gives one paragraph per guide, with the functions each
@@ -837,6 +841,9 @@ chunks similar to a question.
 call, a policy decision or a refused request. `hr_trace_events()` lists them.
 
 **Evidence**: the text an answer rests on, in `ans$evidence`.
+
+**Governor**: the object that holds a run's limits and checks each request
+against them before it is sent. `hr_governor()` makes one.
 
 **LLM**: large language model, the program that reads and writes text.
 

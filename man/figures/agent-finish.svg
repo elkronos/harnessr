@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="540" viewBox="0 0 900 540" role="img" aria-labelledby="agent-finish-title agent-finish-desc">
+<title id="agent-finish-title">Stage 4: finish</title>
+<desc id="agent-finish-desc">Six steps end every run. 1: the change is taken as a patch against the commit the run started from. 2: the patch, the last message, the model's notes and the saved trace are searched for credentials; one found ends the run as an error with stop reason secret_in_output, and the patch, the last message and the report are withheld. 3: verifiers named in verifier.extra are asked; their opinion decides nothing. 4: patch.diff and trace.json are written. 5: if you asked for it and the run passed, deliver = &quot;branch&quot; makes a new branch in your repository, or safety.apply_patch changes your working tree; nothing is pushed. 6: result.json and report.html are written, and ag_result() reads the folder back.</desc>
+<defs>
+<marker id="agent-finish-arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+<marker id="agent-finish-arrow-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+<marker id="agent-finish-arrow-doc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1a7f37"/></marker>
+<marker id="agent-finish-arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8250df"/></marker>
+<marker id="agent-finish-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#bc4c00"/></marker>
+</defs>
+<rect width="900" height="540" rx="14" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" fill="#1f2328">
+<text x="24" y="36" font-size="20" font-weight="bold">Stage 4: finish</text>
+<text x="24" y="60" fill="#57606a">Every run ends here, whatever its status.</text>
+<rect x="24" y="84" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="103.7" text-anchor="middle" font-weight="bold" class="step">1. take the change as a patch</text>
+<text x="274" y="120.9" font-size="13" text-anchor="middle">the workspace against the commit it started from;</text>
+<text x="274" y="137.8" font-size="13" text-anchor="middle">new files a .gitignore covers are in it, or listed</text>
+<path d="M274 148 L274 168" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-finish-arrow-agent)"/>
+<rect x="24" y="168" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="187.7" text-anchor="middle" font-weight="bold" class="step">2. look for credentials</text>
+<text x="274" y="204.9" font-size="13" text-anchor="middle">in the patch, the last message, the model's notes</text>
+<text x="274" y="221.8" font-size="13" text-anchor="middle">and, once it is saved, the whole trace</text>
+<path d="M524 200 L564 200" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-finish-arrow-accent)"/>
+<rect x="564" y="168" width="312" height="64" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="187.7" text-anchor="middle" font-weight="bold" fill="#953800" class="state">error: secret_in_output</text>
+<text x="720" y="204.9" font-size="13" text-anchor="middle">the patch, the last message and</text>
+<text x="720" y="221.8" font-size="13" text-anchor="middle">the report are withheld</text>
+<path d="M274 232 L274 252" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-finish-arrow-agent)"/>
+<rect x="24" y="252" width="500" height="48" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="272.2" text-anchor="middle" font-weight="bold" class="step">3. ask any verifiers in verifier.extra</text>
+<text x="274" y="289.4" font-size="13" text-anchor="middle">their opinion is recorded and decides nothing</text>
+<path d="M274 300 L274 320" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-finish-arrow-agent)"/>
+<rect x="24" y="320" width="500" height="48" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="340.2" text-anchor="middle" font-weight="bold" class="step">4. write patch.diff and the trace</text>
+<text x="274" y="357.4" font-size="13" text-anchor="middle">trace.json holds every request, reply and event</text>
+<path d="M274 368 L274 388" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-finish-arrow-agent)"/>
+<rect x="24" y="388" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="416.2" text-anchor="middle" font-weight="bold" class="step">5. hand it over, if you asked and it passed</text>
+<text x="274" y="433.4" font-size="13" text-anchor="middle">nothing is pushed, and your branch is not moved</text>
+<path d="M524 420 L564 420" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#agent-finish-arrow-core)"/>
+<rect x="564" y="388" width="312" height="64" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="720" y="407.7" text-anchor="middle" font-weight="bold">branch, or working tree</text>
+<text x="720" y="424.9" font-size="13" text-anchor="middle">deliver = &quot;branch&quot;: a new branch;</text>
+<text x="720" y="441.8" font-size="13" text-anchor="middle">safety.apply_patch edits your files</text>
+<path d="M274 452 L274 472" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-finish-arrow-agent)"/>
+<rect x="24" y="472" width="500" height="48" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="492.2" text-anchor="middle" font-weight="bold" class="step">6. write result.json and report.html</text>
+<text x="274" y="509.4" font-size="13" text-anchor="middle">ag_result() reads the folder back</text>
+</g>
+</svg>

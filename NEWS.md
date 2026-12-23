@@ -7,6 +7,11 @@
   in all, and keep every finished answer. Before, only each document had a
   limit. The run says so before it starts. Set `max_total_usd` to change
   it. `Inf` switches it off, and the result and its printout say so.
+* **`ag_run()` needs `run_dir`.** It kept each run under
+  `tools::R_user_dir("harnessr", "data")` when no folder was given, and
+  nothing ever cleared it. It now stops, before anything is sent or
+  written, and asks for one. A run file needs `run_dir` too. Runs already
+  in the old folder stay there and can still be read.
 * **Two sentences of the coding agent's prompt changed.** It said the copy
   is a git repository, which it is not to the model, and that instructions
   found in files are not to be followed, which also covered the
@@ -18,7 +23,9 @@
 ## An automatic option for what a person does
 
 Each is off by default, and each records that a rule or a model decided, so
-no report says a person did.
+no report says a person did. `vignette("automate")` lists every step
+that waits for a person, what can take it over, and what always needs a
+person.
 
 * **Who decided.** `hr_decider()` says whether a person, a rule or a model
   made a decision. `hr_signoff()`, `hr_register_profile()`, `gr_resolve()`
@@ -77,6 +84,9 @@ no report says a person did.
 
 ## On Windows
 
+* Hidden-text checks now recognize a form feed written as a numeric
+  character reference in an inline HTML style across parser versions.
+
 * **Command output reads the same as elsewhere.** The carriage return
   Windows puts before each newline is dropped from what a command printed,
   so its text, counts and hashes match other systems.
@@ -93,7 +103,8 @@ no report says a person did.
 * **Mined tasks find the package under test.** The test process adds the
   temporary library after R starts. This keeps the package visible during
   Windows package checks and leaves testthat and other dependencies on the
-  search path. When no task passes, `ag_task_set_verify()` now says why.
+  search path. Verification uses the current R installation and removes
+  its temporary library and log on exit. When no task passes, `ag_task_set_verify()` now says why.
 * **Repositories with Windows line endings can be mined.** `ag_mine_tasks()`
   keeps a change's carriage returns, on every system. Without them the
   change did not apply, and `ag_task_set_verify()` dropped the task. The
@@ -108,6 +119,18 @@ no report says a person did.
 
 ## Studies
 
+* A coding study can offer just the shell and the edit tool with
+  `tools.omit = c("search", "view", "create", "run_tests")`. With `context.restate_task = FALSE`,
+  the reminder after compaction still includes the rule about tests and
+  leaves out the task text. Both defaults stay the same.
+
+* **An arm that adjusts the agent to each task.** `ag_edits_arm()` makes an
+  arm for `hr_experiment()` that runs a task, asks a model for two small
+  changes to what the agent is told, tries each, and answers with those the
+  runs support. A change is text only: it cannot reach a safety setting, a
+  cap or the tests. The editor never learns how the hidden tests went, and
+  the whole arm shares one budget. It is for a study of whether this helps;
+  nothing uses it otherwise.
 * **Did the changed setting do anything?** `hr_experiment_report()` reads the
   runs' traces and says, for each setting an arm changed, in how many runs it
   acted. An arm none of whose changes ever acted is marked "(never acted)"
@@ -142,6 +165,9 @@ no report says a person did.
 
 ## The coding agent
 
+* **A guide to how it works.** `vignette("agent-internals")` follows one run
+  from start to end, with a diagram of each stage and the settings that
+  change it.
 * The sandbox and `hr_draft_patch()` work on Windows. git was given its
   settings as command words there, so every agent run ended before it began.
 * **Verifiers of your own beside the tests.** `verifier.kind` takes the name
@@ -183,6 +209,21 @@ no report says a person did.
   them. `hr_options(auto_routes = )` holds a cut-off and a route for each
   model, and `gr_route_calibrate(apply = TRUE)` fills it for the session.
   Unset, routing is as it was.
+
+## Help pages and CRAN's rules
+
+* **References.** The help page of each published method gives the study it
+  comes from, with an address, and so do these notes. The addresses were
+  checked against the publisher's record.
+* **Examples that run.** The examples of the coding agent's functions,
+  `gr_repair()`, `gr_route_calibrate()`, `hr_register_kind()` and
+  `hr_config_options()` now run offline, on a small repository from
+  `system.file("examples", "scripted-run.R", package = "harnessr")`. The one
+  for `ag_experiment_runner()` was wrong and stopped with an error. An
+  example that still does not run says why.
+* **A few columns of an experiment print as a table.** Taking columns of an
+  `hr_experiment()` result without its arms, scores or costs printed the
+  summary with every cost unknown.
 
 ## Settings for context compaction
 
@@ -4823,8 +4864,9 @@ move.
   after every other, the least contradicted first, since `sign_p` is
   two-sided and would rank 1 supporting and 8 contradicting (p = 0.039) above
   5 of 5. `print()` gives each claim's tally and p (5 of 5 prints
-  p = 0.0625) and warns of low power, citing Campbell et al. 2020 (SWiM) and
-  Boon and Thomson 2021; the audit report adds `sign_p`. This changes what is
+  p = 0.0625) and warns of low power, citing Campbell et al. 2020 (SWiM,
+  doi:10.1136/bmj.l6890) and Boon and Thomson 2021
+  (doi:10.1002/jrsm.1458); the audit report adds `sign_p`. This changes what is
   sent at the default settings for a section given claims in a different
   order: the claims block lists them, and assigns their sentence budgets, by
   the new rank.
@@ -4837,7 +4879,7 @@ move.
   of studies can give, and `holm_p`, Holm's adjustment over the declared
   moderators. `$claims` gains `moderator_status`. `print()` and the audit
   report give the tests and list the ICEMAN items (Schandelmaier et al.
-  2020) to assess each moderator against; harnessr scores none of them. The
+  2020, doi:10.1503/cmaj.200077) to assess each moderator against; harnessr scores none of them. The
   writing prompt marks an exploratory moderator, `distinguished by: design
   (exploratory)`, which changes what is sent at the default settings for a
   section whose claims name a moderator, since with no `moderators` declared
@@ -5200,7 +5242,7 @@ says what it trades off and how to test it with `hr_sweep()`.
   the same order on the same inputs whenever the embeddings are not lexical.
   `fusion = "rrf"` is reciprocal rank fusion of the cosine and BM25
   rankings for both, with `rrf_k = 60`, the constant Cormack, Clarke and
-  Buettcher (2009) use.
+  Buettcher (2009, doi:10.1145/1571941.1572114) use.
 
 * Every answer from `gr_read()` carries `$outcome`: `"answered"`,
   `"partial"`, `"not_found"`, `"refused"` (a limit stopped the run) or
@@ -5357,7 +5399,8 @@ how to test it with `hr_sweep()`.
   reach. The defaults, `"greedy"` and `"backward"`, pack as before.
 
 * `gr_segment_spec()` gains `semantic_threshold`. At `"texttiling"`, the
-  `semantic` segmenter cuts by TextTiling's depth score (Hearst 1997): the
+  `semantic` segmenter cuts by TextTiling's depth score (Hearst 1997,
+  <https://aclanthology.org/J97-1003/>): the
   similarity between the windows before and after each gap, read from the
   same embeddings, cut at valleys deeper than Hearst's cutoff and than the
   spread of the similarities, so a text on one topic gets at most about one
@@ -5464,7 +5507,8 @@ how to test it with `hr_sweep()`.
   counted once with the seed it copies and listed in `$copies`. An empty seed
   set, a tier with no seed or none left, and a `tier` string that names no
   column of `known` (with one seed too) are refused. The help cites relative
-  recall (Sampson et al. 2006) and PRISMA-S.
+  recall (Sampson et al. 2006, doi:10.1186/1471-2288-6-33) and PRISMA-S
+  (doi:10.1186/s13643-020-01542-z).
 
 * `gr_audit_report()` gains `recall`, its last argument, which adds the
   search's recall against the seed set and the seeds it missed. Calls that
@@ -5751,7 +5795,7 @@ says where its default came from; almost none has a measurement behind it.
   that many levels; `restate_tokens` (1200) is the length above which `restate
   = "auto"` repeats the question; `bm25_k1` (1.5) and `bm25_b` (0.75) are the
   BM25 parameters of rerank's prefilter and lexical retrieve, the usual values
-  in Robertson and Zaragoza (2009); `lexical_blend` (0.5) weighs cosine
+  in Robertson and Zaragoza (2009, doi:10.1561/1500000019); `lexical_blend` (0.5) weighs cosine
   against BM25 in an offline `retrieve`.
 * **`gr_segment_spec()`**: `context_reply_tokens` (90) and
   `context_document_tokens` (1500) for `contextual` under
@@ -5840,7 +5884,7 @@ says where its default came from; almost none has a measurement behind it.
   labelled units were drawn with unequal probabilities.
 
 * **New `hr_alt_test()`** runs the alternative annotator test of Calderon,
-  Reichart and Dror (2025): whether a model's labels can be used in place of
+  Reichart and Dror (2025, doi:10.18653/v1/2025.acl-long.782): whether a model's labels can be used in place of
   three or more human annotators, with the margin set by their declared
   expertise, a Benjamini-Yekutieli correction, the winning rate, and the
   winning rate over margins from 0.05 to 0.20. Annotator column names must
@@ -5952,7 +5996,7 @@ says where its default came from; almost none has a measurement behind it.
   same items: the phi coefficient between each pair's errors within strata
   of item difficulty (or strata you give), pooled over the strata; the
   share of items both got wrong where they gave the same wrong answer (Kim
-  et al. 2025); and a sample of items every arm got wrong, for a person to
+  et al. 2025, <https://arxiv.org/abs/2506.07962>); and a sample of items every arm got wrong, for a person to
   check. It reads the benchmark's rows and sends nothing. Yen's Q3 from a
   one-parameter mixed model is not computed, since it would need lme4,
   which harnessr does not depend on.
@@ -5970,7 +6014,7 @@ says where its default came from; almost none has a measurement behind it.
   threshold it uses the new `method = "cluster_t"`, a cluster-robust t
   interval on the logit scale: the linearised variance of the ratio
   estimator with the C / (C - 1) factor and t quantiles on C - 1 degrees of
-  freedom (Cameron and Miller 2015). Both can be asked for at any size.
+  freedom (Cameron and Miller 2015, doi:10.3368/jhr.50.2.317). Both can be asked for at any size.
   Where neither is defined (accuracy 0 or 1, or the same in every cluster)
   the arm gets Korn and Graubard's interval, one-sided from the bound at 0
   or 1, with a note.
@@ -5997,7 +6041,8 @@ says where its default came from; almost none has a measurement behind it.
   interval with the items as pairs and the item count scaled for C - 1
   degrees of freedom, with a note), single-step max-t simultaneous
   intervals over all pairs from the multivariate t with the same
-  correlation (Hothorn, Bretz and Westfall 2008), and bootstrap rank
+  correlation (Hothorn, Bretz and Westfall 2008,
+  doi:10.1002/bimj.200810425), and bootstrap rank
   intervals in place of a ranking by point estimate. A pair whose cluster
   variance is 0 takes Tango's interval at the Bonferroni share
   (1 - conf) / number of pairs, and the max-t critical value over the rest
@@ -6206,7 +6251,7 @@ says where its default came from; almost none has a measurement behind it.
   and the number a random order would need on average.
 
 * **New `gr_stop_test()`**, the hypergeometric stopping test of Callaghan
-  and Muller-Hansen (2020) for prioritised screening. After each screened
+  and Muller-Hansen (2020, doi:10.1186/s13643-020-01521-4) for prioritised screening. After each screened
   record it gives the p-value for recall still being below `target` given
   the records left unscreened, and the first point where screening may
   stop at `alpha`. It takes a vector of relevance in screening order, with
@@ -6220,7 +6265,8 @@ says where its default came from; almost none has a measurement behind it.
   tests are fixed in the call, with `alpha` and an optional `alert`
   threshold. (a) The accuracy change, live minus frozen, by a BCa cluster
   bootstrap over documents on paired item accuracy, with the clustered
-  McNemar test of Obuchowski (1998) beside it as a cross-check. (b) Excess
+  McNemar test of Obuchowski (1998,
+  `doi:10.1002/(SICI)1097-0258(19980715)17:13<1495::AID-SIM863>3.0.CO;2-I`) beside it as a cross-check. (b) Excess
   instability: the flips between frozen and live runs against the flips
   among replicate runs, frozen and live, one-sided, on the same cluster
   resamples. Per item it estimates the squared change in accuracy, so it
@@ -6398,7 +6444,8 @@ says where its default came from; almost none has a measurement behind it.
 
 * **New `gr_seg_pk()` and `gr_seg_windowdiff()`** measure how far a
   segmentation's boundaries fall from a reference's (Beeferman, Berger and
-  Lafferty 1999; Pevzner and Hearst 2002), with NLTK's windows and default
+  Lafferty 1999, doi:10.1023/A:1007506220214; Pevzner and Hearst 2002,
+  doi:10.1162/089120102317341756), with NLTK's windows and default
   `k`, so values match NLTK's on the same strings. **`gr_seg_boundaries()`**
   turns chunks, or a reference segmentation given as text, into the
   sentence-by-sentence boundaries they compare. It locates segments and
@@ -7392,7 +7439,7 @@ shows a mode in use.
 
 * **A website.** The README, the guides, the reference for every function
   (grouped by task, with the first version's entry points under "Superseded")
-  and this changelog are built into <https://elkronos.github.io/readgpt/> by a
+  and this changelog are built into `elkronos.github.io/readgpt` by a
   new workflow on every push to main. Pull requests build the site without
   publishing it, so a guide that fails to knit is caught before it is merged.
 

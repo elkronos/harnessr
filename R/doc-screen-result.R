@@ -8,6 +8,7 @@ print.gr_screening <- function(x, ...) {
               if (length(x$include) + length(x$exclude) == 1L) "on" else "a"))
   dec <- table(factor(tab$decision, levels = c("include", "exclude", "unclear")))
   cat(sprintf("  %s\n", paste(sprintf("%d %s", as.integer(dec), names(dec)), collapse = ", ")))
+  cat_total_limit(x[["max_total_usd", exact = TRUE]])
   left <- x$stopping$not_screened %||% 0L
   if (left) {
     cat(sprintf("  %d not screened: the stopping rule held first (recall target %s, alpha %s)\n",

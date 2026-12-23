@@ -20,6 +20,10 @@
       "formals": ["path"],
       "type": "function"
     },
+    "ag_edits_arm": {
+      "formals": ["config", "model = NULL", "client = NULL"],
+      "type": "function"
+    },
     "ag_experiment_runner": {
       "formals": ["client", "model = NULL", "sandbox = NULL", "..."],
       "type": "function"
@@ -1549,6 +1553,11 @@
     },
     "print.ag_diagnosis": {
       "class": "ag_diagnosis",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_edits_arm": {
+      "class": "ag_edits_arm",
       "formals": ["x", "..."],
       "generic": "print"
     },
