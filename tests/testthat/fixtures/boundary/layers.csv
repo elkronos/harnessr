@@ -201,6 +201,7 @@
 "ag_read_lines","agent","function"
 "ag_read_result","agent","function"
 "ag_read_run","agent","function"
+"ag_readlink","agent","function"
 "ag_recent","agent","function"
 "ag_record_confidence","agent","function"
 "ag_recorded_approver","agent","function"
