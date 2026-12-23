@@ -231,8 +231,9 @@ case_map_lower <- function(x) {
 
 #' Upper- and lower-case letters for fold_answer_case(), as two strings of the same
 #' length: ASCII, Latin-1, Latin Extended-A and Additional (Vietnamese),
-#' Greek, Cyrillic, Armenian and the scripts past U+FFFF that have case. Pairs whose lower case is not one code point
-#' (the Turkish dotted capital I) are left to tolower().
+#' Greek, Cyrillic, Armenian and the scripts past U+FFFF that have case. Pairs
+#' whose lower case is not one code point (the Turkish dotted capital I) are
+#' left to tolower().
 #' @noRd
 .hr_case_map <- local({
   plus <- function(from, by) list(up = from, low = from + by)

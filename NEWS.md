@@ -75,6 +75,10 @@ no report says a person did.
   workspace's documentation, skills, instruction files and the saved copy
   of a long output tell them the same way, so none reads through a link
   that leads outside.
+* **A link under a protected path is taken out on Windows.** `unlink()` does
+  not remove a symbolic link there, so one a run added beside its tests was
+  reported and stayed. On every system, an added file with a name such as
+  `test-a[1].R` is now removed too, where the name was read as a pattern.
 * **Repositories with Windows line endings can be mined.** `ag_mine_tasks()`
   keeps a change's carriage returns, on every system. Without them the
   change did not apply, and `ag_task_set_verify()` dropped the task. The

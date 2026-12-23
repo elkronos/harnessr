@@ -813,9 +813,10 @@ mask_secrets_walk <- function(x) {
 #' Whether a path is a link: "none", "link", or "broken" when it leads nowhere
 #'
 #' Sys.readlink() reads no link on Windows, and file.exists() says a broken
-#' one exists. There a link is told by its resolved name, which is not its
-#' name in its resolved folder, and a broken one by having no size and not
-#' opening.
+#' one exists, and that one made to a folder is a folder. There a link is told
+#' by its resolved name, which is not its name in its resolved folder, and a
+#' broken one by having no size and not opening, or, as a folder, by listing
+#' nothing, not even itself.
 #' @param path One path.
 #' @noRd
 path_link <- function(path, windows = .Platform$OS.type == "windows") {
@@ -827,7 +828,9 @@ path_link <- function(path, windows = .Platform$OS.type == "windows") {
   names <- tolower(list.files(dirname(path), all.files = TRUE, no.. = TRUE))
   if (!tolower(basename(path)) %in% names) return("none")
   if (!file.exists(path)) return("broken")
-  if (!dir.exists(path) && !isTRUE(file.size(path) > 0)) {
+  if (dir.exists(path)) {
+    if (!length(list.files(path, all.files = TRUE))) return("broken")
+  } else if (!isTRUE(file.size(path) > 0)) {
     opens <- tryCatch({
       readBin(path, "raw", 1L)
       TRUE

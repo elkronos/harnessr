@@ -141,8 +141,10 @@ test_that("nul bytes, oversized folders, too many files and outside links are re
   on.exit(unlink(linked, recursive = TRUE), add = TRUE)
   expect_true(file.symlink(outside, file.path(linked, "references", "leak.md")))
   expect_error(hr_skill(linked), "outside the skill folder", class = "hr_bad_skill")
-  # A link that stays inside the folder is read.
-  unlink(file.path(linked, "references", "leak.md"))
+  # A link that stays inside the folder is read. In a folder of its own:
+  # unlink() does not remove a symbolic link on Windows.
+  linked <- skill_dir(refs = list(a.md = "fine"))
+  on.exit(unlink(linked, recursive = TRUE), add = TRUE)
   expect_true(file.symlink(file.path(linked, "references", "a.md"),
                            file.path(linked, "references", "same.md")))
   expect_identical(unname(hr_skill(linked)$references), c("fine\n", "fine\n"))
@@ -352,7 +354,8 @@ test_that("linked subfolders, link loops and broken links are refused with hr_ba
                            file.path(broken, "references", "z.md")))
   expect_error(hr_skill(broken), "'references/z.md' is a broken or looping link",
                class = "hr_bad_skill")
-  unlink(file.path(broken, "references", "z.md"))
+  broken <- skill_dir(refs = list(a.md = "fine"), scripts = list(ok.R = "1"))
+  on.exit(unlink(broken, recursive = TRUE), add = TRUE)
   expect_true(file.symlink(file.path(tempdir(), "hr-no-such-file"),
                            file.path(broken, "scripts", "z.R")))
   expect_error(hr_skill(broken), "'scripts/z.R' is a broken or looping link",

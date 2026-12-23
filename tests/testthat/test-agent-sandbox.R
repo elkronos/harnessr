@@ -455,3 +455,20 @@ test_that("a link is told from a file and a folder where R cannot read links", {
                 info = paste(windows))
   }
 })
+
+test_that("a link or an odd name put under a protected path is taken out again", {
+  skip_if_no_git()
+  skip_if_no_links()
+  sb <- ag_sandbox(toy())
+  withr::defer(sb$dispose())
+  outside <- withr::local_tempdir()
+  writeLines("keep", file.path(outside, "b.txt"))
+  tests <- file.path(sb$root, "tests", "testthat")
+  file.symlink(outside, file.path(tests, "more"))
+  file.symlink(file.path(outside, "b.txt"), file.path(tests, "test-b.R"))
+  writeLines("x", file.path(tests, "test-add[1].R"))
+  put <- file.path("tests/testthat", c("more", "test-b.R", "test-add[1].R"))
+  sb$restore(data.frame(status = "A", path = put, stringsAsFactors = FALSE))
+  expect_identical(list.files(tests), "test-add.R")
+  expect_identical(readLines(file.path(outside, "b.txt")), "keep")
+})

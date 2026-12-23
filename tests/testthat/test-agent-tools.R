@@ -521,7 +521,9 @@ test_that("search does not read through a link that leads outside the workspace"
   # A link that stays in the workspace is still searched, under its own name.
   file.symlink(file.path(root, "R", "c.R"), file.path(root, "alias.R"))
   # A name with a backslash is a plain file name here, not a path.
+  left_out <- c("notes.txt", "linked")
   if (.Platform$OS.type != "windows") {
+    left_out <- c(left_out, "R\\z.txt")
     file.symlink(file.path(out, "secret.txt"), file.path(root, "R\\z.txt"))
   }
 
@@ -536,7 +538,7 @@ test_that("search does not read through a link that leads outside the workspace"
   expect_match(o$text, "[Not searched, because they do not stay in the workspace: ", fixed = TRUE)
   note <- sub("^.*\\[Not searched", "", o$text)
   expect_setequal(strsplit(sub("\\.\\]$", "", sub("^.*: ", "", note)), ", ", fixed = TRUE)[[1]],
-                  c("notes.txt", "linked", "R\\z.txt"))
+                  left_out)
   for (leak in c("secret.txt", "deep", "more.txt", "linked/", " more")) {
     expect_false(grepl(leak, o$text, fixed = TRUE), info = leak)
   }
@@ -555,7 +557,7 @@ test_that("search does not read through a link that leads outside the workspace"
 
   files <- harnessr:::ag_text_files(ctx$sandbox)
   expect_false(any(c("notes.txt", "linked/secret.txt", "linked/deep/more.txt") %in% files))
-  expect_setequal(attr(files, "outside"), c("notes.txt", "linked", "R\\z.txt"))
+  expect_setequal(attr(files, "outside"), left_out)
   rr <- normalizePath(root, winslash = "/")
   expect_true(all(startsWith(attr(files, "real"), paste0(rr, "/"))))
 })

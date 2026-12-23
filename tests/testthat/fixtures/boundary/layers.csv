@@ -397,6 +397,7 @@
 "ag_trace_mine","agent","function"
 "ag_trace_save_step","agent","function"
 "ag_trace_secrets","agent","function"
+"ag_unlink","agent","function"
 "ag_valid_utf8","agent","function"
 "ag_verify_cause","agent","function"
 "ag_verify_one","agent","function"

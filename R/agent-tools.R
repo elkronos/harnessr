@@ -860,6 +860,15 @@ ag_text_files <- function(sb, path = "") {
   real <- rep(NA_character_, length(files))
   real[inside] <- vapply(file.path(sb$root, files[inside]), real_of, "", USE.NAMES = FALSE)
   inside <- inside & is_in(real)
+  # On Windows a link that leads nowhere resolves to its own name. It has no
+  # size, so only the entries without one are looked at again.
+  bare <- which(inside & !file.size(real) %in% NA & file.size(real) == 0)
+  if (length(bare)) {
+    link <- ag_readlink(file.path(sb$root, files[bare]))
+    gone <- bare[link %in% .ag_link_nowhere]
+    inside[gone] <- FALSE
+    outside <- unique(c(outside, files[gone]))
+  }
   why <- rep(NA_character_, length(files))
   why[inside] <- vapply(real[inside], ag_search_skip, "", USE.NAMES = FALSE)
   keep <- inside & is.na(why)

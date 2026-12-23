@@ -67,7 +67,8 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
     # file is this function's own, and the folder may be one a model can
     # write to.
     if (path_link(spill) != "none") {
-      unlink(spill)
+      # unlink() leaves a symbolic link where it is on Windows.
+      suppressWarnings(file.remove(spill))
       # One that cannot be removed is left, and the copy gets another name.
       if (path_link(spill) != "none") {
         spill <- tempfile("observation-", tmpdir = dir, fileext = ".txt")
