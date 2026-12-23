@@ -252,6 +252,35 @@ fit), or when the ECE used fewer than 5 bins, as it does for a signal
 with fewer than 5 distinct values, such as a logical one; `reasons` says
 why.
 
+## References
+
+Brier, G. W. (1950). Verification of forecasts expressed in terms of
+probability. *Monthly Weather Review*, 78(1), 1-3.
+[doi:10.1175/1520-0493(1950)078\<0001:VOFEIT\>2.0.CO;2](https://doi.org/10.1175/1520-0493%281950%29078%3C0001%3AVOFEIT%3E2.0.CO%3B2)
+
+Kumar, A., Liang, P. and Ma, T. (2019). Verified uncertainty
+calibration. <https://arxiv.org/abs/1909.10155>
+
+Murphy, A. H. (1973). A new vector partition of the probability score.
+*Journal of Applied Meteorology*, 12(4), 595-600.
+[doi:10.1175/1520-0450(1973)012\<0595:ANVPOT\>2.0.CO;2](https://doi.org/10.1175/1520-0450%281973%29012%3C0595%3AANVPOT%3E2.0.CO%3B2)
+
+Niculescu-Mizil, A. and Caruana, R. (2005). Predicting good
+probabilities with supervised learning. *Proceedings of the 22nd
+International Conference on Machine Learning*, 625-632.
+[doi:10.1145/1102351.1102430](https://doi.org/10.1145/1102351.1102430)
+
+Stephenson, D. B., Coelho, C. A. S. and Jolliffe, I. T. (2008). Two
+extra components in the Brier score decomposition. *Weather and
+Forecasting*, 23(4), 752-757.
+[doi:10.1175/2007WAF2006116.1](https://doi.org/10.1175/2007WAF2006116.1)
+
+Zadrozny, B. and Elkan, C. (2002). Transforming classifier scores into
+accurate multiclass probability estimates. *Proceedings of the Eighth
+ACM SIGKDD International Conference on Knowledge Discovery and Data
+Mining*, 694-699.
+[doi:10.1145/775047.775151](https://doi.org/10.1145/775047.775151)
+
 ## See also
 
 [`hr_gate_threshold()`](https://elkronos.github.io/harnessr/reference/hr_gate_threshold.md),

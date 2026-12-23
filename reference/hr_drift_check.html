@@ -42,6 +42,7 @@ hr_report() or keep it as the next frozen sample."></head><body>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -53,6 +54,7 @@ hr_report() or keep it as the next frozen sample."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -355,6 +357,19 @@ today. Turn cache reads off for the drift check.</p>
 <p>Under <code>method = "bca"</code> the cluster bootstrap can undercover below 300
 items or 30 clusters, and the result notes it. With one cluster there is
 no spread between clusters to measure, and both tests are left <code>NA</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Efron, B. (1987). Better bootstrap confidence intervals. <em>Journal of the
+American Statistical Association</em>, 82(397), 171-185.
+<a href="https://doi.org/10.1080/01621459.1987.10478410" class="external-link">doi:10.1080/01621459.1987.10478410</a></p>
+<p>Obuchowski, N. A. (1998). On the comparison of correlated proportions for
+clustered data. <em>Statistics in Medicine</em>, 17(13), 1495-1507.
+<a href="https://doi.org/10.1002/%28SICI%291097-0258%2819980715%2917%3A13%3C1495%3A%3AAID-SIM863%3E3.0.CO%3B2-I" class="external-link">doi:10.1002/(SICI)1097-0258(19980715)17:13&lt;1495::AID-SIM863&gt;3.0.CO;2-I</a></p>
+<p>Tango, T. (1998). Equivalence test and confidence interval for the
+difference in proportions for the paired-sample design. <em>Statistics in
+Medicine</em>, 17(8), 891-908.
+<a href="https://doi.org/10.1002/%28SICI%291097-0258%2819980430%2917%3A8%3C891%3A%3AAID-SIM780%3E3.0.CO%3B2-B" class="external-link">doi:10.1002/(SICI)1097-0258(19980430)17:8&lt;891::AID-SIM780&gt;3.0.CO;2-B</a></p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

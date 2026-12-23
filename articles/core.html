@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -168,7 +170,7 @@ below).</p>
 result, with the four places it can end early: no room for a reply, a
 refusal at either governor check and a cache hit. The cache, the
 recording and the trace each have a section further down.</p>
-<p><img src="../reference/figures/request.svg" class="r-plt" alt="hr_call() takes a request through eight steps. 1, checks before anything is counted: tools to a client that cannot send them (hr_tools_unsupported) and, under secret_guard, a credential's value in the request (hr_secret_outbound) are errors, and nothing is sent. 2, count and cap: it counts the prompt and caps the reply; a prompt that leaves no room for a reply is a failed step of the trace and is not sent. 3, the governor checks max_wall_clock_s, allowed_models, max_output_tokens, max_calls and reserve_calls before the cache; a refused request is not sent and is not a step. 4, the cache of hr_cache_client() returns a hit with nothing paid; an hr_replay_client() answers from its recording instead. 5, on a cache miss, under offline_only, a client that is not a mock or replay is refused with hr_offline_only; then the governor checks max_tokens_total, max_cost_usd, allow_unpriced and reserve_usd; a request with closing = TRUE may spend the reserves. 6, the client sends it, and hr_client() retries a dropped connection and HTTP 408, 409, 425, 429, 500, 502, 503, 504 and 529 up to max_retries = 4 times; the cache keeps a usable reply. 7, trace_record() adds the step to the trace. 8, a 400 or 413 that says the prompt is too long signals hr_context_overflow, and an on_overflow function can retry it once with a smaller prompt. The call returns a gr_result." width="100%"></p>
+<p><img src="../reference/figures/request.svg" class="r-plt" alt="hr_call() takes a request through eight steps. 1, checks before anything is counted: tools to a client that cannot send them (hr_tools_unsupported) and, under secret_guard, a credential's value in the request (hr_secret_outbound) are errors, and nothing is sent. 2, count and cap: it counts the prompt and caps the reply; a prompt that leaves no room for a reply is a failed step of the trace and is not sent. 3, the governor checks max_wall_clock_s, allowed_models, max_output_tokens, max_calls and reserve_calls before the cache; a refused request is not sent and is not a step. 4, the cache of hr_cache_client() returns a hit with nothing paid; an hr_replay_client() answers from its recording instead. 5, on a cache miss, under offline_only, a client that is not a mock or replay is refused with hr_offline_only; then the governor checks max_tokens_total, max_cost_usd, allow_unpriced and reserve_usd; a request with closing = TRUE may spend the reserves. 6, the client sends it, and hr_client() retries a dropped connection and HTTP 408, 409, 425, 429, 500, 502, 503, 504 and 529 up to max_retries = 4 times; the cache keeps a usable reply. 7, trace_record() adds the step to the trace. 8, a 400, 413 or 422 that says the prompt is too long signals hr_context_overflow, and an on_overflow function can retry it once with a smaller prompt. The call returns a gr_result." width="100%"></p>
 <p>Each call stands alone. <code><a href="../reference/hr_call.html">hr_call()</a></code> keeps no conversation
 between calls, so a second call sees only the messages you pass it. To
 continue a conversation, pass the earlier turns again as
@@ -188,8 +190,11 @@ back (“A reserve for the closing request” in
 the request body of an <code><a href="../reference/hr_client.html">hr_client()</a></code> as extra fields; a mock
 or a backend handler never sees them.</p>
 <p><code>effort</code> reaches only a model the registry lists as a
-reasoning model. For any other model the call goes out with no effort,
-and no warning:</p>
+reasoning model. A model the registry knows to be a non-reasoning one
+gets the call with no effort, and no warning. A model it does not know
+gets no effort either, and the first such call warns with class
+<code>hr_effort_unsent</code>. A level the model is known not to take
+stops the call with <code>gr_bad_setting</code>:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">effort_seen</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"effort:"</span>, <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">params</span><span class="op">$</span><span class="va">effort</span><span class="op">)</span><span class="op">)</span> <span class="st">"none"</span> <span class="kw">else</span> <span class="va">params</span><span class="op">$</span><span class="va">effort</span><span class="op">)</span></span>
@@ -335,12 +340,14 @@ that raises an error gives <code>ok = FALSE</code> with the message in
 <span><span class="co">#&gt; &lt;gr_result&gt; ok=FALSE model=mock-model in=12 out=0 error=network down</span></span>
 <span><span class="va">bad</span><span class="op">$</span><span class="va">text</span></span>
 <span><span class="co">#&gt; [1] ""</span></span></code></pre></div>
-<p>A reply with no text is a failure too. Providers send an empty reply
-for a refusal or a content filter, and <code><a href="../reference/hr_call.html">hr_call()</a></code> reports it
-with <code>ok = FALSE</code> and <code>finish_reason = "empty"</code>,
-so an empty string never passes as an answer. The mock’s
-<code>mode</code> argument makes it misbehave the way a provider can;
-<code>"refuse"</code> sends empty replies:</p>
+<p>A reply with no text is a failure too, so an empty string never
+passes as an answer. From a mock or a handler of your own it has
+<code>ok = FALSE</code> and <code>finish_reason = "empty"</code>. From
+<code><a href="../reference/hr_client.html">hr_client()</a></code>, a refusal has
+<code>finish_reason = "refusal"</code>, and any other empty reply keeps
+the reason the provider gave. The mock’s <code>mode</code> argument
+makes it misbehave the way a provider can; <code>"refuse"</code> sends
+empty replies:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">refusing</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="st">"unused"</span>, mode <span class="op">=</span> <span class="st">"refuse"</span><span class="op">)</span></span>
 <span><span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">refusing</span>, <span class="st">"What was revenue in 2024?"</span><span class="op">)</span></span>
@@ -512,7 +519,9 @@ here:</p>
 <span><span class="va">res</span><span class="op">$</span><span class="va">usage</span></span></code></pre></div>
 <p><code><a href="../reference/hr_client.html">hr_client()</a></code> reads its defaults from
 <code><a href="../reference/hr_options.html">hr_options()</a></code> when you build it: the model,
-<code>api</code>, the base URL, headers, retries and the timeout.
+<code>api</code>, the base URL, headers, retries and the timeout. With
+<code>api = "messages"</code> the base URL is Anthropic’s, whatever
+<code>api_base</code> says; pass <code>base_url</code> for a gateway.
 Changing an option afterwards does not change a client you already
 built. Build it again, or pass the value as an argument. For a gateway
 that needs its own headers, pass <code>headers =</code>;
@@ -525,13 +534,15 @@ the system prompt, the tools and the conversation for the provider’s
 prompt cache, so a request that repeats an earlier one’s beginning pays
 a reduced rate for that part. <code>prompt_cache</code> sets how long
 the provider keeps it: <code>"5m"</code> (the default),
-<code>"1h"</code> or <code>"none"</code>. That API version refuses a
-temperature, so the client sends none: the step’s <code>params</code>
-keeps a temperature the call asked for as
-<code>unsent_temperature</code>, and the cache key leaves it out, so a
-temperature sweep on this API is one cache entry, not one per
-temperature. Use it for Claude rather than Anthropic’s OpenAI-compatible
-endpoint, which caches nothing:</p>
+<code>"1h"</code> or <code>"none"</code>.
+<code>cache_marks = "prefix"</code> marks only the tools and the system
+prompt, for requests whose conversation does not come back; the default
+is <code>"both"</code>. That API version refuses a temperature, so the
+client sends none: the step’s <code>params</code> keeps a temperature
+the call asked for as <code>unsent_temperature</code>, and the cache key
+leaves it out, so a temperature sweep on this API is one cache entry,
+not one per temperature. Use it for Claude rather than Anthropic’s
+OpenAI-compatible endpoint, which caches nothing:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-example"</span>, api <span class="op">=</span> <span class="st">"messages"</span>, api_key <span class="op">=</span> <span class="st">"sk-ant-example"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;gr_client&gt; model=claude-example api=messages base_url=https://api.anthropic.com/v1</span></span>
@@ -692,13 +703,13 @@ names what the call was for:</p>
 <span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"Check the draft against the report."</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span>,</span>
 <span>             trace <span class="op">=</span> <span class="va">tr</span>, label <span class="op">=</span> <span class="st">"check"</span><span class="op">)</span></span>
 <span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261223102256.375_2f673c&gt;  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261223173108.089_b6456f&gt;  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: check x1, draft x1 </span></span>
 <span><span class="co">#&gt;   cost: $0.0003 across priced-mock, prices as of 2026-12</span></span>
-<span><span class="co">#&gt;   time: 0.00 s (requests 41%, local 0%, overhead 59%)</span></span>
+<span><span class="co">#&gt;   time: 0.00 s (requests 42%, local 0%, overhead 58%)</span></span>
 <span><span class="co">#&gt;   usage: estimated locally for 100% of requests (the provider reported none)</span></span>
 <span><span class="co">#&gt;   actor: purpose = core guide </span></span>
-<span><span class="co">#&gt;   started: 2026-12-23T10:22:56.376Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   started: 2026-12-23T17:31:08.089Z</span></span></code></pre></div>
 <p>The trace is an environment, so every call that is passed it records
 into the same object, and you need not collect it from each result.
 Printing it gives the number of steps and calls, the tokens, the errors,
@@ -761,7 +772,7 @@ went:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"elapsed_s"</span>, <span class="st">"request_s"</span>, <span class="st">"local_s"</span>, <span class="st">"overhead_s"</span>,</span>
 <span>                         <span class="st">"request_share"</span>, <span class="st">"overhead_share"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   elapsed_s request_s local_s overhead_s request_share overhead_share</span></span>
-<span><span class="co">#&gt; 1         0         0       0          0        0.4135         0.5865</span></span></code></pre></div>
+<span><span class="co">#&gt; 1         0         0       0          0        0.4237         0.5763</span></span></code></pre></div>
 <p><code>elapsed_s</code> runs from the trace’s start to the end of its
 last step, read from the steps, so a summary taken tomorrow, or of a
 trace saved with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code> and read back in another time
@@ -849,6 +860,13 @@ recorded like any refusal:</p>
 <span><span class="co">#&gt; step 3 refused</span></span>
 <span><span class="va">looped</span><span class="op">$</span><span class="va">stop_reason</span></span>
 <span><span class="co">#&gt; [1] "steps"</span></span></code></pre></div>
+<p>To follow such a loop while it runs, wrap it in
+<code><a href="../reference/hr_watch.html">hr_watch()</a></code>. <code><a href="../reference/hr_progress.html">hr_progress()</a></code> reports a step of
+your own, and <code><a href="../reference/hr_request_stop.html">hr_stop_requested()</a></code> says whether someone
+asked the run to stop with <code><a href="../reference/hr_request_stop.html">hr_request_stop()</a></code>. After that no
+request is sent: each is refused with <code>stop_reason</code>
+<code>"stopped"</code>. See “Following and stopping a run” in
+<code><a href="../articles/runs.html">vignette("runs")</a></code>.</p>
 <p><code><a href="../articles/runs.html">vignette("runs")</a></code> covers every limit. A run configuration
 from <code><a href="../reference/hr_config.html">hr_config()</a></code> holds caps on steps, US dollars, minutes,
 calls and tokens, all on by default, and
@@ -1127,7 +1145,10 @@ one by returning a <code>gr_result</code> with
 <p>To answer, run the call yourself and send the conversation back: the
 assistant message carrying <code>tool_calls</code>, then one message per
 call with role <code>"tool"</code>, its <code>tool_call_id</code> and
-the result as <code>content</code>:</p>
+the result as <code>content</code>. If the result also has
+<code>thinking</code> (a Messages API reply from a model that reasoned
+first), copy it unchanged onto the assistant message; without it the
+model loses that reasoning:</p>
 <div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">answer</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"user"</span>, content <span class="op">=</span> <span class="st">"What was revenue in 2024?"</span><span class="op">)</span>,</span>
@@ -1447,6 +1468,11 @@ given a trace file that does not exist.</li>
 <code>gr_header_error</code>: a malformed <code>headers</code> set
 for <code><a href="../reference/hr_client.html">hr_client()</a></code>.</li>
 <li>
+<code>hr_provider_mismatch</code>, also a
+<code>gr_bad_setting</code>: <code><a href="../reference/hr_client.html">hr_client()</a></code> given a model of
+one provider and the <code>api</code> of another, so the key would go to
+the wrong one.</li>
+<li>
 <code>gr_bad_backend</code>: an ellmer chat that lacks a method the
 adapter needs.</li>
 <li>
@@ -1491,6 +1517,13 @@ number and uses the model’s limit instead.</li>
 <li>
 <code>gr_effort_unknown</code>: an effort level harnessr does not
 know, sent as given.</li>
+<li>
+<code>hr_temperature_dropped</code> and
+<code>hr_effort_unsent</code>: a temperature or an effort the call asked
+for and the model was not sent.</li>
+<li>
+<code>hr_listener_error</code>: the listener or progress file of
+<code><a href="../reference/hr_watch.html">hr_watch()</a></code> failed; the run went on.</li>
 <li>
 <code>hr_unpriced_model</code> and <code>hr_stale_price</code>: a
 request to a model with no price, and a cost computed from old
@@ -1537,7 +1570,8 @@ lists the document layer’s classes.</p>
 <code>api_key</code> argument, the <code>harnessr.api_key</code> option,
 then the <code>OPENAI_API_KEY</code> environment variable, or
 <code>ANTHROPIC_API_KEY</code> for <code>api = "messages"</code>.
-<code><a href="../reference/hr_api_key.html">hr_api_key()</a></code> resolves a key the same way and stops with a
+<code><a href="../reference/hr_api_key.html">hr_api_key()</a></code> looks in the same places, except that it never
+reads <code>ANTHROPIC_API_KEY</code>, and stops with a
 <code>gr_auth_error</code> that says how to set one when it finds none.
 Given a key, it returns it with spaces and line breaks around it
 dropped:</p>
@@ -1586,9 +1620,11 @@ them: <code>model</code> the chat model, <code>embedding_model</code>
 the embedding model, <code>api</code> the request shape
 (<code>"responses"</code>, <code>"chat"</code> or
 <code>"messages"</code>), <code>api_base</code> the address requests go
-to, and <code>api_headers</code> extra HTTP headers. A call that names a
-<code>model</code> overrides the client’s. The model registry gives each
-model the limits a call is held to:</p>
+to (not used by <code>api = "messages"</code>, which goes to Anthropic
+unless you give <code>base_url</code>), and <code>api_headers</code>
+extra HTTP headers. A call that names a <code>model</code> overrides the
+client’s. The model registry gives each model the limits a call is held
+to:</p>
 <div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="st">"model"</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"context_window"</span>, <span class="st">"max_output"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt; context_window     max_output </span></span>
@@ -1682,13 +1718,15 @@ power of n - 1 after the n-th failed attempt. With the default of 2
 seconds that is 1 to 2 seconds, then 2 to 4, then 4 to 8, at most 60
 seconds, or what the provider’s <code>Retry-After</code> header says,
 also at most 60 seconds. A 429 that says the account is out of quota is
-not retried. <code>request_timeout</code> (120 seconds) is how long one
-request may take. A reply arrives all at once, so a request that asks
-for many output tokens gets longer: at least 60 seconds plus one second
-per 30 tokens it asks for, up to an hour. With a cap of 32,768 tokens
-that is about 1,150 seconds. These apply to <code><a href="../reference/hr_client.html">hr_client()</a></code>
-alone: a backend handler does its own retrying, and the mock does
-none.</p>
+not retried. When the reply carries an <code>x-should-retry</code>
+header, that decides instead of the status. A retry the run’s limits do
+not allow is not sent. <code>request_timeout</code> (120 seconds) is how
+long one request may take. A reply arrives all at once, so a request
+that asks for many output tokens gets longer: at least 60 seconds plus
+one second per 30 tokens it asks for, up to an hour. With a cap of
+32,768 tokens that is about 1,150 seconds. These apply to
+<code><a href="../reference/hr_client.html">hr_client()</a></code> alone: a backend handler does its own retrying,
+and the mock does none.</p>
 <p><strong>Signs they need changing.</strong> A failed result with
 <code>retryable = TRUE</code> means the retries ran out before the
 provider answered; raise <code>max_retries</code>, or send fewer
@@ -1704,8 +1742,11 @@ when it gained its HTTP client and has not tuned them since;
 statuses, so you can check how your code handles a failure without
 waiting on a provider. Each step of a trace records its
 <code>attempts</code>, so the trace of a real run shows how often a
-retry was needed. The mock never retries, so each of its steps shows
-one:</p>
+retry was needed. A step sent more than once also has
+<code>attempt_log</code>: for each failed attempt, its
+<code>status</code>, the wait after it (<code>wait_s</code>) and whether
+the provider may have billed it (<code>maybe_billed</code>). The mock
+never retries, so each of its steps shows one:</p>
 <div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">flaky</span><span class="op">$</span><span class="fu">reset</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">tr4</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -1723,11 +1764,14 @@ one:</p>
 <p><strong>What it controls.</strong> The sampling temperature a call
 sends when the call does not give one. <code>NULL</code>, the default,
 sends none, and the model uses its own default. <code><a href="../reference/hr_client.html">hr_client()</a></code>
-sends no temperature to a model the registry lists as a reasoning model
-or as not taking one, or to any model on the Messages API. A mock or
-backend handler is given in <code>params$temperature</code> the
-temperature such a request would carry: the call’s, else this default,
-and <code>NULL</code> for a model that takes none.</p>
+sends no temperature to a model whose registry entry has
+<code>supports_temperature = FALSE</code>, or to any model on the
+Messages API. When a call gives a temperature the model does not take,
+the first such call for each model warns with class
+<code>hr_temperature_dropped</code>. A mock or backend handler is given
+in <code>params$temperature</code> the temperature such a request would
+carry: the call’s, else this default, and <code>NULL</code> for a model
+that takes none.</p>
 <p><strong>Signs it needs changing.</strong> Replies to one prompt that
 differ from run to run when you need them to agree. Set a low
 temperature, or cache the reply so a re-run gets the same text. A cache

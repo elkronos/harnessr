@@ -331,6 +331,22 @@ interval: about plus or minus 0.2 even at 50. With a rubric
 configuration the scores must carry the same `rubric_sha256`, or the
 call stops with `hr_scores_rubric_mismatch`.
 
+## References
+
+Cohen, J. (1960). A coefficient of agreement for nominal scales.
+*Educational and Psychological Measurement*, 20(1), 37-46.
+[doi:10.1177/001316446002000104](https://doi.org/10.1177/001316446002000104)
+
+Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a
+standard reliability measure for coding data. *Communication Methods and
+Measures*, 1(1), 77-89.
+[doi:10.1080/19312450709336664](https://doi.org/10.1080/19312450709336664)
+
+Wilson, E. B. (1927). Probable inference, the law of succession, and
+statistical inference. *Journal of the American Statistical
+Association*, 22(158), 209-212.
+[doi:10.1080/01621459.1927.10502953](https://doi.org/10.1080/01621459.1927.10502953)
+
 ## See also
 
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
@@ -372,7 +388,7 @@ judge[c(5, 70)] <- NA   # two items unresolved
 v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
 v
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 74de91e4c64b
+#>   origin: session, record_sha256 9c944440bef0
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]

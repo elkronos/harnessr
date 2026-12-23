@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -147,6 +149,7 @@ page describes the version below:</p>
 <td>run a coding agent on a repository</td>
 <td><code><a href="../articles/agent.html">vignette("agent")</a></code></td>
 <td>
+<code><a href="../articles/agent-internals.html">vignette("agent-internals")</a></code>,
 <code><a href="../articles/configuration.html">vignette("configuration")</a></code>,
 <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>
 </td>
@@ -181,6 +184,19 @@ fired</td>
 <td>
 <code><a href="../articles/compare.html">vignette("compare")</a></code>,
 <code><a href="../articles/experiments.html">vignette("experiments")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td>follow a long run while it goes on, or ask it to stop</td>
+<td><code><a href="../articles/runs.html">vignette("runs")</a></code></td>
+<td><code><a href="../articles/automate.html">vignette("automate")</a></code></td>
+</tr>
+<tr class="even">
+<td>let a rule or a model take over a step that waits for me</td>
+<td><code><a href="../articles/automate.html">vignette("automate")</a></code></td>
+<td>
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>,
+<code><a href="../articles/review.html">vignette("review")</a></code>
 </td>
 </tr>
 <tr class="odd">
@@ -249,8 +265,10 @@ tests whether that pays.</p>
 spending limits harnessr checks every request against, a governor for a
 benchmark or a batch (<code><a href="../reference/hr_governor.html">hr_governor()</a></code>), paying once with a
 cache (<code><a href="../reference/hr_cache.html">hr_cache()</a></code>, <code><a href="../reference/hr_cache_client.html">hr_cache_client()</a></code>),
-repeated draws, replaying a run from its trace with
-<code><a href="../reference/hr_replay_client.html">hr_replay_client()</a></code>, and what each recipe costs.</p>
+repeated draws, following a run while it goes on and stopping it
+(<code><a href="../reference/hr_watch.html">hr_watch()</a></code>, <code><a href="../reference/hr_request_stop.html">hr_request_stop()</a></code>), replaying a
+run from its trace with <code><a href="../reference/hr_replay_client.html">hr_replay_client()</a></code>, and what each
+recipe costs.</p>
 <p><strong>What a run did</strong>, <code><a href="../articles/observe.html">vignette("observe")</a></code>.
 Reading a recorded run back, with no model. What it did: its events and
 the choices it made (<code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code>,
@@ -322,6 +340,14 @@ evaluate and judges guides: readers on the same questions, segmenters
 and chunk sizes, one setting swept over its values, screening settings,
 and a judge against people’s labels, each with its report, and a closing
 list of the limits those reports share.</p>
+<p><strong>Choosing how much to automate</strong>,
+<code><a href="../articles/automate.html">vignette("automate")</a></code>. Every step that waits for a person,
+and the option that lets a rule or a model take it: commands approved
+beforehand (<code><a href="../reference/ag_approve_rules.html">ag_approve_rules()</a></code>), unclear screenings
+(<code><a href="../reference/gr_screen.html">gr_screen()</a></code>), a signature by rule
+(<code><a href="../reference/hr_signoff_rule.html">hr_signoff_rule()</a></code>) and the rest. How to choose, what
+always needs a person, and how a run records who decided
+(<code><a href="../reference/hr_decider.html">hr_decider()</a></code>).</p>
 <p><strong>Settings reference</strong>,
 <code><a href="../articles/settings.html">vignette("settings")</a></code>. Every setting of every stage in one
 table (<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>), with its default and where the
@@ -385,12 +411,19 @@ fired, and <code><a href="../reference/hr_module_graph.html">hr_module_graph()</
 run to a terminal state (<code><a href="../reference/ag_run.html">ag_run()</a></code>): the sandbox
 (<code><a href="../reference/ag_sandbox.html">ag_sandbox()</a></code>), the tools, the policy on every call
 (<code><a href="../reference/ag_policy.html">ag_policy()</a></code>), the test gate and repair rounds, the caps,
-stopping a run with a STOP file, resuming it (<code><a href="../reference/ag_resume.html">ag_resume()</a></code>),
-replaying it (<code><a href="../reference/ag_replay.html">ag_replay()</a></code>), the run folder and its report
-(<code><a href="../reference/ag_report.html">ag_report()</a></code>), why a run did not pass, reading one finished
-run (<code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code>) or a folder of them
-(<code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>), and the container a real-model run needs
-(<code><a href="../reference/ag_sandbox_image.html">ag_sandbox_image()</a></code>).</p>
+stopping a run (<code><a href="../reference/hr_request_stop.html">hr_request_stop()</a></code> or a STOP file), resuming
+it (<code><a href="../reference/ag_resume.html">ag_resume()</a></code>), replaying it (<code><a href="../reference/ag_replay.html">ag_replay()</a></code>),
+the run folder and its report (<code><a href="../reference/ag_report.html">ag_report()</a></code>), why a run did
+not pass, reading one finished run (<code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code>) or a
+folder of them (<code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>), and the container a
+real-model run needs (<code><a href="../reference/ag_sandbox_image.html">ag_sandbox_image()</a></code>).</p>
+<p><strong>How the coding agent works</strong>,
+<code><a href="../articles/agent-internals.html">vignette("agent-internals")</a></code>. One run followed from start to
+end, with a diagram of each stage: making the sandbox, one tool call,
+trimming the conversation (<code><a href="../reference/hr_context_apply.html">hr_context_apply()</a></code>), the test
+gate and repair, the patch, and going on after a stop
+(<code><a href="../reference/ag_resume.html">ag_resume()</a></code>). Each stage lists the settings that change
+it, and a table says which file holds it.</p>
 <p><strong>Run configuration: profiles, caps and who sets what</strong>,
 <code><a href="../articles/configuration.html">vignette("configuration")</a></code>. The settings a coding-agent run
 reads (<code><a href="../reference/hr_config.html">hr_config()</a></code>), with their defaults and the “Modules
@@ -409,10 +442,12 @@ sandboxes each isolate, the credentials hidden from commands, auditing
 runs with canaries (<code><a href="../reference/ag_audit.html">ag_audit()</a></code>), and running the agent from
 a script (<code><a href="../reference/ag_run_file.html">ag_run_file()</a></code>).</p>
 <p><strong>Experiments, calibration and proposals</strong>,
-<code><a href="../articles/experiments.html">vignette("experiments")</a></code>. Comparing settings over tasks and
-seeds (<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>,
-<code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>), task sets and tasks mined from a
-package’s history (<code><a href="../reference/ag_task_set.html">ag_task_set_read()</a></code>,
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>. What a study would cost before you
+run it (<code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code>), comparing settings over
+tasks and seeds and at equal spend (<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>,
+<code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>), an arm that adjusts what the agent
+is told to each task (<code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code>), task sets and tasks
+mined from a package’s history (<code><a href="../reference/ag_task_set.html">ag_task_set_read()</a></code>,
 <code><a href="../reference/ag_mine_tasks.html">ag_mine_tasks()</a></code>), calibration
 (<code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code>), and the path from runs to a change:
 findings (<code><a href="../reference/hr_findings.html">hr_findings()</a></code>), a proposal registered before

@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -210,7 +212,8 @@ overlay. Most settings are this.</li>
 <code><a href="../reference/hr_config.html">hr_config()</a></code>. An overlay that sets one is an error of class
 <code>hr_locked_setting</code>, so a model’s overlay file cannot turn it
 on. A registered profile that holds one is refused when it is
-registered. The locked settings are <code>repair.policy</code>,
+registered. The locked settings are <code>context.restate_task</code>,
+<code>tools.omit</code>, <code>repair.policy</code>,
 <code>repair.patience</code>, <code>repair.proposals</code>,
 <code>improve.propose_tools</code>, <code>params.model_may_set</code>,
 <code>params.model_bounds</code>, <code>safety.sandbox_image</code> and
@@ -309,11 +312,9 @@ policy would ask about is denied, and nothing approves a call on its
 own.</p>
 <p>harnessr keeps caps on, the network off and the tighten-only rule
 whatever a measurement shows: they are design choices.</p>
-<p><code>safety.network</code> decides what the command policy does with
-a command that would use the network: <code>FALSE</code> denies it, and
-<code>TRUE</code> asks a person, so an automated or unattended run
-denies it either way. It does not open the sandbox: the container and
-seatbelt sandboxes deny network use whatever it says.
+<p><code>safety.network = TRUE</code> makes a network command ask a
+person instead of being denied. It never opens the sandbox (“Only
+stricter when automated” in <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>).
 <code>safety.apply_patch = TRUE</code> applies the patch to your own
 tree only when the run ends <code>"passed"</code>.</p>
 </div>
@@ -415,6 +416,94 @@ had no dollar cap), the trace holds a cap event that
 <code><a href="../reference/hr_decisions.html">hr_decisions()</a></code> shows as a choice the person made, and the
 run’s report prints “Caps switched off” above its table.</p>
 </div>
+</div>
+<div class="section level2">
+<h2 id="other-settings">Settings for requests, search and instructions<a class="anchor" aria-label="anchor" href="#other-settings"></a>
+</h2>
+<p>These settings rarely need a change. This is the one guide that
+describes them:</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>Setting</th>
+<th>Default</th>
+<th>What it does</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>model.summarizer</code></td>
+<td>none</td>
+<td>the model that writes summaries when <code>context.strategy</code>
+asks for them; none means the coding model</td>
+</tr>
+<tr class="even">
+<td><code>loop.max_tool_retries</code></td>
+<td>3</td>
+<td>malformed tool calls in a row before the run ends as
+<code>"guard"</code>; 0 and 1 both end it at the first</td>
+</tr>
+<tr class="odd">
+<td><code>tools.search_max_hits</code></td>
+<td>100</td>
+<td>matching lines <code>search</code> returns before it says there are
+more</td>
+</tr>
+<tr class="even">
+<td><code>knowledge.max_tokens</code></td>
+<td>4000</td>
+<td>the most tokens one <code>read_knowledge</code> call returns</td>
+</tr>
+<tr class="odd">
+<td><code>instructions.precedence</code></td>
+<td><code>"none"</code></td>
+<td>what the model is told wins when the task and the repository’s
+instruction files disagree: <code>"task_first"</code>,
+<code>"project_first"</code>, or no line about it</td>
+</tr>
+<tr class="even">
+<td><code>safety.data_framing</code></td>
+<td><code>FALSE</code></td>
+<td>adds a line to the system prompt that says content is data, not
+instructions (<code><a href="../reference/hr_data_framing.html">hr_data_framing()</a></code>)</td>
+</tr>
+<tr class="odd">
+<td><code>transport.max_retries</code></td>
+<td>the client’s</td>
+<td>how often a failed request is sent again</td>
+</tr>
+<tr class="even">
+<td><code>transport.timeout_s</code></td>
+<td>the client’s</td>
+<td>seconds one request may take</td>
+</tr>
+<tr class="odd">
+<td><code>transport.cache_ttl</code></td>
+<td><code>"client"</code></td>
+<td>how long the provider keeps the prompt cache: <code>"5m"</code>,
+<code>"1h"</code> or <code>"none"</code>
+</td>
+</tr>
+<tr class="even">
+<td><code>transport.cache_marks</code></td>
+<td><code>"client"</code></td>
+<td>what the prompt cache holds: <code>"both"</code> the opening and the
+conversation, or the opening alone with <code>"prefix"</code>
+</td>
+</tr>
+</tbody>
+</table>
+<p>The four <code>transport.</code> settings change the client for the
+length of a run. Left alone, they keep what you gave
+<code><a href="../reference/hr_client.html">hr_client()</a></code>. The two for the prompt cache act on the
+Messages API only.</p>
+<p><code>safety.data_framing</code> has not been measured here. The line
+may help a model ignore instructions planted in a file. It is a request
+to the model and stops nothing by itself; the policy and the sandbox do
+that.</p>
 </div>
 <div class="section level2">
 <h2 id="model-set">Settings a model may change<a class="anchor" aria-label="anchor" href="#model-set"></a>
@@ -629,9 +718,12 @@ hash.</p>
 <h2 id="hash">Hashes, differences and options<a class="anchor" aria-label="anchor" href="#hash"></a>
 </h2>
 <p><code><a href="../reference/hr_config_hash.html">hr_config_hash()</a></code> is a SHA-256 of the schema version and
-every resolved value, so the same settings give the same hash in any
-order. A run records it in <code>run.json</code>, and
-<code><a href="../reference/ag_resume.html">ag_resume()</a></code> refuses a different configuration.</p>
+the resolved values, so the same settings give the same hash in any
+order. It also covers whether the run is automated and any registered
+profile applied to it. A setting added in a later release is left out
+while it is at its default, so an older configuration keeps its hash. A
+run records it in <code>run.json</code>, and <code><a href="../reference/ag_resume.html">ag_resume()</a></code>
+refuses a different configuration.</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_config_hash.html">hr_config_hash</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span>budget.max_usd <span class="op">=</span> <span class="fl">1</span>, repair.rounds <span class="op">=</span> <span class="fl">2L</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>          <span class="fu"><a href="../reference/hr_config_hash.html">hr_config_hash</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span>repair.rounds <span class="op">=</span> <span class="fl">2L</span>, budget.max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -721,6 +813,7 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt; Settings that are guesses, to calibrate:</span></span>
 <span><span class="co">#&gt;   loop.trace_save                throttled              guess</span></span>
 <span><span class="co">#&gt;   loop.auto_resume               0                      guess</span></span>
+<span><span class="co">#&gt;   tools.omit                                            guess</span></span>
 <span><span class="co">#&gt;   tools.extra                                           guess</span></span>
 <span><span class="co">#&gt;   tools.test_filter              FALSE                  guess</span></span>
 <span><span class="co">#&gt;   tools.view_unchanged           FALSE                  guess</span></span>
@@ -734,6 +827,7 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   context.keep_steps             0                      guess</span></span>
 <span><span class="co">#&gt;   context.summary_max_tokens     NULL                   guess</span></span>
 <span><span class="co">#&gt;   context.summary_effort         provider_default       guess</span></span>
+<span><span class="co">#&gt;   context.restate_task           TRUE                   guess</span></span>
 <span><span class="co">#&gt;   prompts.set                    2026-12.2              guess</span></span>
 <span><span class="co">#&gt;   repair.policy                  fixed                  guess</span></span>
 <span><span class="co">#&gt;   repair.patience                0                      guess</span></span>

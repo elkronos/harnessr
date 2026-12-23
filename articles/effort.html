@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -281,21 +283,23 @@ call, for example as an arm’s setting that each call reads (see <a href="#chec
 <p>The coding agent takes its effort from its run configuration instead.
 <code>model.effort</code> in <code><a href="../reference/hr_config.html">hr_config()</a></code> sets the effort of
 the agent’s requests: <code>"provider_default"</code>, the default,
-sends none, and <code>"low"</code>, <code>"medium"</code>,
-<code>"high"</code>, <code>"xhigh"</code> or <code>"max"</code> sends
-that level to a reasoning model. <code>model.thinking</code>
-(<code>"auto"</code>, <code>"on"</code> or <code>"off"</code>) asks for
-thinking on the Messages API alone; <code>"auto"</code> sends nothing,
-and on another API a run warns once with class
-<code>ag_thinking_dropped</code>. <code>"off"</code> sends what the
-model’s registry entry says turns thinking off, and a run on a model
-that cannot turn it off stops before its first request.
+sends no effort. Any of the seven levels above, from <code>"none"</code>
+to <code>"max"</code>, is sent to a reasoning model that accepts it.
+<code>model.thinking</code> (<code>"auto"</code>, <code>"on"</code> or
+<code>"off"</code>) asks for thinking on the Messages API alone;
+<code>"auto"</code> sends nothing, and on another API a run warns once
+with class <code>ag_thinking_dropped</code>. <code>"off"</code> sends
+what the model’s registry entry says turns thinking off, and a run on a
+model that cannot turn it off stops before its first request.
 <code>model.thinking_history</code> (<code>"keep"</code>, the default,
 or <code>"drop"</code>) says whether the reasoning a model returns goes
 back to it with the tool results that follow, as the Messages API asks.
-<code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers them, and a conversation’s
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers them.
+<code>context.summary_effort</code> sets the effort of the summaries a
+coding run writes when its history grows too long, and a conversation’s
 summariser has its own <code>summary_effort</code> (see
-<code><a href="../articles/context.html">vignette("context")</a></code>).</p>
+<code><a href="../articles/context.html">vignette("context")</a></code> for both). <code><a href="../reference/hr_judge.html">hr_judge()</a></code>
+takes an <code>effort</code> too.</p>
 <p>Before each coding step, the governor reserves enough money for the
 longest reply the model can give. If that would use up your budget, try
 <code>hr_config(model.initial_output_tokens = 4000L)</code>. The
@@ -1023,14 +1027,16 @@ shows. “Reasoning effort, stage by stage” in
 recipe override; <code><a href="../reference/gr_claims.html">gr_claims()</a></code>, <code><a href="../reference/gr_outline.html">gr_outline()</a></code> and
 <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> take it as an argument. With
 <code>effort = c(extract = "low", synthesise = "high")</code>, the
-per-chunk extraction stays cheap and the spending goes to the
-writing.</p>
+per-chunk extraction stays cheap and the spending goes to the writing.
+When another model checks a revision,
+<code>gr_synthesise(revision_check = list(client = , model = , effort = ))</code>
+sets that model’s effort.</p>
 <p>The document layer checks the names of a map against the labels its
 readers declare. A name that matches no declared call stops with an
-error of class <code>hr_unknown_effort_key</code> that lists the stems.
-A misspelt <code>c(extrac = "low")</code> therefore cannot send every
-extraction at the provider’s default unnoticed, as it can through
-<code><a href="../reference/hr_call.html">hr_call()</a></code> (see <a href="#one-effort-for-every-call-or-one-per-stage">One effort for every
+error of class <code>hr_unknown_effort_key</code> that lists the names
+you can use. A misspelt <code>c(extrac = "low")</code> therefore cannot
+send every extraction at the provider’s default unnoticed, as it can
+through <code><a href="../reference/hr_call.html">hr_call()</a></code> (see <a href="#one-effort-for-every-call-or-one-per-stage">One effort for every
 call, or one per stage</a>). <code><a href="../reference/gr_read_spec.html">?gr_read_spec</a></code> lists every
 label and suggests a profile: low for the many per-chunk calls, high for
 the few that judge.</p>

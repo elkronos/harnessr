@@ -40,6 +40,7 @@ that fails a check. The result is rechecked with gr_recheck()."></head><body>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -51,6 +52,7 @@ that fails a check. The result is rechecked with gr_recheck()."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -196,10 +198,42 @@ universal words or boosters, no dropped hedging).</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span></span></span>
-<span class="r-in"><span><span class="va">fixed</span> <span class="op">&lt;-</span> <span class="fu">gr_repair</span><span class="op">(</span><span class="va">syn</span>, <span class="fu"><a href="hr_client.html">hr_client</a></span><span class="op">(</span><span class="st">"anthropic"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">fixed</span><span class="op">$</span><span class="va">changes</span></span></span>
-<span class="r-in"><span><span class="op">}</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">fields</span> <span class="op">&lt;-</span> <span class="fu"><a href="gr_fields.html">gr_fields</a></span><span class="op">(</span>design <span class="op">=</span> <span class="st">"The study design"</span>,</span></span>
+<span class="r-in"><span>                    n <span class="op">=</span> <span class="fu"><a href="gr_field.html">gr_field</a></span><span class="op">(</span><span class="st">"Participants"</span>, type <span class="op">=</span> <span class="st">"integer"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">cl</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="va">seen</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">messages</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">m</span><span class="op">$</span><span class="va">content</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                collapse <span class="op">=</span> <span class="st">" "</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"&lt;studies&gt;"</span>, <span class="va">seen</span>, fixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>    <span class="st">"One randomised trial of 120 people [study 1]. Most people improved."</span></span></span>
+<span class="r-in"><span>  <span class="op">}</span> <span class="kw">else</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>    <span class="st">'{"design":"randomised trial","n":120,</span></span></span>
+<span class="r-in"><span><span class="st">      "design__quote":"We ran a randomised trial.",</span></span></span>
+<span class="r-in"><span><span class="st">      "n__quote":"We enrolled 120 people."}'</span></span></span>
+<span class="r-in"><span>  <span class="op">}</span></span></span>
+<span class="r-in"><span><span class="op">}</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".txt"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"We ran a randomised trial. We enrolled 120 people."</span>, <span class="va">f</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">syn</span> <span class="op">&lt;-</span> <span class="fu"><a href="gr_synthesise.html">gr_synthesise</a></span><span class="op">(</span><span class="fu"><a href="gr_extract.html">gr_extract</a></span><span class="op">(</span><span class="va">f</span>, <span class="va">fields</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span>, question <span class="op">=</span> <span class="st">"Does it work?"</span>,</span></span>
+<span class="r-in"><span>                     outline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Included studies"</span> <span class="op">=</span> <span class="st">"How many, of what design"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                     client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1b20d29d0e0.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1b20d29d0e0.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] Included studies</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># "Most people improved." cites no study, so the check flags it. The model</span></span></span>
+<span class="r-in"><span><span class="co"># proposes to delete it, and the edit is kept because the text then passes.</span></span></span>
+<span class="r-in"><span><span class="va">editor</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="st">'{"edits": [{"op": "delete", "sentence": 3,</span></span></span>
+<span class="r-in"><span><span class="st">                                      "reason": "No study says it."}]}'</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fixed</span> <span class="op">&lt;-</span> <span class="fu">gr_repair</span><span class="op">(</span><span class="va">syn</span>, <span class="va">editor</span>, max_rounds <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fixed</span><span class="op">$</span><span class="va">changes</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"op"</span>, <span class="st">"sentence"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       op sentence  status</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 delete        3 applied</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>before <span class="op">=</span> <span class="va">fixed</span><span class="op">$</span><span class="va">flagged_before</span>, after <span class="op">=</span> <span class="va">fixed</span><span class="op">$</span><span class="va">flagged_after</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> before  after </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      1      0 </span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

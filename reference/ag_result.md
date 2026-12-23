@@ -42,6 +42,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
@@ -68,11 +69,13 @@ Other agent:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Not run: `res` is the result of the scripted run in the examples of
-# ?ag_run, which needs git.
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+res <- ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+              run_dir = tempfile("run-"))
 back <- ag_result(res$run_dir)
 back$status
+#> [1] "passed"
 back$stop_reason
-} # }
+#> [1] "tests_pass"
 ```

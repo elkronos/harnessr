@@ -34,6 +34,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -45,6 +46,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -80,7 +82,7 @@
       </dd></dl></div>
     <div class="section ">
       <h3>Core</h3>
-      <div class="section-desc"><p>The harness both layers are built on. What a call returns and the trace that records it; the model registry, the prices you set and token counts; keeping a prompt inside the context window; how hard a reasoning model reasons; spending limits, the cache and replay; reading back what a run did, what it cost and why it failed; saving and sharing runs; composing steps into chains; measuring and comparing configurations; judges and the people who check them; and every setting with its default.</p></div>
+      <div class="section-desc"><p>The harness both layers are built on. What a call returns and the trace that records it; the model registry, the prices you set and token counts; keeping a prompt inside the context window; how hard a reasoning model reasons; spending limits, the cache and replay; reading back what a run did, what it cost and why it failed; saving and sharing runs; composing steps into chains; measuring and comparing configurations; judges and the people who check them; which steps a rule or a model may take over from a person; and every setting with its default.</p></div>
 
       <dl><dt><a href="core.html">The core: calls, clients and results</a></dt>
         <dd>
@@ -104,6 +106,8 @@
         <dd>
         </dd><dt><a href="compare.html">Comparing methods and settings</a></dt>
         <dd>
+        </dd><dt><a href="automate.html">Choosing how much to automate</a></dt>
+        <dd>
         </dd><dt><a href="settings.html">Settings reference</a></dt>
         <dd>
       </dd></dl></div>
@@ -124,9 +128,11 @@
       </dd></dl></div>
     <div class="section ">
       <h3>Coding agent</h3>
-      <div class="section-desc"><p>The coding-agent layer, built on the core. Run a coding task in a sandbox, with a policy on every tool call, a test gate and repair rounds, caps, a run folder you can stop, resume and replay, and a report. Then the run configuration and its defaults, the safety model, and the experiments that test a setting before anyone changes it.</p></div>
+      <div class="section-desc"><p>The coding-agent layer, built on the core. Run a coding task in a sandbox, with a policy on every tool call, a test gate and repair rounds, caps, a run folder you can stop, resume and replay, and a report. How each stage works inside, with a diagram of each. Then the run configuration and its defaults, the safety model, and the experiments that test a setting before anyone changes it.</p></div>
 
       <dl><dt><a href="agent.html">Coding agent: runs from task to patch</a></dt>
+        <dd>
+        </dd><dt><a href="agent-internals.html">How the coding agent works</a></dt>
         <dd>
         </dd><dt><a href="configuration.html">Run configuration: profiles, caps and who sets what</a></dt>
         <dd>

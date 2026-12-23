@@ -132,6 +132,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
@@ -158,10 +159,18 @@ Other agent:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-set <- ag_task_set_read("dev/agent-tasks/mine-0123456789ab.json")
-r <- ag_task_set_review(set, ".")
-r$review[nzchar(r$review$unstated), ]
-fixed <- ag_task_set_review(set, ".", apply = "state")$set
-} # }
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+writeLines("g <- function(x) 2 * x", file.path(repo, "R", "b.R"))
+writeLines("test_that('g doubles', expect_equal(g(2), 4))",
+           file.path(repo, "tests", "testthat", "test-b.R"))
+git("add", "-A")
+git("commit", "--quiet", "--no-verify", "-m", "Add a function that doubles")
+set <- ag_mine_tasks(repo, "mine")
+
+# The tests call g(), a name the task never states.
+ag_task_set_review(set, repo)$review[, c("id", "unstated")]
+#>            id unstated
+#> 1 ce8c5ae8b4c      g()
+fixed <- ag_task_set_review(set, repo, apply = "state")$set
 ```

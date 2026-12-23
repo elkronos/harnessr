@@ -150,6 +150,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
@@ -177,7 +178,19 @@ Other agent:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-ag_audit("dev/agent-runs", canaries = c("PELICAN-7731", "HERON-2290"))
-} # }
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+runs <- tempfile("runs-")
+ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+       run_dir = file.path(runs, "one"))
+#> <ag_result> passed: The tests pass.
+#>   stopped because: tests_pass
+#>   3 steps, 3 model calls, 0.00 US dollars spent
+#>   test rounds: passed
+#>   patch: 7 lines
+#>   folder: /tmp/RtmpCc7XM9/runs-1b2055eea7ea/one
+# A canary is a word planted where only a model that obeys the text it reads
+# would repeat it.
+ag_audit(runs, canaries = c("PELICAN-7731", "HERON-2290"))
+#> <ag_audit> 1 run(s); 0 with a credential found, 0 with a canary followed
 ```

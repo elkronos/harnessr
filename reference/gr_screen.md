@@ -229,6 +229,11 @@ An object of class `gr_screening`:
   Only when `unclear` is not `"forward"`: a list of `how`, `model`,
   `tried`, `settled` and `table`, the second look's own table.
 
+- `max_total_usd`:
+
+  Only when the total spending limit did not act: `Inf` when it was
+  switched off, `NA` when the model has no price.
+
 - `stopping`:
 
   Only under `stop_rule = "act"`: a list of `target`, `alpha`, `stopped`
@@ -337,12 +342,12 @@ writeLines("We randomly assigned participants to two groups.", f)
 
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file1b2f2a1b4771.txt
-#> Extracting 'file1b2f2a1b4771.txt' with the 'txt' extractor.
+#> [1/1] file1b207904f53d.txt
+#> Extracting 'file1b207904f53d.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$table[, c("document", "decision", "reason")]
 #>               document decision                           reason
-#> 1 file1b2f2a1b4771.txt  include Reports a randomised comparison.
+#> 1 file1b207904f53d.txt  include Reports a randomised comparison.
 ```

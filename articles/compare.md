@@ -281,7 +281,7 @@ hr_trace_summary(attr(b_read, "trace"))[, c("calls", "tokens_in", "tokens_out")]
 ```
 
 Each arm runs 10 times. With `runs = 5` the report’s notes said
-“Run-to-run variance is 81% of the total, above 10%: use runs = 10.”,
+“Run-to-run variance is 100% of the total, above 10%: use runs = 10.”,
 and the rule on runs is to follow that note. The governor allows 8 calls
 per run for each of 3 arms, 32 questions and 10 runs: 7,680 in all. That
 is more than `map_reduce` needs on reports this short, and the trace
@@ -482,7 +482,7 @@ r_seg$contrasts[, c("arm1", "arm2", "estimate", "lower", "upper")]
 ```
 
 This benchmark also runs 10 times, since at 5 runs its notes put
-run-to-run variance at 15% of the total. On test, `paragraph_40` scores
+run-to-run variance at 18% of the total. On test, `paragraph_40` scores
 0.834 and `paragraph_80` 0.703. The difference of 0.131 has an interval
 from 0.013 to 0.249, which excludes 0. You can report it because it is
 one contrast, and you chose both arms on dev before anyone saw their
@@ -535,7 +535,7 @@ r_k$cost[, c("arm", "usd_per_item", "tokens_per_item")]
 #> 2 top_k_4     0.000250             213
 ```
 
-With 10 runs (at 5, the notes put run-to-run variance at 79% of the
+With 10 runs (at 5, the notes put run-to-run variance at 99% of the
 total), `top_k = 2` is 6.9 points more accurate than `top_k = 4` on
 test. The interval runs from 1.8 to 12.0 points, and `top_k = 2` sends
 155 tokens per question instead of 213.
@@ -560,7 +560,15 @@ writes one line per finished run to `results.jsonl` in a folder you
 name. Called again with that folder, in the same R session or a new one,
 it skips the runs already recorded and refuses an arm whose
 configuration changed under the same name (class
-`hr_experiment_changed`).
+`hr_experiment_changed`). It also refuses to go on with another model,
+another version of harnessr or other session options, since old and new
+runs would then be mixed. `changed = "warning"` or `"allow"` lets it go
+on, and the report then says the setup changed. Before you spend
+anything,
+[`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md)
+says how many runs the study is and the most it can cost (“Before you
+spend” in
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)).
 
 Its questions come from a *reading set*.
 [`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
@@ -739,7 +747,10 @@ excerpt it was shown holds that sentence, and says `unclear` otherwise.
 Each value of `screen_tokens`, the cap on what the screener is shown,
 gets one arm. Each run screens one record through
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md),
-on the run’s trace and at its draw index:
+on the run’s trace. The trace also carries the run’s number, its *draw
+index*, so a cache does not answer a repeated run with the first run’s
+reply (“Repeated runs must be repeated draws” in
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)):
 
 ``` r
 
@@ -902,7 +913,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200, cluster = co$place[pick])
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 cfa7cdf8cfbf
+#>   origin: session, record_sha256 a349587f130b
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]
@@ -1002,7 +1013,7 @@ admits a judge with
 and passes it as `admission`.
 
 All 320 runs (32 questions times 10) are marked `self_judged`, and the
-first note says so. At 5 runs the notes put run-to-run variance at 82%
+first note says so. At 5 runs the notes put run-to-run variance at 100%
 of the total and asked for 10, so this benchmark runs 10 times. At 10
 runs the notes no longer ask for more.
 
@@ -1040,7 +1051,7 @@ The reports above share these limits.
 - **Five runs is the minimum.** If the report’s notes say run-to-run
   variance is more than 10% of the total, use 10. At 5 runs the notes
   for the reader, segmenter, `top_k` and judge benchmarks on test all
-  said so (81%, 15%, 79% and 82%), so those benchmarks run 10 times.
+  said so (100%, 18%, 99% and 100%), so those benchmarks run 10 times.
 - **Size the governor for the whole benchmark** and compare its limit
   with the calls the trace records.
   [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)

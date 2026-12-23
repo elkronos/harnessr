@@ -3,8 +3,10 @@
 Makes the `runner`
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
 calls for coding-agent runs: each arm is an
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
-each task an
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+(or an
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
+which makes several runs of a task), each task an
 [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
 and each run an
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) in
@@ -88,6 +90,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
 [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
@@ -114,15 +117,21 @@ Other agent:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-runner <- ag_experiment_runner(hr_client(model = "m", api = "chat"))
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+runner <- ag_experiment_runner(scripted_model(2), model = "mock-model", sandbox = "copy")
 arms <- list(ref = hr_config("automated"),
-             ref_rerun = hr_config("automated"),
-             bash_only = hr_config("automated", tools.catalog = "bash_only"))
-tasks <- ag_task_set_tasks(ag_task_set_read(
-  system.file("agent-tasks", "toy.json", package = "harnessr")))
-ex <- hr_experiment(arms, tasks, runner, "my-experiment", seeds = 1:5,
-                    max_usd = 10, run_usd = 0.5)
-hr_experiment_report(ex, "ref", rerun = "ref_rerun")
-} # }
+             short = hr_config("automated", budget.max_steps = 10))
+ex <- hr_experiment(arms, list(task), runner, tempfile("experiment-"), seeds = 1,
+                    max_usd = 1, run_usd = 0.1)
+ex[, c("arm", "task", "correct", "status")]
+#>     arm    task correct status
+#> 1   ref add-one    TRUE passed
+#> 2 short add-one    TRUE passed
+
+# A real study needs more: tasks from a set, five seeds or more, and the
+# reference again as a rerun arm, named in `reruns`:
+#   hr_experiment(arms, ag_task_set_tasks(set), runner, "study", seeds = 1:5,
+#                 reruns = "ref_rerun", max_usd = 10, run_usd = 0.5)
+#   hr_experiment_report(ex, "ref", rerun = "ref_rerun")
 ```

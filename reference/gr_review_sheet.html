@@ -46,6 +46,7 @@ into scores with gr_labels_scores()."></head><body>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -57,6 +58,7 @@ into scores with gr_labels_scores()."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -277,7 +279,7 @@ for each run of the queue, and other bad settings stop with class
 <span class="r-in"><span><span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_rubric.html">hr_rubric</a></span><span class="op">(</span><span class="st">"Does the response name the reference's city?"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"capitals.csv"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">sheet</span> <span class="op">&lt;-</span> <span class="fu">gr_review_sheet</span><span class="op">(</span><span class="va">queue</span>, <span class="va">outputs</span>, <span class="va">path</span>, rubric <span class="op">=</span> <span class="va">r</span>, reviewers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"r01"</span>, <span class="st">"r02"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Wrote 8 row(s) for 2 reviewer(s) to '/tmp/RtmppyD18l/capitals_r01.csv', '/tmp/RtmppyD18l/capitals_r02.csv', with instructions in '/tmp/RtmppyD18l/capitals_instructions.txt' and the assignment in '/tmp/RtmppyD18l/capitals_assignment.csv'. Keep the assignment from the reviewers, and read the filled sheets back with gr_read_labels(assignment = ).</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Wrote 8 row(s) for 2 reviewer(s) to '/tmp/RtmpCc7XM9/capitals_r01.csv', '/tmp/RtmpCc7XM9/capitals_r02.csv', with instructions in '/tmp/RtmpCc7XM9/capitals_instructions.txt' and the assignment in '/tmp/RtmpCc7XM9/capitals_assignment.csv'. Keep the assignment from the reviewers, and read the filled sheets back with gr_read_labels(assignment = ).</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">sheet</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "item_id"       "reviewer"      "question"      "candidate"    </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [5] "reference"     "rubric_id"     "rubric_sha256" "verdict"      </span>
@@ -287,12 +289,12 @@ for each run of the queue, and other bad settings stop with class
 <span class="r-out co"><span class="r-pr">#&gt;</span> [3] "capitals_instructions.txt" "capitals_assignment.csv"  </span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">sheet</span>, <span class="st">"assignment"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"item_id"</span>, <span class="st">"reviewer"</span>, <span class="st">"arm"</span>, <span class="st">"double_labelled"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>          item_id reviewer arm double_labelled</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 rv415f04f3fb7a      r01 ask            TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 rvdbc6d0885638      r01 ask           FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 rvef915dbd1f72      r01 ask           FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4 rvee01391d40d3      r01 ask            TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5 rv5260fd4a80a7      r01 ask           FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6 rvb96605a4560f      r02 ask           FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 rva94c00578519      r01 ask            TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 rvdb905a51946a      r01 ask           FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 rv0ae46d8da82f      r01 ask           FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4 rv9678ba5ebb52      r01 ask            TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5 rve7b507bb4b85      r01 ask           FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6 rvc3894c5ae942      r02 ask           FALSE</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">sheet</span>, <span class="st">"paths"</span><span class="op">)</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

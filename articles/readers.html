@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -435,10 +437,12 @@ hands that choice to the model. Its first request carries the question
 and an outline (the number of chunks and the section names), never the
 document. The model then calls three read-only tools:
 <code>search_document</code> returns the chunks that best match some
-words (BM25, with each chunk’s id and opening), <code>read_chunk</code>
-returns one chunk in full, and <code>read_section</code> returns every
-chunk of a section. It answers from what it read, citing
-<code>[chunk N]</code>, or with <code>NOT_IN_DOCUMENT</code>.</p>
+words (ranked by BM25, a standard score for how well the words of a text
+match a query, with each chunk’s id and opening),
+<code>read_chunk</code> returns one chunk in full, and
+<code>read_section</code> returns every chunk of a section. It answers
+from what it read, citing <code>[chunk N]</code>, or with
+<code>NOT_IN_DOCUMENT</code>.</p>
 <p>Each request is one step of a tool loop, and
 <code>max_tool_steps</code> (8) caps the steps, searches, reads and
 answer together. The run’s own limits still hold (its trace’s, or the
@@ -504,7 +508,9 @@ script runs out of steps before the answer:</p>
 <p>How well <code>agentic</code> reads depends on the model: one that
 searches badly, or answers without reading, does worse than a reader
 that sends every chunk. <code>agentic</code> runs only when you name it,
-and no recipe uses it. The spec’s <code>effort</code> and
+as the reader or as what <code>"auto"</code> uses for a long document
+(<code>auto_above</code>, or <code>hr_options(auto_routes = )</code>).
+No built-in recipe uses it. The spec’s <code>effort</code> and
 <code>temperature</code> reach each of its requests, which match the
 label <code>agentic</code>. It always asks for <code>[chunk N]</code>
 citations, whatever <code>cite</code> says, and
@@ -650,6 +656,20 @@ one with <code>"thorough"</code>, one request per chunk. Both send every
 chunk, and <code>ans$recipe</code> names the one used.
 <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>, <code><a href="../reference/gr_compare.html">gr_compare()</a></code> and the review
 functions take one fixed recipe and refuse <code>"auto"</code>.</p>
+<p>Printing a recipe shows every setting on all three steps:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_recipes.html">gr_recipes</a></span><span class="op">(</span><span class="st">"thorough"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;gr_recipe 'thorough'&gt;</span></span>
+<span><span class="co">#&gt;   ingest  : clean=standard ocr=auto</span></span>
+<span><span class="co">#&gt;   segment : paragraph (max 1200 tok, overlap 120, min 0)</span></span>
+<span><span class="co">#&gt;   read    : map_reduce [all|N+logN|tree] model=(the client's)</span></span></code></pre></div>
+<p>You can override any of a recipe’s settings by name in the call, as
+in <code>answer_document(file, question, "needle", top_k = 3)</code>.
+<code><a href="../reference/gr_recipe.html">gr_recipe()</a></code> builds a recipe from scratch, with an example
+under “Trying readers on your own documents” below.</p>
+<p><code>"legacy"</code> reproduces the previous release’s behaviour
+(digit stripping, 3000-token paragraph chunks, no overlap), so you can
+measure the difference instead of assuming it.</p>
 <div class="section level3">
 <h3 id="route-calibrate">Calibrating the automatic choice<a class="anchor" aria-label="anchor" href="#route-calibrate"></a>
 </h3>
@@ -671,13 +691,16 @@ assuming it. It runs <code>stuff</code>, <code>retrieve</code> and
 experiment” in <code><a href="../articles/compare.html">vignette("compare")</a></code>), groups the documents
 by length, and proposes the longest length at which <code>stuff</code>
 is, in every bucket up to it, within <code>tolerance</code> (0.05) of
-the best reader that reads in pieces. It applies nothing unless
-<code>apply = TRUE</code>: the proposal carries the
-<code><a href="../reference/hr_options.html">hr_options()</a></code> call that would. The runs are paid requests,
-capped by <code>max_usd</code> (5 US dollars) for the whole calibration
-and <code>run_usd</code> (0.5) for each run. Here it runs offline on a
+the best reader that reads in pieces. By default it changes nothing. The
+proposal carries an <code><a href="../reference/hr_options.html">hr_options()</a></code> call that sets the cut-off
+for every model in the session. <code>apply = TRUE</code> instead sets
+the cut-off for the model it measured, and what reads a longer document,
+in <code>hr_options("auto_routes")</code> (see “Routing by recipe or by
+model” below). The runs are paid requests, capped by
+<code>max_usd</code> (5 US dollars) for the whole calibration and
+<code>run_usd</code> (0.5) for each run. Here it runs offline on a
 two-question set over the example report:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">example_set</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_reading_set.html">gr_reading_set</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="st">"units"</span>, document <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>       question <span class="op">=</span> <span class="st">"How many units did the Sheffield plant produce in 2024?"</span>,</span>
@@ -741,26 +764,12 @@ one session whose cut-offs differ.</p>
 session’s value, as before the settings existed
 (<code>untested</code>).</p>
 <p><strong>How to test them.</strong> As arms on a reading set:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">auto_arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"auto"</span>, name <span class="op">=</span> <span class="st">"all chunks"</span><span class="op">)</span>,</span>
 <span>                  <span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>auto_max_tokens <span class="op">=</span> <span class="fl">16000</span>, auto_above <span class="op">=</span> <span class="st">"retrieve"</span><span class="op">)</span>,</span>
 <span>                         name <span class="op">=</span> <span class="st">"retrieve above 16,000"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">auto_arms</span>, <span class="kw">function</span><span class="op">(</span><span class="va">a</span><span class="op">)</span> <span class="va">a</span><span class="op">$</span><span class="va">name</span>, <span class="st">""</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "all chunks"            "retrieve above 16,000"</span></span></code></pre></div>
-<p>Printing a recipe shows every setting on all three steps:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_recipes.html">gr_recipes</a></span><span class="op">(</span><span class="st">"thorough"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;gr_recipe 'thorough'&gt;</span></span>
-<span><span class="co">#&gt;   ingest  : clean=standard ocr=auto</span></span>
-<span><span class="co">#&gt;   segment : paragraph (max 1200 tok, overlap 120, min 0)</span></span>
-<span><span class="co">#&gt;   read    : map_reduce [all|N+logN|tree] model=(the client's)</span></span></code></pre></div>
-<p>You can override any of a recipe’s settings by name in the call, as
-in <code>answer_document(file, question, "needle", top_k = 3)</code>.
-<code><a href="../reference/gr_recipe.html">gr_recipe()</a></code> builds a recipe from scratch, with an example
-under “Trying readers on your own documents” below.</p>
-<p><code>"legacy"</code> reproduces the previous release’s behaviour
-(digit stripping, 3000-token paragraph chunks, no overlap), so you can
-measure the difference instead of assuming it.</p>
 </div>
 </div>
 <div class="section level2">
@@ -836,7 +845,10 @@ needs an internet connection.
 <code>hr_options(embedder = "lexical")</code> computes word-matching
 vectors on your machine instead. They are free and exactly repeatable,
 but they match words, so “turnover” will not find “revenue”. Use lexical
-vectors for practice and testing, and real embeddings for real work.</p>
+vectors for practice and testing, and real embeddings for real work.
+<code>embedder</code> in <code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code> sets it for one
+recipe instead of the session, so two arms of a comparison can differ in
+it.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_embedders.html">gr_embedders</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"deterministic"</span>, <span class="st">"description"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;      name deterministic</span></span>
@@ -1124,8 +1136,11 @@ long to score.</p>
 <p>The second matcher never accepts a quotation whose numbers, number
 words, comparison signs or negations differ from the source. A swapped
 content word (“Sheffield” for “Leipzig”) can still score
-<code>near_verbatim</code>, so in this release it decides nothing:
-<code>verified</code> and <code>match</code> still decide.</p>
+<code>near_verbatim</code>, so by default it decides nothing:
+<code>verified</code> and <code>match</code> still decide.
+<code>accept_near_verbatim = TRUE</code> lets such a quotation stop the
+<code>iterative</code> reader, and the evidence is still marked as not
+verified.</p>
 <p>The other columns of <code>ans$evidence</code> are <code>page</code>,
 filled in only for a PDF, <code>section</code>, <code>kind</code>, and
 <code>score</code>, which only <code>retrieve</code> (similarity) and
@@ -1837,9 +1852,10 @@ model says so in <code>outcome</code>. A forced schema costs a few
 prompt tokens and needs a provider that supports structured output.</p>
 <p><strong>Signs it needs changing.</strong> Answers that say in words
 that the document is silent, counted as answers because they lack the
-sentinel, point to <code>"schema"</code>. Replies that fail to parse
-(<code>notes$structured$parsed</code> is <code>FALSE</code>) point back
-to <code>"parsed"</code> for that provider.</p>
+<code>NOT_IN_DOCUMENT</code> marker, point to <code>"schema"</code>.
+Replies that fail to parse (<code>notes$structured$parsed</code> is
+<code>FALSE</code>) point back to <code>"parsed"</code> for that
+provider.</p>
 <p><strong>Where the default came from.</strong> <code>"parsed"</code>
 is what the readers sent before the setting existed
 (<code>untested</code>). The default stays until a live comparison on

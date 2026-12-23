@@ -34,6 +34,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -45,6 +46,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -134,7 +136,8 @@ real model, so it needs a key and the container sandbox; the examples of
 <p></p><div class="sourceCode r"><pre><code><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="st">"."</span>, <span class="st">"Fix the failing test."</span>, test <span class="op">=</span> <span class="st">"testthat"</span><span class="op">)</span></span>
 <span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, api <span class="op">=</span> <span class="st">"messages"</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">model</span>, <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>,</span>
-<span>              model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, sandbox <span class="op">=</span> <span class="st">"container"</span><span class="op">)</span></span>
+<span>              model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, sandbox <span class="op">=</span> <span class="st">"container"</span>,</span>
+<span>              run_dir <span class="op">=</span> <span class="st">"runs/fix-test"</span><span class="op">)</span></span>
 <span><span class="va">res</span>                    <span class="co"># the terminal state, why it stopped, the patch</span></span></code></pre><p></p></div>
 <p>A question of one document.</p>
 <p></p><div class="sourceCode r"><pre><code><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>OPENAI_API_KEY <span class="op">=</span> <span class="st">"sk-..."</span><span class="op">)</span></span>

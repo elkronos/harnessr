@@ -1,4 +1,4 @@
-# Subsetting a reference frame gives a plain data frame.
+# Subsetting a reference frame gives a plain data frame
 
 The default `[` on a data frame subclass keeps the class and drops every
 other attribute, so a subset would claim to be a `gr_reference_frame`

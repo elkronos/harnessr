@@ -34,6 +34,7 @@
     <li><a class="dropdown-item" href="articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -45,6 +46,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -868,6 +870,10 @@
 <code><a href="reference/hr_experiment.html">hr_experiment()</a></code>, <code><a href="reference/ag_calibrate.html">ag_calibrate()</a></code>
 </td>
 <td>test-run-metrics.R, test-fix2-agent-tool-function.R</td>
+</tr><tr><td><code><a href="reference/ag_edits_arm.html">ag_edits_arm()</a></code></td>
+<td>a person, for the <code>arms</code> of <code><a href="reference/hr_experiment.html">hr_experiment()</a></code>
+</td>
+<td>test-harness-edits.R</td>
 </tr><tr><td><code><a href="reference/ag_prompt_set.html">ag_prompt_set()</a></code></td>
 <td>
 <code><a href="reference/ag_run.html">ag_run()</a></code>, a person</td>

@@ -1,4 +1,4 @@
-# Bind an ingestion, segmentation and reading configuration together
+# Bind ingestion, segmentation and reading settings together
 
 A recipe is the unit
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)

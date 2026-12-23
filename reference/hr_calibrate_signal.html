@@ -42,6 +42,7 @@ letting a signal gate an action. A new record is always advisory."></head><body>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -53,6 +54,7 @@ letting a signal gate an action. A new record is always advisory."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -296,6 +298,27 @@ wrong items, when the fitted map does not increase with the signal (a
 Platt slope of 0 or less, or a flat isotonic fit), or when the ECE used
 fewer than 5 bins, as it does for a signal with fewer than 5 distinct
 values, such as a logical one; <code>reasons</code> says why.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Brier, G. W. (1950). Verification of forecasts expressed in terms of
+probability. <em>Monthly Weather Review</em>, 78(1), 1-3.
+<a href="https://doi.org/10.1175/1520-0493%281950%29078%3C0001%3AVOFEIT%3E2.0.CO%3B2" class="external-link">doi:10.1175/1520-0493(1950)078&lt;0001:VOFEIT&gt;2.0.CO;2</a></p>
+<p>Kumar, A., Liang, P. and Ma, T. (2019). Verified uncertainty calibration.
+<a href="https://arxiv.org/abs/1909.10155" class="external-link">https://arxiv.org/abs/1909.10155</a></p>
+<p>Murphy, A. H. (1973). A new vector partition of the probability score.
+<em>Journal of Applied Meteorology</em>, 12(4), 595-600.
+<a href="https://doi.org/10.1175/1520-0450%281973%29012%3C0595%3AANVPOT%3E2.0.CO%3B2" class="external-link">doi:10.1175/1520-0450(1973)012&lt;0595:ANVPOT&gt;2.0.CO;2</a></p>
+<p>Niculescu-Mizil, A. and Caruana, R. (2005). Predicting good probabilities
+with supervised learning. <em>Proceedings of the 22nd International
+Conference on Machine Learning</em>, 625-632. <a href="https://doi.org/10.1145/1102351.1102430" class="external-link">doi:10.1145/1102351.1102430</a></p>
+<p>Stephenson, D. B., Coelho, C. A. S. and Jolliffe, I. T. (2008). Two extra
+components in the Brier score decomposition. <em>Weather and Forecasting</em>,
+23(4), 752-757. <a href="https://doi.org/10.1175/2007WAF2006116.1" class="external-link">doi:10.1175/2007WAF2006116.1</a></p>
+<p>Zadrozny, B. and Elkan, C. (2002). Transforming classifier scores into
+accurate multiclass probability estimates. <em>Proceedings of the Eighth ACM
+SIGKDD International Conference on Knowledge Discovery and Data Mining</em>,
+694-699. <a href="https://doi.org/10.1145/775047.775151" class="external-link">doi:10.1145/775047.775151</a></p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

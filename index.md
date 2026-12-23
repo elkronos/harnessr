@@ -10,9 +10,9 @@ harnessr is a harness for calls to large language models. It composes
 calls into steps and chains, checks spending limits before each request,
 can cache replies so a repeated request is paid for once, records every
 call in a trace you can save and replay offline, and checks what came
-back. Any client goes through it: an OpenAI-compatible endpoint, any
-provider ellmer supports, a function of your own, or an offline
-stand-in.
+back. Any client goes through it: an OpenAI-compatible endpoint, the
+Messages API, any provider ellmer supports, a function of your own, or
+an offline stand-in.
 
 The document layer sits on that core. For one document,
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
@@ -36,8 +36,9 @@ and the task-set functions measure which settings help.
 
 Every run leaves a record. The trace holds each request, its tokens and
 its cost, and each step that was not a request. From it harnessr draws a
-report with a timeline, counts which modules fired, replays the run
-offline and, for agent runs, says in words what went wrong.
+report with a timeline, counts how often each module (an optional part
+of a run, such as repair rounds or a context strategy) acted, replays
+the run offline and, for agent runs, says in words what went wrong.
 
 ![Three layers. Your R code calls the document layer (gr\_ functions,
 which read, screen and extract from documents), the coding-agent layer
@@ -86,9 +87,12 @@ with RStudio; without RStudio, install it from
 `remotes::install_local("path/to/harnessr")` does the same.
 
 Some features need an optional package: `pdftools` to read PDFs,
-`ellmer` for providers other than OpenAI, and a few more. harnessr
-checks for one when a feature needs it and stops with an error that
-names a missing one, unless it can carry on without it.
+`ellmer` for providers
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+does not reach itself (it covers OpenAI-compatible endpoints and the
+Messages API), and a few more. harnessr checks for one when a feature
+needs it and stops with an error that names a missing one, unless it can
+carry on without it.
 [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
 lists each package with the feature that needs it.
 
@@ -293,11 +297,13 @@ the [map](https://elkronos.github.io/harnessr/articles/map.html).
 | call a model with limits and a record | [core](https://elkronos.github.io/harnessr/articles/core.html) | [runs](https://elkronos.github.io/harnessr/articles/runs.html), [models](https://elkronos.github.io/harnessr/articles/models.html) |
 | ask a question of one document | [harnessr](https://elkronos.github.io/harnessr/articles/harnessr.html) (Get started) | [readers](https://elkronos.github.io/harnessr/articles/readers.html) |
 | review a folder of documents | [review](https://elkronos.github.io/harnessr/articles/review.html) | [ingest](https://elkronos.github.io/harnessr/articles/ingest.html) |
-| run a coding agent on a repository | [agent](https://elkronos.github.io/harnessr/articles/agent.html) | [configuration](https://elkronos.github.io/harnessr/articles/configuration.html), [agent-safety](https://elkronos.github.io/harnessr/articles/agent-safety.html) |
+| run a coding agent on a repository | [agent](https://elkronos.github.io/harnessr/articles/agent.html) | [agent-internals](https://elkronos.github.io/harnessr/articles/agent-internals.html), [configuration](https://elkronos.github.io/harnessr/articles/configuration.html), [agent-safety](https://elkronos.github.io/harnessr/articles/agent-safety.html) |
 | see what a run did, what it cost and why it failed | [observe](https://elkronos.github.io/harnessr/articles/observe.html) | [sharing](https://elkronos.github.io/harnessr/articles/sharing.html), [agent](https://elkronos.github.io/harnessr/articles/agent.html) |
 | see which modules a configuration switches on, and whether they fired | [observe](https://elkronos.github.io/harnessr/articles/observe.html) | [configuration](https://elkronos.github.io/harnessr/articles/configuration.html), [extending](https://elkronos.github.io/harnessr/articles/extending.html) |
 | replay a recorded run offline | [observe](https://elkronos.github.io/harnessr/articles/observe.html) | [runs](https://elkronos.github.io/harnessr/articles/runs.html), [agent](https://elkronos.github.io/harnessr/articles/agent.html) |
 | compare settings before changing one | [evaluate](https://elkronos.github.io/harnessr/articles/evaluate.html) | [compare](https://elkronos.github.io/harnessr/articles/compare.html), [experiments](https://elkronos.github.io/harnessr/articles/experiments.html) |
+| follow a long run while it goes on, or ask it to stop | [runs](https://elkronos.github.io/harnessr/articles/runs.html) | [automate](https://elkronos.github.io/harnessr/articles/automate.html) |
+| let a rule or a model take over a step that waits for me | [automate](https://elkronos.github.io/harnessr/articles/automate.html) | [agent-safety](https://elkronos.github.io/harnessr/articles/agent-safety.html), [review](https://elkronos.github.io/harnessr/articles/review.html) |
 | add a reader, tool or step of my own | [extending](https://elkronos.github.io/harnessr/articles/extending.html) | [compose](https://elkronos.github.io/harnessr/articles/compose.html) |
 
 ### Get started
@@ -344,7 +350,7 @@ the [map](https://elkronos.github.io/harnessr/articles/map.html).
   replay](https://elkronos.github.io/harnessr/articles/runs.html)
   (`runs`): what a document run records, spending limits and the
   governor, parallel batches, paying once with a cache, repeated draws,
-  replaying a run, and what recipes cost.
+  following and stopping a run, replaying a run, and what recipes cost.
 - [What a run
   did](https://elkronos.github.io/harnessr/articles/observe.html)
   (`observe`): the trace and its events, the HTML report and its
@@ -379,6 +385,11 @@ the [map](https://elkronos.github.io/harnessr/articles/map.html).
   (`compare`): worked comparisons of readers, segmenters and chunk
   sizes, one setting over its values, screening settings and a judge
   against labels, and how to read each report.
+- [Choosing how much to
+  automate](https://elkronos.github.io/harnessr/articles/automate.html)
+  (`automate`): every step that waits for a person, the option that lets
+  a rule or a model take it, how to choose, what always needs a person,
+  and where a run records who decided.
 - [Settings
   reference](https://elkronos.github.io/harnessr/articles/settings.html)
   (`settings`): every setting of every stage and every run setting of
@@ -418,6 +429,12 @@ the [map](https://elkronos.github.io/harnessr/articles/map.html).
   gate and repair rounds, caps, stopping, resuming and replaying a run,
   the run folder, the report, a timeline of the run from its trace,
   diagnosing finished runs, and what a real-model run needs.
+- [How the coding agent
+  works](https://elkronos.github.io/harnessr/articles/agent-internals.html)
+  (`agent-internals`): one run followed from start to end with a diagram
+  of each stage: the sandbox, a tool call, trimming the conversation,
+  the test gate and repair, the patch, and resuming, each with the
+  settings that change it.
 - [Run configuration: profiles, caps and who sets
   what](https://elkronos.github.io/harnessr/articles/configuration.html)
   (`configuration`): the run settings and their defaults, the modules a
@@ -431,10 +448,11 @@ the [map](https://elkronos.github.io/harnessr/articles/map.html).
   canaries, and running the agent from a script.
 - [Experiments, calibration and
   proposals](https://elkronos.github.io/harnessr/articles/experiments.html)
-  (`experiments`): comparing settings over tasks and seeds, task sets,
-  calibration, and the path from runs to a change: findings, a proposal
-  registered before scoring, a held-out gate, sign-off, a drafted patch,
-  and monitoring.
+  (`experiments`): what a study would cost, comparing settings over
+  tasks and seeds and at equal spend, an arm that adjusts what the agent
+  is told to each task, task sets, calibration, and the path from runs
+  to a change: findings, a proposal registered before scoring, a
+  held-out gate, sign-off, a drafted patch, and monitoring.
 
 ### Upgrade
 

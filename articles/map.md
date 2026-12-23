@@ -23,6 +23,7 @@ what each guide covers.
 
 - [`hr_governor()`](#fn-hr_governor)
 - [`hr_options()`](#fn-hr_options)
+- [`hr_watch()`](#fn-hr_watch)
 - [`hr_cache_client()`](#fn-hr_cache_client)
 - [`hr_replay_client()`](#fn-hr_replay_client)
 
@@ -131,9 +132,10 @@ do](https://elkronos.github.io/harnessr/reference/index.html#documents)
 
 - [`ag_task_set()`](#fn-ag_task_set)
 - [`ag_experiment_runner()`](#fn-ag_experiment_runner)
+- [`ag_edits_arm()`](#fn-ag_edits_arm)
 - [`ag_calibrate()`](#fn-ag_calibrate)
 
-[See all 32 `ag_` functions, by what they
+[See all 33 `ag_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#coding-agent)
 
 [Close](#map)
@@ -333,6 +335,28 @@ Arguments {.table .map-args}
 
 [Close](#map)
 
+### `hr_watch()`
+
+Follow a run while it goes on
+
+hr_watch() runs expr, any harnessr call, and reports its progress as it
+happens: each request as it is sent and answered, each tool call, each
+question put to an approver, and what has been spent so far.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_watch.md)
+[“Following and stopping a run” in Limits, caching and
+replay](https://elkronos.github.io/harnessr/articles/runs.html#watch)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `expr` |  | The code to run, such as a call to gr_read_many() or ag_run(). |
+| `listener` | `NULL` | NULL, or a function of one argument, the event. |
+| `dir` | `NULL` | NULL, or a folder, created if needed. Events are added to progress.jsonl in it. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
 ### `hr_cache_client()`
 
 Attach a cache to a client
@@ -486,7 +510,7 @@ Arguments {.table .map-args}
 
 ### `hr_context_fit()`
 
-Fit named pieces of text into a token budget under a context policy
+Fit named pieces of text into a token budget
 
 hr_context_fit() cuts the pieces under policy (hr_context_policy()) when
 together they are longer than budget tokens: pinned pieces are never
@@ -1076,7 +1100,7 @@ Arguments {.table .map-args}
 
 ### `gr_recipe()`
 
-Bind an ingestion, segmentation and reading configuration together
+Bind ingestion, segmentation and reading settings together
 
 A recipe is the unit gr_compare() treats as one experiment. Fix two axes
 and vary the third, and any difference in the answer comes from the
@@ -1553,7 +1577,7 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#a-run)
 | `client` |  | A client that returns tool calls without running them, such as hr_client(api = "messages") for Claude (it caches the repeated conversation) or hr_client(api = "chat"), or for offline runs hr_script_client() or hr_mock_client(). |
 | `config` | `hr_config("laptop")` | A run configuration from hr_config(). |
 | `model` | `NULL` | The model to ask; the configuration's model.actor, or the client's, when NULL. |
-| `run_dir` | `NULL` | The run folder. A new folder under tools::R_user_dir("harnessr", "data") by default. |
+| `run_dir` | `NULL` | The run folder, new or empty. Required: a run writes its record there and nowhere else, and harnessr never deletes it. A folder under tempdir() is lost when R closes. |
 | `sandbox` | `NULL` | The sandbox kind; the configuration's safety.sandbox when NULL, where "auto" is "container" for a real model and "copy" for an offline client. |
 | `approve` | `NULL` | A function of (call, reason) that asks a person about a call the policy wants approved, for runs that are not automated. It returns TRUE to approve. |
 | `keep_sandbox` | `FALSE` | Whether to keep the sandbox's folder after the run. |
@@ -1625,8 +1649,9 @@ Arguments {.table .map-args}
 A run's tool policy
 
 ag_policy() builds the rules every tool call passes before it runs. The
-rules are checked in order and the first with an opinion decides. A
-denied call is not run; the model is told which rule denied it and why.
+rules are checked in order, and the first that denies decides. A person
+is asked only when a rule asks and none denies. A denied call is not
+run; the model is told which rule denied it and why.
 
 [Help page](https://elkronos.github.io/harnessr/reference/ag_policy.md)
 [“The policy” in Coding agent safety: policy, sandboxes and
@@ -1844,10 +1869,9 @@ Arguments {.table .map-args}
 Agent runs as experiment runs
 
 Makes the runner hr_experiment() calls for coding-agent runs: each arm
-is an hr_config(), each task an ag_task(), and each run an ag_run() in
-the run folder the experiment gives it. A run counts as solved when it
-ends "passed", as unscored (NA) when the task has no tests
-("submitted"), and as not solved otherwise.
+is an hr_config() (or an ag_edits_arm(), which makes several runs of a
+task), each task an ag_task(), and each run an ag_run() in the run
+folder the experiment gives it.
 
 [Help
 page](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md)
@@ -1860,6 +1884,31 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#agent-r
 | `model` | `NULL` | The model to ask, or NULL for each configuration's model.actor. |
 | `sandbox` | `NULL` | The sandbox kind, as in ag_run(). Not to be given when the arms differ on safety.sandbox, for the same reason. |
 | `...` |  | Passed to every run's sandbox, such as memory and cpus for "container" (see ag_sandbox() and ag_sandbox_size()). |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_edits_arm()`
+
+An experiment arm that edits its harness for each task
+
+ag_edits_arm() makes an arm for hr_experiment(), run by
+ag_experiment_runner(), that adjusts what the agent is told to the task
+in front of it. It is for a study of whether that helps. Nothing else in
+the package uses it, and nothing it learns is kept for the next task.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)
+[“An arm that edits its harness for each task” in Experiments,
+calibration and
+proposals](https://elkronos.github.io/harnessr/articles/experiments.html#edits-arm)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `config` |  | The hr_config() every run starts from. |
+| `model` | `NULL` | The editor's model, or NULL for the model that runs the task. |
+| `client` | `NULL` | The editor's client, or NULL for the run's own. |
 
 Arguments {.table .map-args}
 

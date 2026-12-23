@@ -1,4 +1,4 @@
-# Did the model report that the document does not contain the answer?
+# Did the model report that the answer is not in the document?
 
 Every reader's prompt tells the model to reply with exactly
 `"NOT_IN_DOCUMENT"` when the excerpts do not answer the question. Use

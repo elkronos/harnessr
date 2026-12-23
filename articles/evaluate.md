@@ -611,7 +611,7 @@ The report counts failures by kind, and each one counts as wrong. Beside
 them, the report gives accuracy recomputed without parse failures and
 refusals. The variance line splits the spread into within-item (run to
 run) and between-item parts. If runs account for more than 10% of it, as
-here at 80%, the report says to use 10 runs.
+here at 97%, the report says to use 10 runs.
 
 With fewer than 5 runs the report is descriptive only: point estimates
 and no intervals. The report refuses an item scored on some runs and not
@@ -909,10 +909,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-23T10:23:28.694Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-23T17:31:41.047Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash e408ea1116d8
+#>   Margins and MDD in points; reference d453122a93af; hash 3230a94cb79b
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -963,6 +963,12 @@ evidence.
 then refuses any row from the dev, exploratory or calibration split with
 class `hr_dev_not_evidence`. It refuses a registration edited after it
 was made too, with class `hr_registration_changed`.
+
+If a spending limit stopped a run of a registered arm, the registered
+test is not run and its verdict is `NA`. Stopped runs count as wrong
+elsewhere in the report, but here they could turn a failed test into a
+pass. Give the governor room for every run, or see `budget_stops` in
+[`?hr_report`](https://elkronos.github.io/harnessr/reference/hr_report.md).
 
 ## Checks that run a program
 
@@ -1511,53 +1517,31 @@ today.
 
 A benchmark runs arms on items inside one R session.
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
-runs arms on tasks once per seed through a runner function you give,
-such as a coding-agent run, and writes each finished run as one line of
-`results.jsonl` in a folder. Called again with the same folder, it skips
-the runs already written, so an interrupted experiment resumes. Runs go
-seed by seed and task by task, every arm in turn, so a budget
-(`max_usd`) that runs out stops every arm at the same place.
+runs arms on tasks, once per seed, through a runner function you give,
+such as a coding-agent run. It writes each finished run to a folder, so
+an interrupted experiment resumes where it stopped. It refuses to resume
+with a changed arm, task, model or harnessr version, so runs made under
+two setups are not mixed.
 
+[`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md)
+says before you spend anything how many runs a study is and the most it
+can cost.
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
-compares each arm with a reference arm through
-[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
-on the task and seed pairs every arm finished. It labels each comparison
-“detected: better”, “detected: worse”, “equivalent within margin”, “not
-detected” or “descriptive only”, and claims equivalence only when
-`margin` (0.10 by default) is at least the design’s MDD from
-[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md).
-With two or more arms besides the rerun, those comparisons are one
-family (`adjust = "bonferroni"`, the default): each label is read from a
-wider interval, at level 1 - (1 - `conf`) / k for k comparisons, and
-that family interval is the one
-[`print()`](https://rdrr.io/r/base/print.html) shows. `lower` and
-`upper` in `$comparisons` stay each comparison’s own interval at `conf`,
-beside `lower_family` and `upper_family`. A rerun arm, the reference run
-a second time, shows how often a result flips by chance. These defaults
-are provisional: a measurement study now under way will inform them, and
-any change will be announced in NEWS. See “Where defaults come from” in
-[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+compares each arm with a reference through
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md).
+It can also compare the arms at equal spend, and it says whether the
+setting an arm changed ever acted.
 
 An experiment’s runs also feed the path a proposed change takes:
-[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
-says what the runs show,
-[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
-registers a change before it is tested, and
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
-decides it on held-out tasks within a fixed budget. By default the gate
-fails when a run of either arm has no score, ended in an error or a
-budget stop, or was never started.
-[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
-sizes such a study by the gate’s own rule: it starts at the larger of
-the
-[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
-closed form and the tasks the gate needs when no task differs, and adds
-tasks until the gate passes equal arms with probability `power`
-(`size_by = "formula"` keeps the closed form alone).
+and
+[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md).
 [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
 covers all of these, and
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
-the runner for coding-agent runs.
+the coding-agent runs.
 
 ## Signals, calibration and gate thresholds
 
@@ -1592,12 +1576,16 @@ tested on the case where “I can answer” is most often wrong.
 
 [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md)
 fits a map from the signal to a probability on half of each cluster’s
-items and measures it on the other half. It reports the Brier score,
-type-2 AUROC, the area under the risk-coverage curve and a debiased
-calibration error, each with a cluster bootstrap interval. The record is
-keyed by the served model, its version, the task, format, prompt hash,
-effort, module and contract version. The graded set here is simulated,
-1200 items in 120 documents:
+items and measures it on the other half. It reports four figures: the
+Brier score (the squared error of the probabilities, lower is better),
+type-2 AUROC (how well the signal separates right answers from wrong
+ones, where 0.5 is chance and 1 is perfect), the area under the
+risk-coverage curve (the error left as you answer more items, lower is
+better) and a debiased calibration error (how far the probabilities are
+from the observed shares, lower is better). Each has a cluster bootstrap
+interval. The record is keyed by the served model, its version, the
+task, format, prompt hash, effort, module and contract version. The
+graded set here is simulated, 1200 items in 120 documents:
 
 ``` r
 

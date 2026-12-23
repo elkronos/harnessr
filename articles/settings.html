@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -175,15 +177,17 @@ default.</li>
 agents.</li>
 <li>
 <code>inferred</code>: the default is reasoned from published work
-or a design rule, and is not measured here. Most safety settings belong
-here: network off, a person asked before anything leaves the workspace.
-These are choices, and harnessr keeps them whatever a measurement
-shows.</li>
+or a design rule, and is not measured here. The main safety switches
+belong here: the sandbox, the network off, secrets masked and guarded,
+the command allowlist and unattended runs. These are choices, and
+harnessr keeps them whatever a measurement shows.</li>
 <li>
 <code>guess</code>: a starting value to calibrate. Caps, thresholds
 and token limits mostly sit here, and so do
-<code>safety.max_denials</code>, <code>safety.new_tests</code> and
-<code>safety.data_framing</code>.</li>
+<code>safety.max_denials</code>, <code>safety.new_tests</code>,
+<code>safety.data_framing</code>, <code>safety.ignored_files</code>,
+<code>safety.allowlist_only</code> and the sandbox’s image, memory and
+CPU limit.</li>
 </ul>
 <p>The untested defaults, and the defaults that depend on the model, are
 provisional. A measurement study now under way will inform them, on more
@@ -3119,6 +3123,7 @@ under “guesses, to calibrate”.</p>
 <span><span class="co">#&gt; Settings that are guesses, to calibrate:</span></span>
 <span><span class="co">#&gt;   loop.trace_save                throttled              guess</span></span>
 <span><span class="co">#&gt;   loop.auto_resume               0                      guess</span></span>
+<span><span class="co">#&gt;   tools.omit                                            guess</span></span>
 <span><span class="co">#&gt;   tools.extra                                           guess</span></span>
 <span><span class="co">#&gt;   tools.test_filter              FALSE                  guess</span></span>
 <span><span class="co">#&gt;   tools.view_unchanged           FALSE                  guess</span></span>
@@ -3132,6 +3137,7 @@ under “guesses, to calibrate”.</p>
 <span><span class="co">#&gt;   context.keep_steps             0                      guess</span></span>
 <span><span class="co">#&gt;   context.summary_max_tokens     NULL                   guess</span></span>
 <span><span class="co">#&gt;   context.summary_effort         provider_default       guess</span></span>
+<span><span class="co">#&gt;   context.restate_task           TRUE                   guess</span></span>
 <span><span class="co">#&gt;   prompts.set                    2026-12.2              guess</span></span>
 <span><span class="co">#&gt;   repair.policy                  fixed                  guess</span></span>
 <span><span class="co">#&gt;   repair.patience                0                      guess</span></span>
@@ -3187,15 +3193,18 @@ reasoning effort and thinking.</td>
 </tr>
 <tr class="even">
 <td><code>loop.*</code></td>
-<td>The control loop, and how many malformed tool calls in a row stop a
-run.</td>
-<td>“Guards and caps” in <code><a href="../articles/agent.html">vignette("agent")</a></code>
+<td>The control loop, how many malformed tool calls in a row stop a run,
+how often the trace is saved, and whether a run resumes by itself after
+an error.</td>
+<td>“Guards and caps”, “The run folder” and “Stopping, resuming and
+replaying” in <code><a href="../articles/agent.html">vignette("agent")</a></code>
 </td>
 </tr>
 <tr class="odd">
 <td><code>tools.*</code></td>
 <td>The tools the model may call, extra registered tools, how much of a
-tool’s output stays inline, and the time one call may take.</td>
+tool’s output and of the test feedback stays inline, and the time one
+call may take.</td>
 <td>“Tools and the policy” and “The run folder” in
 <code><a href="../articles/agent.html">vignette("agent")</a></code>; <a href="agent-safety.html#sandboxes">“Sandboxes”</a> in
 <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>
@@ -3203,8 +3212,9 @@ tool’s output stays inline, and the time one call may take.</td>
 </tr>
 <tr class="even">
 <td><code>context.*</code></td>
-<td>How old context is cut when the window fills, when, and whether
-constraints are restated afterwards.</td>
+<td>How old context is cut when the window fills, when, how much is
+kept, how long a summary may be, and whether constraints are restated
+afterwards.</td>
 <td>
 <a href="context.html#strategies">“Context strategies”</a> in
 <code><a href="../articles/context.html">vignette("context")</a></code>; “Another context strategy, offline” in
@@ -3216,10 +3226,11 @@ constraints are restated afterwards.</td>
 <code>verifier.*</code>, <code>repair.*</code>
 </td>
 <td>What accepts a result, a verifier of your own beside the tests,
-whether the deciding tests run once before the model starts, and the
-repair rounds after a failed test run.</td>
-<td>“The test gate and repair rounds” in
-<code><a href="../articles/agent.html">vignette("agent")</a></code>
+whether the deciding tests run once before the model starts, the repair
+rounds after a failed test run, and whether a repair continues or starts
+over.</td>
+<td>“The test gate and repair rounds”, “Starting a repair over” and “A
+verifier of your own” in <code><a href="../articles/agent.html">vignette("agent")</a></code>
 </td>
 </tr>
 <tr class="even">
@@ -3239,7 +3250,10 @@ the summary instructions.</td>
 <td><code>transport.*</code></td>
 <td>Retries, the time one request may take, and the prompt cache. Each
 leaves the client as it is unless set.</td>
-<td><code><a href="../reference/hr_client.html">?hr_client</a></code></td>
+<td>
+<code><a href="../reference/hr_client.html">?hr_client</a></code>; <a href="configuration.html#other-settings">“Settings for requests, search
+and instructions”</a> in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
+</td>
 </tr>
 <tr class="odd">
 <td><code>budget.*</code></td>
@@ -3252,9 +3266,9 @@ tokens.</td>
 </tr>
 <tr class="even">
 <td><code>safety.*</code></td>
-<td>The sandbox, the command policy, the network, secrets, denials,
-tests the model may add, and whether a passed patch is applied to your
-tree.</td>
+<td>The sandbox with its image and size, the command policy and its
+allowlist, the network, secrets, denials, tests the model may add, and
+whether a passed patch is applied to your tree.</td>
 <td>
 <a href="agent-safety.html#policy">“The policy”</a>, <a href="agent-safety.html#sandboxes">“Sandboxes”</a> and <a href="agent-safety.html#secrets">“Secrets”</a> in
 <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>; <a href="configuration.html#who-sets-what">“Who may change a setting”</a>
@@ -3288,7 +3302,9 @@ and whether it states its confidence.</td>
 <td>The instruction files read from the repository, curated reference
 material offered read-only, and a notes file.</td>
 <td>
-<code><a href="../reference/hr_instructions.html">?hr_instructions</a></code> for the instruction files</td>
+<code><a href="../reference/hr_instructions.html">?hr_instructions</a></code> for the instruction files; <a href="configuration.html#other-settings">“Settings for requests, search
+and instructions”</a> in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
+</td>
 </tr>
 <tr class="even">
 <td><code>improve.*</code></td>

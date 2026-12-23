@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -624,7 +626,7 @@ accuracy, with each arm’s share of resamples on it.</p>
 Beside them, the report gives accuracy recomputed without parse failures
 and refusals. The variance line splits the spread into within-item (run
 to run) and between-item parts. If runs account for more than 10% of it,
-as here at 80%, the report says to use 10 runs.</p>
+as here at 97%, the report says to use 10 runs.</p>
 <p>With fewer than 5 runs the report is descriptive only: point
 estimates and no intervals. The report refuses an item scored on some
 runs and not others. The returned list holds every part
@@ -897,10 +899,10 @@ class <code>hr_registration_after_scoring</code>.</p>
 <span><span class="va">design</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mdd.html">hr_mdd</a></span><span class="op">(</span><span class="va">n</span>, n_clusters <span class="op">=</span> <span class="fl">50</span>, icc <span class="op">=</span> <span class="fl">0.1</span>, p_disc <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span></span>
 <span><span class="va">reg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_contrast.html">hr_register_contrasts</a></span><span class="op">(</span><span class="va">plan</span>, <span class="fu"><a href="../reference/hr_contrast.html">hr_contrast</a></span><span class="op">(</span><span class="st">"small"</span>, <span class="st">"large"</span>, margin <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span></span>
 <span><span class="va">reg</span></span>
-<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-23T10:23:28.694Z</span></span>
+<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-23T17:31:41.047Z</span></span>
 <span><span class="co">#&gt;  contrast       label        margin mdd cost_test</span></span>
 <span><span class="co">#&gt;  small vs large confirmatory 10.0   7.8 yes      </span></span>
-<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash e408ea1116d8</span></span></code></pre></div>
+<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 3230a94cb79b</span></span></code></pre></div>
 <p>Here the stand-in model finds each item easier or harder by document
 and by item, and <code>mock-small</code> is a little worse on every one.
 The governor allows the 3000 calls the benchmark needs:</p>
@@ -944,6 +946,11 @@ then refuses any row from the dev, exploratory or calibration split with
 class <code>hr_dev_not_evidence</code>. It refuses a registration edited
 after it was made too, with class
 <code>hr_registration_changed</code>.</p>
+<p>If a spending limit stopped a run of a registered arm, the registered
+test is not run and its verdict is <code>NA</code>. Stopped runs count
+as wrong elsewhere in the report, but here they could turn a failed test
+into a pass. Give the governor room for every run, or see
+<code>budget_stops</code> in <code><a href="../reference/hr_report.html">?hr_report</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="checks-that-run-a-program">Checks that run a program<a class="anchor" aria-label="anchor" href="#checks-that-run-a-program"></a>
@@ -1436,44 +1443,21 @@ again instead of the model’s answer today.</p>
 <h2 id="experiments-over-tasks-and-seeds">Experiments over tasks and seeds<a class="anchor" aria-label="anchor" href="#experiments-over-tasks-and-seeds"></a>
 </h2>
 <p>A benchmark runs arms on items inside one R session.
-<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> runs arms on tasks once per seed through a
-runner function you give, such as a coding-agent run, and writes each
-finished run as one line of <code>results.jsonl</code> in a folder.
-Called again with the same folder, it skips the runs already written, so
-an interrupted experiment resumes. Runs go seed by seed and task by
-task, every arm in turn, so a budget (<code>max_usd</code>) that runs
-out stops every arm at the same place.</p>
-<p><code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> compares each arm with a
-reference arm through <code><a href="../reference/hr_report.html">hr_report()</a></code>, on the task and seed
-pairs every arm finished. It labels each comparison “detected: better”,
-“detected: worse”, “equivalent within margin”, “not detected” or
-“descriptive only”, and claims equivalence only when <code>margin</code>
-(0.10 by default) is at least the design’s MDD from
-<code><a href="../reference/hr_mdd.html">hr_mdd()</a></code>. With two or more arms besides the rerun, those
-comparisons are one family (<code>adjust = "bonferroni"</code>, the
-default): each label is read from a wider interval, at level 1 - (1 -
-<code>conf</code>) / k for k comparisons, and that family interval is
-the one <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows. <code>lower</code> and
-<code>upper</code> in <code>$comparisons</code> stay each comparison’s
-own interval at <code>conf</code>, beside <code>lower_family</code> and
-<code>upper_family</code>. A rerun arm, the reference run a second time,
-shows how often a result flips by chance. These defaults are
-provisional: a measurement study now under way will inform them, and any
-change will be announced in NEWS. See “Where defaults come from” in
-<code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> runs arms on tasks, once per seed, through
+a runner function you give, such as a coding-agent run. It writes each
+finished run to a folder, so an interrupted experiment resumes where it
+stopped. It refuses to resume with a changed arm, task, model or
+harnessr version, so runs made under two setups are not mixed.</p>
+<p><code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code> says before you spend anything
+how many runs a study is and the most it can cost.
+<code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> compares each arm with a reference
+through <code><a href="../reference/hr_report.html">hr_report()</a></code>. It can also compare the arms at equal
+spend, and it says whether the setting an arm changed ever acted.</p>
 <p>An experiment’s runs also feed the path a proposed change takes:
-<code><a href="../reference/hr_findings.html">hr_findings()</a></code> says what the runs show,
-<code><a href="../reference/hr_propose.html">hr_propose()</a></code> registers a change before it is tested, and
-<code><a href="../reference/hr_gate.html">hr_gate()</a></code> decides it on held-out tasks within a fixed
-budget. By default the gate fails when a run of either arm has no score,
-ended in an error or a budget stop, or was never started.
-<code><a href="../reference/hr_design_study.html">hr_design_study()</a></code> sizes such a study by the gate’s own
-rule: it starts at the larger of the <code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code> closed
-form and the tasks the gate needs when no task differs, and adds tasks
-until the gate passes equal arms with probability <code>power</code>
-(<code>size_by = "formula"</code> keeps the closed form alone).
+<code><a href="../reference/hr_findings.html">hr_findings()</a></code>, <code><a href="../reference/hr_propose.html">hr_propose()</a></code>,
+<code><a href="../reference/hr_gate.html">hr_gate()</a></code> and <code><a href="../reference/hr_signoff.html">hr_signoff()</a></code>.
 <code><a href="../articles/experiments.html">vignette("experiments")</a></code> covers all of these, and
-<code><a href="../articles/agent.html">vignette("agent")</a></code> the runner for coding-agent runs.</p>
+<code><a href="../articles/agent.html">vignette("agent")</a></code> the coding-agent runs.</p>
 </div>
 <div class="section level2">
 <h2 id="signals-calibration-and-gate-thresholds">Signals, calibration and gate thresholds<a class="anchor" aria-label="anchor" href="#signals-calibration-and-gate-thresholds"></a>
@@ -1502,12 +1486,16 @@ measured only on answerable questions has never been tested on the case
 where “I can answer” is most often wrong.</p>
 <p><code><a href="../reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code> fits a map from the signal to a
 probability on half of each cluster’s items and measures it on the other
-half. It reports the Brier score, type-2 AUROC, the area under the
-risk-coverage curve and a debiased calibration error, each with a
-cluster bootstrap interval. The record is keyed by the served model, its
-version, the task, format, prompt hash, effort, module and contract
-version. The graded set here is simulated, 1200 items in 120
-documents:</p>
+half. It reports four figures: the Brier score (the squared error of the
+probabilities, lower is better), type-2 AUROC (how well the signal
+separates right answers from wrong ones, where 0.5 is chance and 1 is
+perfect), the area under the risk-coverage curve (the error left as you
+answer more items, lower is better) and a debiased calibration error
+(how far the probabilities are from the observed shares, lower is
+better). Each has a cluster bootstrap interval. The record is keyed by
+the served model, its version, the task, format, prompt hash, effort,
+module and contract version. The graded set here is simulated, 1200
+items in 120 documents:</p>
 <div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">1200</span></span>

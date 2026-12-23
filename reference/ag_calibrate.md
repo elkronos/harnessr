@@ -266,6 +266,7 @@ Other agent:
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
@@ -293,11 +294,17 @@ Other agent:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
-cal <- ag_calibrate(hr_client(model = "m", api = "chat"), "m", set,
-                    grid = list(tools.catalog = "bash_only"), dir = "calibration",
-                    max_usd = 10, sandbox = "container")
-cal$proposals
-} # }
+# \donttest{
+# Slow: about ten seconds, since it makes five runs, each with its tests.
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+cal <- ag_calibrate(scripted_model(5), "mock-model", list(task),
+                    grid = list(budget.max_steps = 10), dir = tempfile("calibration-"),
+                    max_usd = 5, seeds = 1, pairing_tasks = 1, sandbox = "copy")
+#> Warning: 1 seed(s) are fewer than `min_runs` = 3: every comparison will be descriptive only, so this calibration can estimate but cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
+# One seed can propose nothing, and the label says so.
+cal$proposals[, c("setting", "current", "proposed", "label")]
+#>            setting current proposed                       label
+#> 1 budget.max_steps     100       10 too few seeds to tell: keep
+# }
 ```

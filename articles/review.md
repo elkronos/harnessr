@@ -140,9 +140,14 @@ abort instead.
 **Each document has a budget, and so does the run.** Each document gets
 its own trace, so `hr_options(max_calls =)` and
 `hr_options(max_cost_usd =)` apply to it as if you had read it alone,
-and one enormous document cannot starve the rest. That leaves the run
-itself unbounded: two hundred documents under a 400-call ceiling can
-make eighty thousand calls. Two run-level ceilings bound it:
+and one enormous document cannot starve the rest. The run as a whole has
+a limit too.
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+stops once it has spent 25 US dollars in all, and says so before it
+starts. Set `max_total_usd` to change that limit; `Inf` switches it off.
+The number of calls has no total limit unless you set one: two hundred
+documents under a 400-call limit each can make eighty thousand calls.
+Set both like this:
 
 ``` r
 
@@ -153,18 +158,23 @@ out <- gr_read_many(reports, "What was revenue?", "fast", client = cl,
 
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
 checks `max_total_calls` before each document, so the run can overshoot
-it by at most one document’s own ceiling. It checks `max_total_usd`
-after each document, because a document’s cost is known only once it has
-been read. The cost ceiling also needs a model with a registered price.
+it by at most one document’s own limit. It checks `max_total_usd` after
+each document, because a document’s cost is known only once it has been
+read. The dollar limit also needs a model with a registered price.
 Without one, cost is unknown, not zero (“A model with no price” in
 [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)),
-and you get a `gr_corpus_cost_unknown` warning. Documents past either
-ceiling keep their rows, marked `"skipped"`. Set neither, and a message
-states the run’s worst case once, before any call.
+and the limit cannot act. The run says so: as a `gr_corpus_cost_unknown`
+warning if you set `max_total_usd`, and as a message if you left the
+default. Documents past either limit keep their rows, marked
+`"skipped"`, and every finished answer is kept. Without
+`max_total_calls`, a message gives the most calls the run may make.
+
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
 and
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
-take the same two arguments.
+take the same two arguments with the same default. A large screening can
+reach 25 dollars before the last record, and a skipped record has no
+decision, so set the limit for the size of your review.
 
 **A run can be resumed.** Point `store =` at a directory: each result is
 written as it completes and restored on a later run. Add a durable
@@ -188,6 +198,16 @@ only if you give that client a stable `id`;
 and
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 identify themselves.
+
+**A run can be followed and stopped.** Wrap the call in
+[`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
+to see each request and the spend so far while it goes on.
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+stops it before its next request. What was read is kept, and with a
+`store` the same call later reads only the rest. “Following and stopping
+a run” in
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+shows both.
 
 **The same document is read once.** One paper can reach you from three
 databases under three filenames.
@@ -749,11 +769,17 @@ realistic inclusion rate, a screener that excluded everything scores
 about 95% accurate and finds nothing. `cal$agreement$kept` measures
 agreement on the decision sensitivity uses, kept (include or unclear)
 against excluded, and `cal$agreement$strict` gives strict include
-against the rest. Each table gives Cohen’s kappa next to PABAK and
-Gwet’s AC1, with intervals, the prevalence and bias indices, and the
-class-wise sensitivity, specificity, PPV and NPV. With a few eligible
-records in a hundred, kappa moves with prevalence as much as with
-agreement:
+against the rest. Each table gives Cohen’s kappa, which is agreement
+beyond what chance would give. Beside it are PABAK and Gwet’s AC1, two
+versions of kappa that move less when one decision is rare. All three
+have intervals. The prevalence index says how uneven the two decisions
+are, and the bias index how much more often one rater includes than the
+other. The table also gives sensitivity and specificity, and the share
+of the screener’s kept records (PPV) and excluded records (NPV) the
+person agrees with.
+[`?hr_agreement`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
+gives the formulas. With a few eligible records in a hundred, kappa
+moves with prevalence as much as with agreement:
 
 ``` r
 
@@ -928,9 +954,10 @@ distorted the same way unweighted sensitivity is.
 
 By default
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
-reads every record, so it has no stopping point to choose. Screening in
-ranked order, most likely relevant first, does: after enough irrelevant
-records in a row, the rest are probably irrelevant too.
+goes through every record, unless a spending limit stops it, so it has
+no stopping point to choose. Screening in ranked order, most likely
+relevant first, does: after enough irrelevant records in a row, the rest
+are probably irrelevant too.
 [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
 turns that into a test. After each screened record it gives the p-value
 for recall still being below `target`, given how many records are left,
@@ -1168,8 +1195,9 @@ shows how sheets are read back) and compare the tables with
 It matches rows on `document` and compares each field on its own, with
 Krippendorff’s alpha at the field’s level of measurement: interval for
 `integer` and `number` fields and nominal otherwise, unless `levels =`
-names another. Here a model and a person extracted two fields from 40
-studies:
+names another. Alpha is 1 when the two tables agree fully and 0 when
+they agree no more than chance would. Here a model and a person
+extracted two fields from 40 studies:
 
 ``` r
 
@@ -1618,15 +1646,17 @@ its p. With five studies or fewer, no tally can reach p \< 0.05, and
 [`?gr_claims`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
 explains.
 
+A moderator is the field that separates the studies for a claim from
+those against it.
 [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
 tests each moderator a claim names, declared in advance (`moderators =`)
 or exploratory, and reports it in `cm$moderators`. It gives Fisher’s
 exact p of the split, the smallest p a split of that many studies can
 give, and a Holm adjustment over the declared ones. A split of one study
-against one is always exploratory.
+against one is always exploratory. ICEMAN is a published checklist for
+judging whether such a split is believable.
 [`?gr_claims`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
-lists the ICEMAN items to assess a moderator against; you score them
-yourself.
+lists its items; you score them yourself.
 
 The first claim splits one southern report from one northern one by
 `region`, so its moderator is exploratory, and its Fisher p of 1 is the
@@ -2418,14 +2448,18 @@ gr_flow(screened, table)[, c("stage", "n")]
 #> 16      values unsupported 0
 ```
 
-The records screened split into five rows that sum to “screened”:
-include, exclude, unclear, could not be read (no screening call was
-made) and screening call failed (a call was made and its reply failed or
-was not the form asked for). “resolved by a person” counts the decisions
-a person made with
-[`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md),
-“kept for full text” is `$forward`, and “deferred to full text” is the
-unclear part of it, `$deferred`. Pass `records =` to start the counts at
+The records screened split into rows that sum to “screened”: include,
+exclude, unclear, could not be read (no screening call was made, because
+the file could not be read or a spending limit came first) and screening
+call failed (a call was made and its reply failed or was not the form
+asked for). When `stop_rule = "act"` stopped the screening, a “not
+screened” row counts the records it left. “resolved by a person” counts
+the decisions a person made with
+[`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md);
+“resolved by a rule” and “resolved by a model” appear when
+`unclear = "redraw"` or `"second_model"` settled some records; “kept for
+full text” is `$forward`, and “deferred to full text” is the unclear
+part of it, `$deferred`. Pass `records =` to start the counts at
 identification, and `claims =` to add the claim-level counts.
 
 [`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
@@ -2470,8 +2504,8 @@ its own:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-23 10:26:52 UTC</td><td>0.8.0.9000</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-23 10:26:53 UTC</td><td>0.8.0.9000</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-23 17:35:11 UTC</td><td>0.8.0.9000</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-23 17:35:13 UTC</td><td>0.8.0.9000</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:

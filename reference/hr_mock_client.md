@@ -66,8 +66,8 @@ are left as they are.
 
   Every reply is empty, which
   [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-  reports as a failed result with `finish_reason = "empty"`, as it does
-  a refusal from a provider.
+  reports as a failed result with `finish_reason = "empty"`. A refusal
+  from a provider has `finish_reason = "refusal"`.
 
 - `"at_cap"`:
 

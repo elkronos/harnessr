@@ -50,6 +50,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -61,6 +62,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -116,6 +118,7 @@ each guide covers.</p>
 <ul>
 <li><a class="map-box" href="#fn-hr_governor"><code>hr_governor()</code></a></li>
 <li><a class="map-box" href="#fn-hr_options"><code>hr_options()</code></a></li>
+<li><a class="map-box" href="#fn-hr_watch"><code>hr_watch()</code></a></li>
 <li><a class="map-box" href="#fn-hr_cache_client"><code>hr_cache_client()</code></a></li>
 <li><a class="map-box" href="#fn-hr_replay_client"><code>hr_replay_client()</code></a></li>
 </ul></section><section class="map-group"><h3 data-toc-skip>Models and context</h3>
@@ -204,8 +207,9 @@ each guide covers.</p>
 <ul>
 <li><a class="map-box" href="#fn-ag_task_set"><code>ag_task_set()</code></a></li>
 <li><a class="map-box" href="#fn-ag_experiment_runner"><code>ag_experiment_runner()</code></a></li>
+<li><a class="map-box" href="#fn-ag_edits_arm"><code>ag_edits_arm()</code></a></li>
 <li><a class="map-box" href="#fn-ag_calibrate"><code>ag_calibrate()</code></a></li>
-</ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 32 <code>ag_</code> functions, by what they do</a></p>
+</ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 33 <code>ag_</code> functions, by what they do</a></p>
 </section></nav><aside class="map-panels" aria-label="The chosen function"><article class="map-panel" id="fn-hr_call" aria-label="hr_call()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_call()</code></h3>
 <p class="map-title">Call a model</p>
@@ -575,6 +579,35 @@ each guide covers.</p>
 <td></td>
 <td>Nothing, a single option name, name = value pairs, or a named list (the form hr_options() itself returns, so a saved value can be restored directly).</td>
 </tr></tbody>
+</table></article><article class="map-panel" id="fn-hr_watch" aria-label="hr_watch()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>hr_watch()</code></h3>
+<p class="map-title">Follow a run while it goes on</p>
+<p>hr_watch() runs expr, any harnessr call, and reports its progress as it happens: each request as it is sent and answered, each tool call, each question put to an approver, and what has been spent so far.</p>
+<p class="map-links"><a href="../reference/hr_watch.html">Help page</a> <a href="runs.html#watch">“Following and stopping a run” in Limits, caching and replay</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>expr</code></td>
+<td></td>
+<td>The code to run, such as a call to gr_read_many() or ag_run().</td>
+</tr>
+<tr>
+<td><code>listener</code></td>
+<td><code>NULL</code></td>
+<td>NULL, or a function of one argument, the event.</td>
+</tr>
+<tr>
+<td><code>dir</code></td>
+<td><code>NULL</code></td>
+<td>NULL, or a folder, created if needed. Events are added to progress.jsonl in it.</td>
+</tr>
+</tbody>
 </table></article><article class="map-panel" id="fn-hr_cache_client" aria-label="hr_cache_client()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_cache_client()</code></h3>
 <p class="map-title">Attach a cache to a client</p>
@@ -821,7 +854,7 @@ each guide covers.</p>
 </tbody>
 </table></article><article class="map-panel" id="fn-hr_context_fit" aria-label="hr_context_fit()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_context_fit()</code></h3>
-<p class="map-title">Fit named pieces of text into a token budget under a context policy</p>
+<p class="map-title">Fit named pieces of text into a token budget</p>
 <p>hr_context_fit() cuts the pieces under policy (hr_context_policy()) when together they are longer than budget tokens: pinned pieces are never cut; the pieces in cut_order are cut first, in order, and then the others, the last piece first.</p>
 <p class="map-links"><a href="../reference/hr_context_fit.html">Help page</a> <a href="context.html#fitting-pieces-into-a-budget-hr_context_fit">“Fitting pieces into a budget: hr_context_fit()” in Context: budgets, fitting and cutting</a></p>
 <table class="table map-args">
@@ -1847,7 +1880,7 @@ each guide covers.</p>
 </tbody>
 </table></article><article class="map-panel" id="fn-gr_recipe" aria-label="gr_recipe()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>gr_recipe()</code></h3>
-<p class="map-title">Bind an ingestion, segmentation and reading configuration together</p>
+<p class="map-title">Bind ingestion, segmentation and reading settings together</p>
 <p>A recipe is the unit gr_compare() treats as one experiment. Fix two axes and vary the third, and any difference in the answer comes from the change you made. The previous release could not do this: its modes shared one chunk object.</p>
 <p class="map-links"><a href="../reference/gr_recipe.html">Help page</a> <a href="readers.html#recipes">“Recipes” in Choosing how the model reads</a></p>
 <table class="table map-args">
@@ -2804,7 +2837,7 @@ each guide covers.</p>
 <tr>
 <td><code>run_dir</code></td>
 <td><code>NULL</code></td>
-<td>The run folder. A new folder under tools::R_user_dir("harnessr", "data") by default.</td>
+<td>The run folder, new or empty. Required: a run writes its record there and nowhere else, and harnessr never deletes it. A folder under tempdir() is lost when R closes.</td>
 </tr>
 <tr>
 <td><code>sandbox</code></td>
@@ -2928,7 +2961,7 @@ each guide covers.</p>
 </table></article><article class="map-panel" id="fn-ag_policy" aria-label="ag_policy()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>ag_policy()</code></h3>
 <p class="map-title">A run's tool policy</p>
-<p>ag_policy() builds the rules every tool call passes before it runs. The rules are checked in order and the first with an opinion decides. A denied call is not run; the model is told which rule denied it and why.</p>
+<p>ag_policy() builds the rules every tool call passes before it runs. The rules are checked in order, and the first that denies decides. A person is asked only when a rule asks and none denies. A denied call is not run; the model is told which rule denied it and why.</p>
 <p class="map-links"><a href="../reference/ag_policy.html">Help page</a> <a href="agent-safety.html#policy">“The policy” in Coding agent safety: policy, sandboxes and caps</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
@@ -3200,7 +3233,7 @@ each guide covers.</p>
 </table></article><article class="map-panel" id="fn-ag_experiment_runner" aria-label="ag_experiment_runner()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>ag_experiment_runner()</code></h3>
 <p class="map-title">Agent runs as experiment runs</p>
-<p>Makes the runner hr_experiment() calls for coding-agent runs: each arm is an hr_config(), each task an ag_task(), and each run an ag_run() in the run folder the experiment gives it. A run counts as solved when it ends "passed", as unscored (NA) when the task has no tests ("submitted"), and as not solved otherwise.</p>
+<p>Makes the runner hr_experiment() calls for coding-agent runs: each arm is an hr_config() (or an ag_edits_arm(), which makes several runs of a task), each task an ag_task(), and each run an ag_run() in the run folder the experiment gives it.</p>
 <p class="map-links"><a href="../reference/ag_experiment_runner.html">Help page</a> <a href="experiments.html#agent-runner">“Coding-agent runs as experiment runs” in Experiments, calibration and proposals</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
@@ -3229,6 +3262,35 @@ each guide covers.</p>
 <td><code>...</code></td>
 <td></td>
 <td>Passed to every run's sandbox, such as memory and cpus for "container" (see ag_sandbox() and ag_sandbox_size()).</td>
+</tr>
+</tbody>
+</table></article><article class="map-panel" id="fn-ag_edits_arm" aria-label="ag_edits_arm()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_edits_arm()</code></h3>
+<p class="map-title">An experiment arm that edits its harness for each task</p>
+<p>ag_edits_arm() makes an arm for hr_experiment(), run by ag_experiment_runner(), that adjusts what the agent is told to the task in front of it. It is for a study of whether that helps. Nothing else in the package uses it, and nothing it learns is kept for the next task.</p>
+<p class="map-links"><a href="../reference/ag_edits_arm.html">Help page</a> <a href="experiments.html#edits-arm">“An arm that edits its harness for each task” in Experiments, calibration and proposals</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>config</code></td>
+<td></td>
+<td>The hr_config() every run starts from.</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>NULL</code></td>
+<td>The editor's model, or NULL for the model that runs the task.</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td><code>NULL</code></td>
+<td>The editor's client, or NULL for the run's own.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-ag_calibrate" aria-label="ag_calibrate()"><a class="map-close" href="#map" aria-label="Close">Close</a>

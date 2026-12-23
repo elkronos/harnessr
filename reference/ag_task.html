@@ -36,6 +36,7 @@ from, what to ask the model, and how to check the result."></head><body>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -47,6 +48,7 @@ from, what to ask the model, and how to check the result."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -206,6 +208,7 @@ points at is not part of it.</p>
 <code><a href="ag_calibrate.html">ag_calibrate()</a></code>,
 <code><a href="ag_command_allowlist.html">ag_command_allowlist()</a></code>,
 <code><a href="ag_diagnose.html">ag_diagnose()</a></code>,
+<code><a href="ag_edits_arm.html">ag_edits_arm()</a></code>,
 <code><a href="ag_experiment_runner.html">ag_experiment_runner()</a></code>,
 <code><a href="ag_mine_tasks.html">ag_mine_tasks()</a></code>,
 <code><a href="ag_policy.html">ag_policy()</a></code>,
@@ -232,9 +235,13 @@ points at is not part of it.</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu">ag_task</span><span class="op">(</span><span class="st">"."</span>, <span class="st">"Make add() return the sum of its arguments."</span>, test <span class="op">=</span> <span class="st">"testthat"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># A small repository, a task and an offline scripted model.</span></span></span>
+<span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/source.html" class="external-link">source</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"examples"</span>, <span class="st">"scripted-run.R"</span>, package <span class="op">=</span> <span class="st">"harnessr"</span><span class="op">)</span>, local <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># The script made its task with this call, on a repository in tempdir().</span></span></span>
+<span class="r-in"><span><span class="fu">ag_task</span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ag_task&gt; add-one at /tmp/RtmpCc7XM9/repo-1b20611c82af (HEAD)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   test: testthat</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   prompt: Make f() add one to its argument.</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

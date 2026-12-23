@@ -171,6 +171,11 @@ model fitted as a mixed model, is not computed: it would need a
 mixed-model package (lme4) that harnessr does not depend on. `$q3` says
 so.
 
+## References
+
+Kim, E., Garg, A., Peng, K. and Garg, N. (2025). Correlated errors in
+large language models. <https://arxiv.org/abs/2506.07962>
+
 ## See also
 
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),

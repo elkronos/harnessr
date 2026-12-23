@@ -34,6 +34,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -45,6 +46,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -320,6 +322,12 @@ store and cache keys it had before they existed.</p><ul><li><p><code>context_sou
 <li><p><code>packing</code> (default <code>"greedy"</code>, advanced): untested. "greedy" fills each chunk to the cap, as before; not compared with "balanced".</p></li>
 <li><p><code>runt_merge</code> (default <code>"backward"</code>, advanced): untested. "backward" merges into the chunk before, as before; not compared with "both".</p></li>
 </ul></div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Hearst, M. A. (1997). TextTiling: segmenting text into multi-paragraph
+subtopic passages. <em>Computational Linguistics</em>, 23(1), 33-64.
+<a href="https://aclanthology.org/J97-1003/" class="external-link">https://aclanthology.org/J97-1003/</a></p>
+    </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="gr_segmenters.html">gr_segmenters()</a></code> for the available methods and their costs,

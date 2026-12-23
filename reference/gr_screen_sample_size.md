@@ -105,6 +105,13 @@ holds about 25 eligible records, fewer than the 59 needed, and only
 judging all 500 can show the target. `n_exact` is `NA` for
 `frame = "all"`.
 
+## References
+
+Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+fiducial limits illustrated in the case of the binomial. *Biometrika*,
+26(4), 404-413.
+[doi:10.1093/biomet/26.4.404](https://doi.org/10.1093/biomet/26.4.404)
+
 ## See also
 
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md),

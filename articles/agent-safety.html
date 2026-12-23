@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -126,8 +128,9 @@ the settings named here.</p>
 <h2 id="policy">The policy<a class="anchor" aria-label="anchor" href="#policy"></a>
 </h2>
 <p><code><a href="../reference/ag_policy.html">ag_policy()</a></code> builds the rules every tool call passes
-before it runs. The rules are checked in order and the first with an
-opinion decides <code>"allow"</code>, <code>"deny"</code> or
+before it runs. The rules are checked in order, and the first that
+denies decides. A person is asked only when some rule asks and none
+denies. Each check gives <code>"allow"</code>, <code>"deny"</code> or
 <code>"ask"</code>:</p>
 <table class="table">
 <colgroup>
@@ -190,11 +193,12 @@ inline code</td>
 </table>
 <p>Then every other call is allowed. The protected paths are
 <code>tests/</code>, <code>DESCRIPTION</code>, <code>NAMESPACE</code>,
-<code>.github/</code>, <code>AGENTS.md</code> and
-<code>CLAUDE.md</code>, plus any a task adds with
-<code>ag_task(protected = )</code>, compared without regard to case. A
-run cannot pass by changing its tests or the files that say how it is
-graded. Under <code>"laptop"</code>,
+<code>.github/</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code>,
+<code>.Rprofile</code> and <code>.Renviron</code>, plus any a task adds
+with <code>ag_task(protected = )</code>, compared without regard to
+case. R reads the last two when it starts, so a changed one could fake a
+test result. A run cannot pass by changing its tests or the files that
+say how it is graded. Under <code>"laptop"</code>,
 <code>safety.new_tests = TRUE</code> lets the model create new files
 named <code>tests/testthat/test-*.R</code>. Existing tests stay
 protected, and the model’s files run in the visible test rounds only:
@@ -264,7 +268,8 @@ that any other rule would stop, that reaches the network, cannot be
 undone, runs an interpreter or reads credentials is refused when you
 make the list, and checked again when it is used. <code>run.json</code>
 keeps the list, and the decision log names the rule behind each call it
-allowed.</p>
+allowed. The kept list is a record only: give <code>approve_rules</code>
+to <code><a href="../reference/ag_resume.html">ag_resume()</a></code> again.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rules</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_approve_rules.html">ag_approve_rules</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>lint <span class="op">=</span> <span class="st">"make lint"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">rules</span></span>
@@ -282,7 +287,11 @@ default) adds the <code>allowlist</code> rule with
 <code><a href="../reference/ag_command_allowlist.html">ag_command_allowlist()</a></code>: any shell command not on that list
 asks, and so does an interpreter given inline code
 (<code>Rscript -e</code>, <code>python -c</code>, <code>sh -c</code>,
-<code>node -e</code>, <code>perl -e</code>), which can run anything.</p>
+<code>node -e</code>, <code>perl -e</code>), which can run anything.
+<code>safety.allowlist_only</code> narrows the list to the commands you
+name. It needs <code>safety.command_allowlist = TRUE</code>, and a name
+that is not on the built-in list stops the run before it starts
+(<code>ag_unsafe</code>).</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_command_allowlist.html">ag_command_allowlist</a></span><span class="op">(</span><span class="op">)</span>, <span class="fl">12</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  [1] "["        "awk"      "basename" "cat"      "cd"       "cmp"     </span></span>
@@ -490,12 +499,14 @@ for a real model and the copy for an offline client.</p>
 network, a read-only root, the workspace mounted as its only writable
 folder at <code>/work</code>, a 512 MB <code>/tmp</code> in memory,
 every Linux capability dropped, no new privileges, at most 256
-processes, your user and group ids, and a memory limit
-(<code>"4g"</code> unless you pass <code>memory</code>; no CPU limit
-unless you pass <code>cpus</code>). It needs Docker, or colima on a Mac
-(<code>colima start</code>), and an image built once with
-<code><a href="../reference/ag_sandbox_image.html">ag_sandbox_image()</a></code>, whose R base image is pinned by digest.
-Building it downloads that base image, about 1 GB, the first time.</p>
+processes, your user and group ids, and a memory limit (4 GB, and no CPU
+limit, unless you set <code>safety.sandbox_memory</code> and
+<code>safety.sandbox_cpus</code>, or pass <code>memory</code> and
+<code>cpus</code> to <code><a href="../reference/ag_run.html">ag_run()</a></code>, which win). It needs Docker,
+or colima on a Mac (<code>colima start</code>), and an image built once
+with <code><a href="../reference/ag_sandbox_image.html">ag_sandbox_image()</a></code>, whose R base image is pinned by
+digest. Building it downloads that base image, about 1 GB, the first
+time. <code>safety.sandbox_image</code> names another image.</p>
 <p>A command the container kills for running out of memory has status
 <code>"error"</code> and <code>oom = TRUE</code>. A test run killed that
 way ends the run <code>"error"</code> with stop reason
@@ -508,7 +519,8 @@ machine’s CPUs and memory.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_sandbox_image.html">ag_sandbox_image</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, api <span class="op">=</span> <span class="st">"messages"</span><span class="op">)</span>,</span>
 <span>              <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>, model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>,</span>
-<span>              sandbox <span class="op">=</span> <span class="st">"container"</span>, memory <span class="op">=</span> <span class="st">"8g"</span><span class="op">)</span></span></code></pre></div>
+<span>              sandbox <span class="op">=</span> <span class="st">"container"</span>, memory <span class="op">=</span> <span class="st">"8g"</span>,</span>
+<span>              run_dir <span class="op">=</span> <span class="st">"runs/first"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="the-seatbelt-sandbox">The seatbelt sandbox<a class="anchor" aria-label="anchor" href="#the-seatbelt-sandbox"></a>
@@ -629,8 +641,9 @@ container. Under <code>"laptop"</code>,
 ends <code>"passed"</code>, and of no other. Under
 <code>"laptop"</code>, <code>safety.unattended = TRUE</code> gives the
 first point, for a run you start and leave. A run can be stopped from
-outside: write a file named <code>STOP</code> into its folder and it
-stops before its next step, as <code>"stopped"</code>.</p>
+outside: <code>hr_request_stop(run_dir)</code>, or a file named
+<code>STOP</code> in its folder, stops it before its next step, as
+<code>"stopped"</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="audit">Auditing runs<a class="anchor" aria-label="anchor" href="#audit"></a>
@@ -712,7 +725,8 @@ for scripts and CI. Its fields:</p>
 </tr>
 <tr class="odd">
 <td>
-<code>test</code>, <code>ref</code>, <code>id</code>
+<code>test</code>, <code>test_parse</code>, <code>ref</code>,
+<code>id</code>
 </td>
 <td>as in <code><a href="../reference/ag_task.html">ag_task()</a></code>; optional. A test command of several
 words is an array, such as <code>["Rscript", "run-tests.R"]</code>
@@ -745,11 +759,13 @@ check the file and the repository; instead of <code>client</code>
 </td>
 </tr>
 <tr class="even">
-<td>
-<code>sandbox</code>, <code>run_dir</code>
-</td>
-<td>as in <code><a href="../reference/ag_run.html">ag_run()</a></code>; a relative <code>run_dir</code> is
-taken from the run file’s folder</td>
+<td><code>run_dir</code></td>
+<td>the folder for the run’s record, new or empty; required. A relative
+one is taken from the run file’s folder</td>
+</tr>
+<tr class="odd">
+<td><code>sandbox</code></td>
+<td>as in <code><a href="../reference/ag_run.html">ag_run()</a></code>; optional</td>
 </tr>
 </tbody>
 </table>

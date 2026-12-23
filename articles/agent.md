@@ -9,6 +9,9 @@ records what happened. Your repository is only read.
 
 The diagram shows one turn of the loop and where a run can end. Each
 part has a section below.
+[`vignette("agent-internals")`](https://elkronos.github.io/harnessr/articles/agent-internals.md)
+follows one run through every stage and explains why each works as it
+does.
 
 ![ag_run() repeats seven steps until the run reaches one of its eight
 terminal states. 1, the STOP file and the caps: a STOP file ends the run
@@ -79,7 +82,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpSyM6Iy/toy-3caa625ac09 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpQleW1K/toy-5527302a8e82 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -148,7 +151,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpSyM6Iy/run-3caa7725e8e7
+#>   folder: /tmp/RtmpQleW1K/run-552720eafbc
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -403,7 +406,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 9% on tools (0% on test runs the model asked for) and 91% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 10% on tools (0% on test runs the model asked for) and 90% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0
@@ -550,22 +553,13 @@ the run; it returns its text, or a list with `text` and `ok = FALSE`. A
 run stops with an error if the tool changes the workspace, and
 `run.json` keeps each extra tool’s name and version.
 
-To hand the agent a function of your own,
+To hand the agent a function of your own, register it with
 [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
-registers it as such a tool. Its arguments and their defaults become the
-tool’s arguments, its code’s hash its version, and what it returns the
-text the model reads; an argument named `.ctx` receives the workspace.
-The name of a built-in tool, such as `view`, is refused. The function
-runs in your R session, so the agent can call it but never edit it:
-
-``` r
-
-count_lines <- function(path, .ctx) {
-  sprintf("%s has %d lines.", path, length(readLines(.ctx$path(path))))
-}
-ag_tool("count_lines", count_lines, "Count the lines of a file in the repository.")
-cfg <- hr_config("automated", tools.extra = "count_lines")
-```
+and name it in `tools.extra`. The function runs in your R session, so
+the agent can call it but never edit it. “A read-only tool for the
+coding agent” in
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
+shows one.
 
 A tool never stops the run with an error: bad arguments, a path outside
 the copy or a failed command come back to the model as text that says
@@ -729,11 +723,10 @@ Two more settings bear on hidden tests, and both are off by default.
 `verifier.baseline = TRUE` runs the deciding tests once on the untouched
 copy before the model starts; hidden tests that already pass mark the
 task invalid, and the run ends `"error"` with the failure kind
-`task_invalid`. `safety.new_tests = TRUE` lets the model create new
-files named `tests/testthat/test-*.R`. They run in the visible rounds,
-are taken out before the hidden tests run, and are left out of the
-patch; the existing tests stay protected. The `"automated"` profile
-refuses it.
+`task_invalid`. `safety.new_tests = TRUE` lets the model add test files
+of its own. They never decide the result and are not in the patch (“The
+policy” in
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)).
 
 ### A verifier of your own
 
@@ -750,6 +743,11 @@ hr_config("automated", verifier.extra = "small_patch")$values$verifier.extra
 #> [1] "small_patch"
 ```
 
+`candidate` holds the task’s words (`task`) and the change as a diff
+(`patch`). For `verifier.kind` it also holds the test result (`tests`),
+and for `verifier.extra` how the run ended (`status`). `ctx` holds the
+run’s `client`, `model` and `trace`.
+
 Named in `verifier.extra`, it only advises: its verdict is in
 `result$verdicts` and marked “advice only” in the print. Named in
 `verifier.kind`, it can also turn a pass down, and the run goes on to a
@@ -759,10 +757,10 @@ and a model may set neither.
 ## Guards and caps
 
 The loop watches for a model that is stuck. The same call three times in
-a row gets one warning, and three more in a row stop the run
-(`"guard"`). `guards.repeat_threshold` (3) sets the count: the warning
-comes at the threshold and the stop at twice it. Three malformed calls
-in a row stop the run too. A reply cut off at the output limit is
+a row gets a warning, once in a run. After that warning, three identical
+calls in a row, of that call or of another, stop the run (`"guard"`).
+`guards.repeat_threshold` (3) sets both counts. Three malformed calls in
+a row stop the run too. A reply cut off at the output limit is
 continued; one cut off before anything in it could be kept, such as a
 tool call too large for the cap, is asked again with a larger cap, up to
 the model’s limit, and then the model is asked to take smaller steps.
@@ -772,12 +770,15 @@ taken as the final reply, and a cut request that kept nothing ends the
 run as `"error"`. A model that finishes without changing anything is
 asked once whether it meant to (`guards.empty_patch`, on by default). At
 `guards.near_budget_fraction` (0.9) of any cap the model is told, once,
-to finish now; that one request may use the governor’s reserve. The
-trace records it as a guard event named `near_budget`, and
+to finish now; that one request may use the reserve, a part of a cap
+held back for a closing request (“A reserve for the closing request” in
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)).
+The trace records it as a guard event named `near_budget`, and
 `ag_trace_mine()$near_budget` says whether it fired.
 
-The governor counts every step, so whichever cap comes first stops the
-run cleanly, as `"budget"`. “Caps” in
+The governor, the object that counts a run against its caps, counts
+every step, so whichever cap comes first stops the run cleanly, as
+`"budget"`. “Caps” in
 [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
 says how to switch one off on purpose and how a run records it.
 
@@ -957,7 +958,8 @@ ag_sandbox_image()
 hr_register_model("claude-sonnet-5-5", input_usd = 2, output_usd = 10)
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 res <- ag_run(task, client, hr_config("automated"),
-              model = "claude-sonnet-5-5", sandbox = "container")
+              model = "claude-sonnet-5-5", sandbox = "container",
+              run_dir = "runs/first")
 ```
 
 The conversation is planned for at most `context.max_tokens` (240,000)

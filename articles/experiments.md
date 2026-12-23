@@ -73,7 +73,7 @@ arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/RtmpJ3X3hD/exp-500248216cd6
+#> <hr_experiment> 180 run(s) in /tmp/RtmprpBMrN/exp-68c13931fbb8
 #>   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars
 #>   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars
 #>   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars
@@ -83,6 +83,8 @@ The rules the driver keeps:
 
 - **Order.** Runs go seed by seed, task by task, every arm in turn, so
   at any moment the arms have done the same work, give or take one run.
+  `arm_order = "rotate"` starts each task and seed with the next arm, so
+  a slow spell at the provider does not always meet the same arm first.
 - **Resuming.** Call it again with the same folder and it skips the runs
   already written. The first call writes `experiment.json` with a hash
   of each arm and of each task (`task_hashes`). An arm whose
@@ -90,8 +92,13 @@ The rules the driver keeps:
   (`hr_experiment_changed`), and so is a task whose content changed
   under the same id, since arms run before and after the change would be
   paired as if they had done the same work; `tasks_changed = "warning"`
-  or `"ignore"` relaxes the task check. New arms, tasks and seeds are
-  allowed.
+  or `"ignore"` relaxes the task check. The file also records the
+  runner’s details, such as its model and host, the harnessr version and
+  the session options that are not at their defaults. If one of these
+  differs when you resume, the call stops with the same class.
+  `changed = "warning"` or `"allow"` goes on, and the report then notes
+  the change. A runner of your own is checked only if it has a `details`
+  attribute. New arms, tasks and seeds are allowed.
 - **What makes an arm or a task the same.** A plain list is hashed by
   its content and an
   [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
@@ -153,18 +160,24 @@ compares each arm with the reference and labels the comparison
 detected” or “descriptive only” (fewer than `min_runs` seeds). The rerun
 arm measures noise: the report gives the share of task and seed pairs
 whose outcome flipped between the reference and its rerun, and reads a
-difference no larger than that as noise. An experiment with no rerun arm
-warns (`hr_no_rerun`).
+difference no larger than that as noise. If you leave `rerun` out, an
+arm with the same hash as the reference is read as the rerun, and a
+warning names it. An experiment with no such arm warns too (both
+`hr_no_rerun`).
 
 With two or more arms besides the rerun, the “detected” and “equivalent”
 labels are read from a family interval that allows for every one of
 those arms (`adjust = "bonferroni"`, the default), which is the level
-the MDD beside them is computed at.
+the MDD beside them (the minimum detectable difference, the smallest one
+this design can detect) is computed at.
 [`print()`](https://rdrr.io/r/base/print.html) shows that interval, the
 one each label was read from, and the comparisons keep it in
 `lower_family` and `upper_family`. `adjust = "none"` reads each arm on
-its own. Here one arm is compared besides the rerun, so the two
-intervals are the same.
+its own. The defaults of `margin` and `adjust` are provisional (“Where
+defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)).
+Here one arm is compared besides the rerun, so the two intervals are the
+same.
 
 ``` r
 
@@ -367,6 +380,40 @@ ex <- hr_experiment(agent_arms, tasks, runner, "runs/repair", seeds = 1:5,
 hr_experiment_report(ex, "reference", rerun = "reference_rerun")
 ```
 
+## An arm that edits its harness for each task
+
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)
+makes an arm that adjusts what the agent is told to each task, to
+measure whether that is worth its cost. It runs the task, asks a model
+for two edits (one on how to work, one on what this kind of task needs),
+tries each on its own, and answers with a run that combines those the
+runs support. Whether it helps has not been measured here.
+
+``` r
+
+edited <- ag_edits_arm(ref)
+edited
+#> <ag_edits_arm> automated profile, edited for each task by the model that runs it
+#>   the whole arm is held to 3 US dollars and 120 calls a task
+```
+
+The same runner takes it beside an ordinary arm:
+
+``` r
+
+ex <- hr_experiment(list(reference = ref, reference_rerun = ref, edited = ag_edits_arm(ref)),
+                    tasks, runner, "runs/edits", seeds = 1:5, max_usd = 20, run_usd = 3,
+                    reruns = "reference_rerun")
+```
+
+An edit is text for the prompt or for a reference note. One that names
+any other setting is refused, so no edit reaches a safety setting, a cap
+or the tests. The editor reads what the agent did and the visible tests;
+it is not told how the hidden tests went. The caps of the configuration
+hold for all the arm’s runs and the editor’s requests together, so at
+most it spends what the plain arm may. `edits.json` in the run folder
+says what each edit was and why it was kept or dropped.
+
 ## Task sets
 
 A task set is a frozen list of task specifications that experiments are
@@ -531,7 +578,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 #> comparison will be descriptive only, so this calibration can estimate but
 #> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpJ3X3hD/cal-5002228227c0
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmprpBMrN/cal-68c120e143bd
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -654,7 +701,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-23T10:24:59.213Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-23T17:33:14.899Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate
@@ -662,10 +709,12 @@ p
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
 decides a proposal on an experiment with both arms. Per task it takes
 each arm’s mean result over the seeds both arms were scored on, and the
-difference, new minus reference, with a cluster-robust interval over the
-tasks’ clusters. The proposal passes when the lower end of the interval
-is above minus the margin and, when the contrast asks for it, the new
-arm cost less per run.
+difference, new minus reference, with an interval that allows for
+related tasks. A cluster is a group of tasks that are alike, such as
+tasks from one repository; a task with no cluster given is a cluster of
+its own. The proposal passes when the lower end of the interval is above
+minus the margin and, when the contrast asks for it, the new arm cost
+less per run.
 
 It refuses, each with its own error class:
 
@@ -711,10 +760,12 @@ still giving its estimate, when a run of either arm has no score
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
 result or its folder, a run the experiment was meant to make and never
 started counts as unscored. `"drop"` for either argument decides on the
-task and seed pairs that are left. The result counts what was left out
-(`runs_unscored`, `runs_errored`, `runs_not_started`, `pairs_dropped`,
-`tasks_dropped`), and `coverage_checked` says whether every run of both
-arms was made, scored and used;
+task and seed pairs that are left. `capped` treats runs a cap stopped
+apart from errors: `"as_scored"` keeps their score, `"drop"` leaves them
+out and `"wrong"` counts them as failed. The result counts what was left
+out (`runs_unscored`, `runs_errored`, `runs_not_started`,
+`pairs_dropped`, `tasks_dropped`), and `coverage_checked` says whether
+every run of both arms was made, scored and used;
 [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
 carries it into the signature.
 
@@ -777,7 +828,11 @@ tryCatch(hr_gate(p, leaky), error = refused)
 [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
 records that a person read a passed gate and accepts its change. It is a
 record: it changes no setting and no default. A failed gate, or one
-altered since it was decided, cannot be signed.
+altered since it was decided, cannot be signed. `by` is a person’s name.
+If a rule or a model decided, say so with
+[`hr_decider()`](https://elkronos.github.io/harnessr/reference/hr_decider.md);
+the signature keeps which in `decided_by`
+([`vignette("automate")`](https://elkronos.github.io/harnessr/articles/automate.md)).
 
 ``` r
 

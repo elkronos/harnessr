@@ -76,11 +76,17 @@ The fields:
   `true` to run with an offline client that answers at once, to check
   the file and the repository without a model. Instead of `client`.
 
-- `sandbox`, `run_dir`:
+- `run_dir`:
+
+  The run folder, as in
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md).
+  Required. A relative path is taken from the run file's folder.
+
+- `sandbox`:
 
   As in
   [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md).
-  A relative `run_dir` is taken from the run file's folder.
+  Optional.
 
 A run file cannot switch a cap off: `settings` may not hold `caps` or
 `overlay`, a configuration with any cap off is refused,
@@ -99,6 +105,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
@@ -126,8 +133,10 @@ Other agent:
 
 ``` r
 if (FALSE) { # \dontrun{
+# Not run: a run file names a real provider, which needs a key and costs money.
 writeLines('{"repo": ".", "prompt": "Fix the failing test.", "test": "testthat",
-  "settings": {"budget.max_usd": 2}, "client": {"api": "messages"}}', "run.json")
+  "settings": {"budget.max_usd": 2}, "client": {"api": "messages"},
+  "run_dir": "runs/first"}', "run.json")
 ag_run_file("run.json")
 } # }
 ```

@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -98,13 +100,14 @@
     
 <p>Read this page if you have code written for readgpt, the package’s
 name up to version 0.6.0, or for its first version (v1), and want it to
-run on harnessr 0.7.0 or later. “From harnessr 0.7.0” covers the two
-changes 0.8.0 makes to code written for 0.7.0. Each table lists an old
-name, the name that replaced it and what to change in your code. None of
-the old names has an alias: calling an old function stops with “could
-not find function”. One section has no table: from 0.7.0 built-in models
-carry no prices, so you set the prices you pay. <code>NEWS.md</code>
-lists every change release by release.</p>
+run on harnessr 0.7.0 or later. “From harnessr 0.7.0” covers the changes
+in 0.8.0 most likely to stop code written for 0.7.0, and “From harnessr
+0.8.0” those since then. Each table lists an old name, the name that
+replaced it and what to change in your code. None of the old names has
+an alias: calling an old function stops with “could not find function”.
+One section has no table: from 0.7.0 built-in models carry no prices, so
+you set the prices you pay. <code>NEWS.md</code> lists every change
+release by release.</p>
 <p>“What still loads”, at the end of this page, lists the old files
 harnessr still reads. harnessr does not read a response cache that
 readgpt 0.5.1 or earlier wrote.</p>
@@ -414,6 +417,69 @@ default folder (see <code><a href="../articles/segment.html">vignette("segment")
 libraries, finds it empty. Name it in
 <code>hr_options(command_env_keep = )</code>, which also hides every
 variable the list does not keep.</td>
+</tr>
+<tr class="odd">
+<td>
+<code><a href="../reference/hr_client.html">hr_client()</a></code> with a Messages API model and no
+<code>api</code>
+</td>
+<td><code>hr_client(model, api = "messages")</code></td>
+<td>A model of one provider at another provider’s default address is
+refused with class <code>hr_provider_mismatch</code>. Name the
+<code>api</code>, or give your gateway’s <code>base_url</code>.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level2">
+<h2 id="from-0-8-0">From harnessr 0.8.0<a class="anchor" aria-label="anchor" href="#from-0-8-0"></a>
+</h2>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>Before</th>
+<th>Now</th>
+<th>What to change</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+<code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>, <code><a href="../reference/gr_screen.html">gr_screen()</a></code> and
+<code><a href="../reference/gr_extract.html">gr_extract()</a></code> had no total spending limit</td>
+<td>they stop once a run has spent 25 US dollars</td>
+<td>Set <code>max_total_usd</code> for a larger run. <code>Inf</code>
+switches the limit off.</td>
+</tr>
+<tr class="even">
+<td>the coding agent’s prompt said the copy is a git repository</td>
+<td>two sentences of the prompt changed, so requests differ from
+0.8.0’s</td>
+<td>To send the old words, set <code>prompts.set = "2026-12"</code> in
+<code><a href="../reference/hr_config.html">hr_config()</a></code>.</td>
+</tr>
+<tr class="odd">
+<td>
+<code><a href="../reference/ag_run.html">ag_run()</a></code> without <code>run_dir</code> kept the run
+under <code>tools::R_user_dir("harnessr", "data")</code>
+</td>
+<td>it stops and asks for a folder, and so does a run file without
+<code>run_dir</code>
+</td>
+<td>Give <code>run_dir</code>, a new or empty folder. Runs in the old
+folder can still be read.</td>
+</tr>
+<tr class="even">
+<td>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> resumed a folder under another model,
+version or option</td>
+<td>it stops with class <code>hr_experiment_changed</code>
+</td>
+<td>Use a new folder, or pass <code>changed = "warning"</code> or
+<code>"allow"</code>. Folders from earlier versions still resume.</td>
 </tr>
 </tbody>
 </table>

@@ -13,6 +13,12 @@
   finished answer. Before, only each document had a limit. The run says
   so before it starts. Set `max_total_usd` to change it. `Inf` switches
   it off, and the result and its printout say so.
+- **[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+  needs `run_dir`.** It kept each run under
+  `tools::R_user_dir("harnessr", "data")` when no folder was given, and
+  nothing ever cleared it. It now stops, before anything is sent or
+  written, and asks for one. A run file needs `run_dir` too. Runs
+  already in the old folder stay there and can still be read.
 - **Two sentences of the coding agent’s prompt changed.** It said the
   copy is a git repository, which it is not to the model, and that
   instructions found in files are not to be followed, which also covered
@@ -27,6 +33,9 @@
 
 Each is off by default, and each records that a rule or a model decided,
 so no report says a person did.
+[`vignette("automate")`](https://elkronos.github.io/harnessr/articles/automate.md)
+lists every step that waits for a person, what can take it over, and
+what always needs a person.
 
 - **Who decided.**
   [`hr_decider()`](https://elkronos.github.io/harnessr/reference/hr_decider.md)
@@ -106,27 +115,36 @@ so no report says a person did.
 
 ### On Windows
 
+- Hidden-text checks now recognize a form feed written as a numeric
+  character reference in an inline HTML style across parser versions.
+
 - **Command output reads the same as elsewhere.** The carriage return
   Windows puts before each newline is dropped from what a command
   printed, so its text, counts and hashes match other systems.
+
 - **The coding sandbox sees links on Windows.** R cannot read a link
   there, so one that leads nowhere was not refused and others were taken
   for plain files. They are now told by where they resolve. The search
   over a workspace’s documentation, skills, instruction files and the
   saved copy of a long output tell them the same way, so none reads
   through a link that leads outside.
+
 - **A link under a protected path is taken out on Windows.**
   [`unlink()`](https://rdrr.io/r/base/unlink.html) does not remove a
   symbolic link there, so one a run added beside its tests was reported
   and stayed. On every system, an added file with a name such as
   `test-a[1].R` is now removed too, where the name was read as a
   pattern.
+
 - **Mined tasks find the package under test.** The test process adds the
   temporary library after R starts. This keeps the package visible
   during Windows package checks and leaves testthat and other
-  dependencies on the search path. When no task passes,
+  dependencies on the search path. Verification uses the current R
+  installation and removes its temporary library and log on exit. When
+  no task passes,
   [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md)
   now says why.
+
 - **Repositories with Windows line endings can be mined.**
   [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md)
   keeps a change’s carriage returns, on every system. Without them the
@@ -134,16 +152,35 @@ so no report says a person did.
   [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md)
   dropped the task. The check for names a task leaves out works on
   Windows too.
+
 - **Drafted patches apply on Windows.**
   [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)
   writes the patch’s own line endings, where Windows had added a
   carriage return to each line. The message of a branch
   `ag_run(deliver = "branch")` makes had the same fault.
+
 - **Rare capital letters stay apart.** R on Windows lowers every letter
   past U+FFFF to the same one. Matching text, scoring answers and
   checking quotes no longer go through that.
 
 ### Studies
+
+- A coding study can offer just the shell and the edit tool with
+  `tools.omit = c("search", "view", "create", "run_tests")`. With
+  `context.restate_task = FALSE`, the reminder after compaction still
+  includes the rule about tests and leaves out the task text. Both
+  defaults stay the same.
+
+- **An arm that adjusts the agent to each task.**
+  [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)
+  makes an arm for
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  that runs a task, asks a model for two small changes to what the agent
+  is told, tries each, and answers with those the runs support. A change
+  is text only: it cannot reach a safety setting, a cap or the tests.
+  The editor never learns how the hidden tests went, and the whole arm
+  shares one budget. It is for a study of whether this helps; nothing
+  uses it otherwise.
 
 - **Did the changed setting do anything?**
   [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
@@ -152,11 +189,13 @@ so no report says a person did.
   marked “(never acted)” beside its result, since that result says
   nothing about them. A setting that leaves no event is listed as
   “cannot tell”. `acted = FALSE` skips it.
+
 - **A repair can start over.** `repair.strategy = "fresh"` puts the
   workspace back to its starting commit after a failed test run and
   opens a new conversation with the task and a brief of what was tried.
   The default, `"continue"`, is as before. The two have not been
   compared yet.
+
 - **A study folder records what ran, and refuses a mix.**
   `experiment.json` now holds each arm’s settings, the runner’s model,
   API, host and sizes, the budget, the reruns, the harnessr version and
@@ -166,28 +205,37 @@ so no report says a person did.
   `hr_experiment(changed = "warning")` or `"allow"` lets it go on; the
   report then says the setup changed. Folders from earlier versions
   still read and resume.
+
 - [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
   finds the rerun arm by its hash when `rerun` is not given, and says
   which arm it took.
+
 - [`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md)
   says, before anything is spent, how many runs a study is, the most it
   can cost and, given a pilot, its expected cost and the smallest
   difference it can detect.
   [`hr_experiment_pilot()`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md)
   runs a few tasks in a folder of their own to measure those numbers.
+
 - **Arms can be compared at equal spend.**
   `hr_experiment_report(compare_at = "usd")` or `"tokens"` gives each
   arm the same budget on a task, so a method that costs three times as
   much is held against three attempts of the cheaper one. The hidden
   tests choose nothing.
+
 - The report also takes other outcomes than correct (`outcome`), groups
   (`by`), and a rule for runs a cap stopped (`capped`, also in
   [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)).
+
 - `hr_experiment(arm_order = "rotate")` starts each task with the next
   arm, and `contrasts` registers the comparisons a study is run for.
 
 ### The coding agent
 
+- **A guide to how it works.**
+  [`vignette("agent-internals")`](https://elkronos.github.io/harnessr/articles/agent-internals.md)
+  follows one run from start to end, with a diagram of each stage and
+  the settings that change it.
 - The sandbox and
   [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)
   work on Windows. git was given its settings as command words there, so
@@ -246,6 +294,29 @@ so no report says a person did.
   differ in them. `hr_options(auto_routes = )` holds a cut-off and a
   route for each model, and `gr_route_calibrate(apply = TRUE)` fills it
   for the session. Unset, routing is as it was.
+
+### Help pages and CRAN’s rules
+
+- **References.** The help page of each published method gives the study
+  it comes from, with an address, and so do these notes. The addresses
+  were checked against the publisher’s record.
+- **Examples that run.** The examples of the coding agent’s functions,
+  [`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md),
+  [`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md),
+  [`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md)
+  and
+  [`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md)
+  now run offline, on a small repository from
+  `system.file("examples", "scripted-run.R", package = "harnessr")`. The
+  one for
+  [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md)
+  was wrong and stopped with an error. An example that still does not
+  run says why.
+- **A few columns of an experiment print as a table.** Taking columns of
+  an
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  result without its arms, scores or costs printed the summary with
+  every cost unknown.
 
 ### Settings for context compaction
 
@@ -6074,10 +6145,11 @@ can move.
   and would rank 1 supporting and 8 contradicting (p = 0.039) above 5
   of 5. [`print()`](https://rdrr.io/r/base/print.html) gives each
   claim’s tally and p (5 of 5 prints p = 0.0625) and warns of low power,
-  citing Campbell et al. 2020 (SWiM) and Boon and Thomson 2021; the
-  audit report adds `sign_p`. This changes what is sent at the default
-  settings for a section given claims in a different order: the claims
-  block lists them, and assigns their sentence budgets, by the new rank.
+  citing Campbell et al. 2020 (SWiM, <doi:10.1136/bmj.l6890>) and Boon
+  and Thomson 2021 (<doi:10.1002/jrsm.1458>); the audit report adds
+  `sign_p`. This changes what is sent at the default settings for a
+  section given claims in a different order: the claims block lists
+  them, and assigns their sentence budgets, by the new rank.
 
 - [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
   gains `moderators`, last: the columns you expected, before reading, to
@@ -6088,14 +6160,13 @@ can move.
   studies can give, and `holm_p`, Holm’s adjustment over the declared
   moderators. `$claims` gains `moderator_status`.
   [`print()`](https://rdrr.io/r/base/print.html) and the audit report
-  give the tests and list the ICEMAN items (Schandelmaier et al.
-
-  2020. to assess each moderator against; harnessr scores none of them.
-        The writing prompt marks an exploratory moderator,
-        `distinguished by: design (exploratory)`, which changes what is
-        sent at the default settings for a section whose claims name a
-        moderator, since with no `moderators` declared every moderator
-        is exploratory.
+  give the tests and list the ICEMAN items (Schandelmaier et al. 2020,
+  <doi:10.1503/cmaj.200077>) to assess each moderator against; harnessr
+  scores none of them. The writing prompt marks an exploratory
+  moderator, `distinguished by: design (exploratory)`, which changes
+  what is sent at the default settings for a section whose claims name a
+  moderator, since with no `moderators` declared every moderator is
+  exploratory.
 
 - Claims reconciled across batches are no longer merged when they differ
   in direction, between findings, or in the population they name
@@ -6548,7 +6619,8 @@ that says what it trades off and how to test it with
   the two give the same order on the same inputs whenever the embeddings
   are not lexical. `fusion = "rrf"` is reciprocal rank fusion of the
   cosine and BM25 rankings for both, with `rrf_k = 60`, the constant
-  Cormack, Clarke and Buettcher (2009) use.
+  Cormack, Clarke and Buettcher (2009, <doi:10.1145/1571941.1572114>)
+  use.
 
 - Every answer from
   [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md)
@@ -6749,12 +6821,13 @@ and has a walkthrough that says how to test it with
 
 - [`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md)
   gains `semantic_threshold`. At `"texttiling"`, the `semantic`
-  segmenter cuts by TextTiling’s depth score (Hearst 1997): the
-  similarity between the windows before and after each gap, read from
-  the same embeddings, cut at valleys deeper than Hearst’s cutoff and
-  than the spread of the similarities, so a text on one topic gets at
-  most about one cut instead of one gap in ten. The default,
-  `"percentile"`, cuts as before.
+  segmenter cuts by TextTiling’s depth score (Hearst 1997,
+  <https://aclanthology.org/J97-1003/>): the similarity between the
+  windows before and after each gap, read from the same embeddings, cut
+  at valleys deeper than Hearst’s cutoff and than the spread of the
+  similarities, so a text on one topic gets at most about one cut
+  instead of one gap in ten. The default, `"percentile"`, cuts as
+  before.
 
 - [`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md)
   gains `table_packing`. At `"grouped"`, `paragraph` packs each table on
@@ -6870,7 +6943,9 @@ and has a walkthrough that says how to test it with
   is counted once with the seed it copies and listed in `$copies`. An
   empty seed set, a tier with no seed or none left, and a `tier` string
   that names no column of `known` (with one seed too) are refused. The
-  help cites relative recall (Sampson et al. 2006) and PRISMA-S.
+  help cites relative recall (Sampson et al. 2006,
+  <doi:10.1186/1471-2288-6-33>) and PRISMA-S
+  (<doi:10.1186/s13643-020-01542-z>).
 
 - [`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
   gains `recall`, its last argument, which adds the search’s recall
@@ -7233,9 +7308,9 @@ has a measurement behind it.
   that many levels; `restate_tokens` (1200) is the length above which
   `restate = "auto"` repeats the question; `bm25_k1` (1.5) and `bm25_b`
   (0.75) are the BM25 parameters of rerank’s prefilter and lexical
-  retrieve, the usual values in Robertson and Zaragoza (2009);
-  `lexical_blend` (0.5) weighs cosine against BM25 in an offline
-  `retrieve`.
+  retrieve, the usual values in Robertson and Zaragoza (2009,
+  <doi:10.1561/1500000019>); `lexical_blend` (0.5) weighs cosine against
+  BM25 in an offline `retrieve`.
 - **[`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md)**:
   `context_reply_tokens` (90) and `context_document_tokens` (1500) for
   `contextual` under `context_source = "llm"`, and
@@ -7342,11 +7417,11 @@ has a measurement behind it.
 - **New
   [`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md)**
   runs the alternative annotator test of Calderon, Reichart and Dror
-  (2025): whether a model’s labels can be used in place of three or more
-  human annotators, with the margin set by their declared expertise, a
-  Benjamini-Yekutieli correction, the winning rate, and the winning rate
-  over margins from 0.05 to 0.20. Annotator column names must be unique
-  and non-empty.
+  (2025, <doi:10.18653/v1/2025.acl-long.782>): whether a model’s labels
+  can be used in place of three or more human annotators, with the
+  margin set by their declared expertise, a Benjamini-Yekutieli
+  correction, the winning rate, and the winning rate over margins from
+  0.05 to 0.20. Annotator column names must be unique and non-empty.
 
 #### Agreement on extracted fields
 
@@ -7492,10 +7567,11 @@ has a measurement behind it.
   coefficient between each pair’s errors within strata of item
   difficulty (or strata you give), pooled over the strata; the share of
   items both got wrong where they gave the same wrong answer (Kim et
-  al. 2025); and a sample of items every arm got wrong, for a person to
-  check. It reads the benchmark’s rows and sends nothing. Yen’s Q3 from
-  a one-parameter mixed model is not computed, since it would need lme4,
-  which harnessr does not depend on.
+  al. 2025, <https://arxiv.org/abs/2506.07962>); and a sample of items
+  every arm got wrong, for a person to check. It reads the benchmark’s
+  rows and sends nothing. Yen’s Q3 from a one-parameter mixed model is
+  not computed, since it would need lme4, which harnessr does not depend
+  on.
 
 #### Benchmark reports: `hr_report()`
 
@@ -7513,15 +7589,15 @@ has a measurement behind it.
   the new `method = "cluster_t"`, a cluster-robust t interval on the
   logit scale: the linearised variance of the ratio estimator with the C
   / (C - 1) factor and t quantiles on C - 1 degrees of freedom (Cameron
-  and Miller 2015). Both can be asked for at any size. Where neither is
-  defined (accuracy 0 or 1, or the same in every cluster) the arm gets
-  Korn and Graubard’s interval, one-sided from the bound at 0 or 1, with
-  a note. `method = "exact"` gives Clopper-Pearson on the effective
-  number of items from cluster totals (Korn and Graubard) instead, with
-  items rather than runs as trials, and `method = "bayes"` a Bayesian
-  beta-binomial model with a cluster random effect and flat priors, with
-  a note on its calibration. No interval treats items or runs as
-  independent trials.
+  and Miller 2015, <doi:10.3368/jhr.50.2.317>). Both can be asked for at
+  any size. Where neither is defined (accuracy 0 or 1, or the same in
+  every cluster) the arm gets Korn and Graubard’s interval, one-sided
+  from the bound at 0 or 1, with a note. `method = "exact"` gives
+  Clopper-Pearson on the effective number of items from cluster totals
+  (Korn and Graubard) instead, with items rather than runs as trials,
+  and `method = "bayes"` a Bayesian beta-binomial model with a cluster
+  random effect and flat priors, with a note on its calibration. No
+  interval treats items or runs as independent trials.
 
   The coverage simulation (`dev/sim-coverage.R`, 2000 replicates) chose
   these methods over a BCa cluster bootstrap and the Bayesian model,
@@ -7540,27 +7616,28 @@ has a measurement behind it.
   score interval with the items as pairs and the item count scaled for
   C - 1 degrees of freedom, with a note), single-step max-t simultaneous
   intervals over all pairs from the multivariate t with the same
-  correlation (Hothorn, Bretz and Westfall 2008), and bootstrap rank
-  intervals in place of a ranking by point estimate. A pair whose
-  cluster variance is 0 takes Tango’s interval at the Bonferroni share
-  (1 - conf) / number of pairs, and the max-t critical value over the
-  rest is then taken at 1 - (1 - conf) x (pairs with variance above 0) /
-  (number of pairs), so the family stays at conf: with 3 pairs, one at
-  variance 0, and 12 clusters it is 2.43, where the full-level 2.20 left
-  the family at up to 6.7% error. The `critical` column is `NA` on the
-  Tango rows. [`print()`](https://rdrr.io/r/base/print.html) shows the
-  simultaneous interval of a contrast written against benchmark order
-  (b - a) as the negated interval of its pair, \[-upper, -lower\]. The
-  report also gives flip rate, TARa and run-level SD; pass^k with the
-  unbiased estimator; dollars and tokens per item and per correct item
-  with intervals, flagging arms whose cost rests on estimated token
-  counts for more than 5%; the cost-accuracy frontier with each arm’s
-  share of resamples on it; failure counts with accuracy recomputed
-  without parse failures and refusals; and within-item and between-item
-  variance on the probability scale, with a note to use 10 runs when
-  runs account for more than 10%. Below 5 runs the report is descriptive
-  only, without intervals. An item scored on some runs but not all is
-  refused. It has [`print()`](https://rdrr.io/r/base/print.html) and
+  correlation (Hothorn, Bretz and Westfall 2008,
+  <doi:10.1002/bimj.200810425>), and bootstrap rank intervals in place
+  of a ranking by point estimate. A pair whose cluster variance is 0
+  takes Tango’s interval at the Bonferroni share (1 - conf) / number of
+  pairs, and the max-t critical value over the rest is then taken at 1 -
+  (1 - conf) x (pairs with variance above 0) / (number of pairs), so the
+  family stays at conf: with 3 pairs, one at variance 0, and 12 clusters
+  it is 2.43, where the full-level 2.20 left the family at up to 6.7%
+  error. The `critical` column is `NA` on the Tango rows.
+  [`print()`](https://rdrr.io/r/base/print.html) shows the simultaneous
+  interval of a contrast written against benchmark order (b - a) as the
+  negated interval of its pair, \[-upper, -lower\]. The report also
+  gives flip rate, TARa and run-level SD; pass^k with the unbiased
+  estimator; dollars and tokens per item and per correct item with
+  intervals, flagging arms whose cost rests on estimated token counts
+  for more than 5%; the cost-accuracy frontier with each arm’s share of
+  resamples on it; failure counts with accuracy recomputed without parse
+  failures and refusals; and within-item and between-item variance on
+  the probability scale, with a note to use 10 runs when runs account
+  for more than 10%. Below 5 runs the report is descriptive only,
+  without intervals. An item scored on some runs but not all is refused.
+  It has [`print()`](https://rdrr.io/r/base/print.html) and
   [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
   methods and leaves the caller’s random state as it was. The BCa
   intervals used for cost and pass^k count a resample as below t0 only
@@ -7811,12 +7888,12 @@ has a measurement behind it.
 
 - **New
   [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)**,
-  the hypergeometric stopping test of Callaghan and Muller-Hansen (2020)
-  for prioritised screening. After each screened record it gives the
-  p-value for recall still being below `target` given the records left
-  unscreened, and the first point where screening may stop at `alpha`.
-  It takes a vector of relevance in screening order, with unscreened
-  records as trailing `NA`, or an
+  the hypergeometric stopping test of Callaghan and Muller-Hansen (2020,
+  <doi:10.1186/s13643-020-01521-4>) for prioritised screening. After
+  each screened record it gives the p-value for recall still being below
+  `target` given the records left unscreened, and the first point where
+  screening may stop at `alpha`. It takes a vector of relevance in
+  screening order, with unscreened records as trailing `NA`, or an
   [`hr_baseline_ranker()`](https://elkronos.github.io/harnessr/reference/hr_baseline_ranker.md)
   result.
 
@@ -7831,20 +7908,22 @@ has a measurement behind it.
   the call, with `alpha` and an optional `alert` threshold. (a) The
   accuracy change, live minus frozen, by a BCa cluster bootstrap over
   documents on paired item accuracy, with the clustered McNemar test of
-  Obuchowski (1998) beside it as a cross-check. (b) Excess instability:
-  the flips between frozen and live runs against the flips among
-  replicate runs, frozen and live, one-sided, on the same cluster
-  resamples. Per item it estimates the squared change in accuracy, so it
-  sees losses and gains that cancel in accuracy and noisy items that
-  turn deterministic; it needs at least 2 live runs. The alert is
-  crossed when the whole accuracy interval lies beyond the threshold,
-  and `alert_not_ruled_out` reports the weaker reading, an interval that
-  reaches beyond it. Moved items whose runs disagreed are counted apart
-  in the printout, since their moves can be run-to-run variation. Fewer
-  than 5 frozen runs is refused (`hr_drift_few_runs`), as are a changed
-  arm, another reference or scorer (`hr_drift_mismatch`) and a live
-  rerun answered from a cache or a recording (`hr_drift_not_live`). The
-  live rerun is returned as an `hr_bench`.
+  Obuchowski (1998,
+  `doi:10.1002/(SICI)1097-0258(19980715)17:13<1495::AID-SIM863>3.0.CO;2-I`)
+  beside it as a cross-check. (b) Excess instability: the flips between
+  frozen and live runs against the flips among replicate runs, frozen
+  and live, one-sided, on the same cluster resamples. Per item it
+  estimates the squared change in accuracy, so it sees losses and gains
+  that cancel in accuracy and noisy items that turn deterministic; it
+  needs at least 2 live runs. The alert is crossed when the whole
+  accuracy interval lies beyond the threshold, and `alert_not_ruled_out`
+  reports the weaker reading, an interval that reaches beyond it. Moved
+  items whose runs disagreed are counted apart in the printout, since
+  their moves can be run-to-run variation. Fewer than 5 frozen runs is
+  refused (`hr_drift_few_runs`), as are a changed arm, another reference
+  or scorer (`hr_drift_mismatch`) and a live rerun answered from a cache
+  or a recording (`hr_drift_not_live`). The live rerun is returned as an
+  `hr_bench`.
 
 #### Validation of the intervals and the MDD
 
@@ -8049,7 +8128,8 @@ has a measurement behind it.
   and
   [`gr_seg_windowdiff()`](https://elkronos.github.io/harnessr/reference/gr_seg_pk.md)**
   measure how far a segmentation’s boundaries fall from a reference’s
-  (Beeferman, Berger and Lafferty 1999; Pevzner and Hearst 2002), with
+  (Beeferman, Berger and Lafferty 1999, <doi:10.1023/A:1007506220214>;
+  Pevzner and Hearst 2002, <doi:10.1162/089120102317341756>), with
   NLTK’s windows and default `k`, so values match NLTK’s on the same
   strings.
   **[`gr_seg_boundaries()`](https://elkronos.github.io/harnessr/reference/gr_seg_boundaries.md)**
@@ -9364,9 +9444,9 @@ shows a mode in use.
 - **A website.** The README, the guides, the reference for every
   function (grouped by task, with the first version’s entry points under
   “Superseded”) and this changelog are built into
-  <https://elkronos.github.io/readgpt/> by a new workflow on every push
-  to main. Pull requests build the site without publishing it, so a
-  guide that fails to knit is caught before it is merged.
+  `elkronos.github.io/readgpt` by a new workflow on every push to main.
+  Pull requests build the site without publishing it, so a guide that
+  fails to knit is caught before it is merged.
 
 - **Guides that start from the beginning.** `vignette("readgpt")` is now
   a getting-started guide that assumes no experience with language

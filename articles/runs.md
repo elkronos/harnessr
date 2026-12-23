@@ -166,7 +166,9 @@ reply and the model requested, a step records:
   priced and replayed by that model.
 - `attempts`, the number of requests sent, retries included (0 for a
   reply from a cache or a recording), and `started_utc` and `ended_utc`
-  in ISO 8601 UTC.
+  in ISO 8601 UTC. A request sent more than once also has `attempt_log`,
+  one entry per failed attempt with its `status`, `wait_s` and
+  `maybe_billed`.
 - `tokens`, with `provenance`: `"reported"` by the provider, `"counted"`
   here with the `"tiktoken"` tokenizer, or `"estimated"` with another
   one. Reasoning and cached input tokens the provider reports are kept
@@ -180,7 +182,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-23T10:27:01.975Z"
+#>  $ started_utc: chr "2026-12-23T17:35:22.025Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -267,10 +269,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261223102702.415_98e9f2>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261223173522.469_481699>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-23T10:27:02.415Z
+#>   started: 2026-12-23T17:35:22.469Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -352,8 +354,20 @@ unlist(hr_options()[c("max_cost_usd", "max_calls")])
 #>            5          400
 ```
 
-They are checked at two points. Before the first request, a run is
-refused, with a classed error that names the option to change, when:
+Those two hold one read. A batch has a limit of its own:
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+and
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+stop once the batch has spent 25 US dollars in all, and keep every
+finished answer. The run says so before it starts. The check comes after
+each document, so the last one can take the total past the limit.
+`max_total_usd` changes it, and `Inf` switches it off. `max_total_calls`
+caps the calls of the whole batch and is off unless you set it.
+
+The limits of one read are checked at two points. Before the first
+request, a run is refused, with a classed error that names the option to
+change, when:
 
 - it would need more calls than `max_calls`, or
 - its reader sends every chunk, and sending them would already cost more
@@ -432,8 +446,10 @@ catch to stop the run there. Otherwise it returns the request as a
 failed result with `refused = TRUE` and an error naming the limit. The
 trace lists the request in `refusals`, sets `budget_stop` and names the
 limit in `stop_reason`: `"calls"`, `"cost"`, `"tokens"`, `"output"`,
-`"model"` or `"unpriced"`. Readers and review stages mark the answer or
-section partial and do not count the refused request as failed.
+`"model"`, `"unpriced"`, `"steps"`, `"wall_clock"`, or `"stopped"` for a
+run asked to stop ([Following and stopping a run](#watch)). Readers and
+review stages mark the answer or section partial and do not count the
+refused request as failed.
 
 The check sits on the call path itself, so it covers every request:
 readers, judges, the ensemble’s adjudication, conflict resolution in
@@ -507,9 +523,11 @@ data.frame(refused = res$refused, stop_reason = tr$stop_reason)
 and
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
 keep a trace of their own and fold it into the trace you pass them.
-Their requests are held to that trace’s governor, less what it has
-already spent and the tokens it has used. `max_calls` stays a limit per
-document and per stage.
+Their requests are held to that trace’s governor, less the calls it has
+made, what it has spent and the tokens it has used. So `max_calls` in a
+governor holds the whole batch. Without a governor,
+`hr_options(max_calls = )` holds each document and each stage on its
+own.
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 holds the whole comparison to `max_cost_usd` and `max_tokens_total`.
 
@@ -606,9 +624,9 @@ hr_trace_events(loop$trace)[, c("label", "note")]
 ```
 
 Each cap must be a finite number, so a loop always has all three. Their
-defaults are new in this release and provisional: a measurement study
-now under way will inform them, and any change will be announced in
-NEWS. See “Where defaults come from” in
+defaults are provisional: a measurement study now under way will inform
+them, and any change will be announced in NEWS. See “Where defaults come
+from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 The `agentic` reader runs such a loop over a document, with
 `max_tool_steps` as its step cap
@@ -690,6 +708,15 @@ the rest. A coding run stopped this way ends as `"stopped"`, and
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
 continues it.
 
+A coding run needs no watch to be stopped: give
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+its run folder. In a loop of your own,
+`hr_progress("step 3", "sorting")` adds an event to the watch, and
+[`hr_stop_requested()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+is `TRUE` once someone asked the run to stop, so the loop can end. If
+the listener failed, a warning of class `hr_listener_error` says so when
+the run is over.
+
 ## Paying once
 
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
@@ -721,13 +748,14 @@ stay, since they show how big the prompts were. A run with
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
 and call the result a bill.
 
-The key covers everything that can change the reply: the messages, the
-model, the resolved output cap, the temperature, the reasoning effort,
-the JSON schema, any extra body fields, the API shape and the base URL.
-It leaves out the API key, the headers, the timeout and the retry
-policy, since none of them reaches the model. If a header changes which
-model answers, give that client its own `base_url` or `model` so the two
-clients get different keys.
+The key covers everything that can change the reply; “A cache:
+[`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)”
+in
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
+lists it. It leaves out the API key, the headers, the timeout and the
+retry policy, since none of them reaches the model. If a header changes
+which model answers, give that client its own `base_url` or `model` so
+the two clients get different keys.
 
 These replies are never cached, so running again asks again:
 
@@ -837,7 +865,7 @@ step records as `replay_key`. The key covers:
 - the prompt messages;
 - the model the call asked for, and its effort;
 - its temperature, once the session default is filled in;
-- the output cap asked for, and its JSON schema.
+- the output cap asked for, its JSON schema and the tools it offered.
 
 A prompt with no recorded reply raises `gr_replay_miss`: the replay has
 diverged from the recording, and a made-up reply would pass for the
@@ -1005,9 +1033,9 @@ built-in model until you set its prices. Set it to `FALSE` when every
 request must count against the spending limit. The reserves are 0, so
 nothing is held back unless you ask. Set `reserve_calls = 1` when a run
 that works in rounds ends with no answer and `stop_reason` set. The
-reserves are new in this release, and their defaults are provisional: a
-measurement study now under way will inform them, and any change will be
-announced in NEWS. See “Where defaults come from” in
+defaults of the reserves are provisional: a measurement study now under
+way will inform them, and any change will be announced in NEWS. See
+“Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test them.** A limit applies to the whole run, so a sweep can

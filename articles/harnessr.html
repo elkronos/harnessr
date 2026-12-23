@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -407,8 +409,10 @@ then returns a result with <code>refused = TRUE</code>, and its
 <span><span class="co">#&gt;            5          400</span></span></code></pre></div>
 <p>Change them with <code><a href="../reference/hr_options.html">hr_options()</a></code>, for example
 <code>hr_options(max_cost_usd = 20)</code>.
-<code><a href="../articles/runs.html">vignette("runs")</a></code> covers the other limits, a governor for
-one run, and how to cache a run so you pay for it once.</p>
+<code><a href="../articles/runs.html">vignette("runs")</a></code> covers the other limits, how to give one
+run limits of its own with a <em>governor</em> (the object that checks
+every request against the limits), and how to cache a run so you pay for
+it once.</p>
 </div>
 <div class="section level3">
 <h3 id="context">Context<a class="anchor" aria-label="anchor" href="#context"></a>
@@ -618,19 +622,12 @@ was read”, yet every request failed and nothing was read. Show the
 reasons beside it, or in its place, so nobody takes a failed read as a
 finding about the document. Printing also says when the model reports
 that the document contradicts the question’s premise; the notes leave
-that out, so check <code>answer$premise</code>, shown below.</p>
+that out, so check <code>ans$premise</code>.</p>
 <p>A question can also assume something the document contradicts, such
-as “Why did revenue fall?” of a report in which revenue rose. The model
-then either answers as if the assumption were true or replies with the
-marker.</p>
-<p>Add <code>premise = TRUE</code> to the call and harnessr tells the
-model that, when the document says the opposite, it should say so in one
-sentence giving what the document states. That sentence is the answer
-and <code>ans$premise</code>, and <code><a href="../reference/is_not_found.html">is_not_found()</a></code> is
-<code>FALSE</code> for it. A document that is silent on the point still
-gets the marker. <code>premise</code> is off by default. The correction
-is the model’s own reading, and harnessr does not check it
-(<code><a href="../reference/gr_read_spec.html">?gr_read_spec</a></code>).</p>
+as “Why did revenue fall?” of a report in which revenue rose. Add
+<code>premise = TRUE</code> to the call to have the model say so. It is
+off by default. “Questions that assume something false” in
+<code><a href="../articles/readers.html">vignette("readers")</a></code> shows it.</p>
 <p><strong><code>evidence</code> shows what the answer rests
 on.</strong> Each row is a chunk the answer drew on, with where it came
 from: the page, for a PDF, and the heading it sits under. This short
@@ -988,11 +985,13 @@ prompt carries many unrelated chunks (lower it)</td>
 <tr class="even">
 <td>read</td>
 <td>
-<code>recipe</code>, <code>store</code> and
-<code>max_total_usd</code> of <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>
+<code>recipe</code> (<code>"thorough"</code>), <code>store</code>
+(none) and <code>max_total_usd</code> (25 US dollars for the whole run)
+of <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>
 </td>
-<td>a folder needs another recipe, a run long enough to be interrupted,
-or a cap on the whole run</td>
+<td>a folder needs another recipe, a run is long enough to be
+interrupted, or the run should be allowed to spend more or less in
+all</td>
 </tr>
 <tr class="odd">
 <td>screen</td>
@@ -1075,11 +1074,11 @@ on.</p>
 <p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists all 285 with their defaults
 and where each default came from, and <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>
 returns them in R. The settings page links each setting that has a
-walkthrough to it; the walkthroughs sit at the end of ten guides. Each
-walkthrough says what the setting trades off, the signs that point to
-changing it and how to test a change. To compare the values of a
-setting, <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> builds one arm per value, as
-<code><a href="../articles/compare.html">vignette("compare")</a></code> shows.</p>
+walkthrough to it; the walkthroughs are in ten guides, most of them near
+the end. Each walkthrough says what the setting trades off, the signs
+that point to changing it and how to test a change. To compare the
+values of a setting, <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> builds one arm per value,
+as <code><a href="../articles/compare.html">vignette("compare")</a></code> shows.</p>
 </div>
 <div class="section level2">
 <h2 id="more-than-one-document">More than one document<a class="anchor" aria-label="anchor" href="#more-than-one-document"></a>
@@ -1091,6 +1090,12 @@ criteria, <code><a href="../reference/gr_extract.html">gr_extract()</a></code> b
 ask for, and <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> writes up the findings with
 each statement citing the study it came from.
 <code><a href="../articles/review.html">vignette("review")</a></code> covers each of these.</p>
+<p>In these runs the limits of 5 US dollars and 400 requests apply to
+each document. <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>, <code><a href="../reference/gr_screen.html">gr_screen()</a></code> and
+<code><a href="../reference/gr_extract.html">gr_extract()</a></code> also stop once the whole run has spent 25 US
+dollars, and keep every finished answer. Set <code>max_total_usd</code>
+to change that. <code>Inf</code> switches it off, and the result says
+so. The dollar limit needs a model with a registered price.</p>
 </div>
 <div class="section level2">
 <h2 id="a-coding-agent-run">A coding-agent run<a class="anchor" aria-label="anchor" href="#a-coding-agent-run"></a>
@@ -1157,7 +1162,7 @@ the run then says so in its record and its report. The
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmplC2Wn6/run-71e96d2a1322</span></span>
+<span><span class="co">#&gt;   folder: /tmp/Rtmpx7b21A/run-8aa83ff90f6f</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">run</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -1169,8 +1174,10 @@ the run then says so in its record and its report. The
 <p>Check <code>run$status</code>. In this example the tests ran in the
 sandbox and passed. A run that ends <code>"submitted"</code> gives you
 no such assurance. The patch shows changes since the starting commit.
-You can leave it in the run folder without changing
-<code>repo</code>.</p>
+You can leave it in the run folder without changing <code>repo</code>.
+<code>ag_run(deliver = "branch")</code> puts a passed run’s change on a
+new branch of your repository instead, and leaves your checkout as it
+is.</p>
 <div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">run_dir</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  [1] "checkpoint.rds"  "config.rds"      "patch.diff"      "report.html"    </span></span>
@@ -1261,6 +1268,7 @@ fail.</p>
 <td>run a coding agent on a repository</td>
 <td><code><a href="../articles/agent.html">vignette("agent")</a></code></td>
 <td>
+<code><a href="../articles/agent-internals.html">vignette("agent-internals")</a></code>,
 <code><a href="../articles/configuration.html">vignette("configuration")</a></code>,
 <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>
 </td>
@@ -1298,6 +1306,19 @@ fired</td>
 </td>
 </tr>
 <tr class="odd">
+<td>follow a long run while it goes on, or ask it to stop</td>
+<td><code><a href="../articles/runs.html">vignette("runs")</a></code></td>
+<td><code><a href="../articles/automate.html">vignette("automate")</a></code></td>
+</tr>
+<tr class="even">
+<td>let a rule or a model take over a step that waits for me</td>
+<td><code><a href="../articles/automate.html">vignette("automate")</a></code></td>
+<td>
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>,
+<code><a href="../articles/review.html">vignette("review")</a></code>
+</td>
+</tr>
+<tr class="odd">
 <td>add a reader, tool or step of my own</td>
 <td><code><a href="../articles/extending.html">vignette("extending")</a></code></td>
 <td><code><a href="../articles/compose.html">vignette("compose")</a></code></td>
@@ -1327,6 +1348,9 @@ request, such as a tool call, a policy decision or a refused request.
 <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> lists them.</p>
 <p><strong>Evidence</strong>: the text an answer rests on, in
 <code>ans$evidence</code>.</p>
+<p><strong>Governor</strong>: the object that holds a run’s limits and
+checks each request against them before it is sent.
+<code><a href="../reference/hr_governor.html">hr_governor()</a></code> makes one.</p>
 <p><strong>LLM</strong>: large language model, the program that reads
 and writes text.</p>
 <p><strong>Mock client</strong>: a stand-in for a model that runs an R

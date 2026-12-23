@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="590" viewBox="0 0 900 590" role="img" aria-labelledby="agent-run-title agent-run-desc">
+<title id="agent-run-title">A coding-agent run, start to end</title>
+<desc id="agent-run-desc">ag_run() takes your repository, a task, a configuration and a model. 1, Prepare: it checks the settings, copies one commit into a sandbox and writes the first messages. 2, The loop: the model asks for a tool, the policy judges the call, the tool runs in the sandbox and the model reads the result; a cap or a guard can end the run here. 3, The gate: when the model says it is done the harness runs the tests; while repair rounds are left a failure goes back to the loop; hidden tests, when there are any, run last and decide. 4, Finish: the change is taken as a patch, checked for leaked credentials and written with the record: patch.diff, result.json, report.html and trace.json. Your repository is only read.</desc>
+<defs>
+<marker id="agent-run-arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+<marker id="agent-run-arrow-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+<marker id="agent-run-arrow-doc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1a7f37"/></marker>
+<marker id="agent-run-arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8250df"/></marker>
+<marker id="agent-run-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#bc4c00"/></marker>
+</defs>
+<rect width="900" height="590" rx="14" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" fill="#1f2328">
+<text x="24" y="36" font-size="20" font-weight="bold">A coding-agent run, start to end</text>
+<text x="24" y="60" fill="#57606a">ag_run() works on a copy; your repository is only read.</text>
+<rect x="24" y="84" width="198" height="48" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="123" y="104.2" text-anchor="middle" font-weight="bold">your repository</text>
+<text x="123" y="121.4" font-size="13" text-anchor="middle">one commit of it</text>
+<path d="M123 132 L123 156" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#agent-run-arrow-neutral)"/>
+<rect x="242" y="84" width="198" height="48" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="341" y="104.2" text-anchor="middle" font-weight="bold">the task</text>
+<text x="341" y="121.4" font-size="13" text-anchor="middle">ag_task()</text>
+<path d="M341 132 L341 156" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#agent-run-arrow-neutral)"/>
+<rect x="460" y="84" width="198" height="48" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="559" y="104.2" text-anchor="middle" font-weight="bold">the configuration</text>
+<text x="559" y="121.4" font-size="13" text-anchor="middle">hr_config()</text>
+<path d="M559 132 L559 156" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#agent-run-arrow-neutral)"/>
+<rect x="678" y="84" width="198" height="48" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="777" y="104.2" text-anchor="middle" font-weight="bold">the model</text>
+<text x="777" y="121.4" font-size="13" text-anchor="middle">hr_client()</text>
+<path d="M777 132 L777 156" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#agent-run-arrow-neutral)"/>
+<rect x="24" y="156" width="852" height="56" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="450" y="180.2" text-anchor="middle" font-weight="bold" class="step">1. Prepare</text>
+<text x="450" y="197.4" font-size="13" text-anchor="middle">check the settings, copy the commit into a sandbox, write the first messages</text>
+<path d="M274 212 L274 236" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-run-arrow-agent)"/>
+<rect x="24" y="236" width="500" height="76" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="261.7" text-anchor="middle" font-weight="bold" class="step">2. The loop</text>
+<text x="274" y="278.9" font-size="13" text-anchor="middle">the model asks for a tool; the policy judges the call;</text>
+<text x="274" y="295.8" font-size="13" text-anchor="middle">the tool runs in the sandbox; the model reads the result</text>
+<rect x="584" y="236" width="292" height="76" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="730" y="261.7" text-anchor="middle" font-weight="bold" fill="#953800" class="state">a cap or a guard ends it</text>
+<text x="730" y="278.9" font-size="13" text-anchor="middle">dollars, steps, calls, time;</text>
+<text x="730" y="295.8" font-size="13" text-anchor="middle">repeated, bad or refused calls</text>
+<path d="M524 258 L584 258" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-run-arrow-accent)"/>
+<path d="M274 312 L274 344" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-run-arrow-agent)"/>
+<rect x="24" y="344" width="500" height="76" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="369.7" text-anchor="middle" font-weight="bold" class="step">3. The gate</text>
+<text x="274" y="386.9" font-size="13" text-anchor="middle">the model says it is done, so the harness runs the tests;</text>
+<text x="274" y="403.8" font-size="13" text-anchor="middle">hidden tests, when there are any, run last and decide</text>
+<rect x="584" y="344" width="292" height="76" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="730" y="369.7" text-anchor="middle" font-weight="bold" class="step">repair</text>
+<text x="730" y="386.9" font-size="13" text-anchor="middle">the tests fail and rounds are left:</text>
+<text x="730" y="403.8" font-size="13" text-anchor="middle">the failures go back to the model</text>
+<path d="M524 398 L584 398" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#agent-run-arrow-core)"/>
+<path d="M584 366 L554 366 L554 292 L524 292" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#agent-run-arrow-core)" class="repair"/>
+<path d="M274 420 L274 444" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-run-arrow-agent)"/>
+<rect x="24" y="444" width="852" height="56" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="450" y="468.2" text-anchor="middle" font-weight="bold" class="step">4. Finish</text>
+<text x="450" y="485.4" font-size="13" text-anchor="middle">take the change as a patch, look for leaked credentials, write the record</text>
+<path d="M123 500 L123 522" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#agent-run-arrow-neutral)"/>
+<rect x="24" y="522" width="198" height="48" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="123" y="542.2" text-anchor="middle" font-weight="bold">patch.diff</text>
+<text x="123" y="559.4" font-size="13" text-anchor="middle">the change</text>
+<path d="M341 500 L341 522" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#agent-run-arrow-neutral)"/>
+<rect x="242" y="522" width="198" height="48" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="341" y="542.2" text-anchor="middle" font-weight="bold">result.json</text>
+<text x="341" y="559.4" font-size="13" text-anchor="middle">how it ended</text>
+<path d="M559 500 L559 522" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#agent-run-arrow-neutral)"/>
+<rect x="460" y="522" width="198" height="48" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="559" y="542.2" text-anchor="middle" font-weight="bold">report.html</text>
+<text x="559" y="559.4" font-size="13" text-anchor="middle">a page to read</text>
+<path d="M777 500 L777 522" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#agent-run-arrow-neutral)"/>
+<rect x="678" y="522" width="198" height="48" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="777" y="542.2" text-anchor="middle" font-weight="bold">trace.json</text>
+<text x="777" y="559.4" font-size="13" text-anchor="middle">every request, event</text>
+</g>
+</svg>

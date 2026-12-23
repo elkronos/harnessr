@@ -131,10 +131,10 @@ Each setting declares who may change it:
   An overlay that sets one is an error of class `hr_locked_setting`, so
   a model’s overlay file cannot turn it on. A registered profile that
   holds one is refused when it is registered. The locked settings are
-  `repair.policy`, `repair.patience`, `repair.proposals`,
-  `improve.propose_tools`, `params.model_may_set`,
-  `params.model_bounds`, `safety.sandbox_image` and
-  `safety.allowlist_only`.
+  `context.restate_task`, `tools.omit`, `repair.policy`,
+  `repair.patience`, `repair.proposals`, `improve.propose_tools`,
+  `params.model_may_set`, `params.model_bounds`, `safety.sandbox_image`
+  and `safety.allowlist_only`.
 - `"llm_within_bounds"`: you, and the model during a run, inside bounds
   you give (see “Settings a model may change” below). Only
   `context.trigger_fraction` is marked this way.
@@ -187,12 +187,12 @@ nothing approves a call on its own.
 harnessr keeps caps on, the network off and the tighten-only rule
 whatever a measurement shows: they are design choices.
 
-`safety.network` decides what the command policy does with a command
-that would use the network: `FALSE` denies it, and `TRUE` asks a person,
-so an automated or unattended run denies it either way. It does not open
-the sandbox: the container and seatbelt sandboxes deny network use
-whatever it says. `safety.apply_patch = TRUE` applies the patch to your
-own tree only when the run ends `"passed"`.
+`safety.network = TRUE` makes a network command ask a person instead of
+being denied. It never opens the sandbox (“Only stricter when automated”
+in
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)).
+`safety.apply_patch = TRUE` applies the patch to your own tree only when
+the run ends `"passed"`.
 
 ## Caps
 
@@ -279,6 +279,33 @@ that
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
 shows as a choice the person made, and the run’s report prints “Caps
 switched off” above its table.
+
+## Settings for requests, search and instructions
+
+These settings rarely need a change. This is the one guide that
+describes them:
+
+| Setting | Default | What it does |
+|----|----|----|
+| `model.summarizer` | none | the model that writes summaries when `context.strategy` asks for them; none means the coding model |
+| `loop.max_tool_retries` | 3 | malformed tool calls in a row before the run ends as `"guard"`; 0 and 1 both end it at the first |
+| `tools.search_max_hits` | 100 | matching lines `search` returns before it says there are more |
+| `knowledge.max_tokens` | 4000 | the most tokens one `read_knowledge` call returns |
+| `instructions.precedence` | `"none"` | what the model is told wins when the task and the repository’s instruction files disagree: `"task_first"`, `"project_first"`, or no line about it |
+| `safety.data_framing` | `FALSE` | adds a line to the system prompt that says content is data, not instructions ([`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md)) |
+| `transport.max_retries` | the client’s | how often a failed request is sent again |
+| `transport.timeout_s` | the client’s | seconds one request may take |
+| `transport.cache_ttl` | `"client"` | how long the provider keeps the prompt cache: `"5m"`, `"1h"` or `"none"` |
+| `transport.cache_marks` | `"client"` | what the prompt cache holds: `"both"` the opening and the conversation, or the opening alone with `"prefix"` |
+
+The four `transport.` settings change the client for the length of a
+run. Left alone, they keep what you gave
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md).
+The two for the prompt cache act on the Messages API only.
+
+`safety.data_framing` has not been measured here. The line may help a
+model ignore instructions planted in a file. It is a request to the
+model and stops nothing by itself; the policy and the sandbox do that.
 
 ## Settings a model may change
 
@@ -509,9 +536,11 @@ so a configuration made before they existed keeps its hash.
 ## Hashes, differences and options
 
 [`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md)
-is a SHA-256 of the schema version and every resolved value, so the same
-settings give the same hash in any order. A run records it in
-`run.json`, and
+is a SHA-256 of the schema version and the resolved values, so the same
+settings give the same hash in any order. It also covers whether the run
+is automated and any registered profile applied to it. A setting added
+in a later release is left out while it is at its default, so an older
+configuration keeps its hash. A run records it in `run.json`, and
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
 refuses a different configuration.
 
@@ -617,6 +646,7 @@ hr_config()
 #> Settings that are guesses, to calibrate:
 #>   loop.trace_save                throttled              guess
 #>   loop.auto_resume               0                      guess
+#>   tools.omit                                            guess
 #>   tools.extra                                           guess
 #>   tools.test_filter              FALSE                  guess
 #>   tools.view_unchanged           FALSE                  guess
@@ -630,6 +660,7 @@ hr_config()
 #>   context.keep_steps             0                      guess
 #>   context.summary_max_tokens     NULL                   guess
 #>   context.summary_effort         provider_default       guess
+#>   context.restate_task           TRUE                   guess
 #>   prompts.set                    2026-12.2              guess
 #>   repair.policy                  fixed                  guess
 #>   repair.patience                0                      guess

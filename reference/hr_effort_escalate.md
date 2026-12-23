@@ -1,4 +1,4 @@
-# Reasoning effort that is raised for the next stage when a trigger fires
+# Raise reasoning effort for the next stage when a trigger fires
 
 A policy for a call's `effort`
 ([`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md))

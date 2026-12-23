@@ -193,6 +193,11 @@ An object of class `gr_extraction`:
   As
   [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md).
 
+- `max_total_usd`:
+
+  Only when the total spending limit did not act: `Inf` when it was
+  switched off, `NA` when the model has no price.
+
 ## NA means two different things
 
 A cell is `NA` either because the document was looked at and does not
@@ -329,14 +334,14 @@ f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised controlled trial. We enrolled 120 participants.", f)
 
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1b2f7f9e87e3.txt
-#> Extracting 'file1b2f7f9e87e3.txt' with the 'txt' extractor.
+#> [1/1] file1b201bd1a64c.txt
+#> Extracting 'file1b201bd1a64c.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~22 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
 x$table[, c("document", "design", "n", "n_unverified", "status")]
 #>               document                      design   n n_unverified status
-#> 1 file1b2f7f9e87e3.txt randomised controlled trial 120            0     ok
+#> 1 file1b201bd1a64c.txt randomised controlled trial 120            0     ok
 x$evidence[, c("field", "quote", "verified")]
 #>    field                                 quote verified
 #> 1 design We ran a randomised controlled trial.     TRUE

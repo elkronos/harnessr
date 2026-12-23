@@ -856,11 +856,11 @@ trace leaves them out, since it lists requests only:
 ``` r
 
 tr
-#> <gr_trace run_20261223102246.342_152512>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261223173057.149_250440>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   steps: truncate x1 
 #>   cost: no cost recorded
 #>   time: 0.00 s (requests 0%, local 0%, overhead 100%)
-#>   started: 2026-12-23T10:22:46.342Z
+#>   started: 2026-12-23T17:30:57.149Z
 ```
 
 Two other parts of the core read or write these steps.
@@ -916,19 +916,20 @@ shows for chains of steps.
 The local count can come in under the provider’s, and the provider then
 refuses the request. Most providers answer with a 400 whose body names
 the problem: OpenAI’s code `context_length_exceeded`, Anthropic’s
-“prompt is too long”, Gemini’s “exceeds the maximum number of tokens”.
+“prompt is too long”, Gemini’s “exceeds the maximum number of tokens”. A
+few answer with a 413 or a 422, which are read the same way.
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 reads those phrasings and marks the failure with the class
 `hr_context_overflow`. It does the same for a refusal that
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 or
 [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md)
-raises as an error, when the message carries httr2’s “HTTP 400” or “HTTP
-413” beside one of the phrasings. The error text stays as the provider
-sent it, and the result and the trace step keep the local count of the
-prompt beside the window registered for the model, so you can see how
-far apart the two counts were. A 400 for any other reason is left as it
-was.
+raises as an error, when the message carries httr2’s “HTTP 400”, “HTTP
+413” or “HTTP 422” beside one of the phrasings. The error text stays as
+the provider sent it, and the result and the trace step keep the local
+count of the prompt beside the window registered for the model, so you
+can see how far apart the two counts were. A 400 for any other reason is
+left as it was.
 
 `hr_mock_client(mode = "overflow")` refuses its first request that way:
 
@@ -951,8 +952,10 @@ str(tr$steps[[1]]$overflow)
 harnessr leaves the prompt as it is. For one more try, give
 `on_overflow` a function of your own that returns a smaller prompt. It
 is called with the messages sent and what the refusal said, and its
-messages go out once as a new request, which the governor checks and the
-trace records:
+messages go out once as a new request, which the governor, the object
+that holds a run’s limits
+([`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)),
+checks and the trace records:
 
 ``` r
 
@@ -1941,7 +1944,9 @@ strategies for a message list are built in:
   the summary request fails, is cut off at its output cap
   (`summary_max_output`, or the client’s own) or comes back no shorter
   than what it would replace, it stops after clearing and says so in an
-  event with choice `"summary_skipped"`.
+  event with choice `"summary_skipped"`. `summary_effort` sets the
+  reasoning effort of the summary request, none by default, and
+  `summary_prompt` replaces its instructions.
 - `"state_snapshot"` first clears the results a later call made stale,
   by three rules. A result is stale when a later call is the same call
   again (the same tool with the same arguments), or when its call named

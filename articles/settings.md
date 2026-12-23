@@ -79,13 +79,14 @@ labels:
 - `tested`: a comparison of the options backs the default.
 - `practice`: the default follows common practice in coding agents.
 - `inferred`: the default is reasoned from published work or a design
-  rule, and is not measured here. Most safety settings belong here:
-  network off, a person asked before anything leaves the workspace.
-  These are choices, and harnessr keeps them whatever a measurement
-  shows.
+  rule, and is not measured here. The main safety switches belong here:
+  the sandbox, the network off, secrets masked and guarded, the command
+  allowlist and unattended runs. These are choices, and harnessr keeps
+  them whatever a measurement shows.
 - `guess`: a starting value to calibrate. Caps, thresholds and token
   limits mostly sit here, and so do `safety.max_denials`,
-  `safety.new_tests` and `safety.data_framing`.
+  `safety.new_tests`, `safety.data_framing`, `safety.ignored_files`,
+  `safety.allowlist_only` and the sandbox’s image, memory and CPU limit.
 
 The untested defaults, and the defaults that depend on the model, are
 provisional. A measurement study now under way will inform them, on more
@@ -638,6 +639,7 @@ hr_config()
 #> Settings that are guesses, to calibrate:
 #>   loop.trace_save                throttled              guess
 #>   loop.auto_resume               0                      guess
+#>   tools.omit                                            guess
 #>   tools.extra                                           guess
 #>   tools.test_filter              FALSE                  guess
 #>   tools.view_unchanged           FALSE                  guess
@@ -651,6 +653,7 @@ hr_config()
 #>   context.keep_steps             0                      guess
 #>   context.summary_max_tokens     NULL                   guess
 #>   context.summary_effort         provider_default       guess
+#>   context.restate_task           TRUE                   guess
 #>   prompts.set                    2026-12.2              guess
 #>   repair.policy                  fixed                  guess
 #>   repair.patience                0                      guess
@@ -690,18 +693,18 @@ group, and each group has a guide section that explains it:
 | Group | What it sets | Explained in |
 |----|----|----|
 | `model.*` | The model that runs the loop, the model that writes summaries, reasoning effort and thinking. | “Running with a real model” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md); [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md) |
-| `loop.*` | The control loop, and how many malformed tool calls in a row stop a run. | “Guards and caps” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
-| `tools.*` | The tools the model may call, extra registered tools, how much of a tool’s output stays inline, and the time one call may take. | “Tools and the policy” and “The run folder” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md); [“Sandboxes”](https://elkronos.github.io/harnessr/articles/agent-safety.html#sandboxes) in [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
-| `context.*` | How old context is cut when the window fills, when, and whether constraints are restated afterwards. | [“Context strategies”](https://elkronos.github.io/harnessr/articles/context.html#strategies) in [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md); “Another context strategy, offline” in [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) |
-| `verifier.*`, `repair.*` | What accepts a result, a verifier of your own beside the tests, whether the deciding tests run once before the model starts, and the repair rounds after a failed test run. | “The test gate and repair rounds” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| `loop.*` | The control loop, how many malformed tool calls in a row stop a run, how often the trace is saved, and whether a run resumes by itself after an error. | “Guards and caps”, “The run folder” and “Stopping, resuming and replaying” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| `tools.*` | The tools the model may call, extra registered tools, how much of a tool’s output and of the test feedback stays inline, and the time one call may take. | “Tools and the policy” and “The run folder” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md); [“Sandboxes”](https://elkronos.github.io/harnessr/articles/agent-safety.html#sandboxes) in [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
+| `context.*` | How old context is cut when the window fills, when, how much is kept, how long a summary may be, and whether constraints are restated afterwards. | [“Context strategies”](https://elkronos.github.io/harnessr/articles/context.html#strategies) in [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md); “Another context strategy, offline” in [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) |
+| `verifier.*`, `repair.*` | What accepts a result, a verifier of your own beside the tests, whether the deciding tests run once before the model starts, the repair rounds after a failed test run, and whether a repair continues or starts over. | “The test gate and repair rounds”, “Starting a repair over” and “A verifier of your own” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
 | `guards.*` | Warnings and stops for repeated calls, a nearly spent cap, a reply cut at the output cap and a finish with no change. | “Guards and caps” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
 | `prompts.set` | The wording a run sends: the system prompt’s opening, its nudges and the summary instructions. | [`?ag_prompt_set`](https://elkronos.github.io/harnessr/reference/ag_prompt_set.md) |
-| `transport.*` | Retries, the time one request may take, and the prompt cache. Each leaves the client as it is unless set. | [`?hr_client`](https://elkronos.github.io/harnessr/reference/hr_client.md) |
+| `transport.*` | Retries, the time one request may take, and the prompt cache. Each leaves the client as it is unless set. | [`?hr_client`](https://elkronos.github.io/harnessr/reference/hr_client.md); [“Settings for requests, search and instructions”](https://elkronos.github.io/harnessr/articles/configuration.html#other-settings) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
 | `budget.*` | The caps on one run: steps, US dollars, seconds, model calls and tokens. | [“Caps”](https://elkronos.github.io/harnessr/articles/configuration.html#caps) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
-| `safety.*` | The sandbox, the command policy, the network, secrets, denials, tests the model may add, and whether a passed patch is applied to your tree. | [“The policy”](https://elkronos.github.io/harnessr/articles/agent-safety.html#policy), [“Sandboxes”](https://elkronos.github.io/harnessr/articles/agent-safety.html#sandboxes) and [“Secrets”](https://elkronos.github.io/harnessr/articles/agent-safety.html#secrets) in [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md); [“Who may change a setting”](https://elkronos.github.io/harnessr/articles/configuration.html#who-sets-what) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
+| `safety.*` | The sandbox with its image and size, the command policy and its allowlist, the network, secrets, denials, tests the model may add, and whether a passed patch is applied to your tree. | [“The policy”](https://elkronos.github.io/harnessr/articles/agent-safety.html#policy), [“Sandboxes”](https://elkronos.github.io/harnessr/articles/agent-safety.html#sandboxes) and [“Secrets”](https://elkronos.github.io/harnessr/articles/agent-safety.html#secrets) in [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md); [“Who may change a setting”](https://elkronos.github.io/harnessr/articles/configuration.html#who-sets-what) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
 | `objective.*`, `controller.*` | What a run optimises, and rules that pick a registered profile by task family. | [“Objectives and measured profiles”](https://elkronos.github.io/harnessr/articles/configuration.html#objectives) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
 | `oversight.*` | What the model is told to do with a task that leaves things open, and whether it states its confidence. | “Assumptions, questions and stated confidence” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
-| `instructions.*`, `knowledge.*`, `scratch.file` | The instruction files read from the repository, curated reference material offered read-only, and a notes file. | [`?hr_instructions`](https://elkronos.github.io/harnessr/reference/hr_instructions.md) for the instruction files |
+| `instructions.*`, `knowledge.*`, `scratch.file` | The instruction files read from the repository, curated reference material offered read-only, and a notes file. | [`?hr_instructions`](https://elkronos.github.io/harnessr/reference/hr_instructions.md) for the instruction files; [“Settings for requests, search and instructions”](https://elkronos.github.io/harnessr/articles/configuration.html#other-settings) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
 | `improve.*` | What the drift monitor does with a run log, and whether a tool may be drafted for review. | [“Self-improvement settings”](https://elkronos.github.io/harnessr/articles/configuration.html#improve) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
 | `params.*` | Whether a model may change a setting during a run, and within which bounds. | [“Settings a model may change”](https://elkronos.github.io/harnessr/articles/configuration.html#model-set) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
 

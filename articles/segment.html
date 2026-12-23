@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -535,8 +537,10 @@ and numbers kept as written.</li>
 names a <code>model</code> or a <code>temperature</code>,
 <code>contextual</code> and <code>proposition</code> send their requests
 with them too, as they do with its <code>effort</code>.
-<code>semantic</code> calls an embedder, and neither setting changes
-it.</p>
+<code>semantic</code> calls an embedder, and neither setting changes it.
+The read spec’s <code>embedder</code> does: it names the registered
+embedder that <code>semantic</code> cuts with and the reader ranks with.
+Unset, the session’s <code>hr_options(embedder = )</code> applies.</p>
 <p>With <code>proposition_context_tokens</code> above 0, each
 <code>proposition</code> request also carries that many tokens from the
 end of the batch before it, so the model can resolve what the batch
@@ -730,13 +734,13 @@ was set when the segmenters were written and not tuned
 <span><span class="co">#&gt; 1              100       783</span></span>
 <span><span class="co">#&gt; 2              200       752</span></span>
 <span><span class="co">#&gt; 3              500       676</span></span></code></pre></div>
-<p>Under <code>retrieve</code>, smaller chunks sent more here: 829
-prompt tokens at 100 against 676 at 500. At 100 the report became eight
-chunks holding 704 tokens, since each repeats the recipe’s 50 tokens of
-overlap. <code>retrieve</code> sent all eight, because the recipe’s
+<p>Under <code>retrieve</code>, smaller chunks sent more here: 783
+prompt tokens at 100 against 676 at 500. At 100 the report became 12
+chunks holding 973 tokens, since each repeats up to 50 tokens of the one
+before. <code>retrieve</code> sent eight of them, because the recipe’s
 <code>top_k</code> is 8. At 500 the report became two chunks of 563
-tokens. A benchmark on your own reference measures whether the answers
-change.</p>
+tokens in all, and both were sent. A benchmark on your own reference
+measures whether the answers change.</p>
 </div>
 <div class="section level3">
 <h3 id="set-overlap">Overlap: <code>overlap_tokens</code><a class="anchor" aria-label="anchor" href="#set-overlap"></a>
@@ -763,8 +767,9 @@ size.</p>
 <span><span class="co">#&gt; 1                    0       668</span></span>
 <span><span class="co">#&gt; 2                   20       731</span></span>
 <span><span class="co">#&gt; 3                   50       783</span></span></code></pre></div>
-<p>At 100-token chunks, 50 tokens of overlap sent 24% more prompt tokens
-than none (829 against 669).</p>
+<p>At 100-token chunks, 50 tokens of overlap sent 17% more prompt tokens
+than none (783 against 668). It also made 12 chunks instead of 8, and
+<code>retrieve</code> sent only 8 of them.</p>
 </div>
 <div class="section level3">
 <h3 id="set-packing">Packing: <code>packing</code>, <code>min_tokens</code> and
@@ -1010,9 +1015,9 @@ with the segmenter it builds on:</p>
 <span><span class="co">#&gt;   param.method tokens_in</span></span>
 <span><span class="co">#&gt; 1   contextual       712</span></span>
 <span><span class="co">#&gt; 2    paragraph       790</span></span></code></pre></div>
-<p><code>contextual</code> sent 81 fewer prompt tokens here. The room it
+<p><code>contextual</code> sent 78 fewer prompt tokens here. The room it
 holds back for its lines makes its chunks smaller, 73 tokens on average
-against 81, so the recipe’s eight chunks hold less text.</p>
+against 79, so the eight chunks the recipe sends hold less text.</p>
 <p><code>proposition</code> and <code>context_source = "llm"</code> need
 a model that writes real statements, so run them on your own reference
 and client:</p>

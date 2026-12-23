@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -103,7 +105,9 @@ when the model says it is done, and sends failures back for repair. A
 run ends in one of eight states, with the change as a patch and a folder
 that records what happened. Your repository is only read.</p>
 <p>The diagram shows one turn of the loop and where a run can end. Each
-part has a section below.</p>
+part has a section below. <code><a href="../articles/agent-internals.html">vignette("agent-internals")</a></code>
+follows one run through every stage and explains why each works as it
+does.</p>
 <p><img src="../reference/figures/agent-loop.svg" class="r-plt" alt="ag_run() repeats seven steps until the run reaches one of its eight terminal states. 1, the STOP file and the caps: a STOP file ends the run as stopped, and hr_governor_tick() checks every cap, ending it as budget. 2, context: hr_context_apply() compacts the history past the trigger share of the context budget and restates the constraints; close to a cap the model is told once to wrap up. 3, request: hr_call() sends the messages and the tools; a failed model call ends the run as error, a cap the request meets as budget. 4, the reply asks for tool calls: ag_policy_check() allows or denies each, allowed calls run, the built-in tools in the sandbox, changes to protected paths are put back, and the loop returns to step 1; repeated or bad calls end the run as guard, too many denials as denied. 5, the reply asks for none: the model is done; a task with no tests ends as submitted, as does a model told to ask questions that asked; otherwise the gate runs. 6, the gate: the tests the model may see run, and while repair rounds remain a failure goes back to the model; with no hidden tests they decide passed or failed. 7, hidden tests, when the task has them, run once, their output never reaches the model, and they decide passed or failed. A test run out of memory ends the run as error. The run returns an ag_result." width="100%"></p>
 <p>The layer is built on the core and uses only its exported functions.
 Other layers and packages can add read-only tools to it through the core
@@ -146,7 +150,7 @@ also give any command as a character vector.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span>
 <span><span class="va">task</span></span>
-<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpSyM6Iy/toy-3caa625ac09 (HEAD)</span></span>
+<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpQleW1K/toy-5527302a8e82 (HEAD)</span></span>
 <span><span class="co">#&gt;   test: testthat</span></span>
 <span><span class="co">#&gt;   prompt: Make f() add one to its argument.</span></span></code></pre></div>
 </div>
@@ -202,7 +206,7 @@ gives no permission to run.</p>
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpSyM6Iy/run-3caa7725e8e7</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmpQleW1K/run-552720eafbc</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -491,7 +495,7 @@ words:</p>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 1 run(s), 0 issue(s)</span></span>
 <span><span class="co">#&gt;   status: passed 1</span></span>
-<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 9% on tools (0% on test runs the model asked for) and 91% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
+<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 10% on tools (0% on test runs the model asked for) and 90% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">runs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"steps"</span>, <span class="st">"tool_calls"</span>, <span class="st">"tool_errors"</span>, <span class="st">"tests_unrun"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   status steps tool_calls tool_errors tests_unrun</span></span>
 <span><span class="co">#&gt; 1 passed     3          2           0           0</span></span></code></pre></div>
@@ -627,19 +631,11 @@ it returns its text, or a list with <code>text</code> and
 <code>ok = FALSE</code>. A run stops with an error if the tool changes
 the workspace, and <code>run.json</code> keeps each extra tool’s name
 and version.</p>
-<p>To hand the agent a function of your own, <code><a href="../reference/ag_tool.html">ag_tool()</a></code>
-registers it as such a tool. Its arguments and their defaults become the
-tool’s arguments, its code’s hash its version, and what it returns the
-text the model reads; an argument named <code>.ctx</code> receives the
-workspace. The name of a built-in tool, such as <code>view</code>, is
-refused. The function runs in your R session, so the agent can call it
-but never edit it:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">count_lines</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">path</span>, <span class="va">.ctx</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%s has %d lines."</span>, <span class="va">path</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">.ctx</span><span class="op">$</span><span class="fu">path</span><span class="op">(</span><span class="va">path</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span></span>
-<span><span class="fu"><a href="../reference/ag_tool.html">ag_tool</a></span><span class="op">(</span><span class="st">"count_lines"</span>, <span class="va">count_lines</span>, <span class="st">"Count the lines of a file in the repository."</span><span class="op">)</span></span>
-<span><span class="va">cfg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, tools.extra <span class="op">=</span> <span class="st">"count_lines"</span><span class="op">)</span></span></code></pre></div>
+<p>To hand the agent a function of your own, register it with
+<code><a href="../reference/ag_tool.html">ag_tool()</a></code> and name it in <code>tools.extra</code>. The
+function runs in your R session, so the agent can call it but never edit
+it. “A read-only tool for the coding agent” in
+<code><a href="../articles/extending.html">vignette("extending")</a></code> shows one.</p>
 <p>A tool never stops the run with an error: bad arguments, a path
 outside the copy or a failed command come back to the model as text that
 says what to fix.</p>
@@ -647,7 +643,7 @@ says what to fix.</p>
 whose rules are checked in order. A run may not change its tests or the
 files that say how it is graded, push, reach the network, or run
 commands that cannot be undone:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pol</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_policy.html">ag_policy</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ag_policy_check.html">ag_policy_check</a></span><span class="op">(</span><span class="va">pol</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"bash"</span>, arguments <span class="op">=</span> <span class="st">'{"command": "git push"}'</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">rule</span></span>
 <span><span class="co">#&gt; [1] "irreversible"</span></span>
@@ -679,7 +675,7 @@ attempt is recorded as a decision, so <code><a href="../reference/hr_decisions.h
 the report show it. In the run below both attempts fail the same test,
 so the last one is the best, nothing is put back, and the decisions hold
 only the two test runs.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stubborn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/call.html" class="external-link">call</a></span><span class="op">(</span><span class="st">"e1"</span>, <span class="st">"edit"</span>, path <span class="op">=</span> <span class="st">"R/a.R"</span>,</span>
 <span>                                          old_text <span class="op">=</span> <span class="st">"x + 0"</span>, new_text <span class="op">=</span> <span class="st">"x + 3"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -719,7 +715,7 @@ rule would do. This leaves the prompts and retry decisions alone.
 Compare the <code>guard: repair_progress</code> rows in
 <code>hr_decisions(result$trace)</code> with the attempts you would have
 kept. To let the rule act, use adaptive mode.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">adaptive</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, repair.policy <span class="op">=</span> <span class="st">"adaptive"</span>,</span>
 <span>                      repair.rounds <span class="op">=</span> <span class="fl">3L</span>, repair.proposals <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p>At the first handoff to tests the actor can include a line such as
@@ -757,7 +753,7 @@ end, the hidden tests run once and decide <code>"passed"</code> or
 <p>Here the visible test checks one value and the hidden one checks two.
 The scripted model makes <code>f()</code> return 2 whatever it is given,
 which is enough for the test it can see:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">held</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one-held"</span>,</span>
 <span>  hidden <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"tests/testthat/test-hidden.R"</span> <span class="op">=</span></span>
 <span>    <span class="st">"test_that('f adds one to each', expect_equal(f(c(1, 2)), c(2, 3)))"</span><span class="op">)</span><span class="op">)</span></span>
@@ -787,11 +783,9 @@ history, which use hidden tests this way.</p>
 the untouched copy before the model starts; hidden tests that already
 pass mark the task invalid, and the run ends <code>"error"</code> with
 the failure kind <code>task_invalid</code>.
-<code>safety.new_tests = TRUE</code> lets the model create new files
-named <code>tests/testthat/test-*.R</code>. They run in the visible
-rounds, are taken out before the hidden tests run, and are left out of
-the patch; the existing tests stay protected. The
-<code>"automated"</code> profile refuses it.</p>
+<code>safety.new_tests = TRUE</code> lets the model add test files of
+its own. They never decide the result and are not in the patch (“The
+policy” in <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>).</p>
 </div>
 <div class="section level3">
 <h3 id="own-verifier">A verifier of your own<a class="anchor" aria-label="anchor" href="#own-verifier"></a>
@@ -799,13 +793,19 @@ the patch; the existing tests stay protected. The
 <p>The tests always decide first. A verifier you register can look at
 what they passed: a style check, a size limit, a model that reads the
 patch.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_register.html">hr_register</a></span><span class="op">(</span><span class="st">"verifier"</span>, <span class="st">"small_patch"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">candidate</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">added</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^[+][^+]"</span>, <span class="fu"><a href="https://rdrr.io/r/base/strsplit.html" class="external-link">strsplit</a></span><span class="op">(</span><span class="va">candidate</span><span class="op">$</span><span class="va">patch</span>, <span class="st">"\n"</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="va">added</span> <span class="op">&lt;=</span> <span class="fl">50</span><span class="op">)</span> <span class="fu"><a href="../reference/hr_verdict.html">hr_verdict</a></span><span class="op">(</span><span class="st">"passed"</span><span class="op">)</span> <span class="kw">else</span> <span class="fu"><a href="../reference/hr_verdict.html">hr_verdict</a></span><span class="op">(</span><span class="st">"failed"</span>, <span class="st">"over 50 added lines"</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, verifier.extra <span class="op">=</span> <span class="st">"small_patch"</span><span class="op">)</span><span class="op">$</span><span class="va">values</span><span class="op">$</span><span class="va">verifier.extra</span></span>
 <span><span class="co">#&gt; [1] "small_patch"</span></span></code></pre></div>
+<p><code>candidate</code> holds the task’s words (<code>task</code>) and
+the change as a diff (<code>patch</code>). For
+<code>verifier.kind</code> it also holds the test result
+(<code>tests</code>), and for <code>verifier.extra</code> how the run
+ended (<code>status</code>). <code>ctx</code> holds the run’s
+<code>client</code>, <code>model</code> and <code>trace</code>.</p>
 <p>Named in <code>verifier.extra</code>, it only advises: its verdict is
 in <code>result$verdicts</code> and marked “advice only” in the print.
 Named in <code>verifier.kind</code>, it can also turn a pass down, and
@@ -817,29 +817,31 @@ tests into a pass, and a model may set neither.</p>
 <h2 id="guards-and-caps">Guards and caps<a class="anchor" aria-label="anchor" href="#guards-and-caps"></a>
 </h2>
 <p>The loop watches for a model that is stuck. The same call three times
-in a row gets one warning, and three more in a row stop the run
+in a row gets a warning, once in a run. After that warning, three
+identical calls in a row, of that call or of another, stop the run
 (<code>"guard"</code>). <code>guards.repeat_threshold</code> (3) sets
-the count: the warning comes at the threshold and the stop at twice it.
-Three malformed calls in a row stop the run too. A reply cut off at the
-output limit is continued; one cut off before anything in it could be
-kept, such as a tool call too large for the cap, is asked again with a
-larger cap, up to the model’s limit, and then the model is asked to take
-smaller steps. <code>guards.max_continuations</code> (2) bounds how many
-times in a row, and <code>guards.continue_truncated = FALSE</code> turns
-both off: a cut text reply is taken as the final reply, and a cut
-request that kept nothing ends the run as <code>"error"</code>. A model
-that finishes without changing anything is asked once whether it meant
-to (<code>guards.empty_patch</code>, on by default). At
+both counts. Three malformed calls in a row stop the run too. A reply
+cut off at the output limit is continued; one cut off before anything in
+it could be kept, such as a tool call too large for the cap, is asked
+again with a larger cap, up to the model’s limit, and then the model is
+asked to take smaller steps. <code>guards.max_continuations</code> (2)
+bounds how many times in a row, and
+<code>guards.continue_truncated = FALSE</code> turns both off: a cut
+text reply is taken as the final reply, and a cut request that kept
+nothing ends the run as <code>"error"</code>. A model that finishes
+without changing anything is asked once whether it meant to
+(<code>guards.empty_patch</code>, on by default). At
 <code>guards.near_budget_fraction</code> (0.9) of any cap the model is
-told, once, to finish now; that one request may use the governor’s
-reserve. The trace records it as a guard event named
-<code>near_budget</code>, and <code>ag_trace_mine()$near_budget</code>
-says whether it fired.</p>
-<p>The governor counts every step, so whichever cap comes first stops
-the run cleanly, as <code>"budget"</code>. “Caps” in
-<code><a href="../articles/configuration.html">vignette("configuration")</a></code> says how to switch one off on
-purpose and how a run records it.</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+told, once, to finish now; that one request may use the reserve, a part
+of a cap held back for a closing request (“A reserve for the closing
+request” in <code><a href="../articles/runs.html">vignette("runs")</a></code>). The trace records it as a
+guard event named <code>near_budget</code>, and
+<code>ag_trace_mine()$near_budget</code> says whether it fired.</p>
+<p>The governor, the object that counts a run against its caps, counts
+every step, so whichever cap comes first stops the run cleanly, as
+<code>"budget"</code>. “Caps” in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
+says how to switch one off on purpose and how a run records it.</p>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">searching</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">10</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/call.html" class="external-link">call</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"s"</span>, <span class="va">i</span><span class="op">)</span>, <span class="st">"search"</span>, pattern <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"x"</span>, <span class="va">i</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
@@ -861,7 +863,7 @@ or the model was told to stop with its questions and did),
 <code>"stopped"</code> and <code>"error"</code>. Each writes its folder
 and its report. For a run that did not pass, <code>failure_kind</code>
 says why (see “Why a run did not pass” above):</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">capped</span><span class="op">$</span><span class="va">failure_kind</span></span>
 <span><span class="co">#&gt; [1] "cap:max_steps"</span></span></code></pre></div>
 </div>
@@ -878,7 +880,7 @@ to list its assumptions when it finishes.
 instead of guessing; a run whose model does so ends
 <code>"submitted"</code> with the stop reason <code>"questions"</code>.
 The result and the report carry either list.</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">asking</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="st">"I changed nothing yet.\n\nQuestions:\n- Should f() accept character input?"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">asked</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">asking</span>,</span>
@@ -930,13 +932,13 @@ and then 120 seconds. The caps cover the run and its resumes together,
 and <code>res$auto_resumes</code> counts them. It never resumes a run
 you stopped, one a cap or a denial ended, or a verdict of the
 harness.</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"stop"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="st">"STOP"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_resume.html">ag_resume</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="va">model</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="../reference/ag_replay.html">ag_replay()</a></code> runs a recorded run again with no model: the
 replies come from the trace, the tools that change files run again, and
 the result says whether the replay ended with the same patch.</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_replay.html">ag_replay</a></span><span class="op">(</span><span class="va">run_dir</span><span class="op">)</span><span class="op">$</span><span class="va">same_patch</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
 <p><code><a href="../reference/ag_replay.html">ag_replay()</a></code> checks that a recording reproduces its
@@ -980,13 +982,14 @@ caches it only on its own Messages API, which
 <code>api = "messages"</code> speaks; cached input costs a tenth of the
 full price or less. An <code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> runs tools itself
 and is refused for tool calls.</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_sandbox_image.html">ag_sandbox_image</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co"># Illustrative prices, in US dollars per million tokens: use your provider's.</span></span>
 <span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"claude-sonnet-5-5"</span>, input_usd <span class="op">=</span> <span class="fl">2</span>, output_usd <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, api <span class="op">=</span> <span class="st">"messages"</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">client</span>, <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>,</span>
-<span>              model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, sandbox <span class="op">=</span> <span class="st">"container"</span><span class="op">)</span></span></code></pre></div>
+<span>              model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, sandbox <span class="op">=</span> <span class="st">"container"</span>,</span>
+<span>              run_dir <span class="op">=</span> <span class="st">"runs/first"</span><span class="op">)</span></span></code></pre></div>
 <p>The conversation is planned for at most
 <code>context.max_tokens</code> (240,000) tokens, or the model’s window
 less its reply if that is smaller, and never fewer than 4,000: past the
@@ -1007,7 +1010,7 @@ reference and a rerun of the reference with
 <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>. <code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> does
 this for a grid of settings on your model and writes what it found as
 proposals; it changes nothing.</p>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_reference_config.html">ag_reference_config</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reference <span class="op">=</span> <span class="va">ref</span>, reference_rerun <span class="op">=</span> <span class="va">ref</span>,</span>
 <span>             `repair-0` <span class="op">=</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, repair.rounds <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span>

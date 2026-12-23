@@ -412,9 +412,19 @@ runner <- function(arm, task, seed, run_dir) {
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:2)
 ex[, c("arm", "task", "seed", "correct")]
-#> <hr_experiment> 12 run(s) in ?
-#>   plain                  6 run(s), 6 of 6 scored solved (100%), 0 US dollars, 6 run(s) of unknown cost not counted
-#>   bonus                  6 run(s), 3 of 6 scored solved (50%), 0 US dollars, 6 run(s) of unknown cost not counted
+#>      arm task seed correct
+#> 1  plain   t1    1    TRUE
+#> 2  bonus   t1    1   FALSE
+#> 3  plain   t2    1    TRUE
+#> 4  bonus   t2    1   FALSE
+#> 5  plain   t3    1    TRUE
+#> 6  bonus   t3    1   FALSE
+#> 7  plain   t1    2    TRUE
+#> 8  bonus   t1    2    TRUE
+#> 9  plain   t2    2    TRUE
+#> 10 bonus   t2    2    TRUE
+#> 11 plain   t3    2    TRUE
+#> 12 bonus   t3    2    TRUE
 # A second call skips what is written.
 nrow(hr_experiment(arms, tasks, runner, dir, seeds = 1:2))
 #> [1] 12

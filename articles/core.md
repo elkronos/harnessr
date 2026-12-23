@@ -105,10 +105,10 @@ max_cost_usd, allow_unpriced and reserve_usd; a request with closing =
 TRUE may spend the reserves. 6, the client sends it, and hr_client()
 retries a dropped connection and HTTP 408, 409, 425, 429, 500, 502, 503,
 504 and 529 up to max_retries = 4 times; the cache keeps a usable reply.
-7, trace_record() adds the step to the trace. 8, a 400 or 413 that says
-the prompt is too long signals hr_context_overflow, and an on_overflow
-function can retry it once with a smaller prompt. The call returns a
-gr_result.](../reference/figures/request.svg)
+7, trace_record() adds the step to the trace. 8, a 400, 413 or 422 that
+says the prompt is too long signals hr_context_overflow, and an
+on_overflow function can retry it once with a smaller prompt. The call
+returns a gr_result.](../reference/figures/request.svg)
 
 Each call stands alone.
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
@@ -133,8 +133,11 @@ Named arguments it does not know go into the request body of an
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 as extra fields; a mock or a backend handler never sees them.
 
-`effort` reaches only a model the registry lists as a reasoning model.
-For any other model the call goes out with no effort, and no warning:
+`effort` reaches only a model the registry lists as a reasoning model. A
+model the registry knows to be a non-reasoning one gets the call with no
+effort, and no warning. A model it does not know gets no effort either,
+and the first such call warns with class `hr_effort_unsent`. A level the
+model is known not to take stops the call with `gr_bad_setting`:
 
 ``` r
 
@@ -218,11 +221,12 @@ bad$text
 #> [1] ""
 ```
 
-A reply with no text is a failure too. Providers send an empty reply for
-a refusal or a content filter, and
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-reports it with `ok = FALSE` and `finish_reason = "empty"`, so an empty
-string never passes as an answer. The mock’s `mode` argument makes it
+A reply with no text is a failure too, so an empty string never passes
+as an answer. From a mock or a handler of your own it has `ok = FALSE`
+and `finish_reason = "empty"`. From
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
+a refusal has `finish_reason = "refusal"`, and any other empty reply
+keeps the reason the provider gave. The mock’s `mode` argument makes it
 misbehave the way a provider can; `"refuse"` sends empty replies:
 
 ``` r
@@ -426,9 +430,11 @@ res$usage
 reads its defaults from
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 when you build it: the model, `api`, the base URL, headers, retries and
-the timeout. Changing an option afterwards does not change a client you
-already built. Build it again, or pass the value as an argument. For a
-gateway that needs its own headers, pass `headers =`;
+the timeout. With `api = "messages"` the base URL is Anthropic’s,
+whatever `api_base` says; pass `base_url` for a gateway. Changing an
+option afterwards does not change a client you already built. Build it
+again, or pass the value as an argument. For a gateway that needs its
+own headers, pass `headers =`;
 [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
 covers gateways and keys.
 
@@ -438,7 +444,9 @@ sends the key in an `x-api-key` header and reads it from
 prompt, the tools and the conversation for the provider’s prompt cache,
 so a request that repeats an earlier one’s beginning pays a reduced rate
 for that part. `prompt_cache` sets how long the provider keeps it:
-`"5m"` (the default), `"1h"` or `"none"`. That API version refuses a
+`"5m"` (the default), `"1h"` or `"none"`. `cache_marks = "prefix"` marks
+only the tools and the system prompt, for requests whose conversation
+does not come back; the default is `"both"`. That API version refuses a
 temperature, so the client sends none: the step’s `params` keeps a
 temperature the call asked for as `unsent_temperature`, and the cache
 key leaves it out, so a temperature sweep on this API is one cache
@@ -638,13 +646,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261223102256.375_2f673c>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261223173108.089_b6456f>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.00 s (requests 41%, local 0%, overhead 59%)
+#>   time: 0.00 s (requests 42%, local 0%, overhead 58%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-23T10:22:56.376Z
+#>   started: 2026-12-23T17:31:08.089Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -726,7 +734,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1         0         0       0          0        0.4135         0.5865
+#> 1         0         0       0          0        0.4237         0.5763
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -832,6 +840,17 @@ for (i in 1:3) {
 looped$stop_reason
 #> [1] "steps"
 ```
+
+To follow such a loop while it runs, wrap it in
+[`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md).
+[`hr_progress()`](https://elkronos.github.io/harnessr/reference/hr_progress.md)
+reports a step of your own, and
+[`hr_stop_requested()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+says whether someone asked the run to stop with
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md).
+After that no request is sent: each is refused with `stop_reason`
+`"stopped"`. See “Following and stopping a run” in
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md).
 
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
 covers every limit. A run configuration from
@@ -1158,7 +1177,10 @@ str(asked$tool_calls)
 
 To answer, run the call yourself and send the conversation back: the
 assistant message carrying `tool_calls`, then one message per call with
-role `"tool"`, its `tool_call_id` and the result as `content`:
+role `"tool"`, its `tool_call_id` and the result as `content`. If the
+result also has `thinking` (a Messages API reply from a model that
+reasoned first), copy it unchanged onto the assistant message; without
+it the model loses that reasoning:
 
 ``` r
 
@@ -1513,6 +1535,10 @@ Errors:
   given a trace file that does not exist.
 - `gr_header_error`: a malformed `headers` set for
   [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md).
+- `hr_provider_mismatch`, also a `gr_bad_setting`:
+  [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+  given a model of one provider and the `api` of another, so the key
+  would go to the wrong one.
 - `gr_bad_backend`: an ellmer chat that lacks a method the adapter
   needs.
 - `gr_replay_miss`, `hr_replay_exhausted`, `gr_replay_unreadable` and
@@ -1544,6 +1570,11 @@ Warnings:
   instead.
 - `gr_effort_unknown`: an effort level harnessr does not know, sent as
   given.
+- `hr_temperature_dropped` and `hr_effort_unsent`: a temperature or an
+  effort the call asked for and the model was not sent.
+- `hr_listener_error`: the listener or progress file of
+  [`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
+  failed; the run went on.
 - `hr_unpriced_model` and `hr_stale_price`: a request to a model with no
   price, and a cost computed from old prices.
 - `hr_legacy_key`: a cache or a replay that matched a reply by an older
@@ -1581,9 +1612,10 @@ finds its key in this order: the `api_key` argument, the
 `harnessr.api_key` option, then the `OPENAI_API_KEY` environment
 variable, or `ANTHROPIC_API_KEY` for `api = "messages"`.
 [`hr_api_key()`](https://elkronos.github.io/harnessr/reference/hr_api_key.md)
-resolves a key the same way and stops with a `gr_auth_error` that says
-how to set one when it finds none. Given a key, it returns it with
-spaces and line breaks around it dropped:
+looks in the same places, except that it never reads
+`ANTHROPIC_API_KEY`, and stops with a `gr_auth_error` that says how to
+set one when it finds none. Given a key, it returns it with spaces and
+line breaks around it dropped:
 
 ``` r
 
@@ -1638,9 +1670,10 @@ The guards and the limits are choices, not tuned values.
 takes when you build a client without naming them: `model` the chat
 model, `embedding_model` the embedding model, `api` the request shape
 (`"responses"`, `"chat"` or `"messages"`), `api_base` the address
-requests go to, and `api_headers` extra HTTP headers. A call that names
-a `model` overrides the client’s. The model registry gives each model
-the limits a call is held to:
+requests go to (not used by `api = "messages"`, which goes to Anthropic
+unless you give `base_url`), and `api_headers` extra HTTP headers. A
+call that names a `model` overrides the client’s. The model registry
+gives each model the limits a call is held to:
 
 ``` r
 
@@ -1755,7 +1788,9 @@ and all of `retry_pause_base` times 2 to the power of n - 1 after the
 n-th failed attempt. With the default of 2 seconds that is 1 to 2
 seconds, then 2 to 4, then 4 to 8, at most 60 seconds, or what the
 provider’s `Retry-After` header says, also at most 60 seconds. A 429
-that says the account is out of quota is not retried. `request_timeout`
+that says the account is out of quota is not retried. When the reply
+carries an `x-should-retry` header, that decides instead of the status.
+A retry the run’s limits do not allow is not sent. `request_timeout`
 (120 seconds) is how long one request may take. A reply arrives all at
 once, so a request that asks for many output tokens gets longer: at
 least 60 seconds plus one second per 30 tokens it asks for, up to an
@@ -1778,8 +1813,10 @@ its HTTP client and has not tuned them since;
 **How to test them.** The mock reproduces a sequence of statuses, so you
 can check how your code handles a failure without waiting on a provider.
 Each step of a trace records its `attempts`, so the trace of a real run
-shows how often a retry was needed. The mock never retries, so each of
-its steps shows one:
+shows how often a retry was needed. A step sent more than once also has
+`attempt_log`: for each failed attempt, its `status`, the wait after it
+(`wait_s`) and whether the provider may have billed it (`maybe_billed`).
+The mock never retries, so each of its steps shows one:
 
 ``` r
 
@@ -1800,8 +1837,10 @@ data.frame(ok = vapply(tr4$steps, `[[`, NA, "ok"),
 call does not give one. `NULL`, the default, sends none, and the model
 uses its own default.
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
-sends no temperature to a model the registry lists as a reasoning model
-or as not taking one, or to any model on the Messages API. A mock or
+sends no temperature to a model whose registry entry has
+`supports_temperature = FALSE`, or to any model on the Messages API.
+When a call gives a temperature the model does not take, the first such
+call for each model warns with class `hr_temperature_dropped`. A mock or
 backend handler is given in `params$temperature` the temperature such a
 request would carry: the call’s, else this default, and `NULL` for a
 model that takes none.

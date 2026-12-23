@@ -24,11 +24,13 @@ packageVersion("harnessr")
 | call a model with limits and a record | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md) | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md) |
 | ask a question of one document | [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md) (Get started) | [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md) |
 | review a folder of documents | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) |
-| run a coding agent on a repository | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) | [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
+| run a coding agent on a repository | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) | [`vignette("agent-internals")`](https://elkronos.github.io/harnessr/articles/agent-internals.md), [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
 | see what a run did, what it cost and why it failed | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md), [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
 | see which modules a configuration switches on, and whether they fired | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) |
 | replay a recorded run offline | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md), [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
 | compare settings before changing one | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md) | [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md), [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md) |
+| follow a long run while it goes on, or ask it to stop | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md) | [`vignette("automate")`](https://elkronos.github.io/harnessr/articles/automate.md) |
+| let a rule or a model take over a step that waits for me | [`vignette("automate")`](https://elkronos.github.io/harnessr/articles/automate.md) | [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md), [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | add a reader, tool or step of my own | [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) | [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md) |
 
 On the website, the [map of
@@ -118,7 +120,10 @@ every request against, a governor for a benchmark or a batch
 paying once with a cache
 ([`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md),
 [`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)),
-repeated draws, replaying a run from its trace with
+repeated draws, following a run while it goes on and stopping it
+([`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md),
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)),
+replaying a run from its trace with
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),
 and what each recipe costs.
 
@@ -242,6 +247,19 @@ its values, screening settings, and a judge against people’s labels,
 each with its report, and a closing list of the limits those reports
 share.
 
+**Choosing how much to automate**,
+[`vignette("automate")`](https://elkronos.github.io/harnessr/articles/automate.md).
+Every step that waits for a person, and the option that lets a rule or a
+model take it: commands approved beforehand
+([`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md)),
+unclear screenings
+([`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)),
+a signature by rule
+([`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md))
+and the rest. How to choose, what always needs a person, and how a run
+records who decided
+([`hr_decider()`](https://elkronos.github.io/harnessr/reference/hr_decider.md)).
+
 **Settings reference**,
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 Every setting of every stage in one table
@@ -345,8 +363,9 @@ the sandbox
 ([`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)),
 the tools, the policy on every call
 ([`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)),
-the test gate and repair rounds, the caps, stopping a run with a STOP
-file, resuming it
+the test gate and repair rounds, the caps, stopping a run
+([`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+or a STOP file), resuming it
 ([`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)),
 replaying it
 ([`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)),
@@ -358,6 +377,16 @@ or a folder of them
 ([`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)),
 and the container a real-model run needs
 ([`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md)).
+
+**How the coding agent works**,
+[`vignette("agent-internals")`](https://elkronos.github.io/harnessr/articles/agent-internals.md).
+One run followed from start to end, with a diagram of each stage: making
+the sandbox, one tool call, trimming the conversation
+([`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)),
+the test gate and repair, the patch, and going on after a stop
+([`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)).
+Each stage lists the settings that change it, and a table says which
+file holds it.
 
 **Run configuration: profiles, caps and who sets what**,
 [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md).
@@ -389,9 +418,13 @@ and running the agent from a script
 
 **Experiments, calibration and proposals**,
 [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md).
-Comparing settings over tasks and seeds
+What a study would cost before you run it
+([`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md)),
+comparing settings over tasks and seeds and at equal spend
 ([`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)),
+an arm that adjusts what the agent is told to each task
+([`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)),
 task sets and tasks mined from a package’s history
 ([`ag_task_set_read()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md)),

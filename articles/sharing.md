@@ -383,7 +383,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261223102729.161_088f3f revenue, thorough     1      0  0.001318
+#> 1 run_20261223173550.091_67b34d revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -469,7 +469,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-23 10:27:31
+#> 1 reference 2026-12-23 17:35:52
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"
@@ -496,7 +496,11 @@ as for a record shared as a file.
 
 ### Document objects
 
-Objects from the document layer go into a store the same way. A
+Two objects of the document layer go into a store the same way: a
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+result and a label sheet. Others, such as a
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+result, are refused with `hr_store_unknown_kind`. A
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
 result belongs on the runs side, and the store keeps its summary rows,
 one per document. Each row carries the document’s name, the answer text
@@ -829,12 +833,15 @@ test database.
 
 A trace saved with
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
-and a cache entry keep their older formats. File formats added after
-0.7.0 share two things instead: one way of writing JSON, and one
-envelope around the content. With the rules and test vectors below, a
-program in another language can write the same bytes and check a file’s
-SHA-256. The rubric file (`"harnessr-rubric"`) was the first of these
-formats, and “Rubrics” in
+and a cache entry keep their older formats. The files you save to share,
+added after 0.7.0, have two things in common instead: one way of writing
+JSON, and one envelope around the content. The working files of a run
+are plain JSON without the envelope: `run.json` of a coding run,
+`experiment.json` of an experiment and the `progress.jsonl` of
+[`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md).
+With the rules and test vectors below, a program in another language can
+write the same bytes and check a file’s SHA-256. The rubric file
+(`"harnessr-rubric"`) was the first of these formats, and “Rubrics” in
 [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
 describes it with a test vector of its own. The benchmark file
 (`"harnessr-bench"`), the judge validation file

@@ -50,22 +50,24 @@ the repository root, and only when you mean to change what they record:
 | `Rscript dev/build-stage-fixtures.R` | `fixtures/stages/`, one saved object of each review stage |
 | `Rscript dev/build-quote-fixture.R` | `fixtures/quotes/`, the labelled quotations the quote matchers are tested on |
 | `Rscript dev/build-pdf-fixtures.R` | `fixtures/pdf/`, the PDFs the PDF golden records read; needs pdftools |
+| `Rscript dev/record-command-fixtures.R` | `fixtures/command/`, what testthat’s reporters print, which the command step’s parser is tested on; rerun when testthat changes how it prints a failure |
 | `dev/record-legacy-keys.R` | `fixtures/legacy-0.6.0/`, a cache and a recording written by an old build; its header says how to rerun it with that build |
 
-`Rscript dev/build-diagrams.R` rewrites the six diagrams in
-`man/figures/` from the code: the layers, a document run, composition,
-the registry, one request through
+`Rscript dev/build-diagrams.R` rewrites the diagrams in `man/figures/`
+from the code: the layers, a document run, composition, the registry,
+one request through
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
-and the coding-agent loop. Rerun it after changing a stage, a kind of
+the coding-agent loop, and the seven of `vignettes/agent-internals.Rmd`,
+one for each stage of a run. Rerun it after changing a stage, a kind of
 module, a composition verb, a contract version, a step of a request, or
-a step or terminal state of the agent loop, and commit the new SVGs.
+a step, a default or a terminal state of a coding run, and commit the
+new SVGs. `tests/testthat/test-diagrams.R` fails until you do.
 
 `vignettes/articles/map.Rmd` is a page of the website only: the main
 functions of each layer, each opening a panel built from its help page.
 `vignettes/articles/map.csv` says which functions it shows and the guide
 section each links to; add a row when a function becomes one a newcomer
 should meet. `tests/testthat/test-map.R` checks every row.
-`tests/testthat/test-diagrams.R` fails until you do.
 
 `Rscript dev/ci/pr-checks.R <mode> origin/main HEAD` runs a pull request
 check locally; the modes are `tests`, `deps`, `lint`, `namespace`,
@@ -83,6 +85,13 @@ A pull request runs these workflows:
 | `pr-checks.yaml` | `pull request checks` | the `tests`, `deps`, `namespace`, `commits` and `dashes` modes, one step each; every step runs even when an earlier one fails, and the step name says which check failed |
 | `pr-lint.yaml` | `lint changed R files` | the `lint` mode |
 | `pkgdown.yaml` | `pkgdown` | builds the site without publishing it, only when the pull request changes a file the site is built from (the list is in the workflow) |
+| `wider-checks.yaml` | `ubuntu-latest (R 4.1)`, `windows-latest (R release)`, `SQLite and PDF tests` | the same package check on the oldest R the package supports and on Windows, and every test file that needs RSQLite, DBI or pdftools |
+| `cran-check.yaml` | `as CRAN` on Ubuntu, Windows and macOS | Runs `--as-cran` with suggested packages on both R release and R-devel |
+
+`sandbox-image.yaml` \| `image` \| builds the coding agent’s container
+image and runs the container tests in it, only when the pull request
+changes the image or the sandbox (the list is in the workflow); also
+weekly and by hand \|
 
 For an early failure, open the failed `source` job. Its log names the
 test file or guide. The required `tests` check waits for all four source
@@ -90,20 +99,25 @@ groups and the guides. The container check runs independently. Each
 package check still runs its own suite and rebuilds the guides. It runs
 the same test files as `test_check()` in one process per core, through
 `dev/ci/parallel-tests.R`, and those with a time limit afterwards,
-alone; without `HARNESSR_TEST_RUNNER` set, as on CRAN,
-`tests/testthat.R` runs them in one session.
+alone; without `HARNESSR_TEST_RUNNER` set, `tests/testthat.R` runs them
+in one session, and on CRAN only those in `tests/cran-tests.txt`, which
+must fit CRAN’s time limit and use every exported function. Three guides
+(`compare`, `evaluate`, `experiments`) are rebuilt there without running
+their code; `R CMD build` always runs it.
 
-GitHub sometimes cancels a macOS job before assigning it a runner, or
-gives it one that loses its network while R is being installed.
-`retry-macos.yaml` starts such a run again, up to five attempts in all,
-and attempts 2 and 4 ask for an Apple silicon Mac, a separate pool. It
-never retries a run whose package check began. If the last attempt also
-tested nothing, retry it by hand. Check the annotations and step list.
-If no step started and GitHub reports a runner allocation failure, retry
-the macOS job on the same commit. You can do this while Linux runs. If a
-step failed, inspect its log first. All three package checks must pass.
-Run `Rscript dev/ci/check-package-workflows.R` with `yaml` installed to
-verify the platform settings and shared check.
+The six CRAN checks also run every Monday at 05:17 UTC. If GitHub cannot
+assign a Mac, `retry-macos.yaml` retries the affected jobs up to five
+attempts in all. Attempts 2 and 4 request Apple silicon instead of
+Intel. Every failed job in the CRAN matrix must have run zero steps on a
+Mac and have a runner allocation annotation. A failure on another
+platform or in a test stops the retry. The separate macOS package check
+also retries network failures during setup. Both Mac checks allow 150
+minutes. If the last attempt fails, inspect its annotations and step
+logs before retrying by hand.
+
+All five package checks must pass: three on Linux, one on macOS and one
+on Windows. Run `Rscript dev/ci/check-package-workflows.R` with `yaml`
+installed to verify the platform settings and shared check.
 
 After installing the current source, run
 `Rscript dev/ci/test-groups.R 2 4` from the repository root to repeat
@@ -153,12 +167,12 @@ Adding or removing a label reruns `pr-checks.yaml`, so a label added
 after review turns its check green without a new push. Lint reads no
 label, so a label change does not rerun it; a push or a reopen does. A
 new push to a pull request cancels the older runs of the same workflow.
-On `main`, each merge gets its own Linux, macOS and source test runs.
-The `pkgdown.yaml` workflow builds and publishes the site from the
-newest push to `main`. Only a run on `main` publishes: a release does
-not start `pkgdown.yaml`, and a run by hand on another branch builds the
-site without publishing it. Each publish replaces everything on
-`gh-pages`.
+On `main`, each merge gets its own run of the package checks, the source
+tests and `wider-checks.yaml`. The `pkgdown.yaml` workflow builds and
+publishes the site from the newest push to `main`. Only a run on `main`
+publishes: a release does not start `pkgdown.yaml`, and a run by hand on
+another branch builds the site without publishing it. Each publish
+replaces everything on `gh-pages`.
 
 `pr-checks.yaml` used to run five checks: `no weakened tests`,
 `no unreviewed dependencies`, `lint changed R files`,
@@ -166,8 +180,8 @@ site without publishing it. Each publish replaces everything on
 Four of them are now steps of `pull request checks`, and
 `lint changed R files` comes from `pr-lint.yaml`. A branch rule or
 ruleset that requires the old names needs updating. Do not require
-`pkgdown`: a pull request that changes none of its files never starts
-it, and a required check that never starts stays pending.
+`pkgdown` or `image`: a pull request that changes none of their files
+never starts them, and a required check that never starts stays pending.
 
 ### What must stay true
 
@@ -176,11 +190,13 @@ it, and a required check that never starts stays pending.
   it sent before your change and computes the same cache and replay
   keys, so a cache someone has built and a recording they made keep
   working. A new setting is left out of a spec while it is at its
-  default for this reason. The golden records check it. One exception
-  was made on purpose: since 0.8.0 the reasoning a model returns on the
+  default for this reason. The golden records check it. Two exceptions
+  were made on purpose. Since 0.8.0 the reasoning a model returns on the
   Messages API goes back with the tool results that follow, because the
-  API asks for it and dropping it lost the model its own reasoning.
-  NEWS.md says what moved.
+  API asks for it and dropping it lost the model its own reasoning. In
+  the version after 0.8.0, two sentences of the coding agent’s prompt
+  changed; `prompts.set = "2026-12"` sends the old ones. NEWS.md says
+  what moved.
 - **The golden fixtures are the record of what the package does.**
   `test-golden.R` and `test-golden-heuristics.R` compare every recipe,
   reader and review stage, the exported API, the numeral parser and the

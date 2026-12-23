@@ -38,7 +38,8 @@ old <- hr_options(verbose = FALSE)
 
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)
 builds the rules every tool call passes before it runs. The rules are
-checked in order and the first with an opinion decides `"allow"`,
+checked in order, and the first that denies decides. A person is asked
+only when some rule asks and none denies. Each check gives `"allow"`,
 `"deny"` or `"ask"`:
 
 | Rule | What it stops |
@@ -52,15 +53,17 @@ checked in order and the first with an opinion decides `"allow"`,
 | `allowlist` | with an allowlist only: a command not on it, or an interpreter given inline code |
 
 Then every other call is allowed. The protected paths are `tests/`,
-`DESCRIPTION`, `NAMESPACE`, `.github/`, `AGENTS.md` and `CLAUDE.md`,
-plus any a task adds with `ag_task(protected = )`, compared without
-regard to case. A run cannot pass by changing its tests or the files
-that say how it is graded. Under `"laptop"`, `safety.new_tests = TRUE`
-lets the model create new files named `tests/testthat/test-*.R`.
-Existing tests stay protected, and the model’s files run in the visible
-test rounds only: they are taken out before hidden tests run and are
-left out of the patch. The setting is tighten-only, so `"automated"` and
-`"scale"` refuse it.
+`DESCRIPTION`, `NAMESPACE`, `.github/`, `AGENTS.md`, `CLAUDE.md`,
+`.Rprofile` and `.Renviron`, plus any a task adds with
+`ag_task(protected = )`, compared without regard to case. R reads the
+last two when it starts, so a changed one could fake a test result. A
+run cannot pass by changing its tests or the files that say how it is
+graded. Under `"laptop"`, `safety.new_tests = TRUE` lets the model
+create new files named `tests/testthat/test-*.R`. Existing tests stay
+protected, and the model’s files run in the visible test rounds only:
+they are taken out before hidden tests run and are left out of the
+patch. The setting is tighten-only, so `"automated"` and `"scale"`
+refuse it.
 
 ``` r
 
@@ -121,7 +124,10 @@ allowlist only. A command that any other rule would stop, that reaches
 the network, cannot be undone, runs an interpreter or reads credentials
 is refused when you make the list, and checked again when it is used.
 `run.json` keeps the list, and the decision log names the rule behind
-each call it allowed.
+each call it allowed. The kept list is a record only: give
+`approve_rules` to
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+again.
 
 ``` r
 
@@ -141,7 +147,10 @@ the `allowlist` rule with
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md):
 any shell command not on that list asks, and so does an interpreter
 given inline code (`Rscript -e`, `python -c`, `sh -c`, `node -e`,
-`perl -e`), which can run anything.
+`perl -e`), which can run anything. `safety.allowlist_only` narrows the
+list to the commands you name. It needs
+`safety.command_allowlist = TRUE`, and a name that is not on the
+built-in list stops the run before it starts (`ag_unsafe`).
 
 ``` r
 
@@ -305,12 +314,16 @@ The container sandbox runs each command in its own container with no
 network, a read-only root, the workspace mounted as its only writable
 folder at `/work`, a 512 MB `/tmp` in memory, every Linux capability
 dropped, no new privileges, at most 256 processes, your user and group
-ids, and a memory limit (`"4g"` unless you pass `memory`; no CPU limit
-unless you pass `cpus`). It needs Docker, or colima on a Mac
-(`colima start`), and an image built once with
+ids, and a memory limit (4 GB, and no CPU limit, unless you set
+`safety.sandbox_memory` and `safety.sandbox_cpus`, or pass `memory` and
+`cpus` to
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+which win). It needs Docker, or colima on a Mac (`colima start`), and an
+image built once with
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 whose R base image is pinned by digest. Building it downloads that base
-image, about 1 GB, the first time.
+image, about 1 GB, the first time. `safety.sandbox_image` names another
+image.
 
 A command the container kills for running out of memory has status
 `"error"` and `oom = TRUE`. A test run killed that way ends the run
@@ -326,7 +339,8 @@ had and the machine’s CPUs and memory.
 ag_sandbox_image()
 res <- ag_run(task, hr_client(model = "claude-sonnet-5-5", api = "messages"),
               hr_config("automated"), model = "claude-sonnet-5-5",
-              sandbox = "container", memory = "8g")
+              sandbox = "container", memory = "8g",
+              run_dir = "runs/first")
 ```
 
 ### The seatbelt sandbox
@@ -447,8 +461,9 @@ tighten-only. A real model still runs only in the container. Under
 `"laptop"`, `safety.apply_patch = TRUE` applies the patch of a run that
 ends `"passed"`, and of no other. Under `"laptop"`,
 `safety.unattended = TRUE` gives the first point, for a run you start
-and leave. A run can be stopped from outside: write a file named `STOP`
-into its folder and it stops before its next step, as `"stopped"`.
+and leave. A run can be stopped from outside:
+`hr_request_stop(run_dir)`, or a file named `STOP` in its folder, stops
+it before its next step, as `"stopped"`.
 
 ## Auditing runs
 
@@ -521,12 +536,13 @@ fields:
 |----|----|
 | `repo` | the repository, relative to the run file’s folder |
 | `prompt` | the task, in words |
-| `test`, `ref`, `id` | as in [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md); optional. A test command of several words is an array, such as `["Rscript", "run-tests.R"]` |
+| `test`, `test_parse`, `ref`, `id` | as in [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md); optional. A test command of several words is an array, such as `["Rscript", "run-tests.R"]` |
 | `profile` | `"laptop"`, `"automated"` (the default) or `"scale"` |
 | `settings` | run configuration settings by name, given to [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) and checked as yours would be; not `caps`, `overlay` or `profile` |
 | `client` | arguments for [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md) |
 | `offline` | `true` for an offline client that answers at once, to check the file and the repository; instead of `client` |
-| `sandbox`, `run_dir` | as in [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md); a relative `run_dir` is taken from the run file’s folder |
+| `run_dir` | the folder for the run’s record, new or empty; required. A relative one is taken from the run file’s folder |
+| `sandbox` | as in [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md); optional |
 
 A field it does not know is refused. A run file cannot switch any cap
 off, offline or not: `settings` takes settings by name only, a

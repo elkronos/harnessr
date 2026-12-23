@@ -116,6 +116,12 @@ reading a title page. Author and year must be exact, and a model's
 reading is the loosest guarantee in the pipeline. An export supplies
 them as recorded data.
 
+## References
+
+Page, M. J. and others (2021). The PRISMA 2020 statement: an updated
+guideline for reporting systematic reviews. *BMJ*, n71.
+[doi:10.1136/bmj.n71](https://doi.org/10.1136/bmj.n71)
+
 ## See also
 
 [`gr_search()`](https://elkronos.github.io/harnessr/reference/gr_search.md),
@@ -144,7 +150,7 @@ writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - A trial of spacing",
 recs <- gr_records(ris)
 recs
 #> <gr_records> 1 record(s) from 1 export(s)
-#>   file1b2ffe49d7a.ris 1
+#>   file1b20671ec947.ris 1
 #>   records identified       1
 #>   duplicates removed       0
 #>   records screened         1

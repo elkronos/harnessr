@@ -119,6 +119,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
 [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
@@ -145,8 +146,15 @@ Other agent:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-set <- ag_mine_tasks(".", "mine")
-kept <- ag_task_set_verify(set, ".", sandbox = "container")
-} # }
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+# A commit that changes a function and its test becomes a task.
+writeLines("g <- function(x) 2 * x", file.path(repo, "R", "b.R"))
+writeLines("test_that('g doubles', expect_equal(g(2), 4))",
+           file.path(repo, "tests", "testthat", "test-b.R"))
+git("add", "-A")
+git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
+ag_mine_tasks(repo, "mine")
+#> <ag_task_set> mine, version c08c88225f99, 1 task(s)
+#>   c6f453405c1              Add g(), which doubles its argument Make this change in the 
 ```

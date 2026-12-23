@@ -107,6 +107,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
@@ -133,11 +134,22 @@ Other agent:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-sb <- ag_sandbox(".")
-sb$files()[1:5]
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+sb <- ag_sandbox(repo)
+sb$files()
+#> [1] "DESCRIPTION"                  "NAMESPACE"                   
+#> [3] "R/a.R"                        "tests/testthat/helper-load.R"
+#> [5] "tests/testthat/test-a.R"     
 sb$write("NOTES.txt", "a note")
 cat(sb$diff())
+#> diff --git a/NOTES.txt b/NOTES.txt
+#> new file mode 100644
+#> index 0000000..4fb6e84
+#> --- /dev/null
+#> +++ b/NOTES.txt
+#> @@ -0,0 +1 @@
+#> +a note
+#> \ No newline at end of file
 sb$dispose()
-} # }
 ```

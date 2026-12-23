@@ -57,14 +57,14 @@ m[m$id %in% c("gpt-5.6-terra", "gpt-4o", "gpt-4", "text-embedding-3-small"), ]
 #> 32                     NA               NA openai          <NA>         <NA>
 ```
 
-harnessr ships 33 models, 30 chat models and 3 embedding models, all
-OpenAI’s, read from `inst/extdata/models.csv` when the package loads.
-For each it ships the limits: `context_window` (prompt and reply
-together, in tokens), `max_output` (the most tokens one reply may have),
-whether it is a reasoning model and, for an embedding model, its
-dimensions. The four price columns are `NA` because harnessr ships no
-prices. `effective_window` is how much of the window the model recalls
-from, `NA` until you measure it ([The window a model
+harnessr ships 33 models, 30 chat models and 3 embedding models, from
+OpenAI and Anthropic, read from `inst/extdata/models.csv` when the
+package loads. For each it ships the limits: `context_window` (prompt
+and reply together, in tokens), `max_output` (the most tokens one reply
+may have), whether it is a reasoning model and, for an embedding model,
+its dimensions. The four price columns are `NA` because harnessr ships
+no prices. `effective_window` is how much of the window the model
+recalls from, `NA` until you measure it ([The window a model
 uses](#effective-window)), and `family` names the model’s maker. The
 table leaves out `supports_temperature` and `dimensions`;
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)
@@ -120,14 +120,14 @@ str(hr_model_info("gpt-5.6-terra"))
 
 Three fields here change how an
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
-request is built. A model with `reasoning = TRUE` gets no `temperature`,
-and its output cap is raised to at least the `reasoning_floor` option
-(2,048 tokens) where the window has room, because its reasoning is
-billed as output inside the same cap. A model with
-`supports_temperature = FALSE` gets no `temperature` either, and neither
-does any model under `api = "messages"`; the trace records a temperature
-the Messages API was not sent as `unsent_temperature`. A mock or backend
-handler is given the temperature an
+request is built. A model with `reasoning = TRUE` has its output cap
+raised to at least the `reasoning_floor` option (2,048 tokens) where the
+window has room, because its reasoning is billed as output inside the
+same cap. A model with `supports_temperature = FALSE` gets no
+`temperature`, and neither does any model under `api = "messages"`; the
+trace records a temperature the Messages API was not sent as
+`unsent_temperature`. A mock or backend handler is given the temperature
+an
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 request would carry (the call’s, else `hr_options("temperature")`, and
 `NULL` for a model that takes none) and the cap the call asked for, and
@@ -350,7 +350,9 @@ stand and does not check them with the provider.
 
 A model behind a company gateway, or a local one, needs both limits.
 `reasoning`, `supports_temperature`, `kind` and `dimensions` default to
-a chat model that takes a temperature, and `family` to none:
+a chat model that takes a temperature, and `family` to none; with
+`reasoning = TRUE`, `supports_temperature` defaults to `FALSE`, so set
+it to `TRUE` for a reasoning model that takes one:
 
 ``` r
 
@@ -630,7 +632,7 @@ bad <- file.path(tempdir(), "models-guide-bad.csv")
 writeLines(c("id,input_usd,output_usd", "gpt-4.1,2,8", "gpt-4.1-mini,two,1.6"), bad)
 err <- tryCatch(hr_load_models(bad), hr_bad_models_file = function(e) e)
 conditionMessage(err)
-#> [1] "Models file '/tmp/RtmpqAyXFO/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpNYawN8/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 c(row = err$row, column = err$column)
 #>         row      column 
 #>         "2" "input_usd"

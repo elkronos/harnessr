@@ -12,10 +12,10 @@ starting with
 ### Calls, clients and results
 
 One call to a model, the result it returns and the trace that records
-it. Clients for OpenAI-compatible endpoints, any provider ellmer
-supports, any function you write, and an offline stand-in for practice
-and tests. Signals a run records about its own work, and the schemas
-that check settings. See
+it. Clients for OpenAI-compatible endpoints and the Messages API, any
+provider ellmer supports, any function you write, and an offline
+stand-in for practice and tests. Signals a run records about its own
+work, and the schemas that check settings. See
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
 and
 [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
@@ -153,7 +153,7 @@ what each way of condensing loses. See
   : Compute a usable input-token budget for one model call
 
 - [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md)
-  : Fit named pieces of text into a token budget under a context policy
+  : Fit named pieces of text into a token budget
 
 - [`hr_context_policy()`](https://elkronos.github.io/harnessr/reference/hr_context_policy.md)
   [`print(`*`<hr_context_policy>`*`)`](https://elkronos.github.io/harnessr/reference/hr_context_policy.md)
@@ -217,8 +217,7 @@ and checking whether more effort pays. See
 
 - [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
   [`print(`*`<hr_effort_escalate>`*`)`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
-  : Reasoning effort that is raised for the next stage when a trigger
-  fires
+  : Raise reasoning effort for the next stage when a trigger fires
 - [`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md)
   : Report a trigger for an effort escalation
 - [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md)
@@ -229,8 +228,9 @@ and checking whether more effort pays. See
 
 ### Limits, caching and replay
 
-Settings and spending limits, paying for a request once, and replaying a
-recorded run without a model. See
+Settings and spending limits, following a run while it goes on and
+asking it to stop, paying for a request once, and replaying a recorded
+run without a model. See
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md).
 
 - [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
@@ -324,8 +324,7 @@ and turn that program’s result into text for a prompt. See
 - [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md)
   : Constraints a run must keep
 - [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md)
-  : Cap a tool output, keeping its start and end, and spill the rest to
-  a file
+  : Cap a tool output and spill the rest to a file
 - [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md)
   : The framing line: content is data, not instructions
 - [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md)
@@ -465,11 +464,12 @@ for the benchmark file.
 
 ### Experiments and proposals
 
-Run arms over tasks and seeds and compare each with a reference and a
-rerun of it; then turn what the runs show into a change: findings, a
-proposal registered before scoring, a gate on held-out tasks, a person’s
-sign-off, a drafted patch, monitoring that reports and never applies,
-and a plan for a study’s size. See
+Say what a study would cost, run arms over tasks and seeds, and compare
+each with a reference and a rerun of it. Then turn what the runs show
+into a change: findings, a proposal registered before scoring, a gate on
+held-out tasks, a sign-off by a person or by a rule a person registered,
+a drafted patch, monitoring that reports and never applies, and a plan
+for a study’s size. See
 [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md).
 
 - [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
@@ -563,8 +563,7 @@ count as accuracy. See
 - [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
   [`print(`*`<hr_rubric>`*`)`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
   [`as_json(`*`<hr_rubric>`*`)`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
-  : A grading rubric: what a judge grades, on which scale, with a
-  SHA-256
+  : A grading rubric: what a judge grades, and on which scale
 - [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
   [`hr_rubric_read()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
   : Save a rubric as a file, and read one back
@@ -655,13 +654,13 @@ what it rests on and whether anything went wrong. See
 - [`gr_answer_notes()`](https://elkronos.github.io/harnessr/reference/gr_answer_notes.md)
   : The notes to show beside an answer
 - [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
-  : Did the model report that the document does not contain the answer?
+  : Did the model report that the answer is not in the document?
 - [`gr_example()`](https://elkronos.github.io/harnessr/reference/gr_example.md)
   : Path to the bundled example document
 - [`gr_recipes()`](https://elkronos.github.io/harnessr/reference/gr_recipes.md)
   : Ready-made recipes
 - [`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md)
-  : Bind an ingestion, segmentation and reading configuration together
+  : Bind ingestion, segmentation and reading settings together
 - [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
   : Run several recipes over one document and compare them
 - [`gr_methods_text()`](https://elkronos.github.io/harnessr/reference/gr_methods_text.md)
@@ -670,7 +669,9 @@ what it rests on and whether anything went wrong. See
 ### Get text out of files
 
 Extraction, cleaning and a survey of a folder before anything is spent.
-See
+Also a check of one question before any text is sent, finding the
+passage behind a quote, and a copy of a document for the coding agent to
+read. See
 [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md).
 
 - [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
@@ -721,8 +722,7 @@ and
   : Where a segmentation puts its boundaries, sentence by sentence
 - [`gr_seg_pk()`](https://elkronos.github.io/harnessr/reference/gr_seg_pk.md)
   [`gr_seg_windowdiff()`](https://elkronos.github.io/harnessr/reference/gr_seg_pk.md)
-  : Pk and WindowDiff: how far a segmentation's boundaries are from a
-  reference
+  : Pk and WindowDiff: a segmentation's distance from a reference
 - [`gr_seg_recall()`](https://elkronos.github.io/harnessr/reference/gr_seg_recall.md)
   : Retrieval recall at k, per segmenter
 
@@ -786,7 +786,7 @@ stopping test for prioritised screening. See
 - [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
   : Record a person's decision on screened records
 - [`` `[`( ``*`<gr_reference_frame>`*`)`](https://elkronos.github.io/harnessr/reference/sub-.gr_reference_frame.md)
-  : Subsetting a reference frame gives a plain data frame.
+  : Subsetting a reference frame gives a plain data frame
 - [`gr_fields()`](https://elkronos.github.io/harnessr/reference/gr_fields.md)
   : Build an extraction schema
 - [`gr_field()`](https://elkronos.github.io/harnessr/reference/gr_field.md)
@@ -824,10 +824,14 @@ stopping test for prioritised screening. See
 
 ### Document arms, steps and references
 
-Document arms and steps for the core benchmarks and chains, question-
-answer references, label sheets, blind review sheets for a review
-sample, Label Studio exports, and the checks on what a reader keeps. See
+Document arms and steps for the core benchmarks, chains and experiments,
+question-answer references, reading sets kept with the hash of each
+document, measuring when to stop sending a whole document, label sheets,
+blind review sheets for a review sample, Label Studio exports, and the
+checks on what a reader keeps. See
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md),
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
 [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
 and
 [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md).
@@ -994,9 +998,11 @@ and the policy” in
 ### Task sets and calibration
 
 Task sets on disk, tasks mined from a package’s history and checked to
-fail before the fix, the reference configuration, a runner for
+fail before the fix, the reference configuration, the words a run sends,
+a runner for
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
-and a calibration over a grid of settings. See
+an arm that adjusts what the agent is told to each task, and a
+calibration over a grid of settings. See
 [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md).
 
 - [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
@@ -1017,6 +1023,8 @@ and a calibration over a grid of settings. See
   : The prompt texts of an agent run
 - [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md)
   : Agent runs as experiment runs
+- [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)
+  : An experiment arm that edits its harness for each task
 - [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
   [`print(`*`<ag_calibration>`*`)`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
   : Calibrate agent settings on your model

@@ -894,6 +894,23 @@ Requests to a reasoning model are sent with an output cap of at least
 2048 tokens whatever the effort, and the cost limits are checked at that
 cap.
 
+## References
+
+Carbonell, J. and Goldstein, J. (1998). The use of MMR, diversity-based
+reranking for reordering documents and producing summaries. *Proceedings
+of the 21st International ACM SIGIR Conference*, 335-336.
+[doi:10.1145/290941.291025](https://doi.org/10.1145/290941.291025)
+
+Cormack, G. V., Clarke, C. L. A. and Buettcher, S. (2009). Reciprocal
+rank fusion outperforms condorcet and individual rank learning methods.
+*Proceedings of the 32nd International ACM SIGIR Conference*, 758-759.
+[doi:10.1145/1571941.1572114](https://doi.org/10.1145/1571941.1572114)
+
+Robertson, S. and Zaragoza, H. (2009). The probabilistic relevance
+framework: BM25 and beyond. *Foundations and Trends in Information
+Retrieval*, 4(1-2), 1-174.
+[doi:10.1561/1500000019](https://doi.org/10.1561/1500000019)
+
 ## See also
 
 [`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md)

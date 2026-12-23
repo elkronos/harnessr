@@ -5,9 +5,11 @@
 <url><loc>https://elkronos.github.io/harnessr/CONTRIBUTING.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/LICENSE-text.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/NOTES-primitives.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/articles/agent-internals.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/articles/agent-safety.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/articles/agent.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/articles/articles.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/articles/automate.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/articles/compare.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/articles/compose.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/articles/configuration.html</loc></url>
@@ -39,6 +41,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_calibrate.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_command_allowlist.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_diagnose.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_edits_arm.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_experiment_runner.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_mine_tasks.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_policy.html</loc></url>

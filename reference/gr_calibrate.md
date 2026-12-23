@@ -405,6 +405,23 @@ and print() and the audit report show it beside the main estimate. Under
 `rule = "any_include"` the consensus already does this, so the two
 agree.
 
+## References
+
+Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+fiducial limits illustrated in the case of the binomial. *Biometrika*,
+26(4), 404-413.
+[doi:10.1093/biomet/26.4.404](https://doi.org/10.1093/biomet/26.4.404)
+
+Gwet, K. L. (2008). Computing inter-rater reliability and its variance
+in the presence of high agreement. *British Journal of Mathematical and
+Statistical Psychology*, 61(1), 29-48.
+[doi:10.1348/000711006X126600](https://doi.org/10.1348/000711006X126600)
+
+Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a
+standard reliability measure for coding data. *Communication Methods and
+Measures*, 1(1), 77-89.
+[doi:10.1080/19312450709336664](https://doi.org/10.1080/19312450709336664)
+
 ## See also
 
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md),

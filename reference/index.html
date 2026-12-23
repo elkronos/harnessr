@@ -34,6 +34,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -45,6 +46,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -75,7 +77,7 @@
       <dl></dl></div><div class="section level2">
 
       <h3 id="calls-clients-and-results">Calls, clients and results<a class="anchor" aria-label="anchor" href="#calls-clients-and-results"></a></h3>
-      <div class="section-desc"><p>One call to a model, the result it returns and the trace that records it. Clients for OpenAI-compatible endpoints, any provider ellmer supports, any function you write, and an offline stand-in for practice and tests. Signals a run records about its own work, and the schemas that check settings. See <code><a href="../articles/core.html">vignette("core")</a></code>, and <code><a href="../articles/sharing.html">vignette("sharing")</a></code> for trace files. The functions that read a trace back are in the next group, “What a run did”.</p></div>
+      <div class="section-desc"><p>One call to a model, the result it returns and the trace that records it. Clients for OpenAI-compatible endpoints and the Messages API, any provider ellmer supports, any function you write, and an offline stand-in for practice and tests. Signals a run records about its own work, and the schemas that check settings. See <code><a href="../articles/core.html">vignette("core")</a></code>, and <code><a href="../articles/sharing.html">vignette("sharing")</a></code> for trace files. The functions that read a trace back are in the next group, “What a run did”.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -436,7 +438,7 @@
           <code><a href="hr_context_fit.html">hr_context_fit()</a></code>
 
         </dt>
-        <dd>Fit named pieces of text into a token budget under a context policy</dd>
+        <dd>Fit named pieces of text into a token budget</dd>
 
         <dt>
 
@@ -557,7 +559,7 @@
           <code><a href="hr_effort_escalate.html">hr_effort_escalate()</a></code> <code><a href="hr_effort_escalate.html">print(<i>&lt;hr_effort_escalate&gt;</i>)</a></code>
 
         </dt>
-        <dd>Reasoning effort that is raised for the next stage when a trigger fires</dd>
+        <dd>Raise reasoning effort for the next stage when a trigger fires</dd>
 
         <dt>
 
@@ -582,7 +584,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="limits-caching-and-replay">Limits, caching and replay<a class="anchor" aria-label="anchor" href="#limits-caching-and-replay"></a></h3>
-      <div class="section-desc"><p>Settings and spending limits, paying for a request once, and replaying a recorded run without a model. See <code><a href="../articles/runs.html">vignette("runs")</a></code>.</p></div>
+      <div class="section-desc"><p>Settings and spending limits, following a run while it goes on and asking it to stop, paying for a request once, and replaying a recorded run without a model. See <code><a href="../articles/runs.html">vignette("runs")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -843,7 +845,7 @@
           <code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>
 
         </dt>
-        <dd>Cap a tool output, keeping its start and end, and spill the rest to a file</dd>
+        <dd>Cap a tool output and spill the rest to a file</dd>
 
         <dt>
 
@@ -1133,7 +1135,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="experiments-and-proposals">Experiments and proposals<a class="anchor" aria-label="anchor" href="#experiments-and-proposals"></a></h3>
-      <div class="section-desc"><p>Run arms over tasks and seeds and compare each with a reference and a rerun of it; then turn what the runs show into a change: findings, a proposal registered before scoring, a gate on held-out tasks, a person’s sign-off, a drafted patch, monitoring that reports and never applies, and a plan for a study’s size. See <code><a href="../articles/experiments.html">vignette("experiments")</a></code>.</p></div>
+      <div class="section-desc"><p>Say what a study would cost, run arms over tasks and seeds, and compare each with a reference and a rerun of it. Then turn what the runs show into a change: findings, a proposal registered before scoring, a gate on held-out tasks, a sign-off by a person or by a rule a person registered, a drafted patch, monitoring that reports and never applies, and a plan for a study’s size. See <code><a href="../articles/experiments.html">vignette("experiments")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -1350,7 +1352,7 @@
           <code><a href="hr_rubric.html">hr_rubric()</a></code> <code><a href="hr_rubric.html">print(<i>&lt;hr_rubric&gt;</i>)</a></code> <code><a href="hr_rubric.html">as_json(<i>&lt;hr_rubric&gt;</i>)</a></code>
 
         </dt>
-        <dd>A grading rubric: what a judge grades, on which scale, with a SHA-256</dd>
+        <dd>A grading rubric: what a judge grades, and on which scale</dd>
 
         <dt>
 
@@ -1559,7 +1561,7 @@
           <code><a href="is_not_found.html">is_not_found()</a></code>
 
         </dt>
-        <dd>Did the model report that the document does not contain the answer?</dd>
+        <dd>Did the model report that the answer is not in the document?</dd>
 
         <dt>
 
@@ -1580,7 +1582,7 @@
           <code><a href="gr_recipe.html">gr_recipe()</a></code>
 
         </dt>
-        <dd>Bind an ingestion, segmentation and reading configuration together</dd>
+        <dd>Bind ingestion, segmentation and reading settings together</dd>
 
         <dt>
 
@@ -1598,7 +1600,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="get-text-out-of-files">Get text out of files<a class="anchor" aria-label="anchor" href="#get-text-out-of-files"></a></h3>
-      <div class="section-desc"><p>Extraction, cleaning and a survey of a folder before anything is spent. See <code><a href="../articles/ingest.html">vignette("ingest")</a></code>.</p></div>
+      <div class="section-desc"><p>Extraction, cleaning and a survey of a folder before anything is spent. Also a check of one question before any text is sent, finding the passage behind a quote, and a copy of a document for the coding agent to read. See <code><a href="../articles/ingest.html">vignette("ingest")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -1731,7 +1733,7 @@
           <code><a href="gr_seg_pk.html">gr_seg_pk()</a></code> <code><a href="gr_seg_pk.html">gr_seg_windowdiff()</a></code>
 
         </dt>
-        <dd>Pk and WindowDiff: how far a segmentation's boundaries are from a reference</dd>
+        <dd>Pk and WindowDiff: a segmentation's distance from a reference</dd>
 
         <dt>
 
@@ -1910,7 +1912,7 @@
           <code><a href="sub-.gr_reference_frame.html">`[`(<i>&lt;gr_reference_frame&gt;</i>)</a></code>
 
         </dt>
-        <dd>Subsetting a reference frame gives a plain data frame.</dd>
+        <dd>Subsetting a reference frame gives a plain data frame</dd>
 
         <dt>
 
@@ -2012,7 +2014,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="document-arms-steps-and-references">Document arms, steps and references<a class="anchor" aria-label="anchor" href="#document-arms-steps-and-references"></a></h3>
-      <div class="section-desc"><p>Document arms and steps for the core benchmarks and chains, question- answer references, label sheets, blind review sheets for a review sample, Label Studio exports, and the checks on what a reader keeps. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>, <code><a href="../articles/judges.html">vignette("judges")</a></code> and <code><a href="../articles/compose.html">vignette("compose")</a></code>.</p></div>
+      <div class="section-desc"><p>Document arms and steps for the core benchmarks, chains and experiments, question-answer references, reading sets kept with the hash of each document, measuring when to stop sending a whole document, label sheets, blind review sheets for a review sample, Label Studio exports, and the checks on what a reader keeps. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>, <code><a href="../articles/compare.html">vignette("compare")</a></code>, <code><a href="../articles/readers.html">vignette("readers")</a></code>, <code><a href="../articles/judges.html">vignette("judges")</a></code> and <code><a href="../articles/compose.html">vignette("compose")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -2393,7 +2395,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="task-sets-and-calibration">Task sets and calibration<a class="anchor" aria-label="anchor" href="#task-sets-and-calibration"></a></h3>
-      <div class="section-desc"><p>Task sets on disk, tasks mined from a package’s history and checked to fail before the fix, the reference configuration, a runner for <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>, and a calibration over a grid of settings. See <code><a href="../articles/experiments.html">vignette("experiments")</a></code>.</p></div>
+      <div class="section-desc"><p>Task sets on disk, tasks mined from a package’s history and checked to fail before the fix, the reference configuration, the words a run sends, a runner for <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>, an arm that adjusts what the agent is told to each task, and a calibration over a grid of settings. See <code><a href="../articles/experiments.html">vignette("experiments")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -2448,6 +2450,13 @@
 
         </dt>
         <dd>Agent runs as experiment runs</dd>
+
+        <dt>
+
+          <code><a href="ag_edits_arm.html">ag_edits_arm()</a></code>
+
+        </dt>
+        <dd>An experiment arm that edits its harness for each task</dd>
 
         <dt>
 

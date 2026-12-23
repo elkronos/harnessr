@@ -324,6 +324,23 @@ and lists them, with what it reports on each, in the audit report:
 
 - Is the effect modification consistent across related outcomes?
 
+## References
+
+Boon, M. H. and Thomson, H. (2021). The effect direction plot revisited:
+application of the 2019 Cochrane Handbook guidance on alternative
+synthesis methods. *Research Synthesis Methods*, 12(1), 29-33.
+[doi:10.1002/jrsm.1458](https://doi.org/10.1002/jrsm.1458)
+
+Campbell, M. and others (2020). Synthesis without meta-analysis (SWiM)
+in systematic reviews: reporting guideline. *BMJ*, l6890.
+[doi:10.1136/bmj.l6890](https://doi.org/10.1136/bmj.l6890)
+
+Schandelmaier, S. and others (2020). Development of the Instrument to
+assess the Credibility of Effect Modification Analyses (ICEMAN) in
+randomized controlled trials and meta-analyses. *Canadian Medical
+Association Journal*, 192(32), E901-E906.
+[doi:10.1503/cmaj.200077](https://doi.org/10.1503/cmaj.200077)
+
 ## See also
 
 [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md)

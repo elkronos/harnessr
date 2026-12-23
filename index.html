@@ -10,8 +10,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Compose, Budget, Cache, Record and Check Model Calls">
-<meta name="description" content="A toolkit for composing calls to large language models and keeping them under control: spending limits checked before each request, a response cache keyed on everything that changes a reply, recordings that can be replayed offline, a structured trace of every call, and checks of what came back. On top of that core sits a document-reading layer that ingests files, segments them into chunks, reads them to answer a question, and screens, extracts from and synthesises across a corpus. A coding-agent layer, also on the core, gives a model a task in a copy of a repository, with tools, a policy, a sandbox and hard limits, checks the change with the repositorys tests, and measures which settings help. Any client fits: an OpenAI-compatible endpoint, a provider through ellmer', a function of your own or an offline mock. Every stage is registry-based, so users can add their own extractors, cleaners, segmenters, readers, embedders and steps without editing the package.">
-<meta property="og:description" content="A toolkit for composing calls to large language models and keeping them under control: spending limits checked before each request, a response cache keyed on everything that changes a reply, recordings that can be replayed offline, a structured trace of every call, and checks of what came back. On top of that core sits a document-reading layer that ingests files, segments them into chunks, reads them to answer a question, and screens, extracts from and synthesises across a corpus. A coding-agent layer, also on the core, gives a model a task in a copy of a repository, with tools, a policy, a sandbox and hard limits, checks the change with the repositorys tests, and measures which settings help. Any client fits: an OpenAI-compatible endpoint, a provider through ellmer', a function of your own or an offline mock. Every stage is registry-based, so users can add their own extractors, cleaners, segmenters, readers, embedders and steps without editing the package.">
+<meta name="description" content="A toolkit for composing calls to large language models and keeping them under control: spending limits checked before each request, a response cache keyed on everything that changes a reply, recordings that can be replayed offline, a structured trace of every call, and checks of what came back. On top of that core sits a document-reading layer that ingests files, segments them into chunks, reads them to answer a question, and screens, extracts from and synthesises across a corpus. A coding-agent layer, also on the core, gives a model a task in a copy of a repository, with tools, a policy, a sandbox and hard limits, checks the change with the repositorys tests, and measures which settings help. The statistics follow published methods, among them the paired score interval of Tango (1998) &lt;doi:10.1002/(SICI)1097-0258(19980430)17:8%3C891::AID-SIM780%3E3.0.CO;2-B&gt;, the alternative annotator test of Calderon, Reichart and Dror (2025) &lt;doi:10.18653/v1/2025.acl-long.782&gt; and the screening stopping test of Callaghan and Mueller-Hansen (2020) &lt;doi:10.1186/s13643-020-01521-4&gt;; each help page gives its references. Any client fits: an OpenAI-compatible endpoint, a provider through ellmer', a function of your own or an offline mock. Every stage is registry-based, so users can add their own extractors, cleaners, segmenters, readers, embedders and steps without editing the package.">
+<meta property="og:description" content="A toolkit for composing calls to large language models and keeping them under control: spending limits checked before each request, a response cache keyed on everything that changes a reply, recordings that can be replayed offline, a structured trace of every call, and checks of what came back. On top of that core sits a document-reading layer that ingests files, segments them into chunks, reads them to answer a question, and screens, extracts from and synthesises across a corpus. A coding-agent layer, also on the core, gives a model a task in a copy of a repository, with tools, a policy, a sandbox and hard limits, checks the change with the repositorys tests, and measures which settings help. The statistics follow published methods, among them the paired score interval of Tango (1998) &lt;doi:10.1002/(SICI)1097-0258(19980430)17:8%3C891::AID-SIM780%3E3.0.CO;2-B&gt;, the alternative annotator test of Calderon, Reichart and Dror (2025) &lt;doi:10.18653/v1/2025.acl-long.782&gt; and the screening stopping test of Callaghan and Mueller-Hansen (2020) &lt;doi:10.1186/s13643-020-01521-4&gt;; each help page gives its references. Any client fits: an OpenAI-compatible endpoint, a provider through ellmer', a function of your own or an offline mock. Every stage is registry-based, so users can add their own extractors, cleaners, segmenters, readers, embedders and steps without editing the package.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -50,6 +50,7 @@
     <li><a class="dropdown-item" href="articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -61,6 +62,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -87,10 +89,10 @@
 <div class="page-header"><h1 id="harnessr">harnessr<a class="anchor" aria-label="anchor" href="#harnessr"></a>
 </h1></div>
 <p><a href="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R CMD check on Linux"></a> <a href="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check-macos.yaml" class="external-link"><img src="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check-macos.yaml/badge.svg" alt="R CMD check on macOS"></a> <a href="https://github.com/elkronos/harnessr/actions/workflows/tests.yaml" class="external-link"><img src="https://github.com/elkronos/harnessr/actions/workflows/tests.yaml/badge.svg" alt="tests"></a></p>
-<p>harnessr is a harness for calls to large language models. It composes calls into steps and chains, checks spending limits before each request, can cache replies so a repeated request is paid for once, records every call in a trace you can save and replay offline, and checks what came back. Any client goes through it: an OpenAI-compatible endpoint, any provider ellmer supports, a function of your own, or an offline stand-in.</p>
+<p>harnessr is a harness for calls to large language models. It composes calls into steps and chains, checks spending limits before each request, can cache replies so a repeated request is paid for once, records every call in a trace you can save and replay offline, and checks what came back. Any client goes through it: an OpenAI-compatible endpoint, the Messages API, any provider ellmer supports, a function of your own, or an offline stand-in.</p>
 <p>The document layer sits on that core. For one document, <code><a href="reference/answer_document.html">answer_document()</a></code> picks an ingest, a segmentation and a reading strategy, and returns an answer with the trace of everything it did. For a folder, <code><a href="reference/gr_screen.html">gr_screen()</a></code> decides which documents count, <code><a href="reference/gr_extract.html">gr_extract()</a></code> fills a typed schema across all of them, and <code><a href="reference/gr_synthesise.html">gr_synthesise()</a></code> writes the result up, citing the rows each section rests on and flagging any sentence that cites none.</p>
 <p>The coding-agent layer sits on the core too. <code><a href="reference/ag_run.html">ag_run()</a></code> gives a model a task in a copy of a repository, with tools, a policy, a sandbox and hard limits, and checks the change with the repository’s tests. <code><a href="reference/ag_calibrate.html">ag_calibrate()</a></code> and the task-set functions measure which settings help.</p>
-<p>Every run leaves a record. The trace holds each request, its tokens and its cost, and each step that was not a request. From it harnessr draws a report with a timeline, counts which modules fired, replays the run offline and, for agent runs, says in words what went wrong.</p>
+<p>Every run leaves a record. The trace holds each request, its tokens and its cost, and each step that was not a request. From it harnessr draws a report with a timeline, counts how often each module (an optional part of a run, such as repair rounds or a context strategy) acted, replays the run offline and, for agent runs, says in words what went wrong.</p>
 <div class="float">
 <img src="reference/figures/layers.svg" alt="Three layers. Your R code calls the document layer (gr_ functions, which read, screen and extract from documents), the coding-agent layer (ag_ functions, which run a model on a coding task in a sandbox) or the core (hr_ functions). Both layers call the core, which sends every model request to a provider over HTTP or through ellmer, your own function, a mock or a recording. The core never calls the layers above it, and the two layers meet only through the core’s registry, where tools pass between them."><div class="figcaption">Three layers. Your R code calls the document layer (gr_ functions, which read, screen and extract from documents), the coding-agent layer (ag_ functions, which run a model on a coding task in a sandbox) or the core (hr_ functions). Both layers call the core, which sends every model request to a provider over HTTP or through ellmer, your own function, a mock or a recording. The core never calls the layers above it, and the two layers meet only through the core’s registry, where tools pass between them.</div>
 </div>
@@ -106,7 +108,7 @@
 <span><span class="co"># The development version, which the website documents</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"elkronos/harnessr"</span>, build_vignettes <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p><code>build_vignettes = TRUE</code> installs the guides, so <code><a href="articles/harnessr.html">vignette("harnessr")</a></code> works. Building them needs <code>knitr</code>, <code>rmarkdown</code> and Pandoc. Pandoc comes with RStudio; without RStudio, install it from <a href="https://pandoc.org/installing.html" class="external-link uri">https://pandoc.org/installing.html</a> first, or leave out <code>build_vignettes = TRUE</code>. From a local checkout, <code>remotes::install_local("path/to/harnessr")</code> does the same.</p>
-<p>Some features need an optional package: <code>pdftools</code> to read PDFs, <code>ellmer</code> for providers other than OpenAI, and a few more. harnessr checks for one when a feature needs it and stops with an error that names a missing one, unless it can carry on without it. <code><a href="articles/harnessr.html">vignette("harnessr")</a></code> lists each package with the feature that needs it.</p>
+<p>Some features need an optional package: <code>pdftools</code> to read PDFs, <code>ellmer</code> for providers <code><a href="reference/hr_client.html">hr_client()</a></code> does not reach itself (it covers OpenAI-compatible endpoints and the Messages API), and a few more. harnessr checks for one when a feature needs it and stops with an error that names a missing one, unless it can carry on without it. <code><a href="articles/harnessr.html">vignette("harnessr")</a></code> lists each package with the feature that needs it.</p>
 <p>harnessr was called readgpt up to version 0.6.0. If you have code written for readgpt, <code><a href="articles/migrate.html">vignette("migrate")</a></code> lists the old names and what replaced them.</p>
 </div>
 <div class="section level2">
@@ -231,7 +233,7 @@
 <td>run a coding agent on a repository</td>
 <td><a href="https://elkronos.github.io/harnessr/articles/agent.html">agent</a></td>
 <td>
-<a href="https://elkronos.github.io/harnessr/articles/configuration.html">configuration</a>, <a href="https://elkronos.github.io/harnessr/articles/agent-safety.html">agent-safety</a>
+<a href="https://elkronos.github.io/harnessr/articles/agent-internals.html">agent-internals</a>, <a href="https://elkronos.github.io/harnessr/articles/configuration.html">configuration</a>, <a href="https://elkronos.github.io/harnessr/articles/agent-safety.html">agent-safety</a>
 </td>
 </tr>
 <tr>
@@ -260,6 +262,18 @@
 <td><a href="https://elkronos.github.io/harnessr/articles/evaluate.html">evaluate</a></td>
 <td>
 <a href="https://elkronos.github.io/harnessr/articles/compare.html">compare</a>, <a href="https://elkronos.github.io/harnessr/articles/experiments.html">experiments</a>
+</td>
+</tr>
+<tr>
+<td>follow a long run while it goes on, or ask it to stop</td>
+<td><a href="https://elkronos.github.io/harnessr/articles/runs.html">runs</a></td>
+<td><a href="https://elkronos.github.io/harnessr/articles/automate.html">automate</a></td>
+</tr>
+<tr>
+<td>let a rule or a model take over a step that waits for me</td>
+<td><a href="https://elkronos.github.io/harnessr/articles/automate.html">automate</a></td>
+<td>
+<a href="https://elkronos.github.io/harnessr/articles/agent-safety.html">agent-safety</a>, <a href="https://elkronos.github.io/harnessr/articles/review.html">review</a>
 </td>
 </tr>
 <tr>
@@ -294,7 +308,7 @@
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/effort.html">Effort: how hard the model reasons</a> (<code>effort</code>): which models take a reasoning effort, setting it per call or per stage, what it costs and does to the cache, raising it only when a stage goes wrong, and measuring whether that pays.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/runs.html">Limits, caching and replay</a> (<code>runs</code>): what a document run records, spending limits and the governor, parallel batches, paying once with a cache, repeated draws, replaying a run, and what recipes cost.</li>
+<a href="https://elkronos.github.io/harnessr/articles/runs.html">Limits, caching and replay</a> (<code>runs</code>): what a document run records, spending limits and the governor, parallel batches, paying once with a cache, repeated draws, following and stopping a run, replaying a run, and what recipes cost.</li>
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/observe.html">What a run did</a> (<code>observe</code>): the trace and its events, the HTML report and its timeline, what a run cost, which modules a configuration switches on and what each one did, another context strategy tried offline on a recorded run, and why an agent run failed.</li>
 <li>
@@ -307,6 +321,8 @@
 <a href="https://elkronos.github.io/harnessr/articles/judges.html">Judges and human review</a> (<code>judges</code>): a model judge and its validation against people, scoring with a judge and correcting its accuracy, review samples, rubrics, sharing a validation record, human scores and Label Studio, review sheets, and admitting a judge.</li>
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/compare.html">Comparing methods and settings</a> (<code>compare</code>): worked comparisons of readers, segmenters and chunk sizes, one setting over its values, screening settings and a judge against labels, and how to read each report.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/automate.html">Choosing how much to automate</a> (<code>automate</code>): every step that waits for a person, the option that lets a rule or a model take it, how to choose, what always needs a person, and where a run records who decided.</li>
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/settings.html">Settings reference</a> (<code>settings</code>): every setting of every stage and every run setting of the coding agent, with its default, where it came from and whether it is provisional, and the extractors, cleaners, segmenters, readers, embedders and recipes.</li>
 </ul>
@@ -334,11 +350,13 @@
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/agent.html">Coding agent: runs from task to patch</a> (<code>agent</code>): a task, the sandbox, the tools and the policy, the test gate and repair rounds, caps, stopping, resuming and replaying a run, the run folder, the report, a timeline of the run from its trace, diagnosing finished runs, and what a real-model run needs.</li>
 <li>
+<a href="https://elkronos.github.io/harnessr/articles/agent-internals.html">How the coding agent works</a> (<code>agent-internals</code>): one run followed from start to end with a diagram of each stage: the sandbox, a tool call, trimming the conversation, the test gate and repair, the patch, and resuming, each with the settings that change it.</li>
+<li>
 <a href="https://elkronos.github.io/harnessr/articles/configuration.html">Run configuration: profiles, caps and who sets what</a> (<code>configuration</code>): the run settings and their defaults, the modules a configuration switches on, the three profiles, the caps and how to switch one off on purpose, settings that may only be tightened, and settings a model may set.</li>
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a> (<code>agent-safety</code>): the policy rules, the protected-path check, what each sandbox isolates, secrets kept from commands, auditing runs with canaries, and running the agent from a script.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/experiments.html">Experiments, calibration and proposals</a> (<code>experiments</code>): comparing settings over tasks and seeds, task sets, calibration, and the path from runs to a change: findings, a proposal registered before scoring, a held-out gate, sign-off, a drafted patch, and monitoring.</li>
+<a href="https://elkronos.github.io/harnessr/articles/experiments.html">Experiments, calibration and proposals</a> (<code>experiments</code>): what a study would cost, comparing settings over tasks and seeds and at equal spend, an arm that adjusts what the agent is told to each task, task sets, calibration, and the path from runs to a change: findings, a proposal registered before scoring, a held-out gate, sign-off, a drafted patch, and monitoring.</li>
 </ul>
 </div>
 <div class="section level3">

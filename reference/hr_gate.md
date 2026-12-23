@@ -238,6 +238,13 @@ scored and used;
 carries `coverage_checked` into the signature. When fewer than two tasks
 are left the gate stops with an error.
 
+## References
+
+Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+fiducial limits illustrated in the case of the binomial. *Biometrika*,
+26(4), 404-413.
+[doi:10.1093/biomet/26.4.404](https://doi.org/10.1093/biomet/26.4.404)
+
 ## See also
 
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
@@ -347,7 +354,7 @@ g
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-23T10:18:20.476Z
-#>   gate 5c07b813f325
+#> <hr_signoff> short, signed by A. Person at 2026-12-23T17:26:27.395Z
+#>   gate 387141e56a93
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

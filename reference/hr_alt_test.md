@@ -99,6 +99,19 @@ A t statistic is undefined when W_human - W_model is constant. Then the
 p-value is 0 when that constant is below epsilon and 1 otherwise, the
 limit of the test as the spread goes to zero.
 
+## References
+
+Benjamini, Y. and Yekutieli, D. (2001). The control of the false
+discovery rate in multiple testing under dependency. *The Annals of
+Statistics*, 29(4), 1165-1188.
+[doi:10.1214/aos/1013699998](https://doi.org/10.1214/aos/1013699998)
+
+Calderon, N., Reichart, R. and Dror, R. (2025). The alternative
+annotator test for LLM-as-a-judge: how to statistically justify
+replacing human annotators with LLMs. *Proceedings of the 63rd Annual
+Meeting of the Association for Computational Linguistics*, 16051-16081.
+[doi:10.18653/v1/2025.acl-long.782](https://doi.org/10.18653/v1/2025.acl-long.782)
+
 ## See also
 
 Other statistics:

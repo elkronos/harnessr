@@ -118,6 +118,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
@@ -144,9 +145,21 @@ Other agent:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-set <- ag_mine_tasks(".", "mine")
-kept <- ag_task_set_verify(set, ".", sandbox = "container")
-ag_task_set_write(kept, "dev/agent-tasks")
-} # }
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+writeLines("g <- function(x) 2 * x", file.path(repo, "R", "b.R"))
+writeLines("test_that('g doubles', expect_equal(g(2), 4))",
+           file.path(repo, "tests", "testthat", "test-b.R"))
+git("add", "-A")
+git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
+set <- ag_mine_tasks(repo, "mine")
+
+# Kept only if its tests fail before the change and pass after it. For code
+# you do not trust, use the default sandbox, "container".
+kept <- ag_task_set_verify(set, repo, sandbox = "copy")
+attr(kept, "verification")[, c("before", "after", "kept")]
+#>   before  after kept
+#> 1 failed passed TRUE
+basename(ag_task_set_write(kept, tempfile("tasks-")))
+#> [1] "mine-f5682b46c0a4.json"
 ```

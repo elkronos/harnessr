@@ -562,6 +562,39 @@ pass^k intervals (BCa), rank intervals and the frontier share come from
 the cluster bootstrap in both regimes; below the thresholds the report
 says to read them as rough.
 
+## References
+
+Cameron, A. C. and Miller, D. L. (2015). A practitioner's guide to
+cluster-robust inference. *Journal of Human Resources*, 50(2), 317-372.
+[doi:10.3368/jhr.50.2.317](https://doi.org/10.3368/jhr.50.2.317)
+
+Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+fiducial limits illustrated in the case of the binomial. *Biometrika*,
+26(4), 404-413.
+[doi:10.1093/biomet/26.4.404](https://doi.org/10.1093/biomet/26.4.404)
+
+Efron, B. (1987). Better bootstrap confidence intervals. *Journal of the
+American Statistical Association*, 82(397), 171-185.
+[doi:10.1080/01621459.1987.10478410](https://doi.org/10.1080/01621459.1987.10478410)
+
+Holm, S. (1979). A simple sequentially rejective multiple test
+procedure. *Scandinavian Journal of Statistics*, 6(2), 65-70.
+<https://www.jstor.org/stable/4615733>
+
+Hothorn, T., Bretz, F. and Westfall, P. (2008). Simultaneous inference
+in general parametric models. *Biometrical Journal*, 50(3), 346-363.
+[doi:10.1002/bimj.200810425](https://doi.org/10.1002/bimj.200810425)
+
+Tango, T. (1998). Equivalence test and confidence interval for the
+difference in proportions for the paired-sample design. *Statistics in
+Medicine*, 17(8), 891-908.
+[doi:10.1002/(SICI)1097-0258(19980430)17:8\<891::AID-SIM780\>3.0.CO;2-B](https://doi.org/10.1002/%28SICI%291097-0258%2819980430%2917%3A8%3C891%3A%3AAID-SIM780%3E3.0.CO%3B2-B)
+
+Ward, B. W. (2019). kg_nchs: A command for Korn-Graubard confidence
+intervals and National Center for Health Statistics' Data Presentation
+Standards for Proportions. *The Stata Journal*, 19(3), 510-522.
+[doi:10.1177/1536867X19874221](https://doi.org/10.1177/1536867X19874221)
+
 ## See also
 
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),

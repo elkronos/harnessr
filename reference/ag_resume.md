@@ -104,6 +104,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
@@ -130,11 +131,19 @@ Other agent:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Not run: `run_dir` is the folder of a run in progress in another
-# session (the `run_dir` you gave ag_run()) and `client` the client it
-# was started with.
-writeLines("stop", file.path(run_dir, "STOP"))
-res2 <- ag_resume(run_dir, client)
-} # }
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+# A run that is told to stop: a file called STOP in its folder, which any
+# session can write, ends it before the next step.
+run_dir <- tempfile("run-")
+stopping <- hr_mock_client(function(messages, params) {
+  writeLines("stop", file.path(run_dir, "STOP"))
+  "Let me look at f() first."
+})
+res <- ag_run(task, stopping, hr_config("automated"), model = "mock-model",
+              run_dir = run_dir)
+res$status
+#> [1] "stopped"
+ag_resume(run_dir, scripted_model())$status
+#> [1] "passed"
 ```

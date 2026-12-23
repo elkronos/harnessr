@@ -145,7 +145,6 @@ Other harness:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 # Registers a kind for the rest of the session.
 store <- new.env()
 store$entries <- list()
@@ -158,5 +157,6 @@ hr_register_kind("demo", registry = "demos",
   })
 hr_register("demo", "one", fn = identity, description = "the first")
 hr_modules("demo")
-} # }
+#>   kind name description calls card version contract
+#> 1 demo  one   the first       NULL    <NA>      0.4
 ```

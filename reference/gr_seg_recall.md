@@ -125,6 +125,13 @@ The figures are descriptive. Questions about one document share its
 chunking, so they are not independent, and no interval is given; compare
 segmenters on the same questions, and on a split you did not tune on.
 
+## References
+
+Robertson, S. and Zaragoza, H. (2009). The probabilistic relevance
+framework: BM25 and beyond. *Foundations and Trends in Information
+Retrieval*, 4(1-2), 1-174.
+[doi:10.1561/1500000019](https://doi.org/10.1561/1500000019)
+
 ## See also
 
 [`gr_seg_pk()`](https://elkronos.github.io/harnessr/reference/gr_seg_pk.md),

@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -746,6 +748,10 @@ verifiers are described in <code><a href="../reference/hr_verify.html">?hr_verif
 <span><span class="co">#&gt; 2   in_range         TRUE   1.0.0      0.4</span></span>
 <span><span class="co">#&gt; 3      quote         TRUE    &lt;NA&gt;     &lt;NA&gt;</span></span>
 <span><span class="co">#&gt; 4      tests         TRUE    &lt;NA&gt;     &lt;NA&gt;</span></span></code></pre></div>
+<p>A coding run can use a verifier you registered, beside its tests:
+<code>verifier.kind</code> lets it turn a pass down, and
+<code>verifier.extra</code> only asks its opinion. See “A verifier of
+your own” in <code><a href="../articles/agent.html">vignette("agent")</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="sandbox-loop">Sandboxes and loops<a class="anchor" aria-label="anchor" href="#sandbox-loop"></a>
@@ -764,16 +770,17 @@ in a sandbox that isolates. The sandbox’s conformance rules
 <code>exec_runs</code>) do not test network isolation, so harnessr takes
 <code>isolates</code> at its word. <code>ag_sandbox(kind = )</code> and
 <code>ag_run(sandbox = )</code> take the name of a registered sandbox;
-the configuration’s <code>safety.sandbox</code> takes only
-<code>"auto"</code>, <code>"container"</code> and
-<code>"copy"</code>.</p>
+the configuration’s <code>safety.sandbox</code> takes it too, but a run
+starts in it only when you also pass <code>ag_run(sandbox = )</code>, so
+a configuration file alone cannot choose it
+(<code>ag_unsafe</code>).</p>
 <p>A loop is a function of <code>(state, ctx)</code> that runs a
 prepared task to a result. A run takes its loop from the configuration’s
-<code>loop.kind</code>, whose only value in this release is
-<code>"react_min"</code>. A loop you register is listed by
-<code>hr_modules("loop")</code> and has a conformance check
-(<code>returns_result</code>, <code>stops_at_cap</code>,
-<code>records_events</code>), but no run uses it yet.</p>
+<code>loop.kind</code>: <code>"react_min"</code>, the default, or a loop
+you registered before you built the configuration.
+<code>hr_modules("loop")</code> lists the loops, and each has a
+conformance check (<code>returns_result</code>,
+<code>stops_at_cap</code>, <code>records_events</code>).</p>
 </div>
 <div class="section level2">
 <h2 id="store-kind">A kind of object in the run store<a class="anchor" aria-label="anchor" href="#store-kind"></a>

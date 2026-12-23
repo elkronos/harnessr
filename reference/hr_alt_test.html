@@ -38,6 +38,7 @@ code (github.com/nitaytech/alttest)."></head><body>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -49,6 +50,7 @@ code (github.com/nitaytech/alttest)."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -167,6 +169,17 @@ the reference code, and the result names them.</p>
 <p>A t statistic is undefined when W_human - W_model is constant. Then the
 p-value is 0 when that constant is below epsilon and 1 otherwise, the limit
 of the test as the spread goes to zero.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Benjamini, Y. and Yekutieli, D. (2001). The control of the false discovery
+rate in multiple testing under dependency. <em>The Annals of Statistics</em>,
+29(4), 1165-1188. <a href="https://doi.org/10.1214/aos/1013699998" class="external-link">doi:10.1214/aos/1013699998</a></p>
+<p>Calderon, N., Reichart, R. and Dror, R. (2025). The alternative annotator
+test for LLM-as-a-judge: how to statistically justify replacing human
+annotators with LLMs. <em>Proceedings of the 63rd Annual Meeting of the
+Association for Computational Linguistics</em>, 16051-16081.
+<a href="https://doi.org/10.18653/v1/2025.acl-long.782" class="external-link">doi:10.18653/v1/2025.acl-long.782</a></p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

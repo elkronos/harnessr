@@ -40,6 +40,7 @@ its configuration and hr_judge_valid() says it still holds."></head><body>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -51,6 +52,7 @@ its configuration and hr_judge_valid() says it still holds."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -373,6 +375,18 @@ must carry the same <code>rubric_sha256</code>, or the call stops with
 <code>hr_scores_rubric_mismatch</code>.</p>
     </div>
     <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Cohen, J. (1960). A coefficient of agreement for nominal scales.
+<em>Educational and Psychological Measurement</em>, 20(1), 37-46.
+<a href="https://doi.org/10.1177/001316446002000104" class="external-link">doi:10.1177/001316446002000104</a></p>
+<p>Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a
+standard reliability measure for coding data. <em>Communication Methods and
+Measures</em>, 1(1), 77-89. <a href="https://doi.org/10.1080/19312450709336664" class="external-link">doi:10.1080/19312450709336664</a></p>
+<p>Wilson, E. B. (1927). Probable inference, the law of succession, and
+statistical inference. <em>Journal of the American Statistical Association</em>,
+22(158), 209-212. <a href="https://doi.org/10.1080/01621459.1927.10502953" class="external-link">doi:10.1080/01621459.1927.10502953</a></p>
+    </div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="hr_judge.html">hr_judge()</a></code>, <code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code>, <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code></p>
 <p>Other judges:
@@ -410,7 +424,7 @@ must carry the same <code>rubric_sha256</code>, or the call stops with
 <span class="r-in"><span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_validate</span><span class="op">(</span><span class="va">cfg</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judge</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">v</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 76e45eaf9cc6 (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 74de91e4c64b</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 9c944440bef0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 882720647ca0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.850 [0.750, 0.950]</span>

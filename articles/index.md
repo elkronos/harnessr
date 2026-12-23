@@ -28,8 +28,8 @@ counts; keeping a prompt inside the context window; how hard a reasoning
 model reasons; spending limits, the cache and replay; reading back what
 a run did, what it cost and why it failed; saving and sharing runs;
 composing steps into chains; measuring and comparing configurations;
-judges and the people who check them; and every setting with its
-default.
+judges and the people who check them; which steps a rule or a model may
+take over from a person; and every setting with its default.
 
 - [The core: calls, clients and
   results](https://elkronos.github.io/harnessr/articles/core.md):
@@ -53,6 +53,8 @@ default.
   review](https://elkronos.github.io/harnessr/articles/judges.md):
 - [Comparing methods and
   settings](https://elkronos.github.io/harnessr/articles/compare.md):
+- [Choosing how much to
+  automate](https://elkronos.github.io/harnessr/articles/automate.md):
 - [Settings
   reference](https://elkronos.github.io/harnessr/articles/settings.md):
 
@@ -79,11 +81,14 @@ your own.
 The coding-agent layer, built on the core. Run a coding task in a
 sandbox, with a policy on every tool call, a test gate and repair
 rounds, caps, a run folder you can stop, resume and replay, and a
-report. Then the run configuration and its defaults, the safety model,
-and the experiments that test a setting before anyone changes it.
+report. How each stage works inside, with a diagram of each. Then the
+run configuration and its defaults, the safety model, and the
+experiments that test a setting before anyone changes it.
 
 - [Coding agent: runs from task to
   patch](https://elkronos.github.io/harnessr/articles/agent.md):
+- [How the coding agent
+  works](https://elkronos.github.io/harnessr/articles/agent-internals.md):
 - [Run configuration: profiles, caps and who sets
   what](https://elkronos.github.io/harnessr/articles/configuration.md):
 - [Coding agent safety: policy, sandboxes and

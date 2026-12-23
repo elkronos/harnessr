@@ -56,8 +56,10 @@ ag_run(
 
 - run_dir:
 
-  The run folder. A new folder under
-  `tools::R_user_dir("harnessr", "data")` by default.
+  The run folder, new or empty. Required: a run writes its record there
+  and nowhere else, and harnessr never deletes it. A folder under
+  [`tempdir()`](https://rdrr.io/r/base/tempfile.html) is lost when R
+  closes.
 
 - sandbox:
 
@@ -386,6 +388,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
@@ -457,7 +460,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmppyD18l/run-1b2f3b50dfd4
+#>   folder: /tmp/RtmpCc7XM9/run-1b201b268e6
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -476,7 +479,7 @@ task <- ag_task(".", "Fix the failing test in tests/testthat/test-add.R.",
                 test = "testthat")
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 res <- ag_run(task, client, hr_config("automated"), model = "claude-sonnet-5-5",
-              sandbox = "container")
+              sandbox = "container", run_dir = "runs/fix-add")
 res
 } # }
 ```

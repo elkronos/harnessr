@@ -1,4 +1,4 @@
-# Pk and WindowDiff: how far a segmentation's boundaries are from a reference
+# Pk and WindowDiff: a segmentation's distance from a reference
 
 Both slide a window of `k` positions along two boundary sequences of the
 same length and count the windows where they disagree, as a share of the
@@ -57,6 +57,17 @@ They measure whether chunk edges fall where topics change. A chunker
 held to a token cap much smaller than the topics has to cut inside them,
 and both measures count those cuts as errors; that is a cost of the size
 as much as of the segmenter, so compare segmenters at one size.
+
+## References
+
+Beeferman, D., Berger, A. and Lafferty, J. (1999). Statistical models
+for text segmentation. *Machine Learning*, 34(1-3), 177-210.
+[doi:10.1023/A:1007506220214](https://doi.org/10.1023/A%3A1007506220214)
+
+Pevzner, L. and Hearst, M. A. (2002). A critique and improvement of an
+evaluation metric for text segmentation. *Computational Linguistics*,
+28(1), 19-36.
+[doi:10.1162/089120102317341756](https://doi.org/10.1162/089120102317341756)
 
 ## See also
 

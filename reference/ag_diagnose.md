@@ -149,6 +149,7 @@ Other agent:
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
@@ -176,15 +177,24 @@ Other agent:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Not run: `res` is the result of the scripted run in the examples of
-# ?ag_run, which needs git. A folder of run folders works the same way.
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+res <- ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+              run_dir = tempfile("run-"))
+
+# A folder of run folders works the same way.
 d <- ag_diagnose(res$run_dir)
 d
+#> <ag_diagnosis> 1 run(s), 0 issue(s)
+#>   status: passed 1
+#> - Of 1 second(s) in all, 0% went waiting on the model, 11% on tools (0% on test runs the model asked for) and 89% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
-table(d$issues$kind, d$issues$what)
-# The modules that fired, and what stands out in words.
+#>      task status steps tool_calls tool_errors
+#> 1 add-one passed     3          2           0
+# The modules that fired.
 d$modules[d$modules$fires > 0, c("kind", "name", "fires")]
-d$findings
-} # }
+#>    kind      name fires
+#> 11 tool      edit     1
+#> 19 tool      view     1
+#> 20 loop react_min     6
 ```

@@ -111,6 +111,14 @@ same set.
 The simulation fits one model per batch, so its cost grows with N /
 `batch` fits; raise `batch` for sets of several thousand.
 
+## References
+
+Cohen, A. M., Hersh, W. R., Peterson, K. and Yen, P.-Y. (2006). Reducing
+workload in systematic review preparation using automated citation
+classification. *Journal of the American Medical Informatics
+Association*, 13(2), 206-219.
+[doi:10.1197/jamia.M1929](https://doi.org/10.1197/jamia.M1929)
+
 ## See also
 
 Other baselines:

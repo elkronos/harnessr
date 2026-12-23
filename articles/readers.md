@@ -329,8 +329,9 @@ The other readers decide what the model sees. `agentic` hands that
 choice to the model. Its first request carries the question and an
 outline (the number of chunks and the section names), never the
 document. The model then calls three read-only tools: `search_document`
-returns the chunks that best match some words (BM25, with each chunk’s
-id and opening), `read_chunk` returns one chunk in full, and
+returns the chunks that best match some words (ranked by BM25, a
+standard score for how well the words of a text match a query, with each
+chunk’s id and opening), `read_chunk` returns one chunk in full, and
 `read_section` returns every chunk of a section. It answers from what it
 read, citing `[chunk N]`, or with `NOT_IN_DOCUMENT`.
 
@@ -408,12 +409,14 @@ c(outcome = short$outcome, partial = short$partial, reason = short$notes$reason)
 
 How well `agentic` reads depends on the model: one that searches badly,
 or answers without reading, does worse than a reader that sends every
-chunk. `agentic` runs only when you name it, and no recipe uses it. The
-spec’s `effort` and `temperature` reach each of its requests, which
-match the label `agentic`. It always asks for `[chunk N]` citations,
-whatever `cite` says, and `verify = TRUE` checks its evidence as for any
-reader; `premise = TRUE` has no effect on it, and the spec warns. The
-tool loop is
+chunk. `agentic` runs only when you name it, as the reader or as what
+`"auto"` uses for a long document (`auto_above`, or
+`hr_options(auto_routes = )`). No built-in recipe uses it. The spec’s
+`effort` and `temperature` reach each of its requests, which match the
+label `agentic`. It always asks for `[chunk N]` citations, whatever
+`cite` says, and `verify = TRUE` checks its evidence as for any reader;
+`premise = TRUE` has no effect on it, and the spec warns. The tool loop
+is
 [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
 which any layer can use with tools of its own; it takes an `effort` and
 a `temperature` too, and refuses a tool that is not read-only.
@@ -487,6 +490,27 @@ send every chunk, and `ans$recipe` names the one used.
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 and the review functions take one fixed recipe and refuse `"auto"`.
 
+Printing a recipe shows every setting on all three steps:
+
+``` r
+
+gr_recipes("thorough")
+#> <gr_recipe 'thorough'>
+#>   ingest  : clean=standard ocr=auto
+#>   segment : paragraph (max 1200 tok, overlap 120, min 0)
+#>   read    : map_reduce [all|N+logN|tree] model=(the client's)
+```
+
+You can override any of a recipe’s settings by name in the call, as in
+`answer_document(file, question, "needle", top_k = 3)`.
+[`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md)
+builds a recipe from scratch, with an example under “Trying readers on
+your own documents” below.
+
+`"legacy"` reproduces the previous release’s behaviour (digit stripping,
+3000-token paragraph chunks, no overlap), so you can measure the
+difference instead of assuming it.
+
 ### Calibrating the automatic choice
 
 The cut-off of `"auto"` is `auto_max_tokens` in
@@ -510,12 +534,16 @@ see “The same comparison as an experiment” in
 [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)),
 groups the documents by length, and proposes the longest length at which
 `stuff` is, in every bucket up to it, within `tolerance` (0.05) of the
-best reader that reads in pieces. It applies nothing unless
-`apply = TRUE`: the proposal carries the
+best reader that reads in pieces. By default it changes nothing. The
+proposal carries an
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
-call that would. The runs are paid requests, capped by `max_usd` (5 US
-dollars) for the whole calibration and `run_usd` (0.5) for each run.
-Here it runs offline on a two-question set over the example report:
+call that sets the cut-off for every model in the session.
+`apply = TRUE` instead sets the cut-off for the model it measured, and
+what reads a longer document, in `hr_options("auto_routes")` (see
+“Routing by recipe or by model” below). The runs are paid requests,
+capped by `max_usd` (5 US dollars) for the whole calibration and
+`run_usd` (0.5) for each run. Here it runs offline on a two-question set
+over the example report:
 
 ``` r
 
@@ -593,27 +621,6 @@ vapply(auto_arms, function(a) a$name, "")
 #> [1] "all chunks"            "retrieve above 16,000"
 ```
 
-Printing a recipe shows every setting on all three steps:
-
-``` r
-
-gr_recipes("thorough")
-#> <gr_recipe 'thorough'>
-#>   ingest  : clean=standard ocr=auto
-#>   segment : paragraph (max 1200 tok, overlap 120, min 0)
-#>   read    : map_reduce [all|N+logN|tree] model=(the client's)
-```
-
-You can override any of a recipe’s settings by name in the call, as in
-`answer_document(file, question, "needle", top_k = 3)`.
-[`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md)
-builds a recipe from scratch, with an example under “Trying readers on
-your own documents” below.
-
-`"legacy"` reproduces the previous release’s behaviour (digit stripping,
-3000-token paragraph chunks, no overlap), so you can measure the
-difference instead of assuming it.
-
 ## Choosing and placing chunks
 
 `retrieve`, `rerank` and `iterative` choose which chunks the model sees.
@@ -686,7 +693,11 @@ which costs a little and needs an internet connection.
 `hr_options(embedder = "lexical")` computes word-matching vectors on
 your machine instead. They are free and exactly repeatable, but they
 match words, so “turnover” will not find “revenue”. Use lexical vectors
-for practice and testing, and real embeddings for real work.
+for practice and testing, and real embeddings for real work. `embedder`
+in
+[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
+sets it for one recipe instead of the session, so two arms of a
+comparison can differ in it.
 
 ``` r
 
@@ -890,8 +901,10 @@ Its statuses are `verbatim`, `near_verbatim`, `unverified`, and
 The second matcher never accepts a quotation whose numbers, number
 words, comparison signs or negations differ from the source. A swapped
 content word (“Sheffield” for “Leipzig”) can still score
-`near_verbatim`, so in this release it decides nothing: `verified` and
-`match` still decide.
+`near_verbatim`, so by default it decides nothing: `verified` and
+`match` still decide. `accept_near_verbatim = TRUE` lets such a
+quotation stop the `iterative` reader, and the evidence is still marked
+as not verified.
 
 The other columns of `ans$evidence` are `page`, filled in only for a
 PDF, `section`, `kind`, and `score`, which only `retrieve` (similarity)
@@ -1546,9 +1559,10 @@ in `outcome`. A forced schema costs a few prompt tokens and needs a
 provider that supports structured output.
 
 **Signs it needs changing.** Answers that say in words that the document
-is silent, counted as answers because they lack the sentinel, point to
-`"schema"`. Replies that fail to parse (`notes$structured$parsed` is
-`FALSE`) point back to `"parsed"` for that provider.
+is silent, counted as answers because they lack the `NOT_IN_DOCUMENT`
+marker, point to `"schema"`. Replies that fail to parse
+(`notes$structured$parsed` is `FALSE`) point back to `"parsed"` for that
+provider.
 
 **Where the default came from.** `"parsed"` is what the readers sent
 before the setting existed (`untested`). The default stays until a live

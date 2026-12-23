@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -868,11 +870,11 @@ among its steps, and <code><a href="https://rdrr.io/r/base/as.data.frame.html" c
 out, since it lists requests only:</p>
 <div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261223102246.342_152512&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261223173057.149_250440&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: truncate x1 </span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
 <span><span class="co">#&gt;   time: 0.00 s (requests 0%, local 0%, overhead 100%)</span></span>
-<span><span class="co">#&gt;   started: 2026-12-23T10:22:46.342Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   started: 2026-12-23T17:30:57.149Z</span></span></code></pre></div>
 <p>Two other parts of the core read or write these steps.
 <code><a href="../reference/hr_embed.html">hr_embed()</a></code> cuts a text longer than the embedding model’s
 window and writes the cut as a <code>"truncate"</code> step whose
@@ -919,13 +921,14 @@ compare answers with and without the step, as
 then refuses the request. Most providers answer with a 400 whose body
 names the problem: OpenAI’s code <code>context_length_exceeded</code>,
 Anthropic’s “prompt is too long”, Gemini’s “exceeds the maximum number
-of tokens”. <code><a href="../reference/hr_call.html">hr_call()</a></code> reads those phrasings and marks the
-failure with the class <code>hr_context_overflow</code>. It does the
-same for a refusal that <code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> or
+of tokens”. A few answer with a 413 or a 422, which are read the same
+way. <code><a href="../reference/hr_call.html">hr_call()</a></code> reads those phrasings and marks the failure
+with the class <code>hr_context_overflow</code>. It does the same for a
+refusal that <code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> or
 <code><a href="../reference/hr_backend_client.html">hr_backend_client()</a></code> raises as an error, when the message
-carries httr2’s “HTTP 400” or “HTTP 413” beside one of the phrasings.
-The error text stays as the provider sent it, and the result and the
-trace step keep the local count of the prompt beside the window
+carries httr2’s “HTTP 400”, “HTTP 413” or “HTTP 422” beside one of the
+phrasings. The error text stays as the provider sent it, and the result
+and the trace step keep the local count of the prompt beside the window
 registered for the model, so you can see how far apart the two counts
 were. A 400 for any other reason is left as it was.</p>
 <p><code>hr_mock_client(mode = "overflow")</code> refuses its first
@@ -946,7 +949,8 @@ request that way:</p>
 <p>harnessr leaves the prompt as it is. For one more try, give
 <code>on_overflow</code> a function of your own that returns a smaller
 prompt. It is called with the messages sent and what the refusal said,
-and its messages go out once as a new request, which the governor checks
+and its messages go out once as a new request, which the governor, the
+object that holds a run’s limits (<code><a href="../articles/runs.html">vignette("runs")</a></code>), checks
 and the trace records:</p>
 <div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">shorter</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">info</span><span class="op">)</span> <span class="op">{</span></span>
@@ -1851,7 +1855,10 @@ clearing that brings them under <code>trigger</code> but not under
 summary request fails, is cut off at its output cap
 (<code>summary_max_output</code>, or the client’s own) or comes back no
 shorter than what it would replace, it stops after clearing and says so
-in an event with choice <code>"summary_skipped"</code>.</li>
+in an event with choice <code>"summary_skipped"</code>.
+<code>summary_effort</code> sets the reasoning effort of the summary
+request, none by default, and <code>summary_prompt</code> replaces its
+instructions.</li>
 <li>
 <code>"state_snapshot"</code> first clears the results a later call
 made stale, by three rules. A result is stale when a later call is the

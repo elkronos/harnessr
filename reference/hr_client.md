@@ -191,6 +191,7 @@ hr_call(hr_mock_client(function(m, p) "hi there"), "hello")$text
 #> [1] "hi there"
 
 if (FALSE) { # \dontrun{
+# Not run: it calls a paid API and needs a key.
 cl <- hr_client(model = "gpt-5.6-terra")
 hr_call(cl, list(list(role = "user", content = "Say hi.")), max_output = 20)
 } # }

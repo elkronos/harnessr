@@ -40,6 +40,7 @@ differ."></head><body>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -51,6 +52,7 @@ differ."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -134,8 +136,8 @@ request with a JSON schema gets a reply that does not parse.</p></dd>
 
 <dt><code>"refuse"</code></dt>
 <dd><p>Every reply is empty, which <code><a href="hr_call.html">hr_call()</a></code> reports as a
-failed result with <code>finish_reason = "empty"</code>, as it does a refusal from
-a provider.</p></dd>
+failed result with <code>finish_reason = "empty"</code>. A refusal from a
+provider has <code>finish_reason = "refusal"</code>.</p></dd>
 
 <dt><code>"at_cap"</code></dt>
 <dd><p>Every reply is the handler's, marked as cut off at the

@@ -80,6 +80,12 @@ labels give intervals that are too narrow: with about 150 labels drawn
 at 0.05 and 0.4, a nominal 95% interval covered the true mean about 91%
 of the time in simulation.
 
+## References
+
+Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic,
+T. (2023). Prediction-powered inference. *Science*, 382(6671), 669-674.
+[doi:10.1126/science.adi6000](https://doi.org/10.1126/science.adi6000)
+
 ## See also
 
 [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md),

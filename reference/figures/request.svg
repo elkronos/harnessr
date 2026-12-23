@@ -90,7 +90,7 @@
 <path d="M274 848 L274 868" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
 <rect x="24" y="868" width="500" height="81" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
 <text x="274" y="896.2" text-anchor="middle" font-weight="bold" class="step">8. context overflow</text>
-<text x="274" y="913.4" font-size="13" text-anchor="middle">a 400 or 413 whose body says the prompt is too long</text>
+<text x="274" y="913.4" font-size="13" text-anchor="middle">a 400, 413 or 422 whose body says the prompt is too long</text>
 <text x="274" y="930.3" font-size="13" text-anchor="middle">signals hr_context_overflow</text>
 <path d="M524 908.5 L564 908.5" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#request-arrow-core)"/>
 <rect x="564" y="868" width="312" height="81" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>

@@ -96,6 +96,13 @@ every record are not corrected for repeated testing, as in the original
 method. No stopping rule is standard; report the rule and its settings
 with the result.
 
+## References
+
+Callaghan, M. W. and Mueller-Hansen, F. (2020). Statistical stopping
+criteria for automated screening in systematic reviews. *Systematic
+Reviews*, 9, 273.
+[doi:10.1186/s13643-020-01521-4](https://doi.org/10.1186/s13643-020-01521-4)
+
 ## See also
 
 [`hr_baseline_ranker()`](https://elkronos.github.io/harnessr/reference/hr_baseline_ranker.md)

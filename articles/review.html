@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -204,25 +206,34 @@ survive. Pass <code>on_error = "stop"</code> to abort instead.</p>
 Each document gets its own trace, so
 <code>hr_options(max_calls =)</code> and
 <code>hr_options(max_cost_usd =)</code> apply to it as if you had read
-it alone, and one enormous document cannot starve the rest. That leaves
-the run itself unbounded: two hundred documents under a 400-call ceiling
-can make eighty thousand calls. Two run-level ceilings bound it:</p>
+it alone, and one enormous document cannot starve the rest. The run as a
+whole has a limit too. <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> stops once it has
+spent 25 US dollars in all, and says so before it starts. Set
+<code>max_total_usd</code> to change that limit; <code>Inf</code>
+switches it off. The number of calls has no total limit unless you set
+one: two hundred documents under a 400-call limit each can make eighty
+thousand calls. Set both like this:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read_many.html">gr_read_many</a></span><span class="op">(</span><span class="va">reports</span>, <span class="st">"What was revenue?"</span>, <span class="st">"fast"</span>, client <span class="op">=</span> <span class="va">cl</span>,</span>
 <span>                    max_total_calls <span class="op">=</span> <span class="fl">2000</span>,   <span class="co"># checked BEFORE each document</span></span>
 <span>                    max_total_usd   <span class="op">=</span> <span class="fl">20</span><span class="op">)</span>     <span class="co"># checked after each one</span></span></code></pre></div>
 <p><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> checks <code>max_total_calls</code>
 before each document, so the run can overshoot it by at most one
-document’s own ceiling. It checks <code>max_total_usd</code> after each
+document’s own limit. It checks <code>max_total_usd</code> after each
 document, because a document’s cost is known only once it has been read.
-The cost ceiling also needs a model with a registered price. Without
+The dollar limit also needs a model with a registered price. Without
 one, cost is unknown, not zero (“A model with no price” in
-<code><a href="../articles/models.html">vignette("models")</a></code>), and you get a
-<code>gr_corpus_cost_unknown</code> warning. Documents past either
-ceiling keep their rows, marked <code>"skipped"</code>. Set neither, and
-a message states the run’s worst case once, before any call.
-<code><a href="../reference/gr_screen.html">gr_screen()</a></code> and <code><a href="../reference/gr_extract.html">gr_extract()</a></code> take the same two
-arguments.</p>
+<code><a href="../articles/models.html">vignette("models")</a></code>), and the limit cannot act. The run says
+so: as a <code>gr_corpus_cost_unknown</code> warning if you set
+<code>max_total_usd</code>, and as a message if you left the default.
+Documents past either limit keep their rows, marked
+<code>"skipped"</code>, and every finished answer is kept. Without
+<code>max_total_calls</code>, a message gives the most calls the run may
+make.</p>
+<p><code><a href="../reference/gr_screen.html">gr_screen()</a></code> and <code><a href="../reference/gr_extract.html">gr_extract()</a></code> take the same
+two arguments with the same default. A large screening can reach 25
+dollars before the last record, and a skipped record has no decision, so
+set the limit for the size of your review.</p>
 <p><strong>A run can be resumed.</strong> Point <code>store =</code> at
 a directory: each result is written as it completes and restored on a
 later run. Add a durable response cache, and a restarted four-hour job
@@ -238,6 +249,12 @@ later session reuses the store or cache of an
 <code><a href="../reference/hr_backend_client.html">hr_backend_client()</a></code> only if you give that client a stable
 <code>id</code>; <code><a href="../reference/hr_client.html">hr_client()</a></code> and
 <code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> identify themselves.</p>
+<p><strong>A run can be followed and stopped.</strong> Wrap the call in
+<code><a href="../reference/hr_watch.html">hr_watch()</a></code> to see each request and the spend so far while
+it goes on. <code><a href="../reference/hr_request_stop.html">hr_request_stop()</a></code> stops it before its next
+request. What was read is kept, and with a <code>store</code> the same
+call later reads only the rest. “Following and stopping a run” in
+<code><a href="../articles/runs.html">vignette("runs")</a></code> shows both.</p>
 <p><strong>The same document is read once.</strong> One paper can reach
 you from three databases under three filenames.
 <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> does not read a source whose cleaned text
@@ -711,10 +728,16 @@ excluded everything scores about 95% accurate and finds nothing.
 <code>cal$agreement$kept</code> measures agreement on the decision
 sensitivity uses, kept (include or unclear) against excluded, and
 <code>cal$agreement$strict</code> gives strict include against the rest.
-Each table gives Cohen’s kappa next to PABAK and Gwet’s AC1, with
-intervals, the prevalence and bias indices, and the class-wise
-sensitivity, specificity, PPV and NPV. With a few eligible records in a
-hundred, kappa moves with prevalence as much as with agreement:</p>
+Each table gives Cohen’s kappa, which is agreement beyond what chance
+would give. Beside it are PABAK and Gwet’s AC1, two versions of kappa
+that move less when one decision is rare. All three have intervals. The
+prevalence index says how uneven the two decisions are, and the bias
+index how much more often one rater includes than the other. The table
+also gives sensitivity and specificity, and the share of the screener’s
+kept records (PPV) and excluded records (NPV) the person agrees with.
+<code><a href="../reference/hr_agreement.html">?hr_agreement</a></code> gives the formulas. With a few eligible
+records in a hundred, kappa moves with prevalence as much as with
+agreement:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cal</span><span class="op">$</span><span class="va">agreement</span><span class="op">$</span><span class="va">kept</span><span class="op">$</span><span class="va">stats</span></span>
 <span><span class="co">#&gt;             statistic estimate      lower     upper</span></span>
@@ -866,13 +889,14 @@ is.</p>
 <div class="section level3">
 <h3 id="when-prioritised-screening-can-stop">Stopping prioritised screening early<a class="anchor" aria-label="anchor" href="#when-prioritised-screening-can-stop"></a>
 </h3>
-<p>By default <code><a href="../reference/gr_screen.html">gr_screen()</a></code> reads every record, so it has no
-stopping point to choose. Screening in ranked order, most likely
-relevant first, does: after enough irrelevant records in a row, the rest
-are probably irrelevant too. <code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code> turns that into
-a test. After each screened record it gives the p-value for recall still
-being below <code>target</code>, given how many records are left, and
-the first point where screening may stop at <code>alpha</code>;
+<p>By default <code><a href="../reference/gr_screen.html">gr_screen()</a></code> goes through every record, unless
+a spending limit stops it, so it has no stopping point to choose.
+Screening in ranked order, most likely relevant first, does: after
+enough irrelevant records in a row, the rest are probably irrelevant
+too. <code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code> turns that into a test. After each
+screened record it gives the p-value for recall still being below
+<code>target</code>, given how many records are left, and the first
+point where screening may stop at <code>alpha</code>;
 <code><a href="../reference/gr_stop_test.html">?gr_stop_test</a></code> gives the method’s source. Here 1,000 records
 are in ranked order: the first 100 are relevant, the next 400 are not,
 and 500 are unread:</p>
@@ -1076,8 +1100,10 @@ back) and compare the tables with <code><a href="../reference/gr_extract_agreeme
 It matches rows on <code>document</code> and compares each field on its
 own, with Krippendorff’s alpha at the field’s level of measurement:
 interval for <code>integer</code> and <code>number</code> fields and
-nominal otherwise, unless <code>levels =</code> names another. Here a
-model and a person extracted two fields from 40 studies:</p>
+nominal otherwise, unless <code>levels =</code> names another. Alpha is
+1 when the two tables agree fully and 0 when they agree no more than
+chance would. Here a model and a person extracted two fields from 40
+studies:</p>
 <div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fields</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_fields.html">gr_fields</a></span><span class="op">(</span></span>
 <span>  design <span class="op">=</span> <span class="fu"><a href="../reference/gr_field.html">gr_field</a></span><span class="op">(</span><span class="st">"Study design"</span>, type <span class="op">=</span> <span class="st">"enum"</span>, values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rct"</span>, <span class="st">"cohort"</span>, <span class="st">"case series"</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -1480,13 +1506,15 @@ that more of its studies contradict than support is ranked last instead,
 however small its p. With five studies or fewer, no tally can reach p
 &lt; 0.05, and <code>print(cm)</code> says so: read such a tally as a
 count of directions, as <code><a href="../reference/gr_claims.html">?gr_claims</a></code> explains.</p>
-<p><code><a href="../reference/gr_claims.html">gr_claims()</a></code> tests each moderator a claim names, declared
-in advance (<code>moderators =</code>) or exploratory, and reports it in
-<code>cm$moderators</code>. It gives Fisher’s exact p of the split, the
-smallest p a split of that many studies can give, and a Holm adjustment
-over the declared ones. A split of one study against one is always
-exploratory. <code><a href="../reference/gr_claims.html">?gr_claims</a></code> lists the ICEMAN items to assess a
-moderator against; you score them yourself.</p>
+<p>A moderator is the field that separates the studies for a claim from
+those against it. <code><a href="../reference/gr_claims.html">gr_claims()</a></code> tests each moderator a claim
+names, declared in advance (<code>moderators =</code>) or exploratory,
+and reports it in <code>cm$moderators</code>. It gives Fisher’s exact p
+of the split, the smallest p a split of that many studies can give, and
+a Holm adjustment over the declared ones. A split of one study against
+one is always exploratory. ICEMAN is a published checklist for judging
+whether such a split is believable. <code><a href="../reference/gr_claims.html">?gr_claims</a></code> lists its
+items; you score them yourself.</p>
 <p>The first claim splits one southern report from one northern one by
 <code>region</code>, so its moderator is exploratory, and its Fisher p
 of 1 is the best a split of one study against one can give:</p>
@@ -2207,15 +2235,20 @@ without a row saying why:</p>
 <span><span class="co">#&gt; 14            read in part 0</span></span>
 <span><span class="co">#&gt; 15          failed to read 0</span></span>
 <span><span class="co">#&gt; 16      values unsupported 0</span></span></code></pre></div>
-<p>The records screened split into five rows that sum to “screened”:
-include, exclude, unclear, could not be read (no screening call was
-made) and screening call failed (a call was made and its reply failed or
-was not the form asked for). “resolved by a person” counts the decisions
-a person made with <code><a href="../reference/gr_resolve.html">gr_resolve()</a></code>, “kept for full text” is
-<code>$forward</code>, and “deferred to full text” is the unclear part
-of it, <code>$deferred</code>. Pass <code>records =</code> to start the
-counts at identification, and <code>claims =</code> to add the
-claim-level counts.</p>
+<p>The records screened split into rows that sum to “screened”: include,
+exclude, unclear, could not be read (no screening call was made, because
+the file could not be read or a spending limit came first) and screening
+call failed (a call was made and its reply failed or was not the form
+asked for). When <code>stop_rule = "act"</code> stopped the screening, a
+“not screened” row counts the records it left. “resolved by a person”
+counts the decisions a person made with <code><a href="../reference/gr_resolve.html">gr_resolve()</a></code>;
+“resolved by a rule” and “resolved by a model” appear when
+<code>unclear = "redraw"</code> or <code>"second_model"</code> settled
+some records; “kept for full text” is <code>$forward</code>, and
+“deferred to full text” is the unclear part of it,
+<code>$deferred</code>. Pass <code>records =</code> to start the counts
+at identification, and <code>claims =</code> to add the claim-level
+counts.</p>
 <p><code><a href="../reference/gr_audit_report.html">gr_audit_report()</a></code> writes the whole chain to one
 self-contained HTML file, for the reviewer or co-author who asks “how do
 you know?”. It holds:</p>
@@ -2252,8 +2285,8 @@ its own:</p>
 <code class="sourceCode R"><span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_audit_report.html">gr_audit_report</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".html"</span><span class="op">)</span>, screening <span class="op">=</span> <span class="va">screened</span>,</span>
 <span>                        extraction <span class="op">=</span> <span class="va">table</span>, open <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grep</a></span><span class="op">(</span><span class="st">"UTC&lt;/td&gt;"</span>, <span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">page</span><span class="op">)</span>, value <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "&lt;tr&gt;&lt;td&gt;screening&lt;/td&gt;&lt;td&gt;2026-12-23 10:26:52 UTC&lt;/td&gt;&lt;td&gt;0.8.0.9000&lt;/td&gt;&lt;/tr&gt;" </span></span>
-<span><span class="co">#&gt; [2] "&lt;tr&gt;&lt;td&gt;extraction&lt;/td&gt;&lt;td&gt;2026-12-23 10:26:53 UTC&lt;/td&gt;&lt;td&gt;0.8.0.9000&lt;/td&gt;&lt;/tr&gt;"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "&lt;tr&gt;&lt;td&gt;screening&lt;/td&gt;&lt;td&gt;2026-12-23 17:35:11 UTC&lt;/td&gt;&lt;td&gt;0.8.0.9000&lt;/td&gt;&lt;/tr&gt;" </span></span>
+<span><span class="co">#&gt; [2] "&lt;tr&gt;&lt;td&gt;extraction&lt;/td&gt;&lt;td&gt;2026-12-23 17:35:13 UTC&lt;/td&gt;&lt;td&gt;0.8.0.9000&lt;/td&gt;&lt;/tr&gt;"</span></span></code></pre></div>
 <p>The report puts the failures near the top and counts them there:
 unverified quotes, documents that could not be read, screening calls
 that failed or came back in the wrong form, and citations pointing at

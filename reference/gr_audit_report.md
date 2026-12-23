@@ -255,6 +255,12 @@ made. If any request was sent with a reasoning effort (`effort` in
 the cost table says which efforts each stage's requests carried, and the
 table of requests has an `effort` column.
 
+## References
+
+Page, M. J. and others (2021). The PRISMA 2020 statement: an updated
+guideline for reporting systematic reviews. *BMJ*, n71.
+[doi:10.1136/bmj.n71](https://doi.org/10.1136/bmj.n71)
+
 ## See also
 
 [`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md),
@@ -274,14 +280,14 @@ cl <- hr_mock_client(function(messages, params) {
 })
 f <- tempfile(fileext = ".txt"); writeLines("We ran a randomised trial.", f)
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1b2f488f6bb9.txt
-#> Extracting 'file1b2f488f6bb9.txt' with the 'txt' extractor.
+#> [1/1] file1b2046cb3661.txt
+#> Extracting 'file1b2046cb3661.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~10 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
 
 out <- gr_audit_report(tempfile(fileext = ".html"), extraction = x, open = FALSE)
-#> Audit report written to /tmp/RtmppyD18l/file1b2f1f155acd.html
+#> Audit report written to /tmp/RtmpCc7XM9/file1b201bb3ee46.html
 file.exists(out)
 #> [1] TRUE
 
@@ -292,5 +298,5 @@ ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl2)
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 page <- gr_audit_report(tempfile(fileext = ".html"), answer = ans, open = FALSE)
-#> Audit report written to /tmp/RtmppyD18l/file1b2f2ad3d90a.html
+#> Audit report written to /tmp/RtmpCc7XM9/file1b2028259342.html
 ```

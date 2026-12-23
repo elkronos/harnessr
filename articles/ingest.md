@@ -473,9 +473,9 @@ and makes no claim that a document is safe.
 [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)
 covers planted instructions in what a coding agent reads.
 
-The setting is new in this release, and its default is provisional: a
-measurement study now under way will inform it, and any change will be
-announced in NEWS. See “Where defaults come from” in
+The default of this setting is provisional: a measurement study now
+under way will inform it, and any change will be announced in NEWS. See
+“Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ## When too little text is left
@@ -658,7 +658,7 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/Rtmpqzcz08/inbox
+#> <gr_inventory> /tmp/RtmplzmZyp/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
 #>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12

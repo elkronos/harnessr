@@ -200,6 +200,21 @@ or `"floor"`), `mdd_formula` and `n_formula` keep the closed form, and
 closed form is not reliable. `zero_floor = FALSE` gives the closed form
 alone, as before.
 
+## References
+
+Cameron, A. C. and Miller, D. L. (2015). A practitioner's guide to
+cluster-robust inference. *Journal of Human Resources*, 50(2), 317-372.
+[doi:10.3368/jhr.50.2.317](https://doi.org/10.3368/jhr.50.2.317)
+
+Holm, S. (1979). A simple sequentially rejective multiple test
+procedure. *Scandinavian Journal of Statistics*, 6(2), 65-70.
+<https://www.jstor.org/stable/4615733>
+
+Tango, T. (1998). Equivalence test and confidence interval for the
+difference in proportions for the paired-sample design. *Statistics in
+Medicine*, 17(8), 891-908.
+[doi:10.1002/(SICI)1097-0258(19980430)17:8\<891::AID-SIM780\>3.0.CO;2-B](https://doi.org/10.1002/%28SICI%291097-0258%2819980430%2917%3A8%3C891%3A%3AAID-SIM780%3E3.0.CO%3B2-B)
+
 ## See also
 
 [`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),

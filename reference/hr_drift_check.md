@@ -323,6 +323,21 @@ Under `method = "bca"` the cluster bootstrap can undercover below 300
 items or 30 clusters, and the result notes it. With one cluster there is
 no spread between clusters to measure, and both tests are left `NA`.
 
+## References
+
+Efron, B. (1987). Better bootstrap confidence intervals. *Journal of the
+American Statistical Association*, 82(397), 171-185.
+[doi:10.1080/01621459.1987.10478410](https://doi.org/10.1080/01621459.1987.10478410)
+
+Obuchowski, N. A. (1998). On the comparison of correlated proportions
+for clustered data. *Statistics in Medicine*, 17(13), 1495-1507.
+[doi:10.1002/(SICI)1097-0258(19980715)17:13\<1495::AID-SIM863\>3.0.CO;2-I](https://doi.org/10.1002/%28SICI%291097-0258%2819980715%2917%3A13%3C1495%3A%3AAID-SIM863%3E3.0.CO%3B2-I)
+
+Tango, T. (1998). Equivalence test and confidence interval for the
+difference in proportions for the paired-sample design. *Statistics in
+Medicine*, 17(8), 891-908.
+[doi:10.1002/(SICI)1097-0258(19980430)17:8\<891::AID-SIM780\>3.0.CO;2-B](https://doi.org/10.1002/%28SICI%291097-0258%2819980430%2917%3A8%3C891%3A%3AAID-SIM780%3E3.0.CO%3B2-B)
+
 ## See also
 
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),

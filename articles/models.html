@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -148,13 +150,13 @@ models first:</p>
 <span><span class="co">#&gt; 20                     NA               NA openai          &lt;NA&gt;         &lt;NA&gt;</span></span>
 <span><span class="co">#&gt; 30                     NA               NA openai          &lt;NA&gt;         &lt;NA&gt;</span></span>
 <span><span class="co">#&gt; 32                     NA               NA openai          &lt;NA&gt;         &lt;NA&gt;</span></span></code></pre></div>
-<p>harnessr ships 33 models, 30 chat models and 3 embedding models, all
-OpenAI’s, read from <code>inst/extdata/models.csv</code> when the
-package loads. For each it ships the limits: <code>context_window</code>
-(prompt and reply together, in tokens), <code>max_output</code> (the
-most tokens one reply may have), whether it is a reasoning model and,
-for an embedding model, its dimensions. The four price columns are
-<code>NA</code> because harnessr ships no prices.
+<p>harnessr ships 33 models, 30 chat models and 3 embedding models, from
+OpenAI and Anthropic, read from <code>inst/extdata/models.csv</code>
+when the package loads. For each it ships the limits:
+<code>context_window</code> (prompt and reply together, in tokens),
+<code>max_output</code> (the most tokens one reply may have), whether it
+is a reasoning model and, for an embedding model, its dimensions. The
+four price columns are <code>NA</code> because harnessr ships no prices.
 <code>effective_window</code> is how much of the window the model
 recalls from, <code>NA</code> until you measure it (<a href="#effective-window">The window a model uses</a>), and
 <code>family</code> names the model’s maker. The table leaves out
@@ -198,12 +200,12 @@ window for the reply, not the whole cap:</p>
 <span><span class="co">#&gt;  $ source              : chr "builtin"</span></span>
 <span><span class="co">#&gt;  $ lookup_id           : chr "gpt-5.6-terra"</span></span></code></pre></div>
 <p>Three fields here change how an <code><a href="../reference/hr_client.html">hr_client()</a></code> request is
-built. A model with <code>reasoning = TRUE</code> gets no
-<code>temperature</code>, and its output cap is raised to at least the
-<code>reasoning_floor</code> option (2,048 tokens) where the window has
-room, because its reasoning is billed as output inside the same cap. A
-model with <code>supports_temperature = FALSE</code> gets no
-<code>temperature</code> either, and neither does any model under
+built. A model with <code>reasoning = TRUE</code> has its output cap
+raised to at least the <code>reasoning_floor</code> option (2,048
+tokens) where the window has room, because its reasoning is billed as
+output inside the same cap. A model with
+<code>supports_temperature = FALSE</code> gets no
+<code>temperature</code>, and neither does any model under
 <code>api = "messages"</code>; the trace records a temperature the
 Messages API was not sent as <code>unsent_temperature</code>. A mock or
 backend handler is given the temperature an <code><a href="../reference/hr_client.html">hr_client()</a></code>
@@ -438,7 +440,10 @@ with the provider.</p>
 <p>A model behind a company gateway, or a local one, needs both limits.
 <code>reasoning</code>, <code>supports_temperature</code>,
 <code>kind</code> and <code>dimensions</code> default to a chat model
-that takes a temperature, and <code>family</code> to none:</p>
+that takes a temperature, and <code>family</code> to none; with
+<code>reasoning = TRUE</code>, <code>supports_temperature</code>
+defaults to <code>FALSE</code>, so set it to <code>TRUE</code> for a
+reasoning model that takes one:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"gateway-chat"</span>, context_window <span class="op">=</span> <span class="fl">200000</span>, max_output <span class="op">=</span> <span class="fl">8192</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="st">"gateway-chat"</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"context_window"</span>, <span class="st">"max_output"</span>, <span class="st">"reasoning"</span>,</span>
@@ -741,7 +746,7 @@ was:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,input_usd,output_usd"</span>, <span class="st">"gpt-4.1,2,8"</span>, <span class="st">"gpt-4.1-mini,two,1.6"</span><span class="op">)</span>, <span class="va">bad</span><span class="op">)</span></span>
 <span><span class="va">err</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_load_models.html">hr_load_models</a></span><span class="op">(</span><span class="va">bad</span><span class="op">)</span>, hr_bad_models_file <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="va">e</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">err</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "Models file '/tmp/RtmpqAyXFO/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span></span>
+<span><span class="co">#&gt; [1] "Models file '/tmp/RtmpNYawN8/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>row <span class="op">=</span> <span class="va">err</span><span class="op">$</span><span class="va">row</span>, column <span class="op">=</span> <span class="va">err</span><span class="op">$</span><span class="va">column</span><span class="op">)</span></span>
 <span><span class="co">#&gt;         row      column </span></span>
 <span><span class="co">#&gt;         "2" "input_usd"</span></span>

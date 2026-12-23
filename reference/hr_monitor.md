@@ -127,6 +127,13 @@ the runs it saw were not randomised, so they can suggest an experiment
 but not justify a change. With `mode = "off"` it does nothing. There is
 no mode that applies a change; `"apply"` is refused.
 
+## References
+
+Newcombe, R. G. (1998). Interval estimation for the difference between
+independent proportions: comparison of eleven methods. *Statistics in
+Medicine*, 17(8), 873-890.
+[doi:10.1002/(SICI)1097-0258(19980430)17:8\<873::AID-SIM779\>3.0.CO;2-I](https://doi.org/10.1002/%28SICI%291097-0258%2819980430%2917%3A8%3C873%3A%3AAID-SIM779%3E3.0.CO%3B2-I)
+
 ## See also
 
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),

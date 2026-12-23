@@ -291,6 +291,12 @@ keeps the store and cache keys it had before they existed.
 - `runt_merge` (default `"backward"`, advanced): untested. "backward"
   merges into the chunk before, as before; not compared with "both".
 
+## References
+
+Hearst, M. A. (1997). TextTiling: segmenting text into multi-paragraph
+subtopic passages. *Computational Linguistics*, 23(1), 33-64.
+<https://aclanthology.org/J97-1003/>
+
 ## See also
 
 [`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md)

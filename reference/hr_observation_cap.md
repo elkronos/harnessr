@@ -1,4 +1,4 @@
-# Cap a tool output, keeping its start and end, and spill the rest to a file
+# Cap a tool output and spill the rest to a file
 
 `hr_observation_cap()` returns `text` unchanged when it is within `n`
 tokens. Otherwise it keeps whole lines from the start and from the end,
@@ -152,10 +152,10 @@ Other harness:
 log <- paste(sprintf("test %d ... ok", 1:400), collapse = "\n")
 out <- hr_observation_cap(log, 60, dir = tempdir())
 cat(out)
-#> [... about 2621 tokens, cut here. The full output is in /tmp/RtmppyD18l/observation-a054f688e558fec6.txt.]
+#> [... about 2621 tokens, cut here. The full output is in /tmp/RtmpCc7XM9/observation-a054f688e558fec6.txt.]
 attr(out, "truncated")
 #> [1] TRUE
 length(readLines(attr(out, "spill")))
-#> Warning: incomplete final line found on '/tmp/RtmppyD18l/observation-a054f688e558fec6.txt'
+#> Warning: incomplete final line found on '/tmp/RtmpCc7XM9/observation-a054f688e558fec6.txt'
 #> [1] 400
 ```

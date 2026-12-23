@@ -1,8 +1,9 @@
 # A run's tool policy
 
 `ag_policy()` builds the rules every tool call passes before it runs.
-The rules are checked in order and the first with an opinion decides. A
-denied call is not run; the model is told which rule denied it and why.
+The rules are checked in order, and the first that denies decides. A
+person is asked only when a rule asks and none denies. A denied call is
+not run; the model is told which rule denied it and why.
 
 ## Usage
 
@@ -154,6 +155,7 @@ Other agent:
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),

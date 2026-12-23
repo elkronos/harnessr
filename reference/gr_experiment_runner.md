@@ -246,7 +246,11 @@ ex <- hr_experiment(list(fast = gr_arm("fast")), gr_reading_tasks(set, root), ru
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 ex[, c("arm", "task", "correct", "status")]
-#> <hr_experiment> 5 run(s) in ?
-#>   fast                   5 run(s), 5 of 5 scored solved (100%), 0 US dollars, 5 run(s) of unknown cost not counted
+#>    arm  task correct status
+#> 1 fast units    TRUE passed
+#> 2 fast units    TRUE passed
+#> 3 fast units    TRUE passed
+#> 4 fast units    TRUE passed
+#> 5 fast units    TRUE passed
 unlink(root, recursive = TRUE)
 ```

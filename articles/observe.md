@@ -22,12 +22,14 @@ questions below long after the run, on a machine with no API key.
 
 The example is a coding-agent run, because one such run records most
 types of event: its setup, tool calls, policy decisions, a compaction,
-checkpoints, the test gate and its repair rounds. The functions that
-start with `hr_` belong to the core and read any trace, whichever code
-wrote it. “The same readers on a core trace” below shows them on a trace
-made with
+checkpoints, the test gate and its repair rounds. The test gate is the
+check at the end of the loop: when the model says it is done, the
+harness runs the tests. If they fail, a repair round sends the failure
+back to the model. The functions that start with `hr_` belong to the
+core and read any trace, whichever code wrote it. “The same readers on a
+core trace” below shows them on a trace made with
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-alone. The three functions that start with `ag_` read coding-agent runs.
+alone. The functions that start with `ag_` are for coding-agent runs.
 
 ## Setting up
 
@@ -107,7 +109,7 @@ res
 #>   7 steps, 7 model calls, 0.044976 US dollars spent
 #>   test rounds: failed, passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpSlwuZ3/runs-74b14d2908eb/repaired
+#>   folder: /tmp/RtmphoZSsQ/runs-8d76659b9a9d/repaired
 tr <- res$trace
 ```
 
@@ -125,16 +127,16 @@ runs.
 ``` r
 
 tr
-#> <gr_trace add-one-20261223-102610-74b14cdb2123>  49 steps, 7 model calls, 21876 in / 153 out tokens, 0 error(s)
+#> <gr_trace add-one-20261223-173429-8d765f3d917c>  49 steps, 7 model calls, 21876 in / 153 out tokens, 0 error(s)
 #>   steps: agent.step.1 x1, agent.step.2 x1, agent.step.3 x1, agent.step.4 x1, agent.step.5 x1, agent.step.6 x1, agent.step.7 x1, event.checkpoint x7, event.compaction x1, event.guard x2, event.policy x5, event.repair x3, event.setup x19, event.tool x5 
 #>   cost: $0.0450 across priced-mock, prices as of 2026-12
-#>   time: 2.36 s (requests 0%, local 9%, overhead 91%)
+#>   time: 2.37 s (requests 0%, local 9%, overhead 90%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = agent run 
-#>   started: 2026-12-23T10:26:10.071Z
+#>   started: 2026-12-23T17:34:29.233Z
 hr_trace_summary(tr)[, c("calls", "steps", "tokens_in", "tokens_out", "errors", "elapsed_s")]
 #>   calls steps tokens_in tokens_out errors elapsed_s
-#> 1     7    49     21876        153      0      2.36
+#> 1     7    49     21876        153      0      2.37
 ```
 
 `as.data.frame(tr)` lists the requests (“The trace” in
@@ -202,11 +204,14 @@ gives every field.
 
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
 keeps only the events that are choices, and says who made each one and
-which setting governs it. Requests the governor refused are listed after
-them. The setup rows answer “what did this run start with”: one row for
-each setting the run records at its start, with where its value came
-from. Not every setting is recorded: `context.max_tokens`, set above, is
-not. `config.rds` in the run folder holds the whole configuration.
+which setting governs it. Requests refused by the governor, the object
+that holds the run’s limits
+([`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)),
+are listed after them. The setup rows answer “what did this run start
+with”: one row for each setting the run records at its start, with where
+its value came from. Not every setting is recorded:
+`context.max_tokens`, set above, is not. `config.rds` in the run folder
+holds the whole configuration.
 
 ``` r
 
@@ -300,8 +305,8 @@ hr_trace_cost(small)[, c("model", "calls", "paid_in", "paid_out", "usd")]
 
 [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
 writes the run as one HTML file that opens without R. With
-`timeline = TRUE` the page starts with a drawing of the run from left to
-right.
+`timeline = TRUE` it has a drawing of the run from left to right, under
+the summary.
 
 ``` r
 
@@ -313,13 +318,11 @@ regmatches(html, regexpr("<desc id=\"timeline[^<]*", html))
 #> [1] "<desc id=\"timeline-1-d\">7 request(s), 5 tool event(s), 1 compaction event(s), 2 guard event(s), 19 setup event(s), 3 repair event(s) over 49 steps."
 ```
 
-The drawing has a bar for each request, taller for more tokens; a row of
-marks for each of these types the run recorded (tool calls, compactions,
-guards, run setup and repair rounds; policy decisions and checkpoints
-are in the tables only), so the compaction and the two test gates stand
-out among the tool calls; and a line for the cost so far. It is inline
-SVG with no script. Each mark names its step when you hover over it, and
-the tables below the drawing hold the same facts. Open the page with
+The compaction and the two test gates stand out among the tool calls.
+Policy decisions and checkpoints are in the tables only. “A report of a
+run” in
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
+explains each row of the drawing. Open the page with
 `utils::browseURL(page)`.
 
 The default, `text = "none"`, leaves every prompt and reply out of the
@@ -413,12 +416,12 @@ req <- hr_trace_requests(tr)
 req[, c("step", "label", "at_s", "tokens_in", "tokens_out", "cached_in")]
 #>   step        label  at_s tokens_in tokens_out cached_in
 #> 1   20 agent.step.1 0.000      1509         19        NA
-#> 2   24 agent.step.2 0.107      3138         17        NA
-#> 3   28 agent.step.3 0.201      3173         19        NA
-#> 4   33 agent.step.4 0.309      3256         43        NA
-#> 5   37 agent.step.5 0.413      3309          7        NA
-#> 6   42 agent.step.6 1.438      3719         43        NA
-#> 7   46 agent.step.7 1.515      3772          5        NA
+#> 2   24 agent.step.2 0.111      3138         17        NA
+#> 3   28 agent.step.3 0.206      3173         19        NA
+#> 4   33 agent.step.4 0.315      3256         43        NA
+#> 5   37 agent.step.5 0.423      3309          7        NA
+#> 6   42 agent.step.6 1.436      3719         43        NA
+#> 7   46 agent.step.7 1.514      3772          5        NA
 ```
 
 The prompt grows from request to request, so most of each prompt repeats
@@ -621,8 +624,9 @@ rp
 #> 7                     0        TRUE
 ```
 
-Compare `tokens` with `tokens_in` in the table of requests above: with
-no strategy the last four requests would each have carried about 1,500
+Compare `tokens` with `prompt_tokens` in the cache simulation above.
+Both leave out the tool definitions, which `tokens_in` counts. With no
+strategy the last four requests would each have carried about 1,500
 tokens more than the run sent. The planted line is in every request from
 the first view of the notes on.
 [`hr_context_compare()`](https://elkronos.github.io/harnessr/reference/hr_context_compare.md)
@@ -734,7 +738,7 @@ d
 #> <ag_diagnosis> 2 run(s), 0 issue(s)
 #>   status: failed 1, passed 1
 #> - 1 view(s) repeated the same lines of a file no call had changed.
-#> - Of 4 second(s) in all, 0% went waiting on the model, 5% on tools (0% on test runs the model asked for) and 95% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 4 second(s) in all, 0% went waiting on the model, 4% on tools (0% on test runs the model asked for) and 96% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "stop_reason", "steps", "tool_calls", "compactions", "repeat_views")]
 #>   status   stop_reason steps tool_calls compactions repeat_views
 #> 1 failed repair_rounds     3          1           0            0
@@ -815,6 +819,13 @@ cover keeping runs, and “Replaying a run” in
 covers
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),
 which answers the same requests again from a saved trace.
+
+To follow a run while it goes on, or stop it, use
+[`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
+and
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md):
+“Following and stopping a run” in
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md).
 
 ## Next
 

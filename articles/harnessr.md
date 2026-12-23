@@ -359,8 +359,9 @@ Change them with
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
 for example `hr_options(max_cost_usd = 20)`.
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
-covers the other limits, a governor for one run, and how to cache a run
-so you pay for it once.
+covers the other limits, how to give one run limits of its own with a
+*governor* (the object that checks every request against the limits),
+and how to cache a run so you pay for it once.
 
 ### Context
 
@@ -615,22 +616,14 @@ failed and nothing was read. Show the reasons beside it, or in its
 place, so nobody takes a failed read as a finding about the document.
 Printing also says when the model reports that the document contradicts
 the question’s premise; the notes leave that out, so check
-`answer$premise`, shown below.
+`ans$premise`.
 
 A question can also assume something the document contradicts, such as
-“Why did revenue fall?” of a report in which revenue rose. The model
-then either answers as if the assumption were true or replies with the
-marker.
-
-Add `premise = TRUE` to the call and harnessr tells the model that, when
-the document says the opposite, it should say so in one sentence giving
-what the document states. That sentence is the answer and `ans$premise`,
-and
-[`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
-is `FALSE` for it. A document that is silent on the point still gets the
-marker. `premise` is off by default. The correction is the model’s own
-reading, and harnessr does not check it
-([`?gr_read_spec`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)).
+“Why did revenue fall?” of a report in which revenue rose. Add
+`premise = TRUE` to the call to have the model say so. It is off by
+default. “Questions that assume something false” in
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
+shows it.
 
 **`evidence` shows what the answer rests on.** Each row is a chunk the
 answer drew on, with where it came from: the page, for a PDF, and the
@@ -838,7 +831,7 @@ first, with their defaults and when to change each:
 | read | `top_k` (6) | the chunk with the answer is not among those sent (raise it), or the prompt carries many unrelated chunks (lower it) |
 | read | `cite` (`FALSE`) | you need to trace each statement to a chunk and a page |
 | read | `verify` (`FALSE`) | you will act on quotations without reading the source |
-| read | `recipe`, `store` and `max_total_usd` of [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | a folder needs another recipe, a run long enough to be interrupted, or a cap on the whole run |
+| read | `recipe` (`"thorough"`), `store` (none) and `max_total_usd` (25 US dollars for the whole run) of [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | a folder needs another recipe, a run is long enough to be interrupted, or the run should be allowed to spend more or less in all |
 | screen | `screen_tokens` of [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) (all that fits) | you screen on titles and abstracts, or the deciding sentence lies past the cap |
 | screen | `recall_target` and `conf` (0.95 each), `n` and `of` of [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md) | your protocol promises a different recall, or the sample is too small to show it |
 | extract | `resolve` (`"first"`) | chunks of one document disagree and the later value is the right one |
@@ -861,10 +854,10 @@ on.
 lists all 285 with their defaults and where each default came from, and
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
 returns them in R. The settings page links each setting that has a
-walkthrough to it; the walkthroughs sit at the end of ten guides. Each
-walkthrough says what the setting trades off, the signs that point to
-changing it and how to test a change. To compare the values of a
-setting,
+walkthrough to it; the walkthroughs are in ten guides, most of them near
+the end. Each walkthrough says what the setting trades off, the signs
+that point to changing it and how to test a change. To compare the
+values of a setting,
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md)
 builds one arm per value, as
 [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)
@@ -885,6 +878,17 @@ writes up the findings with each statement citing the study it came
 from.
 [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
 covers each of these.
+
+In these runs the limits of 5 US dollars and 400 requests apply to each
+document.
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+and
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+also stop once the whole run has spent 25 US dollars, and keep every
+finished answer. Set `max_total_usd` to change that. `Inf` switches it
+off, and the result says so. The dollar limit needs a model with a
+registered price.
 
 ## A coding-agent run
 
@@ -963,7 +967,7 @@ run
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmplC2Wn6/run-71e96d2a1322
+#>   folder: /tmp/Rtmpx7b21A/run-8aa83ff90f6f
 cat(run$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -977,7 +981,9 @@ cat(run$patch)
 Check `run$status`. In this example the tests ran in the sandbox and
 passed. A run that ends `"submitted"` gives you no such assurance. The
 patch shows changes since the starting commit. You can leave it in the
-run folder without changing `repo`.
+run folder without changing `repo`. `ag_run(deliver = "branch")` puts a
+passed run’s change on a new branch of your repository instead, and
+leaves your checkout as it is.
 
 ``` r
 
@@ -1059,11 +1065,13 @@ Pick the row that matches what you want to do:
 | call a model with limits and a record | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md) | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md) |
 | ask a question of one document | this guide (Get started) | [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md) |
 | review a folder of documents | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) |
-| run a coding agent on a repository | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) | [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
+| run a coding agent on a repository | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) | [`vignette("agent-internals")`](https://elkronos.github.io/harnessr/articles/agent-internals.md), [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
 | see what a run did, what it cost and why it failed | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md), [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
 | see which modules a configuration switches on, and whether they fired | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) |
 | replay a recorded run offline | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md), [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
 | compare settings before changing one | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md) | [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md), [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md) |
+| follow a long run while it goes on, or ask it to stop | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md) | [`vignette("automate")`](https://elkronos.github.io/harnessr/articles/automate.md) |
+| let a rule or a model take over a step that waits for me | [`vignette("automate")`](https://elkronos.github.io/harnessr/articles/automate.md) | [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md), [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | add a reader, tool or step of my own | [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) | [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md) |
 
 [`vignette("articles")`](https://elkronos.github.io/harnessr/articles/articles.md)
@@ -1092,6 +1100,11 @@ tool call, a policy decision or a refused request.
 lists them.
 
 **Evidence**: the text an answer rests on, in `ans$evidence`.
+
+**Governor**: the object that holds a run’s limits and checks each
+request against them before it is sent.
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
+makes one.
 
 **LLM**: large language model, the program that reads and writes text.
 

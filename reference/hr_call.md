@@ -203,15 +203,16 @@ It signals a condition of class `hr_budget_refused` and returns
 condition in `$refusal`. The trace gets no step for it.
 
 A request the provider refuses because its prompt is longer than the
-model's context window (a 400 or 413 whose error body says so in one of
-the phrasings providers use, such as `context_length_exceeded`, "maximum
-context length" or "prompt is too long") comes back as a failed result
-with the same error text and `$error_class = "hr_context_overflow"`, and
-`$overflow` holds `estimate_tokens`, the local count of the prompt,
-`context_window`, the window registered for the model, and the HTTP
-`status`. The trace step records the same in its `overflow` field, and a
-condition of class `hr_context_overflow` is signalled. `hr_call()` names
-a refusal the same way when it arrives as an error from
+model's context window (a 400, 413 or 422 whose error body says so in
+one of the phrasings providers use, such as `context_length_exceeded`,
+"maximum context length" or "prompt is too long") comes back as a failed
+result with the same error text and
+`$error_class = "hr_context_overflow"`, and `$overflow` holds
+`estimate_tokens`, the local count of the prompt, `context_window`, the
+window registered for the model, and the HTTP `status`. The trace step
+records the same in its `overflow` field, and a condition of class
+`hr_context_overflow` is signalled. `hr_call()` names a refusal the same
+way when it arrives as an error from
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 or
 [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md)

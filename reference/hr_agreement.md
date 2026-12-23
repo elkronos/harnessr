@@ -156,6 +156,22 @@ and ratio levels need numeric labels.
 The bootstrap runs under `seed`, so the same data give the same interval
 every time, and the caller's random state is left as it was.
 
+## References
+
+Cohen, J. (1960). A coefficient of agreement for nominal scales.
+*Educational and Psychological Measurement*, 20(1), 37-46.
+[doi:10.1177/001316446002000104](https://doi.org/10.1177/001316446002000104)
+
+Gwet, K. L. (2008). Computing inter-rater reliability and its variance
+in the presence of high agreement. *British Journal of Mathematical and
+Statistical Psychology*, 61(1), 29-48.
+[doi:10.1348/000711006X126600](https://doi.org/10.1348/000711006X126600)
+
+Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a
+standard reliability measure for coding data. *Communication Methods and
+Measures*, 1(1), 77-89.
+[doi:10.1080/19312450709336664](https://doi.org/10.1080/19312450709336664)
+
 ## See also
 
 Other statistics:

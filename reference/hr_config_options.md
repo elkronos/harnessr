@@ -128,9 +128,7 @@ hr_config_options(hr_config("automated"))
 #> $secret_guard
 #> [1] TRUE
 #> 
-if (FALSE) { # \dontrun{
 old <- hr_options(hr_config_options(hr_config("automated")))
 # ... the run ...
 hr_options(old)
-} # }
 ```

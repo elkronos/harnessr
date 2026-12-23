@@ -764,6 +764,11 @@ hr_modules("verifier")[, c("name", "has_controls", "version", "contract")]
 #> 4      tests         TRUE    <NA>     <NA>
 ```
 
+A coding run can use a verifier you registered, beside its tests:
+`verifier.kind` lets it turn a pass down, and `verifier.extra` only asks
+its opinion. See “A verifier of your own” in
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+
 ## Sandboxes and loops
 
 The other two kinds of the agent layer register the same way, but a run
@@ -781,15 +786,15 @@ conformance rules (`is_sandbox`, `fresh_from_base`, `refuses_escape`,
 `write_shows_in_diff`, `exec_runs`) do not test network isolation, so
 harnessr takes `isolates` at its word. `ag_sandbox(kind = )` and
 `ag_run(sandbox = )` take the name of a registered sandbox; the
-configuration’s `safety.sandbox` takes only `"auto"`, `"container"` and
-`"copy"`.
+configuration’s `safety.sandbox` takes it too, but a run starts in it
+only when you also pass `ag_run(sandbox = )`, so a configuration file
+alone cannot choose it (`ag_unsafe`).
 
 A loop is a function of `(state, ctx)` that runs a prepared task to a
-result. A run takes its loop from the configuration’s `loop.kind`, whose
-only value in this release is `"react_min"`. A loop you register is
-listed by `hr_modules("loop")` and has a conformance check
-(`returns_result`, `stops_at_cap`, `records_events`), but no run uses it
-yet.
+result. A run takes its loop from the configuration’s `loop.kind`:
+`"react_min"`, the default, or a loop you registered before you built
+the configuration. `hr_modules("loop")` lists the loops, and each has a
+conformance check (`returns_result`, `stops_at_cap`, `records_events`).
 
 ## A kind of object in the run store
 

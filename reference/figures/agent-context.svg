@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="424" viewBox="0 0 900 424" role="img" aria-labelledby="agent-context-title agent-context-desc">
+<title id="agent-context-title">Stage 2: keeping the conversation in bounds</title>
+<desc id="agent-context-desc">Two bars, drawn against the context budget. Before: the system message and task, the older replies and tool results, and the newest 4 messages together pass the trigger, 0.7 of the budget. After: the oldest tool results are replaced by short stubs until the conversation is at the keep share, 0.5; the system message and the newest 4 messages are never cut. The budget is the model's window less its reply, at most 240,000 tokens. A stub names the call, so the model can ask for the output again. After a cut the task and the rule about tests are restated last. hr_context_apply() does this before every request.</desc>
+<defs>
+<marker id="agent-context-arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+<marker id="agent-context-arrow-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+<marker id="agent-context-arrow-doc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1a7f37"/></marker>
+<marker id="agent-context-arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8250df"/></marker>
+<marker id="agent-context-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#bc4c00"/></marker>
+</defs>
+<rect width="900" height="424" rx="14" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" fill="#1f2328">
+<text x="24" y="36" font-size="20" font-weight="bold">Stage 2: keeping the conversation in bounds</text>
+<text x="24" y="60" fill="#57606a">Before every request, hr_context_apply() measures the conversation against its budget.</text>
+<text x="24" y="114" font-weight="bold">Before: the conversation has passed the trigger</text>
+<rect x="24" y="124" width="852" height="58" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="24" y="124" width="144.8" height="58" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="96.4" y="148.8" font-size="13" text-anchor="middle">system and</text>
+<text x="96.4" y="165.7" font-size="13" text-anchor="middle">the task</text>
+<rect x="168.8" y="124" width="315.2" height="58" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="326.5" y="148.8" font-size="13" text-anchor="middle" font-weight="bold">older replies and tool results</text>
+<text x="326.5" y="165.7" font-size="13" text-anchor="middle">the long part</text>
+<rect x="484.1" y="124" width="153.4" height="58" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="560.8" y="148.8" font-size="13" text-anchor="middle">the newest</text>
+<text x="560.8" y="165.7" font-size="13" text-anchor="middle">4 messages</text>
+<text x="24" y="222" font-weight="bold">After: cut down to the keep share</text>
+<rect x="24" y="232" width="852" height="58" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="24" y="232" width="144.8" height="58" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="96.4" y="256.8" font-size="13" text-anchor="middle">system and</text>
+<text x="96.4" y="273.7" font-size="13" text-anchor="middle">the task</text>
+<rect x="168.8" y="232" width="127.8" height="58" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="232.7" y="256.8" font-size="13" text-anchor="middle" font-weight="bold">old results</text>
+<text x="232.7" y="273.7" font-size="13" text-anchor="middle">now stubs</text>
+<rect x="296.6" y="232" width="153.4" height="58" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="373.3" y="256.8" font-size="13" text-anchor="middle">the newest</text>
+<text x="373.3" y="273.7" font-size="13" text-anchor="middle">4 messages</text>
+<path d="M620.4 106 L620.4 302" fill="none" stroke="#bc4c00" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="620.4" y="318" font-size="13" text-anchor="middle" font-weight="bold" fill="#953800" class="mark">trigger 0.7</text>
+<path d="M450 106 L450 302" fill="none" stroke="#bc4c00" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="450" y="318" font-size="13" text-anchor="middle" font-weight="bold" fill="#953800" class="mark">keep 0.5</text>
+<text x="876" y="318" font-size="13" text-anchor="end" font-weight="bold">the budget</text>
+<rect x="24" y="336" width="852" height="68" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="450" y="357.4" font-size="13" text-anchor="middle" class="budget">the budget: the model's window less its reply, and never above 240,000 tokens</text>
+<text x="450" y="374.3" font-size="13" text-anchor="middle">a stub names the call and what was left out, so the model can ask again</text>
+<text x="450" y="391.2" font-size="13" text-anchor="middle">after a cut the task and the rule about tests are stated once more, last</text>
+</g>
+</svg>

@@ -1,4 +1,4 @@
-# Fit named pieces of text into a token budget under a context policy
+# Fit named pieces of text into a token budget
 
 `hr_context_fit()` cuts the pieces under `policy`
 ([`hr_context_policy()`](https://elkronos.github.io/harnessr/reference/hr_context_policy.md))

@@ -250,10 +250,30 @@ Other reading functions:
 ## Examples
 
 ``` r
-if (FALSE) {
-set <- gr_reading_set_read("reading-v1-e7f5a0eb5247.json")
-cal <- gr_route_calibrate(set, "docs", hr_client("anthropic"), dir = "route-cal",
-                          max_usd = 5)
+root <- tempfile("docs-")
+dir.create(root)
+writeLines("Sheffield produced 12,400 units in 2024.", file.path(root, "report.txt"))
+set <- gr_reading_set(list(list(
+  id = "units", document = "report.txt", question = "How many units?",
+  answers = "12,400", quote = "Sheffield produced 12,400 units in 2024.")),
+  name = "example", root = root)
+client <- hr_mock_client(function(m, p) "Sheffield produced 12,400 units.")
+# One document says little, and the calibration warns so.
+cal <- suppressWarnings(
+  gr_route_calibrate(set, root, client, dir = tempfile("route-"),
+                     routes = c("stuff", "retrieve"), max_usd = 1))
+#> Using cached ingestion for this document + settings.
+#> Segmenting with 'paragraph' (cap 1200 tokens, overlap 0).
+#> Reading with 'stuff' (all|1|none) over 1 chunk(s).
+#> Using cached ingestion for this document + settings.
+#> Segmenting with 'paragraph' (cap 1200 tokens, overlap 0).
+#> Reading with 'retrieve' (topk|1|none) over 1 chunk(s).
 cal
-}
+#> <gr_route_calibration> mock-model on example (5a1f0e0de95e)
+#>    bucket    route documents runs stopped unscored accuracy mean_usd max_tokens
+#>  [0,4000] retrieve         1    1       0        0        1        0         18
+#>  [0,4000]    stuff         1    1       0        0        1        0         18
+#> Proposed cut-off: 18 tokens. Nothing is applied; to apply it:
+#>   hr_options(auto_threshold = "fixed", auto_max_tokens = 18L)
+unlink(root, recursive = TRUE)
 ```

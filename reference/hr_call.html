@@ -34,6 +34,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -45,6 +46,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -241,7 +243,7 @@ limits (see <code><a href="hr_governor.html">hr_governor()</a></code>). It signa
 <code>$error</code> naming the limit and the condition in <code>$refusal</code>. The trace
 gets no step for it.</p>
 <p>A request the provider refuses because its prompt is longer than the
-model's context window (a 400 or 413 whose error body says so in one of
+model's context window (a 400, 413 or 422 whose error body says so in one of
 the phrasings providers use, such as <code>context_length_exceeded</code>, "maximum
 context length" or "prompt is too long") comes back as a failed result
 with the same error text and <code>$error_class = "hr_context_overflow"</code>, and

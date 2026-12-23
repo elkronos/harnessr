@@ -105,6 +105,12 @@ bootstrap of
 uses), with t quantiles on C - 1 degrees of freedom. A cluster may hold
 both labelled and unlabelled units. lambda is tuned as without clusters.
 
+## References
+
+Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic,
+T. (2023). Prediction-powered inference. *Science*, 382(6671), 669-674.
+[doi:10.1126/science.adi6000](https://doi.org/10.1126/science.adi6000)
+
 ## See also
 
 Other statistics:

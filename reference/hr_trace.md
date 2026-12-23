@@ -337,12 +337,12 @@ cl <- hr_mock_client(function(m, p) "an answer")
 invisible(hr_call(cl, "A question?", trace = tr, label = "ask"))
 hr_trace_event(tr, "tool", name = "search", call_id = "c1", status = "ok")
 print(tr)
-#> <gr_trace run_20261223101853.817_db774b>  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)
+#> <gr_trace run_20261223172658.168_a6a7ee>  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)
 #>   steps: ask x1, event.tool x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.00 s (requests 21%, local 0%, overhead 79%)
+#>   time: 0.00 s (requests 25%, local 0%, overhead 75%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-23T10:18:53.818Z 
+#>   started: 2026-12-23T17:26:58.168Z 
 hr_trace_events(tr)[, c("step", "label", "note")]
 #>   step      label          note
 #> 1    2 event.tool search c1: ok
@@ -355,12 +355,12 @@ ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).
 print(tr)
-#> <gr_trace run_20261223101853.828_19c523>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
+#> <gr_trace run_20261223172658.178_7125f6>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
 #>   steps: map.answer x5, preflight x1, reduce x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.06 s (requests 10%, local 0%, overhead 90%)
+#>   time: 0.05 s (requests 11%, local 0%, overhead 89%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-23T10:18:53.828Z 
+#>   started: 2026-12-23T17:26:58.178Z 
 
 # One row per request, with what each cost and how long it took.
 reqs <- as.data.frame(tr)

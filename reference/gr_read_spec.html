@@ -34,6 +34,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -45,6 +46,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -787,6 +789,20 @@ matters). Give such stages room: <code>max_answer_tokens</code> here,
 <code><a href="gr_outline.html">gr_outline()</a></code>.
 Requests to a reasoning model are sent with an output cap of at least 2048
 tokens whatever the effort, and the cost limits are checked at that cap.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Carbonell, J. and Goldstein, J. (1998). The use of MMR, diversity-based
+reranking for reordering documents and producing summaries. <em>Proceedings
+of the 21st International ACM SIGIR Conference</em>, 335-336.
+<a href="https://doi.org/10.1145/290941.291025" class="external-link">doi:10.1145/290941.291025</a></p>
+<p>Cormack, G. V., Clarke, C. L. A. and Buettcher, S. (2009). Reciprocal rank
+fusion outperforms condorcet and individual rank learning methods.
+<em>Proceedings of the 32nd International ACM SIGIR Conference</em>, 758-759.
+<a href="https://doi.org/10.1145/1571941.1572114" class="external-link">doi:10.1145/1571941.1572114</a></p>
+<p>Robertson, S. and Zaragoza, H. (2009). The probabilistic relevance
+framework: BM25 and beyond. <em>Foundations and Trends in Information
+Retrieval</em>, 4(1-2), 1-174. <a href="https://doi.org/10.1561/1500000019" class="external-link">doi:10.1561/1500000019</a></p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

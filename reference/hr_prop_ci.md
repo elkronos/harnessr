@@ -74,6 +74,18 @@ A one-sided bound spends the whole of `1 - conf` on its side:
 `[0, upper]`, as `binom.test(..., alternative = "greater")` and `"less"`
 do.
 
+## References
+
+Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+fiducial limits illustrated in the case of the binomial. *Biometrika*,
+26(4), 404-413.
+[doi:10.1093/biomet/26.4.404](https://doi.org/10.1093/biomet/26.4.404)
+
+Wilson, E. B. (1927). Probable inference, the law of succession, and
+statistical inference. *Journal of the American Statistical
+Association*, 22(158), 209-212.
+[doi:10.1080/01621459.1927.10502953](https://doi.org/10.1080/01621459.1927.10502953)
+
 ## See also
 
 Other statistics:

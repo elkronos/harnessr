@@ -423,7 +423,10 @@ Three segmenters make model calls, and each takes a `client`:
 These requests go to the client’s model. When a recipe’s read spec names
 a `model` or a `temperature`, `contextual` and `proposition` send their
 requests with them too, as they do with its `effort`. `semantic` calls
-an embedder, and neither setting changes it.
+an embedder, and neither setting changes it. The read spec’s `embedder`
+does: it names the registered embedder that `semantic` cuts with and the
+reader ranks with. Unset, the session’s `hr_options(embedder = )`
+applies.
 
 With `proposition_context_tokens` above 0, each `proposition` request
 also carries that many tokens from the end of the batch before it, so
@@ -652,12 +655,12 @@ aggregate(tokens_in ~ param.max_tokens, bench, mean)
 #> 3              500       676
 ```
 
-Under `retrieve`, smaller chunks sent more here: 829 prompt tokens at
-100 against 676 at 500. At 100 the report became eight chunks holding
-704 tokens, since each repeats the recipe’s 50 tokens of overlap.
-`retrieve` sent all eight, because the recipe’s `top_k` is 8. At 500 the
-report became two chunks of 563 tokens. A benchmark on your own
-reference measures whether the answers change.
+Under `retrieve`, smaller chunks sent more here: 783 prompt tokens at
+100 against 676 at 500. At 100 the report became 12 chunks holding 973
+tokens, since each repeats up to 50 tokens of the one before. `retrieve`
+sent eight of them, because the recipe’s `top_k` is 8. At 500 the report
+became two chunks of 563 tokens in all, and both were sent. A benchmark
+on your own reference measures whether the answers change.
 
 ### Overlap: `overlap_tokens`
 
@@ -689,8 +692,9 @@ aggregate(tokens_in ~ param.overlap_tokens, bench, mean)
 #> 3                   50       783
 ```
 
-At 100-token chunks, 50 tokens of overlap sent 24% more prompt tokens
-than none (829 against 669).
+At 100-token chunks, 50 tokens of overlap sent 17% more prompt tokens
+than none (783 against 668). It also made 12 chunks instead of 8, and
+`retrieve` sent only 8 of them.
 
 ### Packing: `packing`, `min_tokens` and `runt_merge`
 
@@ -936,9 +940,9 @@ aggregate(tokens_in ~ param.method, bench, mean)
 #> 2    paragraph       790
 ```
 
-`contextual` sent 81 fewer prompt tokens here. The room it holds back
-for its lines makes its chunks smaller, 73 tokens on average against 81,
-so the recipe’s eight chunks hold less text.
+`contextual` sent 78 fewer prompt tokens here. The room it holds back
+for its lines makes its chunks smaller, 73 tokens on average against 79,
+so the eight chunks the recipe sends hold less text.
 
 `proposition` and `context_source = "llm"` need a model that writes real
 statements, so run them on your own reference and client:

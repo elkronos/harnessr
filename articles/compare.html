@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
     <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
@@ -59,6 +60,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
     <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
@@ -349,7 +351,7 @@ that rank highest.</li>
 <span><span class="co">#&gt;   calls tokens_in tokens_out</span></span>
 <span><span class="co">#&gt; 1  1920    304730      26029</span></span></code></pre></div>
 <p>Each arm runs 10 times. With <code>runs = 5</code> the report’s notes
-said “Run-to-run variance is 81% of the total, above 10%: use runs =
+said “Run-to-run variance is 100% of the total, above 10%: use runs =
 10.”, and the rule on runs is to follow that note. The governor allows 8
 calls per run for each of 3 arms, 32 questions and 10 runs: 7,680 in
 all. That is more than <code>map_reduce</code> needs on reports this
@@ -528,7 +530,7 @@ segmenter at 80 tokens, the other size of the same segmenter:</p>
 <span><span class="co">#&gt;           arm1         arm2 estimate  lower upper</span></span>
 <span><span class="co">#&gt; 1 paragraph_40 paragraph_80    0.131 0.0132 0.249</span></span></code></pre></div>
 <p>This benchmark also runs 10 times, since at 5 runs its notes put
-run-to-run variance at 15% of the total. On test,
+run-to-run variance at 18% of the total. On test,
 <code>paragraph_40</code> scores 0.834 and <code>paragraph_80</code>
 0.703. The difference of 0.131 has an interval from 0.013 to 0.249,
 which excludes 0. You can report it because it is one contrast, and you
@@ -577,7 +579,7 @@ value nearer the default of 6:</p>
 <span><span class="co">#&gt;       arm usd_per_item tokens_per_item</span></span>
 <span><span class="co">#&gt; 1 top_k_2     0.000192             155</span></span>
 <span><span class="co">#&gt; 2 top_k_4     0.000250             213</span></span></code></pre></div>
-<p>With 10 runs (at 5, the notes put run-to-run variance at 79% of the
+<p>With 10 runs (at 5, the notes put run-to-run variance at 99% of the
 total), <code>top_k = 2</code> is 6.9 points more accurate than
 <code>top_k = 4</code> on test. The interval runs from 1.8 to 12.0
 points, and <code>top_k = 2</code> sends 155 tokens per question instead
@@ -602,7 +604,14 @@ line per finished run to <code>results.jsonl</code> in a folder you
 name. Called again with that folder, in the same R session or a new one,
 it skips the runs already recorded and refuses an arm whose
 configuration changed under the same name (class
-<code>hr_experiment_changed</code>).</p>
+<code>hr_experiment_changed</code>). It also refuses to go on with
+another model, another version of harnessr or other session options,
+since old and new runs would then be mixed.
+<code>changed = "warning"</code> or <code>"allow"</code> lets it go on,
+and the report then says the setup changed. Before you spend anything,
+<code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code> says how many runs the study is and
+the most it can cost (“Before you spend” in
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>).</p>
 <p>Its questions come from a <em>reading set</em>.
 <code><a href="../reference/gr_reading_set.html">gr_reading_set()</a></code> freezes each question with its accepted
 answers and the passage of the document that holds the answer, copied
@@ -760,7 +769,10 @@ screener shown too little of a record cannot decide:</p>
 excerpt it was shown holds that sentence, and says <code>unclear</code>
 otherwise. Each value of <code>screen_tokens</code>, the cap on what the
 screener is shown, gets one arm. Each run screens one record through
-<code><a href="../reference/gr_screen.html">gr_screen()</a></code>, on the run’s trace and at its draw index:</p>
+<code><a href="../reference/gr_screen.html">gr_screen()</a></code>, on the run’s trace. The trace also carries the
+run’s number, its <em>draw index</em>, so a cache does not answer a
+repeated run with the first run’s reply (“Repeated runs must be repeated
+draws” in <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>):</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">screener</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">shown</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">messages</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">m</span><span class="op">$</span><span class="va">content</span><span class="op">)</span>, <span class="st">""</span><span class="op">)</span>, collapse <span class="op">=</span> <span class="st">" "</span><span class="op">)</span></span>
@@ -904,7 +916,7 @@ negative:</p>
 <span>                            positive <span class="op">=</span> <span class="st">"A"</span>, B <span class="op">=</span> <span class="fl">200</span>, cluster <span class="op">=</span> <span class="va">co</span><span class="op">$</span><span class="va">place</span><span class="op">[</span><span class="va">pick</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">v_pair</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 9c12c6f5550d (pairwise, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 cfa7cdf8cfbf</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 a349587f130b</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 53c4d3bb8dc5</span></span>
 <span><span class="co">#&gt;   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.814 [0.719, 0.897]</span></span>
@@ -993,7 +1005,7 @@ them reportable. “From a review sample to a corrected estimate” in
 <code>admission</code>.</p>
 <p>All 320 runs (32 questions times 10) are marked
 <code>self_judged</code>, and the first note says so. At 5 runs the
-notes put run-to-run variance at 82% of the total and asked for 10, so
+notes put run-to-run variance at 100% of the total and asked for 10, so
 this benchmark runs 10 times. At 10 runs the notes no longer ask for
 more.</p>
 <p><code>judge_model = "mock-judge"</code> would mark the same runs
@@ -1035,8 +1047,8 @@ were one planned comparison, you overstate it.</li>
 <strong>Five runs is the minimum.</strong> If the report’s notes say
 run-to-run variance is more than 10% of the total, use 10. At 5 runs the
 notes for the reader, segmenter, <code>top_k</code> and judge benchmarks
-on test all said so (81%, 15%, 79% and 82%), so those benchmarks run 10
-times.</li>
+on test all said so (100%, 18%, 99% and 100%), so those benchmarks run
+10 times.</li>
 <li>
 <strong>Size the governor for the whole benchmark</strong> and
 compare its limit with the calls the trace records.

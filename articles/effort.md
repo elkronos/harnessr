@@ -231,20 +231,24 @@ The coding agent takes its effort from its run configuration instead.
 `model.effort` in
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
 sets the effort of the agent’s requests: `"provider_default"`, the
-default, sends none, and `"low"`, `"medium"`, `"high"`, `"xhigh"` or
-`"max"` sends that level to a reasoning model. `model.thinking`
-(`"auto"`, `"on"` or `"off"`) asks for thinking on the Messages API
-alone; `"auto"` sends nothing, and on another API a run warns once with
-class `ag_thinking_dropped`. `"off"` sends what the model’s registry
-entry says turns thinking off, and a run on a model that cannot turn it
-off stops before its first request. `model.thinking_history` (`"keep"`,
-the default, or `"drop"`) says whether the reasoning a model returns
-goes back to it with the tool results that follow, as the Messages API
-asks.
+default, sends no effort. Any of the seven levels above, from `"none"`
+to `"max"`, is sent to a reasoning model that accepts it.
+`model.thinking` (`"auto"`, `"on"` or `"off"`) asks for thinking on the
+Messages API alone; `"auto"` sends nothing, and on another API a run
+warns once with class `ag_thinking_dropped`. `"off"` sends what the
+model’s registry entry says turns thinking off, and a run on a model
+that cannot turn it off stops before its first request.
+`model.thinking_history` (`"keep"`, the default, or `"drop"`) says
+whether the reasoning a model returns goes back to it with the tool
+results that follow, as the Messages API asks.
 [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
-covers them, and a conversation’s summariser has its own
-`summary_effort` (see
-[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)).
+covers them. `context.summary_effort` sets the effort of the summaries a
+coding run writes when its history grows too long, and a conversation’s
+summariser has its own `summary_effort` (see
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
+for both).
+[`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md)
+takes an `effort` too.
 
 Before each coding step, the governor reserves enough money for the
 longest reply the model can give. If that would use up your budget, try
@@ -1043,13 +1047,16 @@ and
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
 take it as an argument. With
 `effort = c(extract = "low", synthesise = "high")`, the per-chunk
-extraction stays cheap and the spending goes to the writing.
+extraction stays cheap and the spending goes to the writing. When
+another model checks a revision,
+`gr_synthesise(revision_check = list(client = , model = , effort = ))`
+sets that model’s effort.
 
 The document layer checks the names of a map against the labels its
 readers declare. A name that matches no declared call stops with an
-error of class `hr_unknown_effort_key` that lists the stems. A misspelt
-`c(extrac = "low")` therefore cannot send every extraction at the
-provider’s default unnoticed, as it can through
+error of class `hr_unknown_effort_key` that lists the names you can use.
+A misspelt `c(extrac = "low")` therefore cannot send every extraction at
+the provider’s default unnoticed, as it can through
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 (see [One effort for every call, or one per
 stage](#one-effort-for-every-call-or-one-per-stage)).
