@@ -593,7 +593,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   # Tools another layer or package registered are named in the configuration
   # but versioned by whoever registered them, so the run keeps their versions.
   extra <- ag_extra_tools(values[["tools.extra"]],
-                          ag_tool_profiles()[[ag_setting(values, "tools.catalog")]])
+                          ag_tool_profiles()[[ag_setting(values, "tools.catalog")]], values[["tools.omit"]])
   if (length(extra)) meta$extra_tools <- ag_extra_tool_record(extra)
   ag_write_json(meta, file.path(run_dir, "run.json"))
   saveRDS(config, file.path(run_dir, "config.rds"))
@@ -1223,7 +1223,7 @@ ag_run_messages <- function(task, sb, values, model) {
               ag_scratch_rel(values[["scratch.file"]]))
     },
     if (isTRUE(values[["tools.test_filter"]]) &&
-        "run_tests" %in% ag_tool_profiles()[[ag_setting(values, "tools.catalog")]])
+        "run_tests" %in% ag_tool_profiles(values[["tools.omit"]])[[ag_setting(values, "tools.catalog")]])
       "Run only the tests that cover your change with run_tests and `filter`; the whole suite is slow.",
     switch(ag_setting(values, "oversight.on_underspecified"),
       proceed_with_assumptions = paste(
@@ -2062,7 +2062,7 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   config <- saved
   v <- config$values
   extra <- ag_extra_tools(v[["tools.extra"]],
-                          ag_tool_profiles()[[ag_setting(v, "tools.catalog")]])
+                          ag_tool_profiles()[[ag_setting(v, "tools.catalog")]], v[["tools.omit"]])
   now <- if (length(extra)) ag_extra_tool_record(extra) else NULL
   if (!identical(jsonlite::toJSON(now, auto_unbox = TRUE, null = "null"),
                  jsonlite::toJSON(meta$extra_tools, auto_unbox = TRUE, null = "null"))) {

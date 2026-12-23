@@ -245,7 +245,8 @@ the model is stuck.
 
 ```{r echo = FALSE, eval = TRUE}
 settings_table(c(
-  "tools.catalog" = "which tools are offered; `\"bash_only\"` offers the shell alone and `bash_plus_edit` adds edit",
+  "tools.catalog" = "which tools are offered; `\"bash_only\"` offers the shell alone",
+  "tools.omit" = "leave named tools out of the selected catalog",
   "tools.extra" = "read-only tools you registered, by name",
   "tools.timeout_s" = "seconds one command may take",
   "tools.output_tokens" = "how much of a result the model reads",

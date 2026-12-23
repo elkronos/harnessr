@@ -7,17 +7,22 @@
 # observation that says so, so the model can correct itself. The loop counts
 # such errors and stops a run that keeps making them (ag_guard_*()).
 #
-# Three profiles ship: "bash_plus_atomic" (bash, search, view, edit, create, run_tests)
-# "bash_only" and "bash_plus_edit". Studies disagree, so calibration
+# Two profiles ship: "bash_plus_atomic" (bash, search, view, edit, create, run_tests)
+# and "bash_only". Studies disagreed on which does better, so calibration
 # picks; the run configuration's tools.catalog names one. tools.extra adds
 # read-only tools that other layers or packages registered through the core;
 # those see only the workspace (ag_extra_tool_ctx()) and must not change it.
 
 #' The tools of each profile, in the order the model is offered them.
 #' @noRd
-ag_tool_profiles <- function() {
-  list(bash_plus_atomic = c("bash", "search", "view", "edit", "create", "run_tests"),
-       bash_only = "bash", bash_plus_edit = c("bash", "edit"))
+ag_tool_profiles <- function(omit = character(0)) {
+  profiles <- list(bash_plus_atomic = c("bash", "search", "view", "edit", "create", "run_tests"),
+                   bash_only = "bash")
+  if (!length(omit)) return(profiles)
+  if (!all(omit %in% unlist(profiles, use.names = FALSE))) {
+    ag_abort("tools.omit must name built-in catalog tools.", "gr_bad_setting")
+  }
+  lapply(profiles, setdiff, y = omit)
 }
 
 #' An observation: what a tool call gives back to the model.
@@ -201,13 +206,15 @@ ag_line_range <- function(args, n) {
 #' The tool definitions of a profile, for hr_call(tools =). With
 #' `test_filter`, run_tests is offered with its optional `filter`.
 #' @noRd
-ag_tool_defs <- function(profile = "bash_plus_atomic", test_filter = FALSE, extra = character(0)) {
-  names <- ag_tool_profiles()[[profile]]
+ag_tool_defs <- function(profile = "bash_plus_atomic", test_filter = FALSE, extra = character(0),
+                         omit = character(0)) {
+  names <- ag_tool_profiles(omit)[[profile]]
   if (is.null(names)) {
     ag_abort(sprintf("Unknown tool profile '%s'. Profiles: %s.", profile,
                      paste(names(ag_tool_profiles()), collapse = ", ")), "gr_bad_setting")
   }
-  names <- c(names, ag_extra_tools(extra, names))
+  if (!length(names)) ag_abort("tools.omit leaves the catalog empty.", "gr_bad_setting")
+  names <- c(names, ag_extra_tools(extra, names, omit))
   lapply(names, function(n) {
     if (identical(n, "run_tests") && isTRUE(test_filter)) return(ag_run_tests_filter_tool())
     ag_entry("tools", n, "tool")$tool
@@ -221,12 +228,12 @@ ag_tool_defs <- function(profile = "bash_plus_atomic", test_filter = FALSE, extr
 #' patch were written for the built-in tools that write. Names already in
 #' the catalog are dropped.
 #' @noRd
-ag_extra_tools <- function(extra, catalog) {
+ag_extra_tools <- function(extra, catalog, omit = character(0)) {
   extra <- extra %ag||% character(0)
   if (!is.character(extra) || anyNA(extra)) {
     ag_abort("`tools.extra` must be a character vector of tool names.", "gr_bad_setting")
   }
-  extra <- setdiff(unique(extra), catalog)
+  extra <- setdiff(unique(extra), c(catalog, omit))
   if (any(c("set_parameter", "search_knowledge", "read_knowledge") %in% extra)) {
     ag_abort(paste("set_parameter is offered only when params.model_may_set is TRUE, and the",
                    "knowledge tools only when knowledge.sources names something; not through",

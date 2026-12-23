@@ -117,7 +117,7 @@ person.
 ## Studies
 
 * A coding study can offer just the shell and the edit tool with
-  `tools.catalog = "bash_plus_edit"`. With `context.restate_task = FALSE`,
+  `tools.omit = c("search", "view", "create", "run_tests")`. With `context.restate_task = FALSE`,
   the reminder after compaction still includes the rule about tests and
   leaves out the task text. Both defaults stay the same.
 

@@ -8,6 +8,7 @@
 .ag_ctx_settings <- c(
   max_output = "model.initial_output_tokens",
   profile = "tools.catalog",
+  omit_tools = "tools.omit",
   timeout = "tools.timeout_s",
   observation_cap = "tools.output_tokens",
   strategy = "context.strategy",
