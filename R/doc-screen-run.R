@@ -625,7 +625,9 @@ screen_second_look <- function(res, how, second_model, rec, question, client, st
   }
   if (!length(at)) return(done())
   usd <- as_usd_ceiling(max_total_usd %||% .hr_batch_usd)
-  if (!is.null(usd)) usd <- usd - budget_spent(res$trace)
+  # What a replay's calls cost when recorded counts too, as in read_corpus().
+  used <- as_num1(res$trace$spent_usd, 0) + as_num1(res$trace$replayed_usd, 0)
+  if (!is.null(usd)) usd <- usd - used
   calls <- if (!is.null(max_total_calls)) max_total_calls - res$trace$calls
   if (isTRUE(usd <= 0) || isTRUE(calls <= 0)) {
     gr_warn(sprintf(paste0("The %d unclear record(s) were not looked at again: the run had ",
