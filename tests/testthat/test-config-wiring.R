@@ -326,3 +326,16 @@ test_that("changed session options are listed without a secret, and kept in run.
   expect_identical(meta$session_options$safety_margin, "0.2")
   expect_false(any(grepl("header-secret|zz-query-key-zz|me:pw", readLines(file.path(dir, "run.json")))))
 })
+
+test_that("transport settings are laid on the client, and the default leaves it alone", {
+  cl <- hr_client(model = "claude-x", api = "messages", api_key = "sk-test", max_retries = 3,
+                  timeout = 90, prompt_cache = "1h")
+  on <- function(...) harnessr:::ag_client_transport(cl, hr_config("laptop", ...)$values)
+  expect_identical(on(), cl)
+  set <- on(transport.max_retries = 0, transport.timeout_s = 30, transport.cache_ttl = "none",
+            transport.cache_marks = "prefix")
+  expect_identical(unclass(set)[c("max_retries", "timeout", "prompt_cache", "cache_marks")],
+                   list(max_retries = 0L, timeout = 30L, prompt_cache = "none",
+                        cache_marks = "prefix"))
+  expect_error(hr_config("laptop", transport.max_retries = 99), class = "gr_bad_setting")
+})

@@ -293,6 +293,24 @@ config_schema_build <- function() hr_schema(
                         "(context.max_tokens times context.trigger_fraction). Raise it to",
                         "compare context strategies on long runs."),
            evidence = ev_config("untested", "guess, generous for one task", "guess")),
+  # How requests are sent. Each is the client's own unless set here.
+  hr_param("transport.max_retries", "integer", default = NULL, min = 0, max = 10,
+           resolve = config_resolve_optional_whole,
+           help = "Retries of a failed request; NULL is the client's own number.",
+           evidence = ev_config("untested", "the client's, as before", "guess")),
+  hr_param("transport.timeout_s", "integer", default = NULL, min = 1, max = 3600,
+           resolve = config_resolve_optional_whole,
+           help = "Seconds a request may take; NULL is the client's own limit.",
+           evidence = ev_config("untested", "the client's, as before", "guess")),
+  hr_param("transport.cache_ttl", "enum", choices = c("client", "5m", "1h", "none"),
+           help = paste("How long the provider keeps the prompt cache, as `prompt_cache` of",
+                        "hr_client(). Read by the Messages API."),
+           evidence = ev_config("untested", "the client's, as before", "guess")),
+  hr_param("transport.cache_marks", "enum", choices = c("client", "both", "prefix"),
+           help = paste("What the prompt cache is asked to hold: the tools and system prompt",
+                        "with the conversation (both), or the first two alone (prefix), as",
+                        "`cache_marks` of hr_client(). Read by the Messages API."),
+           evidence = ev_config("untested", "the client's, as before", "guess")),
   # Safety. Tighten-only: an automated run may only make these safer.
   hr_param("safety.sandbox", "enum", choices = c("auto", "container", "copy"),
            resolve = config_resolve_sandbox,
@@ -989,7 +1007,9 @@ config_late_defaults <- function() {
        context.keep_recent = 4L, context.keep_steps = 0L, context.summary_max_tokens = NULL,
        context.summary_effort = "provider_default", prompts.set = "2026-12.2",
        safety.sandbox_image = NULL, safety.sandbox_memory = 4, safety.sandbox_cpus = Inf,
-       safety.allowlist_only = character(0), tools.feedback_tokens = 500L)
+       safety.allowlist_only = character(0), tools.feedback_tokens = 500L,
+       transport.max_retries = NULL, transport.timeout_s = NULL,
+       transport.cache_ttl = "client", transport.cache_marks = "client")
 }
 
 #' The governor a run configuration sets

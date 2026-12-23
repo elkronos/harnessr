@@ -429,6 +429,13 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
   # reached the provider (see transport_error_unsent()). A count, not a flag:
   # each such attempt is a request the provider may bill.
   maybe_billed <- 0L
+  # Each attempt that did not end the request: what came back, how long the
+  # pause after it was, and whether it may have been billed.
+  failures <- list()
+  note <- function(status, wait, billed) {
+    failures[[length(failures) + 1L]] <<- list(status = as.integer(status), wait_s = round(wait, 3),
+                                               maybe_billed = billed)
+  }
   # Where this request is, for a caller that must say what an interrupt cut
   # off (record_interrupted()): `open` while a reply may be on its way, and
   # `owed` the earlier attempts that may have been billed.
@@ -462,6 +469,7 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
   # every such attempt, and a 200 whose body could not be read.
   done <- function(r, unread = 0L) {
     r$attempts <- attempt
+    if (length(failures)) r$attempt_log <- failures
     r$maybe_billed_attempts <- maybe_billed
     r$prompts_owed <- maybe_billed
     r$outputs_owed <- maybe_billed + unread
@@ -511,7 +519,8 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
       error = function(e) e
     )
     if (inherits(resp, "condition")) {
-      if (!transport_error_unsent(conditionMessage(resp))) maybe_billed <- maybe_billed + 1L
+      billed <- !transport_error_unsent(conditionMessage(resp))
+      if (billed) maybe_billed <- maybe_billed + 1L
       track(FALSE)
       failed <- gr_result(FALSE, error = paste0("Transport error: ", conditionMessage(resp)),
                           status = 0L, retryable = TRUE)
@@ -519,6 +528,7 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
       wait <- backoff_delay(client$retry_pause_base, attempt)
       refusal <- may_retry(wait)
       if (!is.null(refusal)) return(not_retried(failed, refusal))
+      note(0L, wait, billed)
       Sys.sleep(wait)
       refusal <- if (wait > 0) may_retry(0)
       if (!is.null(refusal)) return(not_retried(failed, refusal))
@@ -557,6 +567,7 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
                           status = status, retryable = TRUE)
       refusal <- may_retry(wait)
       if (!is.null(refusal)) return(not_retried(failed, refusal))
+      note(status, wait, FALSE)
       gr_msg(sprintf("HTTP %d; retrying in %.1fs (attempt %d/%d).",
                      status, wait, attempt, client$max_retries + 1L))
       Sys.sleep(wait)

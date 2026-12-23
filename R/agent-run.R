@@ -528,6 +528,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   # A profile can supply the actor. Check the model the loop will use.
   model <- model %ag||% config$values[["model.actor"]]
   info_model <- model %ag||% client_model
+  client <- ag_client_transport(client, config$values)
   pre <- ag_preflight(client, config, sandbox, allow_uncapped, model = info_model)
   # The configuration's options hold for the whole run: secret_guard refuses
   # a request that carries a credential's value, and mask_secrets masks keys
@@ -1198,6 +1199,23 @@ ag_extra_tools_cue <- function(extra) {
   desc <- vapply(extra, function(n) ag_state$tools[[n]]$description, character(1))
   paste0("You also have ", paste(sprintf("%s (%s)", extra, sub("[.]$", "", desc)), collapse = "; "),
          ". Use them when the task depends on how this repository documents its conventions.")
+}
+
+#' The client with the transport settings a configuration sets laid on it.
+#' What it leaves at the default stays the client's own.
+#' @noRd
+ag_client_transport <- function(client, values) {
+  if (!is.list(client)) return(client)
+  set <- function(field, value) if (!is.null(value)) client[[field]] <<- value
+  set("max_retries", values[["transport.max_retries"]])
+  set("timeout", values[["transport.timeout_s"]])
+  for (k in c(prompt_cache = "transport.cache_ttl", cache_marks = "transport.cache_marks")) {
+    v <- values[[k]] %ag||% "client"
+    if (!identical(v, "client")) {
+      set(if (identical(k, "transport.cache_ttl")) "prompt_cache" else "cache_marks", v)
+    }
+  }
+  client
 }
 
 #' The commands a run's policy keeps to: the built-in list, or the part of it
@@ -1972,6 +1990,7 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
   knowledge <- ag_resume_knowledge(v[["knowledge.sources"]], meta$environment)
   task <- ag_task_from_meta(meta)
   run_model <- meta[["model"]] %ag||% config$values[["model.actor"]] %ag||% ag_client_model(client)
+  client <- ag_client_transport(client, config$values)
   pre <- ag_preflight(client, config, meta$sandbox, allow_uncapped, model = run_model)
   # Checked before anything in the run folder changes: a misspelt argument
   # must not cost the run its STOP file.
