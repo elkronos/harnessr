@@ -10,7 +10,7 @@ stopifnot(identical(linux$name, "R-CMD-check"), identical(mac$name, "R-CMD-check
           identical(mac$concurrency[["cancel-in-progress"]],
                     "${{ github.event_name == 'pull_request' }}"))
 
-check_job <- function(workflow) {
+check_job <- function(workflow, runs_on = "${{ matrix.config.os }}", os = runs_on) {
   # yaml reads the unquoted key 'on' as TRUE.
   triggers <- workflow[["on"]]
   if (is.null(triggers)) triggers <- workflow[["TRUE"]]
@@ -24,18 +24,21 @@ check_job <- function(workflow) {
             identical(j$env$OPENAI_API_KEY, ""),
             length(j$steps) == 2L, startsWith(j$steps[[1L]]$uses, "actions/checkout@"),
             identical(j$steps[[2L]]$uses, "./.github/actions/check-r-package"))
-  stopifnot(identical(j[["runs-on"]], "${{ matrix.config.os }}"),
-            identical(j$name, "${{ matrix.config.os }} (R ${{ matrix.config.r }})"),
+  stopifnot(identical(j[["runs-on"]], runs_on),
+            identical(j$name, paste0(os, " (R ${{ matrix.config.r }})")),
             identical(j[["timeout-minutes"]], "${{ matrix.config.timeout }}"),
             identical(j$steps[[2L]]$with[["r-version"]], "${{ matrix.config.r }}"),
             identical(j$strategy[["fail-fast"]], FALSE))
   j
 }
-m <- check_job(mac)
+# The macOS check asks for an Intel Mac, and every second attempt for an
+# Apple silicon one.
+m <- check_job(mac, paste0("${{ contains(fromJSON('[\"2\", \"4\"]'), github.run_attempt) && ",
+                           "'macos-latest' || matrix.config.os }}"), os = "macOS")
 l <- check_job(linux)
 stopifnot(identical(m$env, l$env),
           identical(m$strategy$matrix$config, list(
-            list(os = "macos-latest", r = "release", timeout = 90L, id = "0"))),
+            list(os = "macos-26-intel", r = "release", timeout = 90L, id = "0"))),
           identical(l$strategy$matrix$config, list(
             list(os = "ubuntu-latest", r = "release", timeout = 75L, id = "1"),
             list(os = "ubuntu-latest", r = "oldrel-1", timeout = 75L, id = "2"))))

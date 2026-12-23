@@ -18,15 +18,20 @@ concurrency:
 
 jobs:
   R-CMD-check:
-    runs-on: ${{ matrix.config.os }}
-    name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+    # An Intel Mac. GitHub's Apple silicon Macs (macos-latest) run out at busy
+    # times, and a job that waits 15 minutes for one is ended with nothing
+    # run. If this pool is the one that runs out, retry-macos.yaml starts the
+    # run again and every second attempt asks the other. The check's name says
+    # neither, so it stays the same.
+    runs-on: ${{ contains(fromJSON('["2", "4"]'), github.run_attempt) && 'macos-latest' || matrix.config.os }}
+    name: macOS (R ${{ matrix.config.r }})
     timeout-minutes: ${{ matrix.config.timeout }}
     strategy:
       fail-fast: false
       matrix:
         # The check action uses the release and ID to label its artifacts.
         config:
-          - {os: macos-latest, r: 'release', timeout: 90, id: '0'}
+          - {os: macos-26-intel, r: 'release', timeout: 90, id: '0'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
