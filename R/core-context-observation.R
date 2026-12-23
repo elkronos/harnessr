@@ -76,7 +76,7 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
     }
     if (!file.exists(spill)) {
       con <- file(spill, open = "wb")
-      writeBin(charToRaw(enc2utf8(raw_text)), con)
+      writeBin(charToRaw(keep_utf8(raw_text)), con)
       close(con)
     }
   }

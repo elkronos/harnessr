@@ -1508,7 +1508,7 @@ exp_append <- function(path, rec) {
   # what the run spent; the byte is replaced first.
   line <- jsonlite::toJSON(repair_utf8_deep(rec), auto_unbox = TRUE, null = "null", na = "null",
                            digits = NA)
-  line <- repair_utf8(enc2utf8(as.character(line)))
+  line <- repair_utf8(keep_utf8(line))
   size <- file.size(path)
   if (!is.na(size) && size > 0) {
     rc <- file(path, open = "rb")

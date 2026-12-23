@@ -623,9 +623,12 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     ranks <- t(apply(-acc_t, 1L, rank, ties.method = "min"))
     if (A == 1L) ranks <- matrix(ranks, ncol = 1L)
     a2 <- (1 - conf) / 2
-    acc$rank_lower <- apply(ranks, 2L, stats::quantile, probs = a2, type = 1, names = FALSE)
-    acc$rank_upper <- apply(ranks, 2L, stats::quantile, probs = 1 - a2, type = 1,
-                            names = FALSE)
+    # as.numeric(): R 4.1 gives whole-number quantiles as integers.
+    rank_at <- function(p) {
+      as.numeric(apply(ranks, 2L, stats::quantile, probs = p, type = 1, names = FALSE))
+    }
+    acc$rank_lower <- rank_at(a2)
+    acc$rank_upper <- rank_at(1 - a2)
   }
 
   # Paired differences, and simultaneous intervals over every pair.

@@ -322,6 +322,20 @@ mark_utf8 <- function(x) {
   x
 }
 
+#' enc2utf8() that leaves bytes it cannot read as they are.
+#'
+#' In a UTF-8 session an unlabelled string is UTF-8 already. When its bytes
+#' are not valid, a recent R returns it unchanged, while R 4.1 writes each bad
+#' byte as the text `<e9>`, which no later check can tell from real text.
+#' @noRd
+keep_utf8 <- function(x) {
+  x <- as.character(x)
+  if (!isTRUE(l10n_info()[["UTF-8"]])) return(enc2utf8(x))
+  bad <- !is.na(x) & Encoding(x) == "unknown" & !validUTF8(x)
+  x[!bad] <- enc2utf8(x[!bad])
+  x
+}
+
 #' Coerce text to valid UTF-8, whatever it arrived as.
 #'
 #' Latin-1 and CP1252 exports are common in the documents this package targets,
@@ -429,11 +443,16 @@ split_perl <- function(x, pattern) {
 words_of <- function(text) {
   text <- as_chr1(text)
   if (!has_visible(text)) return(character(0))
-  # Bytes that are not valid UTF-8 are split as bytes: a regex reading them as
-  # characters stops the call.
-  bytes <- !validUTF8(text)
-  w <- unlist(strsplit(text, "[[:space:]]+", useBytes = bytes), use.names = FALSE)
-  w[nzchar(w)]
+  if (validUTF8(text)) {
+    w <- unlist(strsplit(text, "[[:space:]]+"), use.names = FALSE)
+    return(w[nzchar(w)])
+  }
+  # Bytes that are not valid UTF-8 are split as bytes, at the ASCII spaces: a
+  # regex reading them as characters stops the call, and R 4.1's strsplit()
+  # does not split such a string even when told to read bytes.
+  bytes <- charToRaw(text)
+  space <- bytes %in% as.raw(c(9:13, 32L))
+  vapply(split(bytes[!space], cumsum(space)[!space]), rawToChar, "", USE.NAMES = FALSE)
 }
 
 #' Cosine similarity between two numeric vectors. Returns 0 (not NaN) for

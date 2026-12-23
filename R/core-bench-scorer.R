@@ -190,7 +190,7 @@ label_text <- function(label) {
 #' @noRd
 answer_utf8 <- function(x) {
   if (!is.character(x) || !length(x)) return(x)
-  repair_utf8(enc2utf8(mark_utf8(x)))
+  repair_utf8(keep_utf8(mark_utf8(x)))
 }
 
 #' Fold case and white space. The case is folded with fold_answer_case(), so the

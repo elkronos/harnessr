@@ -37,9 +37,11 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: '"hard"'
+          install-pandoc: false
           extra-packages: |
             any::testthat
             any::withr
+            any::rcmdcheck
       - run: R CMD INSTALL . --no-byte-compile
         shell: bash
       - name: Probe
@@ -88,30 +90,28 @@ jobs:
               x <- paste(rep(unit, k), collapse = " ")
               prof(paste("rejoin", k), ns$rejoin_hyphenated(x))
             }
-          } else {
-            ex <- parse("tests/testthat/test-mine-tasks.R", keep.source = FALSE)
-            eval(ex[[1]])
-            print(Sys.which(c("sh", "R", "Rscript", "git", "tar"))); print(Sys.getenv(c("PATH", "TMPDIR", "TEMP", "R_LIBS", "R_HOME")))
-            go <- function(eol) {
-              repo <- mine_fixture(eol = eol)
-              set <- ag_mine_tasks(repo, "mine", prefix = "m")
-              r <- tryCatch(ag_task_set_verify(set, repo, sandbox = "copy", timeout = 300),
-                            error = function(e) e)
-              v <- if (inherits(r, "error")) r$verification else attr(r, "verification")
-              print(t(v))
-              for (s in set$specs) {
-                cat("== spec", s$source$subject, "\n"); print(s$test)
-                sb <- ag_sandbox(repo, ref = s$ref, kind = "copy")
-                res <- ns$ag_with_hidden(sb, s$hidden, sb$exec(s$test, timeout = 300, parse = "testthat"))
-                str(res)
-                f <- tempfile(); writeBin(charToRaw(enc2utf8(s$source$solution)), f)
-                print(tryCatch({ns$ag_git(c("-C", sb$root, "apply", f)); "applies"},
-                               error = function(e) conditionMessage(e)))
-                res <- ns$ag_with_hidden(sb, s$hidden, sb$exec(s$test, timeout = 300, parse = "testthat"))
-                str(res)
-                sb$dispose()
-              }
-            }
-            go("\n"); go("\r\n")
+            library(testthat)
+            r <- as.data.frame(test_dir("tests/testthat", package = "harnessr",
+              load_package = "installed", stop_on_failure = FALSE,
+              filter = paste0("^(utils-round7|fix-audit|fix2-core-context-observation|core-bench-report|",
+                              "fix2-core-bench-scorer|clean-round6|fix3-doc-segment-quality|ingest-round5|",
+                              "mine-tasks|agent-tools|agent-sandbox)$"),
+              reporter = SummaryReporter$new(max_reports = Inf)))
+            print(colSums(r[c("passed", "failed", "error", "skipped", "warning")]))
+            if (any(r$failed > 0 | r$error)) stop("Test failures.")
           }
+        shell: Rscript {0}
+      - name: Package check with the mined tasks only
+        if: always()
+        run: |
+          keep <- c("test-mine-tasks.R", "test-fix2-core-bench-scorer.R")
+          f <- list.files("tests/testthat", pattern = "^test-", full.names = TRUE)
+          unlink(f[!basename(f) %in% keep])
+          unlink("vignettes", recursive = TRUE)
+          r <- rcmdcheck::rcmdcheck(args = c("--no-manual", "--no-examples", "--ignore-vignettes"),
+                                    build_args = "--no-build-vignettes", error_on = "never",
+                                    check_dir = "check")
+          f <- list.files("check", pattern = "^testthat[.]Rout", recursive = TRUE, full.names = TRUE)
+          for (x in f) { cat("####", x, "\n"); writeLines(readLines(x)) }
+          if (length(r$errors)) stop("The check failed.")
         shell: Rscript {0}

@@ -27,13 +27,22 @@ ag_observation <- function(text, ok = TRUE, kind = if (ok) "ok" else "error", da
                  kind = kind, data = data), class = "ag_observation")
 }
 
+#' enc2utf8() for one string, leaving bytes it cannot read as they are. In a
+#' UTF-8 session an unlabelled string is UTF-8 already; when its bytes are
+#' not valid, R 4.1 would write each bad one as the text "<e9>".
+#' @noRd
+ag_enc2utf8 <- function(text) {
+  if (identical(Encoding(text), "unknown") && isTRUE(l10n_info()[["UTF-8"]])) return(text)
+  enc2utf8(text)
+}
+
 #' Text as valid UTF-8. A tool may hand back bytes that are not (the
 #' contents of a Latin-1 file, say); kept as they are they make the saved
 #' trace unreadable and the next request malformed, so each is replaced
 #' with U+FFFD.
 #' @noRd
 ag_valid_utf8 <- function(text) {
-  text <- enc2utf8(text)
+  text <- ag_enc2utf8(text)
   if (is.na(text) || validUTF8(text)) return(text)
   out <- iconv(text, "UTF-8", "UTF-8", sub = "\ufffd")
   if (is.na(out) || !validUTF8(out)) out <- iconv(text, "UTF-8", "ASCII", sub = "?")

@@ -321,7 +321,7 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     tmp <- tempfile(".ag-write-", tmpdir = dirname(p))
     con <- file(tmp, open = "wb")
     # A raw vector is written as it is: a file in another encoding.
-    writeBin(if (is.raw(text)) text else charToRaw(enc2utf8(text)), con)
+    writeBin(if (is.raw(text)) text else charToRaw(ag_enc2utf8(text)), con)
     close(con)
     if (!file.rename(tmp, p)) {
       unlink(tmp)
@@ -671,7 +671,7 @@ ag_text_bytes <- function(text) {
   if (!is.character(text) || length(text) != 1L || is.na(text)) return(raw(0))
   # A string in the session's own encoding (typed text, not bytes read from a
   # file) is converted; one marked UTF-8 or plain ASCII is taken as it is.
-  if (identical(Encoding(text), "unknown") && !validUTF8(text)) text <- enc2utf8(text)
+  if (identical(Encoding(text), "unknown") && !validUTF8(text)) text <- ag_enc2utf8(text)
   charToRaw(text)
 }
 
