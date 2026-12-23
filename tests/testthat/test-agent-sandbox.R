@@ -449,7 +449,8 @@ test_that("a link is told from a file and a folder where R cannot read links", {
   at <- file.path(root, c("folder", "file", "nowhere"))
   made <- suppressWarnings(file.symlink(to, at))
   skip_if_not(all(made), "links cannot be made here")
-  for (windows in c(TRUE, FALSE)) {
+  # Sys.readlink() itself knows no link on Windows.
+  for (windows in unique(c(TRUE, .Platform$OS.type == "windows"))) {
     expect_true(all(nzchar(harnessr:::ag_readlink(at, windows = windows), keepNA = TRUE)),
                 info = paste(windows))
   }

@@ -133,7 +133,7 @@ test_that("nul bytes, oversized folders, too many files and outside links are re
   on.exit(unlink(many, recursive = TRUE), add = TRUE)
   expect_error(hr_skill(many), "51 files in references/", class = "hr_bad_skill")
 
-  skip_on_os("windows")
+  skip_if_no_links()
   outside <- tempfile("hr-skill-secret-")
   writeLines("secret", outside)
   on.exit(unlink(outside), add = TRUE)
@@ -328,7 +328,7 @@ test_that("CRLF line endings in a reference give the same text and hash as LF", 
 })
 
 test_that("linked subfolders, link loops and broken links are refused with hr_bad_skill", {
-  skip_on_os("windows")
+  skip_if_no_links()
   # A references/ folder that links outside is refused before it is walked.
   big <- tempfile("hr-skill-outside-")
   dir.create(big)

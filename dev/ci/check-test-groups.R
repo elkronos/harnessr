@@ -6,7 +6,7 @@ parts <- jobs$source$strategy$matrix$part
 n <- length(parts) - 1L
 stopifnot(n > 0L, setequal(parts, c(as.character(seq_len(n)), "guides")),
           identical(jobs$source$strategy[["fail-fast"]], FALSE),
-          identical(jobs$tests$needs, "source"), identical(jobs$tests[["if"]], "always()"))
+          identical(jobs$tests$needs, "source"), identical(jobs$tests[["if"]], "${{ !cancelled() }}"))
 keys <- paste0("part_", parts)
 gate <- jobs$tests$steps[[1L]]
 stopifnot(setequal(names(jobs$source$outputs), keys))

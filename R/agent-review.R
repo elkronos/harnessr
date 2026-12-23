@@ -277,6 +277,8 @@ ag_interface_uses <- function(texts) {
   calls <- character(0)
   args <- list()
   for (t in texts) {
+    # The parser takes no carriage return in text, only in a file.
+    t <- gsub("\r\n", "\n", t, fixed = TRUE)
     pd <- tryCatch(utils::getParseData(parse(text = t, keep.source = TRUE)),
                    error = function(e) NULL)
     if (is.null(pd) || !nrow(pd)) next

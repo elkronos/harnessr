@@ -96,7 +96,7 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
   # Members that answered differently are a trigger for effort_mode =
   # "escalate", which then sends the adjudication raised; recorded only
   # under it.
-  said <- unique(tolower(trimws(vapply(results[usable], function(r) as_chr1(r$answer, ""),
+  said <- unique(lower_text(trimws(vapply(results[usable], function(r) as_chr1(r$answer, ""),
                                        character(1)))))
   if (length(said) > 1L) hr_effort_event(trace, "disagreement", members = members[usable])
   findings <- vapply(results[usable], function(r) {

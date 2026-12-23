@@ -215,7 +215,7 @@ normalise_answer <- function(x) {
 #' @noRd
 fold_answer_case <- function(x) {
   if (!is.character(x) || !length(x)) return(x)
-  tolower(case_map_lower(x))
+  lower_plain(case_map_lower(x))
 }
 
 #' The part of fold_answer_case() that no locale changes: the letters of
@@ -231,7 +231,7 @@ case_map_lower <- function(x) {
 
 #' Upper- and lower-case letters for fold_answer_case(), as two strings of the same
 #' length: ASCII, Latin-1, Latin Extended-A and Additional (Vietnamese),
-#' Greek, Cyrillic and Armenian. Pairs whose lower case is not one code point
+#' Greek, Cyrillic, Armenian and the scripts past U+FFFF that have case. Pairs whose lower case is not one code point
 #' (the Turkish dotted capital I) are left to tolower().
 #' @noRd
 .hr_case_map <- local({
@@ -249,7 +249,11 @@ case_map_lower <- function(x) {
     plus(0x400:0x40F, 80L), plus(0x410:0x42F, 32L),                       # Cyrillic
     plus(c(seq(0x460L, 0x480L, 2L), seq(0x48AL, 0x4BEL, 2L), seq(0x4D0L, 0x52EL, 2L)), 1L),
     plus(seq(0x4C1L, 0x4CDL, 2L), 1L),
-    plus(0x531:0x556, 48L)                                                # Armenian
+    plus(0x531:0x556, 48L),                                               # Armenian
+    plus(c(0x10400:0x10427, 0x104B0:0x104D3), 40L),                       # Deseret, Osage
+    plus(0x10C80:0x10CB2, 64L),                                           # Old Hungarian
+    plus(c(0x118A0:0x118BF, 0x16E40:0x16E5F), 32L),                       # Warang Citi, Medefaidrin
+    plus(0x1E900:0x1E921, 34L)                                            # Adlam
   )
   list(upper = intToUtf8(unlist(lapply(pairs, `[[`, "up"))),
        lower = intToUtf8(unlist(lapply(pairs, `[[`, "low"))))

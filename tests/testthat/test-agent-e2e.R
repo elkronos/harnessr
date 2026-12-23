@@ -305,6 +305,10 @@ test_that("deliver = 'branch' commits a passed patch without touching the checko
   expect_identical(git("rev-parse", paste0(branch, "^")), before$head)
   expect_identical(git("show", paste0(branch, ":R/a.R")), "f <- function(x) x + 1")
   expect_identical(git("log", "-1", "--format=%cn", branch), "harnessr")
+  # The message holds no carriage return, which git would keep.
+  raw <- tempfile("message-")
+  system2("git", c("-C", shQuote(repo), "cat-file", "commit", branch), stdout = raw)
+  expect_false(as.raw(13L) %in% readBin(raw, "raw", file.size(raw)))
   html <- paste(readLines(file.path(res$run_dir, "report.html")), collapse = "\n")
   expect_match(html, branch, fixed = TRUE)
   # A branch that exists is never moved.

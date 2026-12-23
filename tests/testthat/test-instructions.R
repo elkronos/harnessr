@@ -34,7 +34,7 @@ test_that("an oversize file is refused, not cut", {
 })
 
 test_that("nothing outside the root is read", {
-  skip_on_os("windows")
+  skip_if_no_links()
   root <- local_repo()
   outside <- withr::local_tempfile(fileext = ".md")
   writeLines("Secret plans.", outside)

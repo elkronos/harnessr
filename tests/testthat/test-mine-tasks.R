@@ -215,4 +215,14 @@ test_that("a repository with Windows line endings is mined, and its tasks can be
   ver <- attr(kept, "verification")
   expect_identical(ver$after[ver$id == fix$id], "passed")
   expect_true(ver$kept[ver$id == fix$id])
+  # A name the tests use and the message leaves out is found there too.
+  writeBin(charToRaw("f <- function(x) x + 1\r\ntwice <- function(x) 2 * x\r\n"),
+           file.path(repo, "R/f.R"))
+  writeBin(charToRaw("test_that('twice', expect_equal(twice(2), 4))\r\n"),
+           file.path(repo, "tests/testthat/test-twice.R"))
+  harnessr:::ag_git(c("-C", repo, "add", "-A"))
+  harnessr:::ag_git(c("-C", repo, "commit", "--quiet", "--no-verify", "-m", "Add a doubling helper"))
+  specs <- ag_mine_tasks(repo, "mine", prefix = "m")$specs
+  subjects <- vapply(specs, function(s) s$source$subject, "")
+  expect_identical(specs[[match("Add a doubling helper", subjects)]]$tags, "unstated_names")
 })

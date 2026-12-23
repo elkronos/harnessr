@@ -507,7 +507,7 @@ test_that("with view_unchanged, a repeat view of an unchanged file is one line, 
 
 test_that("search does not read through a link that leads outside the workspace", {
   skip_if_no_git()
-  skip_on_os("windows")
+  skip_if_no_links()
   ctx <- tool_ctx()
   root <- ctx$sandbox$root
   out <- withr::local_tempdir()
@@ -521,7 +521,9 @@ test_that("search does not read through a link that leads outside the workspace"
   # A link that stays in the workspace is still searched, under its own name.
   file.symlink(file.path(root, "R", "c.R"), file.path(root, "alias.R"))
   # A name with a backslash is a plain file name here, not a path.
-  file.symlink(file.path(out, "secret.txt"), file.path(root, "R\\z.txt"))
+  if (.Platform$OS.type != "windows") {
+    file.symlink(file.path(out, "secret.txt"), file.path(root, "R\\z.txt"))
+  }
 
   # view already refused the link; search must agree with it.
   expect_identical(run_tool(ctx, "view", list(path = "notes.txt"))$kind, "path_escape")
@@ -568,7 +570,7 @@ test_that("a search with nothing left out carries no note", {
 
 test_that("the search note counts links, not what lies beneath an outside link", {
   skip_if_no_git()
-  skip_on_os("windows")
+  skip_if_no_links()
   ctx <- tool_ctx()
   root <- ctx$sandbox$root
   out <- withr::local_tempdir()
@@ -595,7 +597,7 @@ test_that("the search note counts links, not what lies beneath an outside link",
 
 test_that("a link that leads nowhere is left out of search without being called outside", {
   skip_if_no_git()
-  skip_on_os("windows")
+  skip_if_no_links()
   ctx <- tool_ctx()
   root <- ctx$sandbox$root
   skip_if_not(file.symlink(file.path(root, "no-such-file"), file.path(root, "gone.txt")),
@@ -611,7 +613,7 @@ test_that("a link that leads nowhere is left out of search without being called 
 
 test_that("search leaves out a name that leaves the workspace through a link and comes back", {
   skip_if_no_agent()
-  skip_on_os("windows")
+  skip_if_no_links()
   # One looping link per workspace: the listing repeats a loop to its depth
   # limit, and two loops in one folder multiply.
   workspace <- function() {

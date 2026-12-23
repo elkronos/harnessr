@@ -389,7 +389,7 @@ test_that("a file reached by two paths is surveyed once", {
   # twice, and an outright loop returned one file forty-two times. Two entries
   # that resolve to one file are one file, however many ways there are to walk
   # to it.
-  skip_on_os("windows")
+  skip_if_no_links()
   versions <- withr::local_tempdir()
   writeLines("The 2019 cohort had 482 participants.", file.path(versions, "doc.txt"))
   root <- withr::local_tempdir()

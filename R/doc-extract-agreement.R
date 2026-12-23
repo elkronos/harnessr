@@ -433,7 +433,7 @@ agreement_read <- function(v, field) {
   }
   if (identical(field$type, "enum")) {
     s <- trimws(as_chr1(v))
-    hit <- field$values[tolower(field$values) == tolower(s)]
+    hit <- field$values[lower_text(field$values) == lower_text(s)]
     return(if (length(hit)) hit[1] else NULL)
   }
   coerce_field(v, field)

@@ -364,6 +364,23 @@ test_that("ANSI-C quoting is read as a string", {
   expect_false(w("echo $'it\\'s tests/a.R'"))
 })
 
+# The seconds a hostile line may take: 3, or on a slow machine ten times what
+# a plain line of the same length takes there. A reading that grows with the
+# square of the length is far over either.
+fs_time_limit <- local({
+  limit <- NULL
+  function() {
+    if (is.null(limit)) {
+      plain <- strrep("ls a b; ", 2400)
+      took <- vapply(1:3, function(i) system.time({
+        fs_risks(plain)
+        fs_w(plain)
+      })[["elapsed"]], numeric(1))
+      limit <<- max(3, 10 * min(took))
+    }
+    limit
+  }
+})
 fs_w <- function(x) harnessr:::ag_shell_writes_protected(x, c("tests/", "DESCRIPTION"))$deny
 # The line with a network command, then with a protected write, in place
 # of `@`: the first must be reported as a fetch, the second denied.
@@ -1126,7 +1143,7 @@ test_that("the new readings keep a long line fast", {
       fs_risks(cmd)
       fs_w(cmd)
     })[["elapsed"]]
-    expect_lt(t, 3)
+    expect_lt(t, fs_time_limit())
   }
 })
 
@@ -1563,7 +1580,7 @@ test_that("the readings of late text, patterns and relative names keep a long li
       fs_risks(cmd)
       fs_w(cmd)
     })[["elapsed"]]
-    expect_lt(t, 3)
+    expect_lt(t, fs_time_limit())
   }
 })
 

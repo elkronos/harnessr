@@ -809,3 +809,52 @@ mask_secrets_walk <- function(x) {
   out <- walk(x)
   list(value = out, n = as.integer(n))
 }
+
+#' Whether a path is a link: "none", "link", or "broken" when it leads nowhere
+#'
+#' Sys.readlink() reads no link on Windows, and file.exists() says a broken
+#' one exists. There a link is told by its resolved name, which is not its
+#' name in its resolved folder, and a broken one by having no size and not
+#' opening.
+#' @param path One path.
+#' @noRd
+path_link <- function(path, windows = .Platform$OS.type == "windows") {
+  if (!windows) {
+    to <- Sys.readlink(path)
+    if (is.na(to) || !nzchar(to)) return("none")
+    return(if (file.exists(path)) "link" else "broken")
+  }
+  names <- tolower(list.files(dirname(path), all.files = TRUE, no.. = TRUE))
+  if (!tolower(basename(path)) %in% names) return("none")
+  if (!file.exists(path)) return("broken")
+  if (!dir.exists(path) && !isTRUE(file.size(path) > 0)) {
+    opens <- tryCatch({
+      readBin(path, "raw", 1L)
+      TRUE
+    }, error = function(e) FALSE, warning = function(w) FALSE)
+    if (!opens) return("broken")
+  }
+  resolve <- function(p) normalizePath(p, winslash = "/", mustWork = FALSE)
+  here <- paste0(sub("/$", "", resolve(dirname(path))), "/", basename(path))
+  if (tolower(resolve(path)) == tolower(here)) "none" else "link"
+}
+
+#' tolower() for text of any script. On Windows tolower() turns every
+#' character past U+FFFF into the same one, so there those are kept apart
+#' from it and come back as they are.
+#' @noRd
+lower_plain <- function(x, windows = .Platform$OS.type == "windows") {
+  if (!windows || !is.character(x)) return(tolower(x))
+  far <- which(!is.na(x) & validUTF8(x) & grepl("[\\xF0-\\xF4]", x, perl = TRUE, useBytes = TRUE))
+  out <- tolower(replace(x, far, ""))
+  for (i in far) {
+    cp <- utf8ToInt(mark_utf8(x[[i]]))
+    near <- cp <= 0xFFFFL
+    if (any(near)) {
+      low <- utf8ToInt(tolower(intToUtf8(cp[near])))
+      if (length(low) == sum(near)) cp[near] <- low
+    }
+    out[i] <- intToUtf8(cp)
+  }
+  out
+}

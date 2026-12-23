@@ -440,6 +440,6 @@ answer_correct <- function(a, correct, recipe) {
     # A recipe that failed is answered not-found (gr_compare()), so this covers it.
     return(FALSE)
   }
-  fold <- function(x) tolower(gsub("[[:space:]]+", " ", trimws(x)))
+  fold <- function(x) lower_text(gsub("[[:space:]]+", " ", trimws(x)))
   any(vapply(correct, function(k) grepl(fold(k), fold(txt), fixed = TRUE), logical(1)))
 }

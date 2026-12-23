@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: windows-latest, files: '^(agent-sandbox|clean-round6|fix2-core-improve-patch|hardening-secrets|judge-admission|mine-tasks|proposals-scope|boundary|fix-shell-scan)$'}
+          - {os: windows-latest, files: '^(agent-.*|clean-round6|core-scores|core-scorer.*|deliver.*|fix2-core-improve-patch|fix-links-and-bytes|hardening-secrets|instructions|inventory|judge-admission|links|mine-tasks|observation-cap|proposals-scope|skill|surface-round6|boundary|fix-shell-scan|verifier-.*)$'}
           - {os: macos-15-intel, files: '^fix-shell-scan$'}
     timeout-minutes: 60
     env:

@@ -4,7 +4,7 @@
 bad_text <- function() rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xe9, 0x20, 0x78)))
 
 test_that("a capped tool output is not written through a link at the spill folder", {
-  skip_on_os("windows")
+  skip_if_no_links()
   long <- paste(sprintf("line %d of the output", 1:4000), collapse = "\n")
   for (where in c(".harnessr", ".harnessr/spill")) {
     ws <- tempfile("ws-"); outside <- tempfile("outside-"); run <- tempfile("run-")
@@ -37,7 +37,7 @@ test_that("a capped tool output is not written through a link at the spill folde
 })
 
 test_that("hr_observation_cap() replaces a link planted at the spill file's name", {
-  skip_on_os("windows")
+  skip_if_no_links()
   long <- paste(sprintf("line %d of the output", 1:4000), collapse = "\n")
   d0 <- tempfile("spill-")
   name <- basename(attr(hr_observation_cap(long, n = 50, dir = d0), "spill"))
@@ -56,7 +56,7 @@ test_that("hr_observation_cap() replaces a link planted at the spill file's name
 })
 
 test_that("search_docs does not read through a link, to a file or to a folder", {
-  skip_on_os("windows")
+  skip_if_no_links()
   ws <- tempfile("ws-"); outside <- tempfile("outside-")
   dir.create(file.path(ws, "man"), recursive = TRUE); dir.create(file.path(outside, "notes"), recursive = TRUE)
   writeLines("zebra inside the workspace", file.path(ws, "README.md"))

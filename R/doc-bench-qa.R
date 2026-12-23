@@ -329,7 +329,7 @@ fold_answer <- function(x) {
   x <- gsub(paste0("(?<=[0-9])[,", seps, "](?=[0-9]{3}(?![0-9]))"), "", x, perl = TRUE)
   x <- gsub(paste0("[\\s", seps, "]+"), " ", x, perl = TRUE)
   x <- gsub("[\u2212\ufe63\uff0d]|[\u2010\u2011\u2012\u2013](?=[0-9])", "-", x, perl = TRUE)
-  tolower(trimws(x))
+  lower_text(trimws(x))
 }
 
 #' Whether folded `text` contains folded `needle` as a whole word or
