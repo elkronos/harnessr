@@ -429,6 +429,8 @@ test_that("exports and inventories sort the same way when the character type is 
   want_inv <- c("Baker.txt", "adams.txt", "zhou.txt", "\u00c9vora.txt")
   expect_identical(enc2utf8(basename(harnessr:::export_paths(d))), want_ex)
   expect_identical(enc2utf8(gr_inventory(inv)$files$file), want_inv)
+  # Windows gives R such a name in the C locale with its accent dropped.
+  skip_on_os("windows")
   withr::local_locale(c(LC_CTYPE = "C"))
   # enc2utf8() in a C locale turned the name into "<c3><89>vora" text, which
   # sorts before "Baker": [study N] numbering and replays followed the locale.

@@ -608,7 +608,10 @@ mask_valid_utf8 <- function(text) {
   # valid UTF-8 as it stands. Unmarked text that is already valid UTF-8 (raw
   # program output) is left alone; enc2utf8() would read it in the native
   # encoding, and in a C locale that turns each of its bytes into a hex code.
-  conv <- !is.na(text) & (Encoding(text) == "latin1" | !validUTF8(text))
+  # In a C locale there is no native encoding to read a stray byte in: Linux
+  # writes out every byte of the string as a code, Windows guesses a letter.
+  native <- !Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
+  conv <- !is.na(text) & (Encoding(text) == "latin1" | (native & !validUTF8(text)))
   text[conv] <- enc2utf8(text[conv])
   bad <- !is.na(text) & !validUTF8(text)
   if (any(bad)) {

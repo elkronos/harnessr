@@ -4,8 +4,9 @@
 draft_repo <- function() {
   repo <- tempfile("repo-")
   dir.create(file.path(repo, "R"), recursive = TRUE)
-  writeLines("f <- function(x) x + 1", file.path(repo, "R", "a.R"))
-  writeLines("# Toy", file.path(repo, "README.md"))
+  # The same bytes everywhere: writeLines() ends lines the Windows way there.
+  writeBin(charToRaw("f <- function(x) x + 1\n"), file.path(repo, "R", "a.R"))
+  writeBin(charToRaw("# Toy\n"), file.path(repo, "README.md"))
   repo
 }
 tree <- function(dir) {

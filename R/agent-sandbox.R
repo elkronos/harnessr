@@ -256,7 +256,7 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$mark <- function(paths) {
     for (p in paths) {
       f <- file.path(sb$root, p)
-      link <- Sys.readlink(f)
+      link <- ag_readlink(f)
       if (!is.na(link) && nzchar(link)) {
         # A link is not hashed: it may lead out of the workspace, to a pipe
         # or to an endless device, and a container resolves it its own way.
@@ -350,7 +350,7 @@ sandbox_object <- function(prep, kind, isolates, runner) {
       # A link is compared by where it points, as git does, and never
       # opened: it may lead to a file outside the workspace or to a device
       # that never ends. files() lists no pipe, socket or device.
-      link <- Sys.readlink(full)
+      link <- ag_readlink(full)
       is_link <- !is.na(link) & nzchar(link)
       sums <- paste0("link:", link)
       if (any(!is_link)) sums[!is_link] <- unname(tools::md5sum(full[!is_link]))
@@ -424,7 +424,7 @@ sandbox_files <- function(root, aliases = FALSE) {
     if (!length(names)) next
     full <- file.path(here, names)
     rels <- if (nzchar(rel)) paste0(rel, "/", names) else names
-    link <- Sys.readlink(full)
+    link <- ag_readlink(full)
     is_link <- !is.na(link) & nzchar(link)
     is_dir <- dir.exists(full)
     # Without `find` an entry of size 0 may be a pipe: none is listed.
@@ -506,6 +506,34 @@ sandbox_is_file <- function(p) {
   identical(as.integer(status), 0L)
 }
 
+#' Where each path leads when it is a link, and "" (or NA, for a name that is
+#' not there) when it is not one. Sys.readlink() answers "" for every path on
+#' Windows, so a link there is told by its resolved name, which is not the
+#' name in its resolved folder, and one that leads nowhere by its folder
+#' listing a name that cannot be opened.
+#' @noRd
+ag_readlink <- function(paths, windows = .Platform$OS.type == "windows") {
+  if (!windows || !length(paths)) return(Sys.readlink(paths))
+  resolve <- function(p) {
+    tryCatch(normalizePath(p, winslash = "/", mustWork = TRUE), error = function(e) NA_character_)
+  }
+  folders <- unique(dirname(paths))
+  real_folder <- vapply(folders, resolve, character(1), USE.NAMES = FALSE)
+  listed <- lapply(folders, function(d) {
+    tolower(list.files(d, all.files = TRUE, no.. = TRUE, include.dirs = TRUE))
+  })
+  at <- match(dirname(paths), folders)
+  vapply(seq_along(paths), function(i) {
+    real <- if (file.exists(paths[i])) resolve(paths[i]) else NA_character_
+    if (is.na(real)) {
+      if (tolower(basename(paths[i])) %in% listed[[at[i]]]) return("(nowhere)")
+      return(NA_character_)
+    }
+    here <- paste0(sub("/$", "", real_folder[at[i]]), "/", basename(paths[i]))
+    if (is.na(real_folder[at[i]]) || tolower(real) == tolower(here)) "" else real
+  }, character(1))
+}
+
 #' The full path of `path` inside the workspace `root`, or an error of class
 #' ag_path_escape when it would leave it: an absolute path, a ".." step, or
 #' a link anywhere on the way that resolves outside. An absolute path under
@@ -550,7 +578,7 @@ ag_sandbox_path <- function(root, path, aliases = character(0)) {
   cur <- root
   for (p in parts) {
     cur <- file.path(cur, p)
-    link <- Sys.readlink(cur)
+    link <- ag_readlink(cur)
     is_link <- !is.na(link) && nzchar(link)
     if (is_link && !file.exists(cur)) {
       ag_abort(sprintf("'%s' goes through a link that leads nowhere.", path), "ag_path_escape")
@@ -635,7 +663,7 @@ sandbox_nested_git <- function(root) {
     names <- names[names != ".git"]
     if (!length(names)) next
     full <- file.path(here, names)
-    link <- Sys.readlink(full)
+    link <- ag_readlink(full)
     sub <- names[dir.exists(full) & (is.na(link) | !nzchar(link))]
     if (length(sub)) todo <- c(if (nzchar(rel)) paste0(rel, "/", sub) else sub, todo)
   }
@@ -745,7 +773,7 @@ sandbox_ignored_text <- function(sb) {
                    git_dir = sb$base_dir, work_tree = sb$root)
   cand <- setdiff(cand, left)
   full <- file.path(sb$root, cand)
-  link <- Sys.readlink(full)
+  link <- ag_readlink(full)
   cand <- cand[file.exists(full) & !dir.exists(full) & (is.na(link) | !nzchar(link))]
   if (length(cand) > 200L) return(structure(character(0), flood = length(cand)))
   text <- vapply(file.path(sb$root, cand), function(f) {

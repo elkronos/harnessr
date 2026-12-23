@@ -8,7 +8,8 @@ test_file_argv <- function(body) {
   dir <- withr::local_tempdir(.local_envir = parent.frame())
   path <- file.path(dir, "test-x.R")
   writeLines(c("library(testthat)", body), path)
-  c(rscript(), "-e", sprintf("testthat::test_file('%s', reporter = 'check')", path))
+  c(rscript(), "-e", sprintf("testthat::test_file('%s', reporter = 'check')",
+                             gsub("\\", "/", path, fixed = TRUE)))
 }
 
 test_that("the core registers the verifier kind and its three built-ins", {

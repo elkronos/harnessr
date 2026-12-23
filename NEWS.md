@@ -64,6 +64,18 @@ no report says a person did.
   `ag_resume()` continues it. `hr_stop_requested()` is the check, for loops of
   your own.
 
+## On Windows
+
+* **Command output reads the same as elsewhere.** The carriage return
+  Windows puts before each newline is dropped from what a command printed,
+  so its text, counts and hashes match other systems.
+* **The coding sandbox sees links on Windows.** R cannot read a link there,
+  so one that leads nowhere was not refused and others were taken for plain
+  files. They are now told by where they resolve.
+* **Repositories with Windows line endings can be mined.** `ag_mine_tasks()`
+  keeps a change's carriage returns, on every system. Without them the
+  change did not apply, and `ag_task_set_verify()` dropped the task.
+
 ## Studies
 
 * **Did the changed setting do anything?** `hr_experiment_report()` reads the

@@ -683,3 +683,12 @@ test_that("a testthat step hides the coding-agent markers from the program and p
   seen <- command_r("cat(Sys.getenv('CLAUDECODE'))")(list(), list())$check
   expect_identical(seen$stdout, "1")
 })
+
+test_that("output with Windows line endings reads as lines, and a lone carriage return stays", {
+  f <- withr::local_tempfile()
+  writeBin(charToRaw("a\r\nb\r50%\r\n\r\nend\r"), f)
+  expect_identical(harnessr:::command_read(f, windows = TRUE), "a\nb\r50%\n\nend\r")
+  expect_identical(harnessr:::command_read(f, windows = FALSE), "a\r\nb\r50%\r\n\r\nend\r")
+  # The program itself, on whatever system runs this.
+  expect_identical(command_r("cat('a\\nb\\n')")(list(), list())$check$stdout, "a\nb\n")
+})

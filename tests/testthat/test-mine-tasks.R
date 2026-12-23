@@ -3,12 +3,12 @@
 # that must be passed over (docs only, tests only, a change to NAMESPACE),
 # and one whose test passes before the change, which verification drops.
 
-mine_fixture <- function() {
-  dir <- withr::local_tempdir(.local_envir = parent.frame())
+mine_fixture <- function(eol = "\n", env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
   git <- function(...) harnessr:::ag_git(c("-C", dir, ...))
   put <- function(path, text) {
     dir.create(dirname(file.path(dir, path)), recursive = TRUE, showWarnings = FALSE)
-    writeLines(text, file.path(dir, path))
+    writeBin(charToRaw(paste0(text, eol, collapse = "")), file.path(dir, path))
   }
   commit <- function(msg) {
     git("add", "-A")
@@ -200,4 +200,19 @@ test_that("a mined task whose tests use an unstated name is tagged, or told the 
   other <- ag_mine_tasks(repo, "mine", prefix = "m")$specs
   expect_true(all(vapply(other, function(s) is.null(s$tags) ||
                            identical(s$source$subject, "Add a doubling helper"), TRUE)))
+})
+
+test_that("a repository with Windows line endings is mined, and its tasks can be checked", {
+  skip_if_no_agent()
+  skip_if(!nzchar(Sys.which("R")), "R is not on the PATH")
+  repo <- mine_fixture(eol = "\r\n")
+  set <- ag_mine_tasks(repo, "mine", prefix = "m")
+  subjects <- vapply(set$specs, function(s) s$source$subject, "")
+  fix <- set$specs[[match("Make f add one (#12)", subjects)]]
+  # The change keeps its carriage returns; without them it does not apply.
+  expect_match(fix$source$solution, "+f <- function(x) x + 1\r\n", fixed = TRUE)
+  kept <- ag_task_set_verify(set, repo, sandbox = "copy", timeout = 300)
+  ver <- attr(kept, "verification")
+  expect_identical(ver$after[ver$id == fix$id], "passed")
+  expect_true(ver$kept[ver$id == fix$id])
 })

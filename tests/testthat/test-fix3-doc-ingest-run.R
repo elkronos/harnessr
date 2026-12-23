@@ -68,6 +68,9 @@ test_that("the document cache sees a file rewritten at the same size and timesta
   f <- tempfile(fileext = ".txt")
   on.exit(unlink(f), add = TRUE)
   writeLines("Revenue was 41 million in the year under review.", f)
+  # A whole second: file systems keep different fractions of one.
+  stamp <- as.POSIXct(floor(as.numeric(file.info(f)$mtime)), origin = "1970-01-01")
+  Sys.setFileTime(f, stamp)
   stamp <- file.info(f)$mtime
   a <- suppressMessages(gr_ingest(f, cache = TRUE))
   expect_match(a$text, "41 million")

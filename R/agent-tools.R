@@ -663,7 +663,7 @@ ag_cap_observation <- function(obs, ctx) {
 #' @noRd
 ag_spill_is_real <- function(root) {
   for (p in file.path(root, c(".harnessr", ag_spill_rel))) {
-    link <- Sys.readlink(p)
+    link <- ag_readlink(p)
     # NA is a name that does not exist yet, which is fine.
     if (!is.na(link) && nzchar(link)) return(FALSE)
     if (file.exists(p) && !dir.exists(p)) return(FALSE)

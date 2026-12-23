@@ -432,3 +432,25 @@ test_that("a saved R session a command leaves under a protected path is put back
   expect_false(by(ch("A", "tests/testthat/.harnessr/helper-x.R"), call))
   expect_false(by(ch("A", "tests/testthat/.RData/helper-x.R"), call))
 })
+
+test_that("a link is told from a file and a folder where R cannot read links", {
+  root <- withr::local_tempdir()
+  outside <- withr::local_tempdir()
+  dir.create(file.path(root, "R"))
+  writeLines("x", file.path(root, "R", "a.R"))
+  writeLines("x", file.path(outside, "b.R"))
+  p <- file.path(root, c("R", "R/a.R", "absent", "absent/deep.R"))
+  for (windows in c(TRUE, FALSE)) {
+    link <- harnessr:::ag_readlink(p, windows = windows)
+    expect_false(any(!is.na(link) & nzchar(link)), info = windows)
+  }
+  expect_identical(harnessr:::ag_readlink(character(0), windows = TRUE), character(0))
+  to <- c(outside, file.path(outside, "b.R"), file.path(outside, "gone"))
+  at <- file.path(root, c("folder", "file", "nowhere"))
+  made <- suppressWarnings(file.symlink(to, at))
+  skip_if_not(all(made), "links cannot be made here")
+  for (windows in c(TRUE, FALSE)) {
+    expect_true(all(nzchar(harnessr:::ag_readlink(at, windows = windows), keepNA = TRUE)),
+                info = windows)
+  }
+})

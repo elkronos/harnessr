@@ -772,7 +772,7 @@ ag_scratch_text <- function(sb, name) {
   rel <- ag_scratch_rel(name)
   p <- file.path(sb$root, rel)
   for (q in c(dirname(p), p)) {
-    link <- Sys.readlink(q)
+    link <- ag_readlink(q)
     if (!is.na(link) && nzchar(link)) return(NULL)
   }
   if (!file.exists(p) || dir.exists(p)) return(NULL)

@@ -73,7 +73,9 @@ run_test_group <- function(part, n, dir = "tests/testthat",
   wanted <- groups[[part]]
   cat(sprintf("Group %s of %d runs %d of %d files.\n", part, n, length(wanted), length(files)))
   result <- as.data.frame(test_dir(dir, package = "harnessr", load_package = "installed",
-                                   filter = test_filter(wanted), reporter = "summary",
+                                   filter = test_filter(wanted),
+                                   # Every failure is printed, not the first ten.
+                                   reporter = SummaryReporter$new(max_reports = Inf),
                                    stop_on_failure = FALSE))
   if (!setequal(result$file, wanted)) {
     cat("Missing files", setdiff(wanted, result$file), "\n")

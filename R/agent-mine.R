@@ -297,13 +297,17 @@ ag_mine_one <- function(top, sha, parents, subject, body, max_r_files, max_r_lin
   hidden <- hidden[ag_mine_hidden_used(names(hidden), hidden[tests])]
   # A hidden file with a nul byte is not text, and a task set cannot keep it.
   if (anyNA(unlist(hidden, use.names = FALSE))) return(NULL)
-  solution <- paste(ag_git(c("-C", top, "diff", "--no-renames", parents, sha, "--", "R/")),
-                    collapse = "\n")
+  # Read as bytes: lines read back through a pipe lose the carriage returns
+  # of a file with Windows line endings, and the change no longer applies.
+  f <- tempfile("ag-mine-")
+  on.exit(unlink(f), add = TRUE)
+  ag_git(c("-C", top, "diff", "--no-renames", parents, sha, "--", "R/"), stdout_file = f)
+  solution <- ag_bytes_text(readBin(f, "raw", file.size(f)))
   short <- substr(sha, 1L, 10L)
   list(id = paste0(prefix, short), prompt = ag_mine_prompt(subject, body),
        test = ag_mine_test_command(tests), ref = parents, hidden = hidden, repo = TRUE,
        cluster = paste0(prefix, short),
-       source = list(commit = sha, subject = subject, solution = paste0(solution, "\n")))
+       source = list(commit = sha, subject = subject, solution = solution))
 }
 
 #' One file as it is at a commit, byte for byte, as one string: the final
@@ -366,7 +370,7 @@ ag_mine_test_command <- function(tests) {
                                  collapse = "|"), ")$")
   script <- paste0(
     "L=\"${TMPDIR:-/tmp}/ag-lib-$$\"; mkdir -p \"$L\"; ",
-    "PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION); export PKG; ",
+    "PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION | tr -d '[:space:]'); export PKG; ",
     "if ! R CMD INSTALL --no-test-load --no-docs --no-html --no-help --no-byte-compile ",
     "--library=\"$L\" . > \"$L.log\" 2>&1; then tail -n 30 \"$L.log\"; ",
     "echo '[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'; exit 1; fi; ",
