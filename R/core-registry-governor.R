@@ -47,7 +47,8 @@
 #' limit in `stop_reason`: `"calls"`, `"cost"`, `"tokens"` (the token
 #' ceiling), `"output"` (the per-call ceiling), `"model"` (not an allowed
 #' model), `"unpriced"`, `"steps"` (the loop-step limit) or `"wall_clock"`
-#' (the time limit).
+#' (the time limit). A request [hr_request_stop()] kept from being sent is
+#' recorded the same way, as `"stopped"`.
 #'
 #' A text-generation model with no registered price cannot be held to a
 #' spending limit. harnessr ships no prices, so by default
@@ -487,6 +488,11 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
     structure(class = cls, list(message = msg, call = NULL, limit = limit, label = label,
                                 model = model, worst_usd = worst))
   }
+  # Before a request or a retry starts; the attempt in hand is finished.
+  if (stage %in% c("both", "call") && hr_stop_requested()) {
+    return(refuse("stopped", sprintf(
+      "the run was asked to stop (hr_request_stop()), so the '%s' request was not sent", label)))
+  }
   late <- governor_late(trace, gov)
   if (!is.null(late)) {
     return(refuse("wall_clock", wall_clock_message(late, gov, label, "request")))
@@ -751,7 +757,7 @@ cap_name <- function(trace) {
   why <- if (inherits(trace, "gr_trace")) as_chr1(trace$stop_reason, "") else ""
   switch(why, cost = "spending limit", unpriced = "spending limit", tokens = "token ceiling",
          output = "output ceiling", model = "model allow-list", steps = "step limit",
-         wall_clock = "time limit", "call cap")
+         wall_clock = "time limit", stopped = "request to stop", "call cap")
 }
 
 #' Warn that a batch of `n` requests cannot all be made under the call cap, or

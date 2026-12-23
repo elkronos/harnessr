@@ -522,6 +522,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
     # An interrupt leaves by a jump, past the record of this request below.
     # It may have been received and billed, so it is written down first.
     req$flight <- new.env(parent = emptyenv())
+    watch_request(trace, label)
     started <- Sys.time()
     res <- withCallingHandlers(client_dispatch(client, req), interrupt = function(c) {
       record_interrupted(trace, client, req, params, label, messages, sent, started, rkey)

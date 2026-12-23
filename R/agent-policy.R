@@ -323,6 +323,7 @@ ag_policy_ask <- function(policy, call, asks, approve, rule_approver = NULL) {
       else " This needs a person, who did not approve it.")
     return(out)
   }
+  hr_progress(paste("approve", call$name), reason, event = "ask")
   said <- approve(call, reason)
   by <- attr(said, "decided_by", exact = TRUE)
   out$decided_by <- if (ag_is_string(by)) by else "function"

@@ -479,6 +479,50 @@ tryCatch(hr_call(live, "What was revenue?", model = "priced-mock"),
 hr_options(prev)
 ```
 
+## Following and stopping a run {#watch}
+
+A long run says nothing a program can read until it returns. Wrap it in
+`hr_watch()` to be told of each request, tool call and question as it
+happens, with what has been spent so far. Here the listener keeps the kind
+and label of each event:
+
+```{r}
+steps <- character(0)
+watched <- hr_watch(
+  answer_document(gr_example(), "What was revenue?", "fast",
+                  client = hr_mock_client(function(m, p) "12.1 million euros")),
+  listener = function(e) steps <<- c(steps, paste(e$event, e$label)))
+unique(steps)
+```
+
+With `dir`, each event is also a line of `progress.jsonl` in that folder, so
+another process can follow the run. The run's result and trace are the same
+as without a watch, and an error in the listener does not stop it. Events
+carry no prompt, reply or credential. They do carry file names and error
+messages, so keep the folder as you would a trace.
+
+`hr_request_stop(dir)`, from this session or another, stops the run before
+its next request. Here the second document asks for the stop, as a person
+at another screen might:
+
+```{r}
+dir <- tempfile("watch-")
+asked <- 0
+stopping <- hr_mock_client(function(m, p) {
+  asked <<- asked + 1
+  if (asked == 2) hr_request_stop(dir)
+  "11 million euros"
+})
+part <- suppressWarnings(hr_watch(
+  gr_read_many(c("Revenue was 11 million.", "Sales were 11 million.", "Costs fell."),
+               "What was revenue?", "fast", client = stopping), dir = dir))
+part$summary[, c("status", "error")]
+```
+
+What was read is kept. With a `store`, the same call later reads only the
+rest. A coding run stopped this way ends as `"stopped"`, and `ag_resume()`
+continues it.
+
 ## Paying once
 
 `hr_cache()` stores each successful response, keyed on the exact request. A

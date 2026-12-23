@@ -68,7 +68,8 @@
 #'   says which: `"calls"` for `max_calls`, `"cost"` for `max_cost_usd`,
 #'   `"tokens"` for `max_tokens_total`, `"steps"` for `max_steps`,
 #'   `"wall_clock"` for `max_wall_clock_s`, and `"output"`, `"model"` or
-#'   `"unpriced"` for the other limits of [hr_governor()] (see [hr_options()]).
+#'   `"unpriced"` for the other limits of [hr_governor()] (see [hr_options()]),
+#'   or `"stopped"` when [hr_request_stop()] asked the run to stop.
 #'   `refusals` has one entry per request the governor did not send: its
 #'   `label`, `model`, the `limit` it would have passed, its worst-case cost
 #'   `worst_usd`, the run's `calls` and `spent_usd` at that moment, the
@@ -514,6 +515,7 @@ trace_record <- function(trace, label, messages, result, params = list(), second
   if (is.list(overflow)) step$overflow <- overflow
   if (isTRUE(overflow_retry)) step$overflow_retry <- TRUE
   trace_push_steps(trace, list(step))
+  watch_steps(trace, list(step))
   invisible(NULL)
 }
 
@@ -572,11 +574,13 @@ trace_mark_recovered <- function(trace, from) {
 #' @noRd
 trace_note <- function(trace, label, detail = list()) {
   if (is.null(trace) || !inherits(trace, "gr_trace")) return(invisible(NULL))
-  trace_push_steps(trace, list(list(
+  step <- list(
     step = length(trace$steps) + 1L, label = as_chr1(label),
     at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3"),
     ok = TRUE, kind = "local", detail = detail
-  )))
+  )
+  trace_push_steps(trace, list(step))
+  watch_steps(trace, list(step))
   invisible(NULL)
 }
 

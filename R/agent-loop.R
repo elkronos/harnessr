@@ -277,6 +277,11 @@ ag_loop_react_min <- function(state, ctx) {
       hr_trace_event(tr, "cap", limit = "stop_file", value = ctx$stop_file)
       return(stop_with("stopped", "stop_file"))
     }
+    # The same request, made of the watch the run is under (hr_watch()).
+    if (hr_stop_requested()) {
+      hr_trace_event(tr, "cap", limit = "stopped", value = state$step)
+      return(stop_with("stopped", "stop_requested"))
+    }
     refused <- hr_governor_tick(tr, "agent step")
     if (!is.null(refused)) {
       hr_trace_event(tr, "cap", limit = tr$stop_reason %ag||% "budget", value = state$step)
@@ -321,6 +326,8 @@ ag_loop_react_min <- function(state, ctx) {
     if (!isTRUE(res$ok)) {
       if (isTRUE(tr$budget_stop)) {
         hr_trace_event(tr, "cap", limit = tr$stop_reason %ag||% "budget", value = state$step)
+        # Asked to stop after the check above and before the request went out.
+        if (identical(tr$stop_reason, "stopped")) return(stop_with("stopped", "stop_requested"))
         return(stop_with("budget", tr$stop_reason %ag||% "budget"))
       }
       if (identical(res$finish_reason, "length") && !isTRUE(ctx$continue_truncated)) {
@@ -417,6 +424,7 @@ ag_loop_react_min <- function(state, ctx) {
         }))
       started <- Sys.time()
       if (identical(decision$decision, "allow")) {
+        hr_progress(paste("tool", call$name), event = "start")
         obs <- ctx$tool_runner(call, ctx)
         undone <- ag_loop_protect(ctx, call)
         if (NROW(undone) && !identical(call$name, "run_tests") &&

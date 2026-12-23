@@ -1012,6 +1012,10 @@
       "formals": [],
       "type": "function"
     },
+    "hr_progress": {
+      "formals": ["label", "note = NULL", "event = c(\"note\", \"start\", \"end\", \"ask\")"],
+      "type": "function"
+    },
     "hr_prop_ci": {
       "formals": ["x", "n", "method = c(\"wilson\", \"clopper_pearson\", \"jeffreys\")", "side = c(\"two\", \"lower\", \"upper\")", "conf = 0.95"],
       "type": "function"
@@ -1058,6 +1062,10 @@
     },
     "hr_report": {
       "formals": ["bench", "contrasts = NULL", "B = 2000", "conf = 0.95", "k = c(1, 3, 5)", "seed = 1", "method = c(\"auto\", \"bootstrap\", \"cluster_t\", \"bayes\", \"exact\")", "confirmatory = FALSE", "registration = NULL", "auto_bootstrap_at = c(items = 300, clusters = 30)", "min_runs = 5L", "budget_stops = c(\"withhold\", \"drop_items\", \"count_wrong\")", "registered_items = c(\"require\", \"note\")"],
+      "type": "function"
+    },
+    "hr_request_stop": {
+      "formals": ["dir"],
       "type": "function"
     },
     "hr_restart": {
@@ -1182,6 +1190,10 @@
     },
     "hr_step_command": {
       "formals": ["name", "argv", "parse = c(\"exit\", \"testthat\")", "timeout = 60", "held = FALSE", "wd = NULL", "expect_pass = NULL"],
+      "type": "function"
+    },
+    "hr_stop_requested": {
+      "formals": [],
       "type": "function"
     },
     "hr_store": {
@@ -1330,6 +1342,10 @@
     },
     "hr_verify": {
       "formals": ["verifier", "candidate", "ctx = list()"],
+      "type": "function"
+    },
+    "hr_watch": {
+      "formals": ["expr", "listener = NULL", "dir = NULL"],
       "type": "function"
     },
     "is_not_found": {

@@ -300,6 +300,7 @@ warning_recorder <- function() {
 #' Verbosity-aware message.
 #' @noRd
 gr_msg <- function(...) {
+  if (length(hr_state$watches)) watch_all(list(event = "note", label = "message", note = paste0(...)))
   if (isTRUE(hr_options("verbose"))) message(...)
   invisible(NULL)
 }

@@ -268,6 +268,9 @@ reference:
   - hr_options_changed
   - hr_governor
   - hr_governor_tick
+  - hr_watch
+  - hr_progress
+  - hr_request_stop
   - hr_cache
   - hr_cache_client
   - hr_cache_stats

@@ -51,6 +51,19 @@ no report says a person did.
 * `gr_outline(choice = "most_distinct")` picks the alternative that groups
   the claims most differently from the first.
 
+## Following and stopping a run
+
+* **Follow a run while it goes on.** `hr_watch()` wraps any call and reports
+  each request, tool call, question to an approver and the spend so far, to a
+  function or to a `progress.jsonl` file another process can read. It changes
+  nothing about the run, and events hold no prompt, reply or credential.
+  `hr_progress()` adds events from your own code.
+* **Ask a run to stop.** `hr_request_stop(dir)` stops a watched run, or a
+  coding run by its run folder, before its next request. A reading run keeps
+  what it has read and marks the rest; a coding run ends as `"stopped"` and
+  `ag_resume()` continues it. `hr_stop_requested()` is the check, for loops of
+  your own.
+
 ## Studies
 
 * **Did the changed setting do anything?** `hr_experiment_report()` reads the
