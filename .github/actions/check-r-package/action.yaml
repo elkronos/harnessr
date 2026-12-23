@@ -29,7 +29,12 @@ runs:
           any::knitr
           any::rmarkdown
 
+    # One process ran the whole suite for half an hour, on machines with
+    # several cores. tests/testthat.R hands the same files to this script,
+    # which runs them on every core.
     - uses: r-lib/actions/check-r-package@v2
+      env:
+        HARNESSR_TEST_RUNNER: ${{ github.workspace }}/dev/ci/parallel-tests.R
       with:
         upload-snapshots: true
         # Keep the examples, tests and rebuilt guides on each platform.

@@ -82,8 +82,10 @@ A pull request runs these workflows:
 For an early failure, open the failed `source` job. Its log names the
 test file or guide. The required `tests` check waits for all four source
 groups and the guides. The container check runs independently. Each
-package check still runs its own suite in one session and rebuilds the
-guides.
+package check still runs its own suite and rebuilds the guides. It runs the
+same test files as `test_check()` in one process per core, through
+`dev/ci/parallel-tests.R`; without `HARNESSR_TEST_RUNNER` set, as on CRAN,
+`tests/testthat.R` runs them in one session.
 
 GitHub sometimes cancels a macOS job before assigning it a runner.
 `retry-macos.yaml` starts such a run again, up to five attempts in all, and
