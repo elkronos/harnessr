@@ -280,7 +280,7 @@ gr_label_sheet("qa", qa)
 
 path <- file.path(tempdir(), "qa-labels.csv")
 gr_label_sheet("qa", qa, path = path)
-#> Wrote 3 item(s) to '/tmp/RtmpCc7XM9/qa-labels.csv', with instructions in '/tmp/RtmpCc7XM9/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/Rtmp3WuCoS/qa-labels.csv', with instructions in '/tmp/Rtmp3WuCoS/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
 readLines(sub("[.]csv$", "_instructions.txt", path))
 #>  [1] "Labelling instructions: qa sheet"                                             
 #>  [2] ""                                                                             
