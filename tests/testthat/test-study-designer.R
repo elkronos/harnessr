@@ -50,3 +50,43 @@ test_that("a design outside the allowed settings is refused", {
   expect_error(hr_design_study(design_client(), "Q?", opts, p_disc = 1, tasks_available = 5,
                                run_usd = 1, max_usd = 1), class = "gr_bad_setting")
 })
+
+test_that("with a base configuration a design can be run as it is", {
+  client <- design_client(new = list(context.strategy = "clear_then_summary"),
+                          reference = list(context.strategy = "clear_tool_outputs"))
+  st <- list(context.strategy = list("clear_tool_outputs", "clear_then_summary"))
+  design <- function(max_usd = 5, ...) {
+    hr_design_study(client, "Q?", st, p_disc = 0.05, tasks_available = 500, run_usd = 0.01,
+                    max_usd = max_usd, search_tasks = "s1", ...)
+  }
+  rule <- hr_signoff_rule("no-worse", by = "A. Person", max_margin = 0.1)
+  base <- hr_config("laptop", budget.max_steps = 7)
+  d <- design(base = base, signoff_rule = rule)
+  sp <- d$spec
+  expect_identical(names(sp$experiment$arms), c("short", "long"))
+  # Both arms keep what the base set, and the budget is the caller's.
+  expect_equal(sp$experiment$arms$short$values$budget.max_steps, 7)
+  expect_identical(sp$experiment$arms$long$values, base$values)
+  expect_identical(sp$experiment$max_usd, 5)
+  expect_identical(names(sp$proposal$change), "context.strategy")
+
+  tasks <- stats::setNames(lapply(seq_len(sp$n_tasks), function(i) list(q = i)),
+                           paste0("h", seq_len(sp$n_tasks)))
+  ex <- do.call(hr_experiment, c(sp$experiment, list(
+    tasks = tasks, dir = withr::local_tempdir(),
+    runner = function(arm, task, seed, run_dir) {
+      short <- identical(arm$values$context.strategy, "clear_then_summary")
+      list(correct = TRUE, status = "passed", spent_usd = if (short) 0.001 else 0.002)
+    })))
+  g <- hr_gate(sp$proposal, ex, arms = sp$experiment$arms)
+  expect_identical(hr_signoff(g, rule = rule)$decided_by, "rule")
+
+  # Over the budget there is nothing to run, and without a base no spec.
+  over <- design(base = base, max_usd = 0.01)
+  expect_false(over$runnable)
+  expect_null(over$spec)
+  expect_error(design(), "need `base`", class = "gr_bad_setting")
+  expect_error(hr_design_study(client, "Q?", list(prompt = list("a", "b")), p_disc = 0.05,
+                               tasks_available = 500, run_usd = 0.01, max_usd = 5, base = base),
+               "hr_config", class = "gr_bad_setting")
+})

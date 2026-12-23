@@ -264,3 +264,68 @@ test_that("a hidden-test task whose visible tests time out goes to the hidden te
   expect_length(res$rounds, 1L)
   expect_match(res$rounds[[1]]$detail, "^hidden tests")
 })
+
+test_that("deliver = 'branch' commits a passed patch without touching the checkout", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo(list(".gitattributes" = "*.R filter=planted\n"))
+  git <- function(...) harnessr:::ag_git(c("-C", repo, ...))
+  # A hook of every kind the branch could set off, and a filter: each leaves
+  # a mark if it runs.
+  mark <- tempfile("ran-")
+  hooks <- file.path(repo, ".git", "hooks")
+  dir.create(hooks, showWarnings = FALSE)
+  for (h in c("reference-transaction", "post-commit", "pre-commit", "post-index-change",
+              "commit-msg", "prepare-commit-msg")) {
+    writeLines(c("#!/bin/sh", sprintf("echo %s >> '%s'", h, mark)), file.path(hooks, h))
+    Sys.chmod(file.path(hooks, h), "0755")
+  }
+  before <- list(head = git("rev-parse", "HEAD"), on = git("symbolic-ref", "HEAD"),
+                 status = git("status", "--porcelain"),
+                 file = readLines(file.path(repo, "R", "a.R")))
+  unlink(mark)
+  git("config", "filter.planted.clean", sprintf("tee -a '%s'", mark))
+  git("config", "filter.planted.smudge", sprintf("tee -a '%s'", mark))
+  git("config", "core.fsmonitor", sprintf("echo fsmonitor >> '%s'", mark))
+  res <- ag_toy_run(ag_fix_script(), repo = repo, deliver = "branch")
+  expect_identical(res$status, "passed")
+  branch <- res$delivered$branch
+  expect_match(branch, "^harnessr/toy-")
+  # What ran while the branch was made, apart from the run itself.
+  unlink(mark)
+  again <- harnessr:::ag_deliver_branch(repo, before$head, res$patch, "second", "toy")
+  expect_identical(again$branch, "harnessr/second")
+  expect_false(file.exists(mark))
+  for (key in c("filter.planted.clean", "filter.planted.smudge", "core.fsmonitor")) {
+    git("config", "--unset", key)
+  }
+  expect_identical(git("rev-parse", "HEAD"), before$head)
+  expect_identical(git("symbolic-ref", "HEAD"), before$on)
+  expect_identical(git("status", "--porcelain"), before$status)
+  expect_identical(readLines(file.path(repo, "R", "a.R")), before$file)
+  expect_identical(git("rev-parse", paste0(branch, "^")), before$head)
+  expect_identical(git("show", paste0(branch, ":R/a.R")), "f <- function(x) x + 1")
+  expect_identical(git("log", "-1", "--format=%cn", branch), "harnessr")
+  html <- paste(readLines(file.path(res$run_dir, "report.html")), collapse = "\n")
+  expect_match(html, branch, fixed = TRUE)
+  # A branch that exists is never moved.
+  expect_warning(again <- harnessr:::ag_deliver_branch(repo, before$head, res$patch, "second",
+                                                       "toy"), "was not made")
+  expect_null(again)
+})
+
+test_that("a run that did not pass makes no branch, and the default makes none", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  heads <- function() harnessr:::ag_git(c("-C", repo, "for-each-ref", "refs/heads"))
+  before <- heads()
+  bad <- list(ag_turn(ag_tc("e1", "edit", path = "R/a.R", old_text = "x + 0",
+                            new_text = "x + 3")), "Done.")
+  res <- ag_toy_run(bad, repo = repo, deliver = "branch",
+                    config = hr_config("automated", repair.rounds = 0))
+  expect_identical(res$status, "failed")
+  expect_null(res$delivered)
+  expect_null(ag_toy_run(ag_fix_script(), repo = repo)$delivered)
+  expect_identical(heads(), before)
+  expect_error(ag_toy_run(ag_fix_script(), repo = repo, deliver = "push"),
+               class = "gr_bad_setting")
+})

@@ -55,7 +55,8 @@ decision_event <- function(d) {
          profile = TRUE,
          setup = TRUE,
          repair = identical(as_chr1(d$outcome, ""), "kept_best"),
-         policy = !identical(as_chr1(d$decision, ""), "allow"),
+         # An allow is a choice when a list written before the run gave it.
+         policy = !identical(as_chr1(d$decision, ""), "allow") || !is.null(d$rule_id),
          cap = identical(as_chr1(d$limit, ""), "stop_file") ||
            identical(as_chr1(d$value, ""), "off"),
          FALSE)

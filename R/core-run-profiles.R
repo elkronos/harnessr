@@ -25,7 +25,11 @@
 #' `hr_locked_setting`).
 #'
 #' @param name The profile's name.
-#' @param values A named list of [hr_config()] settings.
+#' @param values A named list of [hr_config()] settings, or an
+#'   [hr_signoff()] made by a rule: the profile then holds the change it
+#'   accepted, with the gate's measured quality loss as `evidence` and the
+#'   rule as `by`. It lasts for the session, like any registered profile, and
+#'   may not replace one a person registered.
 #' @param model The model it was measured on, or `"*"` for any.
 #' @param task_family The kind of task it was measured on (see the `family`
 #'   of the coding layer's tasks), or `"*"` for any.
@@ -34,6 +38,8 @@
 #'   pass rate the profile gave up when measured (0.02 is 2 points in 100),
 #'   and `source`, where that was measured. A profile with no
 #'   `quality_loss` is never chosen.
+#' @param by Who decided to register it: a person's name, or an
+#'   [hr_decider()]. `NULL` (the default) records a person without a name.
 #' @return The profile's name, invisibly.
 #' @seealso [hr_profiles()], [hr_profile_choose()], [hr_config_profile_apply()]
 #' @family harness
@@ -45,7 +51,8 @@
 #' hr_profiles()
 #' hr_unregister_profile("cheap-summaries")
 hr_register_profile <- function(name, values, model = "*", task_family = "*",
-                                objective = c("balanced", "cost", "speed"), evidence = list()) {
+                                objective = c("balanced", "cost", "speed"), evidence = list(),
+                                by = NULL) {
   if (!is_nonblank(name)) gr_abort("`name` must be one non-empty string.", class = "gr_bad_setting")
   if (!is_nonblank(model)) gr_abort("`model` must be a model id or \"*\".", class = "gr_bad_setting")
   if (!is_nonblank(task_family)) {
@@ -54,6 +61,46 @@ hr_register_profile <- function(name, values, model = "*", task_family = "*",
   objective <- tryCatch(match.arg(objective), error = function(e) {
     gr_abort("`objective` must be \"balanced\", \"cost\" or \"speed\".", class = "gr_bad_setting")
   })
+  signed <- NULL
+  if (inherits(values, "hr_signoff")) {
+    signed <- profile_signed(values, by)
+    before <- hr_state$profiles[[name]]
+    if (!is.null(before) && identical(before$decided_by, "person")) {
+      gr_abort(sprintf(paste("A person registered the profile '%s'; a signed result may not",
+                             "replace it. Choose another name."), name), class = "gr_bad_setting")
+    }
+    evidence <- utils::modifyList(evidence, signed$evidence)
+    values <- signed$values
+    by <- signed$by
+  }
+  profile_check_values(values)
+  loss <- evidence$quality_loss
+  if (!is.null(loss) && (!is.numeric(loss) || length(loss) != 1L || is.na(loss) ||
+                         loss < 0 || loss > 1)) {
+    gr_abort("`evidence$quality_loss` must be one number from 0 to 1.", class = "gr_bad_setting")
+  }
+  who <- if (is.null(by)) list(decided_by = "person", id = NA_character_) else hr_decider(by)
+  profiles <- hr_state$profiles %||% list()
+  profiles[[name]] <- list(name = name, values = values, model = model,
+                           task_family = task_family, objective = objective,
+                           evidence = evidence, decided_by = who$decided_by, by = who$id,
+                           registered_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
+  hr_state$profiles <- profiles
+  invisible(name)
+}
+
+#' @rdname hr_register_profile
+#' @export
+hr_unregister_profile <- function(name) {
+  profiles <- hr_state$profiles %||% list()
+  profiles[[name]] <- NULL
+  hr_state$profiles <- profiles
+  invisible(name)
+}
+
+#' Refuse settings a profile may not hold, or that hr_config() refuses.
+#' @noRd
+profile_check_values <- function(values) {
   if (!is.list(values) || !length(values) || is.null(names(values)) ||
       any(!nzchar(names(values)))) {
     gr_abort("`values` must be a named list of settings.", class = "gr_bad_setting")
@@ -71,33 +118,39 @@ hr_register_profile <- function(name, values, model = "*", task_family = "*",
   config_check_who(values)
   # Each value must be one the configuration accepts.
   do.call(hr_config, c(list("laptop"), values))
-  loss <- evidence$quality_loss
-  if (!is.null(loss) && (!is.numeric(loss) || length(loss) != 1L || is.na(loss) ||
-                         loss < 0 || loss > 1)) {
-    gr_abort("`evidence$quality_loss` must be one number from 0 to 1.", class = "gr_bad_setting")
-  }
-  profiles <- hr_state$profiles %||% list()
-  profiles[[name]] <- list(name = name, values = values, model = model,
-                           task_family = task_family, objective = objective,
-                           evidence = evidence)
-  hr_state$profiles <- profiles
-  invisible(name)
+  invisible(TRUE)
 }
 
-#' @rdname hr_register_profile
-#' @export
-hr_unregister_profile <- function(name) {
-  profiles <- hr_state$profiles %||% list()
-  profiles[[name]] <- NULL
-  hr_state$profiles <- profiles
-  invisible(name)
+#' The values, evidence and decider of a sign-off a rule made. A person's
+#' sign-off does not hold its change, so the person gives the values.
+#' @noRd
+profile_signed <- function(signoff, by) {
+  s <- unclass(signoff)
+  h <- s$hash
+  s$hash <- NULL
+  if (!identical(hr_hash(s), h)) {
+    gr_abort("The sign-off changed after it was signed.", class = "gr_bad_setting")
+  }
+  if (!is.null(by)) {
+    gr_abort("Leave `by` out: the sign-off says who decided.", class = "gr_bad_setting")
+  }
+  if (!identical(s$decided_by, "rule") || is.null(s$rule) || !is.list(s[["change"]])) {
+    gr_abort(paste("Only a sign-off made by a rule holds the settings it accepted. For another,",
+                   "give `values` as a named list and `by`."), class = "gr_bad_setting")
+  }
+  list(values = s[["change"]], by = hr_decider(s$by, "rule", reason = s$reason),
+       evidence = list(quality_loss = s$quality_loss, quality_loss_upper = s$quality_loss_upper,
+                       source = sprintf("gate %s of proposal %s", substr(s$gate_hash, 1, 12),
+                                        s$proposal), signoff = h))
 }
 
 #' The registered profiles
 #'
 #' @return A data frame, one row per profile: `name`, `model`,
 #'   `task_family`, `objective`, `quality_loss` (NA when not measured),
-#'   `source` and `settings` (the settings it changes).
+#'   `source`, `settings` (the settings it changes), `decided_by`
+#'   (`"person"`, `"rule"` or `"model"`) and `by` (who registered it, NA when
+#'   not given).
 #' @seealso [hr_register_profile()]
 #' @family harness
 #' @export
@@ -113,6 +166,8 @@ hr_profiles <- function() {
     quality_loss = vapply(p, function(x) as_num1(x$evidence$quality_loss, NA_real_), 0),
     source = vapply(p, function(x) as_chr1(x$evidence$source, NA_character_), ""),
     settings = vapply(p, function(x) paste(names(x$values), collapse = ", "), ""),
+    decided_by = vapply(p, function(x) as_chr1(x$decided_by, "person"), ""),
+    by = vapply(p, function(x) as_chr1(x$by, NA_character_), ""),
     stringsAsFactors = FALSE, row.names = NULL)
 }
 

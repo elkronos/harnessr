@@ -1,6 +1,7 @@
 # core-improve-gate.R: stage 2 of self-improvement. A change is proposed and
 # registered before it is tested, tested on tasks it was not found on, and
-# adopted only when a person signs off.
+# adopted only when it is signed off: by a person, or by a rule a person set
+# and registered with the proposal.
 #
 # A gain found while searching for a change is usually larger than the gain
 # on tasks the search never saw, so the gate looks only at held-out tasks.
@@ -8,8 +9,8 @@
 # of the gate's experiment starts, and the gate refuses an experiment that
 # began before the proposal was registered, one that reuses a search task,
 # and one that spent more than the proposal allowed. Nothing here changes a
-# default: a passed gate is a result for a person to sign, and a signature is
-# a record, not an action.
+# default: a passed gate is a result to sign, and a signature is a record,
+# not an action.
 
 #' Propose a change, registered before it is tested
 #'
@@ -29,6 +30,11 @@
 #' @param search_tasks The ids of the tasks the change was found or tuned
 #'   on. The gate's experiment may not use any of them.
 #' @param max_usd The most the gate's experiment may spend, in US dollars.
+#' @param signoff_rule An [hr_signoff_rule()] that may sign the gate instead
+#'   of a person, or `NULL` (the default): a person signs. With a rule,
+#'   `change` must be a named list of [hr_config()] settings that a profile
+#'   may hold (see [hr_register_profile()]), and `search_tasks` may not be
+#'   empty.
 #' @return An object of class `hr_proposal`: a list of the arguments with
 #'   `registered_at` (UTC) and `hash`.
 #' @seealso [hr_gate()], [hr_signoff()], [hr_findings()]
@@ -41,7 +47,7 @@
 #'                 search_tasks = c("t1", "t2"), max_usd = 20)
 #' p
 hr_propose <- function(name, contrast, change, hypothesis, search_tasks = character(0),
-                       max_usd) {
+                       max_usd, signoff_rule = NULL) {
   if (!is_nonblank(name)) gr_abort("`name` must be a non-empty string.", class = "gr_bad_setting")
   if (!inherits(contrast, "hr_contrast")) {
     gr_abort("`contrast` must come from hr_contrast().", class = "gr_bad_setting")
@@ -61,10 +67,32 @@ hr_propose <- function(name, contrast, change, hypothesis, search_tasks = charac
     gr_abort("`max_usd` must be one positive, finite number of US dollars.",
              class = "gr_bad_setting")
   }
+  if (!is.null(signoff_rule)) {
+    if (!inherits(signoff_rule, "hr_signoff_rule")) {
+      gr_abort("`signoff_rule` must come from hr_signoff_rule().", class = "gr_bad_setting")
+    }
+    if (!is.list(change)) {
+      gr_abort(paste("A rule signs only a change of settings, given as a named list. A change",
+                     "in words, such as one to code, tests or graders, needs a person."),
+               class = "gr_bad_setting")
+    }
+    profile_check_values(change)
+    if (!length(search_tasks)) {
+      gr_abort(paste("A rule signs only a held-out result: `search_tasks` must list the tasks",
+                     "the change was found on."), class = "gr_bad_setting")
+    }
+    if (contrast$margin > signoff_rule$max_margin) {
+      gr_abort(sprintf("The contrast's margin (%s) is wider than the rule allows (%s).",
+                       format(contrast$margin), format(signoff_rule$max_margin)),
+               class = "gr_bad_setting")
+    }
+  }
   p <- list(name = name, contrast = unclass(contrast), change = change,
             hypothesis = hypothesis, search_tasks = sort(unique(search_tasks)),
             max_usd = max_usd,
             registered_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
+  # Only when given, so a proposal without one keeps its record.
+  if (!is.null(signoff_rule)) p$signoff_rule <- unclass(signoff_rule)
   p$hash <- proposal_hash(p)
   structure(p, class = "hr_proposal")
 }
@@ -591,6 +619,15 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
               decided_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
   # Only when asked for, so a gate that was not keeps its record.
   if (!is.null(capped)) out$capped <- capped
+  if (!is.null(proposal$signoff_rule)) {
+    # What a rule needs to know and a person would look up in the runs.
+    out$signoff_rule <- proposal$signoff_rule
+    out$change <- proposal$change
+    two <- arms[c(ct$new, ct$reference)]
+    out$arms_matched <- change_checked && !is.null(runs$arm_hash) && !anyNA(runs$arm_hash)
+    out$arms_caps_off <- as.character(unique(unlist(lapply(two, function(a) a$caps_off))))
+    out$runs_listed <- !is.null(meant)
+  }
   out$hash <- hr_hash(out)
   structure(out, class = "hr_gate")
 }
@@ -745,17 +782,113 @@ print.hr_gate <- function(x, ...) {
   invisible(x)
 }
 
+#' A rule that may sign a passed gate
+#'
+#' `hr_signoff_rule()` states, before a study runs, when its gate may be
+#' signed without a person reading it. A person sets the rule and gives it to
+#' [hr_propose()], which records it with the proposal; after the gate passes,
+#' [hr_signoff()] signs with it only when the rule holds. Nothing uses a rule
+#' unless you give one.
+#'
+#' @section When a rule signs:
+#' A person may sign a gate with a note about what it could not check. A rule
+#' may not. It signs only when all of these hold:
+#' * the gate passed, on a margin no wider than `max_margin`, at a confidence
+#'   of at least `min_conf`, on at least `min_clusters` clusters, with the
+#'   exact floor under its interval;
+#' * the proposal lists the tasks the change was found on, and no run used one;
+#' * every run says when it started and what it cost;
+#' * every run the experiment was meant to make was made, scored and used, so
+#'   the gate was given the experiment itself or its folder;
+#' * the gate was given `arms`, every run carries the hash of its arm, and the
+#'   arms differ by the proposed change alone;
+#' * no cap was off, and no cap stopped a run.
+#'
+#' A rule never signs a change to a cap, to safety, to acceptance or to
+#' anything else a profile may not hold, nor one given in words, such as a
+#' change to code, tests or graders. It changes no default of the package.
+#'
+#' @param id A short name for the rule.
+#' @param by The person who sets it: a name, or an [hr_decider()] of kind
+#'   `"person"`.
+#' @param max_margin The widest margin it signs, in (0, 1).
+#' @param min_clusters The fewest clusters it signs on, 2 or more.
+#' @param min_conf The lowest confidence level it signs at, 0.95 or more and
+#'   below 1.
+#' @return An object of class `hr_signoff_rule`: a list of the arguments.
+#' @seealso [hr_propose()], [hr_signoff()], [hr_register_profile()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_signoff_rule("no-worse-by-5", by = "A. Person", max_margin = 0.05)
+hr_signoff_rule <- function(id, by, max_margin = 0.05, min_clusters = 30L, min_conf = 0.95) {
+  if (!is_nonblank(id)) gr_abort("`id` must be a non-empty string.", class = "gr_bad_setting")
+  if (missing(by) || (!inherits(by, "hr_decider") && !is_nonblank(by))) {
+    gr_abort("`by` must name the person who sets the rule.", class = "gr_bad_setting")
+  }
+  who <- hr_decider(by)
+  if (!identical(who$decided_by, "person")) {
+    gr_abort("Only a person sets a sign-off rule: `by` is not one.", class = "gr_bad_setting")
+  }
+  one <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+  if (!one(max_margin) || max_margin <= 0 || max_margin >= 1) {
+    gr_abort("`max_margin` must be a number in (0, 1).", class = "gr_bad_setting")
+  }
+  if (!one(min_clusters) || min_clusters < 2 || min_clusters != floor(min_clusters)) {
+    gr_abort("`min_clusters` must be a whole number, 2 or more.", class = "gr_bad_setting")
+  }
+  if (!one(min_conf) || min_conf < 0.95 || min_conf >= 1) {
+    gr_abort("`min_conf` must be at least 0.95 and below 1.", class = "gr_bad_setting")
+  }
+  structure(list(id = id, by = who$id, max_margin = max_margin, min_clusters = min_clusters,
+                 min_conf = min_conf), class = "hr_signoff_rule")
+}
+
+#' @export
+print.hr_signoff_rule <- function(x, ...) {
+  cat(sprintf("<hr_signoff_rule> %s, set by %s\n  margin up to %s, %s or more clusters, confidence %s or more\n",
+              x$id, x$by, format(x$max_margin), format(x$min_clusters), format(x$min_conf)))
+  invisible(x)
+}
+
+#' Why a rule may not sign a gate, one reason each; empty when it may.
+#' @noRd
+signoff_rule_problems <- function(gate, rule) {
+  off <- unique(c(setdiff(gate$caps$caps_off, ""), gate$arms_caps_off))
+  yes <- function(x, why) if (!isTRUE(x)) why
+  c(yes(gate$margin <= rule$max_margin, "the margin is wider than the rule allows"),
+    yes(gate$conf >= rule$min_conf, "the confidence level is lower than the rule asks for"),
+    yes(gate$clusters >= rule$min_clusters,
+        sprintf("it has %d cluster(s) and the rule asks for %s", gate$clusters,
+                format(rule$min_clusters))),
+    yes(identical(gate$min_width, "exact"), "the gate's interval had no floor under its width"),
+    yes(gate$heldout_checked, "nothing shows the tasks are new to the change"),
+    yes(gate$registration_checked, "some run does not say when it started"),
+    yes(gate$budget_checked, "some run does not say what it cost"),
+    yes(gate$coverage_checked, "some run was not made, not scored or not used"),
+    yes(gate$runs_listed, "the runs came without the experiment's own list of them"),
+    yes(gate$change_checked, "the arms were not checked against the proposed change"),
+    yes(gate$arms_matched, "some run does not carry the hash of its arm"),
+    yes(!length(off), sprintf("a cap was off: %s", paste(off, collapse = ", "))),
+    yes(!is.null(gate$caps) && sum(gate$caps$capped) == 0, "a cap stopped some run"))
+}
+
 #' Sign off a passed gate
 #'
 #' `hr_signoff()` records that a person read a passed [hr_gate()] and accepts
-#' its change. It is a record, not an action: it changes no setting and no
+#' its change, or that a rule registered with the proposal holds. It is a record, not an action: it changes no setting and no
 #' default. A failed gate cannot be signed (an error of class
 #' `hr_gate_failed`), nor can a gate whose content changed since it was
 #' decided.
 #'
 #' @param gate A passed [hr_gate()].
-#' @param by Who signs: a person's name.
+#' @param by Who signs: a person's name, or an [hr_decider()] when a rule or
+#'   a model accepted the gate. Leave it out with `rule`.
 #' @param note Anything the person wants kept with the signature.
+#' @param rule The [hr_signoff_rule()] registered with the proposal, to sign
+#'   without a person, or `NULL` (the default). A rule that is not the one
+#'   registered, or that does not hold, is an error of class
+#'   `hr_signoff_rule_failed` that lists every reason.
 #' @return An object of class `hr_signoff`: a list with `proposal`,
 #'   `proposal_hash`, `gate_hash`, `registration_checked` (from the gate:
 #'   `FALSE` when some run carried no start time, so the gate could not check
@@ -765,9 +898,12 @@ print.hr_gate <- function(x, ...) {
 #'   gate: `FALSE` when some run of the two arms was left out of the test or
 #'   counted as wrong without a score), `heldout_checked` and
 #'   `change_checked` (from the gate), `capped_runs` (how many runs a cap
-#'   stopped), `caps_off` (the caps that were off in some run), `by`, `note`, `signed_at` and
-#'   `hash`.
-#' @seealso [hr_gate()], [hr_propose()]
+#'   stopped), `caps_off` (the caps that were off in some run), `by`,
+#'   `decided_by` (`"person"`, `"rule"` or `"model"`), `reason`, `note`,
+#'   `signed_at` and `hash`. Signed by a rule, it also holds the `rule`, the
+#'   `change` and its measured `quality_loss`, and [hr_register_profile()]
+#'   takes it as `values`.
+#' @seealso [hr_gate()], [hr_propose()], [hr_signoff_rule()]
 #' @family harness
 #' @export
 #' @examples
@@ -777,7 +913,7 @@ print.hr_gate <- function(x, ...) {
 #' runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:40), each = 2),
 #'                    correct = TRUE, spent_usd = rep(c(0.01, 0.02), 40))
 #' hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
-hr_signoff <- function(gate, by, note = "") {
+hr_signoff <- function(gate, by, note = "", rule = NULL) {
   if (!inherits(gate, "hr_gate")) gr_abort("`gate` must come from hr_gate().", class = "gr_bad_setting")
   g <- unclass(gate)
   h <- g$hash
@@ -789,7 +925,30 @@ hr_signoff <- function(gate, by, note = "") {
     gr_abort(sprintf("A failed gate cannot be signed off: %s.", paste(gate$reasons, collapse = "; ")),
              class = c("hr_gate_failed", "gr_bad_setting"))
   }
-  if (!is_nonblank(by)) gr_abort("`by` must name the person who signs.", class = "gr_bad_setting")
+  if (!is.null(rule)) {
+    if (!inherits(rule, "hr_signoff_rule")) {
+      gr_abort("`rule` must come from hr_signoff_rule().", class = "gr_bad_setting")
+    }
+    if (!missing(by)) {
+      gr_abort("Give `by` or `rule`, not both: a rule signs in its own name.",
+               class = "gr_bad_setting")
+    }
+    why <- if (!identical(unclass(rule), gate$signoff_rule)) {
+      "it is not the rule registered with the proposal"
+    } else signoff_rule_problems(gate, rule)
+    if (length(why)) {
+      gr_abort(sprintf("The rule '%s' may not sign this gate: %s. A person may still read and sign it.",
+                       rule$id, paste(why, collapse = "; ")),
+               class = c("hr_signoff_rule_failed", "gr_bad_setting"))
+    }
+    profile_check_values(gate[["change"]])
+    by <- hr_decider(rule$id, "rule",
+                     reason = sprintf("Every condition of the rule %s set held.", rule$by))
+  }
+  if (!inherits(by, "hr_decider") && !is_nonblank(by)) {
+    gr_abort("`by` must name the person who signs.", class = "gr_bad_setting")
+  }
+  who <- hr_decider(by)
   out <- list(proposal = gate$proposal, proposal_hash = gate$proposal_hash, gate_hash = h,
               registration_checked = isTRUE(gate$registration_checked),
               budget_checked = isTRUE(gate$budget_checked),
@@ -798,15 +957,24 @@ hr_signoff <- function(gate, by, note = "") {
               change_checked = isTRUE(gate$change_checked),
               capped_runs = sum(gate$caps$capped),
               caps_off = setdiff(unique(gate$caps$caps_off), ""),
-              by = by, note = as_chr1(note, ""),
+              by = who$id, decided_by = who$decided_by, reason = who$reason,
+              note = as_chr1(note, ""),
               signed_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
+  if (!is.null(rule)) {
+    out$rule <- unclass(rule)
+    out$change <- gate[["change"]]
+    out$quality_loss <- max(0, -gate$estimate)
+    out$quality_loss_upper <- max(0, -gate$lower)
+  }
   out$hash <- hr_hash(out)
   structure(out, class = "hr_signoff")
 }
 
 #' @export
 print.hr_signoff <- function(x, ...) {
-  cat(sprintf("<hr_signoff> %s, signed by %s at %s\n  gate %s\n", x$proposal, x$by,
+  # A signature kept from before the kind was recorded holds a name alone.
+  by <- format(hr_decider(x$by, x$decided_by %||% "person"))
+  cat(sprintf("<hr_signoff> %s, signed by %s at %s\n  gate %s\n", x$proposal, by,
               x$signed_at, substr(x$gate_hash, 1, 12)))
   if (!isTRUE(x$registration_checked)) {
     cat("  note: the gate could not check that every run was made after the proposal was registered\n")

@@ -21,7 +21,8 @@ holding the consensus and \code{consensus_from} how each row's was reached
 (\code{"unanimous"}, \code{"one reviewer"}, \code{"majority"}, \code{"tie kept"},
 \code{"any include"}, \code{"adjudicated"} or \code{"no decision"}). The rule is kept in
 the attribute \code{consensus_rule}, and the number of documents the reviewers
-disagreed on in \code{conflicts}.
+disagreed on in \code{conflicts}. \code{decided} counts who settled the
+disagreements: a person (the adjudicator) or the rule.
 }
 \description{
 Turns a sheet that several people filled in into the reference

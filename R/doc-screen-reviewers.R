@@ -197,6 +197,8 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
   wide$consensus_from <- from
   attr(wide, "consensus_rule") <- rule
   attr(wide, "conflicts") <- sum(split_on)
+  attr(wide, "decided") <- c(person = sum(from %in% "adjudicated"),
+                             rule = sum(split_on & !from %in% "adjudicated"))
   wide
 }
 
@@ -251,7 +253,8 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
 #'   (`"unanimous"`, `"one reviewer"`, `"majority"`, `"tie kept"`,
 #'   `"any include"`, `"adjudicated"` or `"no decision"`). The rule is kept in
 #'   the attribute `consensus_rule`, and the number of documents the reviewers
-#'   disagreed on in `conflicts`.
+#'   disagreed on in `conflicts`. `decided` counts who settled the
+#'   disagreements: a person (the adjudicator) or the rule.
 #' @seealso [gr_reference()], [gr_calibrate()]
 #' @family corpus functions
 #' @export

@@ -9,7 +9,8 @@
 #' For a screening, the records screened split into include, exclude, unclear,
 #' could not be read (no screening call was made) and screening call failed,
 #' and those five rows sum to "screened". "resolved by a person" counts the
-#' decisions above that a person made with [gr_resolve()]. "kept for full
+#' decisions above that a person made with [gr_resolve()]; "resolved by a
+#' rule" and "resolved by a model" follow it when there are any. "kept for full
 #' text" is `$forward` (include and unclear), and "deferred to full text" the
 #' unclear part of it, `$deferred`.
 #'
@@ -72,6 +73,15 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
     # different places (the file, or the provider), so they are counted apart.
     # A request was made when the record's own trace counted one.
     none <- is.na(t$decision) & own
+    # Left on purpose by stop_rule = "act": neither unread nor failed.
+    left <- none & !is.null(screening$stopping) &
+      grepl("^not screened: ", t[["error"]] %||% rep("", nrow(t)))
+    if (any(left)) {
+      add("  not screened", sum(left), sprintf(
+        "the stopping rule held first (recall target %s, alpha %s); studies may be among them",
+        format(screening$stopping$target), format(screening$stopping$alpha)))
+      none <- none & !left
+    }
     calls <- screening$summary$calls
     asked <- if (length(calls) == nrow(t)) !is.na(calls) & calls > 0L else rep(FALSE, nrow(t))
     add("  could not be read", sum(none & !asked),
@@ -82,8 +92,13 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
                "reply was not the form asked for"))
     # Counted under the decision the person gave, above; this row says how
     # many of those decisions are a person's rather than the screener's.
-    add("  resolved by a person", sum(!is.na(t$resolved_by %||% rep(NA, nrow(t))) & own),
+    kind <- resolved_kinds(t)
+    add("  resolved by a person", sum(kind %in% "person" & own),
         "decided with gr_resolve(); counted above under the person's decision")
+    for (k in c("rule", "model")) if (any(kind %in% k & own)) {
+      add(sprintf("  resolved by a %s", k), sum(kind %in% k & own),
+          sprintf("no person decided these; counted above under the %s's decision", k))
+    }
     fwd <- sum(!is.na(t$decision) & t$decision %in% c("include", "unclear") & own)
     add("kept for full text", fwd, "include and unclear: $forward")
     add("  deferred to full text", sum(!is.na(t$decision) & t$decision == "unclear" & own),

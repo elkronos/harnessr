@@ -105,6 +105,13 @@
 #' @param alternatives How many outlines to ask for, from 1 to 10. Each one
 #'   past the first is one more call, made one after another. See "More than
 #'   one outline".
+#' @param choice Which outline comes back when there are alternatives.
+#'   `"first"` (the default) is the first, with the others attached for you to
+#'   choose from. `"most_distinct"` picks, by rule, the kept alternative whose
+#'   grouping differs most from the first (the largest `distance`, the earliest
+#'   on a tie), as [gr_outline_pick()] would, and records that a rule chose. It
+#'   needs `alternatives` of 2 or more. Different is not better: nothing here
+#'   judges which outline is best.
 #' @return A named character vector shaped exactly like the `outline` argument of
 #'   [gr_synthesise()] (headings as names, briefs as values), carrying
 #'   `attr(, "claims")` (a `section`/`claim_id` frame), `attr(, "rationale")`,
@@ -141,7 +148,9 @@
 gr_outline <- function(claims, question = NULL, client = NULL, model = NULL,
                        temperature = NULL, max_sections = 6L,
                        closing = "What is missing", trace = NULL,
-                       max_outline_tokens = NULL, effort = NULL, alternatives = 1L) {
+                       max_outline_tokens = NULL, effort = NULL, alternatives = 1L,
+                       choice = c("first", "most_distinct")) {
+  choice <- match.arg(choice)
   if (!inherits(claims, "gr_claims")) {
     gr_abort("`claims` must come from gr_claims().", class = "gr_bad_claims")
   }
@@ -161,6 +170,10 @@ gr_outline <- function(claims, question = NULL, client = NULL, model = NULL,
   # paid for rather than after it.
   alternatives <- clamp_warn(na_default(alternatives, 1L, "alternatives"), 1,
                              .gr_outline_max_alternatives, "alternatives")
+  if (identical(choice, "most_distinct") && alternatives < 2) {
+    gr_abort("`choice = \"most_distinct\"` needs `alternatives` of 2 or more to choose from.",
+             class = "gr_bad_setting")
+  }
   client <- client %||% hr_client(model = model %||% hr_options("model"))
   # The model first, because the default reply limit depends on it.
   spec <- resolve_read_model(gr_read_spec("stuff", model = model, temperature = temperature,
@@ -241,7 +254,15 @@ gr_outline <- function(claims, question = NULL, client = NULL, model = NULL,
     out <- outline_alternatives(out, alternatives, if (derived) secs, msgs, cw, closing,
                                 max_sections, client, spec, trace)
   }
-  outline_with_trace(out, trace)
+  out <- outline_with_trace(out, trace)
+  cmp <- attr(out, "comparison")
+  if (identical(choice, "most_distinct") && is.data.frame(cmp)) {
+    kept <- cmp[cmp$kept, , drop = FALSE]
+    out <- gr_outline_pick(out, kept$alternative[which.max(kept$distance)],
+                           by = hr_decider("most_distinct", "rule"))
+    attr(out, "comparison") <- cmp
+  }
+  out
 }
 
 #' Attach the trace that recorded an outline's calls, to the outline and to

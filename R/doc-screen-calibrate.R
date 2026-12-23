@@ -288,7 +288,12 @@ as_screening_table <- function(screening) {
   # record, `decision` holds what the person said and `screener_decision` what
   # the model said; calibrated on the first, the screener was credited with
   # every call a person had already corrected.
-  dec <- lower_text(trimws(to_utf8(tab$screener_decision %||% tab$decision)))
+  # A record a rule or a second model settled is the other way round: no
+  # person had a part in it, so it is what the screening decided.
+  dec <- tab$screener_decision %||% tab$decision
+  auto <- resolved_kinds(tab) %in% c("rule", "model")
+  dec[auto] <- tab$decision[auto]
+  dec <- lower_text(trimws(to_utf8(dec)))
   dec[!nzchar(dec)] <- NA_character_
   bad <- !is.na(dec) & !dec %in% c("include", "exclude", "unclear")
   if (any(bad)) {

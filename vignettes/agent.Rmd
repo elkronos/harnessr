@@ -136,6 +136,13 @@ allowed in the `"automated"` profile) the patch of a run that ends
 `"passed"` is applied to your working tree, and no other status applies
 one.
 
+`ag_run(deliver = "branch")` hands the change over as a branch instead. When
+the run ends `"passed"`, a new branch named `harnessr/<run id>` in `repo`
+holds one commit with the patch, made on the commit the run started from.
+Your checkout and current branch stay as they were, no hook or filter of the
+repository runs, and nothing is pushed. `res$delivered` names the branch and
+the commit. The patch file is written as always.
+
 ## Give a coding task one reference
 
 A reader can answer a question about a document without starting a
@@ -640,6 +647,13 @@ harness's own verdict, stop reason `"task_invalid"` or
 `"secret_in_output"`: it is final, and `ag_resume()` refuses it with an
 error of class `ag_not_resumable`. A configuration other than the one the
 run started with is an error of class `ag_config_mismatch`.
+
+`loop.auto_resume` (0 by default, up to 3) lets a run do this itself after a
+failure that may pass: a provider error worth asking again, or an error of
+the sandbox. With a real provider it waits 30, 60 and then 120 seconds. The
+caps cover the run and its resumes together, and `res$auto_resumes` counts
+them. It never resumes a run you stopped, one a cap or a denial ended, or a
+verdict of the harness.
 
 ```{r eval = FALSE}
 writeLines("stop", file.path(run_dir, "STOP"))

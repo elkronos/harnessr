@@ -96,7 +96,8 @@ anywhere in it. Writes made from code (an R or Python script) are not
 seen here; the loop puts those back after the call (see \code{\link[=ag_run]{ag_run()}}).}
 \item{\code{allowlist}}{Only when the policy has an allowlist: a shell
 command not on it, or an interpreter given inline code, asks a
-person, so an automated run denies it.}
+person, so an automated run denies it, unless it is one of the exact
+commands of \code{\link[=ag_approve_rules]{ag_approve_rules()}}.}
 }
 Then every other call is allowed.
 
@@ -118,6 +119,7 @@ ag_policy_check(pol, list(name = "view", arguments = '{"path": "R/a.R"}'))
 \code{\link[=ag_policy_check]{ag_policy_check()}}, \code{\link[=ag_run]{ag_run()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

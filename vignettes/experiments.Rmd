@@ -411,13 +411,13 @@ cal$proposals
 
 ## From runs to a change {#change}
 
-A change found by looking at runs goes through four steps, and only a
-person adopts it:
+A change found by looking at runs goes through four steps, and a
+person adopts it, or a rule that person registered beforehand:
 
 1. `hr_findings()` describes what runs show, and proposes nothing.
 2. `hr_propose()` registers a change before it is tested.
 3. `hr_gate()` decides it on tasks it was not found on.
-4. `hr_signoff()` records the person who accepts a passed gate.
+4. `hr_signoff()` records who accepts a passed gate.
 
 `hr_draft_patch()`, `hr_monitor()` and `hr_design_study()` feed this path.
 None of them applies a change or edits a default.
@@ -589,8 +589,29 @@ s$by
 s$registration_checked
 ```
 
-To adopt the change, you set it yourself in your configuration. A change
-to a package default also needs its NEWS entry, which names the proposal,
+To adopt the change, you set it yourself in your configuration.
+
+A person can also decide beforehand when a gate may be signed without them.
+`hr_signoff_rule()` states it, and `hr_propose(signoff_rule = )` registers
+it with the proposal, before any run. `hr_signoff(rule = )` then signs only
+if the gate checked everything: tasks the change was not found on, when
+each run started, what each cost, that every run was made and scored, that
+the arms differ by the proposed change alone, and that no cap was off or
+stopped a run. Give the gate the experiment and its `arms` so that it can.
+A rule that does not hold lists each reason, and you can still read the
+gate and sign it yourself.
+
+```{r}
+rule <- hr_signoff_rule("no-worse-by-10", by = "A. Reviewer", max_margin = 0.1)
+rule
+# This gate was not registered with a rule, so none may sign it.
+tryCatch(hr_signoff(g, rule = rule), error = function(e) class(e)[1])
+```
+
+`hr_register_profile("name", signoff)` turns such a signature into a profile
+for the session, marked as a rule's. A rule never covers caps, safety,
+acceptance, code, tests or graders. A change
+to a package default always needs a person, and its NEWS entry, which names the proposal,
 the gate and the sign-off (see "Changing a default" in CONTRIBUTING.md).
 
 ### Draft patches
@@ -663,7 +684,10 @@ hr_design_study(designer, "Does a summary strategy cost less without losing pass
 ```
 
 The design needs more held-out tasks than there are, so it is not marked
-runnable. A runnable design is still for a person to approve.
+runnable. Given `base`, an `hr_config()`, a runnable design also carries
+`$spec`: its proposal, registered, and the arguments of `hr_experiment()`.
+Add your tasks, a runner and a folder to run it, inside the `max_usd` you
+set.
 
 ```{r include = FALSE}
 hr_options(old)

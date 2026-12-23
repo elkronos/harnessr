@@ -24,6 +24,11 @@ gr_screen(
   samples = 1L,
   sample_rule = c("include_if_any", "majority", "k_of_n"),
   sample_k = NULL,
+  unclear = c("forward", "redraw", "second_model"),
+  second_model = NULL,
+  stop_rule = c("advise", "act"),
+  stop_target = 0.95,
+  stop_alpha = 0.05,
   ...
 )
 }
@@ -96,6 +101,22 @@ a document for it to be included: a whole number from 1 to \code{samples}.
 \code{"include_if_any"} does; at \code{samples} a document is included only when
 every draw included it. Untested.}
 
+\item{unclear}{What happens to a record left \code{"unclear"}. \code{"forward"} (the
+default) leaves it for a person. \code{"redraw"} asks twice more and takes the
+decision both draws gave. \code{"second_model"} asks \code{second_model} once and
+takes its decision. See "Settling unclear records without a person".}
+
+\item{second_model}{Under \code{unclear = "second_model"}, a list with \code{model},
+the model's id, and optionally \code{client}, an \code{\link[=hr_client]{hr_client()}} for it (the
+screening's own client otherwise).}
+
+\item{stop_rule}{\code{"advise"} (the default) screens every source; run
+\code{\link[=gr_stop_test]{gr_stop_test()}} yourself to see whether it could have stopped. \code{"act"}
+stops once that test holds. See "Stopping early".}
+
+\item{stop_target, stop_alpha}{Under \code{stop_rule = "act"}, the \code{target}
+recall and the \code{alpha} of \code{\link[=gr_stop_test]{gr_stop_test()}}.}
+
 \item{...}{Recipe overrides, as in \code{\link[=gr_extract]{gr_extract()}}.}
 }
 \value{
@@ -126,6 +147,11 @@ it reads \code{forward}.}
 \item{\code{sampling}}{Only when \code{samples} is above 1: a list of \code{samples},
 \code{sample_rule} and, under \code{"k_of_n"}, \code{sample_k}, the rule that turned
 the draws in \code{sample_decisions} into \code{decision}.}
+\item{\code{second_look}}{Only when \code{unclear} is not \code{"forward"}: a list of
+\code{how}, \code{model}, \code{tried}, \code{settled} and \code{table}, the second look's own
+table.}
+\item{\code{stopping}}{Only under \code{stop_rule = "act"}: a list of \code{target},
+\code{alpha}, \code{stopped} and \code{not_screened}, how many sources were left.}
 \item{\code{summary},\code{answers},\code{trace},\code{store}}{As \code{\link[=gr_extract]{gr_extract()}}.}
 }
 }
@@ -146,6 +172,35 @@ denominator stays known. The
 same goes for a document whose screening request failed, or whose reply was
 not the JSON asked for: no model judged it, so it is not "unclear" either.
 \code{error} says what happened, and with a \code{store} the next run screens it again.
+}
+
+\section{Settling unclear records without a person}{
+
+With \code{unclear = "redraw"} or \code{"second_model"}, the records left \code{"unclear"}
+are screened again, and nothing else is. A decision that comes back is
+recorded as \code{\link[=gr_resolve]{gr_resolve()}} records one, with \code{resolved_kind} \code{"rule"} or
+\code{"model"}, so \code{\link[=gr_flow]{gr_flow()}} and the audit never call it a person's. The
+screener's first answer stays in \code{screener_decision}. A record that is
+still unclear, or whose second look failed, stays with a person.
+\code{\link[=gr_calibrate]{gr_calibrate()}} scores the decision the run reached this way, since no
+person had a part in it.
+
+The second look is held to what \code{max_total_usd} and \code{max_total_calls} have
+left. When nothing is left it does not run, with a warning. At temperature
+0 two redraws mostly repeat the first answer. Whether either way settles a
+record as a person would is not measured: check it with \code{\link[=gr_calibrate]{gr_calibrate()}} on
+records people have judged.
+}
+
+\section{Stopping early}{
+
+\code{stop_rule = "act"} is for sources given most likely relevant first. Before
+each source it runs the test of \code{\link[=gr_stop_test]{gr_stop_test()}} on the records screened so
+far, counting every record that was not excluded as relevant. Once the test
+holds, the sources left are not screened: each keeps a row with status
+\code{"skipped"} and an \code{error} that says so, except one restored from \code{store}.
+A review that stops early can miss studies, and the test has limits that
+\code{\link[=gr_stop_test]{gr_stop_test()}} lists, so report the rule and its settings.
 }
 
 \section{The criterion is checked}{

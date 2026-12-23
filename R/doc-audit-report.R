@@ -616,7 +616,8 @@ audit_screening <- function(screening) {
   # reason and quote, so the row says who decided and what the screener said.
   keep <- c("document", "decision", "criterion", "criterion_valid", "reason", "quote",
             "verified", "error",
-            intersect(c("screener_decision", "resolved_by", "resolved_at", "resolved_reason"),
+            intersect(c("screener_decision", "resolved_by", "resolved_kind", "resolved_at",
+                        "resolved_reason"),
                       names(t)))
   c("<h2>Screening decisions</h2>",
     sprintf("<p class='sub'>%s%s</p>", screening_calls_note(screening),
@@ -1027,13 +1028,18 @@ audit_synthesis <- function(synthesis) {
     j <- as.integer(alt$alternative[1])
     sprintf(paste0("<p class='sub'>The sections follow outline %d of the %d gr_outline() was ",
                    "asked for, of which %d came back distinct.%s The outlines were compared by ",
-                   "counting, and which one to write from was the author's choice.</p>"),
+                   "counting, and which one to write from was %s.</p>"),
             j, as.integer(alt$of[1]), as.integer(alt$distinct[1]),
             if (isTRUE(j > 1L))
               sprintf(paste0(" It groups the claims differently from the first proposal for %s ",
                              "of the pairs of claims."),
                       sprintf("%.0f%%", 100 * as.numeric(alt$distance[1])))
-            else "")
+            else "",
+            {
+              by <- attr(synthesis, "settings", exact = TRUE)$outline_chosen_by
+              if (grepl("^the (rule|model) ", as_chr1(by, ""))) paste("chosen by", esc(by))
+              else "the author's choice"
+            })
   }
   c(if (revised) "<h2>What was written, and what it rests on</h2>"
     else "<h2>What was written, and what each section rests on</h2>",

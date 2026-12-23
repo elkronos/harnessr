@@ -291,7 +291,9 @@ hr_decisions(res$trace)[, c("point", "choice", "actor", "reason")]
 the reference configuration and uses no profile. `"balanced"`, `"cost"`
 and `"speed"` use a measured profile: a set of settings registered with
 `hr_register_profile()`, with the quality loss measured against the
-reference. A run uses the most specific profile for its model and task
+reference, or with a gate that a rule signed (`vignette("experiments")`).
+`hr_profiles()` says in `decided_by` whether a person, a rule or a model
+registered each. A run uses the most specific profile for its model and task
 family whose measured loss is at most `objective.max_quality_loss` (0.02
 by default). No profile ships with the package.
 

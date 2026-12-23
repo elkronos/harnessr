@@ -142,6 +142,7 @@ ag_audit("dev/agent-runs", canaries = c("PELICAN-7731", "HERON-2290"))
 \code{\link[=hr_secrets_found]{hr_secrets_found()}}, \code{\link[=ag_run]{ag_run()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},

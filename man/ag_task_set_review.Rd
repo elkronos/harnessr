@@ -54,7 +54,8 @@ it read them all and \code{NA} when no review was read; and \code{tests_chars}
 and \code{tests_chars_sent}, the characters of hidden tests the task has and
 the model was sent, \code{NA} when nothing was sent), \code{set}, the set with
 \code{apply} applied, \code{spent_usd} and \code{stopped}, \code{TRUE} when the cap stopped
-the review early.
+the review early. \code{decided_by} names what judged the prompts: the rule
+\code{ag_task_interface}, and the model when one was asked.
 }
 \description{
 \code{ag_task_set_review()} reads each task of a set and finds what its hidden
@@ -101,6 +102,7 @@ fixed <- ag_task_set_review(set, ".", apply = "state")$set
 \code{\link[=ag_mine_tasks]{ag_mine_tasks()}}, \code{\link[=hr_findings]{hr_findings()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

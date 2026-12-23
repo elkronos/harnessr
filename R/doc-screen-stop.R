@@ -96,23 +96,7 @@ gr_stop_test <- function(screened_order, target = 0.95, alpha = 0.05, n_total = 
   found <- cumsum(y)
   hits <- which(y == 1L)
   p <- vapply(seq_len(t_max), function(t) {
-    r <- found[t]
-    # The small tolerance keeps r / target from landing just under a whole
-    # number in floating point (19 / 0.95), which would test recall = target.
-    k_tar <- floor(r / target + 1e-9) + 1
-    if (k_tar - r > n_total - t) return(0)
-    # At fixed k, extending a window by a negative adds one failure
-    # to the urn and one draw. The chance of at most k hits cannot
-    # increase. Only the longest window for each k can set the minimum.
-    m <- c(t, t - hits[seq_len(r)])
-    k <- r:0
-    if (m[length(m)] == 0L) {
-      m <- m[-length(m)]
-      k <- k[-length(k)]
-    }
-    urn <- n_total - t + m
-    white <- k_tar - r + k
-    min(stats::phyper(k, white, urn - white, m))
+    stop_p_value(t, hits[seq_len(found[t])], n_total, target)
   }, numeric(1))
   reject <- p < alpha
   stop_at <- if (any(reject)) which(reject)[1] else NA_integer_
@@ -130,6 +114,58 @@ gr_stop_test <- function(screened_order, target = 0.95, alpha = 0.05, n_total = 
     n_total = as.integer(n_total),
     n_screened = t_max
   ), class = "gr_stop_test")
+}
+
+#' The p-value of gr_stop_test() after `t` of `n_total` records, with the
+#' relevant ones at the positions `hits`.
+#' @noRd
+stop_p_value <- function(t, hits, n_total, target) {
+  r <- length(hits)
+  # The small tolerance keeps r / target from landing just under a whole
+  # number in floating point (19 / 0.95), which would test recall = target.
+  k_tar <- floor(r / target + 1e-9) + 1
+  if (k_tar - r > n_total - t) return(0)
+  # At fixed k, extending a window by a negative adds one failure
+  # to the urn and one draw. The chance of at most k hits cannot
+  # increase. Only the longest window for each k can set the minimum.
+  m <- c(t, t - hits)
+  k <- r:0
+  if (m[length(m)] == 0L) {
+    m <- m[-length(m)]
+    k <- k[-length(k)]
+  }
+  urn <- n_total - t + m
+  white <- k_tar - r + k
+  min(stats::phyper(k, white, urn - white, m))
+}
+
+#' What read_corpus() asks before each document under stop_rule = "act": the
+#' reason to stop, or NULL. A record counts as relevant unless it was
+#' excluded, so one left unclear or not read never brings the stop nearer.
+#' A duplicate is the study it repeats, so it is not a record of its own.
+#' @noRd
+screen_stop_when <- function(target, alpha) {
+  y <- logical(0)
+  read <- 0L
+  dups <- 0L
+  function(rows, answers, n) {
+    for (r in rows[seq_len(length(rows) - read) + read]) {
+      if (!is.na(r$duplicate_of)) {
+        dups <<- dups + 1L
+      } else {
+        settled <- r$status %in% c("ok", "restored")
+        d <- if (settled) answers[[r$document]]$notes$decision
+        y <<- c(y, !identical(as_chr1(d, NA_character_), "exclude"))
+      }
+    }
+    read <<- length(rows)
+    if (!length(y)) return(NULL)
+    p <- stop_p_value(length(y), which(y), n - dups, target)
+    if (!(p < alpha)) return(NULL)
+    sprintf(paste0("not screened: the stopping rule held after %d records (recall below %s ",
+                   "rejected at p = %s, under %s)"), length(y), format(target),
+            format(signif(p, 2)), format(alpha))
+  }
 }
 
 #' @rdname gr_stop_test

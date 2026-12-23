@@ -1,6 +1,6 @@
 # core-improve-design.R: a study designer. A model proposes a hypothesis and
 # the arms to test it; code sizes the study, writes its specification and
-# what it would cost; a person approves it or not, and the gate decides.
+# what it would cost; the caller runs it or not, and the gate decides.
 #
 # The model chooses what to test, never how big the test is or what it may
 # spend: the size comes from the margin, the measured rate at which runs
@@ -16,7 +16,8 @@
 #' tasks on which two runs disagree (measured beforehand, such as the flip
 #' rate between reruns of the reference), and prices it at `run_usd` a run
 #' for both arms over `seeds` seeds. It runs nothing: the result is a design
-#' for a person to approve, with the [hr_propose()] call it would register.
+#' to approve or not. With `base` it also carries the registered proposal and
+#' the arguments of [hr_experiment()], so that a caller can run it as it is.
 #'
 #' The design is `runnable` only when the tasks it needs are available, its
 #' cost fits `max_usd` and its two arms have names that differ, as
@@ -63,6 +64,10 @@
 #' @param power The chance that the gate passes equal arms, in (0, 1).
 #' @param size_by `"gate"` (the default) to size the study by the gate's
 #'   own rule, or `"formula"` for the closed form of [hr_n_needed()] alone.
+#' @param base An [hr_config()] both arms start from, or `NULL` (the
+#'   default). With one, every name in `settings` must be a setting of
+#'   [hr_config()] and a runnable design carries `spec`, ready to run.
+#' @param search_tasks,signoff_rule Passed to [hr_propose()] for `spec`.
 #' @return An object of class `hr_study_design`: a list with `hypothesis`,
 #'   `new` and `reference` (each a name and settings), `margin`, `n_tasks`,
 #'   `seeds`, `runs`, `cost_usd`, `max_usd`, `runnable`, `why` (when not
@@ -70,7 +75,13 @@
 #'   closed form, rounded up), `n_floor` (the tasks the gate needs for the
 #'   margin when no task differs), `power` (the gate's exact power at
 #'   `n_tasks` under the model above, `NA` when the design is too large to
-#'   enumerate), `power_target`, `expected_discordant` and `note`.
+#'   enumerate), `power_target`, `expected_discordant` and `note`. With
+#'   `base` it also has `spec`, `NULL` when the design is not runnable: a list
+#'   with `proposal` (the registered [hr_propose()] proposal), `experiment`
+#'   (the `arms`, `seeds`, `max_usd`, `run_usd` and `contrasts` of
+#'   [hr_experiment()]) and `n_tasks`. Making it runs and spends nothing. Add
+#'   your tasks, runner and folder:
+#'   `do.call(hr_experiment, c(d$spec$experiment, list(tasks = , runner = , dir = )))`.
 #' @seealso [hr_n_needed()], [hr_propose()], [hr_gate()], [hr_experiment()]
 #' @family harness
 #' @export
@@ -86,7 +97,8 @@
 #'                 tasks_available = 300, run_usd = 0.2, max_usd = 100)
 hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run_usd, max_usd,
                             margin = 0.05, seeds = 1L, model = NULL, trace = NULL,
-                            power = 0.8, size_by = c("gate", "formula")) {
+                            power = 0.8, size_by = c("gate", "formula"),
+                            base = NULL, search_tasks = character(0), signoff_rule = NULL) {
   size_by <- match.arg(size_by)
   if (!is_nonblank(goal)) gr_abort("`goal` must say what the study should find out.",
                                    class = "gr_bad_setting")
@@ -98,6 +110,16 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
     if (!is.numeric(x) || length(x) != 1L || is.na(x) || x <= 0 || x >= 1) {
       gr_abort(sprintf("`%s` must be a number in (0, 1).", nm), class = "gr_bad_setting")
     }
+  }
+  if (!is.null(base)) {
+    config_check(base)
+    unknown <- setdiff(names(settings), names(base$values))
+    if (length(unknown)) {
+      gr_abort(sprintf("With `base`, `settings` must name settings of hr_config(); these are not: %s.",
+                       paste(unknown, collapse = ", ")), class = "gr_bad_setting")
+    }
+  } else if (length(search_tasks) || !is.null(signoff_rule)) {
+    gr_abort("`search_tasks` and `signoff_rule` need `base`.", class = "gr_bad_setting")
   }
   unit(p_disc, "p_disc")
   unit(margin, "margin")
@@ -176,14 +198,41 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
            if (cost > max_usd)
              sprintf("it would cost up to %s US dollars, over the budget of %s",
                      format(signif(cost, 4)), format(max_usd)))
-  structure(list(goal = goal, hypothesis = as_chr1(v$hypothesis, ""), new = arms$new,
-                 reference = arms$reference, margin = m, p_disc = p_disc, n_tasks = n_tasks,
+  out <- list(goal = goal, hypothesis = as_chr1(v$hypothesis, ""), new = arms$new,
+              reference = arms$reference, margin = m, p_disc = p_disc, n_tasks = n_tasks,
                  seeds = as.integer(seeds), runs = runs, cost_usd = cost, max_usd = max_usd,
                  runnable = !length(why), why = why, rationale = as_chr1(v$rationale, ""),
                  size_by = size_by, set_by = size$set_by, n_formula = size$n_formula,
                  n_floor = size$n_floor, power = size$power, power_target = power,
-                 expected_discordant = n_tasks * p_disc, note = size$note),
-            class = "hr_study_design")
+                 expected_discordant = n_tasks * p_disc, note = size$note)
+  if (!is.null(base)) {
+    out["spec"] <- list(if (out$runnable) design_spec(out, base, run_usd, search_tasks, signoff_rule))
+  }
+  structure(out, class = "hr_study_design")
+}
+
+#' A design as the arguments of hr_experiment() and a registered proposal.
+#' Each arm is `base` with the arm's settings given over it.
+#' @noRd
+design_spec <- function(d, base, run_usd, search_tasks, signoff_rule) {
+  arm <- function(settings) {
+    mine <- base$values[base$given %||% character(0)]
+    mine[names(settings)] <- settings
+    do.call(hr_config, c(list(base$profile), mine, list(overlay = base$overlay)))
+  }
+  arms <- list(arm(d$new$settings), arm(d$reference$settings))
+  names(arms) <- c(d$new$name, d$reference$name)
+  changed <- hr_config_diff(arms[[2]], arms[[1]])$setting
+  if (!length(changed)) {
+    gr_abort("The design's two arms are the same configuration.", class = "hr_design_failed")
+  }
+  contrast <- hr_contrast(d$new$name, d$reference$name, margin = d$margin)
+  proposal <- hr_propose(d$new$name, contrast, change = arms[[1]]$values[changed],
+                         hypothesis = d$hypothesis, search_tasks = search_tasks,
+                         max_usd = d$max_usd, signoff_rule = signoff_rule)
+  list(proposal = proposal, n_tasks = d$n_tasks,
+       experiment = list(arms = arms, seeds = seq_len(d$seeds), max_usd = d$max_usd,
+                         run_usd = run_usd, contrasts = contrast))
 }
 
 #' The number of tasks of a study the gate decides, and what set it.

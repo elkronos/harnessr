@@ -11,7 +11,8 @@ hr_register_profile(
   model = "*",
   task_family = "*",
   objective = c("balanced", "cost", "speed"),
-  evidence = list()
+  evidence = list(),
+  by = NULL
 )
 
 hr_unregister_profile(name)
@@ -19,7 +20,11 @@ hr_unregister_profile(name)
 \arguments{
 \item{name}{The profile's name.}
 
-\item{values}{A named list of \code{\link[=hr_config]{hr_config()}} settings.}
+\item{values}{A named list of \code{\link[=hr_config]{hr_config()}} settings, or an
+\code{\link[=hr_signoff]{hr_signoff()}} made by a rule: the profile then holds the change it
+accepted, with the gate's measured quality loss as \code{evidence} and the
+rule as \code{by}. It lasts for the session, like any registered profile, and
+may not replace one a person registered.}
 
 \item{model}{The model it was measured on, or \code{"*"} for any.}
 
@@ -32,6 +37,9 @@ of the coding layer's tasks), or \code{"*"} for any.}
 pass rate the profile gave up when measured (0.02 is 2 points in 100),
 and \code{source}, where that was measured. A profile with no
 \code{quality_loss} is never chosen.}
+
+\item{by}{Who decided to register it: a person's name, or an
+\code{\link[=hr_decider]{hr_decider()}}. \code{NULL} (the default) records a person without a name.}
 }
 \value{
 The profile's name, invisibly.
@@ -87,6 +95,7 @@ Other harness:
 \code{\link{hr_context_replay}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_data_framing}()},
+\code{\link{hr_decider}()},
 \code{\link{hr_decisions}()},
 \code{\link{hr_design_study}()},
 \code{\link{hr_dialogue_check}()},
@@ -126,6 +135,7 @@ Other harness:
 \code{\link{hr_set_module_card}()},
 \code{\link{hr_settings}()},
 \code{\link{hr_signoff}()},
+\code{\link{hr_signoff_rule}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},
 \code{\link{hr_step_command}()},

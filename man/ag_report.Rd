@@ -67,6 +67,7 @@ across runs, \code{\link[=ag_trace_mine]{ag_trace_mine()}}, \code{\link[=hr_trac
 \code{vignette("observe")}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

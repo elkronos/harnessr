@@ -70,7 +70,8 @@ ag_protected_default <- function() {
 #'     seen here; the loop puts those back after the call (see [ag_run()]).}
 #'   \item{`allowlist`}{Only when the policy has an allowlist: a shell
 #'     command not on it, or an interpreter given inline code, asks a
-#'     person, so an automated run denies it.}
+#'     person, so an automated run denies it, unless it is one of the exact
+#'     commands of [ag_approve_rules()].}
 #' }
 #' Then every other call is allowed.
 #'
@@ -248,7 +249,9 @@ ag_own_test_path <- function(path) {
 #'   decided) and `reason`. When `approve` was asked, `decided_by` says who
 #'   answered: `"function"`, or what the answer says for itself, as in
 #'   `structure(TRUE, decided_by = "person")`. When more than one rule asked,
-#'   `rules` names them all. A rule that fails on a call denies it.
+#'   `rules` names them all. A command approved in advance (see
+#'   [ag_approve_rules()]) has `decided_by` `"rule"`, or `"model"` when the
+#'   reviewer refused it, and `rule_id`. A rule that fails on a call denies it.
 #' @seealso [ag_policy()]
 #' @family agent
 #' @export
@@ -289,18 +292,31 @@ ag_policy_check <- function(policy, call, ctx = list()) {
     if (length(asks) && identical(decision, "allow")) next
     return(list(decision = decision, rule = id, reason = reason))
   }
-  ag_policy_ask(policy, call, asks, ctx$approve)
+  ag_policy_ask(policy, call, asks, ctx$approve, ctx$rule_approver)
 }
 
 #' Ask about a call the rules in `asks` (id = reason) want approved, with
 #' every reason in the question. `decided_by` says who answered: what the
 #' approver's answer says in its `decided_by` attribute, else "function",
 #' since a function's TRUE does not show that a person was asked.
+#' `rule_approver` answers from a list a person wrote before the run (see
+#' ag_approve_rules()), in every kind of run, and only when the allowlist is
+#' the one rule that asked.
 #' @noRd
-ag_policy_ask <- function(policy, call, asks, approve) {
+ag_policy_ask <- function(policy, call, asks, approve, rule_approver = NULL) {
   reason <- paste(unlist(asks), collapse = " Also: ")
   out <- list(decision = "deny", rule = names(asks)[[1L]], reason = reason)
   if (length(asks) > 1L) out$rules <- names(asks)
+  if (is.function(rule_approver) && identical(names(asks), "allowlist")) {
+    said <- rule_approver(call)
+    if (is.list(said)) {
+      if (isTRUE(said$ok)) out$decision <- "allow"
+      out$decided_by <- said$decided_by
+      out$rule_id <- said$rule_id
+      out$reason <- paste(reason, said$reason)
+      return(out)
+    }
+  }
   if (policy$automated || !is.function(approve)) {
     out$reason <- paste0(reason, if (policy$automated)
       " This needs a person, and none is asked in an automated run."

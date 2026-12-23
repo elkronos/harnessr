@@ -110,6 +110,8 @@ read_screen <- function(chunks, question, client, spec, trace) {
   } else 0L
   if (is.na(run) || run < 1L) run <- 0L
   first_draw <- if (run > 0L) (run - 1L) * n_samples else 0L
+  # A second look at a record sends draws of its own, clear of the first's.
+  first_draw <- first_draw + as_int1(spec[["draw_offset"]], 0L)
   ask <- function(k) gr_call_json(client, messages, schema = schema, schema_name = "screening",
                                   model = spec$model, max_output = spec$max_answer_tokens,
                                   temperature = spec$temperature, trace = trace,
@@ -326,6 +328,18 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'   `k_of_n` needs it, and the other rules take none. At 1 it decides as
 #'   `"include_if_any"` does; at `samples` a document is included only when
 #'   every draw included it. Untested.
+#' @param unclear What happens to a record left `"unclear"`. `"forward"` (the
+#'   default) leaves it for a person. `"redraw"` asks twice more and takes the
+#'   decision both draws gave. `"second_model"` asks `second_model` once and
+#'   takes its decision. See "Settling unclear records without a person".
+#' @param second_model Under `unclear = "second_model"`, a list with `model`,
+#'   the model's id, and optionally `client`, an [hr_client()] for it (the
+#'   screening's own client otherwise).
+#' @param stop_rule `"advise"` (the default) screens every source; run
+#'   [gr_stop_test()] yourself to see whether it could have stopped. `"act"`
+#'   stops once that test holds. See "Stopping early".
+#' @param stop_target,stop_alpha Under `stop_rule = "act"`, the `target`
+#'   recall and the `alpha` of [gr_stop_test()].
 #' @param ... Recipe overrides, as in [gr_extract()].
 #'
 #' @return An object of class `gr_screening`:
@@ -355,6 +369,11 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'     \item{`sampling`}{Only when `samples` is above 1: a list of `samples`,
 #'       `sample_rule` and, under `"k_of_n"`, `sample_k`, the rule that turned
 #'       the draws in `sample_decisions` into `decision`.}
+#'     \item{`second_look`}{Only when `unclear` is not `"forward"`: a list of
+#'       `how`, `model`, `tried`, `settled` and `table`, the second look's own
+#'       table.}
+#'     \item{`stopping`}{Only under `stop_rule = "act"`: a list of `target`,
+#'       `alpha`, `stopped` and `not_screened`, how many sources were left.}
 #'     \item{`summary`,`answers`,`trace`,`store`}{As [gr_extract()].}
 #'   }
 #'
@@ -370,6 +389,31 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' same goes for a document whose screening request failed, or whose reply was
 #' not the JSON asked for: no model judged it, so it is not "unclear" either.
 #' `error` says what happened, and with a `store` the next run screens it again.
+#'
+#' @section Settling unclear records without a person:
+#' With `unclear = "redraw"` or `"second_model"`, the records left `"unclear"`
+#' are screened again, and nothing else is. A decision that comes back is
+#' recorded as [gr_resolve()] records one, with `resolved_kind` `"rule"` or
+#' `"model"`, so [gr_flow()] and the audit never call it a person's. The
+#' screener's first answer stays in `screener_decision`. A record that is
+#' still unclear, or whose second look failed, stays with a person.
+#' [gr_calibrate()] scores the decision the run reached this way, since no
+#' person had a part in it.
+#'
+#' The second look is held to what `max_total_usd` and `max_total_calls` have
+#' left. When nothing is left it does not run, with a warning. At temperature
+#' 0 two redraws mostly repeat the first answer. Whether either way settles a
+#' record as a person would is not measured: check it with [gr_calibrate()] on
+#' records people have judged.
+#'
+#' @section Stopping early:
+#' `stop_rule = "act"` is for sources given most likely relevant first. Before
+#' each source it runs the test of [gr_stop_test()] on the records screened so
+#' far, counting every record that was not excluded as relevant. Once the test
+#' holds, the sources left are not screened: each keeps a row with status
+#' `"skipped"` and an `error` that says so, except one restored from `store`.
+#' A review that stops early can miss studies, and the test has limits that
+#' [gr_stop_test()] lists, so report the rule and its settings.
 #'
 #' @section The criterion is checked:
 #' `criterion` is the criterion the model said decided it, in the protocol's
@@ -418,7 +462,19 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
                       keep_answers = FALSE, recursive = FALSE, trace = NULL,
                       criteria_schema = c("decision", "per_criterion"), samples = 1L,
                       sample_rule = c("include_if_any", "majority", "k_of_n"),
-                      sample_k = NULL, ...) {
+                      sample_k = NULL, unclear = c("forward", "redraw", "second_model"),
+                      second_model = NULL, stop_rule = c("advise", "act"),
+                      stop_target = 0.95, stop_alpha = 0.05, ...) {
+  unclear <- match.arg(unclear)
+  stop_rule <- match.arg(stop_rule)
+  second_model <- check_second_model(second_model, unclear)
+  for (nm in c("stop_target", "stop_alpha")) {
+    v <- get(nm)
+    if (!is.numeric(v) || length(v) != 1L || is.na(v) || v <= 0 || v >= 1) {
+      gr_abort(sprintf("`%s` must be one number strictly between 0 and 1.", nm),
+               class = "gr_bad_setting")
+    }
+  }
   criteria_schema <- match.arg(criteria_schema)
   sample_rule <- match.arg(sample_rule)
   if (!is.numeric(samples) || length(samples) != 1L || is.na(samples) || samples < 1 ||
@@ -466,10 +522,15 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
                    segment = base$segment, read = rd)
 
   max_total_calls <- as_call_ceiling(max_total_calls)
-  out <- gr_read_many(sources, question, rec, client = client, store = store,
-                      on_error = on_error, max_total_usd = max_total_usd,
-                      max_total_calls = max_total_calls, keep_answers = TRUE,
-                      recursive = recursive, trace = trace, ...)
+  on_error <- match.arg(on_error)
+  # One client for both looks.
+  if (!identical(unclear, "forward")) client <- client %||% hr_client(model = rec$read$model)
+  out <- read_corpus(sources, question, rec, client, store, on_error, max_total_usd,
+                     max_total_calls, keep_answers = TRUE, recursive, trace,
+                     overrides = list(...),
+                     stop_when = if (identical(stop_rule, "act")) {
+                       screen_stop_when(stop_target, stop_alpha)
+                     })
 
   docs <- out$summary$document
   answers <- out$answers[docs]
@@ -501,12 +562,119 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
     res$sampling <- c(list(samples = samples, sample_rule = sample_rule),
                       if (!is.null(sample_k)) list(sample_k = sample_k))
   }
+  if (identical(stop_rule, "act")) {
+    left <- sum(grepl("^not screened: ", tab$error))
+    res$stopping <- list(target = stop_target, alpha = stop_alpha, stopped = left > 0L,
+                         not_screened = left)
+  }
+  if (!identical(unclear, "forward")) {
+    res <- screen_second_look(res, unclear, second_model, rec, question, client, store,
+                              on_error, max_total_usd, max_total_calls, trace, list(...),
+                              per_criterion = identical(criteria_schema, "per_criterion"))
+  }
   attr(res, "settings") <- read_stage_settings(rec, list(...), client,
                                       list(criteria_schema = criteria_schema, samples = samples,
                                            sample_rule = if (samples > 1L) sample_rule,
-                                           sample_k = sample_k),
+                                           sample_k = sample_k,
+                                           unclear = if (!identical(unclear, "forward")) unclear,
+                                           second_model = second_model$model,
+                                           stop_rule = if (identical(stop_rule, "act")) stop_rule,
+                                           stop_target = if (identical(stop_rule, "act")) stop_target,
+                                           stop_alpha = if (identical(stop_rule, "act")) stop_alpha),
                                       "screen_system")
   res
+}
+
+#' `second_model` checked: NULL unless unclear = "second_model", which needs a
+#' model id, and may have a client.
+#' @noRd
+check_second_model <- function(second_model, unclear) {
+  if (!identical(unclear, "second_model")) {
+    if (!is.null(second_model)) {
+      gr_abort("`second_model` applies to `unclear = \"second_model\"` only.",
+               class = "gr_bad_setting")
+    }
+    return(NULL)
+  }
+  if (!is.list(second_model) || inherits(second_model, "hr_client") ||
+      !is_nonblank(second_model[["model"]]) ||
+      length(setdiff(names(second_model), c("model", "client")))) {
+    gr_abort(paste("`unclear = \"second_model\"` needs `second_model`, a list with `model` (the",
+                   "model's id) and, when it needs its own, `client`."), class = "gr_bad_setting")
+  }
+  second_model
+}
+
+#' Where a second look's draws start: past any the first look can send, so a
+#' cache never answers one with the other.
+#' @noRd
+.gr_second_look_draw <- 100000L
+
+#' Screen the unclear records of `res` again and settle, through
+#' gr_resolve(), those that come back decided. Held to what the first look
+#' left of the run's ceilings; its calls join the run's trace and `trace`.
+#' @noRd
+screen_second_look <- function(res, how, second_model, rec, question, client, store, on_error,
+                               max_total_usd, max_total_calls, trace, dots, per_criterion) {
+  redraw <- identical(how, "redraw")
+  at <- which(res$table$decision %in% "unclear" & is.na(res$table$duplicate_of))
+  look <- list(how = how, model = second_model$model, tried = 0L, settled = 0L, table = NULL)
+  done <- function() {
+    res$second_look <- look
+    res
+  }
+  if (!length(at)) return(done())
+  usd <- as_usd_ceiling(max_total_usd %||% .hr_batch_usd)
+  # What a replay's calls cost when recorded counts too, as in read_corpus().
+  used <- as_num1(res$trace$spent_usd, 0) + as_num1(res$trace$replayed_usd, 0)
+  if (!is.null(usd)) usd <- usd - used
+  calls <- if (!is.null(max_total_calls)) max_total_calls - res$trace$calls
+  if (isTRUE(usd <= 0) || isTRUE(calls <= 0)) {
+    gr_warn(sprintf(paste0("The %d unclear record(s) were not looked at again: the run had ",
+                           "reached its `%s`. They are left for a person."), length(at),
+                    if (isTRUE(usd <= 0)) "max_total_usd" else "max_total_calls"),
+            class = "gr_second_look_skipped")
+    return(done())
+  }
+  rd <- unclass(rec$read)
+  rd[c("samples", "sample_rule", "sample_k")] <- NULL
+  if (redraw) {
+    rd$samples <- 2L
+    # More than half of two draws: both have to agree.
+    rd$sample_rule <- "majority"
+    rd$draw_offset <- .gr_second_look_draw
+  } else {
+    # Given on the call or in the recipe, the first look's model is not asked.
+    dots$model <- NULL
+    rd$model <- second_model$model
+  }
+  again <- gr_recipe(paste0(rec$name, if (redraw) "+redraw" else "+second"), ingest = rec$ingest,
+                     segment = rec$segment, read = rd)
+  src <- res$sources[at]
+  out <- read_corpus(src, question, again, second_model$client %||% client, store, on_error,
+                     usd %||% Inf, calls, keep_answers = TRUE, recursive = FALSE,
+                     trace = res$trace, overrides = dots)
+  # The caller's trace took the first look when that ended.
+  parent <- as_parent_trace(trace)
+  if (!is.null(parent)) trace_absorb(parent, out$trace)
+  docs <- out$summary$document
+  answers <- out$answers[docs]
+  names(answers) <- docs
+  tab <- screening_table(docs, answers, out$summary, res$include, res$exclude,
+                         criteria_status = per_criterion, draws = redraw)
+  # Row for row with the records asked about, which are not duplicates of one
+  # another, whatever each is called in a run of these alone.
+  tab$document <- res$table$document[at]
+  look$tried <- length(at)
+  look$table <- tab
+  ok <- which(tab$decision %in% c("include", "exclude"))
+  look$settled <- length(ok)
+  if (length(ok)) {
+    by <- if (redraw) hr_decider("two-redraws-agree", "rule") else
+      hr_decider(second_model$model, "model")
+    res <- gr_resolve(res, tab$document[ok], tab$decision[ok], by = by, reason = tab$reason[ok])
+  }
+  done()
 }
 
 #' `sample_k` checked against the rule and the number of draws: a whole number

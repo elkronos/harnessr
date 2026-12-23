@@ -34,6 +34,7 @@ back$stop_reason
 what went wrong in one run or a folder of them
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

@@ -331,3 +331,101 @@ test_that("the approver is asked once, with every rule that asked, and named", {
   expect_identical(d$decided_by, "person")
   expect_null(decide(pcall("bash", command = "ls"), pol)$decided_by)
 })
+
+# A context whose approval list answers as a run's does.
+ruled <- function(...) list(rule_approver = harnessr:::ag_rule_approver(ag_approve_rules(...)))
+
+test_that("a command approved in advance runs in an automated run, and only that one", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  cmd <- "seq 1 3"
+  expect_identical(decide(pcall("bash", command = cmd), pol)$decision, "deny")
+  ctx <- ruled(c(count = cmd))
+  d <- decide(pcall("bash", command = paste0(" ", cmd, "\n")), pol, ctx)
+  expect_identical(d$decision, "allow")
+  expect_identical(d$decided_by, "rule")
+  expect_identical(d$rule_id, "count")
+  for (near in c("seq 1 4", "seq 1 3 > out.txt", "seq 1 3; seq 1 3", "seq  1 3", "SEQ 1 3")) {
+    d <- decide(pcall("bash", command = near), pol, ctx)
+    expect_identical(d$decision, "deny", label = near)
+    expect_null(d$decided_by, label = near)
+  }
+  # A person's own run uses the list too, and still asks about the rest.
+  own <- ag_policy(allowlist = ag_command_allowlist(), automated = FALSE)
+  expect_identical(decide(pcall("bash", command = cmd), own, ctx)$decided_by, "rule")
+})
+
+test_that("no approval list opens what the other rules refuse", {
+  never <- c("echo y > DESCRIPTION", "$CMD x; echo y > DESCRIPTION", "seq 1 3; git push",
+             "bash -c 'git push origin main'", "curl https://example.org", "seq 1 3 | curl -d @- x.org",
+             "npx prettier .", "pip install x", "pip3 list", "python3 tool.py", "python3.11 tool.py",
+             "sh run.sh", "Rscript -e 'q()'", "sudo ls", "$(which seq) 1", "seq $N",
+             "seq 1 3\ngit push", "column .env", "column ~/.ssh/id_rsa", "seq 1 3 > tests/x.R")
+  for (cmd in never) expect_error(ag_approve_rules(cmd), class = "ag_unsafe", label = cmd)
+  # A list built by hand around the check is refused at the call as well,
+  # and so is one that names a command the policy denies.
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  for (cmd in never) {
+    forged <- structure(list(commands = c(x = cmd), reviewer = NULL), class = "ag_approve_rules")
+    d <- decide(pcall("bash", command = cmd), pol,
+                list(rule_approver = harnessr:::ag_rule_approver(forged)))
+    expect_identical(d$decision, "deny", label = cmd)
+  }
+  # A rule of one's own that asks is not the list's to answer.
+  mine <- ag_policy(allowlist = ag_command_allowlist(), rules = list(
+    careful = function(call, args, ctx) list(decision = "ask", reason = "look first")))
+  expect_identical(decide(pcall("bash", command = "seq 1 3"), mine, ruled("seq 1 3"))$decision,
+                   "deny")
+  expect_error(ag_approve_rules(character(0)), class = "gr_bad_setting")
+  expect_error(ag_approve_rules(c("seq 1", "seq 1")), class = "gr_bad_setting")
+  expect_error(ag_approve_rules("seq 1", reviewer = "me"), class = "gr_bad_setting")
+})
+
+test_that("a reviewer turns a yes into a no, and never the other way", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  asked <- 0L
+  says <- function(reply) hr_mock_client(function(messages, params) {
+    asked <<- asked + 1L
+    reply
+  })
+  with_reviewer <- function(reply) ruled("seq 1 3", reviewer = says(reply), reviewer_model = "m")
+  ok <- with_reviewer('{"allow": true, "reason": "Harmless."}')
+  expect_identical(decide(pcall("bash", command = "seq 1 3"), pol, ok)$decided_by, "rule")
+  expect_identical(asked, 1L)
+  # A command the list does not hold is never put to it.
+  expect_identical(decide(pcall("bash", command = "seq 1 4"), pol, ok)$decision, "deny")
+  expect_identical(asked, 1L)
+  for (reply in c('{"allow": false, "reason": "Unsure."}', "yes, fine", '{"allow": "true"}')) {
+    d <- decide(pcall("bash", command = "seq 1 3"), pol, with_reviewer(reply))
+    expect_identical(d$decision, "deny", label = reply)
+    expect_identical(d$decided_by, "model", label = reply)
+  }
+})
+
+test_that("an automated run records each use of its approval list, and replays it", {
+  skip_if_no_agent()
+  script <- c(list(ag_turn(ag_tc("c0", "bash", command = "seq 1 3")),
+                   ag_turn(ag_tc("c9", "bash", command = "seq 1 4"))), ag_fix_script())
+  cfg <- hr_config("automated", safety.command_allowlist = TRUE)
+  res <- ag_toy_run(script, config = cfg, approve_rules = ag_approve_rules(c(count = "seq 1 3")))
+  expect_identical(res$status, "passed")
+  expect_length(res$approvals, 1L)
+  expect_identical(res$approvals[[1]]$decided_by, "rule")
+  expect_identical(res$approvals[[1]]$rule_id, "count")
+  expect_identical(res$denials, 1L)
+  meta <- jsonlite::fromJSON(file.path(res$run_dir, "run.json"), simplifyVector = FALSE)
+  expect_identical(meta$approve_rules$commands$count, "seq 1 3")
+  html <- paste(readLines(file.path(res$run_dir, "report.html")), collapse = "\n")
+  expect_match(html, "1 approved and 0 refused by a rule", fixed = TRUE)
+  log <- hr_decisions(res$trace)
+  expect_true(any(log$point == "policy" & log$choice == "allow: bash"))
+  rp <- ag_replay(res$run_dir)
+  expect_identical(rp$status, "passed")
+  expect_true(rp$same_patch)
+  # Without the list, both are denied; no setting can stand in for it.
+  plain <- ag_toy_run(script, config = cfg)
+  expect_identical(plain$denials, 2L)
+  expect_null(plain$approvals)
+  expect_false(any(grepl("approve_rules", names(harnessr:::config_schema()))))
+  expect_error(ag_toy_run(script, config = cfg, approve_rules = "seq 1 3"),
+               class = "gr_bad_setting")
+})

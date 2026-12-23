@@ -150,7 +150,9 @@ quotation checks use `hr_verify()`.
 | `hr_findings()` | test-findings.R | What any experiment's runs show per arm, read-only: pass rates, costs, unstable and unsolved tasks. |
 | `hr_propose()` | test-propose-gate.R | Registers a proposed change as a contrast, hashed before it is tested, with its search tasks and budget. |
 | `hr_gate()` | test-propose-gate.R, test-fix-gates.R, test-fix2-core-improve-gate.R | Decides a proposal on held-out tasks run after it was registered, within its budget; by default it fails when a run of either arm has no score, ended in an error or a budget stop, or was never started. |
-| `hr_signoff()` | test-propose-gate.R, test-fix-gates.R, test-fix2-core-improve-gate.R | Records the person who accepts a passed gate; changes nothing. |
+| `hr_signoff()` | test-propose-gate.R, test-fix-gates.R, test-fix2-core-improve-gate.R | Records who accepts a passed gate: a person, or a rule registered with the proposal; changes nothing. |
+| `hr_signoff_rule()` | test-propose-gate.R, test-study-designer.R | A person states before a study when its gate may be signed without one; the gate must have checked everything. |
+| `hr_decider()` | test-decided-by.R | Says whether a person, a rule or a model made a decision, for any record that keeps who decided. |
 | `hr_monitor()` | test-monitor.R, test-fix2-core-bench-experiment.R | Compares two windows of any run log for drift in pass rate, cost and denials; reports or proposes, never applies. |
 | `hr_design_study()` | test-study-designer.R, test-fix2-core-bench-ni.R | A model proposes a hypothesis and arms; the code sizes and prices the study. |
 | `hr_draft_patch()` | test-proposals-scope.R, test-fix2-core-improve-patch.R | Writes a proposed code change as a patch into a drafts folder; the repository is only read. |
@@ -303,6 +305,7 @@ the test above checks only `hr_` names.
 | `ag_policy()` | `ag_run()` | test-agent-policy.R, test-fix-shell-scan.R |
 | `ag_policy_check()` | the loop, before every tool call | test-agent-policy.R, test-fix-shell-scan.R |
 | `ag_command_allowlist()` | `ag_run()` when `safety.command_allowlist` is on | test-agent-policy.R |
+| `ag_approve_rules()` | a person, for `ag_run(approve_rules = )` | test-agent-policy.R |
 | `ag_experiment_runner()` | `hr_experiment()`, `ag_calibrate()` | test-run-metrics.R, test-fix2-agent-tool-function.R |
 | `ag_prompt_set()` | `ag_run()`, a person | test-prompt-sets.R |
 | `ag_task_set()` | a person, `ag_mine_tasks()`, `dev/build-toy-tasks.R` | test-task-sets.R, test-fix2-agent-tool-function.R |

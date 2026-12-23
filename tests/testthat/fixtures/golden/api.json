@@ -1,5 +1,9 @@
 {
   "exports": {
+    "ag_approve_rules": {
+      "formals": ["commands", "reviewer = NULL", "reviewer_model = NULL"],
+      "type": "function"
+    },
     "ag_audit": {
       "formals": ["path", "canaries = character(0)", "loose = TRUE"],
       "type": "function"
@@ -57,11 +61,11 @@
       "type": "function"
     },
     "ag_resume": {
-      "formals": ["run_dir", "client", "config = NULL", "allow_uncapped = FALSE", "...", "approve = NULL", "keep_sandbox = FALSE"],
+      "formals": ["run_dir", "client", "config = NULL", "allow_uncapped = FALSE", "...", "approve = NULL", "keep_sandbox = FALSE", "approve_rules = NULL"],
       "type": "function"
     },
     "ag_run": {
-      "formals": ["task", "client", "config = hr_config(\"laptop\")", "model = NULL", "run_dir = NULL", "sandbox = NULL", "approve = NULL", "keep_sandbox = FALSE", "allow_uncapped = FALSE", "..."],
+      "formals": ["task", "client", "config = hr_config(\"laptop\")", "model = NULL", "run_dir = NULL", "sandbox = NULL", "approve = NULL", "keep_sandbox = FALSE", "allow_uncapped = FALSE", "...", "approve_rules = NULL", "deliver = c(\"patch\", \"branch\")"],
       "type": "function"
     },
     "ag_run_file": {
@@ -265,11 +269,11 @@
       "type": "function"
     },
     "gr_outline": {
-      "formals": ["claims", "question = NULL", "client = NULL", "model = NULL", "temperature = NULL", "max_sections = 6L", "closing = \"What is missing\"", "trace = NULL", "max_outline_tokens = NULL", "effort = NULL", "alternatives = 1L"],
+      "formals": ["claims", "question = NULL", "client = NULL", "model = NULL", "temperature = NULL", "max_sections = 6L", "closing = \"What is missing\"", "trace = NULL", "max_outline_tokens = NULL", "effort = NULL", "alternatives = 1L", "choice = c(\"first\", \"most_distinct\")"],
       "type": "function"
     },
     "gr_outline_pick": {
-      "formals": ["outline", "alternative"],
+      "formals": ["outline", "alternative", "by = NULL"],
       "type": "function"
     },
     "gr_prepare_sources": {
@@ -421,7 +425,7 @@
       "type": "function"
     },
     "gr_screen": {
-      "formals": ["sources", "protocol = NULL", "question = NULL", "include = NULL", "exclude = NULL", "recipe = \"research\"", "client = NULL", "store = NULL", "screen_tokens = NULL", "on_error = c(\"continue\", \"stop\")", "max_total_usd = NULL", "max_total_calls = NULL", "keep_answers = FALSE", "recursive = FALSE", "trace = NULL", "criteria_schema = c(\"decision\", \"per_criterion\")", "samples = 1L", "sample_rule = c(\"include_if_any\", \"majority\", \"k_of_n\")", "sample_k = NULL", "..."],
+      "formals": ["sources", "protocol = NULL", "question = NULL", "include = NULL", "exclude = NULL", "recipe = \"research\"", "client = NULL", "store = NULL", "screen_tokens = NULL", "on_error = c(\"continue\", \"stop\")", "max_total_usd = NULL", "max_total_calls = NULL", "keep_answers = FALSE", "recursive = FALSE", "trace = NULL", "criteria_schema = c(\"decision\", \"per_criterion\")", "samples = 1L", "sample_rule = c(\"include_if_any\", \"majority\", \"k_of_n\")", "sample_k = NULL", "unclear = c(\"forward\", \"redraw\", \"second_model\")", "second_model = NULL", "stop_rule = c(\"advise\", \"act\")", "stop_target = 0.95", "stop_alpha = 0.05", "..."],
       "type": "function"
     },
     "gr_screen_sample_size": {
@@ -728,12 +732,16 @@
       "formals": ["system = NULL", "on = TRUE"],
       "type": "function"
     },
+    "hr_decider": {
+      "formals": ["id", "kind = c(\"person\", \"rule\", \"model\")", "reason = NA_character_"],
+      "type": "function"
+    },
     "hr_decisions": {
       "formals": ["trace"],
       "type": "function"
     },
     "hr_design_study": {
-      "formals": ["client", "goal", "settings", "p_disc", "tasks_available", "run_usd", "max_usd", "margin = 0.05", "seeds = 1L", "model = NULL", "trace = NULL", "power = 0.8", "size_by = c(\"gate\", \"formula\")"],
+      "formals": ["client", "goal", "settings", "p_disc", "tasks_available", "run_usd", "max_usd", "margin = 0.05", "seeds = 1L", "model = NULL", "trace = NULL", "power = 0.8", "size_by = c(\"gate\", \"formula\")", "base = NULL", "search_tasks = character(0)", "signoff_rule = NULL"],
       "type": "function"
     },
     "hr_dialogue_check": {
@@ -1009,7 +1017,7 @@
       "type": "function"
     },
     "hr_propose": {
-      "formals": ["name", "contrast", "change", "hypothesis", "search_tasks = character(0)", "max_usd"],
+      "formals": ["name", "contrast", "change", "hypothesis", "search_tasks = character(0)", "max_usd", "signoff_rule = NULL"],
       "type": "function"
     },
     "hr_reference": {
@@ -1037,7 +1045,7 @@
       "type": "function"
     },
     "hr_register_profile": {
-      "formals": ["name", "values", "model = \"*\"", "task_family = \"*\"", "objective = c(\"balanced\", \"cost\", \"speed\")", "evidence = list()"],
+      "formals": ["name", "values", "model = \"*\"", "task_family = \"*\"", "objective = c(\"balanced\", \"cost\", \"speed\")", "evidence = list()", "by = NULL"],
       "type": "function"
     },
     "hr_register_store_kind": {
@@ -1157,7 +1165,11 @@
       "type": "function"
     },
     "hr_signoff": {
-      "formals": ["gate", "by", "note = \"\""],
+      "formals": ["gate", "by", "note = \"\"", "rule = NULL"],
+      "type": "function"
+    },
+    "hr_signoff_rule": {
+      "formals": ["id", "by", "max_margin = 0.05", "min_clusters = 30L", "min_conf = 0.95"],
       "type": "function"
     },
     "hr_skill": {
@@ -1494,6 +1506,16 @@
       "formals": ["x", "..."],
       "generic": "format"
     },
+    "format.hr_decider": {
+      "class": "hr_decider",
+      "formals": ["x", "..."],
+      "generic": "format"
+    },
+    "print.ag_approve_rules": {
+      "class": "ag_approve_rules",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.ag_audit": {
       "class": "ag_audit",
       "formals": ["x", "..."],
@@ -1804,6 +1826,11 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.hr_decider": {
+      "class": "hr_decider",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.hr_dialogue_check": {
       "class": "hr_dialogue_check",
       "formals": ["x", "..."],
@@ -1966,6 +1993,11 @@
     },
     "print.hr_signoff": {
       "class": "hr_signoff",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_signoff_rule": {
+      "class": "hr_signoff_rule",
       "formals": ["x", "..."],
       "generic": "print"
     },

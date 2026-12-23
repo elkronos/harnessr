@@ -58,6 +58,7 @@ ag_replay(res$run_dir)$same_patch
 strategy or cache price, and \code{vignette("observe")}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

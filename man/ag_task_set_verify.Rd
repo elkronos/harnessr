@@ -93,6 +93,7 @@ ag_task_set_write(kept, "dev/agent-tasks")
 \code{\link[=ag_mine_tasks]{ag_mine_tasks()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

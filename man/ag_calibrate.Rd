@@ -200,6 +200,7 @@ cal$proposals
 \code{\link[=ag_reference_config]{ag_reference_config()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},

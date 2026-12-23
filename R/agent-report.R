@@ -363,7 +363,9 @@ ag_report_summary <- function(r, mask = TRUE) {
             if (length(r$approvals)) row("Asked for approval", ag_approvals_text(r$approvals)),
             row("Sandbox", r$sandbox %ag||% ""), row("Model", r$model %ag||% ""),
             row("Resumes", r$resumes %ag||% 0),
+            if (length(r$auto_resumes)) row("Resumed by itself", r$auto_resumes),
             row("Patch applied", if (isTRUE(r$applied)) "yes" else "no"),
+            if (!is.null(r$delivered)) row("Branch made", r$delivered$branch),
             # What the patch left out or took in, and the traces the totals
             # could not be summed from: shown only when there is something.
             if (length(r$ignored_files)) {

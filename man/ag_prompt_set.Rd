@@ -55,6 +55,7 @@ cfg <- hr_config("laptop", prompts.set = "short-nudge")
 \code{\link[=hr_config]{hr_config()}}, \code{\link[=ag_run]{ag_run()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

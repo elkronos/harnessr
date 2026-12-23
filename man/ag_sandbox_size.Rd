@@ -75,6 +75,7 @@ size$runs
 \code{\link[=ag_sandbox]{ag_sandbox()}}, \code{\link[=ag_run]{ag_run()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

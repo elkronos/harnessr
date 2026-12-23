@@ -10,7 +10,8 @@ hr_propose(
   change,
   hypothesis,
   search_tasks = character(0),
-  max_usd
+  max_usd,
+  signoff_rule = NULL
 )
 }
 \arguments{
@@ -29,6 +30,12 @@ arm changes, or a string describing it.}
 on. The gate's experiment may not use any of them.}
 
 \item{max_usd}{The most the gate's experiment may spend, in US dollars.}
+
+\item{signoff_rule}{An \code{\link[=hr_signoff_rule]{hr_signoff_rule()}} that may sign the gate instead
+of a person, or \code{NULL} (the default): a person signs. With a rule,
+\code{change} must be a named list of \code{\link[=hr_config]{hr_config()}} settings that a profile
+may hold (see \code{\link[=hr_register_profile]{hr_register_profile()}}), and \code{search_tasks} may not be
+empty.}
 }
 \value{
 An object of class \code{hr_proposal}: a list of the arguments with
@@ -82,6 +89,7 @@ Other harness:
 \code{\link{hr_context_replay}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_data_framing}()},
+\code{\link{hr_decider}()},
 \code{\link{hr_decisions}()},
 \code{\link{hr_design_study}()},
 \code{\link{hr_dialogue_check}()},
@@ -121,6 +129,7 @@ Other harness:
 \code{\link{hr_set_module_card}()},
 \code{\link{hr_settings}()},
 \code{\link{hr_signoff}()},
+\code{\link{hr_signoff_rule}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},
 \code{\link{hr_step_command}()},

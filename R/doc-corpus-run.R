@@ -340,6 +340,18 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
                          max_total_usd = NULL, max_total_calls = NULL,
                          keep_answers = TRUE, recursive = FALSE, trace = NULL, ...) {
   on_error <- match.arg(on_error)
+  read_corpus(sources, question, recipe, client, store, on_error, max_total_usd,
+              max_total_calls, keep_answers, recursive, trace, overrides = list(...))
+}
+
+#' The work of gr_read_many(). `stop_when`, when given, is asked before each
+#' document that would be read, with the rows and answers so far and how many
+#' sources there are: a string it returns ends the reading, and is the reason
+#' in the row of every document left.
+#' @noRd
+read_corpus <- function(sources, question, recipe, client, store, on_error, max_total_usd,
+                        max_total_calls, keep_answers, recursive, trace, overrides,
+                        stop_when = NULL) {
   if (!is_nonblank(question)) gr_abort("`question` must be a non-empty string.")
   # Labelled UTF-8 when it is, before anything keeps or pastes it. A question
   # read from a file without an encoding is marked "unknown", and in a C
@@ -378,7 +390,7 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
                     " gr_inventory() reports what is there and why each file was or was not taken."),
              class = "gr_no_sources")
   }
-  rec <- apply_overrides(as_recipe(recipe), list(...))
+  rec <- apply_overrides(as_recipe(recipe), overrides)
   # Whether every row gets a `premise` column (corpus_row()): decided by the
   # recipe, so failed and skipped rows have it too and the rows bind.
   check_premise <- isTRUE(rec$read$premise)
@@ -469,6 +481,7 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
   unpriced_embed <- character(0)
   unpriced_chat <- character(0)
   stopped <- FALSE
+  stopped_why <- NULL
   warned_unpriced <- NULL
   warned_floor <- NULL
   # Cleaned-text hash -> index of the first source that had it.
@@ -547,6 +560,14 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
       next
     }
 
+    if (!stopped && !is.null(stop_when)) {
+      stopped_why <- stop_when(rows[seq_len(i - 1L)], answers, length(sources))
+      if (!is.null(stopped_why)) {
+        stopped <- TRUE
+        gr_msg(sprintf("Stopped before document %d of %d: %s", i, length(sources), stopped_why))
+      }
+    }
+
     # Checked BEFORE the document, not after it: a call ceiling that is only
     # noticed once the calls are made is not a ceiling. (The cost one below can
     # only be checked afterwards, since what a document costs is not knowable
@@ -570,7 +591,8 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
     }
     if (stopped) {
       rows[[i]] <- corpus_row(lab, status = "skipped",
-                              error = "corpus ceiling reached before this document",
+                              error = stopped_why %||%
+                                "corpus ceiling reached before this document",
                               premise = check_premise)
       next
     }

@@ -77,3 +77,104 @@ test_that("the gate refuses what would make its verdict meaningless", {
   one_arm <- one_arm[one_arm$arm == "new", ]
   expect_error(hr_gate(p, one_arm), class = "gr_bad_setting")
 })
+
+# A real experiment of two hr_config() arms, so the gate has its manifest and
+# arm hashes. `tasks` run offline.
+rule_study <- function(rule = hr_signoff_rule("no-worse", by = "A. Person", max_margin = 0.1),
+                       search_tasks = "s01", n = 40L, usd = c(new = 0.001, reference = 0.002), ref = hr_config("laptop"),
+                       env = parent.frame()) {
+  new <- do.call(hr_config, c(list("laptop"), ref$values[ref$given],
+                              list(context.strategy = "clear_then_summary")))
+  p <- hr_propose("summary", hr_contrast("new", "reference", margin = 0.1,
+                                         cost_test = !anyNA(usd)),
+                  change = list(context.strategy = "clear_then_summary"),
+                  hypothesis = "As good.", search_tasks = search_tasks, max_usd = 5,
+                  signoff_rule = rule)
+  arms <- list(new = new, reference = ref)
+  tasks <- stats::setNames(lapply(seq_len(n), function(i) list(q = i)), sprintf("h%02d", seq_len(n)))
+  ex <- hr_experiment(arms, tasks, function(arm, task, seed, run_dir) {
+    is_new <- identical(arm$values$context.strategy, "clear_then_summary")
+    list(correct = TRUE, status = "passed",
+         spent_usd = usd[[if (is_new) "new" else "reference"]])
+  }, withr::local_tempdir(.local_envir = env), seeds = 1L)
+  list(p = p, ex = ex, arms = arms, rule = rule)
+}
+
+test_that("a rule registered with the proposal signs a gate that checked everything", {
+  s <- rule_study()
+  g <- hr_gate(s$p, s$ex, arms = s$arms)
+  expect_identical(g$verdict, "pass")
+  so <- hr_signoff(g, rule = s$rule)
+  expect_identical(so$decided_by, "rule")
+  expect_identical(so$by, "no-worse")
+  expect_match(so$reason, "A. Person")
+  expect_output(print(so), "signed by the rule no-worse")
+  expect_error(hr_signoff(g, by = "A. Person", rule = s$rule), "not both", class = "gr_bad_setting")
+  # A person may still sign it, and the record then holds no change.
+  expect_null(hr_signoff(g, by = "A. Person")[["change"]])
+
+  withr::defer(hr_unregister_profile("signed"))
+  hr_register_profile("signed", so, objective = "cost")
+  row <- hr_profiles()[hr_profiles()$name == "signed", ]
+  expect_identical(row$decided_by, "rule")
+  expect_identical(row$settings, "context.strategy")
+  expect_identical(row$quality_loss, 0)
+  changed <- so
+  changed$change <- list(context.strategy = "none")
+  expect_error(hr_register_profile("x", changed), "changed after", class = "gr_bad_setting")
+  expect_error(hr_register_profile("x", hr_signoff(g, by = "A. Person")), "made by a rule",
+               class = "gr_bad_setting")
+  # It may not take the place of what a person registered.
+  hr_register_profile("signed", list(context.strategy = "clear_then_summary"), by = "A. Person")
+  expect_error(hr_register_profile("signed", so), "may not", class = "gr_bad_setting")
+})
+
+test_that("a rule refuses what it cannot check, and a person may still sign", {
+  refused <- function(g, rule, why) {
+    expect_error(hr_signoff(g, rule = rule), why, class = "hr_signoff_rule_failed")
+  }
+  s <- rule_study()
+  g <- hr_gate(s$p, s$ex, arms = s$arms)
+  # Not the rule registered: a looser one made afterwards, or none registered.
+  refused(g, hr_signoff_rule("no-worse", by = "A. Person", max_margin = 0.5), "not the rule registered")
+  plain <- rule_study(rule = NULL)
+  refused(hr_gate(plain$p, plain$ex, arms = plain$arms), s$rule, "not the rule registered")
+  # The arms not given, a plain table of runs, or a lower confidence.
+  refused(hr_gate(s$p, s$ex), s$rule, "not checked against the proposed change")
+  bare <- as.data.frame(lapply(s$ex, identity), stringsAsFactors = FALSE)
+  refused(hr_gate(s$p, bare, arms = s$arms), s$rule, "own list")
+  refused(hr_gate(s$p, s$ex, arms = s$arms, conf = 0.9), s$rule, "confidence")
+  # Spend that was not recorded.
+  expect_warning(dear <- rule_study(usd = c(new = NA_real_, reference = NA_real_)), "what they cost")
+  g_dear <- hr_gate(dear$p, dear$ex, arms = dear$arms)
+  refused(g_dear, dear$rule, "what it cost")
+  expect_s3_class(hr_signoff(g_dear, by = "A. Person"), "hr_signoff")
+  # A cap that was off in the arms, though the runs do not say so.
+  open <- rule_study(ref = hr_config("laptop", budget.max_steps = Inf))
+  refused(hr_gate(open$p, open$ex, arms = open$arms), open$rule, "a cap was off")
+  # Too few clusters for the rule.
+  many <- rule_study(rule = hr_signoff_rule("big", by = "A. Person", max_margin = 0.1,
+                                            min_clusters = 100))
+  refused(hr_gate(many$p, many$ex, arms = many$arms), many$rule, "cluster")
+})
+
+test_that("a rule cannot be registered for what only a person may accept", {
+  rule <- hr_signoff_rule("r", by = "A. Person")
+  pr <- function(change = list(context.strategy = "clear_then_summary"), search = "s01",
+                 margin = 0.05) {
+    hr_propose("x", hr_contrast("a", "b", margin = margin), change = change, hypothesis = "h",
+               search_tasks = search, max_usd = 1, signoff_rule = rule)
+  }
+  expect_s3_class(pr(), "hr_proposal")
+  expect_error(pr(search = character(0)), "held-out", class = "gr_bad_setting")
+  expect_error(pr(change = "rewrite the grader"), "needs a person", class = "gr_bad_setting")
+  expect_error(pr(change = list(budget.max_usd = 100)), "may not change", class = "gr_bad_setting")
+  expect_error(pr(change = list(verifier.kind = "x")), "may not change", class = "gr_bad_setting")
+  expect_error(pr(margin = 0.2), "wider", class = "gr_bad_setting")
+  expect_error(hr_signoff_rule("r", by = hr_decider("m", "model")), "Only a person",
+               class = "gr_bad_setting")
+  expect_error(hr_signoff_rule("r"), class = "gr_bad_setting")
+  expect_error(hr_signoff_rule("r", by = "P", min_conf = 0.8), class = "gr_bad_setting")
+  # A proposal without a rule keeps its record.
+  expect_null(prop()$signoff_rule)
+})

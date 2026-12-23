@@ -29,7 +29,9 @@ automated run comes back as \code{"deny"}), \code{rule} (the id of the rule that
 decided) and \code{reason}. When \code{approve} was asked, \code{decided_by} says who
 answered: \code{"function"}, or what the answer says for itself, as in
 \code{structure(TRUE, decided_by = "person")}. When more than one rule asked,
-\code{rules} names them all. A rule that fails on a call denies it.
+\code{rules} names them all. A command approved in advance (see
+\code{\link[=ag_approve_rules]{ag_approve_rules()}}) has \code{decided_by} \code{"rule"}, or \code{"model"} when the
+reviewer refused it, and \code{rule_id}. A rule that fails on a call denies it.
 }
 \description{
 Check one tool call against a policy
@@ -41,6 +43,7 @@ ag_policy_check(ag_policy(), list(name = "bash", arguments = '{"command": "curl 
 \code{\link[=ag_policy]{ag_policy()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

@@ -11,7 +11,9 @@
 #'
 #' The screener's own decision is kept in `screener_decision`, and
 #' [gr_calibrate()] compares against that one: a calibration over resolved
-#' records would otherwise credit the screener with the person's calls.
+#' records would otherwise credit the screener with the person's calls. A
+#' record a rule or a model settled counts by that decision, since no person
+#' had a part in it.
 #' [gr_flow()] counts the resolved records in a row of their own.
 #'
 #' @param screening A `gr_screening` from [gr_screen()].
@@ -19,14 +21,15 @@
 #'   by `document_id`.
 #' @param decision `"include"` or `"exclude"`: one for all of `document`, or
 #'   one each.
-#' @param by Who decided: a name or initials. Required, because a decision with
-#'   no one behind it cannot be checked or reported.
+#' @param by Who decided: a name or initials, or an [hr_decider()] when a rule
+#'   or a model did. Required, because a decision with no one behind it cannot
+#'   be checked or reported.
 #' @param reason Optional: why, one each or one for all.
 #' @param at When the decision was made. Defaults to now, and is recorded in
 #'   UTC.
 #' @return The `gr_screening`, with `table` gaining `screener_decision`,
-#'   `resolved_by`, `resolved_at` and `resolved_reason` the first time a record
-#'   is resolved.
+#'   `resolved_by`, `resolved_at`, `resolved_reason` and `resolved_kind`
+#'   (`"person"`, `"rule"` or `"model"`) the first time a record is resolved.
 #' @seealso [gr_screen()], [gr_flow()], [gr_calibrate()]
 #' @family corpus functions
 #' @export
@@ -49,10 +52,14 @@ gr_resolve <- function(screening, document, decision, by, reason = NA_character_
     gr_abort("`screening` must be a gr_screening from gr_screen().",
              class = "gr_bad_screening")
   }
-  if (missing(by) || !is_nonblank(by) || length(by) != 1L) {
+  if (missing(by) || (!inherits(by, "hr_decider") && (!is_nonblank(by) || length(by) != 1L))) {
     gr_abort("`by` must name the person who decided: one non-blank string.",
              class = "gr_bad_setting")
   }
+  who <- hr_decider(by)
+  by <- who$id
+  # The decider's own reason stands where none was given for the record.
+  if (length(reason) == 1L && is.na(reason)) reason <- who$reason
   document <- as.character(document)
   if (!length(document) || anyNA(document)) {
     gr_abort("`document` must name at least one screened record.", class = "gr_bad_setting")
@@ -109,11 +116,16 @@ gr_resolve <- function(screening, document, decision, by, reason = NA_character_
     tab$resolved_at <- NA_character_
     tab$resolved_reason <- NA_character_
   }
+  # Resolutions made before the kind was recorded were a person's.
+  if (is.null(tab$resolved_kind)) {
+    tab$resolved_kind <- ifelse(is.na(tab$resolved_by), NA_character_, "person")
+  }
   from <- tab$decision[row]
   tab$decision[row] <- decision
   tab$resolved_by[row] <- by
   tab$resolved_at[row] <- when
   tab$resolved_reason[row] <- reason
+  tab$resolved_kind[row] <- who$decided_by
   # A duplicate carries its first copy's decision, so it takes the person's
   # too; left alone, the table said "unclear" for the same study it had just
   # settled. Its screener_decision stays as it was.
@@ -123,6 +135,7 @@ gr_resolve <- function(screening, document, decision, by, reason = NA_character_
     tab$resolved_by[copies] <- by
     tab$resolved_at[copies] <- when
     tab$resolved_reason[copies] <- reason[i]
+    tab$resolved_kind[copies] <- who$decided_by
   }
   screening$table <- tab
   sets <- screening_sets(tab, screening$sources)
@@ -134,6 +147,16 @@ gr_resolve <- function(screening, document, decision, by, reason = NA_character_
   # object, the trace is where a reader checks what happened in what order.
   trace_note(screening$trace, "screen.resolve",
              list(document = tab$document[row], from = from, to = decision,
-                  by = by, at = when, reason = reason))
+                  by = by, decided_by = who$decided_by, at = when, reason = reason))
   screening
+}
+
+#' Who resolved each row of a screening table: "person", "rule", "model", or
+#' NA for a row nobody resolved. A table resolved before the kind was
+#' recorded was resolved by a person.
+#' @noRd
+resolved_kinds <- function(tab) {
+  by <- tab[["resolved_by"]] %||% rep(NA_character_, nrow(tab))
+  kind <- tab[["resolved_kind"]] %||% rep("person", nrow(tab))
+  ifelse(is.na(by), NA_character_, ifelse(is.na(kind), "person", as.character(kind)))
 }

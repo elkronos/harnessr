@@ -147,7 +147,8 @@ ag_with_env <- function(vars, expr) {
 #' model's command). Returns stdout; an error of class ag_sandbox_error when
 #' git fails.
 #' @noRd
-ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_file = NULL) {
+ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_file = NULL,
+                   index_file = NULL) {
   git <- Sys.which("git")
   if (!nzchar(git)) ag_abort("git is not installed; a sandbox needs it.", "ag_sandbox_error")
   # No ignore file of the user's is read either. GIT_CONFIG_GLOBAL below
@@ -166,7 +167,8 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
   # run on the sandbox, and the result must not depend on them.
   env <- c(GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = "/dev/null", GIT_TERMINAL_PROMPT = "0",
            GIT_AUTHOR_NAME = "harnessr", GIT_AUTHOR_EMAIL = "harnessr@localhost",
-           GIT_COMMITTER_NAME = "harnessr", GIT_COMMITTER_EMAIL = "harnessr@localhost")
+           GIT_COMMITTER_NAME = "harnessr", GIT_COMMITTER_EMAIL = "harnessr@localhost",
+           if (!is.null(index_file)) c(GIT_INDEX_FILE = index_file))
   # A caller running inside another Git command can inherit that repository's
   # index, objects and refs. Even git -C then reads the wrong commit. Resolve
   # the arguments before changing the process environment and restore it on

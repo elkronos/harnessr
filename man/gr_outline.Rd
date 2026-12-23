@@ -15,7 +15,8 @@ gr_outline(
   trace = NULL,
   max_outline_tokens = NULL,
   effort = NULL,
-  alternatives = 1L
+  alternatives = 1L,
+  choice = c("first", "most_distinct")
 )
 }
 \arguments{
@@ -57,6 +58,14 @@ of \code{max_outline_tokens} before the reply starts.}
 \item{alternatives}{How many outlines to ask for, from 1 to 10. Each one
 past the first is one more call, made one after another. See "More than
 one outline".}
+
+\item{choice}{Which outline comes back when there are alternatives.
+\code{"first"} (the default) is the first, with the others attached for you to
+choose from. \code{"most_distinct"} picks, by rule, the kept alternative whose
+grouping differs most from the first (the largest \code{distance}, the earliest
+on a tie), as \code{\link[=gr_outline_pick]{gr_outline_pick()}} would, and records that a rule chose. It
+needs \code{alternatives} of 2 or more. Different is not better: nothing here
+judges which outline is best.}
 }
 \value{
 A named character vector shaped exactly like the \code{outline} argument of

@@ -8,7 +8,12 @@ print.gr_screening <- function(x, ...) {
               if (length(x$include) + length(x$exclude) == 1L) "on" else "a"))
   dec <- table(factor(tab$decision, levels = c("include", "exclude", "unclear")))
   cat(sprintf("  %s\n", paste(sprintf("%d %s", as.integer(dec), names(dec)), collapse = ", ")))
-  undecided <- sum(is.na(tab$decision))
+  left <- x$stopping$not_screened %||% 0L
+  if (left) {
+    cat(sprintf("  %d not screened: the stopping rule held first (recall target %s, alpha %s)\n",
+                left, format(x$stopping$target), format(x$stopping$alpha)))
+  }
+  undecided <- sum(is.na(tab$decision)) - left
   if (undecided) {
     cat(sprintf("  %d could not be read and have NO decision; these are outstanding\n",
                 undecided))
@@ -19,8 +24,10 @@ print.gr_screening <- function(x, ...) {
   }
   # Records, not rows: a duplicate takes its first copy's resolution, and
   # gr_flow() counts the first copy alone.
-  resolved <- sum(!is.na(tab$resolved_by %||% rep(NA, nrow(tab))) & is.na(tab$duplicate_of))
-  if (resolved) cat(sprintf("  %d decided by a person with gr_resolve()\n", resolved))
+  kind <- resolved_kinds(tab)[is.na(tab$duplicate_of)]
+  for (k in c("person", "rule", "model")) if (any(kind %in% k)) {
+    cat(sprintf("  %d decided by a %s with gr_resolve()\n", sum(kind %in% k), k))
+  }
   dup <- sum(!is.na(tab$duplicate_of))
   if (dup) cat(sprintf("  %d were duplicates of a document already screened\n", dup))
   smp <- x$sampling
