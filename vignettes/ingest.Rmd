@@ -354,9 +354,9 @@ format is checked for. The setting reports what it finds and makes no claim
 that a document is safe. `vignette("agent-safety")` covers planted
 instructions in what a coding agent reads.
 
-The setting is new in this release, and its default is provisional: a
-measurement study now under way will inform it, and any change will be
-announced in NEWS. See "Where defaults come from" in `vignette("settings")`.
+The default of this setting is provisional: a measurement study now under way
+will inform it, and any change will be announced in NEWS. See "Where defaults
+come from" in `vignette("settings")`.
 
 ## When too little text is left
 

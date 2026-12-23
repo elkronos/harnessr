@@ -133,6 +133,10 @@
 #'
 #' `r schema_sources_md(.gr_segment_schema)`
 #'
+#' @references
+#' Hearst, M. A. (1997). TextTiling: segmenting text into multi-paragraph
+#' subtopic passages. *Computational Linguistics*, 23(1), 33-64.
+#' <https://aclanthology.org/J97-1003/>
 #' @seealso [gr_segmenters()] for the available methods and their costs,
 #'   [gr_segment()], [gr_chunk_stats()]
 #' @family segmentation functions

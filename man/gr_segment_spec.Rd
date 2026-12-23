@@ -215,6 +215,11 @@ gr_segment_spec("semantic", max_tokens = 800, overlap_tokens = 80)$overlap_token
 suppressWarnings(gr_segment_spec("paragraph", max_tokens = 100,
                                  overlap_tokens = 500)$overlap_tokens)
 }
+\references{
+Hearst, M. A. (1997). TextTiling: segmenting text into multi-paragraph
+subtopic passages. \emph{Computational Linguistics}, 23(1), 33-64.
+\url{https://aclanthology.org/J97-1003/}
+}
 \seealso{
 \code{\link[=gr_segmenters]{gr_segmenters()}} for the available methods and their costs,
 \code{\link[=gr_segment]{gr_segment()}}, \code{\link[=gr_chunk_stats]{gr_chunk_stats()}}

@@ -106,6 +106,9 @@
 #'       and, only when some items are unrated, how many.}
 #'     \item{`q3`}{The reason Yen's Q3 is not given.}
 #'   }
+#' @references
+#' Kim, E., Garg, A., Peng, K. and Garg, N. (2025). Correlated errors in
+#' large language models. <https://arxiv.org/abs/2506.07962>
 #' @seealso [hr_benchmark()], [hr_report()], `vignette("evaluate")`
 #' @export
 #' @examples

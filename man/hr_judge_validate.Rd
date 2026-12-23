@@ -279,6 +279,19 @@ hr_judge_valid(v, cfg)
 cfg2 <- hr_judge_config("mock-model", "Is the response right?", mode = "grade")
 hr_judge_valid(v, cfg2)
 }
+\references{
+Cohen, J. (1960). A coefficient of agreement for nominal scales.
+\emph{Educational and Psychological Measurement}, 20(1), 37-46.
+\doi{10.1177/001316446002000104}
+
+Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a
+standard reliability measure for coding data. \emph{Communication Methods and
+Measures}, 1(1), 77-89. \doi{10.1080/19312450709336664}
+
+Wilson, E. B. (1927). Probable inference, the law of succession, and
+statistical inference. \emph{Journal of the American Statistical Association},
+22(158), 209-212. \doi{10.1080/01621459.1927.10502953}
+}
 \seealso{
 \code{\link[=hr_judge]{hr_judge()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}, \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}
 

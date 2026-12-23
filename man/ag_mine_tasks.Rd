@@ -77,10 +77,17 @@ so \code{\link[=hr_findings]{hr_findings()}} reports it apart, \code{"state"} wr
 prompt, and \code{"none"} leaves it.
 }
 \examples{
-\dontrun{
-set <- ag_mine_tasks(".", "mine")
-kept <- ag_task_set_verify(set, ".", sandbox = "container")
-}
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+# A commit that changes a function and its test becomes a task.
+writeLines("g <- function(x) 2 * x", file.path(repo, "R", "b.R"))
+writeLines("test_that('g doubles', expect_equal(g(2), 4))",
+           file.path(repo, "tests", "testthat", "test-b.R"))
+git("add", "-A")
+git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
+ag_mine_tasks(repo, "mine")
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=ag_task_set_verify]{ag_task_set_verify()}}, \code{\link[=ag_task_set]{ag_task_set()}}
@@ -91,6 +98,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_policy}()},
 \code{\link{ag_policy_check}()},

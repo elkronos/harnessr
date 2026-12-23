@@ -612,6 +612,18 @@ as_screening_table <- function(screening) {
 #' every such record counted as eligible, the worst case for the screener,
 #' and print() and the audit report show it beside the main estimate. Under
 #' `rule = "any_include"` the consensus already does this, so the two agree.
+#' @references
+#' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+#' fiducial limits illustrated in the case of the binomial. *Biometrika*,
+#' 26(4), 404-413. \doi{10.1093/biomet/26.4.404}
+#'
+#' Gwet, K. L. (2008). Computing inter-rater reliability and its variance in
+#' the presence of high agreement. *British Journal of Mathematical and
+#' Statistical Psychology*, 61(1), 29-48. \doi{10.1348/000711006X126600}
+#'
+#' Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a
+#' standard reliability measure for coding data. *Communication Methods and
+#' Measures*, 1(1), 77-89. \doi{10.1080/19312450709336664}
 #' @seealso [gr_reference()], [gr_reference_consensus()], [gr_screen_sample_size()], [gr_screen()],
 #'   [gr_audit_report()]
 #' @family corpus functions
@@ -1287,7 +1299,7 @@ read_reference_csv <- function(path, na.strings = c("", "NA"), ...) {
   utils::read.csv(text = lines, stringsAsFactors = FALSE, na.strings = na.strings, ...)
 }
 
-#' Subsetting a reference frame gives a plain data frame.
+#' Subsetting a reference frame gives a plain data frame
 #'
 #' The default `[` on a data frame subclass keeps the class and drops every
 #' other attribute, so a subset would claim to be a `gr_reference_frame`

@@ -2,7 +2,7 @@
 % Please edit documentation in R/doc-screen-calibrate.R
 \name{[.gr_reference_frame}
 \alias{[.gr_reference_frame}
-\title{Subsetting a reference frame gives a plain data frame.}
+\title{Subsetting a reference frame gives a plain data frame}
 \usage{
 \method{[}{gr_reference_frame}(x, ...)
 }

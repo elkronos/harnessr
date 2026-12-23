@@ -172,12 +172,20 @@ compared against here (\code{proposal$above}). Read the proposal with that in
 mind, and pass in \code{routes} the reader your recipe above the cut-off uses.
 }
 \examples{
-\dontshow{if (FALSE) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
-set <- gr_reading_set_read("reading-v1-e7f5a0eb5247.json")
-cal <- gr_route_calibrate(set, "docs", hr_client("anthropic"), dir = "route-cal",
-                          max_usd = 5)
+root <- tempfile("docs-")
+dir.create(root)
+writeLines("Sheffield produced 12,400 units in 2024.", file.path(root, "report.txt"))
+set <- gr_reading_set(list(list(
+  id = "units", document = "report.txt", question = "How many units?",
+  answers = "12,400", quote = "Sheffield produced 12,400 units in 2024.")),
+  name = "example", root = root)
+client <- hr_mock_client(function(m, p) "Sheffield produced 12,400 units.")
+# One document says little, and the calibration warns so.
+cal <- suppressWarnings(
+  gr_route_calibrate(set, root, client, dir = tempfile("route-"),
+                     routes = c("stuff", "retrieve"), max_usd = 1))
 cal
-\dontshow{\}) # examplesIf}
+unlink(root, recursive = TRUE)
 }
 \seealso{
 \code{\link[=gr_reading_set]{gr_reading_set()}}, \code{\link[=hr_options]{hr_options()}} (\code{auto_max_tokens},

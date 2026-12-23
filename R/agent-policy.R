@@ -25,7 +25,8 @@ ag_protected_default <- function() {
 #' A run's tool policy
 #'
 #' `ag_policy()` builds the rules every tool call passes before it runs. The
-#' rules are checked in order and the first with an opinion decides. A
+#' rules are checked in order, and the first that denies decides. A person is
+#' asked only when a rule asks and none denies. A
 #' denied call is not run; the model is told which rule denied it and why.
 #'
 #' The default rules, in order:

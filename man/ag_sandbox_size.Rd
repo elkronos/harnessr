@@ -64,12 +64,13 @@ recommendation empty. In \code{\link[=ag_run]{ag_run()}} an out-of-memory run en
 \code{"out_of_memory"}, never as a failure of the change.
 }
 \examples{
-\dontrun{
-set <- ag_task_set_read("tasks.json")
-size <- ag_sandbox_size(set, memory = "8g", repo = ".")
-size
-size$runs
-}
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+# The "copy" sandbox times the tests; only "container", the default, also
+# measures memory and can suggest a size.
+ag_sandbox_size(task, sandbox = "copy")$runs
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=ag_sandbox]{ag_sandbox()}}, \code{\link[=ag_run]{ag_run()}}
@@ -80,6 +81,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

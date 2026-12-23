@@ -64,11 +64,16 @@
 #' @seealso [ag_task_set_verify()], [ag_task_set()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' set <- ag_mine_tasks(".", "mine")
-#' kept <- ag_task_set_verify(set, ".", sandbox = "container")
-#' }
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' # A commit that changes a function and its test becomes a task.
+#' writeLines("g <- function(x) 2 * x", file.path(repo, "R", "b.R"))
+#' writeLines("test_that('g doubles', expect_equal(g(2), 4))",
+#'            file.path(repo, "tests", "testthat", "test-b.R"))
+#' git("add", "-A")
+#' git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
+#' ag_mine_tasks(repo, "mine")
 ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_lines = 300L,
                           max_test_files = 3L, prefix = "c",
                           interface = c("tag", "state", "none")) {
@@ -167,12 +172,21 @@ ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_l
 #' @seealso [ag_mine_tasks()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' set <- ag_mine_tasks(".", "mine")
-#' kept <- ag_task_set_verify(set, ".", sandbox = "container")
-#' ag_task_set_write(kept, "dev/agent-tasks")
-#' }
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' writeLines("g <- function(x) 2 * x", file.path(repo, "R", "b.R"))
+#' writeLines("test_that('g doubles', expect_equal(g(2), 4))",
+#'            file.path(repo, "tests", "testthat", "test-b.R"))
+#' git("add", "-A")
+#' git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
+#' set <- ag_mine_tasks(repo, "mine")
+#'
+#' # Kept only if its tests fail before the change and pass after it. For code
+#' # you do not trust, use the default sandbox, "container".
+#' kept <- ag_task_set_verify(set, repo, sandbox = "copy")
+#' attr(kept, "verification")[, c("before", "after", "kept")]
+#' basename(ag_task_set_write(kept, tempfile("tasks-")))
 ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
                                name = set$name, progress = interactive(), workers = 1L, ...,
                                run_timeout = NULL) {

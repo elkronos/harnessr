@@ -8,8 +8,13 @@ vignette: >
 ---
 
 ```{r setup, include = FALSE}
-has_git <- nzchar(Sys.which("git"))
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+# This guide makes thousands of offline calls. CRAN checks it again with every
+# release of R, within a time limit, so there it is rebuilt without running
+# them. R CMD build, and so the guide people read, always runs them.
+brief <- nzchar(Sys.getenv("_R_CHECK_PACKAGE_NAME_")) &&
+  !identical(Sys.getenv("NOT_CRAN"), "true")
+has_git <- nzchar(Sys.which("git")) && !brief
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = !brief)
 ```
 
 One run says little about a setting: a model can pass a task on one try
@@ -75,39 +80,44 @@ ex
 
 The rules the driver keeps:
 
-- **Order.** Runs go seed by seed, task by task, every arm in turn, so at
-  any moment the arms have done the same work, give or take one run.
+- **Order.** Runs go seed by seed, task by task, every arm in turn, so at any
+  moment the arms have done the same work, give or take one run. `arm_order =
+  "rotate"` starts each task and seed with the next arm, so a slow spell at
+  the provider does not always meet the same arm first.
 - **Resuming.** Call it again with the same folder and it skips the runs
-  already written. The first call writes `experiment.json` with a hash of
-  each arm and of each task (`task_hashes`). An arm whose configuration
-  changed under the same name is refused (`hr_experiment_changed`), and so
-  is a task whose content changed under the same id, since arms run before
-  and after the change would be paired as if they had done the same work;
-  `tasks_changed = "warning"` or `"ignore"` relaxes the task check. New
-  arms, tasks and seeds are allowed.
+  already written. The first call writes `experiment.json` with a hash of each
+  arm and of each task (`task_hashes`). An arm whose configuration changed
+  under the same name is refused (`hr_experiment_changed`), and so is a task
+  whose content changed under the same id, since arms run before and after the
+  change would be paired as if they had done the same work; `tasks_changed =
+  "warning"` or `"ignore"` relaxes the task check. The file also records the
+  runner's details, such as its model and host, the harnessr version and the
+  session options that are not at their defaults. If one of these differs when
+  you resume, the call stops with the same class. `changed = "warning"` or
+  `"allow"` goes on, and the report then notes the change. A runner of your
+  own is checked only if it has a `details` attribute. New arms, tasks and
+  seeds are allowed.
 - **What makes an arm or a task the same.** A plain list is hashed by its
-  content and an `hr_config()` by its configuration. An `hr_arm()` is
-  hashed by its code and the values that code reads, in the environments
-  around it and through helper functions of yours, so an arm that reads a
-  global prompt has a new hash when the prompt changes. A task with a
-  `hash` field of its own is recorded under that: `ag_task()` sets one
-  that leaves out where the repository sits, so an experiment resumes
-  after the repository moved.
-- **Reruns.** Two arms with the same content run the same configuration,
-  so `hr_experiment()` refuses the second (`hr_experiment_duplicate_arm`)
-  unless `reruns` names it, as here.
-- **Budget.** `max_usd` caps the whole experiment. With `run_usd`, the
-  most one run may cost, a run starts only while the spend so far plus
-  `run_usd` fits; the result then lists the runs not started. A run whose
-  `spent_usd` is `NA`, not a finite number or negative has an unknown
-  cost: the budget counts it as `run_usd`, the most it can have cost, and
-  with `max_usd` and no `run_usd` the experiment stops there until you
-  give `run_usd`. Without `max_usd` it counts as 0. Each case warns
-  (`hr_experiment_unknown_spend`), and the result's `spend_unknown`
-  attribute counts such runs.
-- **Workers.** `workers` (1 to 4) runs that many at a time in new R
-  sessions. `worker_setup` runs once in each to set up what a new session
-  lacks, such as a model registered with `hr_register_model()`.
+  content and an `hr_config()` by its configuration. An `hr_arm()` is hashed
+  by its code and the values that code reads, in the environments around it
+  and through helper functions of yours, so an arm that reads a global prompt
+  has a new hash when the prompt changes. A task with a `hash` field of its
+  own is recorded under that: `ag_task()` sets one that leaves out where the
+  repository sits, so an experiment resumes after the repository moved.
+- **Reruns.** Two arms with the same content run the same configuration, so
+  `hr_experiment()` refuses the second (`hr_experiment_duplicate_arm`) unless
+  `reruns` names it, as here.
+- **Budget.** `max_usd` caps the whole experiment. With `run_usd`, the most
+  one run may cost, a run starts only while the spend so far plus `run_usd`
+  fits; the result then lists the runs not started. A run whose `spent_usd` is
+  `NA`, not a finite number or negative has an unknown cost: the budget counts
+  it as `run_usd`, the most it can have cost, and with `max_usd` and no
+  `run_usd` the experiment stops there until you give `run_usd`. Without
+  `max_usd` it counts as 0. Each case warns (`hr_experiment_unknown_spend`),
+  and the result's `spend_unknown` attribute counts such runs.
+- **Workers.** `workers` (1 to 4) runs that many at a time in new R sessions.
+  `worker_setup` runs once in each to set up what a new session lacks, such as
+  a model registered with `hr_register_model()`.
 
 `hr_experiment_read()` reads the folder back, and `hr_experiment_bench()`
 gives the table `hr_report()` reads, on the task and seed pairs every arm
@@ -124,21 +134,25 @@ A run of unknown cost is left out of the cost columns and counted in
 hr_experiment_metrics(ex)[, c("arm", "runs", "solved", "usd", "usd_per_solved")]
 ```
 
-`hr_experiment_report()` compares each arm with the reference and labels
-the comparison "detected: better", "detected: worse", "equivalent within
-margin", "not detected" or "descriptive only" (fewer than `min_runs`
-seeds). The rerun arm measures noise: the report gives the share of task
-and seed pairs whose outcome flipped between the reference and its rerun,
-and reads a difference no larger than that as noise. An experiment with no
-rerun arm warns (`hr_no_rerun`).
+`hr_experiment_report()` compares each arm with the reference and labels the
+comparison "detected: better", "detected: worse", "equivalent within margin",
+"not detected" or "descriptive only" (fewer than `min_runs` seeds). The rerun
+arm measures noise: the report gives the share of task and seed pairs whose
+outcome flipped between the reference and its rerun, and reads a difference no
+larger than that as noise. If you leave `rerun` out, an arm with the same hash
+as the reference is read as the rerun, and a warning names it. An experiment
+with no such arm warns too (both `hr_no_rerun`).
 
 With two or more arms besides the rerun, the "detected" and "equivalent"
-labels are read from a family interval that allows for every one of those
-arms (`adjust = "bonferroni"`, the default), which is the level the MDD
-beside them is computed at. `print()` shows that interval, the one each
-label was read from, and the comparisons keep it in `lower_family` and
-`upper_family`. `adjust = "none"` reads each arm on its own. Here one arm
-is compared besides the rerun, so the two intervals are the same.
+labels are read from a family interval that allows for every one of those arms
+(`adjust = "bonferroni"`, the default), which is the level the MDD beside them
+(the minimum detectable difference, the smallest one this design can detect)
+is computed at. `print()` shows that interval, the one each label was read
+from, and the comparisons keep it in `lower_family` and `upper_family`.
+`adjust = "none"` reads each arm on its own. The defaults of `margin` and
+`adjust` are provisional ("Where defaults come from" in
+`vignette("settings")`). Here one arm is compared besides the rerun, so the
+two intervals are the same.
 
 ```{r}
 rpt <- hr_experiment_report(ex, "reference", rerun = "reference_rerun", margin = 0.1,
@@ -278,6 +292,35 @@ ex <- hr_experiment(agent_arms, tasks, runner, "runs/repair", seeds = 1:5,
                     max_usd = 20, run_usd = 3, reruns = "reference_rerun")
 hr_experiment_report(ex, "reference", rerun = "reference_rerun")
 ```
+
+## An arm that edits its harness for each task {#edits-arm}
+
+`ag_edits_arm()` makes an arm that adjusts what the agent is told to each
+task, to measure whether that is worth its cost. It runs the task, asks a
+model for two edits (one on how to work, one on what this kind of task
+needs), tries each on its own, and answers with a run that combines those
+the runs support. Whether it helps has not been measured here.
+
+```{r}
+edited <- ag_edits_arm(ref)
+edited
+```
+
+The same runner takes it beside an ordinary arm:
+
+```{r eval = FALSE}
+ex <- hr_experiment(list(reference = ref, reference_rerun = ref, edited = ag_edits_arm(ref)),
+                    tasks, runner, "runs/edits", seeds = 1:5, max_usd = 20, run_usd = 3,
+                    reruns = "reference_rerun")
+```
+
+An edit is text for the prompt or for a reference note. One that names any
+other setting is refused, so no edit reaches a safety setting, a cap or the
+tests. The editor reads what the agent did and the visible tests; it is not
+told how the hidden tests went. The caps of the configuration hold for all
+the arm's runs and the editor's requests together, so at most it spends what
+the plain arm may. `edits.json` in the run folder says what each edit was
+and why it was kept or dropped.
 
 ## Task sets {#task-sets}
 
@@ -496,11 +539,12 @@ p
 ### The gate {#gate}
 
 `hr_gate()` decides a proposal on an experiment with both arms. Per task it
-takes each arm's mean result over the seeds both arms were scored on, and
-the difference, new minus reference, with a cluster-robust interval over
-the tasks' clusters. The
-proposal passes when the lower end of the interval is above minus the
-margin and, when the contrast asks for it, the new arm cost less per run.
+takes each arm's mean result over the seeds both arms were scored on, and the
+difference, new minus reference, with an interval that allows for related
+tasks. A cluster is a group of tasks that are alike, such as tasks from one
+repository; a task with no cluster given is a cluster of its own. The proposal
+passes when the lower end of the interval is above minus the margin and, when
+the contrast asks for it, the new arm cost less per run.
 
 It refuses, each with its own error class:
 
@@ -534,16 +578,17 @@ what it cost: the gate still decides and notes it, with `budget_checked`
 `cost_test = TRUE` when either arm has such a run, since the arms' costs
 cannot then be compared. A `spent_usd` of `Inf` is refused as over budget.
 
-The arms are compared on the same work, so by default the gate fails,
-still giving its estimate, when a run of either arm has no score
-(`unscored = "fail"`) or ended in an error or a budget stop
-(`errors = "fail"`). Given an `hr_experiment()` result or its folder, a
-run the experiment was meant to make and never started counts as
-unscored. `"drop"` for either argument decides on the task and seed pairs
-that are left. The result counts what was left out (`runs_unscored`,
-`runs_errored`, `runs_not_started`, `pairs_dropped`, `tasks_dropped`),
-and `coverage_checked` says whether every run of both arms was made,
-scored and used; `hr_signoff()` carries it into the signature.
+The arms are compared on the same work, so by default the gate fails, still
+giving its estimate, when a run of either arm has no score (`unscored =
+"fail"`) or ended in an error or a budget stop (`errors = "fail"`). Given an
+`hr_experiment()` result or its folder, a run the experiment was meant to make
+and never started counts as unscored. `"drop"` for either argument decides on
+the task and seed pairs that are left. `capped` treats runs a cap stopped
+apart from errors: `"as_scored"` keeps their score, `"drop"` leaves them out
+and `"wrong"` counts them as failed. The result counts what was left out
+(`runs_unscored`, `runs_errored`, `runs_not_started`, `pairs_dropped`,
+`tasks_dropped`), and `coverage_checked` says whether every run of both arms
+was made, scored and used; `hr_signoff()` carries it into the signature.
 
 A few clusters cannot support a narrow interval, so the half-width of the
 t interval is never less than an exact bound that depends only on the
@@ -592,8 +637,10 @@ tryCatch(hr_gate(p, leaky), error = refused)
 ### Sign-off
 
 `hr_signoff()` records that a person read a passed gate and accepts its
-change. It is a record: it changes no setting and no default. A failed
-gate, or one altered since it was decided, cannot be signed.
+change. It is a record: it changes no setting and no default. A failed gate,
+or one altered since it was decided, cannot be signed. `by` is a person's
+name. If a rule or a model decided, say so with `hr_decider()`; the signature
+keeps which in `decided_by` (`vignette("automate")`).
 
 ```{r}
 s <- hr_signoff(g, by = "A. Reviewer", note = "Read the held-out runs.")

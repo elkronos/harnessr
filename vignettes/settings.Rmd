@@ -70,12 +70,14 @@ labels:
 - `tested`: a comparison of the options backs the default.
 - `practice`: the default follows common practice in coding agents.
 - `inferred`: the default is reasoned from published work or a design rule,
-  and is not measured here. Most safety settings belong here: network off,
-  a person asked before anything leaves the workspace. These are choices,
-  and harnessr keeps them whatever a measurement shows.
+  and is not measured here. The main safety switches belong here: the sandbox,
+  the network off, secrets masked and guarded, the command allowlist and
+  unattended runs. These are choices, and harnessr keeps them whatever a
+  measurement shows.
 - `guess`: a starting value to calibrate. Caps, thresholds and token limits
-  mostly sit here, and so do `safety.max_denials`, `safety.new_tests` and
-  `safety.data_framing`.
+  mostly sit here, and so do `safety.max_denials`, `safety.new_tests`,
+  `safety.data_framing`, `safety.ignored_files`, `safety.allowlist_only` and
+  the sandbox's image, memory and CPU limit.
 
 The untested defaults, and the defaults that depend on the model, are
 provisional. A measurement study now under way will inform them, on more
@@ -247,18 +249,18 @@ group, and each group has a guide section that explains it:
 | Group | What it sets | Explained in |
 |---|---|---|
 | `model.*` | The model that runs the loop, the model that writes summaries, reasoning effort and thinking. | "Running with a real model" in `vignette("agent")`; `vignette("effort")` |
-| `loop.*` | The control loop, and how many malformed tool calls in a row stop a run. | "Guards and caps" in `vignette("agent")` |
-| `tools.*` | The tools the model may call, extra registered tools, how much of a tool's output stays inline, and the time one call may take. | "Tools and the policy" and "The run folder" in `vignette("agent")`; ["Sandboxes"](agent-safety.html#sandboxes) in `vignette("agent-safety")` |
-| `context.*` | How old context is cut when the window fills, when, and whether constraints are restated afterwards. | ["Context strategies"](context.html#strategies) in `vignette("context")`; "Another context strategy, offline" in `vignette("observe")` |
-| `verifier.*`, `repair.*` | What accepts a result, a verifier of your own beside the tests, whether the deciding tests run once before the model starts, and the repair rounds after a failed test run. | "The test gate and repair rounds" in `vignette("agent")` |
+| `loop.*` | The control loop, how many malformed tool calls in a row stop a run, how often the trace is saved, and whether a run resumes by itself after an error. | "Guards and caps", "The run folder" and "Stopping, resuming and replaying" in `vignette("agent")` |
+| `tools.*` | The tools the model may call, extra registered tools, how much of a tool's output and of the test feedback stays inline, and the time one call may take. | "Tools and the policy" and "The run folder" in `vignette("agent")`; ["Sandboxes"](agent-safety.html#sandboxes) in `vignette("agent-safety")` |
+| `context.*` | How old context is cut when the window fills, when, how much is kept, how long a summary may be, and whether constraints are restated afterwards. | ["Context strategies"](context.html#strategies) in `vignette("context")`; "Another context strategy, offline" in `vignette("observe")` |
+| `verifier.*`, `repair.*` | What accepts a result, a verifier of your own beside the tests, whether the deciding tests run once before the model starts, the repair rounds after a failed test run, and whether a repair continues or starts over. | "The test gate and repair rounds", "Starting a repair over" and "A verifier of your own" in `vignette("agent")` |
 | `guards.*` | Warnings and stops for repeated calls, a nearly spent cap, a reply cut at the output cap and a finish with no change. | "Guards and caps" in `vignette("agent")` |
 | `prompts.set` | The wording a run sends: the system prompt's opening, its nudges and the summary instructions. | `?ag_prompt_set` |
-| `transport.*` | Retries, the time one request may take, and the prompt cache. Each leaves the client as it is unless set. | `?hr_client` |
+| `transport.*` | Retries, the time one request may take, and the prompt cache. Each leaves the client as it is unless set. | `?hr_client`; ["Settings for requests, search and instructions"](configuration.html#other-settings) in `vignette("configuration")` |
 | `budget.*` | The caps on one run: steps, US dollars, seconds, model calls and tokens. | ["Caps"](configuration.html#caps) in `vignette("configuration")` |
-| `safety.*` | The sandbox, the command policy, the network, secrets, denials, tests the model may add, and whether a passed patch is applied to your tree. | ["The policy"](agent-safety.html#policy), ["Sandboxes"](agent-safety.html#sandboxes) and ["Secrets"](agent-safety.html#secrets) in `vignette("agent-safety")`; ["Who may change a setting"](configuration.html#who-sets-what) in `vignette("configuration")` |
+| `safety.*` | The sandbox with its image and size, the command policy and its allowlist, the network, secrets, denials, tests the model may add, and whether a passed patch is applied to your tree. | ["The policy"](agent-safety.html#policy), ["Sandboxes"](agent-safety.html#sandboxes) and ["Secrets"](agent-safety.html#secrets) in `vignette("agent-safety")`; ["Who may change a setting"](configuration.html#who-sets-what) in `vignette("configuration")` |
 | `objective.*`, `controller.*` | What a run optimises, and rules that pick a registered profile by task family. | ["Objectives and measured profiles"](configuration.html#objectives) in `vignette("configuration")` |
 | `oversight.*` | What the model is told to do with a task that leaves things open, and whether it states its confidence. | "Assumptions, questions and stated confidence" in `vignette("agent")` |
-| `instructions.*`, `knowledge.*`, `scratch.file` | The instruction files read from the repository, curated reference material offered read-only, and a notes file. | `?hr_instructions` for the instruction files |
+| `instructions.*`, `knowledge.*`, `scratch.file` | The instruction files read from the repository, curated reference material offered read-only, and a notes file. | `?hr_instructions` for the instruction files; ["Settings for requests, search and instructions"](configuration.html#other-settings) in `vignette("configuration")` |
 | `improve.*` | What the drift monitor does with a run log, and whether a tool may be drafted for review. | ["Self-improvement settings"](configuration.html#improve) in `vignette("configuration")` |
 | `params.*` | Whether a model may change a setting during a run, and within which bounds. | ["Settings a model may change"](configuration.html#model-set) in `vignette("configuration")` |
 

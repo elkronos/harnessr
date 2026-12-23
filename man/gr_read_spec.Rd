@@ -665,6 +665,21 @@ ans <- gr_read(ch, "Why did revenue fall in 2023?", cl,
 ans$premise
 is_not_found(ans$answer)
 }
+\references{
+Carbonell, J. and Goldstein, J. (1998). The use of MMR, diversity-based
+reranking for reordering documents and producing summaries. \emph{Proceedings
+of the 21st International ACM SIGIR Conference}, 335-336.
+\doi{10.1145/290941.291025}
+
+Cormack, G. V., Clarke, C. L. A. and Buettcher, S. (2009). Reciprocal rank
+fusion outperforms condorcet and individual rank learning methods.
+\emph{Proceedings of the 32nd International ACM SIGIR Conference}, 758-759.
+\doi{10.1145/1571941.1572114}
+
+Robertson, S. and Zaragoza, H. (2009). The probabilistic relevance
+framework: BM25 and beyond. \emph{Foundations and Trends in Information
+Retrieval}, 4(1-2), 1-174. \doi{10.1561/1500000019}
+}
 \seealso{
 \code{\link[=gr_readers]{gr_readers()}} for the available readers and their call costs,
 \code{\link[=gr_read]{gr_read()}}, \code{\link[=gr_recipe]{gr_recipe()}}

@@ -1,12 +1,14 @@
-# build-diagrams.R: write the six SVG diagrams in man/figures from the code.
+# build-diagrams.R: write the SVG diagrams in man/figures from the code.
 #
 # Run from the repository root:
 #
 #   Rscript dev/build-diagrams.R             # writes man/figures
-#   Rscript dev/build-diagrams.R <out_dir>   # writes the six files there
+#   Rscript dev/build-diagrams.R <out_dir>   # writes them there
 #
 # It writes layers.svg, document-run.svg, composition.svg, registry.svg,
-# request.svg and agent-loop.svg.
+# request.svg and agent-loop.svg, and for the guide to how the coding agent
+# works agent-run.svg, agent-prepare.svg, agent-tool-call.svg,
+# agent-context.svg, agent-gate.svg, agent-finish.svg and agent-resume.svg.
 # The markup is written as text with base R, never through a graphics
 # device: cairo turns glyphs into paths, which a screen reader cannot read
 # and which differ between machines. A rerun gives byte-identical files.
@@ -1015,7 +1017,7 @@ draw_request <- function() {
                      ln("adds one step: tokens, cost, seconds, when it started", 13),
                      ln("and ended, and the overflow fields when there is one", 13))),
     list(main = step("8. context overflow",
-                     ln("a 400 or 413 whose body says the prompt is too long", 13),
+                     ln("a 400, 413 or 422 whose body says the prompt is too long", 13),
                      ln("signals hr_context_overflow", 13)),
          out = list(ln(sprintf("%s(on_overflow = fn)", fn("hr_options", "core")), 14, bold = TRUE,
                        cls = "fn"),
@@ -1191,12 +1193,436 @@ draw_agent_loop <- function() {
                   "returns an ag_result."))
 }
 
+# ---------------------------------------------------------------------------
+# 7 to 13. The stages of a coding-agent run
+# ---------------------------------------------------------------------------
+
+# The facts the seven diagrams below share, read from the package.
+agent_cfg <- ns$hr_config("automated")$values
+agent_num <- function(v) format(v, big.mark = ",", scientific = FALSE, trim = TRUE)
+must(calls_in_order(ns$ag_run, c("ag_choose_profile(", "ag_preflight(", "ag_run_dir(", "ag_sandbox",
+                                 "ag_run_prepare(", "hr_trace(", "ag_run_messages(", "ag_run_ctx(",
+                                 "ag_run_baseline(", "ag_run_loop(", "ag_finish(")),
+     "ag_run() no longer prepares, loops and finishes in the order drawn")
+must(calls_in_order(ns$ag_loop_react_min, c("ag_policy_check(", "ctx$tool_runner(", "ag_loop_protect(",
+                                            "\"tool\"", "ag_guard_count(", "max_denials")),
+     "a tool call no longer passes the policy, the tool, the protected paths and the guards in that order")
+must(calls_in_order(ns$ag_tool_run, c("ag_parse_args(", "entry$fn(", "ag_cap_observation(")),
+     "ag_tool_run() no longer checks the arguments, runs the tool and caps its output in that order")
+must(calls_in_order(ns$ag_finish, c("ag_checkpoint_save(", "ag_take_own_tests(", "sb$diff()",
+                                    "hr_secrets_found(", "ag_extra_verdicts(", "\"patch.diff\"",
+                                    "hr_trace_save(", "ag_trace_secrets(", "ag_apply_patch(",
+                                    "ag_deliver_branch(", "\"result.json\"", "ag_report(")),
+     "ag_finish() no longer writes the patch, the trace, the result and the report in the order drawn")
+must(calls_in_order(ns$ag_resume_once, c("hr_config_hash(saved)", "\"checkpoint.rds\"", "\"stopped\"",
+                                         "ag_run_base_ref(", "sb$reset(cp$patch)", "\"STOP\"",
+                                         "ag_governor_left(", "ag_run_loop(", "ag_finish(")),
+     "ag_resume() no longer checks, rebuilds and goes on in the order drawn")
+
+# The main column of a stage: numbered boxes joined by arrows, each with what
+# it can lead to beside it. `rows` is a list of `main` and `out` line lists
+# and an `out_style`; an `out` of NULL leaves the side empty. Returns the y
+# below the last box.
+stage_rows <- function(cv, y, rows, style = "agent", mx = 24, mw = 500, ox = 564, ow = 312) {
+  need <- function(lines) ceiling(12 + sum(vapply(lines, function(l) l$size * 1.3, numeric(1))))
+  for (i in seq_along(rows)) {
+    r <- rows[[i]]
+    if (i > 1L) {
+      arrow(cv, c(mx + mw / 2, y, mx + mw / 2, y + 20), style)
+      y <- y + 20
+    }
+    h <- max(48, need(r$main), if (!is.null(r$out)) need(r$out))
+    box(cv, mx, y, mw, h, r$main, style)
+    if (!is.null(r$out)) {
+      arrow(cv, c(mx + mw, y + h / 2, ox, y + h / 2), r$out_style)
+      box(cv, ox, y, ow, h, r$out, r$out_style)
+    }
+    y <- y + h
+  }
+  y
+}
+stage <- function(title, ...) {
+  c(list(ln(title, 14, bold = TRUE, cls = "step")), lapply(list(...), ln, size = 13))
+}
+ends_as <- function(title, ...) {
+  c(list(ln(title, 14, bold = TRUE, color = pal$accent$ink, cls = "state")),
+    lapply(list(...), ln, size = 13))
+}
+check_height <- function(cv, y) {
+  if (y + 20 != cv$height) stop(sprintf("Set the %s height to %s.", cv$stem, fmt(y + 20)),
+                                call. = FALSE)
+}
+
+# 7. agent-run.svg: the whole run on one page.
+draw_agent_run <- function() {
+  cv <- canvas("agent-run", 590)
+  heading(cv, "A coding-agent run, start to end",
+          sprintf("%s() works on a copy; your repository is only read.", fn("ag_run", "agent")))
+  given <- list(c("your repository", "one commit of it"), c("the task", fn("ag_task", "agent")),
+                c("the configuration", fn("hr_config", "core")), c("the model", fn("hr_client", "core")))
+  w <- 198
+  for (i in seq_along(given)) {
+    x <- 24 + (i - 1) * (w + 20)
+    box(cv, x, 84, w, 48, list(ln(given[[i]][1], 14, bold = TRUE),
+                               ln(if (i == 1L) given[[i]][2] else paste0(given[[i]][2], "()"), 13)))
+    arrow(cv, c(x + w / 2, 132, x + w / 2, 156))
+  }
+  box(cv, 24, 156, 852, 56, stage("1. Prepare",
+      "check the settings, copy the commit into a sandbox, write the first messages"), "agent")
+  arrow(cv, c(274, 212, 274, 236), "agent")
+  box(cv, 24, 236, 500, 76, stage("2. The loop",
+      "the model asks for a tool; the policy judges the call;",
+      "the tool runs in the sandbox; the model reads the result"), "agent")
+  box(cv, 584, 236, 292, 76, ends_as("a cap or a guard ends it",
+      "dollars, steps, calls, time;", "repeated, bad or refused calls"), "accent")
+  arrow(cv, c(524, 258, 584, 258), "accent")
+  arrow(cv, c(274, 312, 274, 344), "agent")
+  box(cv, 24, 344, 500, 76, stage("3. The gate",
+      "the model says it is done, so the harness runs the tests;",
+      "hidden tests, when there are any, run last and decide"), "agent")
+  box(cv, 584, 344, 292, 76, stage("repair",
+      "the tests fail and rounds are left:", "the failures go back to the model"), "core")
+  arrow(cv, c(524, 398, 584, 398), "core")
+  arrow(cv, c(584, 366, 554, 366, 554, 292, 524, 292), "core", cls = "repair")
+  arrow(cv, c(274, 420, 274, 444), "agent")
+  box(cv, 24, 444, 852, 56, stage("4. Finish",
+      "take the change as a patch, look for leaked credentials, write the record"), "agent")
+  out <- list(c("patch.diff", "the change"), c("result.json", "how it ended"),
+              c("report.html", "a page to read"), c("trace.json", "every request, event"))
+  for (i in seq_along(out)) {
+    x <- 24 + (i - 1) * (w + 20)
+    arrow(cv, c(x + w / 2, 500, x + w / 2, 522))
+    box(cv, x, 522, w, 48, list(ln(out[[i]][1], 14, bold = TRUE), ln(out[[i]][2], 13)))
+  }
+  check_height(cv, 570)
+  svg_file(cv, "A coding-agent run, start to end",
+           paste("ag_run() takes your repository, a task, a configuration and a model. 1, Prepare:",
+                 "it checks the settings, copies one commit into a sandbox and writes the first",
+                 "messages. 2, The loop: the model asks for a tool, the policy judges the call, the",
+                 "tool runs in the sandbox and the model reads the result; a cap or a guard can end",
+                 "the run here. 3, The gate: when the model says it is done the harness runs the",
+                 "tests; while repair rounds are left a failure goes back to the loop; hidden tests,",
+                 "when there are any, run last and decide. 4, Finish: the change is taken as a patch,",
+                 "checked for leaked credentials and written with the record: patch.diff,",
+                 "result.json, report.html and trace.json. Your repository is only read."))
+}
+
+# 8. agent-prepare.svg
+draw_agent_prepare <- function() {
+  cv <- canvas("agent-prepare", 572)
+  heading(cv, "Stage 1: prepare",
+          "Nothing is sent to a model until every step here has passed.")
+  y <- stage_rows(cv, 84, list(
+    list(main = stage("1. check the settings",
+                      "a real model needs a sandbox that isolates it, and a",
+                      "dollar cap that can act: a model with a known price"),
+         out = ends_as("refused", "an error, before anything is", "written or spent"),
+         out_style = "accent"),
+    list(main = stage("2. open the run folder",
+                      "run.json: the task, the settings' hash, the versions;",
+                      "config.rds: the configuration itself")),
+    list(main = stage(sprintf("3. make the sandbox: %s()", fn("ag_sandbox", "agent")),
+                      "one commit's files, with no git history, no untracked",
+                      "files and none of your uncommitted work"),
+         out = c(list(ln("container, or copy", 14, bold = TRUE)),
+                 lapply(c("container: no network, real models;",
+                          "copy: this machine, offline only"), ln, size = 13)),
+         out_style = "core"),
+    list(main = stage("4. take out what hidden tests replace",
+                      "a test file the task holds back is not left for the",
+                      "model to read")),
+    list(main = stage("5. write the first two messages",
+                      "system: how to work, then the repository's own",
+                      sprintf("%s; user: the task",
+                              paste(agent_cfg[["instructions.files"]], collapse = " and "))),
+         out = c(list(ln(sprintf("at most %s tokens", agent_num(agent_cfg[["instructions.max_tokens"]])),
+                         14, bold = TRUE)),
+                 lapply(c("of instruction files; the tools are", "sent beside the messages"),
+                        ln, size = 13)), out_style = "core"),
+    list(main = stage("6. optional: run the deciding tests once",
+                      "verifier.baseline, off by default"),
+         out = ends_as("error: task_invalid", "hidden tests that pass already"),
+         out_style = "accent")))
+  check_height(cv, y)
+  svg_file(cv, "Stage 1: prepare",
+           paste("Six steps before the first request. 1: the settings are checked; a real model",
+                 "needs an isolating sandbox and a dollar cap that can act, or the run is refused",
+                 "before anything is written or spent. 2: the run folder is opened with run.json and",
+                 "config.rds. 3: ag_sandbox() lays out one commit's files, without git history,",
+                 "untracked files or uncommitted work, in a container for real models or a copy on",
+                 "this machine for offline clients. 4: test files the hidden tests replace are taken",
+                 "out. 5: the system message (how to work, then AGENTS.md and CLAUDE.md) and the",
+                 "user message (the task) are written. 6: with verifier.baseline on, the deciding",
+                 "tests run once, and hidden tests that already pass end the run as task_invalid."))
+}
+
+# 9. agent-tool-call.svg
+draw_agent_tool_call <- function() {
+  rules <- names(ns$ag_policy_denials(ns$ag_policy()))
+  cv <- canvas("agent-tool-call", 573)
+  heading(cv, "Stage 2: one tool call",
+          "What happens between the model asking for a tool and reading the answer.")
+  rows <- list(
+    list(main = c(stage(sprintf("1. the policy: %s()", fn("ag_policy_check", "agent")),
+                        "rules read the call before anything runs, in this order:"),
+                  name_lines(rules, 500, cls = "rule")),
+         out = ends_as("denied", "the call does not run; the model is", "told the rule and the reason;",
+                       sprintf("%d denials end the run", agent_cfg[["safety.max_denials"]])),
+         out_style = "accent"),
+    list(main = stage("2. the arguments and the path",
+                      "arguments must fit the tool's definition; a path may",
+                      "not leave the workspace, by .. or through a link"),
+         out = c(list(ln("an answer, not a crash", 14, bold = TRUE)),
+                 lapply(c("the model reads what was wrong", "and can ask again"), ln, size = 13)),
+         out_style = "core"),
+    list(main = stage("3. the tool runs in the sandbox",
+                      sprintf("for at most %d seconds, with credentials hidden",
+                              agent_cfg[["tools.timeout_s"]]))),
+    list(main = stage("4. long output is cut",
+                      sprintf("to %s tokens, its head and its tail",
+                              agent_num(agent_cfg[["tools.output_tokens"]]))),
+         out = c(list(ln("the full text is kept", 14, bold = TRUE)),
+                 lapply("in .harnessr/spill, to view in parts", ln, size = 13)), out_style = "core"),
+    list(main = stage("5. protected paths are compared again",
+                      "the policy cannot see what a script writes, so any",
+                      "change to the tests or their rules is put back"),
+         out = ends_as("counted as a denial", "unless a test run left it behind"),
+         out_style = "accent"),
+    list(main = stage("6. the result joins the conversation",
+                      "a policy event and a tool event go on the trace; the",
+                      "guards count repeated and malformed calls"),
+         out = ends_as("guard", sprintf("the same call %d times: a warning;", agent_cfg[["guards.repeat_threshold"]]),
+                       sprintf("%d more: the run ends", agent_cfg[["guards.repeat_threshold"]])),
+         out_style = "accent"))
+  y <- stage_rows(cv, 84, rows)
+  check_height(cv, y)
+  svg_file(cv, "Stage 2: one tool call",
+           paste0("Six steps for each tool call. 1: ag_policy_check() hears its rules in order (",
+                  paste(rules, collapse = ", "), "); a denied call does not run, the model is told ",
+                  "why, and ", agent_cfg[["safety.max_denials"]], " denials end the run. 2: the ",
+                  "arguments and the path are checked; a bad one comes back as an answer the model ",
+                  "can act on. 3: the tool runs in the sandbox under a time limit, with credentials ",
+                  "hidden. 4: long output is cut to its head and tail and the full text kept in ",
+                  ".harnessr/spill. 5: the protected paths are compared again and any change put ",
+                  "back, which counts as a denial unless a test run left it. 6: the result joins ",
+                  "the conversation, events go on the trace, and the guards count repeated and ",
+                  "malformed calls."))
+}
+
+# 10. agent-context.svg: what trimming does to the conversation, to scale.
+draw_agent_context <- function() {
+  trigger <- agent_cfg[["context.trigger_fraction"]]
+  keep <- agent_cfg[["context.keep_fraction"]]
+  recent <- agent_cfg[["context.keep_recent"]]
+  must(identical(agent_cfg[["context.strategy"]], "clear_tool_outputs"),
+       "the default context strategy is clear_tool_outputs")
+  cv <- canvas("agent-context", 424)
+  heading(cv, "Stage 2: keeping the conversation in bounds",
+          sprintf("Before every request, %s() measures the conversation against its budget.",
+                  fn("hr_context_apply", "core")))
+  x0 <- 24
+  full <- 852
+  at <- function(share) x0 + full * share
+  # Shares of the budget: the first bar ends just past the trigger, the
+  # second at the keep share. The two sides that are never cut stay as wide.
+  bar <- function(y, parts, total, label) {
+    txt(cv, x0, y - 10, label, 14, bold = TRUE)
+    rect(cv, x0, y, full, 58, "neutral", rx = 4, dash = TRUE, fill = "#ffffff")
+    from <- 0
+    for (p in parts) {
+      box(cv, at(from), y, full * p$share, 58, p$lines, p$style)
+      from <- from + p$share
+    }
+    must(abs(from - total) < 1e-9, "the parts of a context bar add up")
+  }
+  fixed <- list(share = 0.17, style = "core", lines = list(ln("system and", 13), ln("the task", 13)))
+  last <- list(share = 0.18, style = "core", lines = list(ln("the newest", 13),
+                                                          ln(sprintf("%d messages", recent), 13)))
+  long <- trigger + 0.02
+  bar(124, list(fixed, list(share = long - 0.35, style = "agent",
+                            lines = list(ln("older replies and tool results", 13, bold = TRUE),
+                                         ln("the long part", 13))), last), long,
+      "Before: the conversation has passed the trigger")
+  bar(232, list(fixed, list(share = keep - 0.35, style = "agent",
+                            lines = list(ln("old results", 13, bold = TRUE), ln("now stubs", 13))),
+                last), keep, "After: cut down to the keep share")
+  for (m in list(list(trigger, sprintf("trigger %s", trigger)), list(keep, sprintf("keep %s", keep)))) {
+    add(cv, sprintf("<path d=\"M%s 106 L%s 302\" fill=\"none\" stroke=\"%s\" stroke-width=\"1.5\" stroke-dasharray=\"4 4\"/>",
+                    fmt(at(m[[1]])), fmt(at(m[[1]])), pal$accent$line))
+    txt(cv, at(m[[1]]), 318, m[[2]], 13, anchor = "middle", bold = TRUE, color = pal$accent$ink,
+        cls = "mark")
+  }
+  txt(cv, at(1), 318, "the budget", 13, anchor = "end", bold = TRUE)
+  box(cv, 24, 336, 852, 68, list(
+    ln(sprintf("the budget: the model's window less its reply, and never above %s tokens",
+               agent_num(agent_cfg[["context.max_tokens"]])), 13, cls = "budget"),
+    ln("a stub names the call and what was left out, so the model can ask again", 13),
+    ln("after a cut the task and the rule about tests are stated once more, last", 13)))
+  check_height(cv, 404)
+  svg_file(cv, "Stage 2: keeping the conversation in bounds",
+           paste0("Two bars, drawn against the context budget. Before: the system message and task, ",
+                  "the older replies and tool results, and the newest ", recent, " messages together ",
+                  "pass the trigger, ", trigger, " of the budget. After: the oldest tool results are ",
+                  "replaced by short stubs until the conversation is at the keep share, ", keep,
+                  "; the system message and the newest ", recent, " messages are never cut. The ",
+                  "budget is the model's window less its reply, at most ",
+                  agent_num(agent_cfg[["context.max_tokens"]]), " tokens. A stub names the call, so ",
+                  "the model can ask for the output again. After a cut the task and the rule about ",
+                  "tests are restated last. hr_context_apply() does this before every request."))
+}
+
+# 11. agent-gate.svg
+draw_agent_gate <- function() {
+  cv <- canvas("agent-gate", 606)
+  rounds <- agent_cfg[["repair.rounds"]]
+  heading(cv, "Stage 3: the test gate",
+          sprintf("%s() runs when the model replies with no tool call. A task with no tests ends submitted.",
+                  fn("ag_loop_gate", "agent", internal = TRUE)))
+  box(cv, 170, 84, 560, 76, stage("the harness runs the visible tests",
+      "in the sandbox, whatever the model said about them; a test run",
+      "that changes the tests themselves does not count"), "agent")
+  w <- 270
+  xs <- 24 + (0:2) * (w + 21)
+  mid <- xs + w / 2
+  # One branch line down from the shared box, then three arrows.
+  arrow(cv, c(450, 160, 450, 176), "agent", head = FALSE)
+  arrow(cv, c(mid[1], 176, mid[3], 176), "agent", head = FALSE)
+  for (m in mid) arrow(cv, c(m, 176, m, 196), "agent")
+  box(cv, xs[1], 196, w, 100, stage("they pass", "a verifier of yours named in", "verifier.kind can still turn",
+                                    "the change down"), "doc")
+  box(cv, xs[2], 196, w, 100, stage("they fail, no rounds left",
+                                    sprintf("after %d repair rounds the best", rounds),
+                                    "attempt is put back: the one", "with the most tests passed"), "agent")
+  box(cv, xs[3], 196, w, 100, stage("they fail, rounds left",
+                                    sprintf("the failures, about %d tokens", agent_cfg[["tools.feedback_tokens"]]),
+                                    "of them, go to the model as", "its next message"), "core")
+  arrow(cv, c(mid[3], 296, mid[3], 336), "core")
+  box(cv, xs[3], 336, w, 76, stage("back to the loop", "the same caps still count;",
+                                   "repair.strategy says from where"), "core")
+  arrow(cv, c(mid[1], 296, mid[1], 336), "agent")
+  arrow(cv, c(mid[2], 296, mid[2], 336), "agent")
+  box(cv, 24, 336, 561, 44, list(ln("does the task have hidden tests?", 14, bold = TRUE, cls = "step")))
+  arrow(cv, c(mid[1], 380, mid[1], 436), "agent")
+  arrow(cv, c(mid[2], 380, mid[2], 436), "agent")
+  txt(cv, mid[1] + 10, 412, "no", 13, bold = TRUE)
+  txt(cv, mid[2] + 10, 412, "yes", 13, bold = TRUE)
+  box(cv, xs[1], 436, w, 150, ends_as("passed, or failed", "the visible tests decide"), "accent")
+  box(cv, xs[2], 436, 561, 150, c(
+    list(ln("the hidden tests run once and decide", 14, bold = TRUE, cls = "step")),
+    lapply(c("they are written into the sandbox, run, and taken out again;",
+             "nothing about them is ever sent to the model, so there is",
+             "no repair after them"), ln, size = 13),
+    list(ln("passed, or failed", 14, bold = TRUE, color = pal$accent$ink, cls = "state"),
+         ln("a failure here has the stop reason hidden_tests", 13))), "accent")
+  check_height(cv, 586)
+  svg_file(cv, "Stage 3: the test gate",
+           paste0("When the model replies with no tool call the harness runs the visible tests in ",
+                  "the sandbox; a task with no tests ends as submitted instead; a test run that changes the tests does not count. Three ways on. ",
+                  "They fail with repair rounds left: the failures go to the model as its next ",
+                  "message and the loop goes on under the same caps. They pass (a verifier named in ",
+                  "verifier.kind can still turn the change down), or they fail with no rounds left, ",
+                  "after ", rounds, " repair rounds, and the best attempt is put back. Then: a task ",
+                  "with no hidden tests ends passed or failed by the visible ones. A task with hidden ",
+                  "tests has them written in, run once and taken out; they decide passed or failed, ",
+                  "and nothing about them is ever sent to the model."))
+}
+
+# 12. agent-finish.svg
+draw_agent_finish <- function() {
+  cv <- canvas("agent-finish", 540)
+  heading(cv, "Stage 4: finish", "Every run ends here, whatever its status.")
+  y <- stage_rows(cv, 84, list(
+    list(main = stage("1. take the change as a patch",
+                      "the workspace against the commit it started from;",
+                      "new files a .gitignore covers are in it, or listed")),
+    list(main = stage("2. look for credentials",
+                      "in the patch, the last message, the model's notes",
+                      "and, once it is saved, the whole trace"),
+         out = ends_as("error: secret_in_output", "the patch, the last message and", "the report are withheld"),
+         out_style = "accent"),
+    list(main = stage("3. ask any verifiers in verifier.extra",
+                      "their opinion is recorded and decides nothing")),
+    list(main = stage("4. write patch.diff and the trace",
+                      "trace.json holds every request, reply and event")),
+    list(main = stage("5. hand it over, if you asked and it passed",
+                      "nothing is pushed, and your branch is not moved"),
+         out = c(list(ln("branch, or working tree", 14, bold = TRUE)),
+                 lapply(c("deliver = \"branch\": a new branch;", "safety.apply_patch edits your files"),
+                        ln, size = 13)), out_style = "core"),
+    list(main = stage("6. write result.json and report.html",
+                      sprintf("%s() reads the folder back", fn("ag_result", "agent"))))))
+  check_height(cv, y)
+  svg_file(cv, "Stage 4: finish",
+           paste("Six steps end every run. 1: the change is taken as a patch against the commit the",
+                 "run started from. 2: the patch, the last message, the model's notes and the saved",
+                 "trace are searched for credentials; one found ends the run as an error with stop",
+                 "reason secret_in_output, and the patch, the last message and the report are",
+                 "withheld. 3: verifiers named in verifier.extra are asked; their opinion decides",
+                 "nothing. 4: patch.diff and trace.json are written. 5: if you asked for it and the",
+                 "run passed, deliver = \"branch\" makes a new branch in your repository, or",
+                 "safety.apply_patch changes your working tree; nothing is pushed. 6: result.json",
+                 "and report.html are written, and ag_result() reads the folder back."))
+}
+
+# 13. agent-resume.svg
+draw_agent_resume <- function() {
+  final <- setdiff(loop_states, c("stopped", "error"))
+  cv <- canvas("agent-resume", 520)
+  heading(cv, "Stopping and resuming",
+          "The run saves itself after every step, so it can go on from the last one.")
+  w <- 150
+  xs <- 24 + (0:2) * (w + 24)
+  for (i in 1:3) {
+    box(cv, xs[i], 84, w, 44, list(ln(paste("step", i), 14, bold = TRUE)), "agent")
+    if (i < 3L) arrow(cv, c(xs[i] + w, 106, xs[i + 1], 106), "agent")
+    arrow(cv, c(xs[i] + w / 2, 128, xs[i] + w / 2, 156), "agent")
+  }
+  box(cv, 24, 156, 498, 58, stage("checkpoint.rds, replaced each time",
+      "the conversation, the counters, the patch so far, the spend"), "neutral")
+  arrow(cv, c(522, 106, 584, 106), "accent")
+  box(cv, 584, 84, 292, 130, ends_as("the run stops", "you ask it to, with", sprintf("%s();", fn("hr_request_stop", "core")),
+                                    "the provider or the sandbox fails;", "or the process is killed"), "accent")
+  arrow(cv, c(730, 214, 730, 240), "core")
+  box(cv, 24, 240, 852, 150, c(
+    list(ln(sprintf("%s(run_dir, client)", fn("ag_resume", "agent")), 14, bold = TRUE, cls = "step")),
+    lapply(c("1. check that the configuration is the one the run started with",
+             "2. make a new sandbox from the commit the run recorded, wherever the branch is now",
+             "3. put the saved patch, the model's notes and the long outputs back in it",
+             "4. give the governor what is left of the caps, not a fresh set",
+             "5. go on with the saved conversation, on a trace of its own (trace-resume-1.json)"),
+           ln, size = 13)), "core", align = "start")
+  box(cv, 24, 410, 416, 90, c(list(ln("can resume", 14, bold = TRUE, color = pal$doc$ink)),
+      lapply(c("stopped, error, or killed while running"), ln, size = 13, cls = "resumable")), "doc")
+  box(cv, 460, 410, 416, 90, c(list(ln("final", 14, bold = TRUE, color = pal$accent$ink)),
+      name_lines(final, 416, cls = "final"),
+      lapply(c("error with the reason", paste(ns$.ag_final_errors, collapse = " or ")), ln, size = 13)),
+      "accent")
+  check_height(cv, 500)
+  svg_file(cv, "Stopping and resuming",
+           paste0("After every step the run replaces checkpoint.rds: the conversation, the counters, ",
+                  "the patch so far and the spend. When the run stops, because hr_request_stop() ",
+                  "asked it to, the provider or the sandbox failed, or the process was killed, ",
+                  "ag_resume() checks that the configuration is the same, makes a new sandbox from the ",
+                  "recorded commit, puts the saved patch, notes and long outputs back, gives the ",
+                  "governor what is left of the caps, and goes on with the saved conversation on a ",
+                  "trace of its own. Runs that ended stopped or error, or were killed, can resume. ",
+                  "Final: ", paste(final, collapse = ", "), ", and an error with the reason ",
+                  paste(ns$.ag_final_errors, collapse = " or "), "."))
+}
+
 written <- c(
   write_svg(draw_layers(), "layers.svg"),
   write_svg(draw_document_run(), "document-run.svg"),
   write_svg(draw_composition(), "composition.svg"),
   write_svg(draw_registry(), "registry.svg"),
   write_svg(draw_request(), "request.svg"),
-  write_svg(draw_agent_loop(), "agent-loop.svg"))
+  write_svg(draw_agent_loop(), "agent-loop.svg"),
+  write_svg(draw_agent_run(), "agent-run.svg"),
+  write_svg(draw_agent_prepare(), "agent-prepare.svg"),
+  write_svg(draw_agent_tool_call(), "agent-tool-call.svg"),
+  write_svg(draw_agent_context(), "agent-context.svg"),
+  write_svg(draw_agent_gate(), "agent-gate.svg"),
+  write_svg(draw_agent_finish(), "agent-finish.svg"),
+  write_svg(draw_agent_resume(), "agent-resume.svg"))
 ns$hr_options(old_opts)
 cat(paste0("Wrote ", written, "\n"), sep = "")

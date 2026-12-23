@@ -98,6 +98,12 @@ r <- hr_baseline_ranker(texts, labels)
 r
 head(r$curve, 12)
 }
+\references{
+Cohen, A. M., Hersh, W. R., Peterson, K. and Yen, P.-Y. (2006). Reducing
+workload in systematic review preparation using automated citation
+classification. \emph{Journal of the American Medical Informatics Association},
+13(2), 206-219. \doi{10.1197/jamia.M1929}
+}
 \seealso{
 Other baselines: 
 \code{\link{hr_baseline_classifier}()},

@@ -42,11 +42,10 @@ test_that("the exact scorer matches an answer that differs only in the case of a
 test_that("the exact scorer gives the same result in a C locale", {
   skip_on_cran()
   skip_on_os("windows")
-  root <- normalizePath(testthat::test_path("..", ".."), mustWork = FALSE)
-  src <- file.exists(file.path(root, "DESCRIPTION")) && dir.exists(file.path(root, "R")) &&
-    requireNamespace("pkgload", quietly = TRUE)
-  load <- if (src) sprintf("suppressMessages(pkgload::load_all(%s, quiet = TRUE))", deparse(root)) else
-    "suppressMessages(library(harnessr))"
+  # The build under test, which is on disk unless it was only loaded from source.
+  path <- getNamespaceInfo("harnessr", "path")
+  skip_if(!file.exists(file.path(path, "Meta", "package.rds")), "harnessr is not installed")
+  load <- sprintf("suppressMessages(library(harnessr, lib.loc = %s))", deparse(dirname(path)))
   code <- c(load,
     "u <- intToUtf8(c(90, 220, 82, 73, 67, 72)); l <- intToUtf8(c(122, 252, 114, 105, 99, 104))",
     "r <- hr_scorer_exact()$fn('q', u, l)",

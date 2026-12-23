@@ -16,7 +16,13 @@ Description: A toolkit for composing calls to large language models and
     A coding-agent layer, also on the core, gives a model a task in a copy
     of a repository, with tools, a policy, a sandbox and hard limits, checks
     the change with the repository's tests, and measures which settings
-    help.
+    help. The statistics follow published methods, among them the paired
+    score interval of Tango (1998)
+    <doi:10.1002/(SICI)1097-0258(19980430)17:8%3C891::AID-SIM780%3E3.0.CO;2-B>,
+    the alternative annotator test of Calderon, Reichart and Dror (2025)
+    <doi:10.18653/v1/2025.acl-long.782> and the screening stopping test of
+    Callaghan and Mueller-Hansen (2020) <doi:10.1186/s13643-020-01521-4>;
+    each help page gives its references.
     Any client fits: an OpenAI-compatible endpoint, a provider through
     'ellmer', a function of your own or an offline mock. Every stage is
     registry-based, so users can add their own extractors, cleaners,
@@ -27,6 +33,8 @@ License: MIT + file LICENSE
 Encoding: UTF-8
 Depends:
     R (>= 4.1.0)
+SystemRequirements: git for the coding-agent functions; Docker (optional) for
+    their container sandbox
 Imports:
     digest,
     httr,

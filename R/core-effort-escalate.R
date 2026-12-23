@@ -22,7 +22,7 @@
 #' @noRd
 .hr_cut_off_finish <- c("length", "max_tokens", "max_output_tokens", "incomplete")
 
-#' Reasoning effort that is raised for the next stage when a trigger fires
+#' Raise reasoning effort for the next stage when a trigger fires
 #'
 #' A policy for a call's `effort` ([hr_call()]) or a read's `effort_mode`
 #' ([gr_read_spec()]). Every stage starts at `base` (one level, or a map named

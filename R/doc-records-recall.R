@@ -104,6 +104,18 @@
 #'       `seed` (the copy's row) and `copy_of` (the row it is a copy of).}
 #'     \item{`note`}{The sentence saying what the figure is relative to.}
 #'   }
+#' @references
+#' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+#' fiducial limits illustrated in the case of the binomial. *Biometrika*,
+#' 26(4), 404-413. \doi{10.1093/biomet/26.4.404}
+#'
+#' Rethlefsen, M. L. and others (2021). PRISMA-S: an extension to the PRISMA
+#' statement for reporting literature searches in systematic reviews.
+#' *Systematic Reviews*, 10(1), 39. \doi{10.1186/s13643-020-01542-z}
+#'
+#' Sampson, M. and others (2006). An alternative to the hand searching gold
+#' standard: validating methodological search filters using relative recall.
+#' *BMC Medical Research Methodology*, 6, 33. \doi{10.1186/1471-2288-6-33}
 #' @seealso [gr_records()], [gr_search()], [gr_audit_report()], [hr_prop_ci()]
 #' @family corpus functions
 #' @export

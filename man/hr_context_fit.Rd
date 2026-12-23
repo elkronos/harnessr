@@ -2,7 +2,7 @@
 % Please edit documentation in R/core-context-policy.R
 \name{hr_context_fit}
 \alias{hr_context_fit}
-\title{Fit named pieces of text into a token budget under a context policy}
+\title{Fit named pieces of text into a token budget}
 \usage{
 hr_context_fit(
   pieces,

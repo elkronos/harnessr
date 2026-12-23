@@ -867,6 +867,14 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
             class = "gr_corpus")
 }
 
+#' Say in a printout that a run had no total spending limit, or one that
+#' could not act. A limit that acted, or none recorded, prints nothing.
+#' @noRd
+cat_total_limit <- function(held) {
+  if (identical(held, Inf)) cat("  no total spending limit (max_total_usd = Inf)\n")
+  if (identical(held, NA_real_)) cat("  the total spending limit could not act: no registered price\n")
+}
+
 #' @export
 print.gr_corpus <- function(x, ...) {
   s <- x$summary
@@ -876,9 +884,7 @@ print.gr_corpus <- function(x, ...) {
               paste(sprintf("%d %s", as.integer(tab), names(tab))[tab > 0L], collapse = ", ")))
   dup <- sum(!is.na(s$duplicate_of))
   if (dup) cat(sprintf("  %d repeated a document already read (see duplicate_of)\n", dup))
-  held <- x[["max_total_usd", exact = TRUE]]
-  if (identical(held, Inf)) cat("  no total spending limit (max_total_usd = Inf)\n")
-  if (identical(held, NA_real_)) cat("  the total spending limit could not act: no registered price\n")
+  cat_total_limit(x[["max_total_usd", exact = TRUE]])
   done <- s$status %in% c("ok", "restored", "duplicate")
   if (any(done)) {
     cat(sprintf("  %d answered, %d found nothing, %d partial\n",

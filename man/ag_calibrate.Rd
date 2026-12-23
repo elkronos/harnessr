@@ -187,13 +187,18 @@ The proposals are written to \code{proposals.json} in \code{dir} and returned.
 No default and no configuration is changed.
 }
 \examples{
-\dontrun{
-set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
-cal <- ag_calibrate(hr_client(model = "m", api = "chat"), "m", set,
-                    grid = list(tools.catalog = "bash_only"), dir = "calibration",
-                    max_usd = 10, sandbox = "container")
-cal$proposals
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+\donttest{
+# Slow: about ten seconds, since it makes five runs, each with its tests.
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+cal <- ag_calibrate(scripted_model(5), "mock-model", list(task),
+                    grid = list(budget.max_steps = 10), dir = tempfile("calibration-"),
+                    max_usd = 5, seeds = 1, pairing_tasks = 1, sandbox = "copy")
+# One seed can propose nothing, and the label says so.
+cal$proposals[, c("setting", "current", "proposed", "label")]
 }
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_experiment_report]{hr_experiment_report()}},
@@ -204,6 +209,7 @@ Other agent:
 \code{\link{ag_audit}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

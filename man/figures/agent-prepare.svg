@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="572" viewBox="0 0 900 572" role="img" aria-labelledby="agent-prepare-title agent-prepare-desc">
+<title id="agent-prepare-title">Stage 1: prepare</title>
+<desc id="agent-prepare-desc">Six steps before the first request. 1: the settings are checked; a real model needs an isolating sandbox and a dollar cap that can act, or the run is refused before anything is written or spent. 2: the run folder is opened with run.json and config.rds. 3: ag_sandbox() lays out one commit's files, without git history, untracked files or uncommitted work, in a container for real models or a copy on this machine for offline clients. 4: test files the hidden tests replace are taken out. 5: the system message (how to work, then AGENTS.md and CLAUDE.md) and the user message (the task) are written. 6: with verifier.baseline on, the deciding tests run once, and hidden tests that already pass end the run as task_invalid.</desc>
+<defs>
+<marker id="agent-prepare-arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+<marker id="agent-prepare-arrow-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+<marker id="agent-prepare-arrow-doc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1a7f37"/></marker>
+<marker id="agent-prepare-arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8250df"/></marker>
+<marker id="agent-prepare-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#bc4c00"/></marker>
+</defs>
+<rect width="900" height="572" rx="14" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" fill="#1f2328">
+<text x="24" y="36" font-size="20" font-weight="bold">Stage 1: prepare</text>
+<text x="24" y="60" fill="#57606a">Nothing is sent to a model until every step here has passed.</text>
+<rect x="24" y="84" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="103.7" text-anchor="middle" font-weight="bold" class="step">1. check the settings</text>
+<text x="274" y="120.9" font-size="13" text-anchor="middle">a real model needs a sandbox that isolates it, and a</text>
+<text x="274" y="137.8" font-size="13" text-anchor="middle">dollar cap that can act: a model with a known price</text>
+<path d="M524 116 L564 116" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-prepare-arrow-accent)"/>
+<rect x="564" y="84" width="312" height="64" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="103.7" text-anchor="middle" font-weight="bold" fill="#953800" class="state">refused</text>
+<text x="720" y="120.9" font-size="13" text-anchor="middle">an error, before anything is</text>
+<text x="720" y="137.8" font-size="13" text-anchor="middle">written or spent</text>
+<path d="M274 148 L274 168" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-prepare-arrow-agent)"/>
+<rect x="24" y="168" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="187.7" text-anchor="middle" font-weight="bold" class="step">2. open the run folder</text>
+<text x="274" y="204.9" font-size="13" text-anchor="middle">run.json: the task, the settings' hash, the versions;</text>
+<text x="274" y="221.8" font-size="13" text-anchor="middle">config.rds: the configuration itself</text>
+<path d="M274 232 L274 252" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-prepare-arrow-agent)"/>
+<rect x="24" y="252" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="271.7" text-anchor="middle" font-weight="bold" class="step">3. make the sandbox: ag_sandbox()</text>
+<text x="274" y="288.9" font-size="13" text-anchor="middle">one commit's files, with no git history, no untracked</text>
+<text x="274" y="305.8" font-size="13" text-anchor="middle">files and none of your uncommitted work</text>
+<path d="M524 284 L564 284" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#agent-prepare-arrow-core)"/>
+<rect x="564" y="252" width="312" height="64" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="720" y="271.7" text-anchor="middle" font-weight="bold">container, or copy</text>
+<text x="720" y="288.9" font-size="13" text-anchor="middle">container: no network, real models;</text>
+<text x="720" y="305.8" font-size="13" text-anchor="middle">copy: this machine, offline only</text>
+<path d="M274 316 L274 336" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-prepare-arrow-agent)"/>
+<rect x="24" y="336" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="355.7" text-anchor="middle" font-weight="bold" class="step">4. take out what hidden tests replace</text>
+<text x="274" y="372.9" font-size="13" text-anchor="middle">a test file the task holds back is not left for the</text>
+<text x="274" y="389.8" font-size="13" text-anchor="middle">model to read</text>
+<path d="M274 400 L274 420" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-prepare-arrow-agent)"/>
+<rect x="24" y="420" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="439.7" text-anchor="middle" font-weight="bold" class="step">5. write the first two messages</text>
+<text x="274" y="456.9" font-size="13" text-anchor="middle">system: how to work, then the repository's own</text>
+<text x="274" y="473.8" font-size="13" text-anchor="middle">AGENTS.md and CLAUDE.md; user: the task</text>
+<path d="M524 452 L564 452" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#agent-prepare-arrow-core)"/>
+<rect x="564" y="420" width="312" height="64" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="720" y="439.7" text-anchor="middle" font-weight="bold">at most 4,000 tokens</text>
+<text x="720" y="456.9" font-size="13" text-anchor="middle">of instruction files; the tools are</text>
+<text x="720" y="473.8" font-size="13" text-anchor="middle">sent beside the messages</text>
+<path d="M274 484 L274 504" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-prepare-arrow-agent)"/>
+<rect x="24" y="504" width="500" height="48" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="524.2" text-anchor="middle" font-weight="bold" class="step">6. optional: run the deciding tests once</text>
+<text x="274" y="541.4" font-size="13" text-anchor="middle">verifier.baseline, off by default</text>
+<path d="M524 528 L564 528" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-prepare-arrow-accent)"/>
+<rect x="564" y="504" width="312" height="48" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="524.2" text-anchor="middle" font-weight="bold" fill="#953800" class="state">error: task_invalid</text>
+<text x="720" y="541.4" font-size="13" text-anchor="middle">hidden tests that pass already</text>
+</g>
+</svg>

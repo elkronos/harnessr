@@ -52,14 +52,19 @@ folder. \code{mask = FALSE} shows the run's section as it is; the trace's
 section is masked either way.
 }
 \examples{
-\dontrun{
-# Not run: `res` is the result of the scripted run in the examples of
-# ?ag_run, which needs git.
-browseURL(ag_report(res))
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+res <- ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+              run_dir = tempfile("run-"))
+page <- ag_report(res)
+file.exists(page)
+if (interactive()) browseURL(page)
 
 # The same trace with a timeline of its steps.
-browseURL(hr_trace_html(file.path(res$run_dir, "trace.json"), timeline = TRUE))
-}
+timeline <- hr_trace_html(file.path(res$run_dir, "trace.json"), timeline = TRUE)
+if (interactive()) browseURL(timeline)
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_result]{ag_result()}}, \code{\link[=ag_diagnose]{ag_diagnose()}} for what went wrong
@@ -72,6 +77,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

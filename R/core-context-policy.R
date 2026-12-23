@@ -498,7 +498,7 @@ policy_keep <- function(policy, piece, scored = FALSE) {
   if (identical(rule, "scored") && !isTRUE(scored)) "head" else unname(rule)
 }
 
-#' Fit named pieces of text into a token budget under a context policy
+#' Fit named pieces of text into a token budget
 #'
 #' `hr_context_fit()` cuts the pieces under `policy` ([hr_context_policy()])
 #' when together they are longer than `budget` tokens: pinned pieces are never cut; the pieces

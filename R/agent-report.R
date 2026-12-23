@@ -49,15 +49,18 @@
 #'   `vignette("observe")`
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' # Not run: `res` is the result of the scripted run in the examples of
-#' # ?ag_run, which needs git.
-#' browseURL(ag_report(res))
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' res <- ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+#'               run_dir = tempfile("run-"))
+#' page <- ag_report(res)
+#' file.exists(page)
+#' if (interactive()) browseURL(page)
 #'
 #' # The same trace with a timeline of its steps.
-#' browseURL(hr_trace_html(file.path(res$run_dir, "trace.json"), timeline = TRUE))
-#' }
+#' timeline <- hr_trace_html(file.path(res$run_dir, "trace.json"), timeline = TRUE)
+#' if (interactive()) browseURL(timeline)
 ag_report <- function(result, path = NULL, mask = TRUE) {
   if (ag_is_string(result)) result <- ag_result(result)
   if (!inherits(result, "ag_result")) {

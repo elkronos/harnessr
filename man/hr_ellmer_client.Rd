@@ -112,6 +112,7 @@ yourself are carried onto each call's copy as before, and ellmer runs them.
 
 \examples{
 \dontrun{
+# Not run: it calls a paid API, and a local model server.
 library(ellmer)
 
 # Any provider ellmer speaks to, with any reading strategy here. The chat

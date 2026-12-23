@@ -691,6 +691,12 @@ hr_experiment_read <- function(dir) {
 #' @export
 print.hr_experiment <- function(x, ...) {
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
+  # A few columns taken from an experiment cannot be summed up: they print as
+  # the table they are.
+  if (!all(c("arm", "correct", "spent_usd") %in% names(df))) {
+    print(df)
+    return(invisible(x))
+  }
   cat(sprintf("<hr_experiment> %d run(s) in %s\n", nrow(df), attr(x, "dir") %||% "?"))
   if (nrow(df)) {
     arms <- unique(df[["arm"]])

@@ -218,7 +218,7 @@ seg_owner_by_text <- function(units, segs) {
   structure(owner, unplaced = unplaced)
 }
 
-#' Pk and WindowDiff: how far a segmentation's boundaries are from a reference
+#' Pk and WindowDiff: a segmentation's distance from a reference
 #'
 #' Both slide a window of `k` positions along two boundary sequences of the
 #' same length and count the windows where they disagree, as a share of the
@@ -256,6 +256,14 @@ seg_owner_by_text <- function(units, segs) {
 #' @param k The window, a whole number from 1 to the sequence length. `NULL`
 #'   takes the default above, which needs at least one reference boundary.
 #' @return One number from 0 to 1, with the window used as attribute `k`.
+#' @references
+#' Beeferman, D., Berger, A. and Lafferty, J. (1999). Statistical models for
+#' text segmentation. *Machine Learning*, 34(1-3), 177-210.
+#' \doi{10.1023/A:1007506220214}
+#'
+#' Pevzner, L. and Hearst, M. A. (2002). A critique and improvement of an
+#' evaluation metric for text segmentation. *Computational Linguistics*,
+#' 28(1), 19-36. \doi{10.1162/089120102317341756}
 #' @seealso [gr_seg_boundaries()], [gr_seg_recall()]
 #' @family segmentation functions
 #' @export
@@ -393,6 +401,10 @@ seg_boundary_vector <- function(x, what) {
 #'   rank of the first chunk holding the answer (`NA` when none does) and
 #'   `fallback`, whether that ranking was made on the lexical fallback (`NA`
 #'   when no chunk holds the answer, so nothing was ranked).
+#' @references
+#' Robertson, S. and Zaragoza, H. (2009). The probabilistic relevance
+#' framework: BM25 and beyond. *Foundations and Trends in Information
+#' Retrieval*, 4(1-2), 1-174. \doi{10.1561/1500000019}
 #' @seealso [gr_seg_pk()], [gr_chunk_stats()], [hr_benchmark()]
 #' @family segmentation functions
 #' @export

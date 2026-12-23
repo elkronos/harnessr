@@ -138,7 +138,7 @@ limits (see \code{\link[=hr_governor]{hr_governor()}}). It signals a condition o
 gets no step for it.
 
 A request the provider refuses because its prompt is longer than the
-model's context window (a 400 or 413 whose error body says so in one of
+model's context window (a 400, 413 or 422 whose error body says so in one of
 the phrasings providers use, such as \code{context_length_exceeded}, "maximum
 context length" or "prompt is too long") comes back as a failed result
 with the same error text and \verb{$error_class = "hr_context_overflow"}, and

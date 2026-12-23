@@ -372,6 +372,8 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'     \item{`second_look`}{Only when `unclear` is not `"forward"`: a list of
 #'       `how`, `model`, `tried`, `settled` and `table`, the second look's own
 #'       table.}
+#'     \item{`max_total_usd`}{Only when the total spending limit did not act:
+#'       `Inf` when it was switched off, `NA` when the model has no price.}
 #'     \item{`stopping`}{Only under `stop_rule = "act"`: a list of `target`,
 #'       `alpha`, `stopped` and `not_screened`, how many sources were left.}
 #'     \item{`summary`,`answers`,`trace`,`store`}{As [gr_extract()].}
@@ -556,6 +558,8 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
     trace    = out$trace,
     store    = out$store
   ), "gr_screening")
+  # Absent when the limit acted, so such a result has the fields it had.
+  if (!is.finite(out$max_total_usd)) res$max_total_usd <- out$max_total_usd
   # The rule that made each decision from its draws. Absent at one sample, so
   # a default screening has the fields it had.
   if (samples > 1L) {

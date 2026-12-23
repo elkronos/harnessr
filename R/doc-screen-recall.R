@@ -290,6 +290,10 @@ worst_case_recall <- function(of, kept, eligible, rows, tab, recall_target, conf
 #' @return A one-row data frame: the settings, `positives` (eligible records
 #'   needed, for `"all"`), `n` (records to draw), `n_binomial`, `n_exact`,
 #'   `rule` and `note`.
+#' @references
+#' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+#' fiducial limits illustrated in the case of the binomial. *Biometrika*,
+#' 26(4), 404-413. \doi{10.1093/biomet/26.4.404}
 #' @seealso [gr_reference()], [gr_calibrate()]
 #' @family corpus functions
 #' @export

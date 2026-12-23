@@ -96,17 +96,19 @@ The time sentence of \code{findings} gives that rest as its own share. A
 field, gives \code{NA} there and does not stop the diagnosis.
 }
 \examples{
-\dontrun{
-# Not run: `res` is the result of the scripted run in the examples of
-# ?ag_run, which needs git. A folder of run folders works the same way.
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+res <- ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+              run_dir = tempfile("run-"))
+
+# A folder of run folders works the same way.
 d <- ag_diagnose(res$run_dir)
 d
 d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
-table(d$issues$kind, d$issues$what)
-# The modules that fired, and what stands out in words.
+# The modules that fired.
 d$modules[d$modules$fires > 0, c("kind", "name", "fires")]
-d$findings
-}
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=ag_trace_mine]{ag_trace_mine()}} for one run's compactions, repeats and
@@ -119,6 +121,7 @@ Other agent:
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

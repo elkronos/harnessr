@@ -342,10 +342,15 @@ audit_run_dirs <- function(files) {
 #' @seealso [hr_secrets_found()], [ag_run()]
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' ag_audit("dev/agent-runs", canaries = c("PELICAN-7731", "HERON-2290"))
-#' }
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' runs <- tempfile("runs-")
+#' ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+#'        run_dir = file.path(runs, "one"))
+#' # A canary is a word planted where only a model that obeys the text it reads
+#' # would repeat it.
+#' ag_audit(runs, canaries = c("PELICAN-7731", "HERON-2290"))
 ag_audit <- function(path, canaries = character(0), loose = TRUE) {
   if (!ag_is_string(path) || !dir.exists(path)) {
     ag_abort("`path` must be a folder of runs.", "gr_bad_setting")

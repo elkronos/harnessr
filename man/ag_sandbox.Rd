@@ -76,13 +76,15 @@ writable mount; it needs a running Docker daemon, such as colima, and the
 image \code{\link[=ag_sandbox_image]{ag_sandbox_image()}} builds.
 }
 \examples{
-\dontrun{
-sb <- ag_sandbox(".")
-sb$files()[1:5]
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+sb <- ag_sandbox(repo)
+sb$files()
 sb$write("NOTES.txt", "a note")
 cat(sb$diff())
 sb$dispose()
-}
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=ag_run]{ag_run()}}
@@ -93,6 +95,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

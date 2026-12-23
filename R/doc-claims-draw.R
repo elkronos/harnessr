@@ -277,6 +277,20 @@
 #'       `document`, `field`, `value`, `quote` and `shown`, whether the
 #'       prompt showed them (`unverified = "include"`).}
 #'   }
+#' @references
+#' Boon, M. H. and Thomson, H. (2021). The effect direction plot revisited:
+#' application of the 2019 Cochrane Handbook guidance on alternative
+#' synthesis methods. *Research Synthesis Methods*, 12(1), 29-33.
+#' \doi{10.1002/jrsm.1458}
+#'
+#' Campbell, M. and others (2020). Synthesis without meta-analysis (SWiM) in
+#' systematic reviews: reporting guideline. *BMJ*, l6890.
+#' \doi{10.1136/bmj.l6890}
+#'
+#' Schandelmaier, S. and others (2020). Development of the Instrument to
+#' assess the Credibility of Effect Modification Analyses (ICEMAN) in
+#' randomized controlled trials and meta-analyses. *Canadian Medical
+#' Association Journal*, 192(32), E901-E906. \doi{10.1503/cmaj.200077}
 #' @seealso [gr_outline()] to derive sections from these claims,
 #'   [gr_synthesise()] to write from them, [gr_gaps()] for what they do not
 #'   cover, [gr_protocols()] for the `claims` schema they want as input

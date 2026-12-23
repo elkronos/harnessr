@@ -99,18 +99,18 @@
 #'   and `vignette("observe")`
 #' @family agent
 #' @export
-#' @examples
-#' \dontrun{
-#' # Not run: `res` is the result of the scripted run in the examples of
-#' # ?ag_run, which needs git. A folder of run folders works the same way.
+#' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+#' # A small repository, a task and an offline scripted model.
+#' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+#' res <- ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
+#'               run_dir = tempfile("run-"))
+#'
+#' # A folder of run folders works the same way.
 #' d <- ag_diagnose(res$run_dir)
 #' d
 #' d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
-#' table(d$issues$kind, d$issues$what)
-#' # The modules that fired, and what stands out in words.
+#' # The modules that fired.
 #' d$modules[d$modules$fires > 0, c("kind", "name", "fires")]
-#' d$findings
-#' }
 ag_diagnose <- function(path) {
   if (!ag_is_string(path) || !dir.exists(path)) {
     ag_abort("`path` must be a run folder or a folder of runs.", "gr_bad_setting")

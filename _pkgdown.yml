@@ -39,6 +39,8 @@ navbar:
         href: articles/judges.html
       - text: Comparing methods and settings
         href: articles/compare.html
+      - text: Choosing how much to automate
+        href: articles/automate.html
       - text: Settings reference
         href: articles/settings.html
       - text: -------
@@ -57,6 +59,8 @@ navbar:
       - text: Coding agent
       - text: "Coding agent: runs from task to patch"
         href: articles/agent.html
+      - text: How the coding agent works
+        href: articles/agent-internals.html
       - text: "Run configuration: profiles, caps and who sets what"
         href: articles/configuration.html
       - text: "Coding agent safety: policy, sandboxes and caps"
@@ -90,8 +94,8 @@ articles:
     reasons; spending limits, the cache and replay; reading back what a run
     did, what it cost and why it failed; saving and sharing runs;
     composing steps into chains; measuring and comparing configurations;
-    judges and the people who check them; and every setting with its
-    default.
+    judges and the people who check them; which steps a rule or a model may
+    take over from a person; and every setting with its default.
   contents:
   - core
   - models
@@ -104,6 +108,7 @@ articles:
   - evaluate
   - judges
   - compare
+  - automate
   - settings
 
 - title: Documents
@@ -126,10 +131,12 @@ articles:
     The coding-agent layer, built on the core. Run a coding task in a
     sandbox, with a policy on every tool call, a test gate and repair
     rounds, caps, a run folder you can stop, resume and replay, and a
-    report. Then the run configuration and its defaults, the safety model,
-    and the experiments that test a setting before anyone changes it.
+    report. How each stage works inside, with a diagram of each. Then the run
+    configuration and its defaults, the safety model, and the experiments
+    that test a setting before anyone changes it.
   contents:
   - agent
+  - agent-internals
   - configuration
   - agent-safety
   - experiments
@@ -154,8 +161,8 @@ reference:
 - subtitle: Calls, clients and results
   desc: >
     One call to a model, the result it returns and the trace that records it.
-    Clients for OpenAI-compatible endpoints, any provider ellmer supports, any
-    function you write, and an offline stand-in for practice and tests.
+    Clients for OpenAI-compatible endpoints and the Messages API, any provider
+    ellmer supports, any function you write, and an offline stand-in for practice and tests.
     Signals a run records about its own work, and the schemas that check
     settings. See `vignette("core")`, and `vignette("sharing")` for trace
     files. The functions that read a trace back are in the next group, "What
@@ -261,8 +268,9 @@ reference:
 
 - subtitle: Limits, caching and replay
   desc: >
-    Settings and spending limits, paying for a request once, and replaying a
-    recorded run without a model. See `vignette("runs")`.
+    Settings and spending limits, following a run while it goes on and asking
+    it to stop, paying for a request once, and replaying a recorded run
+    without a model. See `vignette("runs")`.
   contents:
   - hr_options
   - hr_options_changed
@@ -387,10 +395,11 @@ reference:
 
 - subtitle: Experiments and proposals
   desc: >
-    Run arms over tasks and seeds and compare each with a reference and a
-    rerun of it; then turn what the runs show into a change: findings, a
-    proposal registered before scoring, a gate on held-out tasks, a
-    person's sign-off, a drafted patch, monitoring that reports and never
+    Say what a study would cost, run arms over tasks and seeds, and compare
+    each with a reference and a rerun of it. Then turn what the runs show
+    into a change: findings, a proposal registered before scoring, a gate on
+    held-out tasks, a sign-off by a person or by a rule a person registered,
+    a drafted patch, monitoring that reports and never
     applies, and a plan for a study's size. See `vignette("experiments")`.
   contents:
   - hr_experiment
@@ -500,6 +509,8 @@ reference:
 - subtitle: Get text out of files
   desc: >
     Extraction, cleaning and a survey of a folder before anything is spent.
+    Also a check of one question before any text is sent, finding the passage
+    behind a quote, and a copy of a document for the coding agent to read.
     See `vignette("ingest")`.
   contents:
   - gr_ingest
@@ -591,10 +602,12 @@ reference:
 
 - subtitle: Document arms, steps and references
   desc: >
-    Document arms and steps for the core benchmarks and chains, question-
-    answer references, label sheets, blind review sheets for a review sample,
-    Label Studio exports, and the checks on what a reader keeps.
-    See `vignette("evaluate")`, `vignette("judges")` and
+    Document arms and steps for the core benchmarks, chains and experiments,
+    question-answer references, reading sets kept with the hash of each
+    document, measuring when to stop sending a whole document, label sheets,
+    blind review sheets for a review sample, Label Studio exports, and the
+    checks on what a reader keeps. See `vignette("evaluate")`,
+    `vignette("compare")`, `vignette("readers")`, `vignette("judges")` and
     `vignette("compose")`.
   contents:
   - gr_arm
@@ -692,8 +705,9 @@ reference:
 - subtitle: Task sets and calibration
   desc: >
     Task sets on disk, tasks mined from a package's history and checked to
-    fail before the fix, the reference configuration, a runner for
-    `hr_experiment()`, and a calibration over a grid of settings. See
+    fail before the fix, the reference configuration, the words a
+    run sends, a runner for `hr_experiment()`, an arm that adjusts what the
+    agent is told to each task, and a calibration over a grid of settings. See
     `vignette("experiments")`.
   contents:
   - ag_task_set
@@ -706,4 +720,5 @@ reference:
   - ag_reference_config
   - ag_prompt_set
   - ag_experiment_runner
+  - ag_edits_arm
   - ag_calibrate

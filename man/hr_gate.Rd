@@ -216,6 +216,11 @@ g <- hr_gate(p, runs)
 g
 hr_signoff(g, by = "A. Person")
 }
+\references{
+Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
+fiducial limits illustrated in the case of the binomial. \emph{Biometrika},
+26(4), 404-413. \doi{10.1093/biomet/26.4.404}
+}
 \seealso{
 \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_signoff]{hr_signoff()}}
 

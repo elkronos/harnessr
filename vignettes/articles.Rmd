@@ -32,11 +32,13 @@ packageVersion("harnessr")
 | call a model with limits and a record | `vignette("core")` | `vignette("runs")`, `vignette("models")` |
 | ask a question of one document | `vignette("harnessr")` (Get started) | `vignette("readers")` |
 | review a folder of documents | `vignette("review")` | `vignette("ingest")` |
-| run a coding agent on a repository | `vignette("agent")` | `vignette("configuration")`, `vignette("agent-safety")` |
+| run a coding agent on a repository | `vignette("agent")` | `vignette("agent-internals")`, `vignette("configuration")`, `vignette("agent-safety")` |
 | see what a run did, what it cost and why it failed | `vignette("observe")` | `vignette("sharing")`, `vignette("agent")` |
 | see which modules a configuration switches on, and whether they fired | `vignette("observe")` | `vignette("configuration")`, `vignette("extending")` |
 | replay a recorded run offline | `vignette("observe")` | `vignette("runs")`, `vignette("agent")` |
 | compare settings before changing one | `vignette("evaluate")` | `vignette("compare")`, `vignette("experiments")` |
+| follow a long run while it goes on, or ask it to stop | `vignette("runs")` | `vignette("automate")` |
+| let a rule or a model take over a step that waits for me | `vignette("automate")` | `vignette("agent-safety")`, `vignette("review")` |
 | add a reader, tool or step of my own | `vignette("extending")` | `vignette("compose")` |
 
 On the website, the [map of harnessr](map.html) shows the main functions of
@@ -81,11 +83,12 @@ take a reasoning effort, setting it per call or per stage, and its effect on
 cost and the cache. Effort can also rise only when a stage goes wrong
 (`hr_effort_escalate()`), and `hr_effort_check()` tests whether that pays.
 
-**Limits, caching and replay**, `vignette("runs")`. The record a document
-run keeps, the spending limits harnessr checks every request against, a
-governor for a benchmark or a batch (`hr_governor()`), paying once with a cache
-(`hr_cache()`, `hr_cache_client()`), repeated draws, replaying a run from its
-trace with `hr_replay_client()`, and what each recipe costs.
+**Limits, caching and replay**, `vignette("runs")`. The record a document run
+keeps, the spending limits harnessr checks every request against, a governor
+for a benchmark or a batch (`hr_governor()`), paying once with a cache
+(`hr_cache()`, `hr_cache_client()`), repeated draws, following a run while it
+goes on and stopping it (`hr_watch()`, `hr_request_stop()`), replaying a run
+from its trace with `hr_replay_client()`, and what each recipe costs.
 
 **What a run did**, `vignette("observe")`. Reading a recorded run back, with
 no model. What it did: its events and the choices it made
@@ -146,6 +149,12 @@ segmenters and chunk sizes, one setting swept over its values, screening
 settings, and a judge against people's labels, each with its report, and a
 closing list of the limits those reports share.
 
+**Choosing how much to automate**, `vignette("automate")`. Every step that
+waits for a person, and the option that lets a rule or a model take it: commands
+approved beforehand (`ag_approve_rules()`), unclear screenings (`gr_screen()`),
+a signature by rule (`hr_signoff_rule()`) and the rest. How to choose, what
+always needs a person, and how a run records who decided (`hr_decider()`).
+
 **Settings reference**, `vignette("settings")`. Every setting of every stage
 in one table (`gr_settings_table()`), with its default and where the default
 came from, and the extractors, cleaners, segmenters, readers, embedders and
@@ -192,14 +201,20 @@ often each fired, and `hr_module_graph()` draws which are on.
 
 ## Coding agent
 
-**Coding agent: runs from task to patch**, `vignette("agent")`. A coding
-task (`ag_task()`) run to a terminal state (`ag_run()`): the sandbox
+**Coding agent: runs from task to patch**, `vignette("agent")`. A coding task
+(`ag_task()`) run to a terminal state (`ag_run()`): the sandbox
 (`ag_sandbox()`), the tools, the policy on every call (`ag_policy()`), the
-test gate and repair rounds, the caps, stopping a run with a STOP file,
-resuming it (`ag_resume()`), replaying it (`ag_replay()`), the run folder
-and its report (`ag_report()`), why a run did not pass, reading one finished
-run (`ag_trace_mine()`) or a folder of them (`ag_diagnose()`), and the
-container a real-model run needs (`ag_sandbox_image()`).
+test gate and repair rounds, the caps, stopping a run (`hr_request_stop()` or
+a STOP file), resuming it (`ag_resume()`), replaying it (`ag_replay()`), the
+run folder and its report (`ag_report()`), why a run did not pass, reading one
+finished run (`ag_trace_mine()`) or a folder of them (`ag_diagnose()`), and
+the container a real-model run needs (`ag_sandbox_image()`).
+
+**How the coding agent works**, `vignette("agent-internals")`. One run
+followed from start to end, with a diagram of each stage: making the sandbox,
+one tool call, trimming the conversation (`hr_context_apply()`), the test gate
+and repair, the patch, and going on after a stop (`ag_resume()`). Each stage
+lists the settings that change it, and a table says which file holds it.
 
 **Run configuration: profiles, caps and who sets what**,
 `vignette("configuration")`. The settings a coding-agent run reads
@@ -218,9 +233,11 @@ the copy, container and macOS sandboxes each isolate, the credentials hidden
 from commands, auditing runs with canaries (`ag_audit()`), and running the
 agent from a script (`ag_run_file()`).
 
-**Experiments, calibration and proposals**, `vignette("experiments")`.
-Comparing settings over tasks and seeds (`hr_experiment()`,
-`hr_experiment_report()`), task sets and tasks mined from a package's history
+**Experiments, calibration and proposals**, `vignette("experiments")`. What a
+study would cost before you run it (`hr_experiment_preview()`), comparing
+settings over tasks and seeds and at equal spend (`hr_experiment()`,
+`hr_experiment_report()`), an arm that adjusts what the agent is told to each
+task (`ag_edits_arm()`), task sets and tasks mined from a package's history
 (`ag_task_set_read()`, `ag_mine_tasks()`), calibration (`ag_calibrate()`), and
 the path from runs to a change: findings (`hr_findings()`), a proposal
 registered before scoring (`hr_propose()`), a held-out gate (`hr_gate()`),

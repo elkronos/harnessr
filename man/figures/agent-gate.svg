@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="606" viewBox="0 0 900 606" role="img" aria-labelledby="agent-gate-title agent-gate-desc">
+<title id="agent-gate-title">Stage 3: the test gate</title>
+<desc id="agent-gate-desc">When the model replies with no tool call the harness runs the visible tests in the sandbox; a task with no tests ends as submitted instead; a test run that changes the tests does not count. Three ways on. They fail with repair rounds left: the failures go to the model as its next message and the loop goes on under the same caps. They pass (a verifier named in verifier.kind can still turn the change down), or they fail with no rounds left, after 3 repair rounds, and the best attempt is put back. Then: a task with no hidden tests ends passed or failed by the visible ones. A task with hidden tests has them written in, run once and taken out; they decide passed or failed, and nothing about them is ever sent to the model.</desc>
+<defs>
+<marker id="agent-gate-arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+<marker id="agent-gate-arrow-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+<marker id="agent-gate-arrow-doc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1a7f37"/></marker>
+<marker id="agent-gate-arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8250df"/></marker>
+<marker id="agent-gate-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#bc4c00"/></marker>
+</defs>
+<rect width="900" height="606" rx="14" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" fill="#1f2328">
+<text x="24" y="36" font-size="20" font-weight="bold">Stage 3: the test gate</text>
+<text x="24" y="60" fill="#57606a">ag_loop_gate() runs when the model replies with no tool call. A task with no tests ends submitted.</text>
+<rect x="170" y="84" width="560" height="76" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="450" y="109.7" text-anchor="middle" font-weight="bold" class="step">the harness runs the visible tests</text>
+<text x="450" y="126.9" font-size="13" text-anchor="middle">in the sandbox, whatever the model said about them; a test run</text>
+<text x="450" y="143.8" font-size="13" text-anchor="middle">that changes the tests themselves does not count</text>
+<path d="M450 160 L450 176" fill="none" stroke="#8250df" stroke-width="1.75"/>
+<path d="M159 176 L741 176" fill="none" stroke="#8250df" stroke-width="1.75"/>
+<path d="M159 176 L159 196" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-gate-arrow-agent)"/>
+<path d="M450 176 L450 196" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-gate-arrow-agent)"/>
+<path d="M741 176 L741 196" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-gate-arrow-agent)"/>
+<rect x="24" y="196" width="270" height="100" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="159" y="225.3" text-anchor="middle" font-weight="bold" class="step">they pass</text>
+<text x="159" y="242.5" font-size="13" text-anchor="middle">a verifier of yours named in</text>
+<text x="159" y="259.4" font-size="13" text-anchor="middle">verifier.kind can still turn</text>
+<text x="159" y="276.3" font-size="13" text-anchor="middle">the change down</text>
+<rect x="315" y="196" width="270" height="100" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="450" y="225.3" text-anchor="middle" font-weight="bold" class="step">they fail, no rounds left</text>
+<text x="450" y="242.5" font-size="13" text-anchor="middle">after 3 repair rounds the best</text>
+<text x="450" y="259.4" font-size="13" text-anchor="middle">attempt is put back: the one</text>
+<text x="450" y="276.3" font-size="13" text-anchor="middle">with the most tests passed</text>
+<rect x="606" y="196" width="270" height="100" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="741" y="225.3" text-anchor="middle" font-weight="bold" class="step">they fail, rounds left</text>
+<text x="741" y="242.5" font-size="13" text-anchor="middle">the failures, about 500 tokens</text>
+<text x="741" y="259.4" font-size="13" text-anchor="middle">of them, go to the model as</text>
+<text x="741" y="276.3" font-size="13" text-anchor="middle">its next message</text>
+<path d="M741 296 L741 336" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#agent-gate-arrow-core)"/>
+<rect x="606" y="336" width="270" height="76" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="741" y="361.7" text-anchor="middle" font-weight="bold" class="step">back to the loop</text>
+<text x="741" y="378.9" font-size="13" text-anchor="middle">the same caps still count;</text>
+<text x="741" y="395.8" font-size="13" text-anchor="middle">repair.strategy says from where</text>
+<path d="M159 296 L159 336" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-gate-arrow-agent)"/>
+<path d="M450 296 L450 336" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-gate-arrow-agent)"/>
+<rect x="24" y="336" width="561" height="44" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="304.5" y="362.6" text-anchor="middle" font-weight="bold" class="step">does the task have hidden tests?</text>
+<path d="M159 380 L159 436" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-gate-arrow-agent)"/>
+<path d="M450 380 L450 436" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-gate-arrow-agent)"/>
+<text x="169" y="412" font-size="13" font-weight="bold">no</text>
+<text x="460" y="412" font-size="13" font-weight="bold">yes</text>
+<rect x="24" y="436" width="270" height="150" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="159" y="507.2" text-anchor="middle" font-weight="bold" fill="#953800" class="state">passed, or failed</text>
+<text x="159" y="524.4" font-size="13" text-anchor="middle">the visible tests decide</text>
+<rect x="315" y="436" width="561" height="150" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="595.5" y="472.7" text-anchor="middle" font-weight="bold" class="step">the hidden tests run once and decide</text>
+<text x="595.5" y="489.9" font-size="13" text-anchor="middle">they are written into the sandbox, run, and taken out again;</text>
+<text x="595.5" y="506.8" font-size="13" text-anchor="middle">nothing about them is ever sent to the model, so there is</text>
+<text x="595.5" y="523.7" font-size="13" text-anchor="middle">no repair after them</text>
+<text x="595.5" y="541.6" text-anchor="middle" font-weight="bold" fill="#953800" class="state">passed, or failed</text>
+<text x="595.5" y="558.8" font-size="13" text-anchor="middle">a failure here has the stop reason hidden_tests</text>
+</g>
+</svg>

@@ -27,7 +27,7 @@
 #' @noRd
 .hr_rubric_example_fields <- c("input", "output", "grade", "why")
 
-#' A grading rubric: what a judge grades, on which scale, with a SHA-256
+#' A grading rubric: what a judge grades, and on which scale
 #'
 #' `hr_rubric()` builds a rubric for a judge that grades one response against
 #' a reference answer: one criterion, the grades it allows, which of them

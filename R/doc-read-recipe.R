@@ -13,7 +13,7 @@
 # is several independent pipelines that cannot contaminate each other. Extraction
 # is still shared through the ingest cache, so the isolation costs nothing.
 
-#' Bind an ingestion, segmentation and reading configuration together
+#' Bind ingestion, segmentation and reading settings together
 #'
 #' A recipe is the unit [gr_compare()] treats as one experiment. Fix two axes
 #' and vary the third, and any difference in the answer comes from the change

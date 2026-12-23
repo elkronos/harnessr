@@ -97,9 +97,12 @@ points at is not part of it.
 from, what to ask the model, and how to check the result.
 }
 \examples{
-\dontrun{
-task <- ag_task(".", "Make add() return the sum of its arguments.", test = "testthat")
-}
+\dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small repository, a task and an offline scripted model.
+source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
+# The script made its task with this call, on a repository in tempdir().
+ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=ag_run]{ag_run()}}
@@ -110,6 +113,7 @@ Other agent:
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
 \code{\link{ag_diagnose}()},
+\code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

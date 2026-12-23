@@ -1112,11 +1112,9 @@ hr_config_governor <- function(config) {
 #' @export
 #' @examples
 #' hr_config_options(hr_config("automated"))
-#' \dontrun{
 #' old <- hr_options(hr_config_options(hr_config("automated")))
 #' # ... the run ...
 #' hr_options(old)
-#' }
 hr_config_options <- function(config) {
   config_check(config)
   v <- config$values

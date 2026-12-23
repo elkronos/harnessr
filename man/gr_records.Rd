@@ -96,6 +96,11 @@ recs <- gr_records(ris)
 recs
 recs$records[, c("authors", "year", "title", "doi", "retrieved")]
 }
+\references{
+Page, M. J. and others (2021). The PRISMA 2020 statement: an updated
+guideline for reporting systematic reviews. \emph{BMJ}, n71.
+\doi{10.1136/bmj.n71}
+}
 \seealso{
 \code{\link[=gr_search]{gr_search()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_flow]{gr_flow()}}, \code{\link[=gr_inventory]{gr_inventory()}}
 

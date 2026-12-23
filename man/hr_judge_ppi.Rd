@@ -74,6 +74,11 @@ lab <- sample(1000, 150)
 human[lab] <- truth[lab]
 hr_judge_ppi(judge, human)
 }
+\references{
+Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
+(2023). Prediction-powered inference. \emph{Science}, 382(6671), 669-674.
+\doi{10.1126/science.adi6000}
+}
 \seealso{
 \code{\link[=hr_ppi]{hr_ppi()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}
 

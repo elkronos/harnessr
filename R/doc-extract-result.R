@@ -115,6 +115,8 @@
 #'       including calls, tokens, cost and seconds.}
 #'     \item{`answers`}{The `gr_answer` objects, when `keep_answers = TRUE`.}
 #'     \item{`trace`,`store`}{As [gr_read_many()].}
+#'     \item{`max_total_usd`}{Only when the total spending limit did not act:
+#'       `Inf` when it was switched off, `NA` when the model has no price.}
 #'   }
 #'
 #' @section NA means two different things:
@@ -348,6 +350,8 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
     trace    = out$trace,
     store    = out$store
   ), "gr_extraction")
+  # Absent when the limit acted, so such a result has the fields it had.
+  if (!is.finite(out$max_total_usd)) res$max_total_usd <- out$max_total_usd
   attr(res, "settings") <- read_stage_settings(rec, list(...), client,
                                       list(goal = goal, resolve = resolve,
                                            require_quote = isTRUE(require_quote),
@@ -366,6 +370,7 @@ print.gr_extraction <- function(x, ...) {
                                 "skipped")))
   cat(sprintf("  %s\n", paste(sprintf("%d %s", as.integer(st), names(st))[st > 0L],
                               collapse = ", ")))
+  cat_total_limit(x[["max_total_usd", exact = TRUE]])
   done <- tab$status %in% c("ok", "restored", "duplicate", "incomplete")
   if (any(done) && nf > 0L) {
     cat(sprintf("  cells filled: %d of %d (%.0f%%)\n",

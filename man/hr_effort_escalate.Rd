@@ -3,7 +3,7 @@
 \name{hr_effort_escalate}
 \alias{hr_effort_escalate}
 \alias{print.hr_effort_escalate}
-\title{Reasoning effort that is raised for the next stage when a trigger fires}
+\title{Raise reasoning effort for the next stage when a trigger fires}
 \usage{
 hr_effort_escalate(
   base = "low",

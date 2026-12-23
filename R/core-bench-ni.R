@@ -123,6 +123,19 @@
 #'   given it rounds the clusters up first and prints that many clusters of
 #'   m as the items, so n_items 837.8 at m = 6 prints as 840 items in 140
 #'   clusters.
+#' @references
+#' Cameron, A. C. and Miller, D. L. (2015). A practitioner's guide to
+#' cluster-robust inference. *Journal of Human Resources*, 50(2), 317-372.
+#' \doi{10.3368/jhr.50.2.317}
+#'
+#' Holm, S. (1979). A simple sequentially rejective multiple test procedure.
+#' *Scandinavian Journal of Statistics*, 6(2), 65-70.
+#' <https://www.jstor.org/stable/4615733>
+#'
+#' Tango, T. (1998). Equivalence test and confidence interval for the
+#' difference in proportions for the paired-sample design. *Statistics in
+#' Medicine*, 17(8), 891-908.
+#' \doi{10.1002/(SICI)1097-0258(19980430)17:8<891::AID-SIM780>3.0.CO;2-B}
 #' @seealso [hr_register_contrasts()], [hr_report()]
 #' @family harness
 #' @export

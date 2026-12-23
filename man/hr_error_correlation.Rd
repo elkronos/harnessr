@@ -138,6 +138,10 @@ ec <- hr_error_correlation(bench, n_strata = 1)
 ec$pairs
 ec$check
 }
+\references{
+Kim, E., Garg, A., Peng, K. and Garg, N. (2025). Correlated errors in
+large language models. \url{https://arxiv.org/abs/2506.07962}
+}
 \seealso{
 \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_report]{hr_report()}}, \code{vignette("evaluate")}
 }

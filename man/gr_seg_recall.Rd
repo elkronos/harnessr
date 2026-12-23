@@ -104,6 +104,11 @@ gr_seg_recall(ref, list(sentence = list(method = "sentence", max_tokens = 40),
                         fixed = list(method = "fixed", max_tokens = 32)), k = 1:2)
 hr_options(old)
 }
+\references{
+Robertson, S. and Zaragoza, H. (2009). The probabilistic relevance
+framework: BM25 and beyond. \emph{Foundations and Trends in Information
+Retrieval}, 4(1-2), 1-174. \doi{10.1561/1500000019}
+}
 \seealso{
 \code{\link[=gr_seg_pk]{gr_seg_pk()}}, \code{\link[=gr_chunk_stats]{gr_chunk_stats()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}
 

@@ -7,7 +7,7 @@
 # trace: the stub says how much was cut and where the rest is, and the result
 # says it was cut.
 
-#' Cap a tool output, keeping its start and end, and spill the rest to a file
+#' Cap a tool output and spill the rest to a file
 #'
 #' `hr_observation_cap()` returns `text` unchanged when it is within `n`
 #' tokens. Otherwise it keeps whole lines from the start and from the end, up
