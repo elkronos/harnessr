@@ -115,6 +115,10 @@
 #'   `"as_scored"` (the default) leaves their scores, `"drop"` leaves out
 #'   their task and seed under every arm, `"wrong"` counts them as not
 #'   solved. [hr_gate()] takes the same choice.
+#' @param acted Whether to read the runs' traces for the settings each arm
+#'   changed, and say in how many runs they did anything. `FALSE` skips the
+#'   reading, which takes a while for many long runs. No score, interval or
+#'   label depends on it.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment_report`, a list with
 #'   \describe{
@@ -135,6 +139,14 @@
 #'     \item{`metrics`}{[hr_experiment_metrics()] of the runs compared.}
 #'     \item{`report`}{The [hr_report()] behind it.}
 #'     \item{`notes`}{What was left out and why, and how to read the labels.}
+#'     \item{`acted`}{For arms made with [hr_config()], one row per arm and
+#'       setting it changed: `runs` read, `acted_runs`, the same two for the
+#'       reference, and `result`: `"acted"`, `"never acted"` (in no run of
+#'       either arm, since a setting switched off shows in the reference's)
+#'       or `"cannot tell"` (no recorded event shows it, or a trace is
+#'       missing). `NULL` for other arms. `comparisons$never_acted` is `TRUE`
+#'       for an arm none of whose changes ever acted: its result says nothing
+#'       about them.}
 #'     \item{`matched`, `outcomes`, `groups`}{The tables `compare_at`,
 #'       `outcome` and `by` ask for, or `NULL`. With contrasts registered on
 #'       the experiment, `comparisons` also has `registered` and
@@ -161,9 +173,12 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
                                  mdd_from = c("tasks", "runs"),
                                  compare_at = c("run", "usd", "tokens"), at = NULL,
                                  accept = NULL, outcome = NULL, by = NULL,
-                                 capped = c("as_scored", "drop", "wrong")) {
+                                 capped = c("as_scored", "drop", "wrong"), acted = TRUE) {
   compare_at <- match.arg(compare_at)
   capped <- match.arg(capped)
+  if (!isTRUE(acted) && !isFALSE(acted)) {
+    gr_abort("`acted` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   if (!is.null(at)) check_positive(at, "at")
   if (is.data.frame(x) && "status" %in% names(x)) {
     kept <- exp_capped_apply(x, capped)
@@ -411,9 +426,17 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
     }
   }
   notes <- c(notes, exp_caps_notes(caps))
+  did <- if (acted) exp_acted(keep, attr(x, "manifest")[["arm_settings"]], setdiff(others, rerun), reference)
+  if (!is.null(did)) {
+    comp$never_acted <- vapply(comp$arm, function(a) {
+      r <- did$result[did$arm == a]
+      if (length(r)) all(r == "never acted") else NA
+    }, NA, USE.NAMES = FALSE)
+    notes <- c(notes, exp_acted_notes(did))
+  }
   structure(list(comparisons = comp, rerun = rr, caps = caps, metrics = hr_experiment_metrics(keep),
                  report = rpt, notes = unique(c(notes, rpt$notes)), matched = matched,
-                 outcomes = outcomes, groups = groups),
+                 outcomes = outcomes, groups = groups, acted = did),
             class = "hr_experiment_report")
 }
 
@@ -435,7 +458,13 @@ print.hr_experiment_report <- function(x, ...) {
     cat(sprintf("  %-18s %s points [%s, %s]  MDD %s  %s%s\n", r$arm, pp(r$estimate),
                 pp(lo), pp(up),
                 if (is.na(r$mdd)) "-" else sprintf("%.1f", 100 * r$mdd), r$label,
-                if (r$rerun) " (rerun)" else ""))
+                if (r$rerun) " (rerun)" else if (isTRUE(r$never_acted)) " (never acted)" else ""))
+  }
+  d <- x[["acted"]]
+  for (i in which(d$result == "acted")) {
+    cat(sprintf("  %-18s %s acted in %d of %d run(s), %d of %d under the reference\n", d$arm[i],
+                d$setting[i], d$acted_runs[i], d$runs[i], d$reference_acted_runs[i],
+                d$reference_runs[i]))
   }
   m <- x[["matched"]]
   for (i in seq_len(NROW(m))) {

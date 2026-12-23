@@ -53,6 +53,15 @@ no report says a person did.
 
 ## Studies
 
+* **Did the changed setting do anything?** `hr_experiment_report()` reads the
+  runs' traces and says, for each setting an arm changed, in how many runs it
+  acted. An arm none of whose changes ever acted is marked "(never acted)"
+  beside its result, since that result says nothing about them. A setting
+  that leaves no event is listed as "cannot tell". `acted = FALSE` skips it.
+* **A repair can start over.** `repair.strategy = "fresh"` puts the workspace
+  back to its starting commit after a failed test run and opens a new
+  conversation with the task and a brief of what was tried. The default,
+  `"continue"`, is as before. The two have not been compared yet.
 * **A study folder records what ran, and refuses a mix.** `experiment.json`
   now holds each arm's settings, the runner's model, API, host and sizes,
   the budget, the reruns, the harnessr version and the session options that

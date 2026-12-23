@@ -817,7 +817,7 @@
       "type": "function"
     },
     "hr_experiment_report": {
-      "formals": ["x", "reference", "rerun = NULL", "margin = 0.1", "icc = NULL", "conf = 0.95", "B = 2000", "seed = 1", "min_runs = 5L", "balance = c(\"seeds\", \"tasks\")", "adjust = c(\"bonferroni\", \"none\")", "mdd_from = c(\"tasks\", \"runs\")", "compare_at = c(\"run\", \"usd\", \"tokens\")", "at = NULL", "accept = NULL", "outcome = NULL", "by = NULL", "capped = c(\"as_scored\", \"drop\", \"wrong\")"],
+      "formals": ["x", "reference", "rerun = NULL", "margin = 0.1", "icc = NULL", "conf = 0.95", "B = 2000", "seed = 1", "min_runs = 5L", "balance = c(\"seeds\", \"tasks\")", "adjust = c(\"bonferroni\", \"none\")", "mdd_from = c(\"tasks\", \"runs\")", "compare_at = c(\"run\", \"usd\", \"tokens\")", "at = NULL", "accept = NULL", "outcome = NULL", "by = NULL", "capped = c(\"as_scored\", \"drop\", \"wrong\")", "acted = TRUE"],
       "type": "function"
     },
     "hr_findings": {

@@ -265,17 +265,18 @@ ag_brief_questions <- function(steps) {
 
 #' The brief, from its parts, in its fixed order.
 #' @noRd
-ag_brief_text <- function(task, constraints, files, tests, tried, questions) {
+ag_brief_text <- function(task, constraints, files, tests, tried, questions,
+                          files_title = "Files changed so far") {
   sec <- function(title, body) paste0("## ", title, "\n\n", body)
   list_or <- function(x, none) if (length(x)) paste0("- ", x, collapse = "\n") else none
-  structure(paste(
-    sec("Task", task),
+  structure(paste(c(
+    if (!is.null(task)) sec("Task", task),
     sec("Constraints", list_or(constraints, "None stated.")),
-    sec("Files changed so far", list_or(files, "None.")),
+    sec(files_title, list_or(files, "None.")),
     sec("Last visible test result", if (nzchar(tests)) ag_brief_cap(tests) else .ag_brief_no_tests),
     sec("What was tried", list_or(tried, "No test rounds yet.")),
-    sec("Open questions", list_or(questions, "None.")),
-    sep = "\n\n"), class = "ag_brief")
+    sec("Open questions", list_or(questions, "None."))),
+    collapse = "\n\n"), class = "ag_brief")
 }
 
 #' @export
@@ -285,9 +286,11 @@ print.ag_brief <- function(x, ...) {
 }
 
 #' A restart brief during a run, from the loop's state and context. Shares
-#' its parts with ag_restart_brief_from_trace().
+#' its parts with ag_restart_brief_from_trace(). With `undone`, for a new
+#' conversation that already holds the task and a workspace put back to its
+#' start, the task is left out and the files are named as the last attempt's.
 #' @noRd
-ag_restart_brief <- function(state, ctx) {
+ag_restart_brief <- function(state, ctx, undone = FALSE) {
   msgs <- state$messages %ag||% list()
   task <- Filter(function(m) identical(m$source, "task"), msgs)
   task <- if (length(task)) as.character(task[[1]]$content) else ""
@@ -300,9 +303,14 @@ ag_restart_brief <- function(state, ctx) {
   # files the trace does not name.
   diff <- if (is.function(ctx$sandbox$diff)) tryCatch(ctx$sandbox$diff(), error = function(e) NULL)
   files <- if (!is.null(diff)) ag_brief_diff_files(diff) else ag_brief_trace_files(steps)
-  ag_brief_text(task, as.character(unclass(ctx$constraints %ag||% character(0))),
-                files, ag_brief_last_tests(msgs, ids %ag||% character(0)),
-                ag_brief_tried(steps), ag_brief_questions(steps))
+  constraints <- as.character(unclass(ctx$constraints %ag||% character(0)))
+  # The run restates the task among its constraints; once is enough here.
+  if (undone) constraints <- constraints[!vapply(constraints, grepl, NA, pattern = trimws(task),
+                                                 fixed = TRUE)]
+  ag_brief_text(if (!undone) task, constraints, files,
+                ag_brief_last_tests(msgs, ids %ag||% character(0)),
+                ag_brief_tried(steps), ag_brief_questions(steps),
+                if (undone) "Files the last attempt changed" else "Files changed so far")
 }
 
 #' A brief to restart a run from

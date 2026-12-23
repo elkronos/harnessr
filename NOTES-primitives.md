@@ -112,7 +112,7 @@ quotation checks use `hr_verify()`.
 | `hr_experiment_pilot()` | test-experiment-preview.R | Runs a few tasks of any experiment in a folder of their own, and measures what a run costs and how often runs disagree. |
 | `hr_experiment_preview()` | test-experiment-preview.R | Says what any experiment would cost and could detect, with no call and nothing written. |
 | `hr_experiment_read()` | test-experiment.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R | Reads any experiment's results file, leaving out a line a crash cut off. |
-| `hr_experiment_report()` | test-experiment-report.R, test-experiment.R, test-fix-calibrate-intervals.R | Labels each arm of any experiment against a reference and its rerun, from an interval that allows for the number of arms compared unless `adjust = "none"`: detected, equivalent within a margin, or not detected. |
+| `hr_experiment_report()` | test-experiment-report.R, test-experiment-acted.R, test-experiment.R, test-fix-calibrate-intervals.R | Labels each arm of any experiment against a reference and its rerun, from an interval that allows for the number of arms compared unless `adjust = "none"`: detected, equivalent within a margin, or not detected. |
 | `hr_hash()` | test-command.R, test-fix3-core-util-hash.R; the agent layer's `ag_task_set()` versions task sets with it | A stable SHA-256 hash of any R value, the one the core's cache keys use. |
 | `hr_probe_window()` | test-window-probe.R, test-fix-probe.R, test-fix2-core-transport-probe.R | Measures how much of any model's window it uses well, priced and capped before any request. |
 | `hr_calibrate_signal()` | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |

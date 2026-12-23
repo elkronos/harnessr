@@ -469,6 +469,20 @@ dec <- hr_decisions(failed$trace)
 dec[dec$point != "setup", c("step", "point", "choice", "reason")]
 ```
 
+### Starting a repair over
+
+By default a repair round goes on in the same conversation, from the
+changes already made. `repair.strategy = "fresh"` starts it over: the
+workspace goes back to the commit the run began from, and a new
+conversation opens with the task and a brief that holds the visible
+failures, the files the last attempt changed and the rounds so far. The
+rounds, the caps and the best attempt count across all of them, and hidden
+test output is never in the brief.
+
+Studies disagree on which is better, and seem to depend on the model and on
+how close the first attempt was. The two have not been compared here, so
+measure on your own tasks before you switch.
+
 ### When to stop retrying
 
 Start with `repair.policy = "observe"` to record what the rule would do.
