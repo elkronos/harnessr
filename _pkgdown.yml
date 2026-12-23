@@ -401,6 +401,8 @@ reference:
   - hr_propose
   - hr_gate
   - hr_signoff
+  - hr_signoff_rule
+  - hr_decider
   - hr_draft_patch
   - hr_monitor
   - hr_design_study
@@ -674,6 +676,7 @@ reference:
   - ag_policy
   - ag_policy_check
   - ag_command_allowlist
+  - ag_approve_rules
   - ag_audit
 
 - subtitle: Tools

@@ -15,6 +15,42 @@
   repository's instruction files are. Requests of a coding run differ from
   0.8.0's; `prompts.set = "2026-12"` in `hr_config()` sends the old words.
 
+## An automatic option for what a person does
+
+Each is off by default, and each records that a rule or a model decided, so
+no report says a person did.
+
+* **Who decided.** `hr_decider()` says whether a person, a rule or a model
+  made a decision. `hr_signoff()`, `hr_register_profile()`, `gr_resolve()`
+  and `gr_outline_pick()` take one in `by` and record it. A plain name is
+  still a person's.
+* **Approve exact commands before a run.** `ag_run(approve_rules =
+  ag_approve_rules(...))` takes whole command lines that a person listed.
+  They answer the allowlist only: a command that is unsafe for another
+  reason is refused when the list is made, and again when it is used.
+* **Get the change as a branch.** `ag_run(deliver = "branch")` puts a passed
+  run's change on a new branch of your repository. Your checkout, your
+  current branch and your hooks are not touched.
+* **Resume after a failure that may pass.** `loop.auto_resume` (0 to 3)
+  resumes a run from its checkpoint after a provider or sandbox error. The
+  caps cover all of it together.
+* **A rule may sign a gate.** A person sets `hr_signoff_rule()` and registers
+  it with `hr_propose(signoff_rule = )`. `hr_signoff(rule = )` signs only if
+  the gate checked everything: held-out tasks, start times, spend, every
+  run, the arms, and no cap off. The signature can register a profile for
+  the session. It never covers a cap, safety, acceptance, code, tests, a
+  grader or a default of the package.
+* `hr_design_study(base = )` returns a study that can be run as it is, with
+  its proposal registered.
+* **Unclear screenings.** `gr_screen(unclear = "redraw")` asks twice more and
+  takes what both draws say; `"second_model"` asks another model. What stays
+  unclear waits for a person. `gr_calibrate()` scores the decision the run
+  reached without a person.
+* `gr_screen(stop_rule = "act")` stops once `gr_stop_test()` says it may, for
+  sources in ranked order. What was not screened keeps a row that says so.
+* `gr_outline(choice = "most_distinct")` picks the alternative that groups
+  the claims most differently from the first.
+
 ## Studies
 
 * **A study folder records what ran, and refuses a mix.** `experiment.json`

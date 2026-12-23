@@ -119,6 +119,19 @@
     "compared.")),
   gr_synthesise.figure_bands = ev_untested("Set when the check of figures was written."),
   gr_synthesise.prominence = ev_untested("Thirds, set when claims were added."),
+  gr_screen.unclear = ev_untested(paste0(
+    "\"forward\": a person settles an unclear record, as before the setting existed; ",
+    "neither a redraw nor a second model has been compared with people.")),
+  gr_screen.second_model = ev_untested(paste0(
+    "NULL: no second model is asked, as before the setting existed; none has been compared.")),
+  gr_screen.stop_rule = ev_untested(paste0(
+    "\"advise\": every source is screened, as before the setting existed; acting on the ",
+    "test has not been measured here.")),
+  gr_screen.stop_target = ev_untested("The recall target gr_stop_test() has."),
+  gr_screen.stop_alpha = ev_untested("The significance level gr_stop_test() has."),
+  gr_outline.choice = ev_untested(paste0(
+    "\"first\": the outline that came back before the setting existed; the most distinct ",
+    "one has not been compared.")),
   gr_synthesise.revision_check = ev_untested(paste0(
     "\"lexicon\": the word-counting guard alone, as before; the judge is not validated ",
     "against people's labels and not compared.")),
@@ -303,6 +316,9 @@
   screen.criteria_schema = "review#set-screen-reply",
   screen.samples = "review#set-screen-reply", screen.sample_rule = "review#set-screen-reply",
   screen.sample_k = "review#set-screen-reply",
+  screen.unclear = "review#set-automatic", screen.second_model = "review#set-automatic",
+  screen.stop_rule = "review#set-automatic", screen.stop_target = "review#set-automatic",
+  screen.stop_alpha = "review#set-automatic", synthesise.choice = "review#set-automatic",
   screen.gr_calibrate.recall_target = "review#set-calibration",
   screen.gr_calibrate.conf = "review#set-calibration",
   screen.gr_calibrate.max_width = "review#set-calibration",

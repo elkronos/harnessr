@@ -47,7 +47,9 @@ rebuilt from the new decisions.
 \details{
 The screener's own decision is kept in \code{screener_decision}, and
 \code{\link[=gr_calibrate]{gr_calibrate()}} compares against that one: a calibration over resolved
-records would otherwise credit the screener with the person's calls.
+records would otherwise credit the screener with the person's calls. A
+record a rule or a model settled counts by that decision, since no person
+had a part in it.
 \code{\link[=gr_flow]{gr_flow()}} counts the resolved records in a row of their own.
 }
 \examples{
