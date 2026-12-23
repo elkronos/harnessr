@@ -433,7 +433,7 @@ store cannot change a request.</p>
 <span><span class="va">uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">first</span><span class="op">$</span><span class="va">trace</span>, name <span class="op">=</span> <span class="st">"revenue, thorough"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">store</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run_id"</span>, <span class="st">"name"</span>, <span class="st">"calls"</span>, <span class="st">"cached"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;                          run_id              name calls cached spent_usd</span></span>
-<span><span class="co">#&gt; 1 run_20261223011732.870_92ac2a revenue, thorough     1      0  0.001318</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 run_20261223015827.313_61193b revenue, thorough     1      0  0.001318</span></span></code></pre></div>
 <p><code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> returns the run’s uid, the SHA-256 of
 what it wrote. Put the same trace again and nothing is written: you get
 the same uid back. A trace put again after more requests were recorded
@@ -506,7 +506,7 @@ side refuses the other’s objects:</p>
 <span><span class="va">ref_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">heldout</span>, <span class="va">capitals</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_objects</a></span><span class="op">(</span><span class="va">heldout</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"stored_utc"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;        kind          stored_utc</span></span>
-<span><span class="co">#&gt; 1 reference 2026-12-23 01:17:36</span></span>
+<span><span class="co">#&gt; 1 reference 2026-12-23 01:58:29</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">capitals</span><span class="op">)</span>,</span>
 <span>         hr_store_wrong_side <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused: a reference belongs on the heldout side"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "refused: a reference belongs on the heldout side"</span></span></code></pre></div>

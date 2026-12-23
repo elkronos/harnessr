@@ -146,7 +146,7 @@ also give any command as a character vector.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span>
 <span><span class="va">task</span></span>
-<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpHpm58x/toy-3d5978a08d9d (HEAD)</span></span>
+<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmplGxCJZ/toy-3c303d94d346 (HEAD)</span></span>
 <span><span class="co">#&gt;   test: testthat</span></span>
 <span><span class="co">#&gt;   prompt: Make f() add one to its argument.</span></span></code></pre></div>
 </div>
@@ -202,7 +202,7 @@ gives no permission to run.</p>
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpHpm58x/run-3d59560a30e1</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmplGxCJZ/run-3c303a93b17b</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -484,7 +484,7 @@ words:</p>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 1 run(s), 0 issue(s)</span></span>
 <span><span class="co">#&gt;   status: passed 1</span></span>
-<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
+<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 11% on tools (0% on test runs the model asked for) and 89% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">runs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"steps"</span>, <span class="st">"tool_calls"</span>, <span class="st">"tool_errors"</span>, <span class="st">"tests_unrun"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   status steps tool_calls tool_errors tests_unrun</span></span>
 <span><span class="co">#&gt; 1 passed     3          2           0           0</span></span></code></pre></div>

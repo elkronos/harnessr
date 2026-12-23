@@ -93,7 +93,8 @@
 </ul></div>
 <div class="section level3">
 <h3 id="the-coding-agent-0-8-0-9000">The coding agent<a class="anchor" aria-label="anchor" href="#the-coding-agent-0-8-0-9000"></a></h3>
-<ul><li>
+<ul><li>The sandbox and <code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code> work on Windows. git was given its settings as command words there, so every agent run ended before it began.</li>
+<li>
 <strong>Verifiers of your own beside the tests.</strong> <code>verifier.kind</code> takes the name of a verifier you registered. It runs once the tests have passed and can turn a pass down. <code>verifier.extra</code> names verifiers that only advise. No verifier turns failed tests into a pass.</li>
 <li>
 <strong>The words a run sends are a setting.</strong> <code><a href="../reference/ag_prompt_set.html">ag_prompt_set()</a></code> returns them or registers a set of your own, <code>prompts.set</code> chooses one, and <code>run.json</code> records its name and a hash of its texts.</li>

@@ -56,6 +56,10 @@
 
 ### The coding agent
 
+- The sandbox and
+  [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)
+  work on Windows. git was given its settings as command words there, so
+  every agent run ended before it began.
 - **Verifiers of your own beside the tests.** `verifier.kind` takes the
   name of a verifier you registered. It runs once the tests have passed
   and can turn a pass down. `verifier.extra` names verifiers that only
