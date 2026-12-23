@@ -55,7 +55,11 @@ stopifnot(identical(shared$runs$using, "composite"),
                     paste0("any::", c("testthat", "withr", "rcmdcheck", "knitr", "rmarkdown"))),
           isTRUE(steps[[4L]]$with[["upload-snapshots"]]),
           identical(steps[[4L]]$with$args, 'c("--no-manual")'),
-          identical(steps[[4L]]$with[["error-on"]], '"warning"'))
+          identical(steps[[4L]]$with[["error-on"]], '"warning"'),
+          identical(steps[[4L]]$env, list(
+            HARNESSR_TEST_RUNNER = "${{ github.workspace }}/dev/ci/parallel-tests.R")),
+          file.exists("dev/ci/parallel-tests.R"),
+          any(grepl('Sys.getenv("HARNESSR_TEST_RUNNER")', readLines("tests/testthat.R"), fixed = TRUE)))
 for (step in c(m$steps, l$steps, steps)) {
   stopifnot(is.null(step[["if"]]), is.null(step[["continue-on-error"]]))
 }

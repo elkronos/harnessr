@@ -47,15 +47,16 @@ test_filter <- function(files) {
   paste0("^(", paste(stems, collapse = "|"), ")$")
 }
 
-run_test_group <- function(part, n) {
+# `dir` holds the tests. The timings are beside this script.
+run_test_group <- function(part, n, dir = "tests/testthat",
+                           times_file = "dev/ci/test-times.csv") {
   suppressPackageStartupMessages({
     library(harnessr)
     library(testthat)
   })
   hr_options(verbose = FALSE)
-  dir <- "tests/testthat"
   files <- list.files(dir, pattern = "^test.*[.][rR]$")
-  times <- read.csv("dev/ci/test-times.csv", stringsAsFactors = FALSE)
+  times <- read.csv(times_file, stringsAsFactors = FALSE)
   groups <- test_groups(files, times, n)
   if (length(part) != 1L || !part %in% names(groups)) stop("Unknown test group.")
   wanted <- groups[[part]]
@@ -77,6 +78,13 @@ run_test_group <- function(part, n) {
 
 if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
-  if (length(args) != 2L) stop("Supply the group number and group count.")
-  run_test_group(args[1L], as.numeric(args[2L]))
+  if (!length(args) %in% 2:3) {
+    stop("Supply the group number, the group count and, if it is elsewhere, the test folder.")
+  }
+  if (length(args) == 2L) {
+    run_test_group(args[1L], as.numeric(args[2L]))
+  } else {
+    here <- dirname(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1L]))
+    run_test_group(args[1L], as.numeric(args[2L]), args[3L], file.path(here, "test-times.csv"))
+  }
 }
