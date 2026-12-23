@@ -1,11 +1,12 @@
-# GitHub sometimes has no Mac to give the macOS package check. The job then
+# GitHub sometimes has no Mac for a regular or weekly CRAN check. The job then
 # ends after about 15 minutes with no step run, and nothing was tested. This
 # starts that run again, up to five attempts in all. R-CMD-check-macos.yaml
 # asks for an Intel Mac first and an Apple silicon one on every second
 # attempt: they are separate pools.
 #
 # A Mac can also lose its network while R and the packages are being
-# installed. That run is started again too.
+# installed. Retry that case only for the regular Mac check. For the CRAN
+# matrix, every failed job must be a Mac that never received a runner.
 #
 # Nothing else is retried. Once the package check itself has begun, a failure
 # is left alone whatever the log says, and so is a run a newer push cancelled.
@@ -16,7 +17,7 @@ name: retry-macos
 
 on:
   workflow_run:
-    workflows: [R-CMD-check-macos]
+    workflows: [R-CMD-check-macos, cran-check]
     types: [completed]
 
 permissions:
@@ -32,19 +33,29 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_ID: ${{ github.event.workflow_run.id }}
+      WORKFLOW: ${{ github.event.workflow_run.name }}
       ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
     steps:
       - name: Retry a run that never reached the package check
         run: |
           jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
             --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
-                  | "\(.id) \(.steps | length)"')
+                  | [.id, (.steps | length), .conclusion, (.name | startswith("as CRAN, macos-"))] | @tsv')
           [ -n "$jobs" ] || { echo "No failed job."; exit 0; }
-          while read -r id steps; do
+          while read -r id steps result cran_mac; do
+            if [[ "$result" != failure && "$result" != cancelled ]] ||
+               [[ "$WORKFLOW" == cran-check && "$cran_mac" != true ]]; then
+              echo "Job $id is not a failed Mac check. Leaving the run alone."
+              exit 0
+            fi
             note=$(gh api "repos/$GH_REPO/check-runs/$id/annotations" --jq '.[].message')
             if [ "$steps" -eq 0 ] && grep -q "not acquired by Runner" <<<"$note"; then
               echo "Job $id was never given a Mac."
               continue
+            fi
+            if [[ "$WORKFLOW" == cran-check || "$result" == cancelled ]]; then
+              echo "Job $id has no confirmed Mac allocation failure. Leaving the run alone."
+              exit 0
             fi
             # The log marks how each step of the check action ended. A log
             # that cannot be read says nothing, so its run is left alone.
@@ -57,6 +68,6 @@ jobs:
             fi
             echo "Job $id lost its network before the check began."
           done <<<"$jobs"
-          echo "Nothing was tested on attempt $ATTEMPT. Starting the run again."
+          echo "Retrying only the affected jobs from attempt $ATTEMPT."
           gh run rerun "$RUN_ID" --failed
         shell: bash

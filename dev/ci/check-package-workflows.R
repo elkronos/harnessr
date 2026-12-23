@@ -38,7 +38,7 @@ m <- check_job(mac, paste0("${{ contains(fromJSON('[\"2\", \"4\"]'), github.run_
 l <- check_job(linux)
 stopifnot(identical(m$env, l$env),
           identical(m$strategy$matrix$config, list(
-            list(os = "macos-26-intel", r = "release", timeout = 90L, id = "0"))),
+            list(os = "macos-26-intel", r = "release", timeout = 150L, id = "0"))),
           identical(l$strategy$matrix$config, list(
             list(os = "ubuntu-latest", r = "release", timeout = 75L, id = "1"),
             list(os = "ubuntu-latest", r = "oldrel-1", timeout = 75L, id = "2"))))
@@ -67,3 +67,73 @@ for (step in c(m$steps, l$steps, steps)) {
   stopifnot(is.null(step[["if"]]), is.null(step[["continue-on-error"]]))
 }
 cat("Linux and macOS run the same package check in separate workflows.\n")
+
+cran <- read_ci("workflows/cran-check.yaml")
+job <- cran$jobs[["as-cran"]]
+check <- job$steps[[5L]]
+retry_ci <- read_ci("workflows/retry-macos.yaml")
+retry_job <- retry_ci$jobs$retry
+triggers <- function(x) if (is.null(x[["on"]])) x[["TRUE"]] else x[["on"]]
+stopifnot(identical(cran$name, "cran-check"),
+          identical(triggers(cran)$schedule, list(list(cron = "17 5 * * 1"))),
+          identical(job$strategy[["fail-fast"]], FALSE),
+          identical(job$strategy$matrix, list(
+            os = c("ubuntu-latest", "windows-latest", "macos-26-intel"),
+            r = c("release", "devel"))),
+          identical(job[["runs-on"]], paste0(
+            "${{ matrix.os == 'macos-26-intel' && contains(fromJSON('[\"2\", \"4\"]'), ",
+            "github.run_attempt) && 'macos-latest' || matrix.os }}")),
+          identical(job[["timeout-minutes"]], "${{ matrix.os == 'macos-26-intel' && 150 || 120 }}"),
+          identical(job$name, "as CRAN, ${{ matrix.os }} (R ${{ matrix.r }})"),
+          identical(check$env$NOT_CRAN, "false"),
+          identical(check$with$args, 'c("--no-manual", "--as-cran")'),
+          identical(check$with[["error-on"]], '"warning"'),
+          identical(triggers(retry_ci)$workflow_run,
+                    list(workflows = c(mac$name, cran$name), types = "completed")),
+          identical(retry_job[["if"]], paste0("github.event.workflow_run.conclusion == 'failure'",
+                                             " && github.event.workflow_run.run_attempt < 5")),
+          length(retry_job$steps) == 1L, is.null(retry_job$steps[[1L]]$uses))
+
+# Replay the workflow script offline. The stub runs its actual jq filters.
+local({
+  path <- tempfile()
+  dir.create(path)
+  on.exit(unlink(path, recursive = TRUE))
+  script <- file.path(path, "retry.sh")
+  writeLines(retry_job$steps[[1L]]$run, script)
+  stub <- file.path(path, "gh")
+  writeLines(c(
+    "#!/bin/bash",
+    'case "$2" in',
+    '  */jobs) jq -r "$4" "$FIXTURE" ;;',
+    '  */1/annotations|*/2/annotations) echo "The job was not acquired by Runner" ;;',
+    '  */annotations) echo "Cancelled by user" ;;',
+    '  */logs) echo "Failed to download action ENOTFOUND"',
+    '    if [[ "$2" == */4/logs ]]; then echo "end-action id=r-lib_actions_4;outcome=failure"; fi ;;',
+    '  rerun) [[ "$*" == "run rerun 42 --failed" ]] && echo "retried" ;;',
+    '  *) exit 1 ;;',
+    'esac'), stub)
+  Sys.chmod(stub, "0755")
+  mac_job <- function(id, steps = 0, result = "cancelled", os = "macos-26-intel") {
+    sprintf('{"id":%d,"steps":[%s],"conclusion":"%s","name":"as CRAN, %s (R release)"}',
+            id, paste(rep("{}", steps), collapse = ","), result, os)
+  }
+  replay <- function(..., workflow = cran$name, expected = FALSE) {
+    fixture <- file.path(path, "jobs.json")
+    writeLines(paste0('{"jobs":[', paste(c(...), collapse = ","), "]}"), fixture)
+    out <- system2("bash", c("-eo", "pipefail", shQuote(script)), stdout = TRUE, stderr = TRUE,
+                   env = c(paste0("PATH=", shQuote(paste(path, Sys.getenv("PATH"), sep = ":"))),
+                           paste0("FIXTURE=", shQuote(fixture)), paste0("WORKFLOW=", workflow),
+                           "GH_REPO=test/test", "RUN_ID=42", "ATTEMPT=1", "GH_TOKEN="))
+    stopifnot(is.null(attr(out, "status")), sum(out == "retried") == as.integer(expected))
+  }
+  replay(mac_job(1), mac_job(2, result = "failure"), mac_job(3, 9, "success"), expected = TRUE)
+  replay(mac_job(1), mac_job(2, os = "windows-latest"))
+  replay(mac_job(1), mac_job(2, 9, "failure"))
+  replay(mac_job(3))
+  replay(mac_job(1, 9, "success"))
+  replay(mac_job(1), workflow = mac$name, expected = TRUE)
+  replay(mac_job(3, 2, "failure"), workflow = mac$name, expected = TRUE)
+  replay(mac_job(4, 6, "failure"), workflow = mac$name)
+})
+cat("Monday CRAN checks and Mac retry decisions verified.\n")

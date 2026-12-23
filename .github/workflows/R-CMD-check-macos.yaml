@@ -31,7 +31,8 @@ jobs:
       matrix:
         # The check action uses the release and ID to label its artifacts.
         config:
-          - {os: macos-26-intel, r: 'release', timeout: 90, id: '0'}
+          # A full run on Intel reached the guide rebuild at 90 minutes.
+          - {os: macos-26-intel, r: 'release', timeout: 150, id: '0'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}

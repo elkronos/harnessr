@@ -95,15 +95,16 @@ same test files as `test_check()` in one process per core, through
 function. Three guides (`compare`, `evaluate`, `experiments`) are rebuilt there
 without running their code; `R CMD build` always runs it.
 
-GitHub sometimes cancels a macOS job before assigning it a runner, or gives
-it one that loses its network while R is being installed.
-`retry-macos.yaml` starts such a run again, up to five attempts in all, and
-attempts 2 and 4 ask for an Apple silicon Mac, a separate pool. It never
-retries a run whose package check began. If the last attempt also tested
-nothing, retry it by hand.
-Check the annotations and step list. If no step started and GitHub reports
-a runner allocation failure, retry the macOS job on the same commit.
-You can do this while Linux runs. If a step failed, inspect its log first.
+The six CRAN checks also run every Monday at 05:17 UTC. If GitHub cannot
+assign a Mac, `retry-macos.yaml` retries the affected jobs up to five
+attempts in all. Attempts 2 and 4 request Apple silicon instead of Intel.
+Every failed job in the CRAN matrix must have run zero steps on a Mac
+and have a runner allocation annotation. A failure on another platform
+or in a test stops the retry. The separate macOS package check also
+retries network failures during setup. Both Mac checks allow 150 minutes.
+If the last attempt fails, inspect its annotations and step logs before
+retrying by hand.
+
 All five package checks must pass: three on Linux, one on macOS and one on Windows. Run `Rscript dev/ci/check-package-workflows.R`
 with `yaml` installed to verify the platform settings and shared check.
 
