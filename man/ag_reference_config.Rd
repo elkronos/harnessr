@@ -40,6 +40,7 @@ Other agent:
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},
 \code{\link{ag_policy_check}()},
+\code{\link{ag_prompt_set}()},
 \code{\link{ag_replay}()},
 \code{\link{ag_report}()},
 \code{\link{ag_restart_brief_from_trace}()},

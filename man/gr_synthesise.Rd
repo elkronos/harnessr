@@ -235,7 +235,10 @@ sentence is warned about (\code{gr_revision_flagged}), counted in the
 \code{flagged} column of \verb{$coherence} and listed in \verb{$revision_flags}, and the
 revision is kept as it was. No validation record compares the judge
 with people's labels (see \code{\link[=hr_judge_validate]{hr_judge_validate()}}), so a person should
-read its flags. Untested.}
+read its flags. Untested. A list with any of \code{client}, \code{model} and
+\code{effort} also asks the judge, on that client, model or effort: a model
+tends to favour its own writing, so a judge of another family is the
+better one.}
 
 \item{context_policy}{\code{NULL} (the default), or an \code{\link[=hr_context_policy]{hr_context_policy()}}
 (or a named list of its arguments) for what the write-up cuts when its

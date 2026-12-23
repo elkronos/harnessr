@@ -11,7 +11,8 @@ hr_gate(
   min_width = c("exact", "none"),
   unscored = c("fail", "drop", "unmatched"),
   errors = c("fail", "drop", "count_wrong"),
-  arms = NULL
+  arms = NULL,
+  capped = NULL
 )
 }
 \arguments{
@@ -43,6 +44,11 @@ as wrong.}
 or \code{NULL}. With them the gate checks that the two arms ran with these
 configurations and differ by the proposed \code{change} alone, and stops
 with class \code{hr_gate_change_differs} when they do not.}
+
+\item{capped}{What to do with runs a cap stopped (status \code{"budget"}), as in
+\code{\link[=hr_experiment_report]{hr_experiment_report()}}: \code{"as_scored"}, \code{"drop"} or \code{"wrong"}. \code{NULL},
+the default, treats them as \code{errors} says. The result records a choice
+in \verb{$capped}.}
 }
 \value{
 An object of class \code{hr_gate}: a list with \code{verdict} (\code{"pass"} or
@@ -256,6 +262,8 @@ Other harness:
 \code{\link{hr_experiment}()},
 \code{\link{hr_experiment_bench}()},
 \code{\link{hr_experiment_metrics}()},
+\code{\link{hr_experiment_pilot}()},
+\code{\link{hr_experiment_preview}()},
 \code{\link{hr_experiment_read}()},
 \code{\link{hr_experiment_report}()},
 \code{\link{hr_findings}()},
@@ -266,6 +274,7 @@ Other harness:
 \code{\link{hr_modules}()},
 \code{\link{hr_monitor}()},
 \code{\link{hr_observation_cap}()},
+\code{\link{hr_options_changed}()},
 \code{\link{hr_profile_choose}()},
 \code{\link{hr_profiles}()},
 \code{\link{hr_propose}()},

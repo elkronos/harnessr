@@ -17,7 +17,13 @@ hr_experiment_report(
   min_runs = 5L,
   balance = c("seeds", "tasks"),
   adjust = c("bonferroni", "none"),
-  mdd_from = c("tasks", "runs")
+  mdd_from = c("tasks", "runs"),
+  compare_at = c("run", "usd", "tokens"),
+  at = NULL,
+  accept = NULL,
+  outcome = NULL,
+  by = NULL,
+  capped = c("as_scored", "drop", "wrong")
 )
 
 \method{print}{hr_experiment_report}(x, ...)
@@ -27,7 +33,9 @@ hr_experiment_report(
 
 \item{reference}{The name of the reference arm.}
 
-\item{rerun}{The name of the rerun arm, or \code{NULL}.}
+\item{rerun}{The name of the rerun arm. \code{NULL}, the default, takes the
+arm with the reference's own hash, when there is one, and says so in
+a warning (class \code{hr_no_rerun}).}
 
 \item{margin}{The equivalence margin, a share in (0, 1): 0.05 for cheap
 components, 0.10 at laptop scale.}
@@ -60,6 +68,32 @@ seeds, the quantity the interval is on; \code{"runs"} is the share of task
 and seed pairs that differ, the earlier behaviour. See the design MDD
 above.}
 
+\item{compare_at}{\code{"run"} (the default) compares one run with one run.
+\code{"usd"} and \code{"tokens"} add \code{matched}: the arms at equal spend, for a
+method that costs more than the one it is compared with. On each task
+both arms get the same budget; an arm makes as many of its recorded
+runs as fit, at least one, stops at the first it accepts and is scored
+on that one. It takes several seeds for the cheaper arm to use what the
+dearer one spends.}
+
+\item{at}{The budget of a task for \code{compare_at}, in US dollars or tokens.
+\code{NULL} is what one run of the dearer arm costs on that task.}
+
+\item{accept}{The name of a logical column that says a run looked good
+from what the run itself could see. \code{NULL} accepts a run that passed, or
+failed only the hidden tests, so the hidden tests choose nothing.}
+
+\item{outcome}{Names of logged number or \code{TRUE}/\code{FALSE} columns to compare
+as well, such as \code{"steps"} or \code{"spent_usd"}, or \code{NULL}.}
+
+\item{by}{A column to break the results down by, such as \code{"family"},
+\code{"size"} or \code{"split"}, which a task's own fields of those names fill.}
+
+\item{capped}{What to do with runs a cap stopped (status \code{"budget"}):
+\code{"as_scored"} (the default) leaves their scores, \code{"drop"} leaves out
+their task and seed under every arm, \code{"wrong"} counts them as not
+solved. \code{\link[=hr_gate]{hr_gate()}} takes the same choice.}
+
 \item{...}{Ignored.}
 }
 \value{
@@ -82,6 +116,10 @@ do not depend on it; \code{notes} says it in words.}
 \item{\code{metrics}}{\code{\link[=hr_experiment_metrics]{hr_experiment_metrics()}} of the runs compared.}
 \item{\code{report}}{The \code{\link[=hr_report]{hr_report()}} behind it.}
 \item{\code{notes}}{What was left out and why, and how to read the labels.}
+\item{\code{matched}, \code{outcomes}, \code{groups}}{The tables \code{compare_at},
+\code{outcome} and \code{by} ask for, or \code{NULL}. With contrasts registered on
+the experiment, \code{comparisons} also has \code{registered} and
+\code{registered_after_runs}.}
 }
 }
 \description{
@@ -199,6 +237,8 @@ Other harness:
 \code{\link{hr_experiment}()},
 \code{\link{hr_experiment_bench}()},
 \code{\link{hr_experiment_metrics}()},
+\code{\link{hr_experiment_pilot}()},
+\code{\link{hr_experiment_preview}()},
 \code{\link{hr_experiment_read}()},
 \code{\link{hr_findings}()},
 \code{\link{hr_gate}()},
@@ -209,6 +249,7 @@ Other harness:
 \code{\link{hr_modules}()},
 \code{\link{hr_monitor}()},
 \code{\link{hr_observation_cap}()},
+\code{\link{hr_options_changed}()},
 \code{\link{hr_profile_choose}()},
 \code{\link{hr_profiles}()},
 \code{\link{hr_propose}()},

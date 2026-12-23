@@ -274,6 +274,14 @@ still applies. When a model of the run has no effective window
 recorded, the choice falls back to \code{auto_max_tokens} and its trace note
 says so. \code{\link[=gr_route_calibrate]{gr_route_calibrate()}} measures where the recipes' answers
 diverge on a reading set and proposes a cut-off. Untested.}
+\item{\code{auto_routes} (\code{list()})}{That choice for one model: a list named
+by model id, each entry a list of \code{max_tokens}, the cut-off, and
+\code{above}, what reads a longer document (\code{"thorough"}, \code{"retrieve"} or
+\code{"agentic"}). A model with no entry takes the options above. A
+recipe's own \code{auto_max_tokens} and \code{auto_above} win over it. With
+several models, the smallest cut-off counts, and \code{above} only where
+they agree. \code{\link[=gr_route_calibrate]{gr_route_calibrate()}} with \code{apply = TRUE} fills it for
+the session. Untested.}
 \item{\code{reasoning_floor} (2048)}{The smallest output cap a request to a
 reasoning model is sent with. A smaller cap is raised to it, within the
 model's limit and the room the context window leaves, so a short

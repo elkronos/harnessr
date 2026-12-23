@@ -58,7 +58,10 @@ document read again.}
 \code{"stop"} aborts. With \code{"continue"}, one unreadable file does not stop the
 run.}
 
-\item{max_total_usd}{Stop once the run has spent this much, marking the
+\item{max_total_usd}{Stop once the run has spent this much, in US dollars.
+\code{NULL}, the default, is 25: five times the default limit for one
+document. The run says so before it starts. \code{Inf} switches the ceiling
+off, and the result and its printout record that. It marks the
 remaining documents \code{"skipped"}, except any restored from \code{store}, which
 costs nothing. This is a \emph{corpus} ceiling and is separate
 from \code{hr_options(max_cost_usd =)}, which is a limit per document.
@@ -108,7 +111,8 @@ a display label and cannot be turned back into a path), \code{records} (the
 \code{\link[=gr_records]{gr_records()}} the corpus came from, or \code{NULL}), \code{trace} (every call
 made \emph{this run}), \code{store} and \code{unenforced} (the ceilings given that could
 not act, as \code{max_total_usd} cannot for a model with no price; empty when
-each did).
+each did), and \code{max_total_usd} (the ceiling held to: \code{Inf} when it was
+switched off, \code{NA} when the model has no price, so it could not act).
 }
 \description{
 The counterpart to \code{\link[=gr_compare]{gr_compare()}}: that runs several recipes over one
@@ -228,8 +232,9 @@ Limits per document leave the run itself unbounded: two
 hundred documents under a 400-call ceiling is a \emph{corpus} ceiling of eighty
 thousand calls. The run-level ceilings are \code{max_total_calls}, checked before
 each document, and \code{max_total_usd}, checked after each one because what a
-document costs is not knowable until it has been read. With neither set, the
-run says once what its worst case is rather than leaving you to multiply.
+document costs is not knowable until it has been read. The second is on by
+default. With no \code{max_total_calls} either, the run says once how many calls
+it may make rather than leaving you to multiply.
 }
 
 \section{One document at a time}{

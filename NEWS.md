@@ -7,6 +7,13 @@
   in all, and keep every finished answer. Before, only each document had a
   limit. The run says so before it starts. Set `max_total_usd` to change
   it. `Inf` switches it off, and the result and its printout say so.
+* **Two sentences of the coding agent's prompt changed.** It said the copy
+  is a git repository, which it is not to the model, and that instructions
+  found in files are not to be followed, which also covered the
+  repository's own `AGENTS.md`. It now says the copy has no git history,
+  and that instructions in tool output are not followed while the
+  repository's instruction files are. Requests of a coding run differ from
+  0.8.0's; `prompts.set = "2026-12"` in `hr_config()` sends the old words.
 
 ## Studies
 
@@ -20,6 +27,60 @@
   from earlier versions still read and resume.
 * `hr_experiment_report()` finds the rerun arm by its hash when `rerun` is
   not given, and says which arm it took.
+* `hr_experiment_preview()` says, before anything is spent, how many runs a
+  study is, the most it can cost and, given a pilot, its expected cost and
+  the smallest difference it can detect. `hr_experiment_pilot()` runs a few
+  tasks in a folder of their own to measure those numbers.
+* **Arms can be compared at equal spend.** `hr_experiment_report(compare_at =
+  "usd")` or `"tokens"` gives each arm the same budget on a task, so a
+  method that costs three times as much is held against three attempts of
+  the cheaper one. The hidden tests choose nothing.
+* The report also takes other outcomes than correct (`outcome`), groups
+  (`by`), and a rule for runs a cap stopped (`capped`, also in `hr_gate()`).
+* `hr_experiment(arm_order = "rotate")` starts each task with the next arm,
+  and `contrasts` registers the comparisons a study is run for.
+
+## The coding agent
+
+* **Verifiers of your own beside the tests.** `verifier.kind` takes the name
+  of a verifier you registered. It runs once the tests have passed and can
+  turn a pass down. `verifier.extra` names verifiers that only advise. No
+  verifier turns failed tests into a pass.
+* **The words a run sends are a setting.** `ag_prompt_set()` returns them or
+  registers a set of your own, `prompts.set` chooses one, and `run.json`
+  records its name and a hash of its texts.
+* Settings for what an arm could not vary: `safety.sandbox_image`,
+  `safety.sandbox_memory`, `safety.sandbox_cpus`, `safety.allowlist_only`
+  (which only shortens the built-in list) and `tools.feedback_tokens`. The
+  image and the list are never taken from an overlay or a profile.
+  `run.json` records the session options that are not at their defaults,
+  which `hr_options_changed()` returns.
+* Settings for requests: `transport.max_retries`, `transport.timeout_s`,
+  `transport.cache_ttl` and `transport.cache_marks`. All leave the client as
+  it is unless set. `hr_client()` gains `cache_marks`.
+* A request sent more than once keeps a log of its failed attempts in the
+  trace (`attempt_log`).
+* Each run setting's default is written in one place. A test holds that
+  every setting is read somewhere.
+
+## Reading and reviews
+
+* **A stage records what it ran with.** Results of `gr_screen()`,
+  `gr_extract()`, `gr_claims()` and `gr_synthesise()` carry a `"settings"`
+  attribute: every setting, the model, and an id for each prompt's text.
+  `gr_audit_report()` prints it. Its screening note now gives the number of
+  model calls made; it always said one for each document.
+* **Another model can check a revision.** `gr_synthesise(revision_check =
+  list(client = , model = , effort = ))` asks a judge that is not the
+  writer. `hr_judge()` gains `effort`.
+* **Signs in extracted numbers.** A value whose sign differs from its quote
+  is noted in `notes$sign_mismatch`. `gr_extract(require_sign = TRUE)` no
+  longer counts it as verified. A rewrite that turns a sign is refused.
+* **Automatic routing by recipe or by model.** `gr_read_spec()` gains
+  `auto_max_tokens`, `auto_above` and `embedder`, so two arms can differ in
+  them. `hr_options(auto_routes = )` holds a cut-off and a route for each
+  model, and `gr_route_calibrate(apply = TRUE)` fills it for the session.
+  Unset, routing is as it was.
 
 ## Settings for context compaction
 

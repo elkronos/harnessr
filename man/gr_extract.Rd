@@ -20,6 +20,7 @@ gr_extract(
   recursive = FALSE,
   trace = NULL,
   agreement_columns = FALSE,
+  require_sign = FALSE,
   ...
 )
 }
@@ -84,6 +85,13 @@ and \verb{<field>_conflict}, \code{TRUE} when they gave more than one value.
 \code{FALSE} by default, which leaves the table as it was; it changes no
 request. A field no chunk reported has agreement \code{NA} and conflict
 \code{FALSE}. Untested.}
+
+\item{require_sign}{Treat a number as not verified when its quote gives it
+with the other sign only, such as 0.41 for a quoted "-0.41". Off by
+default: the mismatch is then a warning in the row's \code{summary$warnings}
+(class \code{gr_extract_sign_mismatch}) and in the answer's
+\code{notes$sign_mismatch}, and the value still counts as verified. A quote
+that says the fall in words ("fell by 0.41") is no mismatch.}
 
 \item{...}{Recipe overrides, as in \code{\link[=gr_read_many]{gr_read_many()}}. \verb{max_tokens =} sets
 how many chunks each document is cut into, and so how many calls it

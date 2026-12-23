@@ -30,6 +30,23 @@ library(harnessr)
 old <- hr_options(verbose = FALSE)
 ```
 
+## Before you spend {#preview}
+
+`hr_experiment_preview()` takes the arms, tasks and seeds of a study and
+says what it would cost, with no model call and nothing written:
+
+```{r}
+hr_experiment_preview(
+  list(reference = hr_config("automated"),
+       short = hr_config("automated", budget.max_steps = 20)),
+  tasks = list(a = list(), b = list(), c = list()), seeds = 1:3)
+```
+
+The worst case is every run at its cap. What to expect, and how small a
+difference the study can detect, need numbers only runs give:
+`hr_experiment_pilot()` runs a few tasks in a folder of its own, under its
+own `max_usd`, and the preview reads the result as `pilot =`.
+
 ## Running an experiment {#run}
 
 `hr_experiment()` runs every arm on every task once per seed, through a
@@ -144,6 +161,25 @@ hr_n_needed(0.1, p_disc = 0.3)
 ```
 
 `vignette("evaluate")` explains these statistics in full.
+
+### At equal spend {#equal-spend}
+
+A method that makes three attempts should be held against three attempts of
+the simpler one, not one. `compare_at = "usd"` or `"tokens"` adds that
+comparison. On each task both arms get the same budget (what one run of the
+dearer arm costs, or `at`). An arm makes as many of its recorded runs as fit
+and stops at the first it accepts. A run is accepted on what it could see
+itself: the hidden tests score it and choose nothing.
+
+```{r}
+hr_experiment_report(ex, "reference", rerun = "reference_rerun", B = 200,
+                     compare_at = "usd")$matched
+```
+
+`outcome = "steps"` compares another logged column, `by = "family"` breaks the
+result down by a field of the tasks, and `capped` says what to do with runs a
+cap stopped. `hr_experiment(contrasts = )` registers the comparisons a study
+is run for, and the report marks those that were not.
 
 ## Coding-agent runs as experiment runs {#agent-runner}
 

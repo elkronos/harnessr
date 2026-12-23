@@ -16,7 +16,8 @@ hr_judge(
   schema = NULL,
   trace = NULL,
   governor = NULL,
-  draw_index = 0L
+  draw_index = 0L,
+  effort = NULL
 )
 
 \method{print}{hr_judgement}(x, ...)
@@ -52,6 +53,9 @@ are folded into it.}
 
 \item{draw_index}{Draw index passed to every request (see \code{\link[=hr_call]{hr_call()}}).
 0, the default, takes the draw index of \code{trace}, if any.}
+
+\item{effort}{Reasoning effort for the judge's requests, as in \code{\link[=hr_call]{hr_call()}};
+\code{NULL} (the default) sends none. One given is part of \code{config_hash}.}
 
 \item{x}{An \code{hr_judgement}.}
 

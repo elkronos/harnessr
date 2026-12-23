@@ -17,7 +17,10 @@ hr_experiment(
   worker_setup = NULL,
   reruns = NULL,
   tasks_changed = c("error", "warning", "ignore"),
-  interrupted = c("count", "ignore")
+  interrupted = c("count", "ignore"),
+  changed = c("error", "warning", "allow"),
+  arm_order = c("given", "rotate"),
+  contrasts = NULL
 )
 
 \method{print}{hr_experiment}(x, ...)
@@ -67,6 +70,24 @@ does not check. The hash first recorded is kept in each case.}
 \item{interrupted}{What to do with the spend of a run an earlier call
 left unfinished: \code{"count"} (the default) counts it toward the budget,
 \code{"ignore"} does not. See above.}
+
+\item{changed}{What to do when the runner's details, the harnessr
+version or a session option differs from what the runs already written
+used: \code{"error"} (the default) refuses with class
+\code{hr_experiment_changed}, \code{"warning"} warns with class
+\code{hr_experiment_setup_changed} and goes on, \code{"allow"} goes on. The
+change is written to \code{experiment.json} in each case that goes on, and
+\code{\link[=hr_experiment_report]{hr_experiment_report()}} notes it.}
+
+\item{arm_order}{\code{"given"} (the default) runs the arms in the order they
+are listed on every task; \code{"rotate"} starts each task and seed with the
+next arm, so that a provider that slows down or changes during the study
+does not always meet the same arm first.}
+
+\item{contrasts}{An \code{\link[=hr_contrast]{hr_contrast()}} or a list of them: the comparisons the
+study is run for. They are written to \code{experiment.json} with the time,
+and \code{\link[=hr_experiment_report]{hr_experiment_report()}} says which comparisons were registered, and
+which only after results existed. A registered margin does not change.}
 
 \item{x}{An \code{hr_experiment}.}
 
@@ -212,6 +233,22 @@ are different content. An experiment started before task hashes were kept has th
 recorded at its next call and checked from then on. Adding arms, tasks or
 seeds is allowed.
 
+\strong{What ran.} \code{experiment.json} also holds what else a result rests on:
+the settings of each \code{\link[=hr_config]{hr_config()}} arm that differ from its profile, the
+runner's details, the budget, the reruns, the harnessr and R versions,
+and the session options that are not at their defaults. No key or header
+value is written. A restart with other runner details, another harnessr
+version or another such option is refused, since its runs would mix two
+setups under one name; \code{changed} relaxes this. Limits of the session and
+the experiment's own budget are recorded and may change. A folder with no
+finished run, or one an earlier version started, takes the setup of the
+next call.
+
+A runner says what it runs in a \code{details} attribute, a named list; those
+of \code{\link[=gr_experiment_runner]{gr_experiment_runner()}} and the coding agent carry one. A client in
+it is recorded by its model, API and host. A runner without details is
+not checked.
+
 \strong{Arms that repeat another.} Two arms with the same hash run the same
 configuration, so a difference between them is rerun noise. That is
 refused (class \code{hr_experiment_duplicate_arm}) unless the later arm is
@@ -277,6 +314,8 @@ Other harness:
 \code{\link{hr_effort_log}()},
 \code{\link{hr_experiment_bench}()},
 \code{\link{hr_experiment_metrics}()},
+\code{\link{hr_experiment_pilot}()},
+\code{\link{hr_experiment_preview}()},
 \code{\link{hr_experiment_read}()},
 \code{\link{hr_experiment_report}()},
 \code{\link{hr_findings}()},
@@ -288,6 +327,7 @@ Other harness:
 \code{\link{hr_modules}()},
 \code{\link{hr_monitor}()},
 \code{\link{hr_observation_cap}()},
+\code{\link{hr_options_changed}()},
 \code{\link{hr_profile_choose}()},
 \code{\link{hr_profiles}()},
 \code{\link{hr_propose}()},
