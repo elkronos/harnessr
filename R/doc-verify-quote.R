@@ -261,8 +261,10 @@ match_source <- function(x) {
   }
   # One character for every run of spacing, as normalise_for_match() collapses
   # it, except that a lone grouping space stays what it was; then none at
-  # either end.
-  marks <- gsub("[[:space:]\u00a0\u2007\u2009\u202f]{2,}|[[:space:]]", " ", marks, perl = TRUE)
+  # either end. Leave single ordinary spaces alone. On R 4.1 each
+  # replacement makes the regex engine check the whole string again.
+  marks <- gsub("[[:space:]\u00a0\u2007\u2009\u202f]{2,}|(?! )[[:space:]]",
+                " ", marks, perl = TRUE)
   if (broken) marks <- gsub("\ufdd0", "\n", marks, fixed = TRUE)
   cp <- utf8ToInt(marks)
   spacing <- function(x) x == 32L | x == 10L | x == 0xa0L | x == 0x2007L | x == 0x2009L |

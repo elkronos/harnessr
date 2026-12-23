@@ -73,6 +73,7 @@ no report says a person did.
   could not open, because R 4.1 leaves it out of a folder listing.
 * **Long documents take seconds.** `gr_seg_boundaries()` and the rejoining
   of hyphenated words took time with the square of a document's length.
+  Quotation checks also skip rewriting single spaces in the source.
 
 ## On Windows
 
