@@ -64,6 +64,16 @@ no report says a person did.
   `ag_resume()` continues it. `hr_stop_requested()` is the check, for loops of
   your own.
 
+## On R 4.1
+
+* **Bytes that are not UTF-8 stay as they came.** R 4.1 writes such a byte
+  as the text `<e9>`. Saved outputs, files the coding sandbox writes and
+  scored answers now treat it as later versions of R do.
+* **An audit names every locked folder.** `ag_audit()` missed a folder it
+  could not open, because R 4.1 leaves it out of a folder listing.
+* **Long documents take seconds.** `gr_seg_boundaries()` and the rejoining
+  of hyphenated words took time with the square of a document's length.
+
 ## On Windows
 
 * **Command output reads the same as elsewhere.** The carriage return
@@ -79,6 +89,10 @@ no report says a person did.
   not remove a symbolic link there, so one a run added beside its tests was
   reported and stayed. On every system, an added file with a name such as
   `test-a[1].R` is now removed too, where the name was read as a pattern.
+* **Mined tasks find the session's packages.** The command that checks a
+  mined task looked only in the default library, on every system, so it
+  failed where testthat was installed in another. When no task passes,
+  `ag_task_set_verify()` now says why in its error.
 * **Repositories with Windows line endings can be mined.** `ag_mine_tasks()`
   keeps a change's carriage returns, on every system. Without them the
   change did not apply, and `ag_task_set_verify()` dropped the task. The

@@ -28,6 +28,7 @@ jobs:
     env:
       NOT_CRAN: 'true'
       OPENAI_API_KEY: ''
+      _R_CHECK_FORCE_SUGGESTS_: false
     steps:
       - uses: actions/checkout@v5
       - uses: r-lib/actions/setup-r@v2
@@ -42,6 +43,8 @@ jobs:
             any::testthat
             any::withr
             any::rcmdcheck
+            any::knitr
+            any::rmarkdown
       - run: R CMD INSTALL . --no-byte-compile
         shell: bash
       - name: Probe
@@ -94,7 +97,7 @@ jobs:
             r <- as.data.frame(test_dir("tests/testthat", package = "harnessr",
               load_package = "installed", stop_on_failure = FALSE,
               filter = paste0("^(utils-round7|fix-audit|fix2-core-context-observation|core-bench-report|",
-                              "fix2-core-bench-scorer|clean-round6|fix3-doc-segment-quality|ingest-round5|",
+                              "fix2-core-bench-scorer|clean-round6|fix3-doc-segment-quality|ingest-.*|doc-ingest.*|",
                               "mine-tasks|agent-tools|agent-sandbox)$"),
               reporter = SummaryReporter$new(max_reports = Inf)))
             print(colSums(r[c("passed", "failed", "error", "skipped", "warning")]))

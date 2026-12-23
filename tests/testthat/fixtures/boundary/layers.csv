@@ -2860,6 +2860,7 @@
 "html_style_hides","doc","function"
 "html_style_skip","doc","value"
 "hyper_bounds","doc","function"
+"hyphen_pieces","doc","function"
 "hyphens_rejoined","doc","function"
 "identity_fingerprint","doc","function"
 "identity_message","doc","function"
