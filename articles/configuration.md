@@ -132,8 +132,9 @@ Each setting declares who may change it:
   a model’s overlay file cannot turn it on. A registered profile that
   holds one is refused when it is registered. The locked settings are
   `repair.policy`, `repair.patience`, `repair.proposals`,
-  `improve.propose_tools`, `params.model_may_set` and
-  `params.model_bounds`.
+  `improve.propose_tools`, `params.model_may_set`,
+  `params.model_bounds`, `safety.sandbox_image` and
+  `safety.allowlist_only`.
 - `"llm_within_bounds"`: you, and the model during a run, inside bounds
   you give (see “Settings a model may change” below). Only
   `context.trigger_fraction` is marked this way.
@@ -154,6 +155,8 @@ tighten-only settings:
 | `safety.apply_patch`          | `FALSE` | lower (off)     |
 | `safety.new_tests`            | `FALSE` | lower (off)     |
 | `safety.max_denials`          | 5       | lower           |
+| `safety.sandbox_memory`       | 4       | lower           |
+| `safety.sandbox_cpus`         | `Inf`   | lower           |
 | `safety.command_allowlist`    | `FALSE` | higher (on)     |
 | `safety.unattended`           | `FALSE` | higher (on)     |
 | `safety.mask_secrets`         | `TRUE`  | higher (on)     |
@@ -583,6 +586,7 @@ hr_config()
 #>   context.strategy               clear_tool_outputs     inferred
 #>   context.restate_constraints    TRUE                   inferred
 #>   verifier.kind                  tests                  inferred
+#>   verifier.extra                                        inferred
 #>   verifier.baseline              FALSE                  inferred
 #>   repair.rounds                  3                      inferred
 #>   repair.keep_best               TRUE                   inferred
@@ -611,10 +615,17 @@ hr_config()
 #>   tools.extra                                           guess
 #>   tools.test_filter              FALSE                  guess
 #>   tools.view_unchanged           FALSE                  guess
+#>   tools.feedback_tokens          500                    guess
 #>   tools.search_max_hits          100                    guess
 #>   tools.timeout_s                300                    guess
 #>   context.trigger_fraction       0.7                    guess
 #>   context.max_tokens             240000                 guess
+#>   context.keep_fraction          0.5                    guess
+#>   context.keep_recent            4                      guess
+#>   context.keep_steps             0                      guess
+#>   context.summary_max_tokens     NULL                   guess
+#>   context.summary_effort         provider_default       guess
+#>   prompts.set                    2026-12.2              guess
 #>   repair.policy                  fixed                  guess
 #>   repair.patience                0                      guess
 #>   repair.proposals               FALSE                  guess
@@ -625,6 +636,14 @@ hr_config()
 #>   budget.max_wall_clock_s        1800                   guess
 #>   budget.max_calls               120                    guess
 #>   budget.max_tokens              2e+06                  guess
+#>   transport.max_retries          NULL                   guess
+#>   transport.timeout_s            NULL                   guess
+#>   transport.cache_ttl            client                 guess
+#>   transport.cache_marks          client                 guess
+#>   safety.sandbox_image           NULL                   guess
+#>   safety.sandbox_memory          4                      guess
+#>   safety.sandbox_cpus            Inf                    guess
+#>   safety.allowlist_only                                 guess
 #>   safety.new_tests               FALSE                  guess
 #>   safety.ignored_files           include                guess
 #>   safety.data_framing            FALSE                  guess

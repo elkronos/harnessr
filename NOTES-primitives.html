@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -154,6 +154,11 @@
 <td>
 <code>check_embedder()</code>, <code>corpus_key()</code>, <code>embed_counter()</code> and 14 more</td>
 <td>test-adversarial.R, test-backend.R and 71 more</td>
+</tr><tr><td><code><a href="reference/hr_options_changed.html">hr_options_changed()</a></code></td>
+<td>
+<code><a href="reference/hr_experiment.html">hr_experiment()</a></code>, the agent layer’s <code><a href="reference/ag_run.html">ag_run()</a></code>
+</td>
+<td>test-config-wiring.R</td>
 </tr><tr><td><code><a href="reference/hr_param.html">hr_param()</a></code></td>
 <td>the read, segment and ingest schemas (<code>.gr_read_schema</code> and the others)</td>
 <td>test-core-schema.R, test-settings.R</td>
@@ -329,6 +334,12 @@
 </tr><tr><td><code><a href="reference/hr_experiment_metrics.html">hr_experiment_metrics()</a></code></td>
 <td>test-experiment.R, test-fix2-core-bench-experiment.R</td>
 <td>Sums any experiment’s runs per arm: success, terminal states, steps, tokens, dollars, cost per solved task; a run of unknown cost is left out of the cost columns and counted in <code>usd_unknown</code>.</td>
+</tr><tr><td><code><a href="reference/hr_experiment_pilot.html">hr_experiment_pilot()</a></code></td>
+<td>test-experiment-preview.R</td>
+<td>Runs a few tasks of any experiment in a folder of their own, and measures what a run costs and how often runs disagree.</td>
+</tr><tr><td><code><a href="reference/hr_experiment_preview.html">hr_experiment_preview()</a></code></td>
+<td>test-experiment-preview.R</td>
+<td>Says what any experiment would cost and could detect, with no call and nothing written.</td>
 </tr><tr><td><code><a href="reference/hr_experiment_read.html">hr_experiment_read()</a></code></td>
 <td>test-experiment.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R</td>
 <td>Reads any experiment’s results file, leaving out a line a crash cut off.</td>
@@ -835,6 +846,10 @@
 <code><a href="reference/hr_experiment.html">hr_experiment()</a></code>, <code><a href="reference/ag_calibrate.html">ag_calibrate()</a></code>
 </td>
 <td>test-run-metrics.R, test-fix2-agent-tool-function.R</td>
+</tr><tr><td><code><a href="reference/ag_prompt_set.html">ag_prompt_set()</a></code></td>
+<td>
+<code><a href="reference/ag_run.html">ag_run()</a></code>, a person</td>
+<td>test-prompt-sets.R</td>
 </tr><tr><td><code><a href="reference/ag_task_set.html">ag_task_set()</a></code></td>
 <td>a person, <code><a href="reference/ag_mine_tasks.html">ag_mine_tasks()</a></code>, <code>dev/build-toy-tasks.R</code>
 </td>

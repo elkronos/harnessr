@@ -77,6 +77,8 @@ Other harness:
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
 [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_pilot()`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md),
+[`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
@@ -87,6 +89,7 @@ Other harness:
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
+[`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
 [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
@@ -119,5 +122,5 @@ Other harness:
 
 ``` r
 hr_experiment_read(tempfile("none-"))
-#> <hr_experiment> 0 run(s) in /tmp/RtmpI5H7dp/none-1c9640b0218c
+#> <hr_experiment> 0 run(s) in /tmp/RtmpNtEkB4/none-1c3e588bbc25
 ```

@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -212,8 +212,9 @@ overlay. Most settings are this.</li>
 on. A registered profile that holds one is refused when it is
 registered. The locked settings are <code>repair.policy</code>,
 <code>repair.patience</code>, <code>repair.proposals</code>,
-<code>improve.propose_tools</code>, <code>params.model_may_set</code>
-and <code>params.model_bounds</code>.</li>
+<code>improve.propose_tools</code>, <code>params.model_may_set</code>,
+<code>params.model_bounds</code>, <code>safety.sandbox_image</code> and
+<code>safety.allowlist_only</code>.</li>
 <li>
 <code>"llm_within_bounds"</code>: you, and the model during a run,
 inside bounds you give (see “Settings a model may change” below). Only
@@ -250,6 +251,16 @@ tighten-only settings:</p>
 <tr class="even">
 <td><code>safety.max_denials</code></td>
 <td>5</td>
+<td>lower</td>
+</tr>
+<tr class="odd">
+<td><code>safety.sandbox_memory</code></td>
+<td>4</td>
+<td>lower</td>
+</tr>
+<tr class="even">
+<td><code>safety.sandbox_cpus</code></td>
+<td><code>Inf</code></td>
 <td>lower</td>
 </tr>
 <tr class="odd">
@@ -680,6 +691,7 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   context.strategy               clear_tool_outputs     inferred</span></span>
 <span><span class="co">#&gt;   context.restate_constraints    TRUE                   inferred</span></span>
 <span><span class="co">#&gt;   verifier.kind                  tests                  inferred</span></span>
+<span><span class="co">#&gt;   verifier.extra                                        inferred</span></span>
 <span><span class="co">#&gt;   verifier.baseline              FALSE                  inferred</span></span>
 <span><span class="co">#&gt;   repair.rounds                  3                      inferred</span></span>
 <span><span class="co">#&gt;   repair.keep_best               TRUE                   inferred</span></span>
@@ -708,10 +720,17 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   tools.extra                                           guess</span></span>
 <span><span class="co">#&gt;   tools.test_filter              FALSE                  guess</span></span>
 <span><span class="co">#&gt;   tools.view_unchanged           FALSE                  guess</span></span>
+<span><span class="co">#&gt;   tools.feedback_tokens          500                    guess</span></span>
 <span><span class="co">#&gt;   tools.search_max_hits          100                    guess</span></span>
 <span><span class="co">#&gt;   tools.timeout_s                300                    guess</span></span>
 <span><span class="co">#&gt;   context.trigger_fraction       0.7                    guess</span></span>
 <span><span class="co">#&gt;   context.max_tokens             240000                 guess</span></span>
+<span><span class="co">#&gt;   context.keep_fraction          0.5                    guess</span></span>
+<span><span class="co">#&gt;   context.keep_recent            4                      guess</span></span>
+<span><span class="co">#&gt;   context.keep_steps             0                      guess</span></span>
+<span><span class="co">#&gt;   context.summary_max_tokens     NULL                   guess</span></span>
+<span><span class="co">#&gt;   context.summary_effort         provider_default       guess</span></span>
+<span><span class="co">#&gt;   prompts.set                    2026-12.2              guess</span></span>
 <span><span class="co">#&gt;   repair.policy                  fixed                  guess</span></span>
 <span><span class="co">#&gt;   repair.patience                0                      guess</span></span>
 <span><span class="co">#&gt;   repair.proposals               FALSE                  guess</span></span>
@@ -722,6 +741,14 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   budget.max_wall_clock_s        1800                   guess</span></span>
 <span><span class="co">#&gt;   budget.max_calls               120                    guess</span></span>
 <span><span class="co">#&gt;   budget.max_tokens              2e+06                  guess</span></span>
+<span><span class="co">#&gt;   transport.max_retries          NULL                   guess</span></span>
+<span><span class="co">#&gt;   transport.timeout_s            NULL                   guess</span></span>
+<span><span class="co">#&gt;   transport.cache_ttl            client                 guess</span></span>
+<span><span class="co">#&gt;   transport.cache_marks          client                 guess</span></span>
+<span><span class="co">#&gt;   safety.sandbox_image           NULL                   guess</span></span>
+<span><span class="co">#&gt;   safety.sandbox_memory          4                      guess</span></span>
+<span><span class="co">#&gt;   safety.sandbox_cpus            Inf                    guess</span></span>
+<span><span class="co">#&gt;   safety.allowlist_only                                 guess</span></span>
 <span><span class="co">#&gt;   safety.new_tests               FALSE                  guess</span></span>
 <span><span class="co">#&gt;   safety.ignored_files           include                guess</span></span>
 <span><span class="co">#&gt;   safety.data_framing            FALSE                  guess</span></span>

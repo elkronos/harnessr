@@ -65,7 +65,7 @@ what each guide covers.
 - [`hr_judge()`](#fn-hr_judge)
 - [`hr_gate()`](#fn-hr_gate)
 
-[See all 195 `hr_` functions, by what they
+[See all 198 `hr_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#core)
 
 ## Documents
@@ -133,7 +133,7 @@ do](https://elkronos.github.io/harnessr/reference/index.html#documents)
 - [`ag_experiment_runner()`](#fn-ag_experiment_runner)
 - [`ag_calibrate()`](#fn-ag_calibrate)
 
-[See all 30 `ag_` functions, by what they
+[See all 31 `ag_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#coding-agent)
 
 [Close](#map)
@@ -195,6 +195,7 @@ results](https://elkronos.github.io/harnessr/articles/core.html#clients)
 | `extra_body` | [`list()`](https://rdrr.io/r/base/list.html) | Named list merged into every request body. |
 | `headers` | `NULL` | Named character vector of extra HTTP headers, for endpoints that do not authenticate with a bearer token. Defaults to the api_headers option. |
 | `prompt_cache` | `c("5m", "1h", "none")` | For api = "messages": how long the provider keeps the prompt cache, "5m" (default), "1h", or "none" to mark nothing. Ignored by the other APIs, whose providers cache without being asked. |
+| `cache_marks` | `c("both", "prefix")` | For api = "messages": "both" (default) asks the cache to hold the tools and system prompt and the conversation so far; "prefix" the tools and system prompt alone, for requests whose conversation does not come back. |
 
 Arguments {.table .map-args}
 
@@ -542,6 +543,8 @@ cutting](https://elkronos.github.io/harnessr/articles/context.html#strategies)
 | `summary_max_output` | `NULL` | NULL (the default) for the client's output cap, or the most tokens the summary request of "clear_then_summary" may write. A summary cut off at the cap is not used. |
 | `test_tools` | `"run_tests"` | The names of the tools whose calls are test runs, for "state_snapshot". "run_tests" by default, the coding agent's tool. A name must match in full. character(0) for none. |
 | `write_tools` | `c("edit", "create")` | The names of the tools that change the file their path argument names, for "state_snapshot": a call of one makes the earlier results on that file stale. c("edit", "create") by default, the coding agent's tools. character(0) for none. |
+| `summary_effort` | `NULL` | The reasoning effort the summary request asks for, as hr_call() takes it, or NULL (the default) for none. |
+| `summary_prompt` | `NULL` | The instructions of the summary request, or NULL (the default) for the ones that ship. |
 
 Arguments {.table .map-args}
 
@@ -977,6 +980,9 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#run)
 | `reruns` | `NULL` | Names of arms meant to repeat an earlier arm with the same hash, to measure rerun noise, or NULL. |
 | `tasks_changed` | `c("error", "warning", "ignore")` | What to do when a task has other content than the task of the same id had when the experiment first ran it: "error" (the default) refuses with class hr_experiment_changed, "warning" warns with class hr_experiment_task_changed and goes on, "ignore" does not check. |
 | `interrupted` | `c("count", "ignore")` | What to do with the spend of a run an earlier call left unfinished: "count" (the default) counts it toward the budget, "ignore" does not. See above. |
+| `changed` | `c("error", "warning", "allow")` | What to do when the runner's details, the harnessr version or a session option differs from what the runs already written used: "error" (the default) refuses with class hr_experiment_changed, "warning" warns with class hr_experiment_setup_changed and goes on, "allow" goes on. |
+| `arm_order` | `c("given", "rotate")` | "given" (the default) runs the arms in the order they are listed on every task; "rotate" starts each task and seed with the next arm, so that a provider that slows down or changes during the study does not always meet the same arm first. |
+| `contrasts` | `NULL` | An hr_contrast() or a list of them: the comparisons the study is run for. |
 
 Arguments {.table .map-args}
 
@@ -1009,6 +1015,7 @@ review](https://elkronos.github.io/harnessr/articles/judges.html#judges)
 | `trace` | `NULL` | Optional gr_trace of the run the judge is part of. Its draw index, draw scope and governor apply to the judge's requests, which are folded into it. |
 | `governor` | `NULL` | Optional hr_governor() for the judge's requests. With trace, the judge is held to this and to the trace's governor. |
 | `draw_index` | `0L` | Draw index passed to every request (see hr_call()). 0, the default, takes the draw index of trace, if any. |
+| `effort` | `NULL` | Reasoning effort for the judge's requests, as in hr_call(); NULL (the default) sends none. One given is part of config_hash. |
 
 Arguments {.table .map-args}
 
@@ -1034,6 +1041,7 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#change)
 | `unscored` | `c("fail", "drop", "unmatched")` | What the gate does when a run of either arm has no score, a run the experiment was meant to make was not started, or a task or task and seed pair is not scored under both arms: "fail" (the default) fails the gate, "drop" decides on the matched pairs, "unmatched" counts every scored run without matching seeds. |
 | `errors` | `c("fail", "drop", "count_wrong")` | What the gate does with a run of either arm whose status is "error" or "budget": "fail" (the default) fails the gate, "drop" leaves its task and seed pair out, "count_wrong" counts it as wrong. |
 | `arms` | `NULL` | The experiment's arms, a named list of hr_config() objects, or NULL. |
+| `capped` | `NULL` | What to do with runs a cap stopped (status "budget"), as in hr_experiment_report(): "as_scored", "drop" or "wrong". NULL, the default, treats them as errors says. |
 
 Arguments {.table .map-args}
 
@@ -1295,7 +1303,7 @@ reviews](https://elkronos.github.io/harnessr/articles/review.html#reading-many-d
 | `client` | `NULL` | A gr_client. Wrap it in hr_cache_client() for a long run: with a durable cache directory, a restart pays for nothing it has already answered. |
 | `store` | `NULL` | Optional directory. Each document's result is written there as it completes and restored on a later run instead of being read again. An interrupted run then resumes where it stopped. |
 | `on_error` | `c("continue", "stop")` | "continue" (default) records the failure and moves on; "stop" aborts. With "continue", one unreadable file does not stop the run. |
-| `max_total_usd` | `NULL` | Stop once the run has spent this much, marking the remaining documents "skipped", except any restored from store, which costs nothing. |
+| `max_total_usd` | `NULL` | Stop once the run has spent this much, in US dollars. NULL, the default, is 25: five times the default limit for one document. The run says so before it starts. |
 | `max_total_calls` | `NULL` | Stop before a document once the run has made this many requests, marking the rest "skipped", except any restored from store, which makes no request. |
 | `keep_answers` | `TRUE` | Keep every gr_answer in the result. Set FALSE for a large corpus, where holding every trace and evidence table can exhaust memory. |
 | `recursive` | `FALSE` | Descend into subdirectories when sources is a directory. |
@@ -1403,6 +1411,7 @@ reviews](https://elkronos.github.io/harnessr/articles/review.html#the-review-pro
 | `recursive` | `FALSE` | As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting. |
 | `trace` | `NULL` | As gr_read_many(). |
 | `agreement_columns` | `FALSE` | Add two columns per field to table, after the field columns: \<field\>\_agreement, how many of the chunks that reported the field give its most common value, of all that reported it ("2/3"), and \<field\>\_conflict, TRUE when they gave more than one value. |
+| `require_sign` | `FALSE` | Treat a number as not verified when its quote gives it with the other sign only, such as 0.41 for a quoted "-0.41". |
 | `...` |  | Recipe overrides, as in gr_read_many(). max_tokens = sets how many chunks each document is cut into, and so how many calls it costs. |
 
 Arguments {.table .map-args}

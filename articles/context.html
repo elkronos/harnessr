@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -868,11 +868,11 @@ among its steps, and <code><a href="https://rdrr.io/r/base/as.data.frame.html" c
 out, since it lists requests only:</p>
 <div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261223001422.100_9f3608&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261223011143.474_883b2d&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: truncate x1 </span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
 <span><span class="co">#&gt;   time: 0.00 s (requests 0%, local 0%, overhead 100%)</span></span>
-<span><span class="co">#&gt;   started: 2026-12-23T00:14:22.101Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   started: 2026-12-23T01:11:43.475Z</span></span></code></pre></div>
 <p>Two other parts of the core read or write these steps.
 <code><a href="../reference/hr_embed.html">hr_embed()</a></code> cuts a text longer than the embedding model’s
 window and writes the cut as a <code>"truncate"</code> step whose
@@ -1942,6 +1942,14 @@ of <code><a href="../reference/hr_config.html">hr_config()</a></code> choose it:
 <code>"window"</code> for the model’s whole window), the most tokens the
 agent plans its conversation for. <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
 covers them, and <code><a href="../articles/agent.html">vignette("agent")</a></code> the agent.</p>
+<p>Five more say what a compaction leaves:
+<code>context.keep_fraction</code> (0.5, the share of the plan it cuts
+down to), <code>context.keep_recent</code> (4, the newest messages it
+never cuts), <code>context.keep_steps</code> (0; the newest whole steps
+it never cuts, a reply with its tool results),
+<code>context.summary_max_tokens</code> (unset, the client’s own cap)
+and <code>context.summary_effort</code>
+(<code>"provider_default"</code>, which sends none).</p>
 <p>To see what another strategy would have sent on a run you already
 recorded, without calling a model, see “Another context strategy,
 offline” in <code><a href="../articles/observe.html">vignette("observe")</a></code>: it covers

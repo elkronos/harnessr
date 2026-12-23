@@ -25,7 +25,8 @@ hr_judge(
   schema = NULL,
   trace = NULL,
   governor = NULL,
-  draw_index = 0L
+  draw_index = 0L,
+  effort = NULL
 )
 
 # S3 method for class 'hr_judgement'
@@ -92,6 +93,12 @@ print(x, ...)
   Draw index passed to every request (see
   [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)).
   0, the default, takes the draw index of `trace`, if any.
+
+- effort:
+
+  Reasoning effort for the judge's requests, as in
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md);
+  `NULL` (the default) sends none. One given is part of `config_hash`.
 
 - x:
 

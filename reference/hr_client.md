@@ -20,7 +20,8 @@ hr_client(
   timeout = NULL,
   extra_body = list(),
   headers = NULL,
-  prompt_cache = c("5m", "1h", "none")
+  prompt_cache = c("5m", "1h", "none"),
+  cache_marks = c("both", "prefix")
 )
 ```
 
@@ -83,6 +84,13 @@ hr_client(
   For `api = "messages"`: how long the provider keeps the prompt cache,
   `"5m"` (default), `"1h"`, or `"none"` to mark nothing. Ignored by the
   other APIs, whose providers cache without being asked.
+
+- cache_marks:
+
+  For `api = "messages"`: `"both"` (default) asks the cache to hold the
+  tools and system prompt and the conversation so far; `"prefix"` the
+  tools and system prompt alone, for requests whose conversation does
+  not come back.
 
 ## Value
 

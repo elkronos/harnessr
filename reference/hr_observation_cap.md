@@ -100,6 +100,8 @@ Other harness:
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
 [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_pilot()`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md),
+[`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md),
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
@@ -110,6 +112,7 @@ Other harness:
 [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
+[`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
 [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
@@ -144,10 +147,10 @@ Other harness:
 log <- paste(sprintf("test %d ... ok", 1:400), collapse = "\n")
 out <- hr_observation_cap(log, 60, dir = tempdir())
 cat(out)
-#> [... about 2621 tokens, cut here. The full output is in /tmp/RtmpI5H7dp/observation-a054f688e558fec6.txt.]
+#> [... about 2621 tokens, cut here. The full output is in /tmp/RtmpNtEkB4/observation-a054f688e558fec6.txt.]
 attr(out, "truncated")
 #> [1] TRUE
 length(readLines(attr(out, "spill")))
-#> Warning: incomplete final line found on '/tmp/RtmpI5H7dp/observation-a054f688e558fec6.txt'
+#> Warning: incomplete final line found on '/tmp/RtmpNtEkB4/observation-a054f688e558fec6.txt'
 #> [1] 400
 ```

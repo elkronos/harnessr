@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,8 +124,8 @@
 </td>
 <td>Runs <code>R CMD check</code> with hard dependencies and fails on warnings</td>
 </tr><tr><td><code>R-CMD-check-macos.yaml</code></td>
-<td><code>macos-latest (R release)</code></td>
-<td>Runs the same package check on macOS</td>
+<td><code>macOS (R release)</code></td>
+<td>Runs the same package check on an Intel Mac</td>
 </tr><tr><td><code>tests.yaml</code></td>
 <td>
 <code>tests</code>, <code>container</code>
@@ -141,7 +141,7 @@
 <td><code>pkgdown</code></td>
 <td>builds the site without publishing it, only when the pull request changes a file the site is built from (the list is in the workflow)</td>
 </tr></tbody></table><p>For an early failure, open the failed <code>source</code> job. Its log names the test file or guide. The required <code>tests</code> check waits for all four source groups and the guides. The container check runs independently. Each package check still runs its own suite in one session and rebuilds the guides.</p>
-<p>GitHub sometimes cancels a macOS job before assigning it a runner. <code>retry-macos.yaml</code> starts such a run again, up to five attempts in all. If the last one also got no runner, retry it by hand. Check the annotations and step list. If no step started and GitHub reports a runner allocation failure, retry the macOS job on the same commit. You can do this while Linux runs. If a step failed, inspect its log first. All three package checks must pass. Run <code>Rscript dev/ci/check-package-workflows.R</code> with <code>yaml</code> installed to verify the platform settings and shared check.</p>
+<p>GitHub sometimes cancels a macOS job before assigning it a runner. <code>retry-macos.yaml</code> starts such a run again, up to five attempts in all, and attempts 2 and 4 ask for an Apple silicon Mac, a separate pool. If the last one also got no runner, retry it by hand. Check the annotations and step list. If no step started and GitHub reports a runner allocation failure, retry the macOS job on the same commit. You can do this while Linux runs. If a step failed, inspect its log first. All three package checks must pass. Run <code>Rscript dev/ci/check-package-workflows.R</code> with <code>yaml</code> installed to verify the platform settings and shared check.</p>
 <p>After installing the current source, run <code>Rscript dev/ci/test-groups.R 2 4</code> from the repository root to repeat group 2 of 4. Set <code>NOT_CRAN=true</code> to include the offline tests that skip on CRAN. To check the grouping and the final result for a missing or failed job, run <code>Rscript dev/ci/check-test-groups.R</code> with <code>yaml</code> and <code>testthat</code> installed.</p>
 <p>The runner discovers test files on each run. It uses the durations in <code>dev/ci/test-times.csv</code> to balance the groups. A new file gets the median duration until someone updates the timings. When the jobs drift apart, compare the file timestamps in the source job logs and update the weights in seconds. Keep tests that exercise shared state in the same group.</p>
 <p>Two more workflows never run on pull requests. <code>ellmer-devel.yaml</code> runs weekly and by hand: it installs ellmer from its GitHub repository and runs every test file that exercises <code><a href="reference/hr_ellmer_client.html">hr_ellmer_client()</a></code>. <code>validation.yaml</code> runs nightly and by hand: it simulates clustered benchmarks to check the coverage of <code><a href="reference/hr_report.html">hr_report()</a></code>’s intervals (<code>dev/sim-coverage.R</code>) and checks <code><a href="reference/hr_mdd.html">hr_mdd()</a></code> against a power simulation (<code>dev/sim-power.R</code>), 2000 replicates each, and keeps the tables as an artifact.</p>

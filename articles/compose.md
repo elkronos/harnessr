@@ -115,7 +115,7 @@ checked <- hr_chain(segment = gr_step("segment"),
 checked
 #> <hr_arm checked> version 0.0.1
 #>   params: retrieve.top_k = 4, read.reader = stuff 
-#>   hash: ae14515f0aaa
+#>   hash: 1ab8061c1026
 ```
 
 The arm records each step’s settings as `"step.setting"`, so a benchmark
@@ -312,7 +312,7 @@ declares:
 
 s <- hr_settings(checked)
 nrow(s)
-#> [1] 73
+#> [1] 76
 s[s$set, c("step", "param", "value", "default", "range")]
 #>        step  param value    default      range
 #> 21 retrieve  top_k     4          6 [1, 10000]

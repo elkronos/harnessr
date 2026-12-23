@@ -15,7 +15,7 @@ twice."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -99,7 +99,10 @@ twice.</p>
 <span>  worker_setup <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  reruns <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  tasks_changed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"ignore"</span><span class="op">)</span>,</span>
-<span>  interrupted <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"count"</span>, <span class="st">"ignore"</span><span class="op">)</span></span>
+<span>  interrupted <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"count"</span>, <span class="st">"ignore"</span><span class="op">)</span>,</span>
+<span>  changed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"allow"</span><span class="op">)</span>,</span>
+<span>  arm_order <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"given"</span>, <span class="st">"rotate"</span><span class="op">)</span>,</span>
+<span>  contrasts <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'hr_experiment'</span></span>
@@ -177,6 +180,30 @@ does not check. The hash first recorded is kept in each case.</p></dd>
 <dd><p>What to do with the spend of a run an earlier call
 left unfinished: <code>"count"</code> (the default) counts it toward the budget,
 <code>"ignore"</code> does not. See above.</p></dd>
+
+
+<dt id="arg-changed">changed<a class="anchor" aria-label="anchor" href="#arg-changed"></a></dt>
+<dd><p>What to do when the runner's details, the harnessr
+version or a session option differs from what the runs already written
+used: <code>"error"</code> (the default) refuses with class
+<code>hr_experiment_changed</code>, <code>"warning"</code> warns with class
+<code>hr_experiment_setup_changed</code> and goes on, <code>"allow"</code> goes on. The
+change is written to <code>experiment.json</code> in each case that goes on, and
+<code><a href="hr_experiment_report.html">hr_experiment_report()</a></code> notes it.</p></dd>
+
+
+<dt id="arg-arm-order">arm_order<a class="anchor" aria-label="anchor" href="#arg-arm-order"></a></dt>
+<dd><p><code>"given"</code> (the default) runs the arms in the order they
+are listed on every task; <code>"rotate"</code> starts each task and seed with the
+next arm, so that a provider that slows down or changes during the study
+does not always meet the same arm first.</p></dd>
+
+
+<dt id="arg-contrasts">contrasts<a class="anchor" aria-label="anchor" href="#arg-contrasts"></a></dt>
+<dd><p>An <code><a href="hr_contrast.html">hr_contrast()</a></code> or a list of them: the comparisons the
+study is run for. They are written to <code>experiment.json</code> with the time,
+and <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code> says which comparisons were registered, and
+which only after results existed. A registered margin does not change.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
@@ -309,6 +336,20 @@ environment, and other attributes are not part of the hash. Give the task a
 are different content. An experiment started before task hashes were kept has them
 recorded at its next call and checked from then on. Adding arms, tasks or
 seeds is allowed.</p>
+<p><strong>What ran.</strong> <code>experiment.json</code> also holds what else a result rests on:
+the settings of each <code><a href="hr_config.html">hr_config()</a></code> arm that differ from its profile, the
+runner's details, the budget, the reruns, the harnessr and R versions,
+and the session options that are not at their defaults. No key or header
+value is written. A restart with other runner details, another harnessr
+version or another such option is refused, since its runs would mix two
+setups under one name; <code>changed</code> relaxes this. Limits of the session and
+the experiment's own budget are recorded and may change. A folder with no
+finished run, or one an earlier version started, takes the setup of the
+next call.</p>
+<p>A runner says what it runs in a <code>details</code> attribute, a named list; those
+of <code><a href="gr_experiment_runner.html">gr_experiment_runner()</a></code> and the coding agent carry one. A client in
+it is recorded by its model, API and host. A runner without details is
+not checked.</p>
 <p><strong>Arms that repeat another.</strong> Two arms with the same hash run the same
 configuration, so a difference between them is rerun noise. That is
 refused (class <code>hr_experiment_duplicate_arm</code>) unless the later arm is
@@ -361,6 +402,8 @@ one.</p>
 <code><a href="hr_effort_log.html">hr_effort_log()</a></code>,
 <code><a href="hr_experiment_bench.html">hr_experiment_bench()</a></code>,
 <code><a href="hr_experiment_metrics.html">hr_experiment_metrics()</a></code>,
+<code><a href="hr_experiment_pilot.html">hr_experiment_pilot()</a></code>,
+<code><a href="hr_experiment_preview.html">hr_experiment_preview()</a></code>,
 <code><a href="hr_experiment_read.html">hr_experiment_read()</a></code>,
 <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>,
 <code><a href="hr_findings.html">hr_findings()</a></code>,
@@ -372,6 +415,7 @@ one.</p>
 <code><a href="hr_modules.html">hr_modules()</a></code>,
 <code><a href="hr_monitor.html">hr_monitor()</a></code>,
 <code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,
+<code><a href="hr_options_changed.html">hr_options_changed()</a></code>,
 <code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,
 <code><a href="hr_profiles.html">hr_profiles()</a></code>,
 <code><a href="hr_propose.html">hr_propose()</a></code>,

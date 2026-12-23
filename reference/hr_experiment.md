@@ -21,7 +21,10 @@ hr_experiment(
   worker_setup = NULL,
   reruns = NULL,
   tasks_changed = c("error", "warning", "ignore"),
-  interrupted = c("count", "ignore")
+  interrupted = c("count", "ignore"),
+  changed = c("error", "warning", "allow"),
+  arm_order = c("given", "rotate"),
+  contrasts = NULL
 )
 
 # S3 method for class 'hr_experiment'
@@ -102,6 +105,34 @@ print(x, ...)
   What to do with the spend of a run an earlier call left unfinished:
   `"count"` (the default) counts it toward the budget, `"ignore"` does
   not. See above.
+
+- changed:
+
+  What to do when the runner's details, the harnessr version or a
+  session option differs from what the runs already written used:
+  `"error"` (the default) refuses with class `hr_experiment_changed`,
+  `"warning"` warns with class `hr_experiment_setup_changed` and goes
+  on, `"allow"` goes on. The change is written to `experiment.json` in
+  each case that goes on, and
+  [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+  notes it.
+
+- arm_order:
+
+  `"given"` (the default) runs the arms in the order they are listed on
+  every task; `"rotate"` starts each task and seed with the next arm, so
+  that a provider that slows down or changes during the study does not
+  always meet the same arm first.
+
+- contrasts:
+
+  An
+  [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md)
+  or a list of them: the comparisons the study is run for. They are
+  written to `experiment.json` with the time, and
+  [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+  says which comparisons were registered, and which only after results
+  existed. A registered margin does not change.
 
 - x:
 
@@ -249,6 +280,24 @@ types, so `1L` and `1` are different content. An experiment started
 before task hashes were kept has them recorded at its next call and
 checked from then on. Adding arms, tasks or seeds is allowed.
 
+**What ran.** `experiment.json` also holds what else a result rests on:
+the settings of each
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+arm that differ from its profile, the runner's details, the budget, the
+reruns, the harnessr and R versions, and the session options that are
+not at their defaults. No key or header value is written. A restart with
+other runner details, another harnessr version or another such option is
+refused, since its runs would mix two setups under one name; `changed`
+relaxes this. Limits of the session and the experiment's own budget are
+recorded and may change. A folder with no finished run, or one an
+earlier version started, takes the setup of the next call.
+
+A runner says what it runs in a `details` attribute, a named list; those
+of
+[`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md)
+and the coding agent carry one. A client in it is recorded by its model,
+API and host. A runner without details is not checked.
+
 **Arms that repeat another.** Two arms with the same hash run the same
 configuration, so a difference between them is rerun noise. That is
 refused (class `hr_experiment_duplicate_arm`) unless the later arm is
@@ -304,6 +353,8 @@ Other harness:
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md),
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
 [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_pilot()`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md),
+[`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md),
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
@@ -315,6 +366,7 @@ Other harness:
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
+[`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
 [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),

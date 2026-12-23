@@ -11,7 +11,7 @@ so the result is a data frame you can write out or join."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -152,7 +152,10 @@ run.</p></dd>
 
 
 <dt id="arg-max-total-usd">max_total_usd<a class="anchor" aria-label="anchor" href="#arg-max-total-usd"></a></dt>
-<dd><p>Stop once the run has spent this much, marking the
+<dd><p>Stop once the run has spent this much, in US dollars.
+<code>NULL</code>, the default, is 25: five times the default limit for one
+document. The run says so before it starts. <code>Inf</code> switches the ceiling
+off, and the result and its printout record that. It marks the
 remaining documents <code>"skipped"</code>, except any restored from <code>store</code>, which
 costs nothing. This is a <em>corpus</em> ceiling and is separate
 from <code>hr_options(max_cost_usd =)</code>, which is a limit per document.
@@ -214,7 +217,8 @@ a display label and cannot be turned back into a path), <code>records</code> (th
 <code><a href="gr_records.html">gr_records()</a></code> the corpus came from, or <code>NULL</code>), <code>trace</code> (every call
 made <em>this run</em>), <code>store</code> and <code>unenforced</code> (the ceilings given that could
 not act, as <code>max_total_usd</code> cannot for a model with no price; empty when
-each did).</p>
+each did), and <code>max_total_usd</code> (the ceiling held to: <code>Inf</code> when it was
+switched off, <code>NA</code> when the model has no price, so it could not act).</p>
     </div>
     <div class="section level2">
     <h2 id="the-summary">The summary<a class="anchor" aria-label="anchor" href="#the-summary"></a></h2>
@@ -324,8 +328,9 @@ read it alone. One enormous document therefore cannot starve the rest.</p>
 hundred documents under a 400-call ceiling is a <em>corpus</em> ceiling of eighty
 thousand calls. The run-level ceilings are <code>max_total_calls</code>, checked before
 each document, and <code>max_total_usd</code>, checked after each one because what a
-document costs is not knowable until it has been read. With neither set, the
-run says once what its worst case is rather than leaving you to multiply.</p>
+document costs is not knowable until it has been read. The second is on by
+default. With no <code>max_total_calls</code> either, the run says once how many calls
+it may make rather than leaving you to multiply.</p>
     </div>
     <div class="section level2">
     <h2 id="one-document-at-a-time">One document at a time<a class="anchor" aria-label="anchor" href="#one-document-at-a-time"></a></h2>
@@ -351,26 +356,28 @@ to serialise on each of them. Within a document,
 <span class="r-in"><span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".txt"</span><span class="op">)</span>; <span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"Revenue was 51.8 million."</span>, <span class="va">b</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu">gr_read_many</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">a</span>, <span class="va">b</span><span class="op">)</span>, <span class="st">"What was revenue?"</span>, <span class="st">"fast"</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/2] file1c9654529102.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1c9654529102.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/2] file1c3e32cf556a.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1c3e32cf556a.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'stuff' (all|1|none) over 1 chunk(s).</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [2/2] file1c966bea6977.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1c966bea6977.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [2/2] file1c3e69872efb.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1c3e69872efb.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'stuff' (all|1|none) over 1 chunk(s).</span>
 <span class="r-in"><span><span class="va">out</span><span class="op">$</span><span class="va">summary</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"document"</span>, <span class="st">"answer"</span>, <span class="st">"not_found"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>               document                            answer not_found status</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1c9654529102.txt Revenue was 45.2 million dollars.     FALSE     ok</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 file1c966bea6977.txt Revenue was 45.2 million dollars.     FALSE     ok</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1c3e32cf556a.txt Revenue was 45.2 million dollars.     FALSE     ok</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 file1c3e69872efb.txt Revenue was 45.2 million dollars.     FALSE     ok</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A missing file gives one bad row, and the run goes on.</span></span></span>
 <span class="r-in"><span><span class="va">bad</span> <span class="op">&lt;-</span> <span class="fu">gr_read_many</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">a</span>, <span class="st">"no-such-file.txt"</span><span class="op">)</span>, <span class="st">"What was revenue?"</span>, <span class="st">"fast"</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/2] file1c9654529102.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/2] file1c3e32cf556a.txt</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Using cached ingestion for this document + settings.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'stuff' (all|1|none) over 1 chunk(s).</span>
@@ -378,7 +385,7 @@ to serialise on each of them. Within a document,
 <span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Document 'no-such-file.txt' failed: File not found: 'no-such-file.txt'. If you meant to pass document text rather than a path, it must not end in something that looks like a file extension.</span>
 <span class="r-in"><span><span class="va">bad</span><span class="op">$</span><span class="va">summary</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"document"</span>, <span class="st">"status"</span>, <span class="st">"error"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>               document status</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1c9654529102.txt     ok</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1c3e32cf556a.txt     ok</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2     no-such-file.txt failed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                                                                                                                                                       error</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1                                                                                                                                                      &lt;NA&gt;</span>

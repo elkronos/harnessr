@@ -55,6 +55,7 @@ Other agent:
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
+[`ag_prompt_set()`](https://elkronos.github.io/harnessr/reference/ag_prompt_set.md),
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),

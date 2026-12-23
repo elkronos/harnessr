@@ -13,7 +13,7 @@ on.exit()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -438,6 +438,16 @@ still applies. When a model of the run has no effective window
 recorded, the choice falls back to <code>auto_max_tokens</code> and its trace note
 says so. <code><a href="gr_route_calibrate.html">gr_route_calibrate()</a></code> measures where the recipes' answers
 diverge on a reading set and proposes a cut-off. Untested.</p></dd>
+
+<dt><code>auto_routes</code> (<code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code>)</dt>
+<dd><p>That choice for one model: a list named
+by model id, each entry a list of <code>max_tokens</code>, the cut-off, and
+<code>above</code>, what reads a longer document (<code>"thorough"</code>, <code>"retrieve"</code> or
+<code>"agentic"</code>). A model with no entry takes the options above. A
+recipe's own <code>auto_max_tokens</code> and <code>auto_above</code> win over it. With
+several models, the smallest cut-off counts, and <code>above</code> only where
+they agree. <code><a href="gr_route_calibrate.html">gr_route_calibrate()</a></code> with <code>apply = TRUE</code> fills it for
+the session. Untested.</p></dd>
 
 <dt><code>reasoning_floor</code> (2048)</dt>
 <dd><p>The smallest output cap a request to a

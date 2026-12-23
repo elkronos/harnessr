@@ -354,6 +354,7 @@ Other agent:
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
 [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
+[`ag_prompt_set()`](https://elkronos.github.io/harnessr/reference/ag_prompt_set.md),
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
@@ -420,7 +421,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpI5H7dp/run-1c966714e7cb
+#>   folder: /tmp/RtmpNtEkB4/run-1c3e1647c40d
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

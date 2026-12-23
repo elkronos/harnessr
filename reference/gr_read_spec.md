@@ -51,6 +51,9 @@ gr_read_spec(
   effort_mode = c("static", "escalate"),
   findings = c("text", "structured"),
   max_tool_steps = 8L,
+  auto_max_tokens = NULL,
+  auto_above = NULL,
+  embedder = NULL,
   ...
 )
 ```
@@ -549,6 +552,25 @@ gr_read_spec(
   reads and the answer together. Counted with the run's own limits,
   which still apply.
 
+- auto_max_tokens, auto_above:
+
+  For
+  [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
+  with `recipe = "auto"`: the longest document, in tokens, read whole,
+  and what reads a longer one: `"thorough"`, or the reader `"retrieve"`
+  or `"agentic"`. `NULL` (the default) takes what
+  `hr_options(auto_routes = )` holds for the model, else the
+  `auto_max_tokens` and `auto_threshold` options and `"thorough"`. Set
+  here, they are part of the recipe, so two arms can differ in them. A
+  recipe that is not `"auto"` ignores them.
+
+- embedder:
+
+  The name of a registered embedder
+  ([`gr_embedders()`](https://elkronos.github.io/harnessr/reference/gr_embedders.md))
+  for the readers that rank chunks and the semantic segmenter. `NULL`
+  (the default) takes `hr_options("embedder")`, else the client's.
+
 - ...:
 
   Extra fields for custom readers.
@@ -770,6 +792,15 @@ existed.
 
 - `findings` (default `"text"`, advanced): untested. "text", the
   requests sent before the setting existed. Not measured.
+
+- `auto_max_tokens` (default `NULL`, advanced): untested. NULL takes the
+  cut-off set for the model, else hr_options("auto_max_tokens").
+
+- `auto_above` (default `"thorough"`, advanced): untested. NULL takes
+  the route set for the model, else "thorough", which reads every chunk.
+
+- `embedder` (default `NULL`, advanced): untested. Not a tuned value:
+  NULL takes the session's embedder.
 
 - `context_policy` (default `NULL`, advanced): untested. NULL: each
   reader cuts as it did before the setting existed, keeping the start of

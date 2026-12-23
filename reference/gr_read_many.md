@@ -91,7 +91,10 @@ gr_read_many(
 
 - max_total_usd:
 
-  Stop once the run has spent this much, marking the remaining documents
+  Stop once the run has spent this much, in US dollars. `NULL`, the
+  default, is 25: five times the default limit for one document. The run
+  says so before it starts. `Inf` switches the ceiling off, and the
+  result and its printout record that. It marks the remaining documents
   `"skipped"`, except any restored from `store`, which costs nothing.
   This is a *corpus* ceiling and is separate from
   `hr_options(max_cost_usd =)`, which is a limit per document. It needs
@@ -157,7 +160,9 @@ path), `records` (the
 [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md)
 the corpus came from, or `NULL`), `trace` (every call made *this run*),
 `store` and `unenforced` (the ceilings given that could not act, as
-`max_total_usd` cannot for a model with no price; empty when each did).
+`max_total_usd` cannot for a model with no price; empty when each did),
+and `max_total_usd` (the ceiling held to: `Inf` when it was switched
+off, `NA` when the model has no price, so it could not act).
 
 ## The summary
 
@@ -287,8 +292,9 @@ documents under a 400-call ceiling is a *corpus* ceiling of eighty
 thousand calls. The run-level ceilings are `max_total_calls`, checked
 before each document, and `max_total_usd`, checked after each one
 because what a document costs is not knowable until it has been read.
-With neither set, the run says once what its worst case is rather than
-leaving you to multiply.
+The second is on by default. With no `max_total_calls` either, the run
+says once how many calls it may make rather than leaving you to
+multiply.
 
 ## One document at a time
 
@@ -314,26 +320,28 @@ a <- tempfile(fileext = ".txt"); writeLines("Revenue was 45.2 million.", a)
 b <- tempfile(fileext = ".txt"); writeLines("Revenue was 51.8 million.", b)
 
 out <- gr_read_many(c(a, b), "What was revenue?", "fast", client = cl)
+#> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1c9654529102.txt
-#> Extracting 'file1c9654529102.txt' with the 'txt' extractor.
+#> [1/2] file1c3e32cf556a.txt
+#> Extracting 'file1c3e32cf556a.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
-#> [2/2] file1c966bea6977.txt
-#> Extracting 'file1c966bea6977.txt' with the 'txt' extractor.
+#> [2/2] file1c3e69872efb.txt
+#> Extracting 'file1c3e69872efb.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 out$summary[, c("document", "answer", "not_found", "status")]
 #>               document                            answer not_found status
-#> 1 file1c9654529102.txt Revenue was 45.2 million dollars.     FALSE     ok
-#> 2 file1c966bea6977.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 1 file1c3e32cf556a.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 2 file1c3e69872efb.txt Revenue was 45.2 million dollars.     FALSE     ok
 
 # A missing file gives one bad row, and the run goes on.
 bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", client = cl)
+#> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1c9654529102.txt
+#> [1/2] file1c3e32cf556a.txt
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
@@ -341,7 +349,7 @@ bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", clien
 #> Warning: Document 'no-such-file.txt' failed: File not found: 'no-such-file.txt'. If you meant to pass document text rather than a path, it must not end in something that looks like a file extension.
 bad$summary[, c("document", "status", "error")]
 #>               document status
-#> 1 file1c9654529102.txt     ok
+#> 1 file1c3e32cf556a.txt     ok
 #> 2     no-such-file.txt failed
 #>                                                                                                                                                       error
 #> 1                                                                                                                                                      <NA>

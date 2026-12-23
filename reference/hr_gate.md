@@ -21,7 +21,8 @@ hr_gate(
   min_width = c("exact", "none"),
   unscored = c("fail", "drop", "unmatched"),
   errors = c("fail", "drop", "count_wrong"),
-  arms = NULL
+  arms = NULL,
+  capped = NULL
 )
 ```
 
@@ -72,6 +73,13 @@ hr_gate(
   objects, or `NULL`. With them the gate checks that the two arms ran
   with these configurations and differ by the proposed `change` alone,
   and stops with class `hr_gate_change_differs` when they do not.
+
+- capped:
+
+  What to do with runs a cap stopped (status `"budget"`), as in
+  [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md):
+  `"as_scored"`, `"drop"` or `"wrong"`. `NULL`, the default, treats them
+  as `errors` says. The result records a choice in `$capped`.
 
 ## Value
 
@@ -278,6 +286,8 @@ Other harness:
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
 [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_pilot()`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md),
+[`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md),
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
@@ -288,6 +298,7 @@ Other harness:
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
+[`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
 [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
@@ -331,7 +342,7 @@ g
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-23T00:10:12.336Z
-#>   gate 8cf8b7a9000b
+#> <hr_signoff> short, signed by A. Person at 2026-12-23T01:06:04.902Z
+#>   gate f5168091346b
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

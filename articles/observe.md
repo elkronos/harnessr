@@ -104,10 +104,10 @@ res <- ag_run(task, model, config, model = "priced-mock",
 res
 #> <ag_result> passed: The tests pass.
 #>   stopped because: tests_pass
-#>   7 steps, 7 model calls, 0.044598 US dollars spent
+#>   7 steps, 7 model calls, 0.044976 US dollars spent
 #>   test rounds: failed, passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpOJSc9L/runs-753d3250d569/repaired
+#>   folder: /tmp/RtmppFpYIq/runs-75aa6e6a6243/repaired
 tr <- res$trace
 ```
 
@@ -125,16 +125,16 @@ runs.
 ``` r
 
 tr
-#> <gr_trace add-one-20261223-001737-753d1b5737c5>  49 steps, 7 model calls, 21687 in / 153 out tokens, 0 error(s)
+#> <gr_trace add-one-20261223-011552-75aa34cb9b3>  49 steps, 7 model calls, 21876 in / 153 out tokens, 0 error(s)
 #>   steps: agent.step.1 x1, agent.step.2 x1, agent.step.3 x1, agent.step.4 x1, agent.step.5 x1, agent.step.6 x1, agent.step.7 x1, event.checkpoint x7, event.compaction x1, event.guard x2, event.policy x5, event.repair x3, event.setup x19, event.tool x5 
-#>   cost: $0.0446 across priced-mock, prices as of 2026-12
-#>   time: 2.33 s (requests 0%, local 9%, overhead 91%)
+#>   cost: $0.0450 across priced-mock, prices as of 2026-12
+#>   time: 2.78 s (requests 0%, local 10%, overhead 89%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = agent run 
-#>   started: 2026-12-23T00:17:37.983Z
+#>   started: 2026-12-23T01:15:52.879Z
 hr_trace_summary(tr)[, c("calls", "steps", "tokens_in", "tokens_out", "errors", "elapsed_s")]
 #>   calls steps tokens_in tokens_out errors elapsed_s
-#> 1     7    49     21687        153      0      2.33
+#> 1     7    49     21876        153      0      2.78
 ```
 
 `as.data.frame(tr)` lists the requests (“The trace” in
@@ -158,7 +158,7 @@ ev[ev$label != "event.setup", c("step", "label", "note")]
 #> 26   29     event.policy             allow: view (default_allow)
 #> 27   30       event.tool                             view c3: ok
 #> 28   31 event.checkpoint        checkpoint checkpoint.rds#step-3
-#> 29   32 event.compaction clear_tool_outputs: 3384 to 1838 tokens
+#> 29   32 event.compaction clear_tool_outputs: 3411 to 1865 tokens
 #> 30   34     event.policy             allow: edit (default_allow)
 #> 31   35       event.tool                             edit c4: ok
 #> 32   36 event.checkpoint        checkpoint checkpoint.rds#step-4
@@ -223,7 +223,7 @@ dec[dec$point != "setup", c("step", "point", "choice", "reason", "config_key")]
 #> 21   38 guard: test_gate             failed
 #> 22   47 guard: test_gate             passed
 #>                                              reason       config_key
-#> 20 context reached the trigger: 3384 to 1838 tokens context.strategy
+#> 20 context reached the trigger: 3411 to 1865 tokens context.strategy
 #> 21                              1 failed, 0 passed.    repair.rounds
 #> 22                                        1 passed.    repair.rounds
 ```
@@ -400,7 +400,7 @@ the prices registered for the model.
 
 hr_trace_cost(tr)[, c("model", "calls", "paid_in", "paid_out", "usd", "priced")]
 #>         model calls paid_in paid_out      usd priced
-#> 1 priced-mock     7   21687      153 0.044598   TRUE
+#> 1 priced-mock     7   21876      153 0.044976   TRUE
 ```
 
 [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md)
@@ -412,13 +412,13 @@ The list columns `prompt` and `tools` hold what was sent.
 req <- hr_trace_requests(tr)
 req[, c("step", "label", "at_s", "tokens_in", "tokens_out", "cached_in")]
 #>   step        label  at_s tokens_in tokens_out cached_in
-#> 1   20 agent.step.1 0.000      1482         19        NA
-#> 2   24 agent.step.2 0.121      3111         17        NA
-#> 3   28 agent.step.3 0.203      3146         19        NA
-#> 4   33 agent.step.4 0.318      3229         43        NA
-#> 5   37 agent.step.5 0.417      3282          7        NA
-#> 6   42 agent.step.6 1.421      3692         43        NA
-#> 7   46 agent.step.7 1.495      3745          5        NA
+#> 1   20 agent.step.1 0.000      1509         19        NA
+#> 2   24 agent.step.2 0.150      3138         17        NA
+#> 3   28 agent.step.3 0.257      3173         19        NA
+#> 4   33 agent.step.4 0.406      3256         43        NA
+#> 5   37 agent.step.5 0.530      3309          7        NA
+#> 6   42 agent.step.6 1.739      3719         43        NA
+#> 7   46 agent.step.7 1.830      3772          5        NA
 ```
 
 The prompt grows from request to request, so most of each prompt repeats
@@ -434,19 +434,19 @@ per million tokens.
 sim <- hr_cache_sim(req, "priced-mock")
 sim[, c("step", "prompt_tokens", "hit_tokens", "write_tokens", "plain_tokens", "usd")]
 #>   step prompt_tokens hit_tokens write_tokens plain_tokens       usd
-#> 1   20            93          0            0           93 0.0003380
-#> 2   24          1731          0         1731            0 0.0044635
-#> 3   28          1776       1731           45            0 0.0006107
-#> 4   33          1870          0         1870            0 0.0050190
-#> 5   37          1932       1870           62            0 0.0005850
-#> 6   42          2348       1932          416            0 0.0017704
-#> 7   46          2410       2348           62            0 0.0006646
+#> 1   20           120          0            0          120 0.0003920
+#> 2   24          1758          0         1758            0 0.0045310
+#> 3   28          1803       1758           45            0 0.0006161
+#> 4   33          1897          0         1897            0 0.0050865
+#> 5   37          1959       1897           62            0 0.0005904
+#> 6   42          2375       1959          416            0 0.0017758
+#> 7   46          2437       2375           62            0 0.0006700
 attr(sim, "summary")[c("total_usd", "hit_share")]
 #> $total_usd
-#> [1] 0.0134512
+#> [1] 0.0136618
 #> 
 #> $hit_share
-#> [1] 0.6481086
+#> [1] 0.646935
 ```
 
 `hit_tokens` were read from the cache, `write_tokens` written to it and
@@ -469,9 +469,9 @@ tokens, so `recorded_hit` and `recorded_write` are `NA` here;
 chk <- hr_cache_sim_check(tr, "priced-mock")
 chk[1:3, c("step", "recorded_prompt", "simulated_prompt", "recorded_hit", "simulated_hit")]
 #>   step recorded_prompt simulated_prompt recorded_hit simulated_hit
-#> 1   20            1482               93           NA             0
-#> 2   24            3111             1731           NA             0
-#> 3   28            3146             1776           NA          1731
+#> 1   20            1509              120           NA             0
+#> 2   24            3138             1758           NA             0
+#> 3   28            3173             1803           NA          1758
 ```
 
 This prompt cache is the provider’s. harnessr’s own response cache,
@@ -604,13 +604,13 @@ rp <- hr_context_replay(tr, "none", budget = 4000,
                         plant = c(notes = "Line 20 of the notes"))
 rp
 #>   step tokens messages compacted summary_requests summary_tokens
-#> 1   20     91        2     FALSE                0              0
-#> 2   24   1720        4     FALSE                0              0
-#> 3   28   1755        6     FALSE                0              0
-#> 4   33   3384        8     FALSE                0              0
-#> 5   37   3437       10     FALSE                0              0
-#> 6   42   3847       12     FALSE                0              0
-#> 7   46   3900       14     FALSE                0              0
+#> 1   20    118        2     FALSE                0              0
+#> 2   24   1747        4     FALSE                0              0
+#> 3   28   1782        6     FALSE                0              0
+#> 4   33   3411        8     FALSE                0              0
+#> 5   37   3464       10     FALSE                0              0
+#> 6   42   3874       12     FALSE                0              0
+#> 7   46   3927       14     FALSE                0              0
 #>   summary_output_tokens plant_notes
 #> 1                     0       FALSE
 #> 2                     0        TRUE
@@ -635,9 +635,9 @@ hr_context_compare(tr, c("none", "clear_tool_outputs", "state_snapshot"),
                    budget = 4000, prices = "priced-mock",
                    plant = c(notes = "Line 20 of the notes", task = "add one"))
 #>             strategy total_tokens compactions plant_survival       usd
-#> 1               none        18134           0              1 0.0141528
-#> 2 clear_tool_outputs        11834           1              1 0.0133551
-#> 3     state_snapshot        12058           1              1 0.0135349
+#> 1               none        18323           0              1 0.0143013
+#> 2 clear_tool_outputs        12023           1              1 0.0135657
+#> 3     state_snapshot        12247           1              1 0.0137455
 #>   summary_requests summary_tokens
 #> 1                0              0
 #> 2                0              0
@@ -734,7 +734,7 @@ d
 #> <ag_diagnosis> 2 run(s), 0 issue(s)
 #>   status: failed 1, passed 1
 #> - 1 view(s) repeated the same lines of a file no call had changed.
-#> - Of 4 second(s) in all, 0% went waiting on the model, 5% on tools (0% on test runs the model asked for) and 95% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 5 second(s) in all, 0% went waiting on the model, 6% on tools (0% on test runs the model asked for) and 94% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "stop_reason", "steps", "tool_calls", "compactions", "repeat_views")]
 #>   status   stop_reason steps tool_calls compactions repeat_views
 #> 1 failed repair_rounds     3          1           0            0
@@ -753,8 +753,8 @@ tokens that repeated an earlier result.
 cbind(run = basename(d$fill$run_dir),
       d$fill[, c("requests", "max_tokens", "fill_max", "share_over_half")])
 #>        run requests max_tokens    fill_max share_over_half
-#> 1   failed        3     240000 0.008095833       0.0000000
-#> 2 repaired        7       4000 0.936250000       0.8571429
+#> 1   failed        3     240000 0.008208333       0.0000000
+#> 2 repaired        7       4000 0.943000000       0.8571429
 cbind(run = basename(d$duplicate_share$run_dir),
       d$duplicate_share[, c("results", "tokens", "duplicate_tokens", "duplicate_share")])
 #>        run results tokens duplicate_tokens duplicate_share

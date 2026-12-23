@@ -22,7 +22,9 @@ hr_context_apply(
   summary_model = NULL,
   summary_max_output = NULL,
   test_tools = "run_tests",
-  write_tools = c("edit", "create")
+  write_tools = c("edit", "create"),
+  summary_effort = NULL,
+  summary_prompt = NULL
 )
 ```
 
@@ -101,6 +103,17 @@ hr_context_apply(
   names, for `"state_snapshot"`: a call of one makes the earlier results
   on that file stale. `c("edit", "create")` by default, the coding
   agent's tools. `character(0)` for none.
+
+- summary_effort:
+
+  The reasoning effort the summary request asks for, as
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+  takes it, or `NULL` (the default) for none.
+
+- summary_prompt:
+
+  The instructions of the summary request, or `NULL` (the default) for
+  the ones that ship.
 
 ## Value
 
@@ -221,6 +234,8 @@ Other harness:
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
 [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_pilot()`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md),
+[`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md),
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
@@ -232,6 +247,7 @@ Other harness:
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
+[`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
 [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),

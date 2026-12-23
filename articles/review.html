@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -1784,8 +1784,8 @@ decisions:</p>
 requests for the second arm.</p>
 </div>
 <div class="section level3">
-<h3 id="set-extract">Extraction: <code>resolve</code>, <code>agreement_columns</code> and
-<code>require_quote</code><a class="anchor" aria-label="anchor" href="#set-extract"></a>
+<h3 id="set-extract">Extraction: <code>resolve</code>, <code>agreement_columns</code>,
+<code>require_quote</code> and <code>require_sign</code><a class="anchor" aria-label="anchor" href="#set-extract"></a>
 </h3>
 <p><strong>What they control.</strong> <code>resolve</code> decides what
 happens when two chunks of one document give different values for a
@@ -1810,7 +1810,10 @@ reported the field give its most common value, as <code>"2/3"</code>)
 and a <code>&lt;field&gt;_conflict</code> column for each field; it
 changes no request. <code>require_quote = TRUE</code> drops any value
 whose quotation does not verify, so the table holds fewer values, each
-with a quotation found in the document.</p>
+with a quotation found in the document. A number whose sign differs from
+its quotation, such as 3.2 quoted from “-3.2”, is always noted in
+<code>notes$sign_mismatch</code>; <code>require_sign = TRUE</code> also
+stops it counting as verified.</p>
 <p><strong>Signs they need changing.</strong> Many rows with
 <code>conflicts</code> filled, on fields where the later value is the
 right one (a corrected figure, a final sample size after dropouts),
@@ -2010,6 +2013,9 @@ client:</p>
 <span><span class="op">}</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>rounds <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">review_ref</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">my_client</span>, scorer <span class="op">=</span> <span class="va">my_scorer</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="va">bench</span><span class="op">)</span></span></code></pre></div>
+<p>The judge need not be the writer. A model tends to favour its own
+prose, so give <code>revision_check</code> a list to ask another:
+<code>revision_check = list(client = other_client, model = "its-model", effort = "low")</code>.</p>
 <p><code>revision_check</code> is swept the same way, one arm per
 check:</p>
 <div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
@@ -2143,6 +2149,8 @@ self-contained HTML file, for the reviewer or co-author who asks “how do
 you know?”. It holds:</p>
 <ul>
 <li>the protocol as fixed in advance;</li>
+<li>every setting each stage ran with, and an id for each prompt’s text
+(also on each result, as <code>attr(screened, "settings")</code>);</li>
 <li>what happened to every document: the screener’s decision, and who
 resolved each record, when and why;</li>
 <li>every value with its quote and page, and whether the quote is
@@ -2172,8 +2180,8 @@ its own:</p>
 <code class="sourceCode R"><span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_audit_report.html">gr_audit_report</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".html"</span><span class="op">)</span>, screening <span class="op">=</span> <span class="va">screened</span>,</span>
 <span>                        extraction <span class="op">=</span> <span class="va">table</span>, open <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grep</a></span><span class="op">(</span><span class="st">"UTC&lt;/td&gt;"</span>, <span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">page</span><span class="op">)</span>, value <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "&lt;tr&gt;&lt;td&gt;screening&lt;/td&gt;&lt;td&gt;2026-12-23 00:18:20 UTC&lt;/td&gt;&lt;td&gt;0.8.0&lt;/td&gt;&lt;/tr&gt;" </span></span>
-<span><span class="co">#&gt; [2] "&lt;tr&gt;&lt;td&gt;extraction&lt;/td&gt;&lt;td&gt;2026-12-23 00:18:21 UTC&lt;/td&gt;&lt;td&gt;0.8.0&lt;/td&gt;&lt;/tr&gt;"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "&lt;tr&gt;&lt;td&gt;screening&lt;/td&gt;&lt;td&gt;2026-12-23 01:16:46 UTC&lt;/td&gt;&lt;td&gt;0.8.0.9000&lt;/td&gt;&lt;/tr&gt;" </span></span>
+<span><span class="co">#&gt; [2] "&lt;tr&gt;&lt;td&gt;extraction&lt;/td&gt;&lt;td&gt;2026-12-23 01:16:48 UTC&lt;/td&gt;&lt;td&gt;0.8.0.9000&lt;/td&gt;&lt;/tr&gt;"</span></span></code></pre></div>
 <p>The report puts the failures near the top and counts them there:
 unverified quotes, documents that could not be read, screening calls
 that failed or came back in the wrong form, and citations pointing at

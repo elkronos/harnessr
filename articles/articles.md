@@ -14,7 +14,7 @@ This page describes the version below:
 ``` r
 
 packageVersion("harnessr")
-#> [1] '0.8.0'
+#> [1] '0.8.0.9000'
 ```
 
 ## Where to start

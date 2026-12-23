@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -121,6 +121,9 @@
 <span>  effort_mode <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"static"</span>, <span class="st">"escalate"</span><span class="op">)</span>,</span>
 <span>  findings <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"text"</span>, <span class="st">"structured"</span><span class="op">)</span>,</span>
 <span>  max_tool_steps <span class="op">=</span> <span class="fl">8L</span>,</span>
+<span>  auto_max_tokens <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  auto_above <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  embedder <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -582,6 +585,23 @@ loop makes, searches, reads and the answer together. Counted with the
 run's own limits, which still apply.</p></dd>
 
 
+<dt id="arg-auto-max-tokens-auto-above">auto_max_tokens, auto_above<a class="anchor" aria-label="anchor" href="#arg-auto-max-tokens-auto-above"></a></dt>
+<dd><p>For <code><a href="answer_document.html">answer_document()</a></code> with
+<code>recipe = "auto"</code>: the longest document, in tokens, read whole, and what
+reads a longer one: <code>"thorough"</code>, or the reader <code>"retrieve"</code> or
+<code>"agentic"</code>. <code>NULL</code> (the default) takes what
+<code>hr_options(auto_routes = )</code> holds for the model, else the
+<code>auto_max_tokens</code> and <code>auto_threshold</code> options and <code>"thorough"</code>. Set
+here, they are part of the recipe, so two arms can differ in them. A
+recipe that is not <code>"auto"</code> ignores them.</p></dd>
+
+
+<dt id="arg-embedder">embedder<a class="anchor" aria-label="anchor" href="#arg-embedder"></a></dt>
+<dd><p>The name of a registered embedder (<code><a href="gr_embedders.html">gr_embedders()</a></code>) for
+the readers that rank chunks and the semantic segmenter. <code>NULL</code> (the
+default) takes <code>hr_options("embedder")</code>, else the client's.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Extra fields for custom readers.</p></dd>
 
@@ -705,6 +725,9 @@ keeps the store and cache keys it had before they existed.</p><ul><li><p><code>o
 <li><p><code>answer_format</code> (default <code>"parsed"</code>, advanced): untested. "parsed", the requests sent before the setting existed. Published comparisons of forced schemas and free text disagree, and the two have not been compared here on a live model.</p></li>
 <li><p><code>premise_verdict</code> (default <code>"sentence"</code>, advanced): untested. "sentence", the requests premise = TRUE sent before the setting existed. Not measured.</p></li>
 <li><p><code>findings</code> (default <code>"text"</code>, advanced): untested. "text", the requests sent before the setting existed. Not measured.</p></li>
+<li><p><code>auto_max_tokens</code> (default <code>NULL</code>, advanced): untested. NULL takes the cut-off set for the model, else hr_options("auto_max_tokens").</p></li>
+<li><p><code>auto_above</code> (default <code>"thorough"</code>, advanced): untested. NULL takes the route set for the model, else "thorough", which reads every chunk.</p></li>
+<li><p><code>embedder</code> (default <code>NULL</code>, advanced): untested. Not a tuned value: NULL takes the session's embedder.</p></li>
 <li><p><code>context_policy</code> (default <code>NULL</code>, advanced): untested. NULL: each reader cuts as it did before the setting existed, keeping the start of what it cuts. No policy has been compared with it.</p></li>
 <li><p><code>refine_state</code> (default <code>"draft"</code>, advanced): untested. "draft", the state refine carried before the setting existed. Not compared with "ledger"; gr_condensation_check() builds the test.</p></li>
 <li><p><code>effort_mode</code> (default <code>"static"</code>, advanced): untested. "static": the effort <code>effort</code> names, as before the setting existed. Not compared with "escalate"; hr_effort_check() makes the comparison.</p></li>

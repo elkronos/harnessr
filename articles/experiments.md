@@ -19,6 +19,34 @@ library(harnessr)
 old <- hr_options(verbose = FALSE)
 ```
 
+## Before you spend
+
+[`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md)
+takes the arms, tasks and seeds of a study and says what it would cost,
+with no model call and nothing written:
+
+``` r
+
+hr_experiment_preview(
+  list(reference = hr_config("automated"),
+       short = hr_config("automated", budget.max_steps = 20)),
+  tasks = list(a = list(), b = list(), c = list()), seeds = 1:3)
+#> <hr_experiment_preview> 18 run(s): 2 arm(s), 3 task(s), 3 seed(s)
+#>   At most:   54.00 US dollars
+#>   Expected:  not known
+#>   Time:      not known
+#>   Smallest difference it can detect: not known
+#>   No pilot, so the expected cost and time are not known;
+#>     hr_experiment_pilot() measures them. 
+#>   The detectable difference needs a pilot or `p_disc`.
+```
+
+The worst case is every run at its cap. What to expect, and how small a
+difference the study can detect, need numbers only runs give:
+[`hr_experiment_pilot()`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md)
+runs a few tasks in a folder of its own, under its own `max_usd`, and
+the preview reads the result as `pilot =`.
+
 ## Running an experiment
 
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
@@ -45,7 +73,7 @@ arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/RtmpJoZUFB/exp-508d4bbfdacb
+#> <hr_experiment> 180 run(s) in /tmp/RtmpcMCqww/exp-50f9eea364
 #>   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars
 #>   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars
 #>   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars
@@ -185,6 +213,34 @@ hr_n_needed(0.1, p_disc = 0.3)
 
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
 explains these statistics in full.
+
+### At equal spend
+
+A method that makes three attempts should be held against three attempts
+of the simpler one, not one. `compare_at = "usd"` or `"tokens"` adds
+that comparison. On each task both arms get the same budget (what one
+run of the dearer arm costs, or `at`). An arm makes as many of its
+recorded runs as fit and stops at the first it accepts. A run is
+accepted on what it could see itself: the hidden tests score it and
+choose nothing.
+
+``` r
+
+hr_experiment_report(ex, "reference", rerun = "reference_rerun", B = 200,
+                     compare_at = "usd")$matched
+#>               arm reference unit tasks budget runs reference_runs    solved
+#> 1 reference_rerun reference  usd    12   0.02    1              1 0.6166667
+#> 2         cheaper reference  usd    12   0.02    2              1 0.7500000
+#>   reference_solved  estimate       lower     upper      spent reference_spent
+#> 1              0.5 0.1166667 -0.14798180 0.3813151 0.02000000            0.02
+#> 2              0.5 0.2500000 -0.01464847 0.5146485 0.01541667            0.02
+```
+
+`outcome = "steps"` compares another logged column, `by = "family"`
+breaks the result down by a field of the tasks, and `capped` says what
+to do with runs a cap stopped. `hr_experiment(contrasts = )` registers
+the comparisons a study is run for, and the report marks those that were
+not.
 
 ## Coding-agent runs as experiment runs
 
@@ -461,7 +517,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 #> comparison will be descriptive only, so this calibration can estimate but
 #> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpJoZUFB/cal-508d3b793806
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpcMCqww/cal-50f9106178e6
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -584,7 +640,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-23T00:16:26.580Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-23T01:14:24.851Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate

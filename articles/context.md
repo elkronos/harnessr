@@ -856,11 +856,11 @@ trace leaves them out, since it lists requests only:
 ``` r
 
 tr
-#> <gr_trace run_20261223001422.100_9f3608>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261223011143.474_883b2d>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   steps: truncate x1 
 #>   cost: no cost recorded
 #>   time: 0.00 s (requests 0%, local 0%, overhead 100%)
-#>   started: 2026-12-23T00:14:22.101Z
+#>   started: 2026-12-23T01:11:43.475Z
 ```
 
 Two other parts of the core read or write these steps.
@@ -2046,6 +2046,13 @@ window), the most tokens the agent plans its conversation for.
 covers them, and
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
 the agent.
+
+Five more say what a compaction leaves: `context.keep_fraction` (0.5,
+the share of the plan it cuts down to), `context.keep_recent` (4, the
+newest messages it never cuts), `context.keep_steps` (0; the newest
+whole steps it never cuts, a reply with its tool results),
+`context.summary_max_tokens` (unset, the client’s own cap) and
+`context.summary_effort` (`"provider_default"`, which sends none).
 
 To see what another strategy would have sent on a run you already
 recorded, without calling a model, see “Another context strategy,

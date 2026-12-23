@@ -21,7 +21,7 @@ degradation = &quot;judge_inconsistent&quot;, never a pick."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -107,7 +107,8 @@ name, differ between orders, the result is <code>"unresolved"</code> with
 <span>  schema <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  trace <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  governor <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  draw_index <span class="op">=</span> <span class="fl">0L</span></span>
+<span>  draw_index <span class="op">=</span> <span class="fl">0L</span>,</span>
+<span>  effort <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'hr_judgement'</span></span>
@@ -169,6 +170,11 @@ are folded into it.</p></dd>
 <dt id="arg-draw-index">draw_index<a class="anchor" aria-label="anchor" href="#arg-draw-index"></a></dt>
 <dd><p>Draw index passed to every request (see <code><a href="hr_call.html">hr_call()</a></code>).
 0, the default, takes the draw index of <code>trace</code>, if any.</p></dd>
+
+
+<dt id="arg-effort">effort<a class="anchor" aria-label="anchor" href="#arg-effort"></a></dt>
+<dd><p>Reasoning effort for the judge's requests, as in <code><a href="hr_call.html">hr_call()</a></code>;
+<code>NULL</code> (the default) sends none. One given is part of <code>config_hash</code>.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>

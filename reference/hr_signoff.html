@@ -15,7 +15,7 @@ decided."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -166,6 +166,8 @@ stopped), <code>caps_off</code> (the caps that were off in some run), <code>by</
 <code><a href="hr_experiment.html">hr_experiment()</a></code>,
 <code><a href="hr_experiment_bench.html">hr_experiment_bench()</a></code>,
 <code><a href="hr_experiment_metrics.html">hr_experiment_metrics()</a></code>,
+<code><a href="hr_experiment_pilot.html">hr_experiment_pilot()</a></code>,
+<code><a href="hr_experiment_preview.html">hr_experiment_preview()</a></code>,
 <code><a href="hr_experiment_read.html">hr_experiment_read()</a></code>,
 <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>,
 <code><a href="hr_findings.html">hr_findings()</a></code>,
@@ -177,6 +179,7 @@ stopped), <code>caps_off</code> (the caps that were off in some run), <code>by</
 <code><a href="hr_modules.html">hr_modules()</a></code>,
 <code><a href="hr_monitor.html">hr_monitor()</a></code>,
 <code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,
+<code><a href="hr_options_changed.html">hr_options_changed()</a></code>,
 <code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,
 <code><a href="hr_profiles.html">hr_profiles()</a></code>,
 <code><a href="hr_propose.html">hr_propose()</a></code>,
@@ -213,8 +216,8 @@ stopped), <code>caps_off</code> (the caps that were off in some run), <code>by</
 <span class="r-in"><span><span class="va">runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>arm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"short"</span>, <span class="st">"long"</span><span class="op">)</span>, <span class="fl">40</span><span class="op">)</span>, task <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"h"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">40</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                   correct <span class="op">=</span> <span class="cn">TRUE</span>, spent_usd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.01</span>, <span class="fl">0.02</span><span class="op">)</span>, <span class="fl">40</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">hr_signoff</span><span class="op">(</span><span class="fu"><a href="hr_gate.html">hr_gate</a></span><span class="op">(</span><span class="va">p</span>, <span class="va">runs</span><span class="op">)</span>, by <span class="op">=</span> <span class="st">"A. Person"</span>, note <span class="op">=</span> <span class="st">"Read the runs."</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-23T00:10:31.776Z</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   gate d42afd2fe4e6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-23T01:06:30.342Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   gate 1c6eb44be6a7</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: the gate could not check that every run was made after the proposal was registered</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: no held-out check was made: the proposal lists no search tasks</span>
 </code></pre></div>

@@ -79,7 +79,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpdIwK5I/toy-3d592402b5f1 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpHpm58x/toy-3d5978a08d9d (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -148,7 +148,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpdIwK5I/run-3d594b813815
+#>   folder: /tmp/RtmpHpm58x/run-3d59560a30e1
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -395,7 +395,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 9% on tools (0% on test runs the model asked for) and 91% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0
@@ -419,7 +419,7 @@ d$modules[d$modules$fires > 0, c("kind", "name", "fires", "first_step", "last_st
 #> 20 loop react_min     6         21        31
 d$fill[, c("requests", "max_tokens", "fill_max", "share_over_half")]
 #>   requests max_tokens    fill_max share_over_half
-#> 1        3     240000 0.006541667               0
+#> 1        3     240000 0.006654167               0
 d$duplicate_share[, c("results", "tokens", "duplicate_tokens", "duplicate_share")]
 #>   results tokens duplicate_tokens duplicate_share
 #> 1       2     28                0               0
@@ -712,6 +712,27 @@ files named `tests/testthat/test-*.R`. They run in the visible rounds,
 are taken out before the hidden tests run, and are left out of the
 patch; the existing tests stay protected. The `"automated"` profile
 refuses it.
+
+### A verifier of your own
+
+The tests always decide first. A verifier you register can look at what
+they passed: a style check, a size limit, a model that reads the patch.
+
+``` r
+
+hr_register("verifier", "small_patch", function(candidate, ctx) {
+  added <- sum(grepl("^[+][^+]", strsplit(candidate$patch, "\n")[[1]]))
+  if (added <= 50) hr_verdict("passed") else hr_verdict("failed", "over 50 added lines")
+})
+hr_config("automated", verifier.extra = "small_patch")$values$verifier.extra
+#> [1] "small_patch"
+```
+
+Named in `verifier.extra`, it only advises: its verdict is in
+`result$verdicts` and marked “advice only” in the print. Named in
+`verifier.kind`, it can also turn a pass down, and the run goes on to a
+repair round. In neither place does it turn failed tests into a pass,
+and a model may set neither.
 
 ## Guards and caps
 

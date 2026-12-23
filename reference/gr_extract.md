@@ -25,6 +25,7 @@ gr_extract(
   recursive = FALSE,
   trace = NULL,
   agreement_columns = FALSE,
+  require_sign = FALSE,
   ...
 )
 ```
@@ -122,6 +123,15 @@ gr_extract(
   by default, which leaves the table as it was; it changes no request. A
   field no chunk reported has agreement `NA` and conflict `FALSE`.
   Untested.
+
+- require_sign:
+
+  Treat a number as not verified when its quote gives it with the other
+  sign only, such as 0.41 for a quoted "-0.41". Off by default: the
+  mismatch is then a warning in the row's `summary$warnings` (class
+  `gr_extract_sign_mismatch`) and in the answer's `notes$sign_mismatch`,
+  and the value still counts as verified. A quote that says the fall in
+  words ("fell by 0.41") is no mismatch.
 
 - ...:
 
@@ -319,14 +329,14 @@ f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised controlled trial. We enrolled 120 participants.", f)
 
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1c9621786f77.txt
-#> Extracting 'file1c9621786f77.txt' with the 'txt' extractor.
+#> [1/1] file1c3e5498fc2e.txt
+#> Extracting 'file1c3e5498fc2e.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~22 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
 x$table[, c("document", "design", "n", "n_unverified", "status")]
 #>               document                      design   n n_unverified status
-#> 1 file1c9621786f77.txt randomised controlled trial 120            0     ok
+#> 1 file1c3e5498fc2e.txt randomised controlled trial 120            0     ok
 x$evidence[, c("field", "quote", "verified")]
 #>    field                                 quote verified
 #> 1 design We ran a randomised controlled trial.     TRUE

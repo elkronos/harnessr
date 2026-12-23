@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -796,9 +796,9 @@ The table groups them by the stage of a run they belong to:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span>, <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;       ingest      segment         read       screen      extract   synthesise </span></span>
-<span><span class="co">#&gt;           22           20           52           34           10           31 </span></span>
+<span><span class="co">#&gt;           22           20           55           34           11           31 </span></span>
 <span><span class="co">#&gt;     evaluate conversation      options </span></span>
-<span><span class="co">#&gt;           33           25           46</span></span></code></pre></div>
+<span><span class="co">#&gt;           34           25           47</span></span></code></pre></div>
 <table class="table">
 <colgroup>
 <col width="25%">
@@ -831,7 +831,7 @@ The table groups them by the stage of a run they belong to:</p>
 </tr>
 <tr class="odd">
 <td>read</td>
-<td>52</td>
+<td>55</td>
 <td>
 <code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code>, or by name; <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>
 for a folder</td>
@@ -846,7 +846,7 @@ it</td>
 </tr>
 <tr class="odd">
 <td>extract</td>
-<td>10</td>
+<td>11</td>
 <td>the arguments of <code><a href="../reference/gr_extract.html">gr_extract()</a></code>
 </td>
 <td><code><a href="../articles/review.html">vignette("review")</a></code></td>
@@ -860,7 +860,7 @@ beside it</td>
 </tr>
 <tr class="odd">
 <td>evaluate</td>
-<td>33</td>
+<td>34</td>
 <td>the arguments of <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code>,
 <code><a href="../reference/hr_report.html">hr_report()</a></code> and <code><a href="../reference/hr_judge.html">hr_judge()</a></code>
 </td>
@@ -879,7 +879,7 @@ beside it</td>
 </tr>
 <tr class="odd">
 <td>options</td>
-<td>46</td>
+<td>47</td>
 <td>
 <code><a href="../reference/hr_options.html">hr_options()</a></code>, for the whole session</td>
 <td>
@@ -1072,7 +1072,7 @@ way will inform them, and any change will be announced in NEWS. See
 “Where defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>. The
 spending limits are the exception: they are safety rules and stay
 on.</p>
-<p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists all 273 with their defaults
+<p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists all 279 with their defaults
 and where each default came from, and <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>
 returns them in R. The settings page links each setting that has a
 walkthrough to it; the walkthroughs sit at the end of ten guides. Each
@@ -1157,7 +1157,7 @@ the run then says so in its record and its report. The
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpmNoL3i/run-7269716049e8</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmpXO3kGd/run-72d9104988f3</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">run</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>

@@ -426,6 +426,17 @@ applies to the next run.
   measures where the recipes' answers diverge on a reading set and
   proposes a cut-off. Untested.
 
+- `auto_routes` ([`list()`](https://rdrr.io/r/base/list.html)):
+
+  That choice for one model: a list named by model id, each entry a list
+  of `max_tokens`, the cut-off, and `above`, what reads a longer
+  document (`"thorough"`, `"retrieve"` or `"agentic"`). A model with no
+  entry takes the options above. A recipe's own `auto_max_tokens` and
+  `auto_above` win over it. With several models, the smallest cut-off
+  counts, and `above` only where they agree.
+  [`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md)
+  with `apply = TRUE` fills it for the session. Untested.
+
 - `reasoning_floor` (2048):
 
   The smallest output cap a request to a reasoning model is sent with. A

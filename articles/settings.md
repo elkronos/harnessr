@@ -28,14 +28,14 @@ stages <- c(intersect(core, stages), setdiff(stages, core))
 table(settings$stage, settings$tier)[stages, ]
 #>               
 #>                advanced basic
-#>   options            41     5
-#>   evaluate           23    10
+#>   options            42     5
+#>   evaluate           24    10
 #>   conversation       24     1
 #>   ingest             19     3
 #>   segment            17     3
-#>   read               44     8
+#>   read               47     8
 #>   screen             23    11
-#>   extract             7     3
+#>   extract             8     3
 #>   synthesise         26     5
 ```
 
@@ -211,6 +211,7 @@ and the limits in
 | `auto_max_tokens` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `50000` | advanced | untested | The largest document, in tokens, that answer_document() with recipe = “auto” reads with “fast” (one request); a larger one is read with “thorough”. |
 | `auto_room_share` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `0.5` | advanced | untested | The second condition of that choice: the document must fill at most this share of the input room hr_budget() leaves on every model of the run. |
 | `auto_threshold` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `fixed` | advanced | untested | How that choice sets its cut-off. |
+| [`auto_routes`](https://elkronos.github.io/harnessr/articles/readers.html#set-auto) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | [`list()`](https://rdrr.io/r/base/list.html) | advanced | untested | That choice for one model: a list named by model id, each entry a list of max_tokens, the cut-off, and above, what reads a longer document (“thorough”, “retrieve” or “agentic”). |
 | [`reasoning_floor`](https://elkronos.github.io/harnessr/articles/effort.html#set-reasoning-floor) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `2048` | advanced | untested | The smallest output cap a request to a reasoning model is sent with. |
 | [`output_reserve_share`](https://elkronos.github.io/harnessr/articles/context.html#set-reply-reserve) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `0.25` | advanced | untested | The share of the usable window hr_budget() reserves for the reply when no reserve_output is given, between min_output_tokens and the model’s output limit. |
 | `near_verbatim_sim` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `0.9` | advanced | measured | The least similarity a quotation of at least near_verbatim_short_chars characters (after normalising), and one shorter than that, needs for the edit-distance matcher to score it near_verbatim (see gr_verify_evidence()). |
@@ -261,6 +262,7 @@ comparisons.
 | `orders` | [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | `2` | basic |  | Presentation orders. |
 | [`governor`](https://elkronos.github.io/harnessr/articles/runs.html#set-governor) | [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | `NULL` | advanced |  | Optional hr_governor() for the judge’s requests. |
 | `draw_index` | [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | `0` | advanced |  | Draw index passed to every request (see hr_call()). |
+| `effort` | [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | `NULL` | advanced | untested | Reasoning effort for the judge’s requests, as in hr_call(); NULL (the default) sends none. |
 | `recipes` | [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md) | `c("fast", "needle", "thorough")` | basic |  | A character vector of recipe names, or a list of gr_recipes. |
 | `allow_duplicates` | [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md) | `FALSE` | advanced |  | Run duplicates anyway (useful at temperature \> 0 to measure variance). |
 | `on_error` | [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md) | `continue` | advanced |  | “continue” keeps going and records the failure; “stop” aborts the whole comparison. |
@@ -442,13 +444,16 @@ explain.
 | [`answer_format`](https://elkronos.github.io/harnessr/articles/readers.html#set-answer-format) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `parsed` | advanced | untested | How answering requests report their outcome: parsed from free text, or in a JSON schema the request forces. |
 | [`premise_verdict`](https://elkronos.github.io/harnessr/articles/readers.html#set-premise) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `sentence` | advanced | untested | Under premise = TRUE: the verdict as a sentence in the reply, or as schema fields with a quote that is checked against the excerpts. |
 | `findings` | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `text` | advanced | untested | What map_reduce’s map step returns: a free-text answer per chunk, or findings with a quote checked against the chunk and its chunk id. |
+| [`auto_max_tokens`](https://elkronos.github.io/harnessr/articles/readers.html#set-auto) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `NULL` | advanced | untested | For recipe = “auto”: the longest document read whole. |
+| [`auto_above`](https://elkronos.github.io/harnessr/articles/readers.html#set-auto) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `thorough` | advanced | untested | For recipe = “auto”: what reads a document above the cut-off. |
+| [`embedder`](https://elkronos.github.io/harnessr/articles/readers.html#set-auto) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `NULL` | advanced | untested | The registered embedder; NULL means the session’s or the client’s. |
 | [`context_policy`](https://elkronos.github.io/harnessr/articles/readers.html#set-context-policy) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `NULL` | advanced | untested | Which pieces of a request are never cut, which are cut first, and which part of a cut piece is kept. |
 | [`refine_state`](https://elkronos.github.io/harnessr/articles/readers.html#set-context-policy) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `draft` | advanced | untested | For refine: carry a rewritten draft down the document, or a numbered list of findings that each request adds to, replaces or drops from. |
 | [`effort_mode`](https://elkronos.github.io/harnessr/articles/effort.html#set-effort-mode) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `static` | advanced | untested | Under “escalate”, every stage starts at `effort` (“low” when unset), and the next stage is sent at “high” when a trigger fires. |
 | `recipe` | [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | `thorough` | basic |  | One recipe, applied to every document. |
 | `store` | [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | `NULL` | basic |  | Optional directory. |
 | `on_error` | [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | `continue` | advanced |  | “continue” (default) records the failure and moves on; “stop” aborts. |
-| `max_total_usd` | [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | `NULL` | basic |  | Stop once the run has spent this much, marking the remaining documents “skipped”, except any restored from store, which costs nothing. |
+| `max_total_usd` | [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | `NULL` | basic |  | Stop once the run has spent this much, in US dollars. |
 | `max_total_calls` | [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | `NULL` | advanced |  | Stop before a document once the run has made this many requests, marking the rest “skipped”, except any restored from store, which makes no request. |
 | `keep_answers` | [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | `TRUE` | advanced |  | Keep every gr_answer in the result. |
 | `recursive` | [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | `FALSE` | advanced |  | Descend into subdirectories when sources is a directory. |
@@ -476,7 +481,7 @@ covers:
 | `store` | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `NULL` | advanced |  | Optional directory. |
 | `screen_tokens` | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `NULL` | basic | untested | Cap what the model is shown, in tokens, counted from the start of the document. |
 | `on_error` | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `continue` | advanced |  | “continue” (default) records the failure and moves on; “stop” aborts. |
-| `max_total_usd` | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `NULL` | basic |  | Stop once the run has spent this much, marking the remaining documents “skipped”, except any restored from store, which costs nothing. |
+| `max_total_usd` | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `NULL` | basic |  | Stop once the run has spent this much, in US dollars. |
 | `max_total_calls` | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `NULL` | advanced |  | Stop before a document once the run has made this many requests, marking the rest “skipped”, except any restored from store, which makes no request. |
 | `keep_answers` | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `FALSE` | advanced |  | Keep the underlying gr_answer objects in \$answers. |
 | `recursive` | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `FALSE` | advanced |  | Descend into subdirectories when sources is a directory. |
@@ -521,11 +526,12 @@ settings above.
 | [`resolve`](https://elkronos.github.io/harnessr/articles/review.html#set-extract) | [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | `first` | basic | untested | What to do when two parts of one document give different values for the same field. |
 | [`require_quote`](https://elkronos.github.io/harnessr/articles/review.html#set-extract) | [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | `FALSE` | basic | untested | Discard any value that is not verified: one with no quote, a quote that is not verbatim in the chunk it cited, or a quote that does not state the value (see “Verifying it” below). |
 | `on_error` | [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | `continue` | advanced |  | “continue” (default) records the failure and moves on; “stop” aborts. |
-| `max_total_usd` | [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | `NULL` | advanced |  | Stop once the run has spent this much, marking the remaining documents “skipped”, except any restored from store, which costs nothing. |
+| `max_total_usd` | [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | `NULL` | advanced |  | Stop once the run has spent this much, in US dollars. |
 | `max_total_calls` | [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | `NULL` | advanced |  | Stop before a document once the run has made this many requests, marking the rest “skipped”, except any restored from store, which makes no request. |
 | `keep_answers` | [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | `FALSE` | advanced |  | Keep the underlying gr_answer objects in \$answers. |
 | `recursive` | [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | `FALSE` | advanced |  | Descend into subdirectories when sources is a directory. |
 | [`agreement_columns`](https://elkronos.github.io/harnessr/articles/review.html#set-extract) | [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | `FALSE` | advanced | untested | Add two columns per field to table, after the field columns: \<field\>\_agreement, how many of the chunks that reported the field give its most common value, of all that reported it (“2/3”), and \<field\>\_conflict, TRUE when they gave more than one value. |
+| [`require_sign`](https://elkronos.github.io/harnessr/articles/review.html#set-extract) | [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | `FALSE` | advanced | untested | Treat a number as not verified when its quote gives it with the other sign only, such as 0.41 for a quoted “-0.41”. |
 
 ### Synthesis
 
@@ -599,6 +605,7 @@ hr_config()
 #>   context.strategy               clear_tool_outputs     inferred
 #>   context.restate_constraints    TRUE                   inferred
 #>   verifier.kind                  tests                  inferred
+#>   verifier.extra                                        inferred
 #>   verifier.baseline              FALSE                  inferred
 #>   repair.rounds                  3                      inferred
 #>   repair.keep_best               TRUE                   inferred
@@ -627,10 +634,17 @@ hr_config()
 #>   tools.extra                                           guess
 #>   tools.test_filter              FALSE                  guess
 #>   tools.view_unchanged           FALSE                  guess
+#>   tools.feedback_tokens          500                    guess
 #>   tools.search_max_hits          100                    guess
 #>   tools.timeout_s                300                    guess
 #>   context.trigger_fraction       0.7                    guess
 #>   context.max_tokens             240000                 guess
+#>   context.keep_fraction          0.5                    guess
+#>   context.keep_recent            4                      guess
+#>   context.keep_steps             0                      guess
+#>   context.summary_max_tokens     NULL                   guess
+#>   context.summary_effort         provider_default       guess
+#>   prompts.set                    2026-12.2              guess
 #>   repair.policy                  fixed                  guess
 #>   repair.patience                0                      guess
 #>   repair.proposals               FALSE                  guess
@@ -641,6 +655,14 @@ hr_config()
 #>   budget.max_wall_clock_s        1800                   guess
 #>   budget.max_calls               120                    guess
 #>   budget.max_tokens              2e+06                  guess
+#>   transport.max_retries          NULL                   guess
+#>   transport.timeout_s            NULL                   guess
+#>   transport.cache_ttl            client                 guess
+#>   transport.cache_marks          client                 guess
+#>   safety.sandbox_image           NULL                   guess
+#>   safety.sandbox_memory          4                      guess
+#>   safety.sandbox_cpus            Inf                    guess
+#>   safety.allowlist_only                                 guess
 #>   safety.new_tests               FALSE                  guess
 #>   safety.ignored_files           include                guess
 #>   safety.data_framing            FALSE                  guess
@@ -663,8 +685,10 @@ group, and each group has a guide section that explains it:
 | `loop.*` | The control loop, and how many malformed tool calls in a row stop a run. | “Guards and caps” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
 | `tools.*` | The tools the model may call, extra registered tools, how much of a tool’s output stays inline, and the time one call may take. | “Tools and the policy” and “The run folder” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md); [“Sandboxes”](https://elkronos.github.io/harnessr/articles/agent-safety.html#sandboxes) in [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
 | `context.*` | How old context is cut when the window fills, when, and whether constraints are restated afterwards. | [“Context strategies”](https://elkronos.github.io/harnessr/articles/context.html#strategies) in [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md); “Another context strategy, offline” in [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) |
-| `verifier.*`, `repair.*` | What accepts a result, whether the deciding tests run once before the model starts, and the repair rounds after a failed test run. | “The test gate and repair rounds” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| `verifier.*`, `repair.*` | What accepts a result, a verifier of your own beside the tests, whether the deciding tests run once before the model starts, and the repair rounds after a failed test run. | “The test gate and repair rounds” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
 | `guards.*` | Warnings and stops for repeated calls, a nearly spent cap, a reply cut at the output cap and a finish with no change. | “Guards and caps” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| `prompts.set` | The wording a run sends: the system prompt’s opening, its nudges and the summary instructions. | [`?ag_prompt_set`](https://elkronos.github.io/harnessr/reference/ag_prompt_set.md) |
+| `transport.*` | Retries, the time one request may take, and the prompt cache. Each leaves the client as it is unless set. | [`?hr_client`](https://elkronos.github.io/harnessr/reference/hr_client.md) |
 | `budget.*` | The caps on one run: steps, US dollars, seconds, model calls and tokens. | [“Caps”](https://elkronos.github.io/harnessr/articles/configuration.html#caps) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
 | `safety.*` | The sandbox, the command policy, the network, secrets, denials, tests the model may add, and whether a passed patch is applied to your tree. | [“The policy”](https://elkronos.github.io/harnessr/articles/agent-safety.html#policy), [“Sandboxes”](https://elkronos.github.io/harnessr/articles/agent-safety.html#sandboxes) and [“Secrets”](https://elkronos.github.io/harnessr/articles/agent-safety.html#secrets) in [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md); [“Who may change a setting”](https://elkronos.github.io/harnessr/articles/configuration.html#who-sets-what) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
 | `objective.*`, `controller.*` | What a run optimises, and rules that pick a registered profile by task family. | [“Objectives and measured profiles”](https://elkronos.github.io/harnessr/articles/configuration.html#objectives) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |

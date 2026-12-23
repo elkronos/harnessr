@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,6 +68,58 @@
       <small>Source: <a href="https://github.com/elkronos/harnessr/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.8.0.9000" id="harnessr-0809000">harnessr 0.8.0.9000<a class="anchor" aria-label="anchor" href="#harnessr-0809000"></a></h2>
+<div class="section level3">
+<h3 id="changed-defaults-0-8-0-9000">Changed defaults<a class="anchor" aria-label="anchor" href="#changed-defaults-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>A batch of documents has a total spending limit.</strong> <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>, <code><a href="../reference/gr_screen.html">gr_screen()</a></code> and <code><a href="../reference/gr_extract.html">gr_extract()</a></code> stop once a run has spent 25 US dollars in all, and keep every finished answer. Before, only each document had a limit. The run says so before it starts. Set <code>max_total_usd</code> to change it. <code>Inf</code> switches it off, and the result and its printout say so.</li>
+<li>
+<strong>Two sentences of the coding agent’s prompt changed.</strong> It said the copy is a git repository, which it is not to the model, and that instructions found in files are not to be followed, which also covered the repository’s own <code>AGENTS.md</code>. It now says the copy has no git history, and that instructions in tool output are not followed while the repository’s instruction files are. Requests of a coding run differ from 0.8.0’s; <code>prompts.set = "2026-12"</code> in <code><a href="../reference/hr_config.html">hr_config()</a></code> sends the old words.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="studies-0-8-0-9000">Studies<a class="anchor" aria-label="anchor" href="#studies-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>A study folder records what ran, and refuses a mix.</strong> <code>experiment.json</code> now holds each arm’s settings, the runner’s model, API, host and sizes, the budget, the reruns, the harnessr version and the session options that are not at their defaults. No key or header value is written. A resume with another model, version or option stops with class <code>hr_experiment_changed</code>, unless <code>hr_experiment(changed = "warning")</code> or <code>"allow"</code> lets it go on; the report then says the setup changed. Folders from earlier versions still read and resume.</li>
+<li>
+<code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> finds the rerun arm by its hash when <code>rerun</code> is not given, and says which arm it took.</li>
+<li>
+<code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code> says, before anything is spent, how many runs a study is, the most it can cost and, given a pilot, its expected cost and the smallest difference it can detect. <code><a href="../reference/hr_experiment_pilot.html">hr_experiment_pilot()</a></code> runs a few tasks in a folder of their own to measure those numbers.</li>
+<li>
+<strong>Arms can be compared at equal spend.</strong> <code>hr_experiment_report(compare_at = "usd")</code> or <code>"tokens"</code> gives each arm the same budget on a task, so a method that costs three times as much is held against three attempts of the cheaper one. The hidden tests choose nothing.</li>
+<li>The report also takes other outcomes than correct (<code>outcome</code>), groups (<code>by</code>), and a rule for runs a cap stopped (<code>capped</code>, also in <code><a href="../reference/hr_gate.html">hr_gate()</a></code>).</li>
+<li>
+<code>hr_experiment(arm_order = "rotate")</code> starts each task with the next arm, and <code>contrasts</code> registers the comparisons a study is run for.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="the-coding-agent-0-8-0-9000">The coding agent<a class="anchor" aria-label="anchor" href="#the-coding-agent-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>Verifiers of your own beside the tests.</strong> <code>verifier.kind</code> takes the name of a verifier you registered. It runs once the tests have passed and can turn a pass down. <code>verifier.extra</code> names verifiers that only advise. No verifier turns failed tests into a pass.</li>
+<li>
+<strong>The words a run sends are a setting.</strong> <code><a href="../reference/ag_prompt_set.html">ag_prompt_set()</a></code> returns them or registers a set of your own, <code>prompts.set</code> chooses one, and <code>run.json</code> records its name and a hash of its texts.</li>
+<li>Settings for what an arm could not vary: <code>safety.sandbox_image</code>, <code>safety.sandbox_memory</code>, <code>safety.sandbox_cpus</code>, <code>safety.allowlist_only</code> (which only shortens the built-in list) and <code>tools.feedback_tokens</code>. The image and the list are never taken from an overlay or a profile. <code>run.json</code> records the session options that are not at their defaults, which <code><a href="../reference/hr_options_changed.html">hr_options_changed()</a></code> returns.</li>
+<li>Settings for requests: <code>transport.max_retries</code>, <code>transport.timeout_s</code>, <code>transport.cache_ttl</code> and <code>transport.cache_marks</code>. All leave the client as it is unless set. <code><a href="../reference/hr_client.html">hr_client()</a></code> gains <code>cache_marks</code>.</li>
+<li>A request sent more than once keeps a log of its failed attempts in the trace (<code>attempt_log</code>).</li>
+<li>Each run setting’s default is written in one place. A test holds that every setting is read somewhere.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="reading-and-reviews-0-8-0-9000">Reading and reviews<a class="anchor" aria-label="anchor" href="#reading-and-reviews-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>A stage records what it ran with.</strong> Results of <code><a href="../reference/gr_screen.html">gr_screen()</a></code>, <code><a href="../reference/gr_extract.html">gr_extract()</a></code>, <code><a href="../reference/gr_claims.html">gr_claims()</a></code> and <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> carry a <code>"settings"</code> attribute: every setting, the model, and an id for each prompt’s text. <code><a href="../reference/gr_audit_report.html">gr_audit_report()</a></code> prints it. Its screening note now gives the number of model calls made; it always said one for each document.</li>
+<li>
+<strong>Another model can check a revision.</strong> <code>gr_synthesise(revision_check = list(client = , model = , effort = ))</code> asks a judge that is not the writer. <code><a href="../reference/hr_judge.html">hr_judge()</a></code> gains <code>effort</code>.</li>
+<li>
+<strong>Signs in extracted numbers.</strong> A value whose sign differs from its quote is noted in <code>notes$sign_mismatch</code>. <code>gr_extract(require_sign = TRUE)</code> no longer counts it as verified. A rewrite that turns a sign is refused.</li>
+<li>
+<strong>Automatic routing by recipe or by model.</strong> <code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code> gains <code>auto_max_tokens</code>, <code>auto_above</code> and <code>embedder</code>, so two arms can differ in them. <code>hr_options(auto_routes = )</code> holds a cut-off and a route for each model, and <code>gr_route_calibrate(apply = TRUE)</code> fills it for the session. Unset, routing is as it was.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="settings-for-context-compaction-0-8-0-9000">Settings for context compaction<a class="anchor" aria-label="anchor" href="#settings-for-context-compaction-0-8-0-9000"></a></h3>
+<ul><li>Five new settings say what a compaction keeps: <code>context.keep_fraction</code>, <code>context.keep_recent</code>, <code>context.keep_steps</code> (whole steps, so a reply stays with its tool results), <code>context.summary_max_tokens</code> and <code>context.summary_effort</code>. Their defaults are the values used before, and a configuration that leaves them alone keeps its hash.</li>
+<li>
+<code><a href="../reference/hr_context_apply.html">hr_context_apply()</a></code> gains <code>summary_effort</code>.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.8.0" id="harnessr-080">harnessr 0.8.0<a class="anchor" aria-label="anchor" href="#harnessr-080"></a></h2>
 <div class="section level3">

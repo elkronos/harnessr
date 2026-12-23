@@ -1966,7 +1966,7 @@ hr_report(bench)
 `samples` is swept the same way, `list(samples = c(1, 3))`, at three
 times the screening requests for the second arm.
 
-### Extraction: `resolve`, `agreement_columns` and `require_quote`
+### Extraction: `resolve`, `agreement_columns`, `require_quote` and `require_sign`
 
 **What they control.** `resolve` decides what happens when two chunks of
 one document give different values for a field:
@@ -1984,7 +1984,9 @@ of the chunks that reported the field give its most common value, as
 `"2/3"`) and a `<field>_conflict` column for each field; it changes no
 request. `require_quote = TRUE` drops any value whose quotation does not
 verify, so the table holds fewer values, each with a quotation found in
-the document.
+the document. A number whose sign differs from its quotation, such as
+3.2 quoted from “-3.2”, is always noted in `notes$sign_mismatch`;
+`require_sign = TRUE` also stops it counting as verified.
 
 **Signs they need changing.** Many rows with `conflicts` filled, on
 fields where the later value is the right one (a corrected figure, a
@@ -2204,6 +2206,10 @@ bench <- hr_benchmark(arms, review_ref, runs = 5, client = my_client, scorer = m
 hr_report(bench)
 ```
 
+The judge need not be the writer. A model tends to favour its own prose,
+so give `revision_check` a list to ask another:
+`revision_check = list(client = other_client, model = "its-model", effort = "low")`.
+
 `revision_check` is swept the same way, one arm per check:
 
 ``` r
@@ -2348,6 +2354,8 @@ writes the whole chain to one self-contained HTML file, for the reviewer
 or co-author who asks “how do you know?”. It holds:
 
 - the protocol as fixed in advance;
+- every setting each stage ran with, and an id for each prompt’s text
+  (also on each result, as `attr(screened, "settings")`);
 - what happened to every document: the screener’s decision, and who
   resolved each record, when and why;
 - every value with its quote and page, and whether the quote is there;
@@ -2383,8 +2391,8 @@ its own:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-23 00:18:20 UTC</td><td>0.8.0</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-23 00:18:21 UTC</td><td>0.8.0</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-23 01:16:46 UTC</td><td>0.8.0.9000</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-23 01:16:48 UTC</td><td>0.8.0.9000</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:

@@ -41,7 +41,13 @@ hr_experiment_report(
   min_runs = 5L,
   balance = c("seeds", "tasks"),
   adjust = c("bonferroni", "none"),
-  mdd_from = c("tasks", "runs")
+  mdd_from = c("tasks", "runs"),
+  compare_at = c("run", "usd", "tokens"),
+  at = NULL,
+  accept = NULL,
+  outcome = NULL,
+  by = NULL,
+  capped = c("as_scored", "drop", "wrong")
 )
 
 # S3 method for class 'hr_experiment_report'
@@ -64,7 +70,9 @@ print(x, ...)
 
 - rerun:
 
-  The name of the rerun arm, or `NULL`.
+  The name of the rerun arm. `NULL`, the default, takes the arm with the
+  reference's own hash, when there is one, and says so in a warning
+  (class `hr_no_rerun`).
 
 - margin:
 
@@ -117,6 +125,45 @@ print(x, ...)
   the interval is on; `"runs"` is the share of task and seed pairs that
   differ, the earlier behaviour. See the design MDD above.
 
+- compare_at:
+
+  `"run"` (the default) compares one run with one run. `"usd"` and
+  `"tokens"` add `matched`: the arms at equal spend, for a method that
+  costs more than the one it is compared with. On each task both arms
+  get the same budget; an arm makes as many of its recorded runs as fit,
+  at least one, stops at the first it accepts and is scored on that one.
+  It takes several seeds for the cheaper arm to use what the dearer one
+  spends.
+
+- at:
+
+  The budget of a task for `compare_at`, in US dollars or tokens. `NULL`
+  is what one run of the dearer arm costs on that task.
+
+- accept:
+
+  The name of a logical column that says a run looked good from what the
+  run itself could see. `NULL` accepts a run that passed, or failed only
+  the hidden tests, so the hidden tests choose nothing.
+
+- outcome:
+
+  Names of logged number or `TRUE`/`FALSE` columns to compare as well,
+  such as `"steps"` or `"spent_usd"`, or `NULL`.
+
+- by:
+
+  A column to break the results down by, such as `"family"`, `"size"` or
+  `"split"`, which a task's own fields of those names fill.
+
+- capped:
+
+  What to do with runs a cap stopped (status `"budget"`): `"as_scored"`
+  (the default) leaves their scores, `"drop"` leaves out their task and
+  seed under every arm, `"wrong"` counts them as not solved.
+  [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  takes the same choice.
+
 - ...:
 
   Ignored.
@@ -161,6 +208,12 @@ An object of class `hr_experiment_report`, a list with
 - `notes`:
 
   What was left out and why, and how to read the labels.
+
+- `matched`, `outcomes`, `groups`:
+
+  The tables `compare_at`, `outcome` and `by` ask for, or `NULL`. With
+  contrasts registered on the experiment, `comparisons` also has
+  `registered` and `registered_after_runs`.
 
 ## Details
 
@@ -258,6 +311,8 @@ Other harness:
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
 [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_pilot()`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md),
+[`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md),
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
@@ -268,6 +323,7 @@ Other harness:
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
+[`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
 [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),

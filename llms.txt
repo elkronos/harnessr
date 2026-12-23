@@ -687,6 +687,8 @@ recorded run without a model. See
 
 - [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
   : Get or set package options
+- [`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md)
+  : The session options that are not at their defaults
 - [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
   : Limits on what a run may send
 - [`hr_governor_tick()`](https://elkronos.github.io/harnessr/reference/hr_governor_tick.md)
@@ -918,6 +920,12 @@ and a plan for a study’s size. See
 - [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
   [`print(`*`<hr_experiment>`*`)`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
   : Run an experiment: arms x tasks x seeds, resumable
+- [`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md)
+  [`print(`*`<hr_experiment_preview>`*`)`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md)
+  : What an experiment would cost, and what it could detect
+- [`hr_experiment_pilot()`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md)
+  [`print(`*`<hr_experiment_pilot>`*`)`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md)
+  : A small pilot of an experiment
 - [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md)
   : Read an experiment's results
 - [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
@@ -1444,6 +1452,8 @@ and a calibration over a grid of settings. See
   : Mine coding tasks from a repository's history
 - [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md)
   : The reference configuration
+- [`ag_prompt_set()`](https://elkronos.github.io/harnessr/reference/ag_prompt_set.md)
+  : The prompt texts of an agent run
 - [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md)
   : Agent runs as experiment runs
 - [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)

@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -152,7 +152,7 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-hr_experiment"><code>hr_experiment()</code></a></li>
 <li><a class="map-box" href="#fn-hr_judge"><code>hr_judge()</code></a></li>
 <li><a class="map-box" href="#fn-hr_gate"><code>hr_gate()</code></a></li>
-</ul></section><p class="map-all"><a href="../reference/index.html#core">See all 195 <code>hr_</code> functions, by what they do</a></p>
+</ul></section><p class="map-all"><a href="../reference/index.html#core">See all 198 <code>hr_</code> functions, by what they do</a></p>
 </section><section class="map-layer"><h2>Documents</h2>
 <section class="map-group"><h3 data-toc-skip>Ask a question</h3>
 <ul>
@@ -205,7 +205,7 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-ag_task_set"><code>ag_task_set()</code></a></li>
 <li><a class="map-box" href="#fn-ag_experiment_runner"><code>ag_experiment_runner()</code></a></li>
 <li><a class="map-box" href="#fn-ag_calibrate"><code>ag_calibrate()</code></a></li>
-</ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 30 <code>ag_</code> functions, by what they do</a></p>
+</ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 31 <code>ag_</code> functions, by what they do</a></p>
 </section></nav><aside class="map-panels" aria-label="The chosen function"><article class="map-panel" id="fn-hr_call" aria-label="hr_call()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_call()</code></h3>
 <p class="map-title">Call a model</p>
@@ -357,6 +357,11 @@ each guide covers.</p>
 <td><code>prompt_cache</code></td>
 <td><code>c("5m", "1h", "none")</code></td>
 <td>For api = "messages": how long the provider keeps the prompt cache, "5m" (default), "1h", or "none" to mark nothing. Ignored by the other APIs, whose providers cache without being asked.</td>
+</tr>
+<tr>
+<td><code>cache_marks</code></td>
+<td><code>c("both", "prefix")</code></td>
+<td>For api = "messages": "both" (default) asks the cache to hold the tools and system prompt and the conversation so far; "prefix" the tools and system prompt alone, for requests whose conversation does not come back.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-hr_mock_client" aria-label="hr_mock_client()"><a class="map-close" href="#map" aria-label="Close">Close</a>
@@ -945,6 +950,16 @@ each guide covers.</p>
 <td><code>write_tools</code></td>
 <td><code>c("edit", "create")</code></td>
 <td>The names of the tools that change the file their path argument names, for "state_snapshot": a call of one makes the earlier results on that file stale. c("edit", "create") by default, the coding agent's tools. character(0) for none.</td>
+</tr>
+<tr>
+<td><code>summary_effort</code></td>
+<td><code>NULL</code></td>
+<td>The reasoning effort the summary request asks for, as hr_call() takes it, or NULL (the default) for none.</td>
+</tr>
+<tr>
+<td><code>summary_prompt</code></td>
+<td><code>NULL</code></td>
+<td>The instructions of the summary request, or NULL (the default) for the ones that ship.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-hr_trace" aria-label="hr_trace()"><a class="map-close" href="#map" aria-label="Close">Close</a>
@@ -1637,6 +1652,21 @@ each guide covers.</p>
 <td><code>c("count", "ignore")</code></td>
 <td>What to do with the spend of a run an earlier call left unfinished: "count" (the default) counts it toward the budget, "ignore" does not. See above.</td>
 </tr>
+<tr>
+<td><code>changed</code></td>
+<td><code>c("error", "warning", "allow")</code></td>
+<td>What to do when the runner's details, the harnessr version or a session option differs from what the runs already written used: "error" (the default) refuses with class hr_experiment_changed, "warning" warns with class hr_experiment_setup_changed and goes on, "allow" goes on.</td>
+</tr>
+<tr>
+<td><code>arm_order</code></td>
+<td><code>c("given", "rotate")</code></td>
+<td>"given" (the default) runs the arms in the order they are listed on every task; "rotate" starts each task and seed with the next arm, so that a provider that slows down or changes during the study does not always meet the same arm first.</td>
+</tr>
+<tr>
+<td><code>contrasts</code></td>
+<td><code>NULL</code></td>
+<td>An hr_contrast() or a list of them: the comparisons the study is run for.</td>
+</tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-hr_judge" aria-label="hr_judge()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_judge()</code></h3>
@@ -1706,6 +1736,11 @@ each guide covers.</p>
 <td><code>0L</code></td>
 <td>Draw index passed to every request (see hr_call()). 0, the default, takes the draw index of trace, if any.</td>
 </tr>
+<tr>
+<td><code>effort</code></td>
+<td><code>NULL</code></td>
+<td>Reasoning effort for the judge's requests, as in hr_call(); NULL (the default) sends none. One given is part of config_hash.</td>
+</tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-hr_gate" aria-label="hr_gate()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_gate()</code></h3>
@@ -1754,6 +1789,11 @@ each guide covers.</p>
 <td><code>arms</code></td>
 <td><code>NULL</code></td>
 <td>The experiment's arms, a named list of hr_config() objects, or NULL.</td>
+</tr>
+<tr>
+<td><code>capped</code></td>
+<td><code>NULL</code></td>
+<td>What to do with runs a cap stopped (status "budget"), as in hr_experiment_report(): "as_scored", "drop" or "wrong". NULL, the default, treats them as errors says.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-answer_document" aria-label="answer_document()"><a class="map-close" href="#map" aria-label="Close">Close</a>
@@ -2126,7 +2166,7 @@ each guide covers.</p>
 <tr>
 <td><code>max_total_usd</code></td>
 <td><code>NULL</code></td>
-<td>Stop once the run has spent this much, marking the remaining documents "skipped", except any restored from store, which costs nothing.</td>
+<td>Stop once the run has spent this much, in US dollars. NULL, the default, is 25: five times the default limit for one document. The run says so before it starts.</td>
 </tr>
 <tr>
 <td><code>max_total_calls</code></td>
@@ -2399,6 +2439,11 @@ each guide covers.</p>
 <td><code>agreement_columns</code></td>
 <td><code>FALSE</code></td>
 <td>Add two columns per field to table, after the field columns: &lt;field&gt;_agreement, how many of the chunks that reported the field give its most common value, of all that reported it ("2/3"), and &lt;field&gt;_conflict, TRUE when they gave more than one value.</td>
+</tr>
+<tr>
+<td><code>require_sign</code></td>
+<td><code>FALSE</code></td>
+<td>Treat a number as not verified when its quote gives it with the other sign only, such as 0.41 for a quoted "-0.41".</td>
 </tr>
 <tr>
 <td><code>...</code></td>

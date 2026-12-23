@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -119,14 +119,14 @@ and how to test a change.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span>, <span class="va">settings</span><span class="op">$</span><span class="va">tier</span><span class="op">)</span><span class="op">[</span><span class="va">stages</span>, <span class="op">]</span></span>
 <span><span class="co">#&gt;               </span></span>
 <span><span class="co">#&gt;                advanced basic</span></span>
-<span><span class="co">#&gt;   options            41     5</span></span>
-<span><span class="co">#&gt;   evaluate           23    10</span></span>
+<span><span class="co">#&gt;   options            42     5</span></span>
+<span><span class="co">#&gt;   evaluate           24    10</span></span>
 <span><span class="co">#&gt;   conversation       24     1</span></span>
 <span><span class="co">#&gt;   ingest             19     3</span></span>
 <span><span class="co">#&gt;   segment            17     3</span></span>
-<span><span class="co">#&gt;   read               44     8</span></span>
+<span><span class="co">#&gt;   read               47     8</span></span>
 <span><span class="co">#&gt;   screen             23    11</span></span>
-<span><span class="co">#&gt;   extract             7     3</span></span>
+<span><span class="co">#&gt;   extract             8     3</span></span>
 <span><span class="co">#&gt;   synthesise         26     5</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="reading-the-tables">Reading the tables<a class="anchor" aria-label="anchor" href="#reading-the-tables"></a>
@@ -634,6 +634,16 @@ model of the run.</td>
 <td align="left">How that choice sets its cut-off.</td>
 </tr>
 <tr class="even">
+<td align="left"><a href="readers.html#set-auto"><code>auto_routes</code></a></td>
+<td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
+<td align="left"><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">That choice for one model: a list named by model id,
+each entry a list of max_tokens, the cut-off, and above, what reads a
+longer document (“thorough”, “retrieve” or “agentic”).</td>
+</tr>
+<tr class="odd">
 <td align="left"><a href="effort.html#set-reasoning-floor"><code>reasoning_floor</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>2048</code></td>
@@ -642,7 +652,7 @@ model of the run.</td>
 <td align="left">The smallest output cap a request to a reasoning model
 is sent with.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="context.html#set-reply-reserve"><code>output_reserve_share</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.25</code></td>
@@ -652,7 +662,7 @@ is sent with.</td>
 the reply when no reserve_output is given, between min_output_tokens and
 the model’s output limit.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>near_verbatim_sim</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.9</code></td>
@@ -663,7 +673,7 @@ near_verbatim_short_chars characters (after normalising), and one
 shorter than that, needs for the edit-distance matcher to score it
 near_verbatim (see gr_verify_evidence()).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>near_verbatim_sim_short</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.95</code></td>
@@ -674,7 +684,7 @@ near_verbatim_short_chars characters (after normalising), and one
 shorter than that, needs for the edit-distance matcher to score it
 near_verbatim (see gr_verify_evidence()).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>near_verbatim_short_chars</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>40</code></td>
@@ -906,6 +916,15 @@ says so in a note.</td>
 hr_call()).</td>
 </tr>
 <tr class="even">
+<td align="left"><code>effort</code></td>
+<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">Reasoning effort for the judge’s requests, as in
+hr_call(); NULL (the default) sends none.</td>
+</tr>
+<tr class="odd">
 <td align="left"><code>recipes</code></td>
 <td align="left"><code><a href="../reference/gr_compare.html">gr_compare()</a></code></td>
 <td align="left"><code>c("fast", "needle", "thorough")</code></td>
@@ -914,7 +933,7 @@ hr_call()).</td>
 <td align="left">A character vector of recipe names, or a list of
 gr_recipes.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>allow_duplicates</code></td>
 <td align="left"><code><a href="../reference/gr_compare.html">gr_compare()</a></code></td>
 <td align="left"><code>FALSE</code></td>
@@ -923,7 +942,7 @@ gr_recipes.</td>
 <td align="left">Run duplicates anyway (useful at temperature &gt; 0 to
 measure variance).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>on_error</code></td>
 <td align="left"><code><a href="../reference/gr_compare.html">gr_compare()</a></code></td>
 <td align="left"><code>continue</code></td>
@@ -932,7 +951,7 @@ measure variance).</td>
 <td align="left">“continue” keeps going and records the failure; “stop”
 aborts the whole comparison.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>strata</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -942,7 +961,7 @@ aborts the whole comparison.</td>
 a vector named by item, or one value per item in the order of
 unique(bench$item).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>n_strata</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>3</code></td>
@@ -951,7 +970,7 @@ unique(bench$item).</td>
 <td align="left">The number of difficulty strata, when strata is NULL: a
 whole number from 1 to 10, default 3.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>n_check</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>10</code></td>
@@ -960,7 +979,7 @@ whole number from 1 to 10, default 3.</td>
 <td align="left">The number of items every arm got wrong to sample for a
 hand check: a whole number, 0 or more, default 10.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>held_out</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>TRUE</code></td>
@@ -969,7 +988,7 @@ hand check: a whole number, 0 or more, default 10.</td>
 <td align="left">TRUE (the default) reads only the rows that count as
 evidence (reportable, so not the dev split); FALSE reads every row.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>seed</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>1</code></td>
@@ -978,7 +997,7 @@ evidence (reportable, so not the dev split); FALSE reads every row.</td>
 <td align="left">The seed of the private random stream the sample is
 drawn with; the caller’s random state is left as it was.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="evaluate.html#set-command-parse"><code>parse</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>exit</code></td>
@@ -987,7 +1006,7 @@ drawn with; the caller’s random state is left as it was.</td>
 <td align="left">How the step reads the result: “exit” or
 “testthat”.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="evaluate.html#set-command-timeout"><code>timeout</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>60</code></td>
@@ -996,7 +1015,7 @@ drawn with; the caller’s random state is left as it was.</td>
 <td align="left">Seconds the program may run before it is stopped, from
 1 to 86400.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="evaluate.html#set-command-held"><code>held</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>FALSE</code></td>
@@ -1005,7 +1024,7 @@ drawn with; the caller’s random state is left as it was.</td>
 <td align="left">Whether the result is kept from the steps after this
 one and left for the scorer.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="evaluate.html#set-command-expect-pass"><code>expect_pass</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2100,6 +2119,33 @@ per chunk, or findings with a quote checked against the chunk and its
 chunk id.</td>
 </tr>
 <tr class="odd">
+<td align="left"><a href="readers.html#set-auto"><code>auto_max_tokens</code></a></td>
+<td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">For recipe = “auto”: the longest document read
+whole.</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="readers.html#set-auto"><code>auto_above</code></a></td>
+<td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
+<td align="left"><code>thorough</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">For recipe = “auto”: what reads a document above the
+cut-off.</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="readers.html#set-auto"><code>embedder</code></a></td>
+<td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">The registered embedder; NULL means the session’s or
+the client’s.</td>
+</tr>
+<tr class="even">
 <td align="left"><a href="readers.html#set-context-policy"><code>context_policy</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2108,7 +2154,7 @@ chunk id.</td>
 <td align="left">Which pieces of a request are never cut, which are cut
 first, and which part of a cut piece is kept.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="readers.html#set-context-policy"><code>refine_state</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>draft</code></td>
@@ -2118,7 +2164,7 @@ first, and which part of a cut piece is kept.</td>
 or a numbered list of findings that each request adds to, replaces or
 drops from.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="effort.html#set-effort-mode"><code>effort_mode</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>static</code></td>
@@ -2128,7 +2174,7 @@ drops from.</td>
 <code>effort</code> (“low” when unset), and the next stage is sent at
 “high” when a trigger fires.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>recipe</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>thorough</code></td>
@@ -2136,7 +2182,7 @@ drops from.</td>
 <td align="left"></td>
 <td align="left">One recipe, applied to every document.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>store</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2144,7 +2190,7 @@ drops from.</td>
 <td align="left"></td>
 <td align="left">Optional directory.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>on_error</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>continue</code></td>
@@ -2153,17 +2199,16 @@ drops from.</td>
 <td align="left">“continue” (default) records the failure and moves on;
 “stop” aborts.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>max_total_usd</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>NULL</code></td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Stop once the run has spent this much, marking the
-remaining documents “skipped”, except any restored from store, which
-costs nothing.</td>
+<td align="left">Stop once the run has spent this much, in US
+dollars.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>max_total_calls</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2173,7 +2218,7 @@ costs nothing.</td>
 requests, marking the rest “skipped”, except any restored from store,
 which makes no request.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>keep_answers</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>TRUE</code></td>
@@ -2181,7 +2226,7 @@ which makes no request.</td>
 <td align="left"></td>
 <td align="left">Keep every gr_answer in the result.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>recursive</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>FALSE</code></td>
@@ -2267,9 +2312,8 @@ the start of the document.</td>
 <td align="left"><code>NULL</code></td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Stop once the run has spent this much, marking the
-remaining documents “skipped”, except any restored from store, which
-costs nothing.</td>
+<td align="left">Stop once the run has spent this much, in US
+dollars.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_total_calls</code></td>
@@ -2606,9 +2650,8 @@ that does not state the value (see “Verifying it” below).</td>
 <td align="left"><code>NULL</code></td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Stop once the run has spent this much, marking the
-remaining documents “skipped”, except any restored from store, which
-costs nothing.</td>
+<td align="left">Stop once the run has spent this much, in US
+dollars.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>max_total_calls</code></td>
@@ -2648,6 +2691,15 @@ columns: &lt;field&gt;_agreement, how many of the chunks that reported
 the field give its most common value, of all that reported it (“2/3”),
 and &lt;field&gt;_conflict, TRUE when they gave more than one
 value.</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="review.html#set-extract"><code>require_sign</code></a></td>
+<td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
+<td align="left"><code>FALSE</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">Treat a number as not verified when its quote gives it
+with the other sign only, such as 0.41 for a quoted “-0.41”.</td>
 </tr>
 </tbody>
 </table>
@@ -2986,6 +3038,7 @@ under “guesses, to calibrate”.</p>
 <span><span class="co">#&gt;   context.strategy               clear_tool_outputs     inferred</span></span>
 <span><span class="co">#&gt;   context.restate_constraints    TRUE                   inferred</span></span>
 <span><span class="co">#&gt;   verifier.kind                  tests                  inferred</span></span>
+<span><span class="co">#&gt;   verifier.extra                                        inferred</span></span>
 <span><span class="co">#&gt;   verifier.baseline              FALSE                  inferred</span></span>
 <span><span class="co">#&gt;   repair.rounds                  3                      inferred</span></span>
 <span><span class="co">#&gt;   repair.keep_best               TRUE                   inferred</span></span>
@@ -3014,10 +3067,17 @@ under “guesses, to calibrate”.</p>
 <span><span class="co">#&gt;   tools.extra                                           guess</span></span>
 <span><span class="co">#&gt;   tools.test_filter              FALSE                  guess</span></span>
 <span><span class="co">#&gt;   tools.view_unchanged           FALSE                  guess</span></span>
+<span><span class="co">#&gt;   tools.feedback_tokens          500                    guess</span></span>
 <span><span class="co">#&gt;   tools.search_max_hits          100                    guess</span></span>
 <span><span class="co">#&gt;   tools.timeout_s                300                    guess</span></span>
 <span><span class="co">#&gt;   context.trigger_fraction       0.7                    guess</span></span>
 <span><span class="co">#&gt;   context.max_tokens             240000                 guess</span></span>
+<span><span class="co">#&gt;   context.keep_fraction          0.5                    guess</span></span>
+<span><span class="co">#&gt;   context.keep_recent            4                      guess</span></span>
+<span><span class="co">#&gt;   context.keep_steps             0                      guess</span></span>
+<span><span class="co">#&gt;   context.summary_max_tokens     NULL                   guess</span></span>
+<span><span class="co">#&gt;   context.summary_effort         provider_default       guess</span></span>
+<span><span class="co">#&gt;   prompts.set                    2026-12.2              guess</span></span>
 <span><span class="co">#&gt;   repair.policy                  fixed                  guess</span></span>
 <span><span class="co">#&gt;   repair.patience                0                      guess</span></span>
 <span><span class="co">#&gt;   repair.proposals               FALSE                  guess</span></span>
@@ -3028,6 +3088,14 @@ under “guesses, to calibrate”.</p>
 <span><span class="co">#&gt;   budget.max_wall_clock_s        1800                   guess</span></span>
 <span><span class="co">#&gt;   budget.max_calls               120                    guess</span></span>
 <span><span class="co">#&gt;   budget.max_tokens              2e+06                  guess</span></span>
+<span><span class="co">#&gt;   transport.max_retries          NULL                   guess</span></span>
+<span><span class="co">#&gt;   transport.timeout_s            NULL                   guess</span></span>
+<span><span class="co">#&gt;   transport.cache_ttl            client                 guess</span></span>
+<span><span class="co">#&gt;   transport.cache_marks          client                 guess</span></span>
+<span><span class="co">#&gt;   safety.sandbox_image           NULL                   guess</span></span>
+<span><span class="co">#&gt;   safety.sandbox_memory          4                      guess</span></span>
+<span><span class="co">#&gt;   safety.sandbox_cpus            Inf                    guess</span></span>
+<span><span class="co">#&gt;   safety.allowlist_only                                 guess</span></span>
 <span><span class="co">#&gt;   safety.new_tests               FALSE                  guess</span></span>
 <span><span class="co">#&gt;   safety.ignored_files           include                guess</span></span>
 <span><span class="co">#&gt;   safety.data_framing            FALSE                  guess</span></span>
@@ -3091,8 +3159,9 @@ constraints are restated afterwards.</td>
 <td>
 <code>verifier.*</code>, <code>repair.*</code>
 </td>
-<td>What accepts a result, whether the deciding tests run once before
-the model starts, and the repair rounds after a failed test run.</td>
+<td>What accepts a result, a verifier of your own beside the tests,
+whether the deciding tests run once before the model starts, and the
+repair rounds after a failed test run.</td>
 <td>“The test gate and repair rounds” in
 <code><a href="../articles/agent.html">vignette("agent")</a></code>
 </td>
@@ -3103,6 +3172,18 @@ the model starts, and the repair rounds after a failed test run.</td>
 cut at the output cap and a finish with no change.</td>
 <td>“Guards and caps” in <code><a href="../articles/agent.html">vignette("agent")</a></code>
 </td>
+</tr>
+<tr class="odd">
+<td><code>prompts.set</code></td>
+<td>The wording a run sends: the system prompt’s opening, its nudges and
+the summary instructions.</td>
+<td><code><a href="../reference/ag_prompt_set.html">?ag_prompt_set</a></code></td>
+</tr>
+<tr class="even">
+<td><code>transport.*</code></td>
+<td>Retries, the time one request may take, and the prompt cache. Each
+leaves the client as it is unless set.</td>
+<td><code><a href="../reference/hr_client.html">?hr_client</a></code></td>
 </tr>
 <tr class="odd">
 <td><code>budget.*</code></td>

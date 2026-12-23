@@ -307,7 +307,10 @@ gr_synthesise(
   as it was. No validation record compares the judge with people's
   labels (see
   [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)),
-  so a person should read its flags. Untested.
+  so a person should read its flags. Untested. A list with any of
+  `client`, `model` and `effort` also asks the judge, on that client,
+  model or effort: a model tends to favour its own writing, so a judge
+  of another family is the better one.
 
 - context_policy:
 
@@ -681,8 +684,8 @@ cl <- hr_mock_client(function(messages, params) {
 f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1c963ac92b7b.txt
-#> Extracting 'file1c963ac92b7b.txt' with the 'txt' extractor.
+#> [1/1] file1c3e752f1e37.txt
+#> Extracting 'file1c3e752f1e37.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).

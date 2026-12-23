@@ -27,7 +27,8 @@ gr_route_calibrate(
   model = NULL,
   max_calls = NULL,
   tasks_changed = c("error", "warning", "ignore"),
-  reserve_run = TRUE
+  reserve_run = TRUE,
+  apply = FALSE
 )
 ```
 
@@ -121,6 +122,14 @@ gr_route_calibrate(
   as earlier versions did: the calibration can then end above `max_usd`
   by up to one run's cap. With `run_usd = Inf` there is nothing to
   reserve and the rule of `FALSE` applies.
+
+- apply:
+
+  Set the proposal for `model` in this session's
+  `hr_options("auto_routes")`. `FALSE` (the default) changes nothing.
+  The route above the cut-off is set only when it is `"retrieve"` or
+  `"agentic"`; any other reads with `"thorough"`. Each run's trace
+  records the option it ran with.
 
 ## Value
 
