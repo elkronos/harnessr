@@ -203,6 +203,14 @@
 #'   `hr_experiment_setup_changed` and goes on, `"allow"` goes on. The
 #'   change is written to `experiment.json` in each case that goes on, and
 #'   [hr_experiment_report()] notes it.
+#' @param arm_order `"given"` (the default) runs the arms in the order they
+#'   are listed on every task; `"rotate"` starts each task and seed with the
+#'   next arm, so that a provider that slows down or changes during the study
+#'   does not always meet the same arm first.
+#' @param contrasts An [hr_contrast()] or a list of them: the comparisons the
+#'   study is run for. They are written to `experiment.json` with the time,
+#'   and [hr_experiment_report()] says which comparisons were registered, and
+#'   which only after results existed. A registered margin does not change.
 #' @param x An `hr_experiment`.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment`: the data frame
@@ -232,7 +240,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                           run_usd = NULL, workers = 1L, worker_setup = NULL,
                           reruns = NULL, tasks_changed = c("error", "warning", "ignore"),
                           interrupted = c("count", "ignore"),
-                          changed = c("error", "warning", "allow")) {
+                          changed = c("error", "warning", "allow"),
+                          arm_order = c("given", "rotate"), contrasts = NULL) {
+  arm_order <- match.arg(arm_order)
   tasks_changed <- match.arg(tasks_changed)
   changed <- match.arg(changed)
   interrupted <- match.arg(interrupted)
@@ -292,7 +302,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   coordinator <- Sys.getpid()
   manifest <- exp_manifest(dir, arm_hash, task_list, seeds, tasks_changed,
                            setup = exp_setup(arms, runner, max_usd, run_usd, workers, reruns),
-                           changed = changed)
+                           changed = changed, contrasts = contrasts)
   done <- hr_experiment_read(dir)
   done_keys <- if (nrow(done)) paste(done$arm, done$arm_hash, done$task, done$seed) else character(0)
   # The runs already written count toward the budget by the rule new runs
@@ -309,8 +319,12 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   # The queue, seed by seed, task by task, arm by arm, without what is written.
   grid <- expand.grid(arm = names(arms), task = names(task_list), seed = seeds,
                       stringsAsFactors = FALSE, KEEP.OUT.ATTRS = FALSE)
-  grid <- grid[order(match(grid$seed, seeds), match(grid$task, names(task_list)),
-                     match(grid$arm, names(arms))), , drop = FALSE]
+  at_seed <- match(grid$seed, seeds)
+  at_task <- match(grid$task, names(task_list))
+  at_arm <- match(grid$arm, names(arms))
+  # Each task and seed starts with the next arm, so no arm always goes first.
+  if (identical(arm_order, "rotate")) at_arm <- (at_arm - at_seed - at_task) %% length(arms)
+  grid <- grid[order(at_seed, at_task, at_arm), , drop = FALSE]
   grid <- grid[!paste(grid$arm, arm_hash[grid$arm], grid$task, grid$seed) %in% done_keys, ,
                drop = FALSE]
   rownames(grid) <- NULL
@@ -1200,7 +1214,7 @@ exp_task_hash <- function(task) {
 #' tasks are checked from this call on.
 #' @noRd
 exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
-                         setup = NULL, changed = "error") {
+                         setup = NULL, changed = "error", contrasts = NULL) {
   f <- file.path(dir, "experiment.json")
   old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE) else NULL
   if (!is.null(old)) {
@@ -1238,6 +1252,9 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
              arms = arms, tasks = as.list(task_ids), task_hashes = task_hashes,
              seeds = as.list(as.integer(seeds)))
   mf <- c(mf, exp_setup_merge(old, setup, changed, dir))
+  done <- file.path(dir, "results.jsonl")
+  mf$contrasts <- exp_contrasts_merge(old[["contrasts"]], contrasts, names(arms),
+                                      file.exists(done) && file.size(done) > 0)
   write_text_atomic(as.character(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE)), f)
   invisible(mf)
 }
@@ -1444,6 +1461,11 @@ exp_base_record <- function(g, hash, task, run_dir, started) {
   tags <- if (is.list(task)) task[["tags"]]
   if (is.character(tags) && length(tags) && !anyNA(tags)) {
     rec$tags <- paste(sort(unique(tags), method = "radix"), collapse = ";")
+  }
+  # What the report groups by, when a task says it.
+  for (nm in c("family", "size", "split")) {
+    v <- if (is.list(task)) task[[nm]]
+    if (is.character(v) && length(v) == 1L && !is.na(v)) rec[[nm]] <- v
   }
   rec
 }
