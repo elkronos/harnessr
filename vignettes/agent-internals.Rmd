@@ -245,7 +245,7 @@ the model is stuck.
 
 ```{r echo = FALSE, eval = TRUE}
 settings_table(c(
-  "tools.catalog" = "which tools are offered; `\"bash_only\"` offers the shell alone",
+  "tools.catalog" = "which tools are offered; `\"bash_only\"` offers the shell alone and `bash_plus_edit` adds edit",
   "tools.extra" = "read-only tools you registered, by name",
   "tools.timeout_s" = "seconds one command may take",
   "tools.output_tokens" = "how much of a result the model reads",
@@ -301,7 +301,8 @@ settings_table(c(
   "context.trigger_fraction" = "the share of the budget at which cutting starts",
   "context.keep_fraction" = "the share it cuts down to",
   "context.keep_recent" = "how many of the newest messages are never cut",
-  "context.restate_constraints" = "repeat the task and the rule about tests after a cut"))
+  "context.restate_task" = "include the original task in the reminder after a cut",
+  "context.restate_constraints" = "repeat hard constraints such as the rule about tests after a cut"))
 ```
 
 `vignette("context")` compares the strategies.

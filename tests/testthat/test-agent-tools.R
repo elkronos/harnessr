@@ -34,6 +34,7 @@ test_that("the profiles offer their tools, as definitions a model call takes", {
   expect_identical(vapply(defs, `[[`, "", "name"),
                    c("bash", "search", "view", "edit", "create", "run_tests"))
   expect_true(all(vapply(defs, inherits, TRUE, "hr_tool")))
+  expect_identical(vapply(harnessr:::ag_tool_defs("bash_plus_edit"), `[[`, "", "name"), c("bash", "edit"))
   expect_identical(vapply(harnessr:::ag_tool_defs("bash_only"), `[[`, "", "name"), "bash")
   expect_error(harnessr:::ag_tool_defs("nope"), class = "gr_bad_setting")
 })

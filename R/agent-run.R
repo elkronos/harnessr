@@ -1357,7 +1357,7 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
                       allowlist = ag_run_allowlist(v),
                       new_tests = isTRUE(v[["safety.new_tests"]]))
   constraints <- if (isTRUE(v[["context.restate_constraints"]])) {
-    hr_constraints(task$prompt, ag_tests_rule(v))
+    hr_constraints(if (!identical(v[["context.restate_task"]], FALSE)) task$prompt, ag_tests_rule(v))
   }
   ctx <- do.call(ag_loop_ctx, c(
     list(client, sb, tr, model = model, policy = policy),

@@ -7,8 +7,8 @@
 # observation that says so, so the model can correct itself. The loop counts
 # such errors and stops a run that keeps making them (ag_guard_*()).
 #
-# Two profiles ship: "bash_plus_atomic" (bash, search, view, edit, create, run_tests)
-# and "bash_only". Studies disagreed on which does better, so calibration
+# Three profiles ship: "bash_plus_atomic" (bash, search, view, edit, create, run_tests)
+# "bash_only" and "bash_plus_edit". Studies disagree, so calibration
 # picks; the run configuration's tools.catalog names one. tools.extra adds
 # read-only tools that other layers or packages registered through the core;
 # those see only the workspace (ag_extra_tool_ctx()) and must not change it.
@@ -17,7 +17,7 @@
 #' @noRd
 ag_tool_profiles <- function() {
   list(bash_plus_atomic = c("bash", "search", "view", "edit", "create", "run_tests"),
-       bash_only = "bash")
+       bash_only = "bash", bash_plus_edit = c("bash", "edit"))
 }
 
 #' An observation: what a tool call gives back to the model.

@@ -115,6 +115,11 @@ person.
 
 ## Studies
 
+* A coding study can offer just the shell and the edit tool with
+  `tools.catalog = "bash_plus_edit"`. With `context.restate_task = FALSE`,
+  the reminder after compaction still includes the rule about tests and
+  leaves out the task text. Both defaults stay the same.
+
 * **An arm that adjusts the agent to each task.** `ag_edits_arm()` makes an
   arm for `hr_experiment()` that runs a task, asks a model for two small
   changes to what the agent is told, tries each, and answers with those the
