@@ -315,6 +315,8 @@ batch_collect <- function(out, trace, state, rerun = NULL) {
     # (A one-worker batch no longer goes to workers, but future decides where a
     # future runs, not gr_lapply().)
     if (identical(r$pid, me)) next
+    # A worker has no watch of its own, so its steps are reported here.
+    watch_steps(r$trace, r$trace$steps)
     if (!is.null(state$log)) {
       state$log$calls <- c(state$log$calls, r$calls)
       state$log$embeds <- c(state$log$embeds, r$embeds)

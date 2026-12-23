@@ -650,8 +650,9 @@ ag_shell_alias_texts <- function(w, d, work) {
   if (!length(al) || !length(w) || d[1]) return(none)
   quote <- function(x, dyn) {
     if (!length(x)) return("")
-    paste(ifelse(dyn, paste0("\"", gsub("([\"\\\\])", "\\\\\\1", x), "\""),
-                 paste0("'", gsub("'", "'\\\\''", x), "'")), collapse = " ")
+    out <- paste0("'", gsub("'", "'\\\\''", x), "'")
+    if (any(dyn)) out[dyn] <- paste0("\"", gsub("([\"\\\\])", "\\\\\\1", x[dyn]), "\"")
+    paste(out, collapse = " ")
   }
   texts <- character(0)
   off <- character(0)
@@ -671,6 +672,36 @@ ag_shell_alias_texts <- function(w, d, work) {
     texts <- paste(heads, quote(rest, rd))
   }
   list(texts = texts, off = off)
+}
+
+#' The reading of an alias's text, taken again when the last one was the same
+#'
+#' A line may run one alias thousands of times. A reading depends on its
+#' `key` and on the line's state, so the last one is used again only when
+#' both are as they were, and only when it changed nothing in that state but
+#' the work it used, which is taken off again.
+#' @param last An environment that keeps the last reading of one caller.
+#' @param key Everything the reading depends on beside `work`, as a list.
+#' @param work The line's state (see ag_shell_work()).
+#' @param read The reading, evaluated when it is needed.
+#' @return The value of `read`.
+#' @noRd
+ag_shell_read_again <- function(last, key, work, read) {
+  state <- function() list(work$aliases, work$alias_off, work$braces, ag_shell_scan$left)
+  before <- state()
+  if (identical(last$key, key) && identical(last$state, before) && work$left > last$used) {
+    work$left <- work$left - last$used
+    return(last$value)
+  }
+  left <- work$left
+  value <- read
+  if (identical(state(), before) && work$left >= 0) {
+    last$key <- key
+    last$state <- before
+    last$used <- left - work$left
+    last$value <- value
+  }
+  value
 }
 
 #' Whether the file `.` or `source` is given may be the standard input
@@ -2422,6 +2453,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
   sinks <- c("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")
   relative <- function(x) !grepl("^[/~]", x) & !x %in% sinks
   p <- ag_shell_parse(cmd, shift, docs, work)
+  alias_last <- new.env(parent = emptyenv())
   alt_docs <- p$alt_docs
   named_any <- named_outer || names_protected(p$text)
   # Nested deeper than this is not read: a write there cannot be ruled out.
@@ -2676,7 +2708,10 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
     if (length(al$texts)) {
       off <- work$alias_off
       work$alias_off <- c(off, al$off)
-      for (text in al$texts) if (nested(text, assigned)) deny <- TRUE
+      for (text in al$texts) {
+        key <- list(text, inside, away, named_any, named_line())
+        if (ag_shell_read_again(alias_last, key, work, nested(text, assigned))) deny <- TRUE
+      }
       work$alias_off <- off
     }
     # The paths a writing command is given are judged as the shell makes
@@ -3054,6 +3089,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     return(list(list(verb = "", args = character(0), dyn = TRUE, here = NULL, too_deep = TRUE)))
   }
   p <- ag_shell_parse(cmd, shift, docs, work)
+  alias_last <- new.env(parent = emptyenv())
   alt_docs <- p$alt_docs
   assigned <- ag_shell_assigned(p$cmds, vars)
   wrappers <- c("env", "nohup", "nice", "timeout", "stdbuf", "command", "builtin", "exec",
@@ -3172,7 +3208,8 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       off <- work$alias_off
       work$alias_off <- c(off, al$off)
       for (text in al$texts) {
-        out <- c(out, ag_shell_commands(text, depth + 1L, work = work, vars = assigned))
+        out <- c(out, ag_shell_read_again(alias_last, text, work, ag_shell_commands(
+          text, depth + 1L, work = work, vars = assigned)))
       }
       work$alias_off <- off
     }

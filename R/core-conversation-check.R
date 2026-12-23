@@ -444,7 +444,7 @@ dialogue_fold <- function(x) {
   x <- enc2utf8(as.character(x))
   x <- gsub("(?<=[0-9])[,\u00a0\u202f\u2009](?=[0-9]{3}(?![0-9]))", "", x, perl = TRUE)
   x <- gsub("[\\s\u00a0\u202f\u2009]+", " ", x, perl = TRUE)
-  tolower(trimws(x))
+  lower_plain(trimws(x))
 }
 
 #' Whether folded `text` holds folded `value` as a whole number or word: no

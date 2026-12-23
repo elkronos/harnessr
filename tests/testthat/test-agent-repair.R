@@ -141,6 +141,74 @@ test_that("keeping the best attempt is a repair event and a decision", {
   expect_identical(row$config_key, "repair.rounds")
 })
 
+# repair.strategy = "fresh" starts each round from the first commit and a
+# brief.
+check_repair_fresh <- function() {
+  files <- list(
+    "R/a.R" = "f <- function(x) x + 0\ng <- function(x) x * 0\n",
+    "tests/testthat/helper-load.R" = harnessr:::ag_toy_helper(),
+    "tests/testthat/test-a.R" = paste0("test_that('f adds one', expect_equal(f(1), 2))\n",
+                                       "test_that('g doubles', expect_equal(g(2), 4))\n"))
+  repo <- harnessr:::ag_toy_repo(files)
+  hidden <- list("tests/testthat/test-hid.R" = "test_that('secret-case', expect_equal(g(3), 6))\n")
+  view <- function(id) list(reply = "", tool_calls = list(tc(id, "view", path = "R/a.R")))
+  # Round 0 fixes f alone. Round 1 can only match "x + 0" if that was undone.
+  script <- list(view("v1"), edit_to("e1", "x + 0", "x + 1"), "Fixed f.",
+                 view("v2"), edit_to("e2", "x + 0", "x + 1"), edit_to("e3", "x * 0", "x * 2"),
+                 "Both.")
+  run <- function(...) {
+    ag_run(ag_task(repo, "Make both work.", test = "testthat", id = "fr", hidden = hidden),
+           hr_script_client(script, fallback = function(m, p) "Done."),
+           hr_config("automated", repair.rounds = 2L, ...), model = "mock-model",
+           run_dir = tempfile("ag-run-"))
+  }
+  res <- run(repair.strategy = "fresh", tools.view_unchanged = TRUE)
+  expect_identical(res$status, "passed")
+  expect_match(res$patch, "x \\+ 1")
+  expect_match(res$patch, "x \\* 2")
+  asked <- Filter(function(s) !is.null(s$prompt), res$trace$steps)
+  # The round's first request: the opening messages and one more.
+  again <- asked[[4]]$prompt
+  expect_length(again, 3L)
+  expect_identical(again[1:2], asked[[1]]$prompt[1:2])
+  brief <- again[[3]]$content
+  expect_match(brief, "repair round 1 of 2", fixed = TRUE)
+  expect_match(brief, "g doubles", fixed = TRUE)
+  expect_match(brief, "## Files the last attempt changed\n\n- R/a.R", fixed = TRUE)
+  expect_match(brief, "Round 1: failed", fixed = TRUE)
+  expect_false(grepl("Make both work.", brief, fixed = TRUE))
+  expect_false(any(grepl("secret-case", capture.output(dput(asked)), fixed = TRUE)))
+  # A file seen in the conversation that ended is shown again.
+  seen <- Filter(function(s) identical(s$detail$call_id, "v2") &&
+                   identical(s$detail$event, "tool"), res$trace$steps)
+  expect_match(seen[[1]]$detail$observation, "x + 0", fixed = TRUE)
+  d <- hr_decisions(res$trace)
+  expect_identical(d$choice[d$config_key %in% "repair.strategy" & d$point != "setup"], "fresh")
+  expect_true(ag_replay(res$run_dir)$same_patch)
+  # At the default the same script cannot apply its second edit of f.
+  same <- run()
+  expect_false("repair.strategy" %in% hr_decisions(same$trace)$config_key)
+  expect_gt(length(Filter(function(s) !is.null(s$prompt), same$trace$steps)[[4]]$prompt), 3L)
+}
+
+# A fresh round that does worse still leaves the best attempt.
+check_repair_fresh_best <- function() {
+  repo <- harnessr:::ag_toy_repo(list(
+    "R/a.R" = "f <- function(x) x + 0\n",
+    "tests/testthat/helper-load.R" = harnessr:::ag_toy_helper(),
+    "tests/testthat/test-a.R" = paste0("test_that('one', expect_equal(f(1), 2))\n",
+                                       "test_that('never', expect_equal(f(1), 9))\n")))
+  res <- ag_run(ag_task(repo, "Fix f.", test = "testthat", id = "fb"),
+                hr_script_client(list(edit_to("e1", "x + 0", "x + 1"), "One.",
+                                      edit_to("e2", "x + 0", "x + 5"), "Two."),
+                                 fallback = function(m, p) "Done."),
+                hr_config("automated", repair.rounds = 1L, repair.strategy = "fresh"),
+                model = "mock-model", run_dir = tempfile("ag-run-"))
+  expect_identical(res$status, "failed")
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  expect_true("kept_best" %in% repair_events(res$trace)$outcome)
+}
+
 # Compare the real gate with its unchanged reference on the same checkout.
 check_repair_progress <- function() {
   repo <- ag_toy_fix_repo()
@@ -241,6 +309,8 @@ test_that("a hidden gate run is marked hidden, and no visible tests means no rep
   expect_identical(nrow(ev), 1L)
   expect_true(ev$hidden)
   check_repair_progress()
+  check_repair_fresh()
+  check_repair_fresh_best()
 })
 
 test_that("a store with no text keeps the repair codes and counts", {

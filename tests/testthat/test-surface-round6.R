@@ -243,7 +243,7 @@ test_that("the app reads only the files it lists, and never touches a crafted pa
 })
 
 test_that("a listed file that is a symlink out of the root is still refused", {
-  skip_on_os("windows")
+  skip_if_no_links()
   local_registries()
   hr_options(verbose = FALSE)
   dir <- withr::local_tempdir()

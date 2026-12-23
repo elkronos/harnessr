@@ -37,6 +37,9 @@ doc_tool_files <- function(root, max_files = 2000L, max_bytes = 1e6) {
 #' workspace is listed under its own name. At most `max_dirs` folders.
 #' @noRd
 doc_tool_walk <- function(root, max_dirs = 5000L) {
+  # On Windows Sys.readlink() reads no link: one is told by its resolved name,
+  # which is not the name it has here.
+  windows <- .Platform$OS.type == "windows"
   out <- character(0)
   todo <- ""
   seen <- 0L
@@ -50,6 +53,12 @@ doc_tool_walk <- function(root, max_dirs = 5000L) {
     full <- file.path(root, rel)
     link <- Sys.readlink(full)
     real <- !is.na(link) & !nzchar(link)
+    if (windows) {
+      place <- normalizePath(if (nzchar(d)) file.path(root, d) else root, winslash = "/",
+                             mustWork = FALSE)
+      at <- paste0(sub("/$", "", place), "/", here)
+      real <- real & tolower(normalizePath(full, winslash = "/", mustWork = FALSE)) == tolower(at)
+    }
     is_dir <- dir.exists(full)
     out <- c(out, rel[real & !is_dir])
     sub <- rel[real & is_dir]

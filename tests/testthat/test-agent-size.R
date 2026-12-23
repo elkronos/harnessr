@@ -50,8 +50,12 @@ test_that("the copy sandbox runs each task's tests, hidden ones too, and prints"
 })
 
 test_that("a container killed for memory is marked, and a measured peak is taken off", {
-  fake <- tempfile("fake-docker-")
-  writeLines(c("#!/bin/sh", "echo true"), fake)
+  windows <- .Platform$OS.type == "windows"
+  fake <- tempfile("fake-docker-", fileext = if (windows) ".cmd" else "")
+  says <- function(x) {
+    writeLines(if (windows) paste0("@echo ", x) else c("#!/bin/sh", paste("echo", x)), fake)
+  }
+  says("true")
   Sys.chmod(fake, "0755")
   res <- list(status = "failed", exit = 137L, stderr = "Killed\nharnessr-memory-peak: 268435456")
   out <- harnessr:::sandbox_container_after(res, fake, NULL, "c1", "256m")
@@ -60,7 +64,7 @@ test_that("a container killed for memory is marked, and a measured peak is taken
   expect_identical(out$memory_peak, 268435456)
   expect_identical(out$stderr, "Killed\nharnessr: the container ran out of memory (limit 256m).")
   # Exit 137 without the daemon saying memory ran out is left as it was.
-  writeLines(c("#!/bin/sh", "echo false"), fake)
+  says("false")
   out <- harnessr:::sandbox_container_after(list(status = "failed", exit = 137L, stderr = ""),
                                             fake, NULL, "c1", "256m")
   expect_null(out$oom)

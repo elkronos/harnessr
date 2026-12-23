@@ -180,11 +180,12 @@ print.hr_skill <- function(x, ...) {
 #' to somewhere outside the folder (through a link).
 #' @noRd
 skill_inside <- function(root, rel, what) {
+  broken <- function(e) {
+    gr_abort(sprintf("%s: '%s' is a broken or looping link.", what, rel), class = "hr_bad_skill")
+  }
+  if (path_link(file.path(root, rel)) == "broken") broken()
   f <- tryCatch(normalizePath(file.path(root, rel), winslash = "/", mustWork = TRUE),
-                error = function(e) {
-                  gr_abort(sprintf("%s: '%s' is a broken or looping link.", what, rel),
-                           class = "hr_bad_skill")
-                })
+                error = broken)
   if (!startsWith(f, paste0(root, "/"))) {
     gr_abort(sprintf("%s: '%s' is a link to a file outside the skill folder.", what, rel),
              class = "hr_bad_skill")
@@ -218,7 +219,7 @@ skill_files <- function(root, sub, what) {
       r <- if (nzchar(at)) paste0(at, "/", e) else e
       full <- file.path(dir, r)
       if (dir.exists(full)) {
-        if (nzchar(Sys.readlink(full))) {
+        if (path_link(full) != "none") {
           gr_abort(sprintf(paste0("%s: '%s/%s' is a link to a folder; links to folders ",
                                   "are not followed."), what, sub, r),
                    class = "hr_bad_skill")

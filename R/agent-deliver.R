@@ -25,8 +25,10 @@ ag_deliver_branch <- function(repo, base, patch, run_id, task_id) {
   message_file <- tempfile("ag-message-")
   on.exit(unlink(c(patch_file, index, paste0(index, ".lock"), message_file)), add = TRUE)
   writeBin(ag_text_bytes(patch), patch_file)
-  writeLines(c(sprintf("Apply the patch of run %s", run_id), "",
-               sprintf("Task: %s", task_id), sprintf("Started from: %s", base)), message_file)
+  # As bytes: git keeps the carriage returns text mode adds on Windows.
+  message <- c(sprintf("Apply the patch of run %s", run_id), "",
+               sprintf("Task: %s", task_id), sprintf("Started from: %s", base))
+  writeBin(charToRaw(enc2utf8(paste0(message, "\n", collapse = ""))), message_file)
   branch <- paste0("harnessr/", gsub("^[.-]+|[.]+$", "", gsub("[^A-Za-z0-9._-]+", "-", run_id)))
   branch <- gsub("\\.{2,}", ".", sub("\\.lock$", "-lock", branch))
   tryCatch({

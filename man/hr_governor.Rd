@@ -100,7 +100,8 @@ trace records the refusal in \code{refusals}, sets \code{budget_stop} and names 
 limit in \code{stop_reason}: \code{"calls"}, \code{"cost"}, \code{"tokens"} (the token
 ceiling), \code{"output"} (the per-call ceiling), \code{"model"} (not an allowed
 model), \code{"unpriced"}, \code{"steps"} (the loop-step limit) or \code{"wall_clock"}
-(the time limit).
+(the time limit). A request \code{\link[=hr_request_stop]{hr_request_stop()}} kept from being sent is
+recorded the same way, as \code{"stopped"}.
 
 A text-generation model with no registered price cannot be held to a
 spending limit. harnessr ships no prices, so by default

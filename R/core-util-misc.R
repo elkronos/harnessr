@@ -300,6 +300,7 @@ warning_recorder <- function() {
 #' Verbosity-aware message.
 #' @noRd
 gr_msg <- function(...) {
+  if (length(hr_state$watches)) watch_all(list(event = "note", label = "message", note = paste0(...)))
   if (isTRUE(hr_options("verbose"))) message(...)
   invisible(NULL)
 }
@@ -318,6 +319,20 @@ mark_utf8 <- function(x) {
   x <- as.character(x)
   need <- !is.na(x) & Encoding(x) != "UTF-8" & validUTF8(x)
   if (any(need)) { tmp <- x[need]; Encoding(tmp) <- "UTF-8"; x[need] <- tmp }
+  x
+}
+
+#' enc2utf8() that leaves bytes it cannot read as they are.
+#'
+#' In a UTF-8 session an unlabelled string is UTF-8 already. When its bytes
+#' are not valid, a recent R returns it unchanged, while R 4.1 writes each bad
+#' byte as the text `<e9>`, which no later check can tell from real text.
+#' @noRd
+keep_utf8 <- function(x) {
+  x <- as.character(x)
+  if (!isTRUE(l10n_info()[["UTF-8"]])) return(enc2utf8(x))
+  bad <- !is.na(x) & Encoding(x) == "unknown" & !validUTF8(x)
+  x[!bad] <- enc2utf8(x[!bad])
   x
 }
 
@@ -428,11 +443,16 @@ split_perl <- function(x, pattern) {
 words_of <- function(text) {
   text <- as_chr1(text)
   if (!has_visible(text)) return(character(0))
-  # Bytes that are not valid UTF-8 are split as bytes: a regex reading them as
-  # characters stops the call.
-  bytes <- !validUTF8(text)
-  w <- unlist(strsplit(text, "[[:space:]]+", useBytes = bytes), use.names = FALSE)
-  w[nzchar(w)]
+  if (validUTF8(text)) {
+    w <- unlist(strsplit(text, "[[:space:]]+"), use.names = FALSE)
+    return(w[nzchar(w)])
+  }
+  # Bytes that are not valid UTF-8 are split as bytes, at the ASCII spaces: a
+  # regex reading them as characters stops the call, and R 4.1's strsplit()
+  # does not split such a string even when told to read bytes.
+  bytes <- charToRaw(text)
+  space <- bytes %in% as.raw(c(9:13, 32L))
+  vapply(split(bytes[!space], cumsum(space)[!space]), rawToChar, "", USE.NAMES = FALSE)
 }
 
 #' Cosine similarity between two numeric vectors. Returns 0 (not NaN) for
@@ -607,7 +627,10 @@ mask_valid_utf8 <- function(text) {
   # valid UTF-8 as it stands. Unmarked text that is already valid UTF-8 (raw
   # program output) is left alone; enc2utf8() would read it in the native
   # encoding, and in a C locale that turns each of its bytes into a hex code.
-  conv <- !is.na(text) & (Encoding(text) == "latin1" | !validUTF8(text))
+  # In a C locale there is no native encoding to read a stray byte in: Linux
+  # writes out every byte of the string as a code, Windows guesses a letter.
+  native <- !Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
+  conv <- !is.na(text) & (Encoding(text) == "latin1" | (native & !validUTF8(text)))
   text[conv] <- enc2utf8(text[conv])
   bad <- !is.na(text) & !validUTF8(text)
   if (any(bad)) {
@@ -804,4 +827,56 @@ mask_secrets_walk <- function(x) {
   }
   out <- walk(x)
   list(value = out, n = as.integer(n))
+}
+
+#' Whether a path is a link: "none", "link", or "broken" when it leads nowhere
+#'
+#' Sys.readlink() reads no link on Windows, and file.exists() says a broken
+#' one exists, and that one made to a folder is a folder. There a link is told
+#' by its resolved name, which is not its name in its resolved folder, and a
+#' broken one by having no size and not opening, or, as a folder, by listing
+#' nothing, not even itself.
+#' @param path One path.
+#' @noRd
+path_link <- function(path, windows = .Platform$OS.type == "windows") {
+  if (!windows) {
+    to <- Sys.readlink(path)
+    if (is.na(to) || !nzchar(to)) return("none")
+    return(if (file.exists(path)) "link" else "broken")
+  }
+  names <- tolower(list.files(dirname(path), all.files = TRUE, no.. = TRUE))
+  if (!tolower(basename(path)) %in% names) return("none")
+  if (!file.exists(path)) return("broken")
+  if (dir.exists(path)) {
+    if (!length(list.files(path, all.files = TRUE))) return("broken")
+  } else if (!isTRUE(file.size(path) > 0)) {
+    opens <- tryCatch({
+      readBin(path, "raw", 1L)
+      TRUE
+    }, error = function(e) FALSE, warning = function(w) FALSE)
+    if (!opens) return("broken")
+  }
+  resolve <- function(p) normalizePath(p, winslash = "/", mustWork = FALSE)
+  here <- paste0(sub("/$", "", resolve(dirname(path))), "/", basename(path))
+  if (tolower(resolve(path)) == tolower(here)) "none" else "link"
+}
+
+#' tolower() for text of any script. On Windows tolower() turns every
+#' character past U+FFFF into the same one, so there those are kept apart
+#' from it and come back as they are.
+#' @noRd
+lower_plain <- function(x, windows = .Platform$OS.type == "windows") {
+  if (!windows || !is.character(x)) return(tolower(x))
+  far <- which(!is.na(x) & validUTF8(x) & grepl("[\\xF0-\\xF4]", x, perl = TRUE, useBytes = TRUE))
+  out <- tolower(replace(x, far, ""))
+  for (i in far) {
+    cp <- utf8ToInt(mark_utf8(x[[i]]))
+    near <- cp <= 0xFFFFL
+    if (any(near)) {
+      low <- utf8ToInt(tolower(intToUtf8(cp[near])))
+      if (length(low) == sum(near)) cp[near] <- low
+    }
+    out[i] <- intToUtf8(cp)
+  }
+  out
 }

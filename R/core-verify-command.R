@@ -684,12 +684,15 @@ command_env_kept <- function(nm, keep, windows = .Platform$OS.type == "windows")
   kept
 }
 
-#' A file's text, or "" when it is missing; a nul byte is dropped.
+#' A file's text, or "" when it is missing; a nul byte is dropped. On Windows
+#' a program ends its lines with a carriage return and a newline; the pair is
+#' read as a newline, so the same output reads, parses and hashes alike there.
 #' @noRd
-command_read <- function(path) {
+command_read <- function(path, windows = .Platform$OS.type == "windows") {
   n <- file.size(path)
   if (is.na(n) || n == 0) return("")
   b <- readBin(path, "raw", n)
+  if (windows) b <- b[!(b == as.raw(13L) & c(b[-1L], as.raw(0L)) == as.raw(10L))]
   # A command may print bytes that are not UTF-8 (a Latin-1 source file, a
   # binary); they are replaced, so the text can be saved as JSON and sent.
   repair_utf8(rawToChar(b[b != as.raw(0L)]))

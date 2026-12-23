@@ -88,12 +88,14 @@ Other harness:
 \code{\link{hr_options_changed}()},
 \code{\link{hr_profile_choose}()},
 \code{\link{hr_profiles}()},
+\code{\link{hr_progress}()},
 \code{\link{hr_propose}()},
 \code{\link{hr_reference}()},
 \code{\link{hr_register}()},
 \code{\link{hr_register_kind}()},
 \code{\link{hr_register_profile}()},
 \code{\link{hr_report}()},
+\code{\link{hr_request_stop}()},
 \code{\link{hr_scorer}()},
 \code{\link{hr_secrets_found}()},
 \code{\link{hr_set}()},
@@ -113,6 +115,7 @@ Other harness:
 \code{\link{hr_trace_event}()},
 \code{\link{hr_trace_requests}()},
 \code{\link{hr_verdict}()},
-\code{\link{hr_verify}()}
+\code{\link{hr_verify}()},
+\code{\link{hr_watch}()}
 }
 \concept{harness}

@@ -213,6 +213,8 @@ test_that("a folder's documents come out in the same order under a C character t
   expect_identical(here$read, lapply(c("Baker.txt", "adams.txt", "zhou.txt", "Évora.txt"),
                                      charToRaw))
 
+  # Windows gives R such a name in the C locale with its accent dropped.
+  skip_on_os("windows")
   old <- Sys.getlocale("LC_CTYPE")
   skip_if(!nzchar(old), "no LC_CTYPE to restore")
   withr::defer(suppressWarnings(Sys.setlocale("LC_CTYPE", old)))

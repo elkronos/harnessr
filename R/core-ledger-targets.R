@@ -87,7 +87,8 @@ hr_trace_targets <- function(trace, targets = NULL) {
     if (is.character(p) && length(p) == 1L && p %in% .gr_usage_provenance) p else NA_character_
   }, character(1), USE.NAMES = FALSE)
   limit <- field(refusals, "limit", is.character, NA_character_)
-  known <- c("calls", "steps", "wall_clock", "cost", "tokens", "output", "model", "unpriced")
+  known <- c("calls", "steps", "wall_clock", "cost", "tokens", "output", "model", "unpriced",
+             "stopped")
   limit[!limit %in% known] <- NA_character_
 
   # Apply broader targets first so that a more specific one replaces them.

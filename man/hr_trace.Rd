@@ -78,7 +78,8 @@ at all, and this entry is the record of it.
 says which: \code{"calls"} for \code{max_calls}, \code{"cost"} for \code{max_cost_usd},
 \code{"tokens"} for \code{max_tokens_total}, \code{"steps"} for \code{max_steps},
 \code{"wall_clock"} for \code{max_wall_clock_s}, and \code{"output"}, \code{"model"} or
-\code{"unpriced"} for the other limits of \code{\link[=hr_governor]{hr_governor()}} (see \code{\link[=hr_options]{hr_options()}}).
+\code{"unpriced"} for the other limits of \code{\link[=hr_governor]{hr_governor()}} (see \code{\link[=hr_options]{hr_options()}}),
+or \code{"stopped"} when \code{\link[=hr_request_stop]{hr_request_stop()}} asked the run to stop.
 \code{refusals} has one entry per request the governor did not send: its
 \code{label}, \code{model}, the \code{limit} it would have passed, its worst-case cost
 \code{worst_usd}, the run's \code{calls} and \code{spent_usd} at that moment, the

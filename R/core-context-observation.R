@@ -66,11 +66,17 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
     # A link at the file's name is removed, not written through or read: the
     # file is this function's own, and the folder may be one a model can
     # write to.
-    link <- Sys.readlink(spill)
-    if (!is.na(link) && nzchar(link)) unlink(spill)
+    if (path_link(spill) != "none") {
+      # unlink() leaves a symbolic link where it is on Windows.
+      suppressWarnings(file.remove(spill))
+      # One that cannot be removed is left, and the copy gets another name.
+      if (path_link(spill) != "none") {
+        spill <- tempfile("observation-", tmpdir = dir, fileext = ".txt")
+      }
+    }
     if (!file.exists(spill)) {
       con <- file(spill, open = "wb")
-      writeBin(charToRaw(enc2utf8(raw_text)), con)
+      writeBin(charToRaw(keep_utf8(raw_text)), con)
       close(con)
     }
   }

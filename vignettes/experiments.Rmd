@@ -162,6 +162,18 @@ hr_n_needed(0.1, p_disc = 0.3)
 
 `vignette("evaluate")` explains these statistics in full.
 
+### Did the setting do anything? {#acted}
+
+"Not detected" can also mean that the changed setting never came into play.
+When the arms are `hr_config()` configurations, the report reads the runs'
+traces and says, for each setting an arm changed, in how many runs it acted,
+under the arm and under the reference (`$acted`). A setting that acted in no
+run of either is "never acted", and an arm with nothing else to show is
+marked so beside its result: that comparison says nothing about the
+setting. Some settings, such as a model's effort, leave no event of their
+own, and are listed as "cannot tell". The arms above are plain lists, so the
+report has no such table. `acted = FALSE` skips reading the traces.
+
 ### At equal spend {#equal-spend}
 
 A method that makes three attempts should be held against three attempts of

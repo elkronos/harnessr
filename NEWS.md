@@ -51,8 +51,72 @@ no report says a person did.
 * `gr_outline(choice = "most_distinct")` picks the alternative that groups
   the claims most differently from the first.
 
+## Following and stopping a run
+
+* **Follow a run while it goes on.** `hr_watch()` wraps any call and reports
+  each request, tool call, question to an approver and the spend so far, to a
+  function or to a `progress.jsonl` file another process can read. It changes
+  nothing about the run, and events hold no prompt, reply or credential.
+  `hr_progress()` adds events from your own code.
+* **Ask a run to stop.** `hr_request_stop(dir)` stops a watched run, or a
+  coding run by its run folder, before its next request. A reading run keeps
+  what it has read and marks the rest; a coding run ends as `"stopped"` and
+  `ag_resume()` continues it. `hr_stop_requested()` is the check, for loops of
+  your own.
+
+## On R 4.1
+
+* **Bytes that are not UTF-8 stay as they came.** R 4.1 writes such a byte
+  as the text `<e9>`. Saved outputs, files the coding sandbox writes and
+  scored answers now treat it as later versions of R do.
+* **An audit names every locked folder.** `ag_audit()` missed a folder it
+  could not open, because R 4.1 leaves it out of a folder listing.
+* **Long documents take seconds.** `gr_seg_boundaries()` and the rejoining
+  of hyphenated words took time with the square of a document's length.
+  Quotation checks also skip rewriting single spaces in the source.
+
+## On Windows
+
+* **Command output reads the same as elsewhere.** The carriage return
+  Windows puts before each newline is dropped from what a command printed,
+  so its text, counts and hashes match other systems.
+* **The coding sandbox sees links on Windows.** R cannot read a link there,
+  so one that leads nowhere was not refused and others were taken for plain
+  files. They are now told by where they resolve. The search over a
+  workspace's documentation, skills, instruction files and the saved copy
+  of a long output tell them the same way, so none reads through a link
+  that leads outside.
+* **A link under a protected path is taken out on Windows.** `unlink()` does
+  not remove a symbolic link there, so one a run added beside its tests was
+  reported and stayed. On every system, an added file with a name such as
+  `test-a[1].R` is now removed too, where the name was read as a pattern.
+* **Mined tasks find the package under test.** The test process adds the
+  temporary library after R starts. This keeps the package visible during
+  Windows package checks and leaves testthat and other dependencies on the
+  search path. When no task passes, `ag_task_set_verify()` now says why.
+* **Repositories with Windows line endings can be mined.** `ag_mine_tasks()`
+  keeps a change's carriage returns, on every system. Without them the
+  change did not apply, and `ag_task_set_verify()` dropped the task. The
+  check for names a task leaves out works on Windows too.
+* **Drafted patches apply on Windows.** `hr_draft_patch()` writes the
+  patch's own line endings, where Windows had added a carriage return to
+  each line. The message of a branch `ag_run(deliver = "branch")` makes had
+  the same fault.
+* **Rare capital letters stay apart.** R on Windows lowers every letter past
+  U+FFFF to the same one. Matching text, scoring answers and checking quotes
+  no longer go through that.
+
 ## Studies
 
+* **Did the changed setting do anything?** `hr_experiment_report()` reads the
+  runs' traces and says, for each setting an arm changed, in how many runs it
+  acted. An arm none of whose changes ever acted is marked "(never acted)"
+  beside its result, since that result says nothing about them. A setting
+  that leaves no event is listed as "cannot tell". `acted = FALSE` skips it.
+* **A repair can start over.** `repair.strategy = "fresh"` puts the workspace
+  back to its starting commit after a failed test run and opens a new
+  conversation with the task and a brief of what was tried. The default,
+  `"continue"`, is as before. The two have not been compared yet.
 * **A study folder records what ran, and refuses a mix.** `experiment.json`
   now holds each arm's settings, the runner's model, API, host and sizes,
   the budget, the reruns, the harnessr version and the session options that

@@ -28,6 +28,7 @@ limit_note <- function(ans) {
   n <- as.list(ans$notes %||% list())
   cost <- n[["cost_cap_reached", exact = TRUE]]
   calls <- n[["call_cap_reached", exact = TRUE]]
+  if (identical(n[["limit_refused", exact = TRUE]], "stopped")) return(list(stopped = TRUE))
   if (!is.null(cost)) {
     return(list(limit = sprintf("$%s spending limit", format(cost, scientific = FALSE)),
                 option = "hr_options(max_cost_usd =)"))
@@ -560,6 +561,16 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       next
     }
 
+    if (!stopped && hr_stop_requested()) {
+      stopped <- TRUE
+      stopped_why <- "the run was asked to stop before this document"
+      # As the cost ceiling below is, so a saved trace says it was cut short.
+      trace$budget_stop <- TRUE
+      trace$stop_reason <- "stopped"
+      gr_warn(sprintf(paste0("Stopped before document %d of %d, as asked. The remaining documents ",
+                             "are marked 'skipped', except those restored from `store`."),
+                      i, length(sources)), class = "gr_corpus_stopped")
+    }
     if (!stopped && !is.null(stop_when)) {
       stopped_why <- stop_when(rows[seq_len(i - 1L)], answers, length(sources))
       if (!is.null(stopped_why)) {
@@ -738,8 +749,12 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       # kept out of the store so a resumed run with a higher limit reads it
       # again, and left out of the duplicate check for the same reason. The
       # partial answer stays in `answers`.
-      why <- sprintf("stopped at the %s before the document was read in full; raise %s",
-                     stopped_by$limit, stopped_by$option)
+      why <- if (isTRUE(stopped_by$stopped)) {
+        "the run was asked to stop before the document was read in full"
+      } else {
+        sprintf("stopped at the %s before the document was read in full; raise %s",
+                stopped_by$limit, stopped_by$option)
+      }
       gr_warn(sprintf("Document '%s' failed: %s.", lab, why), class = "gr_document_failed")
       rows[[i]] <- corpus_unfinished_row(lab, out, why, sub, secs, cost, premise = check_premise)
       if (keep_answers) answers[[lab]] <- out

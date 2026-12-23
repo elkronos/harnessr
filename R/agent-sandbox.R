@@ -256,7 +256,7 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$mark <- function(paths) {
     for (p in paths) {
       f <- file.path(sb$root, p)
-      link <- Sys.readlink(f)
+      link <- ag_readlink(f)
       if (!is.na(link) && nzchar(link)) {
         # A link is not hashed: it may lead out of the workspace, to a pipe
         # or to an endless device, and a container resolves it its own way.
@@ -321,7 +321,7 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     tmp <- tempfile(".ag-write-", tmpdir = dirname(p))
     con <- file(tmp, open = "wb")
     # A raw vector is written as it is: a file in another encoding.
-    writeBin(if (is.raw(text)) text else charToRaw(enc2utf8(text)), con)
+    writeBin(if (is.raw(text)) text else charToRaw(ag_enc2utf8(text)), con)
     close(con)
     if (!file.rename(tmp, p)) {
       unlink(tmp)
@@ -333,8 +333,8 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$remove <- function(paths) {
     for (path in paths) {
       p <- sb$path(path)
-      unlink(p)
-      # A folder (the root itself, ".", included) is one unlink() leaves
+      ag_unlink(p, aside = dirname(sb$root))
+      # A folder (the root itself, ".", included) is one ag_unlink() leaves
       # alone: it is still there, so it is not marked as removed.
       if (nzchar(sb$rel(p)) && !dir.exists(p)) sb$mark(sb$rel(p))
     }
@@ -350,7 +350,7 @@ sandbox_object <- function(prep, kind, isolates, runner) {
       # A link is compared by where it points, as git does, and never
       # opened: it may lead to a file outside the workspace or to a device
       # that never ends. files() lists no pipe, socket or device.
-      link <- Sys.readlink(full)
+      link <- ag_readlink(full)
       is_link <- !is.na(link) & nzchar(link)
       sums <- paste0("link:", link)
       if (any(!is_link)) sums[!is_link] <- unname(tools::md5sum(full[!is_link]))
@@ -424,7 +424,7 @@ sandbox_files <- function(root, aliases = FALSE) {
     if (!length(names)) next
     full <- file.path(here, names)
     rels <- if (nzchar(rel)) paste0(rel, "/", names) else names
-    link <- Sys.readlink(full)
+    link <- ag_readlink(full)
     is_link <- !is.na(link) & nzchar(link)
     is_dir <- dir.exists(full)
     # Without `find` an entry of size 0 may be a pipe: none is listed.
@@ -433,6 +433,8 @@ sandbox_files <- function(root, aliases = FALSE) {
     if (any(is_link)) {
       real <- rep(NA_character_, length(full))
       real[is_link] <- real_of(full[is_link])
+      # Windows resolves a link that leads nowhere to its own name.
+      real[is_link & link == .ag_link_nowhere] <- NA_character_
       if (aliases) {
         alias <- is_link & is_dir & inside(real)
         dirs[rels[alias]] <- substring(real[alias], nchar(real_root) + 2L)
@@ -506,6 +508,72 @@ sandbox_is_file <- function(p) {
   identical(as.integer(status), 0L)
 }
 
+#' What ag_readlink() says of a link on Windows that leads nowhere.
+#' @noRd
+.ag_link_nowhere <- "(nowhere)"
+
+#' Where each path leads when it is a link, and "" (or NA, for a name that is
+#' not there) when it is not one. Sys.readlink() answers "" for every path on
+#' Windows, so a link there is told by its resolved name, which is not the
+#' name in its resolved folder, and one that leads nowhere by its folder
+#' listing a name of no size that cannot be opened (Windows says it exists).
+#' One made to a folder that is gone still counts as a folder there, but
+#' lists nothing, where an empty folder lists itself.
+#' @noRd
+ag_readlink <- function(paths, windows = .Platform$OS.type == "windows") {
+  if (!windows || !length(paths)) return(Sys.readlink(paths))
+  resolve <- function(p) {
+    tryCatch(normalizePath(p, winslash = "/", mustWork = TRUE), error = function(e) NA_character_)
+  }
+  folders <- unique(dirname(paths))
+  real_folder <- vapply(folders, resolve, character(1), USE.NAMES = FALSE)
+  listed <- lapply(folders, function(d) {
+    tolower(list.files(d, all.files = TRUE, no.. = TRUE, include.dirs = TRUE))
+  })
+  at <- match(dirname(paths), folders)
+  vapply(seq_along(paths), function(i) {
+    real <- if (file.exists(paths[i])) resolve(paths[i]) else NA_character_
+    if (!is.na(real) && dir.exists(paths[i])) {
+      if (!length(list.files(paths[i], all.files = TRUE))) real <- NA_character_
+    } else if (!is.na(real) && !isTRUE(file.size(paths[i]) > 0)) {
+      opens <- tryCatch({
+        readBin(paths[i], "raw", 1L)
+        TRUE
+      }, error = function(e) FALSE, warning = function(w) FALSE)
+      if (!opens) real <- NA_character_
+    }
+    if (is.na(real)) {
+      if (tolower(basename(paths[i])) %in% listed[[at[i]]]) return(.ag_link_nowhere)
+      return(NA_character_)
+    }
+    here <- paste0(sub("/$", "", real_folder[at[i]]), "/", basename(paths[i]))
+    if (is.na(real_folder[at[i]]) || tolower(real) == tolower(here)) "" else real
+  }, character(1))
+}
+
+#' Remove files and links, each by its exact name: unlink() reads a name such
+#' as "a[1].R" as a pattern, and on Windows it leaves a symbolic link where it
+#' is. There a link to a file goes with file.remove(); one to a folder is
+#' first moved into `aside`, a folder outside the workspace on the same disk,
+#' under a name of the harness's own, and removed there by `rmdir`, which
+#' takes the link and never what it leads to. A folder is left alone.
+#' @noRd
+ag_unlink <- function(paths, aside = tempdir(), windows = .Platform$OS.type == "windows") {
+  if (!length(paths)) return(invisible(NULL))
+  link <- if (windows) ag_readlink(paths, windows = TRUE) else rep("", length(paths))
+  is_link <- !is.na(link) & nzchar(link)
+  unlink(paths[!is_link], expand = FALSE)
+  for (p in paths[is_link]) {
+    if (suppressWarnings(file.remove(p))) next
+    held <- tempfile("ag-link-", tmpdir = aside)
+    if (suppressWarnings(file.rename(p, held))) {
+      held <- shQuote(chartr("/", "\\", held), type = "cmd")
+      suppressWarnings(system2("cmd", c("/c", "rmdir", held), stdout = FALSE, stderr = FALSE))
+    }
+  }
+  invisible(NULL)
+}
+
 #' The full path of `path` inside the workspace `root`, or an error of class
 #' ag_path_escape when it would leave it: an absolute path, a ".." step, or
 #' a link anywhere on the way that resolves outside. An absolute path under
@@ -550,9 +618,9 @@ ag_sandbox_path <- function(root, path, aliases = character(0)) {
   cur <- root
   for (p in parts) {
     cur <- file.path(cur, p)
-    link <- Sys.readlink(cur)
+    link <- ag_readlink(cur)
     is_link <- !is.na(link) && nzchar(link)
-    if (is_link && !file.exists(cur)) {
+    if (is_link && (!file.exists(cur) || identical(link, .ag_link_nowhere))) {
       ag_abort(sprintf("'%s' goes through a link that leads nowhere.", path), "ag_path_escape")
     }
     if (file.exists(cur)) {
@@ -603,7 +671,7 @@ ag_text_bytes <- function(text) {
   if (!is.character(text) || length(text) != 1L || is.na(text)) return(raw(0))
   # A string in the session's own encoding (typed text, not bytes read from a
   # file) is converted; one marked UTF-8 or plain ASCII is taken as it is.
-  if (identical(Encoding(text), "unknown") && !validUTF8(text)) text <- enc2utf8(text)
+  if (identical(Encoding(text), "unknown") && !validUTF8(text)) text <- ag_enc2utf8(text)
   charToRaw(text)
 }
 
@@ -635,7 +703,7 @@ sandbox_nested_git <- function(root) {
     names <- names[names != ".git"]
     if (!length(names)) next
     full <- file.path(here, names)
-    link <- Sys.readlink(full)
+    link <- ag_readlink(full)
     sub <- names[dir.exists(full) & (is.na(link) | !nzchar(link))]
     if (length(sub)) todo <- c(if (nzchar(rel)) paste0(rel, "/", sub) else sub, todo)
   }
@@ -745,7 +813,7 @@ sandbox_ignored_text <- function(sb) {
                    git_dir = sb$base_dir, work_tree = sb$root)
   cand <- setdiff(cand, left)
   full <- file.path(sb$root, cand)
-  link <- Sys.readlink(full)
+  link <- ag_readlink(full)
   cand <- cand[file.exists(full) & !dir.exists(full) & (is.na(link) | !nzchar(link))]
   if (length(cand) > 200L) return(structure(character(0), flood = length(cand)))
   text <- vapply(file.path(sb$root, cand), function(f) {
@@ -878,7 +946,7 @@ sandbox_restore <- function(sb, changes) {
     ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
            git_dir = sb$base_dir, work_tree = sb$root)
   }
-  for (p in added) unlink(file.path(sb$root, p))
+  if (length(added)) ag_unlink(file.path(sb$root, added), aside = dirname(sb$root))
   if (length(added)) {
     ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--quiet", "--ignore-unmatch", "--", added),
            git_dir = sb$base_dir, work_tree = sb$root)
@@ -906,7 +974,8 @@ sandbox_reset <- function(sb, patch = "") {
   # would not apply over it.
   if (is.list(sb$ignored_into_diff)) {
     sandbox_add_all(sb)
-    unlink(file.path(sb$root, sandbox_ignored_included(sb)))
+    own <- sandbox_ignored_included(sb)
+    if (length(own)) ag_unlink(file.path(sb$root, own), aside = dirname(sb$root))
   }
   ag_git(c("reset", "--quiet", "--hard", "HEAD"), git_dir = sb$base_dir, work_tree = sb$root)
   # Forced twice: a folder that is a git repository of its own (a command

@@ -762,7 +762,7 @@ test_that("view and edit refuse a file with NUL bytes and leave its bytes alone"
   # Not UTF-8, no NUL, and control bytes no text file has.
   bin <- c(charToRaw("zz"), as.raw(c(0xe9, 0x01, 0x02)), charToRaw("\nq <- 1\n"))
   writeBin(u16, file.path(repo, "u16.txt"))
-  writeBin(nul, file.path(repo, "nul.txt"))
+  writeBin(nul, file.path(repo, "nulls.txt"))
   writeBin(bin, file.path(repo, "bin.dat"))
   harnessr:::ag_git(c("-C", repo, "add", "-A"))
   harnessr:::ag_git(c("-C", repo, "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "bytes"))
@@ -770,7 +770,7 @@ test_that("view and edit refuse a file with NUL bytes and leave its bytes alone"
   on.exit(sb$dispose(), add = TRUE)
   ctx <- fix2_tool_ctx(sb)
   bytes <- function(f) readBin(file.path(sb$root, f), "raw", 1000L)
-  for (f in c("u16.txt", "nul.txt", "bin.dat")) {
+  for (f in c("u16.txt", "nulls.txt", "bin.dat")) {
     o <- fix2_run_tool(ctx, "view", path = f)
     expect_false(o$ok, info = f)
     expect_identical(o$kind, "not_text", info = f)
@@ -780,17 +780,17 @@ test_that("view and edit refuse a file with NUL bytes and leave its bytes alone"
   o <- fix2_run_tool(ctx, "edit", path = "u16.txt", old_text = "hello", new_text = "HELLO")
   expect_identical(o$kind, "not_text")
   expect_identical(bytes("u16.txt"), u16)
-  o <- fix2_run_tool(ctx, "edit", path = "nul.txt", old_text = "line2", new_text = "LINE2")
+  o <- fix2_run_tool(ctx, "edit", path = "nulls.txt", old_text = "line2", new_text = "LINE2")
   expect_identical(o$kind, "not_text")
   expect_match(o$text, "NUL bytes", fixed = TRUE)
-  expect_identical(bytes("nul.txt"), nul)
+  expect_identical(bytes("nulls.txt"), nul)
   o <- fix2_run_tool(ctx, "edit", path = "bin.dat", old_text = "q <- 1", new_text = "q <- 2")
   expect_identical(o$kind, "not_text")
   expect_identical(bytes("bin.dat"), bin)
   expect_identical(sb$diff(), "")
   # The sandbox never hands such a file back as a string with bytes gone.
-  expect_error(sb$read("nul.txt"), class = "ag_not_text")
-  expect_identical(sb$read_raw("nul.txt"), nul)
+  expect_error(sb$read("nulls.txt"), class = "ag_not_text")
+  expect_identical(sb$read_raw("nulls.txt"), nul)
   expect_identical(harnessr:::ag_file_text(nul)$why, "nul")
   # A Latin-1 text file is still shown and edited.
   expect_identical(harnessr:::ag_file_text(c(charToRaw("caf"), as.raw(0xe9), charToRaw("\tx\r\n")))$encoding,

@@ -363,3 +363,16 @@ test_that("lower_text lowers a long string one distinct code point at a time, to
   expect_identical(harnessr:::lower_text(long), long)
   expect_lt(system.time(harnessr:::lower_text(long))[["elapsed"]], 0.2)
 })
+
+test_that("letters past U+FFFF are lowered one by one where tolower() merges them", {
+  upper <- c(0x10400:0x10427, 0x104B0:0x104D3, 0x118A0:0x118BF, 0x1E900:0x1E921)
+  s <- c(a = intToUtf8(c(0x41, upper, 0xC9, 0x1F600)), b = NA, c = "PLAIN", d = "")
+  low <- harnessr:::lower_chars(s, windows = TRUE)
+  expect_named(low, names(s))
+  expect_identical(unname(low[-1]), c(NA, "plain", ""))
+  cp <- utf8ToInt(low[["a"]])
+  expect_identical(cp[c(1, length(cp) - 1:0)], c(0x61L, 0xE9L, 0x1F600L))
+  expect_identical(anyDuplicated(cp), 0L)
+  expect_identical(cp[2:41], 0x10428:0x1044F)
+  expect_identical(low, harnessr:::lower_chars(s))
+})

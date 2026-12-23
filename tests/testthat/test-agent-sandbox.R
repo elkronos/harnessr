@@ -432,3 +432,43 @@ test_that("a saved R session a command leaves under a protected path is put back
   expect_false(by(ch("A", "tests/testthat/.harnessr/helper-x.R"), call))
   expect_false(by(ch("A", "tests/testthat/.RData/helper-x.R"), call))
 })
+
+test_that("a link is told from a file and a folder where R cannot read links", {
+  root <- withr::local_tempdir()
+  outside <- withr::local_tempdir()
+  dir.create(file.path(root, "R"))
+  writeLines("x", file.path(root, "R", "a.R"))
+  writeLines("x", file.path(outside, "b.R"))
+  p <- file.path(root, c("R", "R/a.R", "absent", "absent/deep.R"))
+  for (windows in c(TRUE, FALSE)) {
+    link <- harnessr:::ag_readlink(p, windows = windows)
+    expect_false(any(!is.na(link) & nzchar(link)), info = paste(windows))
+  }
+  expect_identical(harnessr:::ag_readlink(character(0), windows = TRUE), character(0))
+  to <- c(outside, file.path(outside, "b.R"), file.path(outside, "gone"))
+  at <- file.path(root, c("folder", "file", "nowhere"))
+  made <- suppressWarnings(file.symlink(to, at))
+  skip_if_not(all(made), "links cannot be made here")
+  # Sys.readlink() itself knows no link on Windows.
+  for (windows in unique(c(TRUE, .Platform$OS.type == "windows"))) {
+    expect_true(all(nzchar(harnessr:::ag_readlink(at, windows = windows), keepNA = TRUE)),
+                info = paste(windows))
+  }
+})
+
+test_that("a link or an odd name put under a protected path is taken out again", {
+  skip_if_no_git()
+  skip_if_no_links()
+  sb <- ag_sandbox(toy())
+  withr::defer(sb$dispose())
+  outside <- withr::local_tempdir()
+  writeLines("keep", file.path(outside, "b.txt"))
+  tests <- file.path(sb$root, "tests", "testthat")
+  file.symlink(outside, file.path(tests, "more"))
+  file.symlink(file.path(outside, "b.txt"), file.path(tests, "test-b.R"))
+  writeLines("x", file.path(tests, "test-add[1].R"))
+  put <- file.path("tests/testthat", c("more", "test-b.R", "test-add[1].R"))
+  sb$restore(data.frame(status = "A", path = put, stringsAsFactors = FALSE))
+  expect_identical(list.files(tests), "test-add.R")
+  expect_identical(readLines(file.path(outside, "b.txt")), "keep")
+})

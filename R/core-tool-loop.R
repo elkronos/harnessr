@@ -241,6 +241,7 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
     begun <- NULL
     for (call in calls) {
       started <- Sys.time()
+      hr_progress(paste("tool", as_chr1(call$name, "?")), event = "start")
       out <- tool_loop_run(call, handlers, max_result_chars)
       hr_trace_event(trace, "tool", name = call$name, call_id = call$id,
                      status = if (out$ok) "ok" else "error", observation = out$text,

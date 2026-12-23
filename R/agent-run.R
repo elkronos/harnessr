@@ -341,6 +341,12 @@ ag_offline_client <- function(client) {
 #' to tests. A routine forecast can also select one repeat for a task with
 #' no size and a single initial failure. See `vignette("agent")`.
 #'
+#' `repair.strategy = "fresh"` starts each repair round over: the workspace
+#' goes back to the commit the run began from, and a new conversation opens
+#' with the task and a brief of the visible failures, the files the last
+#' attempt changed and the rounds so far. The caps, the rounds and the best
+#' attempt count across all of them.
+#'
 #' @section Failure kinds:
 #' `status` says how the run ended and `failure_kind` why: whether the tests
 #' that failed were the visible ones or only the hidden ones, whether they
@@ -766,7 +772,7 @@ ag_scratch_text <- function(sb, name) {
   rel <- ag_scratch_rel(name)
   p <- file.path(sb$root, rel)
   for (q in c(dirname(p), p)) {
-    link <- Sys.readlink(q)
+    link <- ag_readlink(q)
     if (!is.na(link) && nzchar(link)) return(NULL)
   }
   if (!file.exists(p) || dir.exists(p)) return(NULL)
@@ -943,6 +949,7 @@ ag_log_setup <- function(tr, config, given, resolved = list(), args = character(
       !identical(config$values[["repair.policy"]], "fixed")) {
     keys <- c(keys, "repair.policy", "repair.patience", "repair.proposals")
   }
+  if (identical(config$values[["repair.strategy"]], "fresh")) keys <- c(keys, "repair.strategy")
   if (!is.null(config$values[["model.initial_output_tokens"]])) {
     keys <- c(keys, "model.initial_output_tokens")
   }
@@ -1363,6 +1370,7 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
   ctx$verifier <- ag_setting(v, "verifier.kind")
   ctx$verifier_extra <- as.character(ag_setting(v, "verifier.extra"))
   ctx$repair <- ag_repair_settings(unclass(task), v)
+  ctx$repair_strategy <- v[["repair.strategy"]]
   ctx$scratch_file <- v[["scratch.file"]]
   # Asking a person is possible only in a run that is not automated and not
   # unattended: otherwise the policy's asks are denials. A configuration

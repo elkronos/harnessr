@@ -47,9 +47,19 @@ test_filter <- function(files) {
   paste0("^(", paste(stems, collapse = "|"), ")$")
 }
 
-# `dir` holds the tests. The timings are beside this script.
+# The files that hold a test to a time limit. Beside other test processes
+# they measure how busy the machine is, so parallel-tests.R runs them last,
+# in a process with the machine to itself.
+timed_files <- function(files, dir) {
+  files[vapply(file.path(dir, files), function(f) {
+    any(grepl("system[.]time|proc[.]time|expect_lte?[(]took", readLines(f, warn = FALSE)))
+  }, logical(1))]
+}
+
+# `dir` holds the tests. The timings are beside this script. With `apart`,
+# the groups leave out the timed files, which are the part "timed".
 run_test_group <- function(part, n, dir = "tests/testthat",
-                           times_file = "dev/ci/test-times.csv") {
+                           times_file = "dev/ci/test-times.csv", apart = FALSE) {
   suppressPackageStartupMessages({
     library(harnessr)
     library(testthat)
@@ -57,12 +67,15 @@ run_test_group <- function(part, n, dir = "tests/testthat",
   hr_options(verbose = FALSE)
   files <- list.files(dir, pattern = "^test.*[.][rR]$")
   times <- read.csv(times_file, stringsAsFactors = FALSE)
-  groups <- test_groups(files, times, n)
+  timed <- if (apart) timed_files(files, dir)
+  groups <- c(test_groups(setdiff(files, timed), times, n), if (length(timed)) list(timed = timed))
   if (length(part) != 1L || !part %in% names(groups)) stop("Unknown test group.")
   wanted <- groups[[part]]
   cat(sprintf("Group %s of %d runs %d of %d files.\n", part, n, length(wanted), length(files)))
   result <- as.data.frame(test_dir(dir, package = "harnessr", load_package = "installed",
-                                   filter = test_filter(wanted), reporter = "summary",
+                                   filter = test_filter(wanted),
+                                   # Every failure is printed, not the first ten.
+                                   reporter = SummaryReporter$new(max_reports = Inf),
                                    stop_on_failure = FALSE))
   if (!setequal(result$file, wanted)) {
     cat("Missing files", setdiff(wanted, result$file), "\n")
@@ -85,6 +98,7 @@ if (sys.nframe() == 0L) {
     run_test_group(args[1L], as.numeric(args[2L]))
   } else {
     here <- dirname(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1L]))
-    run_test_group(args[1L], as.numeric(args[2L]), args[3L], file.path(here, "test-times.csv"))
+    run_test_group(args[1L], as.numeric(args[2L]), args[3L], file.path(here, "test-times.csv"),
+                   apart = TRUE)
   }
 }

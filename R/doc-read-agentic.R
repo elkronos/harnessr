@@ -146,9 +146,9 @@ agentic_tools <- function(d, spec, seen, max_chars = agentic_result_chars(spec))
                  properties = list(section = list(type = "string")),
                  required = list("section"))),
     function(args) {
-      want <- tolower(trimws(as_chr1(args$section, "")))
+      want <- lower_text(trimws(as_chr1(args$section, "")))
       if (!nzchar(want)) stop("the section name is empty")
-      sec <- tolower(ifelse(is.na(d$section), "", d$section))
+      sec <- lower_text(ifelse(is.na(d$section), "", d$section))
       rows <- which(grepl(want, sec, fixed = TRUE))
       if (!length(rows)) {
         names <- unique(d$section[!is.na(d$section) & nzchar(d$section)])

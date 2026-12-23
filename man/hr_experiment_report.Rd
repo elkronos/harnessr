@@ -23,7 +23,8 @@ hr_experiment_report(
   accept = NULL,
   outcome = NULL,
   by = NULL,
-  capped = c("as_scored", "drop", "wrong")
+  capped = c("as_scored", "drop", "wrong"),
+  acted = TRUE
 )
 
 \method{print}{hr_experiment_report}(x, ...)
@@ -94,6 +95,11 @@ as well, such as \code{"steps"} or \code{"spent_usd"}, or \code{NULL}.}
 their task and seed under every arm, \code{"wrong"} counts them as not
 solved. \code{\link[=hr_gate]{hr_gate()}} takes the same choice.}
 
+\item{acted}{Whether to read the runs' traces for the settings each arm
+changed, and say in how many runs they did anything. \code{FALSE} skips the
+reading, which takes a while for many long runs. No score, interval or
+label depends on it.}
+
 \item{...}{Ignored.}
 }
 \value{
@@ -116,6 +122,14 @@ do not depend on it; \code{notes} says it in words.}
 \item{\code{metrics}}{\code{\link[=hr_experiment_metrics]{hr_experiment_metrics()}} of the runs compared.}
 \item{\code{report}}{The \code{\link[=hr_report]{hr_report()}} behind it.}
 \item{\code{notes}}{What was left out and why, and how to read the labels.}
+\item{\code{acted}}{For arms made with \code{\link[=hr_config]{hr_config()}}, one row per arm and
+setting it changed: \code{runs} read, \code{acted_runs}, the same two for the
+reference, and \code{result}: \code{"acted"}, \code{"never acted"} (in no run of
+either arm, since a setting switched off shows in the reference's)
+or \code{"cannot tell"} (no recorded event shows it, or a trace is
+missing). \code{NULL} for other arms. \code{comparisons$never_acted} is \code{TRUE}
+for an arm none of whose changes ever acted: its result says nothing
+about them.}
 \item{\code{matched}, \code{outcomes}, \code{groups}}{The tables \code{compare_at},
 \code{outcome} and \code{by} ask for, or \code{NULL}. With contrasts registered on
 the experiment, \code{comparisons} also has \code{registered} and
@@ -253,12 +267,14 @@ Other harness:
 \code{\link{hr_options_changed}()},
 \code{\link{hr_profile_choose}()},
 \code{\link{hr_profiles}()},
+\code{\link{hr_progress}()},
 \code{\link{hr_propose}()},
 \code{\link{hr_reference}()},
 \code{\link{hr_register}()},
 \code{\link{hr_register_kind}()},
 \code{\link{hr_register_profile}()},
 \code{\link{hr_report}()},
+\code{\link{hr_request_stop}()},
 \code{\link{hr_scorer}()},
 \code{\link{hr_secrets_found}()},
 \code{\link{hr_set}()},
@@ -278,6 +294,7 @@ Other harness:
 \code{\link{hr_trace_event}()},
 \code{\link{hr_trace_requests}()},
 \code{\link{hr_verdict}()},
-\code{\link{hr_verify}()}
+\code{\link{hr_verify}()},
+\code{\link{hr_watch}()}
 }
 \concept{harness}

@@ -68,7 +68,9 @@ test_that("a scorer that stops is reported with its name, item, arm and run", {
                       split = "test")
   arm <- hr_arm("tool", function(item, ctx) if (item == "q2") bad_bytes() else "a")
   fragile <- hr_scorer(function(item, output, label) {
-    list(correct = identical(gsub(" +", " ", output, perl = TRUE), label))
+    # As a Perl pattern does in R 4.2 and later; R 4.1 rewrites the bytes.
+    if (!validUTF8(output)) stop("input string 1 is invalid UTF-8")
+    list(correct = identical(output, label))
   }, name = "fragile")
   err <- tryCatch(hr_benchmark(list(arm), ref, runs = 5, scorer = fragile, client = NULL),
                   error = function(e) e)

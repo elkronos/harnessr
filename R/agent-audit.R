@@ -92,6 +92,18 @@ audit_missing_traces <- function(result, files) {
   if (length(gone)) paste(gone, "(missing)") else character(0)
 }
 
+#' Every folder under `dir`, at any depth, by its path from `dir`. R 4.1's
+#' list.dirs() leaves out a folder it cannot open, the very ones an audit has
+#' to name; list.files() names it, as an entry of the folder it is in.
+#' @noRd
+audit_folders <- function(dir) {
+  entries <- function(with) {
+    list.files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE, include.dirs = with)
+  }
+  found <- setdiff(list.dirs(dir, recursive = TRUE, full.names = FALSE), "")
+  c(found, setdiff(entries(TRUE), c(entries(FALSE), found)))
+}
+
 #' The files of a run folder the audit reads, and whether the model wrote
 #' them or only saw them.
 #'
@@ -125,7 +137,7 @@ audit_run_texts <- function(dir, nested = character(0)) {
   files <- audit_sort(list.files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE))
   for (n in nested) files <- files[!startsWith(files, paste0(n, "/"))]
   files <- files[!grepl("\\.rds$", files, ignore.case = TRUE)]
-  folders <- setdiff(list.dirs(dir, recursive = TRUE, full.names = FALSE), "")
+  folders <- audit_folders(dir)
   for (n in nested) folders <- folders[folders != n & !startsWith(folders, paste0(n, "/"))]
   # Mode 5: listing a folder takes read permission, reaching its files
   # takes search permission.
@@ -370,7 +382,7 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
   # run inside one leaves no file to find. Each such folder that is
   # not part of a run found above gets a row of its own, flagged: what is in
   # it is unknown, not absent. Mode 5 as in audit_run_texts().
-  all_dirs <- unique(c(base, list.dirs(base, recursive = TRUE, full.names = TRUE)))
+  all_dirs <- c(base, file.path(base, audit_folders(base)))
   shut <- all_dirs[file.access(all_dirs, 5L) != 0L]
   shut <- shut[!vapply(shut, function(s) {
     # vapply(), not paste0(dirs, "/"): with no run found that is "/", which

@@ -6,7 +6,7 @@ parts <- jobs$source$strategy$matrix$part
 n <- length(parts) - 1L
 stopifnot(n > 0L, setequal(parts, c(as.character(seq_len(n)), "guides")),
           identical(jobs$source$strategy[["fail-fast"]], FALSE),
-          identical(jobs$tests$needs, "source"), identical(jobs$tests[["if"]], "always()"))
+          identical(jobs$tests$needs, "source"), identical(jobs$tests[["if"]], "${{ !cancelled() }}"))
 keys <- paste0("part_", parts)
 gate <- jobs$tests$steps[[1L]]
 stopifnot(setequal(names(jobs$source$outputs), keys))
@@ -33,6 +33,10 @@ for (count in unique(c(2L, n))) {
             together(c("test-fix3-doc-read-route-calibrate.R", "test-fix-route-table.R")))
 }
 stopifnot(!grepl(test_filter("test-new.example.r"), "newXexample"))
+# The files with time limits are found, and only those.
+timed <- timed_files(list.files("tests/testthat", pattern = "^test.*[.][rR]$"), "tests/testthat")
+stopifnot("test-fix-shell-scan.R" %in% timed, "test-fix2-core-transport-call.R" %in% timed,
+          !"test-golden.R" %in% timed, length(timed) < length(files) / 4)
 testthat::expect_error(test_groups(c(files, files[1L]), times, n), "unique")
 testthat::expect_error(test_groups(files, rbind(times, times[1L, ]), n), "timings")
 testthat::expect_error(test_groups(files, times, 0L), "count")

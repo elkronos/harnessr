@@ -31,9 +31,19 @@ lower_text <- function(x) {
   out
 }
 
-#' lower_text() the direct way, character by character.
+#' lower_text() the direct way, character by character. On Windows tolower()
+#' turns every letter past U+FFFF into the same one, so there those are
+#' lowered here (lower_astral()) and never handed to it.
 #' @noRd
-lower_chars <- function(x) {
+lower_chars <- function(x, windows = .Platform$OS.type == "windows") {
+  if (windows && is.character(x)) {
+    far <- which(!is.na(x) & validUTF8(x) & grepl("[\\xF0-\\xF4]", x, perl = TRUE, useBytes = TRUE))
+    if (length(far)) {
+      out <- lower_chars(replace(x, far, ""), windows = FALSE)
+      for (i in far) out[i] <- lower_astral(x[i])
+      return(out)
+    }
+  }
   # Bytes that are not UTF-8 (a CP1252 string in a UTF-8 session) are left as
   # they came. chartr() and tolower() read them as the locale's multibyte text
   # and stop with "invalid input multibyte string" under a C locale on Linux;
@@ -42,6 +52,27 @@ lower_chars <- function(x) {
   if (!any(bad)) return(tolower(chartr(.gr_case_map$upper, .gr_case_map$lower, x)))
   x[!bad] <- tolower(chartr(.gr_case_map$upper, .gr_case_map$lower, x[!bad]))
   x
+}
+
+#' One string with characters past U+FFFF, lowered: those by the offset of
+#' their script, for the scripts out there that have case (Deseret, Osage,
+#' Old Hungarian, Warang Citi, Medefaidrin and Adlam), and the rest as usual.
+#' @noRd
+lower_astral <- function(s) {
+  cp <- utf8ToInt(mark_utf8(s))
+  far <- cp > 0xFFFFL
+  if (any(!far)) {
+    low <- utf8ToInt(lower_chars(intToUtf8(cp[!far]), windows = FALSE))
+    if (length(low) == sum(!far)) cp[!far] <- low
+  }
+  from <- c(0x10400L, 0x104B0L, 0x10C80L, 0x118A0L, 0x16E40L, 0x1E900L)
+  to <- c(0x10427L, 0x104D3L, 0x10CB2L, 0x118BFL, 0x16E5FL, 0x1E921L)
+  by <- c(40L, 40L, 64L, 32L, 32L, 34L)
+  for (k in seq_along(from)) {
+    hit <- cp >= from[k] & cp <= to[k]
+    cp[hit] <- cp[hit] + by[k]
+  }
+  intToUtf8(cp)
 }
 
 #' lower_text() of one long string: only the distinct code points that have a

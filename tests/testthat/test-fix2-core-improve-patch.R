@@ -4,7 +4,10 @@
 fix2_patch_repo <- function(files) {
   repo <- tempfile("repo-")
   dir.create(file.path(repo, "R"), recursive = TRUE)
-  for (p in names(files)) writeLines(files[[p]], file.path(repo, p))
+  # The same bytes everywhere: writeLines() ends lines the Windows way there.
+  for (p in names(files)) {
+    writeBin(charToRaw(paste0(paste(files[[p]], collapse = "\n"), "\n")), file.path(repo, p))
+  }
   repo
 }
 
@@ -15,6 +18,10 @@ fix2_patch_apply <- function(repo, patch) {
   dir.create(copy)
   on.exit(unlink(copy, recursive = TRUE))
   file.copy(list.files(repo, full.names = TRUE), copy, recursive = TRUE)
+  # git on Windows does not put a file where an empty folder is.
+  if (.Platform$OS.type == "windows") {
+    for (d in list.dirs(copy, recursive = FALSE)) if (!length(list.files(d))) unlink(d, recursive = TRUE)
+  }
   res <- suppressWarnings(system2("git", c("-C", shQuote(copy), "apply",
                                            shQuote(normalizePath(patch))),
                                   stdout = TRUE, stderr = TRUE))

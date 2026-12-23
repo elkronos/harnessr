@@ -415,6 +415,7 @@ test_that("a file is opened even when its name contains a newline", {
   # `one_line` gated the file.exists() test, so such a file was never looked
   # for and the PATH STRING became the document: status ok, partial FALSE, the
   # model answering about a filename.
+  skip_on_os("windows")  # A file name there cannot hold a newline.
   d <- withr::local_tempdir()
   p <- file.path(d, "report\n2024.txt")
   writeLines("Total revenue for 2024 was 91.7 million dollars.", p)

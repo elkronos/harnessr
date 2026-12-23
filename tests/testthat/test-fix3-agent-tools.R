@@ -23,7 +23,10 @@ fix3_tool <- function(ctx, name, ...) {
 fix3_kb <- function(files, env = parent.frame()) {
   kb <- file.path(withr::local_tempdir(.local_envir = env), "docs")
   dir.create(kb)
-  for (nm in names(files)) writeLines(files[[nm]], file.path(kb, nm))
+  # The same bytes everywhere: Windows line endings put a file over 1 MB.
+  for (nm in names(files)) {
+    writeBin(charToRaw(paste0(paste(files[[nm]], collapse = "\n"), "\n")), file.path(kb, nm))
+  }
   harnessr:::ag_knowledge_files(kb)
 }
 

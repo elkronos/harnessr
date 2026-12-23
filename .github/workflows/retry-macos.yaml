@@ -4,8 +4,11 @@
 # asks for an Intel Mac first and an Apple silicon one on every second
 # attempt: they are separate pools.
 #
-# Only a job GitHub never gave a runner is retried. A check that ran and
-# failed is left alone, and so is a run a newer push cancelled.
+# A Mac can also lose its network while R and the packages are being
+# installed. That run is started again too.
+#
+# Nothing else is retried. Once the package check itself has begun, a failure
+# is left alone whatever the log says, and so is a run a newer push cancelled.
 #
 # GitHub reads a workflow_run workflow from the default branch, so a change
 # here acts only once it is merged. It checks out no code.
@@ -31,7 +34,7 @@ jobs:
       RUN_ID: ${{ github.event.workflow_run.id }}
       ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
     steps:
-      - name: Retry a run that never got a runner
+      - name: Retry a run that never reached the package check
         run: |
           jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
             --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
@@ -39,11 +42,21 @@ jobs:
           [ -n "$jobs" ] || { echo "No failed job."; exit 0; }
           while read -r id steps; do
             note=$(gh api "repos/$GH_REPO/check-runs/$id/annotations" --jq '.[].message')
-            if [ "$steps" -ne 0 ] || ! grep -q "not acquired by Runner" <<<"$note"; then
-              echo "Job $id ran, or failed for another reason. Not retried."
+            if [ "$steps" -eq 0 ] && grep -q "not acquired by Runner" <<<"$note"; then
+              echo "Job $id was never given a Mac."
+              continue
+            fi
+            # The log marks how each step of the check action ended. A log
+            # that cannot be read says nothing, so its run is left alone.
+            log=$(gh api "repos/$GH_REPO/actions/jobs/$id/logs") || log=""
+            if ! grep -Eq "start-action display=Run r-lib/actions/setup-r@|Failed to download action" <<<"$log" ||
+               grep -Eq "end-action id=[^;]*r-lib_actions_4;outcome=(success|failure|cancelled)" <<<"$log" ||
+               ! grep -Eq "ENOTFOUND|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|Could not resolve host|Operation timed out" <<<"$log"; then
+              echo "Job $id reached the check, or failed for another reason. Not retried."
               exit 0
             fi
+            echo "Job $id lost its network before the check began."
           done <<<"$jobs"
-          echo "No Mac was assigned on attempt $ATTEMPT. Starting the run again."
+          echo "Nothing was tested on attempt $ATTEMPT. Starting the run again."
           gh run rerun "$RUN_ID" --failed
         shell: bash

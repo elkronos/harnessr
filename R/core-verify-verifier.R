@@ -333,7 +333,7 @@ quote_fold <- function(x) {
   x <- gsub("[\u201c\u201d\u201e\u201f\u2033]", "\"", x)
   x <- gsub("[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]", "-", x)
   x <- gsub("[\u00a0\u2007\u2009\u202f]", " ", x)
-  tolower(x)
+  fold_answer_case(x)
 }
 
 #' Whether `q` appears in `src` at a place where it stands as whole words

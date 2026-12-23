@@ -569,8 +569,8 @@ test_that("registrations and admissions round trip on the held-out side of a sto
   env$uid <- NULL
   uid2 <- harnessr:::store_content_sha256(env)
   env$uid <- uid2
-  writeLines(harnessr:::store_canonical(env),
-             file.path(held$path, "objects", "judge_admission", paste0(uid2, ".json")))
+  writeBin(charToRaw(paste0(harnessr:::store_canonical(env), "\n")),
+           file.path(held$path, "objects", "judge_admission", paste0(uid2, ".json")))
   expect_error(hr_store_get(held, uid2), class = "hr_file_corrupt")
   expect_error(hr_store_get(held, uid2), class = "hr_store_corrupt")
   expect_error(hr_store_put(held, data.frame(x = 1)), class = "hr_store_unknown_kind")

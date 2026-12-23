@@ -27,13 +27,22 @@ ag_observation <- function(text, ok = TRUE, kind = if (ok) "ok" else "error", da
                  kind = kind, data = data), class = "ag_observation")
 }
 
+#' enc2utf8() for one string, leaving bytes it cannot read as they are. In a
+#' UTF-8 session an unlabelled string is UTF-8 already; when its bytes are
+#' not valid, R 4.1 would write each bad one as the text "<e9>".
+#' @noRd
+ag_enc2utf8 <- function(text) {
+  if (identical(Encoding(text), "unknown") && isTRUE(l10n_info()[["UTF-8"]])) return(text)
+  enc2utf8(text)
+}
+
 #' Text as valid UTF-8. A tool may hand back bytes that are not (the
 #' contents of a Latin-1 file, say); kept as they are they make the saved
 #' trace unreadable and the next request malformed, so each is replaced
 #' with U+FFFD.
 #' @noRd
 ag_valid_utf8 <- function(text) {
-  text <- enc2utf8(text)
+  text <- ag_enc2utf8(text)
   if (is.na(text) || validUTF8(text)) return(text)
   out <- iconv(text, "UTF-8", "UTF-8", sub = "\ufffd")
   if (is.na(out) || !validUTF8(out)) out <- iconv(text, "UTF-8", "ASCII", sub = "?")
@@ -663,7 +672,7 @@ ag_cap_observation <- function(obs, ctx) {
 #' @noRd
 ag_spill_is_real <- function(root) {
   for (p in file.path(root, c(".harnessr", ag_spill_rel))) {
-    link <- Sys.readlink(p)
+    link <- ag_readlink(p)
     # NA is a name that does not exist yet, which is fine.
     if (!is.na(link) && nzchar(link)) return(FALSE)
     if (file.exists(p) && !dir.exists(p)) return(FALSE)
@@ -860,6 +869,15 @@ ag_text_files <- function(sb, path = "") {
   real <- rep(NA_character_, length(files))
   real[inside] <- vapply(file.path(sb$root, files[inside]), real_of, "", USE.NAMES = FALSE)
   inside <- inside & is_in(real)
+  # On Windows a link that leads nowhere resolves to its own name. It has no
+  # size, so only the entries without one are looked at again.
+  bare <- which(inside & file.size(real) == 0)
+  if (length(bare)) {
+    link <- ag_readlink(file.path(sb$root, files[bare]))
+    gone <- bare[link %in% .ag_link_nowhere]
+    inside[gone] <- FALSE
+    outside <- unique(c(outside, files[gone]))
+  }
   why <- rep(NA_character_, length(files))
   why[inside] <- vapply(real[inside], ag_search_skip, "", USE.NAMES = FALSE)
   keep <- inside & is.na(why)

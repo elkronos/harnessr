@@ -29,7 +29,7 @@ page_lines <- function(page) {
 #' 12" are one running foot.
 #' @noRd
 running_key <- function(x, numbers = TRUE) {
-  x <- tolower(gsub("[[:space:]]+", " ", trimws(x)))
+  x <- lower_text(gsub("[[:space:]]+", " ", trimws(x)))
   if (numbers) x else gsub("[0-9]+", "#", x)
 }
 

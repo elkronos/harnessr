@@ -954,6 +954,29 @@ running_at_edges <- function(lines, max_chars, times, whole = FALSE, min_gap = 0
   drop
 }
 
+#' `x` cut at each line end that breaks a word with a hyphen before a small
+#' letter, without the hyphen, the line end and the blanks around it. Read
+#' line by line: R 4.1 checks the whole string again at each match of a Perl
+#' pattern, so one search of a long block took time with the square of it.
+#' @noRd
+hyphen_pieces <- function(x) {
+  if (!grepl("[-\u2010\u2011][ \t]*\r?\n", x, perl = TRUE)) return(x)
+  # The added "\n" makes strsplit() keep a final empty line.
+  lines <- strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]]
+  n <- length(lines)
+  tail <- "(?<=\\p{L})[-\u2010\u2011][ \t]*\r?\\z"
+  cut <- which(grepl(tail, lines[-n], perl = TRUE) &
+                 grepl("^[ \t]*\\p{Ll}", lines[-1L], perl = TRUE))
+  if (!length(cut)) return(x)
+  lines[cut] <- sub(tail, "", lines[cut], perl = TRUE)
+  lines[cut + 1L] <- sub("^[ \t]+", "", lines[cut + 1L], perl = TRUE)
+  first <- c(1L, cut + 1L)
+  last <- c(cut, n)
+  vapply(seq_along(first), function(i) {
+    paste(lines[first[i]:last[i]], collapse = "\n")
+  }, "")
+}
+
 #' Rejoin words that PDF layout split at a line break with a hyphen.
 #'
 #' A letter before the hyphen and a lower-case letter after it. `\w` also
@@ -1044,12 +1067,11 @@ rejoin_hyphenated <- function(x, compounds = NULL) {
   if (grepl("\u00ad", x, fixed = TRUE)) {
     x <- gsub("\u00ad[ \t]*\r?\n[ \t]*(?=\\p{L})", "", x, perl = TRUE)
   }
-  brk <- "(?<=\\p{L})[-\u2010\u2011][ \t]*\r?\n[ \t]*(?=\\p{Ll})"
-  if (grepl(brk, x, perl = TRUE)) {
-    # Cut at the breaks; each break's words are the letters that end the
-    # piece before it and start the piece after it.
-    pieces <- split_perl(x, brk)
-    k <- length(pieces)
+  # Cut at the breaks; each break's words are the letters that end the piece
+  # before it and start the piece after it.
+  pieces <- hyphen_pieces(x)
+  k <- length(pieces)
+  if (k > 1L) {
     hung <- grepl(.gr_hung_hyphen, pieces[-1L], perl = TRUE)
     keep <- rep(FALSE, k - 1L)
     if (length(lexicon())) {

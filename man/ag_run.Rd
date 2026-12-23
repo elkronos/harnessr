@@ -206,6 +206,12 @@ otherwise. In adaptive mode, \code{repair.proposals = TRUE} lets the actor
 suggest a difficulty and which test count to track at the first handoff
 to tests. A routine forecast can also select one repeat for a task with
 no size and a single initial failure. See \code{vignette("agent")}.
+
+\code{repair.strategy = "fresh"} starts each repair round over: the workspace
+goes back to the commit the run began from, and a new conversation opens
+with the task and a brief of the visible failures, the files the last
+attempt changed and the rounds so far. The caps, the rounds and the best
+attempt count across all of them.
 }
 
 \section{Failure kinds}{

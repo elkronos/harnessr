@@ -322,7 +322,9 @@ jobs:
 
   tests:
     needs: source
-    if: always()
+    # After a failed group too, but not in a run that was cancelled: a red
+    # mark there would say nothing about the tests.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Require all test groups and guides

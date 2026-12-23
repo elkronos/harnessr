@@ -77,13 +77,14 @@ hr_instructions <- function(root, files = c("AGENTS.md", "CLAUDE.md"), max_token
   seen <- character()
   for (f in instruction_paths(real_root, files)) {
     path <- file.path(real_root, f)
-    link <- Sys.readlink(path)
-    if (!file.exists(path) && (is.na(link) || !nzchar(link))) next
-    real <- tryCatch(normalizePath(path, winslash = "/", mustWork = TRUE),
-                     error = function(e) {
-                       gr_abort(sprintf("Instruction file '%s' is a broken link.", f),
-                                class = "hr_bad_instructions")
-                     })
+    link <- path_link(path)
+    if (!file.exists(path) && link == "none") next
+    broken <- function(e) {
+      gr_abort(sprintf("Instruction file '%s' is a broken link.", f),
+               class = "hr_bad_instructions")
+    }
+    if (link == "broken") broken()
+    real <- tryCatch(normalizePath(path, winslash = "/", mustWork = TRUE), error = broken)
     if (!startsWith(real, paste0(real_root, "/"))) {
       gr_abort(sprintf("Instruction file '%s' is a link to a file outside the root.", f),
                class = "hr_bad_instructions")

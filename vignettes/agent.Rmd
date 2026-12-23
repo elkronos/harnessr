@@ -469,6 +469,20 @@ dec <- hr_decisions(failed$trace)
 dec[dec$point != "setup", c("step", "point", "choice", "reason")]
 ```
 
+### Starting a repair over
+
+By default a repair round goes on in the same conversation, from the
+changes already made. `repair.strategy = "fresh"` starts it over: the
+workspace goes back to the commit the run began from, and a new
+conversation opens with the task and a brief that holds the visible
+failures, the files the last attempt changed and the rounds so far. The
+rounds, the caps and the best attempt count across all of them, and hidden
+test output is never in the brief.
+
+Studies disagree on which is better, and seem to depend on the model and on
+how close the first attempt was. The two have not been compared here, so
+measure on your own tasks before you switch.
+
 ### When to stop retrying
 
 Start with `repair.policy = "observe"` to record what the rule would do.
@@ -636,8 +650,9 @@ you trust it; `vignette("evaluate")` covers signals.
 
 ## Stopping, resuming and replaying
 
-To stop a run, write a file named `STOP` into its folder; the run stops
-before its next step, as `"stopped"`. `ag_resume()` starts it again from
+To stop a run, call `hr_request_stop()` with its folder, or write a file named
+`STOP` there; the run stops before its next step, as `"stopped"`.
+`hr_watch()` follows a run as it goes on (`vignette("runs")`). `ag_resume()` starts it again from
 its checkpoint, with what is left of its caps. A run that asks a person
 to approve calls needs its `approve` function given again; without it a
 resume denies every call the policy would ask about. A run that ended

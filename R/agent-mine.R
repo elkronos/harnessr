@@ -246,9 +246,13 @@ ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
   kept <- specs[keep]
   ver <- do.call(rbind, rows)
   if (!length(kept)) {
-    # The rows say why each task was dropped: the condition carries them.
+    # The rows say why each task was dropped: the condition carries them, and
+    # the message gives the first few.
+    n <- min(nrow(ver), 3L)
+    why <- paste0("\n  ", ver$id[seq_len(n)], ": ", ver$reason[seq_len(n)], collapse = "")
+    if (nrow(ver) > n) why <- paste0(why, sprintf("\n  and %d more.", nrow(ver) - n))
     stop(structure(class = c("ag_no_tasks", "gr_error", "error", "condition"),
-                   list(message = "No task passed verification.", call = sys.call(),
+                   list(message = paste0("No task passed verification.", why), call = sys.call(),
                         verification = ver, test_seconds = test_seconds)))
   }
   out <- ag_task_set(kept, name)
@@ -297,13 +301,17 @@ ag_mine_one <- function(top, sha, parents, subject, body, max_r_files, max_r_lin
   hidden <- hidden[ag_mine_hidden_used(names(hidden), hidden[tests])]
   # A hidden file with a nul byte is not text, and a task set cannot keep it.
   if (anyNA(unlist(hidden, use.names = FALSE))) return(NULL)
-  solution <- paste(ag_git(c("-C", top, "diff", "--no-renames", parents, sha, "--", "R/")),
-                    collapse = "\n")
+  # Read as bytes: lines read back through a pipe lose the carriage returns
+  # of a file with Windows line endings, and the change no longer applies.
+  f <- tempfile("ag-mine-")
+  on.exit(unlink(f), add = TRUE)
+  ag_git(c("-C", top, "diff", "--no-renames", parents, sha, "--", "R/"), stdout_file = f)
+  solution <- ag_bytes_text(readBin(f, "raw", file.size(f)))
   short <- substr(sha, 1L, 10L)
   list(id = paste0(prefix, short), prompt = ag_mine_prompt(subject, body),
        test = ag_mine_test_command(tests), ref = parents, hidden = hidden, repo = TRUE,
        cluster = paste0(prefix, short),
-       source = list(commit = sha, subject = subject, solution = paste0(solution, "\n")))
+       source = list(commit = sha, subject = subject, solution = solution))
 }
 
 #' One file as it is at a commit, byte for byte, as one string: the final
@@ -366,11 +374,16 @@ ag_mine_test_command <- function(tests) {
                                  collapse = "|"), ")$")
   script <- paste0(
     "L=\"${TMPDIR:-/tmp}/ag-lib-$$\"; mkdir -p \"$L\"; ",
-    "PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION); export PKG; ",
+    # Give native R the Windows path when the shell uses Unix paths.
+    "if command -v cygpath > /dev/null 2>&1; then L=$(cygpath -m \"$L\"); fi; ",
+    "PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION | tr -d '[:space:]'); export PKG; ",
     "if ! R CMD INSTALL --no-test-load --no-docs --no-html --no-help --no-byte-compile ",
     "--library=\"$L\" . > \"$L.log\" 2>&1; then tail -n 30 \"$L.log\"; ",
     "echo '[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'; exit 1; fi; ",
-    "R_LIBS=\"$L\" Rscript -e \"testthat::test_dir('tests/testthat', filter = '", filter,
+    # R CMD check can reset library paths at startup. Add the installation
+    # afterwards, keeping the libraries that supply testthat and dependencies.
+    "AG_TEST_LIB=\"$L\" Rscript -e \".libPaths(c(Sys.getenv('AG_TEST_LIB'), .libPaths())); ",
+    "testthat::test_dir('tests/testthat', filter = '", filter,
     "', package = Sys.getenv('PKG'), load_package = 'installed', reporter = 'check')\"")
   c("sh", "-c", script)
 }
@@ -407,7 +420,7 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
     sec <- as.numeric(res$seconds %ag||% NA_real_)
     if (length(sec) == 1L && !is.na(sec) && (is.na(slowest) || sec > slowest)) slowest <<- sec
     list(status = hr_tests_verdict(res)$status, cause = ag_verify_cause(res),
-         silent = ag_verify_silent(res))
+         silent = ag_verify_silent(res), tail = ag_verify_tail(res))
   }
   before <- run()
   if (identical(before$status, "error") && !is.na(before$silent)) {
@@ -416,7 +429,8 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
     return(list(before = "error", after = "not run", test_seconds = slowest,
                 reason = paste0("The hidden tests could not run before the change (",
                                 before$silent, "), so they do not show that they fail ",
-                                "without it.")))
+                                "without it.",
+                                if (!is.na(before$tail)) paste0(" Its last output: ", before$tail))))
   }
   if (identical(before$status, "passed")) {
     # The after run cannot make the task usable, so it is not spent.
@@ -457,6 +471,20 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
 #' @noRd
 ag_run_test_timeout <- function() {
   as.numeric(ag_setting(hr_config("automated")$values, "tools.timeout_s"))
+}
+
+#' The last lines a test run printed, as one line of at most 300
+#' characters, so a run that could not start says why. NA when it printed
+#' nothing.
+#' @noRd
+ag_verify_tail <- function(res) {
+  out <- ag_valid_utf8(paste(c(res$stdout, res$stderr), collapse = "\n"))
+  lines <- trimws(strsplit(out, "\n", fixed = TRUE)[[1]])
+  lines <- lines[nzchar(lines)]
+  if (!length(lines)) return(NA_character_)
+  s <- paste(utils::tail(lines, 3L), collapse = " | ")
+  if (nchar(s) > 300L) s <- paste0(substr(s, 1L, 297L), "...")
+  s
 }
 
 #' Why a test run with the verdict "error" says nothing about the code: it

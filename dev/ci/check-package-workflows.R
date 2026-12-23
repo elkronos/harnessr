@@ -60,6 +60,9 @@ stopifnot(identical(shared$runs$using, "composite"),
             HARNESSR_TEST_RUNNER = "${{ github.workspace }}/dev/ci/parallel-tests.R")),
           file.exists("dev/ci/parallel-tests.R"),
           any(grepl('Sys.getenv("HARNESSR_TEST_RUNNER")', readLines("tests/testthat.R"), fixed = TRUE)))
+# retry-macos.yaml reads the fourth step of the action as the check itself.
+retry <- readLines(".github/workflows/retry-macos.yaml")
+stopifnot(length(steps) == 4L, any(grepl("r-lib_actions_4;outcome=", retry, fixed = TRUE)))
 for (step in c(m$steps, l$steps, steps)) {
   stopifnot(is.null(step[["if"]]), is.null(step[["continue-on-error"]]))
 }

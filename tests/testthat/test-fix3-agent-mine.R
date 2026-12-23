@@ -168,3 +168,24 @@ test_that("a commit whose test file name the command cannot carry is passed over
   expect_identical(vapply(set$specs, function(s) s$source$subject, ""), "Plus name")
   expect_match(set$specs[[1]]$test[3], "filter = '^(a[+]b)$'", fixed = TRUE)
 })
+
+test_that("a before-run that could not start says what it printed", {
+  broken <- list(status = "error", exit = 127L, stdout = "",
+                 stderr = "\n\nsh: line 1: R: command not found\n")
+  local_mocked_bindings(ag_sandbox = fix3_mine_fake_sandbox(list(broken, fix3_mine_pass)),
+                        ag_git = function(...) character(0))
+  err <- tryCatch(ag_task_set_verify(fix3_mine_set(), ".", sandbox = "copy", progress = FALSE),
+                  error = function(e) e)
+  expect_s3_class(err, "ag_no_tasks")
+  expect_match(err$verification$reason, "Its last output: sh: line 1: R: command not found",
+               fixed = TRUE)
+  # The message names each dropped task and why.
+  expect_match(conditionMessage(err), "t1: The hidden tests could not run", fixed = TRUE)
+  # Long output is cut to one short line.
+  long <- broken
+  long$stderr <- paste(rep("x", 2000), collapse = "")
+  local_mocked_bindings(ag_sandbox = fix3_mine_fake_sandbox(list(long, fix3_mine_pass)))
+  err <- tryCatch(ag_task_set_verify(fix3_mine_set(), ".", sandbox = "copy", progress = FALSE),
+                  error = function(e) e)
+  expect_lte(nchar(sub(".*Its last output: ", "", err$verification$reason)), 300L)
+})

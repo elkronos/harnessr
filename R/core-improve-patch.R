@@ -139,32 +139,40 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   Sys.setenv(GIT_DIFF_OPTS = "--unified=3")
   err <- tempfile("draft-err-")
   on.exit(unlink(err), add = TRUE)
-  out <- suppressWarnings(system2(git, c("-C", shQuote(work), "-c", "core.quotePath=false",
-                                         "-c", "diff.noprefix=false",
-                                         "-c", "diff.mnemonicPrefix=false",
-                                         "-c", "diff.relative=false",
-                                         "-c", "core.autocrlf=false",
-                                         "-c", "core.safecrlf=false",
-                                         "-c", "core.abbrev=auto",
-                                         "-c", "diff.suppressBlankEmpty=false",
-                                         "diff", "--no-index", "--no-color", "--no-renames",
-                                         "--no-ext-diff", "--no-textconv",
-                                         "-U3", "--inter-hunk-context=0",
-                                         "--diff-algorithm=myers", "--indent-heuristic",
-                                         "--src-prefix=a/", "--dst-prefix=b/", "old", "new"),
-                                  stdout = TRUE, stderr = err))
-  status <- attr(out, "status")
-  if (!is.null(status) && !status %in% c(0L, 1L)) {
+  # Through a file read as bytes, and written as bytes below: text mode on
+  # Windows drops the carriage returns of a line and adds others.
+  diff <- tempfile("draft-diff-")
+  on.exit(unlink(diff), add = TRUE)
+  status <- suppressWarnings(system2(git, c("-C", shQuote(work), "-c", "core.quotePath=false",
+                                            "-c", "diff.noprefix=false",
+                                            "-c", "diff.mnemonicPrefix=false",
+                                            "-c", "diff.relative=false",
+                                            "-c", "core.autocrlf=false",
+                                            "-c", "core.safecrlf=false",
+                                            "-c", "core.abbrev=auto",
+                                            "-c", "diff.suppressBlankEmpty=false",
+                                            "diff", "--no-index", "--no-color", "--no-renames",
+                                            "--no-ext-diff", "--no-textconv",
+                                            "-U3", "--inter-hunk-context=0",
+                                            "--diff-algorithm=myers", "--indent-heuristic",
+                                            "--src-prefix=a/", "--dst-prefix=b/", "old", "new"),
+                                     stdout = diff, stderr = err))
+  if (!status %in% c(0L, 1L)) {
     said <- tryCatch(readLines(err, warn = FALSE), error = function(e) character())
     gr_abort(sprintf("git could not write the patch (status %s): %s", status,
                      paste(utils::head(said, 5L), collapse = " ")), class = "gr_bad_setting")
   }
-  out <- patch_strip_scratch(as.character(out))
+  # Not readLines(), which takes a carriage return for part of the line's end.
+  out <- strsplit(rawToChar(readBin(diff, "raw", file.size(diff))), "\n", fixed = TRUE,
+                  useBytes = TRUE)[[1]]
+  Encoding(out) <- "unknown"
+  out <- patch_strip_scratch(out)
   if (!length(out)) gr_abort("The proposed files are the same as the repository's.",
                              class = "gr_bad_setting")
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   patch <- file.path(dir, paste0(name, ".patch"))
-  writeLines(out, patch, useBytes = TRUE)
+  con <- file(patch, open = "wb")
+  tryCatch(writeLines(out, con, useBytes = TRUE), finally = close(con))
   record <- list(name = name, why = why, kind = kind, files = paths,
                  proposal_hash = if (!is.null(proposal)) proposal$hash else NULL,
                  patch_hash = hr_hash(paste(out, collapse = "\n")),

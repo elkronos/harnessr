@@ -270,6 +270,9 @@ test_that("with command_env_keep only the kept variables reach the program", {
   vars <- c(HRT_KEEP_A = "kept-a", HRT_DROP_B = "dropped-b", HRT_KEEP_X_TOKEN = "kept-token",
             HRT_KEEPER = "not-whole-name")
   withr::local_envvar(vars)
+  # R sets HOME itself on Windows, so there the value must not be this one.
+  windows <- .Platform$OS.type == "windows"
+  if (windows) withr::local_envvar(c(HOME = "C:/made-up-home"))
   keep <- c("PATH", "R_HOME", "HRT_KEEP_.*")
   hr_options(command_env_keep = keep)
   seen <- sec_seen(sec_env_step(c(names(vars), "HOME"))(list(), list()))
@@ -278,18 +281,20 @@ test_that("with command_env_keep only the kept variables reach the program", {
   expect_identical(unname(seen["HRT_KEEP_X_TOKEN"]), "kept-token")
   # The rest are hidden: an entry matches the whole name, and R does not
   # set HOME itself.
-  expect_identical(unname(seen[c("HRT_DROP_B", "HRT_KEEPER", "HOME")]), c("", "", ""))
+  expect_identical(unname(seen[c("HRT_DROP_B", "HRT_KEEPER", if (!windows) "HOME")]), rep("", if (windows) 2L else 3L))
+  expect_false(identical(unname(seen["HOME"]), Sys.getenv("HOME")))
   # From inside an R program: no variable of this session that the list does
   # not keep, except the ones R's own start-up sets and the one macOS sets in
   # every process.
   child <- strsplit(sec_names_step()(list(), list())$check$stdout, "\n", fixed = TRUE)[[1]]
   parent <- names(Sys.getenv())
   leaked <- setdiff(intersect(child, parent), parent[harnessr:::command_env_kept(parent, keep)])
-  expect_false(any(c(names(vars)[c(2, 4)], "HOME") %in% leaked))
+  expect_false(any(c(names(vars)[c(2, 4)], if (!windows) "HOME") %in% leaked))
   expect_true(all(grepl("^(R_|_R_)", leaked) |
                     leaked %in% c("EDITOR", "LD_LIBRARY_PATH", "LN_S", "MAKE", "PAGER", "PWD",
                                   "SED", "SHLVL", "TAR", "DYLD_FALLBACK_LIBRARY_PATH",
-                                  "R_SESSION_TMPDIR", "__CF_USER_TEXT_ENCODING")), info = paste(leaked, collapse = " "))
+                                  "R_SESSION_TMPDIR", "__CF_USER_TEXT_ENCODING",
+                                  if (windows) c("HOME", "CURL_CA_BUNDLE", "MSYS2_ENV_CONV_EXCL"))), info = paste(leaked, collapse = " "))
   expect_identical(Sys.getenv("HRT_DROP_B"), "dropped-b")
 })
 

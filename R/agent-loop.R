@@ -277,6 +277,11 @@ ag_loop_react_min <- function(state, ctx) {
       hr_trace_event(tr, "cap", limit = "stop_file", value = ctx$stop_file)
       return(stop_with("stopped", "stop_file"))
     }
+    # The same request, made of the watch the run is under (hr_watch()).
+    if (hr_stop_requested()) {
+      hr_trace_event(tr, "cap", limit = "stopped", value = state$step)
+      return(stop_with("stopped", "stop_requested"))
+    }
     refused <- hr_governor_tick(tr, "agent step")
     if (!is.null(refused)) {
       hr_trace_event(tr, "cap", limit = tr$stop_reason %ag||% "budget", value = state$step)
@@ -321,6 +326,8 @@ ag_loop_react_min <- function(state, ctx) {
     if (!isTRUE(res$ok)) {
       if (isTRUE(tr$budget_stop)) {
         hr_trace_event(tr, "cap", limit = tr$stop_reason %ag||% "budget", value = state$step)
+        # Asked to stop after the check above and before the request went out.
+        if (identical(tr$stop_reason, "stopped")) return(stop_with("stopped", "stop_requested"))
         return(stop_with("budget", tr$stop_reason %ag||% "budget"))
       }
       if (identical(res$finish_reason, "length") && !isTRUE(ctx$continue_truncated)) {
@@ -417,6 +424,7 @@ ag_loop_react_min <- function(state, ctx) {
         }))
       started <- Sys.time()
       if (identical(decision$decision, "allow")) {
+        hr_progress(paste("tool", call$name), event = "start")
         obs <- ctx$tool_runner(call, ctx)
         undone <- ag_loop_protect(ctx, call)
         if (NROW(undone) && !identical(call$name, "run_tests") &&
@@ -882,6 +890,38 @@ ag_gate_ask_repair <- function(state, ctx, n, run) {
       ag_repair_feedback(state$rounds[[state$round]][["progress"]])
     },
     "\n\n", ctx$prompts$repair), source = "gate")))
+  if (identical(ctx$repair_strategy, "fresh")) ag_repair_fresh(state, ctx, n)
+  invisible(state)
+}
+
+#' Start repair round `n` over (`repair.strategy = "fresh"`): the workspace
+#' goes back to its starting commit and the conversation to its opening, the
+#' messages up to the task, followed by the brief of what was tried. The
+#' message with the failures is the last one `state` holds, so the brief
+#' takes them from there; hidden tests are never in it, since their output
+#' is never in a message. The best attempt, the rounds, the caps and the
+#' model's notes under .harnessr/ are kept.
+#' @noRd
+ag_repair_fresh <- function(state, ctx, n) {
+  brief <- ag_restart_brief(state, ctx, undone = TRUE)
+  first <- which(vapply(state$messages, function(m) identical(m$role, "user"), logical(1)))[1L]
+  ctx$sandbox$reset("")
+  state$messages <- c(state$messages[seq_len(first)], list(list(role = "user", content = paste0(
+    .ag_brief_gate_opening, " (repair round ", n, " of ", ctx$repair_rounds, "), so this is a ",
+    "new start. The workspace is as it was before any change: what the last attempt did is ",
+    "undone. Its record is below. Do not assume its approach was right.\n\n",
+    unclass(brief), "\n\n", ctx$prompts$repair), source = "gate")))
+  # What the model saw is gone with the conversation, so a file it viewed is
+  # shown again (tools.view_unchanged), and the counters start over.
+  sb <- ctx$sandbox
+  sb$views <- NULL
+  state$nudged_empty <- FALSE
+  ctx$guards$bad <- 0L
+  ctx$guards$recent <- character(0)
+  ctx$guards$nudged_repeat <- FALSE
+  hr_trace_event(ctx$trace, "guard", guard = "repair_strategy", outcome = "fresh",
+                 reason = sprintf("repair round %d of %d started over", n, ctx$repair_rounds),
+                 round = state$round + 1L, config_key = "repair.strategy")
   invisible(state)
 }
 
