@@ -141,6 +141,22 @@
 #' recorded at its next call and checked from then on. Adding arms, tasks or
 #' seeds is allowed.
 #'
+#' **What ran.** `experiment.json` also holds what else a result rests on:
+#' the settings of each [hr_config()] arm that differ from its profile, the
+#' runner's details, the budget, the reruns, the harnessr and R versions,
+#' and the session options that are not at their defaults. No key or header
+#' value is written. A restart with other runner details, another harnessr
+#' version or another such option is refused, since its runs would mix two
+#' setups under one name; `changed` relaxes this. Limits of the session and
+#' the experiment's own budget are recorded and may change. A folder with no
+#' finished run, or one an earlier version started, takes the setup of the
+#' next call.
+#'
+#' A runner says what it runs in a `details` attribute, a named list; those
+#' of [gr_experiment_runner()] and the coding agent carry one. A client in
+#' it is recorded by its model, API and host. A runner without details is
+#' not checked.
+#'
 #' **Arms that repeat another.** Two arms with the same hash run the same
 #' configuration, so a difference between them is rerun noise. That is
 #' refused (class `hr_experiment_duplicate_arm`) unless the later arm is
@@ -180,6 +196,13 @@
 #' @param interrupted What to do with the spend of a run an earlier call
 #'   left unfinished: `"count"` (the default) counts it toward the budget,
 #'   `"ignore"` does not. See above.
+#' @param changed What to do when the runner's details, the harnessr
+#'   version or a session option differs from what the runs already written
+#'   used: `"error"` (the default) refuses with class
+#'   `hr_experiment_changed`, `"warning"` warns with class
+#'   `hr_experiment_setup_changed` and goes on, `"allow"` goes on. The
+#'   change is written to `experiment.json` in each case that goes on, and
+#'   [hr_experiment_report()] notes it.
 #' @param x An `hr_experiment`.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment`: the data frame
@@ -208,8 +231,10 @@
 hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                           run_usd = NULL, workers = 1L, worker_setup = NULL,
                           reruns = NULL, tasks_changed = c("error", "warning", "ignore"),
-                          interrupted = c("count", "ignore")) {
+                          interrupted = c("count", "ignore"),
+                          changed = c("error", "warning", "allow")) {
   tasks_changed <- match.arg(tasks_changed)
+  changed <- match.arg(changed)
   interrupted <- match.arg(interrupted)
   if (!is.null(worker_setup) && !is.function(worker_setup)) {
     gr_abort("`worker_setup` must be a function with no arguments, or NULL.",
@@ -265,7 +290,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   claim <- exp_claim(dir)
   on.exit(exp_release(claim), add = TRUE)
   coordinator <- Sys.getpid()
-  manifest <- exp_manifest(dir, arm_hash, task_list, seeds, tasks_changed)
+  manifest <- exp_manifest(dir, arm_hash, task_list, seeds, tasks_changed,
+                           setup = exp_setup(arms, runner, max_usd, run_usd, workers, reruns),
+                           changed = changed)
   done <- hr_experiment_read(dir)
   done_keys <- if (nrow(done)) paste(done$arm, done$arm_hash, done$task, done$seed) else character(0)
   # The runs already written count toward the budget by the rule new runs
@@ -375,8 +402,8 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     }
     # Retain completed siblings even when the first input changed. The
     # affected runs have no score and must remain eligible for retry.
-    changed <- vapply(recs, inherits, logical(1), what = "hr_experiment_input_changed")
-    for (k in which(!changed)) {
+    stale <- vapply(recs, inherits, logical(1), what = "hr_experiment_input_changed")
+    for (k in which(!stale)) {
       rec <- recs[[k]]
       if (!is.list(rec) || inherits(rec, "condition")) {
         # A worker that failed returns an error, not a record.
@@ -392,12 +419,12 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       exp_pending_clear(exp_pending_file(dir, grid[idx[k], ]))
       count_spend(if (is.null(rec[["spent_usd"]])) 0 else rec[["spent_usd"]])
     }
-    if (any(changed)) {
+    if (any(stale)) {
       # Save the spend now. The next call may request different seeds.
-      affected <- idx[changed]
+      affected <- idx[stale]
       exp_interrupted_note(dir, grid[affected, , drop = FALSE], arm_hash,
                            vapply(affected, run_dir_of, ""))
-      stop(recs[[which(changed)[1L]]])
+      stop(recs[[which(stale)[1L]]])
     }
     i <- i + n
   }
@@ -1172,7 +1199,8 @@ exp_task_hash <- function(task) {
 #' manifest written before task hashes were kept gets them now, so its
 #' tasks are checked from this call on.
 #' @noRd
-exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error") {
+exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
+                         setup = NULL, changed = "error") {
   f <- file.path(dir, "experiment.json")
   old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE) else NULL
   if (!is.null(old)) {
@@ -1209,8 +1237,126 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error") {
   mf <- list(created = old[["created"]] %||% format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
              arms = arms, tasks = as.list(task_ids), task_hashes = task_hashes,
              seeds = as.list(as.integer(seeds)))
+  mf <- c(mf, exp_setup_merge(old, setup, changed, dir))
   write_text_atomic(as.character(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE)), f)
   invisible(mf)
+}
+
+# Session options that do not decide what a run does. The others are
+# recorded when set, and `.hr_exp_free_options` are recorded but may change:
+# they are limits, which a person raises to finish a study.
+.hr_exp_quiet_options <- c("verbose", "parallel", "workers", "cache_dir", "actor",
+                           "price_max_age_days")
+.hr_exp_free_options <- c("max_cost_usd", "max_calls", "max_tokens_total", "reserve_calls",
+                          "reserve_usd")
+
+#' What an experiment's results rest on besides its arms and tasks, as plain
+#' text, so it compares the same after a trip through the file.
+#' @noRd
+exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
+  details <- attr(runner, "details", exact = TRUE)
+  settings <- lapply(Filter(function(a) inherits(a, "hr_config"), arms), function(a) {
+    d <- hr_config_diff(hr_config(a$profile), a)
+    c(list(profile = a$profile), as.list(stats::setNames(d$b, d$setting)))
+  })
+  list(free = as.character(attr(runner, "details_free", exact = TRUE)),
+       arm_settings = settings,
+       runner = if (is.list(details)) exp_plain(details) else list(),
+       budget = exp_plain(list(max_usd = max_usd, run_usd = run_usd, workers = workers)),
+       reruns = as.list(as.character(reruns)),
+       harnessr = as.character(utils::packageVersion("harnessr")),
+       r = as.character(getRversion()),
+       options = hr_options_changed())
+}
+
+#' A named list as single strings. A client becomes three entries, its
+#' model, API and host; anything else that is not a plain value is recorded
+#' by its class.
+#' @noRd
+exp_plain <- function(x) {
+  out <- list()
+  for (n in names(x)) {
+    v <- x[[n]]
+    if (is.null(v)) next
+    if (inherits(v, "gr_client")) {
+      out[[paste0(n, "_model")]] <- as_chr1(v[["model", exact = TRUE]], "")
+      out[[paste0(n, "_api")]] <- as_chr1(v[["api", exact = TRUE]], class(v)[1])
+      out[[paste0(n, "_host")]] <- exp_url_host(v[["base_url", exact = TRUE]])
+    } else {
+      out[[n]] <- if (is.atomic(v)) paste(format(v, digits = 15, trim = TRUE), collapse = ", ")
+                  else if (is.function(v)) "a function" else class(v)[1]
+    }
+  }
+  out
+}
+
+#' The host of a URL, without a user, password, path or query.
+#' @noRd
+exp_url_host <- function(url) {
+  url <- as_chr1(url, "")
+  sub("^.*@", "", sub("[/?#].*$", "", sub("^[A-Za-z][A-Za-z0-9+.-]*://", "", url)))
+}
+
+#' One session option as it is recorded: headers by name, an address by its
+#' host.
+#' @noRd
+exp_plain_option <- function(name, value) {
+  if (identical(name, "api_headers")) value <- names(value)
+  if (identical(name, "api_base")) value <- exp_url_host(value)
+  if (is.null(value)) "NULL" else exp_plain(list(v = value))$v
+}
+
+#' The setup fields of the manifest: those of this call, checked against the
+#' last recorded ones when runs have been written under them. A difference
+#' that is let through is added to `changes`.
+#' @noRd
+exp_setup_merge <- function(old, setup, changed, dir) {
+  if (is.null(setup)) return(old[intersect(names(old), c("arm_settings", "runner", "budget",
+                                                         "reruns", "harnessr", "r", "options",
+                                                         "changes"))])
+  # Runner details that may change, such as a cap worked out from the budget.
+  free <- sprintf("runner %s", setup$free)
+  setup$free <- NULL
+  results <- file.path(dir, "results.jsonl")
+  ran <- file.exists(results) && file.size(results) > 0
+  now <- setup
+  now$arm_settings <- c(old[["arm_settings"]],
+                        setup$arm_settings[setdiff(names(setup$arm_settings),
+                                                   names(old[["arm_settings"]]))])
+  now$reruns <- as.list(unique(c(as.character(unlist(old[["reruns"]])),
+                                 as.character(unlist(setup$reruns)))))
+  if (!ran || is.null(old[["harnessr"]])) return(now)
+  flat <- function(x) {
+    opts <- x[["options"]]
+    opts <- opts[setdiff(names(opts), .hr_exp_free_options)]
+    unlist(c(list(harnessr = x[["harnessr"]]),
+             stats::setNames(x[["runner"]], sprintf("runner %s", names(x[["runner"]]))),
+             stats::setNames(opts, sprintf("option %s", names(opts)))))
+  }
+  # `old` holds the setup of the last call that went on.
+  a <- flat(old)
+  b <- flat(setup)
+  # A runner with no details says nothing, so there is nothing to compare.
+  if (!length(old[["runner"]]) || !length(setup$runner)) {
+    a <- a[!startsWith(names(a), "runner ")]
+    b <- b[!startsWith(names(b), "runner ")]
+  }
+  keys <- setdiff(union(names(a), names(b)), free)
+  shown <- function(x, k) if (k %in% names(x)) x[[k]] else "not set"
+  diff <- keys[vapply(keys, function(k) !identical(shown(a, k), shown(b, k)), logical(1))]
+  now$changes <- old[["changes"]]
+  if (!length(diff)) return(now)
+  said <- vapply(diff, function(k) sprintf("%s: %s, now %s", k, shown(a, k), shown(b, k)), "")
+  msg <- sprintf(paste0("The setup of the experiment in '%s' has changed since its last runs (%s), ",
+                        "so new runs would be mixed with old ones under the same arms. Use a new ",
+                        "folder, or go on with `changed = \"allow\"`."), dir,
+                 paste(said, collapse = "; "))
+  if (identical(changed, "error")) gr_abort(msg, class = "hr_experiment_changed")
+  if (identical(changed, "warning")) gr_warn(msg, class = "hr_experiment_setup_changed")
+  now$changes <- c(old[["changes"]],
+                   list(list(at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
+                             what = as.list(unname(said)))))
+  now
 }
 
 #' Do one run and turn what the runner returned into a record.

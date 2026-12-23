@@ -124,6 +124,9 @@ config_schema_build <- function() hr_schema(
   hr_param("tools.output_tokens", "integer", default = 2000L, min = 200, max = 1e5,
            help = "Tokens of a tool's output kept inline, head and tail; the rest goes to a file.",
            evidence = ev_config("cited", "common practice", "tested")),
+  hr_param("tools.feedback_tokens", "integer", default = 500L, min = 25, max = 20000,
+           help = "Tokens of a failed test run's output a repair round is shown, at most.",
+           evidence = ev_config("untested", "guess, as before", "guess")),
   hr_param("tools.search_max_hits", "integer", default = 100L, min = 1, max = 10000,
            help = "Matching lines the search tool returns before it says there are more.",
            evidence = ev_config("untested", "guess, the value fixed in the code before 0.2",
@@ -160,10 +163,44 @@ config_schema_build <- function() hr_schema(
                                       "compaction starts near 168,000 tokens, close to where",
                                       "widely used coding agents compact"),
                                 "guess")),
+  hr_param("context.keep_fraction", "number", default = 0.5, min = 0.1, max = 0.95,
+           help = paste("Share of the planned window a compaction cuts down to. Above",
+                        "context.trigger_fraction it is used as that share."),
+           evidence = ev_config("untested", "guess", "guess")),
+  hr_param("context.keep_recent", "integer", default = 4L, min = 0, max = 1000,
+           help = "The newest messages a compaction never cuts.",
+           evidence = ev_config("untested", "guess", "guess")),
+  hr_param("context.keep_steps", "integer", default = 0L, min = 0, max = 100,
+           help = paste("The newest whole steps (a reply and its tool results) a compaction",
+                        "never cuts. The larger of this and context.keep_recent applies; 0",
+                        "counts messages only."),
+           evidence = ev_config("untested",
+                                paste("keeping the last two whole steps cut re-reading in one",
+                                      "study; the best number depended on the agent"),
+                                "guess")),
+  hr_param("context.summary_max_tokens", "integer", default = NULL, min = 100, max = 1e5,
+           resolve = config_resolve_optional_whole,
+           help = paste("Most tokens a compaction summary may take; NULL is the client's own",
+                        "cap. A summary cut off there is not used."),
+           evidence = ev_config("untested", "the client's cap, as before", "guess")),
+  hr_param("context.summary_effort", "enum",
+           choices = c("provider_default", "none", "minimal", "low", "medium", "high",
+                       "xhigh", "max"),
+           resolve = config_resolve_effort,
+           help = "Reasoning effort a compaction summary is asked for, as model.effort.",
+           evidence = ev_config("untested", "sends none, as before", "guess")),
   hr_param("context.restate_constraints", "boolean", default = TRUE, tighten_only = "higher",
            help = paste("Whether hard constraints are restated after compaction. Tighten-only:",
                         "an automated run cannot switch it off."),
            evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("prompts.set", "string", default = "2026-12.2",
+           help = paste("The wording of an agent run's own messages: a set that ships or one",
+                        "registered with ag_prompt_set(). run.json records the set and a hash",
+                        "of its texts. \"2026-12\" is the wording up to 0.8.0."),
+           evidence = ev_config("untested",
+                                paste("the sentences describe the sandbox as it is; how much the",
+                                      "wording changes results is not measured"),
+                                "guess")),
   # Acceptance and repair.
   hr_param("verifier.kind", "enum", choices = "tests",
            help = "What accepts a result: the project's tests.",
@@ -258,12 +295,28 @@ config_schema_build <- function() hr_schema(
            evidence = ev_config("untested", "guess, generous for one task", "guess")),
   # Safety. Tighten-only: an automated run may only make these safer.
   hr_param("safety.sandbox", "enum", choices = c("auto", "container", "copy"),
+           resolve = config_resolve_sandbox,
            help = paste("Where commands run; auto picks the container for a real model and",
                         "the copy for an offline (mock or replay) client. The scale profile",
                         "sets container, but a value you give replaces it: this is not a",
                         "tighten-only setting. ag_run() refuses copy for a real model in",
-                        "every profile."),
+                        "every profile. A kind you registered may be named too, and runs",
+                        "only when you also pass it to ag_run() as `sandbox`."),
            evidence = ev_config("cited", "common practice: the run is isolated", "inferred")),
+  hr_param("safety.sandbox_image", "string", default = NULL, who = "locked",
+           help = paste("The image a container sandbox runs; NULL is the one",
+                        "ag_sandbox_image() builds."),
+           evidence = ev_config("untested", "the image that ships", "guess")),
+  hr_param("safety.sandbox_memory", "number", default = 4, min = 0.25, max = 1024,
+           tighten_only = "lower",
+           help = paste("Memory of a container sandbox, in gigabytes. An automated run may",
+                        "only lower it; `memory` of ag_run() is a person's own value."),
+           evidence = ev_config("untested", "the container's size as before", "guess")),
+  hr_param("safety.sandbox_cpus", "number", default = Inf, min = 0.1, max = Inf,
+           tighten_only = "lower",
+           help = paste("CPUs a container sandbox may use; Inf sets no limit. An automated run",
+                        "may only lower it."),
+           evidence = ev_config("untested", "no limit, as before", "guess")),
   hr_param("safety.command_allowlist", "boolean", default = FALSE, tighten_only = "higher",
            help = paste("Whether shell commands must be on a list of known commands; others,",
                         "and interpreters given inline code (Rscript -e, python -c, sh -c),",
@@ -272,6 +325,10 @@ config_schema_build <- function() hr_schema(
            evidence = ev_config("cited",
                                 "common practice; off until its cost to useful runs is measured",
                                 "inferred")),
+  hr_param("safety.allowlist_only", "string_vector", default = character(0), who = "locked",
+           help = paste("Commands to keep of the built-in list when safety.command_allowlist",
+                        "is on: it can only narrow the list. Empty keeps them all."),
+           evidence = ev_config("untested", "the whole list, as before", "guess")),
   hr_param("safety.network", "boolean", default = FALSE, tighten_only = "lower",
            help = paste("What the command policy does with a command that would use the",
                         "network: FALSE denies it; TRUE asks a person, so an unattended or",
@@ -478,6 +535,32 @@ config_resolve_module <- function(kind) {
                class = "gr_bad_setting")
     })
   }
+}
+
+#' safety.sandbox: a kind that ships, or one a person registered. The
+#' trial "seatbelt" kind is passed to ag_run() only.
+#' @noRd
+config_resolve_sandbox <- function(value, param, params) {
+  one <- is.character(value) && length(value) == 1L && !is.na(value)
+  if (one && !value %in% param$choices && !identical(value, "seatbelt")) {
+    get <- hr_state$kind_access$sandbox$get
+    if (is.function(get) && value %in% names(get())) return(value)
+  }
+  param$resolve <- NULL
+  param_resolve(value, param, params)
+}
+
+#' A whole number within its bounds, or NULL for "not set".
+#' @noRd
+config_resolve_optional_whole <- function(value, param, params) {
+  if (is.null(value)) return(NULL)
+  if (!is.numeric(value) || length(value) != 1L || !is.finite(value) || value != floor(value) ||
+      value < param$min || value > param$max) {
+    gr_abort(sprintf("`%s` must be NULL or one whole number from %s to %s.", param$name,
+                     format(param$min), format(param$max, scientific = FALSE)),
+             class = "gr_bad_setting")
+  }
+  as.integer(value)
 }
 
 #' model.effort: one of the levels harnessr knows, read as any enum is, or
@@ -902,7 +985,11 @@ config_late_defaults <- function() {
        repair.policy = "fixed", repair.patience = 0L, repair.proposals = FALSE,
        repair.best_by = "passed", loop.trace_save = "throttled",
        safety.ignored_files = "include", model.initial_output_tokens = NULL,
-       model.thinking_history = "keep")
+       model.thinking_history = "keep", context.keep_fraction = 0.5,
+       context.keep_recent = 4L, context.keep_steps = 0L, context.summary_max_tokens = NULL,
+       context.summary_effort = "provider_default", prompts.set = "2026-12.2",
+       safety.sandbox_image = NULL, safety.sandbox_memory = 4, safety.sandbox_cpus = Inf,
+       safety.allowlist_only = character(0), tools.feedback_tokens = 500L)
 }
 
 #' The governor a run configuration sets

@@ -70,7 +70,9 @@
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
 #' @param reference The name of the reference arm.
-#' @param rerun The name of the rerun arm, or `NULL`.
+#' @param rerun The name of the rerun arm. `NULL`, the default, takes the
+#'   arm with the reference's own hash, when there is one, and says so in
+#'   a warning (class `hr_no_rerun`).
 #' @param margin The equivalence margin, a share in (0, 1): 0.05 for cheap
 #'   components, 0.10 at laptop scale.
 #' @param icc The intra-cluster correlation for [hr_mdd()], needed only when
@@ -166,6 +168,23 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
                                    class = "gr_bad_setting")
   notes <- attr(bench, "notes")
   hashes <- tapply(as.character(x$arm_hash), x$arm, function(h) h[1])
+  # An arm with the reference's own hash is its rerun, named or not.
+  if (is.null(rerun)) {
+    same <- setdiff(arms[hashes[arms] == hashes[[reference]]], reference)
+    if (length(same)) {
+      rerun <- same[1L]
+      said <- sprintf("Arm '%s' repeats the reference, so it is read as the rerun.", rerun)
+      gr_warn(paste("`rerun` was not given.", said), class = "hr_no_rerun")
+      notes <- c(notes, said)
+    }
+  }
+  mixed <- attr(x, "manifest")[["changes"]]
+  if (length(mixed)) {
+    notes <- c(notes, sprintf("The setup changed %d time(s) during the experiment (%s).",
+                              length(mixed),
+                              paste(unlist(lapply(mixed, function(m) m[["what"]])),
+                                    collapse = "; ")))
+  }
   if (is.null(rerun)) {
     gr_warn(paste0("The experiment has no rerun arm: without the reference run again, a ",
                    "difference cannot be told from rerun noise."), class = "hr_no_rerun")

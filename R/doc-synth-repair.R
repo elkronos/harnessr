@@ -235,46 +235,6 @@ repair_propose <- function(client, pieces, flagged, x, mode, model, trace, round
   lapply(e, function(o) lapply(o, function(v) if (length(v) == 1L && is.na(v)) NULL else v))
 }
 
-#' Whole written figures for checking a rewrite.
-#'
-#' quote_numbers() drops signs and allows several readings of one figure.
-#' Here each figure in a rewrite must occur in the draft or a verified quote.
-#' @noRd
-repair_figures <- function(text, source = FALSE) {
-  # Source metadata cannot support a claim. In a rewrite exempt only
-  # complete study ID lists or ranges. A locator can contain prose.
-  text <- if (source) strip_cite_markers(text) else
-    gsub(paste0(cite_grammar("study")$ids, "\\]"), " ", text, perl = TRUE, ignore.case = TRUE)
-  # As in numeric_token(), separate a true minus from a preceding word
-  # before folding hyphens. Keep the hyphen in names such as COVID-19.
-  text <- gsub("(?<=[\\p{L}\\p{M}])(?<![\\p{Nd}.][eE])\u2212", " -", text, perl = TRUE)
-  # Keep a range dash distinct from a minus attached to the next value.
-  text <- gsub("(?<=\\p{Nd})([%\uff05]?)\\h*[\u2012\u2013]\\h*", "\\1 - ", text, perl = TRUE)
-  text <- fold_number_marks(text)
-  text <- gsub("(?<=\\p{Nd})\u00b7(?=\\p{Nd})", ".", text, perl = TRUE)
-  # Keep the sign in front of a currency symbol, US$ or an uppercase
-  # three-letter currency code. Ordinary words can also have three letters.
-  sign <- "(?:[-+]|\\bminus\\b|\\bnegative\\b)[\\s\\h]*"
-  currency <- "(?:[a-z]{0,3}\\p{Sc}|(?-i:[A-Z]{3}))[\\s\\h]*"
-  text <- gsub(paste0("(", sign, ")", currency, "(?=[.,]?\\p{Nd})"), "\\1", text,
-               perl = TRUE, ignore.case = TRUE)
-  # Read "12-15" and "12 - 15" as two operands. A sign attached to
-  # the second value ("2024 -3.5") stays with it, even across a thin
-  # or nonbreaking space. A spaced subtraction is ambiguous in prose.
-  binary <- "(?<=\\p{Nd})%?(?:-\\h*|\\h+-[ \\t]+|\\h*\\bminus\\b\\h*)(?=[.,]?\\p{Nd})"
-  text <- gsub(binary, " to ", text, perl = TRUE, ignore.case = TRUE)
-  name <- "(?<![\\p{L}\\p{M}])[\\p{L}\\p{M}]+-"
-  # As in digit_numbers(), thousands groups start after one to three
-  # digits. In "2023 120 patients" the year and the count stay separate.
-  grouped <- paste0("\\p{Nd}{1,3}(?:[ '\u2019\u00a0\u2007\u2009\u202f]\\p{Nd}{3}",
-                    "(?!\\p{Nd}))+(?:[.,]\\p{Nd}+)?")
-  pattern <- paste0("(?:", name, "|", sign, ")?(?:", grouped,
-                    "|\\p{Nd}+(?:[.,]\\p{Nd}+)*|[.,]\\p{Nd}+)(?:e[-+]?\\p{Nd}+)?")
-  values <- regmatches(text, gregexpr(pattern, text, perl = TRUE, ignore.case = TRUE))[[1]]
-  values <- sub("^(minus|negative)", "-", lower_text(values))
-  sub("^\\+", "", gsub("[\\s\\h]", "", values, perl = TRUE))
-}
-
 #' Apply one edit to `pieces` and check it. Returns the new pieces and flags
 #' and `check`, NA when the edit passed, else why it was refused; with
 #' `before` and `after`, the text it touched.

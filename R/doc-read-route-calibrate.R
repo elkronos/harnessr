@@ -215,9 +215,10 @@ gr_route_calibrate <- function(set, root, client, dir,
   arms <- stats::setNames(lapply(routes, function(r) gr_arm(r, settings = settings, name = r)),
                           routes)
   max_calls <- max_calls %||% route_calls_default(docs)
-  res <- hr_experiment(arms, tasks,
-                       gr_experiment_runner(client, max_usd = run_usd, max_calls = max_calls),
-                       dir, seeds = seeds, max_usd = max_usd,
+  runner <- gr_experiment_runner(client, max_usd = run_usd, max_calls = max_calls)
+  # Both caps follow from this call's budget and documents.
+  attr(runner, "details_free") <- c("max_usd", "max_calls")
+  res <- hr_experiment(arms, tasks, runner, dir, seeds = seeds, max_usd = max_usd,
                        run_usd = if (reserve) run_usd, tasks_changed = tasks_changed)
   # The experiment holds the directory's full history. Start from this
   # call's grid so even a route with no started runs has a row.

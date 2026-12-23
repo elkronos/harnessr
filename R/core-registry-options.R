@@ -114,6 +114,33 @@ gr_defaults <- list(
                       "command_temp_home", "command_hide_url_credentials", "mask_secrets",
                       "secret_guard", "offline_only")
 
+#' The session options that are not at their defaults
+#'
+#' `hr_options_changed()` lists the [hr_options()] of this session that
+#' differ from the package's defaults, as text a record can hold: a study
+#' folder and a coding run's `run.json` keep it. A header is named without
+#' its value and an address is cut to its host, so no credential is in it.
+#' Options that only decide what is printed, cached or run side by side are
+#' left out.
+#'
+#' @return A named list of strings, empty when every option is at its
+#'   default.
+#' @seealso [hr_options()], [hr_experiment()]
+#' @family harness
+#' @export
+#' @examples
+#' old <- hr_options(safety_margin = 0.2)
+#' hr_options_changed()
+#' hr_options(old)
+hr_options_changed <- function() {
+  opts <- hr_options()
+  opts <- opts[setdiff(names(opts), .hr_exp_quiet_options)]
+  own <- names(opts)[!vapply(names(opts), function(n) {
+    isTRUE(all.equal(opts[[n]], gr_defaults[[n]], check.attributes = FALSE))
+  }, logical(1))]
+  stats::setNames(lapply(own, function(n) exp_plain_option(n, opts[[n]])), own)
+}
+
 #' The options among `names` that are not their default, as a named list.
 #' Empty at the defaults, so a key built with it is the key built without it.
 #' @noRd

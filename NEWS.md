@@ -1,3 +1,35 @@
+# harnessr 0.8.0.9000
+
+## Changed defaults
+
+* **A batch of documents has a total spending limit.** `gr_read_many()`,
+  `gr_screen()` and `gr_extract()` stop once a run has spent 25 US dollars
+  in all, and keep every finished answer. Before, only each document had a
+  limit. The run says so before it starts. Set `max_total_usd` to change
+  it. `Inf` switches it off, and the result and its printout say so.
+
+## Studies
+
+* **A study folder records what ran, and refuses a mix.** `experiment.json`
+  now holds each arm's settings, the runner's model, API, host and sizes,
+  the budget, the reruns, the harnessr version and the session options that
+  are not at their defaults. No key or header value is written. A resume
+  with another model, version or option stops with class
+  `hr_experiment_changed`, unless `hr_experiment(changed = "warning")` or
+  `"allow"` lets it go on; the report then says the setup changed. Folders
+  from earlier versions still read and resume.
+* `hr_experiment_report()` finds the rerun arm by its hash when `rerun` is
+  not given, and says which arm it took.
+
+## Settings for context compaction
+
+* Five new settings say what a compaction keeps: `context.keep_fraction`,
+  `context.keep_recent`, `context.keep_steps` (whole steps, so a reply stays
+  with its tool results), `context.summary_max_tokens` and
+  `context.summary_effort`. Their defaults are the values used before, and a
+  configuration that leaves them alone keeps its hash.
+* `hr_context_apply()` gains `summary_effort`.
+
 # harnessr 0.8.0
 
 ## A model's reasoning goes back to it

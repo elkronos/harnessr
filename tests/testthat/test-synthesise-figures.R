@@ -655,3 +655,20 @@ test_that("the gr_synthesise() help names the figure check and the revision it r
   expect_match(doc, "`n_unbacked`", fixed = TRUE)
   expect_match(doc, "It does not make a section partial", fixed = TRUE)
 })
+
+test_that("a revision that turns a figure's sign is refused, and rewording a fall is not", {
+  ok <- function(before, after) isTRUE(harnessr:::figure_guard(before, after)$ok)
+  minus <- "\u2212"
+  expect_false(ok("The effect was -0.41 [study 3].", "The effect was 0.41 [study 3]."))
+  expect_false(ok("The effect was 0.41.", paste0("The effect was ", minus, "0.41.")))
+  expect_false(ok("CI -0.60 to -0.22.", "CI -0.60 to 0.22."))
+  expect_match(harnessr:::figure_guard("It was -0.41.", "It was 0.41.")$reason, "sign of 0.41")
+  # The same sign in another form, a fall in words, and dashes that are no sign.
+  expect_true(ok(paste0("The effect was ", minus, "0.41."), "The effect was -0.41."))
+  expect_true(ok("Scores fell by 0.41.", "The change was -0.41."))
+  expect_true(ok("The change was -0.41.", "Scores were lower by 0.41."))
+  expect_true(ok("Ages 12-15 years, d = 0.41.", "Ages 12 to 15 years; d = 0.41."))
+  expect_true(ok("In 2020-2024, 31 trials ran.", "From 2020 to 2024, 31 trials ran."))
+  expect_true(ok("COVID-19 in 45 adults.", "- 45 adults had COVID-19."))
+  expect_true(ok("There were 45 adults.", "Adults - 45 of them - took part."))
+})

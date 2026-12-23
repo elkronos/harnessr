@@ -508,3 +508,26 @@ test_that("an extraction prints its model calls and its embeddings requests apar
   line <- grep("this run:", capture.output(print(x)), value = TRUE, fixed = TRUE)
   expect_match(line, "this run: 1 model call(s), 1 embeddings request(s), ", fixed = TRUE)
 })
+
+test_that("a quote that gives the value with the other sign is noted, and enforced on request", {
+  txt <- "The mean difference was -0.41 points in the treated group."
+  fl <- gr_fields(d = gr_field("The effect", type = "number"))
+  run <- function(value, quote = txt, text = txt, ...) {
+    cl <- hr_mock_client(function(m, p) r6_json(d = value, d__quote = quote))
+    quiet(gr_extract(r6_file(text), fl, client = cl, keep_answers = TRUE, ...))
+  }
+  x <- run(0.41)
+  expect_identical(x$table$n_unverified, 0L)
+  expect_true(x$evidence$verified)
+  expect_identical(x$answers[[1]]$notes$sign_mismatch, "d")
+  expect_match(x$summary$warnings, "other sign")
+  strict <- run(0.41, require_sign = TRUE)
+  expect_identical(strict$table$n_unverified, 1L)
+  expect_identical(strict$table$d, 0.41)
+
+  right <- run(-0.41)
+  expect_length(right$answers[[1]]$notes$sign_mismatch, 0L)
+  fell <- "Scores in the treated group fell by 0.41 points."
+  expect_length(run(-0.41, fell, fell)$answers[[1]]$notes$sign_mismatch, 0L)
+  expect_error(run(0.41, require_sign = NA), class = "gr_bad_setting")
+})

@@ -89,12 +89,26 @@ read_extract <- function(chunks, question, client, spec, trace) {
   # value it is cited for, or it is not evidence for it. `match` keeps the span
   # score, so verified = FALSE with match = 1 reads as "the sentence is there,
   # and it does not say this".
+  turned <- character(0)
   if (!is.null(ev) && nrow(ev)) {
     backs <- vapply(seq_len(nrow(ev)), function(i) {
       nm <- as.character(ev$field[i])
       quote_backs_value(rec$record[[nm]], ev$text[i], ev$source_text[i], fields[[nm]])
     }, logical(1))
     ev$verified <- ev$verified & backs
+    # The value is there and its sign is not: an effect the other way round.
+    turned <- unique(as.character(ev$field)[vapply(seq_len(nrow(ev)), function(i) {
+      nm <- as.character(ev$field[i])
+      sign_mismatch(rec$record[[nm]], ev$text[i], fields[[nm]])
+    }, logical(1)) & backs])
+    if (length(turned)) {
+      strict <- isTRUE(spec[["require_sign"]])
+      if (strict) ev$verified[as.character(ev$field) %in% turned] <- FALSE
+      gr_warn(sprintf("The quote for %s gives the value with the other sign%s. Check it.",
+                      paste0("'", turned, "'", collapse = ", "),
+                      if (strict) ", so it is not verified" else ""),
+              class = "gr_extract_sign_mismatch")
+    }
     # A value the adjudicating call judged unsupported (it chose none of the
     # values the document gave) is kept, as the first value, and is not
     # verified, whatever its quote says. Left verified, the cell read as
@@ -175,6 +189,7 @@ read_extract <- function(chunks, question, client, spec, trace) {
                           unsupported = unsupported,
                           dropped_unverified = if (isTRUE(spec[["require_quote"]]))
                             unsupported else character(0),
+                          sign_mismatch = turned,
                           unreadable = rec$unreadable,
                           unresolved = rec$unresolved,
                           model_picks = rec$model_picks,
@@ -377,6 +392,16 @@ extract_item_usd <- function(client, model, input_tokens, max_output) {
   out <- reasoning_output_cap(min(as_num1(max_output, 0), as_num1(info$max_output, Inf)),
                               info, input_tokens)
   as_num1(quiet(hr_estimate_cost(billed, input_tokens, out)), NA_real_)
+}
+
+#' Does the quotation give this value with the other sign only?
+#' @noRd
+sign_mismatch <- function(value, quote, field) {
+  if (!isTRUE(field$type %in% c("integer", "number"))) return(FALSE)
+  v <- suppressWarnings(as.numeric(value))
+  if (length(v) != 1L || is.na(v) || v == 0) return(FALSE)
+  any(sign_flipped(data.frame(size = abs(v), negative = v < 0, fall = FALSE),
+                   signed_values(quote)))
 }
 
 #' quote_backs_value() for one reading of the quotation: `passages`, as

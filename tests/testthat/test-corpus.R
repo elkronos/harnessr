@@ -653,3 +653,39 @@ test_that("a dollar ceiling that could not act is named in the result and the au
   free <- suppressWarnings(gr_read_many(a, "What was revenue?", "fast", client = cl))
   expect_identical(free$unenforced, character(0))
 })
+
+test_that("a batch has a total limit by default, and Inf is recorded as off", {
+  local_registries()
+  hr_register_model("priced", context_window = 100000L, max_output = 4096L,
+                    input_usd = 1e6, output_usd = 1e6)
+  withr::defer(hr_options(old))
+  old <- hr_options(max_cost_usd = 1e7)
+  d <- local_corpus()
+  files <- file.path(d, c("a.txt", "b.txt", "c.md"))
+  cl <- hr_backend_client(function(m, p) strrep("an answer ", 40), model = "priced")
+  hr_options(verbose = TRUE)
+  said <- character(0)
+  expect_warning(
+    out <- withCallingHandlers(
+      gr_read_many(files, "Q?", "fast", client = cl, model = "priced"),
+      message = function(m) {
+        said <<- c(said, conditionMessage(m))
+        invokeRestart("muffleMessage")
+      }), class = "gr_corpus_cost_cap")
+  expect_true(any(grepl("25 US dollars in all", said)))
+  expect_identical(out$max_total_usd, 25)
+  expect_identical(out$summary$status, c("ok", "skipped", "skipped"))
+  expect_length(out$answers, 1L)
+
+  off <- quiet(gr_read_many(files, "Q?", "fast", client = cl, model = "priced",
+                            max_total_usd = Inf))
+  expect_identical(off$max_total_usd, Inf)
+  expect_identical(off$summary$status, c("ok", "ok", "ok"))
+  expect_output(print(off), "no total spending limit")
+
+  # A model with no price: the default cannot act, and the result says so.
+  unknown <- hr_backend_client(function(m, p) "an answer", model = "no-price-model")
+  free <- quiet(gr_read_many(files, "Q?", "fast", client = unknown, model = "no-price-model"))
+  expect_identical(free$max_total_usd, NA_real_)
+  expect_output(print(free), "could not act")
+})

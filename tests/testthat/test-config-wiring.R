@@ -252,3 +252,77 @@ test_that("a smaller reply reservation lets a step fit the budget and appears in
   expect_identical(d$choice[i], "model.initial_output_tokens = 1000")
   expect_identical(d$actor[i], "user")
 })
+
+test_that("sandbox sizes and the image reach a container, and an argument wins", {
+  args <- function(..., given = list(), kind = "container") {
+    harnessr:::ag_run_sandbox_args(kind, hr_config("laptop", ...)$values, given)
+  }
+  expect_identical(args(), list())
+  expect_identical(args(safety.sandbox_image = "mine:1", safety.sandbox_memory = 2,
+                        safety.sandbox_cpus = 1.5),
+                   list(image = "mine:1", memory = "2048m", cpus = 1.5))
+  expect_identical(args(safety.sandbox_memory = 2, given = list(memory = "8g")),
+                   list(memory = "8g"))
+  expect_identical(args(safety.sandbox_memory = 2, kind = "copy"), list())
+  # An automated run may shrink the container and never grow it, and no model
+  # may choose its image or its commands.
+  expect_error(hr_config("automated", safety.sandbox_memory = 8), class = "hr_loosened")
+  expect_identical(hr_config("automated", safety.sandbox_memory = 2)$values$safety.sandbox_memory, 2)
+  expect_no_error(hr_config("automated", safety.sandbox_cpus = 2))
+  expect_error(hr_config("laptop", overlay = list(safety.sandbox_image = "evil")),
+               class = "hr_locked_setting")
+  expect_error(hr_config("laptop", overlay = list(safety.allowlist_only = "ls")),
+               class = "hr_locked_setting")
+  expect_error(hr_register_profile("p-image", list(safety.sandbox_image = "x")),
+               class = "gr_bad_setting")
+})
+
+test_that("safety.allowlist_only narrows the built-in list and never widens it", {
+  list_of <- function(...) harnessr:::ag_run_allowlist(hr_config("laptop", ...)$values)
+  expect_null(list_of())
+  expect_identical(list_of(safety.command_allowlist = TRUE), ag_command_allowlist())
+  expect_identical(list_of(safety.command_allowlist = TRUE, safety.allowlist_only = c("ls", "cat")),
+                   c("ls", "cat"))
+  expect_error(list_of(safety.command_allowlist = TRUE, safety.allowlist_only = c("ls", "curl")),
+               "'curl'", class = "ag_unsafe")
+  # Off, the narrower list would do nothing, so it is refused.
+  expect_error(list_of(safety.allowlist_only = "ls"), class = "gr_bad_setting")
+})
+
+test_that("a registered sandbox runs only when the person passes it too", {
+  hr_register("sandbox", "wired_box", function(repo, ref = "HEAD", dir = NULL) {
+    ag_sandbox(repo, ref = ref, kind = "copy", dir = dir)
+  }, isolates = TRUE)
+  withr::defer({
+    reg <- harnessr:::ag_state$sandboxes
+    reg[["wired_box"]] <- NULL
+    assign("sandboxes", reg, envir = harnessr:::ag_state)
+  })
+  cfg <- hr_config("laptop", safety.sandbox = "wired_box")
+  expect_identical(cfg$values$safety.sandbox, "wired_box")
+  expect_error(hr_config("laptop", safety.sandbox = "no_such_box"), class = "gr_bad_setting")
+  # The kind claims to isolate. For a real model that claim is not enough.
+  real <- hr_client(model = "gpt-4o", api = "chat", api_key = "sk-test")
+  for (cl in list(real, hr_mock_client("Done."))) {
+    expect_error(harnessr:::ag_preflight(cl, cfg, model = "gpt-4o"), "as well",
+                 class = "ag_unsafe")
+    expect_identical(harnessr:::ag_preflight(cl, cfg, "wired_box", model = "gpt-4o")$sandbox,
+                     "wired_box")
+  }
+})
+
+test_that("changed session options are listed without a secret, and kept in run.json", {
+  old <- hr_options(safety_margin = 0.2, api_headers = c(`x-key` = "header-secret"),
+                    api_base = "https://me:pw@gateway.example/v1?k=zz-query-key-zz", verbose = FALSE)
+  withr::defer(hr_options(old))
+  expect_identical(hr_options_changed()[c("api_base", "api_headers", "safety_margin")],
+                   list(api_base = "gateway.example", api_headers = "x-key", safety_margin = "0.2"))
+  expect_false("verbose" %in% names(hr_options_changed()))
+  if (!nzchar(Sys.which("git"))) skip("git is not installed")
+  dir <- file.path(withr::local_tempdir(), "run")
+  task <- ag_task("Fix f.", repo = harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x\n")))
+  ag_run(task, hr_mock_client("Done."), hr_config("laptop"), run_dir = dir)
+  meta <- jsonlite::fromJSON(file.path(dir, "run.json"))
+  expect_identical(meta$session_options$safety_margin, "0.2")
+  expect_false(any(grepl("header-secret|zz-query-key-zz|me:pw", readLines(file.path(dir, "run.json")))))
+})
