@@ -87,10 +87,12 @@ same test files as `test_check()` in one process per core, through
 `dev/ci/parallel-tests.R`; without `HARNESSR_TEST_RUNNER` set, as on CRAN,
 `tests/testthat.R` runs them in one session.
 
-GitHub sometimes cancels a macOS job before assigning it a runner.
+GitHub sometimes cancels a macOS job before assigning it a runner, or gives
+it one that loses its network while R is being installed.
 `retry-macos.yaml` starts such a run again, up to five attempts in all, and
-attempts 2 and 4 ask for an Apple silicon Mac, a separate pool. If
-the last one also got no runner, retry it by hand.
+attempts 2 and 4 ask for an Apple silicon Mac, a separate pool. It never
+retries a run whose package check began. If the last attempt also tested
+nothing, retry it by hand.
 Check the annotations and step list. If no step started and GitHub reports
 a runner allocation failure, retry the macOS job on the same commit.
 You can do this while Linux runs. If a step failed, inspect its log first.
