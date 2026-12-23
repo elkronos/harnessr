@@ -1,6 +1,8 @@
 # GitHub sometimes has no Mac to give the macOS package check. The job then
 # ends after about 15 minutes with no step run, and nothing was tested. This
-# starts that run again, up to five attempts in all.
+# starts that run again, up to five attempts in all. R-CMD-check-macos.yaml
+# asks for an Intel Mac first and an Apple silicon one on every second
+# attempt: they are separate pools.
 #
 # Only a job GitHub never gave a runner is retried. A check that ran and
 # failed is left alone, and so is a run a newer push cancelled.
