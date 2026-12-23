@@ -15,10 +15,14 @@ exp_acted_rules <- function() {
     any(vapply(ev, function(d) identical(d$event, "repair") && identical(d$outcome, outcome), NA))
   }
   compacted <- function(ev) any(vapply(ev, function(d) identical(d$event, "compaction"), NA))
+  reminder <- function(ev) {
+    any(vapply(ev, function(d) identical(d$event, "compaction") &&
+                 "restate_constraints" %in% d$choices, NA))
+  }
   context <- c("context.strategy", "context.trigger_fraction", "context.max_tokens",
                "context.keep_fraction", "context.keep_recent", "context.keep_steps",
                "context.restate_constraints")
-  c(list(repair.rounds = repair("start"), repair.keep_best = repair("kept_best"),
+  c(list(context.restate_task = reminder, repair.rounds = repair("start"), repair.keep_best = repair("kept_best"),
          repair.best_by = repair("kept_best")),
     stats::setNames(rep(list(compacted), length(context)), context))
 }
