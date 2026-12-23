@@ -219,11 +219,11 @@ reg <- hr_register_contrasts(ref, list(
   hr_contrast("short", "long", margin = 0.10),
   hr_contrast("skim", "long", margin = 0.05, confirmatory = FALSE)), design)
 reg
-#> <hr_contrast_registration> 2 contrast(s), 1 confirmatory; registered 2026-12-23T01:51:08.167Z
+#> <hr_contrast_registration> 2 contrast(s), 1 confirmatory; registered 2026-12-23T02:12:38.506Z
 #>  contrast      label        margin mdd cost_test
 #>  short vs long confirmatory 10.0   8.2 yes      
 #>  skim vs long  exploratory  5.0    8.2 yes      
-#>   Margins and MDD in points; reference db69600f91ae; hash 6138f55c3df0
+#>   Margins and MDD in points; reference db69600f91ae; hash ebd95e09658d
 try(hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05), design))
 #> Error in hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05),  : 
 #>   The margin of skim vs long (5.0 points) is below the design MDD of 8.2 points (80% power, one-sided alpha 0.025 after Holm over 1 contrast(s)), so the design cannot support a non-inferiority claim at it. Widen the margin, enlarge the design, or register the contrast with confirmatory = FALSE as exploratory.
