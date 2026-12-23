@@ -1,0 +1,117 @@
+name: quick-files
+
+# Temporary: the failing pieces on R 4.1 and Windows, for a quick answer.
+# Removed before the merge.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: probe ${{ matrix.os }} (R ${{ matrix.r }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, r: '4.1'}
+          - {os: windows-latest, r: 'release'}
+    timeout-minutes: 40
+    env:
+      NOT_CRAN: 'true'
+      OPENAI_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v5
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"hard"'
+          extra-packages: |
+            any::testthat
+            any::withr
+      - run: R CMD INSTALL . --no-byte-compile
+        shell: bash
+      - name: Probe
+        run: |
+          suppressMessages(library(harnessr)); ns <- asNamespace("harnessr")
+          p <- function(what, e) {
+            v <- tryCatch(e, error = function(err) paste("ERROR", conditionMessage(err)))
+            cat("==", what, "\n"); print(v)
+          }
+          print(R.version.string); print(l10n_info()); print(Sys.getlocale())
+          bad <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xe9, 0x20, 0x71)))
+          sp <- "[[:space:]]+"
+          p("validUTF8", validUTF8(bad))
+          p("enc2utf8", charToRaw(enc2utf8(bad)))
+          p("tre bytes", lengths(strsplit(bad, sp, useBytes = TRUE)))
+          p("tre bytes, blank", lengths(strsplit(bad, " +", useBytes = TRUE)))
+          p("perl bytes", lengths(strsplit(bad, sp, perl = TRUE, useBytes = TRUE)))
+          p("fixed bytes", lengths(strsplit(bad, " ", fixed = TRUE, useBytes = TRUE)))
+          p("gsub tre bytes", charToRaw(gsub(sp, "_", bad, useBytes = TRUE)))
+          p("gsub perl bytes", charToRaw(gsub(sp, "_", bad, perl = TRUE, useBytes = TRUE)))
+          p("grepl tre bytes", grepl(sp, bad, useBytes = TRUE))
+          p("gsub perl", gsub(" +", " ", bad, perl = TRUE))
+          p("words_of", ns$words_of(bad))
+          p("repair", charToRaw(ns$repair_utf8(bad)))
+          p("answer", charToRaw(ns$answer_utf8(bad)))
+          if (.Platform$OS.type == "unix") {
+            d <- tempfile(); dir.create(file.path(d, "a", "shut"), recursive = TRUE)
+            Sys.chmod(file.path(d, "a", "shut"), "000")
+            p("list.dirs", list.dirs(d, full.names = FALSE))
+            p("include.dirs", list.files(d, recursive = TRUE, include.dirs = TRUE, all.files = TRUE))
+            p("access", file.access(file.path(d, "a", "shut"), 5L))
+            prof <- function(what, e) {
+              f <- tempfile(); Rprof(f, interval = 0.02, line.profiling = FALSE)
+              t <- system.time(e)[["elapsed"]]; Rprof(NULL); cat("== time", what, t, "\n")
+              r <- summaryRprof(f)
+              print(utils::head(r$by.total, 25)); print(utils::head(r$by.self, 8))
+            }
+            n <- 16000L
+            s <- sprintf("Sentence number %d says som\u00e9 thing about item %d here.", seq_len(n), seq_len(n))
+            segs <- vapply(split(s, (seq_len(n) - 1L) %/% 10L), paste, "", collapse = " ")
+            doc <- paste(s, collapse = " ")
+            prof("boundaries", gr_seg_boundaries(segs, doc))
+            unit <- paste0("IN NO EVENT SHALL THE AUTHORS BE LIA-\nBLE FOR ANY CLAIM, the HIV-\n",
+                           "AIDS epidemic and mito-\nchondria. \u2019")
+            for (k in c(1000L, 8000L)) {
+              x <- paste(rep(unit, k), collapse = " ")
+              prof(paste("rejoin", k), ns$rejoin_hyphenated(x))
+            }
+          } else {
+            ex <- parse("tests/testthat/test-mine-tasks.R", keep.source = FALSE)
+            eval(ex[[1]])
+            print(Sys.which(c("sh", "R", "Rscript", "git", "tar"))); print(Sys.getenv(c("PATH", "TMPDIR", "TEMP", "R_LIBS", "R_HOME")))
+            go <- function(eol) {
+              repo <- mine_fixture(eol = eol)
+              set <- ag_mine_tasks(repo, "mine", prefix = "m")
+              r <- tryCatch(ag_task_set_verify(set, repo, sandbox = "copy", timeout = 300),
+                            error = function(e) e)
+              v <- if (inherits(r, "error")) r$verification else attr(r, "verification")
+              print(t(v))
+              for (s in set$specs) {
+                cat("== spec", s$source$subject, "\n"); print(s$test)
+                sb <- ag_sandbox(repo, ref = s$ref, kind = "copy")
+                res <- ns$ag_with_hidden(sb, s$hidden, sb$exec(s$test, timeout = 300, parse = "testthat"))
+                str(res)
+                f <- tempfile(); writeBin(charToRaw(enc2utf8(s$source$solution)), f)
+                print(tryCatch({ns$ag_git(c("-C", sb$root, "apply", f)); "applies"},
+                               error = function(e) conditionMessage(e)))
+                res <- ns$ag_with_hidden(sb, s$hidden, sb$exec(s$test, timeout = 300, parse = "testthat"))
+                str(res)
+                sb$dispose()
+              }
+            }
+            go("\n"); go("\r\n")
+          }
+        shell: Rscript {0}
