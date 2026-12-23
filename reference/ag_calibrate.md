@@ -262,6 +262,7 @@ configuration is changed.
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md)
 
 Other agent:
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),

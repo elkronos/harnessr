@@ -79,7 +79,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpvGd9je/toy-3cec6491a53e (HEAD)
+#> <ag_task> add-one at /tmp/RtmpSyM6Iy/toy-3caa625ac09 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -148,7 +148,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpvGd9je/run-3cec4d770402
+#>   folder: /tmp/RtmpSyM6Iy/run-3caa7725e8e7
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -173,6 +173,14 @@ as binary files, are listed in the result as `ignored_files`. Nothing
 was written to `repo`; with `safety.apply_patch = TRUE` (not allowed in
 the `"automated"` profile) the patch of a run that ends `"passed"` is
 applied to your working tree, and no other status applies one.
+
+`ag_run(deliver = "branch")` hands the change over as a branch instead.
+When the run ends `"passed"`, a new branch named `harnessr/<run id>` in
+`repo` holds one commit with the patch, made on the commit the run
+started from. Your checkout and current branch stay as they were, no
+hook or filter of the repository runs, and nothing is pushed.
+`res$delivered` names the branch and the commit. The patch file is
+written as always.
 
 ## Give a coding task one reference
 
@@ -395,7 +403,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 9% on tools (0% on test runs the model asked for) and 91% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0
@@ -625,6 +633,20 @@ dec[dec$point != "setup", c("step", "point", "choice", "reason")]
 #> 21   30 guard: test_gate failed 1 failed, 0 passed.
 ```
 
+### Starting a repair over
+
+By default a repair round goes on in the same conversation, from the
+changes already made. `repair.strategy = "fresh"` starts it over: the
+workspace goes back to the commit the run began from, and a new
+conversation opens with the task and a brief that holds the visible
+failures, the files the last attempt changed and the rounds so far. The
+rounds, the caps and the best attempt count across all of them, and
+hidden test output is never in the brief.
+
+Studies disagree on which is better, and seem to depend on the model and
+on how close the first attempt was. The two have not been compared here,
+so measure on your own tasks before you switch.
+
 ### When to stop retrying
 
 Start with `repair.policy = "observe"` to record what the rule would do.
@@ -833,8 +855,13 @@ covers signals.
 
 ## Stopping, resuming and replaying
 
-To stop a run, write a file named `STOP` into its folder; the run stops
+To stop a run, call
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+with its folder, or write a file named `STOP` there; the run stops
 before its next step, as `"stopped"`.
+[`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
+follows a run as it goes on
+([`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)).
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
 starts it again from its checkpoint, with what is left of its caps. A
 run that asks a person to approve calls needs its `approve` function
@@ -847,6 +874,13 @@ is a run whose error is the harness’s own verdict, stop reason
 refuses it with an error of class `ag_not_resumable`. A configuration
 other than the one the run started with is an error of class
 `ag_config_mismatch`.
+
+`loop.auto_resume` (0 by default, up to 3) lets a run do this itself
+after a failure that may pass: a provider error worth asking again, or
+an error of the sandbox. With a real provider it waits 30, 60 and then
+120 seconds. The caps cover the run and its resumes together, and
+`res$auto_resumes` counts them. It never resumes a run you stopped, one
+a cap or a denial ended, or a verdict of the harness.
 
 ``` r
 

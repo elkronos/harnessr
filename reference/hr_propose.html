@@ -93,7 +93,8 @@ changed since, and an experiment that started before it.</p>
 <span>  <span class="va">change</span>,</span>
 <span>  <span class="va">hypothesis</span>,</span>
 <span>  search_tasks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
-<span>  <span class="va">max_usd</span></span>
+<span>  <span class="va">max_usd</span>,</span>
+<span>  signoff_rule <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -127,6 +128,14 @@ on. The gate's experiment may not use any of them.</p></dd>
 
 <dt id="arg-max-usd">max_usd<a class="anchor" aria-label="anchor" href="#arg-max-usd"></a></dt>
 <dd><p>The most the gate's experiment may spend, in US dollars.</p></dd>
+
+
+<dt id="arg-signoff-rule">signoff_rule<a class="anchor" aria-label="anchor" href="#arg-signoff-rule"></a></dt>
+<dd><p>An <code><a href="hr_signoff_rule.html">hr_signoff_rule()</a></code> that may sign the gate instead
+of a person, or <code>NULL</code> (the default): a person signs. With a rule,
+<code>change</code> must be a named list of <code><a href="hr_config.html">hr_config()</a></code> settings that a profile
+may hold (see <code><a href="hr_register_profile.html">hr_register_profile()</a></code>), and <code>search_tasks</code> may not be
+empty.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -168,6 +177,7 @@ on. The gate's experiment may not use any of them.</p></dd>
 <code><a href="hr_context_replay.html">hr_context_replay()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
 <code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
+<code><a href="hr_decider.html">hr_decider()</a></code>,
 <code><a href="hr_decisions.html">hr_decisions()</a></code>,
 <code><a href="hr_design_study.html">hr_design_study()</a></code>,
 <code><a href="hr_dialogue_check.html">hr_dialogue_check()</a></code>,
@@ -196,17 +206,20 @@ on. The gate's experiment may not use any of them.</p></dd>
 <code><a href="hr_options_changed.html">hr_options_changed()</a></code>,
 <code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,
 <code><a href="hr_profiles.html">hr_profiles()</a></code>,
+<code><a href="hr_progress.html">hr_progress()</a></code>,
 <code><a href="hr_reference.html">hr_reference()</a></code>,
 <code><a href="hr_register.html">hr_register()</a></code>,
 <code><a href="hr_register_kind.html">hr_register_kind()</a></code>,
 <code><a href="hr_register_profile.html">hr_register_profile()</a></code>,
 <code><a href="hr_report.html">hr_report()</a></code>,
+<code><a href="hr_request_stop.html">hr_request_stop()</a></code>,
 <code><a href="hr_scorer.html">hr_scorer()</a></code>,
 <code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>,
 <code><a href="hr_set.html">hr_set()</a></code>,
 <code><a href="hr_set_module_card.html">hr_set_module_card()</a></code>,
 <code><a href="hr_settings.html">hr_settings()</a></code>,
 <code><a href="hr_signoff.html">hr_signoff()</a></code>,
+<code><a href="hr_signoff_rule.html">hr_signoff_rule()</a></code>,
 <code><a href="hr_skill.html">hr_skill()</a></code>,
 <code><a href="hr_step.html">hr_step()</a></code>,
 <code><a href="hr_step_command.html">hr_step_command()</a></code>,
@@ -219,7 +232,8 @@ on. The gate's experiment may not use any of them.</p></dd>
 <code><a href="hr_trace_event.html">hr_trace_event()</a></code>,
 <code><a href="hr_trace_requests.html">hr_trace_requests()</a></code>,
 <code><a href="hr_verdict.html">hr_verdict()</a></code>,
-<code><a href="hr_verify.html">hr_verify()</a></code></p></div>
+<code><a href="hr_verify.html">hr_verify()</a></code>,
+<code><a href="hr_watch.html">hr_watch()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -231,7 +245,7 @@ on. The gate's experiment may not use any of them.</p></dd>
 <span class="r-in"><span><span class="va">p</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_proposal&gt; shorter-prompt: short vs reference, margin 0.05, and cheaper</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   A shorter system prompt costs less and passes as often.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   registered 2026-12-23T02:13:08.551Z, at most 20 US dollars, 2 search task(s) held out</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   registered 2026-12-23T10:18:33.703Z, at most 20 US dollars, 2 search task(s) held out</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

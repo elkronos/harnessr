@@ -47,7 +47,8 @@ hr_experiment_report(
   accept = NULL,
   outcome = NULL,
   by = NULL,
-  capped = c("as_scored", "drop", "wrong")
+  capped = c("as_scored", "drop", "wrong"),
+  acted = TRUE
 )
 
 # S3 method for class 'hr_experiment_report'
@@ -164,6 +165,13 @@ print(x, ...)
   [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
   takes the same choice.
 
+- acted:
+
+  Whether to read the runs' traces for the settings each arm changed,
+  and say in how many runs they did anything. `FALSE` skips the reading,
+  which takes a while for many long runs. No score, interval or label
+  depends on it.
+
 - ...:
 
   Ignored.
@@ -208,6 +216,18 @@ An object of class `hr_experiment_report`, a list with
 - `notes`:
 
   What was left out and why, and how to read the labels.
+
+- `acted`:
+
+  For arms made with
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+  one row per arm and setting it changed: `runs` read, `acted_runs`, the
+  same two for the reference, and `result`: `"acted"`, `"never acted"`
+  (in no run of either arm, since a setting switched off shows in the
+  reference's) or `"cannot tell"` (no recorded event shows it, or a
+  trace is missing). `NULL` for other arms. `comparisons$never_acted` is
+  `TRUE` for an arm none of whose changes ever acted: its result says
+  nothing about them.
 
 - `matched`, `outcomes`, `groups`:
 
@@ -299,6 +319,7 @@ Other harness:
 [`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
+[`hr_decider()`](https://elkronos.github.io/harnessr/reference/hr_decider.md),
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
 [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md),
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),
@@ -326,18 +347,21 @@ Other harness:
 [`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
 [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
+[`hr_progress()`](https://elkronos.github.io/harnessr/reference/hr_progress.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
 [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
 [`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md),
 [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md),
 [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
 [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md),
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
 [`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md),
 [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
 [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
+[`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md),
 [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md),
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
 [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
@@ -350,7 +374,8 @@ Other harness:
 [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
 [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md),
 [`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md),
-[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md),
+[`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
 
 ## Examples
 

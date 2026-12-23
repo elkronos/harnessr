@@ -180,7 +180,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-23T02:23:09.379Z"
+#>  $ started_utc: chr "2026-12-23T10:27:01.975Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -267,10 +267,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261223022309.956_a65cbd>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261223102702.415_98e9f2>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-23T02:23:09.956Z
+#>   started: 2026-12-23T10:27:02.415Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -634,6 +634,61 @@ tryCatch(hr_call(live, "What was revenue?", model = "priced-mock"),
 #> [1] "refused before sending"
 hr_options(prev)
 ```
+
+## Following and stopping a run
+
+A long run says nothing a program can read until it returns. Wrap it in
+[`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
+to be told of each request, tool call and question as it happens, with
+what has been spent so far. Here the listener keeps the kind and label
+of each event:
+
+``` r
+
+steps <- character(0)
+watched <- hr_watch(
+  answer_document(gr_example(), "What was revenue?", "fast",
+                  client = hr_mock_client(function(m, p) "12.1 million euros")),
+  listener = function(e) steps <<- c(steps, paste(e$event, e$label)))
+unique(steps)
+#> [1] "run_start run"      "note message"       "note ingest"       
+#> [4] "note segment"       "note preflight"     "start stuff.answer"
+#> [7] "end stuff.answer"   "run_end run"
+```
+
+With `dir`, each event is also a line of `progress.jsonl` in that
+folder, so another process can follow the run. The run’s result and
+trace are the same as without a watch, and an error in the listener does
+not stop it. Events carry no prompt, reply or credential. They do carry
+file names and error messages, so keep the folder as you would a trace.
+
+`hr_request_stop(dir)`, from this session or another, stops the run
+before its next request. Here the second document asks for the stop, as
+a person at another screen might:
+
+``` r
+
+dir <- tempfile("watch-")
+asked <- 0
+stopping <- hr_mock_client(function(m, p) {
+  asked <<- asked + 1
+  if (asked == 2) hr_request_stop(dir)
+  "11 million euros"
+})
+part <- suppressWarnings(hr_watch(
+  gr_read_many(c("Revenue was 11 million.", "Sales were 11 million.", "Costs fell."),
+               "What was revenue?", "fast", client = stopping), dir = dir))
+part$summary[, c("status", "error")]
+#>    status                                          error
+#> 1      ok                                           <NA>
+#> 2      ok                                           <NA>
+#> 3 skipped the run was asked to stop before this document
+```
+
+What was read is kept. With a `store`, the same call later reads only
+the rest. A coding run stopped this way ends as `"stopped"`, and
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+continues it.
 
 ## Paying once
 

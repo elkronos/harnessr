@@ -693,6 +693,13 @@ recorded run without a model. See
   : Limits on what a run may send
 - [`hr_governor_tick()`](https://elkronos.github.io/harnessr/reference/hr_governor_tick.md)
   : Count a loop step against the run's limits
+- [`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
+  : Follow a run while it goes on
+- [`hr_progress()`](https://elkronos.github.io/harnessr/reference/hr_progress.md)
+  : Report progress from your own code
+- [`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+  [`hr_stop_requested()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+  : Ask a run to stop
 - [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
   : A response cache
 - [`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
@@ -943,6 +950,10 @@ and a plan for a study’s size. See
   : Decide a proposal on held-out tasks
 - [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
   : Sign off a passed gate
+- [`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md)
+  : A rule that may sign a passed gate
+- [`hr_decider()`](https://elkronos.github.io/harnessr/reference/hr_decider.md)
+  : Say who made a decision
 - [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)
   : Draft a code change as a patch, without applying it
 - [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md)
@@ -1418,6 +1429,8 @@ passes, and a check of finished runs for leaked secrets. See
   : Check one tool call against a policy
 - [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md)
   : The commands an allowlist permits by default
+- [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md)
+  : Approve exact commands before a run
 - [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md)
   : Audit runs for leaks and followed canaries
 

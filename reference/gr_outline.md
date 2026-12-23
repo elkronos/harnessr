@@ -22,7 +22,8 @@ gr_outline(
   trace = NULL,
   max_outline_tokens = NULL,
   effort = NULL,
-  alternatives = 1L
+  alternatives = 1L,
+  choice = c("first", "most_distinct")
 )
 ```
 
@@ -92,6 +93,18 @@ gr_outline(
 
   How many outlines to ask for, from 1 to 10. Each one past the first is
   one more call, made one after another. See "More than one outline".
+
+- choice:
+
+  Which outline comes back when there are alternatives. `"first"` (the
+  default) is the first, with the others attached for you to choose
+  from. `"most_distinct"` picks, by rule, the kept alternative whose
+  grouping differs most from the first (the largest `distance`, the
+  earliest on a tie), as
+  [`gr_outline_pick()`](https://elkronos.github.io/harnessr/reference/gr_outline_pick.md)
+  would, and records that a rule chose. It needs `alternatives` of 2 or
+  more. Different is not better: nothing here judges which outline is
+  best.
 
 ## Value
 
@@ -204,12 +217,12 @@ o
 #> attr(,"claims_fingerprint")
 #> [1] "28ca983a36369f10"
 #> attr(,"trace")
-#> <gr_trace run_20261223021206.769_471165>  1 steps, 1 model calls, 240 in / 72 out tokens, 0 error(s)
+#> <gr_trace run_20261223101742.081_ddea41>  1 steps, 1 model calls, 240 in / 72 out tokens, 0 error(s)
 #>   steps: outline.derive x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.01 s (requests 15%, local 0%, overhead 85%)
+#>   time: 0.01 s (requests 19%, local 0%, overhead 81%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-23T02:12:06.769Z 
+#>   started: 2026-12-23T10:17:42.081Z 
 attr(o, "claims")
 #>         section claim_id
 #> 1 What it finds        1

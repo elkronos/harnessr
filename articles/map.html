@@ -152,7 +152,7 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-hr_experiment"><code>hr_experiment()</code></a></li>
 <li><a class="map-box" href="#fn-hr_judge"><code>hr_judge()</code></a></li>
 <li><a class="map-box" href="#fn-hr_gate"><code>hr_gate()</code></a></li>
-</ul></section><p class="map-all"><a href="../reference/index.html#core">See all 198 <code>hr_</code> functions, by what they do</a></p>
+</ul></section><p class="map-all"><a href="../reference/index.html#core">See all 204 <code>hr_</code> functions, by what they do</a></p>
 </section><section class="map-layer"><h2>Documents</h2>
 <section class="map-group"><h3 data-toc-skip>Ask a question</h3>
 <ul>
@@ -205,7 +205,7 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-ag_task_set"><code>ag_task_set()</code></a></li>
 <li><a class="map-box" href="#fn-ag_experiment_runner"><code>ag_experiment_runner()</code></a></li>
 <li><a class="map-box" href="#fn-ag_calibrate"><code>ag_calibrate()</code></a></li>
-</ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 31 <code>ag_</code> functions, by what they do</a></p>
+</ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 32 <code>ag_</code> functions, by what they do</a></p>
 </section></nav><aside class="map-panels" aria-label="The chosen function"><article class="map-panel" id="fn-hr_call" aria-label="hr_call()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_call()</code></h3>
 <p class="map-title">Call a model</p>
@@ -2347,6 +2347,31 @@ each guide covers.</p>
 <td>Under sample_rule = "k_of_n", how many draws must include a document for it to be included: a whole number from 1 to samples. k_of_n needs it, and the other rules take none.</td>
 </tr>
 <tr>
+<td><code>unclear</code></td>
+<td><code>c("forward", "redraw", "second_model")</code></td>
+<td>What happens to a record left "unclear". "forward" (the default) leaves it for a person. "redraw" asks twice more and takes the decision both draws gave. "second_model" asks second_model once and takes its decision.</td>
+</tr>
+<tr>
+<td><code>second_model</code></td>
+<td><code>NULL</code></td>
+<td>Under unclear = "second_model", a list with model, the model's id, and optionally client, an hr_client() for it (the screening's own client otherwise).</td>
+</tr>
+<tr>
+<td><code>stop_rule</code></td>
+<td><code>c("advise", "act")</code></td>
+<td>"advise" (the default) screens every source; run gr_stop_test() yourself to see whether it could have stopped. "act" stops once that test holds. See "Stopping early".</td>
+</tr>
+<tr>
+<td><code>stop_target</code></td>
+<td><code>0.95</code></td>
+<td>Under stop_rule = "act", the target recall and the alpha of gr_stop_test().</td>
+</tr>
+<tr>
+<td><code>stop_alpha</code></td>
+<td><code>0.05</code></td>
+<td>Under stop_rule = "act", the target recall and the alpha of gr_stop_test().</td>
+</tr>
+<tr>
 <td><code>...</code></td>
 <td></td>
 <td>Recipe overrides, as in gr_extract().</td>
@@ -2806,6 +2831,16 @@ each guide covers.</p>
 <td></td>
 <td>Passed to the sandbox, such as image for "container".</td>
 </tr>
+<tr>
+<td><code>approve_rules</code></td>
+<td><code>NULL</code></td>
+<td>NULL (the default), or the exact commands you approve in advance, from ag_approve_rules().</td>
+</tr>
+<tr>
+<td><code>deliver</code></td>
+<td><code>c("patch", "branch")</code></td>
+<td>How a passed run hands its change over. "patch" (the default) leaves it in the run folder. "branch" also makes a new local branch, harnessr/&lt;run id&gt;, with one commit on the commit the run started from, by the committer harnessr.</td>
+</tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-ag_resume" aria-label="ag_resume()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>ag_resume()</code></h3>
@@ -2854,6 +2889,11 @@ each guide covers.</p>
 <td><code>keep_sandbox</code></td>
 <td><code>FALSE</code></td>
 <td>Whether to keep the sandbox's folder after the run.</td>
+</tr>
+<tr>
+<td><code>approve_rules</code></td>
+<td><code>NULL</code></td>
+<td>As in ag_run(), and like approve given again on every resume.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-ag_replay" aria-label="ag_replay()"><a class="map-close" href="#map" aria-label="Close">Close</a>

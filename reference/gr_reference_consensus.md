@@ -32,7 +32,8 @@ holding the consensus and `consensus_from` how each row's was reached
 (`"unanimous"`, `"one reviewer"`, `"majority"`, `"tie kept"`,
 `"any include"`, `"adjudicated"` or `"no decision"`). The rule is kept
 in the attribute `consensus_rule`, and the number of documents the
-reviewers disagreed on in `conflicts`.
+reviewers disagreed on in `conflicts`. `decided` counts who settled the
+disagreements: a person (the adjudicator) or the rule.
 
 ## Details
 

@@ -382,7 +382,7 @@ text, and an `identity` column records whether they found either:
 
 said <- hr_mock_client(function(m, p) "A randomised trial.")
 read <- gr_read_many(recs, "What was the design?", "fast", client = said)
-#> Warning in gr_read_many(recs, "What was the design?", "fast", client = said):
+#> Warning in read_corpus(sources, question, recipe, client, store, on_error, :
 #> 'smith2019.txt' may not be the paper its record names: the opening of its text
 #> has neither the record's title nor its DOI. It is read and kept; check the file
 #> by hand (the `identity` column is FALSE).
@@ -567,6 +567,35 @@ screened$table[, c("document", "decision", "screener_decision", "resolved_by")]
 compares against `screener_decision`, so a person’s correction is not
 credited to the screener. Duplicates of a resolved record take the same
 decision.
+
+`gr_screen(unclear = )` can settle some of them first. `"redraw"` asks
+about each unclear record twice more and takes the decision when both
+draws agree. `"second_model"` asks the model you name in `second_model`
+once. Nothing else is screened again, and what stays unclear is still
+yours. Both are off by default, and nobody has measured how often either
+agrees with a person, so calibrate before you rely on one:
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+scores what the run decided on its own. The table and the flow diagram
+say a rule or a model decided, never a person:
+
+``` r
+
+twice <- local({
+  n <- 0
+  hr_mock_client(function(messages, params) {
+    n <<- n + 1
+    sprintf('{"decision":"%s","reason":"Reply %d.","criterion":null,"quote":null}',
+            if (n == 1) "unclear" else "include", n)
+  })
+})
+one <- tempfile(fileext = ".txt")
+writeLines("The report covers actual results for fiscal 2025.", one)
+again <- gr_screen(one, question = "Did revenue change?", include = "Reports actuals",
+                   client = twice, unclear = "redraw")
+again$table[, c("decision", "screener_decision", "resolved_by", "resolved_kind")]
+#>   decision screener_decision       resolved_by resolved_kind
+#> 1  include           unclear two-redraws-agree          rule
+```
 
 Pass `screened` itself to
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md).
@@ -897,11 +926,11 @@ distorted the same way unweighted sensitivity is.
 
 ### Stopping prioritised screening early
 
+By default
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
-reads every record once, so it has no stopping point to choose.
-Screening in ranked order, most likely relevant first, does: after
-enough irrelevant records in a row, the rest are probably irrelevant
-too.
+reads every record, so it has no stopping point to choose. Screening in
+ranked order, most likely relevant first, does: after enough irrelevant
+records in a row, the rest are probably irrelevant too.
 [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
 turns that into a test. After each screened record it gives the p-value
 for recall still being below `target`, given how many records are left,
@@ -929,6 +958,17 @@ simulates such an order with a cheap model and no calls, and
 accepts its result;
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
 shows it.
+
+Give
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+sources in ranked order with `stop_rule = "act"`, and it runs this test
+itself and stops once it holds (`stop_target`, 0.95, and `stop_alpha`,
+0.05). A record left unclear or not read counts as relevant, so it never
+brings the stop nearer. The records left are not dropped in silence:
+each keeps a row marked `"skipped"`, and
+[`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
+counts them as not screened. The caveats above hold here too, and nobody
+reviews the stop.
 
 ### Several reviewers
 
@@ -1655,6 +1695,9 @@ names(gr_outline_pick(two, 2))
 #> [1] "The comparison"  "The reports"     "What is missing"
 ```
 
+`choice = "most_distinct"` picks for you, by rule: the alternative with
+the largest `distance`. That makes it different, not better.
+
 Each outline ends with the closing section for the gaps, which holds no
 claims here. The first outline is the same whatever `alternatives` is,
 and a review written from a picked one records which it was.
@@ -1820,6 +1863,42 @@ The interval on the rate of eligible records among those 60 is wider
 than 10 points and narrower than 20, so the sample is adequate under the
 wider bar only. A wider bar accepts a less precise figure from the same
 sample.
+
+### Deciding without a person: `unclear`, `second_model`, `stop_rule`, `stop_target`, `stop_alpha` and `choice`
+
+**What it controls.** `unclear` and `second_model` of
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+say who settles a record the first reply left `"unclear"`. `stop_rule`,
+with `stop_target` and `stop_alpha`, says whether screening may end
+before every source is read. `choice` of
+[`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md)
+says who picks among alternative outlines.
+
+**When to change it.** When nobody is there to decide, or there are more
+unclear records than people can read, and you have calibrated on records
+people judged. Raise `stop_target` or lower `stop_alpha` to stop later.
+Keep the defaults for a review whose protocol promises that a person
+settles each doubtful record.
+
+**What it costs.** `"redraw"` adds two requests for each unclear record
+and `"second_model"` adds one at the second model’s price, inside the
+same `max_total_usd` and `max_total_calls`. Stopping early saves
+requests, and can miss a study. `choice` adds nothing beyond
+`alternatives`.
+
+**Where the defaults came from.** The defaults leave each decision to a
+person, as before the settings existed. 0.95 and 0.05 are those of
+[`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md).
+None of the automatic choices has been compared with people’s decisions
+(`untested`).
+
+**How to test it.** Screen a set people have already judged with
+`unclear = "forward"` and again with `"redraw"`, and compare
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+on both, looking first at the studies missed. For `stop_rule`, run
+[`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
+on the full order of a finished review and see what recall it would have
+stopped at.
 
 ### Screening replies: `criteria_schema`, `samples`, `sample_rule` and `sample_k`
 
@@ -2391,8 +2470,8 @@ its own:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-23 02:22:58 UTC</td><td>0.8.0.9000</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-23 02:22:59 UTC</td><td>0.8.0.9000</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-23 10:26:52 UTC</td><td>0.8.0.9000</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-23 10:26:53 UTC</td><td>0.8.0.9000</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:

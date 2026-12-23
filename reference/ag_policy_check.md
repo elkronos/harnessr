@@ -41,13 +41,17 @@ run comes back as `"deny"`), `rule` (the id of the rule that decided)
 and `reason`. When `approve` was asked, `decided_by` says who answered:
 `"function"`, or what the answer says for itself, as in
 `structure(TRUE, decided_by = "person")`. When more than one rule asked,
-`rules` names them all. A rule that fails on a call denies it.
+`rules` names them all. A command approved in advance (see
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md))
+has `decided_by` `"rule"`, or `"model"` when the reviewer refused it,
+and `rule_id`. A rule that fails on a call denies it.
 
 ## See also
 
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)
 
 Other agent:
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),

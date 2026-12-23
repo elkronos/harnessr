@@ -203,6 +203,6 @@ if (requireNamespace("RSQLite", quietly = TRUE)) {
   unlink(s$path, recursive = TRUE)
 }
 #>                          run_id calls tokens_in spent_usd
-#> 1 run_20261223021325.099_207f05     1         7         0
+#> 1 run_20261223101848.515_3ed65c     1         7         0
 #> [1] FALSE
 ```

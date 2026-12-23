@@ -38,6 +38,7 @@ with the attribute `pinned` (`TRUE` when its hash is the pinned one).
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
 
 Other agent:
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),

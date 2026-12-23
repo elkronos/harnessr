@@ -65,7 +65,7 @@ what each guide covers.
 - [`hr_judge()`](#fn-hr_judge)
 - [`hr_gate()`](#fn-hr_gate)
 
-[See all 198 `hr_` functions, by what they
+[See all 204 `hr_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#core)
 
 ## Documents
@@ -133,7 +133,7 @@ do](https://elkronos.github.io/harnessr/reference/index.html#documents)
 - [`ag_experiment_runner()`](#fn-ag_experiment_runner)
 - [`ag_calibrate()`](#fn-ag_calibrate)
 
-[See all 31 `ag_` functions, by what they
+[See all 32 `ag_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#coding-agent)
 
 [Close](#map)
@@ -1374,6 +1374,11 @@ reviews](https://elkronos.github.io/harnessr/articles/review.html#the-review-pro
 | `samples` | `1L` | How many times each document's screening request is sent, from 1 to 20. At 1 (the default) it is sent once. |
 | `sample_rule` | `c("include_if_any", "majority", "k_of_n")` | How draws are combined when samples is above 1. "include_if_any" (the default) includes a document any draw included, excludes one only when every draw was read and excluded it, and sends the rest to a person as "unclear", so a study one draw would keep is not lost to the others. "majority" takes the decision more than half of all the draws sent gave, where a draw that was not read counts toward the total and toward no decision, and sends the rest to a person as "unclear": a tie, a three-way split, or too few draws read to make a majority. "k_of_n" includes a document when at least sample_k draws included it, excludes one only when every draw was read and excluded it, and sends the rest to a person as "unclear". |
 | `sample_k` | `NULL` | Under sample_rule = "k_of_n", how many draws must include a document for it to be included: a whole number from 1 to samples. k_of_n needs it, and the other rules take none. |
+| `unclear` | `c("forward", "redraw", "second_model")` | What happens to a record left "unclear". "forward" (the default) leaves it for a person. "redraw" asks twice more and takes the decision both draws gave. "second_model" asks second_model once and takes its decision. |
+| `second_model` | `NULL` | Under unclear = "second_model", a list with model, the model's id, and optionally client, an hr_client() for it (the screening's own client otherwise). |
+| `stop_rule` | `c("advise", "act")` | "advise" (the default) screens every source; run gr_stop_test() yourself to see whether it could have stopped. "act" stops once that test holds. See "Stopping early". |
+| `stop_target` | `0.95` | Under stop_rule = "act", the target recall and the alpha of gr_stop_test(). |
+| `stop_alpha` | `0.05` | Under stop_rule = "act", the target recall and the alpha of gr_stop_test(). |
 | `...` |  | Recipe overrides, as in gr_extract(). |
 
 Arguments {.table .map-args}
@@ -1554,6 +1559,8 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#a-run)
 | `keep_sandbox` | `FALSE` | Whether to keep the sandbox's folder after the run. |
 | `allow_uncapped` | `FALSE` | Whether a run with a real model may run with its dollar cap switched off (budget.max_usd = Inf), or on a model with no registered price, whose cost the dollar cap cannot hold. |
 | `...` |  | Passed to the sandbox, such as image for "container". |
+| `approve_rules` | `NULL` | NULL (the default), or the exact commands you approve in advance, from ag_approve_rules(). |
+| `deliver` | `c("patch", "branch")` | How a passed run hands its change over. "patch" (the default) leaves it in the run folder. "branch" also makes a new local branch, harnessr/\<run id\>, with one commit on the commit the run started from, by the committer harnessr. |
 
 Arguments {.table .map-args}
 
@@ -1583,6 +1590,7 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#stopping-resuming
 | `...` |  | Passed to the sandbox. An argument the sandbox does not take is refused (class gr_bad_setting) before anything in the run folder changes. |
 | `approve` | `NULL` | As in ag_run(): the function that asks a person about a call the policy wants approved. |
 | `keep_sandbox` | `FALSE` | Whether to keep the sandbox's folder after the run. |
+| `approve_rules` | `NULL` | As in ag_run(), and like approve given again on every resume. |
 
 Arguments {.table .map-args}
 

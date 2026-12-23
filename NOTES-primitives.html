@@ -344,7 +344,7 @@
 <td>test-experiment.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R</td>
 <td>Reads any experiment’s results file, leaving out a line a crash cut off.</td>
 </tr><tr><td><code><a href="reference/hr_experiment_report.html">hr_experiment_report()</a></code></td>
-<td>test-experiment-report.R, test-experiment.R, test-fix-calibrate-intervals.R</td>
+<td>test-experiment-report.R, test-experiment-acted.R, test-experiment.R, test-fix-calibrate-intervals.R</td>
 <td>Labels each arm of any experiment against a reference and its rerun, from an interval that allows for the number of arms compared unless <code>adjust = "none"</code>: detected, equivalent within a margin, or not detected.</td>
 </tr><tr><td><code><a href="reference/hr_hash.html">hr_hash()</a></code></td>
 <td>test-command.R, test-fix3-core-util-hash.R; the agent layer’s <code><a href="reference/ag_task_set.html">ag_task_set()</a></code> versions task sets with it</td>
@@ -460,7 +460,13 @@
 <td>Decides a proposal on held-out tasks run after it was registered, within its budget; by default it fails when a run of either arm has no score, ended in an error or a budget stop, or was never started.</td>
 </tr><tr><td><code><a href="reference/hr_signoff.html">hr_signoff()</a></code></td>
 <td>test-propose-gate.R, test-fix-gates.R, test-fix2-core-improve-gate.R</td>
-<td>Records the person who accepts a passed gate; changes nothing.</td>
+<td>Records who accepts a passed gate: a person, or a rule registered with the proposal; changes nothing.</td>
+</tr><tr><td><code><a href="reference/hr_signoff_rule.html">hr_signoff_rule()</a></code></td>
+<td>test-propose-gate.R, test-study-designer.R</td>
+<td>A person states before a study when its gate may be signed without one; the gate must have checked everything.</td>
+</tr><tr><td><code><a href="reference/hr_decider.html">hr_decider()</a></code></td>
+<td>test-decided-by.R</td>
+<td>Says whether a person, a rule or a model made a decision, for any record that keeps who decided.</td>
 </tr><tr><td><code><a href="reference/hr_monitor.html">hr_monitor()</a></code></td>
 <td>test-monitor.R, test-fix2-core-bench-experiment.R</td>
 <td>Compares two windows of any run log for drift in pass rate, cost and denials; reports or proposes, never applies.</td>
@@ -488,6 +494,18 @@
 </tr><tr><td><code><a href="reference/hr_governor_tick.html">hr_governor_tick()</a></code></td>
 <td>test-governor-loop.R, test-fix-governor-cost.R</td>
 <td>Counts a loop step against any run’s step and time limits, and records the refusal past them.</td>
+</tr><tr><td><code><a href="reference/hr_watch.html">hr_watch()</a></code></td>
+<td>test-run-watch.R, test-run-stop.R, test-agent-lifecycle.R</td>
+<td>Reports any run’s requests, tool calls, questions and spend as they happen, to a function or a file, and changes nothing about the run.</td>
+</tr><tr><td><code><a href="reference/hr_progress.html">hr_progress()</a></code></td>
+<td>test-run-watch.R</td>
+<td>Reports one event from any code to the watches in force, and does nothing without one.</td>
+</tr><tr><td><code><a href="reference/hr_request_stop.html">hr_request_stop()</a></code></td>
+<td>test-run-stop.R, test-agent-lifecycle.R</td>
+<td>Asks any run that has a folder to stop, from any process: the next request is not sent.</td>
+</tr><tr><td><code><a href="reference/hr_request_stop.html">hr_stop_requested()</a></code></td>
+<td>test-run-stop.R</td>
+<td>Says whether the watched run was asked to stop, for any loop to check.</td>
 </tr><tr><td><code><a href="reference/hr_instructions.html">hr_instructions()</a></code></td>
 <td>test-instructions.R</td>
 <td>Reads a repository’s instruction files, such as AGENTS.md, in order under a size cap, and keeps their rules as constraints.</td>
@@ -840,6 +858,10 @@
 </tr><tr><td><code><a href="reference/ag_command_allowlist.html">ag_command_allowlist()</a></code></td>
 <td>
 <code><a href="reference/ag_run.html">ag_run()</a></code> when <code>safety.command_allowlist</code> is on</td>
+<td>test-agent-policy.R</td>
+</tr><tr><td><code><a href="reference/ag_approve_rules.html">ag_approve_rules()</a></code></td>
+<td>a person, for <code>ag_run(approve_rules = )</code>
+</td>
 <td>test-agent-policy.R</td>
 </tr><tr><td><code><a href="reference/ag_experiment_runner.html">ag_experiment_runner()</a></code></td>
 <td>

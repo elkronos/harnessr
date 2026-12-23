@@ -199,7 +199,8 @@ seen here; the loop puts those back after the call (see <code><a href="ag_run.ht
 <dt><code>allowlist</code></dt>
 <dd><p>Only when the policy has an allowlist: a shell
 command not on it, or an interpreter given inline code, asks a
-person, so an automated run denies it.</p></dd>
+person, so an automated run denies it, unless it is one of the exact
+commands of <code><a href="ag_approve_rules.html">ag_approve_rules()</a></code>.</p></dd>
 
 
 </dl><p>Then every other call is allowed.</p>
@@ -213,6 +214,7 @@ model runs therefore also need the container sandbox (see <code><a href="ag_sand
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="ag_policy_check.html">ag_policy_check()</a></code>, <code><a href="ag_run.html">ag_run()</a></code></p>
 <p>Other agent:
+<code><a href="ag_approve_rules.html">ag_approve_rules()</a></code>,
 <code><a href="ag_audit.html">ag_audit()</a></code>,
 <code><a href="ag_calibrate.html">ag_calibrate()</a></code>,
 <code><a href="ag_command_allowlist.html">ag_command_allowlist()</a></code>,

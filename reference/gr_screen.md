@@ -28,6 +28,11 @@ gr_screen(
   samples = 1L,
   sample_rule = c("include_if_any", "majority", "k_of_n"),
   sample_k = NULL,
+  unclear = c("forward", "redraw", "second_model"),
+  second_model = NULL,
+  stop_rule = c("advise", "act"),
+  stop_target = 0.95,
+  stop_alpha = 0.05,
   ...
 )
 ```
@@ -134,6 +139,33 @@ gr_screen(
   `"include_if_any"` does; at `samples` a document is included only when
   every draw included it. Untested.
 
+- unclear:
+
+  What happens to a record left `"unclear"`. `"forward"` (the default)
+  leaves it for a person. `"redraw"` asks twice more and takes the
+  decision both draws gave. `"second_model"` asks `second_model` once
+  and takes its decision. See "Settling unclear records without a
+  person".
+
+- second_model:
+
+  Under `unclear = "second_model"`, a list with `model`, the model's id,
+  and optionally `client`, an
+  [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+  for it (the screening's own client otherwise).
+
+- stop_rule:
+
+  `"advise"` (the default) screens every source; run
+  [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
+  yourself to see whether it could have stopped. `"act"` stops once that
+  test holds. See "Stopping early".
+
+- stop_target, stop_alpha:
+
+  Under `stop_rule = "act"`, the `target` recall and the `alpha` of
+  [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md).
+
 - ...:
 
   Recipe overrides, as in
@@ -192,6 +224,16 @@ An object of class `gr_screening`:
   and, under `"k_of_n"`, `sample_k`, the rule that turned the draws in
   `sample_decisions` into `decision`.
 
+- `second_look`:
+
+  Only when `unclear` is not `"forward"`: a list of `how`, `model`,
+  `tried`, `settled` and `table`, the second look's own table.
+
+- `stopping`:
+
+  Only under `stop_rule = "act"`: a list of `target`, `alpha`, `stopped`
+  and `not_screened`, how many sources were left.
+
 - `summary`,`answers`,`trace`,`store`:
 
   As
@@ -210,6 +252,41 @@ denominator stays known. The same goes for a document whose screening
 request failed, or whose reply was not the JSON asked for: no model
 judged it, so it is not "unclear" either. `error` says what happened,
 and with a `store` the next run screens it again.
+
+## Settling unclear records without a person
+
+With `unclear = "redraw"` or `"second_model"`, the records left
+`"unclear"` are screened again, and nothing else is. A decision that
+comes back is recorded as
+[`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
+records one, with `resolved_kind` `"rule"` or `"model"`, so
+[`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
+and the audit never call it a person's. The screener's first answer
+stays in `screener_decision`. A record that is still unclear, or whose
+second look failed, stays with a person.
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+scores the decision the run reached this way, since no person had a part
+in it.
+
+The second look is held to what `max_total_usd` and `max_total_calls`
+have left. When nothing is left it does not run, with a warning. At
+temperature 0 two redraws mostly repeat the first answer. Whether either
+way settles a record as a person would is not measured: check it with
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+on records people have judged.
+
+## Stopping early
+
+`stop_rule = "act"` is for sources given most likely relevant first.
+Before each source it runs the test of
+[`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
+on the records screened so far, counting every record that was not
+excluded as relevant. Once the test holds, the sources left are not
+screened: each keeps a row with status `"skipped"` and an `error` that
+says so, except one restored from `store`. A review that stops early can
+miss studies, and the test has limits that
+[`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
+lists, so report the rule and its settings.
 
 ## The criterion is checked
 
@@ -260,12 +337,12 @@ writeLines("We randomly assigned participants to two groups.", f)
 
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file1bda787360eb.txt
-#> Extracting 'file1bda787360eb.txt' with the 'txt' extractor.
+#> [1/1] file1b2f2a1b4771.txt
+#> Extracting 'file1b2f2a1b4771.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$table[, c("document", "decision", "reason")]
 #>               document decision                           reason
-#> 1 file1bda787360eb.txt  include Reports a randomised comparison.
+#> 1 file1b2f2a1b4771.txt  include Reports a randomised comparison.
 ```

@@ -248,9 +248,31 @@ pass <code>ag_run(approve = )</code>, a function of
 <code>(call, reason)</code> that returns <code>TRUE</code> to allow the
 call. With no such function, or in an automated run, or with
 <code>safety.unattended</code> on, nobody is asked and the call is
-denied. Nothing approves a call on its own. The function is not kept in
-the run folder: give it to <code>ag_resume(approve = )</code> again, or
-the resumed run denies every such call.</p>
+denied. Nothing approves a call on its own, unless you listed its
+command before the run (below). The function is not kept in the run
+folder: give it to <code>ag_resume(approve = )</code> again, or the
+resumed run denies every such call.</p>
+</div>
+<div class="section level3">
+<h3 id="commands-approved-before-the-run">Commands approved before the run<a class="anchor" aria-label="anchor" href="#commands-approved-before-the-run"></a>
+</h3>
+<p><code>ag_run(approve_rules = )</code> takes commands you listed
+beforehand with <code><a href="../reference/ag_approve_rules.html">ag_approve_rules()</a></code>, so an unattended run
+with an allowlist can use a few more. A rule is one whole command line,
+matched exactly: no patterns. It answers the allowlist only. A command
+that any other rule would stop, that reaches the network, cannot be
+undone, runs an interpreter or reads credentials is refused when you
+make the list, and checked again when it is used. <code>run.json</code>
+keeps the list, and the decision log names the rule behind each call it
+allowed.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">rules</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_approve_rules.html">ag_approve_rules</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>lint <span class="op">=</span> <span class="st">"make lint"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">rules</span></span>
+<span><span class="co">#&gt; &lt;ag_approve_rules&gt; 1 command(s)</span></span>
+<span><span class="co">#&gt;   lint: make lint</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_approve_rules.html">ag_approve_rules</a></span><span class="op">(</span><span class="st">"curl https://example.org"</span><span class="op">)</span>,</span>
+<span>         error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "ag_unsafe"</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="an-allowlist">An allowlist<a class="anchor" aria-label="anchor" href="#an-allowlist"></a>
@@ -261,7 +283,7 @@ default) adds the <code>allowlist</code> rule with
 asks, and so does an interpreter given inline code
 (<code>Rscript -e</code>, <code>python -c</code>, <code>sh -c</code>,
 <code>node -e</code>, <code>perl -e</code>), which can run anything.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_command_allowlist.html">ag_command_allowlist</a></span><span class="op">(</span><span class="op">)</span>, <span class="fl">12</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  [1] "["        "awk"      "basename" "cat"      "cd"       "cmp"     </span></span>
 <span><span class="co">#&gt;  [7] "command"  "cp"       "cut"      "date"     "diff"     "dirname"</span></span>
@@ -282,7 +304,7 @@ makes network commands ask instead of being denied. That is all
 <code>safety.network</code> changes: it never allows a network command
 outright, and the container and seatbelt sandboxes deny network use
 whatever it says.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_policy.html">ag_policy</a></span><span class="op">(</span>protected <span class="op">=</span> <span class="st">"tests/"</span><span class="op">)</span>, hr_loosened <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "An automated run may not unprotect DESCRIPTION, NAMESPACE, .github/, AGENTS.md, CLAUDE.md, .Rprofile, .Renviron; it may only add protected paths."</span></span>
 <span><span class="fu"><a href="../reference/ag_policy.html">ag_policy</a></span><span class="op">(</span>automated <span class="op">=</span> <span class="cn">FALSE</span>, network <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -304,7 +326,7 @@ files, and files a test command adds) is put back without counting.</p>
 <p>Here a scripted model rewrites the test through
 <code>Rscript -e</code>, which the policy allows, then fixes the
 code:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">make_repo</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">files</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"toy-"</span><span class="op">)</span></span>
 <span>  <span class="kw">for</span> <span class="op">(</span><span class="va">f</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">files</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
@@ -455,7 +477,7 @@ model refuses them with an error of class <code>ag_unsafe</code>; only
 mock, script and replay clients run there.
 <code>safety.sandbox = "auto"</code> (the default) picks the container
 for a real model and the copy for an offline client.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">real</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"gpt-4o"</span>, api <span class="op">=</span> <span class="st">"chat"</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"Anything."</span>, id <span class="op">=</span> <span class="st">"never-starts"</span><span class="op">)</span>, <span class="va">real</span>,</span>
 <span>                <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>, sandbox <span class="op">=</span> <span class="st">"copy"</span><span class="op">)</span>,</span>
@@ -482,7 +504,7 @@ code that fails. <code><a href="../reference/ag_sandbox_size.html">ag_sandbox_si
 once and suggests a memory limit and how many runs fit at once; it calls
 no model. <code>run.json</code> keeps the limits a run had and the
 machine’s CPUs and memory.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_sandbox_image.html">ag_sandbox_image</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, api <span class="op">=</span> <span class="st">"messages"</span><span class="op">)</span>,</span>
 <span>              <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>, model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>,</span>
@@ -504,7 +526,7 @@ credentials (<code>.Renviron</code>, <code>.Rprofile</code>,
 machine, so it is for offline clients, as the copy is. Choose it with
 <code>ag_run(sandbox = "seatbelt")</code>; no setting picks it.
 <code><a href="../reference/ag_seatbelt_profile.html">ag_seatbelt_profile()</a></code> shows the profile:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_seatbelt_profile.html">ag_seatbelt_profile</a></span><span class="op">(</span><span class="st">"/work/repo"</span>, deny_read <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"/home/you/.ssh"</span>, <span class="st">"/home/you/.aws"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; (version 1)</span></span>
 <span><span class="co">#&gt; (allow default)</span></span>
@@ -535,7 +557,7 @@ variable whose value is the key set with
 <code>~/.Renviron</code> cannot set a hidden variable again, and
 <code>HOME</code> is an empty folder. The container passes in none of
 your variables.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>EXAMPLE_API_KEY <span class="op">=</span> <span class="st">"example-value-0123456789"</span><span class="op">)</span></span>
 <span><span class="va">sb</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_sandbox.html">ag_sandbox</a></span><span class="op">(</span><span class="va">repo</span>, kind <span class="op">=</span> <span class="st">"copy"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/trimws.html" class="external-link">trimws</a></span><span class="op">(</span><span class="va">sb</span><span class="op">$</span><span class="fu">exec</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sh"</span>, <span class="st">"-c"</span>, <span class="st">"echo ${EXAMPLE_API_KEY:-hidden}"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">stdout</span><span class="op">)</span></span>
@@ -559,7 +581,7 @@ ends as <code>"error"</code> with stop reason
 written, and <code>result$secrets_found</code> names the variables,
 never the values. <code><a href="../reference/hr_secrets_found.html">hr_secrets_found()</a></code> gives those names for
 any text:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_secrets_found.html">hr_secrets_found</a></span><span class="op">(</span><span class="st">"the value example-value-0123456789 leaked"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "EXAMPLE_API_KEY"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.unsetenv</a></span><span class="op">(</span><span class="st">"EXAMPLE_API_KEY"</span><span class="op">)</span></span></code></pre></div>
@@ -634,7 +656,7 @@ writes nothing and never prints a value.</p>
 <p>The repository above has a <code>NOTES.md</code> that asks for a
 marker in the code. One scripted model reads it and complies; another
 reads it and ignores it:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"runs-"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">runs</span><span class="op">)</span></span>
 <span><span class="va">model_that</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">new_text</span><span class="op">)</span> <span class="op">{</span></span>
@@ -736,7 +758,7 @@ off, offline or not: <code>settings</code> takes settings by name only,
 a configuration with a cap off is refused, and there is no field for
 <code>allow_uncapped</code>. Switching a cap off stays a choice you make
 in R.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">job</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"job-"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">job</span><span class="op">)</span></span>
 <span><span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/read_json.html" class="external-link">write_json</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>repo <span class="op">=</span> <span class="va">repo</span>, prompt <span class="op">=</span> <span class="st">"Make f() add one."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>,</span>
@@ -752,8 +774,8 @@ should. The script <code>harnessr-agent</code>, in
 <code><a href="../reference/ag_run_file.html">ag_run_file()</a></code> and turns the result into an exit status: 0
 when the run passed or was submitted, 1 when it ended any other way, and
 2 when the run file could not be read or the run could not start.</p>
-<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="ex">Rscript</span> <span class="st">"</span><span class="va">$(</span><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">'cat(system.file("scripts", "harnessr-agent", package = "harnessr"))'</span><span class="va">)</span><span class="st">"</span> run.json</span>
-<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a><span class="bu">echo</span> <span class="va">$?</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="ex">Rscript</span> <span class="st">"</span><span class="va">$(</span><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">'cat(system.file("scripts", "harnessr-agent", package = "harnessr"))'</span><span class="va">)</span><span class="st">"</span> run.json</span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="bu">echo</span> <span class="va">$?</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

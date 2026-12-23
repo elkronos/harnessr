@@ -73,7 +73,7 @@ arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/Rtmpa3QPxM/exp-50571878d8e5
+#> <hr_experiment> 180 run(s) in /tmp/RtmpJ3X3hD/exp-500248216cd6
 #>   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars
 #>   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars
 #>   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars
@@ -213,6 +213,20 @@ hr_n_needed(0.1, p_disc = 0.3)
 
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
 explains these statistics in full.
+
+### Did the setting do anything?
+
+“Not detected” can also mean that the changed setting never came into
+play. When the arms are
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+configurations, the report reads the runs’ traces and says, for each
+setting an arm changed, in how many runs it acted, under the arm and
+under the reference (`$acted`). A setting that acted in no run of either
+is “never acted”, and an arm with nothing else to show is marked so
+beside its result: that comparison says nothing about the setting. Some
+settings, such as a model’s effort, leave no event of their own, and are
+listed as “cannot tell”. The arms above are plain lists, so the report
+has no such table. `acted = FALSE` skips reading the traces.
 
 ### At equal spend
 
@@ -517,7 +531,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 #> comparison will be descriptive only, so this calibration can estimate but
 #> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmpa3QPxM/cal-50577891c51c
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpJ3X3hD/cal-5002228227c0
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -539,8 +553,8 @@ cal$proposals
 
 ## From runs to a change
 
-A change found by looking at runs goes through four steps, and only a
-person adopts it:
+A change found by looking at runs goes through four steps, and a person
+adopts it, or a rule that person registered beforehand:
 
 1.  [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
     describes what runs show, and proposes nothing.
@@ -549,7 +563,7 @@ person adopts it:
 3.  [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
     decides it on tasks it was not found on.
 4.  [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
-    records the person who accepts a passed gate.
+    records who accepts a passed gate.
 
 [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md)
@@ -640,7 +654,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-23T02:20:46.047Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-23T10:24:59.213Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate
@@ -774,8 +788,35 @@ s$registration_checked
 #> [1] FALSE
 ```
 
-To adopt the change, you set it yourself in your configuration. A change
-to a package default also needs its NEWS entry, which names the
+To adopt the change, you set it yourself in your configuration.
+
+A person can also decide beforehand when a gate may be signed without
+them.
+[`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md)
+states it, and `hr_propose(signoff_rule = )` registers it with the
+proposal, before any run. `hr_signoff(rule = )` then signs only if the
+gate checked everything: tasks the change was not found on, when each
+run started, what each cost, that every run was made and scored, that
+the arms differ by the proposed change alone, and that no cap was off or
+stopped a run. Give the gate the experiment and its `arms` so that it
+can. A rule that does not hold lists each reason, and you can still read
+the gate and sign it yourself.
+
+``` r
+
+rule <- hr_signoff_rule("no-worse-by-10", by = "A. Reviewer", max_margin = 0.1)
+rule
+#> <hr_signoff_rule> no-worse-by-10, set by A. Reviewer
+#>   margin up to 0.1, 30 or more clusters, confidence 0.95 or more
+# This gate was not registered with a rule, so none may sign it.
+tryCatch(hr_signoff(g, rule = rule), error = function(e) class(e)[1])
+#> [1] "hr_signoff_rule_failed"
+```
+
+`hr_register_profile("name", signoff)` turns such a signature into a
+profile for the session, marked as a rule’s. A rule never covers caps,
+safety, acceptance, code, tests or graders. A change to a package
+default always needs a person, and its NEWS entry, which names the
 proposal, the gate and the sign-off (see “Changing a default” in
 CONTRIBUTING.md).
 
@@ -875,4 +916,10 @@ hr_design_study(designer, "Does a summary strategy cost less without losing pass
 ```
 
 The design needs more held-out tasks than there are, so it is not marked
-runnable. A runnable design is still for a person to approve.
+runnable. Given `base`, an
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+a runnable design also carries `$spec`: its proposal, registered, and
+the arguments of
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md).
+Add your tasks, a runner and a folder to run it, inside the `max_usd`
+you set.

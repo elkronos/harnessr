@@ -5,13 +5,15 @@ study from the margin and p_disc, the share of
 tasks on which two runs disagree (measured beforehand, such as the flip
 rate between reruns of the reference), and prices it at run_usd a run
 for both arms over seeds seeds. It runs nothing: the result is a design
-for a person to approve, with the hr_propose() call it would register."><meta property="og:description" content="hr_design_study() asks a model for one hypothesis about a change and
+to approve or not. With base it also carries the registered proposal and
+the arguments of hr_experiment(), so that a caller can run it as it is."><meta property="og:description" content="hr_design_study() asks a model for one hypothesis about a change and
 the two arms that test it, as a JSON object. The code then sizes the
 study from the margin and p_disc, the share of
 tasks on which two runs disagree (measured beforehand, such as the flip
 rate between reruns of the reference), and prices it at run_usd a run
 for both arms over seeds seeds. It runs nothing: the result is a design
-for a person to approve, with the hr_propose() call it would register."></head><body>
+to approve or not. With base it also carries the registered proposal and
+the arguments of hr_experiment(), so that a caller can run it as it is."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -88,7 +90,8 @@ study from the margin and <code>p_disc</code>, the share of
 tasks on which two runs disagree (measured beforehand, such as the flip
 rate between reruns of the reference), and prices it at <code>run_usd</code> a run
 for both arms over <code>seeds</code> seeds. It runs nothing: the result is a design
-for a person to approve, with the <code><a href="hr_propose.html">hr_propose()</a></code> call it would register.</p>
+to approve or not. With <code>base</code> it also carries the registered proposal and
+the arguments of <code><a href="hr_experiment.html">hr_experiment()</a></code>, so that a caller can run it as it is.</p>
     </div>
 
     <div class="section level2">
@@ -106,7 +109,10 @@ for a person to approve, with the <code><a href="hr_propose.html">hr_propose()</
 <span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  trace <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  power <span class="op">=</span> <span class="fl">0.8</span>,</span>
-<span>  size_by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gate"</span>, <span class="st">"formula"</span><span class="op">)</span></span>
+<span>  size_by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gate"</span>, <span class="st">"formula"</span><span class="op">)</span>,</span>
+<span>  base <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  search_tasks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
+<span>  signoff_rule <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -169,6 +175,16 @@ model cannot change it.</p></dd>
 <dd><p><code>"gate"</code> (the default) to size the study by the gate's
 own rule, or <code>"formula"</code> for the closed form of <code><a href="hr_mdd.html">hr_n_needed()</a></code> alone.</p></dd>
 
+
+<dt id="arg-base">base<a class="anchor" aria-label="anchor" href="#arg-base"></a></dt>
+<dd><p>An <code><a href="hr_config.html">hr_config()</a></code> both arms start from, or <code>NULL</code> (the
+default). With one, every name in <code>settings</code> must be a setting of
+<code><a href="hr_config.html">hr_config()</a></code> and a runnable design carries <code>spec</code>, ready to run.</p></dd>
+
+
+<dt id="arg-search-tasks-signoff-rule">search_tasks, signoff_rule<a class="anchor" aria-label="anchor" href="#arg-search-tasks-signoff-rule"></a></dt>
+<dd><p>Passed to <code><a href="hr_propose.html">hr_propose()</a></code> for <code>spec</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -179,7 +195,13 @@ runnable) and <code>rationale</code>, then <code>size_by</code>, <code>set_by</c
 closed form, rounded up), <code>n_floor</code> (the tasks the gate needs for the
 margin when no task differs), <code>power</code> (the gate's exact power at
 <code>n_tasks</code> under the model above, <code>NA</code> when the design is too large to
-enumerate), <code>power_target</code>, <code>expected_discordant</code> and <code>note</code>.</p>
+enumerate), <code>power_target</code>, <code>expected_discordant</code> and <code>note</code>. With
+<code>base</code> it also has <code>spec</code>, <code>NULL</code> when the design is not runnable: a list
+with <code>proposal</code> (the registered <code><a href="hr_propose.html">hr_propose()</a></code> proposal), <code>experiment</code>
+(the <code>arms</code>, <code>seeds</code>, <code>max_usd</code>, <code>run_usd</code> and <code>contrasts</code> of
+<code><a href="hr_experiment.html">hr_experiment()</a></code>) and <code>n_tasks</code>. Making it runs and spends nothing. Add
+your tasks, runner and folder:
+<code>do.call(hr_experiment, c(d$spec$experiment, list(tasks = , runner = , dir = )))</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -247,6 +269,7 @@ tasks carries a <code>note</code>.</p>
 <code><a href="hr_context_replay.html">hr_context_replay()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
 <code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
+<code><a href="hr_decider.html">hr_decider()</a></code>,
 <code><a href="hr_decisions.html">hr_decisions()</a></code>,
 <code><a href="hr_dialogue_check.html">hr_dialogue_check()</a></code>,
 <code><a href="hr_draft_patch.html">hr_draft_patch()</a></code>,
@@ -274,18 +297,21 @@ tasks carries a <code>note</code>.</p>
 <code><a href="hr_options_changed.html">hr_options_changed()</a></code>,
 <code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,
 <code><a href="hr_profiles.html">hr_profiles()</a></code>,
+<code><a href="hr_progress.html">hr_progress()</a></code>,
 <code><a href="hr_propose.html">hr_propose()</a></code>,
 <code><a href="hr_reference.html">hr_reference()</a></code>,
 <code><a href="hr_register.html">hr_register()</a></code>,
 <code><a href="hr_register_kind.html">hr_register_kind()</a></code>,
 <code><a href="hr_register_profile.html">hr_register_profile()</a></code>,
 <code><a href="hr_report.html">hr_report()</a></code>,
+<code><a href="hr_request_stop.html">hr_request_stop()</a></code>,
 <code><a href="hr_scorer.html">hr_scorer()</a></code>,
 <code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>,
 <code><a href="hr_set.html">hr_set()</a></code>,
 <code><a href="hr_set_module_card.html">hr_set_module_card()</a></code>,
 <code><a href="hr_settings.html">hr_settings()</a></code>,
 <code><a href="hr_signoff.html">hr_signoff()</a></code>,
+<code><a href="hr_signoff_rule.html">hr_signoff_rule()</a></code>,
 <code><a href="hr_skill.html">hr_skill()</a></code>,
 <code><a href="hr_step.html">hr_step()</a></code>,
 <code><a href="hr_step_command.html">hr_step_command()</a></code>,
@@ -298,7 +324,8 @@ tasks carries a <code>note</code>.</p>
 <code><a href="hr_trace_event.html">hr_trace_event()</a></code>,
 <code><a href="hr_trace_requests.html">hr_trace_requests()</a></code>,
 <code><a href="hr_verdict.html">hr_verdict()</a></code>,
-<code><a href="hr_verify.html">hr_verify()</a></code></p></div>
+<code><a href="hr_verify.html">hr_verify()</a></code>,
+<code><a href="hr_watch.html">hr_watch()</a></code></p></div>
     </div>
 
     <div class="section level2">

@@ -34,9 +34,9 @@ table(settings$stage, settings$tier)[stages, ]
 #>   ingest             19     3
 #>   segment            17     3
 #>   read               47     8
-#>   screen             23    11
+#>   screen             28    11
 #>   extract             8     3
-#>   synthesise         26     5
+#>   synthesise         27     5
 ```
 
 ## Reading the tables
@@ -489,6 +489,11 @@ covers:
 | [`samples`](https://elkronos.github.io/harnessr/articles/review.html#set-screen-reply) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `1` | advanced | untested | How many times each document’s screening request is sent, from 1 to 20. |
 | [`sample_rule`](https://elkronos.github.io/harnessr/articles/review.html#set-screen-reply) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `include_if_any` | advanced | untested | How draws are combined when samples is above 1. |
 | [`sample_k`](https://elkronos.github.io/harnessr/articles/review.html#set-screen-reply) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `NULL` | advanced | untested | Under sample_rule = “k_of_n”, how many draws must include a document for it to be included: a whole number from 1 to samples. |
+| [`unclear`](https://elkronos.github.io/harnessr/articles/review.html#set-automatic) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `forward` | advanced | untested | What happens to a record left “unclear”. |
+| [`second_model`](https://elkronos.github.io/harnessr/articles/review.html#set-automatic) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `NULL` | advanced | untested | Under unclear = “second_model”, a list with model, the model’s id, and optionally client, an hr_client() for it (the screening’s own client otherwise). |
+| [`stop_rule`](https://elkronos.github.io/harnessr/articles/review.html#set-automatic) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `advise` | advanced | untested | “advise” (the default) screens every source; run gr_stop_test() yourself to see whether it could have stopped. |
+| [`stop_target`](https://elkronos.github.io/harnessr/articles/review.html#set-automatic) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `0.95` | advanced | untested | Under stop_rule = “act”, the target recall and the alpha of gr_stop_test(). |
+| [`stop_alpha`](https://elkronos.github.io/harnessr/articles/review.html#set-automatic) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `0.05` | advanced | untested | Under stop_rule = “act”, the target recall and the alpha of gr_stop_test(). |
 | `n` | [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md) | `50` | basic |  | How many to draw: a whole number of at least 1. |
 | `of` | [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md) | `excluded` | basic |  | Which rows to sample from: “excluded”, “kept” (include and unclear), “all”, or “stacked” (every kept record and a sample of the excluded ones). |
 | `seed` | [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md) | `NULL` | advanced |  | A seed for the draw, so it is reproducible: the sample is drawn after set.seed(seed) and your session’s random number stream is put back afterwards. |
@@ -557,6 +562,7 @@ and
 | `max_outline_tokens` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `NULL` | advanced |  | The reply limit for the outline call. |
 | `effort` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `NULL` | advanced |  | Reasoning effort, or NULL (the default) to send none: one string, or a character vector named by stage, as effort in gr_read_spec(). |
 | `alternatives` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `1` | advanced |  | How many outlines to ask for, from 1 to 10. |
+| [`choice`](https://elkronos.github.io/harnessr/articles/review.html#set-automatic) | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `first` | advanced | untested | Which outline comes back when there are alternatives. |
 | `max_cells` | [`gr_gaps()`](https://elkronos.github.io/harnessr/reference/gr_gaps.md) | `40` | advanced |  | Cap on reported empty combinations, which grow as the product of two fields’ sizes. |
 | `min_reported` | [`gr_gaps()`](https://elkronos.github.io/harnessr/reference/gr_gaps.md) | `0.5` | advanced |  | A field missing for more than this fraction of studies is reported as not reported. |
 | `model` | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `NULL` | basic |  | Overrides for the writing calls. |
@@ -631,6 +637,7 @@ hr_config()
 #>   params.model_may_set           FALSE                  inferred
 #> Settings that are guesses, to calibrate:
 #>   loop.trace_save                throttled              guess
+#>   loop.auto_resume               0                      guess
 #>   tools.extra                                           guess
 #>   tools.test_filter              FALSE                  guess
 #>   tools.view_unchanged           FALSE                  guess
@@ -648,6 +655,7 @@ hr_config()
 #>   repair.policy                  fixed                  guess
 #>   repair.patience                0                      guess
 #>   repair.proposals               FALSE                  guess
+#>   repair.strategy                continue               guess
 #>   repair.best_by                 passed                 guess
 #>   guards.repeat_threshold        3                      guess
 #>   budget.max_steps               100                    guess

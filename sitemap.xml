@@ -34,6 +34,7 @@
 <url><loc>https://elkronos.github.io/harnessr/authors.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/index.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/news/index.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_approve_rules.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_audit.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_calibrate.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_command_allowlist.html</loc></url>
@@ -197,6 +198,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_cost.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_count_tokens.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_data_framing.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_decider.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_decisions.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_design_study.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_dialogue_check.html</loc></url>
@@ -258,6 +260,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_probe_window.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_profile_choose.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_profiles.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_progress.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_prop_ci.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_propose.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_reference.html</loc></url>
@@ -268,6 +271,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_register_store_kind.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_replay_client.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_report.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_request_stop.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_restart.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_review_sample.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_rubric.html</loc></url>
@@ -292,6 +296,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_signal.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_signal_policy.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_signoff.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_signoff_rule.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_skill.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_step.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_step_command.html</loc></url>
@@ -328,6 +333,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_validate.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_verdict.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_verify.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_watch.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/index.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/is_not_found.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/new_answer.html</loc></url>

@@ -5,10 +5,11 @@ the two arms that test it, as a JSON object. The code then sizes the
 study from the margin and `p_disc`, the share of tasks on which two runs
 disagree (measured beforehand, such as the flip rate between reruns of
 the reference), and prices it at `run_usd` a run for both arms over
-`seeds` seeds. It runs nothing: the result is a design for a person to
-approve, with the
-[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
-call it would register.
+`seeds` seeds. It runs nothing: the result is a design to approve or
+not. With `base` it also carries the registered proposal and the
+arguments of
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+so that a caller can run it as it is.
 
 ## Usage
 
@@ -26,7 +27,10 @@ hr_design_study(
   model = NULL,
   trace = NULL,
   power = 0.8,
-  size_by = c("gate", "formula")
+  size_by = c("gate", "formula"),
+  base = NULL,
+  search_tasks = character(0),
+  signoff_rule = NULL
 )
 ```
 
@@ -89,6 +93,21 @@ hr_design_study(
   [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
   alone.
 
+- base:
+
+  An
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  both arms start from, or `NULL` (the default). With one, every name in
+  `settings` must be a setting of
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  and a runnable design carries `spec`, ready to run.
+
+- search_tasks, signoff_rule:
+
+  Passed to
+  [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
+  for `spec`.
+
 ## Value
 
 An object of class `hr_study_design`: a list with `hypothesis`, `new`
@@ -98,7 +117,16 @@ runnable) and `rationale`, then `size_by`, `set_by`, `n_formula` (the
 closed form, rounded up), `n_floor` (the tasks the gate needs for the
 margin when no task differs), `power` (the gate's exact power at
 `n_tasks` under the model above, `NA` when the design is too large to
-enumerate), `power_target`, `expected_discordant` and `note`.
+enumerate), `power_target`, `expected_discordant` and `note`. With
+`base` it also has `spec`, `NULL` when the design is not runnable: a
+list with `proposal` (the registered
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
+proposal), `experiment` (the `arms`, `seeds`, `max_usd`, `run_usd` and
+`contrasts` of
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md))
+and `n_tasks`. Making it runs and spends nothing. Add your tasks, runner
+and folder:
+`do.call(hr_experiment, c(d$spec$experiment, list(tasks = , runner = , dir = )))`.
 
 ## Details
 
@@ -172,6 +200,7 @@ Other harness:
 [`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
+[`hr_decider()`](https://elkronos.github.io/harnessr/reference/hr_decider.md),
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),
 [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md),
@@ -199,18 +228,21 @@ Other harness:
 [`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
 [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
+[`hr_progress()`](https://elkronos.github.io/harnessr/reference/hr_progress.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
 [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
 [`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md),
 [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md),
 [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
 [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md),
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
 [`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md),
 [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
 [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
+[`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md),
 [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md),
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
 [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
@@ -223,7 +255,8 @@ Other harness:
 [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
 [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md),
 [`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md),
-[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md),
+[`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
 
 ## Examples
 

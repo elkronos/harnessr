@@ -202,7 +202,7 @@ reg <- hr_judge_registration(sens_min = 0.80, spec_min = 0.80,
                              task = "revenue questions")
 reg
 #> <hr_judge_registration> scoring claim
-#>   origin: session, record_sha256 ed177da62e29, created 2026-12-23T02:12:57.664Z
+#>   origin: session, record_sha256 1b621727a4ec, created 2026-12-23T10:18:23.491Z
 #>   task: revenue questions
 #>   sensitivity lower bound >= 0.80, specificity lower bound >= 0.80
 #>   swap inconsistency <= 0.10
@@ -210,7 +210,7 @@ reg
 # A replacement claim adds a route.
 hr_judge_registration(0.85, 0.85, claim = "replacement", route = "ceiling")
 #> <hr_judge_registration> replacement claim, route ceiling
-#>   origin: session, record_sha256 777c217bdfe2, created 2026-12-23T02:12:57.669Z
+#>   origin: session, record_sha256 c6e6f5729979, created 2026-12-23T10:18:23.495Z
 #>   sensitivity lower bound >= 0.85, specificity lower bound >= 0.85
 #>   swap inconsistency <= 0.10
 #>   judge kappa within 0.10 of the human kappa (one fixed pair)

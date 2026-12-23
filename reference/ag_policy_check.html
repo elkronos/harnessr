@@ -111,12 +111,15 @@ automated run comes back as <code>"deny"</code>), <code>rule</code> (the id of t
 decided) and <code>reason</code>. When <code>approve</code> was asked, <code>decided_by</code> says who
 answered: <code>"function"</code>, or what the answer says for itself, as in
 <code>structure(TRUE, decided_by = "person")</code>. When more than one rule asked,
-<code>rules</code> names them all. A rule that fails on a call denies it.</p>
+<code>rules</code> names them all. A command approved in advance (see
+<code><a href="ag_approve_rules.html">ag_approve_rules()</a></code>) has <code>decided_by</code> <code>"rule"</code>, or <code>"model"</code> when the
+reviewer refused it, and <code>rule_id</code>. A rule that fails on a call denies it.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="ag_policy.html">ag_policy()</a></code></p>
 <p>Other agent:
+<code><a href="ag_approve_rules.html">ag_approve_rules()</a></code>,
 <code><a href="ag_audit.html">ag_audit()</a></code>,
 <code><a href="ag_calibrate.html">ag_calibrate()</a></code>,
 <code><a href="ag_command_allowlist.html">ag_command_allowlist()</a></code>,

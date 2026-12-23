@@ -35,6 +35,7 @@ The profile, one string.
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
 
 Other agent:
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
@@ -71,7 +72,7 @@ cat(ag_seatbelt_profile(tempdir()))
 #> (deny network*)
 #> (deny file-write*)
 #> (allow file-write*
-#>   (subpath "/tmp/RtmpR9ZZah")
+#>   (subpath "/tmp/RtmppyD18l")
 #>   (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper")
 #>   (regex #"^/dev/fd/"))
 #> (deny file-read*

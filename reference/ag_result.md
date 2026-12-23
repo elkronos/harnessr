@@ -37,6 +37,7 @@ for the run's page,
 for what went wrong in one run or a folder of them
 
 Other agent:
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),

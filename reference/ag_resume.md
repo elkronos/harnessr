@@ -27,7 +27,8 @@ ag_resume(
   allow_uncapped = FALSE,
   ...,
   approve = NULL,
-  keep_sandbox = FALSE
+  keep_sandbox = FALSE,
+  approve_rules = NULL
 )
 ```
 
@@ -72,6 +73,12 @@ ag_resume(
 
   Whether to keep the sandbox's folder after the run.
 
+- approve_rules:
+
+  As in
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+  and like `approve` given again on every resume.
+
 ## Value
 
 An `ag_result`, as
@@ -92,6 +99,7 @@ refuses a conversation with an unanswered tool call.
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)
 
 Other agent:
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),

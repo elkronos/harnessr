@@ -127,7 +127,8 @@ configuration must be the one the run started with: its hash is checked.</p>
 <span>  allow_uncapped <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  <span class="va">...</span>,</span>
 <span>  approve <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  keep_sandbox <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  keep_sandbox <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  approve_rules <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -170,6 +171,11 @@ ask about, and each counts toward <code>safety.max_denials</code>.</p></dd>
 <dt id="arg-keep-sandbox">keep_sandbox<a class="anchor" aria-label="anchor" href="#arg-keep-sandbox"></a></dt>
 <dd><p>Whether to keep the sandbox's folder after the run.</p></dd>
 
+
+<dt id="arg-approve-rules">approve_rules<a class="anchor" aria-label="anchor" href="#arg-approve-rules"></a></dt>
+<dd><p>As in <code><a href="ag_run.html">ag_run()</a></code>, and like <code>approve</code> given again on
+every resume.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -187,6 +193,7 @@ refuses a conversation with an unanswered tool call.</p>
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="ag_run.html">ag_run()</a></code>, <code><a href="ag_replay.html">ag_replay()</a></code></p>
 <p>Other agent:
+<code><a href="ag_approve_rules.html">ag_approve_rules()</a></code>,
 <code><a href="ag_audit.html">ag_audit()</a></code>,
 <code><a href="ag_calibrate.html">ag_calibrate()</a></code>,
 <code><a href="ag_command_allowlist.html">ag_command_allowlist()</a></code>,

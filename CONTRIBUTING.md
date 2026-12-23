@@ -89,18 +89,21 @@ test file or guide. The required `tests` check waits for all four source
 groups and the guides. The container check runs independently. Each
 package check still runs its own suite and rebuilds the guides. It runs
 the same test files as `test_check()` in one process per core, through
-`dev/ci/parallel-tests.R`; without `HARNESSR_TEST_RUNNER` set, as on
-CRAN, `tests/testthat.R` runs them in one session.
+`dev/ci/parallel-tests.R`, and those with a time limit afterwards,
+alone; without `HARNESSR_TEST_RUNNER` set, as on CRAN,
+`tests/testthat.R` runs them in one session.
 
-GitHub sometimes cancels a macOS job before assigning it a runner.
+GitHub sometimes cancels a macOS job before assigning it a runner, or
+gives it one that loses its network while R is being installed.
 `retry-macos.yaml` starts such a run again, up to five attempts in all,
-and attempts 2 and 4 ask for an Apple silicon Mac, a separate pool. If
-the last one also got no runner, retry it by hand. Check the annotations
-and step list. If no step started and GitHub reports a runner allocation
-failure, retry the macOS job on the same commit. You can do this while
-Linux runs. If a step failed, inspect its log first. All three package
-checks must pass. Run `Rscript dev/ci/check-package-workflows.R` with
-`yaml` installed to verify the platform settings and shared check.
+and attempts 2 and 4 ask for an Apple silicon Mac, a separate pool. It
+never retries a run whose package check began. If the last attempt also
+tested nothing, retry it by hand. Check the annotations and step list.
+If no step started and GitHub reports a runner allocation failure, retry
+the macOS job on the same commit. You can do this while Linux runs. If a
+step failed, inspect its log first. All three package checks must pass.
+Run `Rscript dev/ci/check-package-workflows.R` with `yaml` installed to
+verify the platform settings and shared check.
 
 After installing the current source, run
 `Rscript dev/ci/test-groups.R 2 4` from the repository root to repeat
@@ -308,8 +311,15 @@ registers it before its test,
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
 decides it on held-out tasks within the proposal’s budget, and
 [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
-records the person who accepts a passed gate. Nothing in harnessr
-applies a change by itself; code changes it drafts are patches
+records the person who accepts a passed gate. A person signs every
+change to a default of the package. For their own session a person may
+let a rule they registered with the proposal
+([`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md))
+sign instead. That signature says a rule made it, and can register a
+profile for the session and nothing more: never a cap, a safety or
+acceptance setting, code, a test, a grader or a package default. Nothing
+else in harnessr applies a change by itself; code changes it drafts are
+patches
 ([`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md))
 for review. The NEWS entry for a changed default reads:
 

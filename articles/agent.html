@@ -146,7 +146,7 @@ also give any command as a character vector.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span>
 <span><span class="va">task</span></span>
-<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpvGd9je/toy-3cec6491a53e (HEAD)</span></span>
+<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpSyM6Iy/toy-3caa625ac09 (HEAD)</span></span>
 <span><span class="co">#&gt;   test: testthat</span></span>
 <span><span class="co">#&gt;   prompt: Make f() add one to its argument.</span></span></code></pre></div>
 </div>
@@ -202,7 +202,7 @@ gives no permission to run.</p>
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpvGd9je/run-3cec4d770402</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmpSyM6Iy/run-3caa7725e8e7</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -227,6 +227,13 @@ to <code>repo</code>; with <code>safety.apply_patch = TRUE</code> (not
 allowed in the <code>"automated"</code> profile) the patch of a run that
 ends <code>"passed"</code> is applied to your working tree, and no other
 status applies one.</p>
+<p><code>ag_run(deliver = "branch")</code> hands the change over as a
+branch instead. When the run ends <code>"passed"</code>, a new branch
+named <code>harnessr/&lt;run id&gt;</code> in <code>repo</code> holds
+one commit with the patch, made on the commit the run started from. Your
+checkout and current branch stay as they were, no hook or filter of the
+repository runs, and nothing is pushed. <code>res$delivered</code> names
+the branch and the commit. The patch file is written as always.</p>
 </div>
 <div class="section level2">
 <h2 id="give-a-coding-task-one-reference">Give a coding task one reference<a class="anchor" aria-label="anchor" href="#give-a-coding-task-one-reference"></a>
@@ -484,7 +491,7 @@ words:</p>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 1 run(s), 0 issue(s)</span></span>
 <span><span class="co">#&gt;   status: passed 1</span></span>
-<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
+<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 9% on tools (0% on test runs the model asked for) and 91% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">runs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"steps"</span>, <span class="st">"tool_calls"</span>, <span class="st">"tool_errors"</span>, <span class="st">"tests_unrun"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   status steps tool_calls tool_errors tests_unrun</span></span>
 <span><span class="co">#&gt; 1 passed     3          2           0           0</span></span></code></pre></div>
@@ -691,6 +698,20 @@ only the two test runs.</p>
 <span><span class="co">#&gt; 20   25 guard: test_gate failed 1 failed, 0 passed.</span></span>
 <span><span class="co">#&gt; 21   30 guard: test_gate failed 1 failed, 0 passed.</span></span></code></pre></div>
 <div class="section level3">
+<h3 id="starting-a-repair-over">Starting a repair over<a class="anchor" aria-label="anchor" href="#starting-a-repair-over"></a>
+</h3>
+<p>By default a repair round goes on in the same conversation, from the
+changes already made. <code>repair.strategy = "fresh"</code> starts it
+over: the workspace goes back to the commit the run began from, and a
+new conversation opens with the task and a brief that holds the visible
+failures, the files the last attempt changed and the rounds so far. The
+rounds, the caps and the best attempt count across all of them, and
+hidden test output is never in the brief.</p>
+<p>Studies disagree on which is better, and seem to depend on the model
+and on how close the first attempt was. The two have not been compared
+here, so measure on your own tasks before you switch.</p>
+</div>
+<div class="section level3">
 <h3 id="when-to-stop-retrying">When to stop retrying<a class="anchor" aria-label="anchor" href="#when-to-stop-retrying"></a>
 </h3>
 <p>Start with <code>repair.policy = "observe"</code> to record what the
@@ -886,8 +907,10 @@ Nothing acts on it. Check it against outcomes with
 <div class="section level2">
 <h2 id="stopping-resuming-and-replaying">Stopping, resuming and replaying<a class="anchor" aria-label="anchor" href="#stopping-resuming-and-replaying"></a>
 </h2>
-<p>To stop a run, write a file named <code>STOP</code> into its folder;
-the run stops before its next step, as <code>"stopped"</code>.
+<p>To stop a run, call <code><a href="../reference/hr_request_stop.html">hr_request_stop()</a></code> with its folder,
+or write a file named <code>STOP</code> there; the run stops before its
+next step, as <code>"stopped"</code>. <code><a href="../reference/hr_watch.html">hr_watch()</a></code> follows a
+run as it goes on (<code><a href="../articles/runs.html">vignette("runs")</a></code>).
 <code><a href="../reference/ag_resume.html">ag_resume()</a></code> starts it again from its checkpoint, with what
 is left of its caps. A run that asks a person to approve calls needs its
 <code>approve</code> function given again; without it a resume denies
@@ -900,6 +923,13 @@ final, and <code><a href="../reference/ag_resume.html">ag_resume()</a></code> re
 <code>ag_not_resumable</code>. A configuration other than the one the
 run started with is an error of class
 <code>ag_config_mismatch</code>.</p>
+<p><code>loop.auto_resume</code> (0 by default, up to 3) lets a run do
+this itself after a failure that may pass: a provider error worth asking
+again, or an error of the sandbox. With a real provider it waits 30, 60
+and then 120 seconds. The caps cover the run and its resumes together,
+and <code>res$auto_resumes</code> counts them. It never resumes a run
+you stopped, one a cap or a denial ended, or a verdict of the
+harness.</p>
 <div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"stop"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="st">"STOP"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_resume.html">ag_resume</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="va">model</span><span class="op">)</span></span></code></pre></div>

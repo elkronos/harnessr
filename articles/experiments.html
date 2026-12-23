@@ -160,7 +160,7 @@ random, so the reference and its rerun differ by noise alone and
 <span><span class="va">dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"exp-"</span><span class="op">)</span></span>
 <span><span class="va">ex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_experiment.html">hr_experiment</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">tasks</span>, <span class="va">runner</span>, <span class="va">dir</span>, seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, reruns <span class="op">=</span> <span class="st">"reference_rerun"</span><span class="op">)</span></span>
 <span><span class="va">ex</span></span>
-<span><span class="co">#&gt; &lt;hr_experiment&gt; 180 run(s) in /tmp/Rtmpa3QPxM/exp-50571878d8e5</span></span>
+<span><span class="co">#&gt; &lt;hr_experiment&gt; 180 run(s) in /tmp/RtmpJ3X3hD/exp-500248216cd6</span></span>
 <span><span class="co">#&gt;   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars</span></span>
 <span><span class="co">#&gt;   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars</span></span>
 <span><span class="co">#&gt;   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars</span></span></code></pre></div>
@@ -289,6 +289,21 @@ as here:</p>
 <span><span class="co">#&gt;   n_eff 238 effective items; DE 1, so 238 items</span></span></code></pre></div>
 <p><code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> explains these statistics in
 full.</p>
+<div class="section level3">
+<h3 id="acted">Did the setting do anything?<a class="anchor" aria-label="anchor" href="#acted"></a>
+</h3>
+<p>“Not detected” can also mean that the changed setting never came into
+play. When the arms are <code><a href="../reference/hr_config.html">hr_config()</a></code> configurations, the
+report reads the runs’ traces and says, for each setting an arm changed,
+in how many runs it acted, under the arm and under the reference
+(<code>$acted</code>). A setting that acted in no run of either is
+“never acted”, and an arm with nothing else to show is marked so beside
+its result: that comparison says nothing about the setting. Some
+settings, such as a model’s effort, leave no event of their own, and are
+listed as “cannot tell”. The arms above are plain lists, so the report
+has no such table. <code>acted = FALSE</code> skips reading the
+traces.</p>
+</div>
 <div class="section level3">
 <h3 id="equal-spend">At equal spend<a class="anchor" aria-label="anchor" href="#equal-spend"></a>
 </h3>
@@ -551,7 +566,7 @@ so the runs fit <code>max_usd</code>:</p>
 <span><span class="co">#&gt; comparison will be descriptive only, so this calibration can estimate but</span></span>
 <span><span class="co">#&gt; cannot propose a change. Give 3 seeds or more, or lower `min_runs`.</span></span>
 <span><span class="va">cal</span></span>
-<span><span class="co">#&gt; &lt;ag_calibration&gt; 3 arm(s), 0 US dollars spent, in /tmp/Rtmpa3QPxM/cal-50577891c51c</span></span>
+<span><span class="co">#&gt; &lt;ag_calibration&gt; 3 arm(s), 0 US dollars spent, in /tmp/RtmpJ3X3hD/cal-5002228227c0</span></span>
 <span><span class="co">#&gt;   repair.rounds                3 -&gt; keep  (too few seeds to tell: keep)</span></span>
 <span><span class="co">#&gt;   Nothing was changed; see proposals.json.</span></span></code></pre></div>
 <p>Two seeds are fewer than <code>min_runs</code>, so the calibration
@@ -570,8 +585,8 @@ you widen the grid: a base budget that is too small shows as
 <div class="section level2">
 <h2 id="change">From runs to a change<a class="anchor" aria-label="anchor" href="#change"></a>
 </h2>
-<p>A change found by looking at runs goes through four steps, and only a
-person adopts it:</p>
+<p>A change found by looking at runs goes through four steps, and a
+person adopts it, or a rule that person registered beforehand:</p>
 <ol style="list-style-type: decimal">
 <li>
 <code><a href="../reference/hr_findings.html">hr_findings()</a></code> describes what runs show, and proposes
@@ -582,8 +597,7 @@ tested.</li>
 <li>
 <code><a href="../reference/hr_gate.html">hr_gate()</a></code> decides it on tasks it was not found on.</li>
 <li>
-<code><a href="../reference/hr_signoff.html">hr_signoff()</a></code> records the person who accepts a passed
-gate.</li>
+<code><a href="../reference/hr_signoff.html">hr_signoff()</a></code> records who accepts a passed gate.</li>
 </ol>
 <p><code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code>, <code><a href="../reference/hr_monitor.html">hr_monitor()</a></code> and
 <code><a href="../reference/hr_design_study.html">hr_design_study()</a></code> feed this path. None of them applies a
@@ -658,7 +672,7 @@ default that the new arm also cost less per run
 <span><span class="va">p</span></span>
 <span><span class="co">#&gt; &lt;hr_proposal&gt; cheaper: cheaper vs reference, margin 0.15, and cheaper</span></span>
 <span><span class="co">#&gt;   Summaries cost less a run and pass within 15 points.</span></span>
-<span><span class="co">#&gt;   registered 2026-12-23T02:20:46.047Z, at most 5 US dollars, 12 search task(s) held out</span></span></code></pre></div>
+<span><span class="co">#&gt;   registered 2026-12-23T10:24:59.213Z, at most 5 US dollars, 12 search task(s) held out</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="gate">The gate<a class="anchor" aria-label="anchor" href="#gate"></a>
@@ -779,10 +793,31 @@ signed.</p>
 <span><span class="co">#&gt; [1] "A. Reviewer"</span></span>
 <span><span class="va">s</span><span class="op">$</span><span class="va">registration_checked</span></span>
 <span><span class="co">#&gt; [1] FALSE</span></span></code></pre></div>
-<p>To adopt the change, you set it yourself in your configuration. A
-change to a package default also needs its NEWS entry, which names the
-proposal, the gate and the sign-off (see “Changing a default” in
-CONTRIBUTING.md).</p>
+<p>To adopt the change, you set it yourself in your configuration.</p>
+<p>A person can also decide beforehand when a gate may be signed without
+them. <code><a href="../reference/hr_signoff_rule.html">hr_signoff_rule()</a></code> states it, and
+<code>hr_propose(signoff_rule = )</code> registers it with the proposal,
+before any run. <code>hr_signoff(rule = )</code> then signs only if the
+gate checked everything: tasks the change was not found on, when each
+run started, what each cost, that every run was made and scored, that
+the arms differ by the proposed change alone, and that no cap was off or
+stopped a run. Give the gate the experiment and its <code>arms</code> so
+that it can. A rule that does not hold lists each reason, and you can
+still read the gate and sign it yourself.</p>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">rule</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_signoff_rule.html">hr_signoff_rule</a></span><span class="op">(</span><span class="st">"no-worse-by-10"</span>, by <span class="op">=</span> <span class="st">"A. Reviewer"</span>, max_margin <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span>
+<span><span class="va">rule</span></span>
+<span><span class="co">#&gt; &lt;hr_signoff_rule&gt; no-worse-by-10, set by A. Reviewer</span></span>
+<span><span class="co">#&gt;   margin up to 0.1, 30 or more clusters, confidence 0.95 or more</span></span>
+<span><span class="co"># This gate was not registered with a rule, so none may sign it.</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_signoff.html">hr_signoff</a></span><span class="op">(</span><span class="va">g</span>, rule <span class="op">=</span> <span class="va">rule</span><span class="op">)</span>, error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "hr_signoff_rule_failed"</span></span></code></pre></div>
+<p><code>hr_register_profile("name", signoff)</code> turns such a
+signature into a profile for the session, marked as a rule’s. A rule
+never covers caps, safety, acceptance, code, tests or graders. A change
+to a package default always needs a person, and its NEWS entry, which
+names the proposal, the gate and the sign-off (see “Changing a default”
+in CONTRIBUTING.md).</p>
 </div>
 <div class="section level3">
 <h3 id="draft-patches">Draft patches<a class="anchor" aria-label="anchor" href="#draft-patches"></a>
@@ -797,7 +832,7 @@ test file under <code>tests/</code> in the same patch. Pass a run
 configuration as <code>config</code> and, when you give no
 <code>allow_tools</code>, its locked <code>improve.propose_tools</code>
 sets it.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">repo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"repo-"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">repo</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"f &lt;- function(x) x + 0"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"f.R"</span><span class="op">)</span><span class="op">)</span></span>
@@ -832,7 +867,7 @@ other text or a partial score is refused. Runs over time are not
 randomised between configurations, so a drift can start an experiment
 but cannot justify a change. The monitor has no mode that applies one,
 and refuses <code>"apply"</code>.</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>passed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="fl">17</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">FALSE</span>, <span class="fl">3</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="cn">FALSE</span><span class="op">)</span>, <span class="fl">10</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                   spent_usd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0.10</span>, <span class="fl">20</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0.18</span>, <span class="fl">20</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.01</span>, <span class="fl">0.01</span><span class="op">)</span>, <span class="fl">20</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_monitor.html">hr_monitor</a></span><span class="op">(</span><span class="va">runs</span>, window <span class="op">=</span> <span class="fl">20</span>, mode <span class="op">=</span> <span class="st">"propose"</span><span class="op">)</span></span>
@@ -858,7 +893,7 @@ passes equal arms with probability <code>power</code> (0.8).
 the study at <code>run_usd</code> a run, and checks it against the
 held-out tasks you have and the budget you fixed. The model chooses what
 to test, never the size or the budget. It runs nothing.</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">designer</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="st">'{"hypothesis": "Clearing old output with a summary passes as often and costs less.",</span></span>
 <span><span class="st">    "new": {"name": "summary", "settings": {"context.strategy": "clear_then_summary"}},</span></span>
@@ -876,7 +911,11 @@ to test, never the size or the budget. It runs nothing.</p>
 <span><span class="co">#&gt;   Size set by the closed form of hr_n_needed(); the gate passes equal arms 80% of the time</span></span>
 <span><span class="co">#&gt;   Not runnable: it needs 159 held-out tasks and 150 are available.</span></span></code></pre></div>
 <p>The design needs more held-out tasks than there are, so it is not
-marked runnable. A runnable design is still for a person to approve.</p>
+marked runnable. Given <code>base</code>, an <code><a href="../reference/hr_config.html">hr_config()</a></code>, a
+runnable design also carries <code>$spec</code>: its proposal,
+registered, and the arguments of <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>. Add your
+tasks, a runner and a folder to run it, inside the <code>max_usd</code>
+you set.</p>
 </div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

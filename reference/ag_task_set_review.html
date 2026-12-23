@@ -193,7 +193,8 @@ it read them all and <code>NA</code> when no review was read; and <code>tests_ch
 and <code>tests_chars_sent</code>, the characters of hidden tests the task has and
 the model was sent, <code>NA</code> when nothing was sent), <code>set</code>, the set with
 <code>apply</code> applied, <code>spent_usd</code> and <code>stopped</code>, <code>TRUE</code> when the cap stopped
-the review early.</p>
+the review early. <code>decided_by</code> names what judged the prompts: the rule
+<code>ag_task_interface</code>, and the model when one was asked.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -217,6 +218,7 @@ the model never saw was not checked. <code><a href="https://rdrr.io/r/base/print
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="ag_mine_tasks.html">ag_mine_tasks()</a></code>, <code><a href="hr_findings.html">hr_findings()</a></code></p>
 <p>Other agent:
+<code><a href="ag_approve_rules.html">ag_approve_rules()</a></code>,
 <code><a href="ag_audit.html">ag_audit()</a></code>,
 <code><a href="ag_calibrate.html">ag_calibrate()</a></code>,
 <code><a href="ag_command_allowlist.html">ag_command_allowlist()</a></code>,

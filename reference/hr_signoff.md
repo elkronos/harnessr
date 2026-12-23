@@ -2,15 +2,16 @@
 
 `hr_signoff()` records that a person read a passed
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
-and accepts its change. It is a record, not an action: it changes no
-setting and no default. A failed gate cannot be signed (an error of
-class `hr_gate_failed`), nor can a gate whose content changed since it
-was decided.
+and accepts its change, or that a rule registered with the proposal
+holds. It is a record, not an action: it changes no setting and no
+default. A failed gate cannot be signed (an error of class
+`hr_gate_failed`), nor can a gate whose content changed since it was
+decided.
 
 ## Usage
 
 ``` r
-hr_signoff(gate, by, note = "")
+hr_signoff(gate, by, note = "", rule = NULL)
 ```
 
 ## Arguments
@@ -22,11 +23,22 @@ hr_signoff(gate, by, note = "")
 
 - by:
 
-  Who signs: a person's name.
+  Who signs: a person's name, or an
+  [`hr_decider()`](https://elkronos.github.io/harnessr/reference/hr_decider.md)
+  when a rule or a model accepted the gate. Leave it out with `rule`.
 
 - note:
 
   Anything the person wants kept with the signature.
+
+- rule:
+
+  The
+  [`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md)
+  registered with the proposal, to sign without a person, or `NULL` (the
+  default). A rule that is not the one registered, or that does not
+  hold, is an error of class `hr_signoff_rule_failed` that lists every
+  reason.
 
 ## Value
 
@@ -39,13 +51,18 @@ could not check the proposal's budget), `coverage_checked` (from the
 gate: `FALSE` when some run of the two arms was left out of the test or
 counted as wrong without a score), `heldout_checked` and
 `change_checked` (from the gate), `capped_runs` (how many runs a cap
-stopped), `caps_off` (the caps that were off in some run), `by`, `note`,
-`signed_at` and `hash`.
+stopped), `caps_off` (the caps that were off in some run), `by`,
+`decided_by` (`"person"`, `"rule"` or `"model"`), `reason`, `note`,
+`signed_at` and `hash`. Signed by a rule, it also holds the `rule`, the
+`change` and its measured `quality_loss`, and
+[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md)
+takes it as `values`.
 
 ## See also
 
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
-[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
+[`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md)
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -78,6 +95,7 @@ Other harness:
 [`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
+[`hr_decider()`](https://elkronos.github.io/harnessr/reference/hr_decider.md),
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
 [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md),
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),
@@ -106,17 +124,20 @@ Other harness:
 [`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
 [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
+[`hr_progress()`](https://elkronos.github.io/harnessr/reference/hr_progress.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
 [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
 [`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md),
 [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md),
 [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
 [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md),
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
 [`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md),
 [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
+[`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md),
 [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md),
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
 [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
@@ -129,7 +150,8 @@ Other harness:
 [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
 [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md),
 [`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md),
-[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md),
+[`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
 
 ## Examples
 
@@ -140,8 +162,8 @@ p <- hr_propose("short", hr_contrast("short", "long", margin = 0.1),
 runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:40), each = 2),
                    correct = TRUE, spent_usd = rep(c(0.01, 0.02), 40))
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
-#> <hr_signoff> short, signed by A. Person at 2026-12-23T02:13:18.610Z
-#>   gate a54945dd816e
+#> <hr_signoff> short, signed by A. Person at 2026-12-23T10:18:43.344Z
+#>   gate 1f1ad95a62af
 #>   note: the gate could not check that every run was made after the proposal was registered
 #>   note: no held-out check was made: the proposal lists no search tasks
 ```

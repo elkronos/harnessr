@@ -396,10 +396,14 @@ hr_decisions(res$trace)[, c("point", "choice", "actor", "reason")]
 the reference configuration and uses no profile. `"balanced"`, `"cost"`
 and `"speed"` use a measured profile: a set of settings registered with
 [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
-with the quality loss measured against the reference. A run uses the
-most specific profile for its model and task family whose measured loss
-is at most `objective.max_quality_loss` (0.02 by default). No profile
-ships with the package.
+with the quality loss measured against the reference, or with a gate
+that a rule signed
+([`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)).
+[`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md)
+says in `decided_by` whether a person, a rule or a model registered
+each. A run uses the most specific profile for its model and task family
+whose measured loss is at most `objective.max_quality_loss` (0.02 by
+default). No profile ships with the package.
 
 Choose the coding model first. The profile lookup uses that model and
 the task family to select settings at the start of the run. A cost goal
@@ -612,6 +616,7 @@ hr_config()
 #>   params.model_may_set           FALSE                  inferred
 #> Settings that are guesses, to calibrate:
 #>   loop.trace_save                throttled              guess
+#>   loop.auto_resume               0                      guess
 #>   tools.extra                                           guess
 #>   tools.test_filter              FALSE                  guess
 #>   tools.view_unchanged           FALSE                  guess
@@ -629,6 +634,7 @@ hr_config()
 #>   repair.policy                  fixed                  guess
 #>   repair.patience                0                      guess
 #>   repair.proposals               FALSE                  guess
+#>   repair.strategy                continue               guess
 #>   repair.best_by                 passed                 guess
 #>   guards.repeat_threshold        3                      guess
 #>   budget.max_steps               100                    guess

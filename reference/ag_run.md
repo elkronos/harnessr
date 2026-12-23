@@ -19,7 +19,9 @@ ag_run(
   approve = NULL,
   keep_sandbox = FALSE,
   allow_uncapped = FALSE,
-  ...
+  ...,
+  approve_rules = NULL,
+  deliver = c("patch", "branch")
 )
 ```
 
@@ -90,6 +92,24 @@ ag_run(
 
   Passed to the sandbox, such as `image` for `"container"`.
 
+- approve_rules:
+
+  `NULL` (the default), or the exact commands you approve in advance,
+  from
+  [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md).
+  They are the only approval an automated or unattended run can have;
+  without them it denies every call the policy would ask about.
+
+- deliver:
+
+  How a passed run hands its change over. `"patch"` (the default) leaves
+  it in the run folder. `"branch"` also makes a new local branch,
+  `harnessr/<run id>`, with one commit on the commit the run started
+  from, by the committer harnessr. Your files, your index and the branch
+  you are on stay as they are, no hook or filter runs, and nothing is
+  pushed. A run that did not pass makes no branch. No profile, overlay
+  or model can set this.
+
 ## Value
 
 An object of class `ag_result`, a list. Printing it gives the terminal
@@ -132,6 +152,15 @@ state, why the run stopped, the numbers and the folder. Its main fields:
 
   The change as a diff against the starting commit, its length in lines,
   and whether it was applied to your repository (`safety.apply_patch`).
+
+- `delivered`:
+
+  The `branch` and `commit` made under `deliver = "branch"`, if any.
+
+- `auto_resumes`:
+
+  How many times the run resumed by itself (`loop.auto_resume`), if it
+  did.
 
 - `ignored_files`:
 
@@ -262,6 +291,12 @@ first handoff to tests. A routine forecast can also select one repeat
 for a task with no size and a single initial failure. See
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
 
+`repair.strategy = "fresh"` starts each repair round over: the workspace
+goes back to the commit the run began from, and a new conversation opens
+with the task and a brief of the visible failures, the files the last
+attempt changed and the rounds so far. The caps, the rounds and the best
+attempt count across all of them.
+
 ## Failure kinds
 
 `status` says how the run ended and `failure_kind` why: whether the
@@ -346,6 +381,7 @@ for what went wrong across runs, and
 [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
 
 Other agent:
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
@@ -421,7 +457,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpR9ZZah/run-1bda44bfba8d
+#>   folder: /tmp/RtmppyD18l/run-1b2f3b50dfd4
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

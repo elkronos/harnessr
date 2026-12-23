@@ -117,7 +117,7 @@ table(s$stage)
 #> conversation     evaluate      extract       ingest      options         read 
 #>           25           34           11           22           47           55 
 #>       screen      segment   synthesise 
-#>           34           20           31 
+#>           39           20           32 
 s[s$tier == "basic", c("stage", "name", "default")]
 #>            stage           name                         default
 #> 1         ingest            ocr                            auto
@@ -137,38 +137,38 @@ s[s$tier == "basic", c("stage", "name", "default")]
 #> 98        screen         recipe                        research
 #> 100       screen  screen_tokens                            NULL
 #> 102       screen  max_total_usd                            NULL
-#> 110       screen              n                              50
-#> 111       screen             of                        excluded
-#> 119       screen  recall_target                            0.95
-#> 120       screen           conf                            0.95
-#> 123       screen  recall_target                            0.95
-#> 124       screen           conf                            0.95
-#> 125       screen     prevalence                            NULL
-#> 129       screen         target                            0.95
-#> 132      extract         recipe                        research
-#> 134      extract        resolve                           first
-#> 135      extract  require_quote                           FALSE
-#> 143   synthesise          model                            NULL
-#> 151   synthesise   max_sections                               6
-#> 158   synthesise          model                            NULL
-#> 162   synthesise     cite_style                            auto
-#> 164   synthesise      coherence                           FALSE
-#> 174     evaluate           runs                               5
-#> 175     evaluate         scorer               hr_scorer_exact()
-#> 177     evaluate       governor                            NULL
-#> 181     evaluate           conf                            0.95
-#> 184     evaluate         method                            auto
-#> 190     evaluate           mode                          select
-#> 191     evaluate          model                            NULL
-#> 192     evaluate         orders                               2
-#> 196     evaluate        recipes c("fast", "needle", "thorough")
-#> 204     evaluate          parse                            exit
-#> 230 conversation            tag                          pinned
-#> 233      options        verbose                            TRUE
-#> 235      options          model                   gpt-5.6-terra
-#> 248      options      cache_dir                            NULL
-#> 252      options   max_cost_usd                               5
-#> 253      options      max_calls                             400
+#> 115       screen              n                              50
+#> 116       screen             of                        excluded
+#> 124       screen  recall_target                            0.95
+#> 125       screen           conf                            0.95
+#> 128       screen  recall_target                            0.95
+#> 129       screen           conf                            0.95
+#> 130       screen     prevalence                            NULL
+#> 134       screen         target                            0.95
+#> 137      extract         recipe                        research
+#> 139      extract        resolve                           first
+#> 140      extract  require_quote                           FALSE
+#> 148   synthesise          model                            NULL
+#> 156   synthesise   max_sections                               6
+#> 164   synthesise          model                            NULL
+#> 168   synthesise     cite_style                            auto
+#> 170   synthesise      coherence                           FALSE
+#> 180     evaluate           runs                               5
+#> 181     evaluate         scorer               hr_scorer_exact()
+#> 183     evaluate       governor                            NULL
+#> 187     evaluate           conf                            0.95
+#> 190     evaluate         method                            auto
+#> 196     evaluate           mode                          select
+#> 197     evaluate          model                            NULL
+#> 198     evaluate         orders                               2
+#> 202     evaluate        recipes c("fast", "needle", "thorough")
+#> 210     evaluate          parse                            exit
+#> 236 conversation            tag                          pinned
+#> 239      options        verbose                            TRUE
+#> 241      options          model                   gpt-5.6-terra
+#> 254      options      cache_dir                            NULL
+#> 258      options   max_cost_usd                               5
+#> 259      options      max_calls                             400
 gr_settings_table("synthesise")[, c("name", "default", "status")]
 #>                  name                                   default   status
 #> 1               model                                      NULL     <NA>
@@ -184,22 +184,23 @@ gr_settings_table("synthesise")[, c("name", "default", "status")]
 #> 11 max_outline_tokens                                      NULL     <NA>
 #> 12             effort                                      NULL     <NA>
 #> 13       alternatives                                         1     <NA>
-#> 14          max_cells                                        40     <NA>
-#> 15       min_reported                                       0.5     <NA>
-#> 16              model                                      NULL     <NA>
-#> 17 max_section_tokens                                      1200     <NA>
-#> 18        temperature                                      NULL     <NA>
-#> 19    include_unclear                                     FALSE     <NA>
-#> 20         cite_style                                      auto     <NA>
-#> 21              style                                      NULL     <NA>
-#> 22          coherence                                     FALSE untested
-#> 23         references                                      TRUE     <NA>
-#> 24             effort                                      NULL     <NA>
-#> 25   coherence_rounds                                         1 untested
-#> 26       figure_bands c(about = 0.1, over = 0.25, under = 0.25) untested
-#> 27         prominence                c(top = 1/3, middle = 1/3) untested
-#> 28      study_weights                                      NULL     <NA>
-#> 29     revision_check                                   lexicon untested
-#> 30     context_policy                                      NULL untested
-#> 31      context_order                                 relevance untested
+#> 14             choice                                     first untested
+#> 15          max_cells                                        40     <NA>
+#> 16       min_reported                                       0.5     <NA>
+#> 17              model                                      NULL     <NA>
+#> 18 max_section_tokens                                      1200     <NA>
+#> 19        temperature                                      NULL     <NA>
+#> 20    include_unclear                                     FALSE     <NA>
+#> 21         cite_style                                      auto     <NA>
+#> 22              style                                      NULL     <NA>
+#> 23          coherence                                     FALSE untested
+#> 24         references                                      TRUE     <NA>
+#> 25             effort                                      NULL     <NA>
+#> 26   coherence_rounds                                         1 untested
+#> 27       figure_bands c(about = 0.1, over = 0.25, under = 0.25) untested
+#> 28         prominence                c(top = 1/3, middle = 1/3) untested
+#> 29      study_weights                                      NULL     <NA>
+#> 30     revision_check                                   lexicon untested
+#> 31     context_policy                                      NULL untested
+#> 32      context_order                                 relevance untested
 ```

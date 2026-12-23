@@ -133,7 +133,9 @@ The trace records the refusal in `refusals`, sets `budget_stop` and
 names the limit in `stop_reason`: `"calls"`, `"cost"`, `"tokens"` (the
 token ceiling), `"output"` (the per-call ceiling), `"model"` (not an
 allowed model), `"unpriced"`, `"steps"` (the loop-step limit) or
-`"wall_clock"` (the time limit).
+`"wall_clock"` (the time limit). A request
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+kept from being sent is recorded the same way, as `"stopped"`.
 
 A text-generation model with no registered price cannot be held to a
 spending limit. harnessr ships no prices, so by default

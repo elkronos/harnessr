@@ -13,7 +13,7 @@ refuses a claim placed under a heading the outline does not have.
 ## Usage
 
 ``` r
-gr_outline_pick(outline, alternative)
+gr_outline_pick(outline, alternative, by = NULL)
 ```
 
 ## Arguments
@@ -29,11 +29,19 @@ gr_outline_pick(outline, alternative)
   Which outline, by its number in
   `attr(outline, "comparison")$alternative`: 1 is the first proposal.
 
+- by:
+
+  Who chose: a person's name, or an
+  [`hr_decider()`](https://elkronos.github.io/harnessr/reference/hr_decider.md)
+  when a rule or a model did. `NULL` (the default) records a person
+  without a name.
+
 ## Value
 
 The outline chosen, shaped like any
 [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md)
 result, without the alternatives and comparison attached.
+`attr(, "decided")` holds who chose it.
 
 ## Details
 

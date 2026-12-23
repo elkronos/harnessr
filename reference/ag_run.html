@@ -97,7 +97,9 @@ repository is only read; the change comes back as a patch.</p>
 <span>  approve <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  keep_sandbox <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  allow_uncapped <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  <span class="va">...</span>,</span>
+<span>  approve_rules <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  deliver <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"patch"</span>, <span class="st">"branch"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -163,6 +165,23 @@ decision log list the cap as switched off.</p></dd>
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Passed to the sandbox, such as <code>image</code> for <code>"container"</code>.</p></dd>
 
+
+<dt id="arg-approve-rules">approve_rules<a class="anchor" aria-label="anchor" href="#arg-approve-rules"></a></dt>
+<dd><p><code>NULL</code> (the default), or the exact commands you
+approve in advance, from <code><a href="ag_approve_rules.html">ag_approve_rules()</a></code>. They are the only
+approval an automated or unattended run can have; without them it denies
+every call the policy would ask about.</p></dd>
+
+
+<dt id="arg-deliver">deliver<a class="anchor" aria-label="anchor" href="#arg-deliver"></a></dt>
+<dd><p>How a passed run hands its change over. <code>"patch"</code> (the
+default) leaves it in the run folder. <code>"branch"</code> also makes a new local
+branch, <code>harnessr/&lt;run id&gt;</code>, with one commit on the commit the run
+started from, by the committer harnessr. Your files, your index and the
+branch you are on stay as they are, no hook or filter runs, and nothing
+is pushed. A run that did not pass makes no branch. No profile, overlay
+or model can set this.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -201,6 +220,14 @@ listed above.</p></dd>
 <dd><p>The change as a diff against
 the starting commit, its length in lines, and whether it was applied
 to your repository (<code>safety.apply_patch</code>).</p></dd>
+
+<dt><code>delivered</code></dt>
+<dd><p>The <code>branch</code> and <code>commit</code> made under
+<code>deliver = "branch"</code>, if any.</p></dd>
+
+<dt><code>auto_resumes</code></dt>
+<dd><p>How many times the run resumed by itself
+(<code>loop.auto_resume</code>), if it did.</p></dd>
 
 <dt><code>ignored_files</code></dt>
 <dd><p>New files in the workspace that are not in the
@@ -312,6 +339,11 @@ otherwise. In adaptive mode, <code>repair.proposals = TRUE</code> lets the actor
 suggest a difficulty and which test count to track at the first handoff
 to tests. A routine forecast can also select one repeat for a task with
 no size and a single initial failure. See <code><a href="../articles/agent.html">vignette("agent")</a></code>.</p>
+<p><code>repair.strategy = "fresh"</code> starts each repair round over: the workspace
+goes back to the commit the run began from, and a new conversation opens
+with the task and a brief of the visible failures, the files the last
+attempt changed and the rounds so far. The caps, the rounds and the best
+attempt count across all of them.</p>
     </div>
     <div class="section level2">
     <h2 id="failure-kinds">Failure kinds<a class="anchor" aria-label="anchor" href="#failure-kinds"></a></h2>
@@ -387,6 +419,7 @@ a finished run back from its folder, <code><a href="ag_report.html">ag_report()<
 <code><a href="ag_diagnose.html">ag_diagnose()</a></code> for what went wrong across runs, and
 <code><a href="../articles/observe.html">vignette("observe")</a></code>.</p>
 <p>Other agent:
+<code><a href="ag_approve_rules.html">ag_approve_rules()</a></code>,
 <code><a href="ag_audit.html">ag_audit()</a></code>,
 <code><a href="ag_calibrate.html">ag_calibrate()</a></code>,
 <code><a href="ag_command_allowlist.html">ag_command_allowlist()</a></code>,
@@ -462,7 +495,7 @@ a finished run back from its folder, <code><a href="ag_report.html">ag_report()<
 <span class="r-out co"><span class="r-pr">#&gt;</span>   3 steps, 3 model calls, 0.00 US dollars spent</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   test rounds: passed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   patch: 7 lines</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/RtmpR9ZZah/run-1bda44bfba8d</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/RtmppyD18l/run-1b2f3b50dfd4</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> diff --git a/R/a.R b/R/a.R</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> index a2a3ff6..93a350e 100644</span>

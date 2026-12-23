@@ -130,7 +130,8 @@ The default rules, in order:
 
   Only when the policy has an allowlist: a shell command not on it, or
   an interpreter given inline code, asks a person, so an automated run
-  denies it.
+  denies it, unless it is one of the exact commands of
+  [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md).
 
 Then every other call is allowed.
 
@@ -148,6 +149,7 @@ model runs therefore also need the container sandbox (see
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
 
 Other agent:
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),

@@ -98,6 +98,11 @@ records a decision and a reason for each, without dropping any document.</p>
 <span>  samples <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  sample_rule <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"include_if_any"</span>, <span class="st">"majority"</span>, <span class="st">"k_of_n"</span><span class="op">)</span>,</span>
 <span>  sample_k <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  unclear <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"forward"</span>, <span class="st">"redraw"</span>, <span class="st">"second_model"</span><span class="op">)</span>,</span>
+<span>  second_model <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  stop_rule <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"advise"</span>, <span class="st">"act"</span><span class="op">)</span>,</span>
+<span>  stop_target <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  stop_alpha <span class="op">=</span> <span class="fl">0.05</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -194,6 +199,30 @@ a document for it to be included: a whole number from 1 to <code>samples</code>.
 every draw included it. Untested.</p></dd>
 
 
+<dt id="arg-unclear">unclear<a class="anchor" aria-label="anchor" href="#arg-unclear"></a></dt>
+<dd><p>What happens to a record left <code>"unclear"</code>. <code>"forward"</code> (the
+default) leaves it for a person. <code>"redraw"</code> asks twice more and takes the
+decision both draws gave. <code>"second_model"</code> asks <code>second_model</code> once and
+takes its decision. See "Settling unclear records without a person".</p></dd>
+
+
+<dt id="arg-second-model">second_model<a class="anchor" aria-label="anchor" href="#arg-second-model"></a></dt>
+<dd><p>Under <code>unclear = "second_model"</code>, a list with <code>model</code>,
+the model's id, and optionally <code>client</code>, an <code><a href="hr_client.html">hr_client()</a></code> for it (the
+screening's own client otherwise).</p></dd>
+
+
+<dt id="arg-stop-rule">stop_rule<a class="anchor" aria-label="anchor" href="#arg-stop-rule"></a></dt>
+<dd><p><code>"advise"</code> (the default) screens every source; run
+<code><a href="gr_stop_test.html">gr_stop_test()</a></code> yourself to see whether it could have stopped. <code>"act"</code>
+stops once that test holds. See "Stopping early".</p></dd>
+
+
+<dt id="arg-stop-target-stop-alpha">stop_target, stop_alpha<a class="anchor" aria-label="anchor" href="#arg-stop-target-stop-alpha"></a></dt>
+<dd><p>Under <code>stop_rule = "act"</code>, the <code>target</code>
+recall and the <code>alpha</code> of <code><a href="gr_stop_test.html">gr_stop_test()</a></code>.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Recipe overrides, as in <code><a href="gr_extract.html">gr_extract()</a></code>.</p></dd>
 
@@ -239,6 +268,15 @@ it reads <code>forward</code>.</p></dd>
 <code>sample_rule</code> and, under <code>"k_of_n"</code>, <code>sample_k</code>, the rule that turned
 the draws in <code>sample_decisions</code> into <code>decision</code>.</p></dd>
 
+<dt><code>second_look</code></dt>
+<dd><p>Only when <code>unclear</code> is not <code>"forward"</code>: a list of
+<code>how</code>, <code>model</code>, <code>tried</code>, <code>settled</code> and <code>table</code>, the second look's own
+table.</p></dd>
+
+<dt><code>stopping</code></dt>
+<dd><p>Only under <code>stop_rule = "act"</code>: a list of <code>target</code>,
+<code>alpha</code>, <code>stopped</code> and <code>not_screened</code>, how many sources were left.</p></dd>
+
 <dt><code>summary</code>,<code>answers</code>,<code>trace</code>,<code>store</code></dt>
 <dd><p>As <code><a href="gr_extract.html">gr_extract()</a></code>.</p></dd>
 
@@ -258,6 +296,36 @@ denominator stays known. The
 same goes for a document whose screening request failed, or whose reply was
 not the JSON asked for: no model judged it, so it is not "unclear" either.
 <code>error</code> says what happened, and with a <code>store</code> the next run screens it again.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="settling-unclear-records-without-a-person">Settling unclear records without a person<a class="anchor" aria-label="anchor" href="#settling-unclear-records-without-a-person"></a></h2>
+
+
+<p>With <code>unclear = "redraw"</code> or <code>"second_model"</code>, the records left <code>"unclear"</code>
+are screened again, and nothing else is. A decision that comes back is
+recorded as <code><a href="gr_resolve.html">gr_resolve()</a></code> records one, with <code>resolved_kind</code> <code>"rule"</code> or
+<code>"model"</code>, so <code><a href="gr_flow.html">gr_flow()</a></code> and the audit never call it a person's. The
+screener's first answer stays in <code>screener_decision</code>. A record that is
+still unclear, or whose second look failed, stays with a person.
+<code><a href="gr_calibrate.html">gr_calibrate()</a></code> scores the decision the run reached this way, since no
+person had a part in it.</p>
+<p>The second look is held to what <code>max_total_usd</code> and <code>max_total_calls</code> have
+left. When nothing is left it does not run, with a warning. At temperature
+0 two redraws mostly repeat the first answer. Whether either way settles a
+record as a person would is not measured: check it with <code><a href="gr_calibrate.html">gr_calibrate()</a></code> on
+records people have judged.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="stopping-early">Stopping early<a class="anchor" aria-label="anchor" href="#stopping-early"></a></h2>
+
+
+<p><code>stop_rule = "act"</code> is for sources given most likely relevant first. Before
+each source it runs the test of <code><a href="gr_stop_test.html">gr_stop_test()</a></code> on the records screened so
+far, counting every record that was not excluded as relevant. Once the test
+holds, the sources left are not screened: each keeps a row with status
+<code>"skipped"</code> and an <code>error</code> that says so, except one restored from <code>store</code>.
+A review that stops early can miss studies, and the test has limits that
+<code><a href="gr_stop_test.html">gr_stop_test()</a></code> lists, so report the rule and its settings.</p>
     </div>
     <div class="section level2">
     <h2 id="the-criterion-is-checked">The criterion is checked<a class="anchor" aria-label="anchor" href="#the-criterion-is-checked"></a></h2>
@@ -307,14 +375,14 @@ removed" count and every one of them still has a row; see <code><a href="gr_read
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu">gr_screen</span><span class="op">(</span><span class="va">f</span>, question <span class="op">=</span> <span class="st">"Does the treatment work?"</span>,</span></span>
 <span class="r-in"><span>               include <span class="op">=</span> <span class="st">"Reports a randomised comparison"</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1bda787360eb.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1bda787360eb.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1b2f2a1b4771.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1b2f2a1b4771.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'screen' (head|1|none) over 1 chunk(s).</span>
 <span class="r-in"><span><span class="va">s</span><span class="op">$</span><span class="va">table</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"document"</span>, <span class="st">"decision"</span>, <span class="st">"reason"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>               document decision                           reason</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1bda787360eb.txt  include Reports a randomised comparison.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1b2f2a1b4771.txt  include Reports a randomised comparison.</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

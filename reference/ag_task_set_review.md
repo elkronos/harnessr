@@ -96,7 +96,8 @@ a review is missing, such as a failed call; `tags`, the tags given;
 `tests_chars` and `tests_chars_sent`, the characters of hidden tests the
 task has and the model was sent, `NA` when nothing was sent), `set`, the
 set with `apply` applied, `spent_usd` and `stopped`, `TRUE` when the cap
-stopped the review early.
+stopped the review early. `decided_by` names what judged the prompts:
+the rule `ag_task_interface`, and the model when one was asked.
 
 ## Details
 
@@ -126,6 +127,7 @@ the model never saw was not checked.
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
 
 Other agent:
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),

@@ -128,14 +128,17 @@ says which: `"calls"` for `max_calls`, `"cost"` for `max_cost_usd`,
 `"unpriced"` for the other limits of
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
 (see
-[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)).
-`refusals` has one entry per request the governor did not send: its
-`label`, `model`, the `limit` it would have passed, its worst-case cost
-`worst_usd`, the run's `calls` and `spent_usd` at that moment, the
-number of steps the trace held then (`after_step`), and the `message`. A
-refused request is not a call and has no step. `spent_usd` is what the
-calls so far cost. A call to a model with no registered price (sent
-under `allow_unpriced = TRUE`, the default) adds nothing to it, so
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)),
+or `"stopped"` when
+[`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+asked the run to stop. `refusals` has one entry per request the governor
+did not send: its `label`, `model`, the `limit` it would have passed,
+its worst-case cost `worst_usd`, the run's `calls` and `spent_usd` at
+that moment, the number of steps the trace held then (`after_step`), and
+the `message`. A refused request is not a call and has no step.
+`spent_usd` is what the calls so far cost. A call to a model with no
+registered price (sent under `allow_unpriced = TRUE`, the default) adds
+nothing to it, so
 [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
 is the full account. `replayed_usd` is what the calls a
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
@@ -334,12 +337,12 @@ cl <- hr_mock_client(function(m, p) "an answer")
 invisible(hr_call(cl, "A question?", trace = tr, label = "ask"))
 hr_trace_event(tr, "tool", name = "search", call_id = "c1", status = "ok")
 print(tr)
-#> <gr_trace run_20261223021331.481_b87b18>  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)
+#> <gr_trace run_20261223101853.817_db774b>  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)
 #>   steps: ask x1, event.tool x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.01 s (requests 18%, local 0%, overhead 82%)
+#>   time: 0.00 s (requests 21%, local 0%, overhead 79%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-23T02:13:31.481Z 
+#>   started: 2026-12-23T10:18:53.818Z 
 hr_trace_events(tr)[, c("step", "label", "note")]
 #>   step      label          note
 #> 1    2 event.tool search c1: ok
@@ -352,12 +355,12 @@ ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).
 print(tr)
-#> <gr_trace run_20261223021331.493_31de59>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
+#> <gr_trace run_20261223101853.828_19c523>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
 #>   steps: map.answer x5, preflight x1, reduce x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.07 s (requests 8%, local 0%, overhead 92%)
+#>   time: 0.06 s (requests 10%, local 0%, overhead 90%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-23T02:13:31.494Z 
+#>   started: 2026-12-23T10:18:53.828Z 
 
 # One row per request, with what each cost and how long it took.
 reqs <- as.data.frame(tr)

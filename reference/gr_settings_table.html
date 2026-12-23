@@ -164,7 +164,7 @@ setting, <code><a href="../articles/settings.html">vignette("settings")</a></cod
 <span class="r-out co"><span class="r-pr">#&gt;</span> conversation     evaluate      extract       ingest      options         read </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>           25           34           11           22           47           55 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       screen      segment   synthesise </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           34           20           31 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           39           20           32 </span>
 <span class="r-in"><span><span class="va">s</span><span class="op">[</span><span class="va">s</span><span class="op">$</span><span class="va">tier</span> <span class="op">==</span> <span class="st">"basic"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"stage"</span>, <span class="st">"name"</span>, <span class="st">"default"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>            stage           name                         default</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1         ingest            ocr                            auto</span>
@@ -184,38 +184,38 @@ setting, <code><a href="../articles/settings.html">vignette("settings")</a></cod
 <span class="r-out co"><span class="r-pr">#&gt;</span> 98        screen         recipe                        research</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 100       screen  screen_tokens                            NULL</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 102       screen  max_total_usd                            NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 110       screen              n                              50</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 111       screen             of                        excluded</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 119       screen  recall_target                            0.95</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 120       screen           conf                            0.95</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 123       screen  recall_target                            0.95</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 124       screen           conf                            0.95</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 125       screen     prevalence                            NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 129       screen         target                            0.95</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 132      extract         recipe                        research</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 134      extract        resolve                           first</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 135      extract  require_quote                           FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 143   synthesise          model                            NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 151   synthesise   max_sections                               6</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 158   synthesise          model                            NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 162   synthesise     cite_style                            auto</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 164   synthesise      coherence                           FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 174     evaluate           runs                               5</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 175     evaluate         scorer               hr_scorer_exact()</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 177     evaluate       governor                            NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 181     evaluate           conf                            0.95</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 184     evaluate         method                            auto</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 190     evaluate           mode                          select</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 191     evaluate          model                            NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 192     evaluate         orders                               2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 196     evaluate        recipes c("fast", "needle", "thorough")</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 204     evaluate          parse                            exit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 230 conversation            tag                          pinned</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 233      options        verbose                            TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 235      options          model                   gpt-5.6-terra</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 248      options      cache_dir                            NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 252      options   max_cost_usd                               5</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 253      options      max_calls                             400</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 115       screen              n                              50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 116       screen             of                        excluded</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 124       screen  recall_target                            0.95</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 125       screen           conf                            0.95</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 128       screen  recall_target                            0.95</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 129       screen           conf                            0.95</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 130       screen     prevalence                            NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 134       screen         target                            0.95</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 137      extract         recipe                        research</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 139      extract        resolve                           first</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 140      extract  require_quote                           FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 148   synthesise          model                            NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 156   synthesise   max_sections                               6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 164   synthesise          model                            NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 168   synthesise     cite_style                            auto</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 170   synthesise      coherence                           FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 180     evaluate           runs                               5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 181     evaluate         scorer               hr_scorer_exact()</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 183     evaluate       governor                            NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 187     evaluate           conf                            0.95</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 190     evaluate         method                            auto</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 196     evaluate           mode                          select</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 197     evaluate          model                            NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 198     evaluate         orders                               2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 202     evaluate        recipes c("fast", "needle", "thorough")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 210     evaluate          parse                            exit</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 236 conversation            tag                          pinned</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 239      options        verbose                            TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 241      options          model                   gpt-5.6-terra</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 254      options      cache_dir                            NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 258      options   max_cost_usd                               5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 259      options      max_calls                             400</span>
 <span class="r-in"><span><span class="fu">gr_settings_table</span><span class="op">(</span><span class="st">"synthesise"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"default"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                  name                                   default   status</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1               model                                      NULL     &lt;NA&gt;</span>
@@ -231,24 +231,25 @@ setting, <code><a href="../articles/settings.html">vignette("settings")</a></cod
 <span class="r-out co"><span class="r-pr">#&gt;</span> 11 max_outline_tokens                                      NULL     &lt;NA&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 12             effort                                      NULL     &lt;NA&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 13       alternatives                                         1     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 14          max_cells                                        40     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 15       min_reported                                       0.5     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 16              model                                      NULL     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 17 max_section_tokens                                      1200     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 18        temperature                                      NULL     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 19    include_unclear                                     FALSE     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 20         cite_style                                      auto     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 21              style                                      NULL     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 22          coherence                                     FALSE untested</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 23         references                                      TRUE     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 24             effort                                      NULL     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 25   coherence_rounds                                         1 untested</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 26       figure_bands c(about = 0.1, over = 0.25, under = 0.25) untested</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 27         prominence                c(top = 1/3, middle = 1/3) untested</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 28      study_weights                                      NULL     &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 29     revision_check                                   lexicon untested</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 30     context_policy                                      NULL untested</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 31      context_order                                 relevance untested</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14             choice                                     first untested</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15          max_cells                                        40     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16       min_reported                                       0.5     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17              model                                      NULL     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18 max_section_tokens                                      1200     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19        temperature                                      NULL     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20    include_unclear                                     FALSE     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21         cite_style                                      auto     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22              style                                      NULL     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23          coherence                                     FALSE untested</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24         references                                      TRUE     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25             effort                                      NULL     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26   coherence_rounds                                         1 untested</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27       figure_bands c(about = 0.1, over = 0.25, under = 0.25) untested</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 28         prominence                c(top = 1/3, middle = 1/3) untested</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 29      study_weights                                      NULL     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 30     revision_check                                   lexicon untested</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 31     context_policy                                      NULL untested</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 32      context_order                                 relevance untested</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

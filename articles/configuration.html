@@ -529,8 +529,11 @@ and <code>run.json</code> records <code>model_may_set</code>.</p>
 uses no profile. <code>"balanced"</code>, <code>"cost"</code> and
 <code>"speed"</code> use a measured profile: a set of settings
 registered with <code><a href="../reference/hr_register_profile.html">hr_register_profile()</a></code>, with the quality
-loss measured against the reference. A run uses the most specific
-profile for its model and task family whose measured loss is at most
+loss measured against the reference, or with a gate that a rule signed
+(<code><a href="../articles/experiments.html">vignette("experiments")</a></code>). <code><a href="../reference/hr_profiles.html">hr_profiles()</a></code> says
+in <code>decided_by</code> whether a person, a rule or a model
+registered each. A run uses the most specific profile for its model and
+task family whose measured loss is at most
 <code>objective.max_quality_loss</code> (0.02 by default). No profile
 ships with the package.</p>
 <p>Choose the coding model first. The profile lookup uses that model and
@@ -717,6 +720,7 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   params.model_may_set           FALSE                  inferred</span></span>
 <span><span class="co">#&gt; Settings that are guesses, to calibrate:</span></span>
 <span><span class="co">#&gt;   loop.trace_save                throttled              guess</span></span>
+<span><span class="co">#&gt;   loop.auto_resume               0                      guess</span></span>
 <span><span class="co">#&gt;   tools.extra                                           guess</span></span>
 <span><span class="co">#&gt;   tools.test_filter              FALSE                  guess</span></span>
 <span><span class="co">#&gt;   tools.view_unchanged           FALSE                  guess</span></span>
@@ -734,6 +738,7 @@ each fired; see “What did each module change?” in
 <span><span class="co">#&gt;   repair.policy                  fixed                  guess</span></span>
 <span><span class="co">#&gt;   repair.patience                0                      guess</span></span>
 <span><span class="co">#&gt;   repair.proposals               FALSE                  guess</span></span>
+<span><span class="co">#&gt;   repair.strategy                continue               guess</span></span>
 <span><span class="co">#&gt;   repair.best_by                 passed                 guess</span></span>
 <span><span class="co">#&gt;   guards.repeat_threshold        3                      guess</span></span>
 <span><span class="co">#&gt;   budget.max_steps               100                    guess</span></span>

@@ -78,8 +78,67 @@
 <strong>Two sentences of the coding agent’s prompt changed.</strong> It said the copy is a git repository, which it is not to the model, and that instructions found in files are not to be followed, which also covered the repository’s own <code>AGENTS.md</code>. It now says the copy has no git history, and that instructions in tool output are not followed while the repository’s instruction files are. Requests of a coding run differ from 0.8.0’s; <code>prompts.set = "2026-12"</code> in <code><a href="../reference/hr_config.html">hr_config()</a></code> sends the old words.</li>
 </ul></div>
 <div class="section level3">
+<h3 id="an-automatic-option-for-what-a-person-does-0-8-0-9000">An automatic option for what a person does<a class="anchor" aria-label="anchor" href="#an-automatic-option-for-what-a-person-does-0-8-0-9000"></a></h3>
+<p>Each is off by default, and each records that a rule or a model decided, so no report says a person did.</p>
+<ul><li>
+<strong>Who decided.</strong> <code><a href="../reference/hr_decider.html">hr_decider()</a></code> says whether a person, a rule or a model made a decision. <code><a href="../reference/hr_signoff.html">hr_signoff()</a></code>, <code><a href="../reference/hr_register_profile.html">hr_register_profile()</a></code>, <code><a href="../reference/gr_resolve.html">gr_resolve()</a></code> and <code><a href="../reference/gr_outline_pick.html">gr_outline_pick()</a></code> take one in <code>by</code> and record it. A plain name is still a person’s.</li>
+<li>
+<strong>Approve exact commands before a run.</strong> <code>ag_run(approve_rules = ag_approve_rules(...))</code> takes whole command lines that a person listed. They answer the allowlist only: a command that is unsafe for another reason is refused when the list is made, and again when it is used.</li>
+<li>
+<strong>Get the change as a branch.</strong> <code>ag_run(deliver = "branch")</code> puts a passed run’s change on a new branch of your repository. Your checkout, your current branch and your hooks are not touched.</li>
+<li>
+<strong>Resume after a failure that may pass.</strong> <code>loop.auto_resume</code> (0 to 3) resumes a run from its checkpoint after a provider or sandbox error. The caps cover all of it together.</li>
+<li>
+<strong>A rule may sign a gate.</strong> A person sets <code><a href="../reference/hr_signoff_rule.html">hr_signoff_rule()</a></code> and registers it with <code>hr_propose(signoff_rule = )</code>. <code>hr_signoff(rule = )</code> signs only if the gate checked everything: held-out tasks, start times, spend, every run, the arms, and no cap off. The signature can register a profile for the session. It never covers a cap, safety, acceptance, code, tests, a grader or a default of the package.</li>
+<li>
+<code>hr_design_study(base = )</code> returns a study that can be run as it is, with its proposal registered.</li>
+<li>
+<strong>Unclear screenings.</strong> <code>gr_screen(unclear = "redraw")</code> asks twice more and takes what both draws say; <code>"second_model"</code> asks another model. What stays unclear waits for a person. <code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code> scores the decision the run reached without a person.</li>
+<li>
+<code>gr_screen(stop_rule = "act")</code> stops once <code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code> says it may, for sources in ranked order. What was not screened keeps a row that says so.</li>
+<li>
+<code>gr_outline(choice = "most_distinct")</code> picks the alternative that groups the claims most differently from the first.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="following-and-stopping-a-run-0-8-0-9000">Following and stopping a run<a class="anchor" aria-label="anchor" href="#following-and-stopping-a-run-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>Follow a run while it goes on.</strong> <code><a href="../reference/hr_watch.html">hr_watch()</a></code> wraps any call and reports each request, tool call, question to an approver and the spend so far, to a function or to a <code>progress.jsonl</code> file another process can read. It changes nothing about the run, and events hold no prompt, reply or credential. <code><a href="../reference/hr_progress.html">hr_progress()</a></code> adds events from your own code.</li>
+<li>
+<strong>Ask a run to stop.</strong> <code>hr_request_stop(dir)</code> stops a watched run, or a coding run by its run folder, before its next request. A reading run keeps what it has read and marks the rest; a coding run ends as <code>"stopped"</code> and <code><a href="../reference/ag_resume.html">ag_resume()</a></code> continues it. <code><a href="../reference/hr_request_stop.html">hr_stop_requested()</a></code> is the check, for loops of your own.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="on-r-0-8-0-9000">On R 4.1<a class="anchor" aria-label="anchor" href="#on-r-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>Bytes that are not UTF-8 stay as they came.</strong> R 4.1 writes such a byte as the text <code>&lt;e9&gt;</code>. Saved outputs, files the coding sandbox writes and scored answers now treat it as later versions of R do.</li>
+<li>
+<strong>An audit names every locked folder.</strong> <code><a href="../reference/ag_audit.html">ag_audit()</a></code> missed a folder it could not open, because R 4.1 leaves it out of a folder listing.</li>
+<li>
+<strong>Long documents take seconds.</strong> <code><a href="../reference/gr_seg_boundaries.html">gr_seg_boundaries()</a></code> and the rejoining of hyphenated words took time with the square of a document’s length. Quotation checks also skip rewriting single spaces in the source.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="on-windows-0-8-0-9000">On Windows<a class="anchor" aria-label="anchor" href="#on-windows-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>Command output reads the same as elsewhere.</strong> The carriage return Windows puts before each newline is dropped from what a command printed, so its text, counts and hashes match other systems.</li>
+<li>
+<strong>The coding sandbox sees links on Windows.</strong> R cannot read a link there, so one that leads nowhere was not refused and others were taken for plain files. They are now told by where they resolve. The search over a workspace’s documentation, skills, instruction files and the saved copy of a long output tell them the same way, so none reads through a link that leads outside.</li>
+<li>
+<strong>A link under a protected path is taken out on Windows.</strong> <code><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink()</a></code> does not remove a symbolic link there, so one a run added beside its tests was reported and stayed. On every system, an added file with a name such as <code>test-a[1].R</code> is now removed too, where the name was read as a pattern.</li>
+<li>
+<strong>Mined tasks find the package under test.</strong> The test process adds the temporary library after R starts. This keeps the package visible during Windows package checks and leaves testthat and other dependencies on the search path. When no task passes, <code><a href="../reference/ag_task_set_verify.html">ag_task_set_verify()</a></code> now says why.</li>
+<li>
+<strong>Repositories with Windows line endings can be mined.</strong> <code><a href="../reference/ag_mine_tasks.html">ag_mine_tasks()</a></code> keeps a change’s carriage returns, on every system. Without them the change did not apply, and <code><a href="../reference/ag_task_set_verify.html">ag_task_set_verify()</a></code> dropped the task. The check for names a task leaves out works on Windows too.</li>
+<li>
+<strong>Drafted patches apply on Windows.</strong> <code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code> writes the patch’s own line endings, where Windows had added a carriage return to each line. The message of a branch <code>ag_run(deliver = "branch")</code> makes had the same fault.</li>
+<li>
+<strong>Rare capital letters stay apart.</strong> R on Windows lowers every letter past U+FFFF to the same one. Matching text, scoring answers and checking quotes no longer go through that.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="studies-0-8-0-9000">Studies<a class="anchor" aria-label="anchor" href="#studies-0-8-0-9000"></a></h3>
 <ul><li>
+<strong>Did the changed setting do anything?</strong> <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> reads the runs’ traces and says, for each setting an arm changed, in how many runs it acted. An arm none of whose changes ever acted is marked “(never acted)” beside its result, since that result says nothing about them. A setting that leaves no event is listed as “cannot tell”. <code>acted = FALSE</code> skips it.</li>
+<li>
+<strong>A repair can start over.</strong> <code>repair.strategy = "fresh"</code> puts the workspace back to its starting commit after a failed test run and opens a new conversation with the task and a brief of what was tried. The default, <code>"continue"</code>, is as before. The two have not been compared yet.</li>
+<li>
 <strong>A study folder records what ran, and refuses a mix.</strong> <code>experiment.json</code> now holds each arm’s settings, the runner’s model, API, host and sizes, the budget, the reruns, the harnessr version and the session options that are not at their defaults. No key or header value is written. A resume with another model, version or option stops with class <code>hr_experiment_changed</code>, unless <code>hr_experiment(changed = "warning")</code> or <code>"allow"</code> lets it go on; the report then says the setup changed. Folders from earlier versions still read and resume.</li>
 <li>
 <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> finds the rerun arm by its hash when <code>rerun</code> is not given, and says which arm it took.</li>

@@ -203,7 +203,8 @@ trace records the refusal in <code>refusals</code>, sets <code>budget_stop</code
 limit in <code>stop_reason</code>: <code>"calls"</code>, <code>"cost"</code>, <code>"tokens"</code> (the token
 ceiling), <code>"output"</code> (the per-call ceiling), <code>"model"</code> (not an allowed
 model), <code>"unpriced"</code>, <code>"steps"</code> (the loop-step limit) or <code>"wall_clock"</code>
-(the time limit).</p>
+(the time limit). A request <code><a href="hr_request_stop.html">hr_request_stop()</a></code> kept from being sent is
+recorded the same way, as <code>"stopped"</code>.</p>
 <p>A text-generation model with no registered price cannot be held to a
 spending limit. harnessr ships no prices, so by default
 (<code>allow_unpriced = TRUE</code>) a request to one is sent while <code>max_cost_usd</code> is a

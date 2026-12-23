@@ -106,9 +106,33 @@ by default) the run stops, as `"denied"`.
 `ag_run(approve = )`, a function of `(call, reason)` that returns `TRUE`
 to allow the call. With no such function, or in an automated run, or
 with `safety.unattended` on, nobody is asked and the call is denied.
-Nothing approves a call on its own. The function is not kept in the run
-folder: give it to `ag_resume(approve = )` again, or the resumed run
-denies every such call.
+Nothing approves a call on its own, unless you listed its command before
+the run (below). The function is not kept in the run folder: give it to
+`ag_resume(approve = )` again, or the resumed run denies every such
+call.
+
+### Commands approved before the run
+
+`ag_run(approve_rules = )` takes commands you listed beforehand with
+[`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
+so an unattended run with an allowlist can use a few more. A rule is one
+whole command line, matched exactly: no patterns. It answers the
+allowlist only. A command that any other rule would stop, that reaches
+the network, cannot be undone, runs an interpreter or reads credentials
+is refused when you make the list, and checked again when it is used.
+`run.json` keeps the list, and the decision log names the rule behind
+each call it allowed.
+
+``` r
+
+rules <- ag_approve_rules(c(lint = "make lint"))
+rules
+#> <ag_approve_rules> 1 command(s)
+#>   lint: make lint
+tryCatch(ag_approve_rules("curl https://example.org"),
+         error = function(e) class(e)[1])
+#> [1] "ag_unsafe"
+```
 
 ### An allowlist
 

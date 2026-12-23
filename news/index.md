@@ -23,8 +23,140 @@
   [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
   sends the old words.
 
+### An automatic option for what a person does
+
+Each is off by default, and each records that a rule or a model decided,
+so no report says a person did.
+
+- **Who decided.**
+  [`hr_decider()`](https://elkronos.github.io/harnessr/reference/hr_decider.md)
+  says whether a person, a rule or a model made a decision.
+  [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
+  [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
+  [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
+  and
+  [`gr_outline_pick()`](https://elkronos.github.io/harnessr/reference/gr_outline_pick.md)
+  take one in `by` and record it. A plain name is still a person’s.
+- **Approve exact commands before a run.**
+  `ag_run(approve_rules = ag_approve_rules(...))` takes whole command
+  lines that a person listed. They answer the allowlist only: a command
+  that is unsafe for another reason is refused when the list is made,
+  and again when it is used.
+- **Get the change as a branch.** `ag_run(deliver = "branch")` puts a
+  passed run’s change on a new branch of your repository. Your checkout,
+  your current branch and your hooks are not touched.
+- **Resume after a failure that may pass.** `loop.auto_resume` (0 to 3)
+  resumes a run from its checkpoint after a provider or sandbox error.
+  The caps cover all of it together.
+- **A rule may sign a gate.** A person sets
+  [`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md)
+  and registers it with `hr_propose(signoff_rule = )`.
+  `hr_signoff(rule = )` signs only if the gate checked everything:
+  held-out tasks, start times, spend, every run, the arms, and no cap
+  off. The signature can register a profile for the session. It never
+  covers a cap, safety, acceptance, code, tests, a grader or a default
+  of the package.
+- `hr_design_study(base = )` returns a study that can be run as it is,
+  with its proposal registered.
+- **Unclear screenings.** `gr_screen(unclear = "redraw")` asks twice
+  more and takes what both draws say; `"second_model"` asks another
+  model. What stays unclear waits for a person.
+  [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+  scores the decision the run reached without a person.
+- `gr_screen(stop_rule = "act")` stops once
+  [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
+  says it may, for sources in ranked order. What was not screened keeps
+  a row that says so.
+- `gr_outline(choice = "most_distinct")` picks the alternative that
+  groups the claims most differently from the first.
+
+### Following and stopping a run
+
+- **Follow a run while it goes on.**
+  [`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
+  wraps any call and reports each request, tool call, question to an
+  approver and the spend so far, to a function or to a `progress.jsonl`
+  file another process can read. It changes nothing about the run, and
+  events hold no prompt, reply or credential.
+  [`hr_progress()`](https://elkronos.github.io/harnessr/reference/hr_progress.md)
+  adds events from your own code.
+- **Ask a run to stop.** `hr_request_stop(dir)` stops a watched run, or
+  a coding run by its run folder, before its next request. A reading run
+  keeps what it has read and marks the rest; a coding run ends as
+  `"stopped"` and
+  [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  continues it.
+  [`hr_stop_requested()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
+  is the check, for loops of your own.
+
+### On R 4.1
+
+- **Bytes that are not UTF-8 stay as they came.** R 4.1 writes such a
+  byte as the text `<e9>`. Saved outputs, files the coding sandbox
+  writes and scored answers now treat it as later versions of R do.
+- **An audit names every locked folder.**
+  [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md)
+  missed a folder it could not open, because R 4.1 leaves it out of a
+  folder listing.
+- **Long documents take seconds.**
+  [`gr_seg_boundaries()`](https://elkronos.github.io/harnessr/reference/gr_seg_boundaries.md)
+  and the rejoining of hyphenated words took time with the square of a
+  document’s length. Quotation checks also skip rewriting single spaces
+  in the source.
+
+### On Windows
+
+- **Command output reads the same as elsewhere.** The carriage return
+  Windows puts before each newline is dropped from what a command
+  printed, so its text, counts and hashes match other systems.
+- **The coding sandbox sees links on Windows.** R cannot read a link
+  there, so one that leads nowhere was not refused and others were taken
+  for plain files. They are now told by where they resolve. The search
+  over a workspace’s documentation, skills, instruction files and the
+  saved copy of a long output tell them the same way, so none reads
+  through a link that leads outside.
+- **A link under a protected path is taken out on Windows.**
+  [`unlink()`](https://rdrr.io/r/base/unlink.html) does not remove a
+  symbolic link there, so one a run added beside its tests was reported
+  and stayed. On every system, an added file with a name such as
+  `test-a[1].R` is now removed too, where the name was read as a
+  pattern.
+- **Mined tasks find the package under test.** The test process adds the
+  temporary library after R starts. This keeps the package visible
+  during Windows package checks and leaves testthat and other
+  dependencies on the search path. When no task passes,
+  [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md)
+  now says why.
+- **Repositories with Windows line endings can be mined.**
+  [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md)
+  keeps a change’s carriage returns, on every system. Without them the
+  change did not apply, and
+  [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md)
+  dropped the task. The check for names a task leaves out works on
+  Windows too.
+- **Drafted patches apply on Windows.**
+  [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)
+  writes the patch’s own line endings, where Windows had added a
+  carriage return to each line. The message of a branch
+  `ag_run(deliver = "branch")` makes had the same fault.
+- **Rare capital letters stay apart.** R on Windows lowers every letter
+  past U+FFFF to the same one. Matching text, scoring answers and
+  checking quotes no longer go through that.
+
 ### Studies
 
+- **Did the changed setting do anything?**
+  [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+  reads the runs’ traces and says, for each setting an arm changed, in
+  how many runs it acted. An arm none of whose changes ever acted is
+  marked “(never acted)” beside its result, since that result says
+  nothing about them. A setting that leaves no event is listed as
+  “cannot tell”. `acted = FALSE` skips it.
+- **A repair can start over.** `repair.strategy = "fresh"` puts the
+  workspace back to its starting commit after a failed test run and
+  opens a new conversation with the task and a brief of what was tried.
+  The default, `"continue"`, is as before. The two have not been
+  compared yet.
 - **A study folder records what ran, and refuses a mix.**
   `experiment.json` now holds each arm’s settings, the runner’s model,
   API, host and sizes, the budget, the reruns, the harnessr version and

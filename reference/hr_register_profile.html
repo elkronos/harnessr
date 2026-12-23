@@ -102,7 +102,8 @@ setting marked locked (see <code><a href="hr_config.html">hr_config()</a></code>
 <span>  model <span class="op">=</span> <span class="st">"*"</span>,</span>
 <span>  task_family <span class="op">=</span> <span class="st">"*"</span>,</span>
 <span>  objective <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"balanced"</span>, <span class="st">"cost"</span>, <span class="st">"speed"</span><span class="op">)</span>,</span>
-<span>  evidence <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  evidence <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  by <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">hr_unregister_profile</span><span class="op">(</span><span class="va">name</span><span class="op">)</span></span></code></pre></div>
@@ -117,7 +118,11 @@ setting marked locked (see <code><a href="hr_config.html">hr_config()</a></code>
 
 
 <dt id="arg-values">values<a class="anchor" aria-label="anchor" href="#arg-values"></a></dt>
-<dd><p>A named list of <code><a href="hr_config.html">hr_config()</a></code> settings.</p></dd>
+<dd><p>A named list of <code><a href="hr_config.html">hr_config()</a></code> settings, or an
+<code><a href="hr_signoff.html">hr_signoff()</a></code> made by a rule: the profile then holds the change it
+accepted, with the gate's measured quality loss as <code>evidence</code> and the
+rule as <code>by</code>. It lasts for the session, like any registered profile, and
+may not replace one a person registered.</p></dd>
 
 
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
@@ -138,6 +143,11 @@ of the coding layer's tasks), or <code>"*"</code> for any.</p></dd>
 pass rate the profile gave up when measured (0.02 is 2 points in 100),
 and <code>source</code>, where that was measured. A profile with no
 <code>quality_loss</code> is never chosen.</p></dd>
+
+
+<dt id="arg-by">by<a class="anchor" aria-label="anchor" href="#arg-by"></a></dt>
+<dd><p>Who decided to register it: a person's name, or an
+<code><a href="hr_decider.html">hr_decider()</a></code>. <code>NULL</code> (the default) records a person without a name.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -178,6 +188,7 @@ and <code>source</code>, where that was measured. A profile with no
 <code><a href="hr_context_replay.html">hr_context_replay()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
 <code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
+<code><a href="hr_decider.html">hr_decider()</a></code>,
 <code><a href="hr_decisions.html">hr_decisions()</a></code>,
 <code><a href="hr_design_study.html">hr_design_study()</a></code>,
 <code><a href="hr_dialogue_check.html">hr_dialogue_check()</a></code>,
@@ -206,17 +217,20 @@ and <code>source</code>, where that was measured. A profile with no
 <code><a href="hr_options_changed.html">hr_options_changed()</a></code>,
 <code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,
 <code><a href="hr_profiles.html">hr_profiles()</a></code>,
+<code><a href="hr_progress.html">hr_progress()</a></code>,
 <code><a href="hr_propose.html">hr_propose()</a></code>,
 <code><a href="hr_reference.html">hr_reference()</a></code>,
 <code><a href="hr_register.html">hr_register()</a></code>,
 <code><a href="hr_register_kind.html">hr_register_kind()</a></code>,
 <code><a href="hr_report.html">hr_report()</a></code>,
+<code><a href="hr_request_stop.html">hr_request_stop()</a></code>,
 <code><a href="hr_scorer.html">hr_scorer()</a></code>,
 <code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>,
 <code><a href="hr_set.html">hr_set()</a></code>,
 <code><a href="hr_set_module_card.html">hr_set_module_card()</a></code>,
 <code><a href="hr_settings.html">hr_settings()</a></code>,
 <code><a href="hr_signoff.html">hr_signoff()</a></code>,
+<code><a href="hr_signoff_rule.html">hr_signoff_rule()</a></code>,
 <code><a href="hr_skill.html">hr_skill()</a></code>,
 <code><a href="hr_step.html">hr_step()</a></code>,
 <code><a href="hr_step_command.html">hr_step_command()</a></code>,
@@ -229,7 +243,8 @@ and <code>source</code>, where that was measured. A profile with no
 <code><a href="hr_trace_event.html">hr_trace_event()</a></code>,
 <code><a href="hr_trace_requests.html">hr_trace_requests()</a></code>,
 <code><a href="hr_verdict.html">hr_verdict()</a></code>,
-<code><a href="hr_verify.html">hr_verify()</a></code></p></div>
+<code><a href="hr_verify.html">hr_verify()</a></code>,
+<code><a href="hr_watch.html">hr_watch()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -240,8 +255,8 @@ and <code>source</code>, where that was measured. A profile with no
 <span class="r-in"><span><span class="fu"><a href="hr_profiles.html">hr_profiles</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>              name model task_family objective quality_loss  source</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1 cheap-summaries     *           *      cost         0.01 example</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           settings</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 context.strategy</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           settings decided_by   by</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 context.strategy     person &lt;NA&gt;</span>
 <span class="r-in"><span><span class="fu">hr_unregister_profile</span><span class="op">(</span><span class="st">"cheap-summaries"</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

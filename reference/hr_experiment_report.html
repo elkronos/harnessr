@@ -156,7 +156,8 @@ cluster: no interval.</p></dd>
 <span>  accept <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  outcome <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  by <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  capped <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"as_scored"</span>, <span class="st">"drop"</span>, <span class="st">"wrong"</span><span class="op">)</span></span>
+<span>  capped <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"as_scored"</span>, <span class="st">"drop"</span>, <span class="st">"wrong"</span><span class="op">)</span>,</span>
+<span>  acted <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'hr_experiment_report'</span></span>
@@ -268,6 +269,13 @@ their task and seed under every arm, <code>"wrong"</code> counts them as not
 solved. <code><a href="hr_gate.html">hr_gate()</a></code> takes the same choice.</p></dd>
 
 
+<dt id="arg-acted">acted<a class="anchor" aria-label="anchor" href="#arg-acted"></a></dt>
+<dd><p>Whether to read the runs' traces for the settings each arm
+changed, and say in how many runs they did anything. <code>FALSE</code> skips the
+reading, which takes a while for many long runs. No score, interval or
+label depends on it.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Ignored.</p></dd>
 
@@ -302,6 +310,16 @@ do not depend on it; <code>notes</code> says it in words.</p></dd>
 
 <dt><code>notes</code></dt>
 <dd><p>What was left out and why, and how to read the labels.</p></dd>
+
+<dt><code>acted</code></dt>
+<dd><p>For arms made with <code><a href="hr_config.html">hr_config()</a></code>, one row per arm and
+setting it changed: <code>runs</code> read, <code>acted_runs</code>, the same two for the
+reference, and <code>result</code>: <code>"acted"</code>, <code>"never acted"</code> (in no run of
+either arm, since a setting switched off shows in the reference's)
+or <code>"cannot tell"</code> (no recorded event shows it, or a trace is
+missing). <code>NULL</code> for other arms. <code>comparisons$never_acted</code> is <code>TRUE</code>
+for an arm none of whose changes ever acted: its result says nothing
+about them.</p></dd>
 
 <dt><code>matched</code>, <code>outcomes</code>, <code>groups</code></dt>
 <dd><p>The tables <code>compare_at</code>,
@@ -385,6 +403,7 @@ is no MDD, no comparison is called equivalent, and a note says so.</p>
 <code><a href="hr_context_replay.html">hr_context_replay()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
 <code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
+<code><a href="hr_decider.html">hr_decider()</a></code>,
 <code><a href="hr_decisions.html">hr_decisions()</a></code>,
 <code><a href="hr_design_study.html">hr_design_study()</a></code>,
 <code><a href="hr_dialogue_check.html">hr_dialogue_check()</a></code>,
@@ -412,18 +431,21 @@ is no MDD, no comparison is called equivalent, and a note says so.</p>
 <code><a href="hr_options_changed.html">hr_options_changed()</a></code>,
 <code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,
 <code><a href="hr_profiles.html">hr_profiles()</a></code>,
+<code><a href="hr_progress.html">hr_progress()</a></code>,
 <code><a href="hr_propose.html">hr_propose()</a></code>,
 <code><a href="hr_reference.html">hr_reference()</a></code>,
 <code><a href="hr_register.html">hr_register()</a></code>,
 <code><a href="hr_register_kind.html">hr_register_kind()</a></code>,
 <code><a href="hr_register_profile.html">hr_register_profile()</a></code>,
 <code><a href="hr_report.html">hr_report()</a></code>,
+<code><a href="hr_request_stop.html">hr_request_stop()</a></code>,
 <code><a href="hr_scorer.html">hr_scorer()</a></code>,
 <code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>,
 <code><a href="hr_set.html">hr_set()</a></code>,
 <code><a href="hr_set_module_card.html">hr_set_module_card()</a></code>,
 <code><a href="hr_settings.html">hr_settings()</a></code>,
 <code><a href="hr_signoff.html">hr_signoff()</a></code>,
+<code><a href="hr_signoff_rule.html">hr_signoff_rule()</a></code>,
 <code><a href="hr_skill.html">hr_skill()</a></code>,
 <code><a href="hr_step.html">hr_step()</a></code>,
 <code><a href="hr_step_command.html">hr_step_command()</a></code>,
@@ -436,7 +458,8 @@ is no MDD, no comparison is called equivalent, and a note says so.</p>
 <code><a href="hr_trace_event.html">hr_trace_event()</a></code>,
 <code><a href="hr_trace_requests.html">hr_trace_requests()</a></code>,
 <code><a href="hr_verdict.html">hr_verdict()</a></code>,
-<code><a href="hr_verify.html">hr_verify()</a></code></p></div>
+<code><a href="hr_verify.html">hr_verify()</a></code>,
+<code><a href="hr_watch.html">hr_watch()</a></code></p></div>
     </div>
 
     <div class="section level2">
