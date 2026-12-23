@@ -993,6 +993,13 @@ ag_run_baseline <- function(ctx) {
 ag_preflight <- function(client, config, sandbox = NULL, allow_uncapped = FALSE, model = NULL) {
   values <- config$values
   if (!is.null(values[["scratch.file"]])) ag_scratch_rel(values[["scratch.file"]])
+  # A configuration read from a file may name a verifier this session lacks.
+  named <- setdiff(c(values[["verifier.kind"]], values[["verifier.extra"]]), "tests")
+  if (length(lost <- setdiff(named, hr_modules("verifier")$name))) {
+    ag_abort(sprintf(paste("The configuration names a verifier that is not registered in this",
+                           "session: %s. Register it before the run."),
+                     paste(lost, collapse = ", ")), "gr_bad_setting")
+  }
   offline <- ag_offline_client(client)
   # A person's own offline switch holds for a run as for any call: refused
   # here, before a sandbox is made, as the first request would be.
@@ -1317,6 +1324,9 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
                      stop_file = file.path(run_dir, "STOP"),
                      checkpoint = function(state) ag_checkpoint_save(state, ctx_ref$ctx, run_dir))
   ctx$hidden <- task$hidden
+  ctx$task_prompt <- task$prompt
+  ctx$verifier <- v[["verifier.kind"]] %ag||% "tests"
+  ctx$verifier_extra <- as.character(v[["verifier.extra"]] %ag||% character(0))
   ctx$repair <- ag_repair_settings(unclass(task), v)
   ctx$scratch_file <- v[["scratch.file"]]
   # Asking a person is possible only in a run that is not automated and not
@@ -1580,6 +1590,9 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                                     "which the patch does not hold"))
     }
   }
+  verdicts <- if (!length(leaked)) {
+    ag_extra_verdicts(ctx, patch, state$status, traces[[length(traces)]])
+  }
   # The patch is bytes: a change to a file that is not UTF-8 holds bytes
   # that are not, and they are written as they are.
   writeBin(ag_text_bytes(patch), file.path(run_dir, "patch.diff"))
@@ -1656,7 +1669,10 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                  spent_known_usd = round(spent, 6),
                  spend_unknown = if (spend_unknown) TRUE,
                  rounds = state$rounds,
-                 verdict = state$verdict %ag||% NA, denials = state$denials,
+                 verdict = state$verdict %ag||% NA,
+                 # Opinions only (verifier.extra); withheld with everything else.
+                 verdicts = if (length(verdicts) && !length(leaked)) verdicts,
+                 denials = state$denials,
                  patch_lines = ag_patch_lines(patch),
                  applied = applied, resumes = segment,
                  failure_kind = failure_kind, metrics = metrics,
@@ -1878,6 +1894,10 @@ print.ag_result <- function(x, ...) {
   if (length(x$rounds)) {
     cat(sprintf("  test rounds: %s\n", paste(vapply(x$rounds, function(r) r$verdict, ""),
                                              collapse = ", ")))
+  }
+  for (v in x[["verdicts"]]) {
+    cat(sprintf("  %s (advice only): %s%s\n", v$verifier, v$status,
+                if (nzchar(v$detail %ag||% "")) paste0(", ", v$detail) else ""))
   }
   cat(sprintf("  patch: %d lines%s\n", as.integer(x$patch_lines),
               if (isTRUE(x$applied)) ", applied to the repository" else ""))

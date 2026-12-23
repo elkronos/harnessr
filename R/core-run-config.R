@@ -202,10 +202,19 @@ config_schema_build <- function() hr_schema(
                                       "wording changes results is not measured"),
                                 "guess")),
   # Acceptance and repair.
-  hr_param("verifier.kind", "enum", choices = "tests",
-           help = "What accepts a result: the project's tests.",
+  hr_param("verifier.kind", "enum", choices = "tests", resolve = config_resolve_verifier,
+           help = paste("What accepts a result: the project's tests. The name of a verifier you",
+                        "registered adds it to them: a result must then pass the tests and that",
+                        "verifier. Nothing takes the tests' place."),
            evidence = ev_config("cited",
                                 "common practice: the repository's own tests",
+                                "inferred")),
+  hr_param("verifier.extra", "string_vector", default = character(0),
+           resolve = config_resolve_verifiers,
+           help = paste("Verifiers you registered that look at the finished patch and give an",
+                        "opinion. It is recorded and changes nothing: not the result, and not",
+                        "what the model sees."),
+           evidence = ev_config("cited", "model reviewers pass many wrong patches, so they advise",
                                 "inferred")),
   hr_param("verifier.baseline", "boolean", default = FALSE,
            help = paste("Whether the tests that decide the run (hidden tests when the task has",
@@ -566,6 +575,37 @@ config_resolve_sandbox <- function(value, param, params) {
   }
   param$resolve <- NULL
   param_resolve(value, param, params)
+}
+
+#' The verifiers a person registered. The built-in ones each take a candidate
+#' of their own form (a command, a quote), not a finished patch.
+#' @noRd
+config_own_verifiers <- function() {
+  setdiff(names(hr_state$verifiers), c("tests", "quote", "entailment"))
+}
+
+#' verifier.kind: the tests, or a registered verifier beside them.
+#' @noRd
+config_resolve_verifier <- function(value, param, params) {
+  if (is.character(value) && length(value) == 1L && !is.na(value) &&
+      value %in% config_own_verifiers()) {
+    return(value)
+  }
+  param$resolve <- NULL
+  param_resolve(value, param, params)
+}
+
+#' verifier.extra: names of registered verifiers.
+#' @noRd
+config_resolve_verifiers <- function(value, param, params) {
+  param$resolve <- NULL
+  value <- unique(param_resolve(value, param, params))
+  if (length(off <- setdiff(value, config_own_verifiers()))) {
+    gr_abort(sprintf(paste("`verifier.extra` names no verifier you registered: %s.",
+                           "Register one with hr_register(\"verifier\", ...)."),
+                     paste(off, collapse = ", ")), class = "gr_bad_setting")
+  }
+  value
 }
 
 #' A whole number within its bounds, or NULL for "not set".
@@ -1009,7 +1049,8 @@ config_late_defaults <- function() {
        safety.sandbox_image = NULL, safety.sandbox_memory = 4, safety.sandbox_cpus = Inf,
        safety.allowlist_only = character(0), tools.feedback_tokens = 500L,
        transport.max_retries = NULL, transport.timeout_s = NULL,
-       transport.cache_ttl = "client", transport.cache_marks = "client")
+       transport.cache_ttl = "client", transport.cache_marks = "client",
+       verifier.extra = character(0))
 }
 
 #' The governor a run configuration sets

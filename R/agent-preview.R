@@ -59,7 +59,8 @@ ag_run_preview <- function(task, config, model = NULL) {
   v <- config$values
   if (!identical(v[["loop.kind"]], "react_min") ||
       !identical(ag_state$loops$react_min$fn, ag_loop_react_min) ||
-      !identical(v[["verifier.kind"]], "tests") || length(v[["tools.extra"]])) {
+      !identical(v[["verifier.kind"]], "tests") || length(v[["verifier.extra"]]) ||
+      length(v[["tools.extra"]])) {
     bad("Use the built-in loop, tests and tools.")
   }
   if (!is.null(v[["scratch.file"]])) ag_scratch_rel(v[["scratch.file"]])

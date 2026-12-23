@@ -643,7 +643,7 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
   res <- ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
   undone <- if (isFALSE(ctx$gate_recheck)) character(0) else ag_gate_protect(ctx, held, swapped)
   if (!length(undone)) {
-    out <- list(res = res, verdict = hr_tests_verdict(res), tampered = FALSE)
+    out <- list(res = res, verdict = ag_gate_verdict(ctx, res), tampered = FALSE)
     if (watch && identical(before, hr_hash(sb$diff()))) out$visible_patch <- before
     return(out)
   }
@@ -742,6 +742,45 @@ ag_without_own_tests <- function(ctx, code, own = ag_own_tests(ctx)) {
 #' @noRd
 ag_visible_test_argv <- function(ctx) {
   if (length(ctx$hidden)) ag_filtered_test_argv(ctx$sandbox, NULL) else ctx$test_argv
+}
+
+#' The gate's verdict: the tests' own, and once they pass, that of the
+#' verifier `verifier.kind` names. Failed tests are never sent to it, so it
+#' can only turn a pass down.
+#' @noRd
+ag_gate_verdict <- function(ctx, res) {
+  tests <- hr_tests_verdict(res)
+  kind <- ctx$verifier %ag||% "tests"
+  if (identical(kind, "tests") || !identical(tests$status, "passed")) return(tests)
+  own <- ag_run_verifier(kind, ctx, ctx$sandbox$diff(), res)
+  hr_trace_event(ctx$trace, "guard", guard = paste0("verifier:", kind), outcome = own$status,
+                 detail = own$detail, advisory = FALSE)
+  if (identical(own$status, "passed")) return(tests)
+  hr_verdict(own$status, sprintf("The tests passed, and the verifier '%s' did not: %s", kind,
+                                 own$detail), evidence = res)
+}
+
+#' Run a registered verifier on a run's patch. It gets text and the test
+#' result, never the workspace, so it cannot change what is delivered.
+#' @noRd
+ag_run_verifier <- function(name, ctx, patch, res = NULL, status = NULL) {
+  hr_verify(name, list(task = ctx$task_prompt, patch = patch, status = status,
+                       tests = if (is.list(res)) res[intersect(c("status", "counts"), names(res))]),
+            list(client = ctx$client, model = ctx$model, trace = ctx$trace))
+}
+
+#' The opinions of the verifiers in `verifier.extra` on the finished patch,
+#' each on the trace. They are asked after the result is decided.
+#' @noRd
+ag_extra_verdicts <- function(ctx, patch, status, tr) {
+  if (!length(ctx$verifier_extra) || !status %in% c("passed", "failed", "submitted")) return(NULL)
+  ctx$trace <- tr
+  lapply(ctx$verifier_extra, function(n) {
+    v <- ag_run_verifier(n, ctx, patch, status = status)
+    hr_trace_event(tr, "guard", guard = paste0("verifier:", n), outcome = v$status,
+                   detail = v$detail, advisory = TRUE)
+    list(verifier = n, status = v$status, detail = v$detail)
+  })
 }
 
 #' How many tests failed, for ranking attempts: 0 on a pass, the most there
