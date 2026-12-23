@@ -419,3 +419,18 @@ test_that("a saved R session a command leaves under a protected path is put back
   expect_false(by(ch("A", "tests/testthat/.harnessr/helper-x.R"), call))
   expect_false(by(ch("A", "tests/testthat/.RData/helper-x.R"), call))
 })
+
+test_that("git gets its settings from the environment, which is put back", {
+  skip_if_no_git()
+  withr::local_envvar(GIT_AUTHOR_NAME = "mine", GIT_TERMINAL_PROMPT = NA)
+  # No setting may reach git as an argument: Windows runs no shell to read it.
+  said <- harnessr:::ag_git(c("var", "GIT_AUTHOR_IDENT"))
+  expect_match(said, "^harnessr <harnessr@localhost>")
+  expect_identical(Sys.getenv("GIT_AUTHOR_NAME"), "mine")
+  expect_identical(Sys.getenv("GIT_TERMINAL_PROMPT", unset = NA), NA_character_)
+  code <- unlist(lapply(c("ag_git", "patch_diff", "hr_draft_patch"), function(f) {
+    fn <- get0(f, envir = asNamespace("harnessr"))
+    if (is.function(fn)) deparse(fn)
+  }))
+  expect_false(any(grepl("env = (env|\"GIT)", code)))
+})

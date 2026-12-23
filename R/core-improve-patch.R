@@ -131,7 +131,12 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   # algorithm, and no outside diff program runs. Each value fixed here is
   # git's own default, so a plain setup gives the same patch as before.
   # GIT_DIFF_OPTS in the environment beats -U, so it is fixed for the call
-  # too. Messages on stderr stay out of the patch text.
+  # too: set here, since system2(env = ) does not work on Windows. Messages
+  # on stderr stay out of the patch text.
+  opts <- Sys.getenv("GIT_DIFF_OPTS", unset = NA)
+  on.exit(if (is.na(opts)) Sys.unsetenv("GIT_DIFF_OPTS") else Sys.setenv(GIT_DIFF_OPTS = opts),
+          add = TRUE)
+  Sys.setenv(GIT_DIFF_OPTS = "--unified=3")
   err <- tempfile("draft-err-")
   on.exit(unlink(err), add = TRUE)
   out <- suppressWarnings(system2(git, c("-C", shQuote(work), "-c", "core.quotePath=false",
@@ -147,8 +152,7 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
                                          "-U3", "--inter-hunk-context=0",
                                          "--diff-algorithm=myers", "--indent-heuristic",
                                          "--src-prefix=a/", "--dst-prefix=b/", "old", "new"),
-                                  stdout = TRUE, stderr = err,
-                                  env = "GIT_DIFF_OPTS=--unified=3"))
+                                  stdout = TRUE, stderr = err))
   status <- attr(out, "status")
   if (!is.null(status) && !status %in% c(0L, 1L)) {
     said <- tryCatch(readLines(err, warn = FALSE), error = function(e) character())
