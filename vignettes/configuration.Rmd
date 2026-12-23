@@ -111,7 +111,8 @@ Each setting declares who may change it:
 - `"locked"`: only you, by name in `hr_config()`. An overlay that sets one
   is an error of class `hr_locked_setting`, so a model's overlay file
   cannot turn it on. A registered profile that holds one is refused when
-  it is registered. The locked settings are `repair.policy`,
+  it is registered. The locked settings are `context.restate_task`,
+  `tools.omit`, `repair.policy`,
   `repair.patience`, `repair.proposals`, `improve.propose_tools`,
   `params.model_may_set`, `params.model_bounds`, `safety.sandbox_image` and
   `safety.allowlist_only`.
