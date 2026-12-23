@@ -409,7 +409,8 @@ ag_loop_react_min <- function(state, ctx) {
              rule = decision$rule, call_id = call$id),
         # Who answered, for a call that was asked about.
         if (!is.null(decision$decided_by)) {
-          list(decided_by = decision$decided_by, reason = decision$reason)
+          c(list(decided_by = decision$decided_by, reason = decision$reason),
+            if (!is.null(decision$rule_id)) list(rule_id = decision$rule_id))
         }))
       started <- Sys.time()
       if (identical(decision$decision, "allow")) {

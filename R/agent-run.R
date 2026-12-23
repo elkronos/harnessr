@@ -396,6 +396,10 @@ ag_offline_client <- function(client) {
 #'   returns `TRUE` to approve. The run records each answer and who gave it:
 #'   `"function"`, or `"person"` when the function returns
 #'   `structure(TRUE, decided_by = "person")`.
+#' @param approve_rules `NULL` (the default), or the exact commands you
+#'   approve in advance, from [ag_approve_rules()]. They are the only
+#'   approval an automated or unattended run can have; without them it denies
+#'   every call the policy would ask about.
 #' @param keep_sandbox Whether to keep the sandbox's folder after the run.
 #' @param allow_uncapped Whether a run with a real model may run with its
 #'   dollar cap switched off (`budget.max_usd = Inf`), or on a model with
@@ -507,8 +511,9 @@ ag_offline_client <- function(client) {
 #' }
 ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run_dir = NULL,
                    sandbox = NULL, approve = NULL, keep_sandbox = FALSE,
-                   allow_uncapped = FALSE, ...) {
+                   allow_uncapped = FALSE, ..., approve_rules = NULL) {
   ag_check_flag(allow_uncapped, "allow_uncapped")
+  ag_check_approve_rules(approve_rules)
   if (!is.null(approve) && !is.function(approve)) {
     ag_abort("`approve` must be NULL or a function of (call, reason).", "gr_bad_setting")
   }
@@ -611,7 +616,8 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
     meta$instructions <- attr(messages, "instructions")
     stage <- "prepare"
     ctx <- ag_run_ctx(task, client, config, model, sb, tr, run_dir, approve,
-                      knowledge = knowledge)
+                      approve_rules = approve_rules, knowledge = knowledge)
+    meta$approve_rules <- ag_approve_record(approve_rules)
     meta$environment <- ag_run_environment(ctx, sb, info_model)
     ag_write_json(meta, file.path(run_dir, "run.json"))
     state <- ag_loop_state(messages)
@@ -937,6 +943,7 @@ ag_run_approvals <- function(traces) {
     out[[length(out) + 1L]] <- list(call_id = d$call_id %ag||% NA, action = d$action,
                                     rule = d$rule, decision = d$decision,
                                     decided_by = d$decided_by, reason = d$reason %ag||% "")
+    if (!is.null(d$rule_id)) out[[length(out)]]$rule_id <- d$rule_id
   }
   if (length(out)) out
 }
@@ -1266,6 +1273,7 @@ ag_run_sandbox_args <- function(kind, values, given = list()) {
 #' The loop context of a run, from its configuration.
 #' @noRd
 ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = NULL,
+                       approve_rules = NULL,
                        prior = list(spent_usd = 0, calls = 0), segment = 0L,
                        knowledge = ag_knowledge_files(config$values[["knowledge.sources"]], pin = TRUE)) {
   v <- config$values
@@ -1302,6 +1310,7 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
   # saved before the rename may still hold safety.auto_approve.
   unattended <- isTRUE(v[["safety.unattended"]]) || isTRUE(v[["safety.auto_approve"]])
   ctx$approve <- if (!automated && !unattended) approve
+  ctx$rule_approver <- ag_rule_approver(approve_rules, tr)
   # What earlier segments of a resumed run spent, so checkpoints and the
   # result count the whole run.
   ctx$prior <- prior
@@ -1919,6 +1928,8 @@ print.ag_result <- function(x, ...) {
 #'   call the policy wants approved. It is not kept in the run folder, so
 #'   give it again; a resume without it denies every call the policy would
 #'   ask about, and each counts toward `safety.max_denials`.
+#' @param approve_rules As in [ag_run()], and like `approve` given again on
+#'   every resume.
 #' @param keep_sandbox Whether to keep the sandbox's folder after the run.
 #' @return An `ag_result`, as [ag_run()] returns.
 #' @seealso [ag_run()], [ag_replay()]
@@ -1933,8 +1944,9 @@ print.ag_result <- function(x, ...) {
 #' res2 <- ag_resume(run_dir, client)
 #' }
 ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ...,
-                      approve = NULL, keep_sandbox = FALSE) {
+                      approve = NULL, keep_sandbox = FALSE, approve_rules = NULL) {
   ag_check_flag(allow_uncapped, "allow_uncapped")
+  ag_check_approve_rules(approve_rules)
   ag_check_flag(keep_sandbox, "keep_sandbox")
   if (!is.null(approve) && !is.function(approve)) {
     ag_abort("`approve` must be NULL or a function of (call, reason).", "gr_bad_setting")
@@ -2024,12 +2036,13 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
   ag_log_unpriced(tr, pre, run_model)
   ag_log_base_commit(tr, meta, sb, task)
   ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, run_dir,
-                    approve = approve, knowledge = knowledge,
+                    approve = approve, approve_rules = approve_rules, knowledge = knowledge,
                     prior = list(spent_usd = cp$spent_usd %ag||% 0, calls = cp$calls %ag||% 0,
                                  elapsed_s = cp$elapsed_s %ag||% 0, tokens = cp$tokens %ag||% 0,
                                  spend_unknown = isTRUE(cp$spend_unknown),
                                  traces_partial = if (length(partial)) partial),
                     segment = segment)
+  if (!is.null(approve_rules)) meta$approve_rules <- ag_approve_record(approve_rules)
   state <- ag_state_from_checkpoint(cp, ctx)
   done <- attr(governor, "exhausted")
   if (length(done)) {
@@ -2305,6 +2318,7 @@ ag_replay <- function(run_dir, ..., sandbox = NULL) {
                     approve = function(call, reason) FALSE)
   ctx$checkpoint <- NULL
   if (is.function(ctx$approve)) ctx$approve <- ag_recorded_approver(recorded, tr)
+  ctx$rule_approver <- ag_recorded_rules(recorded, tr)
   pos <- 0L
   ctx$tool_runner <- function(call, ctx) {
     pos <<- pos + 1L
@@ -2354,6 +2368,25 @@ ag_recorded_approver <- function(recorded, tr) {
     same <- identical(d$action, call$name) &&
       identical(as.character(d$call_id %ag||% NA), as.character(call$id %ag||% NA))
     structure(same && identical(d$decision, "allow"), decided_by = "recording")
+  }
+}
+
+#' The answers a recorded run's approval list gave, for a replay: those of
+#' the policy events decided by a rule or by its reviewer. NULL (no opinion)
+#' for any other call.
+#' @noRd
+ag_recorded_rules <- function(recorded, tr) {
+  events <- function(x) Filter(function(s) identical(s$label, "event.policy"), x$steps)
+  given <- events(recorded)
+  function(call) {
+    i <- length(events(tr)) + 1L
+    d <- if (i <= length(given)) given[[i]]$detail
+    if (is.null(d$rule_id) || !identical(d$action, call$name) ||
+        !identical(as.character(d$call_id %ag||% NA), as.character(call$id %ag||% NA))) {
+      return(NULL)
+    }
+    list(ok = identical(d$decision, "allow"), decided_by = "recording", rule_id = d$rule_id,
+         reason = "The recorded answer.")
   }
 }
 

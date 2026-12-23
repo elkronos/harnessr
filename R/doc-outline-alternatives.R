@@ -328,6 +328,18 @@ outline_choice <- function(outline) {
              distance = as_num1(a$distance), stringsAsFactors = FALSE)
 }
 
+#' Who chose the outline, in words: "a person", or "the rule <id>". An outline
+#' used as gr_outline() returned it was the caller's choice, a person's.
+#' @noRd
+outline_decided <- function(outline) {
+  d <- attr(outline, "decided", exact = TRUE)
+  if (!is.list(d) || identical(as_chr1(d$decided_by, "person"), "person")) {
+    who <- if (is.list(d)) as_chr1(d$id, NA_character_) else NA_character_
+    return(if (is.na(who)) "a person" else who)
+  }
+  sprintf("the %s %s", d$decided_by, as_chr1(d$id, "unnamed"))
+}
+
 #' Choose one of the outlines gr_outline() compared
 #'
 #' [gr_outline()] with `alternatives` above 1 returns its first proposal and
@@ -354,8 +366,11 @@ outline_choice <- function(outline) {
 #' @param outline A [gr_outline()] result made with `alternatives` above 1.
 #' @param alternative Which outline, by its number in
 #'   `attr(outline, "comparison")$alternative`: 1 is the first proposal.
+#' @param by Who chose: a person's name, or an [hr_decider()] when a rule or a
+#'   model did. `NULL` (the default) records a person without a name.
 #' @return The outline chosen, shaped like any [gr_outline()] result, without
-#'   the alternatives and comparison attached.
+#'   the alternatives and comparison attached. `attr(, "decided")` holds who
+#'   chose it.
 #' @seealso [gr_outline()], [gr_synthesise()]
 #' @export
 #' @examples
@@ -385,7 +400,9 @@ outline_choice <- function(outline) {
 #' o2 <- gr_outline_pick(o, 2)
 #' names(o2)
 #' attr(o2, "claims")
-gr_outline_pick <- function(outline, alternative) {
+gr_outline_pick <- function(outline, alternative, by = NULL) {
+  who <- if (is.null(by)) list(decided_by = "person", id = NA_character_, reason = NA_character_)
+         else unclass(hr_decider(by))
   cmp <- attr(outline, "comparison")
   if (!is.data.frame(cmp) || is.null(cmp$alternative) || is.null(cmp$kept)) {
     gr_abort(paste0("This outline carries no alternatives to choose from. gr_outline(claims, ",
@@ -410,6 +427,7 @@ gr_outline_pick <- function(outline, alternative) {
     out <- outline
     attr(out, "alternatives") <- NULL
     attr(out, "comparison") <- NULL
+    attr(out, "decided") <- who
     return(out)
   }
   hit <- Filter(function(a) identical(outline_choice(a)$alternative, j),
@@ -420,5 +438,7 @@ gr_outline_pick <- function(outline, alternative) {
                             "gr_outline() made it."), j, j),
              class = "gr_outline_no_alternative")
   }
-  hit[[1]]
+  out <- hit[[1]]
+  attr(out, "decided") <- who
+  out
 }

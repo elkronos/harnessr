@@ -555,6 +555,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   # reason: once the attribute is dropped, a review written from its second
   # proposal looks like one written from its first.
   chosen <- outline_choice(outline)
+  chosen_by <- if (!is.null(chosen)) outline_decided(outline)
   # What gr_outline() spent, kept for the audit's cost table. Only referred
   # to: this stage's own trace does not absorb it, since a caller who gave
   # gr_outline() a parent trace already has those calls there.
@@ -954,7 +955,8 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
          coherence_rounds = if (length(passes)) coherence_rounds,
          context_policy = context_policy, context_order = context_order,
          figure_bands = figure_bands, prominence = prominence,
-         study_weights = study_weights, revision_check = revision_check,
+         study_weights = study_weights, outline_chosen_by = chosen_by,
+         revision_check = revision_check,
          revision_judge_model = if (identical(revision_check, "judge")) {
            judge$model %||% judge$client$model %||% spec$model
          },

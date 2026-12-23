@@ -34,6 +34,8 @@
 #'   pass rate the profile gave up when measured (0.02 is 2 points in 100),
 #'   and `source`, where that was measured. A profile with no
 #'   `quality_loss` is never chosen.
+#' @param by Who decided to register it: a person's name, or an
+#'   [hr_decider()]. `NULL` (the default) records a person without a name.
 #' @return The profile's name, invisibly.
 #' @seealso [hr_profiles()], [hr_profile_choose()], [hr_config_profile_apply()]
 #' @family harness
@@ -45,7 +47,8 @@
 #' hr_profiles()
 #' hr_unregister_profile("cheap-summaries")
 hr_register_profile <- function(name, values, model = "*", task_family = "*",
-                                objective = c("balanced", "cost", "speed"), evidence = list()) {
+                                objective = c("balanced", "cost", "speed"), evidence = list(),
+                                by = NULL) {
   if (!is_nonblank(name)) gr_abort("`name` must be one non-empty string.", class = "gr_bad_setting")
   if (!is_nonblank(model)) gr_abort("`model` must be a model id or \"*\".", class = "gr_bad_setting")
   if (!is_nonblank(task_family)) {
@@ -76,10 +79,12 @@ hr_register_profile <- function(name, values, model = "*", task_family = "*",
                          loss < 0 || loss > 1)) {
     gr_abort("`evidence$quality_loss` must be one number from 0 to 1.", class = "gr_bad_setting")
   }
+  who <- if (is.null(by)) list(decided_by = "person", id = NA_character_) else hr_decider(by)
   profiles <- hr_state$profiles %||% list()
   profiles[[name]] <- list(name = name, values = values, model = model,
                            task_family = task_family, objective = objective,
-                           evidence = evidence)
+                           evidence = evidence, decided_by = who$decided_by, by = who$id,
+                           registered_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
   hr_state$profiles <- profiles
   invisible(name)
 }
@@ -97,7 +102,9 @@ hr_unregister_profile <- function(name) {
 #'
 #' @return A data frame, one row per profile: `name`, `model`,
 #'   `task_family`, `objective`, `quality_loss` (NA when not measured),
-#'   `source` and `settings` (the settings it changes).
+#'   `source`, `settings` (the settings it changes), `decided_by`
+#'   (`"person"`, `"rule"` or `"model"`) and `by` (who registered it, NA when
+#'   not given).
 #' @seealso [hr_register_profile()]
 #' @family harness
 #' @export
@@ -113,6 +120,8 @@ hr_profiles <- function() {
     quality_loss = vapply(p, function(x) as_num1(x$evidence$quality_loss, NA_real_), 0),
     source = vapply(p, function(x) as_chr1(x$evidence$source, NA_character_), ""),
     settings = vapply(p, function(x) paste(names(x$values), collapse = ", "), ""),
+    decided_by = vapply(p, function(x) as_chr1(x$decided_by, "person"), ""),
+    by = vapply(p, function(x) as_chr1(x$by, NA_character_), ""),
     stringsAsFactors = FALSE, row.names = NULL)
 }
 

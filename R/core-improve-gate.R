@@ -754,7 +754,8 @@ print.hr_gate <- function(x, ...) {
 #' decided.
 #'
 #' @param gate A passed [hr_gate()].
-#' @param by Who signs: a person's name.
+#' @param by Who signs: a person's name, or an [hr_decider()] when a rule or
+#'   a model accepted the gate.
 #' @param note Anything the person wants kept with the signature.
 #' @return An object of class `hr_signoff`: a list with `proposal`,
 #'   `proposal_hash`, `gate_hash`, `registration_checked` (from the gate:
@@ -765,8 +766,9 @@ print.hr_gate <- function(x, ...) {
 #'   gate: `FALSE` when some run of the two arms was left out of the test or
 #'   counted as wrong without a score), `heldout_checked` and
 #'   `change_checked` (from the gate), `capped_runs` (how many runs a cap
-#'   stopped), `caps_off` (the caps that were off in some run), `by`, `note`, `signed_at` and
-#'   `hash`.
+#'   stopped), `caps_off` (the caps that were off in some run), `by`,
+#'   `decided_by` (`"person"`, `"rule"` or `"model"`), `reason`, `note`,
+#'   `signed_at` and `hash`.
 #' @seealso [hr_gate()], [hr_propose()]
 #' @family harness
 #' @export
@@ -789,7 +791,10 @@ hr_signoff <- function(gate, by, note = "") {
     gr_abort(sprintf("A failed gate cannot be signed off: %s.", paste(gate$reasons, collapse = "; ")),
              class = c("hr_gate_failed", "gr_bad_setting"))
   }
-  if (!is_nonblank(by)) gr_abort("`by` must name the person who signs.", class = "gr_bad_setting")
+  if (!inherits(by, "hr_decider") && !is_nonblank(by)) {
+    gr_abort("`by` must name the person who signs.", class = "gr_bad_setting")
+  }
+  who <- hr_decider(by)
   out <- list(proposal = gate$proposal, proposal_hash = gate$proposal_hash, gate_hash = h,
               registration_checked = isTRUE(gate$registration_checked),
               budget_checked = isTRUE(gate$budget_checked),
@@ -798,7 +803,8 @@ hr_signoff <- function(gate, by, note = "") {
               change_checked = isTRUE(gate$change_checked),
               capped_runs = sum(gate$caps$capped),
               caps_off = setdiff(unique(gate$caps$caps_off), ""),
-              by = by, note = as_chr1(note, ""),
+              by = who$id, decided_by = who$decided_by, reason = who$reason,
+              note = as_chr1(note, ""),
               signed_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
   out$hash <- hr_hash(out)
   structure(out, class = "hr_signoff")
@@ -806,7 +812,9 @@ hr_signoff <- function(gate, by, note = "") {
 
 #' @export
 print.hr_signoff <- function(x, ...) {
-  cat(sprintf("<hr_signoff> %s, signed by %s at %s\n  gate %s\n", x$proposal, x$by,
+  # A signature kept from before the kind was recorded holds a name alone.
+  by <- format(hr_decider(x$by, x$decided_by %||% "person"))
+  cat(sprintf("<hr_signoff> %s, signed by %s at %s\n  gate %s\n", x$proposal, by,
               x$signed_at, substr(x$gate_hash, 1, 12)))
   if (!isTRUE(x$registration_checked)) {
     cat("  note: the gate could not check that every run was made after the proposal was registered\n")

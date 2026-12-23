@@ -68,7 +68,8 @@
 #'   and `tests_chars_sent`, the characters of hidden tests the task has and
 #'   the model was sent, `NA` when nothing was sent), `set`, the set with
 #'   `apply` applied, `spent_usd` and `stopped`, `TRUE` when the cap stopped
-#'   the review early.
+#'   the review early. `decided_by` names what judged the prompts: the rule
+#'   `ag_task_interface`, and the model when one was asked.
 #' @seealso [ag_mine_tasks()], [hr_findings()]
 #' @family agent
 #' @export
@@ -161,7 +162,10 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
   }
   spent <- if (!is.null(trace)) sum(hr_trace_cost(trace)$usd, na.rm = TRUE) else 0
   structure(list(review = do.call(rbind, rows), set = ag_task_set(specs, name),
-                 spent_usd = spent, stopped = stopped), class = "ag_task_review")
+                 spent_usd = spent, stopped = stopped,
+                 decided_by = c(list(hr_decider("ag_task_interface", "rule")),
+                                if (!is.null(client)) list(hr_decider(model, "model")))),
+            class = "ag_task_review")
 }
 
 #' @export
