@@ -862,7 +862,7 @@ ag_text_files <- function(sb, path = "") {
   inside <- inside & is_in(real)
   # On Windows a link that leads nowhere resolves to its own name. It has no
   # size, so only the entries without one are looked at again.
-  bare <- which(inside & !file.size(real) %in% NA & file.size(real) == 0)
+  bare <- which(inside & file.size(real) == 0)
   if (length(bare)) {
     link <- ag_readlink(file.path(sb$root, files[bare]))
     gone <- bare[link %in% .ag_link_nowhere]
