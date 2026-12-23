@@ -334,7 +334,7 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
   answers <- out$answers[docs]          # NULL for failed and skipped rows
   names(answers) <- docs
 
-  new_stage(list(
+  res <- new_stage(list(
     table    = attach_record_fields(extraction_table(docs, answers, fields, out$summary,
                                                      agreement_columns = agreement_columns,
                                                      model_picks = identical(resolve, "model")),
@@ -348,6 +348,12 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
     trace    = out$trace,
     store    = out$store
   ), "gr_extraction")
+  res$settings <- read_stage_settings(rec, list(...), client,
+                                      list(goal = goal, resolve = resolve,
+                                           require_quote = isTRUE(require_quote),
+                                           require_sign = isTRUE(require_sign)),
+                                      "extract_system")
+  res
 }
 
 #' @export

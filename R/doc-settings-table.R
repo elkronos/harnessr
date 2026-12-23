@@ -107,6 +107,11 @@
   gr_extract.require_quote = ev_untested(paste0(
     "Off, so no extracted value is thrown away unasked; n_unverified counts the same ",
     "values without dropping them.")),
+  gr_extract.require_sign = ev_untested(paste0(
+    "Off: a sign that differs from its quote is noted, not refused, until its false alarms ",
+    "are measured.")),
+  hr_judge.effort = ev_untested(
+    "NULL sends none, as before the setting existed; no effort has been compared."),
   gr_synthesise.coherence = ev_untested(paste0(
     "Off: each pass is a request and a chance for a model to change finished prose.")),
   gr_synthesise.coherence_rounds = ev_untested(paste0(

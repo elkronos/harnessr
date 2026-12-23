@@ -151,3 +151,41 @@ test_that("values, claim support and sentences point at chunks and pages", {
   plain <- harnessr:::sentence_links(marked, used, harnessr:::study_verified(used, v))
   expect_false("chunk_ids" %in% names(plain))
 })
+
+test_that("settings are recorded as plain text, with prompts by id and nothing secret", {
+  cl <- hr_mock_client(function(m, p) "x")
+  s <- harnessr:::stage_settings(list(a = 1:2, b = NULL, f = mean, k = c(x = 0.5)),
+                                 client = cl, prompts = "screen_system")
+  expect_identical(s$a, "1, 2")
+  expect_false("b" %in% names(s))
+  expect_identical(s$f, "<function>")
+  expect_identical(s$k, "x=0.5")
+  expect_match(s[["prompt screen"]], "^[0-9a-f]{12}$")
+  # A later value of the same name wins: what the caller overrode is what ran.
+  expect_identical(harnessr:::stage_settings(list(a = 1), list(a = 2))$a, "2")
+})
+
+test_that("a screening and an extraction record what they ran with", {
+  f <- withr::local_tempfile(fileext = ".txt", lines = "A randomised trial of 40 adults.")
+  scr <- hr_mock_client(function(m, p) paste0(
+    '{"decision":"include","reason":"r","criterion":null,"quote":null}'))
+  s <- gr_screen(f, question = "Q?", include = "Adults", client = scr, samples = 3,
+                 sample_rule = "majority")
+  expect_identical(s$settings$samples, "3")
+  expect_identical(s$settings$sample_rule, "majority")
+  expect_true(nzchar(s$settings[["prompt screen"]]))
+  ext <- hr_mock_client(function(m, p) '{"n":"40","n__quote":"40 adults"}')
+  e <- gr_extract(f, gr_fields(n = "Sample size"), client = ext, require_quote = TRUE)
+  expect_identical(e$settings$require_quote, "TRUE")
+  expect_identical(e$settings$resolve, "first")
+  html <- withr::local_tempfile(fileext = ".html")
+  gr_audit_report(html, screening = s, extraction = e)
+  txt <- paste(readLines(html, encoding = "UTF-8"), collapse = "\n")
+  expect_match(txt, "How each stage was run", fixed = TRUE)
+  # Three draws are three calls, and the note says so.
+  expect_match(txt, "3 model call(s) in this run for 1 document(s), 3 draws each", fixed = TRUE)
+  # An object from before settings were kept says that, and does not fail.
+  s$settings <- NULL
+  gr_audit_report(html, screening = s)
+  expect_match(paste(readLines(html), collapse = "\n"), "not recorded: the object was made")
+})

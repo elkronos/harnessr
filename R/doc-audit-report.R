@@ -253,6 +253,8 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
     audit_answer(answer),
     audit_protocol(protocol, extraction, screening, synthesis),
     audit_flow(screening, extraction, records, claims %||% synthesis$claims),
+    audit_settings(screening = screening, extraction = extraction, claims = claims %||% synthesis$claims,
+                   synthesis = synthesis),
     audit_identity(screening, extraction, answer),
     audit_screening(screening),
     audit_calibration(calibration),
@@ -588,6 +590,21 @@ audit_identity <- function(screening = NULL, extraction = NULL, answer = NULL) {
     unlist(per, use.names = FALSE))
 }
 
+#' How many model calls the screening made, from its trace: draws, retries of
+#' a reply that would not parse and documents restored from a store all make it
+#' other than one a document.
+#' @noRd
+screening_calls_note <- function(screening) {
+  tr <- screening[["trace", exact = TRUE]]
+  n <- NROW(screening$table)
+  draws <- screening[["sampling", exact = TRUE]]$samples %||% 1L
+  if (!inherits(tr, "gr_trace")) {
+    return(sprintf("%d document(s); the number of model calls was not recorded.", n))
+  }
+  sprintf("%s in this run for %d document(s)%s.", format_call_counts(tr), n,
+          if (draws > 1L) sprintf(", %d draws each", draws) else "")
+}
+
 #' @noRd
 audit_screening <- function(screening) {
   if (is.null(screening)) return(NULL)
@@ -602,7 +619,7 @@ audit_screening <- function(screening) {
             intersect(c("screener_decision", "resolved_by", "resolved_at", "resolved_reason"),
                       names(t)))
   c("<h2>Screening decisions</h2>",
-    sprintf("<p class='sub'>One model call per document.%s</p>",
+    sprintf("<p class='sub'>%s%s</p>", screening_calls_note(screening),
             if (any(t$truncated, na.rm = TRUE))
               " Where a document did not fit one prompt the decision was made on its opening."
             else ""),

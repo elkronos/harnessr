@@ -206,7 +206,10 @@
 #'   `flagged` column of `$coherence` and listed in `$revision_flags`, and the
 #'   revision is kept as it was. No validation record compares the judge
 #'   with people's labels (see [hr_judge_validate()]), so a person should
-#'   read its flags. Untested.
+#'   read its flags. Untested. A list with any of `client`, `model` and
+#'   `effort` also asks the judge, on that client, model or effort: a model
+#'   tends to favour its own writing, so a judge of another family is the
+#'   better one.
 #' @param context_policy `NULL` (the default), or an [hr_context_policy()]
 #'   (or a named list of its arguments) for what the write-up cuts when its
 #'   text does not fit: the gaps, and batch drafts too long for a merge. See
@@ -506,7 +509,8 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
                           revision_check = c("lexicon", "judge"), context_policy = NULL,
                           context_order = c("relevance", "document", "edges")) {
   cite_style <- match.arg(cite_style)
-  revision_check <- match.arg(revision_check)
+  judge <- revision_check_spec(revision_check)
+  revision_check <- if (is.null(judge)) match.arg(revision_check) else "judge"
   context_order <- match.arg(context_order)
   context_policy <- check_context_policy(context_policy)
   coherence_rounds <- clamp_warn(na_default(coherence_rounds, 1L, "coherence_rounds"),
@@ -685,6 +689,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   spec <- resolve_read_model(spec, client)
   # Only when asked, so a default write-up's spec is the one it always was.
   if (identical(revision_check, "judge")) spec$revision_check <- "judge"
+  if (!is.null(judge)) spec$revision_judge <- judge
   # The merges read both from the spec (cut_piece(), merge_order()), and
   # synth_section() reads the order of the claims from it.
   if (!is.null(context_policy)) spec$context_policy <- context_policy
@@ -942,6 +947,21 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   # Only under revision_check = "judge".
   if (!is.null(revised$flags)) out$revision_flags <- revised$flags
   if (inherits(outline_trace, "gr_trace")) out$outline_trace <- outline_trace
+  out$settings <- stage_settings(
+    list(model = spec$model, effort = effort, temperature = temperature,
+         max_section_tokens = max_section_tokens, include_unclear = include_unclear,
+         cite_style = resolved, coherence = passes,
+         coherence_rounds = if (length(passes)) coherence_rounds,
+         context_policy = context_policy, context_order = context_order,
+         figure_bands = figure_bands, prominence = prominence,
+         study_weights = study_weights, revision_check = revision_check,
+         revision_judge_model = if (identical(revision_check, "judge")) {
+           judge$model %||% judge$client$model %||% spec$model
+         },
+         revision_judge_effort = judge$effort),
+    client = client,
+    prompts = c(if (is.null(claims)) "synthesise_system" else "claims_section_system",
+                if (length(passes)) "coherence_system"))
   out
 }
 

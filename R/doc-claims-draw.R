@@ -342,6 +342,14 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   # One model for the batch sizing and the requests. Left NULL, hr_budget()
   # sized batches for hr_options("model") while hr_call() asked the client's.
   spec <- resolve_read_model(spec, client)
+  ran <- function(x) {
+    x$settings <- stage_settings(
+      list(model = spec$model, effort = effort, temperature = temperature,
+           max_claim_tokens = max_claim_tokens, include_unclear = include_unclear,
+           unverified = unverified, moderators = moderators),
+      client = client, prompts = c("claims_system", "reconcile_system"))
+    x
+  }
   # The rule every corpus stage follows (as_parent_trace()): a given trace is
   # the parent this stage's accounting is folded into, and the stage records on
   # a trace of its own. Recording on the given trace charged an earlier stage's
@@ -465,9 +473,9 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
                    else "The model returned none. ",
                    "There is nothing for gr_outline() or gr_synthesise(claims = ) to work from."),
             class = "gr_no_claims")
-    return(new_claims(empty_claim_rows(), used, question, empty_dropped(), trace, lost_studies,
+    return(ran(new_claims(empty_claim_rows(), used, question, empty_dropped(), trace, lost_studies,
                       hidden = hidden, values = values, unverified = unverified,
-                      declared = declared))
+                      declared = declared)))
   }
   if (length(lost)) {
     gr_warn(lost_msg, class = if (length(cut_off)) c("gr_claims_truncated", "gr_claims_batch_failed")
@@ -485,9 +493,9 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
     gr_warn(paste0("Every claim was dropped in verification; see `$dropped`. The usual cause is ",
                    "a model citing study numbers that are not in the table."),
             class = "gr_no_claims")
-    return(new_claims(empty_claim_rows(), used, question, checked$dropped, trace, lost_studies,
+    return(ran(new_claims(empty_claim_rows(), used, question, checked$dropped, trace, lost_studies,
                       hidden = hidden, values = values, unverified = unverified,
-                      declared = declared))
+                      declared = declared)))
   }
   # Claims can repeat only across batches that returned some.
   final <- if (sum(vapply(raw, function(r) NROW(r) > 0L, logical(1))) > 1L) {
@@ -501,9 +509,9 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   # Fisher p of its split and the smallest p its margins allow.
   tests <- moderator_tests(again$claims, shown, declared)
   again$claims$moderator_status <- moderator_status(again$claims, tests)
-  new_claims(again$claims, used, question, rbind(checked$dropped, again$dropped), trace,
+  ran(new_claims(again$claims, used, question, rbind(checked$dropped, again$dropped), trace,
              lost_studies, hidden = hidden, unmerged = isTRUE(attr(final, "unmerged")),
-             values = values, unverified = unverified, declared = declared, moderators = tests)
+             values = values, unverified = unverified, declared = declared, moderators = tests))
 }
 
 #' What a claims reply costs, for sizing batches by it.
