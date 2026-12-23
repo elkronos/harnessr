@@ -373,16 +373,17 @@ ag_mine_test_command <- function(tests) {
   filter <- paste0("^(", paste(vapply(stems, ag_mine_filter_stem, character(1)),
                                  collapse = "|"), ")$")
   script <- paste0(
-    "L=\"${TMPDIR:-/tmp}/ag-lib-$$\"; mkdir -p \"$L\"; SEP=:; ",
-    # On Windows R separates libraries with a semicolon, and a list that holds
-    # one is not translated from the shell's paths, so the folder is given as
-    # Windows writes it.
-    "if command -v cygpath > /dev/null 2>&1; then L=$(cygpath -m \"$L\"); SEP=';'; fi; ",
+    "L=\"${TMPDIR:-/tmp}/ag-lib-$$\"; mkdir -p \"$L\"; ",
+    # Give native R the Windows path when the shell uses Unix paths.
+    "if command -v cygpath > /dev/null 2>&1; then L=$(cygpath -m \"$L\"); fi; ",
     "PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION | tr -d '[:space:]'); export PKG; ",
     "if ! R CMD INSTALL --no-test-load --no-docs --no-html --no-help --no-byte-compile ",
     "--library=\"$L\" . > \"$L.log\" 2>&1; then tail -n 30 \"$L.log\"; ",
     "echo '[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'; exit 1; fi; ",
-    "R_LIBS=\"$L${R_LIBS:+$SEP$R_LIBS}\" Rscript -e \"testthat::test_dir('tests/testthat', filter = '", filter,
+    # R CMD check can reset library paths at startup. Add the installation
+    # afterwards, keeping the libraries that supply testthat and dependencies.
+    "AG_TEST_LIB=\"$L\" Rscript -e \".libPaths(c(Sys.getenv('AG_TEST_LIB'), .libPaths())); ",
+    "testthat::test_dir('tests/testthat', filter = '", filter,
     "', package = Sys.getenv('PKG'), load_package = 'installed', reporter = 'check')\"")
   c("sh", "-c", script)
 }
