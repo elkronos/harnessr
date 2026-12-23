@@ -420,7 +420,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpcSifva/run-1b8a295a8593
+#>   folder: /tmp/RtmpI5H7dp/run-1c966714e7cb
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

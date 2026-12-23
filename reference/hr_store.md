@@ -238,7 +238,7 @@ Other store:
 s <- hr_store(file.path(tempdir(), "store-example"))
 s
 #> <hr_store> runs side, content full, not masked
-#>   /tmp/RtmpcSifva/store-example
+#>   /tmp/RtmpI5H7dp/store-example
 #>   0 run(s), 0 benchmark(s), 0 other object(s)
 
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -247,7 +247,7 @@ invisible(hr_call(cl, "What was revenue?", trace = tr))
 uid <- hr_store_put(s, tr)
 hr_store_runs(s)[, c("run_id", "calls", "tokens_in", "spent_usd")]
 #>                          run_id calls tokens_in spent_usd
-#> 1 run_20261222234321.083_a8ecff     1         7         0
+#> 1 run_20261223001034.377_af2fb2     1         7         0
 
 # A heldout store holds what the runs are scored against.
 held <- hr_store(file.path(tempdir(), "heldout-example"), holds = "heldout")
