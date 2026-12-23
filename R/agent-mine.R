@@ -419,7 +419,7 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
     sec <- as.numeric(res$seconds %ag||% NA_real_)
     if (length(sec) == 1L && !is.na(sec) && (is.na(slowest) || sec > slowest)) slowest <<- sec
     list(status = hr_tests_verdict(res)$status, cause = ag_verify_cause(res),
-         silent = ag_verify_silent(res))
+         silent = ag_verify_silent(res), tail = ag_verify_tail(res))
   }
   before <- run()
   if (identical(before$status, "error") && !is.na(before$silent)) {
@@ -428,7 +428,8 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
     return(list(before = "error", after = "not run", test_seconds = slowest,
                 reason = paste0("The hidden tests could not run before the change (",
                                 before$silent, "), so they do not show that they fail ",
-                                "without it.")))
+                                "without it.",
+                                if (!is.na(before$tail)) paste0(" Its last output: ", before$tail))))
   }
   if (identical(before$status, "passed")) {
     # The after run cannot make the task usable, so it is not spent.
@@ -469,6 +470,20 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
 #' @noRd
 ag_run_test_timeout <- function() {
   as.numeric(ag_setting(hr_config("automated")$values, "tools.timeout_s"))
+}
+
+#' The last lines a test run printed, as one line of at most 300
+#' characters, so a run that could not start says why. NA when it printed
+#' nothing.
+#' @noRd
+ag_verify_tail <- function(res) {
+  out <- ag_valid_utf8(paste(c(res$stdout, res$stderr), collapse = "\n"))
+  lines <- trimws(strsplit(out, "\n", fixed = TRUE)[[1]])
+  lines <- lines[nzchar(lines)]
+  if (!length(lines)) return(NA_character_)
+  s <- paste(utils::tail(lines, 3L), collapse = " | ")
+  if (nchar(s) > 300L) s <- paste0(substr(s, 1L, 297L), "...")
+  s
 }
 
 #' Why a test run with the verdict "error" says nothing about the code: it

@@ -78,9 +78,10 @@ gr_seg_boundaries <- function(x, doc) {
   # pattern, which took half a minute on a long document. The spaces are
   # listed because a byte class can take in part of a letter on macOS.
   squash <- function(v) {
-    trimws(mark_utf8(gsub("[ \t\r\n\f\v]+", " ",
-                          keep_utf8(mark_utf8(v)),
-                          perl = TRUE, useBytes = TRUE)))
+    v <- mark_utf8(v)
+    lat <- Encoding(v) == "latin1"
+    v[lat] <- enc2utf8(v[lat])
+    trimws(mark_utf8(gsub("[ \t\r\n\f\v]+", " ", v, perl = TRUE, useBytes = TRUE)))
   }
   units <- squash(sentences_of(text))
   units <- units[nzchar(units)]

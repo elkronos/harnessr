@@ -403,6 +403,7 @@
 "ag_verify_cause","agent","function"
 "ag_verify_one","agent","function"
 "ag_verify_silent","agent","function"
+"ag_verify_tail","agent","function"
 "ag_view_unchanged","agent","function"
 "ag_visible_test_argv","agent","function"
 "ag_with_env","agent","function"
