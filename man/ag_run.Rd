@@ -14,7 +14,9 @@ ag_run(
   approve = NULL,
   keep_sandbox = FALSE,
   allow_uncapped = FALSE,
-  ...
+  ...,
+  approve_rules = NULL,
+  deliver = c("patch", "branch")
 )
 }
 \arguments{
@@ -56,6 +58,19 @@ setting can. The run records it in run.json (\code{uncapped}, and
 decision log list the cap as switched off.}
 
 \item{...}{Passed to the sandbox, such as \code{image} for \code{"container"}.}
+
+\item{approve_rules}{\code{NULL} (the default), or the exact commands you
+approve in advance, from \code{\link[=ag_approve_rules]{ag_approve_rules()}}. They are the only
+approval an automated or unattended run can have; without them it denies
+every call the policy would ask about.}
+
+\item{deliver}{How a passed run hands its change over. \code{"patch"} (the
+default) leaves it in the run folder. \code{"branch"} also makes a new local
+branch, \verb{harnessr/<run id>}, with one commit on the commit the run
+started from, by the committer harnessr. Your files, your index and the
+branch you are on stay as they are, no hook or filter runs, and nothing
+is pushed. A run that did not pass makes no branch. No profile, overlay
+or model can set this.}
 }
 \value{
 An object of class \code{ag_result}, a list. Printing it gives the
@@ -80,6 +95,10 @@ listed above.}
 \item{\code{patch}, \code{patch_lines}, \code{applied}}{The change as a diff against
 the starting commit, its length in lines, and whether it was applied
 to your repository (\code{safety.apply_patch}).}
+\item{\code{delivered}}{The \code{branch} and \code{commit} made under
+\code{deliver = "branch"}, if any.}
+\item{\code{auto_resumes}}{How many times the run resumed by itself
+(\code{loop.auto_resume}), if it did.}
 \item{\code{ignored_files}}{New files in the workspace that are not in the
 patch because a \code{.gitignore} covers them, if any. A run that passed
 with one of them may not pass from its patch alone. Under
@@ -286,6 +305,7 @@ a finished run back from its folder, \code{\link[=ag_report]{ag_report()}} for i
 \code{vignette("observe")}.
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

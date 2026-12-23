@@ -85,6 +85,7 @@ m$has_visible_tests
 \code{\link[=hr_context_replay]{hr_context_replay()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

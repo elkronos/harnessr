@@ -4,17 +4,21 @@
 \alias{gr_outline_pick}
 \title{Choose one of the outlines gr_outline() compared}
 \usage{
-gr_outline_pick(outline, alternative)
+gr_outline_pick(outline, alternative, by = NULL)
 }
 \arguments{
 \item{outline}{A \code{\link[=gr_outline]{gr_outline()}} result made with \code{alternatives} above 1.}
 
 \item{alternative}{Which outline, by its number in
 \code{attr(outline, "comparison")$alternative}: 1 is the first proposal.}
+
+\item{by}{Who chose: a person's name, or an \code{\link[=hr_decider]{hr_decider()}} when a rule or a
+model did. \code{NULL} (the default) records a person without a name.}
 }
 \value{
 The outline chosen, shaped like any \code{\link[=gr_outline]{gr_outline()}} result, without
-the alternatives and comparison attached.
+the alternatives and comparison attached. \code{attr(, "decided")} holds who
+chose it.
 }
 \description{
 \code{\link[=gr_outline]{gr_outline()}} with \code{alternatives} above 1 returns its first proposal and

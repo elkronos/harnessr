@@ -17,7 +17,10 @@ hr_design_study(
   model = NULL,
   trace = NULL,
   power = 0.8,
-  size_by = c("gate", "formula")
+  size_by = c("gate", "formula"),
+  base = NULL,
+  search_tasks = character(0),
+  signoff_rule = NULL
 )
 }
 \arguments{
@@ -50,6 +53,12 @@ model cannot change it.}
 
 \item{size_by}{\code{"gate"} (the default) to size the study by the gate's
 own rule, or \code{"formula"} for the closed form of \code{\link[=hr_n_needed]{hr_n_needed()}} alone.}
+
+\item{base}{An \code{\link[=hr_config]{hr_config()}} both arms start from, or \code{NULL} (the
+default). With one, every name in \code{settings} must be a setting of
+\code{\link[=hr_config]{hr_config()}} and a runnable design carries \code{spec}, ready to run.}
+
+\item{search_tasks, signoff_rule}{Passed to \code{\link[=hr_propose]{hr_propose()}} for \code{spec}.}
 }
 \value{
 An object of class \code{hr_study_design}: a list with \code{hypothesis},
@@ -59,7 +68,13 @@ runnable) and \code{rationale}, then \code{size_by}, \code{set_by}, \code{n_form
 closed form, rounded up), \code{n_floor} (the tasks the gate needs for the
 margin when no task differs), \code{power} (the gate's exact power at
 \code{n_tasks} under the model above, \code{NA} when the design is too large to
-enumerate), \code{power_target}, \code{expected_discordant} and \code{note}.
+enumerate), \code{power_target}, \code{expected_discordant} and \code{note}. With
+\code{base} it also has \code{spec}, \code{NULL} when the design is not runnable: a list
+with \code{proposal} (the registered \code{\link[=hr_propose]{hr_propose()}} proposal), \code{experiment}
+(the \code{arms}, \code{seeds}, \code{max_usd}, \code{run_usd} and \code{contrasts} of
+\code{\link[=hr_experiment]{hr_experiment()}}) and \code{n_tasks}. Making it runs and spends nothing. Add
+your tasks, runner and folder:
+\code{do.call(hr_experiment, c(d$spec$experiment, list(tasks = , runner = , dir = )))}.
 }
 \description{
 \code{hr_design_study()} asks a model for one hypothesis about a change and
@@ -68,7 +83,8 @@ study from the margin and \code{p_disc}, the share of
 tasks on which two runs disagree (measured beforehand, such as the flip
 rate between reruns of the reference), and prices it at \code{run_usd} a run
 for both arms over \code{seeds} seeds. It runs nothing: the result is a design
-for a person to approve, with the \code{\link[=hr_propose]{hr_propose()}} call it would register.
+to approve or not. With \code{base} it also carries the registered proposal and
+the arguments of \code{\link[=hr_experiment]{hr_experiment()}}, so that a caller can run it as it is.
 }
 \details{
 The design is \code{runnable} only when the tasks it needs are available, its
@@ -146,6 +162,7 @@ Other harness:
 \code{\link{hr_context_replay}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_data_framing}()},
+\code{\link{hr_decider}()},
 \code{\link{hr_decisions}()},
 \code{\link{hr_dialogue_check}()},
 \code{\link{hr_draft_patch}()},
@@ -185,6 +202,7 @@ Other harness:
 \code{\link{hr_set_module_card}()},
 \code{\link{hr_settings}()},
 \code{\link{hr_signoff}()},
+\code{\link{hr_signoff_rule}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},
 \code{\link{hr_step_command}()},

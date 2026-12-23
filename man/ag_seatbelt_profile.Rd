@@ -32,6 +32,7 @@ cat(ag_seatbelt_profile(tempdir()))
 \code{\link[=ag_sandbox]{ag_sandbox()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

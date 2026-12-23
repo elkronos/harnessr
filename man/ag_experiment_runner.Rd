@@ -73,6 +73,7 @@ hr_experiment_report(ex, "ref", rerun = "ref_rerun")
 \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_task_set]{ag_task_set()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

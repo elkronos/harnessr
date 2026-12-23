@@ -115,6 +115,7 @@ surprises, \code{\link[=ag_report]{ag_report()}} and \code{\link[=hr_trace_html]
 and \code{vignette("observe")}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

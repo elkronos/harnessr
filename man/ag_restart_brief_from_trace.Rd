@@ -56,6 +56,7 @@ ag_restart_brief_from_trace(tr, constraints = "Change the code, never the tests.
 \code{\link[=ag_trace_mine]{ag_trace_mine()}}, \code{\link[=ag_resume]{ag_resume()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

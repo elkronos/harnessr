@@ -9,7 +9,9 @@ hr_profiles()
 \value{
 A data frame, one row per profile: \code{name}, \code{model},
 \code{task_family}, \code{objective}, \code{quality_loss} (NA when not measured),
-\code{source} and \code{settings} (the settings it changes).
+\code{source}, \code{settings} (the settings it changes), \code{decided_by}
+(\code{"person"}, \code{"rule"} or \code{"model"}) and \code{by} (who registered it, NA when
+not given).
 }
 \description{
 The registered profiles
@@ -51,6 +53,7 @@ Other harness:
 \code{\link{hr_context_replay}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_data_framing}()},
+\code{\link{hr_decider}()},
 \code{\link{hr_decisions}()},
 \code{\link{hr_design_study}()},
 \code{\link{hr_dialogue_check}()},
@@ -90,6 +93,7 @@ Other harness:
 \code{\link{hr_set_module_card}()},
 \code{\link{hr_settings}()},
 \code{\link{hr_signoff}()},
+\code{\link{hr_signoff_rule}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},
 \code{\link{hr_step_command}()},

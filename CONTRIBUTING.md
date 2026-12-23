@@ -279,8 +279,13 @@ A change found by looking at runs, by a person or by `hr_monitor()` or
 `hr_findings()`, goes the same way: `hr_propose()` registers it before its
 test, `hr_gate()` decides it on held-out tasks within the proposal's
 budget, and `hr_signoff()` records the person who accepts a passed gate.
-Nothing in harnessr applies a change by itself; code changes it drafts are
-patches (`hr_draft_patch()`) for review. The NEWS entry for a changed
+A person signs every change to a default of the package. For their own
+session a person may let a rule they registered with the proposal
+(`hr_signoff_rule()`) sign instead. That signature says a rule made it, and
+can register a profile for the session and nothing more: never a cap, a
+safety or acceptance setting, code, a test, a grader or a package default.
+Nothing else in harnessr applies a change by itself; code changes it drafts
+are patches (`hr_draft_patch()`) for review. The NEWS entry for a changed
 default reads:
 
 ```

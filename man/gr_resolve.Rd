@@ -22,8 +22,9 @@ by \code{document_id}.}
 \item{decision}{\code{"include"} or \code{"exclude"}: one for all of \code{document}, or
 one each.}
 
-\item{by}{Who decided: a name or initials. Required, because a decision with
-no one behind it cannot be checked or reported.}
+\item{by}{Who decided: a name or initials, or an \code{\link[=hr_decider]{hr_decider()}} when a rule
+or a model did. Required, because a decision with no one behind it cannot
+be checked or reported.}
 
 \item{reason}{Optional: why, one each or one for all.}
 
@@ -32,8 +33,8 @@ UTC.}
 }
 \value{
 The \code{gr_screening}, with \code{table} gaining \code{screener_decision},
-\code{resolved_by}, \code{resolved_at} and \code{resolved_reason} the first time a record
-is resolved.
+\code{resolved_by}, \code{resolved_at}, \code{resolved_reason} and \code{resolved_kind}
+(\code{"person"}, \code{"rule"} or \code{"model"}) the first time a record is resolved.
 }
 \description{
 An \code{"unclear"} record is deferred to a person, and a record whose screening

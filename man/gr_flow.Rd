@@ -30,7 +30,8 @@ count gets a row saying why, so the stages add up.
 For a screening, the records screened split into include, exclude, unclear,
 could not be read (no screening call was made) and screening call failed,
 and those five rows sum to "screened". "resolved by a person" counts the
-decisions above that a person made with \code{\link[=gr_resolve]{gr_resolve()}}. "kept for full
+decisions above that a person made with \code{\link[=gr_resolve]{gr_resolve()}}; "resolved by a
+rule" and "resolved by a model" follow it when there are any. "kept for full
 text" is \verb{$forward} (include and unclear), and "deferred to full text" the
 unclear part of it, \verb{$deferred}.
 }

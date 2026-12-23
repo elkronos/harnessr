@@ -11,7 +11,8 @@ ag_resume(
   allow_uncapped = FALSE,
   ...,
   approve = NULL,
-  keep_sandbox = FALSE
+  keep_sandbox = FALSE,
+  approve_rules = NULL
 )
 }
 \arguments{
@@ -36,6 +37,9 @@ give it again; a resume without it denies every call the policy would
 ask about, and each counts toward \code{safety.max_denials}.}
 
 \item{keep_sandbox}{Whether to keep the sandbox's folder after the run.}
+
+\item{approve_rules}{As in \code{\link[=ag_run]{ag_run()}}, and like \code{approve} given again on
+every resume.}
 }
 \value{
 An \code{ag_result}, as \code{\link[=ag_run]{ag_run()}} returns.
@@ -78,6 +82,7 @@ res2 <- ag_resume(run_dir, client)
 \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_replay]{ag_replay()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

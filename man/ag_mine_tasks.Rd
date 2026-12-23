@@ -86,6 +86,7 @@ kept <- ag_task_set_verify(set, ".", sandbox = "container")
 \code{\link[=ag_task_set_verify]{ag_task_set_verify()}}, \code{\link[=ag_task_set]{ag_task_set()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

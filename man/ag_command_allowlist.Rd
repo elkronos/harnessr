@@ -21,6 +21,7 @@ head(ag_command_allowlist())
 }
 \seealso{
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_diagnose}()},

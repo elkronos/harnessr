@@ -87,6 +87,7 @@ identical(ag_task_set_read(f)$version, set$version)
 \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=ag_reference_config]{ag_reference_config()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

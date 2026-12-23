@@ -32,6 +32,7 @@ hr_config_hash(ref)
 \code{\link[=hr_config]{hr_config()}}, \code{\link[=ag_task_set]{ag_task_set()}}, \code{\link[=hr_experiment]{hr_experiment()}}
 
 Other agent: 
+\code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},

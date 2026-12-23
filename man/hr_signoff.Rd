@@ -4,14 +4,20 @@
 \alias{hr_signoff}
 \title{Sign off a passed gate}
 \usage{
-hr_signoff(gate, by, note = "")
+hr_signoff(gate, by, note = "", rule = NULL)
 }
 \arguments{
 \item{gate}{A passed \code{\link[=hr_gate]{hr_gate()}}.}
 
-\item{by}{Who signs: a person's name.}
+\item{by}{Who signs: a person's name, or an \code{\link[=hr_decider]{hr_decider()}} when a rule or
+a model accepted the gate. Leave it out with \code{rule}.}
 
 \item{note}{Anything the person wants kept with the signature.}
+
+\item{rule}{The \code{\link[=hr_signoff_rule]{hr_signoff_rule()}} registered with the proposal, to sign
+without a person, or \code{NULL} (the default). A rule that is not the one
+registered, or that does not hold, is an error of class
+\code{hr_signoff_rule_failed} that lists every reason.}
 }
 \value{
 An object of class \code{hr_signoff}: a list with \code{proposal},
@@ -23,12 +29,15 @@ could not check the proposal's budget), \code{coverage_checked} (from the
 gate: \code{FALSE} when some run of the two arms was left out of the test or
 counted as wrong without a score), \code{heldout_checked} and
 \code{change_checked} (from the gate), \code{capped_runs} (how many runs a cap
-stopped), \code{caps_off} (the caps that were off in some run), \code{by}, \code{note}, \code{signed_at} and
-\code{hash}.
+stopped), \code{caps_off} (the caps that were off in some run), \code{by},
+\code{decided_by} (\code{"person"}, \code{"rule"} or \code{"model"}), \code{reason}, \code{note},
+\code{signed_at} and \code{hash}. Signed by a rule, it also holds the \code{rule}, the
+\code{change} and its measured \code{quality_loss}, and \code{\link[=hr_register_profile]{hr_register_profile()}}
+takes it as \code{values}.
 }
 \description{
 \code{hr_signoff()} records that a person read a passed \code{\link[=hr_gate]{hr_gate()}} and accepts
-its change. It is a record, not an action: it changes no setting and no
+its change, or that a rule registered with the proposal holds. It is a record, not an action: it changes no setting and no
 default. A failed gate cannot be signed (an error of class
 \code{hr_gate_failed}), nor can a gate whose content changed since it was
 decided.
@@ -42,7 +51,7 @@ runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:4
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
 }
 \seealso{
-\code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_propose]{hr_propose()}}
+\code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_signoff_rule]{hr_signoff_rule()}}
 
 Other harness: 
 \code{\link{gr_arm}()},
@@ -75,6 +84,7 @@ Other harness:
 \code{\link{hr_context_replay}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_data_framing}()},
+\code{\link{hr_decider}()},
 \code{\link{hr_decisions}()},
 \code{\link{hr_design_study}()},
 \code{\link{hr_dialogue_check}()},
@@ -114,6 +124,7 @@ Other harness:
 \code{\link{hr_set}()},
 \code{\link{hr_set_module_card}()},
 \code{\link{hr_settings}()},
+\code{\link{hr_signoff_rule}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},
 \code{\link{hr_step_command}()},
