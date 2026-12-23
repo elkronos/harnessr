@@ -98,6 +98,15 @@ config_schema_build <- function() hr_schema(
                                 paste("guess: a killed run should leave its trace, at a cost",
                                       "that stays a small share of the run's time"),
                                 "guess")),
+  hr_param("loop.auto_resume", "integer", default = 0L, min = 0, max = 3,
+           help = paste("How many times a run resumes by itself from its checkpoint after a",
+                        "failure that may pass: a provider error worth asking again, or an",
+                        "error of the sandbox. The caps cover all of it together. 0 leaves",
+                        "resuming to a person."),
+           evidence = ev_config("untested",
+                                paste("guess: a run that lost its provider can often finish from",
+                                      "its checkpoint"),
+                                "guess")),
   # Tools.
   hr_param("tools.catalog", "enum", choices = c("bash_plus_atomic", "bash_only"),
            help = "The tools the model may call.",
@@ -1050,7 +1059,7 @@ config_late_defaults <- function() {
        safety.allowlist_only = character(0), tools.feedback_tokens = 500L,
        transport.max_retries = NULL, transport.timeout_s = NULL,
        transport.cache_ttl = "client", transport.cache_marks = "client",
-       verifier.extra = character(0))
+       verifier.extra = character(0), loop.auto_resume = 0L)
 }
 
 #' The governor a run configuration sets

@@ -363,6 +363,9 @@ ag_loop_react_min <- function(state, ctx) {
         }
       }
       state$error_kind <- "api"
+      # What loop.auto_resume may resume after: a failure the provider's
+      # status says is worth asking again, not a refused key or request.
+      if (isTRUE(res$retryable)) state$transient <- "api"
       return(stop_with("error", paste("The model call failed:", res$error %ag||% res$status)))
     }
     calls <- res$tool_calls

@@ -400,6 +400,13 @@ ag_offline_client <- function(client) {
 #'   approve in advance, from [ag_approve_rules()]. They are the only
 #'   approval an automated or unattended run can have; without them it denies
 #'   every call the policy would ask about.
+#' @param deliver How a passed run hands its change over. `"patch"` (the
+#'   default) leaves it in the run folder. `"branch"` also makes a new local
+#'   branch, `harnessr/<run id>`, with one commit on the commit the run
+#'   started from, by the committer harnessr. Your files, your index and the
+#'   branch you are on stay as they are, no hook or filter runs, and nothing
+#'   is pushed. A run that did not pass makes no branch. No profile, overlay
+#'   or model can set this.
 #' @param keep_sandbox Whether to keep the sandbox's folder after the run.
 #' @param allow_uncapped Whether a run with a real model may run with its
 #'   dollar cap switched off (`budget.max_usd = Inf`), or on a model with
@@ -432,6 +439,10 @@ ag_offline_client <- function(client) {
 #'     \item{`patch`, `patch_lines`, `applied`}{The change as a diff against
 #'       the starting commit, its length in lines, and whether it was applied
 #'       to your repository (`safety.apply_patch`).}
+#'     \item{`delivered`}{The `branch` and `commit` made under
+#'       `deliver = "branch"`, if any.}
+#'     \item{`auto_resumes`}{How many times the run resumed by itself
+#'       (`loop.auto_resume`), if it did.}
 #'     \item{`ignored_files`}{New files in the workspace that are not in the
 #'       patch because a `.gitignore` covers them, if any. A run that passed
 #'       with one of them may not pass from its patch alone. Under
@@ -511,7 +522,10 @@ ag_offline_client <- function(client) {
 #' }
 ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run_dir = NULL,
                    sandbox = NULL, approve = NULL, keep_sandbox = FALSE,
-                   allow_uncapped = FALSE, ..., approve_rules = NULL) {
+                   allow_uncapped = FALSE, ..., approve_rules = NULL,
+                   deliver = c("patch", "branch")) {
+  deliver <- ag_check_deliver(deliver)
+  given <- list(client = client, sandbox_args = list(...))
   ag_check_flag(allow_uncapped, "allow_uncapped")
   ag_check_approve_rules(approve_rules)
   if (!is.null(approve) && !is.function(approve)) {
@@ -562,6 +576,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
                safety_loosened = as.list(config$safety_loosened),
                model_may_set = isTRUE(config$values[["params.model_may_set"]]),
                profile_chosen = chosen$name, profile_by = chosen$by,
+               deliver = if (identical(deliver, "branch")) "branch",
                uncapped = isTRUE(allow_uncapped) && !pre$offline &&
                  (!is.finite(config$values[["budget.max_usd"]] %ag||% Inf) || isTRUE(pre$unpriced)),
                # A dollar cap that is set but cannot act: the model has no
@@ -634,7 +649,51 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   } else {
     ag_run_loop(state, ctx, values)
   }
-  ag_finish(state, ctx, task, config, run_dir, list(tr), meta)
+  res <- ag_finish(state, ctx, task, config, run_dir, list(tr), meta)
+  ag_auto_resume(res, state, given$client, values, pre$offline, allow_uncapped,
+                 approve = approve, keep_sandbox = keep_sandbox, approve_rules = approve_rules,
+                 sandbox_args = given$sandbox_args)
+}
+
+#' `deliver` checked: "patch" or "branch".
+#' @noRd
+ag_check_deliver <- function(deliver) {
+  tryCatch(match.arg(deliver, c("patch", "branch")), error = function(e) {
+    ag_abort("`deliver` must be \"patch\" or \"branch\".", "gr_bad_setting")
+  })
+}
+
+#' Resume a run that ended in a failure that may pass, up to
+#' loop.auto_resume times. Only state$transient starts one: a denial, a
+#' guard, a cap, a failed gate, a stop a person asked for and an error of
+#' harnessr's own never do. Each resume is ag_resume()'s own, with the caps
+#' less what the run has used. A real provider is given time first: 30
+#' seconds, then 60, then 120.
+#' @noRd
+ag_auto_resume <- function(res, state, client, values, offline, allow_uncapped, approve = NULL,
+                           keep_sandbox = FALSE, approve_rules = NULL, sandbox_args = list()) {
+  limit <- as.integer(ag_setting(values, "loop.auto_resume"))
+  n <- 0L
+  while (n < limit && identical(res$status, "error") && ag_is_string(state$transient)) {
+    n <- n + 1L
+    if (!isTRUE(offline)) Sys.sleep(30 * 2^(n - 1L))
+    why <- sprintf("resumed by itself after a failure of the %s (%d of at most %d)",
+                   if (identical(state$transient, "api")) "provider" else "sandbox", n, limit)
+    # A failure to resume (the sandbox still cannot be built) leaves the
+    # result there was, which a person can resume.
+    got <- tryCatch(do.call(ag_resume_once, c(
+      list(res$run_dir, client, allow_uncapped = allow_uncapped, approve = approve,
+           keep_sandbox = keep_sandbox, approve_rules = approve_rules, auto = why),
+      sandbox_args)), error = function(e) {
+        warning(sprintf("The run could not resume by itself: %s", conditionMessage(e)),
+                call. = FALSE)
+        NULL
+      })
+    if (is.null(got)) break
+    res <- got$res
+    state <- got$state
+  }
+  res
 }
 
 #' What a run ran with besides its configuration, so two runs with the same
@@ -1351,6 +1410,7 @@ ag_run_loop <- function(state, ctx, values) {
              state$status <- "error"
              state$stop_reason <- conditionMessage(e)
              state$error_kind <- "harness"
+             if (inherits(e, "ag_sandbox_error")) state$transient <- "sandbox"
            })
   if (identical(state$status, "running")) {
     state$status <- "error"
@@ -1598,6 +1658,10 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
       nzchar(patch)) {
     applied <- ag_apply_patch(task$repo, patch)
   }
+  delivered <- if (identical(meta$deliver, "branch") && identical(state$status, "passed") &&
+                   nzchar(patch)) {
+    ag_deliver_branch(task$repo, ag_run_base_ref(meta, task), patch, meta$run_id, task$id)
+  }
   # What is known of the spend: requests to a model with no price add
   # nothing to it. When a real model with no price was asked, in this
   # segment or an earlier one, the cost is unknown and is written as NA,
@@ -1650,7 +1714,8 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                  verdicts = if (length(verdicts) && !length(leaked)) verdicts,
                  denials = state$denials,
                  patch_lines = ag_patch_lines(patch),
-                 applied = applied, resumes = segment,
+                 applied = applied, delivered = delivered, resumes = segment,
+                 auto_resumes = if (length(meta$auto_resumes)) as.integer(meta$auto_resumes),
                  failure_kind = failure_kind, metrics = metrics,
                  seconds_since_start = ag_seconds_since(meta$started),
                  config_hash = meta$config_hash,
@@ -1877,6 +1942,7 @@ print.ag_result <- function(x, ...) {
   }
   cat(sprintf("  patch: %d lines%s\n", as.integer(x$patch_lines),
               if (isTRUE(x$applied)) ", applied to the repository" else ""))
+  if (!is.null(x$delivered)) cat(sprintf("  branch: %s\n", x$delivered$branch))
   if (length(x$ignored_included)) {
     cat(sprintf("  in the patch: %d new file(s) a .gitignore covers (ignored_included)\n",
                 length(x$ignored_included)))
@@ -1945,6 +2011,20 @@ print.ag_result <- function(x, ...) {
 #' }
 ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ...,
                       approve = NULL, keep_sandbox = FALSE, approve_rules = NULL) {
+  got <- ag_resume_once(run_dir, client, config = config, allow_uncapped = allow_uncapped, ...,
+                        approve = approve, keep_sandbox = keep_sandbox,
+                        approve_rules = approve_rules)
+  ag_auto_resume(got$res, got$state, client, got$values, got$offline, allow_uncapped,
+                 approve = approve, keep_sandbox = keep_sandbox, approve_rules = approve_rules,
+                 sandbox_args = list(...))
+}
+
+#' One resume: its result and the loop's last state. `auto` is NULL for a
+#' person's resume, else why the run resumed by itself, which is logged.
+#' @noRd
+ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ...,
+                           approve = NULL, keep_sandbox = FALSE, approve_rules = NULL,
+                           auto = NULL) {
   ag_check_flag(allow_uncapped, "allow_uncapped")
   ag_check_approve_rules(approve_rules)
   ag_check_flag(keep_sandbox, "keep_sandbox")
@@ -2035,6 +2115,12 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
                  meta = list(task = task$id, config_hash = meta$config_hash, resume = segment))
   ag_log_unpriced(tr, pre, run_model)
   ag_log_base_commit(tr, meta, sb, task)
+  if (!is.null(auto)) {
+    meta$auto_resumes <- as.integer(meta$auto_resumes %ag||% 0L) + 1L
+    hr_trace_event(tr, "guard", guard = "auto_resume", outcome = "resumed", reason = auto,
+                   config_key = "loop.auto_resume")
+    ag_write_json(meta, file.path(run_dir, "run.json"))
+  }
   ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, run_dir,
                     approve = approve, approve_rules = approve_rules, knowledge = knowledge,
                     prior = list(spent_usd = cp$spent_usd %ag||% 0, calls = cp$calls %ag||% 0,
@@ -2052,7 +2138,8 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
   } else {
     ag_run_loop(state, ctx, config$values)
   }
-  ag_finish(state, ctx, task, config, run_dir, list(tr), meta, segment = segment)
+  res <- ag_finish(state, ctx, task, config, run_dir, list(tr), meta, segment = segment)
+  list(res = res, state = state, values = config$values, offline = pre$offline)
 }
 
 #' The commit a resume or a replay builds its sandbox from: the one run.json

@@ -196,3 +196,74 @@ test_that("a resume with an unpriced model says its dollar cap cannot act", {
   expect_true(jsonlite::fromJSON(file.path(rd, "run.json"))$usd_cap_unenforced)
   expect_true("budget.max_usd" %in% res$caps_off)
 })
+
+# A client that plays `script` and answers request `n` in `down` with a
+# provider failure instead.
+failing_client <- function(script, down, status = 503L) {
+  n <- 0L
+  asked <- 0L
+  hr_mock_client(function(messages, params) {
+    asked <<- asked + 1L
+    if (asked %in% down) {
+      return(gr_result(FALSE, error = "The provider is down.", status = status,
+                       retryable = status %in% c(429L, 503L)))
+    }
+    n <<- n + 1L
+    t <- if (n <= length(script)) script[[n]] else "Done."
+    if (is.character(t)) return(gr_result(TRUE, t, finish_reason = "stop",
+                                          usage = list(input = 50L, output = 10L)))
+    gr_result(TRUE, "", finish_reason = "tool_calls", tool_calls = t$tool_calls,
+              usage = list(input = 50L, output = 10L))
+  })
+}
+
+test_that("loop.auto_resume carries a run past provider failures, at any step", {
+  skip_if_no_agent()
+  whole <- ag_toy_run(resume_script())
+  for (at in c(1L, 3L, 6L)) {
+    res <- ag_toy_run(NULL, client = failing_client(resume_script(), at),
+                      config = hr_config("automated", loop.auto_resume = 1))
+    expect_identical(res$status, "passed", label = paste("failure at request", at))
+    expect_identical(res$patch, whole$patch)
+    expect_identical(res$auto_resumes, 1L)
+    expect_identical(res$resumes, 1L)
+    log <- hr_decisions(res$trace)
+    expect_true(any(log$point == "guard: auto_resume" & log$config_key == "loop.auto_resume"))
+  }
+  html <- paste(readLines(file.path(res$run_dir, "report.html")), collapse = "\n")
+  expect_match(html, "Resumed by itself", fixed = TRUE)
+})
+
+test_that("a run does not resume by itself unless asked, nor past its number", {
+  skip_if_no_agent()
+  res <- ag_toy_run(NULL, client = failing_client(resume_script(), 2L))
+  expect_identical(res$status, "error")
+  expect_null(res$auto_resumes)
+  res <- ag_toy_run(NULL, client = failing_client(resume_script(), 2:9),
+                    config = hr_config("automated", loop.auto_resume = 2))
+  expect_identical(res$status, "error")
+  expect_identical(res$auto_resumes, 2L)
+  expect_warning(cfg <- hr_config(loop.auto_resume = 4), "outside")
+  expect_identical(cfg$values[["loop.auto_resume"]], 3L)
+})
+
+test_that("caps count across the resumes, and only a passing failure starts one", {
+  skip_if_no_agent()
+  res <- ag_toy_run(NULL, client = failing_client(resume_script(), 3L),
+                    config = hr_config("automated", loop.auto_resume = 3, budget.max_steps = 4))
+  expect_identical(res$status, "budget")
+  expect_identical(res$steps, 4L)
+  expect_identical(res$auto_resumes, 1L)
+  on <- function(...) hr_config("automated", loop.auto_resume = 3, ...)
+  # A refused key, a failed gate, denials and a guard each end the run.
+  refused <- ag_toy_run(NULL, client = failing_client(resume_script(), 2L, status = 401L),
+                        config = on())
+  expect_identical(refused$status, "error")
+  expect_null(refused$auto_resumes)
+  expect_null(ag_toy_run(list("Done."), config = on(repair.rounds = 0,
+                                                    guards.empty_patch = FALSE))$auto_resumes)
+  push <- lapply(1:4, function(i) ag_turn(ag_tc(paste0("p", i), "bash", command = "git push")))
+  denied <- ag_toy_run(push, config = on(safety.max_denials = 2))
+  expect_identical(denied$status, "denied")
+  expect_null(denied$auto_resumes)
+})
