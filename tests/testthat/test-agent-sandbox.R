@@ -114,6 +114,19 @@ test_that("writes show in the diff and never reach the repository; reset applies
   sb$reset(d)
   expect_identical(sb$diff(), d)
   expect_identical(sb$read("R/new.R"), "new <- 1\n")
+
+  # git gets its settings from the environment, which is put back.
+  withr::local_envvar(GIT_AUTHOR_NAME = "mine", GIT_TERMINAL_PROMPT = NA)
+  # No setting may reach git as an argument: Windows runs no shell to read it.
+  said <- harnessr:::ag_git(c("var", "GIT_AUTHOR_IDENT"))
+  expect_match(said, "^harnessr <harnessr@localhost>")
+  expect_identical(Sys.getenv("GIT_AUTHOR_NAME"), "mine")
+  expect_identical(Sys.getenv("GIT_TERMINAL_PROMPT", unset = NA), NA_character_)
+  code <- unlist(lapply(c("ag_git", "patch_diff", "hr_draft_patch"), function(f) {
+    fn <- get0(f, envir = asNamespace("harnessr"))
+    if (is.function(fn)) deparse(fn)
+  }))
+  expect_false(any(grepl("env = (env|\"GIT)", code)))
 })
 
 test_that("a sandbox folder must be empty, and the repository must be git", {
