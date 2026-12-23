@@ -149,7 +149,10 @@ corpus_models_have <- function(models) {
 #' @param on_error `"continue"` (default) records the failure and moves on;
 #'   `"stop"` aborts. With `"continue"`, one unreadable file does not stop the
 #'   run.
-#' @param max_total_usd Stop once the run has spent this much, marking the
+#' @param max_total_usd Stop once the run has spent this much, in US dollars.
+#'   `NULL`, the default, is 25: five times the default limit for one
+#'   document. The run says so before it starts. `Inf` switches the ceiling
+#'   off, and the result and its printout record that. It marks the
 #'   remaining documents `"skipped"`, except any restored from `store`, which
 #'   costs nothing. This is a *corpus* ceiling and is separate
 #'   from `hr_options(max_cost_usd =)`, which is a limit per document.
@@ -192,7 +195,8 @@ corpus_models_have <- function(models) {
 #'   [gr_records()] the corpus came from, or `NULL`), `trace` (every call
 #'   made *this run*), `store` and `unenforced` (the ceilings given that could
 #'   not act, as `max_total_usd` cannot for a model with no price; empty when
-#'   each did).
+#'   each did), and `max_total_usd` (the ceiling held to: `Inf` when it was
+#'   switched off, `NA` when the model has no price, so it could not act).
 #'
 #' @section The summary:
 #' `document`, `document_id`, `answer`, `not_found`, `partial`, `reader`,
@@ -302,8 +306,9 @@ corpus_models_have <- function(models) {
 #' hundred documents under a 400-call ceiling is a *corpus* ceiling of eighty
 #' thousand calls. The run-level ceilings are `max_total_calls`, checked before
 #' each document, and `max_total_usd`, checked after each one because what a
-#' document costs is not knowable until it has been read. With neither set, the
-#' run says once what its worst case is rather than leaving you to multiply.
+#' document costs is not knowable until it has been read. The second is on by
+#' default. With no `max_total_calls` either, the run says once how many calls
+#' it may make rather than leaving you to multiply.
 #'
 #' @section One document at a time:
 #' It reads documents one at a time. The per-worker traces of the parallel
@@ -402,7 +407,9 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
   # for NA and for a value read from a config file as text. Once the notice
   # below was gated on it as well, a silently unenforced ceiling also silenced
   # the line that would have said the run was uncapped.
-  max_total_usd <- as_usd_ceiling(max_total_usd)
+  # NULL is the default ceiling; only Inf, given on purpose, is no ceiling.
+  default_usd <- is.null(max_total_usd)
+  max_total_usd <- as_usd_ceiling(max_total_usd %||% .hr_batch_usd)
   # Held to the given trace's governor, less what that trace has spent, so a
   # user's hr_governor() covers this run as it covers a single read.
   trace <- hr_trace(meta = list(recipe = rec$name, question = question,
@@ -419,7 +426,12 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
   # cannot starve the rest. That makes the run's own exposure the product of
   # the two, and nothing said so. Only when NEITHER run-level ceiling is set: a
   # caller who set one has already thought about this.
-  if (is.null(max_total_calls) && is.null(max_total_usd) && length(sources) > 1L) {
+  if (default_usd && length(sources) > 1L) {
+    gr_msg(sprintf(paste0("This run stops once it has spent %s US dollars in all, the default. ",
+                          "Set `max_total_usd` to change that; Inf switches it off."),
+                   format(max_total_usd)))
+  }
+  if (is.null(max_total_calls) && (default_usd || is.null(max_total_usd)) && length(sources) > 1L) {
     # Doubles, not integers: 3L * 1000000000L overflows to NA, and the notice
     # then announced a worst case of "NA call(s)".
     cap <- hr_options("max_calls")
@@ -742,7 +754,10 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
       warned_unpriced <- TRUE
       hr_trace_event(trace, "cap", limit = "max_total_usd", value = "not enforced",
                      reason = sprintf("%s no registered price", corpus_models_have(unpriced_chat)))
-      gr_warn(sprintf(paste0("`max_total_usd` cannot be enforced: %s no registered price, so ",
+      # A ceiling nobody gave is reported as the message it was set with, not
+      # as a warning about a setting the caller never touched.
+      say <- if (default_usd) function(msg, class) gr_msg(msg) else gr_warn
+      say(sprintf(paste0("`max_total_usd` cannot be enforced: %s no registered price, so ",
                              "what it costs is unknown rather than zero. Set its prices with ",
                              "hr_register_model(input_usd =, output_usd =) or hr_load_models(), ",
                              "or drop the ceiling. ",
@@ -809,7 +824,9 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
                  records = from_records,
                  trace = trace, store = store,
                  # The ceilings that could not act in this run, by name.
-                 unenforced = if (isTRUE(warned_unpriced)) "max_total_usd" else character(0)),
+                 unenforced = if (isTRUE(warned_unpriced) && !default_usd) "max_total_usd"
+                              else character(0),
+                 max_total_usd = if (isTRUE(warned_unpriced)) NA_real_ else max_total_usd %||% Inf),
             class = "gr_corpus")
 }
 
@@ -822,6 +839,9 @@ print.gr_corpus <- function(x, ...) {
               paste(sprintf("%d %s", as.integer(tab), names(tab))[tab > 0L], collapse = ", ")))
   dup <- sum(!is.na(s$duplicate_of))
   if (dup) cat(sprintf("  %d repeated a document already read (see duplicate_of)\n", dup))
+  held <- x[["max_total_usd", exact = TRUE]]
+  if (identical(held, Inf)) cat("  no total spending limit (max_total_usd = Inf)\n")
+  if (identical(held, NA_real_)) cat("  the total spending limit could not act: no registered price\n")
   done <- s$status %in% c("ok", "restored", "duplicate")
   if (any(done)) {
     cat(sprintf("  %d answered, %d found nothing, %d partial\n",
@@ -921,6 +941,11 @@ known_extensions <- function() {
 #' everywhere else.
 #' @noRd
 corpus_sort_paths <- function(x) x[order(mark_utf8(x), method = "radix")]
+
+# The most a batch spends in all when nobody says otherwise, in US dollars:
+# five documents at the default limit for one. A typical report costs cents,
+# so an ordinary folder ends well below it.
+.hr_batch_usd <- 25
 
 #' A run-level call ceiling, or nothing.
 #'

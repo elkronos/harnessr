@@ -1,0 +1,62 @@
+name: sandbox-image
+
+# The image a real-model run works in, built from inst/agent-sandbox as a
+# user builds it, and the container tests in it. tests.yaml runs those tests
+# in a small stock image, which is quick and says nothing about this one.
+# The build takes minutes, so it runs weekly, by hand, and on a pull request
+# that changes the image or the sandbox.
+
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  pull_request:
+    paths:
+      - 'inst/agent-sandbox/**'
+      - 'R/agent-sandbox*.R'
+      - 'tests/testthat/test-agent-sandbox*.R'
+      - 'dev/ci/run-tests-no-skip.R'
+      - '.github/workflows/sandbox-image.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: 'true'
+      OPENAI_API_KEY: ''
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: 'release'
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"hard"'
+          extra-packages: |
+            any::testthat
+            any::withr
+
+      - name: Install package
+        run: R CMD INSTALL . --no-byte-compile
+        shell: bash
+
+      - name: Build the sandbox image
+        run: Rscript -e 'harnessr::ag_sandbox_image()'
+        shell: bash
+
+      - name: Run the container tests in it
+        run: Rscript dev/ci/run-tests-no-skip.R agent-sandbox-image agent-sandbox-container
+        shell: bash

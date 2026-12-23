@@ -113,7 +113,8 @@ Each setting declares who may change it:
   cannot turn it on. A registered profile that holds one is refused when
   it is registered. The locked settings are `repair.policy`,
   `repair.patience`, `repair.proposals`, `improve.propose_tools`,
-  `params.model_may_set` and `params.model_bounds`.
+  `params.model_may_set`, `params.model_bounds`, `safety.sandbox_image` and
+  `safety.allowlist_only`.
 - `"llm_within_bounds"`: you, and the model during a run, inside bounds
   you give (see "Settings a model may change" below). Only
   `context.trigger_fraction` is marked this way.
@@ -132,6 +133,8 @@ tighten-only settings:
 | `safety.apply_patch` | `FALSE` | lower (off) |
 | `safety.new_tests` | `FALSE` | lower (off) |
 | `safety.max_denials` | 5 | lower |
+| `safety.sandbox_memory` | 4 | lower |
+| `safety.sandbox_cpus` | `Inf` | lower |
 | `safety.command_allowlist` | `FALSE` | higher (on) |
 | `safety.unattended` | `FALSE` | higher (on) |
 | `safety.mask_secrets` | `TRUE` | higher (on) |

@@ -42,7 +42,10 @@ report_lines <- function(...) {
   path <- tempfile(fileext = ".html")
   on.exit(unlink(path), add = TRUE)
   quiet(gr_audit_report(path, ..., open = FALSE))
-  readLines(path, warn = FALSE)
+  # The minute the report was written: two reports compared here may be
+  # written on either side of one.
+  sub("Report written [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC", "Report written",
+      readLines(path, warn = FALSE))
 }
 
 test_that("an object made by this version comes back unchanged", {

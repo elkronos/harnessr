@@ -40,7 +40,8 @@ iterative_fit <- function(d, seen, score, budget, how = "relevance") {
 #' @noRd
 read_iterative <- function(chunks, question, client, spec, trace) {
   d <- chunks$chunks
-  emb <- hr_embed(client, d$text, trace = trace)
+  emb <- hr_embed(client, d$text, trace = trace,
+                  embedder = spec[["embedder", exact = TRUE]])
   degraded_embed <- isTRUE(attr(emb, "embedding_fallback"))
   src <- attr(emb, "embedding_source") %||% "api"
   # The chunks on word overlap, for a round whose query could only be embedded
@@ -99,7 +100,8 @@ read_iterative <- function(chunks, question, client, spec, trace) {
   while (rounds < spec$max_rounds) {
     rounds <- rounds + 1L
     q <- queries[length(queries)]
-    q_emb <- hr_embed(client, q, trace = trace)
+    q_emb <- hr_embed(client, q, trace = trace,
+                  embedder = spec[["embedder", exact = TRUE]])
     rank_emb <- emb
     q_vec <- if (nrow(q_emb)) q_emb[1, ] else numeric(0)
     # One space for the query and the chunks. The query is embedded on its own

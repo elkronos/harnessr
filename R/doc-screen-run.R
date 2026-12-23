@@ -501,6 +501,11 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
     res$sampling <- c(list(samples = samples, sample_rule = sample_rule),
                       if (!is.null(sample_k)) list(sample_k = sample_k))
   }
+  attr(res, "settings") <- read_stage_settings(rec, list(...), client,
+                                      list(criteria_schema = criteria_schema, samples = samples,
+                                           sample_rule = if (samples > 1L) sample_rule,
+                                           sample_k = sample_k),
+                                      "screen_system")
   res
 }
 

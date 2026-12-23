@@ -386,3 +386,22 @@ test_that("model.effort and model.thinking reach the request, and nothing moves 
   expect_identical(harnessr:::ag_thinking_body("off", list(api = "messages")),
                    list(thinking = list(type = "disabled")))
 })
+
+test_that("a run's configuration sets what a compaction keeps", {
+  skip_if_no_git()
+  task <- ag_task("Fix f.", repo = harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x\n")))
+  ctx_of <- function(...) {
+    sb <- ag_sandbox(task$repo)
+    withr::defer(sb$dispose())
+    harnessr:::ag_run_ctx(task, hr_mock_client("Done."), hr_config("laptop", ...), "mock-model",
+                          sb, hr_trace(), withr::local_tempdir())
+  }
+  keys <- c("keep", "recent", "keep_steps", "summary_max_output", "summary_effort")
+  expect_equal(ctx_of()[keys], list(keep = 0.5, recent = 4L, keep_steps = 0L,
+                                    summary_max_output = NULL, summary_effort = NULL))
+  expect_equal(ctx_of(context.keep_fraction = 0.3, context.keep_recent = 6,
+                      context.keep_steps = 2, context.summary_max_tokens = 800,
+                      context.summary_effort = "low")[keys],
+               list(keep = 0.3, recent = 6L, keep_steps = 2L, summary_max_output = 800L,
+                    summary_effort = "low"))
+})

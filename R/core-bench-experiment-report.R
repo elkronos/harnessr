@@ -70,7 +70,9 @@
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
 #' @param reference The name of the reference arm.
-#' @param rerun The name of the rerun arm, or `NULL`.
+#' @param rerun The name of the rerun arm. `NULL`, the default, takes the
+#'   arm with the reference's own hash, when there is one, and says so in
+#'   a warning (class `hr_no_rerun`).
 #' @param margin The equivalence margin, a share in (0, 1): 0.05 for cheap
 #'   components, 0.10 at laptop scale.
 #' @param icc The intra-cluster correlation for [hr_mdd()], needed only when
@@ -93,6 +95,26 @@
 #'   seeds, the quantity the interval is on; `"runs"` is the share of task
 #'   and seed pairs that differ, the earlier behaviour. See the design MDD
 #'   above.
+#' @param compare_at `"run"` (the default) compares one run with one run.
+#'   `"usd"` and `"tokens"` add `matched`: the arms at equal spend, for a
+#'   method that costs more than the one it is compared with. On each task
+#'   both arms get the same budget; an arm makes as many of its recorded
+#'   runs as fit, at least one, stops at the first it accepts and is scored
+#'   on that one. It takes several seeds for the cheaper arm to use what the
+#'   dearer one spends.
+#' @param at The budget of a task for `compare_at`, in US dollars or tokens.
+#'   `NULL` is what one run of the dearer arm costs on that task.
+#' @param accept The name of a logical column that says a run looked good
+#'   from what the run itself could see. `NULL` accepts a run that passed, or
+#'   failed only the hidden tests, so the hidden tests choose nothing.
+#' @param outcome Names of logged number or `TRUE`/`FALSE` columns to compare
+#'   as well, such as `"steps"` or `"spent_usd"`, or `NULL`.
+#' @param by A column to break the results down by, such as `"family"`,
+#'   `"size"` or `"split"`, which a task's own fields of those names fill.
+#' @param capped What to do with runs a cap stopped (status `"budget"`):
+#'   `"as_scored"` (the default) leaves their scores, `"drop"` leaves out
+#'   their task and seed under every arm, `"wrong"` counts them as not
+#'   solved. [hr_gate()] takes the same choice.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment_report`, a list with
 #'   \describe{
@@ -113,6 +135,10 @@
 #'     \item{`metrics`}{[hr_experiment_metrics()] of the runs compared.}
 #'     \item{`report`}{The [hr_report()] behind it.}
 #'     \item{`notes`}{What was left out and why, and how to read the labels.}
+#'     \item{`matched`, `outcomes`, `groups`}{The tables `compare_at`,
+#'       `outcome` and `by` ask for, or `NULL`. With contrasts registered on
+#'       the experiment, `comparisons` also has `registered` and
+#'       `registered_after_runs`.}
 #'   }
 #' @seealso [hr_experiment()], [hr_report()], [hr_mdd()]
 #' @family harness
@@ -132,7 +158,20 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
                                  conf = 0.95, B = 2000, seed = 1, min_runs = 5L,
                                  balance = c("seeds", "tasks"),
                                  adjust = c("bonferroni", "none"),
-                                 mdd_from = c("tasks", "runs")) {
+                                 mdd_from = c("tasks", "runs"),
+                                 compare_at = c("run", "usd", "tokens"), at = NULL,
+                                 accept = NULL, outcome = NULL, by = NULL,
+                                 capped = c("as_scored", "drop", "wrong")) {
+  compare_at <- match.arg(compare_at)
+  capped <- match.arg(capped)
+  if (!is.null(at)) check_positive(at, "at")
+  if (is.data.frame(x) && "status" %in% names(x)) {
+    kept <- exp_capped_apply(x, capped)
+    # `[` drops the attributes the notes below read.
+    for (nm in c("manifest", "dir")) attr(kept$df, nm) <- attr(x, nm)
+    x <- kept$df
+    capped_note <- kept$note
+  } else capped_note <- character(0)
   if (!is.character(adjust) || !length(adjust) || anyNA(adjust) ||
       !adjust[1L] %in% c("bonferroni", "none")) {
     gr_abort("`adjust` must be \"bonferroni\" or \"none\".", class = "gr_bad_setting")
@@ -164,8 +203,25 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
   }
   if (length(arms) < 2L) gr_abort("An experiment report needs two arms or more.",
                                    class = "gr_bad_setting")
-  notes <- attr(bench, "notes")
+  notes <- c(attr(bench, "notes"), capped_note)
   hashes <- tapply(as.character(x$arm_hash), x$arm, function(h) h[1])
+  # An arm with the reference's own hash is its rerun, named or not.
+  if (is.null(rerun)) {
+    same <- setdiff(arms[hashes[arms] == hashes[[reference]]], reference)
+    if (length(same)) {
+      rerun <- same[1L]
+      said <- sprintf("Arm '%s' repeats the reference, so it is read as the rerun.", rerun)
+      gr_warn(paste("`rerun` was not given.", said), class = "hr_no_rerun")
+      notes <- c(notes, said)
+    }
+  }
+  mixed <- attr(x, "manifest")[["changes"]]
+  if (length(mixed)) {
+    notes <- c(notes, sprintf("The setup changed %d time(s) during the experiment (%s).",
+                              length(mixed),
+                              paste(unlist(lapply(mixed, function(m) m[["what"]])),
+                                    collapse = "; ")))
+  }
   if (is.null(rerun)) {
     gr_warn(paste0("The experiment has no rerun arm: without the reference run again, a ",
                    "difference cannot be told from rerun noise."), class = "hr_no_rerun")
@@ -314,9 +370,50 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
   keep <- x[x$arm %in% arms & paste(x$task, x$seed) %in% paste(bench$item, bench$run), ,
             drop = FALSE]
   caps <- exp_caps(keep)
+  matched <- NULL
+  if (!identical(compare_at, "run")) {
+    m <- exp_matched(keep, others, reference, compare_at, accept, at, conf)
+    matched <- m$table
+    notes <- c(notes, m$notes, sprintf(paste0(
+      "At equal %s: on each task both arms get the same budget, and an arm whose runs cost less ",
+      "makes more of them, stopping at the first it accepts%s. The intervals are each ",
+      "comparison's own."), if (identical(compare_at, "usd")) "dollars" else "tokens",
+      if (is.null(accept)) " (a run that passed the tests it could see)" else ""))
+  }
+  outcomes <- if (!is.null(outcome)) {
+    do.call(rbind, lapply(outcome, function(o) {
+      exp_outcome_table(keep, others, reference, o, conf)
+    }))
+  }
+  groups <- if (!is.null(by)) exp_group_table(keep, others, reference, by)
+  if (!is.null(groups)) {
+    notes <- c(notes, sprintf(paste0("The results by %s have no intervals: they say where to look ",
+                                     "next, not what holds."), by))
+  }
+  reg <- attr(x, "manifest")[["contrasts"]]
+  if (length(reg)) {
+    at_reg <- match(comp$arm, vapply(reg, function(r) {
+      if (identical(r[["reference"]], reference)) r[["new"]] else NA_character_
+    }, ""))
+    comp$registered <- !is.na(at_reg)
+    comp$registered_after_runs <- vapply(at_reg, function(i) {
+      if (is.na(i)) NA else isTRUE(reg[[i]][["after_runs"]])
+    }, NA)
+    extra <- comp$arm[!comp$registered & !comp$rerun]
+    late <- comp$arm[comp$registered_after_runs %in% TRUE]
+    if (length(extra)) {
+      notes <- c(notes, sprintf("Not registered before the study, so exploratory: %s.",
+                                paste(extra, collapse = ", ")))
+    }
+    if (length(late)) {
+      notes <- c(notes, sprintf("Registered only after results existed: %s.",
+                                paste(late, collapse = ", ")))
+    }
+  }
   notes <- c(notes, exp_caps_notes(caps))
   structure(list(comparisons = comp, rerun = rr, caps = caps, metrics = hr_experiment_metrics(keep),
-                 report = rpt, notes = unique(c(notes, rpt$notes))),
+                 report = rpt, notes = unique(c(notes, rpt$notes)), matched = matched,
+                 outcomes = outcomes, groups = groups),
             class = "hr_experiment_report")
 }
 
@@ -339,6 +436,25 @@ print.hr_experiment_report <- function(x, ...) {
                 pp(lo), pp(up),
                 if (is.na(r$mdd)) "-" else sprintf("%.1f", 100 * r$mdd), r$label,
                 if (r$rerun) " (rerun)" else ""))
+  }
+  m <- x[["matched"]]
+  for (i in seq_len(NROW(m))) {
+    cat(sprintf("  %-18s %s points [%s, %s] at equal %s (%s against %s run(s) a task)\n", m$arm[i],
+                pp(m$estimate[i]), pp(m$lower[i]), pp(m$upper[i]),
+                if (identical(m$unit[i], "usd")) "dollars" else m$unit[i],
+                format(round(m$runs[i], 1)), format(round(m$reference_runs[i], 1))))
+  }
+  o <- x[["outcomes"]]
+  for (i in seq_len(NROW(o))) {
+    f <- function(v) format(signif(v, 4))
+    cat(sprintf("  %-18s %s: %s against %s, difference %s [%s, %s]\n", o$arm[i], o$outcome[i],
+                f(o$mean[i]), f(o$reference_mean[i]), f(o$estimate[i]), f(o$lower[i]),
+                f(o$upper[i])))
+  }
+  g <- x[["groups"]]
+  for (i in seq_len(NROW(g))) {
+    cat(sprintf("  %-18s %s %s: %s points on %d task(s)\n", g$arm[i], g$by[i], g$group[i],
+                pp(g$estimate[i]), g$tasks[i]))
   }
   for (n in x$notes) cat(paste(strwrap(n, exdent = 2, prefix = "  "), collapse = "\n"), "\n")
   invisible(x)

@@ -535,6 +535,25 @@ invalid, and the run ends `"error"` with the failure kind `task_invalid`.
 before the hidden tests run, and are left out of the patch; the existing
 tests stay protected. The `"automated"` profile refuses it.
 
+### A verifier of your own {#own-verifier}
+
+The tests always decide first. A verifier you register can look at what they
+passed: a style check, a size limit, a model that reads the patch.
+
+```{r}
+hr_register("verifier", "small_patch", function(candidate, ctx) {
+  added <- sum(grepl("^[+][^+]", strsplit(candidate$patch, "\n")[[1]]))
+  if (added <= 50) hr_verdict("passed") else hr_verdict("failed", "over 50 added lines")
+})
+hr_config("automated", verifier.extra = "small_patch")$values$verifier.extra
+```
+
+Named in `verifier.extra`, it only advises: its verdict is in
+`result$verdicts` and marked "advice only" in the print. Named in
+`verifier.kind`, it can also turn a pass down, and the run goes on to a
+repair round. In neither place does it turn failed tests into a pass, and a
+model may set neither.
+
 ## Guards and caps
 
 The loop watches for a model that is stuck. The same call three times in a

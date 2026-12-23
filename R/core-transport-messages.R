@@ -292,7 +292,7 @@ messages_request_body <- function(client, messages, model, max_output, schema, t
     }
     # The end of the conversation, so the next request reads all of it.
     n <- length(body$messages)
-    if (n) {
+    if (n && !identical(client[["cache_marks", exact = TRUE]], "prefix")) {
       # A thinking block takes no mark.
       k <- which(!vapply(body$messages[[n]]$content, is_thinking_block, logical(1)))
       if (length(k)) body$messages[[n]]$content[[max(k)]]$cache_control <- mark

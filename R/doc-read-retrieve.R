@@ -13,7 +13,8 @@
 #' gr_seg_recall() ranks with this too, so both rank alike.
 #' @noRd
 retrieve_scores <- function(texts, question, client, spec, trace) {
-  emb <- hr_embed(client, c(question, texts), trace = trace)
+  emb <- hr_embed(client, c(question, texts), trace = trace,
+                  embedder = spec[["embedder", exact = TRUE]])
   src <- attr(emb, "embedding_source") %||% "api"
   scores <- if (nrow(emb) >= 2L) cosine_against(emb[-1, , drop = FALSE], emb[1, ])
             else rep(0, length(texts))

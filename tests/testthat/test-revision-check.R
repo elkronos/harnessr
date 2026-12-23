@@ -109,3 +109,31 @@ test_that("revision_check is swept as arms", {
   }, list(revision_check = c("lexicon", "judge")))
   expect_length(arms, 2L)
 })
+
+test_that("the judge can be another client, model and effort than the writer", {
+  asked <- NULL
+  other <- hr_mock_client(function(m, p) {
+    asked <<- p
+    '{"verdict": "stronger", "reason": "r"}'
+  })
+  writer <- hr_mock_client(function(m, p) stop("the writer must not be asked"))
+  sp <- rc_spec()
+  sp$revision_judge <- list(client = other, model = "gpt-5.6-terra", effort = "high")
+  j <- judge_revision(rc_draft, rc_stronger, writer, sp, hr_trace())
+  expect_identical(j$verdict, "stronger")
+  expect_identical(asked$model, "gpt-5.6-terra")
+  expect_match(paste(unlist(asked), collapse = " "), "high")
+  expect_identical(harnessr:::revision_check_spec(list(model = "m"))$model, "m")
+  expect_null(harnessr:::revision_check_spec("judge"))
+  for (bad in list(list("m"), list(modle = "m"), list(client = 1), list(model = ""))) {
+    expect_error(harnessr:::revision_check_spec(bad), class = "gr_bad_setting")
+  }
+})
+
+test_that("an effort is part of what the judge was", {
+  cl <- hr_mock_client(function(m, p) '{"verdict": "correct", "reason": "r"}')
+  ask <- function(...) hr_judge("a", cl, mode = "grade", reference = "b", rubric = "r",
+                                model = "gpt-5.6-terra", orders = 1, ...)$config_hash
+  expect_identical(ask(), ask(effort = NULL))
+  expect_false(identical(ask(), ask(effort = "high")))
+})

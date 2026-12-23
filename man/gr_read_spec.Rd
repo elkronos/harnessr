@@ -50,6 +50,9 @@ gr_read_spec(
   effort_mode = c("static", "escalate"),
   findings = c("text", "structured"),
   max_tool_steps = 8L,
+  auto_max_tokens = NULL,
+  auto_above = NULL,
+  embedder = NULL,
   ...
 )
 }
@@ -429,6 +432,19 @@ reading set.}
 loop makes, searches, reads and the answer together. Counted with the
 run's own limits, which still apply.}
 
+\item{auto_max_tokens, auto_above}{For \code{\link[=answer_document]{answer_document()}} with
+\code{recipe = "auto"}: the longest document, in tokens, read whole, and what
+reads a longer one: \code{"thorough"}, or the reader \code{"retrieve"} or
+\code{"agentic"}. \code{NULL} (the default) takes what
+\code{hr_options(auto_routes = )} holds for the model, else the
+\code{auto_max_tokens} and \code{auto_threshold} options and \code{"thorough"}. Set
+here, they are part of the recipe, so two arms can differ in them. A
+recipe that is not \code{"auto"} ignores them.}
+
+\item{embedder}{The name of a registered embedder (\code{\link[=gr_embedders]{gr_embedders()}}) for
+the readers that rank chunks and the semantic segmenter. \code{NULL} (the
+default) takes \code{hr_options("embedder")}, else the client's.}
+
 \item{...}{Extra fields for custom readers.}
 }
 \value{
@@ -553,6 +569,9 @@ keeps the store and cache keys it had before they existed.
 \item \code{answer_format} (default \code{"parsed"}, advanced): untested. "parsed", the requests sent before the setting existed. Published comparisons of forced schemas and free text disagree, and the two have not been compared here on a live model.
 \item \code{premise_verdict} (default \code{"sentence"}, advanced): untested. "sentence", the requests premise = TRUE sent before the setting existed. Not measured.
 \item \code{findings} (default \code{"text"}, advanced): untested. "text", the requests sent before the setting existed. Not measured.
+\item \code{auto_max_tokens} (default \code{NULL}, advanced): untested. NULL takes the cut-off set for the model, else hr_options("auto_max_tokens").
+\item \code{auto_above} (default \code{"thorough"}, advanced): untested. NULL takes the route set for the model, else "thorough", which reads every chunk.
+\item \code{embedder} (default \code{NULL}, advanced): untested. Not a tuned value: NULL takes the session's embedder.
 \item \code{context_policy} (default \code{NULL}, advanced): untested. NULL: each reader cuts as it did before the setting existed, keeping the start of what it cuts. No policy has been compared with it.
 \item \code{refine_state} (default \code{"draft"}, advanced): untested. "draft", the state refine carried before the setting existed. Not compared with "ledger"; gr_condensation_check() builds the test.
 \item \code{effort_mode} (default \code{"static"}, advanced): untested. "static": the effort \code{effort} names, as before the setting existed. Not compared with "escalate"; hr_effort_check() makes the comparison.

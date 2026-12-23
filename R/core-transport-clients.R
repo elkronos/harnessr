@@ -143,6 +143,10 @@ stop_if_no_credentials <- function(client) {
 #' @param prompt_cache For `api = "messages"`: how long the provider keeps
 #'   the prompt cache, `"5m"` (default), `"1h"`, or `"none"` to mark nothing.
 #'   Ignored by the other APIs, whose providers cache without being asked.
+#' @param cache_marks For `api = "messages"`: `"both"` (default) asks the
+#'   cache to hold the tools and system prompt and the conversation so far;
+#'   `"prefix"` the tools and system prompt alone, for requests whose
+#'   conversation does not come back.
 #' @section Anthropic's Messages API:
 #' `api = "messages"` sends requests to Anthropic's own API
 #' (`https://api.anthropic.com/v1/messages` unless `base_url` says
@@ -217,11 +221,13 @@ stop_if_no_credentials <- function(client) {
 hr_client <- function(model = NULL, api = NULL, api_key = NULL, base_url = NULL,
                       embedding_model = NULL, max_retries = NULL,
                       retry_pause_base = NULL, timeout = NULL, extra_body = list(),
-                      headers = NULL, prompt_cache = c("5m", "1h", "none")) {
+                      headers = NULL, prompt_cache = c("5m", "1h", "none"),
+                      cache_marks = c("both", "prefix")) {
   api <- match.arg(as_chr1(api %||% hr_options("api")), c("responses", "chat", "messages"))
   prompt_cache <- match.arg(prompt_cache)
+  cache_marks <- match.arg(cache_marks)
   check_client_provider(model, api, base_url)
-  structure(list(
+  out <- structure(list(
     model            = as_chr1(model %||% hr_options("model")),
     api              = api,
     api_key          = api_key,          # may be NULL -> resolved at call time
@@ -243,6 +249,9 @@ hr_client <- function(model = NULL, api = NULL, api_key = NULL, base_url = NULL,
       normalise_headers(hr_options("api_headers"), arg = "api_headers option")
     } else normalise_headers(headers)
   ), class = "gr_client")
+  # Kept only when it is not the default, so other clients are as they were.
+  if (!identical(cache_marks, "both")) out$cache_marks <- cache_marks
+  out
 }
 
 #' Refuse a client whose key would go to another provider than its model's:

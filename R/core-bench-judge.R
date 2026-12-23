@@ -374,6 +374,8 @@ print.hr_judge_config <- function(x, ...) {
 #'   `trace`, the judge is held to this and to the trace's governor.
 #' @param draw_index Draw index passed to every request (see [hr_call()]).
 #'   0, the default, takes the draw index of `trace`, if any.
+#' @param effort Reasoning effort for the judge's requests, as in [hr_call()];
+#'   `NULL` (the default) sends none. One given is part of `config_hash`.
 #' @param x An `hr_judgement`.
 #' @param ... Ignored.
 #' @return An object of class `hr_judgement`, a list with
@@ -418,7 +420,7 @@ print.hr_judge_config <- function(x, ...) {
 #'          rubric = "Which candidate names the capital of France?")$outcome
 hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise"),
                      reference = NULL, model = NULL, orders = 2, rubric, schema = NULL,
-                     trace = NULL, governor = NULL, draw_index = 0L) {
+                     trace = NULL, governor = NULL, draw_index = 0L, effort = NULL) {
   mode <- match.arg(mode)
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client() or hr_mock_client().", class = "gr_bad_setting")
@@ -433,6 +435,8 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
   if (missing(rubric)) rubric <- NULL
   cfg <- hr_judge_config(model %||% as_chr1(client$model, ""), rubric, mode = mode,
                          orders = orders, schema = schema)
+  # An effort is part of what the judge was, so it is part of its hash.
+  if (!is.null(effort)) cfg$hash <- hr_hash(list(cfg$hash, effort))
   draw_index <- check_draw_index(draw_index)
   # A judge that is a step of a run is held to what the run has left, and to
   # `governor` as well when one is given: its calls are folded into the run,
@@ -440,7 +444,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
   if (!is.null(trace)) governor <- governor_tighter(bench_governor(trace), governor)
   jt <- hr_trace(governor = governor, meta = list(judge = cfg$hash))
   if (is.null(trace)) return(judge_run(cfg, candidates, reference, client, jt,
-                                       draw_index = draw_index))
+                                       draw_index = draw_index, effort = effort))
   # The judge's requests are draws of the run `trace` records, so a cache or a
   # recording keys each run's verdict apart (trace_inherit_draw()). They are
   # folded into `trace` when the judgement ends, or when a refusal or an error
@@ -459,7 +463,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
     trace_absorb(trace, jt)
   }
   on.exit(fold(), add = TRUE)
-  j <- judge_run(cfg, candidates, reference, client, jt, draw_index = draw_index)
+  j <- judge_run(cfg, candidates, reference, client, jt, draw_index = draw_index, effort = effort)
   fold()
   # A local step: it has no tokens, so no cost summary counts the judge again.
   trace_note(trace, sprintf("%s.%s", .hr_judge_calls, cfg$mode),
@@ -470,7 +474,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
 
 #' One judgement under `cfg`, recorded into the judge trace `jt`.
 #' @noRd
-judge_run <- function(cfg, candidates, reference, client, jt, draw_index = 0L) {
+judge_run <- function(cfg, candidates, reference, client, jt, draw_index = 0L, effort = NULL) {
   cand <- judge_candidates(candidates, cfg$mode)
   k <- length(cand$text)
   if (cfg$mode == "select" && cfg$orders > k) {
@@ -498,7 +502,8 @@ judge_run <- function(cfg, candidates, reference, client, jt, draw_index = 0L) {
     label <- sprintf("%s.%s.o%d", .hr_judge_calls, cfg$mode, o)
     msgs <- judge_messages(cfg, cand$text, p, reference, allowed)
     res <- gr_call_json(client, msgs, schema = schema, schema_name = "judge_verdict",
-                        model = cfg$model, trace = jt, label = label, draw_index = draw_index)
+                        model = cfg$model, trace = jt, label = label, draw_index = draw_index,
+                        effort = effort)
     shown <- if (cfg$mode == "grade") {
       if (p[[1L]] == 1L) "reference,response" else "response,reference"
     } else paste(cand$ids[p], collapse = ",")

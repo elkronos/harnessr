@@ -18,7 +18,8 @@ gr_route_calibrate(
   model = NULL,
   max_calls = NULL,
   tasks_changed = c("error", "warning", "ignore"),
-  reserve_run = TRUE
+  reserve_run = TRUE,
+  apply = FALSE
 )
 }
 \arguments{
@@ -77,6 +78,12 @@ counts as \code{run_usd}. \code{FALSE} starts a run while anything is left of
 \code{max_usd}, as earlier versions did: the calibration can then end above
 \code{max_usd} by up to one run's cap. With \code{run_usd = Inf} there is nothing
 to reserve and the rule of \code{FALSE} applies.}
+
+\item{apply}{Set the proposal for \code{model} in this session's
+\code{hr_options("auto_routes")}. \code{FALSE} (the default) changes nothing. The
+route above the cut-off is set only when it is \code{"retrieve"} or
+\code{"agentic"}; any other reads with \code{"thorough"}. Each run's trace
+records the option it ran with.}
 }
 \value{
 An object of class \code{gr_route_calibration}, a list with:

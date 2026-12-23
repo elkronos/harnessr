@@ -146,6 +146,10 @@ print.hr_constraints <- function(x, ...) {
 #'   `path` argument names, for `"state_snapshot"`: a call of one makes the
 #'   earlier results on that file stale. `c("edit", "create")` by default,
 #'   the coding agent's tools. `character(0)` for none.
+#' @param summary_effort The reasoning effort the summary request asks for,
+#'   as [hr_call()] takes it, or `NULL` (the default) for none.
+#' @param summary_prompt The instructions of the summary request, or `NULL`
+#'   (the default) for the ones that ship.
 #' @return A list with `messages`, the messages to send; `changed`, whether
 #'   any were cut; `tokens_before` and `tokens_after`; `events`, a list of
 #'   the decisions made, each a list with `point` ("compaction"), `choice`,
@@ -175,7 +179,8 @@ print.hr_constraints <- function(x, ...) {
 hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0.5,
                              recent = 4L, constraints = NULL, client = NULL, model = NULL,
                              trace = NULL, summary_model = NULL, summary_max_output = NULL,
-                             test_tools = "run_tests", write_tools = c("edit", "create")) {
+                             test_tools = "run_tests", write_tools = c("edit", "create"),
+                             summary_effort = NULL, summary_prompt = NULL) {
   if (!is_nonblank(strategy)) {
     gr_abort("`strategy` must be a context strategy's name.", class = "gr_bad_setting")
   }
@@ -198,6 +203,11 @@ hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0
     gr_abort("`summary_max_output` must be NULL or one whole number of 1 or more.",
              class = "gr_bad_setting")
   }
+  ctx$summary_effort <- summary_effort
+  if (!is.null(summary_prompt) && !is_nonblank(summary_prompt)) {
+    gr_abort("`summary_prompt` must be one non-empty string, or NULL.", class = "gr_bad_setting")
+  }
+  ctx$summary_prompt <- summary_prompt
   ctx$summary_max_output <- if (is.null(summary_max_output)) NULL else as.integer(summary_max_output)
   if (!is.character(test_tools) || anyNA(test_tools)) {
     gr_abort("`test_tools` must be a character vector of tool names.", class = "gr_bad_setting")
@@ -823,11 +833,12 @@ context_clear_then_summary <- function(messages, ctx) {
            }, character(1)), collapse = "; "), ")") else "")
   }, character(1)), collapse = "\n\n")
   res <- hr_call(ctx$client, list(
-    list(role = "system", content = paste0(
+    list(role = "system", content = ctx$summary_prompt %||% paste0(
       "Summarise this part of a coding session for the agent that continues it. Keep ",
       "every file path, decision, error message and open question. Plain text.")),
     list(role = "user", content = text)), model = ctx$summary_model,
-    max_output = ctx$summary_max_output, trace = ctx$trace, label = "context.summary")
+    max_output = ctx$summary_max_output, trace = ctx$trace, label = "context.summary",
+    effort = ctx$summary_effort)
   skip <- function(reason, ..., outcome = "rejected") {
     if (inherits(ctx$trace, "gr_trace")) {
       hr_trace_event(ctx$trace, "guard", guard = "summary", outcome = outcome, reason = reason,

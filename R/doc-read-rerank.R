@@ -24,12 +24,13 @@
 #'   "spread", and `scores` are what the chunks were ranked by, which the
 #'   reader falls back to when no model score comes back.
 #' @noRd
-rerank_prefilter <- function(d, question, client, trace, pre, m) {
+rerank_prefilter <- function(d, question, client, trace, pre, m, embedder = NULL) {
   n <- nrow(d)
   if (m >= n || any(pre > 0)) {
     return(list(cand = order(pre, decreasing = TRUE)[seq_len(m)], scores = pre, method = "bm25"))
   }
-  emb <- hr_embed(client, c(question, d$text), trace = trace)
+  emb <- hr_embed(client, c(question, d$text), trace = trace,
+                  embedder = embedder)
   sim <- if (nrow(emb) == n + 1L) cosine_against(emb[-1, , drop = FALSE], emb[1, ]) else numeric(0)
   semantic <- !identical(attr(emb, "embedding_source"), "lexical") &&
     !isTRUE(attr(emb, "embedding_fallback")) &&
@@ -61,7 +62,8 @@ read_rerank <- function(chunks, question, client, spec, trace) {
   pre <- bm25_scores(d$text, question, k1 = as_num1(spec$bm25_k1, 1.5),
                      b = as_num1(spec$bm25_b, 0.75))
   m <- as.integer(clamp(spec$rerank_candidates, 1, nrow(d)))
-  prefilter <- rerank_prefilter(d, question, client, trace, pre, m)
+  prefilter <- rerank_prefilter(d, question, client, trace, pre, m,
+                                embedder = spec[["embedder", exact = TRUE]])
   cand <- prefilter$cand
   pre <- prefilter$scores
 

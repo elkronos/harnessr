@@ -235,6 +235,10 @@ print.hr_proposal <- function(x, ...) {
 #'   or `NULL`. With them the gate checks that the two arms ran with these
 #'   configurations and differ by the proposed `change` alone, and stops
 #'   with class `hr_gate_change_differs` when they do not.
+#' @param capped What to do with runs a cap stopped (status `"budget"`), as in
+#'   [hr_experiment_report()]: `"as_scored"`, `"drop"` or `"wrong"`. `NULL`,
+#'   the default, treats them as `errors` says. The result records a choice
+#'   in `$capped`.
 #' @return An object of class `hr_gate`: a list with `verdict` (`"pass"` or
 #'   `"fail"`), `reasons` (why it failed), `estimate`, `lower`, `upper`, `min_width`,
 #'   `interval` (`"t"`, `"t, widened"` or `"exact"`), `tasks`, `clusters`, `margin`, `cost`
@@ -272,7 +276,9 @@ print.hr_proposal <- function(x, ...) {
 #' hr_signoff(g, by = "A. Person")
 hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "none"),
                     unscored = c("fail", "drop", "unmatched"),
-                    errors = c("fail", "drop", "count_wrong"), arms = NULL) {
+                    errors = c("fail", "drop", "count_wrong"), arms = NULL,
+                    capped = NULL) {
+  if (!is.null(capped)) capped <- match.arg(capped, c("as_scored", "drop", "wrong"))
   min_width <- match.arg(min_width)
   unscored <- match.arg(unscored)
   errors <- match.arg(errors)
@@ -339,7 +345,18 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   # of exactly 0 and pulls the interval toward the margin, so unless the caller
   # asks for that (errors = "count_wrong") its task and seed leave the test.
   ok <- as.logical(runs$correct)
-  stopped <- runs$status %in% c("error", "budget")
+  # `capped` takes the runs a cap stopped out of the errors, by the rule the
+  # report has.
+  at_cap <- as.character(runs$status) %in% "budget"
+  stopped <- runs$status %in% c("error", if (is.null(capped)) "budget")
+  capped_note <- character(0)
+  if (!is.null(capped) && any(at_cap)) {
+    if (identical(capped, "wrong")) ok[at_cap] <- FALSE
+    capped_note <- sprintf("%d run(s) a cap stopped were %s", sum(at_cap),
+                           switch(capped, as_scored = "kept as they were scored",
+                                  drop = "left out, with the other arm's run on the same work",
+                                  wrong = "counted as not solved"))
+  }
   runs_errored <- sum(stopped)
   runs_unscored <- sum(is.na(ok) & !stopped)
   # The arms are compared on the same work: a task and seed pair counts only
@@ -363,7 +380,8 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   }
   left_errors <- if (errors == "count_wrong") character(0) else unique(key[stopped])
   if (errors == "count_wrong") ok[stopped & is.na(ok)] <- FALSE
-  use <- !is.na(ok) & !key %in% left_errors
+  left_capped <- if (identical(capped, "drop")) unique(key[at_cap]) else character(0)
+  use <- !is.na(ok) & !key %in% c(left_errors, left_capped)
   if (unscored != "unmatched") {
     both <- intersect(key[use & runs$arm == ct$new], key[use & runs$arm == ct$reference])
     use <- use & key %in% both
@@ -382,8 +400,11 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   pairs_errored <- length(left_errors)
   kept_keys <- unique(key[use & runs$task %in% tasks])
   pairs_dropped <- length(setdiff(union(unique(key), meant_key), kept_keys))
-  pairs_unscored <- pairs_dropped - pairs_errored
-  tasks_unscored <- tasks_dropped - length(error_tasks)
+  # What `capped = "drop"` left out on purpose is not a missing score.
+  cap_only <- setdiff(left_capped, left_errors)
+  cap_tasks <- setdiff(runs$task[key %in% cap_only], c(tasks, error_tasks))
+  pairs_unscored <- pairs_dropped - pairs_errored - length(cap_only)
+  tasks_unscored <- tasks_dropped - length(error_tasks) - length(cap_tasks)
   # Without matched pairs (unscored = "unmatched", or no `seed` column) each
   # arm's task mean is over the runs that arm was scored on, so count the
   # tasks whose arms differ in what was scored.
@@ -434,7 +455,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   half <- if (min_width == "exact") max(tq * se, floor_w) else tq * se
   lower <- max(-1, est - half)
   upper <- min(1, est + half)
-  notes <- character(0)
+  notes <- capped_note
   # A standard error of zero (up to rounding) is no evidence of certainty: the
   # interval is then an exact bound on the share of clusters with a worse, and
   # with a better, task, which depends on how many clusters there are.
@@ -568,6 +589,8 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
               errors = errors, notes = notes,
               proposal = proposal$name, proposal_hash = proposal$hash,
               decided_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
+  # Only when asked for, so a gate that was not keeps its record.
+  if (!is.null(capped)) out$capped <- capped
   out$hash <- hr_hash(out)
   structure(out, class = "hr_gate")
 }

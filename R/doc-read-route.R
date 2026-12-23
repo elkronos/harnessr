@@ -114,8 +114,16 @@ answer_document <- function(source, question, recipe = "auto", client = NULL,
     # recipe, or else the client's, which is what gr_read() reads with when the
     # spec names none.
     models <- first$read$model %||% as_chr1(client[["model", exact = TRUE]], "")
+    route <- auto_route(models, first$read)
+    if (!identical(route$above, "thorough")) {
+      # Built only now, since the model decides it, and for the read alone:
+      # the document is ingested the same way whichever route reads it.
+      cand[[route$above]] <- auto_candidate(route$above, list(...))
+    }
     pick <- pick_auto_recipe(hr_count_tokens(doc$text), first, models, client, trace,
-                             key = gr_hash(list("auto", doc$text, question)))
+                             key = gr_hash(list("auto", doc$text, question)), route = route)
+    # A recording may have chosen a route this session does not have set.
+    if (is.null(cand[[pick]])) cand[[pick]] <- auto_candidate(pick, list(...))
     for (w in cand[[pick]]$warnings) warning(w)
     rec <- cand[[pick]]$recipe
   }
@@ -152,7 +160,7 @@ is_auto_recipe <- function(x) {
 #' @noRd
 auto_candidate <- function(name, overrides) {
   held <- list()
-  rec <- withCallingHandlers(apply_overrides(gr_recipes(name), overrides),
+  rec <- withCallingHandlers(apply_overrides(as_recipe(name), overrides),
     warning = function(w) {
       held[[length(held) + 1L]] <<- w
       invokeRestart("muffleWarning")
@@ -172,7 +180,8 @@ auto_shared_warnings <- function(cand) {
   list(shared = shared, cand = cand)
 }
 
-#' Which of the two recipes reads this document: "fast" or "thorough".
+#' What reads this document: "fast", or the route above the cut-off, which is
+#' "thorough" unless a setting names another.
 #'
 #' "fast" sends the whole document in one request, so it is chosen only when
 #' the document is at most `hr_options("auto_max_tokens")` (50000: about 70
@@ -185,11 +194,12 @@ auto_shared_warnings <- function(cand) {
 #' size cannot be counted; both are read the way that works at any size.
 #' @noRd
 pick_auto_recipe <- function(tokens, fast, models = fast$read$model %||% hr_options("model"),
-                             client = NULL, trace = NULL, key = NULL) {
+                             client = NULL, trace = NULL, key = NULL,
+                             route = auto_route(models, fast$read)) {
   # A replay makes the choice the recorded run made for this document and
   # question; see hr_replay_client().
   recorded <- if (is.function(client[["auto_choice", exact = TRUE]])) client$auto_choice(key)
-  if (length(recorded) == 1L && recorded %in% c("fast", "thorough")) {
+  if (length(recorded) == 1L && recorded %in% c("fast", .gr_auto_above)) {
     trace_note(trace, "auto_recipe", list(chose = recorded, key = key, replayed = TRUE))
     return(recorded)
   }
@@ -202,15 +212,54 @@ pick_auto_recipe <- function(tokens, fast, models = fast$read$model %||% hr_opti
                   error = function(e) NULL)
     if (is.null(b) || !isTRUE(b$certain)) NA_real_ else as.numeric(b$input)
   }, numeric(1))
-  cap <- auto_cutoff(models)
+  cap <- route
   limit <- if (!length(room) || anyNA(room)) NA_real_
            else floor(min(cap$cutoff, min(room) * as_num1(hr_options("auto_room_share"), 0.5)))
-  pick <- if (!is.na(tokens) && !is.na(limit) && tokens <= limit) "fast" else "thorough"
+  pick <- if (!is.na(tokens) && !is.na(limit) && tokens <= limit) "fast" else route$above
   trace_note(trace, "auto_recipe", c(list(chose = pick, tokens = tokens, limit = limit,
                                           models = models, key = key),
                                      if (!identical(cap$threshold, "fixed"))
                                        list(threshold = cap$threshold)))
   pick
+}
+
+#' What may read a document above the auto choice's cut-off.
+#' @noRd
+.gr_auto_above <- c("thorough", "retrieve", "agentic")
+
+#' `auto_above` checked: NULL, or one of `.gr_auto_above`.
+#' @noRd
+check_auto_above <- function(x) {
+  if (is.null(x)) return(NULL)
+  if (!is.character(x) || length(x) != 1L || !x %in% .gr_auto_above) {
+    gr_abort(sprintf("`auto_above` must be NULL or one of %s.",
+                     paste0("\"", .gr_auto_above, "\"", collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  x
+}
+
+#' The auto choice's cut-off and the route above it, for `models` and the
+#' read settings: the recipe's own fields first, then the models' entries in
+#' hr_options("auto_routes"), then the session's cut-off and "thorough".
+#' @noRd
+auto_route <- function(models, read = list()) {
+  models <- unique(models[!is.na(models) & nzchar(models)])
+  own <- lapply(models, function(m) hr_options("auto_routes")[[m, exact = TRUE]])
+  cut <- auto_cutoff(models)
+  of <- lapply(own, function(r) r[["max_tokens", exact = TRUE]])
+  if (any(lengths(of) > 0L)) {
+    # A model with no entry keeps the session's cut-off, and the least counts.
+    cut <- list(cutoff = min(vapply(of, function(v) as_num1(v, cut$cutoff), numeric(1))),
+                threshold = "auto_routes")
+  }
+  above <- unique(vapply(own, function(r) as_chr1(r[["above", exact = TRUE]], "thorough"), ""))
+  above <- if (length(above) == 1L) above else "thorough"
+  if (!is.null(v <- read[["auto_max_tokens", exact = TRUE]])) {
+    cut <- list(cutoff = as.numeric(v), threshold = "recipe")
+  }
+  list(cutoff = cut$cutoff, threshold = cut$threshold,
+       above = read[["auto_above", exact = TRUE]] %||% above)
 }
 
 #' The cut-off of the auto choice before the room condition: the

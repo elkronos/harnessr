@@ -15,7 +15,8 @@ hr_client(
   timeout = NULL,
   extra_body = list(),
   headers = NULL,
-  prompt_cache = c("5m", "1h", "none")
+  prompt_cache = c("5m", "1h", "none"),
+  cache_marks = c("both", "prefix")
 )
 }
 \arguments{
@@ -52,6 +53,11 @@ automatic \code{Authorization}.}
 \item{prompt_cache}{For \code{api = "messages"}: how long the provider keeps
 the prompt cache, \code{"5m"} (default), \code{"1h"}, or \code{"none"} to mark nothing.
 Ignored by the other APIs, whose providers cache without being asked.}
+
+\item{cache_marks}{For \code{api = "messages"}: \code{"both"} (default) asks the
+cache to hold the tools and system prompt and the conversation so far;
+\code{"prefix"} the tools and system prompt alone, for requests whose
+conversation does not come back.}
 }
 \value{
 An object of class \code{gr_client}: a list of the settings above.

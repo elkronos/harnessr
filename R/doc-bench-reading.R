@@ -442,7 +442,7 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
                class = "gr_bad_setting")
     }
   }
-  function(arm, task, seed, run_dir) {
+  runner <- function(arm, task, seed, run_dir) {
     if (!inherits(arm, "hr_arm")) {
       gr_abort("Each arm of a reading experiment must be an hr_arm(), such as gr_arm() makes.",
                class = "gr_bad_setting")
@@ -513,6 +513,9 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
       evidence_spans = ev$n, evidence_checked = ev$checked, evidence_verified = ev$share)
     c(result, coverage)
   }
+  attr(runner, "details") <- list(kind = "reading", client = client, max_usd = max_usd,
+                                  max_calls = max_calls)
+  runner
 }
 
 #' Scalar reading measurements for both the saved answer and the experiment.

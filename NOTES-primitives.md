@@ -39,6 +39,7 @@ removed or gains or loses its last caller.
 | `hr_mock_client()` | `check_client()` | test-adversarial.R, test-audit-header.R and 124 more |
 | `hr_model_info()` | `batch_item_usd()`, `call_failure()`, `extract_item_usd()` and 5 more | test-cache-replay.R, test-context.R and 10 more |
 | `hr_options()` | `check_embedder()`, `corpus_key()`, `embed_counter()` and 14 more | test-adversarial.R, test-backend.R and 71 more |
+| `hr_options_changed()` | `hr_experiment()`, the agent layer's `ag_run()` | test-config-wiring.R |
 | `hr_param()` | the read, segment and ingest schemas (`.gr_read_schema` and the others) | test-core-schema.R, test-settings.R |
 | `hr_prop_ci()` | `reviewer_summary()`, `screening_recall()` | test-core-stats.R |
 | `hr_reference()` | `gr_qa_reference()` | test-core-bench.R, test-core-bench-report.R |
@@ -108,6 +109,8 @@ quotation checks use `hr_verify()`.
 | `hr_experiment()` | test-experiment.R, test-run-metrics.R, test-study-honesty.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R | Runs any arms on any tasks and seeds through a runner function, one line per finished run, resumable and under one budget; the agent layer gives it a runner. |
 | `hr_experiment_bench()` | test-experiment.R, test-fix-calibrate-intervals.R | Turns any experiment into the table `hr_report()` reads, on the task and seed pairs every arm finished. |
 | `hr_experiment_metrics()` | test-experiment.R, test-fix2-core-bench-experiment.R | Sums any experiment's runs per arm: success, terminal states, steps, tokens, dollars, cost per solved task; a run of unknown cost is left out of the cost columns and counted in `usd_unknown`. |
+| `hr_experiment_pilot()` | test-experiment-preview.R | Runs a few tasks of any experiment in a folder of their own, and measures what a run costs and how often runs disagree. |
+| `hr_experiment_preview()` | test-experiment-preview.R | Says what any experiment would cost and could detect, with no call and nothing written. |
 | `hr_experiment_read()` | test-experiment.R, test-fix-experiment-arm.R, test-fix2-core-bench-experiment.R | Reads any experiment's results file, leaving out a line a crash cut off. |
 | `hr_experiment_report()` | test-experiment-report.R, test-experiment.R, test-fix-calibrate-intervals.R | Labels each arm of any experiment against a reference and its rerun, from an interval that allows for the number of arms compared unless `adjust = "none"`: detected, equivalent within a margin, or not detected. |
 | `hr_hash()` | test-command.R, test-fix3-core-util-hash.R; the agent layer's `ag_task_set()` versions task sets with it | A stable SHA-256 hash of any R value, the one the core's cache keys use. |
@@ -301,6 +304,7 @@ the test above checks only `hr_` names.
 | `ag_policy_check()` | the loop, before every tool call | test-agent-policy.R, test-fix-shell-scan.R |
 | `ag_command_allowlist()` | `ag_run()` when `safety.command_allowlist` is on | test-agent-policy.R |
 | `ag_experiment_runner()` | `hr_experiment()`, `ag_calibrate()` | test-run-metrics.R, test-fix2-agent-tool-function.R |
+| `ag_prompt_set()` | `ag_run()`, a person | test-prompt-sets.R |
 | `ag_task_set()` | a person, `ag_mine_tasks()`, `dev/build-toy-tasks.R` | test-task-sets.R, test-fix2-agent-tool-function.R |
 | `ag_task_set_write()` | a person, `dev/build-toy-tasks.R`, `dev/mine-tasks.R` | test-task-sets.R |
 | `ag_task_set_read()` | a person | test-task-sets.R |

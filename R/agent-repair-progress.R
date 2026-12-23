@@ -3,14 +3,14 @@
 
 #' @noRd
 ag_repair_settings <- function(task, values) {
-  mode <- values[["repair.policy"]] %ag||% "fixed"
+  mode <- ag_setting(values, "repair.policy")
   if (identical(mode, "fixed") || is.null(task[["test"]])) return(NULL)
   size <- task[["size"]]
   size <- if (is.null(size)) "unknown" else if (identical(size, "small")) {
     "small"
   } else if (identical(size, "large")) "large" else "other"
-  list(policy = mode, size = size, rounds = values[["repair.rounds"]] %ag||% 3L,
-       patience = values[["repair.patience"]] %ag||% 0L,
+  list(policy = mode, size = size, rounds = ag_setting(values, "repair.rounds"),
+       patience = ag_setting(values, "repair.patience"),
        proposals = isTRUE(values[["repair.proposals"]]),
        counts = length(task[["hidden"]]) > 0L || !identical(task[["test_parse"]], "exit"))
 }

@@ -188,3 +188,17 @@ test_that("the JSON body keeps nulls and empty objects", {
   expect_identical(messages_tool_input("not json"), stats::setNames(list(), character(0)))
   expect_identical(messages_tool_input("[1,2]"), stats::setNames(list(), character(0)))
 })
+
+test_that("cache_marks = \"prefix\" leaves the conversation unmarked", {
+  marks <- function(...) {
+    st <- local_messages_http("messages-answer.json", env = parent.frame(), ...)
+    hr_call(st$client, list(list(role = "system", content = "You read code."),
+                            list(role = "user", content = "Hello.")))
+    b <- st$bodies[[1]]
+    c(system = !is.null(b$system[[1]]$cache_control),
+      turn = !is.null(b$messages[[1]]$content[[1]]$cache_control))
+  }
+  expect_identical(marks(), c(system = TRUE, turn = TRUE))
+  expect_identical(marks(cache_marks = "prefix"), c(system = TRUE, turn = FALSE))
+  expect_null(hr_client(model = "gpt-4o", api = "chat")$cache_marks)
+})

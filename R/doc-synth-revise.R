@@ -839,8 +839,12 @@ judge_revision <- function(before, after, client, spec, trace, word = "study") {
   for (s in changed) {
     ref <- paste(revision_sources(s, draft, word), collapse = " ")
     if (!nzchar(trimws(ref))) next
-    j <- tryCatch(hr_judge(c(revision = s), client, mode = "grade", reference = ref,
-                           model = spec$model, orders = 1, rubric = .gr_revision_rubric,
+    # A judge of its own when one was given: a model grades its own writing
+    # kindly, so another family is the better choice.
+    own <- spec[["revision_judge", exact = TRUE]]
+    j <- tryCatch(hr_judge(c(revision = s), own$client %||% client, mode = "grade",
+                           reference = ref, effort = own$effort,
+                           model = own$model %||% (if (is.null(own$client)) spec$model), orders = 1, rubric = .gr_revision_rubric,
                            schema = .gr_revision_schema, trace = trace),
                   error = function(e) NULL)
     ok <- !is.null(j) && identical(j$outcome, "answered")

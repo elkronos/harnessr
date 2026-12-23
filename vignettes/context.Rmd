@@ -1474,6 +1474,13 @@ The coding agent applies a strategy before each step. Three settings of
 agent plans its conversation for. `vignette("configuration")` covers them,
 and `vignette("agent")` the agent.
 
+Five more say what a compaction leaves: `context.keep_fraction` (0.5, the
+share of the plan it cuts down to), `context.keep_recent` (4, the newest
+messages it never cuts), `context.keep_steps` (0; the newest whole steps it
+never cuts, a reply with its tool results), `context.summary_max_tokens`
+(unset, the client's own cap) and `context.summary_effort`
+(`"provider_default"`, which sends none).
+
 To see what another strategy would have sent on a run you already recorded,
 without calling a model, see "Another context strategy, offline" in
 `vignette("observe")`: it covers `hr_context_replay()` and

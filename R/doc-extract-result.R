@@ -75,6 +75,12 @@
 #'   `FALSE` by default, which leaves the table as it was; it changes no
 #'   request. A field no chunk reported has agreement `NA` and conflict
 #'   `FALSE`. Untested.
+#' @param require_sign Treat a number as not verified when its quote gives it
+#'   with the other sign only, such as 0.41 for a quoted "-0.41". Off by
+#'   default: the mismatch is then a warning in the row's `summary$warnings`
+#'   (class `gr_extract_sign_mismatch`) and in the answer's
+#'   `notes$sign_mismatch`, and the value still counts as verified. A quote
+#'   that says the fall in words ("fell by 0.41") is no mismatch.
 #' @param ... Recipe overrides, as in [gr_read_many()]. `max_tokens =` sets
 #'   how many chunks each document is cut into, and so how many calls it
 #'   costs.
@@ -234,7 +240,7 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
                        require_quote = FALSE, on_error = c("continue", "stop"),
                        max_total_usd = NULL, max_total_calls = NULL,
                        keep_answers = FALSE, recursive = FALSE, trace = NULL,
-                       agreement_columns = FALSE, ...) {
+                       agreement_columns = FALSE, require_sign = FALSE, ...) {
   if (inherits(sources, "gr_screening")) gr_validate_screening(sources)
   # A protocol is a schema plus the two things a schema cannot say: what the
   # reading is FOR, and how to read it. Unpacked here rather than made a separate
@@ -258,6 +264,9 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
              class = "gr_no_fields")
   }
   resolve <- match.arg(resolve)
+  if (!isTRUE(require_sign) && !isFALSE(require_sign)) {
+    gr_abort("`require_sign` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   if (!is.logical(agreement_columns) || length(agreement_columns) != 1L || is.na(agreement_columns)) {
     gr_abort("`agreement_columns` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
@@ -296,6 +305,8 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
   rd$fields <- fields
   rd$resolve <- resolve
   rd$require_quote <- isTRUE(require_quote)
+  # Set only when asked for, so a recipe without it is the one it was.
+  if (isTRUE(require_sign)) rd$require_sign <- TRUE
   rec <- gr_recipe(paste0(base$name, "+extract"), ingest = base$ingest,
                    segment = base$segment, read = rd)
 
@@ -323,7 +334,7 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
   answers <- out$answers[docs]          # NULL for failed and skipped rows
   names(answers) <- docs
 
-  new_stage(list(
+  res <- new_stage(list(
     table    = attach_record_fields(extraction_table(docs, answers, fields, out$summary,
                                                      agreement_columns = agreement_columns,
                                                      model_picks = identical(resolve, "model")),
@@ -337,6 +348,12 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
     trace    = out$trace,
     store    = out$store
   ), "gr_extraction")
+  attr(res, "settings") <- read_stage_settings(rec, list(...), client,
+                                      list(goal = goal, resolve = resolve,
+                                           require_quote = isTRUE(require_quote),
+                                           require_sign = isTRUE(require_sign)),
+                                      "extract_system")
+  res
 }
 
 #' @export

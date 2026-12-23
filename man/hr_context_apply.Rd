@@ -18,7 +18,9 @@ hr_context_apply(
   summary_model = NULL,
   summary_max_output = NULL,
   test_tools = "run_tests",
-  write_tools = c("edit", "create")
+  write_tools = c("edit", "create"),
+  summary_effort = NULL,
+  summary_prompt = NULL
 )
 }
 \arguments{
@@ -62,6 +64,12 @@ A name must match in full. \code{character(0)} for none.}
 \code{path} argument names, for \code{"state_snapshot"}: a call of one makes the
 earlier results on that file stale. \code{c("edit", "create")} by default,
 the coding agent's tools. \code{character(0)} for none.}
+
+\item{summary_effort}{The reasoning effort the summary request asks for,
+as \code{\link[=hr_call]{hr_call()}} takes it, or \code{NULL} (the default) for none.}
+
+\item{summary_prompt}{The instructions of the summary request, or \code{NULL}
+(the default) for the ones that ship.}
 }
 \value{
 A list with \code{messages}, the messages to send; \code{changed}, whether
@@ -187,6 +195,8 @@ Other harness:
 \code{\link{hr_experiment}()},
 \code{\link{hr_experiment_bench}()},
 \code{\link{hr_experiment_metrics}()},
+\code{\link{hr_experiment_pilot}()},
+\code{\link{hr_experiment_preview}()},
 \code{\link{hr_experiment_read}()},
 \code{\link{hr_experiment_report}()},
 \code{\link{hr_findings}()},
@@ -198,6 +208,7 @@ Other harness:
 \code{\link{hr_modules}()},
 \code{\link{hr_monitor}()},
 \code{\link{hr_observation_cap}()},
+\code{\link{hr_options_changed}()},
 \code{\link{hr_profile_choose}()},
 \code{\link{hr_profiles}()},
 \code{\link{hr_propose}()},

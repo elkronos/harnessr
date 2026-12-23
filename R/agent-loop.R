@@ -56,7 +56,8 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
                         knowledge = character(0), knowledge_max_tokens = 4000L,
                         feedback_tokens = 500L, keep = 0.5, recent = 4L,
                         test_tools = "run_tests", write_tools = c("edit", "create"),
-                        gate_recheck = TRUE) {
+                        gate_recheck = TRUE, keep_steps = 0L, summary_max_output = NULL,
+                        summary_effort = NULL, prompts = ag_prompt_set()) {
   tools <- ag_tool_defs(profile, test_filter = test_filter, extra = extra_tools)
   best_by <- match.arg(best_by)
   # Refused here, not at the first step of the run. A keep share above the
@@ -114,7 +115,9 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
        info_model = info_model, summary_model = summary_model, policy = policy,
        tools = tools, tool_names = offered, timeout = timeout,
        observation_cap = observation_cap, strategy = strategy, trigger = trigger,
-       keep = as.numeric(keep), recent = as.integer(recent),
+       keep = as.numeric(keep), recent = as.integer(recent), keep_steps = as.integer(keep_steps),
+       summary_max_output = summary_max_output, prompts = prompts,
+       summary_effort = if (identical(summary_effort, "provider_default")) NULL else summary_effort,
        test_tools = as.character(test_tools), write_tools = as.character(write_tools),
        feedback_tokens = as.numeric(feedback_tokens), gate_recheck = !isFALSE(gate_recheck),
        constraints = constraints, test_argv = test_argv, repair_rounds = as.integer(repair_rounds),
@@ -245,6 +248,16 @@ ag_tokens_used <- function(tr) {
   (tr$tokens_in %ag||% 0) + (tr$tokens_out %ag||% 0) + (tr$embed_tokens %ag||% 0)
 }
 
+#' How many of the newest messages a compaction leaves alone: `recent`, or
+#' as many as the last `steps` replies and what followed them take.
+#' @noRd
+ag_recent <- function(messages, recent, steps) {
+  if (steps < 1L) return(recent)
+  at <- which(vapply(messages, function(m) identical(m$role, "assistant"), logical(1)))
+  if (!length(at)) return(recent)
+  max(recent, length(messages) - at[max(1L, length(at) - steps + 1L)] + 1L)
+}
+
 #' The "react_min" loop. Runs until a terminal status and returns `state`,
 #' whose `status` is one of "passed" (the tests pass), "failed" (repair
 #' rounds spent, the best attempt kept), "submitted" (the model finished and
@@ -276,10 +289,14 @@ ag_loop_react_min <- function(state, ctx) {
     trigger <- ag_live(ctx, "context.trigger_fraction", ctx$trigger)
     packed <- hr_context_apply(ctx$strategy, state$messages, budget = ctx$context_tokens,
                                trigger = trigger, keep = min(ctx$keep %ag||% 0.5, trigger),
-                               recent = ctx$recent %ag||% 4L,
+                               recent = ag_recent(state$messages, ctx$recent %ag||% 4L,
+                                                  ctx$keep_steps %ag||% 0L),
                                constraints = ctx$constraints,
                                model = ctx$model, trace = tr, client = ctx$client,
                                summary_model = ctx$summary_model %ag||% ctx$model,
+                               summary_max_output = ctx$summary_max_output,
+                               summary_effort = ctx$summary_effort,
+                               summary_prompt = ctx$prompts$summary,
                                test_tools = ctx$test_tools %ag||% "run_tests",
                                write_tools = ctx$write_tools %ag||% c("edit", "create"))
     if (isTRUE(packed$changed)) state$messages <- packed$messages
@@ -293,9 +310,7 @@ ag_loop_react_min <- function(state, ctx) {
       state$warned_budget <- TRUE
       closing <- TRUE
       hr_trace_event(tr, "guard", guard = "near_budget", outcome = "warned")
-      state$messages <- c(state$messages, list(list(role = "user", content = paste(
-        "The run is close to its budget. Finish now: make the last change it needs,",
-        "or stop and say what is left."))))
+      state$messages <- c(state$messages, list(list(role = "user", content = ctx$prompts$near_budget)))
     }
     res <- do.call(hr_call, c(list(ctx$client, state$messages, model = ctx$model,
                                    max_output = state$max_output %ag||% ctx$max_output,
@@ -328,10 +343,7 @@ ag_loop_react_min <- function(state, ctx) {
                          max_output = bigger)
         } else {
           hr_trace_event(tr, "guard", guard = "truncated", outcome = "split")
-          state$messages <- c(state$messages, list(list(role = "user", content = paste(
-            "Your last reply was cut off at the output limit before it could be sent, so",
-            "nothing in it was kept. Take smaller steps: write a large file in parts, or",
-            "edit only the lines that change."))))
+          state$messages <- c(state$messages, list(list(role = "user", content = ctx$prompts$cut_off)))
         }
         ag_loop_checkpoint(state, ctx)
         next
@@ -363,8 +375,7 @@ ag_loop_react_min <- function(state, ctx) {
       if (cut && ctx$continue_truncated && state$continuations < ctx$max_continuations) {
         state$continuations <- state$continuations + 1L
         hr_trace_event(tr, "guard", guard = "truncated", outcome = "continued")
-        state$messages <- c(state$messages, list(list(role = "user", content = paste(
-          "Your reply was cut off at the output limit. Continue from where it stopped."))))
+        state$messages <- c(state$messages, list(list(role = "user", content = ctx$prompts$continue)))
         ag_loop_checkpoint(state, ctx)
         next
       }
@@ -380,9 +391,7 @@ ag_loop_react_min <- function(state, ctx) {
         # Finishing with no change is most often a model that gave up early.
         state$nudged_empty <- TRUE
         hr_trace_event(tr, "guard", guard = "empty_patch", outcome = "nudged")
-        state$messages <- c(state$messages, list(list(role = "user", content = paste(
-          "You have not changed any file. If the task needs a change, make it now;",
-          "if it needs none, say so and finish."))))
+        state$messages <- c(state$messages, list(list(role = "user", content = ctx$prompts$empty_patch)))
         ag_loop_checkpoint(state, ctx)
         next
       }
@@ -449,10 +458,8 @@ ag_loop_react_min <- function(state, ctx) {
       return(stop_with("denied", "max_denials"))
     }
     if (nudge) {
-      state$messages <- c(state$messages, list(list(role = "user", content = paste(
-        sprintf("You have made the same call %d times in a row with the same result.",
-                ctx$guards$max_repeat %ag||% 3L),
-        "Try something different, or finish if the task is done."))))
+      state$messages <- c(state$messages, list(list(role = "user", content = sprintf(
+        ctx$prompts$repeated, ctx$guards$max_repeat %ag||% 3L))))
     }
     ag_loop_checkpoint(state, ctx)
   }
@@ -636,7 +643,7 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
   res <- ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
   undone <- if (isFALSE(ctx$gate_recheck)) character(0) else ag_gate_protect(ctx, held, swapped)
   if (!length(undone)) {
-    out <- list(res = res, verdict = hr_tests_verdict(res), tampered = FALSE)
+    out <- list(res = res, verdict = ag_gate_verdict(ctx, res), tampered = FALSE)
     if (watch && identical(before, hr_hash(sb$diff()))) out$visible_patch <- before
     return(out)
   }
@@ -737,6 +744,45 @@ ag_visible_test_argv <- function(ctx) {
   if (length(ctx$hidden)) ag_filtered_test_argv(ctx$sandbox, NULL) else ctx$test_argv
 }
 
+#' The gate's verdict: the tests' own, and once they pass, that of the
+#' verifier `verifier.kind` names. Failed tests are never sent to it, so it
+#' can only turn a pass down.
+#' @noRd
+ag_gate_verdict <- function(ctx, res) {
+  tests <- hr_tests_verdict(res)
+  kind <- ctx$verifier %ag||% "tests"
+  if (identical(kind, "tests") || !identical(tests$status, "passed")) return(tests)
+  own <- ag_run_verifier(kind, ctx, ctx$sandbox$diff(), res)
+  hr_trace_event(ctx$trace, "guard", guard = paste0("verifier:", kind), outcome = own$status,
+                 detail = own$detail, advisory = FALSE)
+  if (identical(own$status, "passed")) return(tests)
+  hr_verdict(own$status, sprintf("The tests passed, and the verifier '%s' did not: %s", kind,
+                                 own$detail), evidence = res)
+}
+
+#' Run a registered verifier on a run's patch. It gets text and the test
+#' result, never the workspace, so it cannot change what is delivered.
+#' @noRd
+ag_run_verifier <- function(name, ctx, patch, res = NULL, status = NULL) {
+  hr_verify(name, list(task = ctx$task_prompt, patch = patch, status = status,
+                       tests = if (is.list(res)) res[intersect(c("status", "counts"), names(res))]),
+            list(client = ctx$client, model = ctx$model, trace = ctx$trace))
+}
+
+#' The opinions of the verifiers in `verifier.extra` on the finished patch,
+#' each on the trace. They are asked after the result is decided.
+#' @noRd
+ag_extra_verdicts <- function(ctx, patch, status, tr) {
+  if (!length(ctx$verifier_extra) || !status %in% c("passed", "failed", "submitted")) return(NULL)
+  ctx$trace <- tr
+  lapply(ctx$verifier_extra, function(n) {
+    v <- ag_run_verifier(n, ctx, patch, status = status)
+    hr_trace_event(tr, "guard", guard = paste0("verifier:", n), outcome = v$status,
+                   detail = v$detail, advisory = TRUE)
+    list(verifier = n, status = v$status, detail = v$detail)
+  })
+}
+
 #' How many tests failed, for ranking attempts: 0 on a pass, the most there
 #' can be when the tests could not be judged.
 #' @noRd
@@ -831,7 +877,7 @@ ag_gate_ask_repair <- function(state, ctx, n, run) {
     if (identical(ctx[["repair"]]$policy, "adaptive")) {
       ag_repair_feedback(state$rounds[[state$round]][["progress"]])
     },
-    "\n\nFix the code, not the tests, then finish again."), source = "gate")))
+    "\n\n", ctx$prompts$repair), source = "gate")))
   invisible(state)
 }
 

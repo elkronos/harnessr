@@ -107,6 +107,11 @@
   gr_extract.require_quote = ev_untested(paste0(
     "Off, so no extracted value is thrown away unasked; n_unverified counts the same ",
     "values without dropping them.")),
+  gr_extract.require_sign = ev_untested(paste0(
+    "Off: a sign that differs from its quote is noted, not refused, until its false alarms ",
+    "are measured.")),
+  hr_judge.effort = ev_untested(
+    "NULL sends none, as before the setting existed; no effort has been compared."),
   gr_synthesise.coherence = ev_untested(paste0(
     "Off: each pass is a request and a chance for a model to change finished prose.")),
   gr_synthesise.coherence_rounds = ev_untested(paste0(
@@ -276,6 +281,8 @@
   read.summary_model = "readers#set-reader",
   read.top_k = "readers#set-top-k", read.min_score = "readers#set-top-k",
   read.mmr = "readers#set-mmr",
+  read.auto_max_tokens = "readers#set-auto", read.auto_above = "readers#set-auto",
+  read.embedder = "readers#set-auto", options.auto_routes = "readers#set-auto",
   read.lexical_blend = "readers#set-lexical", read.bm25_k1 = "readers#set-lexical",
   read.bm25_b = "readers#set-lexical", read.fusion = "readers#set-lexical",
   read.rrf_k = "readers#set-lexical",
@@ -303,6 +310,7 @@
   screen.gr_screen_sample_size.conf = "review#set-calibration",
   extract.resolve = "review#set-extract", extract.require_quote = "review#set-extract",
   extract.agreement_columns = "review#set-extract",
+  extract.require_sign = "review#set-extract",
   synthesise.coherence = "review#set-synthesis",
   synthesise.coherence_rounds = "review#set-synthesis",
   synthesise.figure_bands = "review#set-synthesis",

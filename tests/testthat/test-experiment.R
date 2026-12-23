@@ -398,3 +398,73 @@ test_that("a run with a missing task or seed is refused", {
   no_task$task[no_task$task == "t2"] <- NA
   expect_error(hr_experiment_bench(no_task), "missing `task` or `seed`", class = "gr_bad_setting")
 })
+
+test_that("a study folder records what ran, and refuses a mix", {
+  local_registries()
+  d <- withr::local_tempdir()
+  tasks <- list(t1 = list(a = 1), t2 = list(a = 2))
+  arms <- list(ref = hr_config("laptop"), more = hr_config("laptop", repair.rounds = 1L))
+  runner <- function(model = "m1") {
+    r <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+    cl <- hr_client(model = "gpt-4o", api = "chat", api_key = "sk-hidden",
+                    base_url = "https://user:pw@gateway.example/v1?key=hidden")
+    attr(r, "details") <- list(kind = "test", model = model, client = cl)
+    r
+  }
+  withr::defer(hr_options(old))
+  old <- hr_options(api_headers = c(`x-key` = "header-secret"), max_cost_usd = 7)
+  hr_experiment(arms, tasks, runner(), d, seeds = 1L, max_usd = 5)
+  path <- file.path(d, "experiment.json")
+  text <- paste(readLines(path), collapse = "\n")
+  expect_false(grepl("hidden|header-secret|user:pw", text))
+  mf <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  expect_identical(mf$runner[c("model", "client_model", "client_host")],
+                   list(model = "m1", client_model = "gpt-4o", client_host = "gateway.example"))
+  expect_identical(mf$arm_settings$more, list(profile = "laptop", repair.rounds = "1"))
+  expect_identical(mf$budget$max_usd, "5")
+  expect_identical(mf$options, list(api_headers = "x-key", max_cost_usd = "7"))
+  expect_identical(mf$harnessr, as.character(utils::packageVersion("harnessr")))
+
+  # A raised limit or budget goes on; another model does not.
+  hr_options(max_cost_usd = 9)
+  expect_no_warning(hr_experiment(arms, tasks, runner(), d, seeds = 1:2, max_usd = 8))
+  before <- readLines(path)
+  expect_error(hr_experiment(arms, tasks, runner("m2"), d, seeds = 1:3),
+               "runner model: m1, now m2", class = "hr_experiment_changed")
+  expect_identical(readLines(path), before)
+  hr_options(safety_margin = 0.2)
+  expect_error(hr_experiment(arms, tasks, runner(), d, seeds = 1:3), "option safety_margin",
+               class = "hr_experiment_changed")
+  expect_warning(ex <- hr_experiment(arms, tasks, runner("m2"), d, seeds = 1:3,
+                                     changed = "warning"), class = "hr_experiment_setup_changed")
+  expect_identical(nrow(ex), 12L)
+  rpt <- suppressWarnings(hr_experiment_report(ex, "ref", B = 100))
+  expect_true(any(grepl("setup changed 1 time", rpt$notes)))
+  # The new setup is the one the next call is held to.
+  expect_no_error(hr_experiment(arms, tasks, runner("m2"), d, seeds = 1:4))
+})
+
+test_that("a folder an earlier version started still reads and goes on", {
+  d <- withr::local_tempdir()
+  tasks <- list(t1 = list(a = 1))
+  r <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  hr_experiment(list(a = list(x = 1)), tasks, r, d, seeds = 1L)
+  path <- file.path(d, "experiment.json")
+  mf <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  old <- mf[c("created", "arms", "tasks", "task_hashes", "seeds")]
+  jsonlite::write_json(old, path, auto_unbox = TRUE)
+  attr(r, "details") <- list(model = "m")
+  expect_identical(nrow(hr_experiment(list(a = list(x = 1)), tasks, r, d, seeds = 1:2)), 2L)
+  expect_identical(attr(hr_experiment_read(d), "manifest")$runner$model, "m")
+})
+
+test_that("the report finds the rerun arm by its hash", {
+  d <- withr::local_tempdir()
+  tasks <- stats::setNames(lapply(1:6, function(i) list(a = i)), paste0("t", 1:6))
+  arms <- list(ref = list(x = 0), again = list(x = 0), new = list(x = 1))
+  r <- function(arm, task, seed, run_dir) list(correct = (task$a + seed) %% 2 == 0, spent_usd = 0)
+  ex <- hr_experiment(arms, tasks, r, d, seeds = 1:2, reruns = "again")
+  rpt <- suppressWarnings(hr_experiment_report(ex, "ref", B = 100))
+  expect_identical(rpt$comparisons$rerun[rpt$comparisons$arm == "again"], TRUE)
+  expect_true(any(grepl("read as the rerun", rpt$notes)))
+})

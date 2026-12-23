@@ -854,8 +854,19 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
 #' the change, and the draft is what the rows were checked against. Read as
 #' figure_find() reads a sentence, so a count under ten, an interval's level and
 #' a citation's ids are not figures here either.
+#'
+#' A figure whose sign changed is refused first: figure_find() reads no signs,
+#' so "0.41" for the draft's "-0.41" passed as the same figure.
 #' @noRd
 figure_guard <- function(before, after, word = "study") {
+  now <- signed_values(after)
+  turned <- unique(now[sign_flipped(now, signed_values(before)), , drop = FALSE])
+  if (nrow(turned)) {
+    return(list(ok = FALSE, reason = sprintf(
+      "the revision changed the sign of %s",
+      paste0(ifelse(turned$negative, "-", ""), format(turned$size, digits = 15, trim = TRUE),
+             collapse = ", "))))
+  }
   had <- figure_values(before, word = word)
   # "12 450" for the draft's 12,450 is a regrouping, not 12 and 450.
   after <- figure_join(after, function(v) v %in% c(had$raw, had$derived))

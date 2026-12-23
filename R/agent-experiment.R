@@ -161,6 +161,8 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
     rec
   }
   # hr_experiment() calls this with every arm before the first run.
+  attr(runner, "details") <- c(list(kind = "coding agent", client = client, model = model,
+                                    sandbox = sandbox), sandbox_args)
   if (check) attr(runner, "check_arms") <- function(arms) ag_check_arms(arms, model, sandbox)
   runner
 }

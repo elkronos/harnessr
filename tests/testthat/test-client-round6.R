@@ -607,3 +607,27 @@ test_that("normalise_messages() sends the text of content parts", {
   expect_error(nm(list(list(role = "user", content = list(parts[[1]], img)))),
                class = "hr_bad_content", regexp = "image_url")
 })
+
+test_that("a request sent more than once keeps a line for each failed attempt", {
+  local_registries()
+  hr_options(max_retries = 2L, retry_pause_base = 0, verbose = FALSE)
+  replies <- list(r6_resp("{}", 429L), r6_resp("{}", 500L),
+                  r6_resp('{"choices":[{"message":{"content":"Hi."},"finish_reason":"stop"}]}'))
+  i <- 0L
+  testthat::local_mocked_bindings(POST = function(...) {
+    i <<- i + 1L
+    replies[[i]]
+  }, .package = "httr")
+  tr <- hr_trace()
+  cl <- hr_client(model = "gpt-4o", api = "chat", api_key = "sk-not-real")
+  res <- hr_call(cl, list(list(role = "user", content = "Hello.")), trace = tr)
+  expect_true(res$ok)
+  log <- tr$steps[[1]]$attempt_log
+  expect_identical(tr$steps[[1]]$attempts, 3L)
+  expect_identical(vapply(log, `[[`, 1L, "status"), c(429L, 500L))
+  expect_false(any(vapply(log, `[[`, TRUE, "maybe_billed")))
+  # One attempt keeps the step it always had.
+  i <- 2L
+  hr_call(cl, list(list(role = "user", content = "Again.")), trace = tr)
+  expect_false("attempt_log" %in% names(tr$steps[[2]]))
+})

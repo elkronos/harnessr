@@ -265,6 +265,7 @@ reference:
     recorded run without a model. See `vignette("runs")`.
   contents:
   - hr_options
+  - hr_options_changed
   - hr_governor
   - hr_governor_tick
   - hr_cache
@@ -390,6 +391,8 @@ reference:
     applies, and a plan for a study's size. See `vignette("experiments")`.
   contents:
   - hr_experiment
+  - hr_experiment_preview
+  - hr_experiment_pilot
   - hr_experiment_read
   - hr_experiment_bench
   - hr_experiment_metrics
@@ -695,5 +698,6 @@ reference:
   - ag_task_set_review
   - ag_mine_tasks
   - ag_reference_config
+  - ag_prompt_set
   - ag_experiment_runner
   - ag_calibrate

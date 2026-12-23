@@ -486,6 +486,8 @@ trace_record <- function(trace, label, messages, result, params = list(), second
   # Only on embeddings requests, so a model call's step keeps the fields it
   # always had.
   if (isTRUE(embedding)) step$kind <- "embedding"
+  # Only on a request that was sent more than once.
+  if (length(result[["attempt_log", exact = TRUE]])) step$attempt_log <- result$attempt_log
   # The tools a request offered, by name, and the calls its reply asked for.
   # Only on steps that have them.
   if (!is.null(params$tools)) step$tools <- vapply(params$tools, function(t) t$name, character(1))

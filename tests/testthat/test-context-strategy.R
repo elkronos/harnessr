@@ -341,3 +341,39 @@ test_that("a rejected summary is logged once and not paid for again until there 
   expect_identical(asked, 2L)
   expect_identical(rejected(), 2L)
 })
+
+test_that("the context settings reach a run, and leave the default hash alone", {
+  late <- c("context.keep_fraction", "context.keep_recent", "context.keep_steps",
+            "context.summary_max_tokens", "context.summary_effort")
+  expect_true(all(late %in% names(harnessr:::config_late_defaults())))
+  expect_identical(harnessr:::config_late_defaults()[late], hr_config("laptop")$values[late])
+  expect_identical(hr_config_hash(hr_config("laptop", context.keep_recent = 4)),
+                   hr_config_hash(hr_config("laptop")))
+  expect_false(identical(hr_config_hash(hr_config("laptop", context.keep_steps = 2)),
+                         hr_config_hash(hr_config("laptop"))))
+  expect_error(hr_config("laptop", context.summary_max_tokens = 1.5), class = "gr_bad_setting")
+
+  seen <- NULL
+  cl <- hr_mock_client(function(m, p) {
+    seen <<- p
+    "SUMMARY: short."
+  })
+  hist <- c(coding_history(), list(list(role = "user", content = strrep("more words ", 300))))
+  suppressWarnings(hr_context_apply("clear_then_summary", hist, budget = 400, recent = 1,
+                                    client = cl, summary_max_output = 700, summary_effort = "low",
+                                    summary_model = "gpt-5.6-terra"))
+  expect_identical(as.integer(seen$max_output), 700L)
+  expect_identical(seen$effort, "low")
+})
+
+test_that("keeping whole steps never cuts between a call and its result", {
+  role <- function(...) lapply(c(...), function(r) list(role = r, content = "x"))
+  msgs <- role("system", "user", "assistant", "tool", "tool", "assistant", "tool", "tool", "tool")
+  keep <- harnessr:::ag_recent
+  expect_identical(keep(msgs, 4L, 0L), 4L)
+  expect_equal(keep(msgs, 2L, 1L), 4)
+  expect_equal(keep(msgs, 2L, 2L), 7)
+  expect_equal(keep(msgs, 8L, 1L), 8)
+  expect_equal(keep(msgs, 2L, 9L), 7)
+  expect_identical(keep(msgs[1:2], 4L, 2L), 4L)
+})
