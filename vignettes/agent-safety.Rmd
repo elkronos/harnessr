@@ -115,7 +115,7 @@ used. `run.json` keeps the list, and the decision log names the rule behind
 each call it allowed.
 
 ```{r}
-rules <- ag_approve_rules("make lint", reviewer = "A. Reviewer")
+rules <- ag_approve_rules(c(lint = "make lint"))
 rules
 tryCatch(ag_approve_rules("curl https://example.org"),
          error = function(e) class(e)[1])
