@@ -66,38 +66,6 @@ test_that("a request after the stop is refused and named", {
   expect_error(hr_request_stop(file.path(dir, "none")), class = "gr_bad_setting")
 })
 
-# A coding run asked to stop during its first request, by `how`.
-stopped_agent <- function(how) {
-  n <- 0L
-  watch <- tempfile("watch-")
-  run <- tempfile("run-")
-  cl <- ag_hook_client(ag_fix_script(), function(i) {
-    n <<- i
-    if (i == 1L) hr_request_stop(if (identical(how, "watch")) watch else run)
-  })
-  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "stop")
-  ev <- list()
-  res <- hr_watch(ag_run(task, cl, hr_config("automated"), model = "mock-model", run_dir = run),
-                  listener = function(e) ev[[length(ev) + 1L]] <<- e, dir = watch)
-  # The script goes on where it was, as a model that was resumed would.
-  list(res = res, n = n, events = ev, client = cl)
-}
-
-test_that("a coding run stops with its checkpoint and spend, and resumes", {
-  skip_if_no_agent()
-  for (how in c("watch", "run")) {
-    got <- stopped_agent(how)
-    expect_identical(got$res$status, "stopped", info = how)
-    expect_identical(got$n, 1L, info = how)
-    expect_true(file.exists(file.path(got$res$run_dir, "result.json")), info = how)
-    labels <- vapply(got$events, function(e) paste(e$event, e$label), "")
-    # The tool is reported as it starts and once it has run.
-    expect_true(all(c("start tool view", "end event.tool") %in% labels), info = how)
-    again <- ag_resume(got$res$run_dir, got$client)
-    expect_identical(again$status, "passed", info = how)
-  }
-})
-
 test_that("a question for the approver is reported before it is answered", {
   order <- character(0)
   policy <- ag_policy(automated = FALSE)

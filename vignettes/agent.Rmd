@@ -650,8 +650,9 @@ you trust it; `vignette("evaluate")` covers signals.
 
 ## Stopping, resuming and replaying
 
-To stop a run, write a file named `STOP` into its folder; the run stops
-before its next step, as `"stopped"`. `ag_resume()` starts it again from
+To stop a run, call `hr_request_stop()` with its folder, or write a file named
+`STOP` there; the run stops before its next step, as `"stopped"`.
+`hr_watch()` follows a run as it goes on (`vignette("runs")`). `ag_resume()` starts it again from
 its checkpoint, with what is left of its caps. A run that asks a person
 to approve calls needs its `approve` function given again; without it a
 resume denies every call the policy would ask about. A run that ended
