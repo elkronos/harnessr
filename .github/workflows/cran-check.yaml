@@ -23,7 +23,7 @@ jobs:
   as-cran:
     # Start on the same Intel pool as the regular Mac check. On a retry
     # use the other pool if GitHub could not allocate a runner.
-    runs-on: ${{ matrix.os == 'macos-26-intel' && contains(fromJSON('["2", "4"]'), github.run_attempt) && 'macos-latest' || matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-26-intel' && contains(fromJSON('["2", "4", "6", "8", "10"]'), github.run_attempt) && 'macos-latest' || matrix.os }}
     name: as CRAN, ${{ matrix.os }} (R ${{ matrix.r }})
     timeout-minutes: ${{ matrix.os == 'macos-26-intel' && 150 || 120 }}
     strategy:
