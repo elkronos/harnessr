@@ -399,6 +399,7 @@
 "ag_verify_silent","agent","function"
 "ag_view_unchanged","agent","function"
 "ag_visible_test_argv","agent","function"
+"ag_with_env","agent","function"
 "ag_with_hidden","agent","function"
 "ag_without_git_context","agent","function"
 "ag_without_own_tests","agent","function"

@@ -128,6 +128,21 @@ ag_without_git_context <- function(expr) {
   force(expr)
 }
 
+#' Evaluate `expr` with the environment variables `vars` (a named character
+#' vector) set, and put back what was there. system2()'s own `env` works only
+#' where a shell runs the command: on Windows it makes them the command's
+#' first arguments.
+#' @noRd
+ag_with_env <- function(vars, expr) {
+  before <- Sys.getenv(names(vars), unset = NA, names = TRUE)
+  on.exit({
+    if (any(!is.na(before))) do.call(Sys.setenv, as.list(before[!is.na(before)]))
+    if (anyNA(before)) Sys.unsetenv(names(before)[is.na(before)])
+  }, add = TRUE)
+  do.call(Sys.setenv, as.list(vars))
+  force(expr)
+}
+
 #' Run git with arguments, from R, for the sandbox's own bookkeeping (never a
 #' model's command). Returns stdout; an error of class ag_sandbox_error when
 #' git fails.
@@ -150,11 +165,10 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
   on.exit(unlink(err), add = TRUE)
   # The user's git settings are not read: a hook or a filter there must not
   # run on the sandbox, and the result must not depend on them.
-  env <- c("GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0",
-           "GIT_AUTHOR_NAME=harnessr", "GIT_AUTHOR_EMAIL=harnessr@localhost",
-           "GIT_COMMITTER_NAME=harnessr", "GIT_COMMITTER_EMAIL=harnessr@localhost",
-           # Quoted: system2() puts these on a command line as they are.
-           if (!is.null(index_file)) paste0("GIT_INDEX_FILE=", shQuote(index_file)))
+  env <- c(GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = "/dev/null", GIT_TERMINAL_PROMPT = "0",
+           GIT_AUTHOR_NAME = "harnessr", GIT_AUTHOR_EMAIL = "harnessr@localhost",
+           GIT_COMMITTER_NAME = "harnessr", GIT_COMMITTER_EMAIL = "harnessr@localhost",
+           if (!is.null(index_file)) c(GIT_INDEX_FILE = index_file))
   # A caller running inside another Git command can inherit that repository's
   # index, objects and refs. Even git -C then reads the wrong commit. Resolve
   # the arguments before changing the process environment and restore it on
@@ -162,9 +176,9 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
   argv <- shQuote(c(pre, args))
   force(stdout_file)
   force(input)
-  out <- ag_without_git_context(suppressWarnings(
-    system2(git, argv, stdout = stdout_file %ag||% TRUE, stderr = err, env = env, input = input)
-  ))
+  out <- ag_without_git_context(ag_with_env(env, suppressWarnings(
+    system2(git, argv, stdout = stdout_file %ag||% TRUE, stderr = err, input = input)
+  )))
   status <- attr(out, "status") %ag||% 0L
   if (!identical(as.integer(status), 0L)) {
     msg <- paste(readLines(err, warn = FALSE), collapse = " ")
