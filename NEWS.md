@@ -100,7 +100,8 @@ person.
 * **Mined tasks find the package under test.** The test process adds the
   temporary library after R starts. This keeps the package visible during
   Windows package checks and leaves testthat and other dependencies on the
-  search path. When no task passes, `ag_task_set_verify()` now says why.
+  search path. Verification uses the current R installation and removes
+  its temporary library and log on exit. When no task passes, `ag_task_set_verify()` now says why.
 * **Repositories with Windows line endings can be mined.** `ag_mine_tasks()`
   keeps a change's carriage returns, on every system. Without them the
   change did not apply, and `ag_task_set_verify()` dropped the task. The
