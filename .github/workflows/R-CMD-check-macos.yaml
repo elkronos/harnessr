@@ -23,7 +23,7 @@ jobs:
     # run. If this pool is the one that runs out, retry-macos.yaml starts the
     # run again and every second attempt asks the other. The check's name says
     # neither, so it stays the same.
-    runs-on: ${{ contains(fromJSON('["2", "4"]'), github.run_attempt) && 'macos-latest' || matrix.config.os }}
+    runs-on: ${{ contains(fromJSON('["2", "4", "6", "8", "10"]'), github.run_attempt) && 'macos-latest' || matrix.config.os }}
     name: macOS (R ${{ matrix.config.r }})
     timeout-minutes: ${{ matrix.config.timeout }}
     strategy:
@@ -32,11 +32,13 @@ jobs:
         # The check action uses the release and ID to label its artifacts.
         config:
           # A full run on Intel reached the guide rebuild at 90 minutes.
-          - {os: macos-26-intel, r: 'release', timeout: 150, id: '0'}
+          - {os: macos-26-intel, r: 'release', timeout: 180, id: '0'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # Leave resources for the runner agent while R starts subprocesses.
+      HARNESSR_TEST_JOBS: '2'
       # Optional packages (pdftools, tesseract, magick, xml2, ...) are not
       # installed here, so their tests skip. tests.yaml installs xml2; the rest
       # need poppler, leptonica or ImageMagick on every runner.
