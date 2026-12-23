@@ -582,3 +582,22 @@ test_that("a write-up from an outline without alternatives is the object it alwa
   expect_false(grepl("The sections follow outline", paste(readLines(path), collapse = "\n"),
                      fixed = TRUE))
 })
+
+test_that("choice = \"most_distinct\" picks the furthest grouping and records that a rule did", {
+  f <- oa_setup()
+  o <- quiet(gr_outline(f$claims, client = f$client, alternatives = 2))
+  cmp <- attr(o, "comparison")
+  want <- cmp$alternative[cmp$kept][which.max(cmp$distance[cmp$kept])]
+  expect_identical(want, 2L)
+  g <- oa_setup()
+  p <- quiet(gr_outline(g$claims, client = g$client, alternatives = 2, choice = "most_distinct"))
+  expect_identical(attr(p, "alternative")$alternative, want)
+  expect_identical(attr(p, "decided")$decided_by, "rule")
+  expect_identical(attr(p, "decided")$id, "most_distinct")
+  expect_identical(attr(p, "comparison"), cmp)
+  # No call is made when there is nothing to choose from.
+  before <- length(g$client$calls())
+  expect_error(gr_outline(g$claims, client = g$client, choice = "most_distinct"),
+               "2 or more", class = "gr_bad_setting")
+  expect_length(g$client$calls(), before)
+})

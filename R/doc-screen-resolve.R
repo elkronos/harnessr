@@ -11,7 +11,9 @@
 #'
 #' The screener's own decision is kept in `screener_decision`, and
 #' [gr_calibrate()] compares against that one: a calibration over resolved
-#' records would otherwise credit the screener with the person's calls.
+#' records would otherwise credit the screener with the person's calls. A
+#' record a rule or a model settled counts by that decision, since no person
+#' had a part in it.
 #' [gr_flow()] counts the resolved records in a row of their own.
 #'
 #' @param screening A `gr_screening` from [gr_screen()].

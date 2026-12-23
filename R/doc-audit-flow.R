@@ -73,6 +73,15 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
     # different places (the file, or the provider), so they are counted apart.
     # A request was made when the record's own trace counted one.
     none <- is.na(t$decision) & own
+    # Left on purpose by stop_rule = "act": neither unread nor failed.
+    left <- none & !is.null(screening$stopping) &
+      grepl("^not screened: ", t[["error"]] %||% rep("", nrow(t)))
+    if (any(left)) {
+      add("  not screened", sum(left), sprintf(
+        "the stopping rule held first (recall target %s, alpha %s); studies may be among them",
+        format(screening$stopping$target), format(screening$stopping$alpha)))
+      none <- none & !left
+    }
     calls <- screening$summary$calls
     asked <- if (length(calls) == nrow(t)) !is.na(calls) & calls > 0L else rep(FALSE, nrow(t))
     add("  could not be read", sum(none & !asked),

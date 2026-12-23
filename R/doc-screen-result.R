@@ -8,7 +8,12 @@ print.gr_screening <- function(x, ...) {
               if (length(x$include) + length(x$exclude) == 1L) "on" else "a"))
   dec <- table(factor(tab$decision, levels = c("include", "exclude", "unclear")))
   cat(sprintf("  %s\n", paste(sprintf("%d %s", as.integer(dec), names(dec)), collapse = ", ")))
-  undecided <- sum(is.na(tab$decision))
+  left <- x$stopping$not_screened %||% 0L
+  if (left) {
+    cat(sprintf("  %d not screened: the stopping rule held first (recall target %s, alpha %s)\n",
+                left, format(x$stopping$target), format(x$stopping$alpha)))
+  }
+  undecided <- sum(is.na(tab$decision)) - left
   if (undecided) {
     cat(sprintf("  %d could not be read and have NO decision; these are outstanding\n",
                 undecided))
