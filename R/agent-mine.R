@@ -456,7 +456,7 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
 #' verifier's `run_timeout`, so a task it keeps is one a run can pass.
 #' @noRd
 ag_run_test_timeout <- function() {
-  as.numeric(hr_config("automated")$values[["tools.timeout_s"]] %ag||% 300)
+  as.numeric(ag_setting(hr_config("automated")$values, "tools.timeout_s"))
 }
 
 #' Why a test run with the verdict "error" says nothing about the code: it

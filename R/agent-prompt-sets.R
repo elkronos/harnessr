@@ -131,7 +131,7 @@ ag_prompt_id <- function(name, set) {
 #' output is data weakens a protection, so an automated run may not take it.
 #' @noRd
 ag_run_prompts <- function(values, automated = FALSE) {
-  set <- ag_prompt_set(values[["prompts.set"]] %ag||% "2026-12")
+  set <- ag_prompt_set(ag_setting(values, "prompts.set"))
   if (automated && !nzchar(trimws(set$data)) && !isTRUE(values[["safety.data_framing"]])) {
     ag_abort(paste("An automated run may not use a prompt set without the sentence that says",
                    "tool output is data, unless safety.data_framing is on."),

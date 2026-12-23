@@ -565,7 +565,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   # Tools another layer or package registered are named in the configuration
   # but versioned by whoever registered them, so the run keeps their versions.
   extra <- ag_extra_tools(values[["tools.extra"]],
-                          ag_tool_profiles()[[values[["tools.catalog"]] %ag||% "bash_plus_atomic"]])
+                          ag_tool_profiles()[[ag_setting(values, "tools.catalog")]])
   if (length(extra)) meta$extra_tools <- ag_extra_tool_record(extra)
   ag_write_json(meta, file.path(run_dir, "run.json"))
   saveRDS(config, file.path(run_dir, "config.rds"))
@@ -776,7 +776,7 @@ ag_choose_profile <- function(config, task, model) {
   name <- NULL
   by <- NULL
   if (identical(v[["controller.mode"]], "rules")) {
-    rules <- v[["controller.rules"]] %ag||% list()
+    rules <- ag_setting(v, "controller.rules")
     fam <- task$family %ag||% ""
     keys <- c(if (!is.null(task$size)) paste0(fam, ":", task$size), fam, "*")
     hit <- intersect(keys, names(rules))
@@ -785,10 +785,10 @@ ag_choose_profile <- function(config, task, model) {
       by <- "rules"
     }
   }
-  goal <- v[["objective.goal"]] %ag||% "quality"
+  goal <- ag_setting(v, "objective.goal")
   if (is.null(name)) {
     name <- hr_profile_choose(model, task$family, goal,
-                              v[["objective.max_quality_loss"]] %ag||% 0)
+                              ag_setting(v, "objective.max_quality_loss"))
     if (!is.null(name)) by <- "objective"
   }
   if (is.null(name)) {
@@ -796,7 +796,7 @@ ag_choose_profile <- function(config, task, model) {
     # uses the reference settings, and says so.
     fallback <- if (!identical(goal, "quality")) {
       list(objective = goal, model = model %ag||% "", family = task$family %ag||% "",
-           max_quality_loss = v[["objective.max_quality_loss"]] %ag||% 0)
+           max_quality_loss = ag_setting(v, "objective.max_quality_loss"))
     }
     return(list(config = config, name = NULL, by = NULL, fallback = fallback))
   }
@@ -830,7 +830,7 @@ ag_log_profile_fallback <- function(tr, chosen) {
 #' Messages API field, so any other client's requests go without it.
 #' @noRd
 ag_log_thinking_dropped <- function(tr, client, values) {
-  thinking <- values[["model.thinking"]] %ag||% "auto"
+  thinking <- ag_setting(values, "model.thinking")
   api <- if (is.list(client)) client[["api", exact = TRUE]]
   if (identical(thinking, "auto") || identical(api, "messages")) return(invisible(NULL))
   api <- if (is.character(api) && length(api) == 1L) api else "unknown"
@@ -1009,7 +1009,7 @@ ag_preflight <- function(client, config, sandbox = NULL, allow_uncapped = FALSE,
                     "script and replay clients answer. Set hr_options(offline_only = FALSE) to ",
                     "run it."), c("hr_offline_only", "gr_bad_setting"))
   }
-  kind <- sandbox %ag||% values[["safety.sandbox"]] %ag||% "auto"
+  kind <- sandbox %ag||% ag_setting(values, "safety.sandbox")
   if (identical(kind, "auto")) kind <- if (offline) "copy" else "container"
   entry <- ag_entry("sandboxes", kind, "sandbox")
   # A registered kind says of itself that it isolates. Naming it in a
@@ -1129,8 +1129,8 @@ ag_extra_tool_record <- function(extra) {
 #' instruction files, how to work, and the data framing when on) and the task.
 #' @noRd
 ag_run_messages <- function(task, sb, values, model) {
-  inst <- hr_instructions(sb$root, files = values[["instructions.files"]] %ag||% character(0),
-                          max_tokens = values[["instructions.max_tokens"]] %ag||% 4000L,
+  inst <- hr_instructions(sb$root, files = ag_setting(values, "instructions.files"),
+                          max_tokens = ag_setting(values, "instructions.max_tokens"),
                           model = model)
   say <- ag_run_prompts(values)
   how <- paste(
@@ -1144,9 +1144,9 @@ ag_run_messages <- function(task, sb, values, model) {
               ag_scratch_rel(values[["scratch.file"]]))
     },
     if (isTRUE(values[["tools.test_filter"]]) &&
-        "run_tests" %in% ag_tool_profiles()[[values[["tools.catalog"]] %ag||% "bash_plus_atomic"]])
+        "run_tests" %in% ag_tool_profiles()[[ag_setting(values, "tools.catalog")]])
       "Run only the tests that cover your change with run_tests and `filter`; the whole suite is slow.",
-    switch(values[["oversight.on_underspecified"]] %ag||% "none",
+    switch(ag_setting(values, "oversight.on_underspecified"),
       proceed_with_assumptions = paste(
         "If the task leaves something open, choose and go on; when you finish, list what you",
         "assumed under a line 'Assumptions:', one per line starting with '-'."),
@@ -1157,7 +1157,7 @@ ag_run_messages <- function(task, sb, values, model) {
       NULL),
     if (isTRUE(values[["oversight.self_confidence"]])) .ag_confidence_ask,
     ag_extra_tools_cue(values[["tools.extra"]]),
-    switch(values[["instructions.precedence"]] %ag||% "none",
+    switch(ag_setting(values, "instructions.precedence"),
       task_first = paste("If the task and the repository's instruction files disagree, follow",
                          "the task, then the instruction files, then any reference material."),
       project_first = paste("If the task and the repository's instruction files disagree,",
@@ -1229,7 +1229,7 @@ ag_client_transport <- function(client, values) {
 #' safety.allowlist_only names. NULL when the list is off.
 #' @noRd
 ag_run_allowlist <- function(values) {
-  only <- unique(as.character(values[["safety.allowlist_only"]] %ag||% character(0)))
+  only <- unique(as.character(ag_setting(values, "safety.allowlist_only")))
   on <- isTRUE(values[["safety.command_allowlist"]])
   if (!length(only)) return(if (on) ag_command_allowlist())
   if (!on) {
@@ -1251,8 +1251,8 @@ ag_run_allowlist <- function(values) {
 #' @noRd
 ag_run_sandbox_args <- function(kind, values, given = list()) {
   if (!identical(kind, "container")) return(given)
-  memory <- values[["safety.sandbox_memory"]] %ag||% 4
-  cpus <- values[["safety.sandbox_cpus"]] %ag||% Inf
+  memory <- ag_setting(values, "safety.sandbox_memory")
+  cpus <- ag_setting(values, "safety.sandbox_cpus")
   own <- c(if (!is.null(values[["safety.sandbox_image"]])) {
              list(image = values[["safety.sandbox_image"]])
            },
@@ -1272,61 +1272,29 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
   automated <- isTRUE(config$automated)
   policy <- ag_policy(protected = unique(c(ag_protected_default(), task$protected)),
                       network = isTRUE(v[["safety.network"]]),
-                      max_denials = v[["safety.max_denials"]] %ag||% 5L,
+                      max_denials = ag_setting(v, "safety.max_denials"),
                       automated = automated,
                       allowlist = ag_run_allowlist(v),
                       new_tests = isTRUE(v[["safety.new_tests"]]))
   constraints <- if (isTRUE(v[["context.restate_constraints"]])) {
     hr_constraints(task$prompt, ag_tests_rule(v))
   }
-  ctx <- ag_loop_ctx(client, sb, tr, model = model, policy = policy,
-                     max_output = v[["model.initial_output_tokens"]],
-                     profile = v[["tools.catalog"]] %ag||% "bash_plus_atomic",
-                     timeout = v[["tools.timeout_s"]] %ag||% 300,
-                     observation_cap = v[["tools.output_tokens"]] %ag||% 2000L,
-                     strategy = v[["context.strategy"]] %ag||% "clear_tool_outputs",
-                     trigger = v[["context.trigger_fraction"]] %ag||% 0.7,
-                     keep = v[["context.keep_fraction"]] %ag||% 0.5,
-                     recent = v[["context.keep_recent"]] %ag||% 4L,
-                     keep_steps = v[["context.keep_steps"]] %ag||% 0L,
-                     summary_max_output = v[["context.summary_max_tokens"]],
-                     summary_effort = v[["context.summary_effort"]],
-                     max_context = v[["context.max_tokens"]] %ag||% Inf,
-                     feedback_tokens = v[["tools.feedback_tokens"]] %ag||% 500L,
-                     test_filter = isTRUE(v[["tools.test_filter"]]),
-                     extra_tools = v[["tools.extra"]] %ag||% character(0),
-                     on_underspecified = v[["oversight.on_underspecified"]] %ag||% "none",
-                     knowledge = knowledge,
-                     knowledge_max_tokens = v[["knowledge.max_tokens"]] %ag||% 4000L,
-                     effort = v[["model.effort"]] %ag||% "provider_default",
-                     thinking = v[["model.thinking"]] %ag||% "auto",
-                     thinking_history = v[["model.thinking_history"]] %ag||% "keep",
-                     model_bounds = if (isTRUE(v[["params.model_may_set"]])) {
-                       v[["params.model_bounds"]] %ag||% list()
-                     } else list(),
-                     summary_model = v[["model.summarizer"]],
-                     prompts = ag_run_prompts(v, automated),
-                     constraints = constraints, test_argv = ag_task_test_argv(task, sb),
-                     repair_rounds = v[["repair.rounds"]] %ag||% 3L,
-                     keep_best = !isFALSE(v[["repair.keep_best"]]),
-                     # "passed" when the configuration does not hold the key (a
-                     # configuration saved before the key existed).
-                     best_by = v[["repair.best_by"]] %ag||% "passed",
-                     repeat_threshold = v[["guards.repeat_threshold"]] %ag||% 3L,
-                     max_bad = v[["loop.max_tool_retries"]] %ag||% 3L,
-                     continue_truncated = !isFALSE(v[["guards.continue_truncated"]]),
-                     max_continuations = v[["guards.max_continuations"]] %ag||% 2L,
-                     nudge_empty = !isFALSE(v[["guards.empty_patch"]]),
-                     search_max_hits = v[["tools.search_max_hits"]] %ag||% 100L,
-                     view_unchanged = isTRUE(v[["tools.view_unchanged"]]),
-                     near_budget = v[["guards.near_budget_fraction"]] %ag||% 0.9,
-                     spill_dir = file.path(run_dir, "spill"),
-                     stop_file = file.path(run_dir, "STOP"),
-                     checkpoint = function(state) ag_checkpoint_save(state, ctx_ref$ctx, run_dir))
+  ctx <- do.call(ag_loop_ctx, c(
+    list(client, sb, tr, model = model, policy = policy),
+    ag_ctx_settings(v),
+    list(knowledge = knowledge,
+         model_bounds = if (isTRUE(v[["params.model_may_set"]])) {
+           ag_setting(v, "params.model_bounds")
+         } else list(),
+         prompts = ag_run_prompts(v, automated),
+         constraints = constraints, test_argv = ag_task_test_argv(task, sb),
+         spill_dir = file.path(run_dir, "spill"),
+         stop_file = file.path(run_dir, "STOP"),
+         checkpoint = function(state) ag_checkpoint_save(state, ctx_ref$ctx, run_dir))))
   ctx$hidden <- task$hidden
   ctx$task_prompt <- task$prompt
-  ctx$verifier <- v[["verifier.kind"]] %ag||% "tests"
-  ctx$verifier_extra <- as.character(v[["verifier.extra"]] %ag||% character(0))
+  ctx$verifier <- ag_setting(v, "verifier.kind")
+  ctx$verifier_extra <- as.character(ag_setting(v, "verifier.extra"))
   ctx$repair <- ag_repair_settings(unclass(task), v)
   ctx$scratch_file <- v[["scratch.file"]]
   # Asking a person is possible only in a run that is not automated and not
@@ -1342,15 +1310,14 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
   ctx$segment_started <- Sys.time()
   # When the trace is written with a checkpoint (loop.trace_save), and what
   # the writes have cost: see ag_trace_save_step().
-  ctx$trace_save <- v[["loop.trace_save"]] %ag||% "throttled"
+  ctx$trace_save <- ag_setting(v, "loop.trace_save")
   ctx$saver <- new.env(parent = emptyenv())
   ctx$saver$total <- 0
   ctx$saver$cost <- 0
   ctx$saver$at <- NULL
   # New text files a .gitignore covers go into the patch, within limits,
   # unless safety.ignored_files says otherwise.
-  # A configuration saved before the key existed left them out ("flag").
-  ctx$ignored_files <- v[["safety.ignored_files"]] %ag||% "flag"
+  ctx$ignored_files <- ag_setting(v, "safety.ignored_files")
   if (is.environment(sb)) {
     sb$ignored_into_diff <- if (identical(ctx$ignored_files, "include")) {
       list(max_files = 20L, max_bytes = 262144)
@@ -1365,7 +1332,7 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
 #' a terminal state instead of a throw.
 #' @noRd
 ag_run_loop <- function(state, ctx, values) {
-  loop <- ag_entry("loops", values[["loop.kind"]] %ag||% "react_min", "loop")
+  loop <- ag_entry("loops", ag_setting(values, "loop.kind"), "loop")
   tryCatch(loop$fn(state, ctx),
            interrupt = function(e) {
              state$status <- "stopped"
@@ -1983,7 +1950,7 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
   config <- saved
   v <- config$values
   extra <- ag_extra_tools(v[["tools.extra"]],
-                          ag_tool_profiles()[[v[["tools.catalog"]] %ag||% "bash_plus_atomic"]])
+                          ag_tool_profiles()[[ag_setting(v, "tools.catalog")]])
   now <- if (length(extra)) ag_extra_tool_record(extra) else NULL
   if (!identical(jsonlite::toJSON(now, auto_unbox = TRUE, null = "null"),
                  jsonlite::toJSON(meta$extra_tools, auto_unbox = TRUE, null = "null"))) {

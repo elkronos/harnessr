@@ -339,3 +339,50 @@ test_that("transport settings are laid on the client, and the default leaves it 
                         cache_marks = "prefix"))
   expect_error(hr_config("laptop", transport.max_retries = 99), class = "gr_bad_setting")
 })
+
+# The strings and `$` names a function's code uses.
+code_words <- function(f) {
+  out <- character(0)
+  walk <- function(x) {
+    if (is.character(x)) out <<- c(out, x)
+    else if (is.symbol(x)) out <<- c(out, as.character(x))
+    else if (is.call(x) || is.pairlist(x) || is.expression(x)) for (i in seq_along(x)) {
+      if (!identical(x[[i]], quote(expr = ))) walk(x[[i]])
+    } else if (is.function(x)) { walk(formals(x)); walk(body(x)) }
+  }
+  walk(f)
+  unique(out)
+}
+
+test_that("every setting is read somewhere, or is named here with the reason", {
+  ns <- asNamespace("harnessr")
+  # What only declares, describes or checks settings does not count.
+  about <- grepl("^(config_|\\.hr_config)", ls(ns, all.names = TRUE))
+  used <- unique(unlist(lapply(ls(ns, all.names = TRUE)[!about], function(n) {
+    x <- get(n, envir = ns)
+    if (is.function(x) && !is.primitive(x)) code_words(x)
+  })))
+  used <- c(used, harnessr:::.ag_ctx_settings)
+  expect_identical(setdiff(names(hr_config("laptop")$values), used), character(0))
+})
+
+test_that("the loop takes each setting's default from the configuration", {
+  map <- harnessr:::.ag_ctx_settings
+  v <- hr_config("laptop")$values
+  expect_true(all(map %in% names(v)))
+  expect_true(all(names(map) %in% names(formals(harnessr:::ag_loop_ctx))))
+  expect_false(anyDuplicated(map) > 0)
+  got <- harnessr:::ag_ctx_settings(v)
+  expect_identical(names(got), names(map))
+  for (a in names(map)) expect_identical(got[[a]], v[[map[[a]]]], info = a)
+  # A setting a saved configuration lacks: the default, except where the run
+  # did something else before the setting existed.
+  before <- harnessr:::.ag_settings_before
+  expect_true(all(names(before) %in% names(v)))
+  for (k in setdiff(names(v), names(before))) {
+    expect_identical(harnessr:::ag_setting(list(), k), v[[k]], info = k)
+  }
+  expect_identical(harnessr:::ag_setting(list(), "context.max_tokens"), Inf)
+  expect_identical(harnessr:::ag_setting(list(), "safety.ignored_files"), "flag")
+  expect_identical(harnessr:::ag_setting(v, "safety.ignored_files"), "include")
+})
