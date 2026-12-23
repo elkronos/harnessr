@@ -1,78 +1,116 @@
-# test-verifier-kind.R: a verifier a person registers beside the tests. It can
-# turn a pass down when verifier.kind names it, and only advises under
-# verifier.extra. In neither place can it turn failed tests into a pass.
+# test-verifier-kind.R: the verifier kind of contract 0.3. A verdict is passed,
+# failed or error; a test run with no expectations is an error, never a pass;
+# a verifier's controls catch one that passes, or fails, everything.
 
-local_verifier <- function(name, fn, env = parent.frame()) {
-  old <- harnessr:::hr_state$verifiers
-  hr_register("verifier", name, fn)
-  withr::defer(assign("verifiers", old, envir = harnessr:::hr_state), envir = env)
+rscript <- function() file.path(R.home("bin"), "Rscript")
+
+test_file_argv <- function(body) {
+  dir <- withr::local_tempdir(.local_envir = parent.frame())
+  path <- file.path(dir, "test-x.R")
+  writeLines(c("library(testthat)", body), path)
+  c(rscript(), "-e", sprintf("testthat::test_file('%s', reporter = 'check')", path))
 }
-verifier_task <- function() ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
-verifier_run <- function(client, ..., env = parent.frame()) {
-  ag_run(verifier_task(), client, hr_config("laptop", repair.rounds = 0, ...), model = "mock-model",
-         run_dir = file.path(withr::local_tempdir(.local_envir = env), "run"), sandbox = "copy")
-}
-gives_up <- function() hr_mock_client("I could not do it.")
 
-test_that("a verifier that passes everything never turns failed tests into a pass", {
-  skip_if_no_agent()
-  asked <- 0L
-  local_verifier("yes_man", function(candidate, ctx) {
-    asked <<- asked + 1L
-    hr_verdict("passed", "looks fine")
-  })
-  res <- verifier_run(gives_up(), verifier.kind = "yes_man", guards.empty_patch = FALSE)
-  expect_identical(res$status, "failed")
-  # Failed tests are not even put to it.
-  expect_identical(asked, 0L)
-  res <- verifier_run(gives_up(), verifier.extra = "yes_man", guards.empty_patch = FALSE)
-  expect_identical(res$status, "failed")
-  expect_identical(res$verdicts[[1]]$status, "passed")
+test_that("the core registers the verifier kind and its three built-ins", {
+  expect_true("verifier" %in% names(harnessr:::hr_kinds()))
+  m <- hr_modules("verifier")
+  expect_identical(m$name, c("entailment", "quote", "tests"))
+  expect_true(all(m$has_controls))
+  expect_false("controls" %in% names(m))
+  expect_identical(tail(names(m), 2), c("version", "contract"))
 })
 
-test_that("verifier.kind can turn a pass down, and verifier.extra cannot", {
-  skip_if_no_agent()
-  seen <- NULL
-  local_verifier("no_man", function(candidate, ctx) {
-    seen <<- candidate
-    hr_verdict("failed", "I do not like it")
-  })
-  res <- verifier_run(ag_hook_client(ag_fix_script()), verifier.kind = "no_man")
-  expect_identical(res$status, "failed")
-  expect_match(res$rounds[[1]]$detail, "The tests passed, and the verifier 'no_man' did not")
-  expect_match(seen$patch, "diff --git", fixed = TRUE)
-  expect_identical(seen$task, "Make f add one.")
-
-  res <- verifier_run(ag_hook_client(ag_fix_script()), verifier.extra = "no_man")
-  expect_identical(res$status, "passed")
-  expect_identical(res$verdicts, list(list(verifier = "no_man", status = "failed",
-                                           detail = "I do not like it")))
-  expect_output(print(res), "no_man (advice only): failed", fixed = TRUE)
-  expect_true(any(grepl("verifier:no_man", readLines(file.path(res$run_dir, "trace.json")))))
+test_that("hr_verdict() checks its status", {
+  v <- hr_verdict("passed", "fine")
+  expect_s3_class(v, "hr_verdict")
+  expect_output(print(v), "passed: fine")
+  expect_error(hr_verdict("ok"), class = "gr_bad_setting")
+  expect_error(hr_verdict(NA_character_), class = "gr_bad_setting")
 })
 
-test_that("a verifier that breaks is an error in its own verdict, not a crash", {
-  skip_if_no_agent()
-  local_verifier("broken", function(candidate, ctx) stop("no such model"))
-  res <- verifier_run(ag_hook_client(ag_fix_script()), verifier.extra = "broken")
-  expect_identical(res$status, "passed")
-  expect_identical(res$verdicts[[1]]$status, "error")
-  expect_match(res$verdicts[[1]]$detail, "no such model")
+test_that("a test run that runs no tests is an error, not a pass", {
+  skip_on_cran()
+  argv <- test_file_argv("x <- 1")
+  v <- hr_verify("tests", list(argv = argv, timeout = 120))
+  expect_identical(v$status, "error")
+  expect_match(v$detail, "no expectations")
+  expect_s3_class(v$evidence, "hr_command_result")
 })
 
-test_that("only verifiers a person registered can be named, and no model may name one", {
-  for (n in c("nope", "quote", "entailment")) {
-    expect_error(hr_config("laptop", verifier.kind = n), class = "gr_bad_setting")
-    expect_error(hr_config("laptop", verifier.extra = n), class = "gr_bad_setting")
-  }
-  expect_identical(hr_config("laptop")$values$verifier.kind, "tests")
-  local_verifier("mine", function(candidate, ctx) hr_verdict("passed"))
-  cfg <- hr_config("laptop", verifier.kind = "mine", verifier.extra = "mine")
-  expect_false(identical(hr_config_hash(cfg), hr_config_hash(hr_config("laptop"))))
-  # A configuration read in a session that lacks the verifier is refused at
-  # the start, before anything is spent.
-  assign("verifiers", harnessr:::hr_state$verifiers[c("tests", "quote", "entailment")],
-         envir = harnessr:::hr_state)
-  expect_error(harnessr:::ag_preflight(hr_mock_client("x"), cfg, "copy"), "not registered",
+test_that("the tests verifier passes a passing run and fails a failing one", {
+  skip_on_cran()
+  ok <- hr_verify("tests", list(argv = test_file_argv("test_that('a', expect_true(TRUE))"),
+                                timeout = 120))
+  expect_identical(ok$status, "passed")
+  bad <- hr_verify("tests", list(argv = test_file_argv("test_that('a', expect_true(FALSE))"),
+                                 timeout = 120))
+  expect_identical(bad$status, "failed")
+  expect_identical(hr_verify("tests", list())$status, "error")
+})
+
+test_that("the quote verifier squashes white space and refuses an empty quote", {
+  expect_identical(hr_verify("quote", list(quote = "net  income\nrose",
+                                           source = "In 2024 net income rose."))$status,
+                   "passed")
+  expect_identical(hr_verify("quote", list(quote = "fell", source = "rose"))$status, "failed")
+  expect_identical(hr_verify("quote", list(quote = " ", source = "rose"))$status, "error")
+  expect_identical(hr_verify("quote", list(quote = "rose"))$status, "error")
+})
+
+test_that("a verifier that stops or returns no verdict gives an error verdict", {
+  expect_identical(hr_verify(function(c, ctx) stop("boom"), 1)$status, "error")
+  expect_match(hr_verify(function(c, ctx) TRUE, 1)$detail, "not a verdict")
+  expect_error(hr_verify("nope", 1), class = "gr_unknown_method")
+})
+
+test_that("the built-ins pass their own controls", {
+  res <- harnessr:::check_kind("verifier", "quote")
+  expect_s3_class(res, "hr_conformance")
+  expect_identical(attr(res, "contract"), "0.4")
+  expect_true(all(res$ok))
+  skip_on_cran()
+  res <- harnessr:::check_kind("verifier", "tests")
+  expect_true(all(res$ok), info = paste(res$detail, collapse = "; "))
+})
+
+test_that("the controls catch a verifier that passes everything", {
+  local_registries()
+  hr_register("verifier", "yes_man", fn = function(candidate, ctx) hr_verdict("passed"),
+              controls = list(pass = "good", fail = "bad"), version = "1")
+  res <- harnessr:::check_kind("verifier", "yes_man")
+  expect_true(res$ok[res$rule == "passes_control"])
+  expect_false(res$ok[res$rule == "fails_control"])
+  expect_match(res$detail[res$rule == "fails_control"], "'passed'")
+  m <- hr_modules("verifier")
+  expect_identical(m$contract[m$name == "yes_man"], "0.4")
+  # Controls given at check time stand in for the registered ones.
+  hr_register("verifier", "nay", fn = function(candidate, ctx) hr_verdict("failed"))
+  expect_error(harnessr:::check_kind("verifier", "nay"), "no controls",
                class = "gr_bad_setting")
+  res <- harnessr:::check_kind("verifier", "nay", input = list(pass = 1, fail = 2))
+  expect_false(res$ok[res$rule == "passes_control"])
+  expect_true(res$ok[res$rule == "fails_control"])
+})
+
+test_that("a verifier is registered only as a function of (candidate, ctx)", {
+  local_registries()
+  expect_error(hr_register("verifier", "v", fn = function(x) x), class = "gr_bad_setting")
+  expect_error(hr_register("verifier", "v", fn = function(x, y) x, controls = list(pass = 1)),
+               class = "gr_bad_setting")
+  expect_error(hr_register("verifier", "v", fn = function(x, y) x, timeout = 3),
+               class = "gr_bad_setting")
+})
+
+test_that("hr_tests_verdict judges a test run wherever it ran", {
+  expect_identical(hr_tests_verdict(list(status = "passed", counts = c(pass = 3L, fail = 0L)))$status,
+                   "passed")
+  expect_identical(hr_tests_verdict(list(status = "failed", counts = c(pass = 3L, fail = 1L)))$status,
+                   "failed")
+  # Nothing ran, a timeout, or out of memory: errors, never passes.
+  expect_identical(hr_tests_verdict(list(status = "passed", counts = c(pass = 0L, fail = 0L)))$status,
+                   "error")
+  expect_identical(hr_tests_verdict(list(status = "timeout"))$status, "error")
+  expect_identical(hr_tests_verdict(list(status = "passed", oom = TRUE,
+                                         counts = c(pass = 3L, fail = 0L)))$status, "error")
+  expect_error(hr_tests_verdict("x"), class = "gr_bad_setting")
 })
