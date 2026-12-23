@@ -171,13 +171,13 @@ test_that("a screening and an extraction record what they ran with", {
     '{"decision":"include","reason":"r","criterion":null,"quote":null}'))
   s <- gr_screen(f, question = "Q?", include = "Adults", client = scr, samples = 3,
                  sample_rule = "majority")
-  expect_identical(s$settings$samples, "3")
-  expect_identical(s$settings$sample_rule, "majority")
-  expect_true(nzchar(s$settings[["prompt screen"]]))
+  expect_identical(attr(s, "settings")$samples, "3")
+  expect_identical(attr(s, "settings")$sample_rule, "majority")
+  expect_true(nzchar(attr(s, "settings")[["prompt screen"]]))
   ext <- hr_mock_client(function(m, p) '{"n":"40","n__quote":"40 adults"}')
   e <- gr_extract(f, gr_fields(n = "Sample size"), client = ext, require_quote = TRUE)
-  expect_identical(e$settings$require_quote, "TRUE")
-  expect_identical(e$settings$resolve, "first")
+  expect_identical(attr(e, "settings")$require_quote, "TRUE")
+  expect_identical(attr(e, "settings")$resolve, "first")
   html <- withr::local_tempfile(fileext = ".html")
   gr_audit_report(html, screening = s, extraction = e)
   txt <- paste(readLines(html, encoding = "UTF-8"), collapse = "\n")
@@ -185,7 +185,7 @@ test_that("a screening and an extraction record what they ran with", {
   # Three draws are three calls, and the note says so.
   expect_match(txt, "3 model call(s) in this run for 1 document(s), 3 draws each", fixed = TRUE)
   # An object from before settings were kept says that, and does not fail.
-  s$settings <- NULL
+  attr(s, "settings") <- NULL
   gr_audit_report(html, screening = s)
   expect_match(paste(readLines(html), collapse = "\n"), "not recorded: the object was made")
 })

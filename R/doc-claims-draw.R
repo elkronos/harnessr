@@ -343,7 +343,7 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   # sized batches for hr_options("model") while hr_call() asked the client's.
   spec <- resolve_read_model(spec, client)
   ran <- function(x) {
-    x$settings <- stage_settings(
+    attr(x, "settings") <- stage_settings(
       list(model = spec$model, effort = effort, temperature = temperature,
            max_claim_tokens = max_claim_tokens, include_unclear = include_unclear,
            unverified = unverified, moderators = moderators),

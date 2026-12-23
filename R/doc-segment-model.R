@@ -13,6 +13,12 @@
 segment_for_read <- function(segment, read) {
   segment <- segment_effort(segment, read)
   if (is.null(segment) || !is.list(read)) return(segment)
+  # The recipe's embedder places semantic boundaries too. Added only when set
+  # and used, so other segmentations keep their keys.
+  embedder <- read[["embedder", exact = TRUE]]
+  if (!is.null(embedder) && identical(as_chr1(segment$method, ""), "semantic")) {
+    segment$embedder <- embedder
+  }
   model <- read[["model", exact = TRUE]]
   temperature <- read[["temperature", exact = TRUE]]
   if (is.null(model) && is.null(temperature)) return(segment)

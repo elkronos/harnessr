@@ -947,7 +947,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   # Only under revision_check = "judge".
   if (!is.null(revised$flags)) out$revision_flags <- revised$flags
   if (inherits(outline_trace, "gr_trace")) out$outline_trace <- outline_trace
-  out$settings <- stage_settings(
+  attr(out, "settings") <- stage_settings(
     list(model = spec$model, effort = effort, temperature = temperature,
          max_section_tokens = max_section_tokens, include_unclear = include_unclear,
          cite_style = resolved, coherence = passes,

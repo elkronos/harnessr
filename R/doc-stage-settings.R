@@ -1,5 +1,6 @@
-# doc-stage-settings.R: what a review stage ran with, kept on its result as
-# `$settings` and printed by gr_audit_report().
+# doc-stage-settings.R: what a review stage ran with, kept on its result as the
+# attribute "settings" (so its fields stay the ones it had) and printed by
+# gr_audit_report().
 
 #' A stage's settings as one named list of single strings.
 #'
@@ -49,7 +50,7 @@ audit_settings <- function(...) {
   stages <- Filter(Negate(is.null), list(...))
   if (!length(stages)) return(NULL)
   one <- function(nm) {
-    s <- stages[[nm]][["settings", exact = TRUE]]
+    s <- attr(stages[[nm]], "settings", exact = TRUE)
     if (!length(s)) {
       return(sprintf("<p><b>%s:</b> not recorded: the object was made by an earlier version.</p>",
                      esc(nm)))

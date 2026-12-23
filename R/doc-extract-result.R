@@ -348,7 +348,7 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
     trace    = out$trace,
     store    = out$store
   ), "gr_extraction")
-  res$settings <- read_stage_settings(rec, list(...), client,
+  attr(res, "settings") <- read_stage_settings(rec, list(...), client,
                                       list(goal = goal, resolve = resolve,
                                            require_quote = isTRUE(require_quote),
                                            require_sign = isTRUE(require_sign)),

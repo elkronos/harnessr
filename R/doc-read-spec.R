@@ -483,6 +483,17 @@ gr_reader_signature <- function(reader) {
 #' @param max_tool_steps For `agentic`: the most model requests its tool
 #'   loop makes, searches, reads and the answer together. Counted with the
 #'   run's own limits, which still apply.
+#' @param auto_max_tokens,auto_above For [answer_document()] with
+#'   `recipe = "auto"`: the longest document, in tokens, read whole, and what
+#'   reads a longer one: `"thorough"`, or the reader `"retrieve"` or
+#'   `"agentic"`. `NULL` (the default) takes what
+#'   `hr_options(auto_routes = )` holds for the model, else the
+#'   `auto_max_tokens` and `auto_threshold` options and `"thorough"`. Set
+#'   here, they are part of the recipe, so two arms can differ in them. A
+#'   recipe that is not `"auto"` ignores them.
+#' @param embedder The name of a registered embedder ([gr_embedders()]) for
+#'   the readers that rank chunks and the semantic segmenter. `NULL` (the
+#'   default) takes `hr_options("embedder")`, else the client's.
 #' @param context_policy `NULL` (the default), or an [hr_context_policy()]
 #'   (or a named list of its arguments) that decides what a request keeps
 #'   when its text does not fit. `NULL` keeps each reader's own cuts, which
@@ -711,7 +722,8 @@ gr_read_spec <- function(reader = "map_reduce", model = NULL, temperature = NULL
                          premise_verdict = c("sentence", "structured"),
                          context_policy = NULL, refine_state = c("draft", "ledger"),
                          effort_mode = c("static", "escalate"),
-                         findings = c("text", "structured"), max_tool_steps = 8L, ...) {
+                         findings = c("text", "structured"), max_tool_steps = 8L,
+                         auto_max_tokens = NULL, auto_above = NULL, embedder = NULL, ...) {
   warn_near_miss(list(...), names(formals(gr_read_spec)), "read")
   # Every argument but `...` is checked and resolved by the schema
   # (.gr_read_schema): ranges clamped with a warning, a missing number taken
@@ -1026,6 +1038,29 @@ as_read_spec <- function(spec) {
                          "findings with a quote checked against the chunk and its chunk id."),
            evidence = ev_untested(paste0("\"text\", the requests sent before the setting ",
                                          "existed. Not measured."))),
+  hr_param("auto_max_tokens", "integer", default = NULL, min = 0, max = 1e7, tier = "advanced",
+           help = "For recipe = \"auto\": the longest document read whole.",
+           evidence = ev_untested(paste0("NULL takes the cut-off set for the model, else ",
+                                         "hr_options(\"auto_max_tokens\").")),
+           resolve = function(x, p, params) {
+             if (is.null(x)) NULL
+             else as.integer(clamp_warn(na_default(x, 50000L, "auto_max_tokens"), 0, 1e7,
+                                        "auto_max_tokens"))
+           }),
+  hr_param("auto_above", "enum", choices = c("thorough", "retrieve", "agentic"), default = NULL,
+           tier = "advanced",
+           help = "For recipe = \"auto\": what reads a document above the cut-off.",
+           evidence = ev_untested(paste0("NULL takes the route set for the model, else ",
+                                         "\"thorough\", which reads every chunk.")),
+           resolve = function(x, p, params) check_auto_above(x)),
+  hr_param("embedder", "module_ref", default = NULL, kind = "embedder", tier = "advanced",
+           help = "The registered embedder; NULL means the session's or the client's.",
+           evidence = ev_untested("Not a tuned value: NULL takes the session's embedder."),
+           resolve = function(x, p, params) {
+             if (is.null(x)) return(NULL)
+             registry_get("embedder", as_chr1(x))
+             as_chr1(x)
+           }),
   hr_param("context_policy", "named_map", default = NULL, tier = "advanced",
            help = paste0("Which pieces of a request are never cut, which are cut first, and ",
                          "which part of a cut piece is kept."),
@@ -1079,7 +1114,8 @@ check_context_policy <- function(x) {
                           "bm25_k1", "bm25_b", "lexical_blend", "unskip_k", "reread_on",
                           "low_score", "fusion", "rrf_k", "answer_format",
                           "premise_verdict", "context_policy", "refine_state", "effort_mode",
-                          "findings", "max_tool_steps")
+                          "findings", "max_tool_steps", "auto_max_tokens", "auto_above",
+                          "embedder")
 
 #' The settings among `names` whose resolved value is not the schema's default,
 #' as a list to add to a spec. A spec is hashed whole into the corpus store and

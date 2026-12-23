@@ -106,6 +106,11 @@
 #'   `max_usd`, as earlier versions did: the calibration can then end above
 #'   `max_usd` by up to one run's cap. With `run_usd = Inf` there is nothing
 #'   to reserve and the rule of `FALSE` applies.
+#' @param apply Set the proposal for `model` in this session's
+#'   `hr_options("auto_routes")`. `FALSE` (the default) changes nothing. The
+#'   route above the cut-off is set only when it is `"retrieve"` or
+#'   `"agentic"`; any other reads with `"thorough"`. Each run's trace
+#'   records the option it ran with.
 #' @return An object of class `gr_route_calibration`, a list with:
 #'   \describe{
 #'     \item{`table`}{One row per bucket and route: `bucket`, `route`,
@@ -150,7 +155,10 @@ gr_route_calibrate <- function(set, root, client, dir,
                                max_usd = 5, run_usd = 0.5, tolerance = 0.05, model = NULL,
                                max_calls = NULL,
                                tasks_changed = c("error", "warning", "ignore"),
-                               reserve_run = TRUE) {
+                               reserve_run = TRUE, apply = FALSE) {
+  if (!isTRUE(apply) && !isFALSE(apply)) {
+    gr_abort("`apply` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   if (!is.logical(reserve_run) || length(reserve_run) != 1L || is.na(reserve_run)) {
     gr_abort("`reserve_run` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
@@ -278,6 +286,7 @@ gr_route_calibrate <- function(set, root, client, dir,
                     nrow(small), small$route[1], small$bucket[1]),
             class = "gr_route_small_sample")
   }
+  if (apply) proposal$applied <- route_apply(proposal)
   structure(list(table = table,
                  proposal = proposal,
                  experiment = res,
@@ -414,6 +423,26 @@ route_proposal <- function(table, model, tolerance, levels = unique(table$bucket
                  as.integer(cutoff)))
 }
 
+#' Set a proposal for its model in hr_options("auto_routes"), for this
+#' session, and say so. Nothing is set when there is no recommendation. The
+#' route above the cut-off is set only when auto routing can use it: a
+#' winning "map_reduce" is "thorough", which reads that way.
+#' @noRd
+route_apply <- function(proposal) {
+  if (is.na(proposal$apply)) {
+    gr_warn("The calibration made no recommendation, so nothing was applied.",
+            class = "gr_route_not_applied")
+    return(FALSE)
+  }
+  above <- if (proposal$above %in% .gr_auto_above) proposal$above else "thorough"
+  routes <- hr_options("auto_routes")
+  routes[[proposal$model]] <- list(max_tokens = proposal$cutoff, above = above)
+  hr_options(auto_routes = routes)
+  gr_msg(sprintf("Auto routing for %s in this session: whole up to %s tokens, then %s.",
+                 proposal$model, format(proposal$cutoff, big.mark = ","), above))
+  TRUE
+}
+
 #' @export
 print.gr_route_calibration <- function(x, ...) {
   p <- x$proposal
@@ -427,9 +456,11 @@ print.gr_route_calibration <- function(x, ...) {
       "No runs could be scored."
     cat(sprintf("No recommendation for the cut-off. %s\n", reason))
   } else {
-    cat(sprintf("Proposed cut-off: %s tokens%s. Nothing is applied; to apply it:\n  %s\n",
+    cat(sprintf("Proposed cut-off: %s tokens%s. %s\n  %s\n",
                 format(p$cutoff, big.mark = ","),
-                if (!is.na(p$above)) sprintf(", %s above it", p$above) else "", p$apply))
+                if (!is.na(p$above)) sprintf(", %s above it", p$above) else "",
+                if (isTRUE(p$applied)) "Applied to this session for this model. For every model:"
+                else "Nothing is applied; to apply it:", p$apply))
   }
   if (!is.null(p$stopped_at) && !is.na(p$stopped_at)) {
     cat(sprintf(paste0("The proposal stops before %s: a cap stopped %d run(s) there, so the ",

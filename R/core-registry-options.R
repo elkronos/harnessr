@@ -93,6 +93,7 @@ gr_defaults <- list(
   auto_max_tokens     = 50000L,
   auto_room_share     = 0.5,
   auto_threshold      = "fixed",       # "fixed" | "effective_window"
+  auto_routes         = list(),
   reasoning_floor     = 2048L,
   output_reserve_share = 0.25,
   near_verbatim_sim   = 0.90,
@@ -107,7 +108,8 @@ gr_defaults <- list(
 #' reply or an answer join the cache and store keys only then
 #' (nondefault_options()).
 #' @noRd
-.gr_late_options <- c("auto_max_tokens", "auto_room_share", "auto_threshold", "reasoning_floor",
+.gr_late_options <- c("auto_max_tokens", "auto_room_share", "auto_threshold", "auto_routes",
+                      "reasoning_floor",
                       "output_reserve_share", "near_verbatim_sim", "near_verbatim_sim_short",
                       "near_verbatim_short_chars", "price_max_age_days", "reserve_calls",
                       "reserve_usd", "on_overflow", "command_hide_env", "command_env_keep",
@@ -292,6 +294,11 @@ nondefault_options <- function(names = .gr_late_options) {
                            evidence = list(status = "untested", source = paste0(
                              "\"fixed\", the rule auto routing had. The cut-off is measured per ",
                              "model (gr_route_calibrate()) before it changes. Not measured."))),
+  # Checked by check_option() itself; listed for its evidence.
+  auto_routes       = list(kind = "switch",
+                           evidence = list(status = "untested", source = paste0(
+                             "Empty: every model takes auto_max_tokens. Filled from a ",
+                             "calibration of your own (gr_route_calibrate(apply = TRUE))."))),
   on_overflow       = list(kind = "switch",
                            evidence = list(status = "untested", source = paste0(
                              "\"error\" sends nothing more, so a run costs what it did; a ",
@@ -358,6 +365,25 @@ check_option <- function(name, value) {
     }
     gr_abort("hr_options(auto_threshold = ) must be \"fixed\" or \"effective_window\".",
              class = "gr_bad_option")
+  }
+  if (identical(name, "auto_routes")) {
+    whole <- function(v) is.numeric(v) && length(v) == 1L && !is.na(v) && v >= 0 && v <= 1e7
+    one <- function(r) {
+      is.list(r) && length(r) && !is.null(names(r)) &&
+        all(names(r) %in% c("max_tokens", "above")) && !anyDuplicated(names(r)) &&
+        (is.null(r$max_tokens) || whole(r$max_tokens)) &&
+        (is.null(r$above) || (is.character(r$above) && length(r$above) == 1L &&
+                                r$above %in% c("thorough", "retrieve", "agentic")))
+    }
+    nm <- names(value)
+    ok <- is.list(value) && (!length(value) ||
+      (!is.null(nm) && all(nzchar(nm)) && !anyDuplicated(nm) && all(vapply(value, one, NA))))
+    if (!ok) {
+      gr_abort(paste0("hr_options(auto_routes = ) must be a list named by model, each a list of ",
+                      "`max_tokens` (0 to 1e7) and `above` (\"thorough\", \"retrieve\" or ",
+                      "\"agentic\")."), class = "gr_bad_option")
+    }
+    return(value)
   }
   if (identical(name, "on_overflow")) {
     if (is.function(value) || identical(value, "error")) return(value)
@@ -702,6 +728,14 @@ check_option <- function(name, value) {
 #'     recorded, the choice falls back to `auto_max_tokens` and its trace note
 #'     says so. [gr_route_calibrate()] measures where the recipes' answers
 #'     diverge on a reading set and proposes a cut-off. Untested.}
+#'   \item{`auto_routes` (`list()`)}{That choice for one model: a list named
+#'     by model id, each entry a list of `max_tokens`, the cut-off, and
+#'     `above`, what reads a longer document (`"thorough"`, `"retrieve"` or
+#'     `"agentic"`). A model with no entry takes the options above. A
+#'     recipe's own `auto_max_tokens` and `auto_above` win over it. With
+#'     several models, the smallest cut-off counts, and `above` only where
+#'     they agree. [gr_route_calibrate()] with `apply = TRUE` fills it for
+#'     the session. Untested.}
 #'   \item{`reasoning_floor` (2048)}{The smallest output cap a request to a
 #'     reasoning model is sent with. A smaller cap is raised to it, within the
 #'     model's limit and the room the context window leaves, so a short

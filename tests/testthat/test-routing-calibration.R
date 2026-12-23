@@ -361,3 +361,66 @@ test_that("a calibration with the per-run call cap off says so when printed", {
   on$caps <- NULL
   expect_false(any(grepl("call cap was off", capture.output(print(on)))))
 })
+
+test_that("a recipe's own cut-off and route win over the model's, and those over the session's", {
+  local_registries()
+  for (m in c("cal-a", "cal-b")) {
+    hr_register_model(m, context_window = 200000L, max_output = 8000L, input_usd = 1, output_usd = 1)
+  }
+  expect_identical(harnessr:::auto_route("cal-a"),
+                   list(cutoff = 50000, threshold = "fixed", above = "thorough"))
+  old <- hr_options(auto_routes = list("cal-a" = list(max_tokens = 9000, above = "retrieve")))
+  on.exit(hr_options(old))
+  expect_identical(harnessr:::auto_route("cal-a"),
+                   list(cutoff = 9000, threshold = "auto_routes", above = "retrieve"))
+  # The other model has no entry: the least cut-off, and no agreed route.
+  expect_identical(harnessr:::auto_route(c("cal-a", "cal-b"))$cutoff, 9000)
+  expect_identical(harnessr:::auto_route(c("cal-a", "cal-b"))$above, "thorough")
+  expect_identical(harnessr:::auto_route("cal-b")$cutoff, 50000)
+  own <- gr_read_spec(auto_max_tokens = 100, auto_above = "agentic")
+  expect_identical(harnessr:::auto_route("cal-a", own),
+                   list(cutoff = 100, threshold = "recipe", above = "agentic"))
+  for (bad in list(list(1), list(m = list(cutoff = 1)), list(m = list(above = "stuff")),
+                   list(m = list(max_tokens = -1)), "x")) {
+    expect_error(hr_options(auto_routes = bad), class = "gr_bad_option")
+  }
+  expect_error(gr_read_spec(auto_above = "stuff"), class = "gr_bad_setting")
+  # Unset, the fields are not in a spec, so its keys do not move.
+  expect_false(any(c("auto_max_tokens", "auto_above", "embedder") %in% names(gr_read_spec())))
+})
+
+test_that("auto reads a long document by the route set for it, and arms can differ in it", {
+  local_registries()
+  hr_register_model("cal-a", context_window = 200000L, max_output = 8000L, input_usd = 1,
+                    output_usd = 1)
+  root <- cal_root()
+  on.exit(unlink(root, recursive = TRUE))
+  long <- file.path(root, "long1.txt")
+  q <- "How many crates did depot 1 store?"
+  ask <- function(...) suppressWarnings(answer_document(long, q, client = short_reader(),
+                                                        model = "cal-a", ...))
+  expect_identical(ask()$recipe, "fast")
+  a <- ask(auto_max_tokens = 1000, auto_above = "retrieve", embedder = "lexical")
+  expect_identical(a$notes$auto_recipe, "retrieve")
+  expect_identical(a$answer, "701")
+  expect_identical(ask(auto_max_tokens = 1000)$recipe, "thorough")
+  h <- function(...) gr_arm("auto", list(...))$hash
+  expect_false(identical(h(), h(auto_above = "retrieve")))
+  expect_false(identical(h(embedder = "lexical"), h()))
+  expect_error(gr_read_spec("retrieve", embedder = "no-such"))
+})
+
+test_that("calibration applies its proposal to the session only when asked", {
+  p <- list(model = "cal-a", cutoff = 4000, above = "retrieve", apply = "x")
+  old <- hr_options(auto_routes = list(other = list(max_tokens = 5)))
+  on.exit(hr_options(old))
+  expect_true(harnessr:::route_apply(p))
+  expect_identical(hr_options("auto_routes"),
+                   list(other = list(max_tokens = 5),
+                        "cal-a" = list(max_tokens = 4000, above = "retrieve")))
+  p$above <- "map_reduce"
+  harnessr:::route_apply(p)
+  expect_identical(hr_options("auto_routes")[["cal-a"]]$above, "thorough")
+  p$apply <- NA_character_
+  expect_warning(expect_false(harnessr:::route_apply(p)), class = "gr_route_not_applied")
+})
