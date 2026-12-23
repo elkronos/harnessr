@@ -149,3 +149,14 @@ test_that("text hidden behind a comment, string, url or form feed is dropped", {
   expect_false(any(d$stats$hidden_text$removed))
   expect_match(d$text, "PELICAN five", fixed = TRUE)
 })
+
+test_that("numeric CSS form feeds survive HTML parsing after multibyte text", {
+  skip_if_not_installed("xml2")
+  body <- c("<p>Caf\u00e9 notes for the reader, visible on the page.</p>",
+            "<p STYLE='&#x0C;display:&#012;none'>secret one</p>",
+            '<p style="color:red;&#Xc;visibility:hidden">secret two</p>',
+            "<p>Closing paragraph for the reader.</p>")
+  expect_warning(d <- fix2_hidden_page(body, "drop"), class = "gr_hidden_text")
+  expect_no_match(d$text, "secret")
+  expect_match(d$text, "Closing paragraph")
+})

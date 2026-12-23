@@ -84,6 +84,9 @@ person.
 
 ## On Windows
 
+* Hidden-text checks now recognize a form feed written as a numeric
+  character reference in an inline HTML style across parser versions.
+
 * **Command output reads the same as elsewhere.** The carriage return
   Windows puts before each newline is dropped from what a command printed,
   so its text, counts and hashes match other systems.

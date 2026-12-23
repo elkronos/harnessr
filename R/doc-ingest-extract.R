@@ -573,6 +573,23 @@ extract_html <- function(path, opts) {
   if (!length(bytes)) return(as_blocks(data.frame(text = character(0))))
   enc <- html_encoding(bytes, attr(path, "gr_charset", exact = TRUE))
   if (enc$n) bytes <- bytes[-seq_len(enc$n)]
+  mode <- as_chr1(opts[["hidden_text", exact = TRUE]], "off")
+  # Some libxml2 builds replace a form-feed reference with a non-space.
+  # CSS treats form feeds as line feeds. Keep the substitution inside
+  # quoted style attributes and leave the page's other bytes alone.
+  if (!identical(mode, "off") && !any(bytes == as.raw(0))) {
+    page <- rawToChar(bytes)
+    ff <- "&#(?:0*12|[xX]0*[cC]);"
+    if (grepl(ff, page, perl = TRUE, useBytes = TRUE)) {
+      pattern <- "(?i)[\\t\\r\\n\\f ]style\\s*=\\s*(?:\"[^\"]*\"|'[^']*')"
+      at <- gregexpr(pattern, page, perl = TRUE, useBytes = TRUE)
+      styles <- regmatches(page, at)[[1L]]
+      if (length(styles)) {
+        regmatches(page, at) <- list(gsub(ff, "&#10;", styles, perl = TRUE, useBytes = TRUE))
+        bytes <- charToRaw(page)
+      }
+    }
+  }
   # An encoding libxml2 cannot use, or bytes it will not take in that one, are
   # read as a browser would read them instead.
   doc <- NULL
@@ -585,7 +602,6 @@ extract_html <- function(path, opts) {
   # choice, what shows only without scripts, and the choices of a drop-down.
   xml2::xml_remove(xml2::xml_find_all(doc, paste0(
     "//script|//style|//nav|//footer|//noscript|//template|//svg|//select")))
-  mode <- as_chr1(opts[["hidden_text", exact = TRUE]], "off")
   hidden <- if (!identical(mode, "off")) html_hidden_nodes(doc, mode)
   out <- as_blocks(html_blocks(doc, scripts = extract_opt(opts, "scripts", c("mark", "plain"))))
   if (!is.null(hidden)) attr(out, "gr_hidden") <- hidden
