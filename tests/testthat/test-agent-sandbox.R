@@ -442,7 +442,7 @@ test_that("a link is told from a file and a folder where R cannot read links", {
   p <- file.path(root, c("R", "R/a.R", "absent", "absent/deep.R"))
   for (windows in c(TRUE, FALSE)) {
     link <- harnessr:::ag_readlink(p, windows = windows)
-    expect_false(any(!is.na(link) & nzchar(link)), info = windows)
+    expect_false(any(!is.na(link) & nzchar(link)), info = paste(windows))
   }
   expect_identical(harnessr:::ag_readlink(character(0), windows = TRUE), character(0))
   to <- c(outside, file.path(outside, "b.R"), file.path(outside, "gone"))
@@ -451,6 +451,6 @@ test_that("a link is told from a file and a folder where R cannot read links", {
   skip_if_not(all(made), "links cannot be made here")
   for (windows in c(TRUE, FALSE)) {
     expect_true(all(nzchar(harnessr:::ag_readlink(at, windows = windows), keepNA = TRUE)),
-                info = windows)
+                info = paste(windows))
   }
 })

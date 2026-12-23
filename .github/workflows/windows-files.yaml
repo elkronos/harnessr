@@ -15,10 +15,17 @@ concurrency:
 
 jobs:
   files:
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, files: '^(agent-sandbox|clean-round6|fix2-core-improve-patch|hardening-secrets|judge-admission|mine-tasks|proposals-scope|boundary|fix-shell-scan)$'}
+          - {os: macos-15-intel, files: '^fix-shell-scan$'}
     timeout-minutes: 60
     env:
       NOT_CRAN: 'true'
+      FILES: ${{ matrix.files }}
       OPENAI_API_KEY: ''
     steps:
       - uses: actions/checkout@v5
@@ -34,23 +41,12 @@ jobs:
             any::withr
       - run: R CMD INSTALL . --no-byte-compile
         shell: bash
-      - name: Lower case beyond the basic plane
-        run: |
-          x <- intToUtf8(c(0x41, 0x10408, 0x1040F, 0x10413))
-          m <- harnessr:::.gr_case_map
-          show <- function(l, s) cat(l, sprintf("%X", utf8ToInt(s)), "\n")
-          show("in", x); show("chartr", chartr(m$upper, m$lower, x)); show("tolower", tolower(x))
-          show("chars", harnessr:::lower_chars(x)); show("long", harnessr:::lower_long(x))
-          d <- tempfile(); dir.create(d); f <- file.path(d, "l")
-          print(file.symlink(file.path(d, "gone"), f)); print(list.files(d)); print(file.exists(f))
-          print(try(writeBin(as.raw(1), f))); print(list.files(d)); print(harnessr:::ag_readlink(f))
-        shell: Rscript {0}
       - name: Test files
         run: |
           library(testthat); library(harnessr)
           r <- as.data.frame(test_dir("tests/testthat", package = "harnessr",
             load_package = "installed", stop_on_failure = FALSE,
-            filter = "^(agent-sandbox|agent-size|mine-tasks|command|verifier-kind|hardening-secrets|fix2-agent-tool-function|fix3-doc-ingest-run|records-round3|corpus-round3|proposals-scope|fix3-agent-tools|fix-util-store|adversarial|clean-round6|fix2-core-improve-patch|fix-links-and-bytes|agent-tools|compose|context-policy|core-governor|core-models-file|core-names|core-price-reports|core-trace-html|fix2-agent-cli|fix2-core-bench-arm|fix2-core-bench-experiment|fix3-core-transport-embed|fix3-doc-ingest-clean|fix3-doc-records-import|judge-admission|pdf-layout|records-round5|records|registry-snapshot|screen-resolve|screen-worst-case|seg-quality|verify-round3|run-watch|run-stop|experiment-acted|agent-lifecycle|agent-repair)$",
+            filter = Sys.getenv("FILES"),
             reporter = SummaryReporter$new(max_reports = Inf)))
           print(colSums(r[c("passed", "failed", "error", "skipped", "warning")]))
           if (any(r$failed > 0 | r$error)) stop("Test failures.")

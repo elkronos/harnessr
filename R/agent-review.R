@@ -223,7 +223,9 @@ ag_task_interface <- function(s, repo) {
   ok <- tryCatch({
     ag_git(c("-C", normalizePath(repo), "archive", "--format=tar", "-o", tar, s$ref %ag||% "HEAD",
              "--", "R"))
-    utils::untar(tar, exdir = file.path(dir, "w"))
+    # R's own reader: a tar program on Windows takes "C:/" for a remote host.
+    # It skips the archive's comment header with a warning.
+    suppressWarnings(utils::untar(tar, exdir = file.path(dir, "w"), tar = "internal"))
     TRUE
   }, error = function(e) FALSE)
   if (!ok) return(NULL)

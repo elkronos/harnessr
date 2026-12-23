@@ -74,7 +74,13 @@ no report says a person did.
   files. They are now told by where they resolve.
 * **Repositories with Windows line endings can be mined.** `ag_mine_tasks()`
   keeps a change's carriage returns, on every system. Without them the
-  change did not apply, and `ag_task_set_verify()` dropped the task.
+  change did not apply, and `ag_task_set_verify()` dropped the task. The
+  check for names a task leaves out works on Windows too.
+* **Drafted patches apply on Windows.** `hr_draft_patch()` writes the
+  patch's own line endings, where Windows had added a carriage return to
+  each line.
+* **Rare capital letters stay apart.** R on Windows lowers every letter past
+  U+FFFF to the same one. Matching text no longer goes through that.
 
 ## Studies
 

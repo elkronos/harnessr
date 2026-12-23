@@ -506,11 +506,15 @@ sandbox_is_file <- function(p) {
   identical(as.integer(status), 0L)
 }
 
+#' What ag_readlink() says of a link on Windows that leads nowhere.
+#' @noRd
+.ag_link_nowhere <- "(nowhere)"
+
 #' Where each path leads when it is a link, and "" (or NA, for a name that is
 #' not there) when it is not one. Sys.readlink() answers "" for every path on
 #' Windows, so a link there is told by its resolved name, which is not the
 #' name in its resolved folder, and one that leads nowhere by its folder
-#' listing a name that cannot be opened.
+#' listing a name of no size that cannot be opened (Windows says it exists).
 #' @noRd
 ag_readlink <- function(paths, windows = .Platform$OS.type == "windows") {
   if (!windows || !length(paths)) return(Sys.readlink(paths))
@@ -525,8 +529,15 @@ ag_readlink <- function(paths, windows = .Platform$OS.type == "windows") {
   at <- match(dirname(paths), folders)
   vapply(seq_along(paths), function(i) {
     real <- if (file.exists(paths[i])) resolve(paths[i]) else NA_character_
+    if (!is.na(real) && !dir.exists(paths[i]) && !isTRUE(file.size(paths[i]) > 0)) {
+      opens <- tryCatch({
+        readBin(paths[i], "raw", 1L)
+        TRUE
+      }, error = function(e) FALSE, warning = function(w) FALSE)
+      if (!opens) real <- NA_character_
+    }
     if (is.na(real)) {
-      if (tolower(basename(paths[i])) %in% listed[[at[i]]]) return("(nowhere)")
+      if (tolower(basename(paths[i])) %in% listed[[at[i]]]) return(.ag_link_nowhere)
       return(NA_character_)
     }
     here <- paste0(sub("/$", "", real_folder[at[i]]), "/", basename(paths[i]))
@@ -580,7 +591,7 @@ ag_sandbox_path <- function(root, path, aliases = character(0)) {
     cur <- file.path(cur, p)
     link <- ag_readlink(cur)
     is_link <- !is.na(link) && nzchar(link)
-    if (is_link && !file.exists(cur)) {
+    if (is_link && (!file.exists(cur) || identical(link, .ag_link_nowhere))) {
       ag_abort(sprintf("'%s' goes through a link that leads nowhere.", path), "ag_path_escape")
     }
     if (file.exists(cur)) {
