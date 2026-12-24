@@ -140,6 +140,9 @@ test_that("a heading is one clean line, and two that differ in spacing are one",
 })
 
 test_that("the message names the section unplaced claims went to", {
+  # Another file of the same session may have turned messages off.
+  old <- hr_options(verbose = TRUE)
+  on.exit(hr_options(old))
   expect_message(o <- outline_of(c("A", "B"), closing = NULL), "went to the last section ('B')",
                  fixed = TRUE)
   expect_identical(attr(o, "claims")$section, c("A", "B", "B"))
