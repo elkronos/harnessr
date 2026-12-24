@@ -202,6 +202,15 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   }
   on.exit(if (hold_interrupts(future::plan(old_plan)) && !stopping) stop_run(), add = TRUE)
   future::plan(future::multisession, workers = workers)
+  # Some versions of future replace a dead worker but stop only the
+  # original pool on reset. Older backends may expose no worker list.
+  sockets <- function(plan) {
+    backend <- attr(plan, "backend", exact = TRUE)
+    if (!inherits(backend, "MultisessionFutureBackend")) return(NULL)
+    pool <- backend[["workers"]]
+    if (inherits(pool, "SOCKcluster")) pool
+  }
+  initial <- sockets(future::plan())
   gr_msg(sprintf("Running %d %s(s) across %d workers.", length(x), label, workers))
 
   # A worker is a separate PROCESS, so the trace it is handed is a copy and
@@ -239,7 +248,20 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   recover <- function() hold_interrupts(if (!returned) {
     returned <<- TRUE
     # The workers are stopped first, so that no note changes while it is read.
+    last <- sockets(future::plan())
     future::plan(old_plan)
+    # Stop only open replacements from this batch. A caller can have
+    # its own pool, or future may have reused one when restoring the plan.
+    if (length(initial) && length(last)) {
+      keep <- c(unclass(initial), unclass(sockets(future::plan())))
+      for (i in seq_along(last)) {
+        con <- last[[i]]$con
+        if (!any(vapply(keep, function(node) identical(node$con, con), logical(1))) &&
+            tryCatch(isOpen(con), error = function(e) FALSE)) {
+          try(parallel::stopCluster(last[i]), silent = TRUE)
+        }
+      }
+    }
     batch_recover(notes, trace)
   })
   # On exit too: an interrupt that future did not turn into an error leaves
