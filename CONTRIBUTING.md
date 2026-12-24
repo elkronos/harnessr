@@ -86,9 +86,16 @@ A pull request runs these workflows:
 | `pr-checks.yaml` | `pull request checks` | the `tests`, `deps`, `namespace`, `commits` and `dashes` modes, one step each; every step runs even when an earlier one fails, and the step name says which check failed |
 | `pr-lint.yaml` | `lint changed R files` | the `lint` mode |
 | `pkgdown.yaml` | `pkgdown` | builds the site without publishing it, only when the pull request changes a file the site is built from (the list is in the workflow) |
-| `wider-checks.yaml` | `ubuntu-latest (R 4.1)`, `windows-latest (R release)`, `SQLite and PDF tests` | the same package check on the oldest R the package supports and on Windows, and every test file that needs RSQLite, DBI or pdftools |
+| `wider-checks.yaml` | `ubuntu-latest (R 4.1)`, `windows-latest (R release)`, `SQLite and PDF tests` | the same package check on the oldest R the package supports and on Windows, and the SQLite, PostgreSQL, PDF and OCR tests |
 | `cran-check.yaml` | `as CRAN` on Ubuntu, Windows and macOS | Runs `--as-cran` with suggested packages on both R release and R-devel |
 | `sandbox-image.yaml` | `image` | builds the coding agent’s container image and runs the container tests in it, only when the pull request changes the image or the sandbox (the list is in the workflow); also weekly and by hand |
+
+The SQLite and PDF job starts a disposable PostgreSQL cluster with
+`pg_virtualenv` and installs English OCR data. To run the same checks on
+Debian or Ubuntu with PostgreSQL and the listed R packages installed,
+use
+`NOT_CRAN=true HARNESSR_TEST_POSTGRES=postgres pg_virtualenv Rscript dev/ci/run-tests-no-skip.R --needs=RSQLite,DBI,RPostgres,pdftools,magick,tesseract`.
+The database test creates and drops its own schema. Use a test database.
 
 For an early failure, open the failed `source` job. Its log names the
 test file or guide. The required `tests` check waits for all four source

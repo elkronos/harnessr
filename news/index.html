@@ -74,7 +74,8 @@
 <h2 class="pkg-version" data-toc-text="0.8.0.9000" id="harnessr-0809000">harnessr 0.8.0.9000<a class="anchor" aria-label="anchor" href="#harnessr-0809000"></a></h2>
 <div class="section level3">
 <h3 id="corrections-0-8-0-9000">Corrections<a class="anchor" aria-label="anchor" href="#corrections-0-8-0-9000"></a></h3>
-<ul><li>Proposition, extraction and revision checks preserve signs across decimal commas, percentages, scaled counts and scientific notation. They recognize decimal digits across scripts and distinguish a spaced minus after “was” from a dash separating a label and a count.</li>
+<ul><li>When a parallel read loses a worker, it closes the socket of a replacement worker left behind after restoring the caller’s plan.</li>
+<li>Proposition, extraction and revision checks preserve signs across decimal commas, percentages, scaled counts and scientific notation. They recognize decimal digits across scripts and distinguish a spaced minus after “was” from a dash separating a label and a count.</li>
 <li>Extraction and revisions distinguish small measurements and large counts. Proposition checks compare complete values and signs. Falling back to sentences keeps the number of rejected propositions.</li>
 <li>Changing measurement units preserves interval agreement and uncertainty estimates for small values in <code><a href="../reference/hr_ppi.html">hr_ppi()</a></code> and <code><a href="../reference/hr_ht_estimate.html">hr_ht_estimate()</a></code>. Distinct inclusion probabilities select the weighted estimator in <code><a href="../reference/hr_ppi.html">hr_ppi()</a></code>.</li>
 <li>The alternative annotator test handles large integer differences and empty reviewer columns. Numeric estimation and agreement checks reject infinite observations. Missing agreement inputs give a settings error.</li>

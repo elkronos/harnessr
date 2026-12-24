@@ -4,6 +4,8 @@
 
 ### Corrections
 
+- When a parallel read loses a worker, it closes the socket of a
+  replacement worker left behind after restoring the caller’s plan.
 - Proposition, extraction and revision checks preserve signs across
   decimal commas, percentages, scaled counts and scientific notation.
   They recognize decimal digits across scripts and distinguish a spaced

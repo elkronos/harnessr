@@ -182,5 +182,5 @@ p <- hr_propose("shorter-prompt", hr_contrast("short", "reference", margin = 0.0
 p
 #> <hr_proposal> shorter-prompt: short vs reference, margin 0.05, and cheaper
 #>   A shorter system prompt costs less and passes as often.
-#>   registered 2026-12-24T18:48:50.935Z, at most 20 US dollars, 2 search task(s) held out
+#>   registered 2026-12-24T22:10:21.389Z, at most 20 US dollars, 2 search task(s) held out
 ```

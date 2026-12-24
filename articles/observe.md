@@ -109,7 +109,7 @@ res
 #>   7 steps, 7 model calls, 0.044976 US dollars spent
 #>   test rounds: failed, passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpA2fnis/runs-90067ce2dcdc/repaired
+#>   folder: /tmp/RtmpBHQ3og/runs-9114586b5a54/repaired
 tr <- res$trace
 ```
 
@@ -127,16 +127,16 @@ runs.
 ``` r
 
 tr
-#> <gr_trace add-one-20261224-185736-9006494f1f38>  49 steps, 7 model calls, 21876 in / 153 out tokens, 0 error(s)
+#> <gr_trace add-one-20261224-221540-911419bd2be4>  49 steps, 7 model calls, 21876 in / 153 out tokens, 0 error(s)
 #>   steps: agent.step.1 x1, agent.step.2 x1, agent.step.3 x1, agent.step.4 x1, agent.step.5 x1, agent.step.6 x1, agent.step.7 x1, event.checkpoint x7, event.compaction x1, event.guard x2, event.policy x5, event.repair x3, event.setup x19, event.tool x5 
 #>   cost: $0.0450 across priced-mock, prices as of 2026-12
-#>   time: 2.47 s (requests 0%, local 9%, overhead 90%)
+#>   time: 1.80 s (requests 0%, local 9%, overhead 90%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = agent run 
-#>   started: 2026-12-24T18:57:36.147Z
+#>   started: 2026-12-24T22:15:40.631Z
 hr_trace_summary(tr)[, c("calls", "steps", "tokens_in", "tokens_out", "errors", "elapsed_s")]
 #>   calls steps tokens_in tokens_out errors elapsed_s
-#> 1     7    49     21876        153      0      2.47
+#> 1     7    49     21876        153      0       1.8
 ```
 
 `as.data.frame(tr)` lists the requests (“The trace” in
@@ -416,12 +416,12 @@ req <- hr_trace_requests(tr)
 req[, c("step", "label", "at_s", "tokens_in", "tokens_out", "cached_in")]
 #>   step        label  at_s tokens_in tokens_out cached_in
 #> 1   20 agent.step.1 0.000      1509         19        NA
-#> 2   24 agent.step.2 0.117      3138         17        NA
-#> 3   28 agent.step.3 0.219      3173         19        NA
-#> 4   33 agent.step.4 0.342      3256         43        NA
-#> 5   37 agent.step.5 0.459      3309          7        NA
-#> 6   42 agent.step.6 1.503      3719         43        NA
-#> 7   46 agent.step.7 1.586      3772          5        NA
+#> 2   24 agent.step.2 0.087      3138         17        NA
+#> 3   28 agent.step.3 0.159      3173         19        NA
+#> 4   33 agent.step.4 0.245      3256         43        NA
+#> 5   37 agent.step.5 0.324      3309          7        NA
+#> 6   42 agent.step.6 1.014      3719         43        NA
+#> 7   46 agent.step.7 1.103      3772          5        NA
 ```
 
 The prompt grows from request to request, so most of each prompt repeats
@@ -740,7 +740,7 @@ d
 #> <ag_diagnosis> 2 run(s), 0 issue(s)
 #>   status: failed 1, passed 1
 #> - 1 view(s) repeated the same lines of a file no call had changed.
-#> - Of 5 second(s) in all, 0% went waiting on the model, 4% on tools (0% on test runs the model asked for) and 96% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 3 second(s) in all, 0% went waiting on the model, 6% on tools (0% on test runs the model asked for) and 94% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "stop_reason", "steps", "tool_calls", "compactions", "repeat_views")]
 #>   status   stop_reason steps tool_calls compactions repeat_views
 #> 1 failed repair_rounds     3          1           0            0
