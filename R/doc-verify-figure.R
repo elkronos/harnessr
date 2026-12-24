@@ -228,7 +228,7 @@ figure_unmark <- function(txt, word = "study") {
 #' `qualifier` (one of the names of .gr_figure_qualifiers, or NA).
 #' @noRd
 figure_find <- function(text, word = "study", strict = TRUE) {
-  txt <- fold_width(mark_utf8(as_chr1(text, "")))
+  txt <- fold_decimal_digits(fold_width(mark_utf8(as_chr1(text, ""))))
   if (!grepl("[0-9]", txt)) return(figure_none())
   txt <- figure_unmark(txt, word)
   if (strict) {
@@ -396,7 +396,7 @@ figure_targets <- function(f, exact = FALSE) {
     }
     if (exact) tol[] <- 0
     # For the doubles the strings became: 0.615 - 0.61 is not 0.005 exactly.
-    list(t = t, tol = tol + 1e-9 * pmax(1, abs(t)))
+    list(t = t, tol = tol + pmin(0.25, 8 * .Machine$double.eps * abs(t)))
   })
 }
 
@@ -409,7 +409,7 @@ figure_hit <- function(tg, pool) {
   if (!is.list(pool)) pool <- list(raw = pool, derived = numeric(0))
   for (j in seq_along(tg$t)) {
     if (any(abs(pool$raw - tg$t[j]) <= tg$tol[j])) return(TRUE)
-    if (any(abs(pool$derived - tg$t[j]) <= 1e-9 * max(1, abs(tg$t[j])))) return(TRUE)
+    if (any(abs(pool$derived - tg$t[j]) <= pmin(0.25, 8 * .Machine$double.eps * abs(tg$t[j])))) return(TRUE)
   }
   FALSE
 }
@@ -729,7 +729,7 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
     # groups it; read as written, it was 12 and 450, and the 450 was flagged.
     # Joined only when that finds it, so "3 450-bed hospitals" stays 3 and 450.
     joined <- figure_join(sentence, function(v) {
-      tg <- list(t = v, tol = 1e-9 * max(1, v))
+      tg <- list(t = v, tol = pmin(0.25, 8 * .Machine$double.eps * abs(v)))
       figure_hit(tg, pool) || figure_hit(tg, sums) || figure_hit(tg, cpool) ||
         figure_hit(tg, cx$fixed)
     })
@@ -869,6 +869,8 @@ figure_guard <- function(before, after, word = "study") {
       paste0(ifelse(turned$negative, "-", ""), format(turned$size, digits = 15, trim = TRUE),
              collapse = ", "))))
   }
+  before <- comparison_decimals(before)
+  after <- comparison_decimals(after)
   had <- figure_values(before, word = word)
   # "12 450" for the draft's 12,450 is a regrouping, not 12 and 450.
   after <- figure_join(after, function(v) v %in% c(had$raw, had$derived))

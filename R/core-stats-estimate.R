@@ -83,8 +83,8 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
   check_boot(B, seed)
   num_vec <- function(v, name) {
     if (is.logical(v)) v <- as.numeric(v)
-    if (!is.numeric(v) || anyNA(v)) {
-      gr_abort(sprintf("`%s` must be numeric (or logical) with no NA.", name),
+    if (!is.numeric(v) || any(!is.finite(v))) {
+      gr_abort(sprintf("`%s` must be finite numeric (or logical) with no NA.", name),
                class = "gr_bad_setting")
     }
     v
@@ -177,8 +177,18 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
       est_fun(cw)
     }, numeric(1)))
     seen <- reps[!is.na(reps)]
+    # Opposite strata can cancel to zero. Measure rounding at the scale
+    # of the contributions before cancellation, in the estimate's units.
+    scale <- switch(method,
+      horvitz_thompson = sum(w * abs(y)),
+      hajek = sum(w * abs(y)) / sum(w),
+      ratio = sum(w * abs(y)) / abs(sum(w * den)),
+      difference = {
+        size <- sum(abs(yhat_pop)) + sum(w * abs(y - yhat))
+        if (estimand == "mean") size / length(yhat_pop) else size
+      })
     if (length(seen) && any(lambda > 0) &&
-        diff(range(seen)) <= 1e-12 * max(1, abs(est))) {
+        diff(range(seen)) <= 8 * .Machine$double.eps * scale) {
       # A point would read as certainty, but the units that were not sampled
       # may differ. Only a census, where lambda is 0 throughout, is exact.
       note <- paste(c(if (!is.na(note)) note, paste(
@@ -290,8 +300,8 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
   check_conf(conf)
   num_vec <- function(v, name) {
     if (is.logical(v)) v <- as.numeric(v)
-    if (!is.numeric(v) || anyNA(v)) {
-      gr_abort(sprintf("`%s` must be numeric (or logical) with no NA.", name),
+    if (!is.numeric(v) || any(!is.finite(v))) {
+      gr_abort(sprintf("`%s` must be finite numeric (or logical) with no NA.", name),
                class = "gr_bad_setting")
     }
     v
@@ -329,8 +339,8 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
     }
   }
   z <- stats::qnorm(1 - (1 - conf) / 2)
-  weighted <- !is.null(pi) && diff(range(pi)) > 1e-12
-  out <- function(est, se, lambda, method, infl = NULL) {
+  weighted <- !is.null(pi) && any(pi != pi[1L])
+  out <- function(est, se, lambda, method, infl, scale) {
     q <- z
     if (!is.null(cluster)) {
       # Cluster-robust: each cluster's summed influence, CR1 scaling, and t
@@ -344,7 +354,9 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
     lower <- est - q * se
     upper <- est + q * se
     note <- NA_character_
-    if (se <= 1e-12 * max(1, abs(est))) {
+    # The terms in a correction or a cluster sum may cancel. Use their
+    # magnitude before cancellation, without imposing an absolute floor.
+    if (se <= 8 * .Machine$double.eps * scale) {
       se <- lower <- upper <- NA_real_
       # With lambda = 0 the estimate is the mean of the labels alone, so for
       # rates the binomial interval of the labels holds.
@@ -379,9 +391,12 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
       va <- stats::var(a)
       lambda <- if (va > 0) min(1, max(0, -stats::cov(a, b) / va)) else 0
     }
-    yt <- lambda * a + b
+    # Form the prediction error before weighting. Equal predictions
+    # and labels then have an exact zero correction at lambda = 1.
+    yt <- c(lambda * yu, lambda * yl + (y - lambda * yl) / pi)
     return(out(mean(yt), sqrt(stats::var(yt) / (N + n)), lambda,
-               if (tune) "dsl tuned" else "dsl", infl = (yt - mean(yt)) / (N + n)))
+               if (tune) "dsl tuned" else "dsl", infl = (yt - mean(yt)) / (N + n),
+               scale = mean(abs(lambda * a) + abs(b))))
   }
   lambda <- 1
   if (tune) {
@@ -394,5 +409,6 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
   # clustered standard error sums them.
   rect <- y - lambda * yl
   infl <- c(lambda * (yu - mean(yu)) / N, (rect - mean(rect)) / n)
-  out(est, se, lambda, if (tune) "ppi++" else "ppi", infl = infl)
+  out(est, se, lambda, if (tune) "ppi++" else "ppi", infl = infl,
+      scale = mean(abs(y)) + lambda * (mean(abs(yl)) + mean(abs(yu))))
 }

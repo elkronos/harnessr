@@ -72,6 +72,7 @@ extract_verbatim_source <- function(d) {
 quote_numbers <- function(s, lang = NULL) {
   s <- fold_numerals(as_chr1(s, ""))
   if (!nzchar(s)) return(numeric(0))
+  if (grepl(",", s, fixed = TRUE)) s <- comparison_decimals(s, signed_only = TRUE)
   if (is.null(lang)) lang <- quote_language(s, folded = TRUE)
   # A middle dot (U+00B7) is a decimal point in Lancet style, between two
   # digits, and a multiplication sign before a power of ten.
@@ -101,7 +102,7 @@ fold_numerals <- function(s) {
   if (!grepl("[^\\x01-\\x7f]", s, perl = TRUE)) return(tolower(s))
   # Digits of other scripts and their separators, as numeric_token() reads
   # them (.gr_digit_fold).
-  s <- chartr(.gr_digit_fold$from, .gr_digit_fold$to, s)
+  s <- fold_decimal_digits(s)
   sup <- "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207a\u207b"
   # A minus sign on the line before a superscript is the exponent's own sign:
   # "10" U+2212 U+00B9 U+2070 is 10^-10.
@@ -230,7 +231,7 @@ digit_numbers <- function(s, lang = NULL) {
   # a x 10^b, and 10^b alone. The caret is optional straight after "10" once
   # an "x" has said this is a power, because a PDF's text layer writes the
   # superscript exponent of 3.2 x 10^-5 as "10-5".
-  for (g in groups(paste0(fig, "\\s*[x\u00d7*]\\s*10(?:\\s*(?:\\^|\\*\\*)\\s*|(?=[-+]?[0-9]))",
+  for (g in groups(paste0(fig, "\\s*[x\u00d7\u22c5*]\\s*10(?:\\s*(?:\\^|\\*\\*)\\s*|(?=[-+]?[0-9]))",
                           "([-+]?[0-9]{1,3})(?![0-9])"))) {
     out <- c(out, figure(g[1]) * 10^num(g[2]))
   }
@@ -243,12 +244,7 @@ digit_numbers <- function(s, lang = NULL) {
   # ("2.5 K" of potassium, "1.2 m" of height). The plurals and the other
   # languages' words for a million and a billion, after a figure only: the
   # English "billion", which in French and German is 1e12, is read as 1e9.
-  scale <- stats::setNames(c(1e2, 1e3, 1e6, 1e9, 1e12, 1e5, 1e7, 1e3, 1e6, 1e6, 1e9,
-                             1e3, 1e4, 1e4, 1e8, 1e8),
-                           c("hundred", "thousand", "million", "billion", "trillion", "lakh",
-                             "crore", "k", "m", "mn", "bn",
-                             "\u5343", "\u4e07", "\u842c", "\u4ebf", "\u5104"))
-  scale <- c(scale, .gr_foreign_scale)
+  scale <- .gr_digit_scale
   words <- paste(c("hundred", "thousands?", "millions?", "billions?", "trillions?", "lakhs?",
                    "crores?", names(.gr_foreign_scale)), collapse = "|")
   # Not after a slash: "3/4 million" is not 4 million.
@@ -303,6 +299,16 @@ fraction_readings <- function(whole, frac) {
                        miljoenen = 1e6, mio = 1e6, milliards = 1e9, milliard = 1e9,
                        milliarden = 1e9, milliarde = 1e9, miliardi = 1e9, miliardo = 1e9,
                        miljard = 1e9, miljarden = 1e9, mrd = 1e9)
+
+#' Multipliers shared by quotation and sign checks.
+#' @noRd
+.gr_digit_scale <- c(
+  stats::setNames(c(1e2, 1e3, 1e6, 1e9, 1e12, 1e5, 1e7, 1e3, 1e6, 1e6, 1e9,
+                    1e3, 1e4, 1e4, 1e8, 1e8),
+                  c("hundred", "thousand", "million", "billion", "trillion", "lakh",
+                    "crore", "k", "m", "mn", "bn",
+                    "\u5343", "\u4e07", "\u842c", "\u4ebf", "\u5104")),
+  .gr_foreign_scale)
 
 #' "And a half" after such a word: "un millon y medio", "deux millions et
 #' demi", "um milhao e meio", "due milioni e mezzo".
@@ -1036,13 +1042,50 @@ numeral_fits <- function(cur, v, joined, L) {
   low == 0 || (low >= 20 && low %% 10 == 0) || (L$french && low == 10)
 }
 
+#' Normalize decimal punctuation for comparisons of whole figures.
+#' Leave comma thousands, Indian groups and lists of three or more alone.
+#' @noRd
+comparison_decimals <- function(x, signed_only = FALSE) {
+  x <- fold_decimal_digits(x)
+  x <- gsub("(?<=[0-9])\u00b7(?=[0-9])", ".", x, perl = TRUE)
+  # Keep scientific notation together, including its exponent sign.
+  if (grepl("[xX*\u00d7\u22c5]", x, perl = TRUE)) {
+    power <- paste0("(?<=[0-9])\\h*[xX*\u00d7\u22c5]\\h*10",
+                    "(?:\\h*\\^\\h*[-+\u2212]?[0-9]{1,3}|",
+                    "[\u207a\u207b]?[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{1,3})(?![0-9])")
+    m <- gregexpr(power, x, perl = TRUE)
+    hits <- regmatches(x, m)[[1L]]
+    if (length(hits)) {
+      ex <- vapply(hits, fold_numerals, character(1), USE.NAMES = FALSE)
+      regmatches(x, m) <- list(sub("^.*\\^\\h*", "e", ex, perl = TRUE))
+    }
+  }
+  if (!grepl(",", x, fixed = TRUE)) return(x)
+  m <- gregexpr("(?<![0-9.,])[0-9]+(?:\\.[0-9]{3})*,[0-9]+(?![0-9]|[.,][0-9])",
+                x, perl = TRUE)
+  tokens <- regmatches(x, m)[[1L]]
+  decimal <- !grepl("^[1-9][0-9]{0,2},[0-9]{3}$", tokens)
+  if (signed_only) {
+    # "arms 1,2" may be a list. A signed measurement or a grouped
+    # decimal should not donate either half of its value as a count.
+    starts <- as.integer(m[[1L]])
+    if (!length(tokens)) return(x)
+    prefix <- substring(x, pmax(1L, starts - 8L), starts - 1L)
+    decimal <- decimal & (grepl("[-+\u2212]\\h*$", prefix, perl = TRUE) |
+                            grepl(".", tokens, fixed = TRUE))
+  }
+  tokens[decimal] <- chartr(",", ".", gsub(".", "", tokens[decimal], fixed = TRUE))
+  regmatches(x, m) <- list(tokens)
+  x
+}
+
 #' Whole written figures, each with its sign: the one reader of signs.
 #'
 #' quote_numbers() drops signs and allows several readings of one figure.
 #' This gives each figure once, as written. A rewrite is checked with it
 #' directly, and signed_values() reads values from it.
 #' @noRd
-repair_figures <- function(text, source = FALSE) {
+repair_figures <- function(text, source = FALSE, readings = FALSE) {
   # Source metadata cannot support a claim. In a rewrite exempt only
   # complete study ID lists or ranges. A locator can contain prose.
   text <- if (source) strip_cite_markers(text) else
@@ -1072,9 +1115,29 @@ repair_figures <- function(text, source = FALSE) {
                     "(?!\\p{Nd}))+(?:[.,]\\p{Nd}+)?")
   pattern <- paste0("(?:", name, "|", sign, ")?(?:", grouped,
                     "|\\p{Nd}+(?:[.,]\\p{Nd}+)*|[.,]\\p{Nd}+)(?:e[-+]?\\p{Nd}+)?")
-  values <- regmatches(text, gregexpr(pattern, text, perl = TRUE, ignore.case = TRUE))[[1]]
+  at <- gregexpr(pattern, text, perl = TRUE, ignore.case = TRUE)
+  values <- regmatches(text, at)[[1]]
   values <- sub("^(minus|negative)", "-", lower_text(values))
-  sub("^\\+", "", gsub("[\\s\\h]", "", values, perl = TRUE))
+  values <- sub("^\\+", "", gsub("[\\s\\h]", "", values, perl = TRUE))
+  if (!readings || !length(values)) return(values)
+  # Bind each multiplier to its own number. A sign on 25% also applies
+  # to 0.25, never to some other percentage in the sentence.
+  end <- at[[1L]] + attr(at[[1L]], "match.length")
+  tail <- lower_text(substring(text, end, end + 24L))
+  pct <- grepl(.gr_figure_pct, tail, perl = TRUE)
+  hit <- regexpr(scale_pattern(), tail, perl = TRUE)
+  mult <- ifelse(pct, 0.01, 1)
+  short <- regexpr("^(?:b|tn)\\b", tail, perl = TRUE)
+  mult[short > 0L] <- 10^.gr_figure_scale[regmatches(tail, short)]
+  if (any(hit > 0L)) {
+    key <- trimws(regmatches(tail, hit))
+    key <- ifelse(key %in% names(.gr_digit_scale), key, sub("s$", "", key))
+    mult[hit > 0L] <- .gr_digit_scale[key]
+  }
+  raw <- suppressWarnings(as.numeric(gsub("[,'\u2019]", "", sub("^-", "", values), perl = TRUE)))
+  keep <- is.finite(raw) & raw != 0 & is.finite(mult)
+  data.frame(size = raw[keep] * mult[keep], written = raw[keep],
+             negative = startsWith(values[keep], "-"))
 }
 
 # Words that say a figure is a fall, so "fell by 0.41" and "-0.41" agree.
@@ -1087,20 +1150,21 @@ repair_figures <- function(text, source = FALSE) {
 #' words are not signs.
 #' @noRd
 signed_values <- function(text) {
-  none <- data.frame(size = numeric(0), negative = logical(0), fall = logical(0))
+  none <- data.frame(size = numeric(0), written = numeric(0), negative = logical(0), fall = logical(0))
   rows <- lapply(split_sentences(as_chr1(text, "")), function(s) {
     s <- gsub("(?m)^\\h*[-*+\u2013\u2014]\\h+", "", s, perl = TRUE)
+    # A copula introduces a value. Preserve prose separators such as
+    # "Patients enrolled - 45" and the dash opening a list item.
+    s <- gsub("(\\b(?:was|were|is|are|of|equals?|at|to))\\h+-\\h+(?=[.,$]?\\p{Nd})",
+              "\\1 -", s, perl = TRUE, ignore.case = TRUE)
     # After "=" or another comparison sign it is a minus: "d = - 0.5".
     s <- gsub(paste0("([=<>~\u2248\u2264\u2265\u223c\u2243\u2245])\\h+[-\u2013\u2014]\\h+",
                      "(?=\\P{L}{0,3}\\p{Nd})"), "\\1 -", s, perl = TRUE)
     s <- gsub("(?<=\\h)[-\u2013\u2014] +(?=\\P{L}{0,3}\\p{Nd})", "; ", s, perl = TRUE)
-    f <- repair_figures(s)
-    f <- f[!grepl("^\\p{L}", f, perl = TRUE)]
-    size <- suppressWarnings(as.numeric(gsub(",", "", sub("^-", "", f), fixed = TRUE)))
-    keep <- !is.na(size) & size != 0
-    if (!any(keep)) return(none)
-    data.frame(size = size[keep], negative = startsWith(f[keep], "-"),
-               fall = grepl(.gr_fall_words, s, perl = TRUE, ignore.case = TRUE))
+    f <- repair_figures(comparison_decimals(s), readings = TRUE)
+    if (!NROW(f)) return(none)
+    f$fall <- grepl(.gr_fall_words, s, perl = TRUE, ignore.case = TRUE)
+    f
   })
   do.call(rbind, c(list(none), rows))
 }
@@ -1111,7 +1175,14 @@ signed_values <- function(text) {
 sign_flipped <- function(values, source) {
   vapply(seq_len(nrow(values)), function(i) {
     v <- values[i, ]
-    s <- source[abs(source$size - v$size) <= 1e-9 * max(1, v$size), , drop = FALSE]
+    matches <- function(x, y) abs(x - y) <= pmin(0.25, 8 * .Machine$double.eps * y)
+    hit <- matches(source$size, v$size)
+    # Extraction can ask for a percentage as written, e.g. 25 for 25%.
+    if (!any(hit) && !is.null(source$written)) hit <- matches(source$written, v$size)
+    if (!any(hit) && !is.null(v$written) && !is.null(source$written)) {
+      hit <- matches(source$written, v$written)
+    }
+    s <- source[hit, , drop = FALSE]
     nrow(s) > 0L && !any(s$negative == v$negative) && !v$fall && !any(s$fall)
   }, logical(1))
 }
@@ -1119,7 +1190,7 @@ sign_flipped <- function(values, source) {
 #' Is `x` among the numbers a quotation states?
 #' @noRd
 value_among <- function(x, got) {
-  length(got) > 0L && is.finite(x) && any(abs(got - x) <= 1e-9 * max(1, x))
+  length(got) > 0L && is.finite(x) && any(abs(got - x) <= pmin(0.25, 8 * .Machine$double.eps * abs(x)))
 }
 
 #' Does a quotation carry the value it is cited for?

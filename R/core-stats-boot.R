@@ -139,7 +139,7 @@ cluster_ratio_se <- function(num, den) {
   res <- num - sweep(den, 2L, est, `*`)
   # Residuals that are 0 in exact arithmetic (every cluster at the same
   # ratio) can come out at rounding-error size; they are set to 0.
-  res[abs(res) < 1e-12 * pmax(1, abs(num))] <- 0
+  res[abs(res) < 8 * .Machine$double.eps * abs(num)] <- 0
   scaled <- sweep(res, 2L, td, `/`)
   vc <- C / (C - 1) * crossprod(scaled)
   list(estimate = est, se = sqrt(diag(vc)), vcov = vc, df = C - 1L)
