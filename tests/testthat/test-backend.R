@@ -228,17 +228,7 @@ test_that("token usage is read from ellmer when it can be, and counted locally w
 })
 
 test_that("hr_ellmer_client reports a missing ellmer clearly", {
-  # Hide only ellmer from this copy of the constructor. Other tests use
-  # the real package when installed.
-  if (requireNamespace("ellmer", quietly = TRUE)) {
-    hr_ellmer_client <- harnessr::hr_ellmer_client
-    environment(hr_ellmer_client) <- list2env(list(
-      requireNamespace = function(package, ...) {
-        if (identical(package, "ellmer")) return(FALSE)
-        base::requireNamespace(package, ...)
-      }
-    ), parent = environment(hr_ellmer_client))
-  }
+  local_missing_package("ellmer")
   expect_error(hr_ellmer_client(list()), class = "gr_missing_dep")
 })
 

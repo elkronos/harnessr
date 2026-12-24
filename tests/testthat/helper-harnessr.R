@@ -10,6 +10,18 @@
 # Here, every fake is a locally-scoped mock client passed as an argument. Nothing
 # is assigned into the global environment, so nothing can leak between files.
 
+# Exercise an unavailable dependency even in a fully equipped library.
+# Capture the original before mocking and restore it at the end of this test.
+local_missing_package <- function(name, env = parent.frame()) {
+  original <- base::requireNamespace
+  if (!original(name, quietly = TRUE)) return(invisible(NULL))
+  testthat::local_mocked_bindings(
+    requireNamespace = function(package, ...) {
+      if (identical(package, name)) return(invisible(FALSE))
+      original(package, ...)
+    }, .package = "base", .env = env)
+}
+
 # Deterministic client that echoes which prompt it saw, so tests can assert on
 # the exact call pattern a strategy produced.
 mock_echo <- function(answer = "MOCK ANSWER") {
