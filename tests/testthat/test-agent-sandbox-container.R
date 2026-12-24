@@ -11,7 +11,7 @@ container_image <- function() {
   ok <- tryCatch({
     harnessr:::sandbox_container_preflight()
     harnessr:::sandbox_container_has_image(img)
-  }, error = function(e) FALSE)
+  }, ag_no_container = function(e) FALSE)
   if (!ok) skip(sprintf("no Docker daemon, or the image '%s' is not built", img))
   img
 }

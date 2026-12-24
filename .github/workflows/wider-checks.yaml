@@ -1,7 +1,7 @@
 name: wider-checks
 
 # What the other checks leave out: the oldest R the package says it supports,
-# Windows, and the tests that need RSQLite or pdftools.
+# Windows, database imports, PDF extraction and OCR.
 
 on:
   push:
@@ -59,6 +59,11 @@ jobs:
           r-version: 'release'
           use-public-rspm: true
 
+      - name: Install the English OCR data and a local PostgreSQL server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr-eng postgresql
+
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: '"hard"'
@@ -67,6 +72,9 @@ jobs:
             any::withr
             any::DBI
             any::RSQLite
+            any::RPostgres
+            any::magick
+            any::tesseract
             any::pdftools
             any::xml2
 
@@ -75,5 +83,8 @@ jobs:
         shell: bash
 
       - name: Run every test file that needs them
-        run: Rscript dev/ci/run-tests-no-skip.R --needs=RSQLite,DBI,pdftools
+        # pg_virtualenv creates a fresh cluster and removes it on exit.
+        env:
+          HARNESSR_TEST_POSTGRES: postgres
+        run: pg_virtualenv Rscript dev/ci/run-tests-no-skip.R --needs=RSQLite,DBI,RPostgres,pdftools,magick,tesseract
         shell: bash

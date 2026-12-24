@@ -12,7 +12,7 @@ test_that("the container sandbox passes the sandbox kind's rules in its own imag
   ok <- tryCatch({
     harnessr:::sandbox_container_preflight()
     harnessr:::sandbox_container_has_image(img)
-  }, error = function(e) FALSE)
+  }, ag_no_container = function(e) FALSE)
   if (!ok) skip(sprintf("no Docker daemon, or the image '%s' is not built", img))
   res <- harnessr:::check_kind("sandbox", "container")
   expect_true(all(res$ok[!is.na(res$ok)]))
