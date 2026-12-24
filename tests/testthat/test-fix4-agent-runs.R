@@ -17,7 +17,7 @@ attempts <- function(...) {
 }
 
 # A verifier that stops with an error on the calls numbered `at`.
-flaky_verifier <- function(at, env = parent.frame()) {
+flaky_verifier <- function(at) {
   n <- 0L
   hr_register("verifier", "fix4_judge", function(candidate, ctx) {
     n <<- n + 1L
@@ -28,6 +28,7 @@ flaky_verifier <- function(at, env = parent.frame()) {
 
 test_that("an attempt that passed its tests is kept when the verifier stops with an error", {
   skip_if_no_agent()
+  local_registries()
   hidden <- list("tests/testthat/test-h.R" = "test_that('h', expect_equal(f(5), 6))\n")
   go <- function(hidden = NULL, by = "passed") {
     flaky_verifier(1L)
@@ -152,6 +153,7 @@ test_that("a resume leaves the STOP file of a folder whose name its own matches"
 
 test_that("a stop asked for while a resume builds its sandbox is kept", {
   skip_if_no_agent()
+  local_registries()
   dir <- tempfile("run-")
   builds <- 0L
   hr_register("sandbox", "fix4_slow", function(repo, ref = "HEAD", dir = NULL) {
@@ -216,6 +218,7 @@ strict_client <- function(script) {
 
 test_that("a run stopped inside the test gate runs the gate first when it resumes", {
   skip_if_no_agent()
+  local_registries()
   task <- function(hidden = NULL) {
     ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy", hidden = hidden)
   }
@@ -259,6 +262,7 @@ test_that("a run stopped inside the test gate runs the gate first when it resume
 
 test_that("a pending gate runs when a cap is used up, and nothing is sent", {
   skip_if_no_agent()
+  local_registries()
   go <- function(to, ..., stop = FALSE) {
     fix4_box("interrupt")
     x <- strict_client(attempts(to, "x + 1"))
@@ -312,6 +316,7 @@ test_that("a pending gate runs when a cap is used up, and nothing is sent", {
 
 test_that("a stop asked for before a pending gate is honoured, and the gate still runs later", {
   skip_if_no_agent()
+  local_registries()
   dir <- tempfile("run-")
   fix4_box("error")
   x <- strict_client(attempts("x + 1"))
