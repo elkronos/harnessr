@@ -583,8 +583,31 @@ scale_pattern <- function() {
 fold_number_marks <- function(x) {
   if (!grepl("[^\\x01-\\x7f]", x, perl = TRUE, useBytes = TRUE)) return(x)
   if (!identical(Encoding(x), "UTF-8")) x <- to_utf8(x)
-  x <- chartr(.gr_digit_fold$from, .gr_digit_fold$to, x)
+  x <- fold_decimal_digits(x)
   gsub("[\u2010\u2011\u2012\u2013\u2212\ufe63\uff0d]", "-", x, perl = TRUE)
+}
+
+#' Fold decimal digits without changing dashes, which may mark ranges.
+#' @noRd
+fold_decimal_digits <- function(x) {
+  if (!grepl("[^\\x01-\\x7f]", x, perl = TRUE, useBytes = TRUE)) return(x)
+  x <- chartr(.gr_digit_fold$from, .gr_digit_fold$to, to_utf8(x))
+  # A direction mark may separate a minus from right-to-left digits.
+  x <- gsub("[\u061c\u200e\u200f]+(?=\\h*\\p{Nd})", "", x, perl = TRUE)
+  # Unicode decimal digits come in ordered sets of ten. Adjacent sets
+  # (such as the mathematical digits) start again at zero.
+  m <- gregexpr("(?![0-9])\\p{Nd}", x, perl = TRUE)
+  if (m[[1L]][1L] < 0L) return(x)
+  digits <- regmatches(x, m)[[1L]]
+  keys <- unique(digits)
+  mapped <- vapply(keys, function(d) {
+    cp <- utf8ToInt(d)
+    start <- cp
+    while (grepl("\\p{Nd}", intToUtf8(start - 1L), perl = TRUE)) start <- start - 1L
+    as.character((cp - start) %% 10L)
+  }, character(1), USE.NAMES = FALSE)
+  regmatches(x, m) <- list(mapped[match(digits, keys)])
+  x
 }
 
 #' Full-width, Arabic-Indic (both), Devanagari and Bengali digits, then the
@@ -593,8 +616,8 @@ fold_number_marks <- function(x) {
 #' @noRd
 .gr_digit_fold <- list(
   from = intToUtf8(c(0xFF10:0xFF19, 0x0660:0x0669, 0x06F0:0x06F9, 0x0966:0x096F,
-                     0x09E6:0x09EF, 0xFF0E, 0xFF0C, 0x066B, 0x066C, 0xFF05)),
-  to = paste0(strrep("0123456789", 5L), ".,.,%"))
+                     0x09E6:0x09EF, 0xFF0E, 0xFF0C, 0x066B, 0x066C, 0xFF05, 0x066A, 0xFF0B)),
+  to = paste0(strrep("0123456789", 5L), ".,.,%%+"))
 
 #' A sample-size column read the way [numeric_token()] reads a value.
 #'

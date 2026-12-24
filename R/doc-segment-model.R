@@ -339,10 +339,11 @@ seg_proposition <- function(doc, spec, client, trace) {
     # and under proposition_check = "drop" dropped; a batch left with none is
     # then kept as written.
     batch <- batches$text[i]
-    numeric_batch <- any(grepl("[0-9]", p))
+    numeric_batch <- any(grepl("\\p{Nd}", p, perl = TRUE))
     lang <- if (numeric_batch) quote_language(batch)
-    numbers <- if (numeric_batch) quote_numbers(batch, lang)
     signed <- if (numeric_batch) signed_values(batch)
+    numbers <- if (numeric_batch) unique(c(quote_numbers(batch, lang),
+                                           signed$size[signed$size != signed$written]))
     ok <- vapply(p, proposition_supported, logical(1), batch = batch,
                  context = context[i], lang = lang, numbers = numbers, signed = signed,
                  USE.NAMES = FALSE)
@@ -426,14 +427,23 @@ seg_proposition <- function(doc, spec, client, trace) {
 #' Compare complete values, allowing another spelling such as "twelve" for 12.
 #' @noRd
 proposition_supported <- function(p, batch, context = "", lang = quote_language(batch),
-                                  numbers = quote_numbers(batch, lang),
-                                  signed = signed_values(batch)) {
-  if (grepl("[0-9]", p)) {
-    # Match the decimal middle dot that quote_numbers reads in the batch.
-    folded <- gsub("(?<=[0-9])\u00b7(?=[0-9])", ".", fold_numerals(p), perl = TRUE)
+                                  signed = signed_values(batch),
+                                  numbers = unique(c(quote_numbers(batch, lang),
+                                                     signed$size[signed$size != signed$written]))) {
+  if (grepl("\\p{Nd}", p, perl = TRUE)) {
+    folded <- fold_numerals(comparison_decimals(p))
     vals <- abs(digit_numbers(folded, lang))
-    if (!length(vals) || !all(vapply(vals, value_among, logical(1), got = numbers))) return(FALSE)
-    if (any(sign_flipped(signed_values(p), signed))) return(FALSE)
+    stated <- signed_values(p)
+    # When a proportion is rewritten as a percentage or a count is
+    # scaled, its coefficient need not occur separately in the source.
+    converted <- stated$size != stated$written
+    if (any(converted)) {
+      if (!all(vapply(stated$size, value_among, logical(1), got = numbers))) return(FALSE)
+      vals <- setdiff(vals, stated$written[converted])
+    }
+    if ((!length(vals) && !any(converted)) ||
+        !all(vapply(vals, value_among, logical(1), got = numbers))) return(FALSE)
+    if (any(sign_flipped(stated, signed))) return(FALSE)
   }
   w <- unique(lexical_terms(p, min_chars = 3L))
   if (!length(w)) return(TRUE)

@@ -228,7 +228,7 @@ figure_unmark <- function(txt, word = "study") {
 #' `qualifier` (one of the names of .gr_figure_qualifiers, or NA).
 #' @noRd
 figure_find <- function(text, word = "study", strict = TRUE) {
-  txt <- fold_width(mark_utf8(as_chr1(text, "")))
+  txt <- fold_decimal_digits(fold_width(mark_utf8(as_chr1(text, ""))))
   if (!grepl("[0-9]", txt)) return(figure_none())
   txt <- figure_unmark(txt, word)
   if (strict) {
@@ -869,6 +869,8 @@ figure_guard <- function(before, after, word = "study") {
       paste0(ifelse(turned$negative, "-", ""), format(turned$size, digits = 15, trim = TRUE),
              collapse = ", "))))
   }
+  before <- comparison_decimals(before)
+  after <- comparison_decimals(after)
   had <- figure_values(before, word = word)
   # "12 450" for the draft's 12,450 is a regrouping, not 12 and 450.
   after <- figure_join(after, function(v) v %in% c(had$raw, had$derived))

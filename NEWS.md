@@ -2,6 +2,10 @@
 
 ## Corrections
 
+* Proposition, extraction and revision checks preserve signs across decimal
+  commas, percentages, scaled counts and scientific notation. They recognize
+  decimal digits across scripts and distinguish a spaced minus after "was"
+  from a dash separating a label and a count.
 * Extraction and revisions distinguish small measurements and large counts.
   Proposition checks compare complete values and signs. Falling back to
   sentences keeps the number of rejected propositions.
