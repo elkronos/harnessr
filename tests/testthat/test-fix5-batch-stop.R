@@ -177,9 +177,16 @@ test_that("a worker that dies is an error of its document, and its batch is coun
     }
   })
   tr <- hr_trace()
+  # A replacement worker must not leave a socket for the garbage collector.
+  sockets <- function() {
+    ids <- getAllConnections()
+    ids[vapply(ids, function(id) inherits(getConnection(id), "sockconn"), logical(1))]
+  }
+  before <- sockets()
   res <- quiet(gr_read_many(dir, "What?", gr_recipe(
     "q", segment = list(method = "paragraph", max_tokens = 150), read = bs_read),
     client = hr_backend_client(h, model = "bs-m"), trace = tr))
+  expect_length(setdiff(sockets(), before), 0L)
   expect_identical(res$summary$status, c("failed", "ok"))
   sent <- length(readLines(log))
   expect_true(tr$calls >= sent && tr$calls <= sent + 2L)

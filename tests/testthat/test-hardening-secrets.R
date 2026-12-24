@@ -370,16 +370,20 @@ test_that("the keep list ignores case on Windows only", {
 })
 
 test_that("command_temp_home sets USERPROFILE on Windows and puts it back", {
-  # Runs only where USERPROFILE is a real setting; no CI runner of this
-  # package is Windows, so the Windows case rule is also tested above with
-  # windows = TRUE.
-  skip_on_os(c("mac", "linux", "solaris"))
+  # Windows CI exercises the native choice. Elsewhere select the same
+  # variables and still run the real child process and restoration code.
+  if (.Platform$OS.type != "windows") {
+    vars <- harnessr:::command_home_vars
+    testthat::local_mocked_bindings(command_home_vars = function() vars(windows = TRUE),
+                                    .package = "harnessr")
+  }
   old <- hr_options()
   on.exit(hr_options(old), add = TRUE)
   before <- Sys.getenv("USERPROFILE")
   hr_options(command_temp_home = TRUE)
   out <- hr_step_command("up", c(sec_rscript, "-e", "cat(Sys.getenv('USERPROFILE'))"))(
     list(), list())$check$stdout
+  expect_true(nzchar(out))
   expect_false(identical(out, before))
   expect_identical(Sys.getenv("USERPROFILE"), before)
 })
