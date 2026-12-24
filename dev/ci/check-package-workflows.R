@@ -72,6 +72,12 @@ cat("Linux and macOS run the same package check in separate workflows.\n")
 cran <- read_ci("workflows/cran-check.yaml")
 job <- cran$jobs[["as-cran"]]
 cran_steps <- read_ci("actions/check-as-cran/action.yaml")$runs$steps
+headers <- cran_steps[[3L]]
+stopifnot(identical(headers[["if"]], "runner.os == 'macOS' && runner.arch == 'ARM64'"),
+          is.null(headers[["continue-on-error"]]), identical(headers$shell, "bash"),
+          grepl("libintl.h", headers$run, fixed = TRUE),
+          grepl("CPATH=", headers$run, fixed = TRUE))
+cran_steps <- cran_steps[-3L]
 check <- cran_steps[[4L]]
 retry_ci <- read_ci("workflows/retry-macos.yaml")
 retry_job <- retry_ci$jobs$retry

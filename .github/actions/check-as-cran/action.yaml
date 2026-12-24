@@ -15,6 +15,19 @@ runs:
 
     - uses: r-lib/actions/setup-pandoc@v2
 
+    # R-devel on Apple silicon can need source builds before binaries
+    # appear. data.table includes libintl.h when R has translations.
+    - name: Supply gettext headers for Apple silicon source builds
+      if: runner.os == 'macOS' && runner.arch == 'ARM64'
+      shell: bash
+      run: |
+        if [[ ! -f "$(brew --prefix gettext)/include/libintl.h" ]]; then
+          brew install gettext
+        fi
+        headers="$(brew --prefix gettext)/include"
+        test -f "$headers/libintl.h"
+        echo "CPATH=$headers${CPATH:+:$CPATH}" >> "$GITHUB_ENV"
+
     - uses: r-lib/actions/setup-r-dependencies@v2
       with:
         extra-packages: any::rcmdcheck
