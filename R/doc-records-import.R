@@ -781,7 +781,9 @@ finish_records <- function(df) {
 #'   been downloaded. A path the export gives is tried first: a plain path,
 #'   Mendeley's `:path:pdf`, or Zotero's list of attachments
 #'   (`title:path:type`, joined by `;`), of which the first PDF on disk is
-#'   taken.
+#'   taken. A file name that two works give is matched only by its path,
+#'   folders included. When that fails, no later attachment is tried in its
+#'   place.
 #' @param search A [gr_search()] describing how the export was produced.
 #'   Optional; supply it because a review has to report the search.
 #' @param dedupe `"doi"` matches on DOI alone; `"doi+title"` (the default) falls
@@ -1001,7 +1003,13 @@ read_export <- function(path) {
   # "@name (" is not taken for one.
   if (any(grepl("^[[:space:]]*@[[:alpha:]]+[[:space:]]*\\([[:space:]]*[^][:space:],(){}]+[[:space:]]*,",
                 head_lines))) {
-    return(records_from_bib(lines, basename(path)))
+    told <- FALSE
+    recs <- withCallingHandlers(records_from_bib(lines, basename(path)),
+                                gr_bib_unterminated = function(w) told <<- TRUE)
+    # "@smith (2019, p. 4)" in a file of notes passes the test and is no
+    # entry. A file that gave nothing is reported below, unless the parser has
+    # already said why.
+    if (nrow(recs) || told) return(recs)
   }
   gr_warn(sprintf(paste0("'%s' does not look like RIS, BibTeX or PubMed: no 'TY  -', no ",
                          "'@article{' and no 'PMID- '. It contributed no records."), basename(path)),

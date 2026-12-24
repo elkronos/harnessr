@@ -76,7 +76,8 @@ record no seed, left out), \code{tasks_dropped} (tasks left out),
 \code{tasks_uneven} (tasks whose arms were scored on different runs, when
 pairs are not matched), \code{unscored} and \code{errors} (the arguments),
 \code{notes}, \code{proposal_hash} and \code{hash}. When the proposal records a planned
-size, also \code{planned_tasks}.
+size, also \code{planned_tasks}; when it records its seeds, also
+\code{planned_seeds} and \code{seeds}, the number a task was run on.
 }
 \description{
 \code{hr_gate()} tests a \code{\link[=hr_propose]{hr_propose()}} proposal on an experiment run after it
@@ -144,18 +145,18 @@ higher \code{conf} before it runs.
 \section{Decide once}{
 
 These rates are for one look at one study of a size fixed beforehand.
-Adding tasks to the same experiment and gating it again until it passes
-gives a worse arm more chances: with a true loss equal to the margin, a
-pass at some look came in 4\% of simulated studies with two looks, 5.3\%
-with three, 7\% with five and 10\% with fourteen, against 2.5\% with one. So
-plan the number of tasks first (\code{\link[=hr_design_study]{hr_design_study()}} gives one), set the
+Adding tasks or seeds to the same experiment and gating it again until it
+passes gives a worse arm more chances. With tasks added, and a true loss
+equal to the margin, a pass at some look came in 4\% of simulated studies
+with two looks, 5.3\% with three, 7\% with five and 10\% with fourteen,
+against 2.5\% with one. So plan the number of tasks and seeds first (\code{\link[=hr_design_study]{hr_design_study()}} gives one), set the
 proposal's \code{max_usd} to what that study costs, and gate it once. After a
 fail, register a new proposal and test it on new tasks.
 
 The gate cannot see earlier looks. When the proposal records a planned
 size, as one from \code{\link[=hr_design_study]{hr_design_study()}} does, and the gate decides on
-another number of tasks, \code{notes} says so and a rule may not sign it (see
-\code{\link[=hr_signoff_rule]{hr_signoff_rule()}}). A proposal with a rule and no planned size gets a
+another number of tasks, or of seeds when it records them, \code{notes} says so
+and a rule may not sign it (see \code{\link[=hr_signoff_rule]{hr_signoff_rule()}}). A proposal with a rule and no planned size gets a
 note too.
 }
 
@@ -172,7 +173,7 @@ one that repeats an arm, task and seed (\code{hr_gate_duplicate_runs}), such as
 two overlapping exports bound together, and one where a task carries more
 than one \code{cluster} (\code{hr_gate_cluster_conflict}). A table with no \code{seed}, or
 none recorded, may hold several rows a task, which are its runs. A missing
-\code{cluster} is filled from the task's other runs. Columns are read by their
+or blank \code{cluster} is filled from the task's other runs. Columns are read by their
 exact names, so \code{started_at} is not taken for \code{started}.
 
 A run whose \code{spent_usd} is missing, not a number or negative does not say

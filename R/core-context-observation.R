@@ -16,7 +16,10 @@
 #' was written to. That line counts toward the cap; with a long folder path
 #' and a small cap it can take most of it. When no whole line fits, the text
 #' is cut inside a line instead, with [hr_truncate()], and the line that says
-#' what was cut still sits where the cut is.
+#' what was cut still sits where the cut is. The same is done at one end when
+#' the lines that fit there leave more than half of its room unused, as when a
+#' short line comes before or after a very long one: the rest of the room is
+#' filled from the line that did not fit.
 #'
 #' @param text The output, one string.
 #' @param n The cap in tokens. `Inf` keeps every output whole.
@@ -97,12 +100,14 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
     h <- h + 1L
     used <- used + tok[h]
   }
+  head_left <- head_room - used
   t <- 0L
   used <- 0L
   while (t < length(lines) - h && used + tok[length(lines) - t] <= tail_room) {
     t <- t + 1L
     used <- used + tok[length(lines) - t + 1L]
   }
+  tail_left <- tail_room - used
   if (h + t == 0L) {
     # One line, or lines each longer than the room: cut inside the text.
     if (!identical(keep, "both")) {
@@ -128,13 +133,29 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
     return(done(paste(parts[nzchar(parts)], collapse = "\n"), TRUE, spill))
   }
   cut_lines <- length(lines) - h - t
+  middle <- lines[seq.int(h + 1L, length.out = cut_lines)]
+  # A side that stopped at a line longer than the room it had left, with more
+  # than half of its room unused, takes a part of that line: the start of the
+  # line after the head, the end of the line before the tail. One token is
+  # kept for the line break, as in `tok`.
+  first <- last <- ""
+  if (cut_lines > 0L && head_left > head_room / 2) {
+    first <- hr_truncate(middle[1L], head_left - 1L, keep = "head", marker = "")
+    middle[1L] <- substr(middle[1L], nchar(first) + 1L, nchar(middle[1L]))
+  }
+  if (cut_lines > 0L && tail_left > tail_room / 2) {
+    last <- hr_truncate(middle[cut_lines], tail_left - 1L, keep = "tail", marker = "")
+    middle[cut_lines] <- substr(middle[cut_lines], 1L, nchar(middle[cut_lines]) - nchar(last))
+  }
   # The cut text counted as one text, as `full` is. The per-line counts in
   # `tok` are for fitting lines in the room: each carries the tokenizer's own
   # framing and a line break, so their sum overstated the cut, by close to
   # two thirds on a log of short lines.
   cut_tokens <- as.integer(hr_count_tokens(
-    paste(lines[seq.int(h + 1L, length.out = cut_lines)], collapse = "\n"), model = model))
-  out <- c(lines[seq_len(h)], note(cut_lines, cut_tokens),
+    paste(middle, collapse = "\n"), model = model))
+  # The note counts the lines cut whole.
+  out <- c(lines[seq_len(h)], first[nzchar(first)],
+           note(max(cut_lines - nzchar(first) - nzchar(last), 0L), cut_tokens), last[nzchar(last)],
            lines[seq.int(length(lines) - t + 1L, length.out = t)])
   done(paste(out, collapse = "\n"), TRUE, spill)
 }

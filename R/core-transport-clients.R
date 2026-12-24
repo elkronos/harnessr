@@ -294,11 +294,12 @@ check_client_provider <- function(model, api, base_url) {
 # Without a method, a client printed at the console as a plain list, so
 # `cl` echoed `api_key` in full, and would now echo every header value
 # too. Both are credentials. Names are shown because they are what you need to
-# see to debug a gateway; values never are.
+# see to debug a gateway; values never are, nor a user name and password in
+# the address.
 #' @export
 print.gr_client <- function(x, ...) {
   cat(sprintf("<gr_client> model=%s api=%s base_url=%s\n",
-              as_chr1(x$model, "?"), as_chr1(x$api, "?"), as_chr1(x$base_url, "?")))
+              as_chr1(x$model, "?"), as_chr1(x$api, "?"), report_url(as_chr1(x$base_url, "?"))))
   key <- if (identical(x$api, "messages")) {
     tryCatch({ k <- messages_key_value(x$api_key); if (nzchar(k)) k },
              gr_bad_key = function(e) NA, error = function(e) NULL)

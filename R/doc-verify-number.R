@@ -43,11 +43,15 @@ extract_verbatim_source <- function(d) {
 #'   (U+00B7). A figure that is a thousands group as well ("120,000") is
 #'   read as a decimal too only where commas are decimal: in a quotation
 #'   that is not English, or beside a figure that can be nothing else
-#'   ("0,45", "12,5");
+#'   ("0,45", "12,5"). One dot group ("1.204") is read both ways, as 1.204
+#'   and as the 1204 of a European thousands dot: nothing in one figure says
+#'   which it is;
 #' * scientific notation: "3.2 x 10^-5", with a multiplication sign (U+00D7)
 #'   and a superscript exponent (U+207B U+2075), and "3.2 x 10-5" as a PDF
 #'   text layer flattens the superscript;
-#' * a scale word or suffix ("1.2 million", "$3bn", "$1.2 bn", 3 followed by
+#' * a scale word or suffix on the whole figure before it, never its tail, and
+#'   on a half that belongs to it ("half a million", "2 and a half million",
+#'   "1.2 million", "$3bn", "$1.2 bn", 3 followed by
 #'   U+4E07), in the other languages read below too ("1,2 millions", "1,2
 #'   Millionen", "1,2 millones", "1,2 Mio."), and a percentage as a proportion
 #'   ("54%", "54 per cent" and "Fifty-four percent" are also 0.54);
@@ -152,16 +156,33 @@ digit_numbers <- function(s, lang = NULL) {
   # Comma thousands, western ("3,120,000") or Indian ("1,20,000").
   thousands <- "^[1-9](?:[0-9]{0,2}(?:,[0-9]{3})+|[0-9]?(?:,[0-9]{2})+,[0-9]{3})$"
   num <- function(x) suppressWarnings(as.numeric(x))
-  grab <- function(pat) regmatches(s, gregexpr(pat, s, perl = TRUE))[[1]]
+  # A half before a scale word belongs to the figure: "2 and a half million" is
+  # 2.5 million, and states no 2.
+  before_scale <- "(?=[ -]?(?:hundred|thousand|million|billion|trillion|lakh|crore)s?(?![a-z]))"
+  s <- gsub(paste0("(?<![0-9.,])([0-9]{1,3})(?: and a half| ?\u00bd)", before_scale), "\\1.5", s,
+            perl = TRUE)
+  s <- gsub(paste0("(?<![0-9])(?<![0-9] )\u00bd", before_scale), "0.5", s, perl = TRUE)
+  # A group of three zeros after a digit and a space is the rest of a number:
+  # "10 000 patients" states no 0 and, before a scale word, no 0 million.
+  spaced <- s
+  s <- gsub("(?<![0-9.,])([0-9]{1,3})[ ']000(?![0-9])", "\\1000", s, perl = TRUE)
+  s <- gsub("(?<=000)[ ']000(?![0-9])", "000", s, perl = TRUE)
+  grab <- function(pat, x = s) regmatches(x, gregexpr(pat, x, perl = TRUE))[[1]]
   groups <- function(pat) lapply(grab(pat), function(x)
     regmatches(x, regexec(pat, x, perl = TRUE))[[1]][-1L])
   # A figure before a scale word may use either comma: "1,200 million" is
   # 1.2e9 in English and "1,2 millions" 1.2e6 in French.
-  figure <- function(x) c(if (grepl("^[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\\.[0-9]+)?$", x, perl = TRUE))
-                            num(gsub(",", "", x, fixed = TRUE)),
-                          if (comma_decimal || !grepl(group, x, perl = TRUE))
-                            num(chartr(",", ".", x)))
-  fig <- "([0-9]+(?:[.,][0-9]+)?)"
+  figure <- function(x) {
+    if (startsWith(x, ".")) return(num(x))
+    v <- c(if (grepl("^[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\\.[0-9]+)?$", x, perl = TRUE))
+             num(gsub(",", "", x, fixed = TRUE)),
+           if (comma_decimal || !grepl(group, x, perl = TRUE)) num(chartr(",", ".", x)))
+    v[!is.na(v)]
+  }
+  # Whole, never the tail of a longer one: ".5 million" is not 5 million, nor
+  # "1,234.5 million" 234.5 million.
+  fig <- paste0("(?<![0-9])(?<![0-9][.,'])([1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\\.[0-9]+)?|",
+                "[0-9]+(?:[.,][0-9]+)?|(?<![a-z])\\.[0-9]+)")
 
   # As written: digits, comma thousands, a decimal point, an exponent. A
   # comma that groups no thousands joins a list ("1,2,3" is 1, 2 and 3).
@@ -185,13 +206,16 @@ digit_numbers <- function(s, lang = NULL) {
   # groups, since a table row "120 118" is two numbers as well as a grouping.
   # Five groups reach 999 trillion; a longer run is a row of a table, and
   # reading every stretch of one made a quoted table of counts take minutes.
-  for (g in grab("(?<![0-9.,])[1-9][0-9]{0,2}(?:[ '][0-9]{3})+(?:[.,][0-9]+)?(?![0-9])")) {
+  for (g in grab("(?<![0-9.,])[1-9][0-9]{0,2}(?:[ '][0-9]{3})+(?:[.,][0-9]+)?(?![0-9])",
+                  spaced)) {
     dec <- regmatches(g, regexpr("[.,][0-9]+$", g, perl = TRUE))
     parts <- strsplit(if (length(dec)) substr(g, 1L, nchar(g) - nchar(dec)) else g,
                       "[ ']", perl = TRUE)[[1]]
     k <- length(parts)
     ends <- lapply(seq_len(k - 1L), function(i) seq.int(i + 1L, min(k, i + 4L)))
-    runs <- unlist(lapply(seq_len(k - 1L), function(i) vapply(ends[[i]], function(j)
+    # None starts at a group of zeros: "1 000 000" is not 000 000.
+    from <- which(parts[-k] != "000")
+    runs <- unlist(lapply(from, function(i) vapply(ends[[i]], function(j)
       paste0(paste(parts[i:j], collapse = ""),
              if (j == k && length(dec)) paste0(".", substring(dec, 2L)) else ""),
       character(1))), use.names = FALSE)
@@ -208,7 +232,7 @@ digit_numbers <- function(s, lang = NULL) {
   # superscript exponent of 3.2 x 10^-5 as "10-5".
   for (g in groups(paste0(fig, "\\s*[x\u00d7*]\\s*10(?:\\s*(?:\\^|\\*\\*)\\s*|(?=[-+]?[0-9]))",
                           "([-+]?[0-9]{1,3})(?![0-9])"))) {
-    out <- c(out, num(chartr(",", ".", g[1])) * 10^num(g[2]))
+    out <- c(out, figure(g[1]) * 10^num(g[2]))
   }
   out <- c(out, 10^num(unlist(groups("(?<![0-9.,])10\\s*(?:\\^|\\*\\*)\\s*([-+]?[0-9]{1,3})"))))
   # Scale words, suffixes and percentages.
@@ -227,13 +251,15 @@ digit_numbers <- function(s, lang = NULL) {
   scale <- c(scale, .gr_foreign_scale)
   words <- paste(c("hundred", "thousands?", "millions?", "billions?", "trillions?", "lakhs?",
                    "crores?", names(.gr_foreign_scale)), collapse = "|")
-  for (g in c(groups(paste0(fig, "\\s*(", words, ")(?![a-z])")),
+  # Not after a slash: "3/4 million" is not 4 million.
+  for (g in c(groups(paste0("(?<![0-9]/)", fig, "\\s*(", words, ")(?![a-z])(",
+                            substring(.gr_foreign_half, 2L), ")?")),
               groups(paste0(fig, "(k|m)(?![a-z])")),
               groups(paste0(fig, "\\s?(mn|bn)(?![a-z])")),
               groups(paste0(fig, "\\s*([\u5343\u4e07\u842c\u4ebf\u5104])")))) {
     # A plural ("millions") is the word's own scale.
     key <- if (g[2] %in% names(scale)) g[2] else sub("s$", "", g[2])
-    out <- c(out, figure(g[1]) * scale[[key]])
+    out <- c(out, (figure(g[1]) + if (length(g) > 2L && nzchar(g[3])) 0.5 else 0) * scale[[key]])
   }
   pct <- paste0("\\s*(?:%|per ?cent(?![a-z])|per ?cento|por ?cie?nto|pour ?cent|prozent|",
                 "procent)")
@@ -278,6 +304,11 @@ fraction_readings <- function(whole, frac) {
                        milliarden = 1e9, milliarde = 1e9, miliardi = 1e9, miliardo = 1e9,
                        miljard = 1e9, miljarden = 1e9, mrd = 1e9)
 
+#' "And a half" after such a word: "un millon y medio", "deux millions et
+#' demi", "um milhao e meio", "due milioni e mezzo".
+#' @noRd
+.gr_foreign_half <- "^ (?:y medi[oa]|e mei[oa]|et demie?|e mezz[oa])(?![a-z])"
+
 #' English number words.
 #'
 #' APA and AMA style spell out a number that starts a sentence and, in APA,
@@ -298,7 +329,9 @@ fraction_readings <- function(whole, frac) {
 #' unless "a", "an", "each", "every" or "per" comes before it: "the
 #' twenty-second visit" is 22, and "a thirty-second hold" is read both ways.
 #' "And" between two whole numbers joins nothing: "between one hundred and two
-#' hundred" is 100 and 200.
+#' hundred" is 100 and 200. After "between" it also parts a smaller number from
+#' a larger one, "between six hundred and two thousand", unless another "and"
+#' follows ("between one hundred and fifty thousand and two hundred thousand").
 #' A bare ordinal ("the first visit", "the second author"), "one of" and
 #' "once" or "single" are not counts, and "half" is 0.5 only as "a half",
 #' "one half" or "half of".
@@ -334,14 +367,43 @@ word_numbers <- function(s) {
   then <- function(i, set) after(i) %in% set
   # Whether the "and" at token i starts another number: after "hundred", one
   # with a "hundred" or "dozen" of its own before any scale word; after a
-  # scale word, one whose first scale word is as large or larger.
+  # scale word, one whose first scale word is as large or larger; after
+  # "between", the larger number that ends the range.
   another <- function(i) {
+    if (before(start) == "between") {
+      k <- 1L
+      while (after(i, k) %in% numeral) k <- k + 1L
+      if (after(i, k) != "and") {
+        high <- word_numbers(paste(toks[i + seq_len(k - 1L)], collapse = " "))
+        if (length(high) && high[1] > total + cur) return(TRUE)
+      }
+    }
     k <- 1L
     part <- c(names(.gr_number_words), if (last == "scale") c("hundred", "dozen"))
     while (after(i, k) %in% part) k <- k + 1L
     nxt <- after(i, k)
     if (last == "hundred") return(nxt %in% c("hundred", "dozen"))
     nxt %in% names(.gr_scale_words) && .gr_scale_words[[nxt]] >= scale
+  }
+  numeral <- c(names(small), names(.gr_scale_words), "hundred", "dozen")
+  # Where the fraction that multiplies the scale word (or "hundred", "dozen")
+  # at token i stands: "half a million", "one and a half million", and, for a
+  # million and more, "a quarter of a million". Else 0. "In the second half a
+  # hundred patients left" may be either, and is read both ways.
+  fraction_at <- function(i) {
+    j <- i - 1L
+    if (j < 1L || !glue[i]) return(0L)
+    if (toks[j] == "a" && glue[j]) j <- j - 1L
+    if (j > 1L && toks[j] == "of" && j == i - 2L && glue[j] && units[[toks[i]]] >= 1e6) {
+      j <- j - 1L
+      return(if (toks[j] %in% names(.gr_fraction_words)) j else 0L)
+    }
+    if (toks[j] == "half" || (j == i - 1L && toks[j] %in% c("quarter", "quarters"))) j else 0L
+  }
+  units <- c(.gr_scale_words, hundred = 100, dozen = 12)
+  scaled_fraction <- function(i) {
+    j <- fraction_at(i)
+    j > 0L && !before(j) %in% c(names(.gr_ordinal_words), "last", "latter", "other")
   }
   scale <- 0
   tens <- numeric(0)
@@ -384,6 +446,9 @@ word_numbers <- function(s) {
       next
     } else if (t == "a" && then(i, c("hundred", "dozen", names(.gr_scale_words)))) {
       close()
+      # "half a million" and "a quarter of a million" state no million; what
+      # they do state is read below.
+      if (scaled_fraction(i + 1L)) next
       start <- i
       cur <- 1
       last <- "a"
@@ -394,7 +459,43 @@ word_numbers <- function(s) {
   close()
 
   count <- !rb
-  out <- c(rv[count], tens)
+  # A fraction of a scale word, with the whole number before it, which is then
+  # no number of its own: "two and a half million" is 2500000 and not 2.
+  scaled <- numeric(0)
+  gone <- integer(0)
+  for (i in which(toks %in% names(units))) {
+    if (!(j <- fraction_at(i))) next
+    # Its numerator, and where that starts: a number word, "a", or nothing.
+    r <- if (glue[j]) which(rl == j - 1L & count)
+    n_of <- if (length(r)) rv[r[1]] else if (before(j) == "a" || toks[j] == "half") 1 else next
+    if (n_of >= 100) next
+    p <- if (length(r)) rf[r[1]] else if (before(j) == "a") j - 1L else j
+    part <- n_of / .gr_fraction_words[[toks[j]]]
+    whole <- 0
+    # The whole number of "two and a half million", not of "between one and
+    # half a million". One in digits is digit_numbers()' to read.
+    if (before(p) == "and" && !toks[i - 1L] %in% "a") {
+      if (grepl("[0-9][ -]+$", substr(s, 1L, from[p - 1L] - 1L))) next
+      w <- if (glue[p - 1L]) which(rl == p - 2L & count & rv < 1000)
+      if (length(w)) {
+        whole <- rv[w[1]]
+        gone <- c(gone, w[1])
+        scaled <- c(scaled, whole + part)
+      }
+    }
+    scaled <- c(scaled, (whole + part) * units[[toks[i]]])
+  }
+  # "A million and a half" is a million and half a million.
+  for (r in which(count & toks[rl] %in% c("dozen", names(.gr_scale_words)))) {
+    e <- rl[r]
+    if (after(e) == "and" && after(e, 2L) == "a" && after(e, 3L) == "half" &&
+        !after(e, 4L) %in% names(units)) {
+      gone <- c(gone, r)
+      scaled <- c(scaled, rv[r] + units[[toks[e]]] / 2)
+    }
+  }
+  count[gone] <- FALSE
+  out <- c(rv[count], tens, scaled)
   for (r in which(count)) {
     e <- rl[r]
     if (grepl("^\\s*(?:%|per ?cent(?![a-z]))", substr(s, to[e] + 1L, to[e] + 12L), perl = TRUE)) {
@@ -807,6 +908,10 @@ read_numerals <- function(s, L, avoid = character(0)) {
   emit <- function() {
     if (strong) {
       v <- total + cur
+      # "Un millon y medio" is a million and half a million.
+      if (is.finite(big) && cur == 0 && grepl(.gr_foreign_half, substring(s, to[end] + 1L), perl = TRUE)) {
+        v <- v + big / 2
+      }
       out <<- c(out, v)
       if (grepl("^\\s*(?:%|por ?cie?nto|por ?cento|pour ?cent|per ?cento|prozent|procent)",
                 substr(s, to[end] + 1L, to[end] + 16L), perl = TRUE)) {
@@ -986,8 +1091,9 @@ signed_values <- function(text) {
   rows <- lapply(split_sentences(as_chr1(text, "")), function(s) {
     s <- gsub("(?m)^\\h*[-*+\u2013\u2014]\\h+", "", s, perl = TRUE)
     # After "=" or another comparison sign it is a minus: "d = - 0.5".
-    s <- gsub("(?<=\\h)(?<![=<>\u2248]\\h)[-\u2013\u2014] +(?=\\P{L}{0,3}\\p{Nd})", "; ", s,
-              perl = TRUE)
+    s <- gsub(paste0("([=<>~\u2248\u2264\u2265\u223c\u2243\u2245])\\h+[-\u2013\u2014]\\h+",
+                     "(?=\\P{L}{0,3}\\p{Nd})"), "\\1 -", s, perl = TRUE)
+    s <- gsub("(?<=\\h)[-\u2013\u2014] +(?=\\P{L}{0,3}\\p{Nd})", "; ", s, perl = TRUE)
     f <- repair_figures(s)
     f <- f[!grepl("^\\p{L}", f, perl = TRUE)]
     size <- suppressWarnings(as.numeric(gsub(",", "", sub("^-", "", f), fixed = TRUE)))

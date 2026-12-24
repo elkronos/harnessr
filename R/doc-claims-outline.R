@@ -80,7 +80,8 @@
 #' @param question The review question. Taken from `claims` if omitted.
 #' @param client An [hr_client()]. One is built from `model` if omitted.
 #' @param model,temperature Passed to the model call.
-#' @param max_sections Upper bound on sections, before the closing one.
+#' @param max_sections Upper bound on sections, before the closing one: one
+#'   number, at least 1.
 #' @param closing The heading of the closing section, which receives gap claims
 #'   and anything unplaced. `NULL` for no closing section.
 #' @param trace An [hr_trace()] to add this stage's calls to, or `NULL`. The
@@ -151,6 +152,10 @@ gr_outline <- function(claims, question = NULL, client = NULL, model = NULL,
                        max_outline_tokens = NULL, effort = NULL, alternatives = 1L,
                        choice = c("first", "most_distinct")) {
   choice <- match.arg(choice)
+  if (!is.numeric(max_sections) || length(max_sections) != 1L || !is.finite(max_sections) ||
+      max_sections < 1) {
+    gr_abort("`max_sections` must be one number, at least 1.", class = "gr_bad_setting")
+  }
   if (!inherits(claims, "gr_claims")) {
     gr_abort("`claims` must come from gr_claims().", class = "gr_bad_claims")
   }
@@ -336,6 +341,10 @@ outline_rows <- function(x) {
 #' @noRd
 finish_outline <- function(secs, cw, closing, max_sections) {
   ids <- cw$claim_id
+  # One line each, with no Markdown "#" of its own: gr_synthesise() adds that.
+  tidy <- trimws(gsub("[[:space:]\u00a0]+", " ", secs$heading))
+  tidy <- sub("^#{1,6} +", "", tidy)
+  secs$heading <- ifelse(nzchar(tidy) & !grepl("^#+$", tidy), tidy, secs$heading)
   if (nrow(secs) > max_sections) secs <- secs[seq_len(max_sections), , drop = FALSE]
   seen <- integer(0)
   for (i in seq_len(nrow(secs))) {
@@ -376,8 +385,10 @@ finish_outline <- function(secs, cw, closing, max_sections) {
     secs$.claims[[nrow(secs)]] <- sort(c(secs$.claims[[nrow(secs)]], unplaced))
   }
   if (length(unplaced)) {
-    gr_msg(sprintf("%d claim(s) were not placed by the outline and went to the closing section.",
-                   length(unplaced)))
+    gr_msg(sprintf("%d claim(s) were not placed by the outline and went to %s.",
+                   length(unplaced),
+                   if (is_nonblank(closing)) "the closing section" else
+                     sprintf("the last section ('%s')", secs$heading[nrow(secs)])))
   }
 
   # Everything downstream keys the outline by HEADING: gr_synthesise() writes

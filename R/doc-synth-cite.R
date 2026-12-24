@@ -589,8 +589,10 @@ render_citations <- function(text, used, keys, style, leave = integer(0)) {
   # separately gives
   # "(Garcia, 2022) (Lee & Petrov, 2021) (Smith & Okafor, 2019)". No journal
   # would print that, and it reads as three separate assertions rather than
-  # one claim resting on three studies.
-  run <- sprintf("%s(?:[[:space:],;]*%s)*", one, one)
+  # one claim resting on three studies. On one line only, as in
+  # mask_sentence_stops(): a marker that opens the next paragraph is another
+  # sentence's, and joining the two deleted the break between them.
+  run <- sprintf("%s(?:[ \t,;]*%s)*", one, one)
   m <- gregexpr(run, text, perl = TRUE, ignore.case = TRUE)
   toks <- regmatches(text, m)[[1]]
   if (!length(toks)) return(text)
@@ -660,10 +662,10 @@ reference_list <- function(used, keys, cited, cols, style) {
     bits <- c(lead, authors, yr, tidy(fld(i, "title")), tidy(fld(i, "venue")), tidy(fld(i, "doi")))
     bits <- bits[nzchar(bits)]
     # A key with nothing else to say is still traced to its document.
-    doc <- as_chr1(used$document[i])
+    doc <- as_chr1(study_documents(used)[i])
     if (identical(bits, lead) && nzchar(lead) && nzchar(doc)) bits <- c(lead, doc)
     line <- paste(bits, collapse = ". ")
-    if (!nzchar(line)) line <- as_chr1(used$document[i])
+    if (!nzchar(line)) line <- as_chr1(study_documents(used)[i])
     paste0(line, ".")
   }, character(1), USE.NAMES = FALSE)
 

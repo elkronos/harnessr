@@ -322,7 +322,11 @@ verifier_quote <- function(candidate, ctx) {
     tries <- unique(c(q, trimws(sub("[.,;:!?]$", "", q))))
     # The same text with its em dashes kept: one is never a minus sign.
     marks <- squash(quote_fold(source, em = "\u2014"))
-    any(vapply(tries[nzchar(tries)], function(one) quote_in_words(one, src, marks), logical(1)))
+    chars <- function(x) strsplit(x, "", fixed = TRUE)[[1L]]
+    src <- chars(src)
+    marks <- chars(marks)
+    em <- grepl("^[\u2014\u2015]", squash(candidate[["quote", exact = TRUE]]))
+    any(vapply(tries[nzchar(tries)], function(one) quote_in_words(one, src, marks, em), logical(1)))
   }
   if (found) hr_verdict("passed", "The quote appears in the source.")
   else hr_verdict("failed", "The quote does not appear in the source.")
@@ -344,23 +348,24 @@ quote_fold <- function(x, em = "-") {
 }
 
 #' Whether `q` appears in `src` at a place where it stands as whole words
-#' and whole numbers. Both are already folded and squashed; `marks` is `src`
-#' with its em dashes kept.
+#' and whole numbers. Both are already folded and squashed. `src`, and
+#' `marks`, which is `src` with its em dashes kept, are vectors of single
+#' characters: substr() walks a non-ASCII text from its start for each place.
+#' `em` says that the quote itself was given with an em dash first.
 #' @noRd
-quote_in_words <- function(q, src, marks = src) {
-  at <- find_all(q, src)
-  n <- nchar(q)
-  any(vapply(at, function(i) quote_edges_ok(q, src, i, n, marks), logical(1)))
+quote_in_words <- function(q, src, marks = src, em = FALSE) {
+  q <- strsplit(q, "", fixed = TRUE)[[1L]]
+  for (i in find_all(q, src)) if (quote_edges_ok(q, src, i, marks, em)) return(TRUE)
+  FALSE
 }
 
-#' Every position of `needle` in `text`, overlapping ones included: gregexpr()
-#' goes on after the end of a match, so it finds "no no" in "xno no no" only
-#' inside the first word.
+#' Every position of `needle` in `text`, overlapping ones included. Both are
+#' vectors of single characters.
 #' @noRd
 find_all <- function(needle, text) {
-  literal <- paste0("\\Q", gsub("\\E", "\\E\\\\E\\Q", needle, fixed = TRUE), "\\E")
-  at <- as.integer(gregexpr(paste0("(?=", literal, ")"), text, perl = TRUE)[[1L]])
-  at[at > 0L]
+  at <- which(text == needle[1L])
+  for (j in seq_along(needle)[-1L]) at <- at[which(text[at + j - 1L] == needle[j])]
+  at
 }
 
 #' Whether the quote found at character `i` of `src` is cut out of a longer
@@ -368,20 +373,32 @@ find_all <- function(needle, text) {
 #' must not touch another letter or digit, and a number must not go on past
 #' a decimal or thousands mark: "2.1 million" in "12.1 million", "5%" in
 #' "25%" and "rose by 2" in "rose by 2.5%" are all cuts. So is a number that
-#' lost its minus sign: "5%" from "-5%". A dash after a letter or digit joins
-#' two things ("5%-10%", "COVID-19"), and one followed by a space is a dash.
+#' lost its minus sign ("5%" from "-5%"), and one that took a joining dash
+#' for a sign ("-10%" from "5%-10%"); quote_dash() tells the two apart. An em
+#' dash is never a sign, so a quote may start with one only when it was given
+#' with one. All but `i` and `em` are vectors of single characters.
 #' @noRd
-quote_edges_ok <- function(q, src, i, n, marks = src) {
-  ch <- function(x, k) if (k < 1L) "" else substr(x, k, k)
+quote_edges_ok <- function(q, src, i, marks = src, em = FALSE) {
+  ch <- function(x, k) if (k < 1L || k > length(x)) "" else x[[k]]
   word <- function(c) grepl("^[\\p{L}\\p{N}]$", c, perl = TRUE)
   digit <- function(c) grepl("^[0-9]$", c)
   mark <- function(c) c %in% c(".", ",")
-  first <- ch(q, 1L); last <- ch(q, n)
+  n <- length(q)
+  first <- q[1L]; last <- q[n]
   before <- ch(src, i - 1L); after <- ch(src, i + n)
-  money <- "$\u20ac\u00a3\u00a5"
-  opens <- paste0("^$|[ (\\[{<>=~:\"'", money, "\u2264\u2265\u2248\u00b1]")
-  if (grepl(paste0("^[", money, "]?[.,]?[0-9]"), q) && ch(marks, i - 1L) == "-" &&
-      grepl(opens, ch(src, i - 2L), perl = TRUE)) {
+  number <- "[$\u20ac\u00a3\u00a5]?[.,]?[0-9]"
+  start <- paste(q[seq_len(min(n, 4L))], collapse = "")
+  if (ch(marks, i - 1L) == "-" && grepl(paste0("^", number), start) &&
+      quote_dash(src, i - 1L) == "sign") {
+    return(FALSE)
+  }
+  # The sign may stand before the currency: "5 million" from "-$5 million".
+  if (digit(first) && before %in% c("$", "\u20ac", "\u00a3", "\u00a5") &&
+      ch(marks, i - 2L) == "-" && quote_dash(src, i - 2L) == "sign") {
+    return(FALSE)
+  }
+  if (!em && grepl(paste0("^-", number), start) &&
+      (ch(marks, i) == "\u2014" || quote_dash(src, i) == "joins")) {
     return(FALSE)
   }
   if (word(first) && word(before)) return(FALSE)
@@ -391,8 +408,41 @@ quote_edges_ok <- function(q, src, i, n, marks = src) {
   if (digit(first) && mark(before) && digit(ch(src, i - 2L))) return(FALSE)
   if (digit(last) && mark(after) && digit(ch(src, i + n + 1L))) return(FALSE)
   if (mark(first) && digit(ch(q, 2L)) && digit(before)) return(FALSE)
-  if (mark(last) && n > 1L && digit(ch(q, n - 1L)) && digit(after)) return(FALSE)
+  if (mark(last) && n > 1L && digit(q[n - 1L]) && digit(after)) return(FALSE)
   TRUE
+}
+
+#' What the dash at character `k` of `src`, with a number after it, is, from
+#' what stands before it: "sign" for a minus sign ("(-5%)", "|-5%|", "3,-5"),
+#' "joins" for a dash between two things ("5%-10%", "COVID-19"), or "" when
+#' neither is plain. Markdown emphasis and its escape are stepped over, so
+#' "**-5%**" holds a sign and "**5%**-10%" a range. A currency sign, a
+#' quotation mark or a backtick that ends something ("5\u20ac-10\u20ac",
+#' "5'-10'") joins; one that starts something ("$-5 million") does not. After
+#' a space ("5 \u20ac-10 \u20ac") a currency sign joins when the number after
+#' the dash has the same sign behind it.
+#' @noRd
+quote_dash <- function(src, k) {
+  ch <- function(k) if (k < 1L) "" else src[[k]]
+  k <- k - 1L
+  dash <- k + 1L
+  while (ch(k) %in% c("*", "_", "\\")) k <- k - 1L
+  one <- ch(k); two <- ch(k - 1L)
+  if (grepl("^[\\p{L}\\p{N}%\u2030\u00b0\u00a2)\\]]$", one, perl = TRUE)) return("joins")
+  if (one %in% c("$", "\u20ac", "\u00a3", "\u00a5")) {
+    if (grepl("^[0-9]$", two)) return("joins")
+    after <- paste(src[seq.int(dash + 1L, min(length(src), dash + 24L))], collapse = "")
+    if (two == " " && grepl("^[0-9]$", ch(k - 2L)) &&
+        startsWith(sub("^[0-9.,]+ ?", "", after), one)) return("joins")
+  }
+  if (one %in% c("'", "\"", "`") && grepl("^[\\p{L}\\p{N}%)\\]]$", two, perl = TRUE)) return("joins")
+  # "+/-0.1" gives a spread, not a negative number.
+  if (one == "/" && two == "+") return("")
+  if (grepl("^$|^[ (\\[{<>=~:\"'`|,;/$\u20ac\u00a3\u00a5\u2264\u2265\u2248\u00b1\u2192\u2022]$", one,
+            perl = TRUE)) {
+    return("sign")
+  }
+  ""
 }
 
 #' Register the built-in verifiers, run by .onLoad().

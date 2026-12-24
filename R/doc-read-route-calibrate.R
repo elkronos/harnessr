@@ -111,6 +111,13 @@
 #'   route above the cut-off is set only when it is `"retrieve"` or
 #'   `"agentic"`; any other reads with `"thorough"`. Each run's trace
 #'   records the option it ran with.
+#' @param changed What to do when the calibration is run again with the same
+#'   `dir` and the client, the version of harnessr or a session option
+#'   differs from the last runs there, passed to [hr_experiment()]:
+#'   `"error"` (the default) refuses with class `hr_experiment_changed`,
+#'   `"warning"` goes on with a warning of class
+#'   `hr_experiment_setup_changed`, `"allow"` goes on. New runs then stand
+#'   beside old ones under the same routes.
 #' @return An object of class `gr_route_calibration`, a list with:
 #'   \describe{
 #'     \item{`table`}{One row per bucket and route: `bucket`, `route`,
@@ -166,7 +173,8 @@ gr_route_calibrate <- function(set, root, client, dir,
                                max_usd = 5, run_usd = 0.5, tolerance = 0.05, model = NULL,
                                max_calls = NULL,
                                tasks_changed = c("error", "warning", "ignore"),
-                               reserve_run = TRUE, apply = FALSE) {
+                               reserve_run = TRUE, apply = FALSE,
+                               changed = c("error", "warning", "allow")) {
   if (!isTRUE(apply) && !isFALSE(apply)) {
     gr_abort("`apply` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
@@ -182,6 +190,11 @@ gr_route_calibrate <- function(set, root, client, dir,
              class = "gr_bad_setting")
   }
   tasks_changed <- tasks_changed[1L]
+  if (!is.character(changed) || !length(changed) || anyNA(changed) ||
+      !changed[1L] %in% c("error", "warning", "allow")) {
+    gr_abort("`changed` must be \"error\", \"warning\" or \"allow\".", class = "gr_bad_setting")
+  }
+  changed <- changed[1L]
   if (!is.character(routes) || anyNA(routes) || !"stuff" %in% routes || length(routes) < 2L ||
       anyDuplicated(routes)) {
     gr_abort("`routes` must name distinct readers, `\"stuff\"` and at least one other.",
@@ -238,7 +251,8 @@ gr_route_calibrate <- function(set, root, client, dir,
   # Both caps follow from this call's budget and documents.
   attr(runner, "details_free") <- c("max_usd", "max_calls")
   res <- hr_experiment(arms, tasks, runner, dir, seeds = seeds, max_usd = max_usd,
-                       run_usd = if (reserve) run_usd, tasks_changed = tasks_changed)
+                       run_usd = if (reserve) run_usd, tasks_changed = tasks_changed,
+                       changed = changed)
   # The experiment holds the directory's full history. Start from this
   # call's grid so even a route with no started runs has a row.
   grid <- expand.grid(arm = routes, task = names(tasks), seed = as.integer(seeds),

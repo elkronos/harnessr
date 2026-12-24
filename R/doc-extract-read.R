@@ -494,7 +494,9 @@ unmarked_join_ok <- function(a, b, src) {
     if (!length(prev)) return(TRUE)
     prev <- max(prev)
     gap <- substr(src$text, prev + 1L, at - 1L)
-    if (grepl(.gr_sentence_end, gap, perl = TRUE) || elision_gap_ok(src, prev, at)) return(TRUE)
+    stops <- gregexpr(.gr_sentence_end, gap, perl = TRUE)[[1]]
+    ends <- stops[1L] > 0L && any(abbreviation_stop(prev + as.integer(stops), src) == 0L)
+    if (ends || elision_gap_ok(src, prev, at)) return(TRUE)
   }
   FALSE
 }
@@ -502,7 +504,8 @@ unmarked_join_ok <- function(a, b, src) {
 #' Where a sentence ends, as elision_gap_ok() finds one: a full stop,
 #' question or exclamation mark, colon or semicolon (past any closing quote
 #' mark or bracket) before a space or the end, or a full-width mark of
-#' Chinese or Japanese.
+#' Chinese or Japanese. An abbreviation's stop matches it too, and
+#' unmarked_join_ok() sets that aside (abbreviation_stop()).
 #' @noRd
 .gr_sentence_end <- "[.!?;:][\"')\\]]*(?:\\s|$)|[\u3002\uff01\uff1f\uff1b\uff1a]"
 

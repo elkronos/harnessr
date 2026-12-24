@@ -536,7 +536,7 @@ replay_steps <- function(source) {
       # the model the recording says answered.
       answered_model = if (!is.na(answered)) answered else requested,
       ok = isTRUE(st$ok),
-      response = as_chr1(st$response, ""),
+      response = as_chr1(st[["response", exact = TRUE]], ""),
       error = if (isTRUE(st$ok)) NULL else as_chr1(st$error, "recorded failure"),
       tokens = list(input = as_int1(tok$input, 0L), output = as_int1(tok$output, 0L)),
       # The rest of the usage record and what the provider said about the
@@ -591,6 +591,8 @@ replay_steps <- function(source) {
       # replay records again.
       effort = replay_step_effort(params),
       unsent_effort = replay_step_effort(params, unsent = TRUE),
+      # The temperature a Messages request was asked for and did not carry.
+      unsent_temperature = params[["unsent_temperature", exact = TRUE]],
       # What the call counted against max_cost_usd when it was recorded, which
       # the replayed call counts again (see trace_record()).
       budget_usd = replay_step_budget(st, if (!is.na(answered)) answered else requested)
@@ -713,7 +715,9 @@ replay_default_models <- function(source, models) {
 #' The model most of `models` name. Ties go to the first in sorted order.
 #' @noRd
 replay_most_frequent <- function(models) {
-  names(sort(table(models), decreasing = TRUE))[1]
+  # Sorted by bytes, so a tie goes the same way in every locale.
+  ids <- sort(unique(models), method = "radix")
+  ids[which.max(tabulate(match(models, ids), length(ids)))]
 }
 
 #' Which embedder produced the vectors in the recorded run, if any.
@@ -1083,14 +1087,15 @@ replay_settings_miss <- function(idx, req, ask) {
   temp_now <- num(call_temperature(req$temperature, req$info))
   cap_now <- num(req$asked_cap)
   name_now <- if (!is.null(req$schema)) as_chr1(req$schema_name, "result") else NA_character_
-  hash_now <- json_sha256(req$schema)
+  # As given, and as the body of an HTTP request held it (schema_arrays()).
+  hash_now <- c(json_sha256(req$schema), json_sha256(schema_arrays(req$schema)))
 
   # The recorded call, from params_sent and, where it says more, its key.
-  temp_rec <- if (is.list(sent)) num(sent$temperature)
+  temp_rec <- num(st$unsent_temperature) %||% if (is.list(sent)) num(sent$temperature)
   cap_sent <- if (is.list(sent)) num(sent$max_output)
   name_rec <- if (is.list(sent)) as_chr1(sent$schema_name, NA_character_) else NA_character_
   hash_rec <- if (is.list(sent)) as_chr1(sent$schema_hash, NA_character_) else NA_character_
-  schema_same <- if (is.list(sent)) identical(name_rec, name_now) && identical(hash_rec, hash_now)
+  schema_same <- if (is.list(sent)) identical(name_rec, name_now) && hash_rec %in% hash_now
   tools_now <- vapply(req$tools %||% list(), function(t) as_chr1(t$name, "?"), character(1))
   tools_rec <- as.character(st$tools)
   tools_diff <- !identical(unname(tools_now), unname(tools_rec))
@@ -1134,7 +1139,7 @@ replay_settings_miss <- function(idx, req, ask) {
                  if (is.list(sent)) fmt_schema(name_rec) else "the schema this call has",
                  fmt_tools(tools_rec))
   now <- sprintf("%s, %s and %s%s", fmt_temp(temp_now), fmt_cap(cap_now),
-                 fmt_schema(name_now, identical(name_rec, name_now) && !identical(hash_rec, hash_now)),
+                 fmt_schema(name_now, identical(name_rec, name_now) && !hash_rec %in% hash_now),
                  fmt_tools(tools_now))
 
   temp_diff <- !identical(temp_rec, temp_now)
@@ -1148,9 +1153,17 @@ replay_settings_miss <- function(idx, req, ask) {
   cap_diff <- if (cap_known) !identical(cap_rec, cap_now)
               else if (tools_diff) !is.null(cap_sent) && !cap_same
               else !temp_diff && !schema_diff && !defs_diff
+  # Two asked caps can be sent as one: held to the most this prompt leaves room
+  # for, or raised for a reasoning model. The cap can then differ unseen.
+  cap_hidden <- defs_diff &&
+    (cap_sent >= call_cap(NULL, req$info, request_window_tokens(req)) ||
+       cap_sent_now > num(req$max_output))
   causes <- c(if (temp_diff) "the temperature", if (cap_diff) "the output cap asked for",
               if (schema_diff) "the JSON schema", if (tools_diff) "the tools offered",
-              if (defs_diff) "the descriptions or parameters of the tools offered")
+              if (defs_diff) paste0(
+                if (cap_hidden) sprintf("the output cap asked for (both are sent as %s) or in ",
+                                        format(cap_sent, scientific = FALSE)),
+                "the descriptions or parameters of the tools offered"))
   paste0(intro, sprintf(" The recorded call asked for %s; this call asks for %s.", rec, now),
          if (length(causes)) sprintf(" They differ in %s.", paste(causes, collapse = " and ")),
          advice)

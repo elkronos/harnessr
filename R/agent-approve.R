@@ -16,10 +16,10 @@
 
 #' Interpreters, which run whatever code they are given.
 #' @noRd
-.ag_interpreters <- c("sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh", "python",
-                      "python2", "python3", "node", "nodejs", "perl", "ruby", "php", "lua",
-                      "osascript", "R", "Rscript", "eval", "source", ".", "awk", "gawk", "mawk",
-                      "nawk", "tclsh", "julia", "expect")
+.ag_interpreters <- c("sh", "bash", "zsh", "dash", "ksh", "ash", "mksh", "rbash", "fish", "csh",
+                      "tcsh", "python", "python2", "python3", "node", "nodejs", "perl", "ruby",
+                      "php", "lua", "osascript", "R", "Rscript", "eval", "source", ".", "awk",
+                      "gawk", "mawk", "nawk", "tclsh", "julia", "expect")
 
 #' Why a command line may not be approved in advance, or NA when it may be.
 #' Read again at every use, not only when the list is made.

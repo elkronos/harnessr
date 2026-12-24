@@ -899,20 +899,42 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
 
 #' Settings without names on their vectors, which have no form in the hash:
 #' a named vector given for a map is the list it stands for, and elsewhere
-#' the names mean nothing and are dropped.
+#' the names mean nothing and are dropped. So is the class of a string, flag
+#' or number, such as a path from fs, at any depth.
 #' @noRd
 config_plain_values <- function(values) {
   schema <- config_schema()
   for (nm in names(values)) {
-    v <- values[[nm]]
+    v <- config_plain_class(values[[nm]])
     if (is.atomic(v) && !is.null(names(v))) {
       map <- identical(schema[[nm]]$type, "named_map")
       v <- if (map) as.list(v) else unname(v)
     }
-    if (is.list(v)) v[] <- lapply(v, function(e) if (is.atomic(e)) unname(e) else e)
+    if (is.list(v)) v[] <- lapply(v, config_plain_names)
     values[nm] <- list(v)
   }
   values
+}
+
+#' `v` without the class of any string, flag or number in it. A factor, a date
+#' or a time span is not one of these: it keeps its class and is refused later.
+#' @noRd
+config_plain_class <- function(v) {
+  if (is.list(v)) {
+    if (!is.object(v)) v[] <- lapply(v, config_plain_class)
+    return(v)
+  }
+  plain <- is.character(v) || is.logical(v) || (is.numeric(v) && !inherits(v, "integer64"))
+  # I() is left: the hash writes such a value as a list, on purpose.
+  if (plain && is.object(v) && !identical(class(v), "AsIs")) unclass(v) else v
+}
+
+#' `v`, an entry of a list, without names on the vectors in it.
+#' @noRd
+config_plain_names <- function(v) {
+  if (is.atomic(v)) return(unname(v))
+  if (is.list(v) && !is.object(v)) v[] <- lapply(v, config_plain_names)
+  v
 }
 
 #' Refuse a tools.extra name no layer registered as a tool. The tool kind is

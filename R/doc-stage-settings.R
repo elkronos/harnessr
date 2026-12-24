@@ -36,10 +36,16 @@ read_stage_settings <- function(rec, dots, client, own = list(), prompts = chara
   read <- read[setdiff(names(read), c("fields", "include", "exclude"))]
   seg <- unclass(rec$segment)
   over <- dots[intersect(names(dots), union(names(read), names(formals(gr_read_spec))))]
-  seg_over <- dots[intersect(names(dots), names(seg))]
+  # By the constructor's names: a spec leaves some settings out at the default.
+  seg_over <- dots[intersect(names(dots), names(formals(gr_segment_spec)))]
   seg[names(seg_over)] <- seg_over
   names(seg) <- sprintf("segment %s", names(seg))
-  stage_settings(list(recipe = rec$name), read, over, seg, own,
+  ing <- unclass(rec$ingest)
+  ing_over <- dots[intersect(names(dots), names(formals(gr_ingest_spec)))]
+  ing[names(ing_over)] <- ing_over
+  ing <- c(ing[setdiff(names(ing), c("layout_opts", "cleaner_opts"))], ingest_settings(ing))
+  names(ing) <- sprintf("ingest %s", names(ing))
+  stage_settings(list(recipe = rec$name), ing, read, over, seg, own,
                  client = client, prompts = prompts)
 }
 

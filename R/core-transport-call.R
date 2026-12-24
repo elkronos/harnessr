@@ -144,7 +144,7 @@ print.gr_result <- function(x, ...) {
               x$ok, as_chr1(x$model, "?"), x$usage$input %||% 0, x$usage$output %||% 0,
               if (isTRUE(x$cached)) " cached" else "",
               if (identical(x$finish_reason, "length")) " truncated" else "",
-              if (!x$ok) paste0(" error=", as_chr1(x$error)) else ""))
+              if (!x$ok) paste0(" error=", report_url_text(as_chr1(x$error))) else ""))
   if (nzchar(x$text)) cat(substr(x$text, 1, 400), if (nchar(x$text) > 400) " ..." else "", "\n")
   invisible(x)
 }
@@ -516,8 +516,21 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   if (isTRUE(closing)) gate$closing <- TRUE
   refusal <- governor_check(trace, gate, "call")
   if (is.null(refusal)) {
-    req$admit <- function() governor_check(trace, gate, "send")
-    req$admit_retry <- function(owed = 0L, wait = 0) retry_check(trace, gate, req, owed, wait)
+    # An item of a parallel batch notes what it may owe before each attempt,
+    # for a batch that ends before it returns (see worker_item()).
+    in_flight <- if (inherits(trace, "gr_trace")) trace[["in_flight", exact = TRUE]]
+    admitted <- function(no, attempts) {
+      if (is.null(no) && is.function(in_flight)) {
+        in_flight(list(label = as_chr1(label), model = model, open = TRUE, attempts = attempts,
+                       tokens = step_tokens(interrupted_usage(req, sent, attempts)),
+                       started_utc = utc_stamp(started)))
+      }
+      no
+    }
+    req$admit <- function() admitted(governor_check(trace, gate, "send"), 1L)
+    req$admit_retry <- function(owed = 0L, wait = 0) {
+      admitted(retry_check(trace, gate, req, owed, wait), as_int1(owed, 0L) + 1L)
+    }
     req$time_left <- function() run_time_left(trace)
     # An interrupt leaves by a jump, past the record of this request below.
     # It may have been received and billed, so it is written down first.
@@ -968,9 +981,7 @@ call_temperature <- function(temperature, info) {
 #' @noRd
 temperature_dropped_warn <- function(model, temperature) {
   model <- as_chr1(model, "")
-  seen <- hr_state$temperature_dropped_warned %||% character(0)
-  if (model %in% seen) return(invisible(FALSE))
-  hr_state$temperature_dropped_warned <- c(seen, model)
+  if (!temperature_dropped_first(model)) return(invisible(FALSE))
   msg <- sprintf(paste0(
     "temperature = %s was not sent to model '%s': it is registered with ",
     "supports_temperature = FALSE, so its requests carry no temperature and the reply is ",
@@ -979,6 +990,16 @@ temperature_dropped_warn <- function(model, temperature) {
     "session."), format(as_num1(temperature, NA_real_)), model, model)
   gr_warn(msg, class = "hr_temperature_dropped", model = model)
   invisible(TRUE)
+}
+
+#' Whether this is the first dropped-temperature warning for a model this
+#' session, noting that it is given now.
+#' @noRd
+temperature_dropped_first <- function(model) {
+  seen <- hr_state$temperature_dropped_warned %||% character(0)
+  if (model %in% seen) return(FALSE)
+  hr_state$temperature_dropped_warned <- c(seen, model)
+  TRUE
 }
 
 #' Evaluate a call of the package's own that asks for a temperature, without
@@ -1268,9 +1289,8 @@ record_interrupted <- function(trace, client, req, params, label, messages, sent
   # Not twice, should the interrupt be signalled again on its way out.
   req$flight$open <- FALSE
   req$flight$owed <- 0L
-  cap <- request_output_cap(req, if (is.list(sent)) sent$max_output)
-  usage <- usage_record(n * request_sent_tokens(req, schema = TRUE), n * cap, local_provenance())
-  res <- gr_result(FALSE, model = req$model, usage = usage, attempts = n, error = paste0(
+  res <- gr_result(FALSE, model = req$model, usage = interrupted_usage(req, sent, n),
+                   attempts = n, error = paste0(
     "The request was interrupted. It may have been billed, so it is counted at its prompt and ",
     "its full output cap."))
   ended <- Sys.time()
@@ -1279,6 +1299,14 @@ record_interrupted <- function(trace, client, req, params, label, messages, sent
                         sent = sent, started = started, ended = ended, replay_key = rkey),
            error = function(e) NULL)
   invisible(NULL)
+}
+
+#' The most `n` attempts of a request can have used: its prompt and a reply at
+#' the output cap for each.
+#' @noRd
+interrupted_usage <- function(req, sent, n) {
+  cap <- request_output_cap(req, if (is.list(sent)) sent$max_output)
+  usage_record(n * request_sent_tokens(req, schema = TRUE), n * cap, local_provenance())
 }
 
 #' The body an HTTP client sends for a prepared request.

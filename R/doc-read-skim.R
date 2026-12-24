@@ -110,9 +110,11 @@ read_skim <- function(chunks, question, client, spec, trace) {
                             evidence_verified = sum(isTRUE_vec(ev$verified))),
                        if (consolidated) list(merge_ok = merge_ok,
                                               cite_dropped = isTRUE(spec$cite) && !cite),
-                       # Why the consolidation gave up, when no request of it
-                       # failed; when one did, the trace's error says more
-                       # than "merge made no progress".
-                       if (!is.null(merge_error) && !merge_failed)
-                         list(error = as_chr1(merge_error)))), res2)
+                       # The answer request's error, else why the
+                       # consolidation gave up, when no request of it failed;
+                       # when one did, the trace's error says more than "merge
+                       # made no progress".
+                       unanswered_note(res2) %||%
+                         if (!is.null(merge_error) && !merge_failed)
+                           list(error = as_chr1(merge_error)))), res2)
 }

@@ -178,11 +178,13 @@ read_refine <- function(chunks, question, client, spec, trace) {
     }
     if (spec$delay_between_calls > 0) Sys.sleep(spec$delay_between_calls)
   })
+  answer_failed <- NULL
   if (is_ledger) {
     fin <- ledger_answer(ledger, question, client, spec, trace)
     if (isTRUE(fin$failed)) failures <- failures + 1L
     if (isTRUE(fin$cut)) cut <- cut + 1L
     draft <- fin$text
+    answer_failed <- fin$error
   }
   # The last draft is the verdict: a premise flag that a later excerpt
   # overturned is gone from it, as any other revised claim is.
@@ -191,13 +193,13 @@ read_refine <- function(chunks, question, client, spec, trace) {
              # A cut excerpt or draft is text no request saw. `preview` applies
              # the same rule to a truncated skim.
              partial = failures > 0 || length(used) < nrow(d) || truncated > 0L || cut > 0L,
-             notes = list(chunks = nrow(d), visited = length(used),
-                          revisions = revisions, failed_calls = failures,
-                          truncated_calls = cut, truncations = truncated,
-                          tokens_truncated = dropped,
-                          ledger_items = if (is_ledger) length(ledger),
-                          ledger_unparsed_lines = if (is_ledger) unparsed,
-                          ledger_ignored_edits = if (is_ledger) ignored),
+             notes = c(list(chunks = nrow(d), visited = length(used),
+                            revisions = revisions, failed_calls = failures,
+                            truncated_calls = cut, truncations = truncated,
+                            tokens_truncated = dropped,
+                            ledger_items = if (is_ledger) length(ledger),
+                            ledger_unparsed_lines = if (is_ledger) unparsed,
+                            ledger_ignored_edits = if (is_ledger) ignored), answer_failed),
              premise = out$premise)
 }
 
@@ -387,7 +389,8 @@ ledger_answer <- function(ledger, question, client, spec, trace) {
                  temperature = spec$temperature, trace = trace, label = "refine.answer",
                  effort = spec$effort, closing = TRUE)
   if (is_refused(res) || !usable_text(res)) {
-    return(list(text = paste(ledger, collapse = "\n"), failed = !is_refused(res)))
+    return(list(text = paste(ledger, collapse = "\n"), failed = !is_refused(res),
+                error = unanswered_note(res)))
   }
   list(text = res$text, cut = reply_cut_off(res))
 }

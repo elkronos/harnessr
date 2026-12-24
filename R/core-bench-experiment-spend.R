@@ -135,7 +135,7 @@ exp_matched <- function(df, others, reference, unit, accept, budget, conf, gold 
       fit <- pmax(1, ifelse(m > 0, floor(b / m + 1e-9), 1))
       x <- play(i, fit[1L])
       y <- play(r, fit[2L])
-      data.frame(cluster = as.character(df[["cluster"]][i[1L]] %||% t), budget = b, runs = fit[1L],
+      data.frame(cluster = exp_cluster_or_task(df[["cluster"]][i[1L]], t), budget = b, runs = fit[1L],
                  reference_runs = fit[2L], score = x[["score"]], reference_score = y[["score"]],
                  spent = x[["spent"]], reference_spent = y[["spent"]],
                  short = x[["short"]] + y[["short"]], over = sum(m > b * (1 + 1e-9)),
@@ -213,7 +213,7 @@ exp_outcome_table <- function(df, others, reference, outcome, conf) {
     v <- of(a)
     ids <- intersect(names(v), names(r))
     ids <- ids[!is.na(v[ids]) & !is.na(r[ids])]
-    cl <- as.character(df[["cluster"]][match(ids, df$task)] %||% ids)
+    cl <- exp_cluster_or_task(df[["cluster"]][match(ids, df$task)], ids)
     ci <- exp_paired_interval(unname(v[ids] - r[ids]), cl, conf, share)
     data.frame(arm = a, reference = reference, outcome = outcome, tasks = length(ids),
                mean = mean(v[ids]), reference_mean = mean(r[ids]), estimate = ci[["estimate"]],
@@ -262,7 +262,8 @@ exp_contrasts_merge <- function(old, contrasts, arms, ran) {
     } else if (!isTRUE(all.equal(old[[at]][["margin"]], ct$margin))) {
       gr_abort(sprintf(paste0("The contrast of '%s' and '%s' is registered with margin %s; a ",
                               "margin is not changed after it is registered."), ct$new,
-                       ct$reference, format(old[[at]][["margin"]])),
+                       ct$reference,
+                       with_plain_numbers(format(old[[at]][["margin"]], digits = 15))),
                class = "hr_experiment_changed")
     }
   }

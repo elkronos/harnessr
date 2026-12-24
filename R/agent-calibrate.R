@@ -96,8 +96,10 @@
 #'   sandbox and set of sandbox arguments: called again with another of
 #'   these once it holds runs, `ag_calibrate()` stops with an error of class
 #'   `hr_experiment_changed`, since the runs there would pass for the new
-#'   setup's. Give each its own folder. A folder begun by harnessr 0.8.0 or
-#'   earlier does not say what it ran with, and is not checked.
+#'   setup's. Give each its own folder. A folder whose last runs were made
+#'   under another version of harnessr or other session options is refused in
+#'   the same way. A folder begun by harnessr 0.8.0 or earlier does not say
+#'   what it ran with, and is not checked.
 #' @param max_usd The budget for the whole calibration, in US dollars.
 #' @param base The configuration calibrated against; [ag_reference_config()]
 #'   by default.
@@ -225,6 +227,11 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                                               utils::modifyList(ag_config_overrides(base), vals))),
                     error = function(e) ag_abort(sprintf("Grid row %d is not a valid configuration: %s",
                                                          i, conditionMessage(e)), "gr_bad_setting"))
+    # Two values can clean up to one name ("a/b" and "a:b"): the later arm
+    # is told apart by its configuration's hash.
+    if (!is.null(arms[[nm]]) && !identical(hr_config_hash(arms[[nm]]), hr_config_hash(cfg))) {
+      nm <- paste0(nm, "-", substr(hr_config_hash(cfg), 1L, 8L))
+    }
     arms[[nm]] <- cfg
     settings[[nm]] <- vals
   }
@@ -414,11 +421,15 @@ ag_pairing_set_aside <- function(dir) {
 
 #' Run an experiment of the calibration without its warnings, except the one
 #' that says a task changed: with `tasks_changed = "warning"` the person
-#' asked to be told, and hidden it would be the same as "ignore".
+#' asked to be told, and hidden it would be the same as "ignore". A refusal
+#' of a changed setup does not advise `changed`, which ag_calibrate() lacks.
 #' @noRd
 ag_calibrate_quiet <- function(expr) {
-  withCallingHandlers(expr, warning = function(w) {
+  tryCatch(withCallingHandlers(expr, warning = function(w) {
     if (!inherits(w, "hr_experiment_task_changed")) invokeRestart("muffleWarning")
+  }), hr_experiment_changed = function(e) {
+    e$message <- sub(", or go on with `changed = \"allow\"`", "", conditionMessage(e), fixed = TRUE)
+    stop(e)
   })
 }
 
@@ -457,14 +468,17 @@ ag_calibrate_grid <- function(grid) {
     ag_abort("`grid` must be a named list of setting values or a data frame.", "gr_bad_setting")
   }
   if (!nrow(rows)) ag_abort("`grid` has no rows.", "gr_bad_setting")
+  # expand.grid() and older data frames hold text as factors.
+  rows[] <- lapply(rows, function(v) if (is.factor(v)) as.character(v) else v)
   rows
 }
 
 #' An arm's name from its settings, usable as a folder name:
-#' "repair.rounds-1__tools.catalog-bash_only".
+#' "repair.rounds-1__tools.catalog-bash_only". The same in every session, so
+#' a folder's arms are found again whatever its number options are.
 #' @noRd
 ag_calibrate_arm_name <- function(vals) {
-  one <- vapply(vals, function(v) paste(v, collapse = "."), character(1))
+  one <- ag_plain_numbers(vapply(vals, function(v) paste(v, collapse = "."), character(1)))
   nm <- paste(sprintf("%s-%s", names(vals), one), collapse = "__")
   gsub("[^A-Za-z0-9_.-]", "_", nm)
 }
@@ -527,7 +541,8 @@ ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NUL
   # configuration run twice shows on these tasks. 0 when there is none.
   noise <- suppressWarnings(abs(as.numeric(report$rerun$estimate %ag||% 0)[1L]))
   if (is.na(noise)) noise <- 0
-  show <- function(v) paste(format(v), collapse = "+")
+  # Seven digits, R's default: under options(digits = 3) 0.55125 read "0.551".
+  show <- function(v) paste(ag_plain_numbers(format(v, digits = 7L)), collapse = "+")
   names_all <- unique(unlist(lapply(settings, names)))
   # No arm left to speak of (every grid row equalled the base): no proposals.
   if (!length(names_all)) return(empty)

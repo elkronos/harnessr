@@ -19,13 +19,14 @@ separators dropped between digits, so \code{"1,204"}, \code{"1 204"} (with a
 no-break or thin space) and \code{"1204"} are the same. A number in a label is
 written in plain digits, so the label \code{100000} accepts \code{"100,000"}. A
 number is matched whole: \code{"45.2"} is not found in \code{"145.2"} or \code{"45.25"},
-and \code{"12"} is not found in \code{".12"} (the decimal 0.12) or in
-\code{"-12"}. A unit written against a number does not hide it (\code{"45.2m"} and
-\code{"5mg"} contain \code{"45.2"} and \code{"5"}), and a hyphen between two numbers is
-a range, not a minus sign (\code{"12-15"} contains \code{"15"}). A number matches
-by its value however its decimals are written (\code{"0.6"} matches \code{".6"} and
-\code{"0.600"}), except that three digits after a point following a whole part
-above 0 are left as written: \code{"5.000"} is five thousand in many locales.
+and \code{"12"} is not found in \code{".12"} (the decimal 0.12), in
+\code{"-12"} or in \code{"-$12"}, which the label \code{-12} matches. A unit written
+against a number does not hide it (\code{"45.2m"} and \code{"5mg"} contain \code{"45.2"} and
+\code{"5"}), and a hyphen between two numbers is a range, not a minus sign
+(\code{"12-15"} contains \code{"15"}). A number matches by its value however its
+decimals are written (\code{"0.6"} matches \code{".6"} and \code{"0.600"}), except that
+three digits after a point following a whole part above 0 are left as
+written: \code{"5.000"} is five thousand in many locales.
 An exponent is part of its number (\code{"1"} does not match \code{"1e+05"}, and
 \code{"5"} does not match \code{"5 x 10^3"}).
 On an unanswerable
@@ -45,7 +46,8 @@ stopped it: the spending limit (\code{cost_cap_reached}), the call limit
 \item{\code{"refusal"}}{A model refused a request of the run: a step of the
 answer's trace finished with reason \code{"refusal"} or \code{"content_filter"},
 or the output is a refused \link{gr_result}.}
-\item{\code{"error"}}{The reader reported a failed outcome.}
+\item{\code{"error"}}{The reader reported a failed outcome, or, on an
+unanswerable item, it found nothing and some of its requests failed.}
 \item{\code{"not_in_document"}}{An answer was expected and the reader said
 the document does not hold one.}
 \item{\code{"wrong"}}{Anything else, an answer to an unanswerable question
@@ -56,6 +58,13 @@ An output that carries its own \code{failure_kind} keeps it, and a failed
 refused run that still found an acceptable answer is right. A not-found
 answer from a run that was stopped or refused is that stop on an
 unanswerable item as well: a reader that ran out of budget did not look.
+The same holds when requests of the read failed, as when 3 of 10 chunks came
+back with an error: the answer may stand in what was not read, so "not
+found" is not right. The answer's \code{outcome} is still \code{"not_found"}. In an
+ensemble, one member that lost no request and found nothing is enough.
+A failed plan in \code{preview}, search step in \code{iterative} or embeddings request
+does not count: the reader went on to read without it. A failed scoring
+request in \code{rerank} does.
 
 The \code{outcome} is the answer's folded text.
 }

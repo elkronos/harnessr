@@ -215,7 +215,9 @@ store_score_rows <- function(objs) {
     out <- data.frame(bench_uid = rep(obj$uid, n), scorer = rep(scorer, n),
                       stringsAsFactors = FALSE)
     for (col in setdiff(names(tmpl), names(out))) {
-      v <- if (col %in% names(df)) unclass(df[[col]]) else rep(NA, n)
+      v <- if (col %in% names(df)) df[[col]] else rep(NA, n)
+      # A factor holds codes: its labels are the values.
+      v <- if (is.factor(v)) as.character(v) else unclass(v)
       storage.mode(v) <- typeof(tmpl[[col]])
       out[[col]] <- v
     }
@@ -399,7 +401,7 @@ store_step_row <- function(uid, st) {
     tokens_in = as_int1(tok$input, NA_integer_), tokens_out = as_int1(tok$output, NA_integer_),
     budget_usd = as_num1(st$budget_usd, NA_real_), draw_scope = chr(st$draw_scope),
     ledger_id = chr(st$ledger_id), replay_key = chr(st$replay_key), prompt = json(st$prompt),
-    response = chr(st$response), error = chr(st$error), detail = json(st$detail))
+    response = chr(st[["response", exact = TRUE]]), error = chr(st$error), detail = json(st$detail))
 }
 
 #' Rows (lists of one value per column) bound into a data frame with the

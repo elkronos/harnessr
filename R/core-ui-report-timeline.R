@@ -66,12 +66,16 @@ report_timeline <- function(rp) {
     tok <- tin + tout
     top <- max(tok, 1)
     h <- pmax(2, 40 * tok / top)
+    # An unknown count has no height, and the title says it is unknown.
+    said <- function(v) ifelse(is.na(v), "unknown", sprintf("%d", v))
+    in_said <- said(df$tokens_in)
+    out_said <- said(df$tokens_out)
     out <- c(out, text(4, y + 28, "Requests (tokens)"),
              vapply(seq_len(nrow(df)), function(r) {
                mark(req_at[r], y + 44 - h[r], h[r],
                     if (isFALSE(df$ok[r])) "#9b1c1c" else "#3b6ea5",
-                    sprintf("step %d: request%s, %d tokens in, %d out", req_at[r],
-                            if (isFALSE(df$ok[r])) " (failed)" else "", tin[r], tout[r]))
+                    sprintf("step %d: request%s, %s tokens in, %s out", req_at[r],
+                            if (isFALSE(df$ok[r])) " (failed)" else "", in_said[r], out_said[r]))
              }, character(1)))
     y <- y + 52
   }

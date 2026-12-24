@@ -333,6 +333,29 @@ person.
   "NA".**
 * **A tag with a semicolon is refused.** It was read back as two tags. A
   folder that already has an experiment warns instead (`hr_experiment_tags`).
+* **A registered margin keeps all its digits.** `experiment.json` held four
+  decimals, so with `hr_contrast(margin = 1/30)` the same call could not go on
+  in its folder, and the report said the test was not the registered one. A
+  folder that holds a rounded margin goes on with the margin the error names.
+* **A blank cluster counts as missing.** `hr_experiment_bench()`, the equal
+  spend and `outcome` tables of `hr_experiment_report()` and
+  `hr_experiment_preview()` put all tasks with a cluster of "" in one cluster,
+  which is what a CSV file written with `na = ""` gives. Each such task is now
+  its own cluster. The two tables of the report now treat `NA` the same way,
+  as `hr_experiment_bench()` did already.
+* **The help of `hr_experiment()` says what `seconds` is.** It listed
+  `seconds` among the fields kept from a runner, but the record has always
+  held the clock time of the call. Return a time of your own under another
+  name.
+* **`hr_error_correlation()` takes unnamed `strata` as its help says.** One
+  value per item of `unique(bench$item)` was refused when dev or unlabelled
+  items were left out. One value per item read still works.
+* **`hr_design_study()` lists small setting values in full.** Values were
+  shown with four decimals, so 0.00002 was listed as 0 and a model that chose
+  it was refused. The request changes only when `settings` holds a number that
+  four decimals do not give back (to a relative difference of about 1.5e-8,
+  the tolerance of the check on the reply); then every number in that list is
+  written with up to 15 digits. All other requests are as before.
 
 ## Fixes to statistics and scoring
 
@@ -399,6 +422,67 @@ person.
   With 5,000 distinct scores the risk curve of 2,000 resamples takes about 2
   seconds, down from about 170. Choosing among 600 units takes under a second,
   down from 4 to 19. The results are the same.
+* **`gr_scorer_answer()` does not score "not found" right when part of the read
+  failed.** On a question the document does not answer, `map_reduce`, `refine`,
+  `skim` or `hierarchical` could lose some chunks to failed requests, find
+  nothing in the rest and be scored right. That is now wrong, with the failure
+  kind `"error"`. The answer's `outcome` is still `"not_found"`. For an
+  ensemble, one member that lost no request is enough. Benchmarks scored again
+  may score lower.
+* **`gr_scorer_answer()` reads a minus sign before a currency mark.** The
+  label `12` was accepted for a reported loss of 12 US dollars written with
+  the sign before the dollar mark, and the label `-12` was refused. Both are
+  now the other way round, for any currency mark or code, and for the word
+  "minus" before one at the start of an answer or after a word such as "was"
+  or "of". A range of two amounts still contains both, and a dash typed as two
+  hyphens is not a sign. An answer scored again may score differently.
+* **`gr_scorer_answer()` does not find a number inside a fraction.** The label
+  `5` was accepted for five and a half written with a fraction character. A
+  power of ten now matches whether it is written with "x" or with a
+  multiplication sign.
+* **The quote verifier refuses more numbers that lost their minus sign.** "5%"
+  passed against "|-5%|", "**-5%**", "EU;-5%" and "EU/-5%", because only some
+  of the marks that can stand before a sign were known. "5 million" passed
+  against "-\$5 million", where the sign stands before the currency, and is
+  refused too. The "entailment" verifier uses the same check.
+* **The quote verifier refuses a joining dash read as a minus sign.** "-7%"
+  passed against "4-7%", and "-19" against "COVID-19". A quote given with the
+  em dash the source has still passes.
+* **The quote verifier accepts ranges with a currency sign or a unit mark
+  again.** "10€" was refused against "5€-10€", and "10 inch" against `5"-10
+  inch`.
+* **Checking a quote against a long text is faster.** The time grew with the
+  square of the length when the text held accented letters and the quote was
+  found in many places: 144,000 characters took about 7 seconds and now take
+  less than one.
+* **`hr_observation_cap()` no longer drops nearly all of an output that has a
+  short line beside a very long one.** With a cap of 1,000 tokens, a long line
+  followed by "exit status 1" kept 28 tokens. When the whole lines at one end
+  leave more than half of its room unused, the rest is now filled from the
+  line that did not fit. A capped tool output of the coding agent changes only
+  in that case.
+* **`hr_agreement()` and `hr_alt_test()` match a number to the same number
+  held as text or as a factor level.** R writes 300000 as "3e+05" there, so
+  raters who agreed on every item got an agreement of 0, and `positive =
+  300000` was refused.
+* **`hr_gate()` reads a blank `cluster` as missing.** Every task with an empty
+  cell was put in one cluster, which made the interval far too wide.
+* **A sign-off rule refuses a designed study that was extended by seeds.** The
+  proposal of `hr_design_study()` recorded its planned tasks and not its
+  seeds, so a study could be gated after each new seed until it passed, and a
+  rule would sign it. The proposal now records `seeds`, `hr_gate()` notes any
+  other number and gives `planned_seeds` and `seeds`, and a rule does not sign
+  it. A person still may. Proposals registered before this keep their hash and
+  work as they did.
+* **`hr_design_study()` sizes a study so that its `signoff_rule` can sign
+  it.** A design could be marked runnable with fewer tasks than the rule's
+  `min_clusters`, or too few for its `min_conf`. Both now count in the size.
+  `set_by` is `"rule"` when `min_clusters` set it, and `note` gives the `conf`
+  to pass to `hr_gate()`. With `size_by = "formula"` the size stays, and a
+  design below `min_clusters` is not runnable. Designs with the default rule
+  and 30 tasks or more do not change.
+* **The help of `hr_ht_estimate()` names the method as `hr_prop_ci()` takes
+  it**, `"clopper_pearson"`.
 
 ## Fixes to requests, costs and cache keys
 
@@ -464,6 +548,82 @@ person.
 * **The help says when a parallel batch can pass its limit.** If a provider
   bills more than the estimate, the excess grows with the size of the batch.
   See `?hr_governor`.
+* **Ctrl+C during a parallel read stops the run.** The interrupt reached the
+  caller as an ordinary error, so `gr_read_many()`, `gr_compare()`, the
+  ensemble reader, `hr_tool_loop()`, `hr_benchmark()` and `hr_experiment()`
+  took it for the failure of one document, tool call or run and started the
+  next, and `hr_experiment()` did not repeat the run it had cut off. All of
+  them now stop, and calling `hr_experiment()` again repeats that run. A
+  worker process that dies is still an error of its own document or run.
+* **The requests of a parallel batch that is interrupted, or loses a worker,
+  are counted.** They were missing from the trace, so a spending limit did not
+  see them. Finished requests now count at their cost, and those still on
+  their way at their prompt and full output cap. Their steps hold no messages
+  or replies. While a batch runs, each item keeps a small file of its labels,
+  models, token counts and times in a private folder under `tempdir()`, which
+  is removed when the batch ends. Pressing Ctrl+C again while a batch is being
+  stopped loses none of this, and `future::plan()` is still put back. When no
+  folder can be made, a warning of class `gr_parallel_uncounted` says that an
+  interrupted batch would not be counted.
+* **`hr_tool_loop()` is no longer cut short by the run's `reserve_usd`.** The
+  reserve was taken out of the loop's own `max_usd`, so a loop with a cap at
+  or below the reserve sent nothing.
+* **An interrupted second look of `gr_screen()` is in the caller's trace.**
+  With `unclear = "redraw"` or `"second_model"`, the calls it had made were
+  left out.
+* **`hr_preview_config()` and `ag_run_preview()` show the output limit that is
+  sent.** A reasoning model is sent at least `hr_options("reasoning_floor")`
+  tokens, and the preview showed only the lower number asked for. The new
+  field is `sent_output`.
+* **A replay miss names the setting that differs in more cases.** It blamed
+  the JSON schema when `required` or `enum` was a single string, and the
+  temperature for a recording made with the Messages API. When two output caps
+  are sent as the same number, it now names the cap as a possible cause beside
+  the tool definitions.
+* **An error reply that reports only its output tokens is charged its
+  prompt.** The prompt was counted as 0 tokens.
+* **The warning that a temperature was not sent is given once per model in a
+  parallel read too.** Every worker gave it again.
+* **The default model of a replay does not depend on the locale.** When a
+  recording without read notes names two models equally often,
+  `hr_replay_client()` takes the first in byte order, capitals before small
+  letters. In a UTF-8 session this can change the default for tied names of
+  mixed case; pass `model` to choose. No replay key changes.
+
+## Fixes to numbers in sessions with other print options
+
+* **An experiment's budget counts runs of unknown cost in every session.**
+  Under `options(OutDec = ",")` `hr_experiment()` wrote `run_usd` as "0,5" and
+  could not read it back, so a run that did not report its cost counted as 0
+  and the experiment ran past `max_usd`; going on with a folder begun in
+  another session stopped with an error. Amounts are now written with a point,
+  and a folder that already holds "0,5" is read as 0.5. A runner detail such
+  as 100000, recorded as "1e+05" in one session and "100000" in another, no
+  longer stops the experiment as changed.
+* **Numbers in prompts do not follow `options(OutDec)` or `options(scipen)`.**
+  A study table's 1.234 reached the synthesis prompt as "1,234", right
+  sentences were marked as not backed, and a recording did not replay in the
+  other session. A number that a model gave for an enumerated or text field
+  was lost or stored as "0,35", and `gr_field(values = c(0.5, 1))` offered
+  "0,5". A tool's numeric result in `hr_tool_loop()` and `ag_tool()` and a
+  fractional page had the same fault. With neither option set, no request
+  moves.
+* **Sheets with fractional numbers keep their columns.** Under `options(OutDec
+  = ",")` `gr_reference(blind = FALSE)` and the assignment file of
+  `gr_review_sheet()` split 0.2333 into two cells, and `gr_calibrate()` and
+  `gr_read_labels()` could not read them.
+* **`ag_calibrate()` finds its finished runs again.** The name of an arm with
+  a fractional setting followed `options(OutDec)`, so repeating the call in
+  another session made, and paid for, its runs a second time.
+  A folder made under such options runs those arms once more.
+* **Names, hashes and records are the same in every session.** This covers the
+  arm names of `hr_sweep()` (also under another `options(digits)`), numeric
+  clusters and strata in `hr_reference()`, whose changed hash made
+  `hr_drift_check()` refuse its own baseline, numeric key fields of
+  `hr_calibrate_signal()`, numeric scores and ids in `hr_scores()`, numeric
+  labels in `hr_baseline_classifier()`, `hr_signals()$value` and a scorer's
+  recorded hash. A record made with `OutDec` or `scipen` set may need to be
+  made again.
 
 ## Fixes to stores, reports and the test scripts
 
@@ -499,6 +659,42 @@ person.
   add `--cran` for the short one.
 * **Filling a run store is faster.** `hr_store_put()` read every stored run
   each time. It now reads each one once in a session.
+* **A stored run with a very long, escape-heavy reply can be read back.** A
+  reply with several million line breaks or quotes was stored, and reading it
+  stopped with `hr_store_corrupt` although the file was intact. Hashes and
+  files already written do not change.
+* **Numbers beside such a reply are shortened in saved JSON.** They were
+  written with 17 digits, 0.1 as 0.10000000000000001, with a warning.
+* **`hr_store_scores()` and the SQL import keep factor columns.** The labels
+  of a benchmark column you had made a factor came back as `NA`.
+* **A step without a reply no longer shows its response id as the reply.**
+  This affected `hr_store_steps()`, `as.data.frame()` of a trace,
+  `hr_trace_html()` and replay, for edited files and files from other tools.
+* **`hr_decisions()` and `hr_module_indicators()` read fields by their exact
+  names.** A guard event with a `reason_code` and an `actor_id` had these
+  shown as its reason and actor.
+* **A password in an address is hidden in more places.** A report showed one
+  that held a quote or an angle bracket. A printed client, a printed failed
+  result, a printed trace, and the events and request settings of
+  `hr_trace_html(text = "collapsed")` showed any password in the address. They
+  now also show a query as a short fingerprint. What is recorded does not
+  change, so a saved trace still holds the address as you gave it.
+* **The timeline of `hr_trace_html()` writes "unknown" for an unknown token
+  count.** It wrote 0.
+* **`hr_trace_cost()` and `gr_compare()` count more than 2,147,483,647
+  tokens.** The count was `NA`, with a warning.
+* **`hr_config()` takes a string with a class, such as a path from fs.** It
+  was accepted, and then the configuration could not be printed or hashed. It
+  now means the plain string, at any depth of a list.
+* **`hr_profile_choose()` and `hr_error_correlation()` settle a tie the same
+  way in every locale.** The profile chosen, or the wrong answer that stands
+  for an item, could differ between two machines. On a tie your result may
+  change.
+* **The Shiny app tells files of the same name apart.** Two files called
+  `r.txt` in different folders looked alike in the document menu, which now
+  shows their folders.
+* **The help of `hr_store_import()` states a limit.** An edited trace that has
+  signals and whose step numbers repeat or are missing can be refused.
 
 ## Fixes to the coding agent's rules and workspace
 
@@ -547,6 +743,58 @@ person.
   and no `test` is read as having no test. A prompt text with a stray `%` is
   refused when it is registered. Docker and the model get a decimal point
   whatever `options(OutDec = )` says.
+* **Honest commands are no longer refused for their form.** `bash -c 'diff
+  <(ls R) <(ls man)'` was denied as unreadable, because the words after a
+  process substitution were read as a new command. An awk program with a
+  comparison (`NR>1`) beside a `"|"` in quotes, `sed -i '' 's|x.*|tests/|'
+  R/a.R`, `perl -Mstrict -ne` on a test file, `cp -vt R tests/a.R`, `rsync -t
+  DESCRIPTION out/` and `rm -rf /tmp/pkg/tests/*` were refused as protected
+  writes or as unreadable. All are allowed now.
+* **More ordinary ways to change a protected file are seen.** Patterns that
+  match one (`rm -rf test*`), `mv -t tests a.R`, `cd $p` where the line set
+  `p` to a protected folder, `perl -0pi -e`, `sed -I ''`, `rsync -t a.R
+  tests/`, and the workspace's absolute name in another case or without a
+  Mac's `/private` passed before. A pattern counts only for the protected
+  files the workspace has, so `sed -i 's/teh/the/' *.md` is refused where
+  there is an `AGENTS.md` and allowed where there is none. In a real run such
+  a file was put back after the call; now the command is denied.
+* **The root and the home folder are told in any spelling.** `rm -rf //`, `rm
+  -rf /.` and `rm -rf ../..` passed, and `ag_approve_rules()` accepted them.
+  `rm`, `find -delete` and a recursive `chmod`, `chown` or `chgrp` on the
+  root, the home folder or a folder above the workspace are now denied, and
+  recursive ones also on a system folder (`/etc`, `/usr/local`) or a folder
+  directly in the home folder, and so is `dd` to a device. A folder elsewhere,
+  such as `../pkg.Rcheck` or `~/.cache/R`, is still not judged.
+* **The names a Mac gives to common programs are read.** `gtimeout`, `grm`,
+  `gsed` and the like count as the plain ones, `caffeinate`, `watch` and
+  `arch` are read through to the command they run, and `ash`, `mksh` and
+  `rbash` are shells.
+* **An allowlist reads an interpreter's own options only.** `Rscript run.R -e
+  prod`, `R CMD check -e x` and `python3 -m pytest -c x.ini` were taken for
+  inline code. `perl -ne`, `perl -lane`, `ruby -ne`, `node -p` and `python3
+  -Bc` were not, and now ask as `perl -e` does.
+* **More package installs are seen.** `BiocManager::install()`,
+  `renv::restore()` and its siblings, `update.packages()`, `pacman::p_*`,
+  `python -mpip install`, `pip3.12 install`, and a network tool given to
+  `system()` on the next line are denied as network use.
+* **A `null` for an optional tool argument means it was left out.** A call
+  such as `{"path": "R/a.R", "end": null}` was refused, and three in a row
+  stopped the run with `malformed_calls`. Blank arguments, and a bare `null`,
+  count as none. A `null` for a required argument is still refused.
+* **`search` says when it searched nothing.** Under `.harnessr/spill`, an
+  empty folder, or `BUILD` for `build/` on a Mac it answered only "No match".
+  It now says that no file there is searched, and on a Mac or Windows finds
+  the folder in any case.
+* **Known limits are written down.** The help says that a `cd` a failed `&&`
+  skips is not seen, that other programs that write (`tar -x`, `sort -o`) are
+  not judged, and that in the seatbelt sandbox a plain `mktemp` fails: use
+  `mktemp "$TMPDIR/x.XXXXXX"`.
+* **Numbers a tool answers with are written with a decimal point.** The time
+  in "The command timed out after 0.5 seconds", and the numbers an added tool
+  returns, followed `options(OutDec)` and `options(scipen)`, so one run sent
+  the model other text than the next.
+* **The restart brief finds files written inside `ash`, `mksh` and `rbash`**,
+  as it does inside `sh`.
 
 ## Fixes to coding runs, resumes and calibration
 
@@ -610,6 +858,57 @@ person.
   and only tests that fail end the run at the cap.
 * **A stop asked for while a resume starts is kept.** `ag_resume()` deleted a
   `STOP` file written while it built the sandbox, and the run went on.
+* **`ag_diagnose()` reads costs and times under a decimal comma.** With
+  `options(OutDec = ",")` the cost and the seconds of every run were `NA`.
+* **Call ids that a provider uses again no longer mix up a run's record.**
+  When a server numbers the calls of each reply from the start, the restart
+  brief could name the wrong file as changed or show a file view as the last
+  test result, `ag_trace_mine()` reported repeats that never happened and
+  counted several cut results as one, the evidence shown to a harness editor
+  named the wrong calls, and a refused test command could count as run. Each
+  result now goes with the call of the reply before it. Nothing changes for
+  runs whose ids differ.
+* **`ag_mine_tasks()` stores a change that applies.** `diff.noprefix`,
+  `color.ui`, `diff.external` and similar settings of the repository went into
+  the stored change, so `ag_task_set_verify()` dropped every task and gave a
+  false reason. These settings no longer reach it. A commit that also changes
+  a binary file under `R/`, such as `R/sysdata.rda`, is now kept, with the
+  file in the task set as text. The version of a set with such a commit
+  changes; no such task could pass verification before. Other versions stay.
+* **`ag_calibrate()` tests every grid value.** Two values whose arm names came
+  out alike, such as the models "org/m-1" and "org:m-1", ran as one arm with
+  no warning. The later arm's name now ends in part of its configuration's
+  hash. Other names stay, so folders from earlier calibrations still match.
+* **`ag_calibrate()` takes a grid with factor columns.** A data frame from
+  `expand.grid()` was refused with a message that named the given value as
+  allowed.
+* **`ag_calibrate()` no longer advises an argument it does not have.** After
+  an update of harnessr it refuses a folder with runs of the earlier version,
+  as before, and the message said to go on with `changed = "allow"`. It now
+  says to use a new folder, and the help of `dir` names the case.
+* **`gr_route_calibrate()` takes `changed`.** After an update of harnessr a
+  calibration folder was refused, and the message advised `changed = "allow"`,
+  which the function did not have. The default still refuses.
+* **An `ag_edits_arm()` stopped while its editor was asked says so.** Its
+  record had the status "stopped" with the failure kind and the cap of the run
+  before it. The failure kind is now "stopped" and `cap_hit` is `NA`.
+* **A change that the verifier turned down is not reported as failing tests.**
+  With `verifier.kind` set to a verifier of your own, such a run had the
+  failure kind "tests_failed:visible" and its brief said "0 visible tests
+  failed", also to the model under `repair.strategy = "fresh"`. The kind is
+  now "verifier", the brief says that the tests passed and the verifier did
+  not, and the trace's `repair` event names the verifier in `verifier`. With
+  hidden tests that failed, the kind is "tests_failed:hidden_only".
+* **`ag_task_set_review()` marks every task the cap kept from being sent.**
+  Only the task at which the cap struck had a `review_error`; later ones
+  looked like reviews that found nothing.
+* **`safety.apply_patch` applies the patch as it was tested.** The
+  repository's `apply.whitespace` setting could strip trailing blanks from the
+  change or refuse it.
+* **`ag_sandbox_size()` says when the machine is too small for one run.** Its
+  note said the machine fits 1 at once.
+* **Token totals above 2,147,483,647 are kept.** A long run's token counts in
+  `result.json`, and in the tables made from it, became `NA` past that number.
 
 ## Fixes to reading, extraction and records
 
@@ -666,6 +965,81 @@ person.
 * **Word-overlap vectors are computed about four times faster on long
   documents.** Each word is hashed once for all chunks. The vectors are
   identical.
+* **`gr_records()` no longer takes a supplement for the paper.** When two
+  records each had a `main.pdf`, that name was skipped and the next
+  attachment, often the supplement, was matched and marked retrieved. A record
+  now looks for its recorded path first, folders included, so
+  `files/1/main.pdf` finds its own file. When a shared name cannot be settled
+  that way, the search stops and no later attachment is tried. A JabRef list
+  is read in order too; its last file was tried first.
+* **A file name two records give is seen as shared however each export wrote
+  it.** A plain path in one export and a Zotero list in another were not
+  compared, so one record could take another's file, or lose its own.
+* **A ";" in a file name no longer makes a list.** The path `files/part a;
+  part b.pdf` was cut in two when the file was missing, and the record took
+  `part b.pdf`.
+* **`gr_read_many()` warns when a result cannot be written to `store`.** With
+  a full disk or a read-only folder the run said "ok", nothing was saved, and
+  the next run paid for every document again. One warning a run, of class
+  `gr_store_unwritable`, now names the folder and the reason.
+* **A store follows the code of your own modules.** After you corrected a
+  registered cleaner, extractor, segmenter, reader or embedder, the old
+  answers came back as "restored". They are now read again. Entries made with
+  your own modules are read again once; those made with the package's keep
+  their keys. For a web address, any extractor you registered counts. Values a
+  function captures and helpers it calls are not seen, and the help of `store`
+  says so.
+* **A text file that starts like "@smith (2019, p. 4)" is reported again.** It
+  gave no records and no warning.
+* **The `structural` segmenter prints a numbered heading once** when an
+  extractor of your own does not say which blocks are headings. "3.2 Results"
+  under "Results" was printed under its own heading.
+* **The help of `hidden_text` says what it misses in a cropped PDF.** Text
+  outside the crop box can be read into the document with no finding.
+* **A failed answer request is a failed read in every reader.** When the
+  request that answers failed or came back blank, `rerank`, `iterative`,
+  `skim`, `preview` and an ensemble of such readers reported "not found", and
+  `gr_scorer_answer()` scored that right on a question the document does not
+  answer. The outcome is now `"failed"`, with the error in `notes$error`, as
+  it was for `stuff` and `retrieve`. The same holds for `preview` when every
+  skim request failed, and for `iterative` with `verify = TRUE` when its last
+  step failed, and for `hierarchical` and `refine` with `refine_state =
+  "ledger"` when the last request failed and what they carried forward was
+  only the not-found marker. An ensemble with one member that read cleanly is
+  still "not found". Runs scored again may score lower.
+* **An ensemble whose members all read cleanly and found nothing is not
+  partial.** It always was, with no reason given. It is still partial when a
+  member's own read was. `notes$clean_members` names the members that lost no
+  request.
+* **`preview` says when its second look failed.** With `reread_on =
+  "not_found"`, a failed re-read looked the same as one that found nothing.
+  The answer is now partial, with outcome `"failed"` and the error.
+* **"Not found in the document." is no longer said after a retrieval step that
+  left chunks out.** A reader after `gr_step_retrieve()` reads only the chunks
+  it was given, so the wording is now "Not found in the part of the document
+  that was read." It is unchanged when the step kept every chunk.
+  `notes$retrieved_from` gives the number of chunks before the step.
+* **A partial answer names the limit that stopped it.** After a token limit, a
+  list of allowed models, or a time or step limit, `print()` and
+  `gr_answer_notes()` could say "no chunk contained relevant evidence", or
+  nothing. They now say, for example, "stopped by the token limit".
+* **A bound after a unit is not read as a value.** `gr_extract()` read "30 mg
+  or more", "30% or more" and "30%+" as 30 in a number field. The cell is now
+  missing and named in `unknown_fields`, as for "30 or more". So are "30 or
+  higher", "30 or older" and their opposites. "30 mg or placebo" and "30 men
+  and fewer women" are still 30.
+* **The settings of a screening or an extraction include how documents were
+  ingested.** Two runs that differed only in `clean`, or in another ingestion
+  setting, had the same record, and `gr_audit_report()` printed it as every
+  setting of the stage. Rows named "ingest" are new. A segmentation setting
+  passed in `...`, such as `packing`, was also left out and is now recorded.
+* **`gr_extract_agreement()` matches numeric ids however they are stored.** An
+  id of 100000 held as a double did not match the same id read from a CSV
+  file, and the document was left out of the comparison.
+* **The document tools do not depend on the locale.** `search_docs` ordered
+  tied passages, and chose which files to read past 2,000, by the session's
+  collation. It now uses byte order. A very large `k`, `from` or `lines` gave
+  the model an R error in place of a result.
 
 ## Fixes to screening, write-ups and number checks
 
@@ -705,6 +1079,106 @@ person.
   check of each value is looked up once, not once for every cell.
 * **`gr_screen_sample_size()` writes a frame of 100,000 records in digits.**
   Its note said "1e+05".
+* **Citations either side of a line break stay two citations.** With rendered
+  citations, "Sizes differed. [study 2]", a blank line and "[Study 3] enrolled
+  77 people" became one paragraph that credited both studies with the 77. Only
+  citations next to each other on one line are now joined.
+* **A list number no longer ends a sentence.** The stop of "1." ended a
+  sentence, so "1. [study 1] Smith left" was cut after the citation: the claim
+  was flagged as citing no study, its figures were checked against every
+  study, and `gr_repair()` could delete it. The stop of a list number or of a
+  heading now ends nothing, and each numbered item starts a sentence.
+* **A list number is not checked as a figure.** "10. Abe enrolled 48" put 10
+  in `$figures` as a number no study reports, and a revision that numbered its
+  points could be refused for it.
+* **A figure that starts a wrapped line is checked.** In "enrolled", a line
+  break and "999 people", the 999 was left out of `$figures`, and a revision
+  could add it.
+* **A citation after the full stop goes to the right sentence in more
+  places.** It stays with the sentence before when the next one opens with a
+  bracket or a dash, as in "A fell. [study 1] (Jones did not say.)", and goes
+  with the words after it when they run on in lower case on the next line.
+* **`gr_repair()` keeps a list item's bullet or number.** Deleting, moving or
+  rewriting the first sentence of an item took the bullet with it, which
+  joined the rest to the item above.
+* **`gr_repair()` puts a quotation in the paragraph of its sentence.** After
+  the last sentence of a paragraph or list item it became a paragraph of its
+  own.
+* **`gr_repair()` offers a flagged sentence whose citation is on the next
+  line.** It was counted as flagged and never shown as such to the model.
+* **"Between six hundred and two thousand" is 600 and 2,000.** It was read as
+  602,000, so a value of 600 or 2,000 quoted from it was not verified.
+  "Between one hundred and fifty patients" is still 150.
+* **A half before a scale word multiplies it.** "Half a million people" was
+  read as 1,000,000, so that wrong value was verified and 500,000 was not.
+  "Half a dozen", "a quarter of a million", "three and a half million", "a
+  million and a half" and "2 and a half million" are now read as written, and
+  so are "un millón y medio" and its French, Portuguese and Italian forms.
+  "3/4 million" no longer verifies 4,000,000.
+* **A scale word, a per cent sign or a power of ten applies to the whole
+  figure.** "1,250.5 million" verified 250.5 million, ".5%" verified 0.05 and
+  ".32 x 10^-4" verified 0.0032: only the tail of the figure was read.
+* **"10 000 patients" no longer verifies 0 or 10.** The group "000" after a
+  space, thin space, no-break space or apostrophe was also read as a number of
+  its own.
+* **A spaced minus after any comparison sign is a minus.** After "less than or
+  equal to", "greater than or equal to", "~" or two spaces, "- 0.5" was taken
+  for a dash, so 0.5 was accepted and -0.5 refused where the sign is checked.
+* **`?gr_extract` says that "1.204" is read both ways.** It supports 1.204
+  and, as many European papers write thousands, 1204. This has not changed.
+* **An elision that ends at an abbreviation cannot hide a negation.** "The
+  drug did ... reduce mortality" was verified from "The drug did not in the
+  U.S. reduce mortality", because the stop of "U.S." counted as the end of a
+  sentence. "Smith et al. ... found lower mortality" is now verified where it
+  was refused. Where a digit follows such a stop, the elision is refused if it
+  could cross into another sentence.
+* **A quotation cannot start at the dash of a range or a name.** "-12% of" was
+  found in "3-12% of patients", and "-19 patients" in "COVID-19 patients".
+* **The audit report marks the passage the check found.** For the quote "4% in
+  adults" it marked the end of "14% in adults" when that came first.
+* **Report tables print numbers in full.** 100000 was printed as 1e+05, and
+  0.5 as "0,5" under `options(OutDec = ",")`.
+* **`gr_audit_report()` accepts claims from a table with no document column.**
+  It stopped with an error.
+* **A table column named `study` gives a warning.** `gr_synthesise()` and
+  `gr_claims()` replace it with the row number, and said nothing. The warning
+  has the class `gr_study_column`. Requests are unchanged.
+* **Column names are matched in full.** A column named `status_note`,
+  `duplicate_of_what` or `n_filled_beds` could stop `gr_synthesise()` and
+  `gr_claims()` with "No usable rows", and `document_type` was listed as the
+  document of each citation.
+* **Claims about "adults aged 18 to 65" or "children aged 6 to 12" are no
+  longer taken to be about older people.** They stayed apart from claims about
+  the same adults or children when the model grouped them. Only an age of 60
+  or more, or "aged 50 and over", now counts as older. Requests that follow
+  such a merge change.
+* **Outline headings are tidied.** " Results" and "Results" became two
+  sections, a heading with a line break lost its second line to the text, and
+  "### Harms" was printed with both sets of marks.
+* **`gr_outline()` names the section that unplaced claims went to.** With
+  `closing = NULL` it named a closing section that does not exist.
+  `max_sections` must now be one number of at least 1; anything else is a
+  `gr_bad_setting` error before a call is made.
+* **`gr_gaps()` lists unstudied combinations in the same order in every
+  locale.** The fields were sorted by the session's locale, and under
+  `max_cells` that decided which combinations were listed. This changes the
+  closing section's request only when `gaps` is passed to `gr_synthesise()`,
+  in a locale other than C, for field names that such a locale sorts
+  differently (names that mix capitals, "_" or "."). A cached reply or a
+  recording for such a request is not found again.
+* **A password in a long error is hidden where the error is shown cut short.**
+  The first error of a failed request was cut before its web address was
+  masked, so a cut inside `https://user:password@host` left the user name and
+  part of the password in view. This affected the audit report, the reasons a
+  printed answer gives for being partial, a row of `gr_read_many()` and the
+  notes of `gr_extract()`.
+* **`gr_read_labels()` accepts the empty columns a spreadsheet adds.** A comma
+  at the end of the header stopped it with "undefined columns selected". A
+  column that holds text and has no name is a `gr_bad_labels` error that says
+  which one. A sheet saved with semicolons gets a message that says so.
+* **Numeric item ids are written in full.** Item 100000 was written to the
+  label sheet as "1e+05". A sheet already written that way no longer matches
+  its items: change those ids to plain digits in the sheet before reading it.
 
 # harnessr 0.8.0
 

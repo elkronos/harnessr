@@ -26,6 +26,9 @@ actor and the built-in \code{clear_tool_outputs} context strategy.
 The session can restrict the model and output, even when the run sets
 all five budget limits. The governor checks the output of each assembled
 request. A smaller session ceiling does not resize the request.
+A reasoning model is sent at least \code{hr_options("reasoning_floor")}
+output tokens, so \code{sent_output} can be above \code{initial_output}.
+The ceiling is checked against what is sent.
 }
 \examples{
 client <- hr_mock_client()

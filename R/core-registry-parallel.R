@@ -20,13 +20,15 @@
 #' parent, and what each layer above the core says its workers need.
 #'
 #' `price_warned` is the record of the price warnings already given in this
-#' session, so a worker does not give one again.
+#' session, so a worker does not give one again, and
+#' `temperature_dropped_warned` that of the dropped-temperature warnings.
 #'
 #' Not the embedding cache: it holds whole vectors, and shipping it to every
 #' worker would cost more than the work. A layer above the core keeps its own
 #' caches out of what it hands over for the same reason.
 #' @noRd
-.hr_worker_state <- c("models", "model_patterns", "tokenizers", "steps", "price_warned")
+.hr_worker_state <- c("models", "model_patterns", "tokenizers", "steps", "price_warned",
+                      "temperature_dropped_warned")
 
 #' Everything a worker is handed so its registries match this process's: the
 #' core's own registries, and for each provider registered with
@@ -60,8 +62,13 @@ worker_state <- function() {
 #'
 #' An item that raises an error in a worker stops that worker's share of the
 #' batch, and the error is raised once every item's trace is in the run's, so
-#' the calls already made stay counted. A worker process that dies takes the
-#' traces of its items with it; future raises that before anything returns.
+#' the calls already made stay counted. A batch that ends before it returns,
+#' because it was interrupted or a worker process died, hands back no trace.
+#' Its requests are then counted from the notes its items kept (see
+#' worker_item() and batch_recover()), without their messages and replies. A
+#' worker that died is an error like any other; an interrupt goes on as an
+#' interrupt, so that no caller takes it for the failure of one document or
+#' one run and starts the next.
 #' @noRd
 
 gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label = "task",
@@ -183,7 +190,17 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   }
 
   old_plan <- future::plan()
-  on.exit(future::plan(old_plan), add = TRUE)
+  # Ctrl+C is often pressed more than once. One that comes during the clean-up
+  # waits for it, or the caller would be left with this plan, or without the
+  # count of the batch's requests. It stops the run then, unless it is stopping.
+  stopping <- FALSE
+  stop_run <- function() {
+    stopping <<- TRUE
+    signalCondition(structure(class = c("interrupt", "condition"),
+                              list(message = "", call = NULL)))
+    invokeRestart("abort")
+  }
+  on.exit(if (hold_interrupts(future::plan(old_plan)) && !stopping) stop_run(), add = TRUE)
   future::plan(future::multisession, workers = workers)
   gr_msg(sprintf("Running %d %s(s) across %d workers.", length(x), label, workers))
 
@@ -215,9 +232,37 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
          stats = if (inherits(cache, "gr_cache") && is.environment(cache$.stats)) cache$.stats)
   }
   state <- client_state(client)
+  # Where the items note what they send, for a batch that never returns.
+  notes <- NULL
+  returned <- FALSE
+  # TRUE when an interrupt came meanwhile.
+  recover <- function() hold_interrupts(if (!returned) {
+    returned <<- TRUE
+    # The workers are stopped first, so that no note changes while it is read.
+    future::plan(old_plan)
+    batch_recover(notes, trace)
+  })
+  # On exit too: an interrupt that future did not turn into an error leaves
+  # by a jump.
+  on.exit({
+    held <- recover()
+    held <- hold_interrupts(unlink(notes, recursive = TRUE, expand = FALSE)) || held
+    if (held && !stopping) stop_run()
+  }, add = TRUE)
+  if (inherits(trace, "gr_trace")) {
+    # check = TRUE: a system that clears old files can remove the session's
+    # folder from under a long run.
+    notes <- tempfile("hr-batch-", tmpdir = tempdir(check = TRUE))
+    if (!dir.create(notes, showWarnings = FALSE, mode = "0700")) {
+      notes <- NULL
+      gr_warn(paste0("No folder could be made under tempdir(), so the requests of this parallel ",
+                     "batch will not be counted if it is interrupted or loses a worker."),
+              class = "gr_parallel_uncounted")
+    }
+  }
   ctx <- new_hr_ctx(key = key, opts = opts, regs = regs, parent_meta = parent_meta,
                     governor = share, draw = trace_draw(trace), globals = user$globals,
-                    packages = unique(c(utils::packageName(), user$packages)))
+                    packages = unique(c(utils::packageName(), user$packages)), notes = notes)
   wrapped <- worker_item(fn, ctx, state)
   # A limit on what a future may carry (future.globals.maxSize) is checked as
   # each future is made and launched: a FutureError from the plan, or a plain
@@ -247,6 +292,11 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
       # again, and an unpriced one named the worker's share of the spending
       # limit as the limit. Given here instead, at most once, with the run's
       # own limit.
+      # So is the warning about a temperature that was not sent.
+      if (inherits(w, "hr_temperature_dropped")) {
+        if (temperature_dropped_first(as_chr1(w$model, ""))) warning(w)
+        invokeRestart("muffleWarning")
+      }
       if (inherits(w, "hr_unpriced_model") || inherits(w, "hr_stale_price")) {
         model <- as_chr1(w$model, NA_character_)
         limit <- finite_limit(trace_governor(trace)$max_cost_usd)
@@ -262,6 +312,7 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
     }),
     error = function(e) {
       if (!too_big(e)) {
+        if (recover() || batch_interrupted(e)) stop_run()
         if (!is.null(cancelled)) warning(cancelled)
         stop(e)
       }
@@ -278,7 +329,71 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
             class = "gr_parallel_unavailable")
     return(sequential())
   }
+  returned <- TRUE
   batch_collect(out, trace, state, rerun)
+}
+
+#' Evaluate `expr` to its end whatever interrupts come, and say whether one did.
+#'
+#' suspendInterrupts() alone is not enough: writing to or reading from a
+#' connection, as stopping a worker does, lets an interrupt through. Such a one
+#' is told to resume.
+#' @noRd
+hold_interrupts <- function(expr) {
+  held <- FALSE
+  withCallingHandlers({
+    suspendInterrupts(expr)
+    # One that is still waiting is taken here, not by the caller's clean-up.
+    Sys.sleep(0.001)
+  }, interrupt = function(c) {
+    held <<- TRUE
+    tryInvokeRestart("resume")
+  })
+  held
+}
+
+#' Whether the error a batch ended with is an interrupt of this process.
+#'
+#' future.apply turns one into an error of class FutureInterruptError. future
+#' gives a worker process that died the same class, but that error names the
+#' future it was running, and must stay an error.
+#' @noRd
+batch_interrupted <- function(e) {
+  inherits(e, "FutureInterruptError") && is.null(attr(e, "future", exact = TRUE))
+}
+
+#' Count the requests of a batch that ended before it returned, from the notes
+#' its items kept in the folder `notes` (see worker_item()).
+#'
+#' Each becomes a step at what it cost, or for one still on its way at the most
+#' it can have cost, as record_interrupted() counts it. The notes hold no
+#' messages and no replies, so the steps have none and are marked as failed:
+#' what the requests brought back is lost.
+#' @noRd
+batch_recover <- function(notes, trace) {
+  if (is.null(notes)) return(invisible(NULL))
+  sent <- unlist(lapply(list.files(notes, pattern = "[.]rds$", full.names = TRUE), function(f) {
+    tryCatch(readRDS(f), error = function(e) NULL)
+  }), recursive = FALSE)
+  if (!length(sent)) return(invisible(NULL))
+  at <- vapply(sent, function(s) as_chr1(s$started_utc, ""), character(1))
+  # Half a millisecond on: a stamp is cut to the millisecond, not rounded.
+  time <- function(stamp) {
+    t <- parse_utc_stamp(stamp)
+    if (!is.na(t)) as.POSIXct(t + 5e-4, origin = "1970-01-01", tz = "UTC")
+  }
+  sub <- hr_trace(meta = trace$meta)
+  for (s in sent[order(at, method = "radix")]) {
+    res <- gr_result(FALSE, model = s$model, usage = s$tokens, attempts = s$attempts, error = paste0(
+      "The parallel batch ended before this request's reply was handed back. ",
+      if (isTRUE(s$open)) "It may have been billed, so it is counted at its prompt and its full output cap."
+      else "Its tokens and cost are counted; its messages and reply were not kept."))
+    res$cached <- isTRUE(s$cached)
+    trace_record(sub, s$label, list(), res, seconds = s$seconds,
+                 embedding = identical(s$kind, "embedding"),
+                 started = time(s$started_utc), ended = time(s$ended_utc))
+  }
+  trace_absorb(trace, sub)
 }
 
 #' Fold what each item of a batch returned (see worker_item()) into the run,
@@ -307,7 +422,9 @@ batch_collect <- function(out, trace, state, rerun = NULL) {
   me <- Sys.getpid()
   again <- integer(0)
   cut <- 0L
-  for (i in seq_along(out)) {
+  # The notes are not read once the batch is back, so an interrupt waits until
+  # every item is in.
+  suspendInterrupts(for (i in seq_along(out)) {
     r <- out[[i]]
     if (is.function(rerun) && share_refused(r$trace)) {
       again <- c(again, i)
@@ -329,7 +446,7 @@ batch_collect <- function(out, trace, state, rerun = NULL) {
       state$stats$misses <- state$stats$misses + as.integer(r$cache[2])
       state$stats$writes <- state$stats$writes + as.integer(r$cache[3])
     }
-  }
+  })
   failed <- Filter(function(r) !is.null(r$error), out)
   if (!length(failed)) for (i in again) out[[i]]$value <- rerun(i)
   if (cut > 0L) {
@@ -406,6 +523,14 @@ trace_draw <- function(trace) {
 #' the item. A worker started from a session with OPENAI_API_KEY set has that
 #' key from the start, and the restore puts it back. A snapshot with no key
 #' leaves the environment alone.
+#'
+#' The snapshot's `notes` is a folder of the process that sent the batch, or
+#' NULL. In it each item keeps one small file of the requests it has made: their
+#' labels, models, token counts and times, never their messages, replies or the key. It is
+#' written before each request is sent, with that request at the most it can
+#' cost (model_call() calls the item trace's `in_flight`), and again when the
+#' item ends. Only a batch that never returns is counted from these files. A
+#' worker that cannot see the folder or write to it keeps none.
 #' @noRd
 worker_item <- function(fn, ctx, state) {
   force(fn); force(state)
@@ -450,6 +575,24 @@ worker_item <- function(fn, ctx, state) {
     counts <- function() c(state$stats$hits %||% 0L, state$stats$misses %||% 0L,
                            state$stats$writes %||% 0L)
     before <- counts()
+    keep <- NULL
+    if (!is.null(ctx$notes) && dir.exists(ctx$notes)) {
+      file <- tempfile("item-", tmpdir = ctx$notes, fileext = ".rds")
+      keep <- function(open = NULL) tryCatch(suppressWarnings({
+        sent <- lapply(Filter(function(s) !identical(s$kind, "local"), unname(sub$steps)),
+                       function(s) s[intersect(c("label", "kind", "model", "cached", "tokens",
+                                                 "attempts", "started_utc", "ended_utc", "seconds"),
+                                               names(s))])
+        if (!is.null(open)) sent <- c(sent, list(open))
+        # Under another name first, so a file cut short is never read.
+        if (length(sent)) {
+          part <- paste0(file, ".part")
+          saveRDS(sent, part, compress = FALSE)
+          file.rename(part, file)
+        } else unlink(file)
+      }), error = function(e) NULL)
+      sub$in_flight <- keep
+    }
     # Caught and handed back with the item's trace, for gr_lapply() to raise
     # once every trace is in, rather than raised here, which discarded them.
     err <- NULL
@@ -458,6 +601,10 @@ worker_item <- function(fn, ctx, state) {
       NULL
     })
     if (!is.null(err)) failed <<- TRUE
+    if (is.function(keep)) {
+      rm("in_flight", envir = sub)
+      keep()
+    }
     # The process it ran in: gr_lapply() adds back only what a worker did.
     list(value = value, error = err, trace = sub, pid = Sys.getpid(),
          calls = state$log$calls[seq_along(state$log$calls) > n_calls],

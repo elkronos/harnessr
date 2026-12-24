@@ -283,9 +283,10 @@ signal_rows <- function(st, run_id) {
 #' @noRd
 signal_flat <- function(x) {
   if (is.null(x)) return(NULL)
-  if (!is.list(x)) return(as.character(x))
-  vapply(x, function(v) if (length(v)) as.character(v)[[1L]] else NA_character_,
-         character(1), USE.NAMES = FALSE)
+  if (!is.list(x)) return(with_plain_numbers(as.character(x)))
+  with_plain_numbers(
+    vapply(x, function(v) if (length(v)) as.character(v)[[1L]] else NA_character_,
+           character(1), USE.NAMES = FALSE))
 }
 
 #' @export

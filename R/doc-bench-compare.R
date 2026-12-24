@@ -380,9 +380,13 @@ recipe_cost <- function(steps) {
   est <- usd_of(steps[prov %in% "estimated"])
   share <- if (!any(!is.na(prov)) || is.na(known) || known <= 0) NA_real_ else est / known
   prices <- cost_prices(cost)
+  # An integer, or a double when the total is too large for one.
+  total <- function(x) {
+    n <- sum(as.numeric(x))
+    if (is.na(n) || n <= .Machine$integer.max) as.integer(n) else n
+  }
   data.frame(calls = length(steps),
-             tokens_in = as.integer(if (is.null(cost)) 0L else sum(cost$paid_in)),
-             tokens_out = as.integer(if (is.null(cost)) 0L else sum(cost$paid_out)),
+             tokens_in = total(cost$paid_in), tokens_out = total(cost$paid_out),
              usd = usd, usd_estimated = share,
              priced = prices$priced, as_of = prices$as_of, certain = prices$certain,
              stringsAsFactors = FALSE)

@@ -281,7 +281,7 @@ effort_fired <- function(trace, from, policy, cut_from = from) {
   }
   rep <- policy$replies
   if (length(rep) && length(reqs)) {
-    texts <- trimws(vapply(reqs, function(s) as_chr1(s$response, ""), character(1)))
+    texts <- trimws(vapply(reqs, function(s) as_chr1(s[["response", exact = TRUE]], ""), character(1)))
     for (k in seq_along(rep)) {
       if (all(startsWith(texts, rep[[k]]))) fired <- c(fired, names(rep)[k])
     }

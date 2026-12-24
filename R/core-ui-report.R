@@ -640,7 +640,7 @@ report_cost <- function(rp) {
                  ifelse(!(cost$certain %in% TRUE),
                         "price from a family guess or the default entry", NA_character_))
   df <- data.frame(model = cost$model, calls = cost$calls, paid_calls = cost$paid_calls,
-                   paid_in = cost$paid_in, paid_out = cost$paid_out,
+                   paid_in = format_count(cost$paid_in), paid_out = format_count(cost$paid_out),
                    usd = ifelse(is.na(cost$usd), NA_character_,
                                 formatC(cost$usd, format = "f", digits = 6)),
                    priced = ifelse(cost$priced %in% TRUE, "yes", "no"),
@@ -648,6 +648,13 @@ report_cost <- function(rp) {
   c(head, report_table(df, paste0(rp$cap, "Cost by model"),
                        numeric_cols = c("calls", "paid_calls", "paid_in", "paid_out", "usd"),
                        flag = list(priced = function(v) v == "no")))
+}
+
+#' Token counts for a table: a count too large for an integer is a double,
+#' which would be written as 4.5e+09.
+#' @noRd
+format_count <- function(x) {
+  if (is.integer(x)) x else ifelse(is.na(x), NA_character_, sprintf("%.0f", x))
 }
 
 #' 4. Refusals, the budget stop and errors, with the reason in words. Left
@@ -745,6 +752,8 @@ report_params <- function(st, rp) {
   is_model <- names(rows) %in% c("model", "served_model")
   value <- unname(rows)
   value[!is_model] <- report_withhold(value[!is_model], rp)
+  is_url <- names(rows) %in% c("base_url", "api_base")
+  value[is_url] <- report_url(value[is_url])
   data.frame(parameter = names(rows),
              value = value,
              source = c(rep(if (sent) "as sent" else "as requested", length(p)),
@@ -763,7 +772,7 @@ report_request_text <- function(st, n) {
     c(sprintf("<p class=\"sub\">%s</p>", esc(as_chr1(m$role, "unknown role"))),
       sprintf("<pre>%s</pre>", esc(txt)))
   }))
-  reply <- as_chr1(st$response, NA_character_)
+  reply <- as_chr1(st[["response", exact = TRUE]], NA_character_)
   c(sprintf("<details><summary>Prompt of request %d: %d message(s)</summary>", n, length(msgs)),
     prompt, "</details>",
     sprintf("<details><summary>Reply of request %d</summary>", n),
@@ -783,7 +792,7 @@ report_events <- function(rp) {
                    at_utc = ifelse(is.na(ev$at_utc), NA_character_,
                                    format(ev$at_utc, "%Y-%m-%d %H:%M:%S UTC", tz = "UTC")),
                    kind = ev$kind, label = ev$label, stringsAsFactors = FALSE)
-  if (identical(rp$text, "collapsed")) df$detail <- ev$detail
+  if (identical(rp$text, "collapsed")) df$detail <- report_url_text(ev$detail)
   df$note <- ev$note
   c(head,
     "<p>Local steps, errors, refusals and the budget stop, in the order they happened.</p>",

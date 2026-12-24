@@ -491,8 +491,10 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
     reading_check_input(task)
     cost <- tryCatch(hr_trace_cost(tr), error = function(e) NULL)
     tok <- function(col) {
-      if (is.null(cost) || !nrow(cost) || !col %in% names(cost)) 0L
-      else as.integer(sum(as.numeric(cost[[col]]), na.rm = TRUE))
+      if (is.null(cost) || !nrow(cost) || !col %in% names(cost)) return(0L)
+      n <- sum(as.numeric(cost[[col]]), na.rm = TRUE)
+      # A double when the total is too large for an integer.
+      if (n <= .Machine$integer.max) as.integer(n) else n
     }
     status <- if (identical(score$failure_kind, "budget_stop")) "budget"
               else if (isTRUE(score$correct)) "passed" else "failed"

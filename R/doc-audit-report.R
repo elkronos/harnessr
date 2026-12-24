@@ -779,7 +779,8 @@ audit_claims <- function(synthesis, claims = NULL) {
   low <- cm$claims$low_power %||% logical(0)
   if (sec_ok) tab$section <- as.character(sec$section)[match(tab$claim_id, sec$claim_id)]
   sup <- cm$support
-  docs <- cm$studies$document[match(sup$study, cm$studies$study)]
+  docs <- study_documents(cm$studies) %||% rep(NA_character_, NROW(cm$studies))
+  docs <- docs[match(sup$study, cm$studies$study)]
   detail <- data.frame(claim_id = sup$claim_id, study = sup$study, role = sup$role,
                        document = docs, stringsAsFactors = FALSE)
   contested <- sum(tab$n_contradict > 0L)
@@ -1102,8 +1103,8 @@ synthesis_published <- function(synthesis) {
     ids <- cited_ids(paste(lines[group == g], collapse = "\n"), "study")
     if (!length(ids)) return(NULL)
     data.frame(heading = heads[g + 1L], study = ids,
-               document = if (is.null(studies$document)) NA_character_
-                          else as.character(studies$document)[match(ids, studies$study)],
+               document = if (is.null(study_documents(studies))) NA_character_
+                          else as.character(study_documents(studies))[match(ids, studies$study)],
                stringsAsFactors = FALSE)
   })
   tab <- do.call(rbind, rows)
@@ -1684,8 +1685,10 @@ answer_summary <- function(x, listed = TRUE) {
                    "request(s) failed%s, so it may rest on less than the reader meant to ",
                    "use.%s</p>"),
             format(f$failed, scientific = FALSE),
+            # Masked, then cut: an address cut before its "@" is no longer read
+            # as one with a password.
             if (nzchar(f$first)) esc(sprintf(" (first error: %s)",
-                                             report_url_text(substr(f$first, 1, 200)))) else "",
+                                             substr(report_url_text(f$first), 1, 200))) else "",
             if (!listed) ""
             else if (shared) paste0(" The requests of this run are listed below. The failures ",
                                     "are counted over the whole trace, which other runs share.")
@@ -1869,9 +1872,9 @@ evidence_card <- function(rows, cited, nums) {
 #' applies): composing is the one step of normalise_for_match() that changes
 #' the number of characters. Folding keeps each character one character, and
 #' a run of space becomes one space whose place is the run's first character.
-#' A quotation found in the folded text by an exact search is therefore found exactly
-#' where gr_verify_evidence() found it, and the map gives its place in the
-#' original.
+#' `src` is the match_source() the check searches, whose text is the folded
+#' text. A quotation found in it is therefore found exactly where
+#' gr_verify_evidence() found it, and the map gives its place in the original.
 #' @noRd
 normalised_with_map <- function(passage) {
   ch <- strsplit(to_utf8(passage), "", fixed = TRUE)[[1]]
@@ -1881,7 +1884,12 @@ normalised_with_map <- function(passage) {
   keep <- !(sp & c(FALSE, sp[-length(sp)]))
   out <- ch[keep]
   out[sp[keep]] <- " "
-  list(text = paste(out, collapse = ""), map = which(keep))
+  map <- which(keep)
+  # No space at either end, as in the source the check reads.
+  inner <- seq_along(out)
+  if (out[1L] == " ") inner <- inner[-1L]
+  if (length(inner) && out[length(out)] == " ") inner <- inner[-length(inner)]
+  list(text = paste(out[inner], collapse = ""), map = map[inner], src = match_source(passage))
 }
 
 #' Where a quotation sits in the passage `folded` came from, as c(start, end)
@@ -1891,8 +1899,10 @@ quote_span <- function(quote, folded) {
   if (is.null(folded) || !nzchar(folded$text)) return(NULL)
   q <- trim_quote_edges(normalise_for_match(as_chr1(quote, "")))
   if (!nzchar(q)) return(NULL)
-  at <- regexpr(q, folded$text, fixed = TRUE)
-  if (at < 1L) return(NULL)
+  # As the check finds it, as whole words and numbers: "4% in adults" is not
+  # in "14% in adults".
+  at <- found_at(q, folded$src)
+  if (is.na(at)) return(NULL)
   c(folded$map[at], folded$map[at + nchar(q) - 1L])
 }
 

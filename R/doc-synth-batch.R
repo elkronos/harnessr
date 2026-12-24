@@ -1259,7 +1259,14 @@ synth_studies <- function(tab, include_unclear = FALSE) {
                     "write from."),
              class = "gr_no_studies")
   }
+  own <- used[["study"]]
   used$study <- seq_len(nrow(used))
+  if (!is.null(own) && !identical(as.character(own), as.character(used$study))) {
+    gr_warn(paste0("The table has a column named `study`, the name this package uses for the ",
+                   "number of each study. Its values are not shown to the model or kept: ",
+                   "rename the column or field, for example to `study_label`."),
+            class = "gr_study_column")
+  }
   attr(used, "keep") <- keep
   used
 }
@@ -1271,13 +1278,20 @@ synth_studies <- function(tab, include_unclear = FALSE) {
 #' avoid, and it is the easiest one to make here, where the rows all look alike.
 #' @noRd
 synth_usable <- function(tab, include_unclear) {
-  ok <- if (is.null(tab$status)) rep(TRUE, nrow(tab)) else
-    tab$status %in% c("ok", "restored", "duplicate")
-  distinct <- if (is.null(tab$duplicate_of)) rep(TRUE, nrow(tab)) else is.na(tab$duplicate_of)
-  filled <- if (isTRUE(include_unclear) || is.null(tab$n_filled)) rep(TRUE, nrow(tab)) else
-    !is.na(tab$n_filled) & tab$n_filled > 0L
+  ok <- if (is.null(tab[["status"]])) rep(TRUE, nrow(tab)) else
+    tab[["status"]] %in% c("ok", "restored", "duplicate")
+  distinct <- if (is.null(tab[["duplicate_of"]])) rep(TRUE, nrow(tab)) else
+    is.na(tab[["duplicate_of"]])
+  filled <- if (isTRUE(include_unclear) || is.null(tab[["n_filled"]])) rep(TRUE, nrow(tab)) else
+    !is.na(tab[["n_filled"]]) & tab[["n_filled"]] > 0L
   ok & distinct & filled
 }
+
+#' The document names of a table of studies, or NULL. A table with only a
+#' `document_id` is named by that. `[[`, not `$`, which on a data frame also
+#' matches part of a name and took `document_type` for the document.
+#' @noRd
+study_documents <- function(d) d[["document"]] %||% d[["document_id"]]
 
 #' @noRd
 synth_document <- function(sections) {

@@ -272,7 +272,8 @@ figure_find <- function(text, word = "study", strict = TRUE) {
   }
   keep <- rep(TRUE, length(value))
   if (strict) {
-    glued <- grepl("\\p{L}[-\u2010\u2011\u2013]?$", before, perl = TRUE)
+    # \\z, as $ also matches before a last line break: "enrolled\n48" is not glued.
+    glued <- grepl("\\p{L}[-\u2010\u2011\u2013]?\\z", before, perl = TRUE)
     ordinal <- grepl("^(?:st|nd|rd|th)\\b", after, perl = TRUE, ignore.case = TRUE)
     # A decade of years ("1990s"), or of age after a word that says so ("in
     # their 60s", "the mid-40s", "50s and 60s"): "rest intervals of 60s" are
@@ -712,7 +713,8 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
     fixed = figure_values(fixed_text(question, sections$section, sections$brief, style, gaps),
                           word = word))
 
-  check <- function(sentence, cx) {
+  check <- function(written, cx) {
+    sentence <- drop_list_numbers(written)
     f <- figure_find(sentence, word)
     if (!length(f$value)) return(NULL)
     cited <- intersect(cited_ids(sentence, word), ids)
@@ -793,7 +795,7 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
       if (figure_near(tg, near, f$qualifier[k], bands)) return("approximate")
       NA_character_
     }, character(1))
-    data.frame(sentence = rep(trimws(sentence), length(basis)), number = f$written,
+    data.frame(sentence = rep(trimws(written), length(basis)), number = f$written,
                studies = if (length(cited)) paste(sort(cited), collapse = ", ") else NA_character_,
                backed = !is.na(basis), basis = basis, field = field,
                pool = rep(n_pool, length(basis)), chance = chance, stringsAsFactors = FALSE)
@@ -870,7 +872,7 @@ figure_guard <- function(before, after, word = "study") {
   had <- figure_values(before, word = word)
   # "12 450" for the draft's 12,450 is a regrouping, not 12 and 450.
   after <- figure_join(after, function(v) v %in% c(had$raw, had$derived))
-  f <- figure_find(paste(split_sentences(after), collapse = "\n"), word)
+  f <- figure_find(drop_list_numbers(paste(split_sentences(after), collapse = "\n")), word)
   if (!length(f$value)) return(list(ok = TRUE, reason = NA_character_))
   new <- !vapply(figure_targets(f, exact = TRUE), figure_hit, logical(1), pool = had)
   if (!any(new)) return(list(ok = TRUE, reason = NA_character_))

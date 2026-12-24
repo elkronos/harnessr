@@ -665,12 +665,20 @@ screen_second_look <- function(res, how, second_model, rec, question, client, st
   again <- gr_recipe(paste0(rec$name, if (redraw) "+redraw" else "+second"), ingest = rec$ingest,
                      segment = rec$segment, read = rd)
   src <- res$sources[at]
-  out <- read_corpus(src, question, again, second_model$client %||% client, store, on_error,
-                     usd %||% Inf, calls, keep_answers = TRUE, recursive = FALSE,
-                     trace = res$trace, overrides = dots)
-  # The caller's trace took the first look when that ended.
+  # The caller's trace took the first look when that ended. This look is kept
+  # on a trace of its own and folded into both, however it ends: an interrupt
+  # used to leave the calls it had made out of the caller's.
   parent <- as_parent_trace(trace)
-  if (!is.null(parent)) trace_absorb(parent, out$trace)
+  own <- hr_trace(governor = fork_governor(res$trace))
+  trace_inherit_draw(own, res$trace)
+  out <- tryCatch(
+    read_corpus(src, question, again, second_model$client %||% client, store, on_error,
+                usd %||% Inf, calls, keep_answers = TRUE, recursive = FALSE,
+                trace = own, overrides = dots),
+    finally = {
+      trace_absorb(res$trace, own)
+      trace_absorb(parent, own)
+    })
   docs <- out$summary$document
   answers <- out$answers[docs]
   names(answers) <- docs

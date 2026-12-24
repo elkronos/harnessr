@@ -66,7 +66,8 @@ there are.}
 \code{"failed"} or \code{"kept_best"}): a round of the test gate. Give
 \code{outcome_code} (1 to 4 in that order), \code{tests} (\code{"visible"} or
 \code{"hidden"}), \code{hidden}, a flag, and \code{tests_failed} and \code{tests_passed},
-counts or \code{NA}.}
+counts or \code{NA}. \code{verifier} names the verifier that turned down a
+change whose tests passed; leave it out otherwise.}
 }
 }
 \examples{

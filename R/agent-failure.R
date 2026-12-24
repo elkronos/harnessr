@@ -22,6 +22,8 @@ ag_failure_kinds <- function() {
     tests_failed = "The tests failed, and none of the kinds above applies.",
     `cap:<limit>` = "A cap stopped the run, such as cap:max_usd or cap:max_steps.",
     `guard:<name>` = "A guard stopped the run, such as guard:repeat.",
+    verifier = paste("The tests passed, and the verifier that verifier.kind names turned the",
+                     "change down."),
     denied = "Too many tool calls were denied by the policy.",
     stopped = "The STOP file, or an interrupt, stopped the run.",
     model_error = "A model call failed.",
@@ -47,7 +49,9 @@ ag_failure_kinds <- function() {
 #' 3. "error", by its kind: out of memory, a model call, a credential in
 #'    the output, an invalid task, else "other".
 #' 4. "failed": no change at all is "no_patch". Otherwise the repair events
-#'    decide: the last result of a visible run, when there is one, gives
+#'    decide: "verifier" when the deciding tests passed and the verifier
+#'    turned the change down, which such an event says. Else the last
+#'    result of a visible run, when there is one, gives
 #'    "tests_failed:hidden_only" (it passed, so only the hidden tests
 #'    failed) or "tests_failed:visible". With no visible result, a run in
 #'    which the model ran no test by any route is "tests_failed:never_ran",
@@ -89,19 +93,33 @@ ag_failure_kind <- function(res, traces) {
     is_ev(d, "repair") && !isTRUE(d$hidden) &&
       as.character(d$outcome %ag||% "") %in% c("passed", "failed")
   }, detail)
+  turned_down <- function(d) !is.null(d[["verifier"]])
+  hidden <- Filter(function(d) {
+    is_ev(d, "repair") && isTRUE(d$hidden) && identical(d$outcome, "failed")
+  }, detail)
+  hidden_failed <- length(hidden) > 0L
+  if (hidden_failed && turned_down(hidden[[length(hidden)]])) return("verifier")
   if (length(visible)) {
     last <- visible[[length(visible)]]
-    hidden_failed <- any(vapply(detail, function(d) {
-      is_ev(d, "repair") && isTRUE(d$hidden) && identical(d$outcome, "failed")
-    }, logical(1)))
-    if (identical(last$outcome, "passed") && hidden_failed) return("tests_failed:hidden_only")
+    # The attempt put back at the end, when it was the verifier that turned
+    # it down: a later one may have failed its tests.
+    kept <- Filter(function(d) is_ev(d, "repair") && identical(d$outcome, "kept_best"), detail)
+    if (length(kept)) {
+      round <- as.integer(kept[[length(kept)]]$round)
+      back <- Filter(function(d) turned_down(d) && identical(as.integer(d$round), round), visible)
+      if (length(back)) last <- back[[length(back)]]
+    }
+    if (hidden_failed && (identical(last$outcome, "passed") || turned_down(last))) {
+      return("tests_failed:hidden_only")
+    }
+    if (turned_down(last)) return("verifier")
     if (identical(last$outcome, "failed")) return("tests_failed:visible")
   } else {
     ran <- any(vapply(detail, function(d) {
       is_ev(d, "tool") && identical(as.character(d$name %ag||% ""), "run_tests")
     }, logical(1)))
     if (!ran) {
-      return(if (ag_failure_bash_tests(steps, detail)) "tests_failed:bash_only" else
+      return(if (ag_failure_bash_tests(steps)) "tests_failed:bash_only" else
         "tests_failed:never_ran")
     }
   }
@@ -111,20 +129,16 @@ ag_failure_kind <- function(res, traces) {
 #' Whether a run ran the tests as a command through bash: a bash call the
 #' policy let run (its tool event is not "denied") whose command
 #' ag_runs_tests() recognises. The call's arguments are on the request step
-#' that made it; the tool event names the call.
+#' that made it, which ag_step_calls() finds for each tool event.
 #' @noRd
-ag_failure_bash_tests <- function(steps, detail) {
-  ran <- vapply(Filter(function(d) {
-    identical(as.character(d$event %ag||% ""), "tool") &&
-      identical(as.character(d$name %ag||% ""), "bash") &&
-      !identical(as.character(d$status %ag||% ""), "denied")
-  }, detail), function(d) as.character(d$call_id %ag||% ""), character(1))
-  if (!length(ran)) return(FALSE)
-  for (s in steps) {
-    if (!is.list(s)) next
-    for (call in s$tool_calls %ag||% list()) {
-      if (as.character(call$id %ag||% "") %in% ran && ag_runs_tests(call)) return(TRUE)
-    }
+ag_failure_bash_tests <- function(steps) {
+  calls <- ag_step_calls(steps)
+  # Only the events of tools have a call.
+  for (i in which(!vapply(calls, is.null, logical(1)))) {
+    d <- steps[[i]]$detail
+    if (identical(as.character(d$name %ag||% ""), "bash") &&
+        !identical(as.character(d$status %ag||% ""), "denied") &&
+        ag_runs_tests(calls[[i]])) return(TRUE)
   }
   FALSE
 }

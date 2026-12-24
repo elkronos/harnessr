@@ -23,7 +23,8 @@ The profile a run with \code{model} on a task of \code{task_family} should use f
 \code{objective}: among the profiles registered for that objective whose
 measured quality loss is at most \code{max_quality_loss}, the most specific
 (this model and family, then this model, then this family, then any),
-and among those the one that lost least. \code{NULL} for the \code{"quality"}
+and among those the one that lost least. Profiles alike in all of that are
+taken in the order of their names, the same in every locale. \code{NULL} for the \code{"quality"}
 objective, which is the reference, and when none qualifies: a run then
 uses the reference settings. \code{\link[=ag_run]{ag_run()}} records that fallback as a
 \code{"profile"} trace event named \code{"none"} and warns once per session for

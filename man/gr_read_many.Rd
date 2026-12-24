@@ -50,9 +50,14 @@ when its path, size and content are, whatever its modification time or
 the session's time zone. For older entries, local text and Markdown
 are checked for embedded NULs before reuse. Affected files go through
 ingestion again, as do older entries for compressed UTF-16 or UTF-32
-files. An entry that is not plain
-data, as a file planted in a shared directory could be, is ignored and the
-document read again.}
+files. The code of a cleaner, extractor, segmenter, reader or embedder you
+registered counts too, so documents are read again once you correct it.
+For a web address, every extractor you registered counts, unless the
+recipe names one. Values such a function captures and helpers it calls
+are not seen: after changing one, use a new store. A result that cannot
+be written gives one warning a run, and its document is read again by the
+next run. An entry that is not plain data, as a file planted in a shared
+directory could be, is ignored and the document read again.}
 
 \item{on_error}{\code{"continue"} (default) records the failure and moves on;
 \code{"stop"} aborts. With \code{"continue"}, one unreadable file does not stop the

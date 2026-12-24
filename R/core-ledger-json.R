@@ -226,25 +226,49 @@ json_reads <- function(s) {
                                   simplifyVector = TRUE))
 }
 
+#' Which bytes of valid JSON text are inside a string, its opening quote
+#' included and its closing quote not. Counted from the bytes rather than
+#' matched: a string pattern gives up on a string with millions of escapes.
+#' @noRd
+json_in_string <- function(b) {
+  quote_at <- which(b == as.raw(0x22))
+  slash <- which(b == as.raw(0x5c))
+  if (length(slash) && length(quote_at)) {
+    # A quote after an odd run of backslashes is escaped. For each backslash,
+    # how many end at it; for each quote, the run that ends right before it.
+    first <- c(TRUE, diff(slash) != 1L)
+    k <- seq_along(slash)
+    run <- k - cummax(ifelse(first, k, 0L)) + 1L
+    last <- findInterval(quote_at, slash)
+    after <- last > 0L
+    after[after] <- slash[last[after]] == quote_at[after] - 1L
+    escaped <- after
+    escaped[after] <- run[last[after]] %% 2L == 1L
+    quote_at <- quote_at[!escaped]
+  }
+  mark <- integer(length(b))
+  mark[quote_at] <- 1L
+  cumsum(mark) %% 2L == 1L
+}
+
 #' Rewrite every number in JSON text with the fewest significant digits (15,
 #' 16 or 17) that read back as the same double.
 #'
 #' `json` was written with 17 significant digits, which is exact for every
 #' double but turns 0.1 into 0.10000000000000001; this shortens each number
 #' again, to exactly what 15 digits write whenever that is exact. Strings are
-#' matched as a whole and left alone, so digits inside one are never touched.
+#' blanked before the search, so digits inside one are never touched.
 #' @noRd
 shortest_numbers <- function(json) {
   txt <- as.character(json)
   # Bytes, so any text inside a string passes through untouched whatever its
-  # encoding. The groups are possessive (`++`, `*+`): a string can be matched
-  # one way only, and without them PCRE kept a way back for every character
-  # and gave up on a string of about 5 MB.
-  m <- gregexpr('"(?:[^"\\\\]++|\\\\.)*+"|-?[0-9][0-9.eE+-]*', txt, perl = TRUE, useBytes = TRUE)
-  tok <- regmatches(txt, m)[[1]]
-  num <- !startsWith(tok, '"')
-  if (any(num)) {
-    best <- tok[num]
+  # encoding. Strings are found by json_in_string(), not by the pattern: PCRE
+  # gave up on a string with some ten million escapes.
+  bare <- charToRaw(txt)
+  bare[json_in_string(bare)] <- as.raw(0x22)
+  m <- gregexpr("-?[0-9][0-9.eE+-]*", rawToChar(bare), perl = TRUE, useBytes = TRUE)
+  best <- regmatches(txt, m)[[1]]
+  if (length(best)) {
     v <- json_reads(best)
     # 16 first and 15 last, so the shorter form wins where both are exact.
     for (p in c(16L, 15L)) {
@@ -252,8 +276,7 @@ shortest_numbers <- function(json) {
       ok <- json_reads(s) == v
       best[ok] <- s[ok]
     }
-    tok[num] <- best
-    regmatches(txt, m) <- list(tok)
+    regmatches(txt, m) <- list(best)
   }
   # Labelled again: jsonlite writes UTF-8, and a byte-wise replacement can
   # hand the text back without its label.

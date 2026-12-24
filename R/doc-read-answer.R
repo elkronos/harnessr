@@ -318,9 +318,10 @@ answer_notes <- function(x) {
 #'     give no reason, where `print()` says "see $notes".}
 #'   \item{`not_found_wording`}{Character(1). The sentence `print()` shows in
 #'     place of the marker. It is "Not found in the document." only when the
-#'     answer is not partial and its `signature` starts with `"all|"`, the
+#'     answer is not partial, its `signature` starts with `"all|"`, the
 #'     mark of a strategy that reads every chunk (see
-#'     [gr_reader_signature()]). Otherwise it is "Not found in the part of the
+#'     [gr_reader_signature()]), and no [gr_step_retrieve()] left chunks out
+#'     before the reader. Otherwise it is "Not found in the part of the
 #'     document that was read." An answer from [new_answer()] has no
 #'     signature unless you set one, so it always gets the second sentence.
 #'     `NA` when the answer was found. The sentence does not say that the
@@ -367,11 +368,12 @@ gr_answer_notes <- function(answer) {
 #' The sentinel is a value for code to test, not a sentence for a person. And
 #' "not found" says less than it appears to from a run that did not read the
 #' whole document, whether because something failed (partial) or by design (a
-#' top-k reader reads a few chunks), so only a complete read of every chunk
-#' earns the stronger wording.
+#' top-k reader, or a retrieval step before the reader, passes on a few
+#' chunks), so only a complete read of every chunk earns the stronger wording.
 #' @noRd
 not_found_wording <- function(x) {
-  whole <- !isTRUE(x$partial) && startsWith(as_chr1(x$signature, ""), "all|")
+  whole <- !isTRUE(x$partial) && startsWith(as_chr1(x$signature, ""), "all|") &&
+    is.null(as.list(x$notes)[["retrieved_from", exact = TRUE]])
   if (whole) "Not found in the document."
   else "Not found in the part of the document that was read."
 }
@@ -444,6 +446,7 @@ partial_reasons <- function(x) {
     if (!is.null(get("cost_cap_reached")))
       sprintf("stopped at the $%s spending limit",
               format(get("cost_cap_reached"), scientific = FALSE)),
+    limit_reason(x),
     if (length(get("cited_unknown")))
       sprintf("cites chunk(s) never sent: %s", paste(get("cited_unknown"), collapse = ", ")),
     if (length(get("cited_unparsed")))
@@ -481,7 +484,7 @@ partial_reasons <- function(x) {
     open <- Filter(Negate(is_recovered_error), errs)
     err <- as_chr1((if (length(open)) open else errs)[[1]]$error, "")
   }
-  if (nzchar(err)) why <- c(why, sprintf("first error: %s", substr(err, 1, 120)))
+  if (nzchar(err)) why <- c(why, sprintf("first error: %s", substr(report_url_text(err), 1, 120)))
   # An ensemble member's own reason is in its notes, not these. Named, so a
   # member that fell back or cut its text is not hidden behind a failure the
   # ensemble happens to count, or behind an embeddings error a fallback
@@ -493,6 +496,22 @@ partial_reasons <- function(x) {
   }
   if (!length(why) && is_nonblank(get("reason"))) why <- get("reason")
   why
+}
+
+#' The limit in `notes$limit_refused`, in words, for partial_reasons(), or
+#' NULL when there is none or it kept only an embeddings request from being
+#' sent. limit_note() has the names; a note that is not one of its limits
+#' (TRUE, or an error's text) says only that a limit did it.
+#' @noRd
+limit_reason <- function(x) {
+  why <- as.list(x$notes)[["limit_refused", exact = TRUE]]
+  if (is.null(why)) return(NULL)
+  if (identical(why, "stopped")) return("stopped on request")
+  if (!as_chr1(why, "") %in% c("tokens", "output", "model", "wall_clock", "steps")) {
+    return("a limit stopped the run")
+  }
+  note <- limit_note(list(notes = list(limit_refused = why), trace = x[["trace", exact = TRUE]]))
+  if (!is.null(note)) sprintf("stopped by the %s", note$limit)
 }
 
 #' Is a `trace$errors` entry a failure the pipeline recovered from?

@@ -134,6 +134,8 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
         error <- "not sent: the cap was reached"
         chars <- c(NA_integer_, NA_integer_)
       }
+    } else if (!is.null(client)) {
+      error <- "not sent: the cap was reached"
     }
     tags <- character(0)
     if (length(items)) {

@@ -25,9 +25,10 @@ an answer that is not partial, and for a partial answer whose notes
 give no reason, where \code{print()} says "see $notes".}
 \item{\code{not_found_wording}}{Character(1). The sentence \code{print()} shows in
 place of the marker. It is "Not found in the document." only when the
-answer is not partial and its \code{signature} starts with \code{"all|"}, the
+answer is not partial, its \code{signature} starts with \code{"all|"}, the
 mark of a strategy that reads every chunk (see
-\code{\link[=gr_reader_signature]{gr_reader_signature()}}). Otherwise it is "Not found in the part of the
+\code{\link[=gr_reader_signature]{gr_reader_signature()}}), and no \code{\link[=gr_step_retrieve]{gr_step_retrieve()}} left chunks out
+before the reader. Otherwise it is "Not found in the part of the
 document that was read." An answer from \code{\link[=new_answer]{new_answer()}} has no
 signature unless you set one, so it always gets the second sentence.
 \code{NA} when the answer was found. The sentence does not say that the

@@ -298,6 +298,7 @@ read_preview <- function(chunks, question, client, spec, trace) {
   ev_unlocated <- logical(0)
   skim_sent <- integer(0)
   failed <- 0L
+  skim_error <- NULL
   not_sent <- 0L
   truncated <- 0L
   cut <- 0L
@@ -342,7 +343,8 @@ read_preview <- function(chunks, question, client, spec, trace) {
          temperature = spec$temperature, trace = trace, label = "preview.skim",
          effort = spec$effort)
       if (is_refused(r)) return(list(ok = FALSE, text = "", rows = rows, capped = TRUE))
-      list(ok = usable_text(r), text = r$text, rows = rows, lost = lost, cut = reply_cut_off(r))
+      list(ok = usable_text(r), text = r$text, rows = rows, lost = lost, cut = reply_cut_off(r),
+           error = unanswered_note(r))
     }, parallel = spec$parallel, label = "preview section", trace = trace,
        client = client, item_usd = worst)
 
@@ -353,6 +355,8 @@ read_preview <- function(chunks, question, client, spec, trace) {
     capped <- vapply(res, function(r) isTRUE(r$capped), logical(1))
     failed <- sum(!ok & !capped)
     not_sent <- sum(capped)
+    # Set only when no skim came back; see the return for an empty prompt.
+    if (failed > 0L && !any(ok)) skim_error <- res[[which(!capped)[1L]]]$error
     skim_sent <- as.integer(unlist(lapply(res[!capped], function(r) r$rows), use.names = FALSE))
     # NONE in any script's decoration; see skim.
     keep <- ok & !is_none_reply(txt) & has_content(txt)
@@ -483,6 +487,9 @@ read_preview <- function(chunks, question, client, spec, trace) {
                                      tokens_skipped = sum(d$tokens[skipped_rows]),
                                      tokens_truncated = truncated, dropped_chunks = ev_dropped,
                                      reason = "the plan skipped every section, or every skim failed"),
+                                # With no skim answered and no re-read that was,
+                                # there was no reply to read: a failed read.
+                                if (is.null(rr$res)) skim_error else unanswered_note(rr$res),
                                 extra, if (!is.null(rr)) list(reread = rr$note))))
   }
 
@@ -505,7 +512,10 @@ read_preview <- function(chunks, question, client, spec, trace) {
   # reread_on = "not_found": an answer that came back and found nothing in what
   # was read sends the sections that were not read in full, skipped, skimmed
   # or demoted, to one more answer request. A failed answer request is not a
-  # not-found and is not retried here.
+  # not-found and is not retried here. A failed re-read leaves those sections
+  # unread, so the answer is partial and carries its error.
+  reread_failed <- FALSE
+  reread_error <- NULL
   if (identical(reread_on, "not_found") && usable_text(res2) && is_not_found(out$text)) {
     rr <- preview_reread(d, units, treat, question, client, spec, trace, bud)
     if (!is.null(rr)) extra$reread <- rr$note
@@ -516,6 +526,10 @@ read_preview <- function(chunks, question, client, spec, trace) {
                                    unique(c(sent, rr$sent))))
     }
     if (!is.null(rr)) sent <- unique(c(sent, rr$sent))
+    if (!is.null(rr$res)) {
+      reread_failed <- !usable_text(rr$res)
+      reread_error <- unanswered_note(rr$res)
+    }
   }
   # No answer, no evidence; see stuff.
   with_structure(new_answer(out$text, "preview", question, used, trace, premise = out$premise,
@@ -527,14 +541,14 @@ read_preview <- function(chunks, question, client, spec, trace) {
              # part of the document did not reach any model. It counts here for
              # the same reason `skip` does.
              partial = !res2$ok || failed > 0L || not_sent > 0L || any(treat == "skip") ||
-               degraded || truncated > 0L || cut > 0L || ev_dropped > 0L,
+               degraded || truncated > 0L || cut > 0L || ev_dropped > 0L || reread_failed,
              notes = c(list(sections = n_units, plan = plan_tab,
                             read = sum(treat == "read"), skimmed = sum(treat == "skim"),
                             skipped = sum(treat == "skip"), demoted_to_skim = length(demoted),
                             failed_calls = failed, truncated_calls = cut, degraded = degraded,
                             tokens_skipped = sum(d$tokens[skipped_rows]),
                             tokens_truncated = truncated, dropped_chunks = ev_dropped),
-                       extra)), res2)
+                       reread_error %||% unanswered_note(res2), extra)), res2)
 }
 
 #' Under reread_on = "not_found": the sections the plan did not have read in

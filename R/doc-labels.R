@@ -487,7 +487,9 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
   d <- label_read_sheets(path)
   sources <- attr(d, "sources")
   if (!"item_id" %in% names(d)) {
-    gr_abort("The sheet has no `item_id` column; read it from a sheet gr_label_sheet() wrote.",
+    gr_abort(paste0("The sheet has no `item_id` column; read it from a sheet gr_label_sheet() wrote.",
+                    if (any(grepl("item_id.?;", names(d)))) paste0(
+                      " Its columns are separated by semicolons: save it again with commas.")),
              class = "gr_bad_labels")
   }
   known <- c("item_id", "reviewer", spec$context, .gr_label_design, spec$note,
@@ -1013,7 +1015,7 @@ label_ids <- function(items, kind) {
          else if (!is.null(items[["id"]])) items[["id"]]
          else sprintf("%s-%s", kind, formatC(seq_len(nrow(items)),
                                              width = max(4L, nchar(nrow(items))), flag = "0"))
-  ids <- trimws(as.character(ids))
+  ids <- trimws(label_column_text(ids))
   blank <- which(is.na(ids) | !nzchar(ids))
   if (length(blank)) gr_abort(sprintf("Item %d has no id.", blank[1]), class = "gr_bad_setting")
   if (anyDuplicated(ids)) {
@@ -1021,6 +1023,12 @@ label_ids <- function(items, kind) {
              class = "gr_bad_setting")
   }
   ids
+}
+
+#' A column as text, a number in full: as.character() writes 100000 as "1e+05".
+#' @noRd
+label_column_text <- function(v) {
+  if (is.numeric(v) && !is.object(v)) label_text(v) else as.character(v)
 }
 
 #' Read the sheets as text, every column, and stack them, with the file and
@@ -1033,7 +1041,7 @@ label_read_sheets <- function(path) {
   if (is.data.frame(path)) {
     d <- as.data.frame(lapply(path, function(v) {
       v <- if (is.factor(v)) as.character(v) else v
-      if (is.logical(v)) ifelse(v, "yes", "no") else as.character(v)
+      if (is.logical(v)) ifelse(v, "yes", "no") else label_column_text(v)
     }), stringsAsFactors = FALSE, optional = TRUE)
     sheets <- list(d)
     names_of <- "the sheet"
@@ -1067,8 +1075,16 @@ label_read_sheets <- function(path) {
   for (i in seq_along(sheets)) {
     s <- sheets[[i]]
     if (!ncol(s)) gr_abort(sprintf("'%s' is empty.", names_of[i]), class = "gr_bad_labels")
+    filled <- vapply(s, function(v) any(!is.na(v) & nzchar(trimws(v))), NA)
+    unnamed <- is.na(names(s)) | !nzchar(trimws(names(s)))
+    if (any(unnamed & filled)) {
+      gr_abort(sprintf("Column %d of '%s' holds text but has no name in the header row.",
+                       which(unnamed & filled)[1], names_of[i]), class = "gr_bad_labels")
+    }
+    s <- s[!unnamed]
+    if (!ncol(s)) gr_abort(sprintf("'%s' is empty.", names_of[i]), class = "gr_bad_labels")
+    cells <- as.matrix(s)
     s$.row <- seq_len(nrow(s)) + 1L
-    cells <- as.matrix(s[setdiff(names(s), ".row")])
     s <- s[rowSums(!is.na(cells) & nzchar(trimws(cells))) > 0L, , drop = FALSE]
     if (length(sheets) > 1L && is.null(s[["reviewer"]])) s$reviewer <- rep(as.character(i), nrow(s))
     s$.sheet <- rep(names_of[i], nrow(s))

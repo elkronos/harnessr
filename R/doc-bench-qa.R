@@ -203,13 +203,14 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #' no-break or thin space) and `"1204"` are the same. A number in a label is
 #' written in plain digits, so the label `100000` accepts `"100,000"`. A
 #' number is matched whole: `"45.2"` is not found in `"145.2"` or `"45.25"`,
-#' and `"12"` is not found in `".12"` (the decimal 0.12) or in
-#' `"-12"`. A unit written against a number does not hide it (`"45.2m"` and
-#' `"5mg"` contain `"45.2"` and `"5"`), and a hyphen between two numbers is
-#' a range, not a minus sign (`"12-15"` contains `"15"`). A number matches
-#' by its value however its decimals are written (`"0.6"` matches `".6"` and
-#' `"0.600"`), except that three digits after a point following a whole part
-#' above 0 are left as written: `"5.000"` is five thousand in many locales.
+#' and `"12"` is not found in `".12"` (the decimal 0.12), in
+#' `"-12"` or in `"-$12"`, which the label `-12` matches. A unit written
+#' against a number does not hide it (`"45.2m"` and `"5mg"` contain `"45.2"` and
+#' `"5"`), and a hyphen between two numbers is a range, not a minus sign
+#' (`"12-15"` contains `"15"`). A number matches by its value however its
+#' decimals are written (`"0.6"` matches `".6"` and `"0.600"`), except that
+#' three digits after a point following a whole part above 0 are left as
+#' written: `"5.000"` is five thousand in many locales.
 #' An exponent is part of its number (`"1"` does not match `"1e+05"`, and
 #' `"5"` does not match `"5 x 10^3"`).
 #' On an unanswerable
@@ -228,7 +229,8 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #'   \item{`"refusal"`}{A model refused a request of the run: a step of the
 #'     answer's trace finished with reason `"refusal"` or `"content_filter"`,
 #'     or the output is a refused [gr_result].}
-#'   \item{`"error"`}{The reader reported a failed outcome.}
+#'   \item{`"error"`}{The reader reported a failed outcome, or, on an
+#'     unanswerable item, it found nothing and some of its requests failed.}
 #'   \item{`"not_in_document"`}{An answer was expected and the reader said
 #'     the document does not hold one.}
 #'   \item{`"wrong"`}{Anything else, an answer to an unanswerable question
@@ -239,6 +241,13 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #' refused run that still found an acceptable answer is right. A not-found
 #' answer from a run that was stopped or refused is that stop on an
 #' unanswerable item as well: a reader that ran out of budget did not look.
+#' The same holds when requests of the read failed, as when 3 of 10 chunks came
+#' back with an error: the answer may stand in what was not read, so "not
+#' found" is not right. The answer's `outcome` is still `"not_found"`. In an
+#' ensemble, one member that lost no request and found nothing is enough.
+#' A failed plan in `preview`, search step in `iterative` or embeddings request
+#' does not count: the reader went on to read without it. A failed scoring
+#' request in `rerank` does.
 #'
 #' The `outcome` is the answer's folded text.
 #'
@@ -292,10 +301,21 @@ score_answer <- function(item, output, label) {
     return(list(correct = TRUE, outcome = seen, failure_kind = NA_character_))
   }
   if (!found && absent_ok && is.na(stop)) {
+    if (read_with_failures(output)) return(fail("error", seen))
     return(list(correct = TRUE, outcome = seen, failure_kind = NA_character_))
   }
   if (!is.na(stop)) return(fail(stop, seen))
   fail(if (!found && length(wanted)) "not_in_document" else "wrong", seen)
+}
+
+#' TRUE when requests of the read behind `output` failed, so part of the
+#' document was not looked at. From the reader's notes, as failed_note() counts
+#' them; an ensemble names the members that lost no request, and one is enough.
+#' @noRd
+read_with_failures <- function(output) {
+  notes <- if (is.list(output)) as.list(output[["notes", exact = TRUE]])
+  if (length(notes[["clean_members", exact = TRUE]])) return(FALSE)
+  !is.null(failed_note(list(notes = notes)))
 }
 
 #' The text without its citation markers, "[chunk 3]" and "[study 1, 2]"
@@ -339,14 +359,40 @@ fold_answer <- function(x) {
   # list that uses it as a bullet can be told from a reply that starts with it.
   gap <- paste0("\u2212[ ", seps, "]+(?=[0-9])")
   x <- gsub(paste0("^\\s*", gap, "(?![\\s\\S]*\\n)"), "\u2212", x, perl = TRUE)
-  x <- gsub(paste0("(?i)((?:[(\\[{<>=~:\u2264\u2265\u2248]|",
-                   "\\b(?:is|was|are|were|be|of|by|to|from|at|than|about))[ ", seps, "]*)", gap),
-            "\\1\u2212", x, perl = TRUE)
+  x <- gsub(paste0("(?i)(", .gr_before_sign, "[ ", seps, "]*)", gap), "\\1\u2212", x, perl = TRUE)
   x <- gsub(paste0("[\\s", seps, "]+"), " ", x, perl = TRUE)
   x <- gsub("[\u2018\u2019]", "'", x, perl = TRUE)
   x <- gsub("[\u201c\u201d]", "\"", x, perl = TRUE)
   x <- gsub("[\u2212\ufe63\uff0d]|[\u2010\u2011\u2012\u2013](?=[0-9])", "-", x, perl = TRUE)
   lower_text(trimws(x))
+}
+
+#' What a sign may follow with nothing there to subtract from: an opening
+#' bracket, a comparison sign or a colon, and a word such as "was" or "by".
+#' @noRd
+.gr_before_sign <- paste0("(?:[(\\[{<>=~:\u2264\u2265\u2248]|",
+                          "\\b(?:is|was|are|were|be|of|by|to|from|at|than|about))")
+
+#' Folded text with a number's sign and its multiplication sign in one form.
+#'
+#' A sign before a currency mark or code moves to the number ("-$12" as
+#' "$-12"), so it is seen as the sign it is. After a letter, a digit, "%" or
+#' another currency mark the hyphen joins a range or a word ("$10-$12",
+#' "pre-$12") and stays, as it does after another hyphen (a dash typed as "--")
+#' and in "+/-$12". The word in "minus $12" is that sign at the start of
+#' the text or after what .gr_before_sign matches; elsewhere it may subtract.
+#'
+#' A multiplication sign (U+00D7) before a power of ten is written "x".
+#' @noRd
+number_forms <- function(x) {
+  mark <- paste0("((?:(?:us|au|ca|nz|hk|[acsr])?\\$|\\p{Sc}|",
+                 "(?:usd|eur|gbp|jpy|cny|inr|chf|cad|aud|nzd|sek|nok|dkk)))",
+                 " ?(?=[.]?[0-9])")
+  x <- gsub(paste0("(^|", .gr_before_sign, " ?)minus ", mark), "\\1\\2-", x, perl = TRUE)
+  x <- gsub(paste0("(?<![\\p{L}\\p{N}\\p{M}\\p{Sc}%-]|[+]/)[-\u2010-\u2013]", mark), "\\1-", x,
+            perl = TRUE)
+  gsub(paste0("(?<=[0-9])( ?)\u00d7(?= ?10(?: ?\\^|\\*\\*|<sup>|",
+              "[\u207a\u207b\u2070\u00b9\u00b2\u00b3\u2074-\u2079]))"), "\\1x", x, perl = TRUE)
 }
 
 #' Whether folded `text` contains folded `needle` as a whole word or
@@ -362,10 +408,15 @@ fold_answer <- function(x) {
 #' found in "-12". A hyphen with a digit right before it joins a range, so
 #' "15" is found in "12-15". A needle of digits with a hyphen and a digit on
 #' both sides is the middle of a date, so "12" is not found in "2023-12-05".
+#' A fraction character after a number is part of it, so "5" is not found in
+#' "5" and U+00BD. A sign before a currency mark is the number's (see
+#' number_forms()), so "12" is not found in "-$12" and "-12" is.
 #' A decimal matches by value (see plain_decimals()).
 #' @noRd
 contains_answer <- function(needle, text) {
   if (!nzchar(needle)) return(FALSE)
+  needle <- number_forms(needle)
+  text <- number_forms(text)
   if (contains_written(needle, text)) return(TRUE)
   # The same number written another way.
   plain <- c(plain_decimals(needle), plain_decimals(text))
@@ -449,7 +500,10 @@ contains_written <- function(needle, text) {
          (ten && grepl(.gr_times_ten$raised, rest, perl = TRUE)) ||
          (ten && grepl(.gr_times_ten$raised_small, rest, perl = TRUE) &&
             grepl(.gr_times_ten$product, wider, perl = TRUE)))
-    clash_after <- if (digit_end) exponent || (!zeros && grepl("^([0-9]|[.,][0-9])", after))
+    fraction <- digit_end &&
+      grepl("^ ?[\u00bc-\u00be\u2150-\u215e\u2189]", rest, perl = TRUE)
+    clash_after <- if (digit_end) exponent || fraction ||
+                     (!zeros && grepl("^([0-9]|[.,][0-9])", after))
                    else word_end && grepl("^[[:alnum:]]", after)
     if (!clash_before && !clash_after && !dated) return(TRUE)
   }

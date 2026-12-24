@@ -193,7 +193,7 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
   if (missing(cluster) || is.null(cluster) || !is.atomic(cluster) || anyNA(cluster)) {
     gr_abort("`cluster` must give each item a cluster, with no NA.", class = "hr_bad_reference")
   }
-  cluster <- as.character(by_id(per_item(cluster, "cluster"), "cluster"))
+  cluster <- with_plain_numbers(as.character(by_id(per_item(cluster, "cluster"), "cluster")))
   # Left as the default it is "dev": an item is only evidence when it was put
   # in a reported split on purpose.
   if (isTRUE(split_missing)) split <- "dev"
@@ -214,7 +214,8 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
     if (!is.atomic(strata) || anyNA(strata)) {
       gr_abort("`strata` must give each item a stratum, with no NA.", class = "hr_bad_reference")
     }
-    strata <- as.character(by_id(per_item(strata, "strata", recycle = FALSE), "strata"))
+    strata <- by_id(per_item(strata, "strata", recycle = FALSE), "strata")
+    strata <- with_plain_numbers(as.character(strata))
   }
   if (!is.null(coders)) {
     if (!(is.matrix(coders) || is.data.frame(coders)) || nrow(coders) != n) {

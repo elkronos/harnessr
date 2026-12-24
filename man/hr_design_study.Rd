@@ -58,7 +58,8 @@ own rule, or \code{"formula"} for the closed form of \code{\link[=hr_n_needed]{h
 default). With one, every name in \code{settings} must be a setting of
 \code{\link[=hr_config]{hr_config()}} and a runnable design carries \code{spec}, ready to run.}
 
-\item{search_tasks, signoff_rule}{Passed to \code{\link[=hr_propose]{hr_propose()}} for \code{spec}.}
+\item{search_tasks, signoff_rule}{Passed to \code{\link[=hr_propose]{hr_propose()}} for \code{spec}. A
+rule's \code{min_conf} and \code{min_clusters} also set the least size of the study.}
 }
 \value{
 An object of class \code{hr_study_design}: a list with \code{hypothesis},
@@ -71,8 +72,8 @@ margin when no task differs), \code{power} (the gate's exact power at
 enumerate), \code{power_target}, \code{expected_discordant} and \code{note}. With
 \code{base} it also has \code{spec}, \code{NULL} when the design is not runnable: a list
 with \code{proposal} (the registered \code{\link[=hr_propose]{hr_propose()}} proposal, which records
-\code{n_tasks} as its planned size: run that many tasks and gate them once,
-since a sign-off rule refuses any other number), \code{experiment}
+\code{n_tasks} and \code{seeds} as its planned size: run that many and gate them
+once, since a sign-off rule refuses any other number), \code{experiment}
 (the \code{arms}, \code{seeds}, \code{max_usd}, \code{run_usd} and \code{contrasts} of
 \code{\link[=hr_experiment]{hr_experiment()}}) and \code{n_tasks}. Making it runs and spends nothing. Add
 your tasks, runner and folder:
@@ -107,8 +108,8 @@ with one paired difference, discordant with probability \code{p_disc} and
 then as often better as worse, and the gate's rule is applied to every
 count of better and worse tasks. Tasks are added until the power
 reaches \code{power} (one at a time, or 1\% at a time above 100 tasks).
-\code{set_by} says which bound set the size: \code{"formula"}, \code{"floor"} or
-\code{"power"}. More than one seed a task makes the differences smaller than
+\code{set_by} says which bound set the size: \code{"formula"}, \code{"floor"},
+\code{"power"} or, below, \code{"rule"}. More than one seed a task makes the differences smaller than
 this model takes them, so the size is then on the safe side.
 
 The closed form alone is far too small when the arms mostly agree: at a
@@ -117,6 +118,14 @@ gate passes equal arms about 1\% of the time. \code{size_by = "formula"}
 keeps that earlier sizing, to compare; the design then still reports
 the gate's \code{power} at it. A design that expects fewer than 5 discordant
 tasks carries a \code{note}.
+
+With a \code{signoff_rule} the study is sized so that the rule can sign it: at
+the rule's \code{min_conf}, and on at least its \code{min_clusters} tasks, each taken
+as its own cluster. When \code{min_clusters} raised the size, \code{set_by} is
+\code{"rule"}. When \code{min_conf} is above 0.95, \code{note} says that the size is for
+that level: give it to \code{\link[=hr_gate]{hr_gate()}} as \code{conf}. \code{size_by = "formula"} never
+raises the size to \code{min_clusters}; a design with fewer tasks is then not
+runnable. If your tasks share clusters, \code{min_clusters} needs more tasks.
 }
 
 \examples{

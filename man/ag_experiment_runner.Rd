@@ -44,10 +44,11 @@ route: no run_tests call, no test command through bash, no visible
 gate round); \code{"tests_failed:bash_only"} (tests ran only as commands
 through bash); \code{"tests_failed"} (none of
 those); \code{"cap:<limit>"}, such as \code{"cap:max_usd"}; \code{"guard:<name>"},
-such as \code{"guard:repeat"}; \code{"denied"}; \code{"stopped"}; \code{"model_error"};
-\code{"oom"} (the test run ran out of memory); \code{"secret"} (the output
-carried a credential and was withheld); \code{"task_invalid"}; and
-\code{"other"}.
+such as \code{"guard:repeat"}; \code{"verifier"} (the tests passed, and the
+verifier that \code{verifier.kind} names turned the change down); \code{"denied"};
+\code{"stopped"}; \code{"model_error"}; \code{"oom"} (the test run ran out of memory);
+\code{"secret"} (the output carried a credential and was withheld);
+\code{"task_invalid"}; and \code{"other"}.
 }
 \description{
 Makes the \code{runner} \code{\link[=hr_experiment]{hr_experiment()}} calls for coding-agent runs: each

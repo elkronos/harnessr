@@ -50,10 +50,11 @@
 #'   gate round); `"tests_failed:bash_only"` (tests ran only as commands
 #'   through bash); `"tests_failed"` (none of
 #'   those); `"cap:<limit>"`, such as `"cap:max_usd"`; `"guard:<name>"`,
-#'   such as `"guard:repeat"`; `"denied"`; `"stopped"`; `"model_error"`;
-#'   `"oom"` (the test run ran out of memory); `"secret"` (the output
-#'   carried a credential and was withheld); `"task_invalid"`; and
-#'   `"other"`.
+#'   such as `"guard:repeat"`; `"verifier"` (the tests passed, and the
+#'   verifier that `verifier.kind` names turned the change down); `"denied"`;
+#'   `"stopped"`; `"model_error"`; `"oom"` (the test run ran out of memory);
+#'   `"secret"` (the output carried a credential and was withheld);
+#'   `"task_invalid"`; and `"other"`.
 #' @seealso [hr_experiment()], [ag_run()], [ag_task_set()]
 #' @family agent
 #' @export

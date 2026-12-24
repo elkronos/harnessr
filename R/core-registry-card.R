@@ -456,8 +456,8 @@ hr_module_indicators <- function(trace) {
   ev <- lapply(seq_along(steps), function(i) {
     s <- steps[[i]]
     d <- if (is.list(s)) s$detail else NULL
-    if (!is.list(d) || is.null(d$event)) return(NULL)
-    list(step = as_int1(s$step, i), type = as_chr1(d$event, ""), detail = d)
+    if (!is.list(d) || is.null(d[["event"]])) return(NULL)
+    list(step = as_int1(s$step, i), type = as_chr1(d[["event"]], ""), detail = d)
   })
   ev <- Filter(Negate(is.null), ev)
   for (kind in names(cards)) {

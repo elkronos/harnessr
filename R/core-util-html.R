@@ -66,7 +66,7 @@ html_table <- function(df, numeric_cols = character(0), flag = list(), caption =
     if (is.character(df[[nm]]) || is.factor(df[[nm]])) df[[nm]] <- report_url_text(df[[nm]])
   }
   cell <- function(v, col) {
-    txt <- ifelse(is.na(v), "<span class='sub'>&mdash;</span>", esc(v))
+    txt <- ifelse(is.na(v), "<span class='sub'>&mdash;</span>", esc(full_number(v)))
     cls <- if (col %in% numeric_cols) " class=\"num\"" else ""
     if (!is.null(flag[[col]])) {
       hit <- tryCatch(flag[[col]](v), error = function(e) rep(FALSE, length(v)))
@@ -82,6 +82,19 @@ html_table <- function(df, numeric_cols = character(0), flag = list(), caption =
     if (!is.null(caption)) sprintf("<caption>%s</caption>", esc(paste(caption, collapse = " "))),
     sprintf("<tr>%s</tr>", paste0(sprintf(th, esc(names(df))), collapse = "")),
     sprintf("<tr>%s</tr>", body), "</table>")
+}
+
+#' Numbers as text in full: 100000 and not "1e+05", with a point for the
+#' decimal mark whatever `OutDec` is. Only a number of 1e15 or more, or below
+#' 1e-5, keeps an exponent. Anything else is returned as it is.
+#' @noRd
+full_number <- function(v) {
+  if (!is.numeric(v) || is.object(v)) return(v)
+  vapply(v, function(z) {
+    if (is.na(z)) return(NA_character_)
+    format(z, digits = 15L, trim = TRUE, decimal.mark = ".",
+           scientific = is.finite(z) && z != 0 && (abs(z) < 1e-5 || abs(z) >= 1e15))
+  }, character(1), USE.NAMES = FALSE)
 }
 
 #' A web address as the report may show it: without a user name and password,
@@ -128,14 +141,46 @@ report_url <- function(x) {
   out
 }
 
+#' A web address in running text, as a Perl regular expression. Its parts:
+#' * `end`, what closes an address: an angle bracket, or a quote that no
+#'   letter or digit follows, with the backslashes JSON text puts before one;
+#' * `user`, the optional "name:password@". The password runs to the last "@"
+#'   before a space, "/", "?" or "#", since it may hold "@" and quotes. It does
+#'   not start at a port that closes the address ("https://a.org:80","b@c.org")
+#'   and does not go on past an "@" whose host closes it, so an e-mail address
+#'   further on in the text is not taken for the host;
+#' * the rest, up to a space, a quote or an angle bracket.
+#'
+#' (*UCP) makes every space of Unicode a space, such as the ideographic one:
+#' without it two addresses with one between them were read as one. The dot in
+#' `host` is the first one, so a long host is read once, not once for each dot.
+#' @noRd
+.hr_url_in_text <- local({
+  end <- "(?:[<>]|\\\\*['\"](?![a-z0-9]))"
+  part <- "[^\\s/?#@:'\"<>\\\\]"
+  label <- "[^\\s/?#@:'\"<>\\\\.]"
+  host <- paste0("(?:\\[[^]\\s/?#@'\"<>]+\\]|localhost|", label, "*+\\.", part, "++|", part,
+                 "++(?=:[0-9]))(?::[0-9]{1,5})?")
+  word <- "[^\\s/?#@]*+"
+  user <- paste0("(?:[^]\\s/?#@'\"<>:[]|'(?=[a-z0-9]))*+:(?![0-9]{1,5}", end, ")",
+                 word, "(?:@(?!", host, end, ")", word, ")*@")
+  paste0("(*UCP)https?://(?:", user, ")?[^\\s'\"<>]+")
+})
+
 #' `x` with every web address in it shown as report_url() shows one: for error
 #' and warning text, which quotes the address it failed to fetch.
+#'
+#' A quote or an angle bracket ends an address, except inside a user name and
+#' password, where one can be part of the password.
 #' @noRd
 report_url_text <- function(x) {
   x <- as.character(x)
+  if (!any(grepl("://", x, fixed = TRUE, useBytes = TRUE))) return(x)
+  # A stray byte would make the search below fail; what is shown is valid.
+  x <- mask_valid_utf8(x)
   has <- !is.na(x) & grepl("https?://", x, ignore.case = TRUE)
   if (!any(has)) return(x)
-  m <- gregexpr("https?://[^[:space:]'\"<>]+", x[has], ignore.case = TRUE)
+  m <- gregexpr(.hr_url_in_text, x[has], ignore.case = TRUE, perl = TRUE)
   found <- regmatches(x[has], m)
   shown <- report_url(unlist(found, use.names = FALSE))
   regmatches(x[has], m) <- unname(split(shown, factor(rep(seq_along(found), lengths(found)),

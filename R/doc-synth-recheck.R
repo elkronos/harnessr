@@ -18,10 +18,10 @@ synth_uncited <- function(used, cited, section_studies) {
   known <- is.data.frame(section_studies)
   shown_any <- if (known) unique(as.integer(section_studies$study)) else integer(0)
   data.frame(study = used$study[left],
-             document = if (is.null(used$document)) rep(NA_character_, sum(left))
-                        else as.character(used$document[left]),
-             document_id = if (is.null(used$document_id)) rep(NA_character_, sum(left))
-                           else as.character(used$document_id[left]),
+             document = if (is.null(study_documents(used))) rep(NA_character_, sum(left))
+                        else as.character(study_documents(used)[left]),
+             document_id = if (is.null(used[["document_id"]])) rep(NA_character_, sum(left))
+                           else as.character(used[["document_id"]][left]),
              shown = if (known) used$study[left] %in% shown_any else rep(NA, sum(left)),
              stringsAsFactors = FALSE)
 }

@@ -182,7 +182,8 @@ hr_profiles <- function() {
 #' `objective`: among the profiles registered for that objective whose
 #' measured quality loss is at most `max_quality_loss`, the most specific
 #' (this model and family, then this model, then this family, then any),
-#' and among those the one that lost least. `NULL` for the `"quality"`
+#' and among those the one that lost least. Profiles alike in all of that are
+#' taken in the order of their names, the same in every locale. `NULL` for the `"quality"`
 #' objective, which is the reference, and when none qualifies: a run then
 #' uses the reference settings. [ag_run()] records that fallback as a
 #' `"profile"` trace event named `"none"` and warns once per session for
@@ -209,7 +210,7 @@ hr_profile_choose <- function(model, task_family, objective, max_quality_loss) {
   rank <- vapply(p, function(x) (x$model != "*") * 2 + (x$task_family != "*"), 0)
   loss <- vapply(p, function(x) as.numeric(x$evidence[["quality_loss", exact = TRUE]]), 0)
   nm <- vapply(p, function(x) x$name, "")
-  unname(nm[order(-rank, loss, nm)][1])
+  unname(nm[order(-rank, loss, enc2utf8(label_utf8(nm)), method = "radix")][1])
 }
 
 #' Use a registered profile in a run configuration

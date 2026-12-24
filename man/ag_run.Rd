@@ -240,6 +240,8 @@ applies.}
 \code{"cap:max_steps"}.}
 \item{\code{"guard:<name>"}}{A guard stopped the run, such as
 \code{"guard:repeat"}.}
+\item{\code{"verifier"}}{The tests passed, and the verifier that
+\code{verifier.kind} names turned the change down.}
 \item{\code{"denied"}}{Too many tool calls were denied by the policy.}
 \item{\code{"stopped"}}{The STOP file, or an interrupt, stopped the run.}
 \item{\code{"model_error"}}{A model call failed.}

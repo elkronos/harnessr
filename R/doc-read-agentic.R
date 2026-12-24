@@ -114,7 +114,7 @@ agentic_tools <- function(d, spec, seen, max_chars = agentic_result_chars(spec))
     function(args) {
       q <- as_chr1(args$query, "")
       if (!nzchar(trimws(q))) stop("the query is empty")
-      k <- max(1L, min(10L, as.integer(as_num1(args$k, 5))))
+      k <- as.integer(max(1, min(10, as_num1(args$k, 5))))
       s <- bm25_scores(d$text, q, k1 = spec$bm25_k1 %||% 1.5, b = spec$bm25_b %||% 0.75)
       hit <- which(s > 0)
       if (!length(hit)) return("No chunk matches those words. Try other words.")

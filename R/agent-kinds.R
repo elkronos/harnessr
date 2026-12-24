@@ -55,6 +55,15 @@ ag_is_string <- function(x) {
 #' @noRd
 `%ag||%` <- function(x, y) if (is.null(x)) y else x
 
+#' Evaluate `expr` with numbers written as R writes them by default, not as
+#' `options(OutDec)` and `options(scipen)` ask. Both are put back.
+#' @noRd
+ag_plain_numbers <- function(expr) {
+  old <- options(OutDec = ".", scipen = 0)
+  on.exit(options(old))
+  force(expr)
+}
+
 #' The shared checks of an entry registered with hr_register(): its name,
 #' description and calls. Returns the calls, unique.
 #' @noRd

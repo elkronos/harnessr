@@ -129,9 +129,10 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
     }
     M <- as.matrix(H); m <- as.numeric(model_labels)
   } else {
-    M <- vapply(H, agreement_text, character(nrow(H)))
+    labels <- agreement_plain(c(unname(as.list(H)), list(model_labels)))
+    M <- vapply(labels[-length(labels)], agreement_text, character(nrow(H)))
     M <- matrix(M, nrow = nrow(H))
-    m <- agreement_text(model_labels)
+    m <- agreement_text(labels[[length(labels)]])
   }
   usable <- !is.na(m) & rowSums(!is.na(M)) >= 2L
   n_items <- sum(usable)

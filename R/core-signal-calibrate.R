@@ -398,7 +398,7 @@ calibration_key <- function(key, fill = TRUE) {
     if (!is.atomic(v) || length(v) != 1L) {
       gr_abort(sprintf("`key$%s` must be one value.", f), class = "gr_bad_setting")
     }
-    as.character(v)
+    with_plain_numbers(as.character(v))
   })
   names(out) <- .hr_calibration_key_fields
   if (!is_nonblank(out$served_model)) {
@@ -696,7 +696,8 @@ hr_calibration_valid <- function(cal, key) {
   if (is.null(key[["contract_version", exact = TRUE]])) key$contract_version <- .hr_signal_contract
   differs <- .hr_calibration_key_fields[!vapply(.hr_calibration_key_fields, function(f) {
     v <- key[[f]]
-    is.atomic(v) && length(v) == 1L && identical(as.character(v), cal$key[[f]])
+    is.atomic(v) && length(v) == 1L &&
+      identical(with_plain_numbers(as.character(v)), cal$key[[f]])
   }, logical(1))]
   structure(!length(differs), differs = differs)
 }

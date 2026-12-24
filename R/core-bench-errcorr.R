@@ -166,11 +166,11 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
   said <- matrix(NA_character_, length(items), length(arms), dimnames = dims)
   o <- as.character(d$outcome[is_wrong])
   o_cell <- cell[is_wrong][!is.na(o)]
-  o <- o[!is.na(o)]
+  o <- enc2utf8(label_utf8(o[!is.na(o)]))
   if (length(o)) {
     # Count each wrong outcome in each cell, then keep the most frequent; a
-    # tie goes to the outcome that sorts first, as sort(table()) gives it.
-    answers <- sort(unique(o))
+    # tie goes to the outcome that sorts first, in the same order in every locale.
+    answers <- sort(unique(o), method = "radix")
     counts <- rle(sort((o_cell - 1) * length(answers) + match(o, answers)))
     in_cell <- (counts$values - 1) %/% length(answers) + 1
     answer <- (counts$values - 1) %% length(answers) + 1
@@ -215,6 +215,10 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
   } else {
     by <- "strata"
     note <- "Stratified by the strata given."
+    # One value per item of the benchmark, before the dev split and the
+    # unscored items were left out.
+    all_items <- unique(as.character(bench$item))
+    if (is.null(names(strata)) && length(strata) == length(all_items)) names(strata) <- all_items
     if (!is.null(names(strata))) st <- as.character(strata[items])
     else if (length(strata) == length(items)) st <- as.character(strata)
     else gr_abort("`strata` must be named by item, or give one value per item.",

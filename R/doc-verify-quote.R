@@ -506,6 +506,9 @@ boundaries_ok <- function(at, sc, src, scale = FALSE) {
   } else if (n >= 2L && sc[1L] == 46L && sc[2L] >= 48L && sc[2L] <= 57L) {
     # ".45": the full stop is the number's, so what is before it must not be.
     ok <- number_starts() & !(b1 == 46L) & !number_comes_before(q, src, scale)
+  } else if (n >= 2L && sc[1L] == 45L && sc[2L] >= 48L && sc[2L] <= 57L) {
+    # "-12": a sign here, so not the dash of "3-12%", "3%-12%" or "COVID-19".
+    ok <- k1 == 0L & b1 != 37L
   }
   if (ends[2L] > 0L) {
     e <- at + n + 1L                      # the last character of the span, padded
@@ -899,7 +902,8 @@ elided_chain <- function(pieces, src, budget = 2000L) {
 #' and kept in its `memo`: `p` and `e` the first and last character of each
 #' sentence end (.gr_sentence_stop) outside an aside (.gr_aside), and `os`
 #' and `oe` the first and last character of each run that ends one and leads
-#' up to the next (.gr_sentence_opens). Read from the code points rather than
+#' up to the next (.gr_sentence_opens). The stop of an abbreviation inside a
+#' sentence is no end (abbreviation_stop()). Read from the code points rather than
 #' with those expressions, which on a long UTF-8 text cost the square of its
 #' length (match_every()); they say what is read.
 #' @noRd
@@ -922,6 +926,9 @@ sentence_marks <- function(src) {
   }
   wide <- which(lc == 0x3002L | lc == 0xFF01L | lc == 0xFF1FL | lc == 0xFF1BL | lc == 0xFF1AL)
   narrow <- which(lc == 46L | lc == 33L | lc == 63L | lc == 59L | lc == 58L)
+  kind <- abbreviation_stop(narrow, src)
+  opens <- c(narrow[kind == 0L], wide)
+  narrow <- narrow[kind != 1L]
   e <- run(narrow, closer)
   ends <- e >= n | space(at(e + 1L))
   p <- c(narrow[ends], wide)
@@ -939,12 +946,58 @@ sentence_marks <- function(src) {
       e <- e[!aside]
     }
   }
-  os <- sort(c(narrow, wide))
+  os <- sort(opens)
   oe <- run(run(os, closer), opener)
   marks <- list(p = p, e = e, os = os, oe = oe)
   if (is.environment(memo)) memo$marks <- marks
   marks
 }
+
+#' What the stops at `at` of a match_source() are, by the abbreviation before
+#' each: 0 for one that may end a sentence, 1 for one that ends none, and 2 for
+#' one that may be either.
+#'
+#' "The drug did ... reduce mortality" was found in "The drug did not in the
+#' U.S. reduce mortality": the stop read as the end of a sentence, and the
+#' words left out were not looked at. The stop of an abbreviation
+#' (.gr_stop_abbrev) ends no sentence before a lower-case letter. Before a
+#' digit it may ("in the U.S. 45 patients died"): no elision may cross it, nor
+#' may the passage after one start there. One that always has a word after it
+#' (.gr_stop_inside: "vs.", "Dr.") ends none before anything. Any other stop
+#' before a capital is a sentence end, as in "in the U.S. The rest".
+#' @noRd
+abbreviation_stop <- function(at, src) {
+  lc <- src$memo$lc %||% utf8ToInt(src$text)
+  # `cp` keeps case, and has two places before the text (match_source()).
+  cp <- src$cp
+  out <- integer(length(at))
+  k <- which(lc[at] == 46L & at < length(lc))
+  k <- k[lc[at[k] + 1L] == 32L]
+  if (!length(k)) return(out)
+  before <- vapply(at[k], function(i) intToUtf8(lc[max(1L, i - 11L):i]), "")
+  inside <- grepl(.gr_stop_inside, before, perl = TRUE)
+  out[k[inside]] <- 1L
+  k <- k[!inside & grepl(.gr_stop_abbrev, before, perl = TRUE)]
+  if (!length(k)) return(out)
+  # The next letter or digit, past an opening quote mark or bracket.
+  nx <- at[k] + 4L
+  skip <- cp[nx] %in% c(34L, 39L, 40L, 91L, 0x2018L, 0x201cL)
+  nx[skip] <- nx[skip] + 1L
+  c1 <- cp[pmin(nx, length(cp))]
+  small <- c1 >= 97L & c1 <= 122L
+  wide <- which(c1 > 127L)
+  if (length(wide)) {
+    small[wide] <- grepl("^\\p{Ll}$", intToUtf8(c1[wide], multiple = TRUE), perl = TRUE)
+  }
+  out[k[small]] <- 1L
+  out[k[c1 >= 48L & c1 <= 57L]] <- 2L
+  out
+}
+
+.gr_stop_abbrev <- paste0("(?<![\\p{L}\\p{N}.])(?:(?:\\p{L}\\.){2,}|",
+                          "(?:cf|al|ca|mr|ms|st|inc|ltd|etc|resp|bzw)\\.)$")
+
+.gr_stop_inside <- "(?<![\\p{L}\\p{N}.])(?:e\\.g|i\\.e|vs|approx|figs?|dr|prof|mrs)\\.$"
 
 #' The innermost bracket pairs of code points `lc`, opening with `open` and
 #' closing with `close`, that .gr_aside reads as an aside: 1 to 201

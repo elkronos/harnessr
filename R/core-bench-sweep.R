@@ -291,15 +291,19 @@ sweep_message <- function(msg) {
                     list(message = paste0(msg, "\n"), call = NULL)))
 }
 
-#' One setting's value as short text, for an arm's name and a summary.
+#' One setting's value as short text, for an arm's name and a summary. The
+#' name is part of the arm's hash, so it does not follow the session's
+#' number options.
 #' @noRd
 format_setting_value <- function(v) {
   if (is.null(v)) return("NULL")
   if (is.function(v)) return("<function>")
   if (is.atomic(v) && length(v) == 1L && is.null(names(v))) {
-    return(if (is.na(v)) "NA" else format(v, trim = TRUE, scientific = FALSE))
+    return(if (is.na(v)) "NA" else {
+      with_plain_numbers(format(v, trim = TRUE, scientific = FALSE, digits = 7L))
+    })
   }
-  paste(deparse(v, width.cutoff = 500L), collapse = "")
+  paste(with_plain_numbers(deparse(v, width.cutoff = 500L)), collapse = "")
 }
 
 #' The settings an arm records, a named list; empty for an arm that records

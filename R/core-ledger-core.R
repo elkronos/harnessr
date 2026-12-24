@@ -663,8 +663,15 @@ format_token_count <- function(x) {
 #'
 #' Used by `gr_compare()` so each recipe is budgeted independently while the
 #' comparison still reports one combined trace.
+#'
+#' The whole child or none of it: an interrupt waits until it is in. A second
+#' Ctrl+C while a stopped run folded its traces left the first one's calls out,
+#' or their cost.
 #' @noRd
-trace_absorb <- function(parent, child) {
+trace_absorb <- function(parent, child) suspendInterrupts(trace_fold(parent, child))
+
+#' @noRd
+trace_fold <- function(parent, child) {
   if (!inherits(parent, "gr_trace") || !inherits(child, "gr_trace")) return(invisible(NULL))
   trace_writable(parent)
   off <- length(parent$steps)
@@ -1047,7 +1054,7 @@ as.data.frame.gr_trace <- function(x, row.names = NULL, optional = FALSE, ...) {
     seconds = vapply(steps, function(s) as_num1(s$seconds, NA_real_), numeric(1)),
     error = chr(function(s) s$error),
     prompt = prompt,
-    reply = chr(function(s) s$response),
+    reply = chr(function(s) s[["response", exact = TRUE]]),
     stringsAsFactors = FALSE)
   # The reasoning effort each request was sent with, last and only when some
   # request carried one: a run without the setting keeps the columns, in the
@@ -1155,7 +1162,9 @@ print.gr_trace <- function(x, ...) {
   }
   if (inherits(x$started, "POSIXct")) cat("  started:", trace_started_stamp(x), "\n")
   if (length(x$errors)) {
-    cat("  first error:", substr(as_chr1(x$errors[[1]]$error), 1, 160), "\n")
+    # Before it is cut: an address cut short no longer shows where its
+    # password ends.
+    cat("  first error:", substr(report_url_text(as_chr1(x$errors[[1]]$error)), 1, 160), "\n")
   }
   invisible(x)
 }

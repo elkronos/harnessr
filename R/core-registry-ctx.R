@@ -25,11 +25,13 @@
 #' @param draw What trace_draw() returned, or NULL.
 #' @param globals The user's workspace globals the batch sends (user_globals()).
 #' @param packages The packages those globals come from.
+#' @param notes The folder a batch's items note their requests in
+#'   (worker_item()), or NULL for none.
 #' @return A list of class "hr_ctx".
 #' @noRd
 new_hr_ctx <- function(key = "", opts = list(), regs = list(), parent_meta = list(),
                        governor = NULL, draw = NULL, globals = list(),
-                       packages = character(0)) {
+                       packages = character(0), notes = NULL) {
   bad <- function(what) {
     gr_abort(sprintf("A run snapshot needs %s.", what), class = "gr_bad_ctx")
   }
@@ -43,9 +45,12 @@ new_hr_ctx <- function(key = "", opts = list(), regs = list(), parent_meta = lis
   if (!is.null(draw) && !is.list(draw)) bad("`draw` as a list or NULL")
   if (!is.list(globals)) bad("`globals` as a list")
   if (!is.character(packages)) bad("`packages` as a character vector")
+  if (!is.null(notes) && (!is.character(notes) || length(notes) != 1L || is.na(notes))) {
+    bad("`notes` as one path or NULL")
+  }
   structure(list(key = key, opts = opts, regs = regs, parent_meta = parent_meta,
                  governor = governor, draw = draw, globals = globals,
-                 packages = unique(packages)),
+                 packages = unique(packages), notes = notes),
             class = "hr_ctx")
 }
 

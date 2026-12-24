@@ -134,7 +134,10 @@ read_hierarchical <- function(chunks, question, client, spec, trace) {
          else list(text = body, premise = NULL)
   with_structure(new_answer(out$text, "hierarchical", question, d$chunk_id, trace, premise = out$premise,
              partial = !usable_text(res) || summary_failures > 0 || truncated || cut > 0L,
-             notes = list(chunks = nrow(d), levels = level, final_summaries = length(current),
-                          failed_summaries = summary_failures, truncated_calls = cut,
-                          summaries_truncated = truncated, tokens_truncated = dropped)), res)
+             notes = c(list(chunks = nrow(d), levels = level, final_summaries = length(current),
+                            failed_summaries = summary_failures, truncated_calls = cut,
+                            summaries_truncated = truncated, tokens_truncated = dropped),
+                       # Summaries that are themselves the marker are not an
+                       # answer's not-found when the answer request failed.
+                       unanswered_note(res))), res)
 }

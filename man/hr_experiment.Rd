@@ -168,13 +168,16 @@ in its own empty folder \code{run_dir} and returns a list. \code{correct} (\code
 \code{correct} that is none of these (several values, or a string such as
 \code{"pass"}) records the run as an error; numbers and
 strings among \code{status}, \code{stop_reason}, \code{spent_usd}, \code{steps}, \code{calls},
-\code{seconds}, \code{tokens_in}, \code{tokens_out}, \code{tokens_cached},
-\code{tokens_reasoning}, \code{rounds}, \code{denials}, \code{patch_lines}, \code{compactions},
-\code{refusals} and \code{cap_hit} are kept, and so is any other single value. A
-runner that raises an error records the run as \code{status = "error"},
-\code{correct = FALSE}, with the message. Each line also holds the arm, its
-hash, the task, its cluster, the seed, the run folder and the times,
-and the task's tags when it has any.
+\code{tokens_in}, \code{tokens_out}, \code{tokens_cached}, \code{tokens_reasoning},
+\code{rounds}, \code{denials}, \code{patch_lines}, \code{compactions}, \code{refusals} and
+\code{cap_hit} are kept, and so is any other single value whose name is not
+one of the fields each line holds. \code{seconds} is one of those: it is the
+time the call of \code{runner} took by the clock, whatever the runner returns
+under that name. Return a time of your own under another name, such as
+\code{model_seconds}. A runner that raises an error records the run as
+\code{status = "error"}, \code{correct = FALSE}, with the message. Each line also
+holds the arm, its hash, the task, its cluster, the seed, the run folder
+and the times, and the task's tags when it has any.
 
 \strong{A run that ended in an error is finished.} Like a run a cap stopped, it
 is written to \code{results.jsonl} and kept, and calling the experiment again

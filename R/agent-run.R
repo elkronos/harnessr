@@ -372,6 +372,8 @@ ag_offline_client <- function(client) {
 #'     `"cap:max_steps"`.}
 #'   \item{`"guard:<name>"`}{A guard stopped the run, such as
 #'     `"guard:repeat"`.}
+#'   \item{`"verifier"`}{The tests passed, and the verifier that
+#'     `verifier.kind` names turned the change down.}
 #'   \item{`"denied"`}{Too many tool calls were denied by the policy.}
 #'   \item{`"stopped"`}{The STOP file, or an interrupt, stopped the run.}
 #'   \item{`"model_error"`}{A model call failed.}
@@ -1870,13 +1872,16 @@ ag_run_metrics <- function(tr, run_dir, segment, started, elapsed = NULL, comple
     if (is.null(ev) || !nrow(ev)) character(0) else as.character(ev$label)
   }))
   since <- ag_seconds_since(started)
-  list(tokens_in = as.integer(tok("paid_in")), tokens_out = as.integer(tok("paid_out")),
-       tokens_cached = as.integer(tok("paid_cached_in")),
+  # A long run's total can pass the largest integer, which as.integer()
+  # would make NA: such a count stays a double.
+  whole <- function(x) if (is.na(x) || x <= .Machine$integer.max) as.integer(x) else x
+  list(tokens_in = whole(tok("paid_in")), tokens_out = whole(tok("paid_out")),
+       tokens_cached = whole(tok("paid_cached_in")),
        tokens_cache_write = if (!isTRUE(complete)) NA_integer_ else
-         as.integer(sum(vapply(steps, function(s) {
+         whole(sum(vapply(steps, function(s) {
            if (isTRUE(s$cached)) 0 else as.numeric(s$tokens$cache_write %ag||% 0)
          }, numeric(1)), na.rm = TRUE)),
-       tokens_reasoning = as.integer(tok("paid_reasoning")),
+       tokens_reasoning = whole(tok("paid_reasoning")),
        seconds = if (is.numeric(elapsed) && length(elapsed) == 1L && !is.na(elapsed)) {
          round(elapsed, 1)
        } else since,
@@ -1912,8 +1917,9 @@ ag_apply_patch <- function(repo, patch) {
   writeBin(ag_text_bytes(patch), f)
   top <- ag_git(c("-C", repo, "rev-parse", "--show-toplevel"))
   ok <- tryCatch({
-    ag_git(c("-C", top, "apply", "--check", f))
-    ag_git(c("-C", top, "apply", f))
+    # The change is applied as it was tested, whatever apply.whitespace says.
+    ag_git(c("-C", top, "apply", "--whitespace=nowarn", "--check", f))
+    ag_git(c("-C", top, "apply", "--whitespace=nowarn", f))
     TRUE
   }, ag_sandbox_error = function(e) {
     warning(sprintf("The patch was not applied: %s", conditionMessage(e)), call. = FALSE)

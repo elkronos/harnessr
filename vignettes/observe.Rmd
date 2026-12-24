@@ -151,7 +151,7 @@ Each row labelled `event.<type>` is a typed event. There are ten types:
 | `policy` | the policy rules on a tool call | `action`, `decision`, `rule` |
 | `compaction` | a context strategy changes the history | `strategy`, `tokens_before`, `tokens_after` |
 | `guard` | a guard fires, the test gate included | `guard`, `outcome` |
-| `repair` | a round of the test gate starts or ends | `round`, `outcome`, `tests_failed`, `tests_passed` |
+| `repair` | a round of the test gate starts or ends | `round`, `outcome`, `tests_failed`, `tests_passed`, and `verifier` when the tests passed and that verifier did not |
 | `checkpoint` | the run saves its state | `ref` |
 | `cap` | a cap is reached | `limit`, `value` |
 | `parameter` | a model changes a setting it may change | `key`, `old`, `new`, `bound` |

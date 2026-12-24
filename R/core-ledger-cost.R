@@ -84,27 +84,35 @@ hr_trace_cost <- function(trace) {
   do.call(rbind, lapply(seq_along(models), function(k) {
     m <- models[k]
     i <- model == m
-    pin <- sum(tin[i & paid]); pout <- sum(tout[i & paid]); pcach <- sum(tcach[i & paid])
+    pin <- sum(as.numeric(tin[i & paid])); pout <- sum(as.numeric(tout[i & paid]))
+    pcach <- sum(as.numeric(tcach[i & paid]))
     data.frame(
       model = m, calls = sum(i), paid_calls = sum(i & paid),
-      paid_in = as.integer(pin), paid_out = as.integer(pout),
+      paid_in = whole_count(pin), paid_out = whole_count(pout),
       # Priced over the rest, cached requests included, so a cached request of
       # a model with no price is still NA. Nothing left, nothing to price.
       usd = if (!any(i & !free)) 0
             else tryCatch(as.numeric(hr_estimate_cost(m, pin, pout,
                                                       cached_input_tokens = pcach,
-                                                      cache_write_tokens = sum(twrite[i & paid]))),
+                                                      cache_write_tokens = sum(as.numeric(twrite[i & paid])))),
                           error = function(e) NA_real_,
                           # An unknown model is unpriced. A stale price still
                           # prices the calls, and warns.
                           gr_unknown_model = function(w) NA_real_),
-      paid_reasoning = as.integer(sum(treas[i & paid])),
-      paid_cached_in = as.integer(pcach),
+      paid_reasoning = whole_count(sum(as.numeric(treas[i & paid]))),
+      paid_cached_in = whole_count(pcach),
       # Where the prices came from: added last, so the columns above keep
       # their places.
       priced = prices$priced[k], as_of = prices$as_of[k], certain = prices$certain[k],
       stringsAsFactors = FALSE)
   }))
+}
+
+#' A sum of token counts as an integer, or as a double when it is too large
+#' for one.
+#' @noRd
+whole_count <- function(x) {
+  if (is.na(x) || x <= .Machine$integer.max) as.integer(x) else x
 }
 
 #' A trace's cost in words, for the print methods.

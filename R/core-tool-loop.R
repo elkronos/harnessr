@@ -183,6 +183,9 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
   old_gov <- trace[["governor"]]
   base <- trace_governor(trace)
   local <- base
+  # The run's dollar reserve is held out of the run's limit by `base`. The
+  # loop's own cap has none.
+  local$reserve_usd <- NULL
   local$max_cost_usd <- budget_spent(trace) + max_usd
   local$max_tokens_total <- tokens_used(trace) + max_tokens
   trace_writable(trace)
@@ -291,7 +294,7 @@ tool_loop_run <- function(call, handlers, max_chars) {
 #' are converted by to_utf8().
 #' @noRd
 tool_loop_text <- function(x) {
-  x <- paste(as.character(x), collapse = "\n")
+  x <- paste(with_plain_numbers(as.character(x)), collapse = "\n")
   if (is.na(x) || !validUTF8(x)) to_utf8(x) else mark_utf8(x)
 }
 

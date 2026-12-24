@@ -42,10 +42,13 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
             class = "gr_ensemble_degenerate")
   }
 
+  # Whether each member's own requests came to a failed read (answer_outcome()).
+  failed_read <- logical(0)
   results <- lapply(members, function(m) {
+    from <- length(trace$steps)
     sub <- spec; sub$reader <- m; sub$members <- NULL
     r <- registry_get("reader", m)
-    tryCatch(r$fn(chunks, question, client, sub, trace),
+    ans <- tryCatch(r$fn(chunks, question, client, sub, trace),
              error = function(e) {
                # A missing key fails every member the same way; recording it as
                # one member's failure would let the run carry on to the next.
@@ -55,6 +58,9 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
                new_answer(.NOT_FOUND, m, question, integer(0), trace, partial = TRUE,
                           notes = list(error = conditionMessage(e)))
              })
+    steps <- utils::tail(trace$steps, length(trace$steps) - from)
+    failed_read[m] <<- identical(answer_outcome(ans, steps), "failed")
+    ans
   })
   names(results) <- members
   usable <- vapply(results, function(r) !is_not_found(r$answer), logical(1))
@@ -67,9 +73,25 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
       member_count(r, "failed_summaries")
   }, numeric(1)))
   if (!any(usable)) {
-    return(new_answer(.NOT_FOUND, "ensemble", question, integer(0), trace, partial = TRUE,
-                      notes = list(members = members, failed_calls = failed,
-                                   reason = "no member produced an answer")))
+    # With every member's read failed, no reply said the document lacks the
+    # answer, and the ensemble's read failed too. One clean member is enough
+    # for a not-found.
+    error <- if (all(failed_read)) {
+      said <- lapply(results, function(r) as.list(r$notes)[["error", exact = TRUE]])
+      as_chr1(Filter(is_nonblank, said)[1L][[1L]], "every member's read failed")
+    }
+    # Partial when a member's read was, as for an answer. Members that all read
+    # what they set out to and found nothing give a not-found like their own.
+    # A clean member is one that lost no request, partial or not: a not-found
+    # from `iterative`, or from `retrieve` with no embeddings, always is.
+    clean <- !failed_read & vapply(results, function(r) is.null(failed_note(r)), logical(1))
+    whole <- !vapply(results, function(r) isTRUE(r$partial), logical(1))
+    return(new_answer(.NOT_FOUND, "ensemble", question, integer(0), trace,
+                      partial = !all(clean & whole),
+                      notes = c(list(members = members, failed_calls = failed,
+                                     clean_members = members[clean],
+                                     reason = "no member produced an answer"),
+                                if (!is.null(error)) list(error = error))))
   }
   # Replies a member took cut off at the output cap are in what it answered,
   # and so in what is adjudicated here.

@@ -240,7 +240,7 @@ read_rerank <- function(chunks, question, client, spec, trace) {
                             dropped_chunks = length(fit$dropped),
                             scoring_failures = n_failed, unscorable = n_unscorable,
                             truncated_calls = cut, prefilter = prefilter$method,
-                            degraded_to_bm25 = degraded), low_notes)), res)
+                            degraded_to_bm25 = degraded), unanswered_note(res), low_notes)), res)
 }
 
 #' How many candidates low_score = "read_top_k" sends to the answer request

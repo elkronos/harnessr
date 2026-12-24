@@ -1,0 +1,205 @@
+# A store that cannot be written, and one written with other custom code.
+
+fix5_nurses <- function() {
+  hr_mock_client(function(m, p) {
+    s <- paste(vapply(m, function(x) as.character(x$content), ""), collapse = "\n")
+    hit <- regmatches(s, regexpr("[0-9]+ nurses", s))
+    if (length(hit)) hit else "none"
+  })
+}
+
+fix5_docs <- function(n = 3L, env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  for (i in seq_len(n)) writeLines(sprintf("Site %d had %d nurses.", i, i * 11L),
+                                   file.path(dir, paste0(i, ".txt")))
+  dir
+}
+
+fix5_run <- function(...) {
+  seen <- list()
+  out <- withCallingHandlers(suppressMessages(gr_read_many(...)), gr_store_unwritable = function(w) {
+    seen[[length(seen) + 1L]] <<- w
+    invokeRestart("muffleWarning")
+  })
+  list(status = out$summary$status, answer = out$summary$answer, warned = seen)
+}
+
+# A function as a user's script defines it: from the global environment, not
+# from the test's own, which is inside the package's namespace.
+fix5_user <- function(f, captured = list()) {
+  environment(f) <- if (length(captured)) list2env(captured, parent = globalenv()) else globalenv()
+  f
+}
+
+test_that("a store that cannot be written gives one warning a run", {
+  docs <- fix5_docs()
+  store <- withr::local_tempdir()
+  ok <- fix5_run(docs, "How many nurses?", "fast", client = fix5_nurses(), store = store)
+  expect_identical(ok$status, rep("ok", 3))
+  expect_length(ok$warned, 0L)
+  expect_length(list.files(store), 3L)
+
+  # The folder goes away during the run.
+  gone <- file.path(withr::local_tempdir(), "store")
+  n <- 0L
+  cl <- hr_mock_client(function(m, p) {
+    n <<- n + 1L
+    if (n == 1L) unlink(gone, recursive = TRUE)
+    "11 nurses"
+  })
+  lost <- fix5_run(docs, "How many nurses?", "fast", client = cl, store = gone)
+  expect_identical(lost$status, rep("ok", 3))
+  expect_length(lost$warned, 1L)
+  expect_match(conditionMessage(lost$warned[[1]]), gone, fixed = TRUE)
+})
+
+test_that("a read-only store gives one warning a run, duplicates included", {
+  skip_on_os("windows")
+  skip_if(identical(unname(Sys.info()[["effective_user"]]), "root"), "root can write anywhere")
+  docs <- fix5_docs(2L)
+  file.copy(file.path(docs, "1.txt"), file.path(docs, "3.txt"))
+  store <- withr::local_tempdir()
+  Sys.chmod(store, "0555")
+  withr::defer(Sys.chmod(store, "0755"))
+  got <- fix5_run(docs, "How many nurses?", "fast", client = fix5_nurses(), store = store)
+  expect_identical(got$status, c("ok", "ok", "duplicate"))
+  expect_length(got$warned, 1L)
+})
+
+test_that("keys made with the package's own modules do not move", {
+  local_registries()
+  cl <- hr_mock_client(function(m, p) "x")
+  cl$.client_id <- "fix5-pin"
+  key <- function(src, rec) harnessr:::corpus_key(src, "Q?", harnessr:::as_recipe(rec), cl)
+  # Keys the version before this change made.
+  pinned <- function() {
+    expect_identical(key("some text", "fast"), "086dadd186588442")
+    expect_identical(key("https://example.org/a.pdf", "fast"), "e2ce51c4fc304ba1")
+    expect_identical(key("some text", "thorough"), "2ffba3f94f7d8574")
+    expect_identical(key("some text", gr_recipe("fast", read = gr_read_spec(
+      "ensemble", members = c("retrieve", "refine")))), "5cae265ec3af1a92")
+    # An address with a forced extractor, which is one function and not a list.
+    expect_identical(key("https://e.org/a.pdf", gr_recipe("fast", ingest = gr_ingest_spec(
+      extractor = "pdf"))), "b31f2040d942fda8")
+  }
+  pinned()
+  # A module the recipe does not use changes nothing.
+  gr_register_cleaner("fix5_unused", fix5_user(function(text, opts) text))
+  gr_register_reader("fix5_unused", fix5_user(function(chunks, question, client, spec, trace) NULL),
+                     signature = "fix5a|1|none")
+  pinned()
+})
+
+test_that("a corrected cleaner or extractor is not answered from the store", {
+  local_registries()
+  local_clean_cache()
+  f <- file.path(fix5_docs(1L), "1.txt")
+  check <- function(register, rec) {
+    store <- withr::local_tempdir()
+    go <- function() fix5_run(f, "How many nurses?", rec, client = cl, store = store)[c("status", "answer")]
+    cl <- fix5_nurses()
+    register("11")
+    expect_identical(go(), list(status = "ok", answer = "11 nurses"))
+    # The same code registered again is the same module.
+    register("11")
+    expect_identical(go()$status, "restored")
+    register("77")
+    expect_identical(go(), list(status = "ok", answer = "77 nurses"))
+  }
+  with_number <- function(fn, k) {
+    body(fn) <- do.call(substitute, list(body(fn), list(K = k)))
+    fix5_user(fn)
+  }
+  check(function(k) gr_register_cleaner("fix5_clean", with_number(function(text, opts) sub("11", K, text), k)),
+        gr_recipe("fast", ingest = gr_ingest_spec(clean = "fix5_clean")))
+  check(function(k) gr_register_extractor("fix5_txt", "txt", with_number(
+    function(path, opts) data.frame(text = sub("11", K, readLines(path))), k)), "fast")
+})
+
+test_that("the key follows the code of a segmenter, a reader and an ensemble's member", {
+  local_registries()
+  cl <- hr_mock_client(function(m, p) "x")
+  key <- function(rec) harnessr:::corpus_key("some text", "Q?", rec, cl)
+  a <- function(doc, spec, client, trace) doc
+  b <- function(doc, spec, client, trace) identity(doc)
+  gr_register_segmenter("fix5_seg", fix5_user(a))
+  rec <- gr_recipe("fast", segment = gr_segment_spec("fix5_seg"))
+  first <- key(rec)
+  gr_register_segmenter("fix5_seg", fix5_user(b))
+  expect_false(identical(key(rec), first))
+  gr_register_segmenter("fix5_seg", fix5_user(a))
+  expect_identical(key(rec), first)
+
+  r <- function(chunks, question, client, spec, trace) NULL
+  s <- function(chunks, question, client, spec, trace) invisible(NULL)
+  gr_register_reader("fix5_read", fix5_user(r), signature = "fix5b|1|none")
+  alone <- gr_recipe("fast", read = gr_read_spec("fix5_read"))
+  both <- gr_recipe("fast", read = gr_read_spec("ensemble", members = c("stuff", "fix5_read")))
+  first <- c(key(alone), key(both))
+  gr_register_reader("fix5_read", fix5_user(s), signature = "fix5b|1|none")
+  expect_false(any(c(key(alone), key(both)) == first))
+})
+
+test_that("a custom function's key is the same in every session", {
+  code <- function(fn) {
+    local_registries()
+    gr_register_cleaner("fix5_clean", fn)
+    harnessr:::corpus_custom_code("some text", gr_recipe("fast", ingest = gr_ingest_spec(clean = "fix5_clean")))
+  }
+  # Not where a closure lives, nor its source reference. What it captured is
+  # not seen, as the help of `store` says.
+  text <- "function(text, opts) sub('a', k, text)"
+  plain <- eval(parse(text = text, keep.source = FALSE), globalenv())
+  kept <- eval(parse(text = text, keep.source = TRUE), globalenv())
+  expect_length(code(plain), 1L)
+  expect_identical(code(kept), code(plain))
+  expect_identical(code(fix5_user(plain, list(k = "1"))), code(fix5_user(plain, list(k = "2"))))
+  # How it is applied counts.
+  local_registries()
+  rec <- gr_recipe("fast", ingest = gr_ingest_spec(clean = "fix5_clean"))
+  gr_register_cleaner("fix5_clean", plain, scope = "block")
+  block <- harnessr:::corpus_custom_code("some text", rec)
+  gr_register_cleaner("fix5_clean", plain, scope = "document")
+  expect_false(identical(harnessr:::corpus_custom_code("some text", rec), block))
+})
+
+test_that("a corrected embedder moves the key, named in the spec or the options", {
+  local_registries()
+  withr::defer(hr_options(embedder = NULL))
+  cl <- hr_mock_client(function(m, p) "x")
+  key <- function(...) harnessr:::corpus_key("some text", "Q?", gr_recipe(
+    "fast", read = gr_read_spec("retrieve", ...)), cl)
+  one <- fix5_user(function(texts, params) matrix(1, length(texts), 2L))
+  two <- fix5_user(function(texts, params) matrix(2, length(texts), 2L))
+  gr_register_embedder("fix5_emb", one)
+  spec <- key(embedder = "fix5_emb")
+  hr_options(embedder = "fix5_emb")
+  option <- key()
+  gr_register_embedder("fix5_emb", two)
+  expect_false(identical(key(), option))
+  hr_options(embedder = NULL)
+  expect_false(identical(key(embedder = "fix5_emb"), spec))
+  gr_register_embedder("fix5_emb", one)
+  expect_identical(key(embedder = "fix5_emb"), spec)
+})
+
+test_that("a custom module's key ignores number options and registration order", {
+  local_registries()
+  cl <- hr_mock_client(function(m, p) "x")
+  gr_register_cleaner("fix5_clean", fix5_user(function(text, opts) substr(text, 1, 100000)))
+  rec <- gr_recipe("fast", ingest = gr_ingest_spec(clean = "fix5_clean"))
+  key <- function(src, rec) harnessr:::corpus_key(src, "Q?", rec, cl)
+  first <- key("some text", rec)
+  withr::with_options(list(scipen = 100), expect_identical(key("some text", rec), first))
+
+  a <- fix5_user(function(path, opts) "a")
+  b <- fix5_user(function(path, opts) "b")
+  url <- "https://example.org/a.pdf"
+  in_order <- function(ids) {
+    local_registries()
+    for (id in ids) gr_register_extractor(id, id, list(fix5a = a, fix5b = b)[[id]])
+    c(key(url, gr_recipe("fast")),
+      key(url, gr_recipe("fast", ingest = gr_ingest_spec(extractor = "fix5a"))))
+  }
+  expect_identical(in_order(c("fix5a", "fix5b")), in_order(c("fix5b", "fix5a")))
+})

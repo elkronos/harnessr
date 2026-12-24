@@ -78,6 +78,15 @@ list_documents <- function(root) {
              ignore.case = TRUE)
 }
 
+# What the menu calls each file: its name, or its path inside the folder when
+# another file would be shown under the same name.
+file_labels <- function(files, root) {
+  label <- substr(basename(files), 1, 60)
+  same <- label %in% label[duplicated(label)]
+  label[same] <- sub("^/+", "", substring(files[same], nchar(root) + 1L))
+  label
+}
+
 # The UI offers only files under ALLOWED_ROOTS, but `input$file` is whatever the
 # browser sends. A crafted websocket message can set it to any path on the
 # server. Without this check the app is an arbitrary-file-read oracle that reads
@@ -291,7 +300,7 @@ server <- function(input, output, session) {
       return(helpText(sprintf("No supported documents under %s. Set HARNESSR_DOC_ROOTS to point elsewhere.", root)))
     }
     selectInput("file", "Document",
-                choices = stats::setNames(files, substr(basename(files), 1, 60)))
+                choices = stats::setNames(files, file_labels(files, root)))
   })
 
   output$seg_help <- renderText({

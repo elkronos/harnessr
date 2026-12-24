@@ -139,10 +139,15 @@ print.ag_run_preview <- function(x, ...) {
   effort <- x$effort %ag||% "omitted"
   cat(sprintf("Actor %s from %s, effort %s. Provider unchecked.\n", x$model, x$model_from, effort))
   if (!x$actor_allowed) cat("The session blocks this actor.\n")
-  cat(sprintf("Initial output setting %d tokens.\n", x$initial_output))
+  # A reasoning model is sent at least what the first request is raised to.
+  tokens <- function(asked) {
+    sent <- pmax(asked, x$sent_output %ag||% x$initial_output)
+    ifelse(sent > asked, sprintf("%.0f (sent as %.0f)", asked, sent), sprintf("%.0f", asked))
+  }
+  cat(sprintf("Initial output setting %s tokens.\n", tokens(x$initial_output)))
   if (length(x$retry_output)) {
     cat(sprintf("After empty cut-off replies the first retries can request %s tokens, subject to limits.\n",
-                paste(x$retry_output, collapse = ", ")))
+                paste(tokens(x$retry_output), collapse = ", ")))
   }
   if (!is.null(x$output_ceiling)) {
     cat(sprintf("The session refuses requests above %.0f output tokens.\n", x$output_ceiling))

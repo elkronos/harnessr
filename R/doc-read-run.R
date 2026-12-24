@@ -109,6 +109,10 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
       out$notes$limit_refused <- why
     }
   }
+  # Chunks a gr_step_retrieve() left out were not read, whatever this reader's
+  # signature says of the ones it was given: not_found_wording() reads the note.
+  from <- as_num1(chunks[["retrieved", exact = TRUE]]$from, 0)
+  if (from > nrow(chunks$chunks)) out$notes$retrieved_from <- as.integer(from)
   # Pages that never became text are missing from every chunk, so nothing this
   # reader did could have seen them. The answer rests on part of the document.
   unread <- chunks[["unread_pages", exact = TRUE]] %||% integer(0)
