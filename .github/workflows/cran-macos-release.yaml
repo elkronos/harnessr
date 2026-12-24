@@ -1,11 +1,11 @@
 name: cran-macos-release
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} on {1}', github.event.pull_request.number, github.event.pull_request.base.sha) || github.workflow }}
 
 # A lost Mac can be retried as soon as this check ends.
 # The CRAN test selection runs in one process. The regular checks run every file.
 
 on:
-  push:
-    branches: [main, master]
+  workflow_call:
   pull_request:
     branches: [main, master]
   schedule:
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: cran-macos-release-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

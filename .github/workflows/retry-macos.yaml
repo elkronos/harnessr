@@ -4,7 +4,7 @@ name: retry-macos
 
 on:
   workflow_run:
-    workflows: [R-CMD-check-macos, cran-macos-release, cran-macos-devel, cran-check, R-CMD-check, wider-checks]
+    workflows: [R-CMD-check-macos, cran-macos-release, cran-macos-devel, cran-check, R-CMD-check, wider-checks, verify-main]
     types: [completed]
   # Also catch missed completion events and failed retry requests on main.
   schedule:
@@ -97,7 +97,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             # Only the latest run of each workflow on the current default-branch
             # commit. Do not revive old commits or pull requests.
-            for workflow in R-CMD-check-macos cran-macos-release cran-macos-devel cran-check R-CMD-check wider-checks; do
+            for workflow in R-CMD-check-macos cran-macos-release cran-macos-devel cran-check R-CMD-check wider-checks verify-main; do
               candidate=$(gh api "repos/$GH_REPO/actions/workflows/$workflow.yaml/runs?branch=$GITHUB_REF_NAME&head_sha=$GITHUB_SHA&per_page=1" \
                 --jq '.workflow_runs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and .event != "pull_request"
                       and .run_attempt < 10) | [.id, .run_attempt] | @tsv')

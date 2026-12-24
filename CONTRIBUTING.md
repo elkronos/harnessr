@@ -160,8 +160,17 @@ the pull request carries the label `tests-reviewed`.
 Adding or removing a label reruns `pr-checks.yaml`, so a label added after
 review turns its check green without a new push. Lint reads no label, so a
 label change does not rerun it; a push or a reopen does. A new push to a pull request cancels the older runs
-of the same workflow. On `main`, each merge gets its own run of the package checks, the source
-tests and `wider-checks.yaml`. The `pkgdown.yaml` workflow builds and publishes
+of the same workflow.
+
+On every push to `main`, `verify-main.yaml` checks the previous tip, merged
+pull request and Git tree. Each required result must come from the expected
+GitHub Actions workflow for that pull request, base and head, and must have
+passed before merge. The run summary links to the evidence. If any proof
+is missing, including when the API is unavailable, all seven source and
+package workflows run on the pushed commit. The Monday CRAN runs always
+use fresh workers. Run `python3 dev/ci/check-merge.py` to test the decision.
+
+The `pkgdown.yaml` workflow builds and publishes
 the site from the newest push to `main`. Only a run on `main` publishes: a
 release does not start `pkgdown.yaml`, and a run by hand on another branch
 builds the site without publishing it. Each publish replaces everything on

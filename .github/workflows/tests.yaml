@@ -1,12 +1,12 @@
 name: tests
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} on {1}', github.event.pull_request.number, github.event.pull_request.base.sha) || github.workflow }}
 
 # The source suite exercises optional dependencies and files omitted from
 # the built package. Run four groups alongside the README and guide checks.
 # Each group reports separately. The tests job keeps the required check name.
 
 on:
-  push:
-    branches: [main, master]
+  workflow_call:
   pull_request:
   workflow_dispatch:
 
@@ -17,7 +17,7 @@ permissions:
 # pull request cancels its older run; a push to main never cancels the run
 # of an earlier merge, so every push to main gets its own result.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: tests-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -98,6 +98,10 @@ jobs:
         if: matrix.part == 'guides'
         run: Rscript dev/ci/check-test-groups.R
         shell: bash
+
+      - name: Check merge evidence and fallback decisions
+        if: matrix.part == 'guides'
+        run: python3 dev/ci/check-merge.py
 
       - name: Verify the Linux and macOS package checks
         if: matrix.part == 'guides'

@@ -4,9 +4,6 @@ linux <- read_ci("workflows/R-CMD-check.yaml")
 mac <- read_ci("workflows/R-CMD-check-macos.yaml")
 shared <- read_ci("actions/check-r-package/action.yaml")
 stopifnot(identical(linux$name, "R-CMD-check"), identical(mac$name, "R-CMD-check-macos"),
-          identical(mac$concurrency, linux$concurrency),
-          identical(mac$concurrency$group,
-                    "${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}"),
           identical(mac$concurrency[["cancel-in-progress"]],
                     "${{ github.event_name == 'pull_request' }}"))
 
@@ -15,8 +12,8 @@ check_job <- function(workflow, runs_on = "${{ matrix.config.os }}", os = runs_o
   triggers <- workflow[["on"]]
   if (is.null(triggers)) triggers <- workflow[["TRUE"]]
   branches <- list(branches = c("main", "master"))
-  stopifnot(identical(triggers$push, branches), identical(triggers$pull_request, branches),
-            setequal(names(triggers), c("push", "pull_request", "workflow_dispatch")),
+  stopifnot(identical(triggers$pull_request, branches),
+            setequal(names(triggers), c("workflow_call", "pull_request", "workflow_dispatch")),
             identical(workflow$permissions, list(contents = "read")),
             length(workflow$jobs) == 1L)
   j <- workflow$jobs[[1L]]
@@ -101,7 +98,7 @@ stopifnot(identical(cran$name, "cran-check"),
           identical(check$with[["error-on"]], '"warning"'),
           identical(triggers(retry_ci)$workflow_run,
                     list(workflows = c(mac$name, "cran-macos-release", "cran-macos-devel",
-                                       cran$name, linux$name, "wider-checks"), types = "completed")),
+                                       cran$name, linux$name, "wider-checks", "verify-main"), types = "completed")),
           identical(triggers(retry_ci)$schedule, list(list(cron = "17,47 * * * *"))),
           identical(retry_job[["if"]], paste0("github.event_name == 'schedule' || ",
                     "(contains(fromJSON('[\"failure\",\"cancelled\"]'), github.event.workflow_run.conclusion) && ",
@@ -115,11 +112,35 @@ for (ver in c("release", "devel")) {
   expected[["timeout-minutes"]] <- 150L
   expected[["runs-on"]] <- sub("matrix.config.os", "matrix.os", m[["runs-on"]], fixed = TRUE)
   stopifnot(identical(single$name, name), identical(triggers(single), triggers(cran)),
-            identical(single$concurrency, cran$concurrency),
+
             identical(single$jobs, list("as-cran" = expected)))
 }
 for (step in c(job$steps, cran_steps)) {
   stopifnot(is.null(step[["if"]]), is.null(step[["continue-on-error"]]))
+}
+
+# Only the evidence job may decide to reuse the PR matrix. All seven
+# fallback workflows must run at the caller's SHA with distinct groups.
+main <- read_ci("workflows/verify-main.yaml")
+targets <- c(linux$name, mac$name, "cran-check", "cran-macos-release",
+             "cran-macos-devel", "wider-checks", "tests")
+stopifnot(identical(triggers(main)$push$branches, c("main", "master")),
+          identical(main$jobs$evidence$outputs$reuse, "${{ steps.verify.outputs.reuse }}"),
+          identical(main$jobs$evidence$steps[[2L]]$run, "python3 dev/ci/verify-merge.py"),
+          length(main$jobs) == length(targets) + 1L)
+for (target in targets) {
+  file <- paste0("workflows/", target, ".yaml")
+  wf <- read_ci(file)
+  run <- main$jobs[[tolower(target)]]
+  stopifnot(identical(wf$name, target),
+            all(c("workflow_call", "pull_request", "workflow_dispatch") %in% names(triggers(wf))),
+            !"push" %in% names(triggers(wf)),
+            identical(wf$concurrency$group,
+                      paste0(target, "-${{ github.event.pull_request.number || github.sha }}")),
+            identical(wf$concurrency[["cancel-in-progress"]], "${{ github.event_name == 'pull_request' }}"),
+            identical(run$uses, paste0("./.github/", file)),
+            identical(run$needs, "evidence"),
+            identical(run[["if"]], "${{ !cancelled() && needs.evidence.outputs.reuse != 'true' }}"))
 }
 
 # Replay the workflow script offline. The stub runs its actual jq filters.

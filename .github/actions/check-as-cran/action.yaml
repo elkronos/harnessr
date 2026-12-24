@@ -36,6 +36,7 @@ runs:
       env:
         NOT_CRAN: 'false'
       with:
+        artifact-name: cran-${{ runner.os }}-${{ runner.arch }}-${{ inputs.r-version }}
         args: 'c("--no-manual", "--as-cran")'
         # A note is expected until the package is on CRAN. Warnings fail.
         error-on: '"warning"'
