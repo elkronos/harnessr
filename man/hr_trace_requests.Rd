@@ -15,8 +15,10 @@ A data frame with one row per request, in the order recorded:
 request, \code{NA} when the trace kept no start time), \code{seconds} (how long
 it took), \code{tokens_in} (the input the provider reported, its cached
 part included), \code{tokens_out}, \code{cached_in} and \code{cache_write} (\code{NA} when
-not reported), and the list columns \code{prompt} (the messages, as
-\code{\link[=hr_call]{hr_call()}} takes them) and \code{tools} (the names of the tools offered).
+not reported), \code{ok} (\code{FALSE} for a request that failed), \code{cached} (\code{TRUE}
+for one answered by \code{\link[=hr_cache]{hr_cache()}} or a replay, which cost nothing), and
+the list columns \code{prompt} (the messages, as \code{\link[=hr_call]{hr_call()}} takes them) and
+\code{tools} (the names of the tools offered).
 }
 \description{
 One row per model request whose prompt the trace kept: the prompt itself,

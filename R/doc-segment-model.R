@@ -456,7 +456,10 @@ segmenter_cost <- function(method, spec, n) {
 #' Each chunk's section path, "Methods > Participants", from the document's
 #' headings: a Markdown heading's level is its number of #s, a numbered
 #' heading's ("2.1 Participants") its number of parts, any other heading's 1.
-#' A chunk with no section, or one that spans sections (NA), gets "".
+#' A chunk with no section, or one that spans sections (NA), gets "". A label
+#' the document uses under more than one parent ("Participants" in each of two
+#' studies) is given alone: a chunk carries only the label, and the first
+#' path would name the wrong study for the others.
 #' @noRd
 chunk_section_paths <- function(blocks, section) {
   path_of <- character(0)
@@ -471,7 +474,8 @@ chunk_section_paths <- function(blocks, section) {
     }
     label <- trimws(sub("[ \t]+#+$", "", sub("^#{1,6}[ \t]*", "", t)))
     stack <- c(utils::head(stack, lvl - 1L), label)
-    if (!label %in% names(path_of)) path_of[[label]] <- paste(stack, collapse = " > ")
+    path <- paste(stack, collapse = " > ")
+    path_of[[label]] <- if (!label %in% names(path_of) || path_of[[label]] == path) path else label
   }
   vapply(section, function(s) {
     if (is.na(s)) return("")

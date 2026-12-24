@@ -11,7 +11,8 @@
 #'
 #' The worst case is the runs times the most one run may cost: `run_usd`, or
 #' else the arm's own cap (`budget.max_usd`) when the arm is an
-#' [hr_config()]. It is always shown. When a run has no limit in dollars it
+#' [hr_config()], or is held as a whole to the configuration in its `config`
+#' field, as `ag_edits_arm()` is. It is always shown. When a run has no limit in dollars it
 #' is `Inf`, and the preview says so. `max_usd`, the budget of the whole
 #' experiment, is set beside it and not mixed into it.
 #'
@@ -19,11 +20,14 @@
 #' only runs can give, so they are `NA` without a `pilot`. The detectable
 #' difference is [hr_mdd()]'s, at power 0.8, for `length(arms)` less the
 #' reference and its reruns comparisons, with one run per task: more seeds
-#' lower it by an amount the pilot is too small to say.
+#' lower it by an amount the pilot is too small to say. The expected cost
+#' rests on the pilot runs whose cost is known, and a note counts the others.
 #'
-#' @param arms,tasks,seeds,max_usd,run_usd,workers As in [hr_experiment()].
-#' @param reruns Names of arms that repeat another, as in [hr_experiment()].
-#'   They cost money and are not counted as comparisons.
+#' @param arms,tasks,seeds,max_usd,run_usd,workers As in [hr_experiment()],
+#'   and held to the same checks.
+#' @param reruns Names of arms that repeat another, as in [hr_experiment()],
+#'   which must be given for every such arm. They cost money and are not
+#'   counted as comparisons.
 #' @param pilot An [hr_experiment_pilot()] result, or `NULL`.
 #' @param p_disc The share of tasks on which two arms disagree, in place of
 #'   the pilot's.
@@ -47,27 +51,20 @@
 hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_usd = NULL,
                                   workers = 1L, reruns = NULL, pilot = NULL, p_disc = NULL,
                                   icc = NULL) {
-  if (!is.list(arms) || !length(arms) || is.null(names(arms)) || any(!nzchar(names(arms))) ||
-      anyDuplicated(names(arms))) {
-    gr_abort("`arms` must be a named list of arm configurations with unique names.",
-             class = "gr_bad_setting")
-  }
-  if (!is.numeric(seeds) || !length(seeds) || anyNA(seeds) || anyDuplicated(seeds)) {
-    gr_abort("`seeds` must be distinct whole numbers.", class = "gr_bad_setting")
-  }
-  check_positive(workers, "workers")
-  for (nm in c("max_usd", "run_usd")) if (!is.null(get(nm))) check_positive(get(nm), nm)
+  exp_check_arms(arms)
+  exp_check_design(seeds, max_usd, run_usd, workers)
   if (!is.null(pilot) && !inherits(pilot, "hr_experiment_pilot")) {
     gr_abort("`pilot` must come from hr_experiment_pilot().", class = "gr_bad_setting")
   }
-  if (length(setdiff(reruns, names(arms)))) {
-    gr_abort("`reruns` must name arms of the experiment.", class = "gr_bad_setting")
-  }
   tasks <- exp_tasks(tasks)
+  exp_check_tags(tasks)
+  exp_check_reruns(vapply(arms, exp_arm_hash, character(1)), reruns)
   n <- length(tasks)
   per_arm <- n * length(seeds)
   cap <- vapply(arms, function(a) {
-    own <- if (inherits(a, "hr_config")) as_num1(a$values[["budget.max_usd"]], Inf) else Inf
+    # An arm built on one configuration is held to it as a whole.
+    cfg <- if (inherits(a, "hr_arm")) a[["config"]] else a
+    own <- if (inherits(cfg, "hr_config")) as_num1(cfg$values[["budget.max_usd"]], Inf) else Inf
     min(run_usd %||% Inf, own)
   }, 0)
   known <- function(col) {
@@ -92,7 +89,7 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
   if (!is.null(max_usd) && worst > max_usd) {
     notes <- c(notes, sprintf(paste0("The worst case is above `max_usd`: the budget of %s US ",
                                      "dollars could stop the experiment before every run is made."),
-                              format(max_usd)))
+                              exp_usd_text(max_usd)))
   }
   if (is.null(pilot)) {
     notes <- c(notes, paste("No pilot, so the expected cost and time are not known;",
@@ -100,6 +97,18 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
   } else if (length(miss <- setdiff(names(arms), pilot$arms$arm))) {
     notes <- c(notes, sprintf("The pilot did not run arm(s) %s, so the totals are not known.",
                               paste(miss, collapse = ", ")))
+  }
+  # A pilot saved by an earlier version does not count them.
+  no_cost <- pilot$arms[["usd_unknown"]]
+  for (i in which(no_cost > 0L & pilot$arms$arm %in% names(arms))) {
+    r <- pilot$arms[i, ]
+    notes <- c(notes, if (is.na(r$usd_per_run)) {
+      sprintf(paste0("The cost of all %d pilot run(s) of %s is unknown, so its expected cost ",
+                     "is not known."), r$runs, r$arm)
+    } else {
+      sprintf(paste0("The expected cost of %s leaves out %d of its %d pilot run(s), whose cost ",
+                     "is unknown: the true cost may be higher."), r$arm, no_cost[i], r$runs)
+    })
   }
   p <- p_disc %||% pilot$p_disc_design %||% NA_real_
   clusters <- length(unique(vapply(names(tasks), function(id) {
@@ -160,6 +169,14 @@ print.hr_experiment_preview <- function(x, ...) {
 #' which arm is better, so it reports no comparison. When a change is chosen
 #' by looking at them, name them as the `search_tasks` of [hr_propose()].
 #'
+#' When `dir` already holds this pilot, the figures come from the runs of the
+#' `arms`, tasks and `seeds` asked for; `spent_usd` is what the folder cost
+#' in all.
+#'
+#' A run whose cost is unknown is left out of `usd_per_run` and counted in
+#' `usd_unknown`. In `usd_per_run_max` it counts as `run_usd`, the most it can
+#' have cost; without `run_usd` the maximum is `NA`.
+#'
 #' @param arms,tasks,runner,seeds,max_usd,run_usd As in [hr_experiment()].
 #'   Two seeds or more are needed to see how often runs disagree.
 #' @param dir The pilot's folder: not the experiment's.
@@ -171,9 +188,10 @@ print.hr_experiment_preview <- function(x, ...) {
 #' @return An object of class `hr_experiment_pilot`, a list with `arms` (one
 #'   row per arm: `runs`, `usd_per_run`, `usd_per_run_max`,
 #'   `seconds_per_run`, `flip_rate`, the chance that two runs of one task
-#'   disagree), `p_disc` (the largest share of task and seed pairs on which
-#'   an arm disagrees with the first), `p_disc_upper` (its upper 95% bound
-#'   over the tasks), `p_disc_design` (`p_disc`, or the bound when no pair
+#'   disagree, and `usd_unknown`), `p_disc` (the largest share of task and
+#'   seed pairs on which an arm disagrees with the first), `p_disc_upper`
+#'   (its upper 95% bound over the tasks on which both arms were scored, the
+#'   largest over the arms), `p_disc_design` (`p_disc`, or the bound when no pair
 #'   disagreed), `usd_per_run_max`, `tasks` (the ids run), `spent_usd` and
 #'   `experiment` (the [hr_experiment()] behind it).
 #' @seealso [hr_experiment_preview()], [hr_design_study()]
@@ -207,8 +225,13 @@ hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L,
   ex <- hr_experiment(arms, tasks[sort(pick, method = "radix")], runner, dir, seeds = seeds,
                       max_usd = max_usd, run_usd = run_usd, ...)
   df <- as.data.frame(unclass(ex), stringsAsFactors = FALSE)
-  df <- df[df$task %in% pick & df$arm %in% names(arms), , drop = FALSE]
+  df <- df[df$task %in% pick & df$arm %in% names(arms) & df$seed %in% seeds, , drop = FALSE]
   mean_na <- function(v) if (all(is.na(v))) NA_real_ else mean(v, na.rm = TRUE)
+  # Exact bound with the tasks as trials: runs of one task are not
+  # independent looks. `n` counts the tasks that could have disagreed.
+  bound <- function(p, n) {
+    if (is.na(p) || !n) NA_real_ else if (p >= 1) 1 else stats::qbeta(0.95, p * n + 1, n - p * n)
+  }
   rows <- do.call(rbind, lapply(names(arms), function(a) {
     d <- df[df$arm == a, , drop = FALSE]
     cost <- exp_known_usd(d)
@@ -220,8 +243,11 @@ hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L,
       if (m < 2L) NA_real_ else 2 * sum(v) * sum(!v) / (m * (m - 1))
     }, 0)
     data.frame(arm = a, runs = nrow(d), usd_per_run = mean_na(usd),
-               usd_per_run_max = if (length(usd)) max(usd) else NA_real_,
+               usd_per_run_max = if (all(cost$known)) {
+                 if (length(usd)) max(usd) else NA_real_
+               } else max(usd, run_usd %||% NA_real_),
                seconds_per_run = mean_na(d$seconds), flip_rate = mean_na(flips),
+               usd_unknown = sum(!cost$known), flip_tasks = sum(!is.na(flips)),
                stringsAsFactors = FALSE)
   }))
   against <- lapply(names(arms)[-1L], function(a) {
@@ -230,17 +256,19 @@ hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L,
     m[!is.na(m$correct.x) & !is.na(m$correct.y), , drop = FALSE]
   })
   share <- vapply(against, function(m) mean_na(m$correct.x != m$correct.y), 0)
-  p <- if (length(share) && !all(is.na(share))) max(share, na.rm = TRUE) else
-    mean_na(rows$flip_rate)
-  n <- length(unique(df$task[!is.na(df$correct)]))
-  # Exact bound with the tasks as trials: runs of one task are not
-  # independent looks.
-  upper <- if (is.na(p) || !n) NA_real_ else
-    if (p >= 1) 1 else stats::qbeta(0.95, p * n + 1, n - p * n)
+  paired <- !is.na(share)
+  p <- if (any(paired)) max(share[paired]) else mean_na(rows$flip_rate)
+  # Each comparison is bounded over its own tasks: an arm scored on few of
+  # them can hide more than the one with the largest share.
+  uppers <- if (any(paired)) {
+    mapply(bound, share[paired], vapply(against[paired], function(m) length(unique(m$task)), 0L))
+  } else mapply(bound, rows$flip_rate, rows$flip_tasks)
+  upper <- if (is.na(p)) NA_real_ else max(uppers, na.rm = TRUE)
+  rows$flip_tasks <- NULL
   structure(list(arms = rows, p_disc = p, p_disc_upper = upper,
                  p_disc_design = if (is.na(p)) NA_real_ else if (p > 0) p else upper,
                  usd_per_run_max = suppressWarnings(mean_na(max(rows$usd_per_run_max, na.rm = FALSE))),
-                 tasks = sort(pick, method = "radix"), spent_usd = attr(ex, "spent_usd"),
+                 tasks = sort(unique(df$task), method = "radix"), spent_usd = attr(ex, "spent_usd"),
                  experiment = ex), class = "hr_experiment_pilot")
 }
 
@@ -252,9 +280,12 @@ print.hr_experiment_pilot <- function(x, ...) {
   f <- function(v, d) ifelse(is.na(v), "-", format(round(v, d)))
   for (i in seq_len(nrow(x$arms))) {
     r <- x$arms[i, ]
-    cat(sprintf("  %-18s %d run(s), %s US dollars and %s seconds a run, two runs disagree %s%%\n",
+    no_cost <- r[["usd_unknown"]] %||% 0L
+    cat(sprintf("  %-18s %d run(s), %s US dollars and %s seconds a run, two runs disagree %s%%%s\n",
                 r$arm, r$runs, f(r$usd_per_run, 4), f(r$seconds_per_run, 1),
-                f(100 * r$flip_rate, 0)))
+                f(100 * r$flip_rate, 0),
+                if (no_cost > 0L) sprintf(", %d run(s) of unknown cost not counted", no_cost)
+                else ""))
   }
   if (!is.na(x$p_disc)) {
     cat(sprintf("  Arms disagree on %s%% of pairs, at most %s%% (95%% bound).\n",

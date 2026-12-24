@@ -74,3 +74,17 @@ test_that("write_utf8_lines() writes UTF-8 bytes as they are under a C locale", 
   got <- readBin(path, "raw", file.size(path))
   expect_identical(got, want)
 })
+
+test_that("a password that holds an \"@\" is hidden whole", {
+  url <- harnessr:::report_url
+  expect_identical(url("https://ann:Tr0u@b4dor@proxy.example:8443/v1/chat"),
+                   "https://proxy.example:8443/v1/chat")
+  expect_match(url("ann:Tr0u@b4dor@files.example.org/p?t=1"), "^files[.]example[.]org/p[?]\\[query")
+  text <- harnessr:::report_url_text("Could not reach 'https://ann:a@b@c@h.example/v1'.")
+  expect_identical(text, "Could not reach 'https://h.example/v1'.")
+  expect_identical(harnessr:::report_url_hosts("https://ann:Tr0u@b4dor@proxy.example:8443/v1"),
+                   c("proxy.example:8443", "proxy.example"))
+  # An "@" in the path is not a user name.
+  same <- c("https://h.example/@ann/post", "https://h.example/a@b", "notes@home.txt")
+  expect_identical(url(same), same)
+})

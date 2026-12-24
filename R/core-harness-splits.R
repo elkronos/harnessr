@@ -152,7 +152,9 @@ hr_assign_splits <- function(items, cluster = NULL,
     gr_abort(sprintf("`cluster` has %d value(s) for %d item(s).", length(cluster), n),
              class = "gr_bad_setting")
   }
-  cluster <- enc2utf8(split_id_text(cluster))
+  # Labelled first: in a C locale enc2utf8() rewrote an accented name
+  # read from a file, and its document could land in another split.
+  cluster <- hash_text(split_id_text(cluster))
   bad <- is.na(cluster) | !nzchar(trimws(cluster))
   if (any(bad)) {
     gr_abort(sprintf("Item '%s' has no cluster.", ids[which(bad)[1]]), class = "gr_bad_setting")
@@ -242,11 +244,12 @@ split_props <- function(props) {
 #' Ids as text, the same whatever numeric type holds them: a whole number
 #' stored as a double is written in full, as an integer is, so 100000 and
 #' 100000L both give "100000" (as.character() gives "1e+05" for the double).
-#' Other numbers keep as.character()'s 15 significant digits.
+#' Other numbers keep as.character()'s 15 significant digits, with a decimal
+#' point whatever options(OutDec) is, so an id of 0.5 stays in its split.
 #' @noRd
 split_id_text <- function(x) {
   if (is.factor(x)) return(as.character(x))
-  out <- as.character(x)
+  out <- with_plain_numbers(as.character(x))
   if (is.double(x)) {
     whole <- !is.na(x) & is.finite(x) & x == round(x) & abs(x) < 2^53
     out[whole] <- sprintf("%.0f", x[whole] + 0)
@@ -259,9 +262,9 @@ split_id_text <- function(x) {
 #' so the value is the same on every platform.
 #' @noRd
 split_uniform <- function(seed, ids) {
-  s <- if (is.numeric(seed)) sprintf("%.17g", as.numeric(seed)) else enc2utf8(seed)
+  s <- if (is.numeric(seed)) sprintf("%.17g", as.numeric(seed)) else hash_text(seed)
   vapply(ids, function(id) {
-    h <- digest::digest(charToRaw(paste("harnessr-split", s, enc2utf8(id), sep = "\u0001")),
+    h <- digest::digest(charToRaw(paste("harnessr-split", s, hash_text(id), sep = "\u0001")),
                         algo = "sha256", serialize = FALSE)
     hex <- strsplit(substr(h, 1L, 13L), "", fixed = TRUE)[[1]]
     sum(strtoi(hex, 16L) * 16^(12:0)) / 16^13

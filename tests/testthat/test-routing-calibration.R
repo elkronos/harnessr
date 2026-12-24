@@ -339,6 +339,14 @@ test_that("mean_usd is the mean cost of the scored runs", {
   expect_equal(cell("(1000,Inf]", "stuff")$mean_usd, 0.2)
   expect_identical(cell("(1000,Inf]", "stuff")$runs, 1L)
   expect_equal(cell("[0,1000]", "stuff")$mean_usd, 0.2)
+  # One unknown cost leaves the mean unknown; a mean of the rest is not it.
+  for (unknown in c(NA, -1, Inf)) {
+    runs$spent_usd[1] <- unknown
+    tab <- harnessr:::route_calibration_table(runs, tokens, c(0, 1000, Inf))
+    expect_identical(cell("[0,1000]", "stuff")$mean_usd, NA_real_)
+    expect_equal(cell("[0,1000]", "stuff")$accuracy, 1)
+    expect_equal(cell("(1000,Inf]", "stuff")$mean_usd, 0.2)
+  }
 })
 
 test_that("a calibration with the per-run call cap off says so when printed", {

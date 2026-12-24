@@ -448,3 +448,26 @@ test_that("each request step records the turns it carried and those it masked", 
   expect_identical(as.integer(unlist(back[[2]]$detail$masked)), 1L)
   expect_identical(as.integer(unlist(back[[2]]$detail$turns)), 0:5)
 })
+
+test_that("a range after the plural names the turns that exist between its ends", {
+  ids <- function(x) harnessr:::mask_named_ids(x, 1:9)
+  for (x in c("turns 2 to 5", "turns 2-5", "turns 2\u20135", "Turns #2 through #5")) {
+    expect_identical(ids(x), 2:5)
+  }
+  expect_identical(ids("turns 1, 4 to 6 and 8"), c(1L, 4L, 5L, 6L, 8L))
+  expect_identical(intersect(ids("turns 7 to 1000000"), 1:9), 7:9)
+  expect_length(ids("turns 7 to 1000000"), 4L)
+  expect_identical(ids("turn 3 to 5 minutes"), 3L)
+  expect_silent(expect_length(ids("turn 99999999999"), 0L))
+})
+
+test_that("a new turn that names a range unmasks all of it", {
+  conv <- hr_conversation(mask_echo(), condense = "mask", budget = 300, mask_recent = 0)
+  for (i in 1:3) hr_add_turn(conv, big_text(paste("Log", i)), origin = "tool")
+  hr_say(conv, "Read the logs.")
+  hr_say(conv, "Next step?")
+  masked <- as.data.frame(conv)$masked
+  expect_true(all(masked[1:3]))
+  suppressWarnings(hr_say(conv, "Compare turns 1 to 3 again."))
+  expect_false(any(as.data.frame(conv)$masked[1:3]))
+})

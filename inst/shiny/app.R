@@ -30,6 +30,9 @@ library(harnessr)
 # The folders the app may read come from HARNESSR_DOC_ROOTS. The old name,
 # GPTREAD_DOC_ROOTS, is not read: when only it is set, ROOTS_NOTICE says so in
 # one line, at start-up and under the folder menu, and the default roots apply.
+# A folder that is set but missing never widens what the app reads: with none
+# left it stops, and with some left the notice says how many were dropped. The
+# folders' names go to the log only, since visitors see the notice.
 ROOTS_NOTICE <- if (!nzchar(Sys.getenv("HARNESSR_DOC_ROOTS")) &&
                     nzchar(Sys.getenv("GPTREAD_DOC_ROOTS"))) {
   paste("GPTREAD_DOC_ROOTS is no longer read; set HARNESSR_DOC_ROOTS instead.",
@@ -41,15 +44,24 @@ ALLOWED_ROOTS <- local({
   env <- Sys.getenv("HARNESSR_DOC_ROOTS")
   if (nzchar(env)) {
     p <- strsplit(env, .Platform$path.sep, fixed = TRUE)[[1]]
+    gone <- p[!dir.exists(p) & nzchar(p)]
     p <- p[dir.exists(p)]
-    if (length(p)) {
-      # normalizePath resolves symlinks and "..", so the containment check below
-      # compares real paths. make.unique keeps two roots that share a basename
-      # (~/work/docs and ~/personal/docs) from collapsing into one entry, where
-      # picking the second silently opened the first.
-      p <- normalizePath(p, winslash = "/", mustWork = FALSE)
-      return(stats::setNames(p, make.unique(basename(p), sep = " #")))
+    if (!length(p)) {
+      stop("HARNESSR_DOC_ROOTS is set but names no existing folder: ", env,
+           ". Correct it, or unset it to use the default folder.", call. = FALSE)
     }
+    if (length(gone)) {
+      message("HARNESSR_DOC_ROOTS names folders that do not exist, which are left out: ",
+              paste(gone, collapse = ", "))
+      ROOTS_NOTICE <<- sprintf("%d folder(s) named in HARNESSR_DOC_ROOTS do not exist and are left out.",
+                               length(gone))
+    }
+    # normalizePath resolves symlinks and "..", so the containment check below
+    # compares real paths. make.unique keeps two roots that share a basename
+    # (~/work/docs and ~/personal/docs) from collapsing into one entry, where
+    # picking the second silently opened the first.
+    p <- normalizePath(p, winslash = "/", mustWork = FALSE)
+    return(stats::setNames(p, make.unique(basename(p), sep = " #")))
   }
   d <- file.path(path.expand("~"), "Documents")
   d <- if (dir.exists(d)) d else path.expand("~")

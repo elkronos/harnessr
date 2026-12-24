@@ -178,10 +178,16 @@ same fact as the duplicate detection below.
 
 \code{status} is \code{"ok"}, \code{"failed"}, \code{"skipped"} (the corpus ceiling was reached
 first), \code{"restored"} (read from \code{store}, not re-read now) or \code{"duplicate"}
-(see below). A document that \code{max_calls} or \code{max_cost_usd} stopped before it
+(see below). A document that a limit stopped before it
 was read in full is \code{"failed"} too, with the limit in \code{error} and its partial
 answer in \code{answers}; it is not written to \code{store}, so a resumed run with a
-higher limit reads it again. A document is also \code{"failed"} when one of its
+higher limit reads it again. That holds for every limit: \code{max_calls},
+\code{max_cost_usd}, \code{max_tokens_total}, \code{max_output_tokens} and \code{allowed_models}
+(see \code{\link[=hr_options]{hr_options()}}), and the time and step limits of \code{\link[=hr_governor]{hr_governor()}}. An
+entry that an earlier version stored for such a document is not restored
+either. One refusal does not count: when \code{allowed_models} leaves out only
+the embedding model, the chunks are ranked on lexical vectors and the answer
+is \code{partial}. A document is also \code{"failed"} when one of its
 model requests failed (a network error, a 5xx or 429 after the retries, a refusal, a reply
 that was not the JSON asked for): \code{error} says how many and gives the first
 error, the partial answer is in \code{answers}, and a resumed run reads it again

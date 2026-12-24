@@ -46,3 +46,56 @@ test_that("sentence_spans cuts where split_sentences cuts and drops nothing", {
     expect_identical(trimws(spans), harnessr:::split_sentences(txt))
   }
 })
+
+test_that("a citation after the full stop stays with the sentence it follows", {
+  cut <- function(...) {
+    txt <- paste0(...)
+    spans <- harnessr:::sentence_spans(txt)
+    expect_identical(paste(spans, collapse = ""), txt)
+    expect_identical(trimws(spans), harnessr:::split_sentences(txt))
+    expect_identical(harnessr:::measured_sentences(txt), harnessr:::split_sentences(txt))
+    trimws(spans)
+  }
+  expect_identical(cut("One fell. [study 1] In two it rose. [study 2, p. 4] [study 3] 9 left."),
+                   c("One fell. [study 1]", "In two it rose. [study 2, p. 4] [study 3]", "9 left."))
+  # With no space on one side of the marker, or on either.
+  expect_identical(cut("One fell.[study 1] Two rose.[study 2]Three held."),
+                   c("One fell.[study 1]", "Two rose.[study 2]", "Three held."))
+  expect_identical(cut("One fell. [study 1]\n\nTwo rose! [studies 2-3]"),
+                   c("One fell. [study 1]", "Two rose! [studies 2-3]"))
+  expect_identical(cut("It fell in the U.S. [study 1] The trial rose."),
+                   c("It fell in the U.S. [study 1]", "The trial rose."))
+  expect_identical(cut("One fell. [study 1]. Two rose."), c("One fell. [study 1].", "Two rose."))
+  # A marker that is the subject of its sentence, or opens a paragraph, is not
+  # the sentence before's.
+  expect_identical(cut("Dropout varied. [Study 2] lost 41 people."),
+                   c("Dropout varied.", "[Study 2] lost 41 people."))
+  expect_identical(cut("Dropout varied.\n\n[Study 2] Smith lost 41 people."),
+                   c("Dropout varied.", "[Study 2] Smith lost 41 people."))
+  expect_identical(cut("[study 1] One fell. Two rose."), c("[study 1] One fell.", "Two rose."))
+  # On a line of its own it is, and Chinese puts no spaces.
+  expect_identical(harnessr:::measured_sentences("One fell.\n[study 1]\nTwo rose."),
+                   c("One fell. [study 1]", "Two rose."))
+  expect_identical(harnessr:::split_sentences("\u4e00\u3002[study 1]\u4e8c\u3002[study 2]"),
+                   c("\u4e00\u3002[study 1]", "\u4e8c\u3002[study 2]"))
+})
+
+test_that("the figures, the links and the guard read a citation after the stop", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L))
+  s <- suppressWarnings(suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"),
+    client = hr_mock_client(paste("The first trial enrolled 120 people. [study 1]",
+                                  "The second trial enrolled 120 people. [study 2]")))))
+  expect_identical(s$sentences$studies, c("1", "2"))
+  expect_true(all(is.na(s$sentences$flag)))
+  expect_identical(s$figures$backed, c(TRUE, FALSE))
+  expect_identical(s$figures$studies, c("1", "2"))
+  guard <- harnessr:::strength_guard("The drug may help. [study 1] Falls were rare. [study 2]",
+                                     "The drug helps. [study 1] Falls were rare. [study 2]")
+  expect_false(guard$ok)
+  # And gr_repair() no longer offers a cited sentence for deletion.
+  r <- gr_repair(s, hr_mock_client('{"edits":[{"op":"delete","sentence":2,"reason":"x"}]}'),
+                 mode = "second_pass", max_rounds = 1)
+  expect_identical(r$changes$check, "the sentence cites a verified record")
+})

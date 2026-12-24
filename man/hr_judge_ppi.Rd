@@ -33,7 +33,7 @@ document or repository), one per item, for a cluster-robust interval;
 see \code{\link[=hr_ppi]{hr_ppi()}}.}
 }
 \value{
-The one-row data frame of \code{\link[=hr_ppi]{hr_ppi()}}, with \code{judge_mean}, the
+The one-row data frame of \code{\link[=hr_ppi]{hr_ppi()}}, its \code{note} included, with \code{judge_mean}, the
 uncorrected mean of \code{judge_scores}, added.
 }
 \description{

@@ -915,14 +915,22 @@ running_on_pages <- function(lines, page, max_chars, times) {
     own <- idx[[k]]
     keep <- kept[[k]]
     if (length(keep) == length(own)) next
-    # The page's lines with the running ones taken out, in order: walk both.
-    j <- 1L
-    for (i in seq_along(own)) {
-      if (j <= length(keep) && identical(plain[own[i]], keep[j])) j <- j + 1L
-      else drop[own[i]] <- TRUE
-    }
+    drop[own[taken_lines(plain[own], keep)]] <- TRUE
   }
   drop
+}
+
+#' Which of a page's lines are missing from `keep`, the same lines in order
+#' with the running ones taken out.
+#' @noRd
+taken_lines <- function(lines, keep) {
+  gone <- logical(length(lines))
+  j <- 1L
+  for (i in seq_along(lines)) {
+    if (j <= length(keep) && identical(lines[i], keep[j])) j <- j + 1L
+    else gone[i] <- TRUE
+  }
+  gone
 }
 
 #' Short lines with a letter in them, repeated `times` times or more, each

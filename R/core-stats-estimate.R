@@ -37,6 +37,14 @@
 #' strata that match the design, with one pi per stratum, for the correction
 #' to be exact.
 #'
+#' When every resample gives the same estimate and some stratum was sampled,
+#' not judged in full, `se` and the interval are `NA` and `note` says so: a
+#' sample of exclusions with no eligible record among them does not show that
+#' none was missed. A census keeps its point interval. The interval is also
+#' too narrow when the sample holds only one or two of the rare units. For a
+#' rare event use an exact bound, such as [hr_prop_ci()] with `method =
+#' "clopper-pearson"` on the sampled stratum.
+#'
 #' @param y Values for the sampled units (numeric or logical), no NA.
 #' @param pi Inclusion probability of each sampled unit, in (0, 1].
 #' @param strata Optional stratum of each sampled unit; the bootstrap
@@ -168,7 +176,15 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
       }
       est_fun(cw)
     }, numeric(1)))
-    if (any(!is.na(reps))) {
+    seen <- reps[!is.na(reps)]
+    if (length(seen) && any(lambda > 0) &&
+        diff(range(seen)) <= 1e-12 * max(1, abs(est))) {
+      # A point would read as certainty, but the units that were not sampled
+      # may differ. Only a census, where lambda is 0 throughout, is exact.
+      note <- paste(c(if (!is.na(note)) note, paste(
+        "Every resample gives the same estimate, so the standard error and the interval",
+        "cannot be estimated from this sample.")), collapse = " ")
+    } else if (length(seen)) {
       se <- stats::sd(reps, na.rm = TRUE)
       a <- 1 - conf
       ci <- stats::quantile(reps, c(a / 2, 1 - a / 2), names = FALSE, na.rm = TRUE, type = 7)
@@ -217,7 +233,14 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' the lambda in `[0, 1]` that minimises that variance. Equal `pi` gives the
 #' unweighted form above.
 #'
-#' The interval is normal: estimate +/- z * se.
+#' The interval is normal: estimate +/- z * se. When the standard error is 0,
+#' as when every labelled unit is right and the predictions do not vary
+#' either, that would be a point, which reads as certainty. If the labels are
+#' 0 or 1 and the estimate is their plain mean (lambda is 0, equal `pi`, no
+#' clusters), the interval is then the Wilson interval of the labels.
+#' Otherwise it is `NA`. `se` is `NA` in both cases and `note` says which. With few labels
+#' and a rate near 0 or 1 the normal interval is too narrow even when it is
+#' not a point.
 #'
 #' **Clustered units.** Units that share a cluster (questions on one
 #' document, tasks from one repository) are not independent, and treating
@@ -241,8 +264,9 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #'   the order of `y_labelled` (`N + n` values, no `NA`). At least two
 #'   clusters.
 #' @return A one-row data frame: `estimate`, `se`, `lower`, `upper`, `n`
-#'   (labelled), `N` (unlabelled), `lambda` and `method` (`"ppi"`, `"ppi++"`,
-#'   `"dsl"` or `"dsl tuned"`). With `cluster`, the method ends in
+#'   (labelled), `N` (unlabelled), `lambda`, `method` (`"ppi"`, `"ppi++"`,
+#'   `"dsl"` or `"dsl tuned"`) and `note` (`NA`, or why the interval is not the
+#'   normal one). With `cluster`, the method ends in
 #'   `" clustered"` and a `clusters` column gives C.
 #' @references
 #' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
@@ -305,6 +329,7 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
     }
   }
   z <- stats::qnorm(1 - (1 - conf) / 2)
+  weighted <- !is.null(pi) && diff(range(pi)) > 1e-12
   out <- function(est, se, lambda, method, infl = NULL) {
     q <- z
     if (!is.null(cluster)) {
@@ -316,12 +341,32 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
       q <- stats::qt(1 - (1 - conf) / 2, C - 1L)
       method <- paste(method, "clustered")
     }
-    res <- data.frame(estimate = est, se = se, lower = est - q * se, upper = est + q * se,
-                      n = n, N = N, lambda = lambda, method = method, stringsAsFactors = FALSE)
+    lower <- est - q * se
+    upper <- est + q * se
+    note <- NA_character_
+    if (se <= 1e-12 * max(1, abs(est))) {
+      se <- lower <- upper <- NA_real_
+      # With lambda = 0 the estimate is the mean of the labels alone, so for
+      # rates the binomial interval of the labels holds.
+      if (lambda == 0 && is.null(cluster) && !weighted &&
+          all(y %in% c(0, 1)) && all(yl >= 0 & yl <= 1) && all(yu >= 0 & yu <= 1)) {
+        w <- prop_row("", sum(y), n, conf = conf)
+        lower <- w$lower
+        upper <- w$upper
+        note <- paste("The labels do not vary, so the standard error is 0; the interval is the",
+                      "Wilson interval of the labelled units.")
+      } else {
+        note <- paste("The standard error is 0 in this sample, so the interval cannot be",
+                      "estimated from it.")
+      }
+    }
+    res <- data.frame(estimate = est, se = se, lower = lower, upper = upper,
+                      n = n, N = N, lambda = lambda, method = method, note = note,
+                      stringsAsFactors = FALSE)
     if (!is.null(cluster)) res$clusters <- length(unique(cluster))
     res
   }
-  if (!is.null(pi) && diff(range(pi)) > 1e-12) {
+  if (weighted) {
     # DSL: every unit, labelled or not, gets a pseudo-outcome
     # lambda * a_i + b_i, with a = yhat (1 - R / pi) and b = R y / pi.
     yh <- c(yu, yl)

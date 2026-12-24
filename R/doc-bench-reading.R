@@ -134,17 +134,19 @@ reading_spec_check <- function(s) {
     }
     as.character(v)
   }
-  id <- str1(s$id, "id")
+  # By exact name: `$` would read `quote_page` for a missing `quote`.
+  field <- function(nm) s[[nm, exact = TRUE]]
+  id <- str1(field("id"), "id")
   if (!grepl("^[A-Za-z0-9_.-]+$", id)) {
     gr_abort(sprintf("Question id '%s' must use only letters, digits, '.', '_' and '-'.", id),
              class = "gr_bad_setting")
   }
-  doc <- gsub("\\\\", "/", str1(s$document, "document", id))
+  doc <- gsub("\\\\", "/", str1(field("document"), "document", id))
   if (grepl("^(/|~|[A-Za-z]:)", doc) || any(strsplit(doc, "/", fixed = TRUE)[[1]] == "..")) {
     gr_abort(sprintf("Question '%s': `document` must be a path inside `root`.", id),
              class = "gr_bad_setting")
   }
-  answers <- qa_answer_text(s$answers)
+  answers <- qa_answer_text(field("answers"))
   if (!length(answers) || anyNA(answers) || any(!nzchar(trimws(answers)))) {
     gr_abort(sprintf("Question '%s' needs `answers`: the accepted answers, or NOT_IN_DOCUMENT.",
                      id), class = "gr_bad_setting")
@@ -154,7 +156,7 @@ reading_spec_check <- function(s) {
     gr_abort(sprintf("Question '%s' gives both NOT_IN_DOCUMENT and an answer.", id),
              class = "gr_bad_setting")
   }
-  quote <- as.character(s$quote %||% "")
+  quote <- as.character(field("quote") %||% "")
   if (length(quote) != 1L || is.na(quote)) quote <- ""
   if (!all(absent) && !nzchar(trimws(quote))) {
     gr_abort(sprintf("Answerable question '%s' needs `quote`, the passage that holds its answer.",
@@ -162,9 +164,10 @@ reading_spec_check <- function(s) {
   }
   if (all(absent)) answers <- .NOT_FOUND
   opt <- function(v) if (is_nonblank(v)) as.character(v) else NULL
-  out <- list(id = id, document = doc, question = str1(s$question, "question", id),
+  out <- list(id = id, document = doc, question = str1(field("question"), "question", id),
               answers = answers, quote = if (nzchar(quote)) quote,
-              kind = opt(s$kind), where = opt(s$where), cluster = opt(s$cluster) %||% doc)
+              kind = opt(field("kind")), where = opt(field("where")),
+              cluster = opt(field("cluster")) %||% doc)
   out[!vapply(out, is.null, logical(1))]
 }
 

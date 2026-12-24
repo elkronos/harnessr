@@ -199,6 +199,15 @@ records_frame <- function(rows, source_file) {
   as.data.frame(cols, stringsAsFactors = FALSE)
 }
 
+#' "211-219" from the first page and the last, which RIS keeps in two tags. A
+#' first page that is already a range, or is the last page too, stays as it is.
+#' @noRd
+ris_page_range <- function(first, last) {
+  if (is.na(first) || is.na(last) || identical(first, last) ||
+      grepl("[-\u2010-\u2015]", first, perl = TRUE)) return(first)
+  paste0(first, "-", last)
+}
+
 #' @noRd
 records_from_ris <- function(lines, source_file) {
   recs <- ris_records(lines)
@@ -206,6 +215,7 @@ records_from_ris <- function(lines, source_file) {
   rows <- lapply(recs, function(tags) {
     vals <- lapply(names(.gr_ris_map), function(f) tag_value(tags, .gr_ris_map[[f]]))
     names(vals) <- names(.gr_ris_map)
+    vals$pages <- ris_page_range(vals$pages, tag_value(tags, "EP"))
     vals
   })
   finish_records(records_frame(rows, source_file))
@@ -686,13 +696,14 @@ normalise_doi <- function(x) {
   out <- rep(NA_character_, length(x))
   hit <- !is.na(m) & m > 0L
   out[hit] <- substring(x[hit], m[hit], m[hit] + attr(m, "match.length")[hit] - 1L)
-  count <- function(v, ch) nchar(gsub(sprintf("[^%s]", ch), "", v))
+  # Literal, not a class: "[^\\]]" is two things to match, not "anything but ]".
+  count <- function(v, ch) nchar(v) - nchar(gsub(ch, "", v, fixed = TRUE))
   repeat {
     before <- out
     out <- sub("\\[doi\\]$", "", out, ignore.case = TRUE)
     out <- sub("[.,;]+$", "", out)
     cut <- hit & ((grepl("\\)$", out) & count(out, ")") > count(out, "(")) |
-                    (grepl("\\]$", out) & count(out, "\\]") > count(out, "\\[")))
+                    (grepl("\\]$", out) & count(out, "]") > count(out, "[")))
     out[cut] <- substr(out[cut], 1L, nchar(out[cut]) - 1L)
     if (identical(out, before)) break
   }
@@ -767,7 +778,10 @@ finish_records <- function(df) {
 #'   warning if its decoded text contains one.
 #' @param files A directory of documents, or a character vector of paths, to
 #'   match records against. Optional: a record set is useful before anything has
-#'   been downloaded.
+#'   been downloaded. A path the export gives is tried first: a plain path,
+#'   Mendeley's `:path:pdf`, or Zotero's list of attachments
+#'   (`title:path:type`, joined by `;`), of which the first PDF on disk is
+#'   taken.
 #' @param search A [gr_search()] describing how the export was produced.
 #'   Optional; supply it because a review has to report the search.
 #' @param dedupe `"doi"` matches on DOI alone; `"doi+title"` (the default) falls
@@ -981,6 +995,13 @@ read_export <- function(path) {
   }
   if (any(grepl("^PMID- ", head_lines))) {
     return(records_from_medline(lines, basename(path)))
+  }
+  # An entry in parentheses, "@article(key, ...)". After the others, and only
+  # with a key and its comma, so a wrapped line of another format that starts
+  # "@name (" is not taken for one.
+  if (any(grepl("^[[:space:]]*@[[:alpha:]]+[[:space:]]*\\([[:space:]]*[^][:space:],(){}]+[[:space:]]*,",
+                head_lines))) {
+    return(records_from_bib(lines, basename(path)))
   }
   gr_warn(sprintf(paste0("'%s' does not look like RIS, BibTeX or PubMed: no 'TY  -', no ",
                          "'@article{' and no 'PMID- '. It contributed no records."), basename(path)),

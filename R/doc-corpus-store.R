@@ -181,7 +181,24 @@ corpus_restore <- function(store, key) {
   path <- corpus_store_path(store, key)
   if (!file.exists(path)) return(NULL)
   entry <- tryCatch(readRDS(path), error = function(e) NULL, warning = function(w) NULL)
-  tryCatch(corpus_entry(entry), error = function(e) NULL, warning = function(w) NULL)
+  tryCatch({
+    out <- corpus_entry(entry)
+    if (corpus_cut_short(out)) NULL else out
+  }, error = function(e) NULL, warning = function(w) NULL)
+}
+
+#' Whether an entry holds what a limit left of a document.
+#'
+#' Earlier versions stored a read that a token, model, output or time limit had
+#' stopped as a finished one, so its empty answer came back on every later run.
+#' A duplicate could be saved without its answer, and then nothing says why its
+#' row is partial: it is looked at again, which costs no request while its first
+#' copy is in the run.
+#' @noRd
+corpus_cut_short <- function(entry) {
+  if (is.null(entry)) return(FALSE)
+  if (is.null(entry$answer)) return(isTRUE(entry$row[["partial", exact = TRUE]]))
+  !is.null(limit_note(entry$answer))
 }
 
 #' @noRd
@@ -312,6 +329,6 @@ corpus_save <- function(store, key, row, answer, doc_hash = NULL, identity_of = 
     saveRDS(entry, tmp, compress = TRUE)
     file.rename(tmp, path)
   }, error = function(e) FALSE, warning = function(w) FALSE)
-  if (!isTRUE(ok) && file.exists(tmp)) unlink(tmp)
+  if (!isTRUE(ok) && file.exists(tmp)) unlink(tmp, expand = FALSE)
   invisible(isTRUE(ok))
 }

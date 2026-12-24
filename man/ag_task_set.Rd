@@ -54,7 +54,7 @@ longer matches its version (class \code{ag_task_set_changed}).
 \details{
 A specification is a list with \code{id}, \code{prompt} and \code{test} (as in
 \code{\link[=ag_task]{ag_task()}}), optionally \code{ref}, \code{protected}, \code{hidden}, \code{cluster},
-\code{replaced}, \code{family}, \code{size} and \code{tags}, and
+\code{replaced}, \code{family}, \code{size}, \code{tags} and \code{test_parse}, and
 where its repository comes from: either \code{files}, a named list of file
 contents from which a small git repository is made (a toy task), or
 \code{repo = TRUE} for a task on the repository given to

@@ -600,11 +600,11 @@ auroc2 <- function(p, y) {
 #' @noRd
 risk_curve <- function(p, y) {
   n <- length(p)
-  err <- as.numeric(!y)
   lev <- sort(unique(p), decreasing = TRUE)
   g <- match(p, lev)
   m <- tabulate(g, length(lev))
-  e <- vapply(seq_along(lev), function(j) sum(err[g == j]), numeric(1))
+  # Doubles: the product below passes the integer range from about 46,000 ties.
+  e <- as.numeric(tabulate(g[!y], length(lev)))
   before_n <- c(0, cumsum(m))[seq_along(lev)]
   before_e <- c(0, cumsum(e))[seq_along(lev)]
   k <- seq_len(n)

@@ -256,3 +256,88 @@ test_that("sandbox_args reach every run's sandbox, and only the sandbox", {
   }
   expect_identical(length(got), n)
 })
+
+test_that("a folder calibrated on one model is refused for another", {
+  skip_if_no_agent()
+  n <- 0L
+  cl <- hr_mock_client(function(messages, params) {
+    n <<- n + 1L
+    "Done."
+  })
+  d <- withr::local_tempdir()
+  tasks <- f3_tasks(1)
+  go <- function(model, dir = d) {
+    suppressWarnings(ag_calibrate(
+      cl, model, tasks, grid = list(repair.rounds = 1L), dir = dir, max_usd = 5,
+      base = hr_config("automated", guards.empty_patch = FALSE), seeds = 1:2, min_runs = 2,
+      pairing_tasks = 1, sandbox = "copy"))
+  }
+  go("model-1")
+  sent <- n
+  # The same call again reads its runs back.
+  go("model-1")
+  expect_identical(n, sent)
+  expect_error(go("model-2"), class = "hr_experiment_changed")
+  expect_identical(jsonlite::fromJSON(file.path(d, "proposals.json"))$model, "model-1")
+})
+
+# A calibration whose runner gives the records of `record(n)`.
+f3_spend <- function(dir, record, max_usd, tasks = f3_tasks(1), run_usd = 0.5) {
+  n <- 0L
+  testthat::local_mocked_bindings(ag_runner_build = function(...) {
+    function(arm, task, seed, run_dir) {
+      n <<- n + 1L
+      record(n)
+    }
+  }, .package = "harnessr")
+  out <- tryCatch(suppressWarnings(ag_calibrate(
+    hr_mock_client(function(m, p) "x"), "m", tasks, grid = list(repair.rounds = 1L), dir = dir,
+    max_usd = max_usd, base = hr_config("automated", budget.max_usd = run_usd), seeds = 1:2,
+    min_runs = 2, pairing_tasks = 1, sandbox = "copy")), error = function(e) e)
+  list(out = out, n = n)
+}
+
+test_that("a calibration counts what interrupted runs spent", {
+  skip_if_no_agent()
+  d <- withr::local_tempdir()
+  # What a process killed inside the pairing run leaves.
+  left <- file.path(d, "pairing", "runs", "pairing", "t1", "seed-1")
+  dir.create(left, recursive = TRUE)
+  writeLines("0.4", file.path(left, "spent_usd.txt"))
+  good <- function(n) list(correct = TRUE, status = "passed", spent_usd = 0.2)
+  got <- f3_spend(d, good, max_usd = 1.7)
+  # 0.4 and 0.2 for the check, then grid runs while another 0.5 fits.
+  expect_equal(got$out$spent_usd, 0.6 + 0.2 * (got$n - 1))
+  expect_lte(got$out$spent_usd, 1.7)
+  expect_identical(got$n - 1L, 4L)
+})
+
+test_that("a calibration counts a run of unknown cost at its cap", {
+  skip_if_no_agent()
+  good <- function(n) list(correct = TRUE, status = "passed", spent_usd = 0.5)
+  # A check that passed.
+  d <- withr::local_tempdir()
+  got <- f3_spend(d, function(n) if (n == 1L) utils::modifyList(good(n), list(spent_usd = NA)) else good(n),
+                  max_usd = 3, run_usd = 1)
+  expect_equal(got$out$spent_usd, 1 + 0.5 * (got$n - 1))
+  expect_lte(got$out$spent_usd, 3)
+  # A check that failed, after an interrupted attempt of 0.25, then a call
+  # whose base has a lower cap: the failed run may have cost the old one.
+  d <- withr::local_tempdir()
+  left <- file.path(d, "pairing", "runs", "pairing", "t1", "seed-1")
+  dir.create(left, recursive = TRUE)
+  writeLines("0.25", file.path(left, "spent_usd.txt"))
+  bad <- function(n) list(correct = FALSE, status = "error", stop_reason = "x", spent_usd = NA)
+  expect_s3_class(f3_spend(d, bad, max_usd = 3, run_usd = 1)$out, "ag_pairing_failed")
+  expect_equal(harnessr:::ag_pairing_failed_spend(d, 0.5), 1.25)
+  expect_equal(harnessr:::ag_pairing_failed_spend(d, 2), 2.25)
+  got <- f3_spend(d, good, max_usd = 3, run_usd = 0.5)
+  expect_equal(got$out$spent_usd, 1.25 + 0.5 * got$n)
+  expect_lte(got$out$spent_usd, 3)
+  # The most the folder was ever given, which hr_experiment() counted by.
+  f <- file.path(d, "pairing-failed-1", "experiment.json")
+  m <- jsonlite::read_json(f)
+  m$budget$run_usd_held <- "4"
+  jsonlite::write_json(m, f, auto_unbox = TRUE, null = "null")
+  expect_equal(harnessr:::ag_pairing_failed_spend(d, 0.5), 4.25)
+})

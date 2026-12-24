@@ -425,3 +425,23 @@ test_that("hr_bench_outputs() reads a benchmark saved to a file", {
   back <- hr_bench_read(f)
   expect_identical(hr_bench_outputs(back)$output, hr_bench_outputs(b)$output)
 })
+
+test_that("strata whose values join to one label are refused", {
+  b <- review_bench()
+  one <- b$cluster == "a"
+  b$site <- ifelse(one, "A", "A / B")
+  b$ward <- ifelse(one, "B / C", "C")
+  expect_error(hr_review_sample(b, 8, strata = c("site", "ward"), seed = 1), "A / B / C",
+               class = "gr_bad_setting")
+  # The separator alone is no fault.
+  b$ward <- ifelse(one, "B / C", "D")
+  s <- hr_review_sample(b, 8, strata = c("site", "ward"), seed = 1)
+  expect_setequal(attr(s, "strata")$stratum, c("A / B / C", "A / B / D"))
+})
+
+test_that("allocation holds when n times a stratum passes the integer range", {
+  expect_identical(harnessr:::review_alloc_proportional(50000L, 42950L), 42950L)
+  expect_identical(harnessr:::review_alloc_proportional(c(150000L, 50000L), 20000L),
+                   c(15000L, 5000L))
+  expect_identical(harnessr:::review_alloc_equal(rep(1000000L, 2200L), 4400L), rep(2L, 2200L))
+})

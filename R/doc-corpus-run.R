@@ -23,6 +23,14 @@
 # per-document budgets under a corpus-wide ceiling, and accounting.
 
 #' Which limit stopped the read behind an answer, in words, or NULL.
+#'
+#' Every limit the governor has counts, a name this does not know included:
+#' what a limit kept from being sent was not read, so an empty answer is not a
+#' finding. `limit` names it and `fix` says what lets the document be read.
+#'
+#' One refusal does not count: an allow-list that leaves out only the embedding
+#' model. The chunks are then ranked on lexical vectors, as on an endpoint with
+#' no embeddings (see failed_note()), and every model request was sent.
 #' @noRd
 limit_note <- function(ans) {
   n <- as.list(ans$notes %||% list())
@@ -31,13 +39,37 @@ limit_note <- function(ans) {
   if (identical(n[["limit_refused", exact = TRUE]], "stopped")) return(list(stopped = TRUE))
   if (!is.null(cost)) {
     return(list(limit = sprintf("$%s spending limit", format(cost, scientific = FALSE)),
-                option = "hr_options(max_cost_usd =)"))
+                fix = "raise hr_options(max_cost_usd =)"))
   }
   if (!is.null(calls)) {
     return(list(limit = sprintf("%s-request limit", format(calls, scientific = FALSE)),
-                option = "hr_options(max_calls =)"))
+                fix = "raise hr_options(max_calls =)"))
   }
-  NULL
+  why <- n[["limit_refused", exact = TRUE]]
+  if (is.null(why)) return(NULL)
+  why <- as_chr1(why, "")
+  if (identical(why, "model") && only_embeddings_refused(ans)) return(NULL)
+  switch(why,
+         tokens = list(limit = "token limit", fix = "raise hr_options(max_tokens_total =)"),
+         output = list(limit = "limit on a reply's length",
+                       fix = "raise hr_options(max_output_tokens =) or ask for shorter replies"),
+         model = list(limit = "list of allowed models",
+                      fix = "add the model to hr_options(allowed_models =)"),
+         wall_clock = list(limit = "time limit",
+                           fix = "run it again, or raise hr_governor(max_wall_clock_s =)"),
+         steps = list(limit = "step limit", fix = "raise hr_governor(max_steps =)"),
+         list(limit = sprintf("'%s' limit", why), fix = "raise that limit"))
+}
+
+#' Whether every request the run behind an answer was refused was an
+#' embeddings request. FALSE when the trace does not say.
+#' @noRd
+only_embeddings_refused <- function(ans) {
+  tr <- ans[["trace", exact = TRUE]]
+  refused <- if (inherits(tr, "gr_trace")) tr$refusals else NULL
+  length(refused) > 0L && all(vapply(refused, function(r) {
+    is.list(r) && identical(r[["label", exact = TRUE]], "embed.request")
+  }, logical(1)))
 }
 
 #' Which requests failed in the read behind an answer, in words, or NULL.
@@ -257,10 +289,16 @@ corpus_models_have <- function(models) {
 #'
 #' `status` is `"ok"`, `"failed"`, `"skipped"` (the corpus ceiling was reached
 #' first), `"restored"` (read from `store`, not re-read now) or `"duplicate"`
-#' (see below). A document that `max_calls` or `max_cost_usd` stopped before it
+#' (see below). A document that a limit stopped before it
 #' was read in full is `"failed"` too, with the limit in `error` and its partial
 #' answer in `answers`; it is not written to `store`, so a resumed run with a
-#' higher limit reads it again. A document is also `"failed"` when one of its
+#' higher limit reads it again. That holds for every limit: `max_calls`,
+#' `max_cost_usd`, `max_tokens_total`, `max_output_tokens` and `allowed_models`
+#' (see [hr_options()]), and the time and step limits of [hr_governor()]. An
+#' entry that an earlier version stored for such a document is not restored
+#' either. One refusal does not count: when `allowed_models` leaves out only
+#' the embedding model, the chunks are ranked on lexical vectors and the answer
+#' is `partial`. A document is also `"failed"` when one of its
 #' model requests failed (a network error, a 5xx or 429 after the retries, a refusal, a reply
 #' that was not the JSON asked for): `error` says how many and gives the first
 #' error, the partial answer is in `answers`, and a resumed run reads it again
@@ -467,6 +505,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
 
   rows <- vector("list", length(sources))
   answers <- list()
+  # Each source's store key, so a duplicate can find its first copy's entry.
+  keys <- rep(NA_character_, length(sources))
   spent <- 0
   # The priced part of `spent`, and the models left out of it: what
   # `max_total_usd` is held to when the only models without a price made
@@ -497,6 +537,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # new paper and max_total_calls = 1 spent the one call on the new paper and
     # marked every paper already in the store "skipped", with no values.
     key <- if (is.null(store)) NULL else corpus_key(src, question, rec, client)
+    if (!is.null(key)) keys[[i]] <- key
     restored <- if (is.null(key)) NULL else corpus_restore(store, key)
     if (!is.null(restored) && !(restored$text_checked && restored$wide_text_checked) &&
         !corpus_legacy_text_ok(src, rec$ingest, nul_checked = restored$text_checked)) {
@@ -557,7 +598,9 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
                                   labels[seq_len(i - 1L)])
       if (!is.null(h) && is.null(prior)) assign(h, i, envir = seen)
       rows[[i]] <- restored$row
-      if (keep_answers && !is.null(restored$answer)) answers[[lab]] <- restored$answer
+      # A copy saved without its answer takes its first copy's.
+      kept <- restored$answer %||% if (!is.null(prior)) answers[[labels[[prior]]]]
+      if (keep_answers && !is.null(kept)) answers[[lab]] <- kept
       next
     }
 
@@ -738,7 +781,12 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       # Its own file's check, not the first copy's.
       rows[[i]] <- r
       if (check_identity) rows[[i]] <- identity_row(rows[[i]], ident, doc_rec)
+      # With keep_answers = FALSE the first copy's answer is in the store alone.
+      # Saved without it, this copy came back with no answer on a later run.
       dup_answer <- answers[[first]]
+      if (is.null(dup_answer) && !is.null(key)) {
+        dup_answer <- corpus_restore(store, keys[[out$of]])$answer
+      }
       if (keep_answers && !is.null(dup_answer)) answers[[lab]] <- dup_answer
       # Saved under its OWN key, so a resumed run restores it instead of paying
       # to rediscover that it is a duplicate.
@@ -752,8 +800,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       why <- if (isTRUE(stopped_by$stopped)) {
         "the run was asked to stop before the document was read in full"
       } else {
-        sprintf("stopped at the %s before the document was read in full; raise %s",
-                stopped_by$limit, stopped_by$option)
+        sprintf("stopped at the %s before the document was read in full; %s",
+                stopped_by$limit, stopped_by$fix)
       }
       gr_warn(sprintf("Document '%s' failed: %s.", lab, why), class = "gr_document_failed")
       rows[[i]] <- corpus_unfinished_row(lab, out, why, sub, secs, cost, premise = check_premise)

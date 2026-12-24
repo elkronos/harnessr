@@ -23,8 +23,8 @@ and \code{FALSE}; \code{NA} is a run with no known outcome. Anything else, such
 as \code{"pass"} and \code{"fail"} or a partial score between 0 and 1, is refused
 (class \code{gr_bad_setting}): turn it into \code{TRUE} and \code{FALSE} first.
 \code{spent_usd} and \code{denials} are numbers; a value that is not a number is
-refused the same way. An infinite value is counted as unknown, like
-\code{NA}, with a warning that says how many.}
+refused the same way. An infinite or negative value is counted as
+unknown, like \code{NA}, with a warning that says how many.}
 
 \item{window}{How many runs each window holds.}
 

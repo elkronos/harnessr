@@ -253,7 +253,7 @@ gr_source_projection <- function(sources, source, dir) {
              class = "gr_bad_setting")
   }
   done <- FALSE
-  on.exit(if (!done) unlink(path), add = TRUE)
+  on.exit(if (!done) unlink(path, expand = FALSE), add = TRUE)
   tryCatch({
     if (!Sys.chmod(path, mode = "0600")) {
       gr_abort("Could not set private permissions on the projection.", class = "gr_bad_setting")

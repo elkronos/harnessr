@@ -35,7 +35,9 @@ content).}
 are the list's names or each task's \code{id}; a task's \code{cluster}, when it
 has one, groups related tasks for the report, and defaults to its id;
 its \code{tags}, a character vector, label it for \code{\link[=hr_findings]{hr_findings()}}, which
-reports tagged tasks apart.}
+reports tagged tasks apart. A tag with a \verb{;} in it is refused, since the
+results join a task's tags with one; in a folder that already has an
+experiment it warns instead (class \code{hr_experiment_tags}).}
 
 \item{runner}{A function \verb{(arm, task, seed, run_dir)} that does one run
 and returns a list with at least \code{correct}.}
@@ -51,7 +53,9 @@ several seeds measure.}
 \item{max_usd}{The budget for the whole experiment in US dollars, or
 \code{NULL} for none.}
 
-\item{run_usd}{The most one run may cost in US dollars, or \code{NULL}.}
+\item{run_usd}{The most one run may cost in US dollars, or \code{NULL}. It may
+change on a restart, for the runs made from then on: earlier runs of
+unknown cost keep the figure they were made under; see above.}
 
 \item{workers}{Runs at a time, 1 to 4.}
 
@@ -132,8 +136,15 @@ so the experiment stops there, as it does when the budget runs out, and
 starts no run until \code{run_usd} is given. Without \code{max_usd} it counts as 0.
 Each case warns (class \code{hr_experiment_unknown_spend}), the \code{spend_unknown}
 attribute counts such runs, and a restart counts the runs already written
-by the same rule. A run that returns no \code{spent_usd} at all is taken to
-have cost nothing.
+by the same rule. Each counts as the \code{run_usd} of the call that made it,
+which \code{experiment.json} keeps, so a lower or higher \code{run_usd} on a restart
+holds for the new runs alone. A run made without a \code{run_usd} counts as the
+first one given later, or as the largest given before when that is more.
+In a folder an earlier version of harnessr wrote, the runs already there
+count as the largest \code{run_usd} it recorded or is given at the restart. An
+interrupted run follows the same rule; one that does not say its \code{run_usd}
+counts as the largest the folder was ever given. A run that returns no
+\code{spent_usd} at all is taken to have cost nothing.
 
 \strong{Workers.} With \code{workers} above 1, runs go to that many worker R
 sessions at a time, and this process writes each finished batch. A batch
@@ -164,6 +175,12 @@ runner that raises an error records the run as \code{status = "error"},
 \code{correct = FALSE}, with the message. Each line also holds the arm, its
 hash, the task, its cluster, the seed, the run folder and the times,
 and the task's tags when it has any.
+
+\strong{A run that ended in an error is finished.} Like a run a cap stopped, it
+is written to \code{results.jsonl} and kept, and calling the experiment again
+in the same folder does not repeat it. Only runs that were interrupted or
+never started are made then. To make such runs again, run the experiment in
+a new \code{dir}, which makes, and pays for, every run again.
 
 \strong{Spend of a run that fails.} A run that raises an error, or whose
 worker dies, has no result to report its cost. A runner that writes its

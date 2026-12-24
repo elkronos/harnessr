@@ -185,7 +185,9 @@ with its interval, and the 3x2 counts behind both tables are in
 
 A decision a person settled with \code{\link[=gr_resolve]{gr_resolve()}} is not the screener's, so
 the comparison uses the screener's own decision, from
-\code{screener_decision}, wherever the table has one.
+\code{screener_decision}, wherever the table has one. A record a rule or a
+second model settled counts by that decision, even after a person corrected
+it (\code{automatic_decision}).
 }
 
 \section{Small samples}{

@@ -52,19 +52,22 @@ verifier_entailment <- function(candidate, ctx) {
   if (!is.list(candidate)) {
     return(hr_verdict("error", "The candidate needs `claim` and `source`."))
   }
-  claim <- trimws(as_chr1(candidate$claim, ""))
-  source <- paste(as.character(unlist(candidate$source)), collapse = "\n")
+  # By exact name: `$` would read `source_url` for a missing `source`.
+  claim <- trimws(as_chr1(candidate[["claim", exact = TRUE]], ""))
+  source <- paste(as.character(unlist(candidate[["source", exact = TRUE]])), collapse = "\n")
   if (!nzchar(claim)) return(hr_verdict("error", "The claim is empty."))
   if (!nzchar(trimws(source))) return(hr_verdict("error", "The source passage is empty."))
-  client <- ctx$client %||% candidate$client
+  client <- ctx[["client", exact = TRUE]] %||% candidate[["client", exact = TRUE]]
   if (is.null(client)) {
     return(hr_verdict("error", "No client to ask: give one in `ctx$client`."))
   }
   res <- tryCatch(
     quiet_temperature_drop(
       gr_call_json(client, entailment_messages(claim, source), schema = entailment_schema(),
-                   schema_name = "entailment", model = ctx$model, trace = ctx$trace,
-                   label = "verify.entailment", max_output = ctx$max_output %||% 400L,
+                   schema_name = "entailment", model = ctx[["model", exact = TRUE]],
+                   trace = ctx[["trace", exact = TRUE]],
+                   label = "verify.entailment",
+                   max_output = ctx[["max_output", exact = TRUE]] %||% 400L,
                    temperature = 0)),
     error = function(e) list(ok = FALSE, problem = conditionMessage(e)))
   if (!isTRUE(res$ok)) {

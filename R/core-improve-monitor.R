@@ -56,8 +56,8 @@
 #'   as `"pass"` and `"fail"` or a partial score between 0 and 1, is refused
 #'   (class `gr_bad_setting`): turn it into `TRUE` and `FALSE` first.
 #'   `spent_usd` and `denials` are numbers; a value that is not a number is
-#'   refused the same way. An infinite value is counted as unknown, like
-#'   `NA`, with a warning that says how many.
+#'   refused the same way. An infinite or negative value is counted as
+#'   unknown, like `NA`, with a warning that says how many.
 #' @param window How many runs each window holds.
 #' @param mode `"report"`, `"propose"` or `"off"`. When not given, the
 #'   `improve.mode` of `config`, or `"report"` without one.
@@ -249,7 +249,7 @@ monitor_outcome <- function(v, col) {
 #' taken as that number, and a factor by its labels, not its codes. A value
 #' that is not a number is refused: dropped in silence, it would leave the
 #' metric out of the report as if the column were not there. An infinite
-#' value becomes unknown, with a warning that says how many.
+#' or negative value becomes unknown, with a warning that says how many.
 #' @noRd
 monitor_number <- function(v, col) {
   if (is.factor(v)) v <- as.character(v)
@@ -268,6 +268,14 @@ monitor_number <- function(v, col) {
     gr_warn(sprintf("The `%s` column of `runs` has %d infinite value(s); counted as unknown.",
                     col, sum(odd)))
     out[odd] <- NA_real_
+  }
+  # No run costs less than nothing: hr_experiment() takes a negative cost as
+  # one the runner does not know.
+  below <- !is.na(out) & out < 0
+  if (any(below)) {
+    gr_warn(sprintf("The `%s` column of `runs` has %d negative value(s); counted as unknown.",
+                    col, sum(below)))
+    out[below] <- NA_real_
   }
   out
 }

@@ -39,9 +39,10 @@ Two seeds or more are needed to see how often runs disagree.}
 An object of class \code{hr_experiment_pilot}, a list with \code{arms} (one
 row per arm: \code{runs}, \code{usd_per_run}, \code{usd_per_run_max},
 \code{seconds_per_run}, \code{flip_rate}, the chance that two runs of one task
-disagree), \code{p_disc} (the largest share of task and seed pairs on which
-an arm disagrees with the first), \code{p_disc_upper} (its upper 95\% bound
-over the tasks), \code{p_disc_design} (\code{p_disc}, or the bound when no pair
+disagree, and \code{usd_unknown}), \code{p_disc} (the largest share of task and
+seed pairs on which an arm disagrees with the first), \code{p_disc_upper}
+(its upper 95\% bound over the tasks on which both arms were scored, the
+largest over the arms), \code{p_disc_design} (\code{p_disc}, or the bound when no pair
 disagreed), \code{usd_per_run_max}, \code{tasks} (the ids run), \code{spent_usd} and
 \code{experiment} (the \code{\link[=hr_experiment]{hr_experiment()}} behind it).
 }
@@ -60,6 +61,14 @@ has no default.
 A pilot is for cost and noise. Its few tasks say nothing reliable about
 which arm is better, so it reports no comparison. When a change is chosen
 by looking at them, name them as the \code{search_tasks} of \code{\link[=hr_propose]{hr_propose()}}.
+
+When \code{dir} already holds this pilot, the figures come from the runs of the
+\code{arms}, tasks and \code{seeds} asked for; \code{spent_usd} is what the folder cost
+in all.
+
+A run whose cost is unknown is left out of \code{usd_per_run} and counted in
+\code{usd_unknown}. In \code{usd_per_run_max} it counts as \code{run_usd}, the most it can
+have cost; without \code{run_usd} the maximum is \code{NA}.
 }
 \examples{
 tasks <- stats::setNames(lapply(1:20, function(i) list(p = i / 20)), paste0("t", 1:20))

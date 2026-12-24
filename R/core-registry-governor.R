@@ -34,7 +34,12 @@
 #' charged for what it returned), and that the provider counts the prompt
 #' within the margin of the local tokenizer. A provider that reports more
 #' prompt tokens than that, or a tokenizer far from the provider's (the
-#' `"heuristic"` one, say), can leave a run a little over the limit. A run
+#' `"heuristic"` one, say), can leave a run a little over the limit. With
+#' `parallel = TRUE` the excess grows with the batch: its requests are
+#' admitted together, before any of them has shown what it costs, so a
+#' provider that bills each one above its estimate takes the run over by that
+#' much for every item of the batch. Leave room under the limit, or read
+#' with `parallel = FALSE`, when the estimate may be low. A run
 #' whose requests leave their output cap at the model's limit is stopped while
 #' it still has headroom that a smaller cap would have used.
 #'

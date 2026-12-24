@@ -339,6 +339,9 @@ ag_diag_run <- function(dir) {
     x <- suppressWarnings(as.numeric(unlist(x %ag||% 0)))
     if (length(x)) x[1] else 0
   }
+  # A figure of the whole run, NA when it is not known: a cost with no price
+  # is written as null, and is not a run that cost nothing.
+  known <- function(x) suppressWarnings(as.numeric(one(x)))
   iss <- list()
   add <- function(step, tool, kind, what, detail) {
     iss[[length(iss) + 1L]] <<- list(step = as.integer(step %ag||% NA), tool = tool %ag||% "",
@@ -458,7 +461,8 @@ ag_diag_run <- function(dir) {
   m <- if (is.list(res$metrics)) res$metrics else list()
   run <- data.frame(run_dir = dir, task = task,
                     status = one(res$status), stop_reason = one(res$stop_reason),
-                    steps = n_model, usd = num(res$spent_usd), seconds = num(m$seconds),
+                    steps = n_model, usd = known(res[["spent_usd"]]),
+                    seconds = known(m[["seconds"]]),
                     model_s = round(model_s, 1), tool_s = round(tool_s, 1),
                     test_s = round(test_s, 1), tokens_in = tin, tokens_out = tout,
                     tokens_cached = tcache, tokens_cache_write = twrite,

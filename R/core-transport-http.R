@@ -166,6 +166,29 @@ sendable_utf8 <- function(x) {
   x
 }
 
+#' Every string of a value that goes out as JSON, and every name in it, with
+#' text that has no declared encoding labelled UTF-8 when its bytes are, and
+#' converted as a message's text is (sendable_utf8()) when they are not.
+#'
+#' jsonlite writes text with no label as the session's own encoding. In a C
+#' locale a schema or a tool parameter described in a script or read from a
+#' file then went out with an accented letter spelled "<c3><a9>". In a UTF-8
+#' session valid text is unchanged.
+#' @noRd
+label_utf8_deep <- function(x) {
+  if (is.character(x)) {
+    x <- fp_mark_utf8(x)
+    bad <- which(!is.na(x) & Encoding(x) == "unknown" & !validUTF8(x))
+    if (length(bad)) x[bad] <- sendable_utf8(x[bad])
+  }
+  if (is.list(x)) for (i in seq_along(x)) {
+    v <- .subset2(x, i)
+    if (is.character(v) || is.list(v) || !is.null(names(v))) x[[i]] <- label_utf8_deep(v)
+  }
+  if (is.character(names(x))) names(x) <- fp_mark_utf8(names(x))
+  x
+}
+
 #' Convert only the lines of one string that are not valid UTF-8.
 #'
 #' A string can hold valid UTF-8 lines next to a line read from a Latin-1
@@ -313,7 +336,7 @@ build_request_body <- function(client, messages, model, max_output, temperature,
              class = "gr_bad_setting")
   }
   body[[fields]] <- limit
-  body
+  label_utf8_deep(body)
 }
 
 #' A JSON Schema with its array keywords as JSON arrays.
@@ -664,36 +687,11 @@ retry_after <- function(resp, now = Sys.time()) {
   if (is.finite(v) && v >= 0) min(v, 60) else NULL
 }
 
+#' The token counts of a reply's `usage` block, in either API's spelling. A
+#' count the block does not give is NA.
 #' @noRd
-parse_response <- function(resp, api) {
-  parsed <- tryCatch(httr::content(resp, as = "parsed", type = "application/json",
-                                   encoding = "UTF-8"),
-                     error = function(e) NULL)
-  if (is.null(parsed)) {
-    # A 200 was sent and may have been billed, and its body says nothing of
-    # tokens: usage unknown, not zero, so hr_call() settles it against the
-    # prompt. It was left at gr_result()'s 0 and 0, which http_call() then
-    # stamped "counted".
-    return(gr_result(FALSE, error = "Could not parse API response as JSON.",
-                     status = httr::status_code(resp),
-                     usage = list(input = NA_integer_, output = NA_integer_)))
-  }
+usage_from_reply <- function(ug) {
   fld <- function(x, nm) if (is.list(x)) x[[nm, exact = TRUE]] else NULL
-  err <- fld(parsed, "error")
-  if (!is.null(err)) {
-    # `error` may be an object or a bare string, depending on the endpoint.
-    msg <- repair_utf8(if (is.list(err)) as_chr1(fld(err, "message"), "API returned an error object.")
-                       else as_chr1(err, "API returned an error object."))
-    return(gr_result(FALSE, error = msg, status = httr::status_code(resp), raw = parsed))
-  }
-  text <- extract_text(parsed, api)
-  ug <- fld(parsed, "usage")
-  # NA, not 0, when the block is missing or holds nothing numeric. A provider
-  # that omits `usage` (several OpenAI-compatible local servers do, and so
-  # does a gateway that strips it) had every call recorded as 0 tokens in and
-  # 0 out: a real call costed at nothing. That is the fault `ellmer_usage()` and
-  # `hr_estimate_cost()` were fixed for, still alive on the path every HTTP user
-  # takes. The caller settles NA against a local count; see settle_usage().
   int1 <- function(v) {
     v <- suppressWarnings(as.integer(v)[1])
     if (is.na(v) || v < 0L) NA_integer_ else v
@@ -729,6 +727,49 @@ parse_response <- function(resp, api) {
     if (!is.na(wrote_in)) usage$cache_write <- wrote_in
     usage$convention <- "cache_apart"
   }
+  usage
+}
+
+#' @noRd
+parse_response <- function(resp, api) {
+  parsed <- tryCatch(httr::content(resp, as = "parsed", type = "application/json",
+                                   encoding = "UTF-8"),
+                     error = function(e) NULL)
+  if (is.null(parsed)) {
+    # A 200 was sent and may have been billed, and its body says nothing of
+    # tokens: usage unknown, not zero, so hr_call() settles it against the
+    # prompt. It was left at gr_result()'s 0 and 0, which http_call() then
+    # stamped "counted".
+    return(gr_result(FALSE, error = "Could not parse API response as JSON.",
+                     status = httr::status_code(resp),
+                     usage = list(input = NA_integer_, output = NA_integer_)))
+  }
+  fld <- function(x, nm) if (is.list(x)) x[[nm, exact = TRUE]] else NULL
+  err <- fld(parsed, "error")
+  if (!is.null(err)) {
+    # `error` may be an object or a bare string, depending on the endpoint.
+    msg <- repair_utf8(if (is.list(err)) as_chr1(fld(err, "message"), "API returned an error object.")
+                       else as_chr1(err, "API returned an error object."))
+    # The tokens such a reply reports were billed, so they are kept. One that
+    # reports none did no work that is known of and stays at 0: left unknown,
+    # it would be charged a full reply (see http_call()).
+    usage <- tryCatch(usage_from_reply(fld(parsed, "usage")), error = function(e) NULL)
+    if (is.null(usage) || (is.na(usage$input) && is.na(usage$output))) {
+      return(gr_result(FALSE, error = msg, status = httr::status_code(resp), raw = parsed))
+    }
+    if (is.na(usage$input)) usage$input <- 0L
+    if (is.na(usage$output)) usage$output <- 0L
+    return(gr_result(FALSE, error = msg, status = httr::status_code(resp), raw = parsed,
+                     usage = usage))
+  }
+  text <- extract_text(parsed, api)
+  # NA, not 0, when the block is missing or holds nothing numeric. A provider
+  # that omits `usage` (several OpenAI-compatible local servers do, and so
+  # does a gateway that strips it) had every call recorded as 0 tokens in and
+  # 0 out: a real call costed at nothing. That is the fault `ellmer_usage()` and
+  # `hr_estimate_cost()` were fixed for, still alive on the path every HTTP user
+  # takes. The caller settles NA against a local count; see settle_usage().
+  usage <- usage_from_reply(fld(parsed, "usage"))
   # Who answered, as the provider tells it. Kept out of every key.
   str1 <- function(v) if (is.character(v) && length(v) == 1L && !is.na(v)) v else NA_character_
   about <- list(served_model = str1(fld(parsed, "model")), response_id = str1(fld(parsed, "id")),

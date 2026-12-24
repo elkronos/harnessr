@@ -118,7 +118,62 @@ test_that("the tests CRAN runs reach every exported function and fit its time li
   times <- test_path("..", "..", "dev", "ci", "test-times.csv")
   skip_if(!file.exists(times), "the recorded durations are not in the package")
   t <- utils::read.csv(times)
-  expect_lt(sum(t$seconds[t$file %in% listed]), 300)
+  # A file with no recorded time counts at the median, as test-groups.R takes it.
+  took <- t$seconds[match(listed, t$file)]
+  took[is.na(took)] <- stats::median(t$seconds)
+  expect_lt(sum(took), 300)
+})
+
+test_that("run-tests.sh runs every test unless --cran asks for CRAN's files", {
+  skip_on_cran()
+  skip_on_os("windows")
+  sh <- test_path("..", "..", "run-tests.sh")
+  skip_if(!file.exists(sh), "run-tests.sh is not in the package")
+  skip_if(!nzchar(Sys.which("bash")), "bash is not available")
+  root <- normalizePath(dirname(sh))
+  tmp <- withr::local_tempdir()
+  # Stand-ins for R and Rscript, which say what they were asked to run.
+  writeLines(c("#!/bin/sh", 'case "$*" in', '  *"CMD build"*) touch x_1.tar.gz ;;',
+               '  *"CMD check"*) echo "RAN check NOT_CRAN=[${NOT_CRAN-unset}]" ;;', "esac"),
+             file.path(tmp, "R"))
+  writeLines(c("#!/bin/sh", 'case "$*" in',
+               '  *test_dir*) echo "RAN tests NOT_CRAN=[${NOT_CRAN-unset}]"',
+               sprintf('    printf "%%s" "$2" > "%s" ;;', file.path(tmp, "code.R")),
+               "  *pandoc_available*) exit 0 ;;",
+               sprintf('  *) exec "%s" "$@" ;;', file.path(R.home("bin"), "Rscript")), "esac"),
+             file.path(tmp, "Rscript"))
+  Sys.chmod(file.path(tmp, c("R", "Rscript")), "755")
+  script <- file.path(tmp, "run.sh")
+  writeLines(gsub("/tmp/harnessr-install.log", file.path(tmp, "log"), readLines(sh), fixed = TRUE),
+             script)
+  ran <- function(...) {
+    out <- withr::with_dir(root, withr::with_envvar(
+      c(NOT_CRAN = NA, R_LIBS_USER = file.path(tmp, "lib"),
+        R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+      withr::with_path(tmp, suppressWarnings(
+        system2("bash", c(shQuote(script), "--no-install", ...), stdout = TRUE, stderr = TRUE)))))
+    sub("^RAN ", "", grep("^RAN ", out, value = TRUE))
+  }
+  # The files the test_dir() call the script wrote would take.
+  files <- function() {
+    code <- as.list(parse(file.path(tmp, "code.R")))
+    # What it works out before the call, and never the call.
+    before <- !cumsum(vapply(code, function(e) "test_dir" %in% all.names(e), NA))
+    env <- new.env(parent = globalenv())
+    for (e in code[before & vapply(code, function(e) "only" %in% all.names(e), NA)]) eval(e, env)
+    all <- list.files(test_path("."), pattern = "^test-.*[.]R$")
+    if (is.null(env$only)) return(all)
+    all[grepl(env$only, sub("[.]R$", "", sub("^test-", "", all)))]
+  }
+  every <- list.files(test_path("."), pattern = "^test-.*[.]R$")
+  listed <- grep("^test-", readLines(test_path("..", "cran-tests.txt")), value = TRUE)
+  expect_identical(ran(), "tests NOT_CRAN=[true]")
+  expect_setequal(files(), every)
+  expect_identical(ran("--cran"), "tests NOT_CRAN=[false]")
+  expect_setequal(files(), listed)
+  # tests/testthat.R chooses the files of a check by NOT_CRAN.
+  expect_identical(ran("--check"), "check NOT_CRAN=[true]")
+  expect_identical(ran("--check", "--cran"), "check NOT_CRAN=[false]")
 })
 
 test_that("a configuration's options can be set and put back", {

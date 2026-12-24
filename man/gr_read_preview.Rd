@@ -42,7 +42,10 @@ A \code{gr_read_preview} list. The source, its location and
 question use hashes. The model ID is visible. Keep the record private
 if these values could identify your inputs. The \code{call} field is
 from \code{\link[=hr_preview_call]{hr_preview_call()}}. Only a local check fills in the request hash
-and input count. Missing prices leave the estimate unknown.
+and input count. Missing prices leave the estimate unknown. When an
+HTTP client would send a reasoning model a higher output limit than the
+one you set, the printed text gives that limit and, once checked, the
+cost at it.
 }
 \description{
 \code{gr_read_preview()} uses the saved source metadata and your settings.

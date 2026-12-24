@@ -97,7 +97,12 @@
 #'   pages), reads a page set in two columns one column after the other, and
 #'   marks headings, taken from the PDF's bookmarks or recognised as a standard
 #'   section name ("Introduction", "Methods" and so on), so blocks carry
-#'   sections. `"raw"` keeps each page as pdftools lays it out. Other formats
+#'   sections. Lines that differ only in a number that goes up with the page
+#'   count as repeated, so a heading of that form at the edge of each page
+#'   ("Participant 101", "Participant 102") is dropped too. The document's
+#'   `stats$running_lines` lists every line dropped, with its page;
+#'   `layout_opts = list(min_pages = 99)` keeps them in a document of fewer
+#'   than 99 pages. `"raw"` keeps each page as pdftools lays it out. Other formats
 #'   are not affected. Stored in the spec only when it is not `"auto"`, so a
 #'   default spec keeps the cache and store keys it had before the setting
 #'   existed.
@@ -574,7 +579,7 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
     if (url) {
       gr_msg(sprintf("Fetching '%s'.", label))
       path <- fetch_url(source)
-      on.exit(unlink(path), add = TRUE)
+      on.exit(unlink(path, expand = FALSE), add = TRUE)
     }
     ext <- tolower(tools::file_ext(path))
     ex <- if (!is.null(spec$extractor)) registry_get("extractor", spec$extractor)
@@ -609,6 +614,7 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
     }
     blocks$text <- to_utf8(blocks$text)
     hidden <- attr(raw, "gr_hidden", exact = TRUE)
+    running <- attr(raw, "gr_running_lines", exact = TRUE)
     source_type <- as_chr1(ex$name, NA_character_)
     if (!is.logical(indented) || length(indented) != nrow(blocks)) indented <- NULL
   } else {
@@ -622,6 +628,7 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
     source_type <- NULL
     indented <- NULL
     hidden <- NULL
+    running <- NULL
   }
   hidden_mode <- as_chr1(spec[["hidden_text", exact = TRUE]], "off")
   if (!identical(hidden_mode, "off")) {
@@ -698,6 +705,8 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
   # Only when looked for, so a document read with the default spec is as it
   # was before the setting existed.
   if (!is.null(hidden)) doc$stats$hidden_text <- hidden
+  # Likewise only when a line was dropped.
+  if (is.data.frame(running)) doc$stats$running_lines <- running
   if (cache) doc_cache_put(key, doc)
   detail <- list(cached = FALSE, source = label, blocks = nrow(blocks),
                  tokens = doc$stats$tokens, clean_steps = steps)
@@ -821,6 +830,10 @@ print.gr_document <- function(x, ...) {
               x$stats$blocks, x$stats$tokens, x$stats$chars, x$stats$chars_removed))
   if (!is.na(x$stats$pages)) cat(sprintf("  %d page(s)\n", x$stats$pages))
   cat(sprintf("  cleaners: %s\n", paste(x$stats$clean_steps, collapse = ", ") %|z|% "none"))
+  run <- x$stats$running_lines
+  if (is.data.frame(run) && nrow(run)) {
+    cat(sprintf("  running heads and feet: %d line(s) dropped, in $stats$running_lines\n", nrow(run)))
+  }
   hid <- x$stats$hidden_text
   if (is.data.frame(hid)) {
     cat(sprintf("  hidden text: %d finding(s), %d removed%s\n", nrow(hid), sum(hid$removed),

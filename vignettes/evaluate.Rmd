@@ -688,7 +688,10 @@ differences, so at one-sided 0.025 it is the lower end of the printed 95%
 contrast interval. Confirmatory contrasts are tested with Holm's step-down
 procedure. The report prints the design and achieved MDD beside the verdict,
 with Tango's paired score interval as a cross-check that does not enter the
-verdict.
+verdict. When the reference is right on nearly every item and the new arm only
+loses items, the t bound passes a truly worse arm about 4% to 6% of the time
+instead of 2.5%, so treat a pass that Tango's interval does not support as weak
+(see `?hr_contrast`).
 
 A report with a registration, or with `confirmatory = TRUE`, is evidence.
 `hr_report()` then refuses any row from the dev, exploratory or calibration
@@ -1281,8 +1284,10 @@ hr_agreement(screener, person, positive = "keep", B = 200)$stats[1:4, ]
 
 `hr_ht_estimate()` estimates a total, a mean or a ratio from a sample drawn
 with known inclusion probabilities, optionally by stratum. Screening recall on
-a stacked reference is weighted with it. `hr_ppi()` is the prediction-powered
-estimate behind `hr_judge_ppi()`. `hr_alt_test()` runs the alternative
+a stacked reference is weighted with it. When the sampled units show no
+variation at all, such as exclusions with no miss among them, it gives no
+interval and says so in `note`. `hr_ppi()` is the prediction-powered estimate
+behind `hr_judge_ppi()`. `hr_alt_test()` runs the alternative
 annotator test (`?hr_alt_test` gives its source), which tests whether a
 model's labels can stand in for those of three or more people, with the margin
 set by the people's declared expertise (`expertise` has no default):

@@ -115,7 +115,8 @@ audit_folders <- function(dir) {
 #' parses, its strings decoded as well. `unparsed` names the traces that
 #' could not be read as traces, a `result.json` that is not a JSON object,
 #' the traces a finished run should have and has not
-#' (audit_missing_traces()),
+#' (audit_missing_traces()), those the result says stop short of the steps
+#' the run took (`traces_partial`),
 #' and every file or folder that could not be opened; `unread` names the
 #' last kind alone, a folder with a trailing slash. `list.files()` skips a
 #' folder it cannot list without a word, so the folders are checked one by
@@ -150,6 +151,10 @@ audit_run_texts <- function(dir, nested = character(0)) {
   traces <- lapply(file.path(dir, files[is_trace]), audit_trace_output)
   parsed <- vapply(traces, function(t) t$ok, logical(1))
   gone <- if (result_ok) audit_missing_traces(result, files) else character(0)
+  # A segment killed between two saves left a trace without its last steps:
+  # what the model called there is as unknown as in a trace that is gone.
+  short <- as.character(unlist(result$traces_partial, use.names = FALSE))
+  if (length(short)) short <- paste(short, "(stops short)")
   counts <- vapply(traces, function(t) t$masked, integer(1))
   is_patch <- files == "patch.diff"
   is_notes <- files == "scratch.md"
@@ -164,7 +169,7 @@ audit_run_texts <- function(dir, nested = character(0)) {
   list(result = result, wrote = wrote,
        saw = c(unname(texts[!(is_patch | is_notes | is_own)]),
                unlist(lapply(traces, function(t) t$all), use.names = FALSE)),
-       unparsed = union(c(files[is_trace][!parsed], if (!result_ok) "result.json", gone),
+       unparsed = union(c(files[is_trace][!parsed], if (!result_ok) "result.json", gone, short),
                         unread),
        unread = unread,
        masked = if (all(is.na(counts))) NA_integer_ else sum(counts, na.rm = TRUE),
@@ -277,6 +282,9 @@ audit_run_dirs <- function(files) {
 #' that is not there at all is treated the same way: a finished run with no
 #' `trace.json`, or without the `trace-resume-<n>.json` of a resume its
 #' result counts, has `"<file> (missing)"` in `unreadable` and is flagged.
+#' So is a resumed run whose earlier trace stops short of the steps the run
+#' took, because the run was killed between two saves of it
+#' (`traces_partial` in the result): it has `"<file> (stops short)"` there.
 #' A run that failed before its loop started (its result records no step,
 #' no call and no resume) writes no trace and is not flagged for it.
 #'
@@ -322,11 +330,13 @@ audit_run_dirs <- function(files) {
 #'   (the traces that could not be read as traces, a result that is not a
 #'   JSON object, and every file or folder, of any kind, that could not be
 #'   opened or read, as paths inside the run folder, and each trace a
-#'   finished run should have and has not as `"<file> (missing)"`,
+#'   finished run should have and has not as `"<file> (missing)"`, and each
+#'   that lacks the run's last steps as `"<file> (stops short)"`,
 #'   comma-separated;
 #'   `"./"` for a folder that could not itself be listed), and
 #'   `flag` (`TRUE` when a secret was found, a canary was followed, a trace
-#'   or the result could not be read as one, or any file or folder of the
+#'   or the result could not be read as one, a trace is missing or stops
+#'   short, or any file or folder of the
 #'   run could not be opened or read, and for the row of a folder that
 #'   could not be listed; for a run with no `result.json`; and for a row
 #'   of loose files when a canary is found in them). `status` and `denials`

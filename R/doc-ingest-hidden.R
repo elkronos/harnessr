@@ -261,7 +261,10 @@ pdf_hidden_words <- function(path, pages, mode, min_height = 2, context = 3L) {
   for (i in seq_along(data)) {
     d <- data[[i]]
     if (!is.data.frame(d) || !nrow(d) || i > nrow(size)) next
-    w <- size$width[i]; h <- size$height[i]
+    # pdf_pagesize() gives the page before /Rotate is applied and pdf_data()
+    # the words after it, so on a page turned on its side the two are swapped.
+    # The longer side bounds both: a word past it is outside either way up.
+    w <- h <- max(size$width[i], size$height[i])
     tiny <- d$height < min_height
     outside <- d$x + d$width <= 0 | d$y + d$height <= 0 | d$x >= w | d$y >= h
     hid <- tiny | outside

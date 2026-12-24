@@ -52,7 +52,8 @@
 #' @section Stopping:
 #' [hr_request_stop()] asks the run in `dir` to stop, from any process. The
 #' request in hand is finished and no other is sent. The request to stop is
-#' removed when `hr_watch()` ends. One left by a process that was killed stops
+#' removed when `hr_watch()` ends, or, when one watch runs inside another on
+#' the same folder, when the outer one ends. One left by a process that was killed stops
 #' the next watched run in that folder at once.
 #'
 #' @param expr The code to run, such as a call to [gr_read_many()] or
@@ -105,7 +106,9 @@ hr_watch <- function(expr, listener = NULL, dir = NULL) {
   on.exit({
     watch_send(w, list(event = "run_end", label = "run", ok = finished, note = problem))
     hr_state$watches <- before
-    if (!is.null(dir)) unlink(watch_stop_file(dir))
+    # An outer watch on this folder has the same request still to answer.
+    outer <- any(vapply(before, function(b) identical(b$dir, dir), NA))
+    if (!is.null(dir) && !outer) unlink(watch_stop_file(dir), expand = FALSE)
     if (w$failed > 0L) {
       gr_warn(sprintf("The listener or progress file failed %d time(s) and the run went on: %s",
                       w$failed, w$first_error), class = "hr_listener_error")
@@ -261,8 +264,12 @@ watch_send <- function(w, e) {
   }
   write <- function(x) {
     if (is.null(w$dir)) return(NULL)
-    attempt(cat(paste0(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA), "\n"),
-                file = file.path(w$dir, "progress.jsonl"), append = TRUE))
+    attempt({
+      line <- mark_utf8(as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA)))
+      # As bytes: cat() writes a letter the session's locale lacks as <U+00E9>.
+      con <- file(file.path(w$dir, "progress.jsonl"), open = "ab")
+      tryCatch(writeLines(line, con, useBytes = TRUE), finally = close(con))
+    })
   }
   bad <- write(full)
   if (!is.null(w$listener)) {

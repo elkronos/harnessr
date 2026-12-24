@@ -53,8 +53,9 @@ is missing, such as a failed call; \code{tags}, the tags given; \code{tests_cut}
 it read them all and \code{NA} when no review was read; and \code{tests_chars}
 and \code{tests_chars_sent}, the characters of hidden tests the task has and
 the model was sent, \code{NA} when nothing was sent), \code{set}, the set with
-\code{apply} applied, \code{spent_usd} and \code{stopped}, \code{TRUE} when the cap stopped
-the review early. \code{decided_by} names what judged the prompts: the rule
+\code{apply} applied, \code{spent_usd} (\code{NA} when the model has no registered
+price, so the cost is not known) and \code{stopped}, \code{TRUE} when the cap
+stopped the review early. \code{decided_by} names what judged the prompts: the rule
 \code{ag_task_interface}, and the model when one was asked.
 }
 \description{

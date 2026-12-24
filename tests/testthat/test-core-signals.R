@@ -518,3 +518,22 @@ test_that("the policy stays advisory without a calibration record", {
   expect_false(out$gated)
   expect_equal(out$reason, "the record has no gate threshold")
 })
+
+test_that("the risk curve counts errors per score as a scan of each score does", {
+  set.seed(4)
+  p <- round(runif(300), 2); y <- runif(300) < p
+  o <- order(-p)
+  # By hand: within a tie the errors are spread evenly.
+  err <- ave(as.numeric(!y), p)[o]
+  expect_equal(harnessr:::risk_curve(p, y), cumsum(err) / seq_along(err))
+  # Past the integer range: 50,000 errors among 100,000 ties.
+  expect_equal(unique(harnessr:::risk_curve(rep(0.5, 1e5), rep(c(TRUE, FALSE), 5e4))), 0.5)
+})
+
+test_that("the risk curve takes no scan per distinct score", {
+  skip_on_cran()
+  # One scan per score took about 5 s; counting once takes hundredths.
+  n <- 40000
+  took <- system.time(harnessr:::risk_curve(seq_len(n) / n, rep(c(TRUE, FALSE), n / 2)))
+  expect_lt(took[["elapsed"]], 3)
+})

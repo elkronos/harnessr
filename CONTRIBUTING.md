@@ -13,7 +13,8 @@ From the repository root:
 
 ```bash
 bash run-tests.sh            # install what is missing, install the package, run the suite
-bash run-tests.sh --check    # a full R CMD check instead
+bash run-tests.sh --check    # a full R CMD check instead, with every test
+bash run-tests.sh --cran     # only the test files CRAN runs; also with --check
 bash run-tests.sh --help     # the other options
 ```
 
@@ -108,7 +109,9 @@ platform stops recovery. No pull request code runs in the retry workflow.
 After five attempts, only an allocation failure on the latest run of each
 workflow on the current main commit qualifies for further retries. GitHub
 checks every three hours for up to five more attempts. A prolonged outage
-can still leave a failed check. No other platform can certify a Mac build.
+can still leave a failed check. If the retry workflow itself fails on one
+of the first four attempts, nothing retries that check: rerun it by hand.
+No other platform can certify a Mac build.
 
 All five package checks must pass: three on Linux, one on macOS and one on Windows. Run `Rscript dev/ci/check-package-workflows.R`
 with `yaml` installed to verify the platform settings and shared check.

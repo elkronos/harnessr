@@ -842,6 +842,7 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
   values <- config_renamed(values)
   config_check_who(overlay %||% list())
   automated <- profile %in% .hr_config_automated
+  values <- config_plain_values(values)
   resolved <- hr_validate(config_schema(), values, loosen = !automated)
   # A count: the governor takes whole numbers only, and refused a run whose
   # configuration had been accepted.
@@ -894,6 +895,24 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
   # over a profile's values. It is not hashed: its effect is in `values`.
   if (length(overlay)) out$overlay <- overlay
   structure(out, class = "hr_config")
+}
+
+#' Settings without names on their vectors, which have no form in the hash:
+#' a named vector given for a map is the list it stands for, and elsewhere
+#' the names mean nothing and are dropped.
+#' @noRd
+config_plain_values <- function(values) {
+  schema <- config_schema()
+  for (nm in names(values)) {
+    v <- values[[nm]]
+    if (is.atomic(v) && !is.null(names(v))) {
+      map <- identical(schema[[nm]]$type, "named_map")
+      v <- if (map) as.list(v) else unname(v)
+    }
+    if (is.list(v)) v[] <- lapply(v, function(e) if (is.atomic(e)) unname(e) else e)
+    values[nm] <- list(v)
+  }
+  values
 }
 
 #' Refuse a tools.extra name no layer registered as a tool. The tool kind is

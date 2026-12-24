@@ -117,6 +117,8 @@ ag_run_file <- function(path) {
   if (!ag_is_string(path) || !file.exists(path) || dir.exists(path)) {
     ag_abort("`path` must be a run file.", "gr_bad_setting")
   }
+  # Fields are read by their whole name: `$` would give `test_parse` for a
+  # `test` that is absent.
   spec <- tryCatch(jsonlite::read_json(path, simplifyVector = FALSE),
                    error = function(e) ag_abort(sprintf("The run file is not JSON: %s",
                                                         conditionMessage(e)), "gr_bad_setting"))
@@ -134,20 +136,20 @@ ag_run_file <- function(path) {
   }
   home <- dirname(normalizePath(path))
   here <- function(p) if (grepl("^(/|~|[A-Za-z]:)", p)) path.expand(p) else file.path(home, p)
-  offline <- isTRUE(spec$offline)
-  if (offline && !is.null(spec$client)) {
+  offline <- isTRUE(spec[["offline"]])
+  if (offline && !is.null(spec[["client"]])) {
     ag_abort("A run file gives `client` or `offline`, not both.", "gr_bad_setting")
   }
-  if (!offline && !is.list(spec$client)) {
+  if (!offline && !is.list(spec[["client"]])) {
     ag_abort("The run file needs `client`, an object of hr_client() arguments, or `offline`.",
              "gr_bad_setting")
   }
-  settings <- spec$settings %ag||% list()
+  settings <- spec[["settings"]] %ag||% list()
   if (!is.list(settings) || (length(settings) && is.null(names(settings)))) {
     ag_abort("`settings` must be an object of run configuration settings.", "gr_bad_setting")
   }
   settings <- ag_run_file_settings(settings)
-  profile <- spec$profile %ag||% "automated"
+  profile <- spec[["profile"]] %ag||% "automated"
   # `caps` and `overlay` are hr_config() arguments, not settings: through
   # them a file could switch a cap off, which only a person in R may do.
   args <- intersect(names(settings), c("caps", "overlay", "profile"))
@@ -162,17 +164,18 @@ ag_run_file <- function(path) {
                             "hr_config() and ag_run(allow_uncapped = TRUE)."),
                      paste(config$caps_off, collapse = ", ")), "gr_bad_setting")
   }
-  test <- ag_run_file_test(spec$test)
-  if (!ag_is_string(spec$run_dir)) {
+  test <- ag_run_file_test(spec[["test"]])
+  if (!ag_is_string(spec[["run_dir"]])) {
     ag_abort("The run file needs `run_dir`, one folder path for the run's record.",
              "gr_bad_setting")
   }
-  task <- ag_task(here(spec$repo), spec$prompt, test = test, ref = spec$ref %ag||% "HEAD",
-                  id = spec$id, test_parse = spec$test_parse %ag||% "testthat")
+  task <- ag_task(here(spec[["repo"]]), spec[["prompt"]], test = test,
+                  ref = spec[["ref"]] %ag||% "HEAD", id = spec[["id"]],
+                  test_parse = spec[["test_parse"]] %ag||% "testthat")
   client <- if (offline) {
     hr_mock_client(function(messages, params) "The task needs no change I can make here.")
   } else {
-    do.call(hr_client, spec$client)
+    do.call(hr_client, spec[["client"]])
   }
-  ag_run(task, client, config, run_dir = here(spec$run_dir), sandbox = spec$sandbox)
+  ag_run(task, client, config, run_dir = here(spec[["run_dir"]]), sandbox = spec[["sandbox"]])
 }

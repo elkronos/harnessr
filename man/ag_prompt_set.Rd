@@ -11,7 +11,7 @@ ag_prompt_set(name = "2026-12.2", texts = NULL, based_on = "2026-12.2")
 
 \item{texts}{\code{NULL} to read a set, or a named list of texts that replace
 those of \code{based_on}. The names are those of the set returned. A text
-with \verb{\%d} keeps it.}
+with \verb{\%d} keeps it, and writes any other percent sign as \code{\%\%}.}
 
 \item{based_on}{The set \code{texts} changes.}
 }

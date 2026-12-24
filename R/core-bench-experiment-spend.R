@@ -18,12 +18,14 @@ exp_capped_apply <- function(df, capped) {
   gone <- cell %in% cell[hit]
   list(df = df[!gone, , drop = FALSE],
        note = sprintf(paste0("%d run(s) a cap stopped were left out, with the other arms' runs on ",
-                             "the same task and seed (%d run(s) in all)."), sum(hit), sum(gone)))
+                             "the same task and seed (%d run(s) in all)."), sum(hit), sum(gone)),
+       tasks = unique(df$task[hit]), seeds = unique(df$seed[hit]))
 }
 
-#' The mean of paired task differences with a t interval over the clusters,
-#' never narrower than the interval no variation at all would get when the
-#' outcome is a share.
+#' The mean of paired task differences with a t interval over the clusters.
+#' When the outcome is a share, the interval is never narrower than the one
+#' no variation at all would get, and stays within the -1 to 1 a difference
+#' of shares can take.
 #' @noRd
 exp_paired_interval <- function(d, cluster, conf, share = FALSE) {
   ok <- !is.na(d)
@@ -37,15 +39,30 @@ exp_paired_interval <- function(d, cluster, conf, share = FALSE) {
   tail <- (1 - conf) / 2
   half <- stats::qt(1 - tail, k - 1) * se
   if (share) half <- max(half, 1 - tail^(1 / k))
-  c(estimate = mean(d), lower = mean(d) - half, upper = mean(d) + half)
+  ends <- mean(d) + c(-half, half)
+  if (share) ends <- pmin(1, pmax(-1, ends))
+  c(estimate = mean(d), lower = ends[1L], upper = ends[2L])
 }
 
-#' Whether each run looked solved to the run itself: it passed, or only the
-#' tests it could not see failed.
+#' Whether each run looked solved to the run itself: it passed, or only
+#' tests it could not see failed. The last two kinds had no visible result
+#' at all, so there too it is the hidden tests alone that failed the run.
 #' @noRd
 exp_accepted <- function(df, accept) {
   if (!is.null(accept)) return(exp_outcome(df, accept) %in% 1)
-  df$correct %in% TRUE | as.character(df[["failure_kind"]] %||% NA) %in% "tests_failed:hidden_only"
+  df$correct %in% TRUE | as.character(df[["failure_kind"]] %||% NA) %in%
+    paste0("tests_failed:", c("hidden_only", "never_ran", "bash_only"))
+}
+
+#' Whether the results tell what a run could see from the score it got. The
+#' coding agent's do: its failure kinds part the visible tests from the
+#' hidden ones. For any other runner `correct` may be the comparison with the
+#' right answer, which no run sees. `runner` is the manifest's record of it;
+#' the kinds stand in for it where a table has lost its manifest.
+#' @noRd
+exp_sees_itself <- function(df, runner) {
+  identical(as_chr1(runner[["kind"]], ""), "coding agent") ||
+    any(startsWith(as.character(df[["failure_kind"]] %||% NA), "tests_failed:"), na.rm = TRUE)
 }
 
 #' A column of an experiment as numbers.
@@ -68,10 +85,17 @@ exp_outcome <- function(df, outcome) {
 #' same budget: by default what one run of the dearer of the two costs. An
 #' arm makes as many of its recorded runs, in seed order, as its mean run
 #' cost fits into the budget (always one), stops at the first it accepts,
-#' and is scored on that run, or on the last. With seeds left over the arm
-#' does it again, and its score on the task is the mean.
+#' and is scored on that run, or on the last. With enough seeds left for the
+#' same number of runs the arm does it again, and its score on the task is
+#' the mean; seeds too few for that are not used, and a note counts them.
+#' The runs are admitted by their mean cost, so a try can cost more than the
+#' budget; a note says where.
+#'
+#' `gold` says that the default `accept` has only the right answer to go by.
+#' An arm whose runs differ then picks the right one from the answer key, so
+#' its row keeps the estimate, marked `gold_picked`, and gets no interval.
 #' @noRd
-exp_matched <- function(df, others, reference, unit, accept, budget, conf) {
+exp_matched <- function(df, others, reference, unit, accept, budget, conf, gold = FALSE) {
   spend <- if (identical(unit, "usd")) {
     k <- exp_known_usd(df)
     ifelse(k$known, k$usd, NA_real_)
@@ -93,9 +117,12 @@ exp_matched <- function(df, others, reference, unit, accept, budget, conf) {
       j <- i[seq.int((b - 1L) * runs + 1L, min(b * runs, length(i)))]
       stop_at <- which(took[j])
       last <- if (length(stop_at)) stop_at[1L] else length(j)
-      c(as.numeric(df$correct[j[last]]), sum(spend[j[seq_len(last)]]))
-    }, c(0, 0))
-    c(score = mean(out[1L, ]), spent = mean(out[2L, ]), short = length(i) < runs)
+      c(as.numeric(df$correct[j[last]]), sum(spend[j[seq_len(last)]]),
+        length(unique(as.logical(df$correct[j]))) > 1L)
+    }, c(0, 0, 0))
+    c(score = mean(out[1L, ]), spent = mean(out[2L, ]), short = length(i) < runs,
+      most = max(out[2L, ]), unused = max(0L, length(i) - blocks * runs),
+      mixed = max(out[3L, ]))
   }
   rows <- lapply(others, function(a) {
     ids <- intersect(df$task[df$arm == a], df$task[df$arm == reference])
@@ -108,10 +135,15 @@ exp_matched <- function(df, others, reference, unit, accept, budget, conf) {
       fit <- pmax(1, ifelse(m > 0, floor(b / m + 1e-9), 1))
       x <- play(i, fit[1L])
       y <- play(r, fit[2L])
-      data.frame(cluster = as.character(df$cluster[i[1L]] %||% t), budget = b, runs = fit[1L],
+      data.frame(cluster = as.character(df[["cluster"]][i[1L]] %||% t), budget = b, runs = fit[1L],
                  reference_runs = fit[2L], score = x[["score"]], reference_score = y[["score"]],
                  spent = x[["spent"]], reference_spent = y[["spent"]],
-                 short = x[["short"]] + y[["short"]], over = sum(m > b * (1 + 1e-9)))
+                 short = x[["short"]] + y[["short"]], over = sum(m > b * (1 + 1e-9)),
+                 unused = x[["unused"]] + y[["unused"]],
+                 mixed = x[["mixed"]] + y[["mixed"]] > 0,
+                 # Several runs, each cheap on average, that came to more.
+                 beyond = (fit[1L] > 1 && x[["most"]] > b * (1 + 1e-9)) ||
+                   (fit[2L] > 1 && y[["most"]] > b * (1 + 1e-9)))
     })
     left <- sum(vapply(per, is.null, TRUE))
     if (left) {
@@ -129,22 +161,49 @@ exp_matched <- function(df, others, reference, unit, accept, budget, conf) {
       notes <<- c(notes, sprintf(paste0("%s: on %d task(s) one run cost more than the budget; an ",
                                         "arm always gets one."), a, sum(per$over > 0)))
     }
+    if (any(per$beyond)) {
+      amount <- function(v) format(signif(mean(v), 3), scientific = FALSE, trim = TRUE)
+      notes <<- c(notes, sprintf(paste0(
+        "%s: runs are admitted by an arm's mean cost on the task, not by what each cost, so on ",
+        "%d of %d task(s) an arm went over the budget. On average %s spent %s and %s %s, of a ",
+        "budget of %s."), a, sum(per$beyond), nrow(per), a, amount(per$spent), reference,
+        amount(per$reference_spent), amount(per$budget)))
+    }
+    if (sum(per$unused)) {
+      notes <<- c(notes, sprintf(paste0(
+        "%s: %d run(s) on %d task(s) were not used: the last seeds were too few for another ",
+        "full try at the budget."), a, as.integer(sum(per$unused)), sum(per$unused > 0)))
+    }
     ci <- exp_paired_interval(per$score - per$reference_score, per$cluster, conf, share = TRUE)
+    # Where the runs of a try were all right or all wrong, as they are with
+    # one run, any of them gives the same score and nothing was picked.
+    picked <- gold && any(per$mixed)
+    if (picked) ci[c("lower", "upper")] <- NA_real_
     data.frame(arm = a, reference = reference, unit = unit, tasks = nrow(per),
                budget = mean(per$budget), runs = mean(per$runs),
                reference_runs = mean(per$reference_runs), solved = mean(per$score),
                reference_solved = mean(per$reference_score), estimate = ci[["estimate"]],
                lower = ci[["lower"]], upper = ci[["upper"]], spent = mean(per$spent),
-               reference_spent = mean(per$reference_spent), stringsAsFactors = FALSE)
+               reference_spent = mean(per$reference_spent), gold_picked = picked,
+               stringsAsFactors = FALSE)
   })
   list(table = do.call(rbind, rows), notes = notes)
+}
+
+#' Whether an outcome is a share of runs: TRUE or FALSE, or the same as 1 and
+#' 0. Values that only happen to lie in 0 to 1 are not: dollars and seconds
+#' do so by their unit.
+#' @noRd
+exp_is_share <- function(df, outcome) {
+  v <- df[[outcome]]
+  is.logical(v) || (!outcome %in% c("spent_usd", "seconds") && all(v %in% c(0, 1, NA)))
 }
 
 #' Each arm's difference from the reference on a logged number.
 #' @noRd
 exp_outcome_table <- function(df, others, reference, outcome, conf) {
   df$.y <- exp_outcome(df, outcome)
-  share <- all(is.na(df$.y) | (df$.y >= 0 & df$.y <= 1))
+  share <- exp_is_share(df, outcome)
   of <- function(a) {
     d <- df[df$arm == a, , drop = FALSE]
     tapply(d$.y, d$task, mean)
@@ -154,7 +213,7 @@ exp_outcome_table <- function(df, others, reference, outcome, conf) {
     v <- of(a)
     ids <- intersect(names(v), names(r))
     ids <- ids[!is.na(v[ids]) & !is.na(r[ids])]
-    cl <- as.character(df$cluster[match(ids, df$task)] %||% ids)
+    cl <- as.character(df[["cluster"]][match(ids, df$task)] %||% ids)
     ci <- exp_paired_interval(unname(v[ids] - r[ids]), cl, conf, share)
     data.frame(arm = a, reference = reference, outcome = outcome, tasks = length(ids),
                mean = mean(v[ids]), reference_mean = mean(r[ids]), estimate = ci[["estimate"]],

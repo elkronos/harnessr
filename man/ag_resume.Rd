@@ -68,6 +68,17 @@ a tool) has tool calls the model made and never got a result for. The
 resumed conversation answers each of them with a note that the call was
 interrupted and may or may not have taken effect, since a provider
 refuses a conversation with an unanswered tool call.
+
+A run stopped after the model's final reply and before its tests gave a
+result (an interrupt, or an error of the sandbox) runs those tests first
+when it resumes, also when a cap is used up. The model is asked again only
+when they fail, and repair rounds and budget are left.
+
+A resume you ask for removes the \code{STOP} file it finds. A stop asked for after
+that, also while the sandbox is built, stops the resumed run. A resume the
+run makes itself (\code{loop.auto_resume}) leaves the file there: a run asked to
+stop, also during the wait before such a resume, sends no further request
+and ends \code{"stopped"}.
 }
 \examples{
 \dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

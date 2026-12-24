@@ -213,9 +213,9 @@ These turns are never masked: pinned turns (the system prompt included),
 turns tagged outside \code{mask_tags}, the turns added since the last request
 that got a reply (the newest batch: the reply to it, turns added with
 \code{\link[=hr_add_turn]{hr_add_turn()}} and the user's new turn), the newest \code{mask_recent} turns,
-and any turn the new user turn names as "turn 7" or in a list such as
-"turns 3 and 7". A masked turn the new user turn names is sent whole
-again from that request on. A turn is masked only when its stub is
+and any turn the new user turn names as "turn 7", in a list such as
+"turns 3 and 7" or in a range such as "turns 3 to 7". A masked turn the
+new user turn names is sent whole again from that request on. A turn is masked only when its stub is
 shorter. Masking calls no model: it follows only the numbers you set and
 the tags.
 

@@ -179,7 +179,8 @@ clause_points <- function(clauses, claim) {
 #' @param synthesis A [gr_synthesise()] result.
 #' @param text_marked The edited write-up, in the marker form of
 #'   `synthesis$text_marked`: citations as `[study N]`, sections under `## `
-#'   headings, and no reference list (one is appended from what it cites).
+#'   headings, and no reference list (one is appended from what it cites,
+#'   unless the write-up was made with `references = FALSE`).
 #'   Defaults to `synthesis$text_marked`, which renders the write-up again.
 #' @return The `gr_synthesis`, with `text_marked` the edited text, `text`
 #'   rendered from it, and `references`, `figures`, `sentences`, `uncited`
@@ -246,7 +247,11 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   unsupplied <- sort(unique(unsupplied))
   ok <- sort(unique(ok))
   published <- paste(pieces, collapse = "\n")
-  refs <- if (length(x$references)) reference_list(used, keys, ok, cols, style) else NULL
+  # A synthesis saved before `list_if_cited` was recorded, with no list, is
+  # taken as one made with `references = FALSE`.
+  wanted <- length(x[["references", exact = TRUE]]) > 0L ||
+    isTRUE(x[["list_if_cited", exact = TRUE]])
+  refs <- if (wanted) reference_list(used, keys, ok, cols, style) else NULL
   if (length(unknown) || length(unsupplied) || length(unparsed)) {
     gr_warn(sprintf(paste0("The edited text cites %s. Those markers are left as written and kept ",
                            "out of the reference list; see `$recheck`."),
@@ -278,6 +283,7 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   x$text_marked <- text_marked
   x$text <- append_references(published, refs)
   x$references <- refs
+  x$list_if_cited <- if (wanted && !length(refs)) TRUE
   x$figures <- ft
   x$sentences <- sentence_links(text_marked, used, study_verified(used, x$values),
                                 pointers = study_pointers(x$values))

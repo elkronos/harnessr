@@ -65,3 +65,27 @@ test_that("mil, mille and mila after a figure are a thousand", {
   expect_true(harnessr:::scaled_after(" mil"))
   expect_false(identical(harnessr:::coerce_field("5 mil", gr_field("x", type = "integer")), 5L))
 })
+
+test_that("\"and\" between two whole numbers in words does not join them", {
+  w <- harnessr:::word_numbers
+  expect_identical(w("between one hundred and two hundred people"), c(100, 200))
+  expect_identical(w("between one hundred thousand and two hundred thousand"), c(1e5, 2e5))
+  expect_identical(w("between one thousand and two thousand"), c(1000, 2000))
+  expect_identical(w("two dozen and three hundred"), c(24, 300))
+  # Still one number each.
+  expect_identical(w("two hundred and fifty thousand"), 250000)
+  expect_identical(w("one thousand and two hundred"), 1200)
+  expect_identical(w("one million and two thousand"), 1002000)
+  expect_identical(w("one million and two hundred thousand"), 1200000)
+  expect_identical(w("one hundred and twenty"), 120)
+})
+
+test_that("\"second\" after a tens word is read as the unit of time too", {
+  w <- harnessr:::word_numbers
+  expect_setequal(w("a thirty second rest"), c(30, 32))
+  expect_setequal(w("a thirty-second hold"), c(30, 32))
+  expect_setequal(w("a one hundred and twenty second walk"), c(120, 122))
+  expect_identical(w("the twenty-second visit"), 22)
+  expect_identical(w("the thirty third visit"), 33)
+  expect_false(20 %in% w("on the twenty-second of May"))
+})

@@ -55,6 +55,28 @@ test_that("with both names set the app uses HARNESSR_DOC_ROOTS and says nothing"
   expect_false(grepl("no longer read", as.character(e$ui), fixed = TRUE))
 })
 
+test_that("a HARNESSR_DOC_ROOTS that names no folder stops the app", {
+  home <- withr::local_tempdir()
+  dir.create(file.path(home, "Documents"))
+  gone <- file.path(home, "not-mounted")
+  withr::local_envvar(HOME = home, HARNESSR_DOC_ROOTS = gone, GPTREAD_DOC_ROOTS = NA)
+  # It served ~/Documents, without a word.
+  expect_error(load_app(), "names no existing folder")
+})
+
+test_that("a missing folder among others is left out and said", {
+  dir <- withr::local_tempdir()
+  gone <- file.path(dir, "not-mounted")
+  withr::local_envvar(HARNESSR_DOC_ROOTS = paste(dir, gone, sep = .Platform$path.sep),
+                      GPTREAD_DOC_ROOTS = NA)
+  expect_message(e <- load_app(), "not-mounted", fixed = TRUE)
+  expect_identical(unname(e$ALLOWED_ROOTS), normalizePath(dir, winslash = "/"))
+  html <- as.character(e$ui)
+  expect_match(html, "1 folder(s) named in HARNESSR_DOC_ROOTS", fixed = TRUE)
+  # A visitor is not shown the server's path.
+  expect_false(grepl("not-mounted", html, fixed = TRUE))
+})
+
 # The inputs a fresh page sends, for one document.
 set_app_inputs <- function(session, file, ...) {
   args <- utils::modifyList(list(

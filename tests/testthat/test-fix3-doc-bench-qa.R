@@ -73,3 +73,56 @@ test_that("numeric labels match whole signed, decimal and exponential forms", {
   expect_true(fix3_qa_score("Dose 0.600", "0.6")$correct)
   expect_true(fix3_qa_score("Dose .6", "0.6")$correct)
 })
+
+test_that("a power of ten is part of its number", {
+  right <- function(label, reply) gr_scorer_answer()$fn(NULL, reply, label)$correct
+  for (r in c("5 \u00d7 10^3", "5 x 10^3 cells", "5 \u00d7 10\u00b3", "5*10^3", "5.0 x 10**3",
+              "5 \\times 10^{3}", "5 x 10<sup>3</sup>")) {
+    expect_false(right("5", r), info = r)
+    expect_false(right("3", r), info = r)
+    expect_false(right("10", r), info = r)
+  }
+  expect_false(right("4.2", "4.2 \u00d7 10^-4"))
+  expect_true(right("5 \u00d7 10^3", "about 5 \u00d7 10^3 cells"))
+  expect_true(right("5", "between 5 x 10^3 and 5"))
+  for (r in c("5 x 10 cm", "5 \u00d7 10", "**5** x 10")) expect_true(right("5", r), info = r)
+  for (r in c("It is **10**", "**10** 5 sites", "10\u00b3 in all", "5 x **10**")) {
+    expect_true(right("10", r), info = r)
+  }
+})
+
+test_that("a minus sign set apart from its number is still its sign", {
+  right <- function(label, reply) gr_scorer_answer()$fn(NULL, reply, label)$correct
+  for (r in c("\u2212 12", "The change was \u2212 12 points.", "(\u2212\u00a012)")) {
+    expect_false(right("12", r), info = r)
+    expect_true(right("-12", r), info = r)
+  }
+  for (r in c("5 \u2212 12", "(a) \u2212 12", "Arm A \u2212 12 patients", "Arm A - 12 patients",
+              "\u2212 12 withdrew\n\u2212 3 died")) {
+    expect_true(right("12", r), info = r)
+  }
+})
+
+test_that("a label is found where it overlaps an earlier partial match", {
+  right <- function(label, reply) gr_scorer_answer()$fn(NULL, reply, label)$correct
+  expect_true(right("very very", "avery very very"))
+  expect_true(right("12 12", "112 12 12"))
+  expect_false(right("no no", "xno no"))
+  expect_true(right("\\E x", "see \\E x now"))
+})
+
+test_that("curly and straight quotation marks are the same", {
+  right <- function(label, reply) gr_scorer_answer()$fn(NULL, reply, label)$correct
+  expect_true(right("Crohn\u2019s disease", "It was Crohn's disease."))
+  expect_true(right("Crohn's disease", "It was Crohn\u2019s disease."))
+  expect_true(right("\u201cblue\u201d", "the \"blue\" one"))
+  expect_false(right("Crohn's", "Crohns"))
+})
+
+test_that("a question specification is read by exact name", {
+  root <- withr::local_tempdir()
+  writeLines("Sheffield produced 12,400 units.", file.path(root, "r.txt"))
+  spec <- list(id = "u", document = "r.txt", question = "How many?", answers = "12,400",
+               quote_page = "3")
+  expect_error(gr_reading_set(list(spec), "s", root), "needs `quote`", class = "gr_bad_setting")
+})

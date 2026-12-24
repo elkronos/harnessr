@@ -23,7 +23,9 @@
 #' @return An object of class `hr_findings`, a list with:
 #'   \describe{
 #'     \item{`arms`}{One row per arm: `arm`, `runs`, `scored`, `passed`,
-#'       `pass_rate`, `budget_stops`, `errors`, `mean_usd` and `total_usd`.}
+#'       `pass_rate`, `budget_stops`, `errors`, `mean_usd` and `total_usd`.
+#'       The costs are over the runs that say what they cost, `NA` when none
+#'       does, and a finding counts the runs that do not.}
 #'     \item{`caps`}{Per arm, the runs a cap stopped and the runs with a cap
 #'       off, as in [hr_experiment_report()].}
 #'     \item{`unstable`}{One row per arm and task whose scored runs both
@@ -53,28 +55,34 @@
 hr_findings <- function(x) {
   runs <- improve_runs(x)
   arms <- sort(unique(as.character(runs$arm)))
-  num <- function(v) suppressWarnings(as.numeric(v))
   per_arm <- lapply(arms, function(a) {
     r <- runs[runs$arm == a, , drop = FALSE]
     scored <- r[!is.na(r$correct), , drop = FALSE]
-    usd <- num(r$spent_usd)
+    k <- exp_known_usd(r)
+    usd <- k$usd[k$known]
     data.frame(arm = a, runs = nrow(r), scored = nrow(scored),
                passed = sum(as.logical(scored$correct)),
                pass_rate = if (nrow(scored)) mean(as.logical(scored$correct)) else NA_real_,
                budget_stops = sum(r$status %in% "budget"),
                errors = sum(r$status %in% "error"),
-               mean_usd = if (any(!is.na(usd))) mean(usd, na.rm = TRUE) else NA_real_,
-               total_usd = sum(usd, na.rm = TRUE), stringsAsFactors = FALSE)
+               mean_usd = if (length(usd)) mean(usd) else NA_real_,
+               total_usd = if (length(usd)) sum(usd) else NA_real_, stringsAsFactors = FALSE)
   })
   arm_tab <- do.call(rbind, per_arm)
   scored <- runs[!is.na(runs$correct), , drop = FALSE]
   scored$correct <- as.logical(scored$correct)
   unstable <- list()
-  for (a in arms) for (t in unique(as.character(scored$task[scored$arm == a]))) {
-    v <- scored$correct[scored$arm == a & scored$task == t]
-    if (length(v) > 1L && any(v) && any(!v)) {
-      unstable[[length(unstable) + 1L]] <- data.frame(arm = a, task = t, runs = length(v),
-                                                      passed = sum(v), stringsAsFactors = FALSE)
+  for (a in arms) {
+    here <- scored[scored$arm == a, , drop = FALSE]
+    # Counted once for all tasks: a search per task is slow over thousands.
+    task <- factor(here$task, levels = unique(here$task))
+    n <- tabulate(task, nlevels(task))
+    pass <- tabulate(task[here$correct], nlevels(task))
+    mixed <- pass > 0L & pass < n
+    if (any(mixed)) {
+      unstable[[length(unstable) + 1L]] <- data.frame(arm = a, task = levels(task)[mixed],
+                                                      runs = n[mixed], passed = pass[mixed],
+                                                      stringsAsFactors = FALSE)
     }
   }
   unstable <- if (length(unstable)) do.call(rbind, unstable) else
@@ -85,7 +93,7 @@ hr_findings <- function(x) {
   } else data.frame(arm = character(0), failure_kind = character(0), Freq = integer(0))
   failures <- failures[failures$Freq > 0, , drop = FALSE]
   tasks <- unique(as.character(scored$task))
-  all_failed <- tasks[vapply(tasks, function(t) !any(scored$correct[scored$task == t]), logical(1))]
+  all_failed <- setdiff(tasks, scored$task[scored$correct])
 
   by_tag <- improve_by_tag(runs, scored, arms)
 
@@ -97,6 +105,9 @@ hr_findings <- function(x) {
                               a$scored, improve_pct(a$pass_rate),
                               if (!is.na(a$mean_usd)) sprintf(", at %s US dollars a run on average",
                                                                format(signif(a$mean_usd, 3))) else ""))
+    unknown <- sum(!exp_known_usd(runs[runs$arm == a$arm, , drop = FALSE])$known)
+    if (unknown) words <- c(words, sprintf("%d of %d run(s) of arm %s do not say what they cost.",
+                                           unknown, a$runs, a$arm))
     if (a$budget_stops) words <- c(words, sprintf("Arm %s stopped at its budget in %d run(s).",
                                                   a$arm, a$budget_stops))
     off <- caps[caps$arm == a$arm, ]

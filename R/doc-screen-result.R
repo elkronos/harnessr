@@ -9,12 +9,17 @@ print.gr_screening <- function(x, ...) {
   dec <- table(factor(tab$decision, levels = c("include", "exclude", "unclear")))
   cat(sprintf("  %s\n", paste(sprintf("%d %s", as.integer(dec), names(dec)), collapse = ", ")))
   cat_total_limit(x[["max_total_usd", exact = TRUE]])
-  left <- x$stopping$not_screened %||% 0L
+  # Counted from the rows, as gr_flow() counts them: a person may have settled
+  # some of the records the rule left, and the stored total does not change.
+  none <- is.na(tab$decision)
+  unscreened <- none & is.na(tab$duplicate_of) & !is.null(x$stopping) &
+    grepl("^not screened: ", tab[["error"]] %||% rep("", nrow(tab)))
+  left <- sum(unscreened)
   if (left) {
     cat(sprintf("  %d not screened: the stopping rule held first (recall target %s, alpha %s)\n",
                 left, format(x$stopping$target), format(x$stopping$alpha)))
   }
-  undecided <- sum(is.na(tab$decision)) - left
+  undecided <- sum(none & !unscreened)
   if (undecided) {
     cat(sprintf("  %d could not be read and have NO decision; these are outstanding\n",
                 undecided))

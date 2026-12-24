@@ -34,11 +34,12 @@ trace, priced, once it is made; its tokens are counted in the trace's
 handled by \code{fallback}. A retry is checked against the limits as the first
 attempt was, and one they refuse is not made. An attempt that ended in a
 transport error after the request may have reached the provider (a
-timeout while waiting for the reply) is charged the batch's locally
-counted tokens, as \code{\link[=hr_call]{hr_call()}} charges the prompt; so is a client's embed
-function that raised. A failed request that the lexical fallback replaces
-is marked \code{recovered = TRUE} in the trace's \code{errors}: the text was still
-embedded, on word overlap, so nothing was left unread.}
+timeout while waiting for the reply), or that was interrupted, is charged
+the batch's locally counted tokens, as \code{\link[=hr_call]{hr_call()}} charges the prompt; so
+is a client's embed function that raised. A failed request that the
+lexical fallback replaces is marked \code{recovered = TRUE} in the trace's
+\code{errors}: the text was still embedded, on word overlap, so nothing was
+left unread.}
 
 \item{fallback}{What to do when the embedding request fails. \strong{Defaults to
 \code{"lexical"}}: hashed bag-of-words vectors that measure word overlap, not

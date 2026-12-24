@@ -373,7 +373,8 @@ hr_call(claude, "What was revenue in 2024?")$text
 
 Each call runs on a fresh copy of your chat with its turns cleared, so no
 history passes from one call to the next and your chat object is left as it
-was. The chat fixes three settings for every call: the temperature and
+was. When the messages of a call include earlier assistant replies, as in
+`hr_conversation()`, they are given to the copy as turns with their roles. The chat fixes three settings for every call: the temperature and
 the reasoning effort are those the chat was built with (a call that asks for
 another warns once), and the output cap carries over only with ellmer 0.5.0 or
 later. `?hr_ellmer_client` lists what carries over. A `temperature` in a
@@ -1156,6 +1157,8 @@ Warnings:
   `gr_ellmer_max_output` and `gr_ellmer_schema`: a setting an ellmer chat
   cannot take per call. `gr_ellmer_model` means a call named a model other
   than the one the chat was built with.
+- `gr_ellmer_roles`: a conversation that ends with an assistant message went
+  through an ellmer chat as one user message, without its roles.
 - `gr_embed_fallback` and `gr_backend_no_embeddings`: embeddings replaced by
   word-overlap vectors, the second because the client has no way to embed.
 - `gr_parallel_unavailable`: `parallel = TRUE` without the future and

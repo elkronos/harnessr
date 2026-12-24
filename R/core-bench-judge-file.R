@@ -652,6 +652,10 @@ hr_judge_validation_check <- function(record, labels, tolerance = 0.01) {
   same <- ifelse(is.na(tol), NA,
                  ifelse(is.na(want) & is.na(got), TRUE,
                         !is.na(want) & !is.na(got) & abs(want - got) <= tol))
+  # A record made before kappa's interval was left out for a rater with one
+  # category holds the point it gave then, 0 to 0. The figures agree.
+  k <- match(c("kappa_lower", "kappa_upper"), vapply(rows, `[[`, character(1), 1L))
+  if (boot && all(want[k] %in% 0) && all(is.na(got[k]))) same[k] <- TRUE
   if (!is.na(note)) same[!is.na(tol)] <- FALSE
   checks <- data.frame(field = vapply(rows, `[[`, character(1), 1L), record = want,
                        labels = as.numeric(got), tolerance = tol, ok = same,

@@ -289,10 +289,17 @@ as_screening_table <- function(screening) {
   # the model said; calibrated on the first, the screener was credited with
   # every call a person had already corrected.
   # A record a rule or a second model settled is the other way round: no
-  # person had a part in it, so it is what the screening decided.
-  dec <- tab$screener_decision %||% tab$decision
-  auto <- resolved_kinds(tab) %in% c("rule", "model")
-  dec[auto] <- tab$decision[auto]
+  # person had a part in it, so it is what the screening decided, also after a
+  # person decided otherwise.
+  # Text, not factor codes: a decision the other column lacks became NA.
+  dec <- as.character(tab[["screener_decision"]] %||% tab$decision)
+  kind <- resolved_kinds(tab)
+  auto <- kind %in% c("rule", "model")
+  dec[auto] <- as.character(tab$decision)[auto]
+  kept <- as.character(tab[["automatic_decision"]] %||% rep(NA_character_, nrow(tab)))
+  # Blank is NA read back from a CSV.
+  kept_used <- kind %in% "person" & !is.na(kept) & nzchar(trimws(kept))
+  dec[kept_used] <- kept[kept_used]
   dec <- lower_text(trimws(to_utf8(dec)))
   dec[!nzchar(dec)] <- NA_character_
   bad <- !is.na(dec) & !dec %in% c("include", "exclude", "unclear")
@@ -392,7 +399,9 @@ as_screening_table <- function(screening) {
 #'
 #' A decision a person settled with [gr_resolve()] is not the screener's, so
 #' the comparison uses the screener's own decision, from
-#' `screener_decision`, wherever the table has one.
+#' `screener_decision`, wherever the table has one. A record a rule or a
+#' second model settled counts by that decision, even after a person corrected
+#' it (`automatic_decision`).
 #'
 #' @section Small samples:
 #' Sensitivity is estimated from the eligible studies in the sample and from

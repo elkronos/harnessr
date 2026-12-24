@@ -276,6 +276,18 @@ tail_tokens <- function(text, n) {
   sub("^[[:space:]]+", "", substr(text, start, len))
 }
 
+#' Whether the count of joined units is the sum of their own counts within a
+#' few tokens: under a built-in estimate, for valid text whose units do not
+#' start or end with line breaks of their own, which would merge with those
+#' that join the units. A registered tokenizer may count in any way, and
+#' tiktoken can merge text across units.
+#' @noRd
+truncate_additive <- function(units) {
+  tk <- hr_tokenizer(details = TRUE)
+  !tk$custom && tk$name %in% c("heuristic", "words", "chars") && all(validUTF8(units)) &&
+    !any(grepl("^\\s*[\r\n]|[\r\n]\\s*$", units, perl = TRUE))
+}
+
 #' keep = "scored": the units with the highest scores that fit, in order.
 #' @noRd
 truncate_scored <- function(text, n, scores, marker, trace, where, piece, info = NULL) {
@@ -297,13 +309,36 @@ truncate_scored <- function(text, n, scores, marker, trace, where, piece, info =
   mk <- trimws(marker)
   if (hr_count_tokens(mk) >= n / 2) mk <- ""
   ord <- order(-scores, seq_along(units))
+  joined <- function(ids) hr_count_tokens(paste(units[ids], collapse = "\n\n"))
+  # The built-in estimates count line by line, so a unit adds its own count to
+  # the text within a few tokens. Where that settles it the joined text is not
+  # counted again. `low` and `high` bound the count of what is kept.
+  slack <- 16L
+  alone <- if (truncate_additive(units)) as.numeric(hr_count_tokens(units))
   pick <- function(budget) {
     kept <- integer(0)
+    low <- high <- 0
     for (i in ord) {
+      if (!is.null(alone) && length(kept)) {
+        if (high > low && low + alone[i] - slack <= budget && high + alone[i] + slack > budget) {
+          low <- high <- joined(sort(kept))
+        }
+        if (low + alone[i] - slack > budget) next
+        if (high + alone[i] + slack <= budget) {
+          kept <- c(kept, i)
+          low <- low + alone[i] - slack
+          high <- high + alone[i] + slack
+          next
+        }
+      }
       try_ids <- sort(c(kept, i))
-      if (hr_count_tokens(paste(units[try_ids], collapse = "\n\n")) <= budget) kept <- try_ids
+      count <- joined(try_ids)
+      if (count <= budget) {
+        kept <- try_ids
+        low <- high <- count
+      }
     }
-    kept
+    sort(kept)
   }
   kept <- pick(if (nzchar(mk)) n - hr_count_tokens(mk) - 1L else n)
   # A unit that fits only without the marker is kept without it.

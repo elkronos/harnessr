@@ -7,7 +7,8 @@
 # key first and then the old one, computed here exactly as 0.6.0 computed it:
 # the same parts, gr_hash() (xxhash64) and its mapping of this package's name
 # to readgpt. These functions are frozen. Anything that changes the key they
-# return orphans every cache and recording made before the change.
+# return orphans every cache and recording made before the change. Numbers go
+# in as a session with R's default number options writes them.
 
 #' The readgpt-cache-v2 key of a request, as 0.6.0 computed it.
 #'
@@ -16,7 +17,7 @@
 #' @noRd
 legacy_cache_key_v2 <- function(client, messages, model, max_output, temperature,
                                 schema, schema_name, extra, effort = NULL) {
-  gr_hash(c(
+  gr_hash(with_plain_numbers(c(
     "readgpt-cache-v2",
     as_chr1(client$api, "?"),
     as_chr1(client$base_url, "?"),
@@ -31,7 +32,7 @@ legacy_cache_key_v2 <- function(client, messages, model, max_output, temperature
     if (!is.null(effort)) paste0("effort:", as_chr1(effort)),
     key_text(unlist(lapply(messages, function(m) c(as_chr1(m$role), as_chr1(m$content))),
                     use.names = FALSE))
-  ))
+  )))
 }
 
 #' The readgpt-replay-v1 key of a call, as 0.6.0 computed it.

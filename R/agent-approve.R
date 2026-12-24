@@ -192,7 +192,7 @@ ag_approve_review <- function(rules, cmd, trace) {
   v <- tryCatch(jsonlite::fromJSON(res$text %ag||% "", simplifyVector = FALSE),
                 error = function(e) NULL)
   if (!is.list(v)) return("its reply could not be read.")
-  if (isTRUE(v$allow)) return(NA_character_)
+  if (isTRUE(v[["allow"]])) return(NA_character_)
   if (ag_is_string(v$reason)) substr(v$reason, 1L, 300L) else "it gave no reason."
 }
 

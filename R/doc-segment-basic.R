@@ -300,13 +300,40 @@ seg_page <- function(doc, spec, client, trace) {
     } else joined
     out <- c(out, parts)
     pg <- c(pg, rep(as.integer(nm), length(parts)))
-    sc <- c(sc, rep(as_chr1(b$section[idx[1]], NA_character_), length(parts)))
-    # block_id was never passed, so every `page` chunk reported NA and citations
-    # could not point below page granularity. A page chunk joins all of that
-    # page's blocks, so it starts at the first of them.
-    bid <- c(bid, rep(b$block_id[idx[1]], length(parts)))
+    # Each part starts at its own first block, and has a section only when its
+    # blocks agree on one, as a chunk of any other segmenter does.
+    at <- part_blocks(b$text[idx], parts)
+    for (k in seq_along(parts)) {
+      if (is.null(at)) {
+        # The parts could not be placed: only what holds for the whole page.
+        m <- meta_over(b[idx, "section", drop = FALSE], 1L, length(idx))
+        sc <- c(sc, as_chr1(m$section, NA_character_))
+        bid <- c(bid, if (k == 1L) b$block_id[idx[1]] else NA_integer_)
+        next
+      }
+      m <- meta_over(b[idx, "section", drop = FALSE], at$first[k], at$last[k])
+      sc <- c(sc, as_chr1(m$section, NA_character_))
+      bid <- c(bid, b$block_id[idx[at$first[k]]])
+    }
   }
   new_chunks(out, "page", spec, page = pg, section = sc, block_id = bid)
+}
+
+#' The first and last of `blocks` each of `parts` holds text of, where the
+#' parts are the blocks' joined text cut in order. Placed by counting the
+#' characters that are not white space, which a cut neither adds nor drops;
+#' NULL when the counts do not agree.
+#' @noRd
+part_blocks <- function(blocks, parts) {
+  n <- length(blocks)
+  if (length(parts) == 1L) return(list(first = 1L, last = n))
+  size <- function(x) nchar(gsub("\\s+", "", x, perl = TRUE))
+  b_end <- cumsum(size(blocks))
+  p_end <- cumsum(size(parts))
+  if (b_end[n] != p_end[length(parts)]) return(NULL)
+  p_start <- c(0, p_end[-length(p_end)]) + 1
+  owner <- function(at) pmin(findInterval(at - 1, b_end) + 1L, n)
+  list(first = owner(p_start), last = owner(p_end))
 }
 
 #' Whether a segment spec asks for packing = "balanced".

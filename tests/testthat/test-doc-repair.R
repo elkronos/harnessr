@@ -225,3 +225,45 @@ test_that("an unreadable proposal ends the repair without changes", {
   expect_identical(nrow(out$changes), 0L)
   expect_identical(out$synthesis$text_marked, sy$text_marked)
 })
+
+test_that("a sentence that ends a paragraph or a section can be deleted and moved", {
+  sy <- readRDS(test_path("fixtures", "stages", "synthesis.rds"))
+  edit <- function(txt, ..., mode = "second_pass") {
+    s <- suppressWarnings(gr_recheck(sy, text_marked = txt))
+    n <- function(p) sentence_no(s, p)
+    op <- lapply(list(...), function(o) {
+      o$sentence <- n(o$sentence)
+      if (is.character(o$after)) o$after <- n(o$after)
+      c(o, reason = "x")
+    })
+    out <- quiet(gr_repair(s, do.call(edits_client, op), mode = mode, max_rounds = 1))
+    expect_identical(out$changes$status, rep("applied", length(op)))
+    out$synthesis$text_marked
+  }
+  del <- function(s) list(op = "delete", sentence = s)
+  move <- function(s, after) list(op = "move", sentence = s, after = after)
+  copy <- function(s, after) list(op = "copy", sentence = s, after = after)
+  end <- "\n\n## B\n\nFive is so."
+  txt <- "## A\n\nOne is so. Two is so.\n\nThree is so. Four is so.\n\n## B\n\nFive is so."
+  expect_identical(edit(txt, del("Two"), mode = "verbatim"),
+                   sub(" Two is so.", "", txt, fixed = TRUE))
+  expect_identical(edit(txt, del("Four")), sub(" Four is so.", "", txt, fixed = TRUE))
+  expect_identical(edit(txt, move("Four", "One")),
+                   paste0("## A\n\nOne is so. Four is so. Two is so.\n\nThree is so.", end))
+  expect_identical(edit(txt, move("One", "Four")),
+                   paste0("## A\n\nTwo is so.\n\nThree is so. Four is so. One is so.", end))
+  expect_identical(edit(txt, move("Four", "## A")),
+                   paste0("## A\n\nFour is so. One is so. Two is so.\n\nThree is so.", end))
+  # After the last sentence of the text, which has no space after it.
+  expect_identical(edit(txt, move("Four", "Five")),
+                   "## A\n\nOne is so. Two is so.\n\nThree is so.\n\n## B\n\nFive is so. Four is so.")
+  expect_identical(edit(txt, copy("Four", "One")),
+                   sub("One is so.", "One is so. Four is so.", txt, fixed = TRUE))
+  expect_identical(edit(txt, move("Two", "One")), txt)
+  # The only sentence of a paragraph, and an item of a list.
+  one <- "## A\n\nOne is so.\n\nTwo is so.\n\n## B\n\nFive is so."
+  expect_identical(edit(one, del("One")), sub("One is so.\n\n", "", one, fixed = TRUE))
+  items <- "## A\n\n- One is so.\n- Two is so.\n\n## B\n\nFive is so."
+  expect_identical(edit(items, move("One", "Two")),
+                   paste0("## A\n\n- Two is so.\n- One is so.", end))
+})

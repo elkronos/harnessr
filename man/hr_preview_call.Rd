@@ -31,10 +31,18 @@ with \code{role} (system, user or assistant) and \code{content}.}
 A list with the settings, estimated input tokens, cost estimate
 in US dollars at the full output limit, and a hash of the messages and
 handler parameters. Missing counts, prices and hashes give \code{NA}.
+\code{max_output} and \code{estimate_usd} are for the limit you asked
+for, which is what a mock handler sees. An HTTP client raises a low
+limit for a reasoning model to leave room for its reasoning
+(\code{reasoning_floor} in \code{\link[=hr_options]{hr_options()}}) and the provider can bill all
+of it. \code{sent_max_output} is the limit it sends and
+\code{sent_estimate_usd} the cost at that limit. They equal the other
+two when nothing is raised. Without messages the prompt's size is
+unknown, so \code{sent_max_output} is the most that can be sent.
 The estimate assumes uncached text at the registered rates for one
 call. It is neither a spending limit nor a reservation. The model ID
 is visible. Keep the result private if a hash could reveal a guessable
-input. An HTTP client may use different fields or defaults.
+input. An HTTP client may use different fields or other defaults.
 }
 \description{
 Check the settings of a plain text call against an exact chat model entry.

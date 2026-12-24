@@ -29,7 +29,9 @@ arm changes, or a string describing it.}
 \item{search_tasks}{The ids of the tasks the change was found or tuned
 on. The gate's experiment may not use any of them.}
 
-\item{max_usd}{The most the gate's experiment may spend, in US dollars.}
+\item{max_usd}{The most the gate's experiment may spend, in US dollars.
+Size it to the one study you plan: spending in the same folder adds up,
+so a tight budget also stops a study from being extended until it passes.}
 
 \item{signoff_rule}{An \code{\link[=hr_signoff_rule]{hr_signoff_rule()}} that may sign the gate instead
 of a person, or \code{NULL} (the default): a person signs. With a rule,
@@ -39,7 +41,9 @@ empty.}
 }
 \value{
 An object of class \code{hr_proposal}: a list of the arguments with
-\code{registered_at} (UTC) and \code{hash}.
+\code{registered_at} (UTC) and \code{hash}. The proposal of an
+\code{\link[=hr_design_study]{hr_design_study()}} also holds \code{n_tasks}, the number of held-out tasks
+the design planned.
 }
 \description{
 \code{hr_propose()} records a proposed change as a contrast between two arms

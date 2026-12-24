@@ -124,7 +124,8 @@
 #' describes them. A store is safe to copy to another machine, and safe for
 #' several processes to write at once: every file is written under a
 #' temporary name and renamed, and two writes of one uid write the same
-#' content.
+#' content. When two processes create one store at once, the first to finish
+#' sets its settings, and the other opens it as an existing store.
 #'
 #' @param path The store's directory. Required: there is no default place.
 #' @param content `"full"` to keep prompts and replies, or `"none"` to keep
@@ -190,7 +191,7 @@ hr_store <- function(path, content = c("full", "none"), mask = hr_options("mask_
              class = "hr_store_content_none")
   }
   meta <- file.path(path, "store.json")
-  if (file.exists(meta)) {
+  existing <- function() {
     s <- store_meta_read(path)
     for (f in names(given)) {
       want <- switch(f, content = content, mask = mask, holds = holds)
@@ -200,13 +201,16 @@ hr_store <- function(path, content = c("full", "none"), mask = hr_options("mask_
                  class = "hr_store_settings_differ")
       }
     }
-    return(s)
+    s
   }
+  if (file.exists(meta)) return(existing())
   if (!create) {
     gr_abort(sprintf("No store at %s. Pass create = TRUE to make one.", path),
              class = "hr_store_not_found")
   }
-  if (dir.exists(path) && length(list.files(path, all.files = TRUE, no.. = TRUE))) {
+  if (store_other_files(path)) {
+    # Another process may have finished the store since the check above.
+    if (file.exists(meta)) return(existing())
     gr_abort(sprintf(paste("%s holds files but no store.json, so it is not a store. Give an",
                            "empty or new directory."), path),
              class = "hr_store_not_store")
@@ -214,11 +218,43 @@ hr_store <- function(path, content = c("full", "none"), mask = hr_options("mask_
   for (d in c("", "runs", "steps", "benches", "objects")) {
     dir.create(file.path(path, d), recursive = TRUE, showWarnings = FALSE)
   }
-  envelope_write(meta, .hr_store_format, .hr_store_version,
-                 list(holds = holds, content = content, mask = mask,
-                      created_utc = utc_stamp(Sys.time())),
+  store_meta_create(meta, list(holds = holds, content = content, mask = mask,
+                               created_utc = utc_stamp(Sys.time())))
+  # Read back, and held to the settings asked for: another process may have
+  # created the store first, with others.
+  existing()
+}
+
+#' Whether a directory with no store.json holds anything but what an
+#' unfinished hr_store() leaves: the store's own directories, with no file in
+#' them, and the temporary file store.json is written under.
+#' @noRd
+store_other_files <- function(path) {
+  if (!dir.exists(path)) return(FALSE)
+  top <- list.files(path, all.files = TRUE, no.. = TRUE)
+  top <- top[!grepl("^([.]tmp-)+store[.]json-[0-9a-z-]+$", top)]
+  own <- c("runs", "steps", "benches", "objects")
+  own <- own[dir.exists(file.path(path, own))]
+  length(setdiff(top, own)) > 0L ||
+    length(list.files(file.path(path, intersect(top, own)), all.files = TRUE, no.. = TRUE)) > 0L
+}
+
+#' Write store.json unless it is there. A link to a finished file fails when
+#' the name is taken, so of two processes creating one store the first to
+#' finish decides its settings, and neither replaces the other's file.
+#' @noRd
+store_meta_create <- function(meta, body) {
+  tmp <- file.path(dirname(meta), sprintf(".tmp-store.json-%d-%s", Sys.getpid(),
+                                          basename(tempfile(""))))
+  on.exit(unlink(tmp, expand = FALSE), add = TRUE)
+  envelope_write(tmp, .hr_store_format, .hr_store_version, body,
                  max_bytes = .hr_store_max_bytes[["store"]])
-  store_meta_read(path)
+  linked <- isTRUE(suppressWarnings(file.link(tmp, meta)))
+  # Some file systems have no links.
+  if (!linked && !file.exists(meta) && !file.rename(tmp, meta) && !file.exists(meta)) {
+    gr_abort(sprintf("Could not write %s.", meta), class = "hr_file_write_failed")
+  }
+  invisible(meta)
 }
 
 #' A store's store.json, read and checked, as an hr_store.
@@ -586,15 +622,25 @@ store_run_parts <- function(store, trace, name = NULL, tags = NULL) {
 #' Write a run's files, steps first, and return its uid.
 #' @noRd
 store_write_run <- function(store, parts) {
+  files <- store_run_files(store, parts)
+  store_write_files(files$files)
+  files$uid
+}
+
+#' A run's uid and its two files, steps first, as store_file_bytes() gives
+#' them: both are held to their limits before either is written.
+#' @noRd
+store_run_files <- function(store, parts) {
   uid <- store_content_sha256(parts$head)
   parts$head$uid <- uid
   parts$steps$uid <- uid
   parts$steps$steps_sha256 <- parts$steps_sha256
-  store_write_file(file.path(store$path, "steps", paste0(uid, ".json")), parts$steps,
-                   .hr_store_max_bytes[["steps"]])
-  store_write_file(file.path(store$path, "runs", paste0(uid, ".json")), parts$head,
-                   .hr_store_max_bytes[["run"]])
-  uid
+  name <- paste0(uid, ".json")
+  list(uid = uid, files = list(
+    store_file_bytes(file.path(store$path, "steps", name), parts$steps,
+                     .hr_store_max_bytes[["steps"]]),
+    store_file_bytes(file.path(store$path, "runs", name), parts$head,
+                     .hr_store_max_bytes[["run"]])))
 }
 
 #' Put one trace: a new run, the same run again, or a later snapshot of one.
@@ -630,12 +676,8 @@ store_snapshot_of <- function(store, parts) {
   head <- parts$head
   run_id <- head$run_id
   if (!is.character(run_id) || length(run_id) != 1L) return(NULL)
-  needle <- charToRaw(store_canonical(list(run_id = run_id)))
-  needle <- needle[-c(1L, length(needle))]
   cand <- list()
-  for (f in store_uid_files(file.path(store$path, "runs"))) {
-    b <- readBin(f, "raw", n = file.size(f))
-    if (!length(grepRaw(needle, b, fixed = TRUE))) next
+  for (f in store_files_of_run(file.path(store$path, "runs"), run_id)) {
     h <- store_read_file(f, "run")
     if (!identical(h$run_id, run_id) || !identical(h$started_utc, head$started_utc) ||
         !identical(h$mask, head$mask) || !is.null(h$parent_uid) ||
@@ -666,6 +708,39 @@ store_snapshot_of <- function(store, parts) {
     return(list(uid = h$uid, same = same))
   }
   NULL
+}
+
+#' The headers in a store's runs directory that name `run_id`.
+#'
+#' Reading every header for every put made filling a store quadratic, so what
+#' each header names is kept for the session, by its path, size and time. It
+#' only picks the files to read: the caller reads and checks each one, and a
+#' file that is new or has changed is looked at again.
+#' @noRd
+store_files_of_run <- function(dir, run_id) {
+  files <- store_uid_files(dir)
+  if (!length(files)) return(files)
+  info <- file.info(files, extra_cols = FALSE)
+  key <- sprintf("%s %.0f %.6f", files, info$size, as.numeric(info$mtime))
+  dir <- normalizePath(dir, winslash = "/")
+  held <- hr_state$store_run_ids[[dir]]
+  at <- match(key, held$key)
+  ids <- held$ids[at]
+  new <- which(is.na(at))
+  ids[new] <- lapply(files[new], store_header_run_ids)
+  hr_state$store_run_ids[[dir]] <- list(key = key, ids = ids)
+  want <- substring(store_canonical(list(run_id = run_id)), 2L)
+  want <- substr(want, 1L, nchar(want) - 1L)
+  files[vapply(ids, function(x) want %in% x, logical(1))]
+}
+
+#' Every `"run_id":"..."` member in a header, as it is written there.
+#' @noRd
+store_header_run_ids <- function(file) {
+  b <- readBin(file, "raw", n = file.size(file))
+  txt <- rawToChar(b[b != as.raw(0L)])
+  m <- gregexpr('"run_id":"[^"\\\\]*(?:\\\\.[^"\\\\]*)*"', txt, perl = TRUE, useBytes = TRUE)
+  mark_utf8(unique(regmatches(txt, m)[[1]]))
 }
 
 #' A header without `supersedes`, for telling the same trace put again from a
@@ -732,13 +807,16 @@ store_put_bench <- function(store, bench, name, tags) {
   uid <- store_content_sha256(env)
   path <- file.path(store$path, "benches", paste0(uid, ".json"))
   if (file.exists(path)) return(uid)
-  child_uids <- vapply(children, function(p) {
+  # Every file is held to its limit before the first is written.
+  runs <- lapply(children, function(p) {
     p$head$parent_uid <- uid
-    store_write_run(store, p)
-  }, character(1))
+    store_run_files(store, p)
+  })
   env$uid <- uid
-  env$child_uids <- I(unname(child_uids))
-  store_write_file(path, env, .hr_store_max_bytes[["bench"]])
+  env$child_uids <- I(vapply(unname(runs), function(r) r$uid, character(1)))
+  bench_file <- store_file_bytes(path, env, .hr_store_max_bytes[["bench"]])
+  for (r in runs) store_write_files(r$files)
+  store_write_files(list(bench_file))
   uid
 }
 

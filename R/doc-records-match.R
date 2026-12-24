@@ -116,6 +116,13 @@ match_files <- function(recs, files) {
   cand_all <- ifelse(is.na(recs$file), NA_character_,
                      sub("^:+", "", sub(":[[:alpha:]]+$", "", recs$file)))
   base_key <- settle(ifelse(is.na(cand_all), NA_character_, basename(cand_all)))
+  # The same field read as a list of attachments, for when the plain reading
+  # finds nothing. A file name two works list identifies neither, as above.
+  listed <- lapply(recs$file, attached_paths)
+  lb <- data.frame(name = basename(as.character(unlist(listed, use.names = FALSE))),
+                   owner = rep(owner, lengths(listed)), stringsAsFactors = FALSE)
+  lb <- unique(lb[!is.na(lb$owner), , drop = FALSE])
+  listed_shared <- unique(lb$name[duplicated(lb$name)])
   doi_key <- settle(vapply(seq_len(n), function(i) {
     if (is.na(recs$doi[i])) return(NA_character_)
     sfx <- title_key(sub("^10\\.[0-9]{4,9}/", "", recs$doi[i]))
@@ -146,12 +153,19 @@ match_files <- function(recs, files) {
   # the row has nothing to offer that route.
   hits <- list(
     # 1. The export said where the file is. Mendeley writes ":path:pdf";
-    # EndNote writes "internal-pdf://...". The full path first, and the
-    # basename only when no full path matches.
+    # EndNote writes "internal-pdf://..."; Zotero writes "title:path:type" for
+    # each attachment, with ";" between them. The full path first, and the
+    # basename only when no full path matches. A paper's attachments are tried
+    # in turn, and the first that is on disk is the paper.
     function(i) {
       if (is.na(cand_all[i])) return(NULL)
       j <- which(!taken & paths == cand_all[i])
       if (!length(j) && !is.na(base_key[i])) j <- which(!taken & base == base_key[i])
+      for (p in listed[[i]]) {
+        if (length(j)) break
+        j <- which(!taken & paths == p)
+        if (!length(j) && !basename(p) %in% listed_shared) j <- which(!taken & base == basename(p))
+      }
       j
     },
     # 2. The DOI suffix appears in the filename, as most managers name files.
@@ -308,4 +322,35 @@ match_files <- function(recs, files) {
     }
   }
   list(file = out, unmatched = paths[!taken])
+}
+
+#' The paths in an export's file field read as a list of attachments, PDFs
+#' first.
+#'
+#' Zotero and JabRef write each attachment as "title:path:type" and join them
+#' with ";", with a backslash before a ":", ";" or backslash that is part of a
+#' name. An attachment without the three parts is taken as a path.
+#' @noRd
+attached_paths <- function(x) {
+  if (is.na(x) || !grepl("[:;]", x)) return(character(0))
+  # Cut at each `mark` that no backslash escapes.
+  cut_at <- function(s, mark) {
+    ch <- strsplit(s, "", fixed = TRUE)[[1]]
+    esc <- FALSE
+    at <- integer(0)
+    for (k in seq_along(ch)) {
+      if (esc) esc <- FALSE
+      else if (ch[k] == "\\") esc <- TRUE
+      else if (ch[k] == mark) at <- c(at, k)
+    }
+    from <- c(1L, at + 1L)
+    substring(s, from, c(at - 1L, nchar(s)))
+  }
+  one <- vapply(cut_at(x, ";"), function(a) {
+    p <- cut_at(a, ":")
+    path <- if (length(p) >= 3L) paste(p[-c(1L, length(p))], collapse = ":") else a
+    gsub("\\", "/", gsub("\\\\([:;\\\\])", "\\1", trimws(path), perl = TRUE), fixed = TRUE)
+  }, character(1), USE.NAMES = FALSE)
+  one <- unique(one[nzchar(one)])
+  one[order(!grepl("\\.pdf$", one, ignore.case = TRUE))]
 }

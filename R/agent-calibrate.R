@@ -21,7 +21,8 @@
 #'     and spends nothing more. The failed check is a gate, not a
 #'     measurement: its runs are moved to `pairing-failed-<n>` in `dir`, so
 #'     the next call with the same `dir` runs the check again, and what
-#'     they spent still counts toward `max_usd`. When the budget admits
+#'     they spent still counts toward `max_usd`, with a run of unknown cost
+#'     counted at its cap. When the budget admits
 #'     fewer pairing runs than there are pairing tasks, nothing was
 #'     checked, and the calibration stops with an error of class
 #'     `ag_pairing_not_run`.
@@ -91,7 +92,12 @@
 #'   frame with one row per arm. Names are [hr_config()] settings.
 #'   `safety.sandbox` may be in the grid only when `sandbox` is not given:
 #'   the argument would hold for every arm, and the arm would test nothing.
-#' @param dir The calibration's folder.
+#' @param dir The calibration's folder. A folder is for one model, client,
+#'   sandbox and set of sandbox arguments: called again with another of
+#'   these once it holds runs, `ag_calibrate()` stops with an error of class
+#'   `hr_experiment_changed`, since the runs there would pass for the new
+#'   setup's. Give each its own folder. A folder begun by harnessr 0.8.0 or
+#'   earlier does not say what it ran with, and is not checked.
 #' @param max_usd The budget for the whole calibration, in US dollars.
 #' @param base The configuration calibrated against; [ag_reference_config()]
 #'   by default.
@@ -141,7 +147,9 @@
 #'   on an arm that changes other settings too, `NA` when the value is
 #'   kept, and `selected_from`: how many compared arms change this setting,
 #'   `NA` when none was compared) and
-#'   `spent_usd`.
+#'   `spent_usd`, what `max_usd` was charged: every run, those of failed
+#'   pairing checks and of interrupted calls among them, with a run of
+#'   unknown cost at its cap.
 #' @seealso [hr_experiment()], [hr_experiment_report()],
 #'   [ag_reference_config()]
 #' @family agent
@@ -268,10 +276,13 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
       on_model(arm, task, seed, run_dir)
     }
   }
+  # What hr_experiment() compares when the folder is used again: without it
+  # another model would be given the first one's results.
+  attr(runner, "details") <- attr(on_model, "details", exact = TRUE)
 
   # 1. Pairing: the base configuration on a few tasks, once. Checks that
   # failed in earlier calls were set aside; what they spent still counts.
-  spent_failed <- ag_pairing_failed_spend(dir)
+  spent_failed <- ag_pairing_failed_spend(dir, run_usd)
   if (spent_failed >= max_usd) {
     ag_abort(sprintf(paste0("Earlier pairing checks that failed in %s spent %s US dollars, ",
                             "which leaves nothing of `max_usd` = %s. Raise `max_usd`."),
@@ -315,7 +326,9 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                        sprintf(", which may cost up to %s (budget.max_usd)", format(run_usd))),
              "ag_pairing_not_run")
   }
-  spent_pairing <- spent_failed + sum(as.numeric(pairing$spent_usd), na.rm = TRUE)
+  # What the experiment's budget counted: interrupted runs too, and a run of
+  # unknown cost at its cap.
+  spent_pairing <- spent_failed + attr(pairing, "spent_usd", exact = TRUE)
 
   # 2. The grid, under what the budget has left.
   left <- max_usd - spent_pairing
@@ -325,7 +338,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                                          worker_setup = worker_setup,
                                          reruns = "reference_rerun",
                                          tasks_changed = tasks_changed))
-  spent <- spent_pairing + sum(as.numeric(ex$spent_usd), na.rm = TRUE)
+  spent <- spent_pairing + attr(ex, "spent_usd", exact = TRUE)
   if (!nrow(ex)) {
     warning(structure(
       class = c("ag_calibration_empty", "gr_warning", "warning", "condition"),
@@ -359,13 +372,30 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
 }
 
 #' What the pairing checks that failed in earlier calls spent: the runs in
-#' the `pairing-failed-<n>` folders of `dir`.
+#' the `pairing-failed-<n>` folders of `dir`, and the attempts that were
+#' interrupted there (`interrupted.jsonl`). They are counted at
+#' no less than hr_experiment() counted them: a run of unknown cost at the
+#' largest of `run_usd` and those the folder records.
 #' @noRd
-ag_pairing_failed_spend <- function(dir) {
+ag_pairing_failed_spend <- function(dir, run_usd = NULL) {
   old <- list.files(dir, pattern = "^pairing-failed-[0-9]+$", full.names = TRUE)
+  number <- function(x) {
+    x <- suppressWarnings(as.numeric(unlist(x)))
+    if (length(x) == 1L && is.finite(x) && x >= 0) x else NA_real_
+  }
   sum(vapply(old, function(d) {
     r <- tryCatch(suppressWarnings(hr_experiment_read(d)), error = function(e) NULL)
-    sum(as.numeric(r$spent_usd), na.rm = TRUE)
+    f <- file.path(d, "interrupted.jsonl")
+    lines <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8")
+    cut <- lapply(lines[nzchar(lines)], function(ln) {
+      x <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
+      if (is.list(x) && !is.null(x[["arm"]])) number(x[["spent_usd"]])
+    })
+    usd <- c(vapply(r[["spent_usd"]], number, numeric(1)), unlist(cut))
+    budget <- attr(r, "manifest", exact = TRUE)[["budget"]]
+    most <- c(number(run_usd), number(budget[["run_usd"]]), number(budget[["run_usd_held"]]))
+    usd[is.na(usd)] <- if (all(is.na(most))) 0 else max(most, na.rm = TRUE)
+    sum(usd)
   }, numeric(1)))
 }
 

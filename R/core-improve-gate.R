@@ -30,13 +30,17 @@
 #' @param search_tasks The ids of the tasks the change was found or tuned
 #'   on. The gate's experiment may not use any of them.
 #' @param max_usd The most the gate's experiment may spend, in US dollars.
+#'   Size it to the one study you plan: spending in the same folder adds up,
+#'   so a tight budget also stops a study from being extended until it passes.
 #' @param signoff_rule An [hr_signoff_rule()] that may sign the gate instead
 #'   of a person, or `NULL` (the default): a person signs. With a rule,
 #'   `change` must be a named list of [hr_config()] settings that a profile
 #'   may hold (see [hr_register_profile()]), and `search_tasks` may not be
 #'   empty.
 #' @return An object of class `hr_proposal`: a list of the arguments with
-#'   `registered_at` (UTC) and `hash`.
+#'   `registered_at` (UTC) and `hash`. The proposal of an
+#'   [hr_design_study()] also holds `n_tasks`, the number of held-out tasks
+#'   the design planned.
 #' @seealso [hr_gate()], [hr_signoff()], [hr_findings()]
 #' @family harness
 #' @export
@@ -112,6 +116,7 @@ print.hr_proposal <- function(x, ...) {
               if (isTRUE(x$contrast$cost_test)) ", and cheaper" else ""))
   cat(sprintf("  %s\n  registered %s, at most %s US dollars, %d search task(s) held out\n",
               x$hypothesis, x$registered_at, format(x$max_usd), length(x$search_tasks)))
+  if (!is.null(x$n_tasks)) cat(sprintf("  planned on %d held-out task(s)\n", x$n_tasks))
   invisible(x)
 }
 
@@ -138,7 +143,7 @@ print.hr_proposal <- function(x, ...) {
 #' which it is better. With no cluster worse the lower end is
 #' `-(1 - ((1 - conf) / 2)^(1 / C))`: at `conf = 0.95` a margin of 0.10
 #' needs 36 clusters and a margin of 0.05 needs 72. Fewer fail, with a
-#' reason that says more tasks are needed.
+#' reason that says so.
 #'
 #' The same bound is a floor under the t interval (`min_width = "exact"`,
 #' the default). A cluster-robust t interval that rests on one or two
@@ -159,12 +164,52 @@ print.hr_proposal <- function(x, ...) {
 #' interval, to measure what the floor costs; `notes` then says when the
 #' floor would have been wider.
 #'
+#' @section How often a worse arm passes:
+#' At `conf = 0.95` an arm that is worse by exactly the margin should pass
+#' 2.5% of the time. When the reference passes nearly every task and the new
+#' arm only loses tasks, the t interval is too narrow and the true rate is
+#' higher. Counted exactly, for one seed a task and each task its own
+#' cluster, it was 5.3% at 60 tasks, 8.8% at 80 and 5.7% at 200 for a margin
+#' of 0.10, and 5.5% at 150 and 6.1% at 400 for a margin of 0.05. When the
+#' new arm also wins 2% of the tasks it was 3.3% to 4.2%, and at 10% wins
+#' about 2.5%. With five seeds a task, simulated, it was 8.6% when whole
+#' tasks were lost, and near or below 2.5% when the losses were spread over
+#' seeds or both arms were noisy. So when a pass is close to the margin,
+#' nearly every difference is a loss and the reference is almost always
+#' right, treat it as weaker evidence than its confidence level says, and read
+#' the lost tasks before you sign. If you expect such a study, settle on a
+#' higher `conf` before it runs.
+#'
+#' @section Decide once:
+#' These rates are for one look at one study of a size fixed beforehand.
+#' Adding tasks to the same experiment and gating it again until it passes
+#' gives a worse arm more chances: with a true loss equal to the margin, a
+#' pass at some look came in 4% of simulated studies with two looks, 5.3%
+#' with three, 7% with five and 10% with fourteen, against 2.5% with one. So
+#' plan the number of tasks first ([hr_design_study()] gives one), set the
+#' proposal's `max_usd` to what that study costs, and gate it once. After a
+#' fail, register a new proposal and test it on new tasks.
+#'
+#' The gate cannot see earlier looks. When the proposal records a planned
+#' size, as one from [hr_design_study()] does, and the gate decides on
+#' another number of tasks, `notes` says so and a rule may not sign it (see
+#' [hr_signoff_rule()]). A proposal with a rule and no planned size gets a
+#' note too.
+#'
 #' @section What the gate refuses:
 #' The gate refuses, with an error, a proposal whose content changed since
 #' it was made (`hr_proposal_changed`), an experiment with a run that started
 #' before the proposal was registered (`hr_registration_after_scoring`), one
 #' that uses a task the change was found on (`hr_gate_not_heldout`), and one
 #' that spent more than the proposal allowed (`hr_gate_over_budget`).
+#'
+#' It also refuses a table that would count some work twice or in two ways:
+#' one that repeats an arm, task and seed (`hr_gate_duplicate_runs`), such as
+#' two overlapping exports bound together, and one where a task carries more
+#' than one `cluster` (`hr_gate_cluster_conflict`). A table with no `seed`, or
+#' none recorded, may hold several rows a task, which are its runs. A missing
+#' `cluster` is filled from the task's other runs. Columns are read by their
+#' exact names, so `started_at` is not taken for `started`.
 #'
 #' A run whose `spent_usd` is missing, not a number or negative does not say
 #' what it cost, and a table with no `spent_usd` column, or one whose column
@@ -214,7 +259,18 @@ print.hr_proposal <- function(x, ...) {
 #' when the two arms have any such run; the estimate and interval are given
 #' without those runs' pairs. `errors = "drop"` leaves those pairs out and
 #' decides on the rest, whatever `unscored` is. `errors = "count_wrong"`
-#' counts them as wrong, as the gate did before.
+#' counts them as wrong, even one whose `correct` is `TRUE`.
+#'
+#' [hr_experiment()] keeps such runs and does not repeat them, so calling it
+#' again in the same folder changes nothing. Once the cause is mended, make
+#' the study again in a new folder, under the same proposal, and gate that
+#' folder alone. Do this because of the errors, once, and not because of what
+#' the first folder showed: making a study again until it passes is a second
+#' look, as above. Keep the first folder and report it. Every run is made and
+#' paid for again, and `max_usd` is held against the new folder only, so add
+#' what the first one spent yourself. A person may instead sign a gate that
+#' passes with `errors = "drop"` or `"count_wrong"`; a sign-off rule may not,
+#' as it asks that every run was scored and used.
 #'
 #' A run that was never started has no row, so the rows alone cannot show
 #' that it is missing. [hr_experiment()] queues its runs seed by seed and
@@ -262,7 +318,9 @@ print.hr_proposal <- function(x, ...) {
 #' @param arms The experiment's arms, a named list of [hr_config()] objects,
 #'   or `NULL`. With them the gate checks that the two arms ran with these
 #'   configurations and differ by the proposed `change` alone, and stops
-#'   with class `hr_gate_change_differs` when they do not.
+#'   with class `hr_gate_change_differs` when they do not. Runs are matched
+#'   by their `arm_hash`; when one has none, `change_checked` is `FALSE` and
+#'   `notes` says so.
 #' @param capped What to do with runs a cap stopped (status `"budget"`), as in
 #'   [hr_experiment_report()]: `"as_scored"`, `"drop"` or `"wrong"`. `NULL`,
 #'   the default, treats them as `errors` says. The result records a choice
@@ -279,8 +337,8 @@ print.hr_proposal <- function(x, ...) {
 #'   `runs_unstamped`, `heldout_checked` (`FALSE` when the proposal lists no
 #'   `search_tasks`, so nothing shows the tasks are new to the change),
 #'   `change_checked` (whether `arms` showed that the arms differ by the
-#'   proposed change alone), `caps` (per arm, the runs a cap stopped and the
-#'   runs with a cap off, as in [hr_experiment_report()]), `coverage_checked` (whether every run of both arms
+#'   proposed change alone, and every run that it was made with them),
+#'   `caps` (per arm, the runs a cap stopped and the runs with a cap off, as in [hr_experiment_report()]), `coverage_checked` (whether every run of both arms
 #'   was made, scored and used), `runs_unscored` (runs with no score, apart from
 #'   the next), `runs_errored` (runs that ended in an error or a budget
 #'   stop), `runs_not_started` (runs the experiment was meant to make for
@@ -289,7 +347,8 @@ print.hr_proposal <- function(x, ...) {
 #'   record no seed, left out), `tasks_dropped` (tasks left out),
 #'   `tasks_uneven` (tasks whose arms were scored on different runs, when
 #'   pairs are not matched), `unscored` and `errors` (the arguments),
-#'   `notes`, `proposal_hash` and `hash`.
+#'   `notes`, `proposal_hash` and `hash`. When the proposal records a planned
+#'   size, also `planned_tasks`.
 #' @references
 #' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
 #' fiducial limits illustrated in the case of the binomial. *Biometrika*,
@@ -341,13 +400,17 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   }
   runs <- runs[runs$arm %in% c(ct$new, ct$reference), , drop = FALSE]
   change_checked <- improve_check_change(proposal, arms, runs)
-  unstamped <- improve_check_registered(runs$started, proposal$registered_at, nrow(runs))
+  unstamped <- improve_check_registered(runs[["started"]], proposal$registered_at, nrow(runs))
   reused <- intersect(unique(runs$task), proposal$search_tasks)
   if (length(reused)) {
     gr_abort(sprintf("The experiment uses %d task(s) the change was found on: %s.",
                      length(reused), improve_list(reused)),
              class = c("hr_gate_not_heldout", "gr_bad_setting"))
   }
+  seeded <- !is.null(runs[["seed"]])
+  key <- if (seeded) paste(runs$task, as.character(runs[["seed"]]), sep = "\r") else runs$task
+  if (seeded) improve_check_repeats(runs, key)
+  clusters <- improve_clusters(runs)
   # A cost that is missing, not finite or negative is unknown (the rule
   # hr_experiment() uses for its own budget). It is not counted as 0 in
   # silence: the known spend is held against the budget, and the result says
@@ -394,8 +457,6 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   # The arms are compared on the same work: a task and seed pair counts only
   # when both arms have a score on it. Without a `seed` column the pair is
   # the task.
-  seeded <- !is.null(runs$seed)
-  key <- if (seeded) paste(runs$task, as.character(runs$seed), sep = "\r") else runs$task
   # The runs the experiment was meant to make and has no row for. They have
   # no score under an arm, so their pairs and tasks are left out like any
   # other pair that is not scored under both arms.
@@ -411,7 +472,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
     meant_key <- unique(mk)
   }
   left_errors <- if (errors == "count_wrong") character(0) else unique(key[stopped])
-  if (errors == "count_wrong") ok[stopped & is.na(ok)] <- FALSE
+  if (errors == "count_wrong") ok[stopped] <- FALSE
   left_capped <- if (identical(capped, "drop")) unique(key[at_cap]) else character(0)
   use <- !is.na(ok) & !key %in% c(left_errors, left_capped)
   if (unscored != "unmatched") {
@@ -444,7 +505,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   if ((unscored == "unmatched" || !seeded) && length(tasks)) {
     runs_of <- function(arm) {
       i <- use & runs$arm == arm & runs$task %in% tasks
-      k <- if (is.null(runs$seed)) rep("", sum(i)) else as.character(runs$seed[i])
+      k <- if (seeded) as.character(runs[["seed"]][i]) else rep("", sum(i))
       split(k, factor(runs$task[i], levels = tasks))
     }
     ra <- runs_of(ct$new)
@@ -466,9 +527,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
              class = "gr_bad_setting")
   }
   d <- unname(a[tasks] - b[tasks])
-  cl <- if (!is.null(scored$cluster)) {
-    vapply(tasks, function(t) as.character(scored$cluster[scored$task == t][1]), character(1))
-  } else tasks
+  cl <- unname(clusters[tasks])
   cl[is.na(cl)] <- tasks[is.na(cl)]
   est <- mean(d)
   n <- length(d)
@@ -552,8 +611,28 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
     notes <- c(notes, paste0("no held-out check: the proposal lists no search tasks, so the gate ",
                              "cannot tell whether the change was found on these tasks"))
   }
+  if (!is.null(arms) && is.list(proposal$change) && !change_checked) {
+    notes <- c(notes, sprintf(paste0("%d of %d run(s) carry no hash of their arm, so the gate could ",
+                                     "not check that they were made with the configurations in `arms`"),
+                              sum(improve_no_hash(runs)), nrow(runs)))
+  }
+  planned <- proposal$n_tasks
+  if (!is.null(planned) && n < planned && length(all_tasks) == planned) {
+    # The study has its planned size: what is missing is results, not tasks.
+    notes <- c(notes, sprintf(paste0("the proposal planned %d task(s) and %d of them were left out for ",
+                                     "want of a score under both arms, so this is not yet the planned ",
+                                     "comparison"), planned, tasks_dropped))
+  } else if (!is.null(planned) && n != planned) {
+    notes <- c(notes, sprintf(paste0("the proposal planned %d task(s) and this is %d: a gate is to be ",
+                                     "decided once, at the planned size, since a second look at a ",
+                                     "growing study passes a worse arm more often"), planned, n))
+  } else if (is.null(planned) && !is.null(proposal$signoff_rule)) {
+    notes <- c(notes, paste0("the proposal has a sign-off rule and records no planned number of tasks, ",
+                             "so nothing shows whether this study was gated before at another size"))
+  }
   caps <- exp_caps(runs)
-  notes <- c(notes, exp_caps_notes(caps))
+  # Without `capped`, `errors` decided what became of a run a cap stopped.
+  notes <- c(notes, exp_caps_notes(caps, capped %||% if (errors == "count_wrong") "wrong" else "drop"))
   if (spend_unknown > 0L) {
     notes <- c(notes, sprintf(paste0("%d of %d run(s) do not say what they cost, so the gate could ",
                                      "not check the proposal's budget"), spend_unknown, nrow(runs)))
@@ -565,23 +644,26 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   cost <- c(new = arm_cost(ct$new), reference = arm_cost(ct$reference))
   cost_unknown <- any(unknown[runs$arm %in% c(ct$new, ct$reference)])
   reasons <- character(0)
+  # Not "add tasks": gating the same study again as it grows is a second look.
+  again <- "to try again, register a new proposal and test it on new tasks"
   if (!(lower > -ct$margin)) {
     reasons <- c(reasons, sprintf("the lower end of the interval, %s, is not above minus the margin, %s%s",
                                   format(round(lower, 4)), format(-ct$margin),
                                   if (exact) sprintf(paste0(": the difference does not vary between ",
                                                             "clusters, and %d cluster(s) are too few to ",
-                                                            "bound it; more tasks are needed"), C)
+                                                            "bound it (%s)"), C, again)
                                   else if (widened) sprintf(paste0(": the interval is no narrower than ",
                                                                    "the exact bound for no variation on ",
-                                                                   "%d cluster(s); more tasks are needed"), C)
+                                                                   "%d cluster(s) (%s)"), C, again)
                                   else ""))
   }
   # A score on part of the held-out tasks is not a score on them: the tasks
   # an arm errored on, or was not scored on, are not a random part.
   if (runs_errored > 0L && errors == "fail") {
     reasons <- c(reasons, sprintf(paste0("%d run(s) ended in an error or a budget stop, so the arms ",
-                                         "were not scored on every task (run them again, or see the ",
-                                         "`errors` argument)"), runs_errored))
+                                         "were not scored on every task (an experiment keeps such runs and ",
+                                         "does not repeat them: make the study again in a new folder, under ",
+                                         "the same proposal, or see the `errors` argument)"), runs_errored))
   }
   if (unscored == "fail" && (runs_unscored > 0L || pairs_unscored > 0L || tasks_unscored > 0L)) {
     reasons <- c(reasons, sprintf(paste0("the arms were not scored on the same tasks: %d run(s) have ",
@@ -623,12 +705,13 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
               decided_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
   # Only when asked for, so a gate that was not keeps its record.
   if (!is.null(capped)) out$capped <- capped
+  if (!is.null(planned)) out$planned_tasks <- planned
   if (!is.null(proposal$signoff_rule)) {
     # What a rule needs to know and a person would look up in the runs.
     out$signoff_rule <- proposal$signoff_rule
     out$change <- proposal$change
     two <- arms[c(ct$new, ct$reference)]
-    out$arms_matched <- change_checked && !is.null(runs$arm_hash) && !anyNA(runs$arm_hash)
+    out$arms_matched <- change_checked && !any(improve_no_hash(runs))
     out$arms_caps_off <- as.character(unique(unlist(lapply(two, function(a) a$caps_off))))
     out$runs_listed <- !is.null(meant)
   }
@@ -636,9 +719,54 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   structure(out, class = "hr_gate")
 }
 
+#' Refuse a table that gives a run twice: its copies would weigh a task's mean
+#' toward them. `key` is the task and seed of each run. A run with no seed
+#' recorded cannot be told from another run of its task, so it is left.
+#' @noRd
+improve_check_repeats <- function(runs, key) {
+  twice <- duplicated(paste(runs$arm, key, sep = "\r")) & !is.na(runs[["seed"]])
+  if (any(twice)) {
+    gr_abort(sprintf(paste0("%d run(s) repeat an arm, task and seed that another row has (task(s) %s); ",
+                            "give each run once."), sum(twice),
+                     improve_list(unique(runs$task[twice]))),
+             class = c("hr_gate_duplicate_runs", "gr_bad_setting"))
+  }
+  invisible(TRUE)
+}
+
+#' The cluster of each task, by task name: the one its runs name, or the task
+#' itself when none does. Two labels for one task are an error, since the
+#' number of clusters would then depend on the order of the rows.
+#' @noRd
+improve_clusters <- function(runs) {
+  tasks <- unique(runs$task)
+  out <- stats::setNames(tasks, tasks)
+  label <- runs[["cluster"]]
+  if (is.null(label)) return(out)
+  lab <- unique(data.frame(task = runs$task, cluster = as.character(label),
+                           stringsAsFactors = FALSE)[!is.na(label), , drop = FALSE])
+  two <- unique(lab$task[duplicated(lab$task)])
+  if (length(two)) {
+    gr_abort(sprintf("Each task must belong to one cluster; %d task(s) carry more than one: %s.",
+                     length(two), improve_list(two)),
+             class = c("hr_gate_cluster_conflict", "gr_bad_setting"))
+  }
+  at <- match(tasks, lab$task)
+  out[!is.na(at)] <- lab$cluster[at[!is.na(at)]]
+  out
+}
+
+#' Which runs carry no hash of their arm.
+#' @noRd
+improve_no_hash <- function(runs) {
+  h <- runs[["arm_hash"]]
+  if (is.null(h)) rep(TRUE, nrow(runs)) else is.na(h)
+}
+
 #' Check that the arms that ran differ by the proposed change and nothing
-#' else. TRUE when they do, FALSE when it cannot be told: no `arms`, or a
-#' change given in words. A difference is an error.
+#' else. TRUE when they do, FALSE when it cannot be told: no `arms`, a
+#' change given in words, or a run with no hash of its arm. A difference is
+#' an error.
 #' @noRd
 improve_check_change <- function(proposal, arms, runs) {
   if (is.null(arms)) return(FALSE)
@@ -673,7 +801,7 @@ improve_check_change <- function(proposal, arms, runs) {
     differs(sprintf("Arm '%s' does not have the proposed value of %s, or '%s' has it too.", ct$new,
                     paste(want[!got], collapse = ", "), ct$reference))
   }
-  TRUE
+  !any(improve_no_hash(runs))
 }
 
 #' The runs an experiment was meant to make for the two arms of a contrast:
@@ -800,6 +928,9 @@ print.hr_gate <- function(x, ...) {
 #' * the gate passed, on a margin no wider than `max_margin`, at a confidence
 #'   of at least `min_conf`, on at least `min_clusters` clusters, with the
 #'   exact floor under its interval;
+#' * when the proposal records a planned number of tasks, as one from
+#'   [hr_design_study()] does, the gate decided on that number: not fewer, and
+#'   not a study extended after it was looked at;
 #' * the proposal lists the tasks the change was found on, and no run used one;
 #' * every run says when it started and what it cost;
 #' * every run the experiment was meant to make was made, scored and used, so
@@ -811,6 +942,12 @@ print.hr_gate <- function(x, ...) {
 #' A rule never signs a change to a cap, to safety, to acceptance or to
 #' anything else a profile may not hold, nor one given in words, such as a
 #' change to code, tests or graders. It changes no default of the package.
+#'
+#' A proposal you write with [hr_propose()] records no planned size, and a
+#' rule cannot tell whether such a study was gated before (see "Decide once"
+#' in [hr_gate()]). Set `min_clusters` to the number of clusters you plan, so
+#' the rule cannot sign earlier, and `max_usd` in the proposal to what that
+#' study costs, so it cannot grow much past it.
 #'
 #' @param id A short name for the rule.
 #' @param by The person who sets it: a name, or an [hr_decider()] of kind
@@ -865,6 +1002,10 @@ signoff_rule_problems <- function(gate, rule) {
     yes(gate$clusters >= rule$min_clusters,
         sprintf("it has %d cluster(s) and the rule asks for %s", gate$clusters,
                 format(rule$min_clusters))),
+    if (!is.null(gate$planned_tasks)) {
+      yes(gate$tasks == gate$planned_tasks,
+          sprintf("it has %d task(s) and the proposal planned %d", gate$tasks, gate$planned_tasks))
+    },
     yes(identical(gate$min_width, "exact"), "the gate's interval had no floor under its width"),
     yes(gate$heldout_checked, "nothing shows the tasks are new to the change"),
     yes(gate$registration_checked, "some run does not say when it started"),

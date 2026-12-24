@@ -621,3 +621,57 @@ test_that("hr_alt_test enforces its minimums and requires expertise", {
   expect_error(hr_alt_test(d$gold, d$people, expertise = "expert", metric = "neg_rmse"),
                "numeric", class = "gr_bad_setting")
 })
+
+test_that("a sample that shows no error gives no point interval", {
+  # 120 kept records judged in full, 60 of 600 exclusions, none eligible.
+  kept <- rep(c(1, 0), c(120, 60)); el <- rep(c(1, 0), c(90, 90))
+  pi <- ifelse(kept == 1, 1, 0.1)
+  r <- hr_ht_estimate(el * kept, pi, strata = kept, estimand = "ratio", den = el, B = 200)
+  expect_equal(r$estimate, 1)
+  expect_true(is.na(r$se) && is.na(r$lower) && is.na(r$upper))
+  expect_match(r$note, "cannot be estimated")
+  # One eligible exclusion, and the interval is back as it was.
+  el[121] <- 1
+  r <- hr_ht_estimate(el * kept, pi, strata = kept, estimand = "ratio", den = el, B = 200)
+  expect_true(r$lower < r$upper && is.na(r$note))
+})
+
+test_that("hr_ppi() gives the Wilson interval, or none, when nothing varies", {
+  yu <- rep(c(1, 0), c(80, 20))
+  r <- hr_ppi(yu, rep(1, 30), rep(1, 30))
+  # Wilson at n of n: n / (n + z^2).
+  expect_equal(c(r$lower, r$upper), c(30 / (30 + qnorm(0.975)^2), 1))
+  expect_true(is.na(r$se))
+  expect_match(r$note, "Wilson")
+  b <- stats::prop.test(30, 30, correct = FALSE)$conf.int
+  expect_equal(c(r$lower, r$upper), as.numeric(b))
+  # Not a rate, or not independent: no interval.
+  expect_true(is.na(hr_ppi(c(4, 5, 4), c(5, 5), c(5, 5))$lower))
+  cl <- hr_ppi(yu, rep(1, 30), rep(1, 30), cluster = rep(1:13, 10))
+  expect_true(is.na(cl$lower) && is.na(cl$se))
+  dsl <- hr_ppi(rep(0, 10), c(0, 0), c(0, 0), pi = c(0.2, 0.4))
+  expect_true(is.na(dsl$upper))
+  expect_true(is.na(hr_ppi(yu, c(1, 0, 1), c(1, 0, 0))$note))
+})
+
+test_that("kappa has no interval when one rater used a single category", {
+  person <- rep(c("in", "out"), c(31, 9))
+  ag <- hr_agreement(rep("in", 40), person, B = 200)
+  k <- ag$stats[ag$stats$statistic == "kappa", ]
+  expect_equal(k$estimate, 0)
+  expect_true(is.na(k$se) && is.na(k$lower) && is.na(k$upper))
+  expect_match(ag$notes, "single category", all = FALSE)
+  expect_false(is.na(ag$stats$lower[ag$stats$statistic == "AC1"]))
+  two <- harnessr:::agreement_binary(rep(TRUE, 40), person == "in")
+  expect_true(is.na(two$stats$lower[two$stats$statistic == "kappa"]))
+  expect_false(is.na(two$stats$lower[two$stats$statistic == "AC1"]))
+  expect_match(two$note, "single category")
+})
+
+test_that("`positive` may be a number written in full or not", {
+  x <- rep(c(1e5, 2e5), 20)
+  y <- c(2e5, x[-1])
+  ag <- hr_agreement(x, y, positive = 1e5, B = 0)
+  expect_identical(rownames(ag$table), c("100000", "200000"))
+  expect_equal(ag$stats$estimate[ag$stats$statistic == "observed agreement"], 39 / 40)
+})

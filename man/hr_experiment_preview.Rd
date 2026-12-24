@@ -21,10 +21,12 @@ hr_experiment_preview(
 \method{print}{hr_experiment_preview}(x, ...)
 }
 \arguments{
-\item{arms, tasks, seeds, max_usd, run_usd, workers}{As in \code{\link[=hr_experiment]{hr_experiment()}}.}
+\item{arms, tasks, seeds, max_usd, run_usd, workers}{As in \code{\link[=hr_experiment]{hr_experiment()}},
+and held to the same checks.}
 
-\item{reruns}{Names of arms that repeat another, as in \code{\link[=hr_experiment]{hr_experiment()}}.
-They cost money and are not counted as comparisons.}
+\item{reruns}{Names of arms that repeat another, as in \code{\link[=hr_experiment]{hr_experiment()}},
+which must be given for every such arm. They cost money and are not
+counted as comparisons.}
 
 \item{pilot}{An \code{\link[=hr_experiment_pilot]{hr_experiment_pilot()}} result, or \code{NULL}.}
 
@@ -54,7 +56,8 @@ expected to cost and take, and the smallest difference it can detect.
 \details{
 The worst case is the runs times the most one run may cost: \code{run_usd}, or
 else the arm's own cap (\code{budget.max_usd}) when the arm is an
-\code{\link[=hr_config]{hr_config()}}. It is always shown. When a run has no limit in dollars it
+\code{\link[=hr_config]{hr_config()}}, or is held as a whole to the configuration in its \code{config}
+field, as \code{ag_edits_arm()} is. It is always shown. When a run has no limit in dollars it
 is \code{Inf}, and the preview says so. \code{max_usd}, the budget of the whole
 experiment, is set beside it and not mixed into it.
 
@@ -62,7 +65,8 @@ The expected cost, the time and the detectable difference need numbers
 only runs can give, so they are \code{NA} without a \code{pilot}. The detectable
 difference is \code{\link[=hr_mdd]{hr_mdd()}}'s, at power 0.8, for \code{length(arms)} less the
 reference and its reruns comparisons, with one run per task: more seeds
-lower it by an amount the pilot is too small to say.
+lower it by an amount the pilot is too small to say. The expected cost
+rests on the pilot runs whose cost is known, and a note counts the others.
 }
 \examples{
 arms <- list(ref = hr_config("automated"),

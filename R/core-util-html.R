@@ -108,12 +108,13 @@ report_url <- function(x) {
   m <- regexpr("^[[:space:]]*https?://", x, ignore.case = TRUE)
   n <- ifelse(!is.na(m) & m > 0L, attr(m, "match.length"), 0L)
   rest <- substring(x, n + 1L)
-  host <- "^([^/?#@[:space:]]+@)?[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(:[0-9]+)?[/?]"
+  host <- "^([^/?#[:space:]]+@)?[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(:[0-9]+)?[/?]"
   hit <- !is.na(x) & (n > 0L | grepl(host, rest, perl = TRUE))
   if (!any(hit)) return(out)
   scheme <- substr(x[hit], 1L, n[hit])
-  # The user name and password, which sit before an "@" ahead of the path.
-  r <- sub("^[^/?#@[:space:]]*@", "", rest[hit], perl = TRUE)
+  # The user name and password, which sit before the last "@" ahead of the
+  # path: a password may hold one itself.
+  r <- sub("^[^/?#[:space:]]*@", "", rest[hit], perl = TRUE)
   at <- ifelse(n[hit] > 0L, regexpr("[?#]", r), regexpr("?", r, fixed = TRUE))
   q <- at > 0L
   if (any(q)) {

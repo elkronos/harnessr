@@ -37,7 +37,7 @@ offered tools. A trace keeps only their names.}
 request's own.}
 }
 \value{
-A data frame with one row per request: \code{step}, \code{at_s},
+A data frame with one row per request simulated: \code{step}, \code{at_s},
 \code{prompt_tokens} (the simulated prompt), \code{hit_tokens} (read from the
 cache), \code{write_tokens} (written to it), \code{plain_tokens} (the rest),
 \code{output_tokens} and \code{usd}. The attribute \code{summary} is a list with
@@ -57,6 +57,12 @@ that was written or read within \code{ttl_s} seconds; a read keeps the entry
 alive. Caches are kept apart by model.
 }
 \details{
+A failed request that used no tokens, such as one the provider refused
+with an HTTP 400, is left out: it was not billed and wrote no cache. A
+request answered by \code{\link[=hr_cache]{hr_cache()}} or a replay is simulated as if it had
+been sent, so a mock or replayed run can be priced. To price only what
+was sent, drop those rows first: \code{requests[!requests$cached, ]}.
+
 The tokens are counted with \code{\link[=hr_count_tokens]{hr_count_tokens()}}, so they differ from the
 provider's own counts, and a trace does not keep the tools' definitions,
 only their names: give \code{tool_tokens} for their size, or the tools count

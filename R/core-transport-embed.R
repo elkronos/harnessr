@@ -34,11 +34,12 @@
 #'   handled by `fallback`. A retry is checked against the limits as the first
 #'   attempt was, and one they refuse is not made. An attempt that ended in a
 #'   transport error after the request may have reached the provider (a
-#'   timeout while waiting for the reply) is charged the batch's locally
-#'   counted tokens, as [hr_call()] charges the prompt; so is a client's embed
-#'   function that raised. A failed request that the lexical fallback replaces
-#'   is marked `recovered = TRUE` in the trace's `errors`: the text was still
-#'   embedded, on word overlap, so nothing was left unread.
+#'   timeout while waiting for the reply), or that was interrupted, is charged
+#'   the batch's locally counted tokens, as [hr_call()] charges the prompt; so
+#'   is a client's embed function that raised. A failed request that the
+#'   lexical fallback replaces is marked `recovered = TRUE` in the trace's
+#'   `errors`: the text was still embedded, on word overlap, so nothing was
+#'   left unread.
 #' @param embedder A registered embedder name (see [gr_embedders()]), or a
 #'   function of `(texts, params)`. If it is `NULL`, `hr_embed()` uses the
 #'   first of these: `hr_options("embedder")` when it names one, then the embed function
@@ -303,8 +304,13 @@ pick_embedder <- function(client, embedder = NULL) {
                   mock <- inherits(client, "gr_mock_client")
                   if (!mock) embed_governor_check(params$trace, params$model, texts)
                   started <- Sys.time()
-                  m <- tryCatch(client$embed_handler(texts, list(model = params$model)),
-                                error = function(e) e)
+                  flight <- list2env(list(open = !mock, owed = 0L), parent = emptyenv())
+                  m <- withCallingHandlers(
+                    tryCatch(client$embed_handler(texts, list(model = params$model)),
+                             error = function(e) e),
+                    interrupt = function(c) {
+                      embed_interrupted(params$trace, params$model, texts, flight, started)
+                    })
                   if (!mock) {
                     failed <- inherits(m, "condition")
                     # A function that raised was handed the texts first.
@@ -370,7 +376,10 @@ embed_api <- function(texts, params) {
       start <- starts[b]
       idx <- todo[start:min(start + batch - 1L, length(todo))]
       texts_b <- payload[match(idx, todo)]
-      body <- list(model = model, input = as.list(texts_b))
+      # Repaired and labelled as a chat message is: bytes that are not valid
+      # UTF-8 made the request invalid JSON, or in a C locale sent the text
+      # "<e9>" for an accented letter. Valid text goes out as it came.
+      body <- list(model = model, input = as.list(sendable_utf8(texts_b)))
       # Same auth path as hr_call(), deliberately: a gateway that needs an
       # `api-key` header for chat needs it for embeddings too, and two copies of
       # the header logic is how one of them ends up a release behind.
@@ -402,8 +411,12 @@ embed_api <- function(texts, params) {
         })
       }
       client[[".time_left"]] <- function() run_time_left(trace)
+      flight <- new.env(parent = emptyenv())
+      client[[".flight"]] <- flight
       started <- Sys.time()
-      resp <- embed_post(client, paste0(client$base_url, "/embeddings"), headers, body, admit)
+      resp <- withCallingHandlers(
+        embed_post(client, paste0(client$base_url, "/embeddings"), headers, body, admit),
+        interrupt = function(c) embed_interrupted(trace, model, texts_b, flight, started))
       retry_refusal <- attr(resp, "retry_refusal", exact = TRUE)
       parsed <- if (inherits(resp, "condition") || httr::status_code(resp) >= 300) NULL else
         tryCatch(httr::content(resp, as = "parsed", type = "application/json"),
@@ -473,8 +486,17 @@ embed_post <- function(client, url, headers, body, admit = NULL) {
     if (!is.function(admit)) return(NULL)
     admit(maybe_billed, wait)
   }
+  # Where the request is, for embed_interrupted(), as http_call() keeps it.
+  flight <- client[[".flight", exact = TRUE]]
+  track <- function(open) {
+    if (is.environment(flight)) {
+      flight$open <- open
+      flight$owed <- maybe_billed
+    }
+  }
   repeat {
     attempt <- attempt + 1L
+    track(TRUE)
     resp <- tryCatch(
       httr::POST(url,
                  httr::content_type_json(),
@@ -484,11 +506,13 @@ embed_post <- function(client, url, headers, body, admit = NULL) {
       error = function(e) e)
     if (inherits(resp, "condition")) {
       if (!transport_error_unsent(conditionMessage(resp))) maybe_billed <- maybe_billed + 1L
+      track(FALSE)
       if (attempt > retries) return(done(resp))
       wait <- backoff_delay(as_num1(client$retry_pause_base, 0), attempt)
     } else {
       status <- httr::status_code(resp)
       if (!retryable_response(resp, status) || attempt > retries) return(done(resp))
+      track(FALSE)
       wait <- retry_after(resp) %||% backoff_delay(as_num1(client$retry_pause_base, 0), attempt)
     }
     refusal <- may_retry(wait)
@@ -628,6 +652,25 @@ embed_record <- function(trace, model, texts, resp, parsed, problem = NULL, seco
   trace_record(trace, "embed.request", list(), res,
                params = list(model = model, texts = length(texts)), seconds = seconds,
                embedding = TRUE)
+}
+
+#' Record an embeddings request an interrupt cut off, as record_interrupted()
+#' does a model call: the batch's tokens for each attempt that may have been
+#' billed, and nothing when none had been sent. `flight` says which.
+#' @noRd
+embed_interrupted <- function(trace, model, texts, flight, started) {
+  n <- as_int1(flight$owed, 0L) + isTRUE(flight$open)
+  if (n < 1L) return(invisible(NULL))
+  # Not twice, should the interrupt be signalled again on its way out.
+  flight$open <- FALSE
+  flight$owed <- 0L
+  tryCatch(embed_record(trace, model, texts, structure(list(), attempts = n), NULL,
+                        problem = paste("it was interrupted. It may have been billed, so its",
+                                        "texts are counted."),
+                        seconds = as.numeric(difftime(Sys.time(), started, units = "secs")),
+                        maybe_billed = n),
+           error = function(e) NULL)
+  invisible(NULL)
 }
 
 #' Check one embeddings request against the governor, and raise if it is

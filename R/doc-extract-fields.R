@@ -35,11 +35,15 @@
 #'   arm)", is recorded as missing rather than run together, and so is one
 #'   that reads more than one way: a scale word or suffix ("3 million",
 #'   "12k"), a comma that is neither between groups of three digits nor after
-#'   a lone zero ("1,5"; "1,204" and "0,85" are read), a fraction in an
-#'   integer field, and a boolean that is not a plain yes or no ("unclear").
+#'   a lone zero ("1,5"; "1,204" and "0,85" are read), a superscript or a
+#'   fraction character after the number, a dash between a word and the number
+#'   with a space on each side ("change - 45"), a fraction in an
+#'   integer field, a bound ("<5", "at least $30"), and a boolean that is not
+#'   a plain yes or no ("unclear").
 #'   [gr_extract()] counts such a value in `n_unverified` rather than reporting
 #'   the field as not reported. Digits of other scripts (Arabic-Indic,
-#'   Persian, full-width) and a typeset minus sign are read as they are meant.
+#'   Persian, full-width) and a typeset minus sign are read as they are meant,
+#'   and so is a sign before a currency mark ("-$3,400").
 #' @param values For `type = "enum"`, the permitted values. A declared value
 #'   is kept as written, including one such as `"null"` or `"none"` that would
 #'   otherwise read as missing.
@@ -401,7 +405,15 @@ several_values <- function(value) {
 #'   the value stops, not the value, and a suppressed small cell ("<5") became
 #'   a count of 5. An approximation ("about 1,200", "~50") still reads as its
 #'   number: it states the value, to the precision the document gives;
-#' * "minus" or "negative" before a number is its sign: "minus 5" read as 5.
+#' * "minus" or "negative" before a number is its sign: "minus 5" read as 5;
+#' * a currency mark between the number and what comes before it changes
+#'   nothing: "-$3,400" and "minus $5" are negative, and "<$5" is a bound. A
+#'   dash with a space after it is a minus only where a value can start (at the
+#'   beginning, or after a bracket, "=" or ":"). After a word it may only
+#'   separate ("Net change - $45"), so that is a miss;
+#' * a superscript or a fraction character after the number is part of the
+#'   value: 5 and U+00BD is not 5, and 10 with a superscript 3 is not 10. It
+#'   may also be a footnote mark, so the value is a miss.
 #' @noRd
 numeric_token <- function(x, exponent = FALSE) {
   x <- as_chr1(x, "")
@@ -451,9 +463,18 @@ numeric_token <- function(x, exponent = FALSE) {
   }
   tail <- substring(x, end + 1L)
   if (scaled_after(tail)) return(NULL)
+  if (nzchar(tail) && grepl(.gr_raised_after, tail, perl = TRUE)) return(NULL)
   if (nzchar(tail) && grepl(.gr_bound_after, tail, ignore.case = TRUE, perl = TRUE)) return(NULL)
   if (m > 1L) {
-    head <- substr(x, 1L, m - 1L)
+    head <- sub(.gr_currency_before, "", substr(x, 1L, m - 1L), ignore.case = TRUE, perl = TRUE)
+    if (!nzchar(sign) && grepl("-\\s*$", head, perl = TRUE)) {
+      before <- sub("-\\s*$", "", head, perl = TRUE)
+      # Joined to a word, or a spaced dash after one: not known to be a minus.
+      if (grepl("[\\p{L}\\p{N}\\p{M}]$", before, perl = TRUE)) return(NULL)
+      if (!endsWith(head, "-") && !grepl("(?:^|[(\\[=:])\\s*$", before, perl = TRUE)) return(NULL)
+      sign <- "-"
+      head <- before
+    }
     if (grepl(.gr_minus_word, head, ignore.case = TRUE, perl = TRUE)) {
       # "minus -5" says the sign twice, and which is meant is a guess.
       if (nzchar(sign)) return(NULL)
@@ -476,6 +497,16 @@ numeric_token <- function(x, exponent = FALSE) {
 
 .gr_bound_after <- paste0(
   "^\\s?\\+|^\\s*(?:or|and) (?:more|fewer|less|greater|over|under|above|below)(?![\\p{L}\\p{M}])")
+
+#' A currency mark or code that ends the text before a number, and what after a
+#' number is part of it: superscripts and fraction characters.
+#' @noRd
+.gr_currency_before <- paste0(
+  "(?<!\\+)(?:(?<![\\p{L}\\p{M}])(?:US|AU|CA|NZ|HK|A|C|S|R)?\\$|\\p{Sc}|(?<![\\p{L}\\p{M}])",
+  "(?:USD|EUR|GBP|JPY|CNY|INR|CHF|CAD|AUD|NZD|SEK|NOK|DKK))\\s*$")
+
+.gr_raised_after <-
+  "^\\s*[\u00b2\u00b3\u00b9\u2070-\u207f\u00bc-\u00be\u2150-\u215e\u2189]"
 
 .gr_minus_word <- "(?<![\\p{L}\\p{M}])(?:minus|negative)\\s*$"
 

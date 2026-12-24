@@ -165,7 +165,8 @@ and \code{created_utc}. The objects live in \verb{runs/}, \verb{steps/}, \verb{b
 describes them. A store is safe to copy to another machine, and safe for
 several processes to write at once: every file is written under a
 temporary name and renamed, and two writes of one uid write the same
-content.
+content. When two processes create one store at once, the first to finish
+sets its settings, and the other opens it as an existing store.
 }
 
 \examples{

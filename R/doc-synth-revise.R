@@ -115,8 +115,21 @@
 #' An acronym or initial still ends its sentence when a sentence opener
 #' follows ("in the U.S. The trial"), and a single capital after a label noun
 #' is a label, not an initial ("vitamin C. Smith reported").
+#'
+#' A run of citation markers after a stop belongs to the sentence before it
+#' when a new sentence follows: in "A fell. [study 1] B rose. [study 2]" the
+#' break is after "[study 1]", not before it. Such a run has its first bracket
+#' masked as "\u0004", which no cut may come before, and its last as "\u0003",
+#' which a cut comes after. A new sentence is a capital, a digit, a letter of a
+#' script without case, a line break or the end of the text. Before a
+#' lower-case word the marker is the subject ("Dropout varied. [Study 2] lost
+#' 41 people.") and nothing is masked, nor when the run opens a later line that
+#' goes on after it. A run followed by a stop of its own
+#' ("A fell. [study 1]. B rose.") ends there.
 #' @noRd
-mask_sentence_stops <- function(txt) {
+mask_sentence_stops <- function(txt, word = "study") {
+  whole <- txt
+  grammar <- cite_grammar(word)
   for (a in .gr_abbrev) {
     txt <- gsub(paste0("\\b", gsub(".", "\\.", a, fixed = TRUE)),
                 gsub(".", "\u0001", a, fixed = TRUE), txt, perl = TRUE)
@@ -125,7 +138,8 @@ mask_sentence_stops <- function(txt) {
   edge <- "(?<![\\p{L}\\p{N}])"
   txt <- gsub(paste0(edge, "(Nos?|pp?|[Ff]igs|Eqs?|[Vv]ols?|[Ss]ecs?|[Cc]hs?)\\.",
                      "(?=[ \t]*[0-9])"), "\\1\u0001", txt, perl = TRUE)
-  opener <- paste0("(?![ \t]+(?:", paste(.gr_openers, collapse = "|"),
+  opener <- paste0("(?![ \t]+(?:\\[(?i:", grammar$word, ")[^\\]\n]*\\][ \t]*)*(?:",
+                   paste(.gr_openers, collapse = "|"),
                    ")(?![\\p{L}\\p{N}.]))")
   # A dotted acronym: the stops inside it always, the last one unless a
   # sentence opener or the end of the text follows.
@@ -141,7 +155,33 @@ mask_sentence_stops <- function(txt) {
                      ")[ \t]+\\p{Lu})\\."), "\\1\u0002", txt, perl = TRUE)
   txt <- gsub(paste0(edge, "(\\p{Lu})\\.(?=[ \t]+\\p{Lu})", opener), "\\1\u0001", txt,
               perl = TRUE)
-  gsub("\u0002", ".", txt, fixed = TRUE)
+  txt <- gsub("\u0002", ".", txt, fixed = TRUE)
+
+  # Found in the text as it was: "p. 4" inside a marker is masked by now.
+  run <- gregexpr(sprintf("(?<=[.!?\u3002\uff01\uff1f])\\s*%s(?:[ \t,;]*%s)*",
+                          grammar$marker, grammar$marker), whole, perl = TRUE,
+                  ignore.case = TRUE)[[1]]
+  if (run[1] < 0L) return(txt)
+  from <- as.integer(run)
+  to <- from + attr(run, "match.length") - 1L
+  after <- substring(whole, to + 1L, to + 40L)
+  gap <- regmatches(whole, list(run))[[1]]
+  gap <- sub("^(\\s*).*$", "\\1", gsub("\n", "\r", gap, fixed = TRUE), perl = TRUE)
+  own_stop <- grepl("^[ \t]*[.!?\u3002\uff01\uff1f]", after, perl = TRUE)
+  opens <- grepl(paste0("^[ \t]*(?:$|\r?\n|[\"'\u201c\u2018\u00ab\u00bf\u00a1*_]*",
+                        "[\\p{Lu}\\p{Lt}\\p{Lo}\\p{Nd}])"), after, perl = TRUE)
+  ch <- strsplit(txt, "", fixed = TRUE)[[1]]
+  # A stop masked above ends no sentence, whatever follows it.
+  real <- ch[from - 1L] != "\u0001"
+  # On a later line it belongs to the sentence above only when it has the line
+  # to itself: "[Study 2] Smith found" may open a paragraph.
+  below <- grepl("\r", gap, fixed = TRUE)
+  own_stop <- own_stop & !below
+  opens <- opens & (!below | grepl("^[ \t]*(?:$|\r?\n)", after, perl = TRUE))
+  first <- from + nchar(gap)
+  ch[first[real & (own_stop | opens)]] <- "\u0004"
+  ch[to[real & opens]] <- "\u0003"
+  paste(ch, collapse = "")
 }
 
 #' Split prose into sentences, minus the markdown headings.
@@ -153,15 +193,22 @@ mask_sentence_stops <- function(txt) {
 #' The ideographic full stop, question and exclamation marks end a sentence as
 #' well, with or without a space after them: Chinese and Japanese put none, so a
 #' whole review came back as one sentence.
+#'
+#' Citation markers written after the full stop stay with the sentence before
+#' it; see mask_sentence_stops().
 #' @noRd
-split_sentences <- function(txt) {
+split_sentences <- function(txt, word = "study") {
   txt <- as_chr1(txt)
   if (!nzchar(trimws(txt))) return(character(0))
   txt <- gsub("(^|\n)[ \t]*#{1,6}[^\n]*", "\\1", txt, perl = TRUE)
-  txt <- mask_sentence_stops(txt)
-  txt <- gsub("([\u3002\uff01\uff1f])(?![[:space:]])", "\\1 ", txt, perl = TRUE)
-  parts <- unlist(strsplit(txt, "(?<=[.!?\u3002\uff01\uff1f])\\s+", perl = TRUE),
+  txt <- mask_sentence_stops(txt, word)
+  txt <- gsub("([\u3002\uff01\uff1f])(?![[:space:]\u0004])", "\\1 ", txt, perl = TRUE)
+  txt <- gsub("\u0003(?![[:space:]])", "\u0003 ", txt, perl = TRUE)
+  txt <- gsub("[[:space:]]*\n[[:space:]]*\u0004", " \u0004", txt, perl = TRUE)
+  parts <- unlist(strsplit(txt, paste0("(?<=[.!?\u3002\uff01\uff1f])\\s++(?!\u0004)|",
+                                       "(?<=\u0003)\\s+"), perl = TRUE),
                   use.names = FALSE)
+  parts <- gsub("\u0003", "]", gsub("\u0004", "[", parts, fixed = TRUE), fixed = TRUE)
   parts <- trimws(gsub("\u0001", ".", parts, fixed = TRUE))
   parts[nzchar(parts)]
 }
@@ -173,9 +220,11 @@ split_sentences <- function(txt) {
 #' stop, and the markers became a "sentence" of their own: the only claim
 #' sentence, with no words in it, and the universal in the sentence they cite
 #' was never counted. Moving a marker past the full stop was enough to pass.
+#' split_sentences() keeps such a run with its sentence; joined here is one it
+#' leaves alone, such as a marker with a full stop of its own.
 #' @noRd
 measured_sentences <- function(text, word = "study") {
-  parts <- split_sentences(text)
+  parts <- split_sentences(text, word)
   if (length(parts) < 2L) return(parts)
   marker <- cite_grammar(word)$marker
   bare <- gsub(marker, "", parts, perl = TRUE, ignore.case = TRUE)
@@ -288,7 +337,8 @@ guard_reads <- function(text, word = "study") {
 #' full stop, question or exclamation mark that is not part of an abbreviation
 #' or inside a bracket ("[study 3 p. 4]" is one citation), and also at every
 #' line break, so a heading is a piece of its own. The space after a sentence
-#' stays with it.
+#' stays with it, and so do citation markers written after its full stop (see
+#' mask_sentence_stops()).
 #' @noRd
 sentence_spans <- function(txt) {
   txt <- as_chr1(txt)
@@ -297,10 +347,11 @@ sentence_spans <- function(txt) {
   # Masked character for character, so a position in `masked` is the same
   # position in `txt`.
   masked <- mask_sentence_stops(txt)
-  br <- gregexpr("\\[[^][\n]*\\]", masked, perl = TRUE)
+  br <- gregexpr("[\\[\u0004][^\\]\\[\u0003\u0004\n]*[\\]\u0003]", masked, perl = TRUE)
   regmatches(masked, br) <- lapply(regmatches(masked, br),
                                    function(v) gsub("[.!?]", "\u0001", v))
-  m <- gregexpr("(?<=[.!?])[[:space:]]+|[ \t]*\n[[:space:]]*", masked, perl = TRUE)[[1]]
+  m <- gregexpr(paste0("(?<=[.!?])[[:space:]]++(?!\u0004)|(?<=\u0003)[[:space:]]*|",
+                       "[ \t]*\n[[:space:]]*+(?!\u0004)"), masked, perl = TRUE)[[1]]
   if (m[1] < 0L) return(txt)
   ends <- as.integer(m) + attr(m, "match.length") - 1L
   ends <- unique(ends[ends < n])

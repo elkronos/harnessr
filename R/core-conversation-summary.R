@@ -245,7 +245,8 @@ summary_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns
   s <- conv$summary
   model <- conversation_model(conv)
   newest <- turns[[length(turns)]]
-  named <- setdiff(mask_named_ids(newest$text), newest$id)
+  named <- setdiff(mask_named_ids(newest$text, vapply(turns, function(t) t$id, integer(1))),
+                   newest$id)
   st <- summary_lift_state(turns, conv$folds, epoch, named, "reference", model)
   turns <- st$turns
   folds <- st$folds

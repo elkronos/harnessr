@@ -8,7 +8,9 @@ decided_screening <- function() {
   dir <- tempfile("decided-")
   dir.create(dir)
   f <- file.path(dir, paste0(c("a", "b", "c", "d"), ".txt"))
-  for (i in seq_along(f)) writeLines(paste("Study number", i), f[i])
+  for (i in seq_along(f)) {
+    writeLines(paste("Study number", i, "enrolled forty adults in two arms."), f[i])
+  }
   gr_screen(f, question = "Does it work?", include = "Randomised", client = cl)
 }
 
@@ -27,6 +29,9 @@ test_that("hr_decider() reads a name as a person's and keeps a rule or a model",
 
 test_that("a resolved record says who resolved it, and the counts keep them apart", {
   s <- decided_screening()
+  # The model was asked about each, and could not say.
+  expect_identical(s$trace$calls, 4L)
+  expect_identical(s$table$decision, rep("unclear", 4))
   s <- gr_resolve(s, "a.txt", "include", by = "AB")
   s <- gr_resolve(s, "b.txt", "include", by = hr_decider("two-draws", "rule", "They agree."))
   s <- gr_resolve(s, "c.txt", "exclude", by = hr_decider("m-2", "model"))

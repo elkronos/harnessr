@@ -119,9 +119,10 @@
 #'       `stopped` (runs a per-run cap stopped), `unscored` (other requested
 #'       runs without a usable score), `accuracy` (of the scored runs, `NA`
 #'       with none), `mean_usd` (the mean cost in US dollars of the scored
-#'       runs, the same runs as `accuracy`, and `NA` with none: a run a cap
-#'       stopped is not in it, so a run refused before its first request
-#'       does not lower it) and `max_tokens` (the longest document in the
+#'       runs, the same runs as `accuracy`, and `NA` with none or when the
+#'       cost of any of them is unknown, as with a model that has no price:
+#'       a run a cap stopped is not in it, so a run refused before its first
+#'       request does not lower it) and `max_tokens` (the longest document in the
 #'       bucket).}
 #'     \item{`proposal`}{A list with `model`, `cutoff` (tokens; 0 when
 #'       whole-document reading was not good enough in the shortest bucket,
@@ -338,7 +339,9 @@ route_bucket_levels <- function(buckets) {
 #' accuracy and mean cost. A run a cap stopped (status "budget") gave no
 #' answer: it is counted in `stopped` and is not a scored run. The mean cost
 #' covers the scored runs only, the same runs as the accuracy: a run refused
-#' before its first request spent nothing and would understate the route.
+#' before its first request spent nothing and would understate the route. It
+#' is NA when the cost of any of them is unknown: a mean of the others would
+#' be the cost of other runs than the accuracy is of.
 #' `task_docs` names each task's document, so `documents` counts documents
 #' and not questions; without it each task counts as its own document.
 #' @noRd
@@ -357,12 +360,13 @@ route_calibration_table <- function(runs, task_tokens, buckets, task_docs = NULL
     usable <- cell$status %in% c("passed", "failed") & !is.na(cell$correct)
     if (!is.null(cell$failure_kind)) usable <- usable & !cell$failure_kind %in% "error"
     scored <- cell[usable, , drop = FALSE]
+    # Negative is unknown too, as it is to hr_experiment().
+    usd <- as.numeric(scored$spent_usd)
     rows[[length(rows) + 1L]] <- data.frame(
       bucket = b, route = r, documents = length(unique(cell$document)), runs = nrow(scored),
       stopped = sum(capped), unscored = nrow(cell) - sum(capped) - nrow(scored),
       accuracy = if (nrow(scored)) mean(as.logical(scored$correct)) else NA_real_,
-      mean_usd = if (nrow(scored)) mean(as.numeric(scored$spent_usd), na.rm = TRUE)
-                 else NA_real_,
+      mean_usd = if (nrow(scored) && all(is.finite(usd) & usd >= 0)) mean(usd) else NA_real_,
       max_tokens = max(cell$tokens), stringsAsFactors = FALSE)
   }
   out <- if (length(rows)) do.call(rbind, rows) else

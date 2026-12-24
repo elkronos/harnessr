@@ -439,7 +439,7 @@ gr_rules_protocol <- function(name) {
     },
     round_trip = function(p) {
       f <- tempfile(fileext = ".json")
-      on.exit(unlink(f), add = TRUE)
+      on.exit(unlink(f, expand = FALSE), add = TRUE)
       back <- suppressWarnings({
         gr_protocol_save(p, f)
         gr_protocol_read(f)

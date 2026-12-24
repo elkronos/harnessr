@@ -93,6 +93,14 @@ issues many unrelated calls per run, so every call runs against a fresh deep
 clone with its turns cleared. The adapter never mutates your chat object,
 and no conversation history leaks from one chunk's call into the next.
 
+The history a call does carry, from \code{\link[=hr_conversation]{hr_conversation()}} or an \code{\link[=hr_call]{hr_call()}}
+whose messages include an assistant reply, is set on that clone as earlier
+turns, each with its role, and the last user message is what is asked. A
+conversation that ends with an assistant message has nothing to ask, so it
+is sent as one user message and warned about once (\code{gr_ellmer_roles}).
+harnessr 0.8.0 and earlier sent every conversation that way, and a reply
+cached or recorded then is still found: clear the cache to ask again.
+
 For \code{\link[=hr_cache]{hr_cache()}} and \code{\link[=gr_read_many]{gr_read_many()}}'s \code{store}, the client's identity covers
 the provider, endpoint, model, the chat's \code{params()} and \code{api_args}, and its
 system prompt, so two chats that differ in any of them never share answers.

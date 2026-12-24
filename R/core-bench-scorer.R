@@ -170,7 +170,8 @@ label_text <- function(label) {
     if (is.factor(a)) return(as.character(a))
     if (is.numeric(a)) {
       return(vapply(a, function(v) {
-        if (is.na(v)) NA_character_ else format(v, scientific = FALSE, trim = TRUE, digits = 15)
+        if (is.na(v)) NA_character_
+        else format(v, scientific = FALSE, trim = TRUE, digits = 15, decimal.mark = ".")
       }, character(1), USE.NAMES = FALSE))
     }
     answer_utf8(as.character(unname(a)))

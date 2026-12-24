@@ -149,3 +149,16 @@ test_that("bad arguments are refused", {
   expect_error(hr_watch(1, dir = c("a", "b")), class = "gr_bad_setting")
   expect_error(hr_progress(""), class = "gr_bad_setting")
 })
+
+test_that("the progress file is UTF-8 in a C locale", {
+  dir <- withr::local_tempdir()
+  withr::local_locale(c(LC_CTYPE = "C"))
+  skip_if(isTRUE(l10n_info()[["UTF-8"]]), "a C locale could not be set")
+  label <- "Z\u00fcr"
+  hr_watch(hr_progress(label), dir = dir)
+  lines <- readLines(file.path(dir, "progress.jsonl"), encoding = "UTF-8")
+  expect_length(lines, 3L)
+  got <- jsonlite::fromJSON(lines[2])$label
+  expect_identical(charToRaw(enc2utf8(got)), charToRaw(enc2utf8(label)))
+  expect_false(any(grepl("<U+", lines, fixed = TRUE)))
+})

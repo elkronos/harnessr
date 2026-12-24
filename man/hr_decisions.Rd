@@ -17,9 +17,10 @@ One row per choice the harness, a model or a person made during a run and
 recorded on its trace, in the order they were made: decisions written as
 such, and the typed events of \code{\link[=hr_trace_event]{hr_trace_event()}} that are choices (a
 compaction, a guard that fired, a policy decision other than allow, a
-stop file, a cap switched off, a setting a model changed, each setting
-a run started with, and a repair round that kept the best attempt). An
-event may carry \code{reason}, \code{actor} and \code{config_key}; without them the row
+stop file, a cap switched off, raised by a model's overlay or not enforced
+because the model has no price, a safety setting loosened, a setting a
+model changed, each setting a run started with, and a repair round that
+kept the best attempt). An event may carry \code{reason}, \code{actor} and \code{config_key}; without them the row
 says what the event shows and names the setting that governs it. A
 setting a run started with is the person's choice (\code{actor} \code{"user"})
 when it came from an argument, the configuration, a profile or an

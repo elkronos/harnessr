@@ -223,7 +223,9 @@ A run with a cap off says so in three places: `run.json` and `result.json`
 list it under `caps_off` (and `run.json` sets `uncapped` when a real-model
 run had no dollar cap), the trace holds a cap event that `hr_decisions()`
 shows as a choice the person made, and the run's report prints
-"Caps switched off" above its table.
+"Caps switched off" above its table. `hr_decisions()` also lists a cap that a
+model's overlay raised, a dollar cap that could not be enforced because the
+model has no price, and a safety setting that was loosened.
 
 ## Settings for requests, search and instructions {#other-settings}
 

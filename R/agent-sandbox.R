@@ -24,7 +24,9 @@
 #' `ag_sandbox()` makes a fresh workspace from a git repository at a commit
 #' and returns a sandbox the agent's tools run in. Your repository is read
 #' with `git archive`; nothing in it is changed, and untracked files are not
-#' copied.
+#' copied. `git archive` leaves out files marked `export-ignore` in
+#' `.gitattributes` and fills in those marked `export-subst`; a warning of
+#' class `ag_altered_workspace` names them.
 #'
 #' `"copy"` runs commands on this machine, with the credential variables
 #' hidden (see [hr_step_command()]) and `HOME` pointed at an empty folder. It
@@ -162,7 +164,7 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
            if (!is.null(git_dir)) paste0("--git-dir=", git_dir),
            if (!is.null(work_tree)) paste0("--work-tree=", work_tree))
   err <- tempfile("ag-git-err-")
-  on.exit(unlink(err), add = TRUE)
+  on.exit(unlink(err, expand = FALSE), add = TRUE)
   # The user's git settings are not read: a hook or a filter there must not
   # run on the sandbox, and the result must not depend on them.
   env <- c(GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = "/dev/null", GIT_TERMINAL_PROMPT = "0",
@@ -216,7 +218,7 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
                           invokeRestart("muffleWarning")
                         }
                       })
-  unlink(tar_file)
+  unlink(tar_file, expand = FALSE)
   ag_git(c("init", "--quiet", "--bare", base))
   # Files a test run leaves behind are not part of the change.
   # Nor is the harness's own folder of cut tool output (.harnessr/).
@@ -233,7 +235,47 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   ag_git(c("add", "-A", "-f"), git_dir = base, work_tree = ws)
   ag_git(c("commit", "--quiet", "--no-verify", "-m", paste("base", commit)),
          git_dir = base, work_tree = ws)
+  sandbox_warn_altered(top, commit, base)
   list(dir = dir, root = normalizePath(ws, winslash = "/"), base_dir = base, base = commit)
+}
+
+#' Warn when `git archive` left files of the commit out of the workspace
+#' (`export-ignore` in .gitattributes) or filled in their `$Format:...$`
+#' marks (`export-subst`): tests may be missing, and a patch to a filled-in
+#' file does not apply to the repository.
+#' @param top,commit The repository and the commit.
+#' @param base The workspace's git folder, its first commit made.
+#' @noRd
+sandbox_warn_altered <- function(top, commit, base) {
+  blobs <- function(out) {
+    out <- out[grepl("^[0-9]+ blob ", out)]
+    stats::setNames(sub("^[0-9]+ blob ([0-9a-f]+)\t.*$", "\\1", out, useBytes = TRUE),
+                    sub("^[^\t]*\t", "", out, useBytes = TRUE))
+  }
+  was <- blobs(ag_git_z(c("-C", top, "ls-tree", "-r", "-z", "--full-tree", commit)))
+  now <- blobs(ag_git_z(c("ls-tree", "-r", "-z", "HEAD"), git_dir = base))
+  gone <- setdiff(names(was), names(now))
+  both <- intersect(names(was), names(now))
+  # Other settings (line ends) may change a file too: only one that holds a
+  # mark was filled in.
+  filled <- both[was[both] != now[both]]
+  if (length(filled)) {
+    marked <- tryCatch(ag_git_z(c("-C", top, "grep", "-l", "-z", "-F", "--full-name", "-e",
+                                  "$Format:", commit)),
+                       ag_sandbox_error = function(e) character(0))
+    filled <- intersect(filled, substring(marked, nchar(commit) + 2L))
+  }
+  if (!length(gone) && !length(filled)) return(invisible(NULL))
+  few <- function(x) paste0(paste(utils::head(x, 3L), collapse = ", "),
+                            if (length(x) > 3L) sprintf(" and %d more", length(x) - 3L))
+  warning(structure(class = c("ag_altered_workspace", "warning", "condition"), list(
+    message = paste(c(
+      "The workspace is not the commit as it stands, because of the repository's .gitattributes.",
+      if (length(gone)) sprintf("Left out (export-ignore): %s.", few(gone)),
+      if (length(filled)) sprintf("Changed (export-subst): %s; a patch to one may not apply.",
+                                  few(filled))), collapse = " "),
+    call = NULL)))
+  invisible(NULL)
 }
 
 #' A sandbox object over a prepared workspace. `runner(argv, timeout, parse)`
@@ -323,8 +365,14 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     # A raw vector is written as it is: a file in another encoding.
     writeBin(if (is.raw(text)) text else charToRaw(ag_enc2utf8(text)), con)
     close(con)
+    # The new file takes the mode of the one it replaces, so an executable
+    # script stays one. A link has the mode of what it leads to.
+    link <- ag_readlink(p)
+    if (file.exists(p) && (is.na(link) || !nzchar(link))) {
+      Sys.chmod(tmp, file.mode(p), use_umask = FALSE)
+    }
     if (!file.rename(tmp, p)) {
-      unlink(tmp)
+      unlink(tmp, expand = FALSE)
       ag_abort(sprintf("Could not write '%s'.", path), "ag_sandbox_error")
     }
     sb$mark(sb$rel(p))
@@ -381,7 +429,8 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$reset <- function(patch = "") sb$track(sandbox_reset(sb, patch))
   sb$rebase <- function(message = "rebase") sandbox_rebase(sb, message)
   sb$dispose <- function() {
-    unlink(sb$dir, recursive = TRUE, force = TRUE)
+    # By its exact name: `box[2]` is a pattern that matches `box2`.
+    unlink(sb$dir, recursive = TRUE, force = TRUE, expand = FALSE)
     invisible(NULL)
   }
   class(sb) <- "ag_sandbox"
@@ -471,7 +520,7 @@ sandbox_special <- function(root) {
   find <- Sys.which("find")
   if (!nzchar(find)) return(NULL)
   f <- tempfile("ag-find-")
-  on.exit(unlink(f), add = TRUE)
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
   status <- suppressWarnings(tryCatch(
     system2(find, c(shQuote(root), "-name", ".git", "-prune", "-o", "!", "-type", "f",
                     "!", "-type", "d", "!", "-type", "l", "-print0"),
@@ -643,7 +692,7 @@ sandbox_diff <- function(sb) {
   # that are not UTF-8, carriage returns or very long lines, and the patch
   # must put back exactly those.
   f <- tempfile("ag-diff-")
-  on.exit(unlink(f), add = TRUE)
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
   ag_git(c("diff", "--cached", "--no-color", "--binary", "--no-ext-diff", "HEAD"),
          git_dir = sb$base_dir, work_tree = sb$root, stdout_file = f)
   n <- file.size(f)
@@ -723,7 +772,7 @@ sandbox_without_git <- function(sb, nested, code) {
     for (i in which(moved)) {
       if (dir.exists(dirname(from[i]))) file.rename(to[i], from[i])
     }
-    unlink(hold, recursive = TRUE, force = TRUE)
+    unlink(hold, recursive = TRUE, force = TRUE, expand = FALSE)
   }, add = TRUE)
   for (i in seq_along(nested)) moved[i] <- isTRUE(file.rename(from[i], to[i]))
   if (!all(moved)) {
@@ -867,7 +916,7 @@ sandbox_add_ignored <- function(sb) {
 #' @noRd
 ag_git_z <- function(args, git_dir = NULL, work_tree = NULL) {
   f <- tempfile("ag-git-z-")
-  on.exit(unlink(f), add = TRUE)
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
   ag_git(args, git_dir = git_dir, work_tree = work_tree, stdout_file = f)
   raw <- readBin(f, "raw", file.size(f))
   if (!length(raw)) return(character(0))
@@ -942,13 +991,16 @@ sandbox_restore <- function(sb, changes) {
   if (!NROW(changes)) return(invisible(sb))
   added <- changes$path[changes$status == "A"]
   kept <- changes$path[changes$status != "A"]
-  if (length(kept)) {
-    ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
-           git_dir = sb$base_dir, work_tree = sb$root)
-  }
-  if (length(added)) ag_unlink(file.path(sb$root, added), aside = dirname(sb$root))
+  # The new files go first, from the index and then the disk: a link that
+  # took the place of a folder has the name the folder's files stand under
+  # once they are back.
   if (length(added)) {
     ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--quiet", "--ignore-unmatch", "--", added),
+           git_dir = sb$base_dir, work_tree = sb$root)
+    ag_unlink(file.path(sb$root, added), aside = dirname(sb$root))
+  }
+  if (length(kept)) {
+    ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
            git_dir = sb$base_dir, work_tree = sb$root)
   }
   invisible(sb)
@@ -986,7 +1038,7 @@ sandbox_reset <- function(sb, patch = "") {
   # bytes that are not, and must be written as they are.
   if (ag_is_patch(patch)) {
     f <- tempfile("ag-patch-", fileext = ".diff")
-    on.exit(unlink(f), add = TRUE)
+    on.exit(unlink(f, expand = FALSE), add = TRUE)
     writeBin(ag_text_bytes(patch), f)
     # git apply writes relative to where it runs, so it runs in the workspace.
     ag_git(c("-C", sb$root, "apply", "--binary", "--whitespace=nowarn", f),
@@ -1014,7 +1066,7 @@ sandbox_run_local <- function(root) {
     }
     perl <- Sys.which("perl")
     pidfile <- tempfile("ag-pgid-")
-    on.exit(unlink(pidfile), add = TRUE)
+    on.exit(unlink(pidfile, expand = FALSE), add = TRUE)
     grouped <- nzchar(perl) && .Platform$OS.type == "unix"
     if (grouped) {
       argv <- c(perl, "-e", .ag_group_wrapper, pidfile, as.character(ceiling(timeout)), argv)
@@ -1152,7 +1204,7 @@ sandbox_container_argv <- function(docker, image, root, memory, argv, name = NUL
     if (!is.null(name)) c("--name", name) else "--rm",
     "--network", "none", "--read-only",
     "--tmpfs", "/tmp:rw,size=512m", "--memory", memory, "--pids-limit", "256",
-    if (!is.null(cpus)) c("--cpus", format(cpus, scientific = FALSE)),
+    if (!is.null(cpus)) c("--cpus", format(cpus, scientific = FALSE, decimal.mark = ".")),
     "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
     if (length(uid) && length(gid)) c("--user", paste0(uid, ":", gid)),
     "-e", "HOME=/tmp", "-v", paste0(root, ":/work:rw"), "-w", "/work", image, argv)

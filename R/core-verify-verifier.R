@@ -305,19 +305,24 @@ verifier_tests_controls <- function() {
 verifier_quote <- function(candidate, ctx) {
   squash <- function(x) trimws(gsub("[[:space:]]+", " ", to_utf8(as_chr1(x, ""))))
   if (!is.list(candidate)) return(hr_verdict("error", "The candidate needs `quote` and `source`."))
-  match <- if (is.list(ctx)) ctx$match %||% "words" else "words"
+  match <- if (is.list(ctx)) ctx[["match", exact = TRUE]] %||% "words" else "words"
   if (!is.character(match) || length(match) != 1L || !match %in% c("words", "exact")) {
     return(hr_verdict("error", "`ctx$match` must be \"words\" or \"exact\"."))
   }
   fold <- if (match == "exact") identity else quote_fold
-  q <- squash(fold(candidate$quote))
+  q <- squash(fold(candidate[["quote", exact = TRUE]]))
   if (!nzchar(q)) return(hr_verdict("error", "The quote is empty."))
-  if (is.null(candidate$source)) return(hr_verdict("error", "The candidate has no `source`."))
-  src <- squash(fold(paste(candidate$source, collapse = "\n")))
+  # By exact name: `$` would read `source_url` for a missing `source`.
+  source <- candidate[["source", exact = TRUE]]
+  if (is.null(source)) return(hr_verdict("error", "The candidate has no `source`."))
+  source <- paste(source, collapse = "\n")
+  src <- squash(fold(source))
   found <- if (match == "exact") grepl(q, src, fixed = TRUE) else {
     # The quote as given, then without a sentence mark the model added.
     tries <- unique(c(q, trimws(sub("[.,;:!?]$", "", q))))
-    any(vapply(tries[nzchar(tries)], function(one) quote_in_words(one, src), logical(1)))
+    # The same text with its em dashes kept: one is never a minus sign.
+    marks <- squash(quote_fold(source, em = "\u2014"))
+    any(vapply(tries[nzchar(tries)], function(one) quote_in_words(one, src, marks), logical(1)))
   }
   if (found) hr_verdict("passed", "The quote appears in the source.")
   else hr_verdict("failed", "The quote does not appear in the source.")
@@ -325,40 +330,60 @@ verifier_quote <- function(candidate, ctx) {
 
 #' Fold what a faithful quote may differ in: letter case, typographic quote
 #' marks and dashes, and spaces that are not the plain one. Core keeps its
-#' own small fold because it cannot call the document layer's matcher.
+#' own small fold because it cannot call the document layer's matcher. `em` is
+#' what an em dash or a horizontal bar becomes.
 #' @noRd
-quote_fold <- function(x) {
+quote_fold <- function(x, em = "-") {
   x <- to_utf8(as_chr1(x, ""))
   x <- gsub("[\u2018\u2019\u201a\u201b\u2032]", "'", x)
   x <- gsub("[\u201c\u201d\u201e\u201f\u2033]", "\"", x)
-  x <- gsub("[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]", "-", x)
+  x <- gsub("[\u2010\u2011\u2012\u2013\u2212]", "-", x)
+  x <- gsub("[\u2014\u2015]", em, x)
   x <- gsub("[\u00a0\u2007\u2009\u202f]", " ", x)
   fold_answer_case(x)
 }
 
 #' Whether `q` appears in `src` at a place where it stands as whole words
-#' and whole numbers. Both are already folded and squashed.
+#' and whole numbers. Both are already folded and squashed; `marks` is `src`
+#' with its em dashes kept.
 #' @noRd
-quote_in_words <- function(q, src) {
-  at <- gregexpr(q, src, fixed = TRUE)[[1L]]
-  if (at[[1L]] < 0L) return(FALSE)
+quote_in_words <- function(q, src, marks = src) {
+  at <- find_all(q, src)
   n <- nchar(q)
-  any(vapply(as.integer(at), function(i) quote_edges_ok(q, src, i, n), logical(1)))
+  any(vapply(at, function(i) quote_edges_ok(q, src, i, n, marks), logical(1)))
+}
+
+#' Every position of `needle` in `text`, overlapping ones included: gregexpr()
+#' goes on after the end of a match, so it finds "no no" in "xno no no" only
+#' inside the first word.
+#' @noRd
+find_all <- function(needle, text) {
+  literal <- paste0("\\Q", gsub("\\E", "\\E\\\\E\\Q", needle, fixed = TRUE), "\\E")
+  at <- as.integer(gregexpr(paste0("(?=", literal, ")"), text, perl = TRUE)[[1L]])
+  at[at > 0L]
 }
 
 #' Whether the quote found at character `i` of `src` is cut out of a longer
 #' word or number there. A quote that starts or ends in a letter or digit
 #' must not touch another letter or digit, and a number must not go on past
 #' a decimal or thousands mark: "2.1 million" in "12.1 million", "5%" in
-#' "25%" and "rose by 2" in "rose by 2.5%" are all cuts.
+#' "25%" and "rose by 2" in "rose by 2.5%" are all cuts. So is a number that
+#' lost its minus sign: "5%" from "-5%". A dash after a letter or digit joins
+#' two things ("5%-10%", "COVID-19"), and one followed by a space is a dash.
 #' @noRd
-quote_edges_ok <- function(q, src, i, n) {
+quote_edges_ok <- function(q, src, i, n, marks = src) {
   ch <- function(x, k) if (k < 1L) "" else substr(x, k, k)
   word <- function(c) grepl("^[\\p{L}\\p{N}]$", c, perl = TRUE)
   digit <- function(c) grepl("^[0-9]$", c)
   mark <- function(c) c %in% c(".", ",")
   first <- ch(q, 1L); last <- ch(q, n)
   before <- ch(src, i - 1L); after <- ch(src, i + n)
+  money <- "$\u20ac\u00a3\u00a5"
+  opens <- paste0("^$|[ (\\[{<>=~:\"'", money, "\u2264\u2265\u2248\u00b1]")
+  if (grepl(paste0("^[", money, "]?[.,]?[0-9]"), q) && ch(marks, i - 1L) == "-" &&
+      grepl(opens, ch(src, i - 2L), perl = TRUE)) {
+    return(FALSE)
+  }
   if (word(first) && word(before)) return(FALSE)
   if (word(last) && word(after)) return(FALSE)
   # A number that goes on: "2" before ".5", "1" after "12.", and the same

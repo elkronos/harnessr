@@ -105,6 +105,14 @@
 #' clone with its turns cleared. The adapter never mutates your chat object,
 #' and no conversation history leaks from one chunk's call into the next.
 #'
+#' The history a call does carry, from [hr_conversation()] or an [hr_call()]
+#' whose messages include an assistant reply, is set on that clone as earlier
+#' turns, each with its role, and the last user message is what is asked. A
+#' conversation that ends with an assistant message has nothing to ask, so it
+#' is sent as one user message and warned about once (`gr_ellmer_roles`).
+#' harnessr 0.8.0 and earlier sent every conversation that way, and a reply
+#' cached or recorded then is still found: clear the cache to ask again.
+#'
 #' For [hr_cache()] and [gr_read_many()]'s `store`, the client's identity covers
 #' the provider, endpoint, model, the chat's `params()` and `api_args`, and its
 #' system prompt, so two chats that differ in any of them never share answers.
@@ -192,6 +200,20 @@ hr_ellmer_client <- function(chat, embed = NULL, model = NULL) {
     parts <- ellmer_split_messages(messages)
     sys <- parts$system
     user <- parts$user
+    history <- ellmer_history(parts$turns)
+    if (parts$flat || is.null(history)) {
+      # Said once: the model reads its own earlier replies as the user's.
+      if (is.null(warned$roles)) {
+        warned$roles <- TRUE
+        gr_warn(paste0("This conversation could not be given to the ellmer chat as separate ",
+                       "turns, so all of it is sent as one user message. ",
+                       if (parts$flat) "It must end with a user message."
+                       else "The installed ellmer has no turns of the kind needed."),
+                class = "gr_ellmer_roles")
+      }
+      if (!parts$flat) user <- ellmer_flat_text(messages)
+      history <- list()
+    }
 
     one <- chat$clone(deep = TRUE)
     # The per-call output cap. Every cap this package sets (a map step's 700
@@ -228,7 +250,8 @@ hr_ellmer_client <- function(chat, embed = NULL, model = NULL) {
       gr_abort(sprintf(paste0("The ellmer chat could not %s: %s. This adapter cannot keep calls ",
                               "independent or instructed without it."), what, conditionMessage(e)),
                class = "gr_bad_backend"))
-    hard(one$set_turns(list()), "have its turns cleared")
+    hard(one$set_turns(history), if (length(history)) "be given the conversation so far"
+                                 else "have its turns cleared")
     if (nzchar(sys)) hard(one$set_system_prompt(sys), "accept a system prompt")
 
     ask <- function() if (is.null(params$schema)) {
@@ -260,6 +283,9 @@ hr_ellmer_client <- function(chat, embed = NULL, model = NULL) {
       }
     }
     txt <- tryCatch(ask(), error = function(e) e)
+    # What is read below (the tokens, the stop reason, whether there was a
+    # reply) is of this call alone.
+    ellmer_forget(one, length(history))
     if (inherits(txt, "condition")) {
       # ellmer raises, rather than returns, a structured reply that stopped at
       # the output cap, so ellmer_finish_reason() below was never reached and
@@ -552,6 +578,37 @@ ellmer_result <- function(txt, model, usage, finish_reason = NA_character_) {
   gr_result(TRUE, text = txt, model = model, usage = usage, finish_reason = finish_reason)
 }
 
+#' Take the `before` turns a chat was given as history off it again. ellmer's
+#' get_tokens() pairs each reply with a user turn and stops when their numbers
+#' differ, as they do after a history that opens with an assistant turn, and
+#' the tokens the provider reported were then lost.
+#' @noRd
+ellmer_forget <- function(chat, before) {
+  if (before > 0L) tryCatch({
+    turns <- chat$get_turns()
+    chat$set_turns(turns[-seq_len(min(before, length(turns)))])
+  }, error = function(e) NULL)
+  invisible(NULL)
+}
+
+#' The earlier turns of a conversation as ellmer's turn objects: an empty
+#' list for none, NULL when this ellmer cannot make them.
+#' @noRd
+ellmer_history <- function(turns) {
+  tryCatch(lapply(turns, function(t) {
+    text <- list(ellmer::ContentText(t$content))
+    if (identical(t$role, "assistant")) ellmer::AssistantTurn(text) else ellmer::UserTurn(text)
+  }), error = function(e) NULL)
+}
+
+#' Every message that is not a system message, as one text.
+#' @noRd
+ellmer_flat_text <- function(messages) {
+  keep <- !vapply(messages, function(m) as_chr1(m$role, "user") %in% c("system", "developer"),
+                  logical(1))
+  paste(vapply(messages[keep], function(m) as_chr1(m$content), character(1)), collapse = "\n\n")
+}
+
 #' Split harnessr messages into ellmer's two slots.
 #'
 #' ellmer has a system prompt and a turn; this package has a list of roles. The
@@ -559,6 +616,13 @@ ellmer_result <- function(txt, model, usage, finish_reason = NA_character_) {
 #' the only part that can be tested without ellmer installed. Note the last
 #' clause: a prompt made only of system messages must still send *something* as
 #' the user turn, or the provider receives an empty request.
+#'
+#' A conversation with an assistant message keeps its roles: `turns` holds the
+#' messages before the last user one, messages of the same role in a row
+#' joined and blank ones left out, and `user` is the last. One that ends with
+#' the assistant leaves nothing for the user to say, so it is joined into one
+#' user text as before, with `flat` TRUE. Without an assistant message
+#' `turns` is empty and `user` is every message, joined.
 #' @noRd
 ellmer_split_messages <- function(messages) {
   is_sys <- vapply(messages, function(m) as_chr1(m$role, "user") %in% c("system", "developer"),
@@ -566,13 +630,27 @@ ellmer_split_messages <- function(messages) {
   txt <- function(ms) paste(vapply(ms, function(m) as_chr1(m$content), character(1)),
                             collapse = "\n\n")
   sys <- txt(messages[is_sys])
-  user <- txt(messages[!is_sys])
+  user <- ellmer_flat_text(messages)
   if (!nzchar(trimws(user))) {
     # Everything was a system message. Send it as the user turn and leave the
     # system prompt empty rather than asking a model to answer nothing.
-    return(list(system = "", user = sys))
+    return(list(system = "", user = sys, turns = list(), flat = FALSE))
   }
-  list(system = sys, user = user)
+  role <- vapply(messages, function(m) {
+    if (identical(as_chr1(m$role, "user"), "assistant")) "assistant" else "user"
+  }, character(1))
+  said <- !is_sys & nzchar(trimws(vapply(messages, function(m) as_chr1(m$content), character(1))))
+  said <- which(said)
+  if (!any(role[said] == "assistant")) {
+    return(list(system = sys, user = user, turns = list(), flat = FALSE))
+  }
+  runs <- unname(split(said, cumsum(c(TRUE, diff(role[said] == "assistant") != 0))))
+  turns <- lapply(runs, function(i) list(role = role[i[1]], content = txt(messages[i])))
+  last <- turns[[length(turns)]]
+  if (!identical(last$role, "user")) {
+    return(list(system = sys, user = user, turns = list(), flat = TRUE))
+  }
+  list(system = sys, user = last$content, turns = turns[-length(turns)], flat = FALSE)
 }
 
 #' Token usage from an ellmer chat, with a local fallback.

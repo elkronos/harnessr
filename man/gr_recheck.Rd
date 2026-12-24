@@ -11,7 +11,8 @@ gr_recheck(synthesis, text_marked = synthesis$text_marked)
 
 \item{text_marked}{The edited write-up, in the marker form of
 \code{synthesis$text_marked}: citations as \verb{[study N]}, sections under \verb{## }
-headings, and no reference list (one is appended from what it cites).
+headings, and no reference list (one is appended from what it cites,
+unless the write-up was made with \code{references = FALSE}).
 Defaults to \code{synthesis$text_marked}, which renders the write-up again.}
 }
 \value{

@@ -945,6 +945,9 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   # Added only when there is something to say, so a write-up from a single
   # outline is the object it always was.
   if (!is.null(chosen)) out$outline_alternative <- chosen
+  # A reference list that was asked for and is empty, since the text cites
+  # nobody: gr_recheck() cannot tell it from one that was not wanted.
+  if (isTRUE(references) && length(cols) && !length(refs)) out$list_if_cited <- TRUE
   # Only under revision_check = "judge".
   if (!is.null(revised$flags)) out$revision_flags <- revised$flags
   if (inherits(outline_trace, "gr_trace")) out$outline_trace <- outline_trace

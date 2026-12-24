@@ -41,7 +41,11 @@ recompute a key that was stored before the change.
 
 Attributes other than names, dimensions and factor levels are not hashed,
 and a classed value such as a date-time goes in as \code{as.character()}
-prints it.
+prints it. Numbers are written the same whatever \code{options(OutDec)} and
+\code{options(scipen)} are, and text with no declared encoding whose bytes are
+valid UTF-8 is read as UTF-8. The code of a function goes in as
+\code{deparse()} writes it, which depends on the locale when the code holds
+text that is not ASCII.
 }
 \examples{
 hr_hash(list(a = 1, b = "x"))

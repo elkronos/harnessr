@@ -76,3 +76,45 @@ test_that("hr_context_fit() counts each piece once and again only when it is cut
   # A recount of every piece after every cut was 60 strings per cut.
   expect_lt(seen, 60 + length(fit$cut) * 30)
 })
+
+test_that("keep = \"scored\" keeps what counting the joined text each time keeps", {
+  # The rule as it is defined: every unit, best first, that still fits.
+  plain <- function(units, scores, n) {
+    kept <- integer(0)
+    for (i in order(-scores, seq_along(units))) {
+      ids <- sort(c(kept, i))
+      if (hr_count_tokens(paste(units[ids], collapse = "\n\n")) <= n) kept <- ids
+    }
+    paste(units[kept], collapse = "\n\n")
+  }
+  bits <- c("alpha beta. ", "12,345.67 | ", "\u00e9t\u00e9 ", "\u65e5\u672c\u8a9e ", "!!!", "\n  x ",
+            "{\"a\":1} ", "\t ")
+  old <- hr_tokenizer()
+  withr::defer(hr_set_tokenizer(old))
+  set.seed(6)
+  for (tk in c("heuristic", "words", "chars")) {
+    hr_set_tokenizer(tk)
+    for (r in 1:15) {
+      u <- vapply(1:15, function(i) paste(sample(bits, sample(20, 1), TRUE), collapse = ""), "")
+      if (r %% 5 == 0) u[3] <- paste0(strrep("\n", 40), u[3])
+      s <- stats::rnorm(15)
+      n <- as.integer(hr_count_tokens(paste(u, collapse = "\n\n")) * stats::runif(1, 0.1, 0.9))
+      expect_identical(hr_truncate(u, n, keep = "scored", scores = s, marker = ""),
+                       plain(u, s, n))
+    }
+  }
+})
+
+test_that("keep = \"scored\" does not count the joined text for every unit", {
+  u <- vapply(1:200, function(i) paste("Section", i, strrep("alpha beta gamma. ", 20)), "")
+  counted <- 0
+  local_mocked_bindings(tok_heuristic = local({
+    real <- harnessr:::tok_heuristic
+    function(text) {
+      counted <<- counted + sum(nchar(text))
+      real(text)
+    }
+  }), .package = "harnessr")
+  hr_truncate(u, 5000, keep = "scored", scores = seq_along(u))
+  expect_lt(counted, 20 * sum(nchar(u)))
+})

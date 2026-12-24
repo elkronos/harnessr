@@ -100,7 +100,8 @@
 #' @param n The number of units to draw: a whole number from 1 to the number of
 #'   units in the population.
 #' @param strata `NULL` for one stratum, the names of one or more columns of
-#'   `x` (their values joined with `" / "`), or a vector with one value per
+#'   `x` (their values joined with `" / "`; an error when two different
+#'   combinations join to one label), or a vector with one value per
 #'   row of `x`. No `NA`. With `unit = "item"` the stratum must be the same
 #'   on every row of an item.
 #' @param allocation `"proportional"` or `"equal"`.
@@ -482,7 +483,20 @@ review_strata <- function(x, strata) {
   if (is.null(strata)) return(rep("all", n))
   if (is.character(strata) && length(strata) >= 1L && !anyNA(strata) &&
       all(strata %in% names(x))) {
-    v <- do.call(paste, c(lapply(strata, function(s) as.character(x[[s]])), sep = " / "))
+    cols <- lapply(strata, function(s) as.character(x[[s]]))
+    v <- do.call(paste, c(cols, sep = " / "))
+    # Two groups under one label would be drawn, and weighted, as one stratum.
+    # The lengths in front of the values make a key no two groups share.
+    key <- do.call(paste, c(lapply(cols, function(s) paste0(nchar(s, type = "bytes"), ":", s)),
+                            sep = "|"))
+    first <- !duplicated(key)
+    if (anyDuplicated(v[first])) {
+      gr_abort(sprintf(paste0("Different values of the `strata` columns join to one label (%s), ",
+                              "because a value holds \" / \". Change those values, or give ",
+                              "`strata` as a vector with one label per row of `x`."),
+                       paste(sprintf("'%s'", unique(v[first][duplicated(v[first])])),
+                             collapse = ", ")), class = "gr_bad_setting")
+    }
     bad <- Reduce(`|`, lapply(strata, function(s) is.na(x[[s]])))
   } else if (is.atomic(strata) && length(strata) == n) {
     v <- as.character(strata)
@@ -518,6 +532,7 @@ review_priority <- function(x, priority) {
 #' larger stratum, then the earlier one), so the total is n.
 #' @noRd
 review_alloc_proportional <- function(N_h, n) {
+  N_h <- as.numeric(N_h)   # n * N_h passes the integer range on a large benchmark
   q <- n * N_h / sum(N_h)
   base <- floor(q + 1e-9)
   left <- n - sum(base)
@@ -535,6 +550,7 @@ review_alloc_proportional <- function(N_h, n) {
 #' the earlier one).
 #' @noRd
 review_alloc_equal <- function(N_h, n) {
+  N_h <- as.numeric(N_h)
   out <- integer(length(N_h))
   open <- seq_along(N_h)
   left <- n

@@ -197,7 +197,8 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #' An [hr_scorer()] for the [gr_answer]s that [gr_arm()] returns, against a
 #' reference from [gr_qa_reference()]. An answer is right when its text
 #' contains any of the item's acceptable answers, after both are folded the
-#' same way: lower case, runs of white space as one space, and thousands
+#' same way: lower case, runs of white space as one space, curly apostrophes
+#' and quotation marks as straight ones, and thousands
 #' separators dropped between digits, so `"1,204"`, `"1 204"` (with a
 #' no-break or thin space) and `"1204"` are the same. A number in a label is
 #' written in plain digits, so the label `100000` accepts `"100,000"`. A
@@ -209,7 +210,8 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #' by its value however its decimals are written (`"0.6"` matches `".6"` and
 #' `"0.600"`), except that three digits after a point following a whole part
 #' above 0 are left as written: `"5.000"` is five thousand in many locales.
-#' An exponent is part of its number (`"1"` does not match `"1e+05"`).
+#' An exponent is part of its number (`"1"` does not match `"1e+05"`, and
+#' `"5"` does not match `"5 x 10^3"`).
 #' On an unanswerable
 #' item, labelled `"NOT_IN_DOCUMENT"`, the answer is right when
 #' [is_not_found()] says it reports the document does not hold the answer.
@@ -320,6 +322,12 @@ strip_cite_markers <- function(text) {
 #' as fold_number_marks() does for extraction. So does a hyphen, figure dash
 #' or en dash right before a digit: after a digit it joins a range, as "-"
 #' does, and elsewhere it is a sign.
+#' A minus sign and a space before a number is a sign where nothing can be
+#' subtracted from: at the start of a one-line reply, after an opening bracket,
+#' a comparison sign or a colon, and after a word such as "was" or "by".
+#' Elsewhere ("5 \u2212 12", "Arm A \u2212 12 patients") it stays apart.
+#'
+#' Curly apostrophes and quotation marks fold to the straight ones.
 #' @noRd
 fold_answer <- function(x) {
   x <- enc2utf8(as.character(x))
@@ -327,7 +335,16 @@ fold_answer <- function(x) {
   # character whatever the session's encoding.
   seps <- "\u00a0\u202f\u2009"
   x <- gsub(paste0("(?<=[0-9])[,", seps, "](?=[0-9]{3}(?![0-9]))"), "", x, perl = TRUE)
+  # A minus sign set apart from its number, before white space is folded so a
+  # list that uses it as a bullet can be told from a reply that starts with it.
+  gap <- paste0("\u2212[ ", seps, "]+(?=[0-9])")
+  x <- gsub(paste0("^\\s*", gap, "(?![\\s\\S]*\\n)"), "\u2212", x, perl = TRUE)
+  x <- gsub(paste0("(?i)((?:[(\\[{<>=~:\u2264\u2265\u2248]|",
+                   "\\b(?:is|was|are|were|be|of|by|to|from|at|than|about))[ ", seps, "]*)", gap),
+            "\\1\u2212", x, perl = TRUE)
   x <- gsub(paste0("[\\s", seps, "]+"), " ", x, perl = TRUE)
+  x <- gsub("[\u2018\u2019]", "'", x, perl = TRUE)
+  x <- gsub("[\u201c\u201d]", "\"", x, perl = TRUE)
   x <- gsub("[\u2212\ufe63\uff0d]|[\u2010\u2011\u2012\u2013](?=[0-9])", "-", x, perl = TRUE)
   lower_text(trimws(x))
 }
@@ -370,11 +387,39 @@ plain_decimals <- function(x) {
   gsub(paste0(alone, "([0-9]+)[.](?!000", end, ")0+", end), "\\1", x, perl = TRUE)
 }
 
+#' Patterns for a power of ten in folded text: `after` a number that is
+#' multiplied by one ("5" in "5 x 10^3"), `raised` after the ten itself,
+#' `product` before a ten that multiplies, and `before` the digits of the
+#' exponent. The power is written with "^", "**", "<sup>" or raised digits.
+#' "5 x 10 cm" has none, "**10**" is bold text, and a raised digit after a
+#' ten that multiplies nothing may be a footnote mark: none is an exponent.
+#' @noRd
+.gr_times_ten <- local({
+  caret <- "(?: ?\\^ ?[({]?[-+\u2212]?[0-9]|\\*\\*[({]?[-+]?[0-9])"
+  small <- "(?:<sup>|[\u207a\u207b\u2070\u00b9\u00b2\u00b3\u2074-\u2079])"
+  times <- "(?:[x*\u00d7\u00b7\u22c5\u2219]|\\\\times|\\\\cdot)"
+  list(after = paste0("^(?:[.]0*|,0+)? ?", times, " ?10(?:", caret, "|", small, ")"),
+       raised = paste0("^", caret),
+       raised_small = paste0("^", small),
+       product = paste0("[0-9][.]? ?", times, " ?$"),
+       before = "(?<![0-9.,])10(?: ?\\^ ?|\\*\\*|<sup>)[({]?[-+]?$")
+})
+
+#' Every position of `needle` in `text`, overlapping ones included: gregexpr()
+#' goes on after the end of a match, so it finds "no no" in "xno no no" only
+#' inside the first word. The core's find_all() is not exported.
+#' @noRd
+overlapping_matches <- function(needle, text) {
+  literal <- paste0("\\Q", gsub("\\E", "\\E\\\\E\\Q", needle, fixed = TRUE), "\\E")
+  at <- as.integer(gregexpr(paste0("(?=", literal, ")"), text, perl = TRUE)[[1L]])
+  at[at > 0L]
+}
+
 #' contains_answer() for the text as written.
 #' @noRd
 contains_written <- function(needle, text) {
-  at <- gregexpr(needle, text, fixed = TRUE)[[1]]
-  if (at[1L] < 0L) return(FALSE)
+  at <- overlapping_matches(needle, text)
+  if (!length(at)) return(FALSE)
   word_start <- grepl("^[[:alnum:]]", needle)
   word_end <- grepl("[[:alnum:]]$", needle)
   digit_start <- grepl("^[0-9]", needle)
@@ -383,8 +428,10 @@ contains_written <- function(needle, text) {
   decimal_start <- grepl("^[.,][0-9]", needle)
   if (!word_start && !word_end && !signed_start && !decimal_start) return(TRUE)
   len <- nchar(needle)
+  ten <- grepl("(^|[^0-9.,])10$", needle)
   for (s in at) {
     before <- substr(text, max(1L, s - 4L), s - 1L)
+    wider <- substr(text, max(1L, s - 12L), s - 1L)
     after <- substr(text, s + len, s + len + 1L)
     rest <- substr(text, s + len, nchar(text))
     zeros <- digit_end && !grepl("[.,]", needle) &&
@@ -394,8 +441,14 @@ contains_written <- function(needle, text) {
     clash_before <- (word_start && grepl("[[:alnum:]]$", before)) ||
       ((digit_start || decimal_start) && grepl("([.,]|(^|[^0-9])[-\u2212])$", before)) ||
       ((signed_start || decimal_start) && grepl("[0-9]$", before)) ||
-      ((digit_start || signed_start) && grepl("[0-9][.]?e[+-]?$", before))
-    exponent <- digit_end && grepl("^([.]0*|,0+)?e[+-]?[0-9]", rest)
+      ((digit_start || signed_start) &&
+         (grepl("[0-9][.]?e[+-]?$", before) ||
+            grepl(.gr_times_ten$before, wider, perl = TRUE)))
+    exponent <- digit_end &&
+      (grepl("^([.]0*|,0+)?e[+-]?[0-9]", rest) || grepl(.gr_times_ten$after, rest, perl = TRUE) ||
+         (ten && grepl(.gr_times_ten$raised, rest, perl = TRUE)) ||
+         (ten && grepl(.gr_times_ten$raised_small, rest, perl = TRUE) &&
+            grepl(.gr_times_ten$product, wider, perl = TRUE)))
     clash_after <- if (digit_end) exponent || (!zeros && grepl("^([0-9]|[.,][0-9])", after))
                    else word_end && grepl("^[[:alnum:]]", after)
     if (!clash_before && !clash_after && !dated) return(TRUE)

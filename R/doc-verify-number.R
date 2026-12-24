@@ -293,6 +293,12 @@ fraction_readings <- function(whole, frac) {
 #' there to catch an invented 0, 1 or 2: "no" is 0 before a counted noun ("no
 #' deaths", "No participants died"), never before "difference", "significant"
 #' or "effect"; "none", "nobody" and "no one" are 0; "both" and "twice" are 2.
+#' "Second" after a tens word is a unit of time as often as an ordinal, so "a
+#' thirty second rest" is read as 30 and as 32. With a hyphen it is 32 alone,
+#' unless "a", "an", "each", "every" or "per" comes before it: "the
+#' twenty-second visit" is 22, and "a thirty-second hold" is read both ways.
+#' "And" between two whole numbers joins nothing: "between one hundred and two
+#' hundred" is 100 and 200.
 #' A bare ordinal ("the first visit", "the second author"), "one of" and
 #' "once" or "single" are not counts, and "half" is 0.5 only as "a half",
 #' "one half" or "half of".
@@ -326,6 +332,19 @@ word_numbers <- function(s) {
     total <<- 0; cur <<- 0; last <<- ""; card <<- FALSE
   }
   then <- function(i, set) after(i) %in% set
+  # Whether the "and" at token i starts another number: after "hundred", one
+  # with a "hundred" or "dozen" of its own before any scale word; after a
+  # scale word, one whose first scale word is as large or larger.
+  another <- function(i) {
+    k <- 1L
+    part <- c(names(.gr_number_words), if (last == "scale") c("hundred", "dozen"))
+    while (after(i, k) %in% part) k <- k + 1L
+    nxt <- after(i, k)
+    if (last == "hundred") return(nxt %in% c("hundred", "dozen"))
+    nxt %in% names(.gr_scale_words) && .gr_scale_words[[nxt]] >= scale
+  }
+  scale <- 0
+  tens <- numeric(0)
   for (i in seq_len(n)) {
     t <- toks[i]
     if (i > 1L && !glue[i]) close()
@@ -337,6 +356,11 @@ word_numbers <- function(s) {
       # "twenty four" is one number; "two three" and "twenty thirty" are two.
       if (last %in% c("unit", "teen") || (last == "tens" && kind != "unit")) close()
       if (!nzchar(last)) start <- i
+      if (t == "second" && last == "tens" &&
+          (!grepl("-", substring(s, to[i - 1L] + 1L, from[i] - 1L), fixed = TRUE) ||
+           before(start) %in% c("a", "an", "each", "every", "per"))) {
+        tens <- c(tens, total + cur)
+      }
       cur <- cur + v
       last <- kind
       end <- i
@@ -350,11 +374,13 @@ word_numbers <- function(s) {
       # Only after a number: the "million" of "1.2 million" is not 1e6 on its
       # own (digit_numbers() reads that one), and "a million" set `last`.
       total <- total + (if (cur > 0) cur else 1) * .gr_scale_words[[t]]
+      scale <- .gr_scale_words[[t]]
       cur <- 0
       last <- "scale"
       end <- i
       card <- TRUE
-    } else if (t == "and" && last %in% c("hundred", "scale") && then(i, names(small))) {
+    } else if (t == "and" && last %in% c("hundred", "scale") && then(i, names(small)) &&
+               !another(i)) {
       next
     } else if (t == "a" && then(i, c("hundred", "dozen", names(.gr_scale_words)))) {
       close()
@@ -368,7 +394,7 @@ word_numbers <- function(s) {
   close()
 
   count <- !rb
-  out <- rv[count]
+  out <- c(rv[count], tens)
   for (r in which(count)) {
     e <- rl[r]
     if (grepl("^\\s*(?:%|per ?cent(?![a-z]))", substr(s, to[e] + 1L, to[e] + 12L), perl = TRUE)) {
@@ -959,7 +985,9 @@ signed_values <- function(text) {
   none <- data.frame(size = numeric(0), negative = logical(0), fall = logical(0))
   rows <- lapply(split_sentences(as_chr1(text, "")), function(s) {
     s <- gsub("(?m)^\\h*[-*+\u2013\u2014]\\h+", "", s, perl = TRUE)
-    s <- gsub("(?<=\\h)[-\u2013\u2014] +(?=\\P{L}{0,3}\\p{Nd})", "; ", s, perl = TRUE)
+    # After "=" or another comparison sign it is a minus: "d = - 0.5".
+    s <- gsub("(?<=\\h)(?<![=<>\u2248]\\h)[-\u2013\u2014] +(?=\\P{L}{0,3}\\p{Nd})", "; ", s,
+              perl = TRUE)
     f <- repair_figures(s)
     f <- f[!grepl("^\\p{L}", f, perl = TRUE)]
     size <- suppressWarnings(as.numeric(gsub(",", "", sub("^-", "", f), fixed = TRUE)))
