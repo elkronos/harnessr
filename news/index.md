@@ -2,6 +2,30 @@
 
 ## harnessr 0.8.0.9000
 
+### Corrections
+
+- Proposition, extraction and revision checks preserve signs across
+  decimal commas, percentages, scaled counts and scientific notation.
+  They recognize decimal digits across scripts and distinguish a spaced
+  minus after “was” from a dash separating a label and a count.
+- Extraction and revisions distinguish small measurements and large
+  counts. Proposition checks compare complete values and signs. Falling
+  back to sentences keeps the number of rejected propositions.
+- Changing measurement units preserves interval agreement and
+  uncertainty estimates for small values in
+  [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md)
+  and
+  [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md).
+  Distinct inclusion probabilities select the weighted estimator in
+  [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md).
+- The alternative annotator test handles large integer differences and
+  empty reviewer columns. Numeric estimation and agreement checks reject
+  infinite observations. Missing agreement inputs give a settings error.
+- [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+  leaves computed defaults for the call and uses the first advertised
+  choice when a choice is omitted. Give a type in `args` for computed
+  defaults whose type cannot be inferred from a literal.
+
 ### Changed defaults
 
 - **A batch of documents has a total spending limit.**

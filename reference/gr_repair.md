@@ -152,8 +152,8 @@ writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 syn <- gr_synthesise(gr_extract(f, fields, client = cl), question = "Does it work?",
                      outline = c("Included studies" = "How many, of what design"),
                      client = cl)
-#> [1/1] file1b0330dc2dd8.txt
-#> Extracting 'file1b0330dc2dd8.txt' with the 'txt' extractor.
+#> [1/1] file1bc4445942a7.txt
+#> Extracting 'file1bc4445942a7.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).

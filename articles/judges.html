@@ -184,7 +184,7 @@ decisions are right 90% of the time:</p>
 <span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_validate</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judged</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="va">v</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config e9b61470aa4b (grade, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 40f09e4a2647</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 7a6c6048febf</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 882720647ca0</span></span>
 <span><span class="co">#&gt;   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.850 [0.750, 0.950]</span></span>
@@ -427,7 +427,7 @@ back:</p>
 <span><span class="fu"><a href="../reference/as_json.html">as_json</a></span><span class="op">(</span><span class="va">back</span><span class="op">)</span></span>
 <span><span class="co">#&gt; {</span></span>
 <span><span class="co">#&gt;   "author": "A. Person",</span></span>
-<span><span class="co">#&gt;   "created_utc": "2026-12-24T13:12:26Z",</span></span>
+<span><span class="co">#&gt;   "created_utc": "2026-12-24T18:56:44Z",</span></span>
 <span><span class="co">#&gt;   "format": "harnessr-rubric",</span></span>
 <span><span class="co">#&gt;   "harnessr": "0.8.0.9000",</span></span>
 <span><span class="co">#&gt;   "hr_schema_version": 1,</span></span>
@@ -593,7 +593,7 @@ from above as a <code>"harnessr-judge-validation"</code> file, and
 <span><span class="va">shared</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_read</a></span><span class="op">(</span><span class="va">record_path</span><span class="op">)</span></span>
 <span><span class="va">shared</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config e9b61470aa4b (grade, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: file, record_sha256 40f09e4a2647</span></span>
+<span><span class="co">#&gt;   origin: file, record_sha256 7a6c6048febf</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 882720647ca0</span></span>
 <span><span class="co">#&gt;   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.850 [0.750, 0.950]</span></span>
@@ -831,7 +831,7 @@ pass <code>keep_cancelled = TRUE</code>.</p>
 <span><span class="co">#&gt;   scale: rubric faithful-answer, rubric_sha256 db80a095c2be</span></span>
 <span><span class="co">#&gt;   status: column `was_cancelled`, kept submitted; dropped none</span></span>
 <span><span class="co">#&gt;   rater ids: HMAC-SHA256 under a key not stored</span></span>
-<span><span class="co">#&gt;   source: "/tmp/Rtmpf503mk/file8e7a54f0341f.json", source_sha256 af5165d53d5e</span></span>
+<span><span class="co">#&gt;   source: "/tmp/Rtmp4HUn5E/file8f047822385c.json", source_sha256 af5165d53d5e</span></span>
 <span><span class="co">#&gt;  item_id                                                         rater_id value</span></span>
 <span><span class="co">#&gt;        1 0345b64b4f441fc964e49d80250f1930027a633a606b8c970c4f6b6f204d3a78  pass</span></span>
 <span><span class="co">#&gt;        1 4ae4d09c3afe10f3984fef1d8f909c8d84ed2b6a35943065f312cb8e139ebc66  fail</span></span>
@@ -948,7 +948,7 @@ against no rubric, are refused with class
 <span>                                       judge_config <span class="op">=</span> <span class="va">graded</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_validate</a></span><span class="op">(</span><span class="va">graded</span>, <span class="va">panel_labels</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 6ee3f529e08f (grade, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 318f91631c67</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 2d114000b389</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 58ed7f31721a</span></span>
 <span><span class="co">#&gt;   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative</span></span>
@@ -1112,7 +1112,7 @@ ceiling route: its 40 double-labelled runs go to one fixed pair, though
 <span>                                           task <span class="op">=</span> <span class="st">"sums"</span><span class="op">)</span></span>
 <span><span class="va">sums_registration</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_registration&gt; replacement claim, route ceiling</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 bdef566eb50f, created 2026-12-24T13:12:32.268Z</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 b2ddd1abb5b5, created 2026-12-24T18:56:51.458Z</span></span>
 <span><span class="co">#&gt;   task: sums</span></span>
 <span><span class="co">#&gt;   sensitivity lower bound &gt;= 0.85, specificity lower bound &gt;= 0.50</span></span>
 <span><span class="co">#&gt;   swap inconsistency &lt;= 0.10</span></span>
@@ -1244,7 +1244,7 @@ turns the sampled runs’ ids into the sheet’s:</p>
 <span>                                       judge_config <span class="op">=</span> <span class="va">graded</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_validate</a></span><span class="op">(</span><span class="va">graded</span>, <span class="va">review_pairs</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 6ee3f529e08f (grade, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 d8abff7e9f20</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 bef12a659c81</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 e2450ec010f3</span></span>
 <span><span class="co">#&gt;   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative</span></span>
@@ -1299,9 +1299,9 @@ grade, which tends to favour the judge.</p>
 <span>                                      registration <span class="op">=</span> <span class="va">sums_registration</span><span class="op">)</span></span>
 <span><span class="va">admit_validation</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 6ee3f529e08f (grade, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 c7902d6fb34b</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 3525c8368f3a</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 e2450ec010f3</span></span>
-<span><span class="co">#&gt;   registration: record_sha256 bdef566eb50f; labels imported: 2026-12-24T13:12:32Z</span></span>
+<span><span class="co">#&gt;   registration: record_sha256 b2ddd1abb5b5; labels imported: 2026-12-24T18:56:51Z</span></span>
 <span><span class="co">#&gt;   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative</span></span>
 <span><span class="co">#&gt;   kappa:       0.713 [0.598, 0.807]</span></span>
@@ -1317,8 +1317,8 @@ gives a reason for each condition, and leaves the record as it was:</p>
 <div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_judge_admit.html">hr_judge_admit</a></span><span class="op">(</span><span class="va">admit_validation</span>, <span class="fu"><a href="../reference/hr_judge_registration.html">hr_judge_registration_read</a></span><span class="op">(</span><span class="va">registration_path</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_admission&gt; not admitted for a replacement claim by the ceiling route</span></span>
-<span><span class="co">#&gt;   thresholds: registered (from the registration); the registration was made at 2026-12-24T13:12:32.268Z, in the second the scores were imported (2026-12-24T13:12:32Z, kept to the second); their order within that second is not shown</span></span>
-<span><span class="co">#&gt;   record: config 6ee3f529e08f, record_sha256 c7902d6fb34b, task sums</span></span>
+<span><span class="co">#&gt;   thresholds: registered (from the registration); the registration was made at 2026-12-24T18:56:51.458Z, in the second the scores were imported (2026-12-24T18:56:51Z, kept to the second); their order within that second is not shown</span></span>
+<span><span class="co">#&gt;   record: config 6ee3f529e08f, record_sha256 3525c8368f3a, task sums</span></span>
 <span><span class="co">#&gt;   sensitivity pass       lower bound of the Wilson interval 0.939 is at or above 0.85</span></span>
 <span><span class="co">#&gt;   specificity pass       lower bound of the Wilson interval 0.590 is at or above 0.50</span></span>
 <span><span class="co">#&gt;   swap        pass       swap inconsistency 0.000 is at or below 0.10</span></span>
@@ -1341,7 +1341,7 @@ hand, the bounds are labelled post hoc:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_judge_admit.html">hr_judge_admit</a></span><span class="op">(</span><span class="va">admit_validation</span>, sens_min <span class="op">=</span> <span class="fl">0.85</span>, spec_min <span class="op">=</span> <span class="fl">0.50</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_admission&gt; admitted for a scoring claim</span></span>
 <span><span class="co">#&gt;   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand</span></span>
-<span><span class="co">#&gt;   record: config 6ee3f529e08f, record_sha256 c7902d6fb34b</span></span>
+<span><span class="co">#&gt;   record: config 6ee3f529e08f, record_sha256 3525c8368f3a</span></span>
 <span><span class="co">#&gt;   sensitivity pass       lower bound of the Wilson interval 0.939 is at or above 0.85</span></span>
 <span><span class="co">#&gt;   specificity pass       lower bound of the Wilson interval 0.590 is at or above 0.50</span></span>
 <span><span class="co">#&gt;   swap        pass       swap inconsistency 0.000 is at or below 0.10</span></span>
@@ -1389,7 +1389,7 @@ rows:</p>
 <span><span class="co">#&gt;  careful -        0.950  200   10   0      0           0.0000</span></span>
 <span><span class="co">#&gt;  hasty   -        0.400  200  120   0      0           0.0000</span></span>
 <span><span class="co">#&gt;   cost: $0.0000 across mock-model, prices as of 2026-12</span></span>
-<span><span class="co">#&gt;   400 row(s) were scored by a judge that failed admission (admission f1d872307c6e): their accuracy is triage, the triage column alone, and is not reportable.</span></span>
+<span><span class="co">#&gt;   400 row(s) were scored by a judge that failed admission (admission 97357e238940): their accuracy is triage, the triage column alone, and is not reportable.</span></span>
 <span><span class="co">#&gt;   Descriptive only: accuracy is the mean over runs within each item, then over labelled items, with no interval.</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="va">triage_bench</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Error in hr_report(triage_bench, B = 200) : </span></span>
@@ -1414,8 +1414,8 @@ attribute:</p>
 <span><span class="co">#&gt;  $ fn_sha256        : chr "daaf4e3f7d9d7938dc5c8f234f894a35d2bcce9590b850f51c456714103b1c45"</span></span>
 <span><span class="co">#&gt;  $ fn_hash_method   : chr "deparse"</span></span>
 <span><span class="co">#&gt;  $ config_hash      : chr "6ee3f529e08f95cd589b87f48ce52fcdb122d1890fb91913f3f92e89ca889d78"</span></span>
-<span><span class="co">#&gt;  $ validation_sha256: chr "c7902d6fb34bbd13b7b7d7528129d393c0f2f5b855a1198ac76933eddaf4097d"</span></span>
-<span><span class="co">#&gt;  $ admission_sha256 : chr "f1d872307c6eabd4bc296eaef571dff0935080b914a218f526af86a8dc3ba319"</span></span>
+<span><span class="co">#&gt;  $ validation_sha256: chr "3525c8368f3ae8aad84af96f627392f03c230160d00c5f0bc8a94f9afff95350"</span></span>
+<span><span class="co">#&gt;  $ admission_sha256 : chr "97357e238940d67791c13fec2baefaaee481ed88e2d9a503f8593eedc5df2ad8"</span></span>
 <span><span class="co">#&gt;  $ admitted         : logi FALSE</span></span></code></pre></div>
 </div>
 </div>
