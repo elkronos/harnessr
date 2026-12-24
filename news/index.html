@@ -595,6 +595,8 @@
 <li>
 <strong>An ensemble whose members all read cleanly and found nothing is not partial.</strong> It always was, with no reason given. It is still partial when a member’s own read was. <code>notes$clean_members</code> names the members that lost no request.</li>
 <li>
+<strong>Code in a web page saved with Windows line endings has plain line breaks.</strong> On some systems a <code>&lt;pre&gt;</code> kept a carriage return at the end of each line.</li>
+<li>
 <strong><code>preview</code> says when its second look failed.</strong> With <code>reread_on = "not_found"</code>, a failed re-read looked the same as one that found nothing. The answer is now partial, with outcome <code>"failed"</code> and the error.</li>
 <li>
 <strong>“Not found in the document.” is no longer said after a retrieval step that left chunks out.</strong> A reader after <code><a href="../reference/gr_step.html">gr_step_retrieve()</a></code> reads only the chunks it was given, so the wording is now “Not found in the part of the document that was read.” It is unchanged when the step kept every chunk. <code>notes$retrieved_from</code> gives the number of chunks before the step.</li>

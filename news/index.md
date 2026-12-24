@@ -1338,6 +1338,9 @@ what always needs a person.
   partial.** It always was, with no reason given. It is still partial
   when a member’s own read was. `notes$clean_members` names the members
   that lost no request.
+- **Code in a web page saved with Windows line endings has plain line
+  breaks.** On some systems a `<pre>` kept a carriage return at the end
+  of each line.
 - **`preview` says when its second look failed.** With
   `reread_on = "not_found"`, a failed re-read looked the same as one
   that found nothing. The answer is now partial, with outcome `"failed"`

@@ -339,12 +339,12 @@ add to one: <code><a href="hr_trace_event.html">hr_trace_event()</a></code>. To 
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"A question?"</span>, trace <span class="op">=</span> <span class="va">tr</span>, label <span class="op">=</span> <span class="st">"ask"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="hr_trace_event.html">hr_trace_event</a></span><span class="op">(</span><span class="va">tr</span>, <span class="st">"tool"</span>, name <span class="op">=</span> <span class="st">"search"</span>, call_id <span class="op">=</span> <span class="st">"c1"</span>, status <span class="op">=</span> <span class="st">"ok"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_trace run_20261224104450.566_749a7a&gt;  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_trace run_20261224130553.416_2bbbb0&gt;  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   steps: ask x1, event.tool x1 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   cost: $0.0000 across mock-model, prices as of 2026-12</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   time: 0.01 s (requests 17%, local 0%, overhead 83%)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   time: 0.00 s (requests 26%, local 0%, overhead 74%)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   usage: estimated locally for 100% of requests (the provider reported none)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   started: 2026-12-24T10:44:50.567Z </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   started: 2026-12-24T13:05:53.417Z </span>
 <span class="r-in"><span><span class="fu"><a href="hr_trace_events.html">hr_trace_events</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"label"</span>, <span class="st">"note"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   step      label          note</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1    2 event.tool search c1: ok</span>
@@ -357,12 +357,12 @@ add to one: <code><a href="hr_trace_event.html">hr_trace_event()</a></code>. To 
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="gr_read.html">gr_read</a></span><span class="op">(</span><span class="va">ch</span>, <span class="st">"What was revenue?"</span>, <span class="va">cl</span>, <span class="st">"map_reduce"</span>, trace <span class="op">=</span> <span class="va">tr</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_trace run_20261224104450.579_a374dc&gt;  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_trace run_20261224130553.426_077118&gt;  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   steps: map.answer x5, preflight x1, reduce x1 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   cost: $0.0000 across mock-model, prices as of 2026-12</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   time: 0.09 s (requests 7%, local 0%, overhead 93%)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   time: 0.07 s (requests 9%, local 0%, overhead 91%)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   usage: estimated locally for 100% of requests (the provider reported none)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   started: 2026-12-24T10:44:50.579Z </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   started: 2026-12-24T13:05:53.426Z </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># One row per request, with what each cost and how long it took.</span></span></span>
 <span class="r-in"><span><span class="va">reqs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span></span></span>

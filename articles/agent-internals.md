@@ -105,7 +105,7 @@ res
 #>   6 steps, 6 model calls, 0.00 US dollars spent
 #>   test rounds: failed, passed
 #>   patch: 9 lines
-#>   folder: /tmp/RtmpXRfbRQ/run-4bea2b81684f
+#>   folder: /tmp/Rtmpym8mPw/run-4ac518cb7fca
 ```
 
 Six requests to the model and two rounds of tests. The stages below
