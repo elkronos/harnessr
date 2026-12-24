@@ -60,7 +60,7 @@ test_that("custom cleaning with every step unticked cleans nothing", {
   writeLines(c("The gain was attri-", "buted to the new plant.", "", "Page 3", "",
                "Revenue was 45.2 million dollars."), file.path(dir, "report.txt"))
   e <- shiny_app(dir, hr_mock_client(function(m, p) "unused"))
-  f <- normalizePath(file.path(dir, "report.txt"))
+  f <- normalizePath(file.path(dir, "report.txt"), winslash = "/")
   shiny::testServer(e$server, {
     # An empty checkbox group reaches the server as NULL.
     app_inputs(session, f, clean_preset = "custom", clean_steps = NULL)
@@ -89,7 +89,7 @@ test_that("a second click on Ask made during a run does not bill the run twice",
   writeLines(revenue_lines(), file.path(dir, "report.txt"))
   cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
   e <- shiny_app(dir, cl)
-  f <- normalizePath(file.path(dir, "report.txt"))
+  f <- normalizePath(file.path(dir, "report.txt"), winslash = "/")
   shiny::testServer(e$server, {
     app_inputs(session, f)
     # The question and the click arrive together, as a blur and a click do.
@@ -130,7 +130,7 @@ test_that("the app says why an answer is partial when every request failed", {
               class = "gr_result")
   })
   e <- shiny_app(dir, cl)
-  f <- normalizePath(file.path(dir, "report.txt"))
+  f <- normalizePath(file.path(dir, "report.txt"), winslash = "/")
   shiny::testServer(e$server, {
     app_inputs(session, f, max_tokens = 100, readers = c("map_reduce", "retrieve"))
     session$setInputs(question = "What was revenue?", go = 1)
@@ -156,7 +156,7 @@ test_that("a complete answer shows no reason and its own text", {
   dir <- withr::local_tempdir()
   writeLines(revenue_lines(), file.path(dir, "report.txt"))
   e <- shiny_app(dir, hr_mock_client(function(m, p) "Revenue was 45.2 million dollars."))
-  f <- normalizePath(file.path(dir, "report.txt"))
+  f <- normalizePath(file.path(dir, "report.txt"), winslash = "/")
   shiny::testServer(e$server, {
     app_inputs(session, f, readers = "stuff")
     session$setInputs(question = "What was revenue?", go = 1)
@@ -178,7 +178,7 @@ test_that("a recipe that threw still shows its whole error", {
   dir <- withr::local_tempdir()
   writeLines(revenue_lines(), file.path(dir, "report.txt"))
   e <- shiny_app(dir, hr_mock_client(function(m, p) "unused"))
-  f <- normalizePath(file.path(dir, "report.txt"))
+  f <- normalizePath(file.path(dir, "report.txt"), winslash = "/")
   shiny::testServer(e$server, {
     app_inputs(session, f, readers = "boom")
     quiet(session$setInputs(question = "What was revenue?", go = 1))
@@ -285,7 +285,7 @@ test_that("clearing the cost field keeps the R session's cap, and the label says
   })
   e <- shiny_app(dir, cl)
   expect_match(e$cap_label, "blank = this R session's cap, $3", fixed = TRUE)
-  f <- normalizePath(file.path(dir, "report.txt"))
+  f <- normalizePath(file.path(dir, "report.txt"), winslash = "/")
   shiny::testServer(e$server, {
     # A cleared numericInput sends NA; the run went with no limit at all.
     app_inputs(session, f, readers = "stuff", max_cost = NA)

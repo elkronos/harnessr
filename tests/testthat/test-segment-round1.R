@@ -239,7 +239,7 @@ test_that("the Shiny chunking preview applies the cost cap and does not claim to
   quiet(sys.source(app, envir = env, keep.source = FALSE))
   shiny::testServer(env$server, {
     session$setInputs(api_key = "not-a-real-key", model = "mock-model",
-                      file = normalizePath(file.path(dir, "long.txt")),
+                      file = normalizePath(file.path(dir, "long.txt"), winslash = "/"),
                       clean_preset = "standard", ocr = "auto",
                       segmenter = "proposition", max_tokens = 400, overlap = 0,
                       min_tokens = 0, parallel = FALSE, max_cost = 0.001)

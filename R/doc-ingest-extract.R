@@ -686,6 +686,10 @@ html_blocks <- function(doc, scripts = "mark") {
   }
   source_text <- function(node) gsub("[ \t\r\n\f]+", " ", xml2::xml_text(node), perl = TRUE)
 
+  # The code in a <pre>, its line breaks as "\n". A page saved with Windows line
+  # endings keeps the "\r" under some versions of libxml2 and not others.
+  pre_text <- function(node) trimws(gsub("\r\n?", "\n", xml2::xml_text(node), perl = TRUE))
+
   # All the text under a node on one line, block boundaries and line breaks
   # read as spaces: for a heading, a caption, or a table cell. A table inside
   # a cell is left to read_table(), which reads it after the row. A <pre> keeps
@@ -707,7 +711,7 @@ html_blocks <- function(doc, scripts = "mark") {
           if (identical(nm, "table")) next
           if (identical(nm, "pre")) {
             close_run()
-            code <- trimws(xml2::xml_text(ch))
+            code <- pre_text(ch)
             if (nzchar(code)) segs$add(code)
             next
           }
@@ -868,7 +872,7 @@ html_blocks <- function(doc, scripts = "mark") {
       } else {
         flush()
         if (grepl("^h[1-6]$", nm)) emit(flat_text(ch), "heading")
-        else if (identical(nm, "pre")) emit(trimws(xml2::xml_text(ch)), "code")
+        else if (identical(nm, "pre")) emit(pre_text(ch), "code")
         else if (identical(nm, "table")) read_table(ch)
         else walk(ch)
         flush()
