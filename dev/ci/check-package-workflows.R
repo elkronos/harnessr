@@ -130,14 +130,14 @@ local({
     '  */cran-check.yaml/runs"?branch=main&head_sha=abc&per_page=1") jq -r "$4" "$FIXTURE" ;;',
     '  */workflows/*.yaml/runs*) exit 0 ;;',
     '  */pulls/7) echo abc ;;',
-    '  */runs/42) jq -r "$4" "$FIXTURE" ;;',
+    '  */runs/42) if [[ "$4" == ".run_attempt" ]]; then echo "$AFTER"; else jq -r "$4" "$FIXTURE"; fi ;;',
     '  */jobs) jq -r "$4" "$FIXTURE" ;;',
     '  */1/annotations|*/2/annotations) echo "The job was not acquired by Runner" ;;',
     '  */5/annotations) echo "The hosted runner lost communication with the server." ;;',
     '  */annotations) echo "Cancelled by user" ;;',
     '  */logs) echo "Failed to download action ENOTFOUND"',
     '    if [[ "$2" == */4/logs ]]; then echo "end-action id=r-lib_actions_4;outcome=failure"; fi ;;',
-    '  rerun) [[ "$*" == "run rerun 42 --failed" ]] && echo "retried" ;;',
+    '  rerun) [[ "$AFTER" == 0 && "$*" == "run rerun 42 --failed" ]] && echo "retried" ;;',
     '  *) exit 1 ;;',
     'esac'), stub)
   Sys.chmod(stub, "0755")
@@ -147,7 +147,8 @@ local({
             id, paste(steps, collapse = ","), result, os)
   }
   replay <- function(..., workflow = cran$name, expected = FALSE, scheduled = NULL,
-                     event = "schedule", conclusion = "failure", active = FALSE, head = "abc") {
+                     event = "schedule", conclusion = "failure", active = FALSE, head = "abc",
+                     after = 0L) {
     fixture <- file.path(path, "jobs.json")
     runs <- sprintf('{"id":42,"run_attempt":%d,"event":"%s","conclusion":"%s"}',
                     if (is.null(scheduled)) 1L else scheduled, event, conclusion)
@@ -155,18 +156,22 @@ local({
     writeLines(paste0('{"status":"', state, '","run_attempt":', if (is.null(scheduled)) 1L else scheduled,
                       ',"jobs":[', paste(c(...), collapse = ","), '],"workflow_runs":[', runs, ']}'), fixture)
     trigger <- if (is.null(scheduled)) "workflow_run" else "schedule"
-    out <- system2("bash", c("-eo", "pipefail", shQuote(script)), stdout = TRUE, stderr = TRUE,
+    out <- suppressWarnings(system2("bash", c("-eo", "pipefail", shQuote(script)), stdout = TRUE, stderr = TRUE,
                    env = c(paste0("PATH=", shQuote(paste(path, Sys.getenv("PATH"), sep = ":"))),
                            paste0("FIXTURE=", shQuote(fixture)), paste0("WORKFLOW=", workflow),
                            "GITHUB_REF_NAME=main", "GITHUB_SHA=abc", paste0("GITHUB_EVENT_NAME=", trigger),
                            paste0("SOURCE_EVENT=", event), paste0("SOURCE_SHA=", head), "SOURCE_PR=7",
-                           "GH_REPO=test/test", "RUN_ID=42", "ATTEMPT=1", "GH_TOKEN="))
-    stopifnot(is.null(attr(out, "status")), sum(out == "retried") == as.integer(expected))
+                           paste0("AFTER=", after), "GH_REPO=test/test", "RUN_ID=42", "ATTEMPT=1", "GH_TOKEN=")))
+    stopifnot(identical(is.null(attr(out, "status")), after != 1L),
+              any(grepl("Recovery already started", out, fixed = TRUE)) == (after == 2L),
+              sum(out == "retried") == as.integer(expected))
   }
   replay(mac_job(1), mac_job(2, result = "failure"), mac_job(3, 9, "success"), expected = TRUE)
   replay(mac_job(1), mac_job(2, os = "windows-latest"), expected = TRUE)
   replay(mac_job(1, os = "self-hosted"))
   replay(mac_job(1), active = TRUE)
+  replay(mac_job(1), after = 2L)
+  replay(mac_job(1), after = 1L)
   replay(mac_job(1), event = "pull_request", expected = TRUE)
   replay(mac_job(1), event = "pull_request", head = "superseded")
   replay(mac_job(1), mac_job(2, 9, "failure"))

@@ -115,7 +115,9 @@ default branch commit. It checks the latest run of each workflow and stops
 after ten attempts. A prolonged outage still needs a working runner to
 certify the build.
 
-All five package checks must pass: three on Linux, one on macOS and one on Windows. Run `Rscript dev/ci/check-package-workflows.R`
+The branch must be up to date with main before merging. Its 21 required
+GitHub Actions checks include all six CRAN jobs and all five regular package
+checks across Linux, macOS and Windows. Run `Rscript dev/ci/check-package-workflows.R`
 with `yaml` installed to verify the platform settings and shared check.
 
 After installing the current source, run `Rscript dev/ci/test-groups.R 2 4`

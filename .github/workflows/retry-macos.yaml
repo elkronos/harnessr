@@ -82,7 +82,16 @@ jobs:
               current=$(gh api "repos/$GH_REPO/pulls/$SOURCE_PR" --jq 'select(.state == "open") | .head.sha')
               if [[ "$current" != "$SOURCE_SHA" ]]; then return 0; fi
             fi
-            gh run rerun "$run_id" --failed
+            # Between the read and the request another retry can win.
+            # Accept that race only if GitHub confirms a new attempt.
+            if ! gh run rerun "$run_id" --failed; then
+              current=$(gh api "repos/$GH_REPO/actions/runs/$run_id" --jq '.run_attempt')
+              if [[ "$current" =~ ^[0-9]+$ && "$current" -gt "$attempt" ]]; then
+                echo "Recovery already started for run $run_id."
+                return 0
+              fi
+              return 1
+            fi
           }
 
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
