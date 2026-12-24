@@ -54,3 +54,26 @@ stopifnot(check_gate("success"))
 for (key in keys) stopifnot(!check_gate("success", missing = key))
 for (state in c("cancelled", "failure", "skipped")) stopifnot(!check_gate(state))
 cat("Test grouping and completion checks passed.\n")
+
+# Moving the clock into a helper must not move these tests into parallel groups.
+stopifnot(all(c("test-ingest-round3.R", "test-ingest-round5.R", "test-clean-round6.R") %in% timed))
+
+# Simulate a 64 Hz elapsed clock. Isolated short calls can round down to
+# one tick. Check that the estimator still distinguishes quadratic work.
+local({
+  source("tests/testthat/helper-timing.R", local = TRUE)
+  now <- 0
+  system.time <- function(expr) {
+    start <- floor(now * 64)
+    force(expr)
+    c(elapsed = (floor(now * 64) - start) / 64)
+  }
+  time_for <- function(seconds) scaling_time(function() now <<- now + seconds)
+  for (phase in 0:99) {
+    now <- phase / 6400
+    small <- time_for(0.0275)
+    stopifnot(time_for(8 * 0.0275) / small < 20,
+              time_for(12.5 * 0.0275) / small < 20,
+              time_for(64 * 0.0275) / small > 20)
+  }
+})

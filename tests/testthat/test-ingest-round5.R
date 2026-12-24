@@ -22,9 +22,7 @@ test_that("rejoining hyphenated words takes time in proportion to the block", {
                  "AIDS epidemic and mito-\nchondria. \u2019")
   timed <- function(k, reps) {
     x <- paste(rep(unit, k), collapse = " ")
-    min(vapply(seq_len(reps), function(i) {
-      system.time(harnessr:::rejoin_hyphenated(x))[["elapsed"]]
-    }, numeric(1)))
+    scaling_time(function() harnessr:::rejoin_hyphenated(x), reps)
   }
   # Eight times the text. Before: some 60 times as long (8,000 units: 20 s;
   # a 2 MB block took a minute, against 0.05 s at the first release).
@@ -227,9 +225,7 @@ test_that("deciding whether a table lays out the page takes time in proportion t
   timed <- function(html, reps = 1L) {
     p <- withr::local_tempfile(fileext = ".html")
     writeLines(paste0("<html><body>", html, "</body></html>"), p)
-    min(vapply(seq_len(reps), function(i) {
-      system.time(harnessr:::extract_html(p, list()))[["elapsed"]]
-    }, numeric(1)))
+    scaling_time(function() harnessr:::extract_html(p, list()), reps)
   }
   column <- function(n) paste0("<table>", paste0("<tr><td><p>row ", seq_len(n), "</p></td></tr>",
                                                  collapse = ""), "</table>")
