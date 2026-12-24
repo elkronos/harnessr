@@ -80,7 +80,9 @@ and, from it:
 - `po`, the observed agreement, with a Wilson interval;
 
 - Cohen's kappa, its large-sample standard error and a percentile
-  bootstrap interval over items;
+  bootstrap interval over items. When one rater used a single category
+  kappa is 0 whatever the other did, so the error and the interval are
+  `NA`, with a note;
 
 - the prevalence index PI = (a - d) / n and bias index BI = (b - c) / n,
   for two categories only;
@@ -150,8 +152,9 @@ and sorted order otherwise. If coders' factors carry different level
 sets (one coder never used "mid" and its factor has only low and high),
 the levels are merged keeping each coder's order, so low, high and low,
 mid, high give low, mid, high. Levels that conflict, or that leave the
-order of two levels open, are an error for the ordinal level. Interval
-and ratio levels need numeric labels.
+order of two levels open, are an error for the ordinal level. So is a
+label from a text or number column that is not among the levels of the
+coders that are factors. Interval and ratio levels need numeric labels.
 
 The bootstrap runs under `seed`, so the same data give the same interval
 every time, and the caller's random state is left as it was.

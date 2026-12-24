@@ -104,6 +104,15 @@ one sampled unit also adds no variance, and the result notes it. Give
 strata that match the design, with one pi per stratum, for the
 correction to be exact.
 
+When every resample gives the same estimate and some stratum was
+sampled, not judged in full, `se` and the interval are `NA` and `note`
+says so: a sample of exclusions with no eligible record among them does
+not show that none was missed. A census keeps its point interval. The
+interval is also too narrow when the sample holds only one or two of the
+rare units. For a rare event use an exact bound, such as
+[`hr_prop_ci()`](https://elkronos.github.io/harnessr/reference/hr_prop_ci.md)
+with `method = "clopper-pearson"` on the sampled stratum.
+
 ## See also
 
 Other statistics:

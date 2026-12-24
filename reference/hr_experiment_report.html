@@ -186,7 +186,11 @@ a warning (class <code>hr_no_rerun</code>).</p></dd>
 
 <dt id="arg-margin">margin<a class="anchor" aria-label="anchor" href="#arg-margin"></a></dt>
 <dd><p>The equivalence margin, a share in (0, 1): 0.05 for cheap
-components, 0.10 at laptop scale.</p></dd>
+components, 0.10 at laptop scale. Left out, a comparison registered with
+<code>hr_experiment(contrasts = )</code> is read at its registered margin and any
+other at 0.10. Given, it holds for every comparison; one registered at
+another margin is then not the registered test, so its <code>registered</code> is
+<code>FALSE</code> and a note names both margins.</p></dd>
 
 
 <dt id="arg-icc">icc<a class="anchor" aria-label="anchor" href="#arg-icc"></a></dt>
@@ -215,7 +219,7 @@ some cluster holds more than one task.</p></dd>
 seeds, as after a budget stop inside a seed: <code>"seeds"</code> (the default)
 leaves out the seeds some task lacks, <code>"tasks"</code> the tasks that lack
 some seed. Passed to <code><a href="hr_experiment_bench.html">hr_experiment_bench()</a></code>; what was left out is in
-<code>notes</code>.</p></dd>
+<code>notes</code>. <code>capped = "drop"</code> changes what happens when it is not given.</p></dd>
 
 
 <dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
@@ -238,9 +242,13 @@ above.</p></dd>
 <code>"usd"</code> and <code>"tokens"</code> add <code>matched</code>: the arms at equal spend, for a
 method that costs more than the one it is compared with. On each task
 both arms get the same budget; an arm makes as many of its recorded
-runs as fit, at least one, stops at the first it accepts and is scored
-on that one. It takes several seeds for the cheaper arm to use what the
-dearer one spends.</p></dd>
+runs as fit at their mean cost on that task, at least one, stops at the
+first it accepts and is scored on that one. As the mean decides, a try
+can cost more than the budget on one task and less on another; <code>matched</code>
+has the mean <code>budget</code>, <code>spent</code> and <code>reference_spent</code>, and a note counts
+the tasks that went over. It takes several seeds for the cheaper arm to
+use what the dearer one spends. Seeds are used in order, in full tries:
+of 5 seeds at 2 runs a try the fifth is not used, and a note says so.</p></dd>
 
 
 <dt id="arg-at">at<a class="anchor" aria-label="anchor" href="#arg-at"></a></dt>
@@ -250,13 +258,26 @@ dearer one spends.</p></dd>
 
 <dt id="arg-accept">accept<a class="anchor" aria-label="anchor" href="#arg-accept"></a></dt>
 <dd><p>The name of a logical column that says a run looked good
-from what the run itself could see. <code>NULL</code> accepts a run that passed, or
-failed only the hidden tests, so the hidden tests choose nothing.</p></dd>
+from what the run itself could see. <code>NULL</code> accepts a run that passed. The
+coding agent's results also tell a run that failed only hidden tests,
+which is accepted too, so the hidden tests choose nothing. Other runners'
+results say only whether the answer was right, and an arm that may stop
+at its first right answer is scored on the best of its runs. When that
+changed a score (the runs of a try were not all right or all wrong), the row
+of <code>matched</code> keeps its estimate, has <code>gold_picked</code> <code>TRUE</code> and no
+interval, and a warning (class <code>hr_accept_correct</code>) and a note say so:
+it is what the cheaper arm could reach if it knew which run was right.
+Name a column to get a fair comparison, or give <code>accept = "correct"</code> when
+a run can see its own result, as with a test it runs itself.</p></dd>
 
 
 <dt id="arg-outcome">outcome<a class="anchor" aria-label="anchor" href="#arg-outcome"></a></dt>
 <dd><p>Names of logged number or <code>TRUE</code>/<code>FALSE</code> columns to compare
-as well, such as <code>"steps"</code> or <code>"spent_usd"</code>, or <code>NULL</code>.</p></dd>
+as well, such as <code>"steps"</code> or <code>"spent_usd"</code>, or <code>NULL</code>. A task with a run
+that lacks the number is left out of that comparison, and a note counts
+it. A <code>TRUE</code>/<code>FALSE</code> or 0/1 column is a share, whose interval is never
+narrower than the number of tasks allows. Any other number gets a plain
+t interval, which has no width when every task shows the same difference.</p></dd>
 
 
 <dt id="arg-by">by<a class="anchor" aria-label="anchor" href="#arg-by"></a></dt>
@@ -268,7 +289,14 @@ as well, such as <code>"steps"</code> or <code>"spent_usd"</code>, or <code>NULL
 <dd><p>What to do with runs a cap stopped (status <code>"budget"</code>):
 <code>"as_scored"</code> (the default) leaves their scores, <code>"drop"</code> leaves out
 their task and seed under every arm, <code>"wrong"</code> counts them as not
-solved. <code><a href="hr_gate.html">hr_gate()</a></code> takes the same choice.</p></dd>
+solved. <code><a href="hr_gate.html">hr_gate()</a></code> takes the same choice. The report needs the same
+seeds on every task, so <code>"drop"</code> takes more than that one pair: when
+<code>balance</code> is not given, the whole task goes, and the other tasks keep
+their seeds. When leaving out the seeds of the capped runs keeps more
+runs, as when a cap stopped most tasks on one seed, those seeds go
+instead.
+Tasks that hit a cap are often the hard ones, so what is left can be an
+easier set.</p></dd>
 
 
 <dt id="arg-acted">acted<a class="anchor" aria-label="anchor" href="#arg-acted"></a></dt>
@@ -326,8 +354,9 @@ about them.</p></dd>
 <dt><code>matched</code>, <code>outcomes</code>, <code>groups</code></dt>
 <dd><p>The tables <code>compare_at</code>,
 <code>outcome</code> and <code>by</code> ask for, or <code>NULL</code>. With contrasts registered on
-the experiment, <code>comparisons</code> also has <code>registered</code> and
-<code>registered_after_runs</code>.</p></dd>
+the experiment, <code>comparisons</code> also has <code>registered</code> (whether the row
+is a registered comparison at its registered margin),
+<code>registered_after_runs</code> and <code>registered_margin</code>.</p></dd>
 
 
 </dl></div>

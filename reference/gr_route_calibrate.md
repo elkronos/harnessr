@@ -143,9 +143,10 @@ An object of class `gr_route_calibration`, a list with:
   per-run cap stopped), `unscored` (other requested runs without a
   usable score), `accuracy` (of the scored runs, `NA` with none),
   `mean_usd` (the mean cost in US dollars of the scored runs, the same
-  runs as `accuracy`, and `NA` with none: a run a cap stopped is not in
-  it, so a run refused before its first request does not lower it) and
-  `max_tokens` (the longest document in the bucket).
+  runs as `accuracy`, and `NA` with none or when the cost of any of them
+  is unknown, as with a model that has no price: a run a cap stopped is
+  not in it, so a run refused before its first request does not lower
+  it) and `max_tokens` (the longest document in the bucket).
 
 - `proposal`:
 

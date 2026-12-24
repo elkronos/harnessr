@@ -27,7 +27,11 @@ A data frame with one row per request, in the order recorded: `step`,
 `NA` when the trace kept no start time), `seconds` (how long it took),
 `tokens_in` (the input the provider reported, its cached part included),
 `tokens_out`, `cached_in` and `cache_write` (`NA` when not reported),
-and the list columns `prompt` (the messages, as
+`ok` (`FALSE` for a request that failed), `cached` (`TRUE` for one
+answered by
+[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
+or a replay, which cost nothing), and the list columns `prompt` (the
+messages, as
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 takes them) and `tools` (the names of the tools offered).
 

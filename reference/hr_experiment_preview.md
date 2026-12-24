@@ -31,13 +31,15 @@ print(x, ...)
 - arms, tasks, seeds, max_usd, run_usd, workers:
 
   As in
-  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md).
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+  and held to the same checks.
 
 - reruns:
 
   Names of arms that repeat another, as in
-  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md).
-  They cost money and are not counted as comparisons.
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+  which must be given for every such arm. They cost money and are not
+  counted as comparisons.
 
 - pilot:
 
@@ -76,10 +78,12 @@ per arm: `runs`, `run_cap_usd`, `worst_usd`, `expected_usd`,
 
 The worst case is the runs times the most one run may cost: `run_usd`,
 or else the arm's own cap (`budget.max_usd`) when the arm is an
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md).
-It is always shown. When a run has no limit in dollars it is `Inf`, and
-the preview says so. `max_usd`, the budget of the whole experiment, is
-set beside it and not mixed into it.
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+or is held as a whole to the configuration in its `config` field, as
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)
+is. It is always shown. When a run has no limit in dollars it is `Inf`,
+and the preview says so. `max_usd`, the budget of the whole experiment,
+is set beside it and not mixed into it.
 
 The expected cost, the time and the detectable difference need numbers
 only runs can give, so they are `NA` without a `pilot`. The detectable
@@ -87,7 +91,8 @@ difference is
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)'s,
 at power 0.8, for `length(arms)` less the reference and its reruns
 comparisons, with one run per task: more seeds lower it by an amount the
-pilot is too small to say.
+pilot is too small to say. The expected cost rests on the pilot runs
+whose cost is known, and a note counts the others.
 
 ## See also
 

@@ -133,5 +133,5 @@ source(system.file("examples", "scripted-run.R", package = "harnessr"), local = 
 # measures memory and can suggest a size.
 ag_sandbox_size(task, sandbox = "copy")$runs
 #>      task repeat_n status seconds memory_mb   oom
-#> 1 add-one        1 failed   0.821        NA FALSE
+#> 1 add-one        1 failed    0.73        NA FALSE
 ```

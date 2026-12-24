@@ -150,7 +150,7 @@ also give any command as a character vector.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span>
 <span><span class="va">task</span></span>
-<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpTQuyO5/toy-55f128773315 (HEAD)</span></span>
+<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpkGXnEg/toy-5631469e6758 (HEAD)</span></span>
 <span><span class="co">#&gt;   test: testthat</span></span>
 <span><span class="co">#&gt;   prompt: Make f() add one to its argument.</span></span></code></pre></div>
 </div>
@@ -206,7 +206,7 @@ gives no permission to run.</p>
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpTQuyO5/run-55f141471955</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmpkGXnEg/run-56315ee602ed</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -495,7 +495,7 @@ words:</p>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 1 run(s), 0 issue(s)</span></span>
 <span><span class="co">#&gt;   status: passed 1</span></span>
-<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
+<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 10% on tools (0% on test runs the model asked for) and 90% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">runs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"steps"</span>, <span class="st">"tool_calls"</span>, <span class="st">"tool_errors"</span>, <span class="st">"tests_unrun"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   status steps tool_calls tool_errors tests_unrun</span></span>
 <span><span class="co">#&gt; 1 passed     3          2           0           0</span></span></code></pre></div>
@@ -784,8 +784,10 @@ the untouched copy before the model starts; hidden tests that already
 pass mark the task invalid, and the run ends <code>"error"</code> with
 the failure kind <code>task_invalid</code>.
 <code>safety.new_tests = TRUE</code> lets the model add test files of
-its own. They never decide the result and are not in the patch (“The
-policy” in <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>).</p>
+its own. They are not in the patch, and with hidden tests they never
+decide the result. Without hidden tests they run in the visible rounds,
+which decide the run, so a wrong test the model wrote can fail a right
+change (“The policy” in <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>).</p>
 </div>
 <div class="section level3">
 <h3 id="own-verifier">A verifier of your own<a class="anchor" aria-label="anchor" href="#own-verifier"></a>
@@ -810,7 +812,9 @@ ended (<code>status</code>). <code>ctx</code> holds the run’s
 in <code>result$verdicts</code> and marked “advice only” in the print.
 Named in <code>verifier.kind</code>, it can also turn a pass down, and
 the run goes on to a repair round. In neither place does it turn failed
-tests into a pass, and a model may set neither.</p>
+tests into a pass, and a model may set neither. When the best attempt is
+put back, one that passed its tests ranks above one that failed them,
+also when the verifier turned it down or stopped with an error.</p>
 </div>
 </div>
 <div class="section level2">
@@ -930,8 +934,11 @@ this itself after a failure that may pass: a provider error worth asking
 again, or an error of the sandbox. With a real provider it waits 30, 60
 and then 120 seconds. The caps cover the run and its resumes together,
 and <code>res$auto_resumes</code> counts them. It never resumes a run
-you stopped, one a cap or a denial ended, or a verdict of the
-harness.</p>
+you stopped, one a cap or a denial ended, or a verdict of the harness. A
+stop you ask for during the wait ends the run as <code>"stopped"</code>
+with no further request.</p>
+<p>A run stopped while its tests decided the result runs those tests
+first when it resumes, before it asks the model anything.</p>
 <div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"stop"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="st">"STOP"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_resume.html">ag_resume</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="va">model</span><span class="op">)</span></span></code></pre></div>

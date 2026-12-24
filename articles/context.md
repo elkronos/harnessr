@@ -856,11 +856,11 @@ trace leaves them out, since it lists requests only:
 ``` r
 
 tr
-#> <gr_trace run_20261223213445.069_2471aa>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261224043429.262_425e93>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   steps: truncate x1 
 #>   cost: no cost recorded
-#>   time: 0.01 s (requests 0%, local 0%, overhead 100%)
-#>   started: 2026-12-23T21:34:45.069Z
+#>   time: 0.00 s (requests 0%, local 0%, overhead 100%)
+#>   started: 2026-12-24T04:34:29.263Z
 ```
 
 Two other parts of the core read or write these steps.
@@ -1261,7 +1261,8 @@ These turns are never masked:
 - the turns added since the last request that got a reply: that reply,
   any turns you added and your new turn;
 - the newest `mask_recent` turns (4 by default);
-- a turn your new turn names, as in “turn 1” or “turns 1 and 3”.
+- a turn your new turn names, as in “turn 1”, “turns 1 and 3” or “turns
+  1 to 3”.
 
 Naming a masked turn sends it whole again.
 [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md)

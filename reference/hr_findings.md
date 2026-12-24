@@ -31,7 +31,9 @@ An object of class `hr_findings`, a list with:
 - `arms`:
 
   One row per arm: `arm`, `runs`, `scored`, `passed`, `pass_rate`,
-  `budget_stops`, `errors`, `mean_usd` and `total_usd`.
+  `budget_stops`, `errors`, `mean_usd` and `total_usd`. The costs are
+  over the runs that say what they cost, `NA` when none does, and a
+  finding counts the runs that do not.
 
 - `caps`:
 

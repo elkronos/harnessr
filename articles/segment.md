@@ -987,9 +987,11 @@ shiny::runApp(system.file("shiny", package = "harnessr"))
 folders with the platform’s path separator: a colon, or a semicolon on
 Windows. Unset, it defaults to `~/Documents`, falling back to your
 entire home directory, so set it before you expose the app to anyone
-else. The app no longer reads the old name, `GPTREAD_DOC_ROOTS`. If only
-the old name is set, the app prints a one-line notice naming the new one
-and uses the default folder.
+else. If it is set and none of its folders exists, the app stops with an
+error; if some are missing, it leaves them out and says so. The app no
+longer reads the old name, `GPTREAD_DOC_ROOTS`. If only the old name is
+set, the app prints a one-line notice naming the new one and uses the
+default folder.
 
 The app opens only the PDF, Word, text, Markdown, HTML and image files
 under those folders, never hidden files or hidden folders. It does not

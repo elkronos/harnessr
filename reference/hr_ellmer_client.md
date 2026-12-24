@@ -120,6 +120,18 @@ a fresh deep clone with its turns cleared. The adapter never mutates
 your chat object, and no conversation history leaks from one chunk's
 call into the next.
 
+The history a call does carry, from
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+or an
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+whose messages include an assistant reply, is set on that clone as
+earlier turns, each with its role, and the last user message is what is
+asked. A conversation that ends with an assistant message has nothing to
+ask, so it is sent as one user message and warned about once
+(`gr_ellmer_roles`). harnessr 0.8.0 and earlier sent every conversation
+that way, and a reply cached or recorded then is still found: clear the
+cache to ask again.
+
 For
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
 and

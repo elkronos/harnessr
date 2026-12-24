@@ -78,7 +78,11 @@ print(x, ...)
 - margin:
 
   The equivalence margin, a share in (0, 1): 0.05 for cheap components,
-  0.10 at laptop scale.
+  0.10 at laptop scale. Left out, a comparison registered with
+  `hr_experiment(contrasts = )` is read at its registered margin and any
+  other at 0.10. Given, it holds for every comparison; one registered at
+  another margin is then not the registered test, so its `registered` is
+  `FALSE` and a note names both margins.
 
 - icc:
 
@@ -111,7 +115,8 @@ print(x, ...)
   seeds some task lacks, `"tasks"` the tasks that lack some seed. Passed
   to
   [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md);
-  what was left out is in `notes`.
+  what was left out is in `notes`. `capped = "drop"` changes what
+  happens when it is not given.
 
 - adjust:
 
@@ -131,10 +136,15 @@ print(x, ...)
   `"run"` (the default) compares one run with one run. `"usd"` and
   `"tokens"` add `matched`: the arms at equal spend, for a method that
   costs more than the one it is compared with. On each task both arms
-  get the same budget; an arm makes as many of its recorded runs as fit,
-  at least one, stops at the first it accepts and is scored on that one.
-  It takes several seeds for the cheaper arm to use what the dearer one
-  spends.
+  get the same budget; an arm makes as many of its recorded runs as fit
+  at their mean cost on that task, at least one, stops at the first it
+  accepts and is scored on that one. As the mean decides, a try can cost
+  more than the budget on one task and less on another; `matched` has
+  the mean `budget`, `spent` and `reference_spent`, and a note counts
+  the tasks that went over. It takes several seeds for the cheaper arm
+  to use what the dearer one spends. Seeds are used in order, in full
+  tries: of 5 seeds at 2 runs a try the fifth is not used, and a note
+  says so.
 
 - at:
 
@@ -144,13 +154,28 @@ print(x, ...)
 - accept:
 
   The name of a logical column that says a run looked good from what the
-  run itself could see. `NULL` accepts a run that passed, or failed only
-  the hidden tests, so the hidden tests choose nothing.
+  run itself could see. `NULL` accepts a run that passed. The coding
+  agent's results also tell a run that failed only hidden tests, which
+  is accepted too, so the hidden tests choose nothing. Other runners'
+  results say only whether the answer was right, and an arm that may
+  stop at its first right answer is scored on the best of its runs. When
+  that changed a score (the runs of a try were not all right or all
+  wrong), the row of `matched` keeps its estimate, has `gold_picked`
+  `TRUE` and no interval, and a warning (class `hr_accept_correct`) and
+  a note say so: it is what the cheaper arm could reach if it knew which
+  run was right. Name a column to get a fair comparison, or give
+  `accept = "correct"` when a run can see its own result, as with a test
+  it runs itself.
 
 - outcome:
 
   Names of logged number or `TRUE`/`FALSE` columns to compare as well,
-  such as `"steps"` or `"spent_usd"`, or `NULL`.
+  such as `"steps"` or `"spent_usd"`, or `NULL`. A task with a run that
+  lacks the number is left out of that comparison, and a note counts it.
+  A `TRUE`/`FALSE` or 0/1 column is a share, whose interval is never
+  narrower than the number of tasks allows. Any other number gets a
+  plain t interval, which has no width when every task shows the same
+  difference.
 
 - by:
 
@@ -163,7 +188,13 @@ print(x, ...)
   (the default) leaves their scores, `"drop"` leaves out their task and
   seed under every arm, `"wrong"` counts them as not solved.
   [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
-  takes the same choice.
+  takes the same choice. The report needs the same seeds on every task,
+  so `"drop"` takes more than that one pair: when `balance` is not
+  given, the whole task goes, and the other tasks keep their seeds. When
+  leaving out the seeds of the capped runs keeps more runs, as when a
+  cap stopped most tasks on one seed, those seeds go instead. Tasks that
+  hit a cap are often the hard ones, so what is left can be an easier
+  set.
 
 - acted:
 
@@ -233,7 +264,8 @@ An object of class `hr_experiment_report`, a list with
 
   The tables `compare_at`, `outcome` and `by` ask for, or `NULL`. With
   contrasts registered on the experiment, `comparisons` also has
-  `registered` and `registered_after_runs`.
+  `registered` (whether the row is a registered comparison at its
+  registered margin), `registered_after_runs` and `registered_margin`.
 
 ## Details
 

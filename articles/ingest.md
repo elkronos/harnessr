@@ -267,7 +267,10 @@ order:
 - A page set in two columns is read one column after the other. Without
   this, each line would join the start of a line from each column.
 - Running heads and feet (short lines repeated at the top or bottom of
-  many pages, such as a journal name or “Page 3 of 12”) are removed.
+  many pages, such as a journal name or “Page 3 of 12”) are removed. So
+  is a heading that differs from page to page only in a number that
+  counts up (“Participant 101”, “Participant 102”).
+  `report$stats$running_lines` lists each line removed, with its page.
 - harnessr finds headings, so blocks carry sections as they do for
   Markdown and Word. It takes them from the PDF’s bookmarks when the PDF
   has them. Otherwise a line that is only a standard section name
@@ -575,9 +578,11 @@ length(offline$calls())
 ```
 
 The estimate assumes one request at the output limit. An unknown price
-leaves the cost unknown. The check sends nothing and gives no permission
-to make a later request. Keep the record private if someone could guess
-your question from its hash.
+leaves the cost unknown. For a reasoning model with a low output limit,
+the print adds the higher limit an HTTP client sends and the cost at
+that limit, since the provider can bill all of it. The check sends
+nothing and gives no permission to make a later request. Keep the record
+private if someone could guess your question from its hash.
 
 ### Check which passages a reader saw
 
@@ -658,7 +663,7 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/RtmplAWq3H/inbox
+#> <gr_inventory> /tmp/Rtmpv4Vhhr/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
 #>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12

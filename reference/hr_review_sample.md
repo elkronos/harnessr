@@ -39,9 +39,10 @@ print(x, ...)
 - strata:
 
   `NULL` for one stratum, the names of one or more columns of `x` (their
-  values joined with `" / "`), or a vector with one value per row of
-  `x`. No `NA`. With `unit = "item"` the stratum must be the same on
-  every row of an item.
+  values joined with `" / "`; an error when two different combinations
+  join to one label), or a vector with one value per row of `x`. No
+  `NA`. With `unit = "item"` the stratum must be the same on every row
+  of an item.
 
 - allocation:
 

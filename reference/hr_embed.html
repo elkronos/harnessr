@@ -122,11 +122,12 @@ trace, priced, once it is made; its tokens are counted in the trace's
 handled by <code>fallback</code>. A retry is checked against the limits as the first
 attempt was, and one they refuse is not made. An attempt that ended in a
 transport error after the request may have reached the provider (a
-timeout while waiting for the reply) is charged the batch's locally
-counted tokens, as <code><a href="hr_call.html">hr_call()</a></code> charges the prompt; so is a client's embed
-function that raised. A failed request that the lexical fallback replaces
-is marked <code>recovered = TRUE</code> in the trace's <code>errors</code>: the text was still
-embedded, on word overlap, so nothing was left unread.</p></dd>
+timeout while waiting for the reply), or that was interrupted, is charged
+the batch's locally counted tokens, as <code><a href="hr_call.html">hr_call()</a></code> charges the prompt; so
+is a client's embed function that raised. A failed request that the
+lexical fallback replaces is marked <code>recovered = TRUE</code> in the trace's
+<code>errors</code>: the text was still embedded, on word overlap, so nothing was
+left unread.</p></dd>
 
 
 <dt id="arg-fallback">fallback<a class="anchor" aria-label="anchor" href="#arg-fallback"></a></dt>

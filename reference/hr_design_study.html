@@ -199,7 +199,9 @@ margin when no task differs), <code>power</code> (the gate's exact power at
 <code>n_tasks</code> under the model above, <code>NA</code> when the design is too large to
 enumerate), <code>power_target</code>, <code>expected_discordant</code> and <code>note</code>. With
 <code>base</code> it also has <code>spec</code>, <code>NULL</code> when the design is not runnable: a list
-with <code>proposal</code> (the registered <code><a href="hr_propose.html">hr_propose()</a></code> proposal), <code>experiment</code>
+with <code>proposal</code> (the registered <code><a href="hr_propose.html">hr_propose()</a></code> proposal, which records
+<code>n_tasks</code> as its planned size: run that many tasks and gate them once,
+since a sign-off rule refuses any other number), <code>experiment</code>
 (the <code>arms</code>, <code>seeds</code>, <code>max_usd</code>, <code>run_usd</code> and <code>contrasts</code> of
 <code><a href="hr_experiment.html">hr_experiment()</a></code>) and <code>n_tasks</code>. Making it runs and spends nothing. Add
 your tasks, runner and folder:

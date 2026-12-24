@@ -178,6 +178,12 @@ values. <code>se</code> is the standard deviation of the replicates. A stratum w
 one sampled unit also adds no variance, and the result notes it. Give
 strata that match the design, with one pi per stratum, for the correction
 to be exact.</p>
+<p>When every resample gives the same estimate and some stratum was sampled,
+not judged in full, <code>se</code> and the interval are <code>NA</code> and <code>note</code> says so: a
+sample of exclusions with no eligible record among them does not show that
+none was missed. A census keeps its point interval. The interval is also
+too narrow when the sample holds only one or two of the rare units. For a
+rare event use an exact bound, such as <code><a href="hr_prop_ci.html">hr_prop_ci()</a></code> with <code>method = "clopper-pearson"</code> on the sampled stratum.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

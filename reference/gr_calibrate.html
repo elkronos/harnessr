@@ -320,7 +320,9 @@ with its interval, and the 3x2 counts behind both tables are in
 <code>$decisions</code>.</p>
 <p>A decision a person settled with <code><a href="gr_resolve.html">gr_resolve()</a></code> is not the screener's, so
 the comparison uses the screener's own decision, from
-<code>screener_decision</code>, wherever the table has one.</p>
+<code>screener_decision</code>, wherever the table has one. A record a rule or a
+second model settled counts by that decision, even after a person corrected
+it (<code>automatic_decision</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="small-samples">Small samples<a class="anchor" aria-label="anchor" href="#small-samples"></a></h2>

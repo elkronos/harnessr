@@ -131,10 +131,18 @@ with <code>role</code> (system, user or assistant) and <code>content</code>.</p>
     <p>A list with the settings, estimated input tokens, cost estimate
 in US dollars at the full output limit, and a hash of the messages and
 handler parameters. Missing counts, prices and hashes give <code>NA</code>.
+<code>max_output</code> and <code>estimate_usd</code> are for the limit you asked
+for, which is what a mock handler sees. An HTTP client raises a low
+limit for a reasoning model to leave room for its reasoning
+(<code>reasoning_floor</code> in <code><a href="hr_options.html">hr_options()</a></code>) and the provider can bill all
+of it. <code>sent_max_output</code> is the limit it sends and
+<code>sent_estimate_usd</code> the cost at that limit. They equal the other
+two when nothing is raised. Without messages the prompt's size is
+unknown, so <code>sent_max_output</code> is the most that can be sent.
 The estimate assumes uncached text at the registered rates for one
 call. It is neither a spending limit nor a reservation. The model ID
 is visible. Keep the result private if a hash could reveal a guessable
-input. An HTTP client may use different fields or defaults.</p>
+input. An HTTP client may use different fields or other defaults.</p>
     </div>
 
     <div class="section level2">
@@ -181,6 +189,12 @@ input. An HTTP client may use different fields or defaults.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $request_hash</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "256e2776d1024edf2e903a6c97abb3ac30ad10d1eebb6afec6f0465bcebf064f"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $sent_max_output</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 40</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $sent_estimate_usd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">client</span><span class="op">$</span><span class="fu">calls</span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0</span>

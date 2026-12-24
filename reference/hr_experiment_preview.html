@@ -108,12 +108,14 @@ expected to cost and take, and the smallest difference it can detect.</p>
 
 
 <dl><dt id="arg-arms-tasks-seeds-max-usd-run-usd-workers">arms, tasks, seeds, max_usd, run_usd, workers<a class="anchor" aria-label="anchor" href="#arg-arms-tasks-seeds-max-usd-run-usd-workers"></a></dt>
-<dd><p>As in <code><a href="hr_experiment.html">hr_experiment()</a></code>.</p></dd>
+<dd><p>As in <code><a href="hr_experiment.html">hr_experiment()</a></code>,
+and held to the same checks.</p></dd>
 
 
 <dt id="arg-reruns">reruns<a class="anchor" aria-label="anchor" href="#arg-reruns"></a></dt>
-<dd><p>Names of arms that repeat another, as in <code><a href="hr_experiment.html">hr_experiment()</a></code>.
-They cost money and are not counted as comparisons.</p></dd>
+<dd><p>Names of arms that repeat another, as in <code><a href="hr_experiment.html">hr_experiment()</a></code>,
+which must be given for every such arm. They cost money and are not
+counted as comparisons.</p></dd>
 
 
 <dt id="arg-pilot">pilot<a class="anchor" aria-label="anchor" href="#arg-pilot"></a></dt>
@@ -150,14 +152,16 @@ some cluster holds more than one task.</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The worst case is the runs times the most one run may cost: <code>run_usd</code>, or
 else the arm's own cap (<code>budget.max_usd</code>) when the arm is an
-<code><a href="hr_config.html">hr_config()</a></code>. It is always shown. When a run has no limit in dollars it
+<code><a href="hr_config.html">hr_config()</a></code>, or is held as a whole to the configuration in its <code>config</code>
+field, as <code><a href="ag_edits_arm.html">ag_edits_arm()</a></code> is. It is always shown. When a run has no limit in dollars it
 is <code>Inf</code>, and the preview says so. <code>max_usd</code>, the budget of the whole
 experiment, is set beside it and not mixed into it.</p>
 <p>The expected cost, the time and the detectable difference need numbers
 only runs can give, so they are <code>NA</code> without a <code>pilot</code>. The detectable
 difference is <code><a href="hr_mdd.html">hr_mdd()</a></code>'s, at power 0.8, for <code>length(arms)</code> less the
 reference and its reruns comparisons, with one run per task: more seeds
-lower it by an amount the pilot is too small to say.</p>
+lower it by an amount the pilot is too small to say. The expected cost
+rests on the pilot runs whose cost is known, and a note counts the others.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

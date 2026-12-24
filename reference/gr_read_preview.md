@@ -64,7 +64,9 @@ hashes. The model ID is visible. Keep the record private if these values
 could identify your inputs. The `call` field is from
 [`hr_preview_call()`](https://elkronos.github.io/harnessr/reference/hr_preview_call.md).
 Only a local check fills in the request hash and input count. Missing
-prices leave the estimate unknown.
+prices leave the estimate unknown. When an HTTP client would send a
+reasoning model a higher output limit than the one you set, the printed
+text gives that limit and, once checked, the cost at it.
 
 ## Details
 

@@ -141,9 +141,10 @@ Two seeds or more are needed to see how often runs disagree.</p></dd>
     <p>An object of class <code>hr_experiment_pilot</code>, a list with <code>arms</code> (one
 row per arm: <code>runs</code>, <code>usd_per_run</code>, <code>usd_per_run_max</code>,
 <code>seconds_per_run</code>, <code>flip_rate</code>, the chance that two runs of one task
-disagree), <code>p_disc</code> (the largest share of task and seed pairs on which
-an arm disagrees with the first), <code>p_disc_upper</code> (its upper 95% bound
-over the tasks), <code>p_disc_design</code> (<code>p_disc</code>, or the bound when no pair
+disagree, and <code>usd_unknown</code>), <code>p_disc</code> (the largest share of task and
+seed pairs on which an arm disagrees with the first), <code>p_disc_upper</code>
+(its upper 95% bound over the tasks on which both arms were scored, the
+largest over the arms), <code>p_disc_design</code> (<code>p_disc</code>, or the bound when no pair
 disagreed), <code>usd_per_run_max</code>, <code>tasks</code> (the ids run), <code>spent_usd</code> and
 <code>experiment</code> (the <code><a href="hr_experiment.html">hr_experiment()</a></code> behind it).</p>
     </div>
@@ -155,6 +156,12 @@ has no default.</p>
 <p>A pilot is for cost and noise. Its few tasks say nothing reliable about
 which arm is better, so it reports no comparison. When a change is chosen
 by looking at them, name them as the <code>search_tasks</code> of <code><a href="hr_propose.html">hr_propose()</a></code>.</p>
+<p>When <code>dir</code> already holds this pilot, the figures come from the runs of the
+<code>arms</code>, tasks and <code>seeds</code> asked for; <code>spent_usd</code> is what the folder cost
+in all.</p>
+<p>A run whose cost is unknown is left out of <code>usd_per_run</code> and counted in
+<code>usd_unknown</code>. In <code>usd_per_run_max</code> it counts as <code>run_usd</code>, the most it can
+have cost; without <code>run_usd</code> the maximum is <code>NA</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

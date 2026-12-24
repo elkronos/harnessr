@@ -73,12 +73,12 @@ returns a named list of
 A specification is a list with `id`, `prompt` and `test` (as in
 [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)),
 optionally `ref`, `protected`, `hidden`, `cluster`, `replaced`,
-`family`, `size` and `tags`, and where its repository comes from: either
-`files`, a named list of file contents from which a small git repository
-is made (a toy task), or `repo = TRUE` for a task on the repository
-given to `ag_task_set_tasks()` (a task mined from that repository's
-history, whose `ref` is the commit it starts from). The toy set shipped
-with the package is
+`family`, `size`, `tags` and `test_parse`, and where its repository
+comes from: either `files`, a named list of file contents from which a
+small git repository is made (a toy task), or `repo = TRUE` for a task
+on the repository given to `ag_task_set_tasks()` (a task mined from that
+repository's history, whose `ref` is the commit it starts from). The toy
+set shipped with the package is
 `system.file("agent-tasks", "toy.json", package = "harnessr")`.
 
 The names in `files` and `hidden` are paths inside the repository:

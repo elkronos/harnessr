@@ -3,9 +3,10 @@
 recorded on its trace, in the order they were made: decisions written as
 such, and the typed events of hr_trace_event() that are choices (a
 compaction, a guard that fired, a policy decision other than allow, a
-stop file, a cap switched off, a setting a model changed, each setting
-a run started with, and a repair round that kept the best attempt). An
-event may carry reason, actor and config_key; without them the row
+stop file, a cap switched off, raised by a model's overlay or not enforced
+because the model has no price, a safety setting loosened, a setting a
+model changed, each setting a run started with, and a repair round that
+kept the best attempt). An event may carry reason, actor and config_key; without them the row
 says what the event shows and names the setting that governs it. A
 setting a run started with is the person's choice (actor &quot;user&quot;)
 when it came from an argument, the configuration, a profile or an
@@ -20,9 +21,10 @@ config_key (the setting that governed it)."><meta property="og:description" cont
 recorded on its trace, in the order they were made: decisions written as
 such, and the typed events of hr_trace_event() that are choices (a
 compaction, a guard that fired, a policy decision other than allow, a
-stop file, a cap switched off, a setting a model changed, each setting
-a run started with, and a repair round that kept the best attempt). An
-event may carry reason, actor and config_key; without them the row
+stop file, a cap switched off, raised by a model's overlay or not enforced
+because the model has no price, a safety setting loosened, a setting a
+model changed, each setting a run started with, and a repair round that
+kept the best attempt). An event may carry reason, actor and config_key; without them the row
 says what the event shows and names the setting that governs it. A
 setting a run started with is the person's choice (actor &quot;user&quot;)
 when it came from an argument, the configuration, a profile or an
@@ -110,9 +112,10 @@ config_key (the setting that governed it)."></head><body>
 recorded on its trace, in the order they were made: decisions written as
 such, and the typed events of <code><a href="hr_trace_event.html">hr_trace_event()</a></code> that are choices (a
 compaction, a guard that fired, a policy decision other than allow, a
-stop file, a cap switched off, a setting a model changed, each setting
-a run started with, and a repair round that kept the best attempt). An
-event may carry <code>reason</code>, <code>actor</code> and <code>config_key</code>; without them the row
+stop file, a cap switched off, raised by a model's overlay or not enforced
+because the model has no price, a safety setting loosened, a setting a
+model changed, each setting a run started with, and a repair round that
+kept the best attempt). An event may carry <code>reason</code>, <code>actor</code> and <code>config_key</code>; without them the row
 says what the event shows and names the setting that governs it. A
 setting a run started with is the person's choice (<code>actor</code> <code>"user"</code>)
 when it came from an argument, the configuration, a profile or an

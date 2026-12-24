@@ -36,11 +36,11 @@ hr_cache_sim_check(trace, prices, ...)
 
 ## Value
 
-A data frame with one row per request: `step`, `recorded_prompt` and
-`simulated_prompt`, `recorded_hit` and `simulated_hit`, `recorded_write`
-and `simulated_write` (`NA` where the provider reported nothing). The
-attribute `summary` holds the totals of each column, over the requests
-where the provider reported them.
+A data frame with one row per request simulated: `step`,
+`recorded_prompt` and `simulated_prompt`, `recorded_hit` and
+`simulated_hit`, `recorded_write` and `simulated_write` (`NA` where the
+provider reported nothing). The attribute `summary` holds the totals of
+each column, over the requests where the provider reported them.
 
 ## See also
 

@@ -5,16 +5,17 @@ and recorded on its trace, in the order they were made: decisions
 written as such, and the typed events of
 [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
 that are choices (a compaction, a guard that fired, a policy decision
-other than allow, a stop file, a cap switched off, a setting a model
-changed, each setting a run started with, and a repair round that kept
-the best attempt). An event may carry `reason`, `actor` and
-`config_key`; without them the row says what the event shows and names
-the setting that governs it. A setting a run started with is the
-person's choice (`actor` `"user"`) when it came from an argument, the
-configuration, a profile or an overlay, and the harness's when it is a
-default or the run profile's preset. Then come the requests and loop
-steps the governor refused (point `"cap"`, `step` the number of trace
-steps at the time), then the effort raises of
+other than allow, a stop file, a cap switched off, raised by a model's
+overlay or not enforced because the model has no price, a safety setting
+loosened, a setting a model changed, each setting a run started with,
+and a repair round that kept the best attempt). An event may carry
+`reason`, `actor` and `config_key`; without them the row says what the
+event shows and names the setting that governs it. A setting a run
+started with is the person's choice (`actor` `"user"`) when it came from
+an argument, the configuration, a profile or an overlay, and the
+harness's when it is a default or the run profile's preset. Then come
+the requests and loop steps the governor refused (point `"cap"`, `step`
+the number of trace steps at the time), then the effort raises of
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md).
 Columns: `step` (the trace step, NA for an effort raise), `at`, `point`
 (where the choice was made), `choice`, `options`, `reason`, `actor`

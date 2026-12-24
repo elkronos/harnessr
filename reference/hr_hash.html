@@ -125,7 +125,11 @@ serialisation, in which those pairs shared a hash: use it only to
 recompute a key that was stored before the change.</p>
 <p>Attributes other than names, dimensions and factor levels are not hashed,
 and a classed value such as a date-time goes in as <code><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character()</a></code>
-prints it.</p>
+prints it. Numbers are written the same whatever <code>options(OutDec)</code> and
+<code>options(scipen)</code> are, and text with no declared encoding whose bytes are
+valid UTF-8 is read as UTF-8. The code of a function goes in as
+<code><a href="https://rdrr.io/r/base/deparse.html" class="external-link">deparse()</a></code> writes it, which depends on the locale when the code holds
+text that is not ASCII.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

@@ -50,7 +50,7 @@ only when some rule asks and none denies. Each check gives `"allow"`,
 | `network` | `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`, and R code given to `Rscript -e` that installs packages or calls a network tool through [`system()`](https://rdrr.io/r/base/system.html) |
 | `opaque` | a command the rules cannot read: one whose name is left to the shell (`$CMD`) or built from braces (`{curl,example.org}`), a shell with no script of its own, which runs whatever it is fed (`... | sh`, a bare `sh`), a shell or `find` whose option may come from a variable or from braces (`sh $x 'cmd'`), an awk program that builds the command it runs, a command substitution with no close, or one nested in `sh -c` or `eval` more than three deep |
 | `protected_write` | a shell command that writes to a protected path |
-| `allowlist` | with an allowlist only: a command not on it, or an interpreter given inline code |
+| `allowlist` | with an allowlist only: a command not on it, or an interpreter given inline code or code on its input |
 
 Then every other call is allowed. The protected paths are `tests/`,
 `DESCRIPTION`, `NAMESPACE`, `.github/`, `AGENTS.md`, `CLAUDE.md`,
@@ -96,8 +96,17 @@ redirection, or the paths given to a writing command (`rm`, `mv`, `tee`,
 `touch`, `sed -i`, `git checkout`, `find -delete`; for `cp`, `ln` and
 `rsync` the destination). Reading a protected file and sending output to
 `/dev/null` are not writes, so `cat DESCRIPTION > notes.txt` is allowed;
-after `cd tests`, every relative write is one. The rules fail closed: a
-command they cannot read asks, and in an automated run that is a denial.
+after `cd tests`, every relative write is one, up to the close of the
+subshell the `cd` stands in. A `cd` out of the workspace takes the
+writes behind it out of the rules only where the shell is sure to have
+made it, so not after `cd /tmp &` or in `cd /tmp || rm DESCRIPTION`. One
+gap is known: a `cd` that fails before a `;` is read as made. The rules
+fail closed: a command they cannot read asks, and in an automated run
+that is a denial.
+
+`edit` and `create` are judged by the path given and by the file a link
+in it leads to. Rules of your own (`ag_policy(rules = )`) need names of
+their own; a built-in rule’s name is refused.
 
 A denied call is not run. The model gets a message naming the rule and
 the reason, and the run goes on. After `safety.max_denials` denials (5
@@ -272,13 +281,16 @@ keeps a command that gets past them inside the workspace.
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
 makes a fresh tree of the repository at a commit with `git archive`,
 never a copy of your working folder, so untracked files are not copied.
-Every file tool refuses a path that leaves it, by `..`, an absolute path
-or a link. Each command has a time limit, `tools.timeout_s` (300 seconds
-by default). git leaves a new file that `.gitignore` covers out of a
-diff, so the run puts such text files in the patch itself
-(`safety.ignored_files = "include"`, the default, up to 20 files and 256
-KB together) and lists the ones left out as `ignored_files`; `"fail"`
-ends a run that passed with such a file as `"failed"`.
+`git archive` leaves out files that `.gitattributes` marks
+`export-ignore` and fills in those marked `export-subst`; a warning
+names them. Every file tool refuses a path that leaves it, by `..`, an
+absolute path or a link. Each command has a time limit,
+`tools.timeout_s` (300 seconds by default). git leaves a new file that
+`.gitignore` covers out of a diff, so the run puts such text files in
+the patch itself (`safety.ignored_files = "include"`, the default, up to
+20 files and 256 KB together) and lists the ones left out as
+`ignored_files`; `"fail"` ends a run that passed with such a file as
+`"failed"`.
 
 |  | `"copy"` | `"seatbelt"` (macOS) | `"container"` |
 |----|----|----|----|

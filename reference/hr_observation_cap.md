@@ -152,10 +152,10 @@ Other harness:
 log <- paste(sprintf("test %d ... ok", 1:400), collapse = "\n")
 out <- hr_observation_cap(log, 60, dir = tempdir())
 cat(out)
-#> [... about 2621 tokens, cut here. The full output is in /tmp/Rtmp3WuCoS/observation-a054f688e558fec6.txt.]
+#> [... about 2621 tokens, cut here. The full output is in /tmp/Rtmpt1Ngw1/observation-a054f688e558fec6.txt.]
 attr(out, "truncated")
 #> [1] TRUE
 length(readLines(attr(out, "spill")))
-#> Warning: incomplete final line found on '/tmp/Rtmp3WuCoS/observation-a054f688e558fec6.txt'
+#> Warning: incomplete final line found on '/tmp/Rtmpt1Ngw1/observation-a054f688e558fec6.txt'
 #> [1] 400
 ```

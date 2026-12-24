@@ -60,7 +60,8 @@ hr_judge_ppi(
 
 The one-row data frame of
 [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md),
-with `judge_mean`, the uncorrected mean of `judge_scores`, added.
+its `note` included, with `judge_mean`, the uncorrected mean of
+`judge_scores`, added.
 
 ## Details
 
@@ -125,6 +126,8 @@ human <- rep(NA, 1000)
 lab <- sample(1000, 150)
 human[lab] <- truth[lab]
 hr_judge_ppi(judge, human)
-#>    estimate         se     lower     upper   n   N    lambda method judge_mean
-#> 1 0.5668593 0.03135783 0.5053991 0.6283196 150 850 0.6349485  ppi++      0.698
+#>    estimate         se     lower     upper   n   N    lambda method note
+#> 1 0.5668593 0.03135783 0.5053991 0.6283196 150 850 0.6349485  ppi++ <NA>
+#>   judge_mean
+#> 1      0.698
 ```

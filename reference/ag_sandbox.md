@@ -3,7 +3,9 @@
 `ag_sandbox()` makes a fresh workspace from a git repository at a commit
 and returns a sandbox the agent's tools run in. Your repository is read
 with `git archive`; nothing in it is changed, and untracked files are
-not copied.
+not copied. `git archive` leaves out files marked `export-ignore` in
+`.gitattributes` and fills in those marked `export-subst`; a warning of
+class `ag_altered_workspace` names them.
 
 ## Usage
 

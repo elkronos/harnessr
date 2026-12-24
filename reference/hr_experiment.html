@@ -127,7 +127,9 @@ content).</p></dd>
 are the list's names or each task's <code>id</code>; a task's <code>cluster</code>, when it
 has one, groups related tasks for the report, and defaults to its id;
 its <code>tags</code>, a character vector, label it for <code><a href="hr_findings.html">hr_findings()</a></code>, which
-reports tagged tasks apart.</p></dd>
+reports tagged tasks apart. A tag with a <code>;</code> in it is refused, since the
+results join a task's tags with one; in a folder that already has an
+experiment it warns instead (class <code>hr_experiment_tags</code>).</p></dd>
 
 
 <dt id="arg-runner">runner<a class="anchor" aria-label="anchor" href="#arg-runner"></a></dt>
@@ -153,7 +155,9 @@ several seeds measure.</p></dd>
 
 
 <dt id="arg-run-usd">run_usd<a class="anchor" aria-label="anchor" href="#arg-run-usd"></a></dt>
-<dd><p>The most one run may cost in US dollars, or <code>NULL</code>.</p></dd>
+<dd><p>The most one run may cost in US dollars, or <code>NULL</code>. It may
+change on a restart, for the runs made from then on: earlier runs of
+unknown cost keep the figure they were made under; see above.</p></dd>
 
 
 <dt id="arg-workers">workers<a class="anchor" aria-label="anchor" href="#arg-workers"></a></dt>
@@ -248,8 +252,15 @@ so the experiment stops there, as it does when the budget runs out, and
 starts no run until <code>run_usd</code> is given. Without <code>max_usd</code> it counts as 0.
 Each case warns (class <code>hr_experiment_unknown_spend</code>), the <code>spend_unknown</code>
 attribute counts such runs, and a restart counts the runs already written
-by the same rule. A run that returns no <code>spent_usd</code> at all is taken to
-have cost nothing.</p>
+by the same rule. Each counts as the <code>run_usd</code> of the call that made it,
+which <code>experiment.json</code> keeps, so a lower or higher <code>run_usd</code> on a restart
+holds for the new runs alone. A run made without a <code>run_usd</code> counts as the
+first one given later, or as the largest given before when that is more.
+In a folder an earlier version of harnessr wrote, the runs already there
+count as the largest <code>run_usd</code> it recorded or is given at the restart. An
+interrupted run follows the same rule; one that does not say its <code>run_usd</code>
+counts as the largest the folder was ever given. A run that returns no
+<code>spent_usd</code> at all is taken to have cost nothing.</p>
 <p><strong>Workers.</strong> With <code>workers</code> above 1, runs go to that many worker R
 sessions at a time, and this process writes each finished batch. A batch
 is sent only when all of it fits the budget at <code>run_usd</code> each; otherwise
@@ -277,6 +288,11 @@ runner that raises an error records the run as <code>status = "error"</code>,
 <code>correct = FALSE</code>, with the message. Each line also holds the arm, its
 hash, the task, its cluster, the seed, the run folder and the times,
 and the task's tags when it has any.</p>
+<p><strong>A run that ended in an error is finished.</strong> Like a run a cap stopped, it
+is written to <code>results.jsonl</code> and kept, and calling the experiment again
+in the same folder does not repeat it. Only runs that were interrupted or
+never started are made then. To make such runs again, run the experiment in
+a new <code>dir</code>, which makes, and pays for, every run again.</p>
 <p><strong>Spend of a run that fails.</strong> A run that raises an error, or whose
 worker dies, has no result to report its cost. A runner that writes its
 running spend in US dollars, one number, to <code>spent_usd.txt</code> in <code>run_dir</code>

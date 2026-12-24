@@ -108,7 +108,9 @@ numbers. It writes nothing and changes nothing.</p>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>hr_findings</code>, a list with:</p><dl><dt><code>arms</code></dt>
 <dd><p>One row per arm: <code>arm</code>, <code>runs</code>, <code>scored</code>, <code>passed</code>,
-<code>pass_rate</code>, <code>budget_stops</code>, <code>errors</code>, <code>mean_usd</code> and <code>total_usd</code>.</p></dd>
+<code>pass_rate</code>, <code>budget_stops</code>, <code>errors</code>, <code>mean_usd</code> and <code>total_usd</code>.
+The costs are over the runs that say what they cost, <code>NA</code> when none
+does, and a finding counts the runs that do not.</p></dd>
 
 <dt><code>caps</code></dt>
 <dd><p>Per arm, the runs a cap stopped and the runs with a cap

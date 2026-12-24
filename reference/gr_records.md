@@ -37,7 +37,10 @@ gr_records(
 
   A directory of documents, or a character vector of paths, to match
   records against. Optional: a record set is useful before anything has
-  been downloaded.
+  been downloaded. A path the export gives is tried first: a plain path,
+  Mendeley's `:path:pdf`, or Zotero's list of attachments
+  (`title:path:type`, joined by `;`), of which the first PDF on disk is
+  taken.
 
 - search:
 
@@ -150,7 +153,7 @@ writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - A trial of spacing",
 recs <- gr_records(ris)
 recs
 #> <gr_records> 1 record(s) from 1 export(s)
-#>   file1bd0df9c1f6.ris 1
+#>   file1b4e3defd12a.ris 1
 #>   records identified       1
 #>   duplicates removed       0
 #>   records screened         1

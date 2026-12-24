@@ -10,20 +10,22 @@ returns, against a reference from
 [`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md).
 An answer is right when its text contains any of the item's acceptable
 answers, after both are folded the same way: lower case, runs of white
-space as one space, and thousands separators dropped between digits, so
-`"1,204"`, `"1 204"` (with a no-break or thin space) and `"1204"` are
-the same. A number in a label is written in plain digits, so the label
-`100000` accepts `"100,000"`. A number is matched whole: `"45.2"` is not
-found in `"145.2"` or `"45.25"`, and `"12"` is not found in `".12"` (the
-decimal 0.12) or in `"-12"`. A unit written against a number does not
-hide it (`"45.2m"` and `"5mg"` contain `"45.2"` and `"5"`), and a hyphen
-between two numbers is a range, not a minus sign (`"12-15"` contains
-`"15"`). A number matches by its value however its decimals are written
-(`"0.6"` matches `".6"` and `"0.600"`), except that three digits after a
-point following a whole part above 0 are left as written: `"5.000"` is
-five thousand in many locales. An exponent is part of its number (`"1"`
-does not match `"1e+05"`). On an unanswerable item, labelled
-`"NOT_IN_DOCUMENT"`, the answer is right when
+space as one space, curly apostrophes and quotation marks as straight
+ones, and thousands separators dropped between digits, so `"1,204"`,
+`"1 204"` (with a no-break or thin space) and `"1204"` are the same. A
+number in a label is written in plain digits, so the label `100000`
+accepts `"100,000"`. A number is matched whole: `"45.2"` is not found in
+`"145.2"` or `"45.25"`, and `"12"` is not found in `".12"` (the decimal
+0.12) or in `"-12"`. A unit written against a number does not hide it
+(`"45.2m"` and `"5mg"` contain `"45.2"` and `"5"`), and a hyphen between
+two numbers is a range, not a minus sign (`"12-15"` contains `"15"`). A
+number matches by its value however its decimals are written (`"0.6"`
+matches `".6"` and `"0.600"`), except that three digits after a point
+following a whole part above 0 are left as written: `"5.000"` is five
+thousand in many locales. An exponent is part of its number (`"1"` does
+not match `"1e+05"`, and `"5"` does not match `"5 x 10^3"`). On an
+unanswerable item, labelled `"NOT_IN_DOCUMENT"`, the answer is right
+when
 [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
 says it reports the document does not hold the answer.
 

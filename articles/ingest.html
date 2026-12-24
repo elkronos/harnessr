@@ -357,7 +357,11 @@ order:</p>
 Without this, each line would join the start of a line from each
 column.</li>
 <li>Running heads and feet (short lines repeated at the top or bottom of
-many pages, such as a journal name or “Page 3 of 12”) are removed.</li>
+many pages, such as a journal name or “Page 3 of 12”) are removed. So is
+a heading that differs from page to page only in a number that counts up
+(“Participant 101”, “Participant 102”).
+<code>report$stats$running_lines</code> lists each line removed, with
+its page.</li>
 <li>harnessr finds headings, so blocks carry sections as they do for
 Markdown and Word. It takes them from the PDF’s bookmarks when the PDF
 has them. Otherwise a line that is only a standard section name
@@ -667,9 +671,11 @@ it again and review the new preview.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">offline</span><span class="op">$</span><span class="fu">calls</span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 <p>The estimate assumes one request at the output limit. An unknown
-price leaves the cost unknown. The check sends nothing and gives no
-permission to make a later request. Keep the record private if someone
-could guess your question from its hash.</p>
+price leaves the cost unknown. For a reasoning model with a low output
+limit, the print adds the higher limit an HTTP client sends and the cost
+at that limit, since the provider can bill all of it. The check sends
+nothing and gives no permission to make a later request. Keep the record
+private if someone could guess your question from its hash.</p>
 </div>
 <div class="section level3">
 <h3 id="check-which-passages-a-reader-saw">Check which passages a reader saw<a class="anchor" aria-label="anchor" href="#check-which-passages-a-reader-saw"></a>
@@ -741,7 +747,7 @@ your model’s price, which harnessr does not ship (“Prices” in
 <span></span>
 <span><span class="va">inv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_inventory.html">gr_inventory</a></span><span class="op">(</span><span class="va">inbox</span><span class="op">)</span></span>
 <span><span class="va">inv</span></span>
-<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/RtmplAWq3H/inbox</span></span>
+<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/Rtmpv4Vhhr/inbox</span></span>
 <span><span class="co">#&gt;   4 file(s), 1.9 KB; 2 readable</span></span>
 <span><span class="co">#&gt;   2 ready, 1 no_extractor, 1 empty</span></span>
 <span><span class="co">#&gt;   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12</span></span>

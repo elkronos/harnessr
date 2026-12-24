@@ -125,8 +125,9 @@ or more.</p></dd>
 <dt id="arg-rules">rules<a class="anchor" aria-label="anchor" href="#arg-rules"></a></dt>
 <dd><p>Extra rules, each a function of <code>(call, args, ctx)</code> that
 returns <code>NULL</code> for no opinion or a list with <code>decision</code> and <code>reason</code>,
-named by its id. They are checked after the default denials and before
-the default allow.</p></dd>
+named by its id, which may not be blank, used twice or the name of a
+rule above. They are checked after the default denials and before the
+default allow.</p></dd>
 
 
 <dt id="arg-allowlist">allowlist<a class="anchor" aria-label="anchor" href="#arg-allowlist"></a></dt>
@@ -134,8 +135,9 @@ the default allow.</p></dd>
 names a shell command may run, such as <code><a href="ag_command_allowlist.html">ag_command_allowlist()</a></code>. With
 one, rule <code>allowlist</code> asks a person about any command not on it, and
 about an interpreter given inline code (<code>Rscript -e</code>, <code>python -c</code>,
-<code>sh -c</code>, <code>node -e</code>, <code>perl -e</code>), which can run anything; in an automated
-run that is a denial. It is checked after the default denials.</p></dd>
+<code>sh -c</code>, <code>node -e</code>, <code>perl -e</code>) or code from a pipe or a here-document
+(<code>Rscript -</code>, <code>... | R</code>), which can run anything; in an automated run
+that is a denial. It is checked after the default denials.</p></dd>
 
 
 <dt id="arg-new-tests">new_tests<a class="anchor" aria-label="anchor" href="#arg-new-tests"></a></dt>
@@ -160,7 +162,8 @@ hidden tests run and out of the patch. Off by default.</p></dd>
 <code>.github/</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.Rprofile</code> and <code>.Renviron</code>, so
 a run cannot pass by changing its tests or what R runs when the tests
 start. Paths are compared without regard to case, as macOS and
-Windows filesystems treat them, and with <code>..</code> steps resolved. A
+Windows filesystems treat them, with <code>..</code> steps resolved and, in a
+run, links followed. A
 <code>path</code> that is not one string is denied when any name in it is
 protected.</p></dd>
 

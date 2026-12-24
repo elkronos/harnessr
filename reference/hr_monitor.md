@@ -33,8 +33,8 @@ hr_monitor(
   and `"fail"` or a partial score between 0 and 1, is refused (class
   `gr_bad_setting`): turn it into `TRUE` and `FALSE` first. `spent_usd`
   and `denials` are numbers; a value that is not a number is refused the
-  same way. An infinite value is counted as unknown, like `NA`, with a
-  warning that says how many.
+  same way. An infinite or negative value is counted as unknown, like
+  `NA`, with a warning that says how many.
 
 - window:
 

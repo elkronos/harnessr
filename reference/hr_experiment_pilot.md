@@ -64,12 +64,13 @@ print(x, ...)
 
 An object of class `hr_experiment_pilot`, a list with `arms` (one row
 per arm: `runs`, `usd_per_run`, `usd_per_run_max`, `seconds_per_run`,
-`flip_rate`, the chance that two runs of one task disagree), `p_disc`
-(the largest share of task and seed pairs on which an arm disagrees with
-the first), `p_disc_upper` (its upper 95% bound over the tasks),
-`p_disc_design` (`p_disc`, or the bound when no pair disagreed),
-`usd_per_run_max`, `tasks` (the ids run), `spent_usd` and `experiment`
-(the
+`flip_rate`, the chance that two runs of one task disagree, and
+`usd_unknown`), `p_disc` (the largest share of task and seed pairs on
+which an arm disagrees with the first), `p_disc_upper` (its upper 95%
+bound over the tasks on which both arms were scored, the largest over
+the arms), `p_disc_design` (`p_disc`, or the bound when no pair
+disagreed), `usd_per_run_max`, `tasks` (the ids run), `spent_usd` and
+`experiment` (the
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
 behind it).
 
@@ -83,6 +84,14 @@ A pilot is for cost and noise. Its few tasks say nothing reliable about
 which arm is better, so it reports no comparison. When a change is
 chosen by looking at them, name them as the `search_tasks` of
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md).
+
+When `dir` already holds this pilot, the figures come from the runs of
+the `arms`, tasks and `seeds` asked for; `spent_usd` is what the folder
+cost in all.
+
+A run whose cost is unknown is left out of `usd_per_run` and counted in
+`usd_unknown`. In `usd_per_run_max` it counts as `run_usd`, the most it
+can have cost; without `run_usd` the maximum is `NA`.
 
 ## See also
 

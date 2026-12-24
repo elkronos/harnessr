@@ -108,7 +108,10 @@ from, or <code>"&lt;inline text&gt;"</code> when the input was a string of text.
 <code>clean_steps</code>, <code>clean_log</code> (characters removed per cleaning step, useful
 when cleaning ate more than you expected) and <code>unread_pages</code> (pages that
 never became text, such as scanned pages read without OCR; an answer
-drawn from the document is marked partial when there are any).</p></dd>
+drawn from the document is marked partial when there are any). For a PDF
+whose running heads and feet were dropped, also <code>running_lines</code>: one row
+per line dropped, with its <code>page</code> and <code>text</code> (<code>chars_removed</code> does not
+count them).</p></dd>
 
 <dt><code>warnings</code></dt>
 <dd><p>Character. The warnings harnessr raised while

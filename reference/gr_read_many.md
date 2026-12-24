@@ -232,22 +232,31 @@ share an id, which is the same fact as the duplicate detection below.
 
 `status` is `"ok"`, `"failed"`, `"skipped"` (the corpus ceiling was
 reached first), `"restored"` (read from `store`, not re-read now) or
-`"duplicate"` (see below). A document that `max_calls` or `max_cost_usd`
-stopped before it was read in full is `"failed"` too, with the limit in
-`error` and its partial answer in `answers`; it is not written to
-`store`, so a resumed run with a higher limit reads it again. A document
-is also `"failed"` when one of its model requests failed (a network
-error, a 5xx or 429 after the retries, a refusal, a reply that was not
-the JSON asked for): `error` says how many and gives the first error,
-the partial answer is in `answers`, and a resumed run reads it again
-rather than restoring what the failure left. A request the pipeline
-recovered from does not count: an embeddings request that failed and was
-replaced by lexical vectors leaves the document `"ok"` and stored.
-`partial` is set when those vectors ranked the chunks the reader sent
-(`retrieve`, `rerank`, `iterative`), but not when they only placed a
-semantic segmenter's cuts; that, like a proposition batch kept as
-written, shows in `warnings`, and a contextual header that could not be
-written only in the trace's `errors` (see
+`"duplicate"` (see below). A document that a limit stopped before it was
+read in full is `"failed"` too, with the limit in `error` and its
+partial answer in `answers`; it is not written to `store`, so a resumed
+run with a higher limit reads it again. That holds for every limit:
+`max_calls`, `max_cost_usd`, `max_tokens_total`, `max_output_tokens` and
+`allowed_models` (see
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)),
+and the time and step limits of
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md).
+An entry that an earlier version stored for such a document is not
+restored either. One refusal does not count: when `allowed_models`
+leaves out only the embedding model, the chunks are ranked on lexical
+vectors and the answer is `partial`. A document is also `"failed"` when
+one of its model requests failed (a network error, a 5xx or 429 after
+the retries, a refusal, a reply that was not the JSON asked for):
+`error` says how many and gives the first error, the partial answer is
+in `answers`, and a resumed run reads it again rather than restoring
+what the failure left. A request the pipeline recovered from does not
+count: an embeddings request that failed and was replaced by lexical
+vectors leaves the document `"ok"` and stored. `partial` is set when
+those vectors ranked the chunks the reader sent (`retrieve`, `rerank`,
+`iterative`), but not when they only placed a semantic segmenter's cuts;
+that, like a proposition batch kept as written, shows in `warnings`, and
+a contextual header that could not be written only in the trace's
+`errors` (see
 [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)).
 A row that a limit or a failed request stopped keeps `document_id`,
 `reader` and the chunk counts, since the text was read; only `answer`
@@ -322,26 +331,26 @@ b <- tempfile(fileext = ".txt"); writeLines("Revenue was 51.8 million.", b)
 out <- gr_read_many(c(a, b), "What was revenue?", "fast", client = cl)
 #> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1bd021d34fab.txt
-#> Extracting 'file1bd021d34fab.txt' with the 'txt' extractor.
+#> [1/2] file1b4e68404dfe.txt
+#> Extracting 'file1b4e68404dfe.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
-#> [2/2] file1bd0494fb6c0.txt
-#> Extracting 'file1bd0494fb6c0.txt' with the 'txt' extractor.
+#> [2/2] file1b4e7c1ece79.txt
+#> Extracting 'file1b4e7c1ece79.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 out$summary[, c("document", "answer", "not_found", "status")]
 #>               document                            answer not_found status
-#> 1 file1bd021d34fab.txt Revenue was 45.2 million dollars.     FALSE     ok
-#> 2 file1bd0494fb6c0.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 1 file1b4e68404dfe.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 2 file1b4e7c1ece79.txt Revenue was 45.2 million dollars.     FALSE     ok
 
 # A missing file gives one bad row, and the run goes on.
 bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", client = cl)
 #> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1bd021d34fab.txt
+#> [1/2] file1b4e68404dfe.txt
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
@@ -349,7 +358,7 @@ bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", clien
 #> Warning: Document 'no-such-file.txt' failed: File not found: 'no-such-file.txt'. If you meant to pass document text rather than a path, it must not end in something that looks like a file extension.
 bad$summary[, c("document", "status", "error")]
 #>               document status
-#> 1 file1bd021d34fab.txt     ok
+#> 1 file1b4e68404dfe.txt     ok
 #> 2     no-such-file.txt failed
 #>                                                                                                                                                       error
 #> 1                                                                                                                                                      <NA>

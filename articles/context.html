@@ -870,11 +870,11 @@ among its steps, and <code><a href="https://rdrr.io/r/base/as.data.frame.html" c
 out, since it lists requests only:</p>
 <div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261223213445.069_2471aa&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261224043429.262_425e93&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: truncate x1 </span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
-<span><span class="co">#&gt;   time: 0.01 s (requests 0%, local 0%, overhead 100%)</span></span>
-<span><span class="co">#&gt;   started: 2026-12-23T21:34:45.069Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   time: 0.00 s (requests 0%, local 0%, overhead 100%)</span></span>
+<span><span class="co">#&gt;   started: 2026-12-24T04:34:29.263Z</span></span></code></pre></div>
 <p>Two other parts of the core read or write these steps.
 <code><a href="../reference/hr_embed.html">hr_embed()</a></code> cuts a text longer than the embedding model’s
 window and writes the cut as a <code>"truncate"</code> step whose
@@ -1210,7 +1210,8 @@ replies are masked only when you ask, and then whole;</li>
 <li>the turns added since the last request that got a reply: that reply,
 any turns you added and your new turn;</li>
 <li>the newest <code>mask_recent</code> turns (4 by default);</li>
-<li>a turn your new turn names, as in “turn 1” or “turns 1 and 3”.</li>
+<li>a turn your new turn names, as in “turn 1”, “turns 1 and 3” or
+“turns 1 to 3”.</li>
 </ul>
 <p>Naming a masked turn sends it whole again. <code><a href="../reference/hr_unmask.html">hr_unmask()</a></code>
 does the same from R. The turn is sent whole in the next request

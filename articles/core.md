@@ -492,10 +492,13 @@ hr_call(claude, "What was revenue in 2024?")$text
 
 Each call runs on a fresh copy of your chat with its turns cleared, so
 no history passes from one call to the next and your chat object is left
-as it was. The chat fixes three settings for every call: the temperature
-and the reasoning effort are those the chat was built with (a call that
-asks for another warns once), and the output cap carries over only with
-ellmer 0.5.0 or later.
+as it was. When the messages of a call include earlier assistant
+replies, as in
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+they are given to the copy as turns with their roles. The chat fixes
+three settings for every call: the temperature and the reasoning effort
+are those the chat was built with (a call that asks for another warns
+once), and the output cap carries over only with ellmer 0.5.0 or later.
 [`?hr_ellmer_client`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 lists what carries over. A `temperature` in a document read spec is
 ignored the same way, with a warning. A request with `tools` is refused
@@ -646,13 +649,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261223213457.415_79c06e>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261224043440.601_c6f3cf>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.01 s (requests 31%, local 0%, overhead 69%)
+#>   time: 0.01 s (requests 33%, local 0%, overhead 67%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-23T21:34:57.415Z
+#>   started: 2026-12-24T04:34:40.602Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -734,7 +737,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1      0.01         0       0          0        0.3058         0.6942
+#> 1      0.01         0       0          0        0.3333         0.6667
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -1583,6 +1586,8 @@ Warnings:
   `gr_ellmer_max_output` and `gr_ellmer_schema`: a setting an ellmer
   chat cannot take per call. `gr_ellmer_model` means a call named a
   model other than the one the chat was built with.
+- `gr_ellmer_roles`: a conversation that ends with an assistant message
+  went through an ellmer chat as one user message, without its roles.
 - `gr_embed_fallback` and `gr_backend_no_embeddings`: embeddings
   replaced by word-overlap vectors, the second because the client has no
   way to embed.

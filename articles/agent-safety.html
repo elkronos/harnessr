@@ -187,7 +187,7 @@ than three deep</td>
 <tr class="odd">
 <td><code>allowlist</code></td>
 <td>with an allowlist only: a command not on it, or an interpreter given
-inline code</td>
+inline code or code on its input</td>
 </tr>
 </tbody>
 </table>
@@ -237,9 +237,18 @@ writing command (<code>rm</code>, <code>mv</code>, <code>tee</code>,
 <code>rsync</code> the destination). Reading a protected file and
 sending output to <code>/dev/null</code> are not writes, so
 <code>cat DESCRIPTION &gt; notes.txt</code> is allowed; after
-<code>cd tests</code>, every relative write is one. The rules fail
-closed: a command they cannot read asks, and in an automated run that is
-a denial.</p>
+<code>cd tests</code>, every relative write is one, up to the close of
+the subshell the <code>cd</code> stands in. A <code>cd</code> out of the
+workspace takes the writes behind it out of the rules only where the
+shell is sure to have made it, so not after <code>cd /tmp &amp;</code>
+or in <code>cd /tmp || rm DESCRIPTION</code>. One gap is known: a
+<code>cd</code> that fails before a <code>;</code> is read as made. The
+rules fail closed: a command they cannot read asks, and in an automated
+run that is a denial.</p>
+<p><code>edit</code> and <code>create</code> are judged by the path
+given and by the file a link in it leads to. Rules of your own
+(<code>ag_policy(rules = )</code>) need names of their own; a built-in
+rule’s name is refused.</p>
 <p>A denied call is not run. The model gets a message naming the rule
 and the reason, and the run goes on. After
 <code>safety.max_denials</code> denials (5 by default) the run stops, as
@@ -407,8 +416,11 @@ sandbox keeps a command that gets past them inside the workspace.</p>
 </h2>
 <p><code><a href="../reference/ag_sandbox.html">ag_sandbox()</a></code> makes a fresh tree of the repository at a
 commit with <code>git archive</code>, never a copy of your working
-folder, so untracked files are not copied. Every file tool refuses a
-path that leaves it, by <code>..</code>, an absolute path or a link.
+folder, so untracked files are not copied. <code>git archive</code>
+leaves out files that <code>.gitattributes</code> marks
+<code>export-ignore</code> and fills in those marked
+<code>export-subst</code>; a warning names them. Every file tool refuses
+a path that leaves it, by <code>..</code>, an absolute path or a link.
 Each command has a time limit, <code>tools.timeout_s</code> (300 seconds
 by default). git leaves a new file that <code>.gitignore</code> covers
 out of a diff, so the run puts such text files in the patch itself

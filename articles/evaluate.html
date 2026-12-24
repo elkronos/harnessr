@@ -899,10 +899,10 @@ class <code>hr_registration_after_scoring</code>.</p>
 <span><span class="va">design</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mdd.html">hr_mdd</a></span><span class="op">(</span><span class="va">n</span>, n_clusters <span class="op">=</span> <span class="fl">50</span>, icc <span class="op">=</span> <span class="fl">0.1</span>, p_disc <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span></span>
 <span><span class="va">reg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_contrast.html">hr_register_contrasts</a></span><span class="op">(</span><span class="va">plan</span>, <span class="fu"><a href="../reference/hr_contrast.html">hr_contrast</a></span><span class="op">(</span><span class="st">"small"</span>, <span class="st">"large"</span>, margin <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span></span>
 <span><span class="va">reg</span></span>
-<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-23T21:35:36.610Z</span></span>
+<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-24T04:35:16.876Z</span></span>
 <span><span class="co">#&gt;  contrast       label        margin mdd cost_test</span></span>
 <span><span class="co">#&gt;  small vs large confirmatory 10.0   7.8 yes      </span></span>
-<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 87b2126a8d5b</span></span></code></pre></div>
+<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 17a340d80ef9</span></span></code></pre></div>
 <p>Here the stand-in model finds each item easier or harder by document
 and by item, and <code>mock-small</code> is a little worse on every one.
 The governor allows the 3000 calls the benchmark needs:</p>
@@ -939,7 +939,11 @@ differences, so at one-sided 0.025 it is the lower end of the printed
 95% contrast interval. Confirmatory contrasts are tested with Holm’s
 step-down procedure. The report prints the design and achieved MDD
 beside the verdict, with Tango’s paired score interval as a cross-check
-that does not enter the verdict.</p>
+that does not enter the verdict. When the reference is right on nearly
+every item and the new arm only loses items, the t bound passes a truly
+worse arm about 4% to 6% of the time instead of 2.5%, so treat a pass
+that Tango’s interval does not support as weak (see
+<code><a href="../reference/hr_contrast.html">?hr_contrast</a></code>).</p>
 <p>A report with a registration, or with
 <code>confirmatory = TRUE</code>, is evidence. <code><a href="../reference/hr_report.html">hr_report()</a></code>
 then refuses any row from the dev, exploratory or calibration split with
@@ -1622,12 +1626,14 @@ is reported.</p>
 <p><code><a href="../reference/hr_ht_estimate.html">hr_ht_estimate()</a></code> estimates a total, a mean or a ratio
 from a sample drawn with known inclusion probabilities, optionally by
 stratum. Screening recall on a stacked reference is weighted with it.
-<code><a href="../reference/hr_ppi.html">hr_ppi()</a></code> is the prediction-powered estimate behind
-<code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code>. <code><a href="../reference/hr_alt_test.html">hr_alt_test()</a></code> runs the
-alternative annotator test (<code><a href="../reference/hr_alt_test.html">?hr_alt_test</a></code> gives its source),
-which tests whether a model’s labels can stand in for those of three or
-more people, with the margin set by the people’s declared expertise
-(<code>expertise</code> has no default):</p>
+When the sampled units show no variation at all, such as exclusions with
+no miss among them, it gives no interval and says so in
+<code>note</code>. <code><a href="../reference/hr_ppi.html">hr_ppi()</a></code> is the prediction-powered
+estimate behind <code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code>. <code><a href="../reference/hr_alt_test.html">hr_alt_test()</a></code>
+runs the alternative annotator test (<code><a href="../reference/hr_alt_test.html">?hr_alt_test</a></code> gives its
+source), which tests whether a model’s labels can stand in for those of
+three or more people, with the margin set by the people’s declared
+expertise (<code>expertise</code> has no default):</p>
 <div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">gold</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"a"</span>, <span class="st">"b"</span>, <span class="st">"c"</span><span class="op">)</span>, <span class="fl">80</span>, replace <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>

@@ -66,14 +66,16 @@ tasks <- stats::setNames(lapply(1:12, function(i) list(p = stats::runif(1, 0.3, 
                          paste0("t", 1:12))
 runner <- function(arm, task, seed, run_dir) {
   ok <- stats::runif(1) < task$p
-  list(correct = ok, spent_usd = arm$usd, status = if (ok) "passed" else "failed")
+  # A check of the runner's own, which misses the wrong answers of even seeds.
+  list(correct = ok, spent_usd = arm$usd, status = if (ok) "passed" else "failed",
+       looked_ok = ok || seed %% 2 == 0)
 }
 arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
              cheaper = list(usd = 0.01))
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/RtmpWMqWPr/exp-699187d1628
+#> <hr_experiment> 180 run(s) in /tmp/Rtmpm1vkag/exp-69eb8642c3c
 #>   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars
 #>   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars
 #>   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars
@@ -122,7 +124,9 @@ The rules the driver keeps:
   whose `spent_usd` is `NA`, not a finite number or negative has an
   unknown cost: the budget counts it as `run_usd`, the most it can have
   cost, and with `max_usd` and no `run_usd` the experiment stops there
-  until you give `run_usd`. Without `max_usd` it counts as 0. Each case
+  until you give `run_usd`. Resuming with another `run_usd` changes
+  nothing for earlier runs of unknown cost: each counts as the `run_usd`
+  of the call that made it. Without `max_usd` it counts as 0. Each case
   warns (`hr_experiment_unknown_spend`), and the result’s
   `spend_unknown` attribute counts such runs.
 - **Workers.** `workers` (1 to 4) runs that many at a time in new R
@@ -247,27 +251,45 @@ A method that makes three attempts should be held against three attempts
 of the simpler one, not one. `compare_at = "usd"` or `"tokens"` adds
 that comparison. On each task both arms get the same budget (what one
 run of the dearer arm costs, or `at`). An arm makes as many of its
-recorded runs as fit and stops at the first it accepts. A run is
-accepted on what it could see itself: the hidden tests score it and
-choose nothing.
+recorded runs as fit at their mean cost, and stops at the first it
+accepts. Runs differ in cost, so on some tasks an arm goes over the
+budget; a note says on how many.
+
+A run should be accepted on what it could see itself. The coding agent’s
+results say which runs failed only the hidden tests, so there the hidden
+tests score a run and choose nothing. For a runner of your own, or one
+that reads documents, `correct` is the comparison with the right answer,
+which no run sees. Name a column that holds the run’s own check:
 
 ``` r
 
 hr_experiment_report(ex, "reference", rerun = "reference_rerun", B = 200,
-                     compare_at = "usd")$matched
+                     compare_at = "usd", accept = "looked_ok")$matched
 #>               arm reference unit tasks budget runs reference_runs    solved
 #> 1 reference_rerun reference  usd    12   0.02    1              1 0.6166667
 #> 2         cheaper reference  usd    12   0.02    2              1 0.7500000
 #>   reference_solved  estimate       lower     upper      spent reference_spent
 #> 1              0.5 0.1166667 -0.14798180 0.3813151 0.02000000            0.02
 #> 2              0.5 0.2500000 -0.01464847 0.5146485 0.01541667            0.02
+#>   gold_picked
+#> 1       FALSE
+#> 2       FALSE
 ```
+
+Without `accept`, such an arm stops at its first right answer, so the
+arm with more runs is scored on the best of them and looks better than
+it is. When that changed a score, the report warns
+(`hr_accept_correct`), marks the row `gold_picked` and gives it no
+interval. `accept = "correct"` is the choice for a run that can see its
+own result.
 
 `outcome = "steps"` compares another logged column, `by = "family"`
 breaks the result down by a field of the tasks, and `capped` says what
 to do with runs a cap stopped. `hr_experiment(contrasts = )` registers
 the comparisons a study is run for, and the report marks those that were
-not.
+not. A registered comparison is read at its registered margin unless you
+give another `margin`; the report then says that the row is not the
+registered test.
 
 ## Coding-agent runs as experiment runs
 
@@ -578,7 +600,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 #> comparison will be descriptive only, so this calibration can estimate but
 #> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpWMqWPr/cal-69915ef9f902
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmpm1vkag/cal-69eb13cd5e9a
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -701,7 +723,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-23T21:37:23.443Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-24T04:36:51.690Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate
@@ -734,7 +756,10 @@ It refuses, each with its own error class:
 - an experiment that uses a task the change was found on
   (`hr_gate_not_heldout`);
 - an experiment that spent more than the proposal allowed
-  (`hr_gate_over_budget`).
+  (`hr_gate_over_budget`);
+- a table that gives an arm, task and seed twice
+  (`hr_gate_duplicate_runs`) or puts one task in two clusters
+  (`hr_gate_cluster_conflict`).
 
 Runs with no start time, or a table without a `started` column, cannot
 be checked against the registration. The gate still decides, and says
@@ -780,6 +805,22 @@ not above zero therefore needs 36 clusters for a margin of 0.10 and 72
 for a margin of 0.05. `min_width = "none"` keeps the plain t interval
 and notes when the floor would have been wider. The result’s `interval`
 says which was used: `"t"`, `"t, widened"` or `"exact"`.
+
+Decide a proposal once, at a number of tasks you fixed beforehand.
+Adding tasks to the same experiment and gating it again until it passes
+gives a worse arm more chances. The gate cannot see earlier looks, so
+set `max_usd` to the cost of the one study you plan. A proposal from
+[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+records its planned size: at any other size the gate adds a note and a
+sign-off rule refuses. After a fail, register a new proposal and test it
+on new tasks.
+
+Read a narrow pass with care when the reference passes nearly every task
+and almost every difference is a loss. The interval is then too narrow,
+and an arm worse by exactly the margin can pass 5% to 9% of the time
+instead of 2.5%.
+[`?hr_gate`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+gives the measured rates.
 
 The held-out runs here are a table of 30 tasks the search never used:
 
@@ -852,10 +893,11 @@ states it, and `hr_propose(signoff_rule = )` registers it with the
 proposal, before any run. `hr_signoff(rule = )` then signs only if the
 gate checked everything: tasks the change was not found on, when each
 run started, what each cost, that every run was made and scored, that
-the arms differ by the proposed change alone, and that no cap was off or
-stopped a run. Give the gate the experiment and its `arms` so that it
-can. A rule that does not hold lists each reason, and you can still read
-the gate and sign it yourself.
+the arms differ by the proposed change alone, that no cap was off or
+stopped a run, and that the study has its planned size when the proposal
+records one. Give the gate the experiment and its `arms` so that it can.
+A rule that does not hold lists each reason, and you can still read the
+gate and sign it yourself.
 
 ``` r
 

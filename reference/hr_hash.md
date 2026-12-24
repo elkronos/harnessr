@@ -48,6 +48,11 @@ it only to recompute a key that was stored before the change.
 Attributes other than names, dimensions and factor levels are not
 hashed, and a classed value such as a date-time goes in as
 [`as.character()`](https://rdrr.io/r/base/character.html) prints it.
+Numbers are written the same whatever `options(OutDec)` and
+`options(scipen)` are, and text with no declared encoding whose bytes
+are valid UTF-8 is read as UTF-8. The code of a function goes in as
+[`deparse()`](https://rdrr.io/r/base/deparse.html) writes it, which
+depends on the locale when the code holds text that is not ASCII.
 
 ## See also
 

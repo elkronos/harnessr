@@ -10,10 +10,10 @@ Runs in three steps, all inside `dir`, all under `max_usd`:
     and spends nothing more. The failed check is a gate, not a
     measurement: its runs are moved to `pairing-failed-<n>` in `dir`, so
     the next call with the same `dir` runs the check again, and what
-    they spent still counts toward `max_usd`. When the budget admits
-    fewer pairing runs than there are pairing tasks, nothing was
-    checked, and the calibration stops with an error of class
-    `ag_pairing_not_run`.
+    they spent still counts toward `max_usd`, with a run of unknown cost
+    counted at its cap. When the budget admits fewer pairing runs than
+    there are pairing tasks, nothing was checked, and the calibration
+    stops with an error of class `ag_pairing_not_run`.
 
 2.  **Grid.** One arm per row of `grid` (each row's settings applied to
     `base`), with `base` itself as the reference and again as its rerun,
@@ -130,7 +130,12 @@ print(x, ...)
 
 - dir:
 
-  The calibration's folder.
+  The calibration's folder. A folder is for one model, client, sandbox
+  and set of sandbox arguments: called again with another of these once
+  it holds runs, `ag_calibrate()` stops with an error of class
+  `hr_experiment_changed`, since the runs there would pass for the new
+  setup's. Give each its own folder. A folder begun by harnessr 0.8.0 or
+  earlier does not say what it ran with, and is not checked.
 
 - max_usd:
 
@@ -245,7 +250,9 @@ budget ended inside a seed), `separable`: `TRUE` when a proposed change
 rests on an arm that changes that setting alone, `FALSE` when it rests
 on an arm that changes other settings too, `NA` when the value is kept,
 and `selected_from`: how many compared arms change this setting, `NA`
-when none was compared) and `spent_usd`.
+when none was compared) and `spent_usd`, what `max_usd` was charged:
+every run, those of failed pairing checks and of interrupted calls among
+them, with a run of unknown cost at its cap.
 
 ## Details
 

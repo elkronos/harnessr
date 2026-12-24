@@ -139,7 +139,10 @@ reading the file.</p></dd>
 question use hashes. The model ID is visible. Keep the record private
 if these values could identify your inputs. The <code>call</code> field is
 from <code><a href="hr_preview_call.html">hr_preview_call()</a></code>. Only a local check fills in the request hash
-and input count. Missing prices leave the estimate unknown.</p>
+and input count. Missing prices leave the estimate unknown. When an
+HTTP client would send a reasoning model a higher output limit than the
+one you set, the printed text gives that limit and, once checked, the
+cost at it.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

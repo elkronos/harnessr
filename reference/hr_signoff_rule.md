@@ -52,6 +52,11 @@ rule may not. It signs only when all of these hold:
   confidence of at least `min_conf`, on at least `min_clusters`
   clusters, with the exact floor under its interval;
 
+- when the proposal records a planned number of tasks, as one from
+  [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+  does, the gate decided on that number: not fewer, and not a study
+  extended after it was looked at;
+
 - the proposal lists the tasks the change was found on, and no run used
   one;
 
@@ -68,6 +73,15 @@ rule may not. It signs only when all of these hold:
 A rule never signs a change to a cap, to safety, to acceptance or to
 anything else a profile may not hold, nor one given in words, such as a
 change to code, tests or graders. It changes no default of the package.
+
+A proposal you write with
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
+records no planned size, and a rule cannot tell whether such a study was
+gated before (see "Decide once" in
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)).
+Set `min_clusters` to the number of clusters you plan, so the rule
+cannot sign earlier, and `max_usd` in the proposal to what that study
+costs, so it cannot grow much past it.
 
 ## See also
 

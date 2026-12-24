@@ -8,7 +8,8 @@ calibration stops there with an error of class ag_pairing_failed
 and spends nothing more. The failed check is a gate, not a
 measurement: its runs are moved to pairing-failed-&amp;lt;n&amp;gt; in dir, so
 the next call with the same dir runs the check again, and what
-they spent still counts toward max_usd. When the budget admits
+they spent still counts toward max_usd, with a run of unknown cost
+counted at its cap. When the budget admits
 fewer pairing runs than there are pairing tasks, nothing was
 checked, and the calibration stops with an error of class
 ag_pairing_not_run.
@@ -65,7 +66,8 @@ calibration stops there with an error of class ag_pairing_failed
 and spends nothing more. The failed check is a gate, not a
 measurement: its runs are moved to pairing-failed-&amp;lt;n&amp;gt; in dir, so
 the next call with the same dir runs the check again, and what
-they spent still counts toward max_usd. When the budget admits
+they spent still counts toward max_usd, with a run of unknown cost
+counted at its cap. When the budget admits
 fewer pairing runs than there are pairing tasks, nothing was
 checked, and the calibration stops with an error of class
 ag_pairing_not_run.
@@ -194,7 +196,8 @@ calibration stops there with an error of class <code>ag_pairing_failed</code>
 and spends nothing more. The failed check is a gate, not a
 measurement: its runs are moved to <code>pairing-failed-&lt;n&gt;</code> in <code>dir</code>, so
 the next call with the same <code>dir</code> runs the check again, and what
-they spent still counts toward <code>max_usd</code>. When the budget admits
+they spent still counts toward <code>max_usd</code>, with a run of unknown cost
+counted at its cap. When the budget admits
 fewer pairing runs than there are pairing tasks, nothing was
 checked, and the calibration stops with an error of class
 <code>ag_pairing_not_run</code>.</p></li>
@@ -302,7 +305,12 @@ the argument would hold for every arm, and the arm would test nothing.</p></dd>
 
 
 <dt id="arg-dir">dir<a class="anchor" aria-label="anchor" href="#arg-dir"></a></dt>
-<dd><p>The calibration's folder.</p></dd>
+<dd><p>The calibration's folder. A folder is for one model, client,
+sandbox and set of sandbox arguments: called again with another of
+these once it holds runs, <code>ag_calibrate()</code> stops with an error of class
+<code>hr_experiment_changed</code>, since the runs there would pass for the new
+setup's. Give each its own folder. A folder begun by harnessr 0.8.0 or
+earlier does not say what it ran with, and is not checked.</p></dd>
 
 
 <dt id="arg-max-usd">max_usd<a class="anchor" aria-label="anchor" href="#arg-max-usd"></a></dt>
@@ -403,7 +411,9 @@ rests on an arm that changes that setting alone, <code>FALSE</code> when it rest
 on an arm that changes other settings too, <code>NA</code> when the value is
 kept, and <code>selected_from</code>: how many compared arms change this setting,
 <code>NA</code> when none was compared) and
-<code>spent_usd</code>.</p>
+<code>spent_usd</code>, what <code>max_usd</code> was charged: every run, those of failed
+pairing checks and of interrupted calls among them, with a run of
+unknown cost at its cap.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

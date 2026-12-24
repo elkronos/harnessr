@@ -156,7 +156,7 @@ request's own.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A data frame with one row per request: <code>step</code>, <code>at_s</code>,
+    <p>A data frame with one row per request simulated: <code>step</code>, <code>at_s</code>,
 <code>prompt_tokens</code> (the simulated prompt), <code>hit_tokens</code> (read from the
 cache), <code>write_tokens</code> (written to it), <code>plain_tokens</code> (the rest),
 <code>output_tokens</code> and <code>usd</code>. The attribute <code>summary</code> is a list with
@@ -165,7 +165,12 @@ the settings used.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The tokens are counted with <code><a href="hr_count_tokens.html">hr_count_tokens()</a></code>, so they differ from the
+    <p>A failed request that used no tokens, such as one the provider refused
+with an HTTP 400, is left out: it was not billed and wrote no cache. A
+request answered by <code><a href="hr_cache.html">hr_cache()</a></code> or a replay is simulated as if it had
+been sent, so a mock or replayed run can be priced. To price only what
+was sent, drop those rows first: <code>requests[!requests$cached, ]</code>.</p>
+<p>The tokens are counted with <code><a href="hr_count_tokens.html">hr_count_tokens()</a></code>, so they differ from the
 provider's own counts, and a trace does not keep the tools' definitions,
 only their names: give <code>tool_tokens</code> for their size, or the tools count
 for nothing. Output tokens are the ones the trace recorded. Check the

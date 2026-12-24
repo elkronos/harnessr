@@ -56,9 +56,10 @@ hr_ppi(
 ## Value
 
 A one-row data frame: `estimate`, `se`, `lower`, `upper`, `n`
-(labelled), `N` (unlabelled), `lambda` and `method` (`"ppi"`, `"ppi++"`,
-`"dsl"` or `"dsl tuned"`). With `cluster`, the method ends in
-`" clustered"` and a `clusters` column gives C.
+(labelled), `N` (unlabelled), `lambda`, `method` (`"ppi"`, `"ppi++"`,
+`"dsl"` or `"dsl tuned"`) and `note` (`NA`, or why the interval is not
+the normal one). With `cluster`, the method ends in `" clustered"` and a
+`clusters` column gives C.
 
 ## Details
 
@@ -92,7 +93,14 @@ over all N + n units with variance var(ytilde) / (N + n). Tuning chooses
 the lambda in `[0, 1]` that minimises that variance. Equal `pi` gives
 the unweighted form above.
 
-The interval is normal: estimate +/- z \* se.
+The interval is normal: estimate +/- z \* se. When the standard error is
+0, as when every labelled unit is right and the predictions do not vary
+either, that would be a point, which reads as certainty. If the labels
+are 0 or 1 and the estimate is their plain mean (lambda is 0, equal
+`pi`, no clusters), the interval is then the Wilson interval of the
+labels. Otherwise it is `NA`. `se` is `NA` in both cases and `note` says
+which. With few labels and a rate near 0 or 1 the normal interval is too
+narrow even when it is not a point.
 
 **Clustered units.** Units that share a cluster (questions on one
 document, tasks from one repository) are not independent, and treating
@@ -128,16 +136,16 @@ truth <- rbinom(2100, 1, 0.3)
 judged <- ifelse(runif(2100) < 0.85, truth, 1 - truth)
 lab <- 1:100
 hr_ppi(judged[-lab], judged[lab], truth[lab])
-#>   estimate         se     lower     upper   n    N  lambda method
-#> 1 0.318293 0.03625286 0.2472387 0.3893473 100 2000 0.59236  ppi++
+#>   estimate         se     lower     upper   n    N  lambda method note
+#> 1 0.318293 0.03625286 0.2472387 0.3893473 100 2000 0.59236  ppi++ <NA>
 hr_ppi(judged[-lab], judged[lab], truth[lab], tune = FALSE)
-#>   estimate         se     lower     upper   n    N lambda method
-#> 1    0.324 0.04142234 0.2428137 0.4051863 100 2000      1    ppi
+#>   estimate         se     lower     upper   n    N lambda method note
+#> 1    0.324 0.04142234 0.2428137 0.4051863 100 2000      1    ppi <NA>
 # Units in 70 clusters of 30: the clustered interval is honest about it.
 doc <- rep(1:70, each = 30)
 hr_ppi(judged[-lab], judged[lab], truth[lab], cluster = c(doc[-lab], doc[lab]))
-#>   estimate         se     lower     upper   n    N  lambda          method
-#> 1 0.318293 0.03007182 0.2583014 0.3782847 100 2000 0.59236 ppi++ clustered
+#>   estimate         se     lower     upper   n    N  lambda          method note
+#> 1 0.318293 0.03007182 0.2583014 0.3782847 100 2000 0.59236 ppi++ clustered <NA>
 #>   clusters
 #> 1       70
 ```

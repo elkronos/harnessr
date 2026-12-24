@@ -219,9 +219,10 @@ questions each has), <code>runs</code> (scored runs, without those a cap stopped
 <code>stopped</code> (runs a per-run cap stopped), <code>unscored</code> (other requested
 runs without a usable score), <code>accuracy</code> (of the scored runs, <code>NA</code>
 with none), <code>mean_usd</code> (the mean cost in US dollars of the scored
-runs, the same runs as <code>accuracy</code>, and <code>NA</code> with none: a run a cap
-stopped is not in it, so a run refused before its first request
-does not lower it) and <code>max_tokens</code> (the longest document in the
+runs, the same runs as <code>accuracy</code>, and <code>NA</code> with none or when the
+cost of any of them is unknown, as with a model that has no price:
+a run a cap stopped is not in it, so a run refused before its first
+request does not lower it) and <code>max_tokens</code> (the longest document in the
 bucket).</p></dd>
 
 <dt><code>proposal</code></dt>

@@ -116,7 +116,10 @@ warning if its decoded text contains one.</p></dd>
 <dt id="arg-files">files<a class="anchor" aria-label="anchor" href="#arg-files"></a></dt>
 <dd><p>A directory of documents, or a character vector of paths, to
 match records against. Optional: a record set is useful before anything has
-been downloaded.</p></dd>
+been downloaded. A path the export gives is tried first: a plain path,
+Mendeley's <code>:path:pdf</code>, or Zotero's list of attachments
+(<code>title:path:type</code>, joined by <code>;</code>), of which the first PDF on disk is
+taken.</p></dd>
 
 
 <dt id="arg-search">search<a class="anchor" aria-label="anchor" href="#arg-search"></a></dt>
@@ -216,7 +219,7 @@ guideline for reporting systematic reviews. <em>BMJ</em>, n71.
 <span class="r-in"><span><span class="va">recs</span> <span class="op">&lt;-</span> <span class="fu">gr_records</span><span class="op">(</span><span class="va">ris</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">recs</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_records&gt; 1 record(s) from 1 export(s)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   file1bd0df9c1f6.ris 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   file1b4e3defd12a.ris 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   records identified       1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   duplicates removed       0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   records screened         1</span>

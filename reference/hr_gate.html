@@ -154,7 +154,9 @@ as wrong.</p></dd>
 <dd><p>The experiment's arms, a named list of <code><a href="hr_config.html">hr_config()</a></code> objects,
 or <code>NULL</code>. With them the gate checks that the two arms ran with these
 configurations and differ by the proposed <code>change</code> alone, and stops
-with class <code>hr_gate_change_differs</code> when they do not.</p></dd>
+with class <code>hr_gate_change_differs</code> when they do not. Runs are matched
+by their <code>arm_hash</code>; when one has none, <code>change_checked</code> is <code>FALSE</code> and
+<code>notes</code> says so.</p></dd>
 
 
 <dt id="arg-capped">capped<a class="anchor" aria-label="anchor" href="#arg-capped"></a></dt>
@@ -178,8 +180,8 @@ run carried a start time that could be compared with the proposal's),
 <code>runs_unstamped</code>, <code>heldout_checked</code> (<code>FALSE</code> when the proposal lists no
 <code>search_tasks</code>, so nothing shows the tasks are new to the change),
 <code>change_checked</code> (whether <code>arms</code> showed that the arms differ by the
-proposed change alone), <code>caps</code> (per arm, the runs a cap stopped and the
-runs with a cap off, as in <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>), <code>coverage_checked</code> (whether every run of both arms
+proposed change alone, and every run that it was made with them),
+<code>caps</code> (per arm, the runs a cap stopped and the runs with a cap off, as in <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>), <code>coverage_checked</code> (whether every run of both arms
 was made, scored and used), <code>runs_unscored</code> (runs with no score, apart from
 the next), <code>runs_errored</code> (runs that ended in an error or a budget
 stop), <code>runs_not_started</code> (runs the experiment was meant to make for
@@ -188,7 +190,8 @@ or tasks when the runs
 record no seed, left out), <code>tasks_dropped</code> (tasks left out),
 <code>tasks_uneven</code> (tasks whose arms were scored on different runs, when
 pairs are not matched), <code>unscored</code> and <code>errors</code> (the arguments),
-<code>notes</code>, <code>proposal_hash</code> and <code>hash</code>.</p>
+<code>notes</code>, <code>proposal_hash</code> and <code>hash</code>. When the proposal records a planned
+size, also <code>planned_tasks</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="no-variation-between-clusters">No variation between clusters<a class="anchor" aria-label="anchor" href="#no-variation-between-clusters"></a></h2>
@@ -205,7 +208,7 @@ end of the interval, and the upper end is the same bound on the share in
 which it is better. With no cluster worse the lower end is
 <code>-(1 - ((1 - conf) / 2)^(1 / C))</code>: at <code>conf = 0.95</code> a margin of 0.10
 needs 36 clusters and a margin of 0.05 needs 72. Fewer fail, with a
-reason that says more tasks are needed.</p>
+reason that says so.</p>
 <p>The same bound is a floor under the t interval (<code>min_width = "exact"</code>,
 the default). A cluster-robust t interval that rests on one or two
 clusters that differ is narrower than the data can support, and without
@@ -226,6 +229,43 @@ interval, to measure what the floor costs; <code>notes</code> then says when the
 floor would have been wider.</p>
     </div>
     <div class="section level2">
+    <h2 id="how-often-a-worse-arm-passes">How often a worse arm passes<a class="anchor" aria-label="anchor" href="#how-often-a-worse-arm-passes"></a></h2>
+
+
+<p>At <code>conf = 0.95</code> an arm that is worse by exactly the margin should pass
+2.5% of the time. When the reference passes nearly every task and the new
+arm only loses tasks, the t interval is too narrow and the true rate is
+higher. Counted exactly, for one seed a task and each task its own
+cluster, it was 5.3% at 60 tasks, 8.8% at 80 and 5.7% at 200 for a margin
+of 0.10, and 5.5% at 150 and 6.1% at 400 for a margin of 0.05. When the
+new arm also wins 2% of the tasks it was 3.3% to 4.2%, and at 10% wins
+about 2.5%. With five seeds a task, simulated, it was 8.6% when whole
+tasks were lost, and near or below 2.5% when the losses were spread over
+seeds or both arms were noisy. So when a pass is close to the margin,
+nearly every difference is a loss and the reference is almost always
+right, treat it as weaker evidence than its confidence level says, and read
+the lost tasks before you sign. If you expect such a study, settle on a
+higher <code>conf</code> before it runs.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="decide-once">Decide once<a class="anchor" aria-label="anchor" href="#decide-once"></a></h2>
+
+
+<p>These rates are for one look at one study of a size fixed beforehand.
+Adding tasks to the same experiment and gating it again until it passes
+gives a worse arm more chances: with a true loss equal to the margin, a
+pass at some look came in 4% of simulated studies with two looks, 5.3%
+with three, 7% with five and 10% with fourteen, against 2.5% with one. So
+plan the number of tasks first (<code><a href="hr_design_study.html">hr_design_study()</a></code> gives one), set the
+proposal's <code>max_usd</code> to what that study costs, and gate it once. After a
+fail, register a new proposal and test it on new tasks.</p>
+<p>The gate cannot see earlier looks. When the proposal records a planned
+size, as one from <code><a href="hr_design_study.html">hr_design_study()</a></code> does, and the gate decides on
+another number of tasks, <code>notes</code> says so and a rule may not sign it (see
+<code><a href="hr_signoff_rule.html">hr_signoff_rule()</a></code>). A proposal with a rule and no planned size gets a
+note too.</p>
+    </div>
+    <div class="section level2">
     <h2 id="what-the-gate-refuses">What the gate refuses<a class="anchor" aria-label="anchor" href="#what-the-gate-refuses"></a></h2>
 
 
@@ -234,6 +274,13 @@ it was made (<code>hr_proposal_changed</code>), an experiment with a run that st
 before the proposal was registered (<code>hr_registration_after_scoring</code>), one
 that uses a task the change was found on (<code>hr_gate_not_heldout</code>), and one
 that spent more than the proposal allowed (<code>hr_gate_over_budget</code>).</p>
+<p>It also refuses a table that would count some work twice or in two ways:
+one that repeats an arm, task and seed (<code>hr_gate_duplicate_runs</code>), such as
+two overlapping exports bound together, and one where a task carries more
+than one <code>cluster</code> (<code>hr_gate_cluster_conflict</code>). A table with no <code>seed</code>, or
+none recorded, may hold several rows a task, which are its runs. A missing
+<code>cluster</code> is filled from the task's other runs. Columns are read by their
+exact names, so <code>started_at</code> is not taken for <code>started</code>.</p>
 <p>A run whose <code>spent_usd</code> is missing, not a number or negative does not say
 what it cost, and a table with no <code>spent_usd</code> column, or one whose column
 is neither numbers nor text, says it for no run. A factor is read by its
@@ -283,7 +330,17 @@ and narrows the interval. By default (<code>errors = "fail"</code>) the gate fai
 when the two arms have any such run; the estimate and interval are given
 without those runs' pairs. <code>errors = "drop"</code> leaves those pairs out and
 decides on the rest, whatever <code>unscored</code> is. <code>errors = "count_wrong"</code>
-counts them as wrong, as the gate did before.</p>
+counts them as wrong, even one whose <code>correct</code> is <code>TRUE</code>.</p>
+<p><code><a href="hr_experiment.html">hr_experiment()</a></code> keeps such runs and does not repeat them, so calling it
+again in the same folder changes nothing. Once the cause is mended, make
+the study again in a new folder, under the same proposal, and gate that
+folder alone. Do this because of the errors, once, and not because of what
+the first folder showed: making a study again until it passes is a second
+look, as above. Keep the first folder and report it. Every run is made and
+paid for again, and <code>max_usd</code> is held against the new folder only, so add
+what the first one spent yourself. A person may instead sign a gate that
+passes with <code>errors = "drop"</code> or <code>"count_wrong"</code>; a sign-off rule may not,
+as it asks that every run was scored and used.</p>
 <p>A run that was never started has no row, so the rows alone cannot show
 that it is missing. <code><a href="hr_experiment.html">hr_experiment()</a></code> queues its runs seed by seed and
 task by task, so a budget that stops it leaves whole tasks out of both
@@ -421,8 +478,8 @@ fiducial limits illustrated in the case of the binomial. <em>Biometrika</em>,
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered</span>
 <span class="r-in"><span><span class="fu"><a href="hr_signoff.html">hr_signoff</a></span><span class="op">(</span><span class="va">g</span>, by <span class="op">=</span> <span class="st">"A. Person"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-23T21:29:01.997Z</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   gate 134ad118c81d</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-24T04:29:36.798Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   gate 4225169ddf80</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: the gate could not check that every run was made after the proposal was registered</span>
 </code></pre></div>
     </div>

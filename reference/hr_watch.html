@@ -167,7 +167,8 @@ trace are not recorded, so they are not reported.</p>
 
 <p><code><a href="hr_request_stop.html">hr_request_stop()</a></code> asks the run in <code>dir</code> to stop, from any process. The
 request in hand is finished and no other is sent. The request to stop is
-removed when <code>hr_watch()</code> ends. One left by a process that was killed stops
+removed when <code>hr_watch()</code> ends, or, when one watch runs inside another on
+the same folder, when the outer one ends. One left by a process that was killed stops
 the next watched run in that folder at once.</p>
     </div>
     <div class="section level2">

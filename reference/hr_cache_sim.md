@@ -65,14 +65,22 @@ hr_cache_sim(
 
 ## Value
 
-A data frame with one row per request: `step`, `at_s`, `prompt_tokens`
-(the simulated prompt), `hit_tokens` (read from the cache),
-`write_tokens` (written to it), `plain_tokens` (the rest),
+A data frame with one row per request simulated: `step`, `at_s`,
+`prompt_tokens` (the simulated prompt), `hit_tokens` (read from the
+cache), `write_tokens` (written to it), `plain_tokens` (the rest),
 `output_tokens` and `usd`. The attribute `summary` is a list with
 `requests`, `total_usd`, `hit_share` (hit tokens over prompt tokens) and
 the settings used.
 
 ## Details
+
+A failed request that used no tokens, such as one the provider refused
+with an HTTP 400, is left out: it was not billed and wrote no cache. A
+request answered by
+[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
+or a replay is simulated as if it had been sent, so a mock or replayed
+run can be priced. To price only what was sent, drop those rows first:
+`requests[!requests$cached, ]`.
 
 The tokens are counted with
 [`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md),

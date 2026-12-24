@@ -26,13 +26,16 @@ gr_field(description, type = "string", values = NULL)
   is recorded as missing rather than run together, and so is one that
   reads more than one way: a scale word or suffix ("3 million", "12k"),
   a comma that is neither between groups of three digits nor after a
-  lone zero ("1,5"; "1,204" and "0,85" are read), a fraction in an
-  integer field, and a boolean that is not a plain yes or no
-  ("unclear").
+  lone zero ("1,5"; "1,204" and "0,85" are read), a superscript or a
+  fraction character after the number, a dash between a word and the
+  number with a space on each side ("change - 45"), a fraction in an
+  integer field, a bound ("\<5", "at least \$30"), and a boolean that is
+  not a plain yes or no ("unclear").
   [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
   counts such a value in `n_unverified` rather than reporting the field
   as not reported. Digits of other scripts (Arabic-Indic, Persian,
-  full-width) and a typeset minus sign are read as they are meant.
+  full-width) and a typeset minus sign are read as they are meant, and
+  so is a sign before a currency mark ("-\$3,400").
 
 - values:
 

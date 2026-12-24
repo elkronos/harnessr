@@ -25,7 +25,7 @@ ag_prompt_set(name = "2026-12.2", texts = NULL, based_on = "2026-12.2")
 
   `NULL` to read a set, or a named list of texts that replace those of
   `based_on`. The names are those of the set returned. A text with `%d`
-  keeps it.
+  keeps it, and writes any other percent sign as `%%`.
 
 - based_on:
 

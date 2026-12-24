@@ -121,7 +121,9 @@ enumerate), `power_target`, `expected_discordant` and `note`. With
 `base` it also has `spec`, `NULL` when the design is not runnable: a
 list with `proposal` (the registered
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
-proposal), `experiment` (the `arms`, `seeds`, `max_usd`, `run_usd` and
+proposal, which records `n_tasks` as its planned size: run that many
+tasks and gate them once, since a sign-off rule refuses any other
+number), `experiment` (the `arms`, `seeds`, `max_usd`, `run_usd` and
 `contrasts` of
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md))
 and `n_tasks`. Making it runs and spends nothing. Add your tasks, runner

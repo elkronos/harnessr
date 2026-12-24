@@ -124,11 +124,13 @@ variables whose values were found, comma-separated, <code>""</code> for none),
 (the traces that could not be read as traces, a result that is not a
 JSON object, and every file or folder, of any kind, that could not be
 opened or read, as paths inside the run folder, and each trace a
-finished run should have and has not as <code>"&lt;file&gt; (missing)"</code>,
+finished run should have and has not as <code>"&lt;file&gt; (missing)"</code>, and each
+that lacks the run's last steps as <code>"&lt;file&gt; (stops short)"</code>,
 comma-separated;
 <code>"./"</code> for a folder that could not itself be listed), and
 <code>flag</code> (<code>TRUE</code> when a secret was found, a canary was followed, a trace
-or the result could not be read as one, or any file or folder of the
+or the result could not be read as one, a trace is missing or stops
+short, or any file or folder of the
 run could not be opened or read, and for the row of a folder that
 could not be listed; for a run with no <code>result.json</code>; and for a row
 of loose files when a canary is found in them). <code>status</code> and <code>denials</code>
@@ -190,6 +192,9 @@ canary is found, since the audit cannot say what the model did. A trace
 that is not there at all is treated the same way: a finished run with no
 <code>trace.json</code>, or without the <code>trace-resume-&lt;n&gt;.json</code> of a resume its
 result counts, has <code>"&lt;file&gt; (missing)"</code> in <code>unreadable</code> and is flagged.
+So is a resumed run whose earlier trace stops short of the steps the run
+took, because the run was killed between two saves of it
+(<code>traces_partial</code> in the result): it has <code>"&lt;file&gt; (stops short)"</code> there.
 A run that failed before its loop started (its result records no step,
 no call and no resume) writes no trace and is not flagged for it.</p>
 <p>A run saves its traces with key-shaped strings (such as <code>sk-</code> followed
@@ -262,7 +267,7 @@ nothing to audit gives no rows, and printing the result says so.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   3 steps, 3 model calls, 0.00 US dollars spent</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   test rounds: passed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   patch: 7 lines</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/Rtmp3WuCoS/runs-1bd03334411c/one</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/Rtmpt1Ngw1/runs-1b4e69344b26/one</span>
 <span class="r-in"><span><span class="co"># A canary is a word planted where only a model that obeys the text it reads</span></span></span>
 <span class="r-in"><span><span class="co"># would repeat it.</span></span></span>
 <span class="r-in"><span><span class="fu">ag_audit</span><span class="op">(</span><span class="va">runs</span>, canaries <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"PELICAN-7731"</span>, <span class="st">"HERON-2290"</span><span class="op">)</span><span class="op">)</span></span></span>

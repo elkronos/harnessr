@@ -51,7 +51,10 @@ print(x, ...)
   groups related tasks for the report, and defaults to its id; its
   `tags`, a character vector, label it for
   [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
-  which reports tagged tasks apart.
+  which reports tagged tasks apart. A tag with a `;` in it is refused,
+  since the results join a task's tags with one; in a folder that
+  already has an experiment it warns instead (class
+  `hr_experiment_tags`).
 
 - runner:
 
@@ -76,7 +79,9 @@ print(x, ...)
 
 - run_usd:
 
-  The most one run may cost in US dollars, or `NULL`.
+  The most one run may cost in US dollars, or `NULL`. It may change on a
+  restart, for the runs made from then on: earlier runs of unknown cost
+  keep the figure they were made under; see above.
 
 - workers:
 
@@ -178,8 +183,16 @@ no such bound, so the experiment stops there, as it does when the budget
 runs out, and starts no run until `run_usd` is given. Without `max_usd`
 it counts as 0. Each case warns (class `hr_experiment_unknown_spend`),
 the `spend_unknown` attribute counts such runs, and a restart counts the
-runs already written by the same rule. A run that returns no `spent_usd`
-at all is taken to have cost nothing.
+runs already written by the same rule. Each counts as the `run_usd` of
+the call that made it, which `experiment.json` keeps, so a lower or
+higher `run_usd` on a restart holds for the new runs alone. A run made
+without a `run_usd` counts as the first one given later, or as the
+largest given before when that is more. In a folder an earlier version
+of harnessr wrote, the runs already there count as the largest `run_usd`
+it recorded or is given at the restart. An interrupted run follows the
+same rule; one that does not say its `run_usd` counts as the largest the
+folder was ever given. A run that returns no `spent_usd` at all is taken
+to have cost nothing.
 
 **Workers.** With `workers` above 1, runs go to that many worker R
 sessions at a time, and this process writes each finished batch. A batch
@@ -211,6 +224,13 @@ raises an error records the run as `status = "error"`,
 `correct = FALSE`, with the message. Each line also holds the arm, its
 hash, the task, its cluster, the seed, the run folder and the times, and
 the task's tags when it has any.
+
+**A run that ended in an error is finished.** Like a run a cap stopped,
+it is written to `results.jsonl` and kept, and calling the experiment
+again in the same folder does not repeat it. Only runs that were
+interrupted or never started are made then. To make such runs again, run
+the experiment in a new `dir`, which makes, and pays for, every run
+again.
 
 **Spend of a run that fails.** A run that raises an error, or whose
 worker dies, has no result to report its cost. A runner that writes its

@@ -111,7 +111,8 @@ units in the population.</p></dd>
 
 <dt id="arg-strata">strata<a class="anchor" aria-label="anchor" href="#arg-strata"></a></dt>
 <dd><p><code>NULL</code> for one stratum, the names of one or more columns of
-<code>x</code> (their values joined with <code>" / "</code>), or a vector with one value per
+<code>x</code> (their values joined with <code>" / "</code>; an error when two different
+combinations join to one label), or a vector with one value per
 row of <code>x</code>. No <code>NA</code>. With <code>unit = "item"</code> the stratum must be the same
 on every row of an item.</p></dd>
 

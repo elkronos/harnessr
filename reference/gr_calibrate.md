@@ -262,7 +262,9 @@ both tables are in `$decisions`.
 A decision a person settled with
 [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
 is not the screener's, so the comparison uses the screener's own
-decision, from `screener_decision`, wherever the table has one.
+decision, from `screener_decision`, wherever the table has one. A record
+a rule or a second model settled counts by that decision, even after a
+person corrected it (`automatic_decision`).
 
 ## Small samples
 

@@ -909,10 +909,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-23T21:35:36.610Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-24T04:35:16.876Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 87b2126a8d5b
+#>   Margins and MDD in points; reference d453122a93af; hash 17a340d80ef9
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -955,7 +955,11 @@ bound of the paired differences, so at one-sided 0.025 it is the lower
 end of the printed 95% contrast interval. Confirmatory contrasts are
 tested with Holm’s step-down procedure. The report prints the design and
 achieved MDD beside the verdict, with Tango’s paired score interval as a
-cross-check that does not enter the verdict.
+cross-check that does not enter the verdict. When the reference is right
+on nearly every item and the new arm only loses items, the t bound
+passes a truly worse arm about 4% to 6% of the time instead of 2.5%, so
+treat a pass that Tango’s interval does not support as weak (see
+[`?hr_contrast`](https://elkronos.github.io/harnessr/reference/hr_contrast.md)).
 
 A report with a registration, or with `confirmatory = TRUE`, is
 evidence.
@@ -1730,7 +1734,9 @@ hr_agreement(screener, person, positive = "keep", B = 200)$stats[1:4, ]
 [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
 estimates a total, a mean or a ratio from a sample drawn with known
 inclusion probabilities, optionally by stratum. Screening recall on a
-stacked reference is weighted with it.
+stacked reference is weighted with it. When the sampled units show no
+variation at all, such as exclusions with no miss among them, it gives
+no interval and says so in `note`.
 [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md) is
 the prediction-powered estimate behind
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md).

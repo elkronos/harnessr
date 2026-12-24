@@ -139,7 +139,9 @@ UTC.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>The <code>gr_screening</code>, with <code>table</code> gaining <code>screener_decision</code>,
 <code>resolved_by</code>, <code>resolved_at</code>, <code>resolved_reason</code> and <code>resolved_kind</code>
-(<code>"person"</code>, <code>"rule"</code> or <code>"model"</code>) the first time a record is resolved.</p>
+(<code>"person"</code>, <code>"rule"</code> or <code>"model"</code>) the first time a record is resolved,
+and <code>automatic_decision</code> the first time a person decides on a record a
+rule or a model had settled.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -147,7 +149,9 @@ UTC.</p></dd>
 <code><a href="gr_calibrate.html">gr_calibrate()</a></code> compares against that one: a calibration over resolved
 records would otherwise credit the screener with the person's calls. A
 record a rule or a model settled counts by that decision, since no person
-had a part in it.
+had a part in it, and goes on counting by it if a person later decides
+otherwise: the rule's or model's decision is then kept in
+<code>automatic_decision</code>.
 <code><a href="gr_flow.html">gr_flow()</a></code> counts the resolved records in a row of their own.</p>
     </div>
     <div class="section level2">
@@ -176,18 +180,18 @@ had a part in it.
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"Participants were adults."</span>, <span class="va">f</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="gr_screen.html">gr_screen</a></span><span class="op">(</span><span class="va">f</span>, question <span class="op">=</span> <span class="st">"Does the treatment work?"</span>,</span></span>
 <span class="r-in"><span>               include <span class="op">=</span> <span class="st">"Reports a randomised comparison"</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1bd01fffef2b.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1bd01fffef2b.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1b4e112219da.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1b4e112219da.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~9 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'screen' (head|1|none) over 1 chunk(s).</span>
 <span class="r-in"><span><span class="va">s</span><span class="op">$</span><span class="va">deferred</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "/tmp/Rtmp3WuCoS/file1bd01fffef2b.txt"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "/tmp/Rtmpt1Ngw1/file1b4e112219da.txt"</span>
 <span class="r-in"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu">gr_resolve</span><span class="op">(</span><span class="va">s</span>, <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">f</span><span class="op">)</span>, <span class="st">"include"</span>, by <span class="op">=</span> <span class="st">"A. Reviewer"</span>,</span></span>
 <span class="r-in"><span>                reason <span class="op">=</span> <span class="st">"Methods section describes randomisation."</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">s</span><span class="op">$</span><span class="va">table</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"document"</span>, <span class="st">"decision"</span>, <span class="st">"screener_decision"</span>, <span class="st">"resolved_by"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>               document decision screener_decision resolved_by</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1bd01fffef2b.txt  include           unclear A. Reviewer</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1b4e112219da.txt  include           unclear A. Reviewer</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

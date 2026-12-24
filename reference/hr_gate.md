@@ -72,7 +72,9 @@ hr_gate(
   [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
   objects, or `NULL`. With them the gate checks that the two arms ran
   with these configurations and differ by the proposed `change` alone,
-  and stops with class `hr_gate_change_differs` when they do not.
+  and stops with class `hr_gate_change_differs` when they do not. Runs
+  are matched by their `arm_hash`; when one has none, `change_checked`
+  is `FALSE` and `notes` says so.
 
 - capped:
 
@@ -95,8 +97,9 @@ what it cost, so the spend could be held against the proposal's
 proposal's), `runs_unstamped`, `heldout_checked` (`FALSE` when the
 proposal lists no `search_tasks`, so nothing shows the tasks are new to
 the change), `change_checked` (whether `arms` showed that the arms
-differ by the proposed change alone), `caps` (per arm, the runs a cap
-stopped and the runs with a cap off, as in
+differ by the proposed change alone, and every run that it was made with
+them), `caps` (per arm, the runs a cap stopped and the runs with a cap
+off, as in
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)),
 `coverage_checked` (whether every run of both arms was made, scored and
 used), `runs_unscored` (runs with no score, apart from the next),
@@ -106,7 +109,8 @@ arms that have no row), `pairs_dropped` (task and seed pairs, or tasks
 when the runs record no seed, left out), `tasks_dropped` (tasks left
 out), `tasks_uneven` (tasks whose arms were scored on different runs,
 when pairs are not matched), `unscored` and `errors` (the arguments),
-`notes`, `proposal_hash` and `hash`.
+`notes`, `proposal_hash` and `hash`. When the proposal records a planned
+size, also `planned_tasks`.
 
 ## No variation between clusters
 
@@ -121,7 +125,7 @@ level of one end of the interval, and the upper end is the same bound on
 the share in which it is better. With no cluster worse the lower end is
 `-(1 - ((1 - conf) / 2)^(1 / C))`: at `conf = 0.95` a margin of 0.10
 needs 36 clusters and a margin of 0.05 needs 72. Fewer fail, with a
-reason that says more tasks are needed.
+reason that says so.
 
 The same bound is a floor under the t interval (`min_width = "exact"`,
 the default). A cluster-robust t interval that rests on one or two
@@ -142,6 +146,44 @@ variation: 36 for 0.10 and 72 for 0.05 at `conf = 0.95`.
 `min_width = "none"` keeps the plain t interval, to measure what the
 floor costs; `notes` then says when the floor would have been wider.
 
+## How often a worse arm passes
+
+At `conf = 0.95` an arm that is worse by exactly the margin should pass
+2.5% of the time. When the reference passes nearly every task and the
+new arm only loses tasks, the t interval is too narrow and the true rate
+is higher. Counted exactly, for one seed a task and each task its own
+cluster, it was 5.3% at 60 tasks, 8.8% at 80 and 5.7% at 200 for a
+margin of 0.10, and 5.5% at 150 and 6.1% at 400 for a margin of 0.05.
+When the new arm also wins 2% of the tasks it was 3.3% to 4.2%, and at
+10% wins about 2.5%. With five seeds a task, simulated, it was 8.6% when
+whole tasks were lost, and near or below 2.5% when the losses were
+spread over seeds or both arms were noisy. So when a pass is close to
+the margin, nearly every difference is a loss and the reference is
+almost always right, treat it as weaker evidence than its confidence
+level says, and read the lost tasks before you sign. If you expect such
+a study, settle on a higher `conf` before it runs.
+
+## Decide once
+
+These rates are for one look at one study of a size fixed beforehand.
+Adding tasks to the same experiment and gating it again until it passes
+gives a worse arm more chances: with a true loss equal to the margin, a
+pass at some look came in 4% of simulated studies with two looks, 5.3%
+with three, 7% with five and 10% with fourteen, against 2.5% with one.
+So plan the number of tasks first
+([`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+gives one), set the proposal's `max_usd` to what that study costs, and
+gate it once. After a fail, register a new proposal and test it on new
+tasks.
+
+The gate cannot see earlier looks. When the proposal records a planned
+size, as one from
+[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+does, and the gate decides on another number of tasks, `notes` says so
+and a rule may not sign it (see
+[`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md)).
+A proposal with a rule and no planned size gets a note too.
+
 ## What the gate refuses
 
 The gate refuses, with an error, a proposal whose content changed since
@@ -150,6 +192,15 @@ started before the proposal was registered
 (`hr_registration_after_scoring`), one that uses a task the change was
 found on (`hr_gate_not_heldout`), and one that spent more than the
 proposal allowed (`hr_gate_over_budget`).
+
+It also refuses a table that would count some work twice or in two ways:
+one that repeats an arm, task and seed (`hr_gate_duplicate_runs`), such
+as two overlapping exports bound together, and one where a task carries
+more than one `cluster` (`hr_gate_cluster_conflict`). A table with no
+`seed`, or none recorded, may hold several rows a task, which are its
+runs. A missing `cluster` is filled from the task's other runs. Columns
+are read by their exact names, so `started_at` is not taken for
+`started`.
 
 A run whose `spent_usd` is missing, not a number or negative does not
 say what it cost, and a table with no `spent_usd` column, or one whose
@@ -206,7 +257,19 @@ default (`errors = "fail"`) the gate fails when the two arms have any
 such run; the estimate and interval are given without those runs' pairs.
 `errors = "drop"` leaves those pairs out and decides on the rest,
 whatever `unscored` is. `errors = "count_wrong"` counts them as wrong,
-as the gate did before.
+even one whose `correct` is `TRUE`.
+
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+keeps such runs and does not repeat them, so calling it again in the
+same folder changes nothing. Once the cause is mended, make the study
+again in a new folder, under the same proposal, and gate that folder
+alone. Do this because of the errors, once, and not because of what the
+first folder showed: making a study again until it passes is a second
+look, as above. Keep the first folder and report it. Every run is made
+and paid for again, and `max_usd` is held against the new folder only,
+so add what the first one spent yourself. A person may instead sign a
+gate that passes with `errors = "drop"` or `"count_wrong"`; a sign-off
+rule may not, as it asks that every run was scored and used.
 
 A run that was never started has no row, so the rows alone cannot show
 that it is missing.
@@ -354,7 +417,7 @@ g
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-23T21:29:01.997Z
-#>   gate 134ad118c81d
+#> <hr_signoff> short, signed by A. Person at 2026-12-24T04:29:36.798Z
+#>   gate 4225169ddf80
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

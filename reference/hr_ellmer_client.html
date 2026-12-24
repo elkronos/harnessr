@@ -178,6 +178,13 @@ Every schema this package sends converts.</p>
 issues many unrelated calls per run, so every call runs against a fresh deep
 clone with its turns cleared. The adapter never mutates your chat object,
 and no conversation history leaks from one chunk's call into the next.</p>
+<p>The history a call does carry, from <code><a href="hr_conversation.html">hr_conversation()</a></code> or an <code><a href="hr_call.html">hr_call()</a></code>
+whose messages include an assistant reply, is set on that clone as earlier
+turns, each with its role, and the last user message is what is asked. A
+conversation that ends with an assistant message has nothing to ask, so it
+is sent as one user message and warned about once (<code>gr_ellmer_roles</code>).
+harnessr 0.8.0 and earlier sent every conversation that way, and a reply
+cached or recorded then is still found: clear the cache to ask again.</p>
 <p>For <code><a href="hr_cache.html">hr_cache()</a></code> and <code><a href="gr_read_many.html">gr_read_many()</a></code>'s <code>store</code>, the client's identity covers
 the provider, endpoint, model, the chat's <code><a href="https://ellmer.tidyverse.org/reference/params.html" class="external-link">params()</a></code> and <code>api_args</code>, and its
 system prompt, so two chats that differ in any of them never share answers.

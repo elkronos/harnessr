@@ -285,11 +285,21 @@ on records people have judged.
 `stop_rule = "act"` is for sources given most likely relevant first.
 Before each source it runs the test of
 [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
-on the records screened so far, counting every record that was not
-excluded as relevant. Once the test holds, the sources left are not
-screened: each keeps a row with status `"skipped"` and an `error` that
-says so, except one restored from `store`. A review that stops early can
-miss studies, and the test has limits that
+on the records screened so far. A record left `"unclear"`, or whose
+screening failed, may be relevant or not, so the test has to hold
+however many of those records are relevant. Once it does, the sources
+left are not screened: each keeps a row with status `"skipped"` and an
+`error` that says so, except one restored from `store`.
+
+Unclear and failed records therefore make screening stop later, and many
+of them can save most of the work the rule would have saved. Settling
+them first lets it stop sooner: screen in batches, decide each batch's
+unclear records, and run
+[`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
+on the decisions so far. The `unclear` argument does not help here,
+because its second look comes after the last source is screened.
+
+A review that stops early can miss studies, and the test has limits that
 [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
 lists, so report the rule and its settings.
 
@@ -342,12 +352,12 @@ writeLines("We randomly assigned participants to two groups.", f)
 
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file1bd05e6b8354.txt
-#> Extracting 'file1bd05e6b8354.txt' with the 'txt' extractor.
+#> [1/1] file1b4e10386036.txt
+#> Extracting 'file1b4e10386036.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$table[, c("document", "decision", "reason")]
 #>               document decision                           reason
-#> 1 file1bd05e6b8354.txt  include Reports a randomised comparison.
+#> 1 file1b4e10386036.txt  include Reports a randomised comparison.
 ```

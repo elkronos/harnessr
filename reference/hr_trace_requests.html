@@ -104,8 +104,10 @@ prompt (as in a store with <code>content = "none"</code>) are left out.</p>
 request, <code>NA</code> when the trace kept no start time), <code>seconds</code> (how long
 it took), <code>tokens_in</code> (the input the provider reported, its cached
 part included), <code>tokens_out</code>, <code>cached_in</code> and <code>cache_write</code> (<code>NA</code> when
-not reported), and the list columns <code>prompt</code> (the messages, as
-<code><a href="hr_call.html">hr_call()</a></code> takes them) and <code>tools</code> (the names of the tools offered).</p>
+not reported), <code>ok</code> (<code>FALSE</code> for a request that failed), <code>cached</code> (<code>TRUE</code>
+for one answered by <code><a href="hr_cache.html">hr_cache()</a></code> or a replay, which cost nothing), and
+the list columns <code>prompt</code> (the messages, as <code><a href="hr_call.html">hr_call()</a></code> takes them) and
+<code>tools</code> (the names of the tools offered).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

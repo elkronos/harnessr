@@ -116,8 +116,8 @@ and <code>FALSE</code>; <code>NA</code> is a run with no known outcome. Anything
 as <code>"pass"</code> and <code>"fail"</code> or a partial score between 0 and 1, is refused
 (class <code>gr_bad_setting</code>): turn it into <code>TRUE</code> and <code>FALSE</code> first.
 <code>spent_usd</code> and <code>denials</code> are numbers; a value that is not a number is
-refused the same way. An infinite value is counted as unknown, like
-<code>NA</code>, with a warning that says how many.</p></dd>
+refused the same way. An infinite or negative value is counted as
+unknown, like <code>NA</code>, with a warning that says how many.</p></dd>
 
 
 <dt id="arg-window">window<a class="anchor" aria-label="anchor" href="#arg-window"></a></dt>

@@ -214,7 +214,8 @@ masked text.
 describes them. A store is safe to copy to another machine, and safe for
 several processes to write at once: every file is written under a
 temporary name and renamed, and two writes of one uid write the same
-content.
+content. When two processes create one store at once, the first to
+finish sets its settings, and the other opens it as an existing store.
 
 ## See also
 
@@ -238,7 +239,7 @@ Other store:
 s <- hr_store(file.path(tempdir(), "store-example"))
 s
 #> <hr_store> runs side, content full, not masked
-#>   /tmp/Rtmp3WuCoS/store-example
+#>   /tmp/Rtmpt1Ngw1/store-example
 #>   0 run(s), 0 benchmark(s), 0 other object(s)
 
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -247,7 +248,7 @@ invisible(hr_call(cl, "What was revenue?", trace = tr))
 uid <- hr_store_put(s, tr)
 hr_store_runs(s)[, c("run_id", "calls", "tokens_in", "spent_usd")]
 #>                          run_id calls tokens_in spent_usd
-#> 1 run_20261223212930.750_83823e     1         7         0
+#> 1 run_20261224043002.701_b56287     1         7         0
 
 # A heldout store holds what the runs are scored against.
 held <- hr_store(file.path(tempdir(), "heldout-example"), holds = "heldout")

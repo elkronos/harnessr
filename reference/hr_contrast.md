@@ -115,6 +115,19 @@ hash, the time and a SHA-256 hash of its own content;
 refuses a registration whose content no longer matches its hash or that
 names another reference.
 
+**How often a worse arm passes.** At a one-sided alpha of 0.025 an arm
+that is worse by exactly the margin should pass the accuracy test 2.5%
+of the time. When the reference is right on nearly every item and the
+new arm only loses items, the cluster-robust t bound is too close to the
+estimate and the true rate is higher. Simulated with one item per
+cluster and one run an item, it was 5.8% at 100 and at 200 items for a
+margin of 0.10, and 6.4% at 400 and 4.4% at 1000 items for a margin of
+0.05. For 200 items and a margin of 0.10 it fell to 3.5% when the new
+arm also won 2% of the items, 2.8% at 5% and 2.6% at 10%. With five runs
+an item it was 3.8% to 6.4% when whole items were lost. The report
+prints Tango's interval beside the verdict: when it does not agree with
+a pass of this shape, treat the pass as weak.
+
 ## See also
 
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
@@ -224,11 +237,11 @@ reg <- hr_register_contrasts(ref, list(
   hr_contrast("short", "long", margin = 0.10),
   hr_contrast("skim", "long", margin = 0.05, confirmatory = FALSE)), design)
 reg
-#> <hr_contrast_registration> 2 contrast(s), 1 confirmatory; registered 2026-12-23T21:28:46.350Z
+#> <hr_contrast_registration> 2 contrast(s), 1 confirmatory; registered 2026-12-24T04:29:22.343Z
 #>  contrast      label        margin mdd cost_test
 #>  short vs long confirmatory 10.0   8.2 yes      
 #>  skim vs long  exploratory  5.0    8.2 yes      
-#>   Margins and MDD in points; reference db69600f91ae; hash 867673443976
+#>   Margins and MDD in points; reference db69600f91ae; hash ad6c8b2ac6b0
 try(hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05), design))
 #> Error in hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05),  : 
 #>   The margin of skim vs long (5.0 points) is below the design MDD of 8.2 points (80% power, one-sided alpha 0.025 after Holm over 1 contrast(s)), so the design cannot support a non-inferiority claim at it. Widen the margin, enlarge the design, or register the contrast with confirmatory = FALSE as exploratory.

@@ -82,7 +82,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpTQuyO5/toy-55f128773315 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpkGXnEg/toy-5631469e6758 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -151,7 +151,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpTQuyO5/run-55f141471955
+#>   folder: /tmp/RtmpkGXnEg/run-56315ee602ed
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -406,7 +406,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 10% on tools (0% on test runs the model asked for) and 90% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0
@@ -724,8 +724,10 @@ Two more settings bear on hidden tests, and both are off by default.
 copy before the model starts; hidden tests that already pass mark the
 task invalid, and the run ends `"error"` with the failure kind
 `task_invalid`. `safety.new_tests = TRUE` lets the model add test files
-of its own. They never decide the result and are not in the patch (“The
-policy” in
+of its own. They are not in the patch, and with hidden tests they never
+decide the result. Without hidden tests they run in the visible rounds,
+which decide the run, so a wrong test the model wrote can fail a right
+change (“The policy” in
 [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)).
 
 ### A verifier of your own
@@ -752,7 +754,9 @@ Named in `verifier.extra`, it only advises: its verdict is in
 `result$verdicts` and marked “advice only” in the print. Named in
 `verifier.kind`, it can also turn a pass down, and the run goes on to a
 repair round. In neither place does it turn failed tests into a pass,
-and a model may set neither.
+and a model may set neither. When the best attempt is put back, one that
+passed its tests ranks above one that failed them, also when the
+verifier turned it down or stopped with an error.
 
 ## Guards and caps
 
@@ -881,7 +885,11 @@ after a failure that may pass: a provider error worth asking again, or
 an error of the sandbox. With a real provider it waits 30, 60 and then
 120 seconds. The caps cover the run and its resumes together, and
 `res$auto_resumes` counts them. It never resumes a run you stopped, one
-a cap or a denial ended, or a verdict of the harness.
+a cap or a denial ended, or a verdict of the harness. A stop you ask for
+during the wait ends the run as `"stopped"` with no further request.
+
+A run stopped while its tests decided the result runs those tests first
+when it resumes, before it asks the model anything.
 
 ``` r
 

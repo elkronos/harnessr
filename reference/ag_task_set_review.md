@@ -95,9 +95,10 @@ a review is missing, such as a failed call; `tags`, the tags given;
 `FALSE` when it read them all and `NA` when no review was read; and
 `tests_chars` and `tests_chars_sent`, the characters of hidden tests the
 task has and the model was sent, `NA` when nothing was sent), `set`, the
-set with `apply` applied, `spent_usd` and `stopped`, `TRUE` when the cap
-stopped the review early. `decided_by` names what judged the prompts:
-the rule `ag_task_interface`, and the model when one was asked.
+set with `apply` applied, `spent_usd` (`NA` when the model has no
+registered price, so the cost is not known) and `stopped`, `TRUE` when
+the cap stopped the review early. `decided_by` names what judged the
+prompts: the rule `ag_task_interface`, and the model when one was asked.
 
 ## Details
 
@@ -171,6 +172,6 @@ set <- ag_mine_tasks(repo, "mine")
 # The tests call g(), a name the task never states.
 ag_task_set_review(set, repo)$review[, c("id", "unstated")]
 #>            id unstated
-#> 1 c98b9913a1a      g()
+#> 1 c65707ec65e      g()
 fixed <- ag_task_set_review(set, repo, apply = "state")$set
 ```

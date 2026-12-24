@@ -1132,7 +1132,7 @@ each guide covers.</p>
 </table></article><article class="map-panel" id="fn-hr_decisions" aria-label="hr_decisions()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_decisions()</code></h3>
 <p class="map-title">The decisions of a run</p>
-<p>One row per choice the harness, a model or a person made during a run and recorded on its trace, in the order they were made: decisions written as such, and the typed events of hr_trace_event() that are choices (a compaction, a guard that fired, a policy decision other than allow, a stop file, a cap switched off, a setting a model changed, each setting a run started with, and a repair round that kept the best attempt).</p>
+<p>One row per choice the harness, a model or a person made during a run and recorded on its trace, in the order they were made: decisions written as such, and the typed events of hr_trace_event() that are choices (a compaction, a guard that fired, a policy decision other than allow, a stop file, a cap switched off, raised by a model's overlay or not enforced because the model has no price, a safety setting loosened, a setting a model changed, each setting a run started with, and a repair round that kept the best attempt).</p>
 <p class="map-links"><a href="../reference/hr_decisions.html">Help page</a> <a href="observe.html#which-recipe-did-the-reader-use">“Which recipe did the reader use?” in What a run did</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
@@ -1658,7 +1658,7 @@ each guide covers.</p>
 <tr>
 <td><code>run_usd</code></td>
 <td><code>NULL</code></td>
-<td>The most one run may cost in US dollars, or NULL.</td>
+<td>The most one run may cost in US dollars, or NULL. It may change on a restart, for the runs made from then on: earlier runs of unknown cost keep the figure they were made under; see above.</td>
 </tr>
 <tr>
 <td><code>workers</code></td>
@@ -2994,7 +2994,7 @@ each guide covers.</p>
 <tr>
 <td><code>rules</code></td>
 <td><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
-<td>Extra rules, each a function of (call, args, ctx) that returns NULL for no opinion or a list with decision and reason, named by its id.</td>
+<td>Extra rules, each a function of (call, args, ctx) that returns NULL for no opinion or a list with decision and reason, named by its id, which may not be blank, used twice or the name of a rule above.</td>
 </tr>
 <tr>
 <td><code>allowlist</code></td>
@@ -3010,7 +3010,7 @@ each guide covers.</p>
 </table></article><article class="map-panel" id="fn-ag_sandbox" aria-label="ag_sandbox()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>ag_sandbox()</code></h3>
 <p class="map-title">Prepare a sandbox for a run</p>
-<p>ag_sandbox() makes a fresh workspace from a git repository at a commit and returns a sandbox the agent's tools run in. Your repository is read with git archive; nothing in it is changed, and untracked files are not copied.</p>
+<p>ag_sandbox() makes a fresh workspace from a git repository at a commit and returns a sandbox the agent's tools run in.</p>
 <p class="map-links"><a href="../reference/ag_sandbox.html">Help page</a> <a href="agent-safety.html#sandboxes">“Sandboxes” in Coding agent safety: policy, sandboxes and caps</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>

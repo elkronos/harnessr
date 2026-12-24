@@ -684,9 +684,10 @@ One row per choice the harness, a model or a person made during a run
 and recorded on its trace, in the order they were made: decisions
 written as such, and the typed events of hr_trace_event() that are
 choices (a compaction, a guard that fired, a policy decision other than
-allow, a stop file, a cap switched off, a setting a model changed, each
-setting a run started with, and a repair round that kept the best
-attempt).
+allow, a stop file, a cap switched off, raised by a model's overlay or
+not enforced because the model has no price, a safety setting loosened,
+a setting a model changed, each setting a run started with, and a repair
+round that kept the best attempt).
 
 [Help
 page](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
@@ -998,7 +999,7 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#run)
 | `dir` |  | The experiment's folder, created when missing. |
 | `seeds` | `1:5` | The seeds: whole numbers, one run of each arm on each task per seed. A seed is passed to the runner and recorded, and it labels a repeat; it does not make a model's reply the same twice. |
 | `max_usd` | `NULL` | The budget for the whole experiment in US dollars, or NULL for none. |
-| `run_usd` | `NULL` | The most one run may cost in US dollars, or NULL. |
+| `run_usd` | `NULL` | The most one run may cost in US dollars, or NULL. It may change on a restart, for the runs made from then on: earlier runs of unknown cost keep the figure they were made under; see above. |
 | `workers` | `1L` | Runs at a time, 1 to 4. |
 | `worker_setup` | `NULL` | A function with no arguments run once on each worker before its first run, or NULL. Used only when workers is above 1. |
 | `reruns` | `NULL` | Names of arms meant to repeat an earlier arm with the same hash, to measure rerun noise, or NULL. |
@@ -1663,7 +1664,7 @@ caps](https://elkronos.github.io/harnessr/articles/agent-safety.html#policy)
 | `network` | `FALSE` | Whether a network command asks a person (TRUE) instead of being denied (FALSE). |
 | `max_denials` | `5L` | Denials after which the run stops: a whole number of 1 or more. |
 | `automated` | `TRUE` | Whether no person is there to ask. |
-| `rules` | [`list()`](https://rdrr.io/r/base/list.html) | Extra rules, each a function of (call, args, ctx) that returns NULL for no opinion or a list with decision and reason, named by its id. |
+| `rules` | [`list()`](https://rdrr.io/r/base/list.html) | Extra rules, each a function of (call, args, ctx) that returns NULL for no opinion or a list with decision and reason, named by its id, which may not be blank, used twice or the name of a rule above. |
 | `allowlist` | `NULL` | NULL (the default) for no allowlist, or the command names a shell command may run, such as ag_command_allowlist(). |
 | `new_tests` | `FALSE` | Whether the model may add test files of its own: the create tool may make a new tests/testthat/test-\*.R, though the rest of tests/ stays protected. ag_run() takes such files out before the hidden tests run and out of the patch. |
 
@@ -1676,9 +1677,7 @@ Arguments {.table .map-args}
 Prepare a sandbox for a run
 
 ag_sandbox() makes a fresh workspace from a git repository at a commit
-and returns a sandbox the agent's tools run in. Your repository is read
-with git archive; nothing in it is changed, and untracked files are not
-copied.
+and returns a sandbox the agent's tools run in.
 
 [Help page](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
 [“Sandboxes” in Coding agent safety: policy, sandboxes and

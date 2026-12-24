@@ -93,8 +93,9 @@ trace are not recorded, so they are not reported.
 [`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
 asks the run in `dir` to stop, from any process. The request in hand is
 finished and no other is sent. The request to stop is removed when
-`hr_watch()` ends. One left by a process that was killed stops the next
-watched run in that folder at once.
+`hr_watch()` ends, or, when one watch runs inside another on the same
+folder, when the outer one ends. One left by a process that was killed
+stops the next watched run in that folder at once.
 
 ## See also
 

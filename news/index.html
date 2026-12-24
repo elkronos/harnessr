@@ -183,6 +183,282 @@
 <li>
 <code><a href="../reference/hr_context_apply.html">hr_context_apply()</a></code> gains <code>summary_effort</code>.</li>
 </ul></div>
+<div class="section level3">
+<h3 id="fixes-to-the-gate-and-to-findings-0-8-0-9000">Fixes to the gate and to findings<a class="anchor" aria-label="anchor" href="#fixes-to-the-gate-and-to-findings-0-8-0-9000"></a></h3>
+<ul><li>
+<strong><code><a href="../reference/hr_gate.html">hr_gate()</a></code> refuses a table that counts a run twice or puts a task in two clusters.</strong> Rows that repeat an arm, task and seed stop it with class <code>hr_gate_duplicate_runs</code>, and a task with more than one <code>cluster</code> with <code>hr_gate_cluster_conflict</code>. Either could turn a fail into a pass. A missing <code>cluster</code> is now filled from the task’s other runs.</li>
+<li>
+<strong><code><a href="../reference/hr_gate.html">hr_gate()</a></code> reads its columns by their exact names.</strong> A column such as <code>started_upload</code> was taken for <code>started</code>, so the gate could say it had checked the registration when it had not. <code>cluster_size</code>, <code>seed_note</code> and similar names no longer change a verdict.</li>
+<li>
+<strong><code>hr_gate(errors = "count_wrong")</code> counts every stopped run as wrong.</strong> A run that ended in an error or a budget stop but was scored as correct kept its score, while the note said it was counted as wrong.</li>
+<li>
+<strong><code><a href="../reference/hr_gate.html">hr_gate()</a></code> no longer says the arms were checked when the runs carry no arm hash.</strong> <code>change_checked</code> is then <code>FALSE</code>, in the gate and in the signature, and a note says how many runs have none.</li>
+<li>
+<strong><code><a href="../reference/hr_findings.html">hr_findings()</a></code> reads costs as the rest of the package does.</strong> A factor is read by its labels, a negative or infinite cost is unknown, and <code>total_usd</code> is <code>NA</code>, not 0, when no run says what it cost. A finding counts the runs that do not say. It is also much faster on thousands of tasks.</li>
+<li>
+<strong><code><a href="../reference/hr_monitor.html">hr_monitor()</a></code> takes a negative cost as unknown.</strong> A runner that writes -1 for a cost it does not know could look like a drift in cost. A warning says how many values were left out.</li>
+<li>
+<strong><code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code> keeps the executable bit.</strong> A patch to a script no longer takes away its permission to run.</li>
+<li>
+<strong>A sign-off rule signs a designed study only at its planned size.</strong> The proposal of <code><a href="../reference/hr_design_study.html">hr_design_study()</a></code> now records <code>n_tasks</code>. When the gate decides on fewer or more tasks, it adds a note and a rule refuses to sign; a person still can. A proposal with a rule and no planned size gets a note too.</li>
+<li>
+<strong>The gate no longer tells you to add tasks to a study that failed.</strong> Gating one study again as it grows passes a worse arm more often than its confidence level says. The message now asks for a new proposal on new tasks, and <code><a href="../reference/hr_gate.html">?hr_gate</a></code> explains why to decide once.</li>
+<li>
+<strong>The help states how often a worse arm passes.</strong> When the reference is nearly always right and the new arm only loses tasks, <code><a href="../reference/hr_gate.html">hr_gate()</a></code> and the registered margin test pass an arm worse by exactly the margin 4% to 9% of the time, not 2.5%. <code><a href="../reference/hr_gate.html">?hr_gate</a></code> and <code><a href="../reference/hr_contrast.html">?hr_contrast</a></code> give the rates. The tests themselves have not changed.</li>
+<li>
+<strong>The gate says what to do about runs that ended in an error.</strong> It said to run them again, but <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> keeps such runs and does not repeat them. The message and <code><a href="../reference/hr_gate.html">?hr_gate</a></code> now say to make the study again in a new folder, once and because of the errors.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-to-experiments-and-their-reports-0-8-0-9000">Fixes to experiments and their reports<a class="anchor" aria-label="anchor" href="#fixes-to-experiments-and-their-reports-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>At equal spend, the correct answers no longer pick the run in silence.</strong> <code>hr_experiment_report(compare_at = )</code> let an arm with several runs stop at its first right answer, so for any runner but the coding agent’s the cheaper of two identical arms could lead by 20 to 30 points. Where that changed a score, the row now has <code>gold_picked</code> <code>TRUE</code> and no interval, and a warning (<code>hr_accept_correct</code>), a note and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> say why. Name a column the run itself could see with <code>accept</code>, or give <code>accept = "correct"</code> when a run can see its own result.</li>
+<li>
+<strong>A coding task with only hidden tests is no longer retried on what they say.</strong> At equal spend a run that failed only hidden tests is accepted, also when the task had no visible test (<code>tests_failed:never_ran</code> and <code>tests_failed:bash_only</code>).</li>
+<li>
+<strong>A report reads a registered comparison at its registered margin.</strong> It used 10 points unless told otherwise, and could call arms equivalent when a stricter margin had been registered. Another <code>margin</code> still works, but the row is then not marked <code>registered</code> and a note names both margins. <code>comparisons</code> gains <code>registered_margin</code>.</li>
+<li>
+<strong>Intervals on dollars and seconds no longer depend on the unit.</strong> An outcome whose values all lay between 0 and 1, such as runs under a dollar, got the wide minimum interval meant for shares. Only <code>TRUE</code>/<code>FALSE</code> and 0/1 columns get it now, and their intervals stay within -1 and 1, as do those at equal spend.</li>
+<li>
+<strong><code>capped = "drop"</code> no longer costs every task a seed.</strong> One capped run removed its seed from all tasks. Unless you give <code>balance</code>, the task of the capped run is now left out and the others keep their seeds, or that seed goes when this keeps more runs.</li>
+<li>
+<strong>Report notes say what was left out or overspent.</strong> They count the tasks that lack a value for an <code>outcome</code>, the tasks on which an arm at equal spend went over the budget (runs are admitted by their mean cost), and the seeds that were too few for another try. With <code>capped = "wrong"</code> they no longer also say that capped runs kept their score.</li>
+<li>
+<strong>Changing <code>run_usd</code> on a restart affects only the new runs.</strong> Each run of unknown cost now counts toward the budget at the <code>run_usd</code> of the call that made it. Before, a lower figure made earlier runs cheaper, so the folder could spend more than <code>max_usd</code>. <code>experiment.json</code> keeps the figures.</li>
+<li>
+<strong>A cost given as a factor is read by its value.</strong> <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> and <code><a href="../reference/hr_experiment_bench.html">hr_experiment_bench()</a></code> took the level code, so a run of 2 US dollars could count as 1. <code><a href="../reference/hr_experiment_bench.html">hr_experiment_bench()</a></code> also gives a negative cost as unknown.</li>
+<li>
+<strong>A pilot reports the runs it was asked for.</strong> <code><a href="../reference/hr_experiment_pilot.html">hr_experiment_pilot()</a></code> used every seed in its folder and listed tasks that never ran. Its 95% bound on disagreement now counts only the tasks on which both arms were scored, so a pilot with few of them no longer looks more certain than it is.</li>
+<li>
+<strong>A pilot shows runs of unknown cost.</strong> <code>usd_per_run_max</code> counts them as <code>run_usd</code> (or is <code>NA</code> without one), <code>usd_unknown</code> counts them, and the pilot’s print and <code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code> say so.</li>
+<li>
+<strong><code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code> refuses what <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> refuses.</strong> Fractional seeds, more than 4 workers, unusable arm names and wrong or missing <code>reruns</code> now stop it. It also knows the cap of an arm made with <code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code>, which it showed as having no limit.</li>
+<li><strong><code><a href="../reference/hr_experiment_metrics.html">hr_experiment_metrics()</a></code> keeps a missing group apart from one named “NA”.</strong></li>
+<li>
+<strong>A tag with a semicolon is refused.</strong> It was read back as two tags. A folder that already has an experiment warns instead (<code>hr_experiment_tags</code>).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-to-statistics-and-scoring-0-8-0-9000">Fixes to statistics and scoring<a class="anchor" aria-label="anchor" href="#fixes-to-statistics-and-scoring-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>No point interval from a sample that shows no error.</strong> When every resample gives the same estimate, <code><a href="../reference/hr_ht_estimate.html">hr_ht_estimate()</a></code> returned an interval such as 1 to 1, as if nothing could have been missed. The standard error and the interval are now <code>NA</code>, with a note. A census, where every unit was judged, keeps its point interval.</li>
+<li>
+<strong><code><a href="../reference/hr_ppi.html">hr_ppi()</a></code> and <code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code> no longer return a point interval.</strong> When the labels do not vary and the estimate is their plain mean, the interval is the Wilson interval of the labels: 0.886 to 1 for 30 right answers out of
+<ol start="30" style="list-style-type: decimal"><li>In other cases with no variation it is <code>NA</code>. Both functions gain a <code>note</code> column that says why.</li>
+</ol></li>
+<li>
+<strong>Kappa has no interval when one rater used a single category.</strong> Kappa is then 0 in every resample, so the interval 0 to 0 said nothing. The error and the interval are now <code>NA</code>, with a note, in <code><a href="../reference/hr_agreement.html">hr_agreement()</a></code> and <code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code>.</li>
+<li>
+<strong>Ordinal alpha no longer guesses where a label ranks.</strong> <code>hr_agreement(level = "ordinal")</code> put labels missing from a factor’s levels at the end when another coder’s column was text or numbers. This is now an error that asks for one set of levels.</li>
+<li>
+<strong>An integer and a decimal label of the same value count as one label.</strong> <code><a href="../reference/hr_agreement.html">hr_agreement()</a></code> and <code><a href="../reference/hr_alt_test.html">hr_alt_test()</a></code> treated <code>100000L</code> and <code>1e5</code> as two categories and could report no agreement between identical ratings.</li>
+<li>
+<strong>A judge reads number labels in plain digits.</strong> <code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> showed the judge <code>1e+05</code> for the label 100000. It now shows <code>100000</code>. Only labels R writes with an exponent change, and cached verdicts for those are asked again. The scorer’s recorded <code>fn_sha256</code> changes for every judge, because its code did.</li>
+<li>
+<strong>Numbers in a rubric’s examples are kept in full.</strong> <code><a href="../reference/hr_rubric.html">hr_rubric()</a></code> rounded a numeric example column to 7 digits and padded its values to the same number of decimals. Each number is now written on its own, so 1234567.89 stays as it is. <code>rubric_sha256</code> changes for rubrics whose numeric examples were rounded or padded; examples given as text are not affected.</li>
+<li>
+<strong><code><a href="../reference/hr_scorer.html">hr_scorer_exact()</a></code> and <code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> write number labels with a decimal point</strong> when <code>options(OutDec)</code> is a comma. The label 1.5 became “1,5” and did not match the reply “1.5”.</li>
+<li>
+<strong><code><a href="../reference/gr_scorer_answer.html">gr_scorer_answer()</a></code> reads powers of ten.</strong> The labels 5, 10 and 3 were all accepted for the reply “5 x 10^3”. None is now. A true minus sign followed by a space is read as a sign where nothing can be subtracted from, as in “was − 12”. Recorded results may change when scored again.</li>
+<li>
+<strong><code><a href="../reference/gr_scorer_answer.html">gr_scorer_answer()</a></code> accepts a right answer in the other quotation style.</strong> Curly and straight apostrophes and quotation marks now match each other. A label that overlaps an earlier partial match in the reply is found as well. The <code>outcome</code> text shows the straight marks.</li>
+<li>
+<strong>The quote verifier refuses a number that lost its minus sign.</strong> “5% growth” passed against “-5% growth”. Ranges such as “5%-10%” and words such as “COVID-19” still pass. The “entailment” verifier uses the same check.</li>
+<li>
+<strong>The quote and entailment verifiers read <code>quote</code>, <code>source</code> and <code>claim</code> by exact name.</strong> A candidate with <code>source_url</code> and no <code>source</code> was checked against the address. It is now an error. <code><a href="../reference/gr_reading_set.html">gr_reading_set()</a></code> reads its question fields the same way.</li>
+<li>
+<strong>A profile with no <code>quality_loss</code> is never chosen.</strong> <code><a href="../reference/hr_profile_choose.html">hr_profile_choose()</a></code> and <code><a href="../reference/hr_profiles.html">hr_profiles()</a></code> read <code>quality_loss_upper</code> in its place.</li>
+<li>
+<strong>Naming a range of turns restores all of them.</strong> “Compare turns 1 to 3” sent only turn 1 whole again. Ranges written with “to”, “through” or a dash now work after “turns”, in masked and summarised conversations.</li>
+<li>
+<strong><code><a href="../reference/hr_review_sample.html">hr_review_sample()</a></code> stops when two groups would share one label.</strong> Strata from two columns are joined with ” / “, so values that hold it could merge two strata into one and lose the allocation you asked for.</li>
+<li>
+<strong><code><a href="../reference/hr_review_sample.html">hr_review_sample()</a></code> draws large samples.</strong> Proportional allocation failed once the sample size times a stratum’s size passed 2,147,483,647.</li>
+<li>
+<strong>Calibration intervals and <code>hr_truncate(keep = "scored")</code> are faster.</strong> With 5,000 distinct scores the risk curve of 2,000 resamples takes about 2 seconds, down from about 170. Choosing among 600 units takes under a second, down from 4 to 19. The results are the same.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-to-requests-costs-and-cache-keys-0-8-0-9000">Fixes to requests, costs and cache keys<a class="anchor" aria-label="anchor" href="#fixes-to-requests-costs-and-cache-keys-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>A lost or interrupted reply is charged at the output limit that was sent.</strong> When <code>extra_body</code> or an extra argument to <code><a href="../reference/hr_call.html">hr_call()</a></code> set its own limit, a timed-out request was charged at <code>max_output</code> instead. A run could then send many more requests than its spending limit allowed, or be stopped too early.</li>
+<li>
+<strong>A reply that carries both an error and its usage keeps the tokens it reports.</strong> Such a reply was recorded as 0 tokens and no cost, though the provider had billed it.</li>
+<li>
+<strong>A cached reply keeps its own size.</strong> When an attempt timed out before the reply came, the cache stored the tokens of both, and every later hit repeated them.</li>
+<li>
+<strong>An interrupted embeddings request is recorded with its spend.</strong> <code><a href="../reference/hr_embed.html">hr_embed()</a></code> left no trace of a request that was stopped with Ctrl+C, as if nothing had been sent. It is now charged the batch’s tokens, as <code><a href="../reference/hr_call.html">hr_call()</a></code> does.</li>
+<li>
+<strong><code><a href="../reference/hr_embed.html">hr_embed()</a></code> repairs text that is not valid UTF-8.</strong> A bad byte made the whole batch fail. It is now repaired as <code><a href="../reference/hr_call.html">hr_call()</a></code> repairs a message.</li>
+<li>
+<strong>Cache keys, replay keys, hashes and splits no longer depend on number options.</strong> Under <code>options(OutDec = ",")</code> or a changed <code>scipen</code>, a cache missed, a recording would not replay, and decimal document ids could move to another split. Keys made at R’s default options are unchanged. A reply cached or recorded while such an option was set has its old key, so it is asked for once more.</li>
+<li>
+<strong>Text without an encoding label gives the same hash and split in every locale.</strong> A file name with an accent, read in a C locale, could put a document in another split or miss the cache. A schema or tool description with such text was also sent garbled there. Keys made in a UTF-8 session are unchanged. Those made in a C locale from such text are not found again.</li>
+<li>
+<strong>A conversation through <code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> keeps who said what.</strong> Earlier assistant replies were joined with the user’s messages into one user message. They are now given to the chat as turns with their roles. A conversation that ends with an assistant message is still sent as one message, with a <code>gr_ellmer_roles</code> warning. A reply cached for such a conversation before is still used: clear the cache to ask again.</li>
+<li>
+<strong>A replay miss caused by other tools says so.</strong> The message blamed the output cap. It now names the tools of the recorded call and of this one, or says that their descriptions or parameters differ.</li>
+<li>
+<strong><code><a href="../reference/hr_cache_sim.html">hr_cache_sim()</a></code> leaves out requests that were never billed.</strong> A refused request was priced, and it also filled the simulated cache for the next one. <code><a href="../reference/hr_trace_requests.html">hr_trace_requests()</a></code> gains the columns <code>ok</code> and <code>cached</code>.</li>
+<li>
+<strong><code><a href="../reference/hr_decisions.html">hr_decisions()</a></code> lists every cap that did not hold as set.</strong> A dollar cap that could not be enforced, a cap raised by a model’s overlay and a loosened safety setting were left out.</li>
+<li>
+<strong><code><a href="../reference/hr_cache_clear.html">hr_cache_clear()</a></code> clears only its own folder.</strong> A cache folder with square brackets, <code>*</code> or <code>?</code> in its name was read as a pattern, so its files stayed and those of another cache could be deleted.</li>
+<li>
+<strong><code><a href="../reference/hr_load_models.html">hr_load_models()</a></code> reads a file with a byte order mark in any locale.</strong> The CSV files Excel saves as UTF-8 were refused in a C locale.</li>
+<li>
+<strong><code><a href="../reference/as_json.html">as_json()</a></code> handles very long text.</strong> Text of about 5 MB gave a PCRE warning, and the numbers in the output lost their short form.</li>
+<li>
+<strong>A parallel batch sends nothing more once an item has failed.</strong> With a spending limit set, items that had been held back were still sent after the failure, and their replies were thrown away.</li>
+<li>
+<strong>A question preview shows the output limit an HTTP client sends, and its cost.</strong> A client raises a low limit for a reasoning model, and the provider can bill all of it. <code><a href="../reference/gr_read_preview.html">gr_read_preview()</a></code> and <code><a href="../reference/gr_read_preview.html">gr_check_preview()</a></code> print that limit and the cost at it. <code><a href="../reference/hr_preview_call.html">hr_preview_call()</a></code> returns them as <code>sent_max_output</code> and <code>sent_estimate_usd</code>, and its other values are unchanged.</li>
+<li>
+<strong>The help says when a parallel batch can pass its limit.</strong> If a provider bills more than the estimate, the excess grows with the size of the batch. See <code><a href="../reference/hr_governor.html">?hr_governor</a></code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-to-stores-reports-and-the-test-scripts-0-8-0-9000">Fixes to stores, reports and the test scripts<a class="anchor" aria-label="anchor" href="#fixes-to-stores-reports-and-the-test-scripts-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>The Shiny app no longer falls back to your documents folder when <code>HARNESSR_DOC_ROOTS</code> is wrong.</strong> With the variable set and none of its folders there, the app served <code>~/Documents</code> or the whole home directory without a word. It now stops with an error. Folders missing from a longer list are named in the log and counted under the folder menu.</li>
+<li>
+<strong><code><a href="../reference/hr_watch.html">hr_watch()</a></code> removes only its own request to stop.</strong> A watch on a folder such as <code>job[ab]</code> removed the <code>STOP</code> file of <code>joba</code> and left its own. A watch inside another on the same folder now leaves the request for the outer one, which used to go on sending requests.</li>
+<li>
+<strong>Other deletes take a folder’s name literally too.</strong> Making a sandbox in <code>box[2]</code> could delete <code>box2/base.tar</code>. A test now checks every delete in the package.</li>
+<li>
+<strong>A password that contains “@” is hidden whole in reports.</strong> The part after the first “@” was shown, and a report without text left the host in as well.</li>
+<li>
+<strong>Two processes can create one store at the same moment.</strong> One of them stopped with <code>hr_store_not_store</code>, and a folder left by a process that was killed while creating a store could not be opened. The first to finish now sets the store’s settings, and the other opens it.</li>
+<li>
+<strong>A run or benchmark that is too large for a store leaves nothing behind.</strong> The error said nothing was written, but the prompts, or the earlier runs of the benchmark, stayed on disk.</li>
+<li>
+<strong><code><a href="../reference/hr_config.html">hr_config()</a></code> takes a named vector.</strong> <code>controller.rules = c("*" = "p")</code> was accepted, and then the configuration could not be printed, hashed or run. It now means the same as the list, and names on other settings are dropped.</li>
+<li>
+<strong><code>progress.jsonl</code> keeps letters outside ASCII in a C locale.</strong> They were written as codes such as <code>&lt;U+00E9&gt;</code>.</li>
+<li>
+<strong><code>run-tests.sh --check</code> runs every test, and <code>--cran</code> only the files CRAN runs.</strong> Each did the other’s set. <code>--check</code> takes much longer than before; add <code>--cran</code> for the short one.</li>
+<li>
+<strong>Filling a run store is faster.</strong> <code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> read every stored run each time. It now reads each one once in a session.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-to-the-coding-agents-rules-and-workspace-0-8-0-9000">Fixes to the coding agent’s rules and workspace<a class="anchor" aria-label="anchor" href="#fixes-to-the-coding-agents-rules-and-workspace-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>A <code>cd</code> counts in the shell rules only where the shell is sure to have made it.</strong> <code>cd /tmp &amp; rm DESCRIPTION</code>, <code>cd /tmp || rm DESCRIPTION</code> and <code>pushd /tmp; popd; rm DESCRIPTION</code> were allowed, and are now denied as writes to a protected path. <code>(cd tests &amp;&amp; ls) &amp;&amp; echo x &gt; R/new.R</code>, which touches nothing protected, is no longer denied.</li>
+<li>
+<strong>More commands that run another command are read inside.</strong> <code>setsid</code>, <code>ionice</code>, <code>flock</code>, <code>taskset</code>, <code>chrt</code>, <code>busybox</code>, <code>coproc</code>, <code>unbuffer</code>, <code>script</code>, <code>chroot</code> and <code>parallel</code> hid a <code>git push</code> or a <code>curl</code> from the rules and from <code><a href="../reference/ag_approve_rules.html">ag_approve_rules()</a></code>, and so did git options such as <code>--git-dir .git</code>.</li>
+<li>
+<strong>An allowlist asks about code given on standard input.</strong> <code>Rscript - &lt;&lt;EOF</code>, <code>echo ... | R --vanilla</code> and <code>python3 -</code> passed a list that names the interpreter. <code>R --no-save &lt; a.R</code>, whose code is in a named file, still passes.</li>
+<li>
+<strong>Fewer harmless commands are denied.</strong> An awk program that prints <code>"|"</code> between fields, <code>find tests -exec sed -n 1p {} +</code>, and R code with both <code>[[</code> and backticks are now allowed. A program that may also write a file is still read the strict way.</li>
+<li>
+<strong>An awk program with a quote in a regular expression no longer hides the command it pipes to.</strong> The rules now try every quoted text behind a <code>|</code> when they cannot tell the strings apart.</li>
+<li>
+<strong>Long double-quoted text in a command is read quickly.</strong> 40 KB of it took about 4 seconds and now takes under a tenth of a second.</li>
+<li>
+<strong>A rule of your own always runs.</strong> A rule in <code>ag_policy(rules = )</code> with the name of a built-in rule was skipped without a word. Such a name, a blank one and a repeated one are now errors.</li>
+<li>
+<strong>An edit through a link changes the file it leads to.</strong> The link used to be replaced by a copy. The policy now judges the file behind the link too, so a link to <code>DESCRIPTION</code> or into <code>tests/</code> is refused.</li>
+<li>
+<strong>An edited script stays executable.</strong> <code>edit</code> and <code>create</code> dropped the executable bit, and the patch carried the change.</li>
+<li>
+<strong><code>search</code> takes every path that <code>view</code> takes.</strong> <code>./R</code>, <code>R//a.R</code> and the workspace’s full path found nothing, as if there were no match. A path that does not exist is now an error.</li>
+<li>
+<strong>A link left by a test no longer ends the run with an error.</strong> A folder of tests replaced by a link is also put back whole.</li>
+<li>
+<strong>A warning names the files <code>git archive</code> left out or changed.</strong> <code>.gitattributes</code> can mark tests <code>export-ignore</code>, and the run then went on without them in silence. The warning has class <code>ag_altered_workspace</code>.</li>
+<li>
+<strong>Deleting a workspace takes its name literally.</strong> Disposing of a sandbox in <code>box[2]</code> deleted <code>box2</code> instead.</li>
+<li>
+<strong>Run files, prompt sets and number formats.</strong> A run file with <code>test_parse</code> and no <code>test</code> is read as having no test. A prompt text with a stray <code>%</code> is refused when it is registered. Docker and the model get a decimal point whatever <code>options(OutDec = )</code> says.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-to-coding-runs-resumes-and-calibration-0-8-0-9000">Fixes to coding runs, resumes and calibration<a class="anchor" aria-label="anchor" href="#fixes-to-coding-runs-resumes-and-calibration-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>A folder calibrated on one model is no longer reused for another.</strong> <code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> called again with the same <code>dir</code> and another model, client or sandbox made no request and reported the first model’s results as the second’s. It now stops with an error of class <code>hr_experiment_changed</code>. Give each model a folder of its own.</li>
+<li>
+<strong><code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> charges <code>max_usd</code> for everything it spent.</strong> Runs of an interrupted call were left out of the budget and of <code>spent_usd</code>, and a run of unknown cost counted as 0. Both now count, a run of unknown cost at its cap, also for pairing checks that failed earlier.</li>
+<li>
+<strong>A run you stop no longer resumes by itself.</strong> With <code>loop.auto_resume</code> on, a <code>STOP</code> file written during a failing request, or during the wait before the resume, was deleted and the run went on. The wait now ends at once, no further request is sent, and the run ends <code>"stopped"</code>. You can still resume it yourself.</li>
+<li>
+<strong>A run stopped during its tests resumes with those tests.</strong> The resumed request ended with the model’s own message, which recent Claude models are documented to refuse. The tests now run first, and the model is asked again only when they fail.</li>
+<li>
+<strong><code><a href="../reference/ag_resume.html">ag_resume()</a></code> removes only its own <code>STOP</code> file.</strong> A run folder with <code>[</code>, <code>*</code> or <code>?</code> in its name could remove the file of another run and stop again itself.</li>
+<li>
+<strong>An attempt that passed its tests is kept when a verifier fails.</strong> When the verifier named in <code>verifier.kind</code> stopped with an error, the run put back an earlier attempt that had failed its tests. Attempts are now ranked by their tests first.</li>
+<li>
+<strong>A resumed run keeps its baseline and its earlier repair rounds.</strong> The result had no <code>baseline</code> after a resume, and the brief of <code>repair.strategy = "fresh"</code> left out the rounds before it.</li>
+<li>
+<strong>An edits arm whose budget ends answers with its best run.</strong> An <code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code> that had too little left to judge or combine its edits answered with the reference run, even when that run failed and an edited one passed. The help page said both. The reference is still the answer on a tie, and <code>edits_note</code> names the cap.</li>
+<li>
+<strong>An edits arm asked to stop is recorded as stopped.</strong> A stop during a request of the editor was recorded as a pass, with a note that no edit was supported. The note now names a cap only when the cap cut the arm short.</li>
+<li>
+<strong><code><a href="../reference/ag_audit.html">ag_audit()</a></code> flags a run whose trace stops short.</strong> A run that was killed and resumed could lack its last steps in the first trace, and passed the audit. The trace is now listed in <code>unreadable</code> as <code>(stops short)</code>.</li>
+<li>
+<strong>Unknown costs and token counts are no longer shown as 0.</strong> <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code> gives <code>NA</code> for them, <code><a href="../reference/ag_report.html">ag_report()</a></code> says “not known”, and <code><a href="../reference/ag_task_set_review.html">ag_task_set_review()</a></code> gives <code>NA</code> for a model with no registered price.</li>
+<li>
+<strong>A prompt that names a function at the end of a sentence states it.</strong> “Add g.” was tagged <code>unstated_names</code>. Task sets mined from now on may carry fewer tags. Sets already written do not change.</li>
+<li>
+<strong>A task set keeps <code>test_parse</code>.</strong> <code><a href="../reference/ag_task_set.html">ag_task_set()</a></code> dropped it without a word, so a task judged by its exit code could never pass from a set. <code><a href="../reference/ag_task_set_verify.html">ag_task_set_verify()</a></code> reads it too. Versions of other sets do not change.</li>
+<li>
+<strong>Files with unusual names count toward the limits of <code><a href="../reference/ag_mine_tasks.html">ag_mine_tasks()</a></code>.</strong> A name with a letter outside ASCII, a quote or a tab escaped <code>max_r_files</code> and <code>max_r_lines</code>, and a test fixture with such a name was not hidden.</li>
+<li>
+<strong>The guide says when the model’s own tests decide a result.</strong> With <code>safety.new_tests = TRUE</code> and no hidden tests they are part of the deciding run. <code><a href="../articles/agent.html">vignette("agent")</a></code> said they never decide it.</li>
+<li>
+<strong>A finished reply is tested even when the budget is used up.</strong> A run stopped while its tests ran, with a cap already used up, ended <code>"budget"</code> on resume without running them. The tests now run, nothing is sent to a model, and only tests that fail end the run at the cap.</li>
+<li>
+<strong>A stop asked for while a resume starts is kept.</strong> <code><a href="../reference/ag_resume.html">ag_resume()</a></code> deleted a <code>STOP</code> file written while it built the sandbox, and the run went on.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-to-reading-extraction-and-records-0-8-0-9000">Fixes to reading, extraction and records<a class="anchor" aria-label="anchor" href="#fixes-to-reading-extraction-and-records-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>A document cut short by any limit is now a failed read.</strong> <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>, <code><a href="../reference/gr_extract.html">gr_extract()</a></code> and <code><a href="../reference/gr_screen.html">gr_screen()</a></code> reported a document stopped by <code>max_tokens_total</code>, <code>max_output_tokens</code>, <code>allowed_models</code> or a time limit as <code>"ok"</code>, with an empty answer, and saved it to <code>store</code>, where it came back on every later run. Such a document is now <code>"failed"</code>, the limit is named in <code>error</code>, and it is not saved. Entries an earlier version saved this way are read again; complete entries are restored as before. One case is not a failure: when <code>allowed_models</code> leaves out only the embedding model, the chunks are ranked by word overlap and the answer is marked <code>partial</code>.</li>
+<li>
+<strong>A field a limit left empty is unknown, not “not reported”.</strong> <code><a href="../reference/gr_extract.html">gr_extract()</a></code> names it in <code>unknown_fields</code>, and <code><a href="../reference/gr_extract_agreement.html">gr_extract_agreement()</a></code> leaves it out.</li>
+<li>
+<strong>Extraction keeps the sign of a money value.</strong> A minus sign before the currency sign, “minus 5 dollars” and “- 45” given as text were read as positive. They are now negative. “Net change - 45”, where the dash may only separate, a bound such as “at least 30 dollars”, and a number followed by a fraction or a superscript character now count as unreadable, not as another number.</li>
+<li>
+<strong><code>hidden_text = "drop"</code> no longer deletes visible words from rotated PDF pages.</strong> On a page turned on its side, words past the width of the upright page were taken for off-page text.</li>
+<li>
+<strong>A PDF document lists the running heads and feet that were dropped.</strong> <code>doc$stats$running_lines</code> gives the page and text of each, and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> gives the count. Numbered headings such as “Participant 101” at the edge of each page are still dropped, and the help now says so and how to keep them.</li>
+<li>
+<strong>The <code>page</code> segmenter gives a page that crosses sections the section <code>NA</code>.</strong> It used the page’s first section. When a long page is split, each part now has its own section and its own first block.</li>
+<li>
+<strong>A repeated subheading is no longer sent under the wrong parent.</strong> With <code>context_source = "llm"</code>, “Participants” under a second study was sent as part of the first. A heading used under more than one parent is now sent alone, so the requests for those chunks change.</li>
+<li>
+<strong>The <code>structural</code> segmenter keeps a line that differs from its heading only by a number.</strong> “2022 Results” under the heading “2023 Results” was in no chunk.</li>
+<li>
+<strong>Web addresses with a trailing dot or full-width letters are held to the address that was checked.</strong> The request is now made to the host name that was looked up.</li>
+<li>
+<strong>Zotero’s BibTeX <code>file</code> field is understood.</strong> <code><a href="../reference/gr_records.html">gr_records()</a></code> reads each attachment’s path, so files that no other route could match are found.</li>
+<li>
+<strong>A DOI that ends in a balanced square bracket keeps it.</strong> Duplicates are matched on the full DOI.</li>
+<li>
+<strong>A BibTeX file written only with parentheses, as <code>@article(key, ...)</code>, is read.</strong> It was refused as an unknown format.</li>
+<li>
+<strong>Page ranges in RIS files keep the last page.</strong> <code>pages</code> was “211” for pages 211 to 219 and is now “211-219”.</li>
+<li>
+<strong>A duplicate read with <code>keep_answers = FALSE</code> keeps its answer in the store.</strong> A later run with <code>keep_answers = TRUE</code> restored its row without one.</li>
+<li>
+<strong>Word-overlap vectors are computed about four times faster on long documents.</strong> Each word is hashed once for all chunks. The vectors are identical.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-to-screening-write-ups-and-number-checks-0-8-0-9000">Fixes to screening, write-ups and number checks<a class="anchor" aria-label="anchor" href="#fixes-to-screening-write-ups-and-number-checks-0-8-0-9000"></a></h3>
+<ul><li>
+<strong>Unclear and failed records no longer make <code>gr_screen(stop_rule = "act")</code> stop early.</strong> The rule counted every such record as relevant, and many of them early in the order could bring the stop nearer. The test now has to hold however many of them are relevant, so a screening with unclear or failed records stops later than it did and one without them stops where it did. To stop sooner, screen in batches, settle each batch’s unclear records and run <code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code> on the decisions.</li>
+<li>
+<strong><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code> still counts a wrong automatic exclusion after a person corrects it.</strong> <code><a href="../reference/gr_resolve.html">gr_resolve()</a></code> keeps the decision a rule or a second model had made in a new column, <code>automatic_decision</code>, the first time a person decides otherwise. Decisions stored as factors are read by their label.</li>
+<li>
+<strong>A stopped screening no longer prints a negative count.</strong> After <code><a href="../reference/gr_resolve.html">gr_resolve()</a></code> settled some of the records left, <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> could say that -2 could not be read. It now counts them as <code><a href="../reference/gr_flow.html">gr_flow()</a></code> does.</li>
+<li>
+<strong>A citation written after the full stop belongs to the sentence before it.</strong> In “One fell. [study 1] Two rose. [study 2]” the first marker was given to the second sentence, so <code>$sentences</code> and <code>$figures</code> could check a figure against the wrong study, a revision could drop a hedge unseen, and <code><a href="../reference/gr_repair.html">gr_repair()</a></code> could delete a cited sentence. A marker before a lower-case word, as in “[Study 2] lost 41 people”, still belongs to its own sentence.</li>
+<li>
+<strong><code><a href="../reference/gr_repair.html">gr_repair()</a></code> can delete or move a sentence that ends a section.</strong> The blank line after it went with it, so the edit was undone with “a heading was lost or added”, or two paragraphs were joined. The break now stays where it was.</li>
+<li>
+<strong>Ranges and seconds in words are read correctly.</strong> “Between one hundred and two hundred” is 100 and 200, not 10,200, and “between one thousand and two thousand” is not 3,000. “A thirty second rest” is read as 30 as well as 32.</li>
+<li>
+<strong><code><a href="../reference/gr_recheck.html">gr_recheck()</a></code> adds a reference list to a write-up that first cited nobody.</strong> A synthesis saved by an earlier version, or made with <code>references = FALSE</code>, still gets none.</li>
+<li>
+<strong>A numeric citation names each study once.</strong> “[studies 1-2] [study 1]” was rendered as “(1, 2, 1)”.</li>
+<li>
+<strong><code><a href="../reference/gr_claims.html">gr_claims()</a></code> and <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> prepare large tables faster.</strong> The check of each value is looked up once, not once for every cell.</li>
+<li>
+<strong><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code> writes a frame of 100,000 records in digits.</strong> Its note said “1e+05”.</li>
+</ul></div>
 </div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.8.0" id="harnessr-080">harnessr 0.8.0<a class="anchor" aria-label="anchor" href="#harnessr-080"></a></h2>

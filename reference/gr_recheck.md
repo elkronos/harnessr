@@ -27,7 +27,8 @@ gr_recheck(synthesis, text_marked = synthesis$text_marked)
 
   The edited write-up, in the marker form of `synthesis$text_marked`:
   citations as `[study N]`, sections under `## ` headings, and no
-  reference list (one is appended from what it cites). Defaults to
+  reference list (one is appended from what it cites, unless the
+  write-up was made with `references = FALSE`). Defaults to
   `synthesis$text_marked`, which renders the write-up again.
 
 ## Value

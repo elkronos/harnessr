@@ -51,8 +51,8 @@ hr_embed(
   retry is checked against the limits as the first attempt was, and one
   they refuse is not made. An attempt that ended in a transport error
   after the request may have reached the provider (a timeout while
-  waiting for the reply) is charged the batch's locally counted tokens,
-  as
+  waiting for the reply), or that was interrupted, is charged the
+  batch's locally counted tokens, as
   [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
   charges the prompt; so is a client's embed function that raised. A
   failed request that the lexical fallback replaces is marked

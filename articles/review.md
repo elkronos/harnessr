@@ -990,8 +990,12 @@ Give
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
 sources in ranked order with `stop_rule = "act"`, and it runs this test
 itself and stops once it holds (`stop_target`, 0.95, and `stop_alpha`,
-0.05). A record left unclear or not read counts as relevant, so it never
-brings the stop nearer. The records left are not dropped in silence:
+0.05). A record left unclear or not read may be relevant or not, so the
+test has to hold however many of them are relevant, and many such
+records make it stop later. To stop sooner, screen in batches, settle
+each batch’s unclear records and run
+[`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
+on the decisions so far. The records left are not dropped in silence:
 each keeps a row marked `"skipped"`, and
 [`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
 counts them as not screened. The caveats above hold here too, and nobody
@@ -2504,8 +2508,8 @@ its own:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-23 21:39:42 UTC</td><td>0.8.0.9000</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-23 21:39:44 UTC</td><td>0.8.0.9000</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-24 04:38:58 UTC</td><td>0.8.0.9000</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-24 04:38:59 UTC</td><td>0.8.0.9000</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:

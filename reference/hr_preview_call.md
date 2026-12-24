@@ -51,11 +51,19 @@ hr_preview_call(
 
 A list with the settings, estimated input tokens, cost estimate in US
 dollars at the full output limit, and a hash of the messages and handler
-parameters. Missing counts, prices and hashes give `NA`. The estimate
+parameters. Missing counts, prices and hashes give `NA`. `max_output`
+and `estimate_usd` are for the limit you asked for, which is what a mock
+handler sees. An HTTP client raises a low limit for a reasoning model to
+leave room for its reasoning (`reasoning_floor` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md))
+and the provider can bill all of it. `sent_max_output` is the limit it
+sends and `sent_estimate_usd` the cost at that limit. They equal the
+other two when nothing is raised. Without messages the prompt's size is
+unknown, so `sent_max_output` is the most that can be sent. The estimate
 assumes uncached text at the registered rates for one call. It is
 neither a spending limit nor a reservation. The model ID is visible.
 Keep the result private if a hash could reveal a guessable input. An
-HTTP client may use different fields or defaults.
+HTTP client may use different fields or other defaults.
 
 ## Examples
 
@@ -102,6 +110,12 @@ hr_preview_call("mock-model", 40L, messages = list(
 #> 
 #> $request_hash
 #> [1] "256e2776d1024edf2e903a6c97abb3ac30ad10d1eebb6afec6f0465bcebf064f"
+#> 
+#> $sent_max_output
+#> [1] 40
+#> 
+#> $sent_estimate_usd
+#> [1] 0
 #> 
 length(client$calls())
 #> [1] 0

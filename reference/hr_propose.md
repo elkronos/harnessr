@@ -54,7 +54,9 @@ hr_propose(
 
 - max_usd:
 
-  The most the gate's experiment may spend, in US dollars.
+  The most the gate's experiment may spend, in US dollars. Size it to
+  the one study you plan: spending in the same folder adds up, so a
+  tight budget also stops a study from being extended until it passes.
 
 - signoff_rule:
 
@@ -70,7 +72,9 @@ hr_propose(
 ## Value
 
 An object of class `hr_proposal`: a list of the arguments with
-`registered_at` (UTC) and `hash`.
+`registered_at` (UTC) and `hash`. The proposal of an
+[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+also holds `n_tasks`, the number of held-out tasks the design planned.
 
 ## See also
 
@@ -177,5 +181,5 @@ p <- hr_propose("shorter-prompt", hr_contrast("short", "reference", margin = 0.0
 p
 #> <hr_proposal> shorter-prompt: short vs reference, margin 0.05, and cheaper
 #>   A shorter system prompt costs less and passes as often.
-#>   registered 2026-12-23T21:29:17.370Z, at most 20 US dollars, 2 search task(s) held out
+#>   registered 2026-12-24T04:29:50.398Z, at most 20 US dollars, 2 search task(s) held out
 ```

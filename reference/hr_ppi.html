@@ -136,8 +136,9 @@ clusters.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A one-row data frame: <code>estimate</code>, <code>se</code>, <code>lower</code>, <code>upper</code>, <code>n</code>
-(labelled), <code>N</code> (unlabelled), <code>lambda</code> and <code>method</code> (<code>"ppi"</code>, <code>"ppi++"</code>,
-<code>"dsl"</code> or <code>"dsl tuned"</code>). With <code>cluster</code>, the method ends in
+(labelled), <code>N</code> (unlabelled), <code>lambda</code>, <code>method</code> (<code>"ppi"</code>, <code>"ppi++"</code>,
+<code>"dsl"</code> or <code>"dsl tuned"</code>) and <code>note</code> (<code>NA</code>, or why the interval is not the
+normal one). With <code>cluster</code>, the method ends in
 <code>" clustered"</code> and a <code>clusters</code> column gives C.</p>
     </div>
     <div class="section level2">
@@ -164,7 +165,14 @@ learning. Each unit gets the pseudo-outcome</p>
 over all N + n units with variance var(ytilde) / (N + n). Tuning chooses
 the lambda in <code>[0, 1]</code> that minimises that variance. Equal <code>pi</code> gives the
 unweighted form above.</p>
-<p>The interval is normal: estimate +/- z * se.</p>
+<p>The interval is normal: estimate +/- z * se. When the standard error is 0,
+as when every labelled unit is right and the predictions do not vary
+either, that would be a point, which reads as certainty. If the labels are
+0 or 1 and the estimate is their plain mean (lambda is 0, equal <code>pi</code>, no
+clusters), the interval is then the Wilson interval of the labels.
+Otherwise it is <code>NA</code>. <code>se</code> is <code>NA</code> in both cases and <code>note</code> says which. With few labels
+and a rate near 0 or 1 the normal interval is too narrow even when it is
+not a point.</p>
 <p><strong>Clustered units.</strong> Units that share a cluster (questions on one
 document, tasks from one repository) are not independent, and treating
 them as independent gives an interval that is too narrow. With <code>cluster</code>
@@ -198,16 +206,16 @@ and unlabelled units. lambda is tuned as without clusters.</p>
 <span class="r-in"><span><span class="va">judged</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">2100</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">0.85</span>, <span class="va">truth</span>, <span class="fl">1</span> <span class="op">-</span> <span class="va">truth</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">lab</span> <span class="op">&lt;-</span> <span class="fl">1</span><span class="op">:</span><span class="fl">100</span></span></span>
 <span class="r-in"><span><span class="fu">hr_ppi</span><span class="op">(</span><span class="va">judged</span><span class="op">[</span><span class="op">-</span><span class="va">lab</span><span class="op">]</span>, <span class="va">judged</span><span class="op">[</span><span class="va">lab</span><span class="op">]</span>, <span class="va">truth</span><span class="op">[</span><span class="va">lab</span><span class="op">]</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   estimate         se     lower     upper   n    N  lambda method</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 0.318293 0.03625286 0.2472387 0.3893473 100 2000 0.59236  ppi++</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   estimate         se     lower     upper   n    N  lambda method note</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 0.318293 0.03625286 0.2472387 0.3893473 100 2000 0.59236  ppi++ &lt;NA&gt;</span>
 <span class="r-in"><span><span class="fu">hr_ppi</span><span class="op">(</span><span class="va">judged</span><span class="op">[</span><span class="op">-</span><span class="va">lab</span><span class="op">]</span>, <span class="va">judged</span><span class="op">[</span><span class="va">lab</span><span class="op">]</span>, <span class="va">truth</span><span class="op">[</span><span class="va">lab</span><span class="op">]</span>, tune <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   estimate         se     lower     upper   n    N lambda method</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1    0.324 0.04142234 0.2428137 0.4051863 100 2000      1    ppi</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   estimate         se     lower     upper   n    N lambda method note</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    0.324 0.04142234 0.2428137 0.4051863 100 2000      1    ppi &lt;NA&gt;</span>
 <span class="r-in"><span><span class="co"># Units in 70 clusters of 30: the clustered interval is honest about it.</span></span></span>
 <span class="r-in"><span><span class="va">doc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">70</span>, each <span class="op">=</span> <span class="fl">30</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">hr_ppi</span><span class="op">(</span><span class="va">judged</span><span class="op">[</span><span class="op">-</span><span class="va">lab</span><span class="op">]</span>, <span class="va">judged</span><span class="op">[</span><span class="va">lab</span><span class="op">]</span>, <span class="va">truth</span><span class="op">[</span><span class="va">lab</span><span class="op">]</span>, cluster <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">doc</span><span class="op">[</span><span class="op">-</span><span class="va">lab</span><span class="op">]</span>, <span class="va">doc</span><span class="op">[</span><span class="va">lab</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   estimate         se     lower     upper   n    N  lambda          method</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 0.318293 0.03007182 0.2583014 0.3782847 100 2000 0.59236 ppi++ clustered</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   estimate         se     lower     upper   n    N  lambda          method note</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 0.318293 0.03007182 0.2583014 0.3782847 100 2000 0.59236 ppi++ clustered &lt;NA&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   clusters</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1       70</span>
 </code></pre></div>

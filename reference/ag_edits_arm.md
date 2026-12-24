@@ -65,8 +65,9 @@ For each task and seed the arm:
     tried, the run that tried it is used and not paid for again.
 
 The last run is the arm's answer. The reference run is the answer when
-no edit is kept, or when the combined run did worse on the visible
-tests.
+the runs support no edit, or when the combined run did worse on the
+visible tests. An arm whose budget ends before that is settled answers
+with its best run so far (see Budget).
 
 ## What an edit may change
 
@@ -93,9 +94,15 @@ there drops the edit.
 
 The caps of `config` hold for the whole arm: every run and every request
 of the editor counts, and each step gets what is left. An arm with this
-configuration and one with the edits can so spend the same at most. When
-too little is left for the next step, the arm answers with the best run
-it has. A run that uses the whole budget leaves nothing for edits.
+configuration and one with the edits can so spend the same at most. A
+run that uses the whole budget leaves nothing for edits.
+
+When too little is left to ask the editor which edits to keep, or to run
+the kept ones together, the arm answers with the best run it has: the
+one that did best on the visible tests, and the reference run on a tie.
+An edit can so be the answer although the editor never judged it. Its
+`outcome` in `edits.json` then says it was not judged, and `edits_note`
+names the cap. An arm asked to stop is `"stopped"`, never a pass.
 
 ## See also
 

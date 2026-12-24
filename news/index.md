@@ -329,6 +329,610 @@ what always needs a person.
 - [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
   gains `summary_effort`.
 
+### Fixes to the gate and to findings
+
+- **[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  refuses a table that counts a run twice or puts a task in two
+  clusters.** Rows that repeat an arm, task and seed stop it with class
+  `hr_gate_duplicate_runs`, and a task with more than one `cluster` with
+  `hr_gate_cluster_conflict`. Either could turn a fail into a pass. A
+  missing `cluster` is now filled from the task’s other runs.
+- **[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  reads its columns by their exact names.** A column such as
+  `started_upload` was taken for `started`, so the gate could say it had
+  checked the registration when it had not. `cluster_size`, `seed_note`
+  and similar names no longer change a verdict.
+- **`hr_gate(errors = "count_wrong")` counts every stopped run as
+  wrong.** A run that ended in an error or a budget stop but was scored
+  as correct kept its score, while the note said it was counted as
+  wrong.
+- **[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  no longer says the arms were checked when the runs carry no arm
+  hash.** `change_checked` is then `FALSE`, in the gate and in the
+  signature, and a note says how many runs have none.
+- **[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+  reads costs as the rest of the package does.** A factor is read by its
+  labels, a negative or infinite cost is unknown, and `total_usd` is
+  `NA`, not 0, when no run says what it cost. A finding counts the runs
+  that do not say. It is also much faster on thousands of tasks.
+- **[`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md)
+  takes a negative cost as unknown.** A runner that writes -1 for a cost
+  it does not know could look like a drift in cost. A warning says how
+  many values were left out.
+- **[`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)
+  keeps the executable bit.** A patch to a script no longer takes away
+  its permission to run.
+- **A sign-off rule signs a designed study only at its planned size.**
+  The proposal of
+  [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+  now records `n_tasks`. When the gate decides on fewer or more tasks,
+  it adds a note and a rule refuses to sign; a person still can. A
+  proposal with a rule and no planned size gets a note too.
+- **The gate no longer tells you to add tasks to a study that failed.**
+  Gating one study again as it grows passes a worse arm more often than
+  its confidence level says. The message now asks for a new proposal on
+  new tasks, and
+  [`?hr_gate`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  explains why to decide once.
+- **The help states how often a worse arm passes.** When the reference
+  is nearly always right and the new arm only loses tasks,
+  [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  and the registered margin test pass an arm worse by exactly the margin
+  4% to 9% of the time, not 2.5%.
+  [`?hr_gate`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  and
+  [`?hr_contrast`](https://elkronos.github.io/harnessr/reference/hr_contrast.md)
+  give the rates. The tests themselves have not changed.
+- **The gate says what to do about runs that ended in an error.** It
+  said to run them again, but
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  keeps such runs and does not repeat them. The message and
+  [`?hr_gate`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  now say to make the study again in a new folder, once and because of
+  the errors.
+
+### Fixes to experiments and their reports
+
+- **At equal spend, the correct answers no longer pick the run in
+  silence.** `hr_experiment_report(compare_at = )` let an arm with
+  several runs stop at its first right answer, so for any runner but the
+  coding agent’s the cheaper of two identical arms could lead by 20 to
+  30 points. Where that changed a score, the row now has `gold_picked`
+  `TRUE` and no interval, and a warning (`hr_accept_correct`), a note
+  and [`print()`](https://rdrr.io/r/base/print.html) say why. Name a
+  column the run itself could see with `accept`, or give
+  `accept = "correct"` when a run can see its own result.
+- **A coding task with only hidden tests is no longer retried on what
+  they say.** At equal spend a run that failed only hidden tests is
+  accepted, also when the task had no visible test
+  (`tests_failed:never_ran` and `tests_failed:bash_only`).
+- **A report reads a registered comparison at its registered margin.**
+  It used 10 points unless told otherwise, and could call arms
+  equivalent when a stricter margin had been registered. Another
+  `margin` still works, but the row is then not marked `registered` and
+  a note names both margins. `comparisons` gains `registered_margin`.
+- **Intervals on dollars and seconds no longer depend on the unit.** An
+  outcome whose values all lay between 0 and 1, such as runs under a
+  dollar, got the wide minimum interval meant for shares. Only
+  `TRUE`/`FALSE` and 0/1 columns get it now, and their intervals stay
+  within -1 and 1, as do those at equal spend.
+- **`capped = "drop"` no longer costs every task a seed.** One capped
+  run removed its seed from all tasks. Unless you give `balance`, the
+  task of the capped run is now left out and the others keep their
+  seeds, or that seed goes when this keeps more runs.
+- **Report notes say what was left out or overspent.** They count the
+  tasks that lack a value for an `outcome`, the tasks on which an arm at
+  equal spend went over the budget (runs are admitted by their mean
+  cost), and the seeds that were too few for another try. With
+  `capped = "wrong"` they no longer also say that capped runs kept their
+  score.
+- **Changing `run_usd` on a restart affects only the new runs.** Each
+  run of unknown cost now counts toward the budget at the `run_usd` of
+  the call that made it. Before, a lower figure made earlier runs
+  cheaper, so the folder could spend more than `max_usd`.
+  `experiment.json` keeps the figures.
+- **A cost given as a factor is read by its value.**
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  and
+  [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
+  took the level code, so a run of 2 US dollars could count as 1.
+  [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
+  also gives a negative cost as unknown.
+- **A pilot reports the runs it was asked for.**
+  [`hr_experiment_pilot()`](https://elkronos.github.io/harnessr/reference/hr_experiment_pilot.md)
+  used every seed in its folder and listed tasks that never ran. Its 95%
+  bound on disagreement now counts only the tasks on which both arms
+  were scored, so a pilot with few of them no longer looks more certain
+  than it is.
+- **A pilot shows runs of unknown cost.** `usd_per_run_max` counts them
+  as `run_usd` (or is `NA` without one), `usd_unknown` counts them, and
+  the pilot’s print and
+  [`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md)
+  say so.
+- **[`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md)
+  refuses what
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  refuses.** Fractional seeds, more than 4 workers, unusable arm names
+  and wrong or missing `reruns` now stop it. It also knows the cap of an
+  arm made with
+  [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
+  which it showed as having no limit.
+- **[`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md)
+  keeps a missing group apart from one named “NA”.**
+- **A tag with a semicolon is refused.** It was read back as two tags. A
+  folder that already has an experiment warns instead
+  (`hr_experiment_tags`).
+
+### Fixes to statistics and scoring
+
+- **No point interval from a sample that shows no error.** When every
+  resample gives the same estimate,
+  [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
+  returned an interval such as 1 to 1, as if nothing could have been
+  missed. The standard error and the interval are now `NA`, with a note.
+  A census, where every unit was judged, keeps its point interval.
+- **[`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md)
+  and
+  [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+  no longer return a point interval.** When the labels do not vary and
+  the estimate is their plain mean, the interval is the Wilson interval
+  of the labels: 0.886 to 1 for 30 right answers out of
+  30. In other cases with no variation it is `NA`. Both functions gain a
+      `note` column that says why.
+- **Kappa has no interval when one rater used a single category.** Kappa
+  is then 0 in every resample, so the interval 0 to 0 said nothing. The
+  error and the interval are now `NA`, with a note, in
+  [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
+  and
+  [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md).
+- **Ordinal alpha no longer guesses where a label ranks.**
+  `hr_agreement(level = "ordinal")` put labels missing from a factor’s
+  levels at the end when another coder’s column was text or numbers.
+  This is now an error that asks for one set of levels.
+- **An integer and a decimal label of the same value count as one
+  label.**
+  [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
+  and
+  [`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md)
+  treated `100000L` and `1e5` as two categories and could report no
+  agreement between identical ratings.
+- **A judge reads number labels in plain digits.**
+  [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+  showed the judge `1e+05` for the label 100000. It now shows `100000`.
+  Only labels R writes with an exponent change, and cached verdicts for
+  those are asked again. The scorer’s recorded `fn_sha256` changes for
+  every judge, because its code did.
+- **Numbers in a rubric’s examples are kept in full.**
+  [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+  rounded a numeric example column to 7 digits and padded its values to
+  the same number of decimals. Each number is now written on its own, so
+  1234567.89 stays as it is. `rubric_sha256` changes for rubrics whose
+  numeric examples were rounded or padded; examples given as text are
+  not affected.
+- **[`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md)
+  and
+  [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+  write number labels with a decimal point** when `options(OutDec)` is a
+  comma. The label 1.5 became “1,5” and did not match the reply “1.5”.
+- **[`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md)
+  reads powers of ten.** The labels 5, 10 and 3 were all accepted for
+  the reply “5 x 10^3”. None is now. A true minus sign followed by a
+  space is read as a sign where nothing can be subtracted from, as in
+  “was − 12”. Recorded results may change when scored again.
+- **[`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md)
+  accepts a right answer in the other quotation style.** Curly and
+  straight apostrophes and quotation marks now match each other. A label
+  that overlaps an earlier partial match in the reply is found as well.
+  The `outcome` text shows the straight marks.
+- **The quote verifier refuses a number that lost its minus sign.** “5%
+  growth” passed against “-5% growth”. Ranges such as “5%-10%” and words
+  such as “COVID-19” still pass. The “entailment” verifier uses the same
+  check.
+- **The quote and entailment verifiers read `quote`, `source` and
+  `claim` by exact name.** A candidate with `source_url` and no `source`
+  was checked against the address. It is now an error.
+  [`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  reads its question fields the same way.
+- **A profile with no `quality_loss` is never chosen.**
+  [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md)
+  and
+  [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md)
+  read `quality_loss_upper` in its place.
+- **Naming a range of turns restores all of them.** “Compare turns 1 to
+  3” sent only turn 1 whole again. Ranges written with “to”, “through”
+  or a dash now work after “turns”, in masked and summarised
+  conversations.
+- **[`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md)
+  stops when two groups would share one label.** Strata from two columns
+  are joined with ” / “, so values that hold it could merge two strata
+  into one and lose the allocation you asked for.
+- **[`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md)
+  draws large samples.** Proportional allocation failed once the sample
+  size times a stratum’s size passed 2,147,483,647.
+- **Calibration intervals and `hr_truncate(keep = "scored")` are
+  faster.** With 5,000 distinct scores the risk curve of 2,000 resamples
+  takes about 2 seconds, down from about 170. Choosing among 600 units
+  takes under a second, down from 4 to 19. The results are the same.
+
+### Fixes to requests, costs and cache keys
+
+- **A lost or interrupted reply is charged at the output limit that was
+  sent.** When `extra_body` or an extra argument to
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+  set its own limit, a timed-out request was charged at `max_output`
+  instead. A run could then send many more requests than its spending
+  limit allowed, or be stopped too early.
+- **A reply that carries both an error and its usage keeps the tokens it
+  reports.** Such a reply was recorded as 0 tokens and no cost, though
+  the provider had billed it.
+- **A cached reply keeps its own size.** When an attempt timed out
+  before the reply came, the cache stored the tokens of both, and every
+  later hit repeated them.
+- **An interrupted embeddings request is recorded with its spend.**
+  [`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md)
+  left no trace of a request that was stopped with Ctrl+C, as if nothing
+  had been sent. It is now charged the batch’s tokens, as
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+  does.
+- **[`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md)
+  repairs text that is not valid UTF-8.** A bad byte made the whole
+  batch fail. It is now repaired as
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+  repairs a message.
+- **Cache keys, replay keys, hashes and splits no longer depend on
+  number options.** Under `options(OutDec = ",")` or a changed `scipen`,
+  a cache missed, a recording would not replay, and decimal document ids
+  could move to another split. Keys made at R’s default options are
+  unchanged. A reply cached or recorded while such an option was set has
+  its old key, so it is asked for once more.
+- **Text without an encoding label gives the same hash and split in
+  every locale.** A file name with an accent, read in a C locale, could
+  put a document in another split or miss the cache. A schema or tool
+  description with such text was also sent garbled there. Keys made in a
+  UTF-8 session are unchanged. Those made in a C locale from such text
+  are not found again.
+- **A conversation through
+  [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
+  keeps who said what.** Earlier assistant replies were joined with the
+  user’s messages into one user message. They are now given to the chat
+  as turns with their roles. A conversation that ends with an assistant
+  message is still sent as one message, with a `gr_ellmer_roles`
+  warning. A reply cached for such a conversation before is still used:
+  clear the cache to ask again.
+- **A replay miss caused by other tools says so.** The message blamed
+  the output cap. It now names the tools of the recorded call and of
+  this one, or says that their descriptions or parameters differ.
+- **[`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
+  leaves out requests that were never billed.** A refused request was
+  priced, and it also filled the simulated cache for the next one.
+  [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md)
+  gains the columns `ok` and `cached`.
+- **[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+  lists every cap that did not hold as set.** A dollar cap that could
+  not be enforced, a cap raised by a model’s overlay and a loosened
+  safety setting were left out.
+- **[`hr_cache_clear()`](https://elkronos.github.io/harnessr/reference/hr_cache_clear.md)
+  clears only its own folder.** A cache folder with square brackets, `*`
+  or `?` in its name was read as a pattern, so its files stayed and
+  those of another cache could be deleted.
+- **[`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md)
+  reads a file with a byte order mark in any locale.** The CSV files
+  Excel saves as UTF-8 were refused in a C locale.
+- **[`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+  handles very long text.** Text of about 5 MB gave a PCRE warning, and
+  the numbers in the output lost their short form.
+- **A parallel batch sends nothing more once an item has failed.** With
+  a spending limit set, items that had been held back were still sent
+  after the failure, and their replies were thrown away.
+- **A question preview shows the output limit an HTTP client sends, and
+  its cost.** A client raises a low limit for a reasoning model, and the
+  provider can bill all of it.
+  [`gr_read_preview()`](https://elkronos.github.io/harnessr/reference/gr_read_preview.md)
+  and
+  [`gr_check_preview()`](https://elkronos.github.io/harnessr/reference/gr_read_preview.md)
+  print that limit and the cost at it.
+  [`hr_preview_call()`](https://elkronos.github.io/harnessr/reference/hr_preview_call.md)
+  returns them as `sent_max_output` and `sent_estimate_usd`, and its
+  other values are unchanged.
+- **The help says when a parallel batch can pass its limit.** If a
+  provider bills more than the estimate, the excess grows with the size
+  of the batch. See
+  [`?hr_governor`](https://elkronos.github.io/harnessr/reference/hr_governor.md).
+
+### Fixes to stores, reports and the test scripts
+
+- **The Shiny app no longer falls back to your documents folder when
+  `HARNESSR_DOC_ROOTS` is wrong.** With the variable set and none of its
+  folders there, the app served `~/Documents` or the whole home
+  directory without a word. It now stops with an error. Folders missing
+  from a longer list are named in the log and counted under the folder
+  menu.
+- **[`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
+  removes only its own request to stop.** A watch on a folder such as
+  `job[ab]` removed the `STOP` file of `joba` and left its own. A watch
+  inside another on the same folder now leaves the request for the outer
+  one, which used to go on sending requests.
+- **Other deletes take a folder’s name literally too.** Making a sandbox
+  in `box[2]` could delete `box2/base.tar`. A test now checks every
+  delete in the package.
+- **A password that contains “@” is hidden whole in reports.** The part
+  after the first “@” was shown, and a report without text left the host
+  in as well.
+- **Two processes can create one store at the same moment.** One of them
+  stopped with `hr_store_not_store`, and a folder left by a process that
+  was killed while creating a store could not be opened. The first to
+  finish now sets the store’s settings, and the other opens it.
+- **A run or benchmark that is too large for a store leaves nothing
+  behind.** The error said nothing was written, but the prompts, or the
+  earlier runs of the benchmark, stayed on disk.
+- **[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  takes a named vector.** `controller.rules = c("*" = "p")` was
+  accepted, and then the configuration could not be printed, hashed or
+  run. It now means the same as the list, and names on other settings
+  are dropped.
+- **`progress.jsonl` keeps letters outside ASCII in a C locale.** They
+  were written as codes such as `<U+00E9>`.
+- **`run-tests.sh --check` runs every test, and `--cran` only the files
+  CRAN runs.** Each did the other’s set. `--check` takes much longer
+  than before; add `--cran` for the short one.
+- **Filling a run store is faster.**
+  [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
+  read every stored run each time. It now reads each one once in a
+  session.
+
+### Fixes to the coding agent’s rules and workspace
+
+- **A `cd` counts in the shell rules only where the shell is sure to
+  have made it.** `cd /tmp & rm DESCRIPTION`,
+  `cd /tmp || rm DESCRIPTION` and `pushd /tmp; popd; rm DESCRIPTION`
+  were allowed, and are now denied as writes to a protected path.
+  `(cd tests && ls) && echo x > R/new.R`, which touches nothing
+  protected, is no longer denied.
+- **More commands that run another command are read inside.** `setsid`,
+  `ionice`, `flock`, `taskset`, `chrt`, `busybox`, `coproc`, `unbuffer`,
+  `script`, `chroot` and `parallel` hid a `git push` or a `curl` from
+  the rules and from
+  [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
+  and so did git options such as `--git-dir .git`.
+- **An allowlist asks about code given on standard input.**
+  `Rscript - <<EOF`, `echo ... | R --vanilla` and `python3 -` passed a
+  list that names the interpreter. `R --no-save < a.R`, whose code is in
+  a named file, still passes.
+- **Fewer harmless commands are denied.** An awk program that prints
+  `"|"` between fields, `find tests -exec sed -n 1p {} +`, and R code
+  with both `[[` and backticks are now allowed. A program that may also
+  write a file is still read the strict way.
+- **An awk program with a quote in a regular expression no longer hides
+  the command it pipes to.** The rules now try every quoted text behind
+  a `|` when they cannot tell the strings apart.
+- **Long double-quoted text in a command is read quickly.** 40 KB of it
+  took about 4 seconds and now takes under a tenth of a second.
+- **A rule of your own always runs.** A rule in `ag_policy(rules = )`
+  with the name of a built-in rule was skipped without a word. Such a
+  name, a blank one and a repeated one are now errors.
+- **An edit through a link changes the file it leads to.** The link used
+  to be replaced by a copy. The policy now judges the file behind the
+  link too, so a link to `DESCRIPTION` or into `tests/` is refused.
+- **An edited script stays executable.** `edit` and `create` dropped the
+  executable bit, and the patch carried the change.
+- **`search` takes every path that `view` takes.** `./R`, `R//a.R` and
+  the workspace’s full path found nothing, as if there were no match. A
+  path that does not exist is now an error.
+- **A link left by a test no longer ends the run with an error.** A
+  folder of tests replaced by a link is also put back whole.
+- **A warning names the files `git archive` left out or changed.**
+  `.gitattributes` can mark tests `export-ignore`, and the run then went
+  on without them in silence. The warning has class
+  `ag_altered_workspace`.
+- **Deleting a workspace takes its name literally.** Disposing of a
+  sandbox in `box[2]` deleted `box2` instead.
+- **Run files, prompt sets and number formats.** A run file with
+  `test_parse` and no `test` is read as having no test. A prompt text
+  with a stray `%` is refused when it is registered. Docker and the
+  model get a decimal point whatever `options(OutDec = )` says.
+
+### Fixes to coding runs, resumes and calibration
+
+- **A folder calibrated on one model is no longer reused for another.**
+  [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+  called again with the same `dir` and another model, client or sandbox
+  made no request and reported the first model’s results as the
+  second’s. It now stops with an error of class `hr_experiment_changed`.
+  Give each model a folder of its own.
+- **[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+  charges `max_usd` for everything it spent.** Runs of an interrupted
+  call were left out of the budget and of `spent_usd`, and a run of
+  unknown cost counted as 0. Both now count, a run of unknown cost at
+  its cap, also for pairing checks that failed earlier.
+- **A run you stop no longer resumes by itself.** With
+  `loop.auto_resume` on, a `STOP` file written during a failing request,
+  or during the wait before the resume, was deleted and the run went on.
+  The wait now ends at once, no further request is sent, and the run
+  ends `"stopped"`. You can still resume it yourself.
+- **A run stopped during its tests resumes with those tests.** The
+  resumed request ended with the model’s own message, which recent
+  Claude models are documented to refuse. The tests now run first, and
+  the model is asked again only when they fail.
+- **[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  removes only its own `STOP` file.** A run folder with `[`, `*` or `?`
+  in its name could remove the file of another run and stop again
+  itself.
+- **An attempt that passed its tests is kept when a verifier fails.**
+  When the verifier named in `verifier.kind` stopped with an error, the
+  run put back an earlier attempt that had failed its tests. Attempts
+  are now ranked by their tests first.
+- **A resumed run keeps its baseline and its earlier repair rounds.**
+  The result had no `baseline` after a resume, and the brief of
+  `repair.strategy = "fresh"` left out the rounds before it.
+- **An edits arm whose budget ends answers with its best run.** An
+  [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)
+  that had too little left to judge or combine its edits answered with
+  the reference run, even when that run failed and an edited one passed.
+  The help page said both. The reference is still the answer on a tie,
+  and `edits_note` names the cap.
+- **An edits arm asked to stop is recorded as stopped.** A stop during a
+  request of the editor was recorded as a pass, with a note that no edit
+  was supported. The note now names a cap only when the cap cut the arm
+  short.
+- **[`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md)
+  flags a run whose trace stops short.** A run that was killed and
+  resumed could lack its last steps in the first trace, and passed the
+  audit. The trace is now listed in `unreadable` as `(stops short)`.
+- **Unknown costs and token counts are no longer shown as 0.**
+  [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+  gives `NA` for them,
+  [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
+  says “not known”, and
+  [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md)
+  gives `NA` for a model with no registered price.
+- **A prompt that names a function at the end of a sentence states it.**
+  “Add g.” was tagged `unstated_names`. Task sets mined from now on may
+  carry fewer tags. Sets already written do not change.
+- **A task set keeps `test_parse`.**
+  [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  dropped it without a word, so a task judged by its exit code could
+  never pass from a set.
+  [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md)
+  reads it too. Versions of other sets do not change.
+- **Files with unusual names count toward the limits of
+  [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md).**
+  A name with a letter outside ASCII, a quote or a tab escaped
+  `max_r_files` and `max_r_lines`, and a test fixture with such a name
+  was not hidden.
+- **The guide says when the model’s own tests decide a result.** With
+  `safety.new_tests = TRUE` and no hidden tests they are part of the
+  deciding run.
+  [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
+  said they never decide it.
+- **A finished reply is tested even when the budget is used up.** A run
+  stopped while its tests ran, with a cap already used up, ended
+  `"budget"` on resume without running them. The tests now run, nothing
+  is sent to a model, and only tests that fail end the run at the cap.
+- **A stop asked for while a resume starts is kept.**
+  [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  deleted a `STOP` file written while it built the sandbox, and the run
+  went on.
+
+### Fixes to reading, extraction and records
+
+- **A document cut short by any limit is now a failed read.**
+  [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
+  [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+  and
+  [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+  reported a document stopped by `max_tokens_total`,
+  `max_output_tokens`, `allowed_models` or a time limit as `"ok"`, with
+  an empty answer, and saved it to `store`, where it came back on every
+  later run. Such a document is now `"failed"`, the limit is named in
+  `error`, and it is not saved. Entries an earlier version saved this
+  way are read again; complete entries are restored as before. One case
+  is not a failure: when `allowed_models` leaves out only the embedding
+  model, the chunks are ranked by word overlap and the answer is marked
+  `partial`.
+- **A field a limit left empty is unknown, not “not reported”.**
+  [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+  names it in `unknown_fields`, and
+  [`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md)
+  leaves it out.
+- **Extraction keeps the sign of a money value.** A minus sign before
+  the currency sign, “minus 5 dollars” and “- 45” given as text were
+  read as positive. They are now negative. “Net change - 45”, where the
+  dash may only separate, a bound such as “at least 30 dollars”, and a
+  number followed by a fraction or a superscript character now count as
+  unreadable, not as another number.
+- **`hidden_text = "drop"` no longer deletes visible words from rotated
+  PDF pages.** On a page turned on its side, words past the width of the
+  upright page were taken for off-page text.
+- **A PDF document lists the running heads and feet that were dropped.**
+  `doc$stats$running_lines` gives the page and text of each, and
+  [`print()`](https://rdrr.io/r/base/print.html) gives the count.
+  Numbered headings such as “Participant 101” at the edge of each page
+  are still dropped, and the help now says so and how to keep them.
+- **The `page` segmenter gives a page that crosses sections the section
+  `NA`.** It used the page’s first section. When a long page is split,
+  each part now has its own section and its own first block.
+- **A repeated subheading is no longer sent under the wrong parent.**
+  With `context_source = "llm"`, “Participants” under a second study was
+  sent as part of the first. A heading used under more than one parent
+  is now sent alone, so the requests for those chunks change.
+- **The `structural` segmenter keeps a line that differs from its
+  heading only by a number.** “2022 Results” under the heading “2023
+  Results” was in no chunk.
+- **Web addresses with a trailing dot or full-width letters are held to
+  the address that was checked.** The request is now made to the host
+  name that was looked up.
+- **Zotero’s BibTeX `file` field is understood.**
+  [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md)
+  reads each attachment’s path, so files that no other route could match
+  are found.
+- **A DOI that ends in a balanced square bracket keeps it.** Duplicates
+  are matched on the full DOI.
+- **A BibTeX file written only with parentheses, as
+  `@article(key, ...)`, is read.** It was refused as an unknown format.
+- **Page ranges in RIS files keep the last page.** `pages` was “211” for
+  pages 211 to 219 and is now “211-219”.
+- **A duplicate read with `keep_answers = FALSE` keeps its answer in the
+  store.** A later run with `keep_answers = TRUE` restored its row
+  without one.
+- **Word-overlap vectors are computed about four times faster on long
+  documents.** Each word is hashed once for all chunks. The vectors are
+  identical.
+
+### Fixes to screening, write-ups and number checks
+
+- **Unclear and failed records no longer make
+  `gr_screen(stop_rule = "act")` stop early.** The rule counted every
+  such record as relevant, and many of them early in the order could
+  bring the stop nearer. The test now has to hold however many of them
+  are relevant, so a screening with unclear or failed records stops
+  later than it did and one without them stops where it did. To stop
+  sooner, screen in batches, settle each batch’s unclear records and run
+  [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
+  on the decisions.
+- **[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+  still counts a wrong automatic exclusion after a person corrects it.**
+  [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
+  keeps the decision a rule or a second model had made in a new column,
+  `automatic_decision`, the first time a person decides otherwise.
+  Decisions stored as factors are read by their label.
+- **A stopped screening no longer prints a negative count.** After
+  [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
+  settled some of the records left,
+  [`print()`](https://rdrr.io/r/base/print.html) could say that -2 could
+  not be read. It now counts them as
+  [`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
+  does.
+- **A citation written after the full stop belongs to the sentence
+  before it.** In “One fell. \[study 1\] Two rose. \[study 2\]” the
+  first marker was given to the second sentence, so `$sentences` and
+  `$figures` could check a figure against the wrong study, a revision
+  could drop a hedge unseen, and
+  [`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md)
+  could delete a cited sentence. A marker before a lower-case word, as
+  in “\[Study 2\] lost 41 people”, still belongs to its own sentence.
+- **[`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md)
+  can delete or move a sentence that ends a section.** The blank line
+  after it went with it, so the edit was undone with “a heading was lost
+  or added”, or two paragraphs were joined. The break now stays where it
+  was.
+- **Ranges and seconds in words are read correctly.** “Between one
+  hundred and two hundred” is 100 and 200, not 10,200, and “between one
+  thousand and two thousand” is not 3,000. “A thirty second rest” is
+  read as 30 as well as 32.
+- **[`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
+  adds a reference list to a write-up that first cited nobody.** A
+  synthesis saved by an earlier version, or made with
+  `references = FALSE`, still gets none.
+- **A numeric citation names each study once.** “\[studies 1-2\] \[study
+  1\]” was rendered as “(1, 2, 1)”.
+- **[`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
+  and
+  [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
+  prepare large tables faster.** The check of each value is looked up
+  once, not once for every cell.
+- **[`gr_screen_sample_size()`](https://elkronos.github.io/harnessr/reference/gr_screen_sample_size.md)
+  writes a frame of 100,000 records in digits.** Its note said “1e+05”.
+
 ## harnessr 0.8.0
 
 ### A model’s reasoning goes back to it
