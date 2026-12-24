@@ -52,8 +52,17 @@ seg_structural <- function(doc, spec, client, trace) {
     # heading has to say the same as the label, number included, or its text
     # would be in no chunk.
     if (!is.null(b$kind)) {
-      is_head <- is_head & (b$kind %in% c("heading", NA) |
-                              heading_label(b$text, number = TRUE) == heading_label(sec, number = TRUE))
+      full <- heading_label(b$text, number = TRUE)
+      full_sec <- heading_label(sec, number = TRUE)
+      same <- b$kind %in% c("heading", NA) | full == full_sec
+      # An extractor that marks no heading at all has not said this is not one:
+      # "3.2 Results" under "Results" is the heading, printed twice otherwise.
+      # Two different numbers, or a year, are still text.
+      if (!any(b$kind %in% "heading")) {
+        same <- same | full == heading_label(b$text) |
+          (full_sec == heading_label(sec) & !grepl("^[0-9]{4}\\b", full))
+      }
+      is_head <- is_head & same
     }
   }
   sec[is.na(sec)] <- .gr_no_section

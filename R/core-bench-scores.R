@@ -691,7 +691,7 @@ scores_cells <- function(v, exact = FALSE) {
   if (is.numeric(v)) {
     num <- as.numeric(v)
     whole <- is.finite(num) & num == round(num) & abs(num) < 2^53
-    txt <- as.character(num)
+    txt <- with_plain_numbers(as.character(num))
     txt[whole] <- sprintf("%.0f", num[whole])
     if (exact) {
       rest <- which(is.finite(num) & !whole)

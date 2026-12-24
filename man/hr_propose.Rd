@@ -42,8 +42,8 @@ empty.}
 \value{
 An object of class \code{hr_proposal}: a list of the arguments with
 \code{registered_at} (UTC) and \code{hash}. The proposal of an
-\code{\link[=hr_design_study]{hr_design_study()}} also holds \code{n_tasks}, the number of held-out tasks
-the design planned.
+\code{\link[=hr_design_study]{hr_design_study()}} also holds \code{n_tasks} and \code{seeds}, the number of
+held-out tasks and of seeds a task the design planned.
 }
 \description{
 \code{hr_propose()} records a proposed change as a contrast between two arms

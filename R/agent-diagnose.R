@@ -341,7 +341,13 @@ ag_diag_run <- function(dir) {
   }
   # A figure of the whole run, NA when it is not known: a cost with no price
   # is written as null, and is not a run that cost nothing.
-  known <- function(x) suppressWarnings(as.numeric(one(x)))
+  # A number is not read by way of its text, whose decimal mark follows
+  # options(OutDec = ).
+  known <- function(x) {
+    x <- unlist(x)
+    if (length(x) != 1L || is.logical(x)) return(NA_real_)
+    suppressWarnings(as.numeric(x))
+  }
   iss <- list()
   add <- function(step, tool, kind, what, detail) {
     iss[[length(iss) + 1L]] <<- list(step = as.integer(step %ag||% NA), tool = tool %ag||% "",

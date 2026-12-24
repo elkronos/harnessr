@@ -75,7 +75,8 @@
 #'     `"failed"` or `"kept_best"`): a round of the test gate. Give
 #'     `outcome_code` (1 to 4 in that order), `tests` (`"visible"` or
 #'     `"hidden"`), `hidden`, a flag, and `tests_failed` and `tests_passed`,
-#'     counts or `NA`.}
+#'     counts or `NA`. `verifier` names the verifier that turned down a
+#'     change whose tests passed; leave it out otherwise.}
 #' }
 #'
 #' @param trace A trace from [hr_trace()].

@@ -43,8 +43,12 @@ ag_protected_default <- function() {
 #'     protected.}
 #'   \item{`irreversible`}{A shell command that reaches outside the workspace
 #'     or cannot be undone is denied: `git push`, `git remote`,
-#'     `git config --global`, `sudo`, `rm -rf /`, `mkfs`, `dd`, `shutdown`
-#'     and the like.}
+#'     `git config --global`, `sudo`, `mkfs`, `dd`, `shutdown` and the like,
+#'     and `rm`, `find -delete` or a recursive `chmod` or `chown` on the
+#'     root, the home folder or a folder above the workspace. The recursive
+#'     ones and `find -delete` may not name a system folder (`/etc`,
+#'     `/usr/local`) or a folder directly in the home folder either. A folder
+#'     elsewhere is not judged, nor what `rm` does after a `cd` out.}
 #'   \item{`network`}{A shell command that fetches or installs from the
 #'     network is denied when `network` is `FALSE`, and asks a person when it
 #'     is `TRUE`: `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`,
@@ -68,8 +72,9 @@ ag_protected_default <- function() {
 #'     a protected path every relative write counts, `sh -c` and `eval` are
 #'     read inside, and a write whose target is left to a variable the
 #'     command does not set is denied when a protected name appears
-#'     anywhere in it. Writes made from code (an R or Python script) are not
-#'     seen here; the loop puts those back after the call (see [ag_run()]).}
+#'     anywhere in it. Writes made from code (an R or Python script), and
+#'     by other programs that write (`tar -x`, `sort -o`), are not seen here;
+#'     the loop puts those back after the call (see [ag_run()]).}
 #'   \item{`allowlist`}{Only when the policy has an allowlist: a shell
 #'     command not on it, or an interpreter given inline code, asks a
 #'     person, so an automated run denies it, unless it is one of the exact
@@ -397,12 +402,12 @@ ag_command_allowlist <- function() {
 #' @noRd
 ag_shell_off_list <- function(cmd, allowlist) {
   inline <- list(Rscript = "-e", R = "-e", python = "-c", python3 = "-c", sh = "-c",
-                 bash = "-c", zsh = "-c", dash = "-c", node = "-e", perl = "-e", ruby = "-e")
+                 bash = "-c", zsh = "-c", dash = "-c", ash = "-c", mksh = "-c",
+                 rbash = "-c", node = "-e", perl = "-e", ruby = "-e")
   for (c in ag_shell_commands(cmd)) {
     if (isTRUE(c$dyn) || !nzchar(c$verb)) return("a command it cannot name")
     flag <- inline[[c$verb]]
-    if (!is.null(flag) && any(c$args == flag | startsWith(c$args, paste0(flag, "=")) |
-                              (nchar(c$args) > 2 & startsWith(c$args, flag)))) {
+    if (!is.null(flag) && ag_shell_inline_code(c$verb, c$args)) {
       return(sprintf("%s %s with inline code", c$verb, flag))
     }
     if (ag_shell_stdin_code(c)) {
@@ -411,6 +416,34 @@ ag_shell_off_list <- function(cmd, allowlist) {
     if (!c$verb %in% allowlist) return(c$verb)
   }
   NA_character_
+}
+
+#' Whether an interpreter's own options give it code to run. The words after
+#' its script are the script's: `Rscript run.R -e prod` runs a file.
+#' @noRd
+ag_shell_inline_code <- function(verb, a) {
+  if (verb == "R") {
+    if (length(a) && a[1] %in% c("CMD", "RHOME")) return(FALSE)
+    a <- a[cumsum(a == "--args") == 0L]
+    return(any(startsWith(a, "-e")))
+  }
+  takes <- switch(verb, python = , python3 = c("-W", "-X", "--check-hash-based-pycs"),
+                  node = c("-r", "--require", "--import", "--loader", "-C", "--conditions",
+                           "--input-type", "--env-file"),
+                  perl = "-I", ruby = c("-I", "-r", "-C", "-E"),
+                  sh = , bash = , zsh = , dash = , ash = , mksh = ,
+                  rbash = c("-o", "-O", "--rcfile", "--init-file"),
+                  character(0))
+  code <- switch(verb, Rscript = "^-e", python = , python3 = "^-[bBdEhiIOPqRsSuvVx]*c",
+                 node = "^(-e|-p|--eval|--print)",
+                 perl = "^-[acdflnpsStTuUvwWX0-9]*(i[^eE]*)?[eE]",
+                 ruby = "^-[acdlnpsSvwW0-9]*(i[^e]*)?e", "^-[A-Za-z]*c")
+  while (length(a) && grepl("^[-+].", a[1]) && a[1] != "--") {
+    if (grepl(code, a[1])) return(TRUE)
+    if (grepl("^python", verb) && grepl("^-[bBdEhiIOPqRsSuvVx]*m", a[1])) return(FALSE)
+    a <- a[-seq_len(min(length(a), if (ag_shell_opt_takes(a[1], takes)) 2L else 1L))]
+  }
+  FALSE
 }
 
 #' Whether an interpreter is given no script by name, so it runs what its
@@ -545,7 +578,15 @@ ag_policy_denials <- function(policy) {
       cmd <- cmd_of(call, args)
       if (is.null(cmd) || !length(protected)) return(NULL)
       roots <- unique(c(ctx$root, ctx$sandbox$aliases))
-      deny <- ag_shell_writes_protected(cmd, protected, roots = roots)$deny
+      # The shell fills in a pattern from the files there are: `*.md` is no
+      # write to an AGENTS.md the workspace does not have.
+      there <- ctx$sandbox$exists
+      absent <- if (is.function(there) && grepl("[*?[]", cmd)) {
+        protected[!vapply(protected, function(p) {
+          !isFALSE(tryCatch(there(p), error = function(e) TRUE))
+        }, NA)]
+      }
+      deny <- ag_shell_writes_protected(cmd, protected, roots = roots, absent = absent)$deny
       if (deny) {
         list(decision = "deny", reason = paste0(
           "The command looks like it changes a protected path; a run may not change its ",

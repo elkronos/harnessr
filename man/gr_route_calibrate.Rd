@@ -19,7 +19,8 @@ gr_route_calibrate(
   max_calls = NULL,
   tasks_changed = c("error", "warning", "ignore"),
   reserve_run = TRUE,
-  apply = FALSE
+  apply = FALSE,
+  changed = c("error", "warning", "allow")
 )
 }
 \arguments{
@@ -84,6 +85,14 @@ to reserve and the rule of \code{FALSE} applies.}
 route above the cut-off is set only when it is \code{"retrieve"} or
 \code{"agentic"}; any other reads with \code{"thorough"}. Each run's trace
 records the option it ran with.}
+
+\item{changed}{What to do when the calibration is run again with the same
+\code{dir} and the client, the version of harnessr or a session option
+differs from the last runs there, passed to \code{\link[=hr_experiment]{hr_experiment()}}:
+\code{"error"} (the default) refuses with class \code{hr_experiment_changed},
+\code{"warning"} goes on with a warning of class
+\code{hr_experiment_setup_changed}, \code{"allow"} goes on. New runs then stand
+beside old ones under the same routes.}
 }
 \value{
 An object of class \code{gr_route_calibration}, a list with:

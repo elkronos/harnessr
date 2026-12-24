@@ -739,7 +739,7 @@ store_files_of_run <- function(dir, run_id) {
 store_header_run_ids <- function(file) {
   b <- readBin(file, "raw", n = file.size(file))
   txt <- rawToChar(b[b != as.raw(0L)])
-  m <- gregexpr('"run_id":"[^"\\\\]*(?:\\\\.[^"\\\\]*)*"', txt, perl = TRUE, useBytes = TRUE)
+  m <- gregexpr('"run_id":"[^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+"', txt, perl = TRUE, useBytes = TRUE)
   mark_utf8(unique(regmatches(txt, m)[[1]]))
 }
 

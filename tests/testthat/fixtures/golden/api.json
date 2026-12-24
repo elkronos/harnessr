@@ -421,7 +421,7 @@
       "type": "function"
     },
     "gr_route_calibrate": {
-      "formals": ["set", "root", "client", "dir", "routes = c(\"stuff\", \"retrieve\", \"map_reduce\")", "buckets = c(0, 4000, 16000, 64000, Inf)", "seeds = 1L", "max_usd = 5", "run_usd = 0.5", "tolerance = 0.05", "model = NULL", "max_calls = NULL", "tasks_changed = c(\"error\", \"warning\", \"ignore\")", "reserve_run = TRUE", "apply = FALSE"],
+      "formals": ["set", "root", "client", "dir", "routes = c(\"stuff\", \"retrieve\", \"map_reduce\")", "buckets = c(0, 4000, 16000, 64000, Inf)", "seeds = 1L", "max_usd = 5", "run_usd = 0.5", "tolerance = 0.05", "model = NULL", "max_calls = NULL", "tasks_changed = c(\"error\", \"warning\", \"ignore\")", "reserve_run = TRUE", "apply = FALSE", "changed = c(\"error\", \"warning\", \"allow\")"],
       "type": "function"
     },
     "gr_scorer_answer": {

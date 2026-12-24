@@ -112,7 +112,7 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
   }
   p <- p_disc %||% pilot$p_disc_design %||% NA_real_
   clusters <- length(unique(vapply(names(tasks), function(id) {
-    as_chr1(if (is.list(tasks[[id]])) tasks[[id]][["cluster"]], id)
+    exp_cluster_or_task(as_chr1(if (is.list(tasks[[id]])) tasks[[id]][["cluster"]], id), id)
   }, "")))
   k <- max(1L, length(arms) - 1L - length(reruns))
   mdd <- NA_real_

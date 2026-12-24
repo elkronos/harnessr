@@ -110,6 +110,9 @@ positions in the file: \code{seq}, \code{row_index} and \code{source_row}. The s
 readers do not check that step numbers, or a score row's
 \code{cluster}, \code{item}, \code{arm} and \code{run}, are unique, so a key on those values
 could refuse a file the readers accept. SQL does not enforce them either.
+\code{signals} is keyed on the step number, the signal and its index, so an
+edited trace that has signals and whose step numbers are missing or
+repeated can be refused here, though the store's readers accept it.
 
 The \code{file_json} and \code{steps_file_json} columns of \code{runs}, \code{file_json} of
 \code{benches} and \code{json} of \code{objects} hold each store file's text as it was

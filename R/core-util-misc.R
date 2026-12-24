@@ -23,11 +23,13 @@
 #'
 #' Guards against the `NULL` / `character(0)` / `NA` / length > 1 cases that
 #' repeatedly crashed `if (!nzchar(x))` style checks in the previous codebase.
+#' The text goes into prompts, so a number is written the same whatever
+#' `options(OutDec)` and `options(scipen)` are.
 #' @noRd
 as_chr1 <- function(x, default = "") {
   if (is.null(x)) return(default)
   if (length(x) == 0L) return(default)
-  x <- as.character(x)
+  x <- if (is.double(x) || is.list(x)) with_plain_numbers(as.character(x)) else as.character(x)
   x <- x[!is.na(x)]
   if (length(x) == 0L) return(default)
   if (length(x) > 1L) x <- paste(x, collapse = "\n")

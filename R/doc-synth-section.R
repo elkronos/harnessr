@@ -468,13 +468,13 @@ synth_section <- function(heading, brief, question, rendered, used, client, spec
                  # A table with no `document` column is one gr_synthesise()
                  # accepts; indexing NULL gave a zero-length column, and the
                  # frame, and the run, failed.
-                 document = if (is.null(used$document)) NA_character_ else
-                   as.character(used$document[hits]),
+                 document = if (is.null(study_documents(used))) NA_character_ else
+                   as.character(study_documents(used)[hits]),
                  # NOT as_chr1(): it collapses a vector to ONE string with
                  # newlines between the elements, so every citation row got the
                  # same value: all the ids, glued together. It is for scalars.
-                 document_id = if (is.null(used$document_id)) NA_character_ else
-                   as.character(used$document_id[hits]),
+                 document_id = if (is.null(used[["document_id"]])) NA_character_ else
+                   as.character(used[["document_id"]][hits]),
                  stringsAsFactors = FALSE))
 }
 

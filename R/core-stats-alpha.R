@@ -51,6 +51,26 @@ agreement_text <- function(v) {
   label_text(u)[match(v, u)]
 }
 
+#' Label vectors ready to compare. When one of them holds numbers, a number
+#' another holds as text or as a factor level in the form R writes it, "1e+05"
+#' for 100000, is put in plain digits too, as agreement_text() puts the
+#' numbers. Levels that become equal are merged. With no numbers among them
+#' the labels are text, and stay as given.
+#' @noRd
+agreement_plain <- function(labels) {
+  if (!any(vapply(labels, is.numeric, logical(1)))) return(labels)
+  plain <- function(u) {
+    i <- grep("^-?[0-9]([.][0-9]+)?e[+-][0-9]{2,3}$", u)
+    u[i] <- label_text(as.numeric(u[i]))
+    u
+  }
+  lapply(labels, function(v) {
+    if (is.factor(v)) levels(v) <- plain(levels(v))
+    else if (is.character(v)) v <- plain(v)
+    v
+  })
+}
+
 #' Coder labels as a matrix of category indices, with the categories.
 #'
 #' Nominal and ordinal labels become indices into the sorted (or factor
@@ -80,6 +100,7 @@ coder_matrix <- function(coders, level) {
     }
     idx <- vapply(cols, function(v) match(v, vals), integer(nrow(coders)))
   } else {
+    cols <- agreement_plain(cols)
     facs <- vapply(cols, is.factor, logical(1))
     vals <- if (any(facs)) merge_levels(lapply(cols[facs], levels), level) else character(0)
     cols <- lapply(cols, agreement_text)

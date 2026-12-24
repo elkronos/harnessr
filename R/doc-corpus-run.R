@@ -104,7 +104,7 @@ failed_note <- function(ans, trace = NULL) {
   if (!nzchar(first) && length(errs)) first <- as_chr1(errs[[1]]$error, "")
   sprintf("%s request(s) failed, so the document was not read in full%s",
           format(failed, scientific = FALSE),
-          if (nzchar(first)) sprintf(" (first error: %s)", substr(first, 1, 200)) else "")
+          if (nzchar(first)) sprintf(" (first error: %s)", substr(report_url_text(first), 1, 200)) else "")
 }
 
 #' What one document's read cost, for its row and for the corpus ceiling.
@@ -176,9 +176,14 @@ corpus_models_have <- function(models) {
 #'   the session's time zone. For older entries, local text and Markdown
 #'   are checked for embedded NULs before reuse. Affected files go through
 #'   ingestion again, as do older entries for compressed UTF-16 or UTF-32
-#'   files. An entry that is not plain
-#'   data, as a file planted in a shared directory could be, is ignored and the
-#'   document read again.
+#'   files. The code of a cleaner, extractor, segmenter, reader or embedder you
+#'   registered counts too, so documents are read again once you correct it.
+#'   For a web address, every extractor you registered counts, unless the
+#'   recipe names one. Values such a function captures and helpers it calls
+#'   are not seen: after changing one, use a new store. A result that cannot
+#'   be written gives one warning a run, and its document is read again by the
+#'   next run. An entry that is not plain data, as a file planted in a shared
+#'   directory could be, is ignored and the document read again.
 #' @param on_error `"continue"` (default) records the failure and moves on;
 #'   `"stop"` aborts. With `"continue"`, one unreadable file does not stop the
 #'   run.
@@ -525,6 +530,21 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   stopped_why <- NULL
   warned_unpriced <- NULL
   warned_floor <- NULL
+  # A result that is not in the store is paid for again by the next run, so the
+  # first one that cannot be written is reported. The run goes on: its answers
+  # are in the value it returns.
+  store_failed <- FALSE
+  save_result <- function(...) {
+    saved <- corpus_save(store, ...)
+    if (isTRUE(saved) || store_failed) return(invisible(NULL))
+    store_failed <<- TRUE
+    why <- attr(saved, "reason", exact = TRUE)
+    gr_warn(sprintf(paste0("A result could not be written to the store '%s'%s. The run continues, ",
+                           "but a later run reads again, and pays for, every document that is ",
+                           "not in the store."),
+                    store, if (is.null(why)) "" else sprintf(" (%s)", why)),
+            class = "gr_store_unwritable")
+  }
   # Cleaned-text hash -> index of the first source that had it.
   seen <- new.env(parent = emptyenv())
 
@@ -790,8 +810,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       if (keep_answers && !is.null(dup_answer)) answers[[lab]] <- dup_answer
       # Saved under its OWN key, so a resumed run restores it instead of paying
       # to rediscover that it is a duplicate.
-      if (!is.null(key)) corpus_save(store, key, rows[[i]], dup_answer, out$hash,
-                                        identity_of = checked_against)
+      if (!is.null(key)) save_result(key, rows[[i]], dup_answer, out$hash,
+                                     identity_of = checked_against)
     } else if (!is.null(stopped_by <- limit_note(out))) {
       # Not read in full, so not a result: reported and handled as a failure,
       # kept out of the store so a resumed run with a higher limit reads it
@@ -824,8 +844,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       if (check_identity) rows[[i]] <- identity_row(rows[[i]], ident, doc_rec)
       if (keep_answers) answers[[lab]] <- out
       assign(attr(out, "doc_hash"), i, envir = seen)
-      if (!is.null(key)) corpus_save(store, key, rows[[i]], out, attr(out, "doc_hash"),
-                                        identity_of = checked_against)
+      if (!is.null(key)) save_result(key, rows[[i]], out, attr(out, "doc_hash"),
+                                     identity_of = checked_against)
     }
 
     # A document whose read failed after its text came in was still checked.

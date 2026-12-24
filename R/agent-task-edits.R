@@ -384,7 +384,8 @@ ag_edit_visible <- function(steps) {
     } else if (isTRUE(d$outcome %in% c("passed", "failed"))) {
       passed <- identical(d$outcome, "passed")
       failed <- suppressWarnings(as.integer(d$tests_failed %ag||% NA))[1]
-      rounds[[round]] <- list(passed = passed, failed = failed)
+      rounds[[round]] <- c(list(passed = passed, failed = failed),
+                           if (!is.null(d$verifier)) list(verifier = d$verifier))
     }
   }
   list(passed = passed, failed = failed, rounds = unname(rounds))
@@ -413,14 +414,12 @@ ag_edit_evidence <- function(res) {
     x <- gsub("[[:space:]]+", " ", ag_valid_utf8(paste(as.character(x), collapse = " ")))
     if (nchar(x) > n) paste0(substr(x, 1L, n - 3L), "...") else x
   }
-  args <- list()
-  for (s in steps) for (cl in s$tool_calls %ag||% list()) {
-    args[[as.character(cl$id %ag||% "")]] <- cl$arguments
-  }
-  calls <- vapply(of("event.tool"), function(s) {
-    d <- s$detail
+  made <- ag_step_calls(steps)
+  is_tool <- vapply(steps, ag_mine_is_event, logical(1), type = "tool")
+  calls <- vapply(which(is_tool), function(i) {
+    d <- steps[[i]]$detail
     ok <- identical(as.character(d$status %ag||% ""), "ok")
-    paste0("- ", d$name, " ", line(args[[as.character(d$call_id %ag||% "")]] %ag||% ""),
+    paste0("- ", d$name, " ", line(made[[i]]$arguments %ag||% ""),
            if (!ok) paste0(" -> ", line(d$observation %ag||% "error")))
   }, "")
   if (length(calls) > 80L) {
@@ -433,19 +432,21 @@ ag_edit_evidence <- function(res) {
   }, "")
   rounds <- vapply(seq_along(vis$rounds), function(i) {
     r <- vis$rounds[[i]]
-    sprintf("- Round %d: %s", i, if (r$passed) "passed." else if (is.na(r$failed)) "failed." else
+    sprintf("- Round %d: %s", i, if (r$passed) "passed." else if (!is.null(r$verifier)) {
+      paste0(.ag_brief_turned_down, ".")
+    } else if (is.na(r$failed)) "failed." else
       sprintf("%d failed.", r$failed))
   }, "")
   reqs <- Filter(function(s) is.list(s$prompt) && length(s$prompt) && is.null(s$kind), steps)
-  ids <- names(args)[vapply(names(args), function(i) any(vapply(steps, function(s) {
-    any(vapply(s$tool_calls %ag||% list(), function(cl) {
-      identical(as.character(cl$id %ag||% ""), i) && identical(cl$name, "run_tests")
-    }, NA))
-  }, NA)), NA)]
+  ids <- unlist(lapply(steps, function(s) {
+    vapply(Filter(function(cl) identical(cl$name, "run_tests"), s$tool_calls %ag||% list()),
+           function(cl) as.character(cl$id %ag||% ""), character(1))
+  }))
   last <- if (length(reqs)) reqs[[length(reqs)]] else list(prompt = list(), step = 0L)
   shown <- c(last$prompt, lapply(of("event.tool"), function(s) {
     if (!isTRUE(s$step > last$step)) return(list(role = "none"))
-    list(role = "tool", tool_call_id = s$detail$call_id, content = s$detail$observation)
+    list(role = "tool", name = s$detail$name, tool_call_id = s$detail$call_id,
+         content = s$detail$observation)
   }))
   tests <- ag_brief_last_tests(shown, ids)
   sec <- function(title, x, none = "None.") {
@@ -652,6 +653,9 @@ ag_edits_record <- function(st, answer) {
     rec$status <- "stopped"
     rec$stop_reason <- "stop_requested"
     rec$correct <- FALSE
+    # Why the run that answers failed, if it did, is not why this arm did.
+    rec$failure_kind <- "stopped"
+    rec$cap_hit <- NA_character_
   }
   total <- function(k) {
     sum(vapply(st$runs, function(r) as.numeric(r$rec[[k]] %ag||% NA), numeric(1)))

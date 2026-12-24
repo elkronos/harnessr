@@ -1,0 +1,286 @@
+# The same work under options(OutDec = ","), under options(scipen = 100) and
+# with neither: records, keys, prompts and files must not follow the way the
+# session prints numbers.
+
+number_options <- list(default = list(OutDec = ".", scipen = 0), comma = list(OutDec = ","),
+                       wide = list(scipen = 100), sci = list(scipen = -9))
+
+# What `f` returns in the default session, after checking that it returns the
+# same under each other option.
+same_everywhere <- function(f) {
+  got <- lapply(number_options, function(o) {
+    withr::with_options(o, suppressMessages(suppressWarnings(f())))
+  })
+  for (nm in names(got)[-1L]) expect_identical(got[[nm]], got$default, info = nm)
+  got$default
+}
+
+no_quiet <- function(expr) suppressMessages(suppressWarnings(expr))
+no_arms <- list(base = list(k = 1), alt = list(k = 2))
+no_tasks <- stats::setNames(lapply(1:6, function(i) list(q = i)), letters[1:6])
+no_unknown <- function(arm, task, seed, run_dir) list(correct = seed %% 2 == 0, spent_usd = NA_real_)
+no_dir <- function(env = parent.frame()) withr::local_tempdir(.local_envir = env)
+
+test_that("runs of unknown cost count toward the budget, and the record is the same", {
+  got <- same_everywhere(function() {
+    d <- no_dir()
+    ex <- hr_experiment(no_arms, no_tasks, no_unknown, d, seeds = 1:2, max_usd = 2, run_usd = 0.35)
+    mf <- jsonlite::fromJSON(file.path(d, "experiment.json"), simplifyVector = FALSE)
+    list(rows = nrow(ex), spent = attr(ex, "spent_usd"), stopped = attr(ex, "stopped"),
+         budget = mf$budget)
+  })
+  expect_identical(got$rows, 5L)
+  expect_equal(got$spent, 1.75)
+  expect_identical(got$stopped, "budget")
+  # The text a session with no option set has always written.
+  expect_identical(got$budget$run_usd, "0.35")
+  expect_identical(got$budget$run_usd_log, list(list(after = 0L, run_usd = "0.35")))
+})
+
+test_that("runs of unknown cost count toward the budget with parallel workers", {
+  skip_on_cran()
+  ex <- withr::with_options(number_options$comma, no_quiet(
+    hr_experiment(no_arms, no_tasks, no_unknown, no_dir(), seeds = 1L, max_usd = 2,
+                  run_usd = 0.35, workers = 2)))
+  expect_identical(nrow(ex), 5L)
+  expect_equal(attr(ex, "spent_usd"), 1.75)
+  expect_identical(attr(ex, "stopped"), "budget")
+})
+
+test_that("an experiment begun under one option goes on under another", {
+  runner <- structure(function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = NA_real_),
+                      details = list(temperature = 0.2, n = 100000, name = "m"))
+  go <- function(d, n) {
+    no_quiet(hr_experiment(no_arms, no_tasks[seq_len(n)], runner, d, seeds = 1L, max_usd = 2,
+                           run_usd = 0.35))
+  }
+  for (first in names(number_options)) for (second in setdiff(names(number_options), first)) {
+    d <- no_dir()
+    withr::with_options(number_options[[first]], go(d, 1L))
+    ex <- withr::with_options(number_options[[second]], go(d, 6L))
+    expect_identical(nrow(ex), 5L, info = paste(first, second))
+    expect_equal(attr(ex, "spent_usd"), 1.75, info = paste(first, second))
+  }
+})
+
+test_that("an interrupted attempt keeps the most it can have cost", {
+  got <- same_everywhere(function() {
+    d <- no_dir()
+    n <- 0
+    runner <- function(arm, task, seed, run_dir) {
+      n <<- n + 1
+      if (n == 2) stop(structure(class = c("interrupt", "condition"),
+                                 list(message = "cut", call = NULL)))
+      list(correct = TRUE, spent_usd = 0.1)
+    }
+    go <- function(...) hr_experiment(no_arms, no_tasks[1:2], runner, d, seeds = 1L, max_usd = 9, ...)
+    tryCatch(go(run_usd = 0.35), interrupt = function(e) NULL)
+    f <- list.files(file.path(d, ".experiment-pending"), full.names = TRUE)
+    list(held = jsonlite::fromJSON(f)$run_usd, spent = attr(go(run_usd = 0.5), "spent_usd"))
+  })
+  expect_identical(got$held, "0.35")
+  expect_equal(got$spent, 0.35 + 4 * 0.1)
+})
+
+test_that("a sweep's arms keep their names and hashes", {
+  build <- function(t) hr_arm("m", function(item, ctx) as.character(length(t)))
+  got <- same_everywhere(function() {
+    a <- hr_sweep(build, list(t = list(0.25, 1e5, 1 / 3, c(1e5, 0.5))))
+    list(names(a), vapply(a, function(x) x$hash, ""))
+  })
+  expect_identical(got[[1L]], c("m:t=0.25", "m:t=100000", "m:t=0.3333333", "m:t=c(1e+05, 0.5)"))
+  withr::with_options(list(digits = 3), {
+    expect_identical(names(hr_sweep(build, list(t = c(0.25, 1 / 3)))), got[[1L]][c(1, 3)])
+  })
+})
+
+test_that("a reference with numeric clusters and strata keeps its hash", {
+  arm <- hr_arm("m", function(item, ctx) "a")
+  ref <- function() {
+    hr_reference(sprintf("i%d", 1:6), labels = rep(c("a", "b"), 3),
+                 cluster = rep(c(100000, 0.1, 3), each = 2), split = "test",
+                 strata = rep(c(0.5, 200000), 3))
+  }
+  got <- same_everywhere(function() list(ref()$cluster, ref()$strata, hr_hash(ref())))
+  expect_identical(unname(got[[1L]]), rep(c("1e+05", "0.1", "3"), each = 2))
+  bench <- no_quiet(hr_benchmark(arm, ref(), runs = 2, client = NULL))
+  for (o in number_options) {
+    now <- withr::with_options(o, no_quiet(hr_benchmark(arm, ref(), runs = 2, client = NULL)))
+    expect_identical(attr(now, "reference_hash"), attr(bench, "reference_hash"))
+    expect_identical(now$cluster, bench$cluster)
+  }
+})
+
+test_that("a calibration record answers for the numeric key it was made with", {
+  graded <- data.frame(score = rep(c(0.9, 0.1), 10), correct = rep(c(TRUE, FALSE), 10),
+                       answerable = rep(c(TRUE, FALSE), c(15, 5)))
+  for (version in c(1.5, 100000)) {
+    key <- list(served_model = "m", version = version, task = "qa", format = "md",
+                prompt_hash = "p", effort = NA, module = "i")
+    cal <- no_quiet(hr_calibrate_signal("demo", graded, key, method = "none", seed = 1, B = 0))
+    expect_true(same_everywhere(function() {
+      isTRUE(as.logical(hr_calibration_valid(cal, key)))
+    }))
+    key$version <- 2.5
+    expect_false(same_everywhere(function() {
+      isTRUE(as.logical(hr_calibration_valid(cal, key)))
+    }))
+  }
+})
+
+test_that("numeric scores, ids, labels and signal values are stored alike", {
+  score <- function(v, scale) {
+    s <- hr_scores(data.frame(item_id = c(0.1, 2.5, 100000), rater_id = "r", value = v),
+                   scale = scale)
+    list(s$item_id, s$value)
+  }
+  expect_identical(same_everywhere(function() score(c(0.5, 1, 0.5), c("0.5", "1"))),
+                   list(c("0.1", "2.5", "100000"), c("0.5", "1", "0.5")))
+  expect_identical(same_everywhere(function() score(c(0.5, 1, 0.25), NULL))[[2L]],
+                   c("0.5", "1", "0.25"))
+  labels <- same_everywhere(function() {
+    levels(harnessr:::baseline_labels(c(0.5, 100000, 0.5), 3L))
+  })
+  expect_identical(labels, c("0.5", "1e+05"))
+  value <- same_everywhere(function() {
+    tr <- hr_trace()
+    hr_signal("a", c(0.25, 100000), tr)
+    hr_signals(tr)$value
+  })
+  expect_identical(value, c("0.25", "1e+05"))
+  fn <- function(item, output, label) nchar(output) > 100000 * 0.35
+  same_everywhere(function() harnessr:::scorer_fn_sha256(fn))
+})
+
+test_that("a tool's numeric result reaches the model in the same text", {
+  half <- hr_tool_fn(hr_tool("half", "Half.", list(type = "object",
+                                                   properties = list(a = list(type = "number")))),
+                     function(args) args$a / 2)
+  sent <- same_everywhere(function() {
+    cl <- hr_script_client(list(list(reply = "", tool_calls = list(
+      list(id = "c1", name = "half", arguments = "{\"a\": 0.7}"))), "Done."))
+    hr_tool_loop(cl, list(list(role = "user", content = "x")), half)
+    m <- cl$calls()[[2L]]$messages
+    m[[length(m)]]$content
+  })
+  expect_identical(sent, "0.35")
+
+  ag_tool("probe_numbers", function(x, how = "value") c(0.35, x), "Numbers.",
+          args = list(x = "number", how = list(type = "number", enum = list(0.5, 1))))
+  withr::defer({
+    reg <- harnessr:::ag_state$tools
+    reg[["probe_numbers"]] <- NULL
+    assign("tools", reg, envir = harnessr:::ag_state)
+  })
+  fn <- harnessr:::ag_state$tools[["probe_numbers"]]$fn
+  expect_identical(same_everywhere(function() fn(list(x = 2), list())$text), "[1] 0.35 2.00")
+  expect_identical(same_everywhere(function() fn(list(x = 2, how = 3), list())$text),
+                   "`how` must be one of \"0.5\", \"1\".")
+})
+
+test_that("a calibration arm keeps its folder name and its proposal", {
+  arm <- same_everywhere(function() {
+    harnessr:::ag_calibrate_arm_name(list(context.trigger_fraction = 0.55, tokens = 100000,
+                                          rounds = 2L, tools.catalog = "bash_only"))
+  })
+  expect_identical(arm, paste0("context.trigger_fraction-0.55__tokens-1e_05__rounds-2__",
+                               "tools.catalog-bash_only"))
+  report <- list(comparisons = data.frame(arm = "a", label = "detected: better", estimate = 0.3,
+                                          lower = 0.1, upper = 0.5),
+                 rerun = list(estimate = 0), report = list(runs = 2L, n_items = 4L))
+  props <- same_everywhere(function() {
+    harnessr:::ag_calibrate_proposals(report, list(a = list(context.trigger_fraction = 0.55)),
+                                      hr_config("automated"), NULL, 1:2)
+  })
+  expect_identical(props$proposed, "0.55")
+  expect_false(grepl(",", props$current, fixed = TRUE))
+  # A proposed value is the value that was tested, not a rounded one.
+  few <- withr::with_options(list(digits = 3), {
+    harnessr:::ag_calibrate_proposals(report, list(a = list(context.trigger_fraction = 0.55125)),
+                                      hr_config("automated"), NULL, 1:2)
+  })
+  expect_identical(few$proposed, "0.55125")
+})
+
+test_that("numbers of a study table reach the prompt alike, and a recording replays", {
+  tab <- data.frame(document = paste0("d", 1:2, ".pdf"), document_id = c("h1", "h2"),
+                    status = "ok", duplicate_of = NA_character_, n_filled = 1L, n_unverified = 0L,
+                    conflicts = NA_character_, ratio = c(1.234, 0.125), n = c(100000, 64),
+                    stringsAsFactors = FALSE)
+  write_up <- function(client) {
+    gr_synthesise(tab, question = "Q?", outline = c(Findings = "what"), client = client,
+                  cite_style = "marker")
+  }
+  reply <- "The ratio was 1.234 in one trial [study 1] and 0.125 in another [study 2]."
+  got <- same_everywhere(function() {
+    sent <- NULL
+    s <- write_up(hr_mock_client(function(m, p) {
+      sent <<- c(sent, vapply(m, function(x) x$content, ""))
+      reply
+    }))
+    list(sent = sent, backed = s$figures$backed)
+  })
+  expect_true(any(grepl("ratio: 1.234", got$sent, fixed = TRUE)))
+  expect_true(length(got$backed) > 0L && all(got$backed))
+  rec <- no_quiet(write_up(hr_mock_client(function(m, p) reply)))
+  text <- same_everywhere(function() write_up(hr_replay_client(rec$trace))$sections$text)
+  expect_identical(text, rec$sections$text)
+  expect_match(paste(text, collapse = " "), "1.234", fixed = TRUE)
+})
+
+test_that("numbers a model or a caller gives for a field are kept", {
+  expect_identical(same_everywhere(function() {
+    gr_field("Dose", "enum", values = c(0.5, 1, 100000))$values
+  }), c("0.5", "1", "1e+05"))
+  fields <- gr_fields(dose = gr_field("Dose given", "enum", values = c("0.5", "1", "2.5")),
+                      note = gr_field("Effect", "string"))
+  doc <- withr::local_tempfile(fileext = ".txt")
+  writeLines("The dose was 0.5 mg daily. The effect was 0.35.", doc)
+  got <- same_everywhere(function() {
+    cl <- hr_mock_client(function(m, p) {
+      paste0("{\"dose\":0.5,\"dose_quote\":\"The dose was 0.5 mg daily.\",",
+             "\"note\":0.35,\"note_quote\":\"The effect was 0.35.\"}")
+    })
+    as.data.frame(gr_extract(doc, fields, "Doses", client = cl)$table)[c("dose", "note")]
+  })
+  expect_identical(got$dose, "0.5")
+  expect_identical(got$note, "0.35")
+})
+
+test_that("a sheet with fractional numbers reads back whole", {
+  decision <- c(rep("include", 6), rep("exclude", 30))
+  screened <- structure(list(table = data.frame(document = sprintf("d%03d.pdf", seq_along(decision)),
+                                                decision = decision, reason = "because")),
+                        class = "gr_screening")
+  bytes <- same_everywhere(function() {
+    path <- withr::local_tempfile(fileext = ".csv")
+    gr_reference(screened, n = 7, of = "stacked", seed = 1, blind = FALSE, path = path)
+    list(rows = nrow(utils::read.csv(path, fileEncoding = "UTF-8-BOM")),
+         bytes = readBin(path, "raw", file.size(path)))
+  })
+  expect_identical(bytes$rows, 13L)
+  cells <- harnessr:::number_cells
+  expect_identical(same_everywhere(function() cells(c(a = 0.2333, b = NA, c = 1e5, d = 1 / 3))),
+                   c("0.2333", NA, "1e+05", as.character(1 / 3)))
+  expect_identical(cells(as.Date("2026-01-02")), "2026-01-02")
+  expect_identical(cells(c(TRUE, NA)), c("TRUE", NA))
+  expect_identical(cells(3L), "3")
+})
+
+test_that("a fractional page is written with a point", {
+  expect_identical(same_everywhere(function() harnessr:::page_text(c(1.5, 100000, NA, 3))),
+                   c("1.5", "100000", NA, "3"))
+})
+
+test_that("the error about a changed margin names the registered margin in full", {
+  d <- no_dir()
+  go <- function(margin) {
+    hr_experiment(no_arms, no_tasks[1:2], function(arm, task, seed, run_dir) TRUE, d, seeds = 1L,
+                  contrasts = hr_contrast("alt", "base", margin = margin))
+  }
+  no_quiet(go(0.12345678))
+  for (o in c(number_options, list(few = list(digits = 3)))) {
+    withr::with_options(o, expect_error(go(0.2), "registered with margin 0.12345678;", fixed = TRUE,
+                                        class = "hr_experiment_changed"))
+  }
+})

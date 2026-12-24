@@ -1267,7 +1267,8 @@ write_reference_csv <- function(df, path) {
     if (is.character(v)) {
       out <- paste0("\"", gsub("\"", "\"\"", to_utf8(v), fixed = TRUE), "\"")
     } else {
-      out <- as.character(v)
+      # Not quoted, so a decimal comma would start a new cell.
+      out <- number_cells(v)
     }
     out[is.na(v)] <- ""
     out

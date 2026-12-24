@@ -44,7 +44,9 @@
 #'   `sandbox-exec` (see [ag_seatbelt_profile()]): no network, no writes
 #'   outside the workspace, and no reads of the files that usually hold
 #'   credentials. It does not hide the rest of the machine, so like
-#'   `"copy"` it is for offline clients only.
+#'   `"copy"` it is for offline clients only. A plain `mktemp` fails there,
+#'   since on macOS it does not use `TMPDIR`: write
+#'   `mktemp "$TMPDIR/x.XXXXXX"`.
 #' @param dir Where to make the sandbox. A new temporary folder by default.
 #' @param ... Passed to the sandbox's own function. For `"container"`:
 #'   `image`; `memory`, the memory limit (`"4g"` by default); `cpus`, a CPU

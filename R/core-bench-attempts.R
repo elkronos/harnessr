@@ -77,7 +77,9 @@ exp_pending_start <- function(dir, g, hash, coordinator, worker = coordinator, r
                   arm_hash = hash, seed = as.integer(g$seed), host = exp_host(),
                   coordinator = coordinator, worker = worker)
   # The most it can cost, should it be cut off. As text, to keep every digit.
-  if (!is.null(run_usd)) attempt$run_usd <- format(run_usd, digits = 15)
+  if (!is.null(run_usd)) {
+    attempt$run_usd <- with_plain_numbers(format(run_usd, digits = 15))
+  }
   write_text_atomic(as.character(jsonlite::toJSON(attempt, auto_unbox = TRUE)), path)
   attempt
 }

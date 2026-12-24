@@ -124,13 +124,18 @@ ag_sandbox_size_suggest <- function(runs, resources, measured_under) {
   by_cpu <- if (is.na(host_cpus)) NA_real_ else floor(host_cpus / per_cpu)
   by_mem <- if (is.na(host_mem)) NA_real_ else floor(host_mem * 0.85 / (mb * 2^20))
   workers <- suppressWarnings(min(c(by_cpu, by_mem), na.rm = TRUE))
+  # What the machine has too little of for even one run at these limits.
+  short <- c(if (by_mem %in% 0) "memory", if (by_cpu %in% 0) "CPUs")
   workers <- if (is.finite(workers)) as.integer(max(1, workers)) else NA_integer_
   slow <- suppressWarnings(max(runs$seconds, na.rm = TRUE))
   note <- sprintf(paste0(
     "Peak %.0f MB, so a limit of %s. %s The slowest test run took %.0f seconds."),
     peak, limit,
     if (is.na(workers)) "The machine's size is not known, so no number of runs at once."
-    else sprintf("The machine (%s CPUs, %.1f GB) fits %d at once.",
+    else if (length(short)) {
+      sprintf("The machine (%s CPUs, %.1f GB) does not have the %s for one such run.",
+              format(host_cpus), host_mem / 2^30, paste(short, collapse = " and the "))
+    } else sprintf("The machine (%s CPUs, %.1f GB) fits %d at once.",
                  format(host_cpus), host_mem / 2^30, workers),
     if (is.finite(slow)) slow else NA_real_)
   over <- ag_sandbox_size_slow(runs)

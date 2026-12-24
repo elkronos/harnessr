@@ -72,13 +72,16 @@
 #' `correct` that is none of these (several values, or a string such as
 #' `"pass"`) records the run as an error; numbers and
 #' strings among `status`, `stop_reason`, `spent_usd`, `steps`, `calls`,
-#' `seconds`, `tokens_in`, `tokens_out`, `tokens_cached`,
-#' `tokens_reasoning`, `rounds`, `denials`, `patch_lines`, `compactions`,
-#' `refusals` and `cap_hit` are kept, and so is any other single value. A
-#' runner that raises an error records the run as `status = "error"`,
-#' `correct = FALSE`, with the message. Each line also holds the arm, its
-#' hash, the task, its cluster, the seed, the run folder and the times,
-#' and the task's tags when it has any.
+#' `tokens_in`, `tokens_out`, `tokens_cached`, `tokens_reasoning`,
+#' `rounds`, `denials`, `patch_lines`, `compactions`, `refusals` and
+#' `cap_hit` are kept, and so is any other single value whose name is not
+#' one of the fields each line holds. `seconds` is one of those: it is the
+#' time the call of `runner` took by the clock, whatever the runner returns
+#' under that name. Return a time of your own under another name, such as
+#' `model_seconds`. A runner that raises an error records the run as
+#' `status = "error"`, `correct = FALSE`, with the message. Each line also
+#' holds the arm, its hash, the task, its cluster, the seed, the run folder
+#' and the times, and the task's tags when it has any.
 #'
 #' **A run that ended in an error is finished.** Like a run a cap stopped, it
 #' is written to `results.jsonl` and kept, and calling the experiment again
@@ -513,7 +516,11 @@ exp_interrupted_read <- function(dir, ids = FALSE) {
     r <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
     if (!is.list(r) || is.null(r[["arm"]])) return(NULL)
     chr <- function(nm) if (is.null(r[[nm]])) NA_character_ else as.character(r[[nm]])[1]
-    num <- function(nm) if (is.null(r[[nm]])) NA_real_ else suppressWarnings(as.numeric(r[[nm]])[1])
+    num <- function(nm) {
+      if (is.null(r[[nm]])) return(NA_real_)
+      # An earlier version could write `run_usd` as "0,5".
+      suppressWarnings(as.numeric(if (is.character(r[[nm]])) exp_point(r[[nm]]) else r[[nm]])[1])
+    }
     if (ids) return(chr("attempt_id"))
     data.frame(arm = chr("arm"), arm_hash = chr("arm_hash"), task = chr("task"),
                seed = as.integer(num("seed")), spent_usd = num("spent_usd"), run_usd = num("run_usd"),
@@ -697,7 +704,7 @@ hr_experiment_read <- function(dir) {
   }
   mf <- file.path(dir, "experiment.json")
   attr(out, "manifest") <- if (file.exists(mf)) {
-    jsonlite::fromJSON(mf, simplifyVector = FALSE)
+    exp_manifest_read(mf)
   } else NULL
   attr(out, "dir") <- dir
   class(out) <- c("hr_experiment", "data.frame")
@@ -923,7 +930,7 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
                ifelse(!is.na(given), given,
                       ifelse(is.na(status) | status %in% c("passed", "submitted"), "wrong",
                              status)))
-  out <- data.frame(cluster = ifelse(is.na(chr("cluster")), df$task, chr("cluster")),
+  out <- data.frame(cluster = exp_cluster_or_task(chr("cluster"), df$task),
                     item = df$task, arm = df$arm, run = df$seed, split = "test",
                     correct = df$correct, failure_kind = fk,
                     usd = ifelse(cost$known, cost$usd, NA_real_),
@@ -1309,7 +1316,7 @@ exp_task_hash <- function(task) {
 exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
                          setup = NULL, changed = "error", contrasts = NULL, rows = 0L) {
   f <- file.path(dir, "experiment.json")
-  old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE) else NULL
+  old <- if (file.exists(f)) exp_manifest_read(f) else NULL
   if (!is.null(old)) {
     for (a in intersect(names(old[["arms"]]), names(arm_hash))) {
       if (!identical(old[["arms"]][[a]], arm_hash[[a]])) {
@@ -1348,8 +1355,55 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   done <- file.path(dir, "results.jsonl")
   mf$contrasts <- exp_contrasts_merge(old[["contrasts"]], contrasts, names(arms),
                                       file.exists(done) && file.size(done) > 0)
-  write_text_atomic(as.character(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE)), f)
+  write_text_atomic(as.character(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE,
+                                                  digits = NA)), f)
   invisible(mf)
+}
+
+#' experiment.json as a list. Its amounts are text, which an earlier version
+#' wrote as "0,5" in a session with `options(OutDec = ",")`; they come back
+#' with a decimal point.
+#' @noRd
+exp_manifest_read <- function(path) {
+  mf <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  if (is.list(mf[["budget"]]) && length(mf[["budget"]])) {
+    mf$budget <- rapply(mf[["budget"]], exp_point, classes = "character", how = "replace")
+  }
+  mf
+}
+
+#' Text that holds numbers, one or several joined by ", ", with each decimal
+#' comma made a point: "0,5, 1" gives "0.5, 1".
+#' @noRd
+exp_point <- function(x) {
+  gsub("(^|, )(-?[0-9]+),([0-9]+(e[+-][0-9]+)?)(?=, |$)", "\\1\\2.\\3", x, perl = TRUE)
+}
+
+#' Whether a recorded setting is the one given now. An earlier version wrote
+#' numbers as the session's `OutDec` and `scipen` had them, so "0,5" is 0.5
+#' and "100000" is "1e+05". Two texts that both lack an exponent are compared
+#' as text: a version "1.10" is not "1.1".
+#' @noRd
+exp_same_setting <- function(old, now) {
+  if (identical(old, now)) return(TRUE)
+  if (!is.character(old) || !is.character(now) || anyNA(c(old, now))) return(FALSE)
+  old <- exp_point(old)
+  if (identical(old, now)) return(TRUE)
+  a <- strsplit(old, ", ", fixed = TRUE)[[1L]]
+  b <- strsplit(now, ", ", fixed = TRUE)[[1L]]
+  number <- "^-?[0-9]+([.][0-9]+)?(e[+-][0-9]+)?$"
+  length(a) == length(b) && all(grepl(number, c(a, b))) &&
+    any(grepl("e", a)) != any(grepl("e", b)) && all(as.numeric(a) == as.numeric(b))
+}
+
+#' The cluster of each run, and its task where the cluster is missing or
+#' blank, as in a file that was written with NA as "". NULL, for a table
+#' with no such column, gives the tasks.
+#' @noRd
+exp_cluster_or_task <- function(cluster, task) {
+  if (is.null(cluster)) return(as.character(task))
+  cluster <- as.character(cluster)
+  ifelse(is.na(cluster) | !nzchar(trimws(cluster)), as.character(task), cluster)
 }
 
 # Session options that do not decide what a run does. The others are
@@ -1393,7 +1447,8 @@ exp_plain <- function(x) {
       out[[paste0(n, "_api")]] <- as_chr1(v[["api", exact = TRUE]], class(v)[1])
       out[[paste0(n, "_host")]] <- exp_url_host(v[["base_url", exact = TRUE]])
     } else {
-      out[[n]] <- if (is.atomic(v)) paste(format(v, digits = 15, trim = TRUE), collapse = ", ")
+      out[[n]] <- if (is.atomic(v)) paste(with_plain_numbers(format(v, digits = 15, trim = TRUE)),
+                                              collapse = ", ")
                   else if (is.function(v)) "a function" else class(v)[1]
     }
   }
@@ -1444,7 +1499,7 @@ exp_setup_merge <- function(old, setup, changed, dir, rows = 0L) {
     was <- was[is.finite(was)]
     given <- as.numeric(setup$budget[["run_usd"]])
     if (length(was) && (!length(given) || max(was) > given)) {
-      now$budget$run_usd_held <- format(max(was), digits = 15)
+      now$budget$run_usd_held <- with_plain_numbers(format(max(was), digits = 15))
     }
   }
   now$budget$run_usd_log <- exp_usd_log(old[["budget"]], now$budget, rows)
@@ -1466,7 +1521,8 @@ exp_setup_merge <- function(old, setup, changed, dir, rows = 0L) {
   }
   keys <- setdiff(union(names(a), names(b)), free)
   shown <- function(x, k) if (k %in% names(x)) x[[k]] else "not set"
-  diff <- keys[vapply(keys, function(k) !identical(shown(a, k), shown(b, k)), logical(1))]
+  diff <- keys[vapply(keys, function(k) !exp_same_setting(shown(a, k), shown(b, k)),
+                      logical(1))]
   now$changes <- old[["changes"]]
   if (!length(diff)) return(now)
   said <- vapply(diff, function(k) sprintf("%s: %s, now %s", k, shown(a, k), shown(b, k)), "")
@@ -1509,7 +1565,9 @@ exp_usd_log <- function(old, now, rows) {
   if (all(is.na(log$usd))) return(NULL)
   lapply(seq_len(nrow(log)), function(i) {
     c(list(after = as.integer(log$after[i])),
-      if (!is.na(log$usd[i])) list(run_usd = format(log$usd[i], digits = 15)))
+      if (!is.na(log$usd[i])) {
+        list(run_usd = with_plain_numbers(format(log$usd[i], digits = 15)))
+      })
   })
 }
 

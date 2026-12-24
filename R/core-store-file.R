@@ -326,10 +326,7 @@ store_hashed_bytes <- function(bytes, drop) {
   b <- bytes[-n]
   n <- length(b)
   if (b[1L] != as.raw(0x7b) || b[n] != as.raw(0x7d)) return(NULL)
-  txt <- rawToChar(b)
-  m <- gregexpr('"[^"\\\\]*(?:\\\\.[^"\\\\]*)*"', txt, perl = TRUE, useBytes = TRUE)[[1]]
-  in_str <- logical(n)
-  if (m[1L] > 0L) in_str[sequence(attr(m, "match.length"), from = as.integer(m))] <- TRUE
+  in_str <- json_in_string(b)
   open <- (b == as.raw(0x7b) | b == as.raw(0x5b)) & !in_str
   close <- (b == as.raw(0x7d) | b == as.raw(0x5d)) & !in_str
   depth <- cumsum(open) - cumsum(close)

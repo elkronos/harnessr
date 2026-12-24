@@ -71,7 +71,58 @@ corpus_key <- function(src, question, rec, client) {
   # And the model's limits, which hr_budget() starts from.
   limits <- corpus_model_limits(rec, client)
   if (length(limits)) parts <- c(parts, list(list("limits", limits)))
+  # And the code of any module the recipe uses that is not the package's own.
+  code <- corpus_custom_code(src, rec)
+  if (length(code)) parts <- c(parts, list(list("code", code)))
   gr_hash(parts)
+}
+
+#' The code of the cleaners, extractor, segmenter, readers and embedders a
+#' recipe uses that are not the package's own.
+#'
+#' The specs hold names. A cleaner corrected and registered again under its
+#' name is another cleaner, and with the name alone the store gave back the
+#' answers read with the broken one. Empty when every module is the package's
+#' own, so a store made with those keeps its keys.
+#'
+#' Only the arguments and the body, with how the module was registered: the
+#' key has to be the same in the next session, so the registration number
+#' ingest_code() adds and a closure's environment cannot go in. What a function
+#' captures or calls is therefore not seen, and the help of `store` says so.
+#' Which extractor reads a web address is known only once it is fetched, so
+#' without a forced one every extractor of the user's own counts for it.
+#' @noRd
+corpus_custom_code <- function(src, rec) {
+  url <- is_url(src)
+  path <- !url && is.character(src) && length(src) == 1L && !is.na(src) &&
+    nchar(src, type = "bytes") < 4096L && file.exists(src)
+  used <- ingest_code(rec$ingest, is_path = path, url = url, source = src)
+  module <- function(kind, names) lapply(registry_get(kind)[names], function(e) list(e$fn))
+  readers <- c(as_chr1(rec$read$reader, ""), as.character(rec$read$members))
+  # Each entry is a function, how it was registered, and last the number.
+  # One extractor, or for an address with none forced a list of them, put in
+  # an order that does not depend on which was registered first.
+  extractors <- if (url && is.null(rec$ingest$extractor)) {
+    used$extractor[order(names(used$extractor), method = "radix")]
+  } else list(used$extractor)
+  used <- lapply(c(used$cleaners, extractors), function(e) e[-length(e)])
+  embedders <- c(as_chr1(hr_options("embedder"), ""),
+                 as_chr1(rec$read[["embedder", exact = TRUE]], ""))
+  code <- c(used, module("segmenter", as_chr1(rec$segment$method, "")),
+            module("reader", readers), module("embedder", unique(embedders)))
+  own <- topenv(environment(corpus_custom_code))
+  # A name that is not registered is an error for the run to raise, not the key.
+  code <- Filter(function(e) {
+    length(e) && is.function(e[[1L]]) &&
+      (is.primitive(e[[1L]]) || !identical(topenv(environment(e[[1L]])), own))
+  }, code)
+  # deparse() leaves out source references and byte code, and writes numbers
+  # as options(OutDec) and options(scipen) say.
+  old <- options(OutDec = ".", scipen = 0)
+  on.exit(options(old))
+  lapply(unname(code), function(e) {
+    list(paste(deparse(e[[1L]]), collapse = "\n"), e[-1L])
+  })
 }
 
 #' The limits of the models a recipe reads with, where the session set them.
@@ -302,7 +353,8 @@ corpus_trace_rebuild <- function(x) {
 }
 
 #' Written to a temporary name and renamed, so an interrupt cannot leave a half
-#' entry that a later run would have to tell from a real one.
+#' entry that a later run would have to tell from a real one. TRUE, or FALSE
+#' with the reason in its "reason" attribute.
 #' @noRd
 corpus_save <- function(store, key, row, answer, doc_hash = NULL, identity_of = NULL) {
   path <- corpus_store_path(store, key)
@@ -328,7 +380,8 @@ corpus_save <- function(store, key, row, answer, doc_hash = NULL, identity_of = 
     attr(entry, "wide_text_checked") <- TRUE
     saveRDS(entry, tmp, compress = TRUE)
     file.rename(tmp, path)
-  }, error = function(e) FALSE, warning = function(w) FALSE)
+  }, error = function(e) structure(FALSE, reason = conditionMessage(e)),
+  warning = function(w) structure(FALSE, reason = conditionMessage(w)))
   if (!isTRUE(ok) && file.exists(tmp)) unlink(tmp, expand = FALSE)
-  invisible(isTRUE(ok))
+  invisible(ok)
 }

@@ -324,7 +324,12 @@ ag_mine_one <- function(top, sha, parents, subject, body, max_r_files, max_r_lin
   # of a file with Windows line endings, and the change no longer applies.
   f <- tempfile("ag-mine-")
   on.exit(unlink(f), add = TRUE)
-  ag_git(c("-C", top, "diff", "--no-renames", parents, sha, "--", "R/"), stdout_file = f)
+  # The flags hold the change to one form whatever the repository's own
+  # settings say (diff.noprefix, color.ui, diff.external, a textconv), and
+  # keep a binary file under R/ whole: without them it may not apply.
+  ag_git(c("-C", top, "diff", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv",
+           "--binary", "--src-prefix=a/", "--dst-prefix=b/", parents, sha, "--", "R/"),
+         stdout_file = f)
   solution <- ag_bytes_text(readBin(f, "raw", file.size(f)))
   short <- substr(sha, 1L, 10L)
   list(id = paste0(prefix, short), prompt = ag_mine_prompt(subject, body),

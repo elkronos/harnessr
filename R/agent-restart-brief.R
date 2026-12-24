@@ -17,6 +17,10 @@
 #' @noRd
 .ag_brief_gate_opening <- "The tests do not pass yet"
 
+#' What is said of a round whose tests passed and whose verifier did not.
+#' @noRd
+.ag_brief_turned_down <- "the tests passed, the verifier did not"
+
 #' The opening of the constraints a compaction restates.
 #' @noRd
 .ag_brief_constraints_opening <- "Constraints that still hold:"
@@ -61,7 +65,7 @@ ag_brief_bash_writes <- function(cmd) {
   }
   out <- tryCatch({
     cmds <- ag_shell_commands(cmd)
-    shells <- c("sh", "bash", "zsh", "dash", "ksh")
+    shells <- c("sh", "bash", "zsh", "dash", "ksh", "ash", "mksh", "rbash")
     scripts <- unlist(lapply(cmds, function(c) {
       args <- as.character(c$args %ag||% character(0))
       at <- match("-c", args)
@@ -147,18 +151,16 @@ ag_brief_diff_files <- function(diff) {
 #' calls that succeeded, and what shell commands plainly wrote.
 #' @noRd
 ag_brief_trace_files <- function(steps) {
-  calls <- list()
-  for (s in steps) {
-    for (cl in s$tool_calls %ag||% list()) calls[[as.character(cl$id %ag||% "")]] <- cl
-  }
+  calls <- ag_step_calls(steps)
   out <- character(0)
-  for (s in steps) {
+  for (i in seq_along(steps)) {
+    s <- steps[[i]]
     if (!identical(as.character(s$label %ag||% ""), "event.tool")) next
     d <- s$detail %ag||% list()
     if (!identical(as.character(d$status %ag||% ""), "ok")) next
     name <- as.character(d$name %ag||% "")
     if (!name %in% c("edit", "create", "bash")) next
-    cl <- calls[[as.character(d$call_id %ag||% "")]]
+    cl <- calls[[i]]
     args <- tryCatch(jsonlite::fromJSON(as.character(cl$arguments %ag||% "{}"),
                                         simplifyVector = FALSE), error = function(e) list())
     if (!is.list(args)) next
@@ -223,11 +225,19 @@ ag_brief_workspace_files <- function(workspace) {
 
 #' The last test result the model was shown: a run_tests result or the
 #' message the gate sent, whichever came last. Takes messages in order.
+#' `run_tests_ids` are the ids run_tests was called with. Another tool's call
+#' may have used one of them too, so the tool a result is from is read from
+#' its message, else from the reply that made the call, when either says.
 #' @noRd
 ag_brief_last_tests <- function(messages, run_tests_ids) {
-  for (m in rev(messages)) {
+  calls <- ag_pair_calls(messages, function(m) m$tool_calls, function(m) {
+    if (identical(m$role, "tool")) m$tool_call_id
+  })
+  for (i in rev(seq_along(messages))) {
+    m <- messages[[i]]
     txt <- as.character(m$content %ag||% "")
-    if (identical(m$role, "tool") && as.character(m$tool_call_id %ag||% "") %in% run_tests_ids) {
+    if (identical(m$role, "tool") && as.character(m$tool_call_id %ag||% "") %in% run_tests_ids &&
+        identical(as.character(m$name %ag||% calls[[i]]$name %ag||% "run_tests"), "run_tests")) {
       return(txt)
     }
     if (identical(m$role, "user") && startsWith(txt, .ag_brief_gate_opening)) return(txt)
@@ -236,7 +246,8 @@ ag_brief_last_tests <- function(messages, run_tests_ids) {
 }
 
 #' One line per earlier round, from the repair events: its round, outcome
-#' and the visible tests that failed.
+#' and the visible tests that failed, or that the verifier turned down a
+#' change whose tests passed.
 #' @noRd
 ag_brief_tried <- function(steps) {
   lines <- character(0)
@@ -245,7 +256,9 @@ ag_brief_tried <- function(steps) {
     d <- s$detail %ag||% list()
     outcome <- as.character(d$outcome %ag||% "")
     if (!outcome %in% c("passed", "failed")) next
-    failed <- if (isTRUE(d$hidden)) "hidden tests, not shown" else {
+    failed <- if (isTRUE(d$hidden)) "hidden tests, not shown" else if (!is.null(d$verifier)) {
+      .ag_brief_turned_down
+    } else {
       f <- suppressWarnings(as.integer(d$tests_failed %ag||% NA))
       if (length(f) && !is.na(f)) sprintf("%d visible tests failed", f) else "visible tests"
     }
@@ -272,6 +285,8 @@ ag_brief_tried_state <- function(rounds, steps) {
             if (identical(r$verdict, "passed")) "passed" else "failed",
             if (startsWith(as.character(r$detail %ag||% ""), "hidden tests")) {
               "hidden tests, not shown"
+            } else if (!is.null(r$verifier)) {
+              .ag_brief_turned_down
             } else if (length(f) != 1L || is.na(f) || f == .Machine$integer.max) {
               "visible tests"
             } else sprintf("%d visible tests failed", f))
@@ -355,7 +370,8 @@ ag_restart_brief <- function(state, ctx, undone = FALSE) {
 #'     past 1,500 tokens. Hidden test output is never read; with none
 #'     visible the section says "No test output is available."}
 #'   \item{What was tried}{One line per test round: its round, outcome and
-#'     the visible tests that failed.}
+#'     the visible tests that failed, or that the tests passed and the
+#'     verifier `verifier.kind` names did not.}
 #'   \item{Open questions}{Questions the run asked that have no answer.}
 #' }
 #' No model is called.
@@ -417,7 +433,8 @@ ag_restart_brief_from_trace <- function(trace, workspace = NULL, constraints = N
   after <- lapply(Filter(function(s) {
     identical(as.character(s$label %ag||% ""), "event.tool") &&
       isTRUE(as.integer(s$step %ag||% 0L) > last_step)
-  }, steps), function(s) list(role = "tool", tool_call_id = as.character(s$detail$call_id %ag||% ""),
+  }, steps), function(s) list(role = "tool", name = s$detail$name,
+                              tool_call_id = as.character(s$detail$call_id %ag||% ""),
                               content = as.character(s$detail$observation %ag||% "")))
   tests <- ag_brief_last_tests(c(last, after), ids %ag||% character(0))
   ag_brief_text(task, constraints, files, tests, ag_brief_tried(steps), ag_brief_questions(steps))

@@ -342,6 +342,10 @@ hr_agreement <- function(x, y = NULL, coders = NULL,
 #' The two-rater nominal set behind hr_agreement().
 #' @noRd
 agreement_two <- function(x, y, positive, B, conf, seed) {
+  labels <- agreement_plain(list(x, y, positive))
+  x <- labels[[1L]]
+  y <- labels[[2L]]
+  positive <- labels[[3L]]
   if (is.numeric(x)) x <- agreement_text(x)
   if (is.numeric(y)) y <- agreement_text(y)
   if (is.factor(x) || is.factor(y)) {

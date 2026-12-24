@@ -71,8 +71,12 @@ run, links followed. A
 protected.}
 \item{\code{irreversible}}{A shell command that reaches outside the workspace
 or cannot be undone is denied: \verb{git push}, \verb{git remote},
-\verb{git config --global}, \code{sudo}, \verb{rm -rf /}, \code{mkfs}, \code{dd}, \code{shutdown}
-and the like.}
+\verb{git config --global}, \code{sudo}, \code{mkfs}, \code{dd}, \code{shutdown} and the like,
+and \code{rm}, \code{find -delete} or a recursive \code{chmod} or \code{chown} on the
+root, the home folder or a folder above the workspace. The recursive
+ones and \code{find -delete} may not name a system folder (\verb{/etc},
+\verb{/usr/local}) or a folder directly in the home folder either. A folder
+elsewhere is not judged, nor what \code{rm} does after a \code{cd} out.}
 \item{\code{network}}{A shell command that fetches or installs from the
 network is denied when \code{network} is \code{FALSE}, and asks a person when it
 is \code{TRUE}: \code{curl}, \code{wget}, \code{ssh}, \code{nc}, \verb{git clone}, \verb{pip install},
@@ -96,8 +100,9 @@ writes, so \verb{cat DESCRIPTION > notes.txt} is allowed. After \code{cd} into
 a protected path every relative write counts, \code{sh -c} and \code{eval} are
 read inside, and a write whose target is left to a variable the
 command does not set is denied when a protected name appears
-anywhere in it. Writes made from code (an R or Python script) are not
-seen here; the loop puts those back after the call (see \code{\link[=ag_run]{ag_run()}}).}
+anywhere in it. Writes made from code (an R or Python script), and
+by other programs that write (\code{tar -x}, \code{sort -o}), are not seen here;
+the loop puts those back after the call (see \code{\link[=ag_run]{ag_run()}}).}
 \item{\code{allowlist}}{Only when the policy has an allowlist: a shell
 command not on it, or an interpreter given inline code, asks a
 person, so an automated run denies it, unless it is one of the exact

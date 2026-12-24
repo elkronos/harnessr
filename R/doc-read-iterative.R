@@ -97,6 +97,7 @@ read_iterative <- function(chunks, question, client, spec, trace) {
     if (isTRUE(spec$premise)) .gr_premise_prompts$iterative,
     if (verify) .gr_iterative_quote_prompt)
 
+  step_error <- NULL
   while (rounds < spec$max_rounds) {
     rounds <- rounds + 1L
     q <- queries[length(queries)]
@@ -182,6 +183,7 @@ read_iterative <- function(chunks, question, client, spec, trace) {
       # use than asking whether the endpoint supports JSON schema output.
       cut_step <- reply_cut_off(out$result)
       done_reason <- if (cut_step) "step cut off at the output cap" else "step failed"
+      step_error <- unanswered_note(out$result)
       if (rounds == 1L) {
         gr_warn(paste0("The first iterative step returned no parsable structured output, so the ",
                        "retrieve-assess loop cannot run ",
@@ -282,14 +284,15 @@ read_iterative <- function(chunks, question, client, spec, trace) {
   # Under verify = TRUE an answer is returned only with quotations that were
   # found. Rounds or budget ran out before one was, so the outcome is not
   # found, and the last answer refused is kept in the notes for a reader to
-  # weigh, not given as the answer.
+  # weigh, not given as the answer. When the last step's request failed, there
+  # was no reply to say so, and the note says the read failed.
   if (verify) {
     return(new_answer(.NOT_FOUND, "iterative", question, integer(0), trace, partial = TRUE,
-                      notes = list(rounds = rounds, chunks_seen = length(seen),
-                                   queries = queries, stop_reason = done_reason,
-                                   quotes_rejected_steps = rejected,
-                                   unverified_answer = last_unverified,
-                                   embedding_fallback = degraded_embed)))
+                      notes = c(list(rounds = rounds, chunks_seen = length(seen),
+                                     queries = queries, stop_reason = done_reason,
+                                     quotes_rejected_steps = rejected,
+                                     unverified_answer = last_unverified,
+                                     embedding_fallback = degraded_embed), step_error)))
   }
   # Budget exhausted: answer from everything gathered rather than returning
   # nothing for work already paid for.
@@ -324,10 +327,12 @@ read_iterative <- function(chunks, question, client, spec, trace) {
              evidence = if (res$ok) evidence_table(sub$chunk_id, reader_source_text(sub), sub$page,
                                                    sub$section, kind = "verbatim"),
              partial = TRUE,
-             notes = list(rounds = rounds, chunks_seen = length(seen),
-                          chunks_dropped = length(final$dropped), truncated_calls = cut,
-                          queries = queries,
-                          stop_reason = done_reason, embedding_fallback = degraded_embed)), res)
+             notes = c(list(rounds = rounds, chunks_seen = length(seen),
+                            chunks_dropped = length(final$dropped), truncated_calls = cut,
+                            queries = queries,
+                            stop_reason = done_reason, embedding_fallback = degraded_embed),
+                       # Nothing fitted, so nothing was sent: not a failed request.
+                       if (nrow(sub)) unanswered_note(res))), res)
 }
 
 #' What an iterative step under verify = TRUE adds to its instructions.

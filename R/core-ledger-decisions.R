@@ -55,17 +55,18 @@ trace_config <- function(trace, config) {
 #' or not enforced.
 #' @noRd
 decision_event <- function(d) {
-  switch(as_chr1(d$event, ""),
+  switch(as_chr1(d[["event"]], ""),
          compaction = TRUE,
          guard = TRUE,
          parameter = TRUE,
          profile = TRUE,
          setup = TRUE,
-         repair = identical(as_chr1(d$outcome, ""), "kept_best"),
+         repair = identical(as_chr1(d[["outcome"]], ""), "kept_best"),
          # An allow is a choice when a list written before the run gave it.
-         policy = !identical(as_chr1(d$decision, ""), "allow") || !is.null(d$rule_id),
-         cap = identical(as_chr1(d$limit, ""), "stop_file") ||
-           as_chr1(d$value, "") %in% c("off", .hr_cap_changed),
+         policy = !identical(as_chr1(d[["decision"]], ""), "allow") ||
+           !is.null(d[["rule_id"]]),
+         cap = identical(as_chr1(d[["limit"]], ""), "stop_file") ||
+           as_chr1(d[["value"]], "") %in% c("off", .hr_cap_changed),
          FALSE)
 }
 
@@ -82,8 +83,8 @@ decision_event <- function(d) {
 #' Who made the choice a typed event records, when the event does not say.
 #' @noRd
 decision_actor <- function(d) {
-  if (identical(as_chr1(d$event, ""), "setup")) {
-    a <- .hr_setup_actors[as_chr1(d$source, "")]
+  if (identical(as_chr1(d[["event"]], ""), "setup")) {
+    a <- .hr_setup_actors[as_chr1(d[["source"]], "")]
     if (!is.na(a)) return(unname(a))
   }
   "harness"
@@ -94,7 +95,7 @@ decision_actor <- function(d) {
 decision_from_event <- function(d) {
   f <- function(name) as_chr1(d[[name]], NA_character_)
   type <- f("event")
-  why <- function(default) as_chr1(d$reason, default)
+  why <- function(default) as_chr1(d[["reason"]], default)
   switch(type,
     compaction = list(point = "compaction", choice = f("strategy"),
                       reason = why(sprintf("context reached the trigger: %s to %s tokens",
@@ -104,7 +105,7 @@ decision_from_event <- function(d) {
       g <- f("guard")
       key <- unname(.hr_guard_keys[if (identical(g, "repeat")) "repeat_" else g])
       list(point = paste0("guard: ", g), choice = f("outcome"),
-           reason = why(as_chr1(d$detail, sprintf("the %s guard fired", g))),
+           reason = why(as_chr1(d[["detail"]], sprintf("the %s guard fired", g))),
            config_key = as_chr1(key, NA_character_))
     },
     setup = list(point = "setup", choice = sprintf("%s = %s", f("key"), f("value")),
@@ -210,13 +211,13 @@ hr_decisions <- function(trace) {
                       stringsAsFactors = FALSE)
   if (!inherits(trace, "gr_trace")) return(empty)
   rows <- lapply(trace$steps, function(s) {
-    d <- s$detail
+    d <- s[["detail"]]
     if (!is.list(d)) return(NULL)
     if (!isTRUE(d[["decision"]])) d <- trace_auto_recipe(s)
     if (is.null(d)) return(NULL)
     # A trace read back from disk may drop an NA field, so each reads with a default.
     f <- function(name) as_chr1(d[[name]], NA_character_)
-    data.frame(step = as_int1(s$step, NA_integer_), at = as_chr1(s$at, NA_character_),
+    data.frame(step = as_int1(s[["step"]], NA_integer_), at = as_chr1(s[["at"]], NA_character_),
                point = f("point"), choice = f("choice"), options = f("options"),
                reason = f("reason"), actor = f("actor"), config_key = f("config_key"),
                stringsAsFactors = FALSE)
@@ -225,16 +226,16 @@ hr_decisions <- function(trace) {
   # The typed events of an agent run that are choices: compactions, guards
   # that fired, policy decisions other than allow, and a stop the person
   # asked for. Each is one row in step order with the decisions above.
-  ev <- Filter(function(s) is.list(s$detail) && !is.null(s$detail$event) &&
-                 decision_event(s$detail), trace$steps)
+  ev <- Filter(function(s) is.list(s[["detail"]]) && !is.null(s[["detail"]][["event"]]) &&
+                 decision_event(s[["detail"]]), trace$steps)
   rows <- c(rows, lapply(ev, function(s) {
-    d <- s$detail
+    d <- s[["detail"]]
     f <- function(name) as_chr1(d[[name]], NA_character_)
     r <- decision_from_event(d)
-    data.frame(step = as_int1(s$step, NA_integer_), at = as_chr1(s$at, NA_character_),
+    data.frame(step = as_int1(s[["step"]], NA_integer_), at = as_chr1(s[["at"]], NA_character_),
                point = r$point, choice = r$choice, options = NA_character_,
-               reason = r$reason, actor = as_chr1(d$actor, decision_actor(d)),
-               config_key = as_chr1(d$config_key, r$config_key), stringsAsFactors = FALSE)
+               reason = r$reason, actor = as_chr1(d[["actor"]], decision_actor(d)),
+               config_key = as_chr1(d[["config_key"]], r$config_key), stringsAsFactors = FALSE)
   }))
   if (length(rows)) {
     ord <- order(vapply(rows, function(r) r$step, integer(1)), seq_along(rows))
@@ -244,11 +245,11 @@ hr_decisions <- function(trace) {
                 calls = "budget.max_calls", cost = "budget.max_usd",
                 tokens = "budget.max_tokens")
   for (r in trace$refusals) {
-    lim <- as_chr1(r$limit, NA_character_)
+    lim <- as_chr1(r[["limit"]], NA_character_)
     rows <- c(rows, list(data.frame(
-      step = as_int1(r$after_step, NA_integer_), at = NA_character_, point = "cap",
+      step = as_int1(r[["after_step"]], NA_integer_), at = NA_character_, point = "cap",
       choice = paste0("stop: ", lim), options = NA_character_,
-      reason = as_chr1(r$message, NA_character_), actor = "harness",
+      reason = as_chr1(r[["message"]], NA_character_), actor = "harness",
       config_key = if (!is.na(lim) && lim %in% names(cap_keys)) cap_keys[[lim]] else NA_character_,
       stringsAsFactors = FALSE)))
   }

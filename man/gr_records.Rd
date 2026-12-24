@@ -27,7 +27,9 @@ match records against. Optional: a record set is useful before anything has
 been downloaded. A path the export gives is tried first: a plain path,
 Mendeley's \verb{:path:pdf}, or Zotero's list of attachments
 (\code{title:path:type}, joined by \verb{;}), of which the first PDF on disk is
-taken.}
+taken. A file name that two works give is matched only by its path,
+folders included. When that fails, no later attachment is tried in its
+place.}
 
 \item{search}{A \code{\link[=gr_search]{gr_search()}} describing how the export was produced.
 Optional; supply it because a review has to report the search.}

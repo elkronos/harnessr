@@ -311,7 +311,7 @@ agreement_rows <- function(t, arg, by) {
     !is.na(d) & nzchar(trimws(d))
   } else rep(FALSE, nrow(t))
   t <- t[!dup, , drop = FALSE]
-  key <- as.character(t[[by]])
+  key <- row_id_text(t[[by]])
   if (anyNA(key) || any(!nzchar(key))) {
     gr_abort(sprintf("`%s` has a row with no `%s`.", arg, by), class = "gr_bad_setting")
   }
@@ -342,6 +342,20 @@ agreement_rows <- function(t, arg, by) {
        partial = status %in% "incomplete", unknown_fields = unknown_fields,
        blind = blind & (is.na(unverified) | unverified > 0),
        duplicates = sum(dup))
+}
+
+#' Ids to match rows on, as text. A whole number is written in full whether it
+#' is held as an integer or a double, so 100000 in one table matches 100000
+#' read from a CSV file: as.character() gives "1e+05" for the double. Any other
+#' id, a date or a factor included, is as.character()'s.
+#' @noRd
+row_id_text <- function(x) {
+  out <- as.character(x)
+  if (is.numeric(x) && !is.object(x)) {
+    whole <- is.finite(x) & x == round(x) & abs(x) < 2^53
+    out[whole] <- sprintf("%.0f", x[whole] + 0)
+  }
+  out
 }
 
 #' The declared level of each field, NA where none was declared.

@@ -26,7 +26,8 @@ doc_tool_files <- function(root, max_files = 2000L, max_bytes = 1e6) {
   f <- f[grepl(.gr_doc_tool_ext, f, ignore.case = TRUE) & !grepl(.gr_doc_tool_skip, f)]
   sizes <- file.size(file.path(root, f))
   f <- f[!is.na(sizes) & sizes <= max_bytes]
-  utils::head(sort(f), max_files)
+  # Byte order, not the locale's: the cut and the order of tied passages follow.
+  utils::head(sort(f, method = "radix"), max_files)
 }
 
 #' Every file under `root`, relative to it, without going through a
@@ -104,7 +105,7 @@ doc_tool_passages <- function(root, files, size = 20L) {
 doc_tool_search <- function(args, ctx) {
   q <- as_chr1(args$query, "")
   if (!nzchar(trimws(q))) return(list(text = "The query is empty.", ok = FALSE, kind = "bad_args"))
-  k <- max(1L, min(10L, as.integer(as_num1(args$k, 5))))
+  k <- as.integer(max(1, min(10, as_num1(args$k, 5))))
   files <- doc_tool_files(ctx$root)
   if (!length(files)) return(list(text = "The repository has no documentation files to search."))
   p <- doc_tool_passages(ctx$root, files)
@@ -136,8 +137,9 @@ doc_tool_read <- function(args, ctx) {
     return(list(text = sprintf("There is no file %s.", rel), ok = FALSE, kind = "no_file"))
   }
   x <- doc_tool_lines(full)
-  from <- max(1L, as.integer(as_num1(args$from, 1)))
-  n <- max(1L, min(400L, as.integer(as_num1(args$lines, 150))))
+  # Bounded before as.integer(), which gives NA above the integer range.
+  from <- as.integer(max(1, min(.Machine$integer.max, as_num1(args$from, 1))))
+  n <- as.integer(max(1, min(400, as_num1(args$lines, 150))))
   if (from > length(x)) {
     return(list(text = sprintf("%s has %d lines.", rel, length(x)), ok = FALSE, kind = "bad_args"))
   }

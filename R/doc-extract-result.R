@@ -154,9 +154,12 @@
 #' sentence writes it in one of these forms: "1,204", "1 204", "0,45", a
 #' middle-dot decimal point (U+00B7, as the Lancet prints "0.84"),
 #' "3.2 x 10^-5", "1.2 million" or
-#' "$1.2 bn", "54%" or "Fifty-four percent" for 0.54, "a quarter", "one in
-#' five", "two and a half", and English number words ("Twenty-four",
-#' "three"). A word that is not a numeral counts only where it counts
+#' "$1.2 bn", "half a million", "54%" or "Fifty-four percent" for 0.54,
+#' "a quarter", "one in five", "two and a half", and English number words
+#' ("Twenty-four", "three"). One figure with a dot and three digits after it,
+#' such as "1.204", can be read both ways: it supports 1.204 and, as many
+#' European papers write thousands, 1204. Look at the quote where a value could
+#' be a thousand times too large. A word that is not a numeral counts only where it counts
 #' something: "no deaths" and "none" state zero, "no difference" does not,
 #' and "the first visit" states no 1. A quotation in Spanish, Portuguese,
 #' French, Italian, German or Dutch is read with that language's number words
@@ -662,7 +665,8 @@ extraction_failed_requests <- function(docs, answers) {
   first_error <- function(d) {
     e <- open(errs(d))
     if (!length(e)) return(NA_character_)
-    substr(as_chr1(e[[1]]$error, NA_character_), 1, 120)
+    # Masked before it is cut: an address cut short hides where its password ends.
+    substr(report_url_text(as_chr1(e[[1]]$error, NA_character_)), 1, 120)
   }
   list(failed = vapply(docs, one, integer(1), key = "failed_calls", default = 0L,
                        USE.NAMES = FALSE),

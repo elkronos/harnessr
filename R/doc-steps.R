@@ -152,7 +152,9 @@ gr_step_retrieve <- function(top_k = 6L, ..., name = NULL) {
                                               embedding_source = sel$source,
                                               scores = round(kept$score, 4)))
       chunks$chunks <- kept
-      chunks$retrieved <- c(list(from = nrow(d), embedding_source = sel$source,
+      # `from` counts the chunks before the first retrieval, not a second one's.
+      from <- max(nrow(d), chunks[["retrieved", exact = TRUE]]$from)
+      chunks$retrieved <- c(list(from = from, embedding_source = sel$source,
                                  embedding_fallback = sel$degraded),
                             if (isTRUE(sel$below_min_score)) list(below_min_score = TRUE))
       state$chunks <- chunks

@@ -1,0 +1,158 @@
+# Which file a record is given when exports name files in several ways, and a
+# file of notes that starts like BibTeX.
+
+fix5_people <- list(
+  A = list("Adams, A.", "Alpha study of spaced practice in adults", 2018),
+  B = list("Baker, B.", "Beta trial of sleep and memory in children", 2020),
+  C = list("Clark, C.", "Gamma review of attention in older adults", 2019))
+
+fix5_zot <- function(...) paste(sprintf("Full Text PDF:%s:application/pdf", c(...)), collapse = ";")
+
+fix5_bib <- function(who, field) {
+  p <- fix5_people[[who]]
+  list(ext = ".bib", text = sprintf("@article{%s,\n author={%s},\n title={%s},\n year={%d},\n file={%s}\n}",
+                                    who, p[[1]], p[[2]], p[[3]], field))
+}
+
+fix5_ris <- function(who, field = NULL) {
+  p <- fix5_people[[who]]
+  list(ext = ".ris", text = paste(c("TY  - JOUR", paste0("AU  - ", p[[1]]), paste0("TI  - ", p[[2]]),
+                                    paste0("PY  - ", p[[3]]), if (!is.null(field)) paste0("L1  - ", field),
+                                    "ER  - "), collapse = "\n"))
+}
+
+# The file each record got, as "A=x/a.pdf B=-". "@D@" in a path is the folder.
+fix5_match <- function(disk, ...) {
+  dir <- normalizePath(withr::local_tempdir(), winslash = "/")
+  for (f in file.path(dir, disk)) {
+    dir.create(dirname(f), showWarnings = FALSE, recursive = TRUE)
+    writeLines("x", f)
+  }
+  out <- withr::local_tempdir()
+  exports <- list(...)
+  paths <- vapply(seq_along(exports), function(i) {
+    p <- file.path(out, paste0("export", i, exports[[i]]$ext))
+    writeLines(gsub("@D@", dir, exports[[i]]$text, fixed = TRUE), p)
+    p
+  }, character(1))
+  r <- suppressMessages(gr_records(paths, files = dir))$records
+  who <- names(fix5_people)[match(r$authors, vapply(fix5_people, `[[`, character(1), 1L))]
+  expect_identical(r$retrieved[is.na(r$duplicate_of)], !is.na(r$file[is.na(r$duplicate_of)]))
+  got <- ifelse(is.na(r$file), "-", substring(r$file, nchar(dir) + 2L))
+  paste(paste0(who, "=", got), collapse = " ")
+}
+
+test_that("a supplement is not taken for the paper when the paper's file name is shared", {
+  zotero <- list(fix5_bib("A", fix5_zot("files/1/main.pdf", "files/1/mmc1.pdf")),
+                 fix5_bib("B", fix5_zot("files/2/main.pdf")))
+  run <- function(disk, recs) do.call(fix5_match, c(list(disk), recs))
+  disk <- c("files/1/main.pdf", "files/1/mmc1.pdf", "files/2/main.pdf")
+  expect_identical(run(disk, zotero), "A=files/1/main.pdf B=files/2/main.pdf")
+  # One flat folder: nothing says whose main.pdf it is.
+  expect_identical(run(c("main.pdf", "mmc1.pdf"), zotero), "A=- B=-")
+  # Absolute paths from another computer.
+  away <- list(fix5_bib("A", fix5_zot("/Users/z/st/AAA/main.pdf", "/Users/z/st/AAA/mmc1.pdf")),
+               fix5_bib("B", fix5_zot("/Users/z/st/BBB/main.pdf")))
+  expect_identical(run(c("st/AAA/main.pdf", "st/AAA/mmc1.pdf", "st/BBB/main.pdf"), away), "A=- B=-")
+  # A stopped record can still be matched by a later route.
+  expect_identical(run(c("main.pdf", "mmc1.pdf", "Adams 2018.pdf"), zotero), "A=Adams 2018.pdf B=-")
+  # JabRef's list, whose last path is what the field read as one path ends in.
+  jabref <- list(fix5_bib("A", ":files/1/main.pdf:PDF;:files/1/mmc1.pdf:PDF"),
+                 fix5_bib("B", ":files/2/main.pdf:PDF"))
+  expect_identical(run(disk, jabref), "A=files/1/main.pdf B=files/2/main.pdf")
+  expect_identical(run(c("main.pdf", "mmc1.pdf"), jabref), "A=- B=-")
+  expect_identical(run(c("x/main.pdf", "x/mmc1.pdf"), jabref[1]), "A=x/main.pdf")
+})
+
+test_that("a name is shared whichever way each export wrote it", {
+  z <- fix5_zot("files/9/report.pdf")
+  expect_identical(fix5_match("adams/report.pdf", fix5_ris("A", "@D@/adams/report.pdf"), fix5_bib("B", z)),
+                   "A=adams/report.pdf B=-")
+  expect_identical(fix5_match("baker/report.pdf", fix5_ris("A", "files/9/report.pdf"),
+                              fix5_bib("B", fix5_zot("@D@/baker/report.pdf"))),
+                   "A=- B=baker/report.pdf")
+  expect_identical(fix5_match("adams/report.pdf", fix5_ris("A", "files/1/report.pdf"),
+                              fix5_ris("C", "files/2/report.pdf"), fix5_bib("B", z)), "A=- C=- B=-")
+  expect_identical(fix5_match("report.pdf", fix5_ris("A", "files/1/report.pdf"), fix5_bib("B", z)),
+                   "A=- B=-")
+  expect_identical(fix5_match("a.pdf", fix5_bib("A", ":x/a.pdf:pdf"), fix5_bib("B", fix5_zot("y/a.pdf"))),
+                   "A=- B=-")
+})
+
+test_that("a relative path finds its own file among files of one name", {
+  disk <- c("f/1/main.pdf", "f/2/main.pdf")
+  expect_identical(fix5_match(disk, fix5_ris("A", "f/1/main.pdf"), fix5_ris("B", "f/2/main.pdf")),
+                   "A=f/1/main.pdf B=f/2/main.pdf")
+  expect_identical(fix5_match(disk, fix5_bib("A", fix5_zot("./f/1/main.pdf")),
+                              fix5_bib("B", fix5_zot("../f/2/main.pdf"))),
+                   "A=f/1/main.pdf B=f/2/main.pdf")
+  # f/1 is not f/11, and one path two works give is nobody's.
+  expect_identical(fix5_match("f/11/main.pdf", fix5_bib("A", fix5_zot("f/1/main.pdf")),
+                              fix5_bib("B", fix5_zot("f/2/main.pdf"))), "A=- B=-")
+  expect_identical(fix5_match("f/1/main.pdf", fix5_bib("A", fix5_zot("f/1/main.pdf")),
+                              fix5_bib("B", fix5_zot("f/1/main.pdf"))), "A=- B=-")
+})
+
+test_that("a semicolon in a file name does not make a list", {
+  field <- "files/Adams; Baker 2020.pdf"
+  expect_identical(fix5_match("Baker 2020.pdf", fix5_ris("A", field), fix5_ris("B")),
+                   "A=- B=Baker 2020.pdf")
+  expect_identical(fix5_match("Lee 2020.pdf", fix5_ris("A", "files/Kim; Lee 2020.pdf")), "A=-")
+  expect_identical(fix5_match(field, fix5_ris("A", field), fix5_ris("B")),
+                   "A=files/Adams; Baker 2020.pdf B=-")
+  # A piece without an extension does not undo a list that Zotero wrote.
+  expect_identical(fix5_match("x/a.pdf", fix5_bib("A", paste0(
+    fix5_zot("files/1/a.pdf"), ";Snapshot:files/3/b.html:text/html;notes"))), "A=x/a.pdf")
+  expect_identical(harnessr:::attached_paths("x/a.pdf;x/b.pdf"), c("x/a.pdf", "x/b.pdf"))
+  expect_identical(harnessr:::attached_paths(fix5_zot("x/a.pdf", "x/b.pdf")), c("x/a.pdf", "x/b.pdf"))
+})
+
+test_that("the matches that were right are unchanged", {
+  expect_identical(fix5_match("x/a.pdf", fix5_ris("A", "@D@/x/a.pdf")), "A=x/a.pdf")
+  expect_identical(fix5_match("x/a.pdf", fix5_ris("A", "/old/a.pdf")), "A=x/a.pdf")
+  expect_identical(fix5_match("x/a.pdf", fix5_ris("A", "/old/zz.pdf")), "A=-")
+  expect_identical(fix5_match("files/1/a.pdf", fix5_bib("A", fix5_zot("files/1/a.pdf"))), "A=files/1/a.pdf")
+  expect_identical(fix5_match(c("files/1/p.html", "files/2/a.pdf"),
+                              fix5_bib("A", paste0("Snapshot:files/1/p.html:text/html;",
+                                                   fix5_zot("files/2/a.pdf")))), "A=files/2/a.pdf")
+  expect_identical(fix5_match(c("files/1/a.pdf", "files/1/mmc1.pdf", "files/2/b.pdf", "files/2/mmc1.pdf"),
+                              fix5_bib("A", fix5_zot("files/1/a.pdf", "files/1/mmc1.pdf")),
+                              fix5_bib("B", fix5_zot("files/2/b.pdf", "files/2/mmc1.pdf"))),
+                   "A=files/1/a.pdf B=files/2/b.pdf")
+  # The first attachment is nowhere on disk: the next is taken, as documented.
+  expect_identical(fix5_match("files/1/mmc1.pdf",
+                              fix5_bib("A", fix5_zot("files/1/main.pdf", "files/1/mmc1.pdf"))),
+                   "A=files/1/mmc1.pdf")
+  expect_identical(fix5_match("m/a.pdf", fix5_bib("A", ":@D@/m/a.pdf:pdf")), "A=m/a.pdf")
+  expect_identical(fix5_match("a.pdf", fix5_ris("A", "internal-pdf://123/a.pdf")), "A=a.pdf")
+  expect_identical(fix5_match("a.pdf", fix5_ris("A", "C:\\Users\\z\\a.pdf")), "A=a.pdf")
+  expect_identical(fix5_match("a.pdf", fix5_bib("A", "F:C\\:\\\\Users\\\\z\\\\a.pdf:application/pdf")),
+                   "A=a.pdf")
+  expect_identical(fix5_match(c("p/a.pdf", "q/a.pdf"), fix5_bib("A", fix5_zot("files/1/a.pdf"))), "A=-")
+  expect_identical(fix5_match("files/1/main.pdf", fix5_ris("A", "files/1/main.pdf"),
+                              fix5_bib("A", fix5_zot("files/7/main.pdf"))), "A=files/1/main.pdf A=-")
+  expect_identical(fix5_match("b.pdf", fix5_bib("A", "x/a.pdf;x/b.pdf")), "A=b.pdf")
+})
+
+test_that("notes that start like an entry in parentheses are reported", {
+  read <- function(...) {
+    f <- withr::local_tempfile(fileext = ".txt")
+    writeLines(c(...), f)
+    seen <- character(0)
+    recs <- withCallingHandlers(harnessr:::read_export(f), warning = function(w) {
+      seen <<- c(seen, class(w)[1])
+      invokeRestart("muffleWarning")
+    })
+    list(n = nrow(recs), seen = seen)
+  }
+  none <- list(n = 0L, seen = "gr_unknown_export")
+  expect_identical(read("@jones (2021, pp. 3-4) argue otherwise."), none)
+  expect_identical(read("Notes.", "@jones (2021, p. 3)"), none)
+  expect_identical(read("@string(x, y)"), none)
+  expect_identical(read("Plain notes only."), none)
+  expect_identical(read("@article(k1, title={Harbour towns of old}, year=2019)"),
+                   list(n = 1L, seen = character(0)))
+  # Said once, by the parser.
+  expect_identical(read("@article(k1, title={Harbour towns of old}"),
+                   list(n = 0L, seen = "gr_bib_unterminated"))
+})

@@ -24,7 +24,8 @@ render_chunks <- function(df, ids = NULL) {
 page_text <- function(p) {
   if (is.numeric(p)) {
     return(vapply(p, function(v) if (is.na(v)) NA_character_
-                  else format(v, scientific = FALSE, trim = TRUE, digits = 15L),
+                  else format(v, scientific = FALSE, trim = TRUE, digits = 15L,
+                              decimal.mark = "."),
                   character(1), USE.NAMES = FALSE))
   }
   as.character(p)

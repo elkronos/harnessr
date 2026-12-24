@@ -36,8 +36,8 @@
 #' then as often better as worse, and the gate's rule is applied to every
 #' count of better and worse tasks. Tasks are added until the power
 #' reaches `power` (one at a time, or 1% at a time above 100 tasks).
-#' `set_by` says which bound set the size: `"formula"`, `"floor"` or
-#' `"power"`. More than one seed a task makes the differences smaller than
+#' `set_by` says which bound set the size: `"formula"`, `"floor"`,
+#' `"power"` or, below, `"rule"`. More than one seed a task makes the differences smaller than
 #' this model takes them, so the size is then on the safe side.
 #'
 #' The closed form alone is far too small when the arms mostly agree: at a
@@ -46,6 +46,14 @@
 #' keeps that earlier sizing, to compare; the design then still reports
 #' the gate's `power` at it. A design that expects fewer than 5 discordant
 #' tasks carries a `note`.
+#'
+#' With a `signoff_rule` the study is sized so that the rule can sign it: at
+#' the rule's `min_conf`, and on at least its `min_clusters` tasks, each taken
+#' as its own cluster. When `min_clusters` raised the size, `set_by` is
+#' `"rule"`. When `min_conf` is above 0.95, `note` says that the size is for
+#' that level: give it to [hr_gate()] as `conf`. `size_by = "formula"` never
+#' raises the size to `min_clusters`; a design with fewer tasks is then not
+#' runnable. If your tasks share clusters, `min_clusters` needs more tasks.
 #'
 #' @param client The client that proposes.
 #' @param goal What the study should find out, in a sentence.
@@ -67,7 +75,8 @@
 #' @param base An [hr_config()] both arms start from, or `NULL` (the
 #'   default). With one, every name in `settings` must be a setting of
 #'   [hr_config()] and a runnable design carries `spec`, ready to run.
-#' @param search_tasks,signoff_rule Passed to [hr_propose()] for `spec`.
+#' @param search_tasks,signoff_rule Passed to [hr_propose()] for `spec`. A
+#'   rule's `min_conf` and `min_clusters` also set the least size of the study.
 #' @return An object of class `hr_study_design`: a list with `hypothesis`,
 #'   `new` and `reference` (each a name and settings), `margin`, `n_tasks`,
 #'   `seeds`, `runs`, `cost_usd`, `max_usd`, `runnable`, `why` (when not
@@ -78,8 +87,8 @@
 #'   enumerate), `power_target`, `expected_discordant` and `note`. With
 #'   `base` it also has `spec`, `NULL` when the design is not runnable: a list
 #'   with `proposal` (the registered [hr_propose()] proposal, which records
-#'   `n_tasks` as its planned size: run that many tasks and gate them once,
-#'   since a sign-off rule refuses any other number), `experiment`
+#'   `n_tasks` and `seeds` as its planned size: run that many and gate them
+#'   once, since a sign-off rule refuses any other number), `experiment`
 #'   (the `arms`, `seeds`, `max_usd`, `run_usd` and `contrasts` of
 #'   [hr_experiment()]) and `n_tasks`. Making it runs and spends nothing. Add
 #'   your tasks, runner and folder:
@@ -123,6 +132,9 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   } else if (length(search_tasks) || !is.null(signoff_rule)) {
     gr_abort("`search_tasks` and `signoff_rule` need `base`.", class = "gr_bad_setting")
   }
+  if (!is.null(signoff_rule) && !inherits(signoff_rule, "hr_signoff_rule")) {
+    gr_abort("`signoff_rule` must come from hr_signoff_rule().", class = "gr_bad_setting")
+  }
   unit(p_disc, "p_disc")
   unit(margin, "margin")
   unit(power, "power")
@@ -147,6 +159,13 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
                  properties = list(hypothesis = list(type = "string"), new = arm,
                                    reference = arm, margin = list(type = "number"),
                                    rationale = list(type = "string")))
+  # Four decimals, as every request had, unless a value would then not be the
+  # one listed: the check below refuses a value that was not.
+  short <- rapply(settings, function(x) {
+    vapply(x, function(v) isTRUE(all.equal(v, round(v, 4))), logical(1))
+  }, classes = "numeric", how = "unlist")
+  listed <- jsonlite::toJSON(settings, auto_unbox = TRUE,
+                             digits = if (all(as.logical(unlist(short)))) 4 else NA)
   msgs <- list(
     list(role = "system", content = paste(
       "You design one experiment on a harness. Propose one hypothesis and two arms that test",
@@ -155,7 +174,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
       "detecting as `margin`, a proportion. Do not choose the size or the budget.")),
     list(role = "user", content = paste0(
       "Goal: ", goal, "\n\nSettings and their allowed values:\n",
-      as.character(jsonlite::toJSON(settings, auto_unbox = TRUE)))))
+      as.character(listed))))
   res <- quiet_temperature_drop(
     gr_call_json(client, msgs, schema = schema, schema_name = "study", model = model,
                  trace = trace, label = "improve.design", temperature = 0))
@@ -184,7 +203,8 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   }
   m <- suppressWarnings(as.numeric(v$margin))
   if (length(m) != 1L || is.na(m) || m <= 0 || m >= 1) m <- margin
-  size <- design_size(m, p_disc, power, size_by)
+  size <- design_size(m, p_disc, power, size_by, conf = signoff_rule$min_conf %||% 0.95,
+                      min_tasks = signoff_rule$min_clusters %||% 0)
   n_tasks <- size$n_tasks
   # Counted as a double first: a large study is past the largest integer.
   runs <- n_tasks * 2 * seeds
@@ -197,6 +217,9 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
              sprintf("both arms are named %s", arm_names[1]),
            if (n_tasks > tasks_available)
              sprintf("it needs %d held-out tasks and %d are available", n_tasks, as.integer(tasks_available)),
+           if (n_tasks < (signoff_rule$min_clusters %||% 0))
+             sprintf("the sign-off rule asks for %s clusters and it has %d tasks",
+                     format(signoff_rule$min_clusters), n_tasks),
            if (cost > max_usd)
              sprintf("it would cost up to %s US dollars, over the budget of %s",
                      format(signif(cost, 4)), format(max_usd)))
@@ -235,6 +258,7 @@ design_spec <- function(d, base, run_usd, search_tasks, signoff_rule) {
   # The size is registered with the rest, so the gate can say when it decides
   # at another one.
   proposal$n_tasks <- d$n_tasks
+  proposal$seeds <- d$seeds
   proposal$hash <- proposal_hash(proposal)
   list(proposal = proposal, n_tasks = d$n_tasks,
        experiment = list(arms = arms, seeds = seq_len(d$seeds), max_usd = d$max_usd,
@@ -247,9 +271,11 @@ design_spec <- function(d, base, run_usd, search_tasks, signoff_rule) {
 #' (that one is hr_report()'s rule, not the gate's), and `n_floor` the
 #' fewest clusters at which the gate's bound for no variation is inside
 #' the margin. With size_by = "gate" the size starts at the larger of the
-#' two and grows until gate_power() reaches `power`.
+#' two and grows until gate_power() reaches `power`. A sign-off rule gives
+#' `conf` and `min_tasks`, the fewest it signs on; a size at or above that
+#' is left as it is.
 #' @noRd
-design_size <- function(margin, p_disc, power, size_by, conf = 0.95) {
+design_size <- function(margin, p_disc, power, size_by, conf = 0.95, min_tasks = 0) {
   tail <- (1 - conf) / 2
   n_formula <- ceiling(hr_n_needed(margin, p_disc = p_disc, power = power, alpha = tail,
                                    zero_floor = FALSE)$n_items)
@@ -266,19 +292,31 @@ design_size <- function(margin, p_disc, power, size_by, conf = 0.95) {
     }
     pw <- gate_power(n, p_disc, margin, conf)
     steps <- 0L
-    while (!is.na(pw) && pw < power && steps < 5000L) {
-      n <- n + max(1, n %/% 100)
+    repeat {
+      while (!is.na(pw) && pw < power && steps < 5000L) {
+        n <- n + max(1, n %/% 100)
+        pw <- gate_power(n, p_disc, margin, conf)
+        set_by <- "power"
+        steps <- steps + 1L
+      }
+      if (n >= min_tasks) break
+      # The power can dip as tasks are added, so it is reached again from here.
+      n <- min_tasks
       pw <- gate_power(n, p_disc, margin, conf)
-      set_by <- "power"
-      steps <- steps + 1L
+      set_by <- "rule"
     }
   } else {
     pw <- gate_power(n, p_disc, margin, conf)
   }
   design_countable(n)
   notes <- c(
+    if (conf > 0.95) sprintf(paste0(
+      "the size is for the sign-off rule's confidence level, so give hr_gate() conf = %s"),
+      format(conf)),
     if (is.na(pw)) paste0("the design is too large to enumerate, so the gate's power at it was ",
-                          "not computed and the size is the closed form"),
+                          "not computed and the size is ",
+                          if (set_by == "rule") "the fewest clusters the rule asks for"
+                          else "the closed form"),
     if (!is.na(pw) && pw < power) sprintf(
       "the gate passes equal arms with probability %s at this size, below the %s asked for",
       format(round(pw, 3)), format(power)),
@@ -358,6 +396,7 @@ print.hr_study_design <- function(x, ...) {
       formula = "the closed form of hr_n_needed()",
       floor = sprintf("the tasks the gate needs when no task differs (closed form: %d)",
                       x$n_formula),
+      rule = "the fewest clusters the sign-off rule asks for",
       power = sprintf("the gate's power (closed form: %d, no task differing: %d)",
                       x$n_formula, x$n_floor)),
       if (is.na(x$power)) "" else sprintf("; the gate passes equal arms %.0f%% of the time",

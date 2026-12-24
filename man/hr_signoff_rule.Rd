@@ -37,9 +37,9 @@ may not. It signs only when all of these hold:
 \item the gate passed, on a margin no wider than \code{max_margin}, at a confidence
 of at least \code{min_conf}, on at least \code{min_clusters} clusters, with the
 exact floor under its interval;
-\item when the proposal records a planned number of tasks, as one from
-\code{\link[=hr_design_study]{hr_design_study()}} does, the gate decided on that number: not fewer, and
-not a study extended after it was looked at;
+\item when the proposal records a planned number of tasks and of seeds, as one
+from \code{\link[=hr_design_study]{hr_design_study()}} does, the gate decided on those numbers: not
+fewer, and not a study extended after it was looked at;
 \item the proposal lists the tasks the change was found on, and no run used one;
 \item every run says when it started and what it cost;
 \item every run the experiment was meant to make was made, scored and used, so

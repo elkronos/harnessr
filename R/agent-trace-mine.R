@@ -19,6 +19,68 @@ ag_mine_steps <- function(trace) {
   Filter(is.list, trace$steps %ag||% list())
 }
 
+#' The tool call each item answers, or NULL for an item that answers none.
+#'
+#' A provider may use a call id again in a later reply, so an id alone does
+#' not name a call. The items are walked in order and an id stands for the
+#' call of the latest reply that made it; calls of one reply that share an id
+#' are answered in the order they were made. `made(item)` gives the calls an
+#' item makes, `answers(item)` the id it answers.
+#' @noRd
+ag_pair_calls <- function(items, made, answers) {
+  open <- list()
+  out <- vector("list", length(items))
+  for (i in seq_along(items)) {
+    calls <- made(items[[i]]) %ag||% list()
+    ids <- vapply(calls, function(cl) as.character(cl$id %ag||% ""), character(1))
+    for (id in unique(ids[nzchar(ids)])) open[[id]] <- calls[ids == id]
+    id <- as.character(answers(items[[i]]) %ag||% "")
+    if (!nzchar(id) || is.null(open[[id]])) next
+    out[[i]] <- open[[id]][[1L]]
+    if (length(open[[id]]) > 1L) open[[id]] <- open[[id]][-1L]
+  }
+  out
+}
+
+#' The call behind each tool event of a trace's steps, in the steps' order;
+#' NULL for any other step and for an event whose call is not on the trace.
+#' @noRd
+ag_step_calls <- function(steps) {
+  ag_pair_calls(steps, function(s) if (is.list(s)) s$tool_calls, function(s) {
+    if (is.list(s) && is.list(s$detail) && identical(as.character(s$detail$event %ag||% ""), "tool")) {
+      s$detail$call_id
+    }
+  })
+}
+
+#' Which result each row of `cut` (from hr_context_removed()) took out, as a
+#' key into `keys`, those of the tool events: NA for a row with no call id.
+#'
+#' An id with one result is its own key. When results share an id, the row's
+#' text tells which one it is. A text none of them has is the stub of one
+#' cut before. A row with no text is a result that was in no request yet, so
+#' one newer than the last of the requests (`asked`, their steps).
+#' @noRd
+ag_mine_cut_keys <- function(cut, ids, keys, steps, texts, asked) {
+  lf <- function(x) gsub("\r\n", "\n", x, fixed = TRUE)
+  out <- as.character(cut$call_id)
+  out[!nzchar(out)] <- NA_character_
+  taken <- integer(0)
+  for (i in which(out %in% ids[duplicated(ids)])) {
+    all <- which(ids == out[i] & (is.na(steps) | is.na(cut$step[i]) | steps < cut$step[i]))
+    if (!length(all)) next
+    left <- setdiff(all, taken)
+    same <- if (!is.na(cut$text[i])) left[lf(texts[left]) == lf(cut$text[i])] else {
+      last <- max(0L, asked[which(asked < cut$step[i])])
+      c(left[which(steps[left] > last)], left)
+    }
+    hit <- c(same, intersect(all, taken), all)[1L]
+    taken <- union(taken, hit)
+    out[i] <- keys[hit]
+  }
+  out
+}
+
 #' Whether a step is a typed event of the given type.
 #' @noRd
 ag_mine_is_event <- function(s, type) {
@@ -161,15 +223,18 @@ ag_trace_mine <- function(trace, cut_actions = c("stubbed", "removed", "summaris
   step_no <- function(s) as.integer(s$step %ag||% NA_integer_)
   num <- function(x) { x <- suppressWarnings(as.numeric(x %ag||% NA)); if (length(x)) x[1] else NA_real_ }
 
-  # Tool calls by id, from the model requests, and their arguments.
-  calls <- list()
-  for (s in steps) {
-    for (cl in s$tool_calls %ag||% list()) calls[[as.character(cl$id %ag||% "")]] <- cl
-  }
-  call_key <- function(d) {
-    cl <- calls[[as.character(d$call_id %ag||% "")]]
-    paste(as.character(d$name %ag||% ""), as.character(cl$arguments %ag||% ""), sep = "\r")
-  }
+  # Tool events, each with the call it answers.
+  is_tool <- vapply(steps, ag_mine_is_event, logical(1), type = "tool")
+  tools <- steps[is_tool]
+  tcall <- ag_step_calls(steps)[is_tool]
+  tdet <- lapply(tools, function(s) s$detail %ag||% list())
+  tname <- vapply(tdet, function(d) as.character(d$name %ag||% ""), character(1))
+  tstep <- vapply(tools, step_no, integer(1))
+  obs <- vapply(tdet, function(d) as.character(d$observation %ag||% ""), character(1))
+  # A result is known by its call id, and by its place too when ids repeat.
+  tid <- vapply(tdet, function(d) as.character(d$call_id %ag||% ""), character(1))
+  tkey <- ifelse(tid %in% tid[duplicated(tid)] & nzchar(tid),
+                 paste(tid, seq_along(tid), sep = "\r"), tid)
 
   # Compactions.
   comp <- Filter(function(s) ag_mine_is_event(s, "compaction"), steps)
@@ -182,13 +247,13 @@ ag_trace_mine <- function(trace, cut_actions = c("stubbed", "removed", "summaris
   # One row per result: a result stubbed at one compaction and folded into a
   # summary at a later one is recorded twice, the second time with the
   # stub's text. The first row has the text the model lost.
-  ids <- as.character(cut$call_id)
-  cut <- cut[is.na(ids) | !nzchar(ids) | !duplicated(ids), , drop = FALSE]
+  asked <- vapply(Filter(ag_mine_is_request, steps), step_no, integer(1))
+  cut_key <- ag_mine_cut_keys(cut, tid, tkey, tstep, obs, asked[!is.na(asked)])
+  first <- is.na(cut_key) | !duplicated(cut_key)
+  cut <- cut[first, , drop = FALSE]
+  cut_key <- cut_key[first]
   cut_at <- list()
-  for (i in seq_len(nrow(cut))) {
-    id <- as.character(cut$call_id[i])
-    if (!is.na(id) && nzchar(id) && is.null(cut_at[[id]])) cut_at[[id]] <- cut$step[i]
-  }
+  for (i in which(!is.na(cut_key))) cut_at[[cut_key[i]]] <- cut$step[i]
   # Later mentions: replies and tool-call arguments, by step.
   said <- lapply(steps, function(s) {
     if (!ag_mine_is_request(s) || ag_mine_is_summary(s)) return(NULL)
@@ -209,12 +274,7 @@ ag_trace_mine <- function(trace, cut_actions = c("stubbed", "removed", "summaris
     }
   }
 
-  # Tool events.
-  tools <- Filter(function(s) ag_mine_is_event(s, "tool"), steps)
-  tdet <- lapply(tools, function(s) s$detail %ag||% list())
-  tname <- vapply(tdet, function(d) as.character(d$name %ag||% ""), character(1))
-  tstep <- vapply(tools, step_no, integer(1))
-  obs <- vapply(tdet, function(d) as.character(d$observation %ag||% ""), character(1))
+  # Results the model was shown before.
   norm <- gsub("[[:space:]]+", " ", trimws(obs))
   tok <- if (length(norm)) {
     vapply(norm, function(t) as.numeric(sum(hr_count_tokens(t))), numeric(1), USE.NAMES = FALSE)
@@ -231,7 +291,8 @@ ag_trace_mine <- function(trace, cut_actions = c("stubbed", "removed", "summaris
 
   # Repeated successful calls, and whether the first result was still there.
   failed <- vapply(tdet, ag_mine_failed, logical(1))
-  keys <- vapply(tdet, call_key, character(1))
+  keys <- paste(tname, vapply(tcall, function(cl) as.character(cl$arguments %ag||% ""),
+                              character(1)), sep = "\r")
   rep_rows <- list()
   first_seen <- list()
   first_id <- list()
@@ -246,7 +307,7 @@ ag_trace_mine <- function(trace, cut_actions = c("stubbed", "removed", "summaris
                                                       visible = !gone, stringsAsFactors = FALSE)
     } else {
       first_seen[[k]] <- tstep[i]
-      first_id[[k]] <- as.character(tdet[[i]]$call_id %ag||% "")
+      first_id[[k]] <- tkey[i]
     }
   }
   repeated <- if (length(rep_rows)) do.call(rbind, rep_rows) else {

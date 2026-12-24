@@ -37,10 +37,11 @@ value_status <- function(extraction, used, fields) {
   fields <- intersect(fields, schema)
   if (!length(fields)) return(empty)
   if (!is.data.frame(ev)) ev <- data.frame(document = character(0), field = character(0))
-  key_used <- if (!is.null(used$document_id) && !all(is.na(used$document_id)))
-    as.character(used$document_id) else as.character(used$document %||% rep(NA, nrow(used)))
-  key_ev <- if (!is.null(ev$document_id) && !is.null(used$document_id) &&
-                !all(is.na(used$document_id)))
+  key_used <- if (!is.null(used[["document_id"]]) && !all(is.na(used[["document_id"]])))
+    as.character(used[["document_id"]]) else
+      as.character(study_documents(used) %||% rep(NA, nrow(used)))
+  key_ev <- if (!is.null(ev$document_id) && !is.null(used[["document_id"]]) &&
+                !all(is.na(used[["document_id"]])))
     as.character(ev$document_id) else as.character(ev$document %||% rep(NA, nrow(ev)))
   verified <- isTRUE_vec(ev[["verified"]] %||% rep(NA, nrow(ev)))
   score <- suppressWarnings(as.numeric(ev[["match"]] %||% rep(NA_real_, nrow(ev))))
@@ -76,8 +77,8 @@ value_status <- function(extraction, used, fields) {
                     status = weave("status"), quote = weave("quote"),
                     document_id = weave("document_id"), chunk_id = weave("chunk_id"),
                     page = weave("page"), stringsAsFactors = FALSE)
-  out$document <- if (is.null(used$document)) NA_character_ else
-    as.character(used$document)[match(out$study, used$study)]
+  out$document <- if (is.null(study_documents(used))) NA_character_ else
+    as.character(study_documents(used))[match(out$study, used$study)]
   out <- out[, names(empty), drop = FALSE]
   rownames(out) <- NULL
   out
@@ -114,9 +115,9 @@ study_verified <- function(used, values = NULL) {
   if (NROW(values)) {
     v <- vapply(used$study, function(s) any(values$status[values$study == s] == "verified"),
                 logical(1))
-  } else if (!is.null(used$n_filled) && !is.null(used$n_unverified)) {
-    filled <- suppressWarnings(as.numeric(used$n_filled))
-    unver <- suppressWarnings(as.numeric(used$n_unverified))
+  } else if (!is.null(used[["n_filled"]]) && !is.null(used[["n_unverified"]])) {
+    filled <- suppressWarnings(as.numeric(used[["n_filled"]]))
+    unver <- suppressWarnings(as.numeric(used[["n_unverified"]]))
     v <- filled - unver > 0
   } else {
     v <- rep(NA, nrow(used))

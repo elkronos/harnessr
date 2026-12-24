@@ -106,7 +106,8 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
       choices <- unlist(props[[a]]$enum)
       if (!is.null(choices) && !(length(call_args[[a]]) == 1L && call_args[[a]] %in% choices)) {
         return(list(text = sprintf("`%s` must be one of %s.", a,
-                                   paste0("\"", choices, "\"", collapse = ", ")), ok = FALSE))
+                                   ag_plain_numbers(paste0("\"", choices, "\"", collapse = ", "))),
+                    ok = FALSE))
       }
     }
     if (wants_ctx) call_args$.ctx <- ctx
@@ -120,7 +121,7 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
       ok <- !identical(out$ok, FALSE)
     } else {
       text <- if (is.character(out) && !is.object(out)) paste(out, collapse = "\n")
-              else paste(utils::capture.output(print(out)), collapse = "\n")
+              else paste(ag_plain_numbers(utils::capture.output(print(out))), collapse = "\n")
       ok <- TRUE
     }
     if (length(warned)) text <- paste0(text, "\n", paste("Warning:", warned, collapse = "\n"))

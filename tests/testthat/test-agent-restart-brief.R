@@ -58,6 +58,15 @@ test_that("files come from edit, create and plain shell writes", {
                    c("- R/a.R", "- R/b.R", "- out.txt", "- log.txt"))
 })
 
+test_that("a write inside ash, mksh or rbash is found as one inside sh is", {
+  for (shell in c("sh", "ash", "mksh", "rbash")) {
+    call <- sprintf("{\"command\":\"%s -c 'echo 1 > in.txt'\"}", shell)
+    tr <- brief_run(list(brief_call("c1", "bash", call)), obs = list("ok"))
+    expect_identical(section(ag_restart_brief_from_trace(tr), "Files changed so far"), "- in.txt",
+                     label = shell)
+  }
+})
+
 test_that("with a workspace, files come from its git status", {
   skip_if_no_git()
   ws <- withr::local_tempdir()

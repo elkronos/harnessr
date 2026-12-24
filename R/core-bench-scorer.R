@@ -148,7 +148,8 @@ scorer_provenance <- function(scorer) {
 #' @noRd
 scorer_fn_sha256 <- function(fn) {
   if (!is.primitive(fn)) fn <- utils::removeSource(fn)
-  txt <- deparse(fn, width.cutoff = 500L, control = c("keepInteger", "keepNA", "niceNames"))
+  txt <- with_plain_numbers(deparse(fn, width.cutoff = 500L,
+                                    control = c("keepInteger", "keepNA", "niceNames")))
   sha256_hex(paste(txt, collapse = "\n"))
 }
 

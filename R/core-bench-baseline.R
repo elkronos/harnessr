@@ -248,7 +248,9 @@ baseline_labels <- function(labels, n) {
              class = "gr_bad_setting")
   }
   if (anyNA(labels)) gr_abort("`labels` must not contain NA.", class = "gr_bad_setting")
-  f <- if (is.factor(labels)) droplevels(labels) else factor(as.character(labels))
+  f <- if (is.factor(labels)) droplevels(labels) else {
+    factor(with_plain_numbers(as.character(labels)))
+  }
   if (nlevels(f) < 2L) {
     gr_abort("`labels` must have at least two distinct values.", class = "gr_bad_setting")
   }

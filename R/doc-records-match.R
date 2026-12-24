@@ -115,14 +115,32 @@ match_files <- function(recs, files) {
 
   cand_all <- ifelse(is.na(recs$file), NA_character_,
                      sub("^:+", "", sub(":[[:alpha:]]+$", "", recs$file)))
-  base_key <- settle(ifelse(is.na(cand_all), NA_character_, basename(cand_all)))
   # The same field read as a list of attachments, for when the plain reading
-  # finds nothing. A file name two works list identifies neither, as above.
+  # finds nothing.
   listed <- lapply(recs$file, attached_paths)
-  lb <- data.frame(name = basename(as.character(unlist(listed, use.names = FALSE))),
-                   owner = rep(owner, lengths(listed)), stringsAsFactors = FALSE)
-  lb <- unique(lb[!is.na(lb$owner), , drop = FALSE])
-  listed_shared <- unique(lb$name[duplicated(lb$name)])
+  # A file name two works give identifies neither, as above, whichever way
+  # each wrote it: a plain path in one export and a Zotero list in another
+  # name the same file.
+  lb <- data.frame(name = basename(c(as.character(unlist(listed, use.names = FALSE)), cand_all)),
+                   owner = c(rep(owner, lengths(listed)), owner), stringsAsFactors = FALSE)
+  lb <- unique(lb[!is.na(lb$owner) & !is.na(lb$name), , drop = FALSE])
+  shared_name <- unique(lb$name[duplicated(lb$name)])
+  base_key <- ifelse(is.na(cand_all), NA_character_, basename(cand_all))
+  base_key[base_key %in% shared_name] <- NA_character_
+  # Read as one path, a list ends in its last attachment, which is often a
+  # supplement. Its names are left to the list, which has them in order.
+  last_listed <- lengths(listed) > 1L &
+    vapply(seq_len(n), function(i) base_key[i] %in% basename(listed[[i]]), logical(1))
+  base_key[last_listed] <- NA_character_
+  # The untaken files at the end of whose path a recorded path stands, folders
+  # included: "files/1/main.pdf" is one file in a library that has a main.pdf
+  # in every folder. A bare name is left to the basename.
+  slashed <- paste0("/", paths)
+  under <- function(p) {
+    p <- sub("^/+", "", sub("^(\\.{1,2}/+)+", "", p))
+    if (!grepl("/", p, fixed = TRUE)) return(integer(0))
+    which(!taken & endsWith(slashed, paste0("/", p)))
+  }
   doi_key <- settle(vapply(seq_len(n), function(i) {
     if (is.na(recs$doi[i])) return(NA_character_)
     sfx <- title_key(sub("^10\\.[0-9]{4,9}/", "", recs$doi[i]))
@@ -154,17 +172,23 @@ match_files <- function(recs, files) {
   hits <- list(
     # 1. The export said where the file is. Mendeley writes ":path:pdf";
     # EndNote writes "internal-pdf://..."; Zotero writes "title:path:type" for
-    # each attachment, with ";" between them. The full path first, and the
-    # basename only when no full path matches. A paper's attachments are tried
-    # in turn, and the first that is on disk is the paper.
+    # each attachment, with ";" between them. The full path first, then the
+    # end of a file's path, and the basename only when neither matches. A
+    # paper's attachments are tried in turn, and the first that is on disk is
+    # the paper. One whose name is on disk but shared may be that paper, so the
+    # search stops there: the next attachment would be its supplement.
     function(i) {
       if (is.na(cand_all[i])) return(NULL)
       j <- which(!taken & paths == cand_all[i])
+      if (!length(j)) j <- under(cand_all[i])
       if (!length(j) && !is.na(base_key[i])) j <- which(!taken & base == base_key[i])
       for (p in listed[[i]]) {
         if (length(j)) break
         j <- which(!taken & paths == p)
-        if (!length(j) && !basename(p) %in% listed_shared) j <- which(!taken & base == basename(p))
+        if (!length(j)) j <- under(p)
+        if (length(j)) break
+        if (!basename(p) %in% shared_name) j <- which(!taken & base == basename(p))
+        else if (basename(p) %in% base) break
       }
       j
     },
@@ -329,7 +353,10 @@ match_files <- function(recs, files) {
 #'
 #' Zotero and JabRef write each attachment as "title:path:type" and join them
 #' with ";", with a backslash before a ":", ";" or backslash that is part of a
-#' name. An attachment without the three parts is taken as a path.
+#' name. An attachment without the three parts is taken as a path. A ";" also
+#' stands in file names, so when no piece has the three parts and one has no
+#' file extension, the field is one path: "Adams; Baker 2020.pdf" does not
+#' list "Baker 2020.pdf".
 #' @noRd
 attached_paths <- function(x) {
   if (is.na(x) || !grepl("[:;]", x)) return(character(0))
@@ -346,7 +373,13 @@ attached_paths <- function(x) {
     from <- c(1L, at + 1L)
     substring(s, from, c(at - 1L, nchar(s)))
   }
-  one <- vapply(cut_at(x, ";"), function(a) {
+  pieces <- cut_at(x, ";")
+  # One piece with the three parts shows that it is a list, whatever else is
+  # in it.
+  bare <- pieces[nzchar(trimws(pieces))]
+  if (all(lengths(lapply(bare, cut_at, ":")) < 3L) &&
+      !all(grepl("\\.[[:alnum:]]{1,5}[[:space:]]*$", bare))) pieces <- x
+  one <- vapply(pieces, function(a) {
     p <- cut_at(a, ":")
     path <- if (length(p) >= 3L) paste(p[-c(1L, length(p))], collapse = ":") else a
     gsub("\\", "/", gsub("\\\\([:;\\\\])", "\\1", trimws(path), perl = TRUE), fixed = TRUE)

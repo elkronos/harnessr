@@ -99,13 +99,58 @@
                      "scenario", "study", "trial", "centre", "center", "hospital", "drug",
                      "dose", "section", "annex", "box", "point", "item", "criterion")
 
+#' How many characters of each line are its list number, 0 for a line that is
+#' no numbered item: 2 for "1. Smith left", 4 for "1.2. Smith left".
+#'
+#' A wrapped line may start with a number that ends the sentence above ("The
+#' total was\n10. Then it rose"), so an item has to start a text or follow a
+#' blank line, a heading, another item, or a line that ends in a stop, a colon,
+#' a semicolon or a citation. A number with only a citation after it is an
+#' answer, "How many left? 48. [study 1]", and no item.
+#' @noRd
+list_number_width <- function(lines) {
+  # Emphasis or a quote mark may come first: "**1. Smith** left", "> 1. A fell".
+  item <- paste0("^[ \t>*_]*[0-9]{1,3}(?:\\.[0-9]{1,3})*[.)](?=[ \t]+[^ \t\r])",
+                 "(?![ \t]*(?:\\[[^\\]]*\\][ \t]*)+\r?$)")
+  width <- pmax(0L, attr(regexpr(item, lines, perl = TRUE), "match.length"))
+  prev <- c("", lines[-length(lines)])
+  starts <- !nzchar(trimws(prev)) | c(FALSE, width[-length(lines)] > 0L) |
+    grepl("^[ \t]*(?:#{1,6}|[-*+])[ \t]", prev, perl = TRUE) |
+    grepl("[.!?:;\\]\u3002\uff01\uff1f][\"'\u201d\u2019) \t*_]*\r?$", prev, perl = TRUE)
+  ifelse(starts, width, 0L)
+}
+
+#' A text without its list numbers, which are not figures: "10. Abe enrolled
+#' 48" states 48 alone.
+#' @noRd
+drop_list_numbers <- function(txt) {
+  lines <- strsplit(paste0(txt, "\n"), "\n", fixed = TRUE)[[1]]
+  paste(substring(lines, list_number_width(lines) + 1L), collapse = "\n")
+}
+
+#' Mask the stops of list numbers and headings, which end no sentence.
+#'
+#' The stop of "1." did, so "1. [study 1] Smith left" was cut after the
+#' marker, and "1." alone was a sentence that cites no study.
+#' @noRd
+mask_line_openers <- function(txt) {
+  lines <- strsplit(paste0(txt, "\n"), "\n", fixed = TRUE)[[1]]
+  width <- list_number_width(lines)
+  lines <- paste0(gsub(".", "\u0001", substr(lines, 1L, width), fixed = TRUE),
+                  substring(lines, width + 1L))
+  head <- grepl("^[ \t]*#{1,6}[ \t]", lines, perl = TRUE)
+  lines[head] <- gsub("[.!?\u3002\uff01\uff1f]", "\u0001", lines[head], perl = TRUE)
+  paste(lines, collapse = "\n")
+}
+
 #' Mask the full stops that do not end a sentence, character for character.
 #'
 #' The stops become "\u0001", so a position in the result is the same position
 #' in `txt`; sentence_spans() relies on that. Masked: the abbreviations in
 #' `.gr_abbrev`; "c." before a figure; "No. 3", "p. 12", "pp. 4", "Figs. 2",
 #' "Eq. 1", "Vol. 2", "Sec. 3" and "Ch. 4" before a digit; a dotted acronym
-#' ("U.S.", "U.K."); and an initial before a capitalised word ("J. Smith").
+#' ("U.S.", "U.K."); an initial before a capitalised word ("J. Smith"); and the
+#' stops of list numbers and headings (see mask_line_openers()).
 #'
 #' "Mortality fell in the U.S. Army cohort [study 2]." was cut after "U.S.",
 #' and "In the trial of J. Smith it rose [study 1]." after "J.": the first half
@@ -120,16 +165,20 @@
 #' when a new sentence follows: in "A fell. [study 1] B rose. [study 2]" the
 #' break is after "[study 1]", not before it. Such a run has its first bracket
 #' masked as "\u0004", which no cut may come before, and its last as "\u0003",
-#' which a cut comes after. A new sentence is a capital, a digit, a letter of a
-#' script without case, a line break or the end of the text. Before a
-#' lower-case word the marker is the subject ("Dropout varied. [Study 2] lost
+#' which a cut comes after. A new sentence is a capital, a digit or a letter of
+#' a script without case, with or without a quote mark or a spaced dash before
+#' it, a line break or the end of the text. Before a lower-case word, on this
+#' line or the next, the marker is the subject ("Dropout varied. [Study 2] lost
 #' 41 people.") and nothing is masked, nor when the run opens a later line that
-#' goes on after it. A run followed by a stop of its own
-#' ("A fell. [study 1]. B rose.") ends there.
+#' goes on after it. Text in brackets after the run is looked past, and what
+#' follows it decides: "[study 1] (Jones did not say.)" ends the sentence
+#' before, "[Study 2] (Jones, 2020) lost 41 people" is a subject. A run
+#' followed by a stop of its own ("A fell. [study 1]. B rose.") ends there.
 #' @noRd
 mask_sentence_stops <- function(txt, word = "study") {
   whole <- txt
   grammar <- cite_grammar(word)
+  txt <- mask_line_openers(txt)
   for (a in .gr_abbrev) {
     txt <- gsub(paste0("\\b", gsub(".", "\\.", a, fixed = TRUE)),
                 gsub(".", "\u0001", a, fixed = TRUE), txt, perl = TRUE)
@@ -164,12 +213,17 @@ mask_sentence_stops <- function(txt, word = "study") {
   if (run[1] < 0L) return(txt)
   from <- as.integer(run)
   to <- from + attr(run, "match.length") - 1L
-  after <- substring(whole, to + 1L, to + 40L)
+  after <- substring(whole, to + 1L, to + 400L)
+  past <- sub("^(?:[ \t]*(?:\\([^()\n]*\\)|\\[[^\\[\\]\n]*\\]))+", "", after, perl = TRUE)
   gap <- regmatches(whole, list(run))[[1]]
   gap <- sub("^(\\s*).*$", "\\1", gsub("\n", "\r", gap, fixed = TRUE), perl = TRUE)
   own_stop <- grepl("^[ \t]*[.!?\u3002\uff01\uff1f]", after, perl = TRUE)
-  opens <- grepl(paste0("^[ \t]*(?:$|\r?\n|[\"'\u201c\u2018\u00ab\u00bf\u00a1*_]*",
-                        "[\\p{Lu}\\p{Lt}\\p{Lo}\\p{Nd}])"), after, perl = TRUE)
+  # The letter of a list item ("b) Bell left") is no lower-case word.
+  opens <- grepl(paste0("^[ \t]*(?:$|\r?\n(?![ \t]*\\p{Ll}(?![ivx]{0,3}[.)][ \t]))|",
+                        "(?:[-*+\u2013\u2014\u2022][ \t]+)?",
+                        "[\"'\u201c\u2018\u00ab\u00bf\u00a1*_]*[\\p{Lu}\\p{Lt}\\p{Lo}\\p{Nd}])"),
+                 past, perl = TRUE) |
+    (past != after & grepl("^[ \t]*[.!?\u3002\uff01\uff1f]", past, perl = TRUE))
   ch <- strsplit(txt, "", fixed = TRUE)[[1]]
   # A stop masked above ends no sentence, whatever follows it.
   real <- ch[from - 1L] != "\u0001"
@@ -201,7 +255,10 @@ split_sentences <- function(txt, word = "study") {
   txt <- as_chr1(txt)
   if (!nzchar(trimws(txt))) return(character(0))
   txt <- gsub("(^|\n)[ \t]*#{1,6}[^\n]*", "\\1", txt, perl = TRUE)
-  txt <- mask_sentence_stops(txt, word)
+  # A numbered item starts a sentence, whether or not the line above has a stop.
+  item <- list_number_width(strsplit(paste0(txt, "\n"), "\n", fixed = TRUE)[[1]]) > 0L
+  lines <- strsplit(paste0(mask_sentence_stops(txt, word), "\n"), "\n", fixed = TRUE)[[1]]
+  txt <- vapply(split(lines, cumsum(item)), paste, character(1), collapse = "\n")
   txt <- gsub("([\u3002\uff01\uff1f])(?![[:space:]\u0004])", "\\1 ", txt, perl = TRUE)
   txt <- gsub("\u0003(?![[:space:]])", "\u0003 ", txt, perl = TRUE)
   txt <- gsub("[[:space:]]*\n[[:space:]]*\u0004", " \u0004", txt, perl = TRUE)

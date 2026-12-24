@@ -130,8 +130,10 @@
 #'   also takes it out of the text; a PDF finding is removed only where its
 #'   words are found together in the page's text, and `removed` says so.
 #'   Hiding that needs rendering to see (white text on white, text behind an
-#'   image, hiding by a style sheet or script) is not found. This reports
-#'   and makes no safety claim. Stored in the spec only when it is not `"off"`.
+#'   image, hiding by a style sheet or script) is not found. Neither is PDF
+#'   text on the page but outside its crop box, the part a viewer shows: it
+#'   can be read into the document with no finding. This reports and makes no
+#'   safety claim. Stored in the spec only when it is not `"off"`.
 #' @return A list of class `gr_ingest_spec`.
 #'
 #' @section Where the defaults come from:

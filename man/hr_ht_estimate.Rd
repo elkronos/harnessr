@@ -89,7 +89,7 @@ not judged in full, \code{se} and the interval are \code{NA} and \code{note} say
 sample of exclusions with no eligible record among them does not show that
 none was missed. A census keeps its point interval. The interval is also
 too narrow when the sample holds only one or two of the rare units. For a
-rare event use an exact bound, such as \code{\link[=hr_prop_ci]{hr_prop_ci()}} with \code{method = "clopper-pearson"} on the sampled stratum.
+rare event use an exact bound, such as \code{\link[=hr_prop_ci]{hr_prop_ci()}} with \code{method = "clopper_pearson"} on the sampled stratum.
 }
 \examples{
 # Every kept record judged (pi = 1), one in ten excluded records judged.

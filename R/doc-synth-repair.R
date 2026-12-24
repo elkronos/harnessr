@@ -178,13 +178,14 @@ repair_editable <- function(pieces) {
   nzchar(t) & !grepl("^(#|\\||!\\[|<)", t)
 }
 
-#' Which pieces are flagged sentences of the synthesis.
+#' Which pieces are flagged sentences of the synthesis. Compared with white
+#' space collapsed: `$sentences` joins a citation on the next line with a space.
 #' @noRd
 repair_flagged <- function(pieces, x) {
   s <- x$sentences
   if (!NROW(s) || is.null(s$flag)) return(rep(FALSE, length(pieces)))
-  bad <- trimws(s$sentence[!is.na(s$flag)])
-  repair_editable(pieces) & trimws(pieces) %in% bad
+  flat <- function(v) gsub("[[:space:]]+", " ", trimws(v))
+  repair_editable(pieces) & flat(pieces) %in% flat(s$sentence[!is.na(s$flag)])
 }
 
 #' The verified quotes of each study: a data frame of study and quote.
@@ -288,13 +289,26 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
   space_of <- function(p) regmatches(p, regexpr("[[:space:]]*$", p))
   with_space <- function(p, space) paste0(sub("[[:space:]]+$", "", p), space)
   breaks <- function(space) nchar(gsub("[^\n]", "", space))
+  # So does the bullet or number of a list item, which is part of its first
+  # sentence's piece: it goes to the next sentence of the item, if there is one.
+  bullet_of <- function(p) {
+    m <- regexpr("^[ \t]*(?:[-*+]|[0-9]{1,3}(?:\\.[0-9]{1,3})*[.)])[ \t]+(?=[^[:space:]])", p,
+                 perl = TRUE)
+    if (m < 0L) "" else regmatches(p, m)
+  }
+  starts_line <- function(v, i) i == 1L || breaks(space_of(v[i - 1L])) > 0L
   take_out <- function(v, i) {
+    if (i < length(v) && starts_line(v, i) && !breaks(space_of(v[i])) &&
+        !nzchar(bullet_of(v[i + 1L]))) {
+      v[i + 1L] <- paste0(bullet_of(v[i]), v[i + 1L])
+    }
     if (i > 1L && breaks(space_of(v[i])) > breaks(space_of(v[i - 1L]))) {
       v[i - 1L] <- with_space(v[i - 1L], space_of(v[i]))
     }
     v[-i]
   }
   tail_ws <- space_of(target)
+  bullet <- if (starts_line(pieces, n)) bullet_of(target) else ""
   new <- pieces
   new_flag <- flagged
   new_ids <- ids
@@ -317,8 +331,8 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
       return(fail("the quote is not in that study's verified evidence", trimws(target)))
     }
     after_text <- sprintf("Study %d reports: \"%s\" [study %d].", s, quote, s)
-    ins <- paste0(if (nzchar(tail_ws)) "" else " ", after_text, if (nzchar(tail_ws)) tail_ws else "")
-    new <- append(pieces, ins, after = n)
+    new[n] <- with_space(target, " ")
+    new <- append(new, paste0(after_text, tail_ws), after = n)
     new_flag <- append(flagged, FALSE, after = n)
     new_ids <- append(ids, NA_integer_, after = n)
   } else if (kind %in% c("copy", "move")) {
@@ -333,7 +347,7 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
       return(list(pieces = pieces, flagged = flagged, ids = ids, check = NA_character_,
                   before = after_text, after = after_text))
     }
-    item <- grepl("^[ \t]*[-*+][ \t]", target)
+    item <- nzchar(bullet)
     joins <- to < length(pieces) && editable[to + 1L]
     if (to > 0L && editable[to]) {
       # After a sentence: in its paragraph, or as a line of its own for a
@@ -362,14 +376,18 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
       return(fail("the rewrite must cite verified records only, and at least one", trimws(target)))
     }
     q <- repair_quotes(x)
-    allowed <- c(target, q$quote[q$study %in% cites])
+    # An item keeps its own bullet or number, whether or not the rewrite
+    # repeats it, and a list number is not a figure to check.
+    body <- if (nzchar(bullet)) substring(txt, nchar(bullet_of(txt)) + 1L) else txt
+    allowed <- c(substring(target, nchar(bullet) + 1L), q$quote[q$study %in% cites])
     known <- lapply(allowed, repair_figures, source = TRUE)
-    stray <- setdiff(repair_figures(txt), unlist(known, use.names = FALSE))
+    stray <- setdiff(repair_figures(body), unlist(known, use.names = FALSE))
     if (length(stray)) {
       return(fail(sprintf("the rewrite has a number its sources lack: %s", paste(stray, collapse = ", ")),
                   trimws(target)))
     }
-    after_text <- txt
+    txt <- paste0(bullet, body)
+    after_text <- trimws(txt)
     new[n] <- paste0(txt, tail_ws)
     new_flag[n] <- FALSE
   }

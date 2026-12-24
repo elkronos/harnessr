@@ -39,7 +39,8 @@ shown, from a \code{run_tests} call or the gate, cut to its head and tail
 past 1,500 tokens. Hidden test output is never read; with none
 visible the section says "No test output is available."}
 \item{What was tried}{One line per test round: its round, outcome and
-the visible tests that failed.}
+the visible tests that failed, or that the tests passed and the
+verifier \code{verifier.kind} names did not.}
 \item{Open questions}{Questions the run asked that have no answer.}
 }
 No model is called.

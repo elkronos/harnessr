@@ -69,8 +69,19 @@ gr_field <- function(description, type = "string", values = NULL) {
   # went out with "r<c3><a9>duit" as the permitted value, and a reply that
   # gave the value as declared did not match it and was recorded as unreadable.
   structure(list(description = mark_utf8(as_chr1(description)), type = type,
-                 values = if (length(values)) mark_utf8(as.character(values)) else NULL),
+                 values = if (length(values)) {
+                   mark_utf8(number_cells(values))
+                 }),
             class = "gr_field")
+}
+
+#' as.character(), with a number written the same whatever `options(OutDec)`
+#' and `options(scipen)` are: as_chr1() holds both. A date is left to its own
+#' method.
+#' @noRd
+number_cells <- function(v) {
+  if (!is.double(v) || is.object(v)) return(as.character(v))
+  vapply(v, as_chr1, "", default = NA_character_, USE.NAMES = FALSE)
 }
 
 #' @export
@@ -401,9 +412,9 @@ several_values <- function(value) {
 #'   sign (U+2212) joined to a word, which is never a hyphen. A minus sign
 #'   that opens an exponent ("1.2e" U+2212 "3") belongs to its number;
 #' * a bound is a miss: "<5", ">100", a number after U+2264, U+2265 or U+00B1,
-#'   "at least 30", "up to 12", "more than 5", "5+", "5 or more". 5 is where
-#'   the value stops, not the value, and a suppressed small cell ("<5") became
-#'   a count of 5. An approximation ("about 1,200", "~50") still reads as its
+#'   "at least 30", "up to 12", "more than 5", "5+", "5 or more", "5% or more",
+#'   "5 mg or more", "5 or older". 5 is where the value stops, not the value,
+#'   and a suppressed small cell ("<5") became a count of 5. An approximation ("about 1,200", "~50") still reads as its
 #'   number: it states the value, to the precision the document gives;
 #' * "minus" or "negative" before a number is its sign: "minus 5" read as 5;
 #' * a currency mark between the number and what comes before it changes
@@ -488,15 +499,25 @@ numeric_token <- function(x, exponent = FALSE) {
 
 #' What ends the text before a number that is a bound, not a value: a
 #' comparison sign ("<", ">=", U+2264, U+2265), plus-or-minus (U+00B1, "+/-")
-#' or a comparison word. What opens the text after one: "+" or "or more".
-#' And the words before a number that are its minus sign.
+#' or a comparison word. What opens the text after one: "+" or "or more",
+#' also after a percent sign or a currency mark, and "or more" after one word,
+#' the unit. And the words before a number that are its minus sign.
 #' @noRd
 .gr_bound_before <- paste0(
   "(?:[<>\u2264\u2265\u2266\u2267\u2a7d\u2a7e\u00b1]=?|=<|\\+/?|(?<![\\p{L}\\p{M}])",
   "(?:at least|at most|up to|(?:more|fewer|less|greater) than|over|under|above|below))\\s*$")
 
-.gr_bound_after <- paste0(
-  "^\\s?\\+|^\\s*(?:or|and) (?:more|fewer|less|greater|over|under|above|below)(?![\\p{L}\\p{M}])")
+.gr_bound_after <- local({
+  than <- "(?:more|fewer|less|greater|over|under|above|below)"
+  any <- "(?:more|fewer|less|greater|over|under|above|below|higher|lower|older|younger)"
+  end <- "(?![\\p{L}\\p{M}])"
+  paste0("^\\s?\\+|^\\s?[%\\p{Sc}]\\+|",
+         "^\\s*(?:or|and) ", than, end, "|",
+         # After a unit or a sign, "and" opens a bound only where the text ends
+         # there: "30 men and fewer women" is 30 men.
+         "^\\s*(?:[%\\p{Sc}]\\s*|[\\p{L}\\p{M}/]+ )?(?:or ", any, end, "|and ", any,
+         "\\s*(?:$|[.,;:)]))")
+})
 
 #' A currency mark or code that ends the text before a number, and what after a
 #' number is part of it: superscripts and fraction characters.

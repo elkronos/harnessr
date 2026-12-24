@@ -28,7 +28,8 @@ gr_outline(
 
 \item{model, temperature}{Passed to the model call.}
 
-\item{max_sections}{Upper bound on sections, before the closing one.}
+\item{max_sections}{Upper bound on sections, before the closing one: one
+number, at least 1.}
 
 \item{closing}{The heading of the closing section, which receives gap claims
 and anything unplaced. \code{NULL} for no closing section.}

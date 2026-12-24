@@ -633,7 +633,7 @@ ag_tool_run <- function(call, ctx) {
                                  else if (identical(obs$ok, FALSE)) "error" else "ok")
   }
   if (!inherits(obs, "ag_observation")) {
-    obs <- ag_observation(paste(format(obs), collapse = "\n"))
+    obs <- ag_observation(paste(ag_plain_numbers(format(obs)), collapse = "\n"))
   }
   ag_cap_observation(obs, ctx)
 }
@@ -705,6 +705,7 @@ ag_parse_args <- function(json, tool) {
   bad <- function(msg) ag_observation(paste0("Bad arguments for ", tool$name, ": ", msg,
                                              " Call it again with valid arguments."),
                                       FALSE, "bad_args")
+  if (is.character(json) && length(json) == 1L && trimws(json) %in% c("", "null")) json <- "{}"
   args <- tryCatch(jsonlite::fromJSON(json %ag||% "{}", simplifyVector = FALSE),
                    error = function(e) NULL)
   if (is.null(args) && !identical(trimws(json %ag||% "{}"), "{}")) {
@@ -722,6 +723,8 @@ ag_parse_args <- function(json, tool) {
   if (length(unknown)) {
     return(bad(sprintf("unknown %s.", paste0("`", unknown, "`", collapse = ", "))))
   }
+  # A null for an argument that may be left out means it was left out.
+  args <- args[!(vapply(args, is.null, NA) & !names(args) %in% required)]
   for (nm in names(args)) {
     type <- props[[nm]]$type %ag||% "string"
     v <- args[[nm]]
@@ -784,7 +787,8 @@ tool_bash <- function(args, ctx) {
   cut <- out$cut || err$cut
   if (identical(res$status, "timeout")) {
     return(ag_observation(c(sprintf("The command timed out after %s seconds and was stopped.",
-                                    ctx$timeout %ag||% 300), out$note, out$text, err$note, err$text),
+                                    ag_plain_numbers(as.character(ctx$timeout %ag||% 300))),
+                            out$note, out$text, err$note, err$text),
                           FALSE, "timeout",
                           data = c(list(status = res$status), if (cut) list(head_dropped = TRUE))))
   }
@@ -837,11 +841,13 @@ ag_stream_kept <- function(x, name) {
 #' does not resolve inside the root, which is a name in a workspace folder
 #' (the link itself), and the steps are de-duplicated. So a link to a folder
 #' of 300 files is one entry, and neither the files' names nor their number
-#' can be read from it.
+#' can be read from it. Attribute "unlisted" is `path`, relative to the root,
+#' when no file under it is listed at all (an empty folder, or `.harnessr`).
 #' @noRd
 ag_text_files <- function(sb, path = "") {
   files <- if (is.function(sb$search_files)) sb$search_files() else sb$files()
   files <- files[!startsWith(files, ".harnessr/")]
+  unlisted <- NULL
   if (ag_is_string(path) && !path %in% c(".", "/")) {
     # The name as the sandbox resolves it: `./R`, `R//a.R` and the absolute
     # name of the workspace are what view takes too.
@@ -851,7 +857,12 @@ ag_text_files <- function(sb, path = "") {
     }
     if (!identical(full, sb$root)) {
       pre <- substring(full, nchar(sb$root) + 2L)
-      files <- files[files == pre | startsWith(files, paste0(pre, "/"))]
+      under <- function(f, p) f == p | startsWith(f, paste0(p, "/"))
+      at <- under(files, pre)
+      # On a Mac or Windows `BUILD` is the folder build/.
+      if (!any(at)) at <- under(tolower(files), tolower(pre))
+      files <- files[at]
+      if (!length(files)) unlisted <- pre
     }
   }
   real_of <- function(p) {
@@ -902,7 +913,7 @@ ag_text_files <- function(sb, path = "") {
   keep <- inside & is.na(why)
   structure(files[keep], real = real[keep], outside = outside,
             large = files[inside & !is.na(why) & why == "large"],
-            binary = files[inside & !is.na(why) & why != "large"])
+            binary = files[inside & !is.na(why) & why != "large"], unlisted = unlisted)
 }
 
 #' search: lexical search over the workspace's text files. Entries that do
@@ -913,7 +924,8 @@ ag_text_files <- function(sb, path = "") {
 #' an outside link. Files of the workspace over 1 MB, and binary files, are
 #' not read either: one more line names the large ones and counts the
 #' binary ones, on a "No match" result too, so that result is never read as
-#' "the string is not in the repository".
+#' "the string is not in the repository". A `path` with no file that is
+#' searched under it is named in a line too.
 #' @noRd
 tool_search <- function(args, ctx) {
   sb <- ctx$sandbox
@@ -935,11 +947,15 @@ tool_search <- function(args, ctx) {
             paste(utils::head(outside, 5L), collapse = ", "),
             if (length(outside) > 5L) sprintf(" and %d more", length(outside) - 5L) else "")
   }
+  has_bash <- "bash" %in% vapply(ctx$tools %ag||% list(), function(t) t$name, "")
   skipped <- c(skipped, ag_search_skip_note(
     attr(files, "large"), attr(files, "binary"),
-    if ("bash" %in% vapply(ctx$tools %ag||% list(), function(t) t$name, "")) {
-      "Search those with a shell command, such as grep."
-    }))
+    if (has_bash) "Search those with a shell command, such as grep."))
+  if (!is.null(attr(files, "unlisted"))) {
+    skipped <- c(skipped, sprintf("[No file under '%s' is searched. Use view%s.]",
+                                  attr(files, "unlisted"),
+                                  if (has_bash) ", or grep in a shell command" else ""))
+  }
   for (i in seq_along(files)) {
     f <- files[[i]]
     # The resolved path is read, the one that was checked.

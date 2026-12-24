@@ -586,7 +586,7 @@ ag_loop_gate_hidden <- function(state, ctx) {
   if (!stuck) {
     ag_log_repair(ctx$trace, state$round + 1L,
                   if (identical(vis$verdict$status, "passed")) "passed" else "failed",
-                  res = vis$res)
+                  res = vis$res, verifier = vis$verdict[["verifier"]])
   }
   # The best attempt by the visible tests is the one the hidden tests judge.
   # It is chosen before they run, so nothing of theirs reaches the choice.
@@ -800,8 +800,11 @@ ag_gate_verdict <- function(ctx, res) {
   hr_trace_event(ctx$trace, "guard", guard = paste0("verifier:", kind), outcome = own$status,
                  detail = own$detail, advisory = FALSE)
   if (identical(own$status, "passed")) return(tests)
-  hr_verdict(own$status, sprintf("The tests passed, and the verifier '%s' did not: %s", kind,
-                                 own$detail), evidence = res)
+  out <- hr_verdict(own$status, sprintf("The tests passed, and the verifier '%s' did not: %s", kind,
+                                        own$detail), evidence = res)
+  # Named, so the round's record can tell this from tests that failed.
+  out$verifier <- kind
+  out
 }
 
 #' Run a registered verifier on a run's patch. It gets text and the test
@@ -891,13 +894,16 @@ ag_attempt_better <- function(new, old, by = "passed") {
 #' @noRd
 ag_gate_record <- function(state, ctx, verdict, fails, detail, res = NULL, hidden = FALSE) {
   state$round <- state$round + 1L
-  state$rounds <- c(state$rounds, list(list(round = state$round, verdict = verdict$status,
-                                            detail = detail, fails = fails, step = state$step)))
+  by <- verdict[["verifier"]]
+  state$rounds <- c(state$rounds, list(c(
+    list(round = state$round, verdict = verdict$status, detail = detail, fails = fails,
+         step = state$step),
+    if (!is.null(by)) list(verifier = by))))
   hr_trace_event(ctx$trace, "guard", guard = "test_gate", outcome = verdict$status,
                  round = state$round, detail = detail)
   ag_log_repair(ctx$trace, state$round,
                 if (identical(verdict$status, "passed")) "passed" else "failed",
-                hidden = hidden, res = res)
+                hidden = hidden, res = res, verifier = by)
   state$verdict <- verdict$status
   state
 }
@@ -906,18 +912,21 @@ ag_gate_record <- function(state, ctx, verdict, fails, detail, res = NULL, hidde
 #' failures go back to the model, its result when the gate runs, and
 #' `"kept_best"` when the best attempt is put back. The counts of a hidden
 #' run are kept on the trace only; nothing the model reads carries them.
+#' `verifier` names the verifier that turned down a change whose tests
+#' passed; the event has the field only then.
 #' @noRd
-ag_log_repair <- function(tr, round, outcome, hidden = FALSE, res = NULL) {
+ag_log_repair <- function(tr, round, outcome, hidden = FALSE, res = NULL, verifier = NULL) {
   counts <- if (is.list(res)) res$counts else NULL
   n <- function(k) {
     v <- if (!is.null(counts) && k %in% names(counts)) counts[[k]] else NA
     as.integer(v)
   }
   codes <- c(start = 1L, passed = 2L, failed = 3L, kept_best = 4L)
-  hr_trace_event(tr, "repair", round = as.integer(round), outcome = outcome,
-                 outcome_code = codes[[outcome]],
+  fields <- list(round = as.integer(round), outcome = outcome, outcome_code = codes[[outcome]],
                  tests = if (isTRUE(hidden)) "hidden" else "visible", hidden = isTRUE(hidden),
                  tests_failed = n("fail"), tests_passed = n("pass"))
+  if (!is.null(verifier)) fields$verifier <- verifier
+  do.call(hr_trace_event, c(list(tr, "repair"), fields))
 }
 
 #' Send failing tests back to the model for repair round `n`.

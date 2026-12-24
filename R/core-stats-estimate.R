@@ -43,7 +43,7 @@
 #' none was missed. A census keeps its point interval. The interval is also
 #' too narrow when the sample holds only one or two of the rare units. For a
 #' rare event use an exact bound, such as [hr_prop_ci()] with `method =
-#' "clopper-pearson"` on the sampled stratum.
+#' "clopper_pearson"` on the sampled stratum.
 #'
 #' @param y Values for the sampled units (numeric or logical), no NA.
 #' @param pi Inclusion probability of each sampled unit, in (0, 1].

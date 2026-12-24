@@ -17,7 +17,9 @@ name of a sandbox you registered with \code{hr_register("sandbox", ...)}.
 \code{sandbox-exec} (see \code{\link[=ag_seatbelt_profile]{ag_seatbelt_profile()}}): no network, no writes
 outside the workspace, and no reads of the files that usually hold
 credentials. It does not hide the rest of the machine, so like
-\code{"copy"} it is for offline clients only.}
+\code{"copy"} it is for offline clients only. A plain \code{mktemp} fails there,
+since on macOS it does not use \code{TMPDIR}: write
+\verb{mktemp "$TMPDIR/x.XXXXXX"}.}
 
 \item{dir}{Where to make the sandbox. A new temporary folder by default.}
 

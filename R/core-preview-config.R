@@ -6,6 +6,9 @@
 #' The session can restrict the model and output, even when the run sets
 #' all five budget limits. The governor checks the output of each assembled
 #' request. A smaller session ceiling does not resize the request.
+#' A reasoning model is sent at least \code{hr_options("reasoning_floor")}
+#' output tokens, so \code{sent_output} can be above \code{initial_output}.
+#' The ceiling is checked against what is sent.
 #'
 #' @param config A trusted [hr_config()] with all caps on, the controller
 #'   off, the quality objective and automatic thinking settings.
@@ -58,6 +61,7 @@ hr_preview_config <- function(config, model = NULL) {
   list(format = 1L, config = hr_config_hash(config), role = "actor",
        model = call$model, model_from = if (is.null(model)) "model.actor" else "model",
        effort = call$effort, switch = FALSE, initial_output = call$max_output,
+       sent_output = call$sent_max_output,
        model_output = info$max_output, price_known = call$priced, as_of = call$as_of,
        settings = call$settings, limits = caps, output_ceiling = finite_limit(gov$max_output_tokens),
        actor_allowed = is.null(gov$allowed_models) || actor %in% gov$allowed_models,

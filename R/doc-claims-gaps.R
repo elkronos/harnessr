@@ -72,7 +72,7 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
   # accented category never matched itself: it was reported as declared and
   # unstudied, and every combination with it as unstudied, in a table where a
   # study reports it. The closing section is told to state those gaps.
-  txt <- function(v) trimws(mark_utf8(as.character(v)))
+  txt <- function(v) trimws(mark_utf8(number_cells(v)))
   vals <- function(col) {
     v <- txt(st[[col]])
     v[!is.na(v) & nzchar(v) & v != "NA"]
@@ -122,7 +122,7 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
   #    looked at, which is the most actionable kind of gap there is.
   if (length(enums) >= 2L) {
     cells <- 0L
-    pairs <- utils::combn(sort(enums), 2L, simplify = FALSE)
+    pairs <- utils::combn(sort(enums, method = "radix"), 2L, simplify = FALSE)
     for (pr in pairs) {
       a <- mark_utf8(as.character(fields[[pr[1]]]$values))
       b <- mark_utf8(as.character(fields[[pr[2]]]$values))

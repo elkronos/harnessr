@@ -752,12 +752,12 @@ parse_response <- function(resp, api) {
                        else as_chr1(err, "API returned an error object."))
     # The tokens such a reply reports were billed, so they are kept. One that
     # reports none did no work that is known of and stays at 0: left unknown,
-    # it would be charged a full reply (see http_call()).
+    # it would be charged a full reply (see http_call()). A prompt count
+    # missing beside a reply's is left unknown, so settle_usage() counts it.
     usage <- tryCatch(usage_from_reply(fld(parsed, "usage")), error = function(e) NULL)
     if (is.null(usage) || (is.na(usage$input) && is.na(usage$output))) {
       return(gr_result(FALSE, error = msg, status = httr::status_code(resp), raw = parsed))
     }
-    if (is.na(usage$input)) usage$input <- 0L
     if (is.na(usage$output)) usage$output <- 0L
     return(gr_result(FALSE, error = msg, status = httr::status_code(resp), raw = parsed,
                      usage = usage))

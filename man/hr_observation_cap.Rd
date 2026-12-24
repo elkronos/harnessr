@@ -39,7 +39,10 @@ many lines and tokens were cut and, with \code{dir}, the file the full output
 was written to. That line counts toward the cap; with a long folder path
 and a small cap it can take most of it. When no whole line fits, the text
 is cut inside a line instead, with \code{\link[=hr_truncate]{hr_truncate()}}, and the line that says
-what was cut still sits where the cut is.
+what was cut still sits where the cut is. The same is done at one end when
+the lines that fit there leave more than half of its room unused, as when a
+short line comes before or after a very long one: the rest of the room is
+filled from the line that did not fit.
 }
 \examples{
 log <- paste(sprintf("test \%d ... ok", 1:400), collapse = "\n")

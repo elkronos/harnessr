@@ -976,7 +976,9 @@ claim_direction <- function(text) {
                     "\\b(?:paediatric|pediatric|pupils?)\\b"),
   adolescents = "\\b(?:adolescen\\w*|teen\\w*|youth)\\b",
   infants = "\\b(?:infants?|newborns?|neonat\\w*|toddlers?|babies|baby)\\b",
-  older = "\\b(?:older|elderly|aged \\d+|geriatric)\\b",
+  # "aged 65", not "children aged 6 to 12" or "adults aged 18 to 65".
+  older = paste0("\\b(?:older|elderly|geriatric|aged (?:[6-9]\\d|1[0-2]\\d)|",
+                 "aged 5\\d (?:years )?(?:and|or) (?:over|above))\\b"),
   adults = "\\badults?\\b",
   women = "\\b(?:women|woman|female|females|(?:school)?girls?|mothers?|pregnan\\w*)\\b",
   men = "\\b(?:men|man|male|males|(?:school)?boys?|fathers?)\\b",

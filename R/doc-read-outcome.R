@@ -185,3 +185,14 @@ every_request_failed <- function(steps) {
                   !identical(s$kind, "embedding") && is.list(s$tokens), steps %||% list())
   length(req) > 0L && !any(vapply(req, function(s) isTRUE(s$ok), logical(1)))
 }
+
+#' The `error` note of a reader whose answering request `res` gave no reply to
+#' read, or NULL when it gave one. answer_outcome() then says the read failed:
+#' the requests before it may have been answered, so the trace alone does not.
+#' A request a limit refused has a note of its own (gr_read()).
+#' @noRd
+unanswered_note <- function(res) {
+  if (usable_text(res) || is_refused(res)) return(NULL)
+  error <- as_chr1(res$error, "")
+  list(error = if (nzchar(error)) error else "the answer request gave no usable reply")
+}
