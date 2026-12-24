@@ -21,7 +21,9 @@ fix5_history <- function(binary = FALSE) {
     fix5_git(repo, "commit", "--quiet", "--no-verify", "-m", "Store the data")
     store(50:1)
   }
-  cat("f <- function(x) x + 1\n", file = file.path(repo, "R", "a.R"))
+  # As bytes: cat() to a path writes Windows line endings on Windows, and the
+  # change would rightly show them.
+  writeBin(charToRaw("f <- function(x) x + 1\n"), file.path(repo, "R", "a.R"))
   cat("test_that('f adds one', expect_equal(f(5), 6))\n",
       file = file.path(repo, "tests", "testthat", "test-a.R"))
   fix5_git(repo, "add", "-A")
