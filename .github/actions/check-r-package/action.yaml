@@ -17,6 +17,10 @@ runs:
 
     - uses: r-lib/actions/setup-r-dependencies@v2
       with:
+        # Its own cache: with the shared one, this check could be given the
+        # library of a job that installs every optional package, and then run
+        # tests it is meant to skip.
+        cache-version: check
         # Hard dependencies only, plus what the suite itself needs.
         #
         # Both the source build and the vignette checks need knitr and

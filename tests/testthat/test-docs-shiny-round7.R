@@ -119,7 +119,7 @@ test_that("the app's history download keeps non-ASCII text in a C locale", {
   }
   withr::local_envvar(HARNESSR_DOC_ROOTS = normalizePath(dir))
   quiet(sys.source(app, envir = e, keep.source = FALSE))
-  f <- normalizePath(file.path(dir, "report.txt"))
+  f <- normalizePath(file.path(dir, "report.txt"), winslash = "/")
   # A session with no UTF-8: cron, a container, Rscript under LANG=C.
   withr::local_locale(c(LC_CTYPE = "C"))
   skip_if(isTRUE(l10n_info()[["UTF-8"]]), "a C locale could not be set")

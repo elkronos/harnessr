@@ -98,7 +98,7 @@ app_over_report <- function(cl, fns = list(), env = parent.frame()) {
                       .local_envir = env)
   fns$hr_client <- function(model = NULL, api_key = NULL, ...) cl
   e <- load_app(fns, env = env)
-  list(app = e, file = normalizePath(file.path(dir, "report.txt")))
+  list(app = e, file = normalizePath(file.path(dir, "report.txt"), winslash = "/"))
 }
 
 test_that("a failing answer-notes helper is shown, not swallowed", {
