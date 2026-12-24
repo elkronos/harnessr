@@ -46,7 +46,12 @@ frame with one row per arm. Names are \code{\link[=hr_config]{hr_config()}} sett
 \code{safety.sandbox} may be in the grid only when \code{sandbox} is not given:
 the argument would hold for every arm, and the arm would test nothing.}
 
-\item{dir}{The calibration's folder.}
+\item{dir}{The calibration's folder. A folder is for one model, client,
+sandbox and set of sandbox arguments: called again with another of
+these once it holds runs, \code{ag_calibrate()} stops with an error of class
+\code{hr_experiment_changed}, since the runs there would pass for the new
+setup's. Give each its own folder. A folder begun by harnessr 0.8.0 or
+earlier does not say what it ran with, and is not checked.}
 
 \item{max_usd}{The budget for the whole calibration, in US dollars.}
 
@@ -115,7 +120,9 @@ rests on an arm that changes that setting alone, \code{FALSE} when it rests
 on an arm that changes other settings too, \code{NA} when the value is
 kept, and \code{selected_from}: how many compared arms change this setting,
 \code{NA} when none was compared) and
-\code{spent_usd}.
+\code{spent_usd}, what \code{max_usd} was charged: every run, those of failed
+pairing checks and of interrupted calls among them, with a run of
+unknown cost at its cap.
 }
 \description{
 Runs in three steps, all inside \code{dir}, all under \code{max_usd}:
@@ -128,7 +135,8 @@ calibration stops there with an error of class \code{ag_pairing_failed}
 and spends nothing more. The failed check is a gate, not a
 measurement: its runs are moved to \verb{pairing-failed-<n>} in \code{dir}, so
 the next call with the same \code{dir} runs the check again, and what
-they spent still counts toward \code{max_usd}. When the budget admits
+they spent still counts toward \code{max_usd}, with a run of unknown cost
+counted at its cap. When the budget admits
 fewer pairing runs than there are pairing tasks, nothing was
 checked, and the calibration stops with an error of class
 \code{ag_pairing_not_run}.

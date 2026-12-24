@@ -70,7 +70,7 @@
 #' @param name The set's name.
 #' @param texts `NULL` to read a set, or a named list of texts that replace
 #'   those of `based_on`. The names are those of the set returned. A text
-#'   with `%d` keeps it.
+#'   with `%d` keeps it, and writes any other percent sign as `%%`.
 #' @param based_on The set `texts` changes.
 #' @return A named list of texts, with the attributes `name` and `id`: the
 #'   name and the first 12 characters of the texts' hash. Invisibly when
@@ -103,8 +103,11 @@ ag_prompt_set <- function(name = "2026-12.2", texts = NULL, based_on = "2026-12.
     ag_abort(sprintf("`texts` must be a named list of single strings, named among %s.",
                      paste(names(base), collapse = ", ")), "gr_bad_setting")
   }
-  if (!is.null(texts$repeated) && !identical(gsub("[^%]|%%", "", texts$repeated), "%")) {
-    ag_abort("The text `repeated` must hold one %d, the number of calls.", "gr_bad_setting")
+  # sprintf() reads the text, where `%%` is a percent sign.
+  marks <- gsub("%%", "", texts[["repeated"]] %ag||% "%d", fixed = TRUE)
+  if (!grepl("%d", marks, fixed = TRUE) || !identical(gsub("[^%]", "", marks), "%")) {
+    ag_abort(paste("The text `repeated` must hold one %d, the number of calls, and no other",
+                   "percent sign unless it is written %%."), "gr_bad_setting")
   }
   set <- utils::modifyList(base, texts)
   if (name %in% names(sets) && !identical(sets[[name]], set)) {

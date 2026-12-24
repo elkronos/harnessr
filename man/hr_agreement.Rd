@@ -58,7 +58,9 @@ and, from it:
 \itemize{
 \item \code{po}, the observed agreement, with a Wilson interval;
 \item Cohen's kappa, its large-sample standard error and a percentile
-bootstrap interval over items;
+bootstrap interval over items. When one rater used a single category
+kappa is 0 whatever the other did, so the error and the interval are
+\code{NA}, with a note;
 \item the prevalence index PI = (a - d) / n and bias index BI = (b - c) / n,
 for two categories only;
 \item PABAK = (k po - 1) / (k - 1) for k categories (2 po - 1 for two), whose
@@ -119,7 +121,9 @@ sorted order otherwise. If coders' factors carry different level sets
 (one coder never used "mid" and its factor has only low and high), the
 levels are merged keeping each coder's order, so low, high and low, mid,
 high give low, mid, high. Levels that conflict, or that leave the order of
-two levels open, are an error for the ordinal level. Interval and ratio levels need numeric labels.
+two levels open, are an error for the ordinal level. So is a label from a
+text or number column that is not among the levels of the coders that are
+factors. Interval and ratio levels need numeric labels.
 
 The bootstrap runs under \code{seed}, so the same data give the same interval
 every time, and the caller's random state is left as it was.

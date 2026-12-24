@@ -67,8 +67,9 @@
 #'   it read them all and `NA` when no review was read; and `tests_chars`
 #'   and `tests_chars_sent`, the characters of hidden tests the task has and
 #'   the model was sent, `NA` when nothing was sent), `set`, the set with
-#'   `apply` applied, `spent_usd` and `stopped`, `TRUE` when the cap stopped
-#'   the review early. `decided_by` names what judged the prompts: the rule
+#'   `apply` applied, `spent_usd` (`NA` when the model has no registered
+#'   price, so the cost is not known) and `stopped`, `TRUE` when the cap
+#'   stopped the review early. `decided_by` names what judged the prompts: the rule
 #'   `ag_task_interface`, and the model when one was asked.
 #' @seealso [ag_mine_tasks()], [hr_findings()]
 #' @family agent
@@ -166,7 +167,10 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
       tests_cut = if (is.null(client) || !is.na(error)) NA else chars[2] < chars[1],
       tests_chars = chars[1], tests_chars_sent = chars[2], stringsAsFactors = FALSE)
   }
-  spent <- if (!is.null(trace)) sum(hr_trace_cost(trace)$usd, na.rm = TRUE) else 0
+  # NA as soon as one request's cost is not known: a sum of the rest would
+  # pass for the whole. A mock or a replay costs nothing, priced or not.
+  spent <- if (!is.null(trace)) sum(as.numeric(hr_trace_cost(trace)$usd)) else 0
+  if (is.na(spent) && ag_offline_client(client)) spent <- 0
   structure(list(review = do.call(rbind, rows), set = ag_task_set(specs, name),
                  spent_usd = spent, stopped = stopped,
                  decided_by = c(list(hr_decider("ag_task_interface", "rule")),
@@ -183,9 +187,10 @@ print.ag_task_review <- function(x, ...) {
     cat(sprintf(", %d without an interface check", sum(!r$interface_checked)))
   }
   if (any(!is.na(r$model_findings))) {
-    cat(sprintf(", %d with model findings, %s US dollars spent",
+    cat(sprintf(", %d with model findings, %s",
                 sum(nzchar(r$model_findings) & !is.na(r$model_findings)),
-                format(signif(x$spent_usd, 3))))
+                if (is.na(x$spent_usd)) "cost unknown (a model with no registered price)" else
+                  sprintf("%s US dollars spent", format(signif(x$spent_usd, 3)))))
   }
   cat("\n")
   if (isTRUE(x$stopped)) cat("The cap stopped the model review before every task was read.\n")
@@ -313,10 +318,12 @@ ag_interface_uses <- function(texts) {
 #' The names an interface check found that the prompt does not mention.
 #' @noRd
 ag_interface_unstated <- function(found, prompt) {
-  # Named as a whole word: "g" inside "change" does not name g().
+  # Named as a whole word: "g" inside "change" does not name g(), and neither
+  # does "g.default". Dots with no name after them end a sentence.
   said <- function(x) {
     esc <- gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", x)
-    grepl(paste0("(^|[^A-Za-z0-9._])", esc, "($|[^A-Za-z0-9._])"), prompt, perl = TRUE)
+    grepl(paste0("(^|[^A-Za-z0-9._])", esc, "(?![A-Za-z0-9_]|[.]+[A-Za-z0-9_])"), prompt,
+          perl = TRUE)
   }
   fns <- Filter(Negate(said), found$fns %ag||% character(0))
   args <- list()

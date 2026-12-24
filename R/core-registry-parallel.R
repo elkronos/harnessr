@@ -299,6 +299,9 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
 #' A warning says the item's result is short of what the run would have
 #' given it. Only an `on_overflow` retry makes a second request for an item
 #' (see gr_lapply()).
+#'
+#' When an item failed, nothing is run again: the batch ends with that
+#' failure, so what the reruns paid for would be thrown away.
 #' @noRd
 batch_collect <- function(out, trace, state, rerun = NULL) {
   me <- Sys.getpid()
@@ -327,7 +330,8 @@ batch_collect <- function(out, trace, state, rerun = NULL) {
       state$stats$writes <- state$stats$writes + as.integer(r$cache[3])
     }
   }
-  for (i in again) out[[i]]$value <- rerun(i)
+  failed <- Filter(function(r) !is.null(r$error), out)
+  if (!length(failed)) for (i in again) out[[i]]$value <- rerun(i)
   if (cut > 0L) {
     gr_warn(sprintf(paste0("%d item(s) of a parallel batch made more than one request and had a ",
                            "later one refused by their share of the run's limits; their results ",
@@ -354,7 +358,6 @@ batch_collect <- function(out, trace, state, rerun = NULL) {
   # An item that failed is raised only now, after every item's trace and calls
   # are in. Raised inside the batch, it took every worker's trace with it, and
   # the calls already made and paid for were gone from the run's account.
-  failed <- Filter(function(r) !is.null(r$error), out)
   if (length(failed)) stop(failed[[1]]$error)
   lapply(out, `[[`, "value")
 }

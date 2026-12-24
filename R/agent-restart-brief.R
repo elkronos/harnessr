@@ -255,6 +255,29 @@ ag_brief_tried <- function(steps) {
   lines
 }
 
+#' The lines of ag_brief_tried() during a run: those of the trace, after one
+#' for each round an earlier segment of a resumed run made, which only the
+#' state holds. `fails` is the largest integer for a round the tests could
+#' not judge. `detail` is never shown: it can hold a hidden run's counts.
+#' @noRd
+ag_brief_tried_state <- function(rounds, steps) {
+  here <- unlist(lapply(steps, function(s) {
+    if (identical(as.character(s$label %ag||% ""), "event.repair") &&
+        isTRUE(s$detail$outcome %in% c("passed", "failed"))) as.integer(s$detail$round %ag||% NA)
+  }))
+  before <- Filter(function(r) !as.integer(r$round) %in% here, rounds %ag||% list())
+  c(vapply(before, function(r) {
+    f <- suppressWarnings(as.integer(r$fails %ag||% NA))
+    sprintf("Round %d: %s (%s).", as.integer(r$round),
+            if (identical(r$verdict, "passed")) "passed" else "failed",
+            if (startsWith(as.character(r$detail %ag||% ""), "hidden tests")) {
+              "hidden tests, not shown"
+            } else if (length(f) != 1L || is.na(f) || f == .Machine$integer.max) {
+              "visible tests"
+            } else sprintf("%d visible tests failed", f))
+  }, ""), ag_brief_tried(steps))
+}
+
 #' Open questions: question events with no answer.
 #' @noRd
 ag_brief_questions <- function(steps) {
@@ -309,7 +332,7 @@ ag_restart_brief <- function(state, ctx, undone = FALSE) {
                                                  fixed = TRUE)]
   ag_brief_text(if (!undone) task, constraints, files,
                 ag_brief_last_tests(msgs, ids %ag||% character(0)),
-                ag_brief_tried(steps), ag_brief_questions(steps),
+                ag_brief_tried_state(state$rounds, steps), ag_brief_questions(steps),
                 if (undone) "Files the last attempt changed" else "Files changed so far")
 }
 

@@ -237,8 +237,10 @@ json_reads <- function(s) {
 shortest_numbers <- function(json) {
   txt <- as.character(json)
   # Bytes, so any text inside a string passes through untouched whatever its
-  # encoding.
-  m <- gregexpr('"(?:[^"\\\\]|\\\\.)*"|-?[0-9][0-9.eE+-]*', txt, perl = TRUE, useBytes = TRUE)
+  # encoding. The groups are possessive (`++`, `*+`): a string can be matched
+  # one way only, and without them PCRE kept a way back for every character
+  # and gave up on a string of about 5 MB.
+  m <- gregexpr('"(?:[^"\\\\]++|\\\\.)*+"|-?[0-9][0-9.eE+-]*', txt, perl = TRUE, useBytes = TRUE)
   tok <- regmatches(txt, m)[[1]]
   num <- !startsWith(tok, '"')
   if (any(num)) {

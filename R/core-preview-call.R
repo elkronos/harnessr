@@ -18,10 +18,18 @@
 #' @return A list with the settings, estimated input tokens, cost estimate
 #'   in US dollars at the full output limit, and a hash of the messages and
 #'   handler parameters. Missing counts, prices and hashes give \code{NA}.
+#'   \code{max_output} and \code{estimate_usd} are for the limit you asked
+#'   for, which is what a mock handler sees. An HTTP client raises a low
+#'   limit for a reasoning model to leave room for its reasoning
+#'   (\code{reasoning_floor} in [hr_options()]) and the provider can bill all
+#'   of it. \code{sent_max_output} is the limit it sends and
+#'   \code{sent_estimate_usd} the cost at that limit. They equal the other
+#'   two when nothing is raised. Without messages the prompt's size is
+#'   unknown, so \code{sent_max_output} is the most that can be sent.
 #'   The estimate assumes uncached text at the registered rates for one
 #'   call. It is neither a spending limit nor a reservation. The model ID
 #'   is visible. Keep the result private if a hash could reveal a guessable
-#'   input. An HTTP client may use different fields or defaults.
+#'   input. An HTTP client may use different fields or other defaults.
 #' @examples
 #' client <- hr_mock_client()
 #' hr_preview_call("mock-model", 40L, messages = list(
@@ -82,7 +90,9 @@ hr_preview_call <- function(model, max_output, effort = NULL, temperature = NULL
               tokenizer = "heuristic",
               settings = hr_hash(list(info, as.numeric(unlist(limits)))),
               priced = !is.na(info$input_usd) && !is.na(info$output_usd), as_of = info$as_of,
-              prompt_tokens = NA_integer_, estimate_usd = NA_real_, request_hash = NA_character_)
+              prompt_tokens = NA_integer_, estimate_usd = NA_real_, request_hash = NA_character_,
+              sent_max_output = reasoning_output_cap(max_output, info, 0),
+              sent_estimate_usd = NA_real_)
   if (is.null(messages)) return(out)
   valid <- function(m) {
     typeof(m) == "list" && identical(attributes(m), list(names = c("role", "content"))) &&
@@ -103,5 +113,8 @@ hr_preview_call <- function(model, max_output, effort = NULL, temperature = NULL
   out$prompt_tokens <- tokens
   out$request_hash <- hr_hash(list(messages = messages, params = params))
   out$estimate_usd <- token_cost_usd(info, tokens, cap)
+  # The cap the HTTP body carries (request_body()), which the governor prices.
+  out$sent_max_output <- reasoning_output_cap(cap, info, tokens)
+  out$sent_estimate_usd <- token_cost_usd(info, tokens, out$sent_max_output)
   out
 }

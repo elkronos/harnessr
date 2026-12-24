@@ -50,6 +50,8 @@ cohen_kappa <- function(a, b) {
 #' all), the variance is zero, and the interval is a point such as [1, 1]
 #' that reads as certainty from a handful of records. Below `min_n` records
 #' the same holds in practice. Both bounds are NA there, and `$note` says why.
+#' When one rater used a single category kappa is 0 in every resample, so the
+#' kappa interval alone is NA.
 #' `min_n` = 10 is a floor chosen here, not a cited one.
 #'
 #' `paradox` is TRUE when abs(PI) exceeds `paradox_at`. That threshold is a
@@ -67,6 +69,10 @@ agreement_binary <- function(x, y, conf = 0.95, paradox_at = 0.8, min_n = 10L) {
 # The kappa bootstrap's size and seed. Fixed, so a calibration is reproducible
 # from its table alone.
 .gr_agreement_boot <- list(B = 2000L, seed = 19930501L)
+
+# Why a kappa has no interval when one rater used a single category.
+.hr_kappa_one_category <- paste("One rater used a single category, so kappa is 0 whatever",
+                                "the other rater did and its interval is not estimated.")
 
 #' The same, from the four cell counts.
 #' @noRd
@@ -114,7 +120,11 @@ agreement_2x2 <- function(a, b, c, d, conf = 0.95, paradox_at = 0.8, min_n = 10L
     sprintf("Only %d record(s); the kappa and AC1 intervals need at least %d.", n, min_n)
   } else NA_character_
   open <- is.na(note)
-  kappa_ci <- if (is.na(kappa) || !open) c(NA_real_, NA_real_) else
+  # One rater with a single category makes kappa 0 in every resample. AC1 and
+  # the rest still vary, so only the kappa interval is left out.
+  one_cat <- any(c(a + b, c + d, a + c, b + d) == 0)
+  if (open && one_cat) note <- .hr_kappa_one_category
+  kappa_ci <- if (is.na(kappa) || !open || one_cat) c(NA_real_, NA_real_) else
     kappa_boot(c(a, b, c, d), n, conf)
 
   # Gwet's AC1. Chance agreement from the pooled marginal pi_k, two categories.
@@ -179,7 +189,9 @@ kappa_boot <- function(cells, n, conf) {
 #' and, from it:
 #' * `po`, the observed agreement, with a Wilson interval;
 #' * Cohen's kappa, its large-sample standard error and a percentile
-#'   bootstrap interval over items;
+#'   bootstrap interval over items. When one rater used a single category
+#'   kappa is 0 whatever the other did, so the error and the interval are
+#'   `NA`, with a note;
 #' * the prevalence index PI = (a - d) / n and bias index BI = (b - c) / n,
 #'   for two categories only;
 #' * PABAK = (k po - 1) / (k - 1) for k categories (2 po - 1 for two), whose
@@ -237,7 +249,9 @@ kappa_boot <- function(cells, n, conf) {
 #' (one coder never used "mid" and its factor has only low and high), the
 #' levels are merged keeping each coder's order, so low, high and low, mid,
 #' high give low, mid, high. Levels that conflict, or that leave the order of
-#' two levels open, are an error for the ordinal level. Interval and ratio levels need numeric labels.
+#' two levels open, are an error for the ordinal level. So is a label from a
+#' text or number column that is not among the levels of the coders that are
+#' factors. Interval and ratio levels need numeric labels.
 #'
 #' The bootstrap runs under `seed`, so the same data give the same interval
 #' every time, and the caller's random state is left as it was.
@@ -328,6 +342,8 @@ hr_agreement <- function(x, y = NULL, coders = NULL,
 #' The two-rater nominal set behind hr_agreement().
 #' @noRd
 agreement_two <- function(x, y, positive, B, conf, seed) {
+  if (is.numeric(x)) x <- agreement_text(x)
+  if (is.numeric(y)) y <- agreement_text(y)
   if (is.factor(x) || is.factor(y)) {
     lv <- union(if (is.factor(x)) levels(x) else sort(unique(as.character(x[!is.na(x)]))),
                 if (is.factor(y)) levels(y) else sort(unique(as.character(y[!is.na(y)]))))
@@ -338,7 +354,7 @@ agreement_two <- function(x, y, positive, B, conf, seed) {
     if (length(positive) != 1L || is.na(positive)) {
       gr_abort("`positive` must be one label.", class = "gr_bad_setting")
     }
-    positive <- as.character(positive)
+    positive <- agreement_text(positive)
     # A label nobody used would add an empty category, which changes k and
     # with it PABAK and AC1 without any sign of the mistake.
     if (!positive %in% lv) {
@@ -391,6 +407,10 @@ agreement_two <- function(x, y, positive, B, conf, seed) {
       # would be a point that reads as certainty.
       notes <- c(notes, sprintf("The raters %s on every item, so the kappa and AC1 intervals are not estimated.",
                                 if (po == 1) "agree" else "disagree"))
+    } else if (sum(rowSums(tab) > 0) == 1L || sum(colSums(tab) > 0) == 1L) {
+      # Kappa is then 0 in every resample, whatever the other rater did.
+      kappa_se <- NA_real_
+      notes <- c(notes, .hr_kappa_one_category)
     } else if (B > 0) {
       kappa_ci <- kappa_boot_table(as.vector(unclass(tab)), k, n, B, conf, seed)
     }

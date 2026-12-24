@@ -11,10 +11,10 @@
 #   bash run-tests.sh --no-install # skip dependency installation
 #   bash run-tests.sh --yes        # install missing deps without asking
 #   bash run-tests.sh --deps       # list the R packages it needs, then stop
-#   bash run-tests.sh --cran       # run as CRAN does, skipping the tests it skips
+#   bash run-tests.sh --cran       # run as CRAN does: only the files in tests/cran-tests.txt
 #
 # By default NOT_CRAN is "true", so the tests that skip on CRAN (the coding
-# agent's among them) run too.
+# agent's among them) run too, with --check as without it.
 #
 set -euo pipefail
 
@@ -138,7 +138,7 @@ echo "Installed."
 # --- run ------------------------------------------------------------------
 echo
 if [ "$MODE" = "check" ]; then
-  echo "Building and checking (this takes a couple of minutes)..."
+  echo "Building and checking (this runs every test and can take an hour; with --cran, some minutes)..."
   TMP=$(mktemp -d)
   trap 'rm -rf "$TMP"' EXIT
   # Check the built tarball, not the source directory: that is what CI does,
@@ -146,7 +146,7 @@ if [ "$MODE" = "check" ]; then
   ( cd "$TMP" && R CMD build "$PKG" >/dev/null )
   TARBALL=$(ls "$TMP"/*.tar.gz | head -1)
   echo "Built: $(basename "$TARBALL")"
-  ( cd "$TMP" && _R_CHECK_FORCE_SUGGESTS_=false R CMD check "$TARBALL" --no-manual --no-build-vignettes )
+  ( cd "$TMP" && NOT_CRAN="$NOT_CRAN_VALUE" _R_CHECK_FORCE_SUGGESTS_=false R CMD check "$TARBALL" --no-manual --no-build-vignettes )
   exit $?
 fi
 
@@ -156,8 +156,16 @@ NOT_CRAN="$NOT_CRAN_VALUE" Rscript -e "
   .libPaths(c('$LIB', .libPaths()))
   suppressPackageStartupMessages({ library(harnessr); library(testthat) })
   hr_options(verbose = FALSE)
+  only <- NULL
+  if ('$NOT_CRAN_VALUE' == 'false') {
+    only <- grep('^test-', readLines(file.path('$PKG', 'tests', 'cran-tests.txt')), value = TRUE)
+    only <- sub('[.]R\$', '', sub('^test-', '', only))
+    only <- gsub('.', '[.]', only, fixed = TRUE)
+    only <- paste0('^(', paste(only, collapse = '|'), ')\$')
+  }
   res <- as.data.frame(testthat::test_dir(file.path('$PKG', 'tests', 'testthat'),
                                           package = 'harnessr',
+                                          filter = only,
                                           reporter = 'progress',
                                           stop_on_failure = FALSE))
   cat('\n----------------------------------------\n')

@@ -208,18 +208,41 @@ store_envelope <- function(kind, store, body, name = NULL, tags = NULL, masked =
 #' @return `path`, invisibly.
 #' @noRd
 store_write_file <- function(path, env, max_bytes) {
-  if (file.exists(path)) return(invisible(path))
+  store_write_files(list(store_file_bytes(path, env, max_bytes)))
+  invisible(path)
+}
+
+#' A store file ready to write: its path and its bytes, held to the limit.
+#' `bytes` is NULL for a file that is there already. An object of several
+#' files is made ready whole before any is written, so a refusal leaves none.
+#' @noRd
+store_file_bytes <- function(path, env, max_bytes) {
+  if (file.exists(path)) return(list(path = path, bytes = NULL))
   bytes <- charToRaw(enc2utf8(paste0(store_canonical(env), "\n")))
   if (length(bytes) > max_bytes) {
     file_refuse(sprintf("The file would be %.0f bytes, over the store's limit of %.0f for it. Nothing was written.",
                         length(bytes), max_bytes),
                 "hr_file_too_large", size = length(bytes), max_bytes = max_bytes)
   }
+  list(path = path, bytes = bytes)
+}
+
+#' Write files store_file_bytes() made ready, in order.
+#' @noRd
+store_write_files <- function(files) {
+  for (f in files) if (!is.null(f$bytes)) store_write_bytes(f$path, f$bytes)
+  invisible(NULL)
+}
+
+#' Write one file under a temporary name and rename it.
+#' @noRd
+store_write_bytes <- function(path, bytes) {
+  if (file.exists(path)) return(invisible(path))
   dir <- dirname(path)
   if (!dir.exists(dir)) dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   uid <- sub("\\.json$", "", basename(path))
   tmp <- file.path(dir, sprintf("%s.json.tmp-%d-%s", uid, Sys.getpid(), uid))
-  on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
+  on.exit(if (file.exists(tmp)) unlink(tmp, expand = FALSE), add = TRUE)
   writeBin(bytes, tmp)
   if (!file.rename(tmp, path) && !file.exists(path)) {
     gr_abort(sprintf("Could not write %s.", path), class = "hr_file_write_failed")

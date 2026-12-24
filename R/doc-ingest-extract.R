@@ -970,10 +970,15 @@ extract_pdf <- function(path, opts) {
   # other, and headings found so the blocks carry sections. See ingest-pdf.R.
   raw <- identical(opts[["layout", exact = TRUE]] %||% "auto", "raw")
   lines <- NULL
+  running <- NULL
   if (!raw || any(!ocr_done & nchar(gsub("[[:space:]]+", "", pages)) <= 800L)) {
     # `layout_opts` changes the pass's thresholds; empty, it runs as written.
-    lines <- do.call(drop_running_lines,
-                     c(list(lapply(pages, page_lines)), opts[["layout_opts", exact = TRUE]]))
+    whole <- lapply(pages, page_lines)
+    lines <- do.call(drop_running_lines, c(list(whole), opts[["layout_opts", exact = TRUE]]))
+    # What was taken for a running head or foot, for the document's stats: a
+    # numbered heading on each page ("Participant 101") reads as one too, and
+    # only this shows that it is gone from the text.
+    if (!raw) running <- running_lines_table(whole, lines)
   }
   # A page that did not become text through OCR and has nothing on it once
   # its running head, foot or stamp is dropped was not read, whatever OCR was
@@ -1014,11 +1019,25 @@ extract_pdf <- function(path, opts) {
     attr(out, "gr_ocr_confidence") <- confidence
   }
   attr(out, "gr_unread_pages") <- unread
+  if (!is.null(running)) attr(out, "gr_running_lines") <- running
   # How many pages the file has, for a page count that does not stop at the
   # last page any block came from.
   attr(out, "gr_pages") <- length(pages)
   if (!is.null(hidden)) attr(out, "gr_hidden") <- hidden
   out
+}
+
+#' The lines the layout pass took out as running heads and feet, by page, or
+#' NULL when it took none. `whole` and `kept` are the pages' lines before and
+#' after.
+#' @noRd
+running_lines_table <- function(whole, kept) {
+  gone <- lapply(seq_along(whole), function(i) {
+    trimws(whole[[i]][taken_lines(whole[[i]], kept[[i]])])
+  })
+  if (!any(lengths(gone))) return(NULL)
+  data.frame(page = rep(seq_along(gone), lengths(gone)),
+             text = mark_utf8(unlist(gone, use.names = FALSE)), stringsAsFactors = FALSE)
 }
 
 #' Which pages of a PDF to OCR.
@@ -1140,7 +1159,7 @@ extract_docx <- function(path, opts) {
   dir <- tempfile("harnessr_docx_")
   # The old code never removed its unzip directory; temp files leaked for the
   # life of the session.
-  on.exit(unlink(dir, recursive = TRUE, force = TRUE), add = TRUE)
+  on.exit(unlink(dir, recursive = TRUE, force = TRUE, expand = FALSE), add = TRUE)
   ocr_media <- !identical(as_chr1(opts$ocr %||% "auto"), "never") &&
     requireNamespace("tesseract", quietly = TRUE)
   docx_unzip(path, dir, media = ocr_media)

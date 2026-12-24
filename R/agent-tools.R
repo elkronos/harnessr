@@ -495,13 +495,18 @@ tool_read_knowledge <- function(args, ctx) {
   ag_observation(c(head_of(chars), cut_note(chars)))
 }
 
+#' A setting's value as the model and the trace see it: with a decimal
+#' point whatever `options(OutDec)` says.
+#' @noRd
+ag_show_value <- function(x) format(x, decimal.mark = ".")
+
 #' The set_parameter tool as offered to the model: the settings it may set,
 #' and the bounds of each, are in its description.
 #' @noRd
 ag_set_parameter_tool <- function(bounds) {
   show <- vapply(names(bounds), function(k) {
     b <- bounds[[k]]
-    if (is.numeric(b)) sprintf("%s (%s to %s)", k, format(b[1]), format(b[2]))
+    if (is.numeric(b)) sprintf("%s (%s to %s)", k, ag_show_value(b[1]), ag_show_value(b[2]))
     else sprintf("%s (one of %s)", k, paste(b, collapse = ", "))
   }, "")
   hr_tool("set_parameter", paste0(
@@ -544,7 +549,7 @@ tool_set_parameter <- function(args, ctx) {
   if (is.numeric(b)) {
     val <- suppressWarnings(as.numeric(val))
     ok <- length(val) == 1L && !is.na(val) && val >= b[1] && val <= b[2]
-    shown <- sprintf("%s to %s", format(b[1]), format(b[2]))
+    shown <- sprintf("%s to %s", ag_show_value(b[1]), ag_show_value(b[2]))
   } else {
     ok <- ag_is_string(val) && val %in% b
     shown <- paste(b, collapse = ", ")
@@ -555,9 +560,9 @@ tool_set_parameter <- function(args, ctx) {
   }
   old <- ag_live(ctx, key, NA)
   ctx$live[[key]] <- val
-  hr_trace_event(ctx$trace, "parameter", key = key, old = format(old), new = format(val),
-                 bound = shown, actor = "model", reason = args$reason)
-  ag_observation(sprintf("%s is now %s (it was %s).", key, format(val), format(old)))
+  hr_trace_event(ctx$trace, "parameter", key = key, old = ag_show_value(old),
+                 new = ag_show_value(val), bound = shown, actor = "model", reason = args$reason)
+  ag_observation(sprintf("%s is now %s (it was %s).", key, ag_show_value(val), ag_show_value(old)))
 }
 
 #' What a tool from another layer is given: the workspace's root, a function
@@ -838,9 +843,16 @@ ag_text_files <- function(sb, path = "") {
   files <- if (is.function(sb$search_files)) sb$search_files() else sb$files()
   files <- files[!startsWith(files, ".harnessr/")]
   if (ag_is_string(path) && !path %in% c(".", "/")) {
-    pre <- sub("/+$", "", gsub("\\\\", "/", path))
-    sb$path(pre)
-    files <- files[files == pre | startsWith(files, paste0(pre, "/"))]
+    # The name as the sandbox resolves it: `./R`, `R//a.R` and the absolute
+    # name of the workspace are what view takes too.
+    full <- sb$path(path)
+    if (!file.exists(full)) {
+      ag_abort(sprintf("No file or folder '%s' in the workspace.", path), "ag_no_file")
+    }
+    if (!identical(full, sb$root)) {
+      pre <- substring(full, nchar(sb$root) + 2L)
+      files <- files[files == pre | startsWith(files, paste0(pre, "/"))]
+    }
   }
   real_of <- function(p) {
     tryCatch(normalizePath(p, winslash = "/", mustWork = TRUE),
@@ -1080,7 +1092,7 @@ tool_edit <- function(args, ctx) {
   new <- paste0(substr(txt, 1L, at - 1L), new_text,
                 substr(txt, at + attr(hits, "match.length")[1], nchar(txt)))
   if (identical(dec$encoding, "UTF-8")) {
-    sb$write(args$path, new)
+    sb$write(ag_write_path(sb, args$path), new)
   } else {
     bytes <- ag_file_bytes(new, dec$encoding)
     if (is.null(bytes)) {
@@ -1090,9 +1102,22 @@ tool_edit <- function(args, ctx) {
                                     args$path, ag_encoding_label(dec$encoding)), FALSE,
                             "bad_args"))
     }
-    sb$write(args$path, bytes)
+    sb$write(ag_write_path(sb, args$path), bytes)
   }
   ag_observation(sprintf("Edited %s.", args$path))
+}
+
+#' The file an edit of `path` changes: for a link in the workspace, the
+#' file it leads to, so the link stays. The policy judges that file too, and
+#' sb$write() checks its name again.
+#' @noRd
+ag_write_path <- function(sb, path) {
+  full <- sb$path(path)
+  link <- ag_readlink(full)
+  if (is.na(link) || !nzchar(link)) return(path)
+  root <- normalizePath(sb$root, winslash = "/", mustWork = TRUE)
+  real <- normalizePath(full, winslash = "/", mustWork = TRUE)
+  if (startsWith(real, paste0(root, "/"))) substring(real, nchar(root) + 2L) else path
 }
 
 #' Where `old_text` nearly occurs in `txt`, for a failed edit: a note when
@@ -1187,14 +1212,17 @@ ag_exec_tidy <- function(sb, code) {
   on.exit({
     new <- setdiff(sb$files(), before)
     if (length(new)) {
-      sb$remove(new)
+      # By the names listed: sb$path() refuses a link that leads nowhere or
+      # out of the workspace, and a test may leave one.
+      ag_unlink(file.path(sb$root, new), aside = dirname(sb$root))
+      if (is.function(sb$mark)) sb$mark(new)
       dirs <- unique(dirname(new))
       # Folders the run made and left empty go too, deepest first.
       dirs <- dirs[order(-nchar(dirs))]
       for (d in dirs) {
         p <- file.path(sb$root, d)
         if (d != "." && dir.exists(p) && !length(list.files(p, all.files = TRUE, no.. = TRUE))) {
-          unlink(p, recursive = TRUE)
+          unlink(p, recursive = TRUE, expand = FALSE)
         }
       }
     }

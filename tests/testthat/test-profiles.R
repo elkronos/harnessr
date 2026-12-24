@@ -110,3 +110,17 @@ test_that("the price check uses the actor after applying the selected profile", 
   expect_error(run(priced, "priced-fixture", explicit = unpriced), class = "ag_unsafe")
   expect_identical(list.files(path), "sentinel")
 })
+
+test_that("a profile's quality loss and source are read by exact name", {
+  withr::defer(hr_unregister_profile("only-upper"))
+  add <- function(evidence) {
+    hr_register_profile("only-upper", list(context.strategy = "clear_then_summary"),
+                        objective = "cost", evidence = evidence)
+  }
+  add(list(quality_loss_upper = 0.01, source_note = "n"))
+  p <- hr_profiles()
+  p <- p[p$name == "only-upper", ]
+  expect_true(is.na(p$quality_loss) && is.na(p$source))
+  expect_null(hr_profile_choose("no-such-model", "no-such-family", "cost", 0.02))
+  expect_identical(add(list(quality_loss_note = "not measured")), "only-upper")
+})

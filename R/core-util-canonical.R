@@ -269,7 +269,7 @@ envelope_write <- function(path, format, version, body, sha256_field = NULL,
                 "hr_file_too_large", size = length(bytes), max_bytes = max_bytes)
   }
   tmp <- file.path(dirname(path), paste0(".tmp-", basename(path), "-", Sys.getpid()))
-  on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
+  on.exit(if (file.exists(tmp)) unlink(tmp, expand = FALSE), add = TRUE)
   writeBin(bytes, tmp)
   if (!file.rename(tmp, path)) {
     if (!file.copy(tmp, path, overwrite = TRUE)) {

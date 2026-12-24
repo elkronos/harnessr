@@ -138,7 +138,12 @@ typed_event_note <- function(label, detail) {
     policy = sprintf("%s: %s (%s)", f("decision"), f("action"), f("rule")),
     compaction = sprintf("%s: %s to %s tokens", f("strategy"), f("tokens_before"),
                          f("tokens_after")),
-    cap = sprintf("%s reached at %s", f("limit"), f("value")),
+    # A cap that was changed, not reached, says so in words.
+    cap = if (f("value") %in% c("off", .hr_cap_changed, "used up before the resume")) {
+      paste(f("limit"), f("value"))
+    } else {
+      sprintf("%s reached at %s", f("limit"), f("value"))
+    },
     guard = sprintf("%s: %s", f("guard"), f("outcome")),
     checkpoint = sprintf("checkpoint %s", f("ref")),
     setup = sprintf("%s = %s (%s)", f("key"), f("value"), f("source")),

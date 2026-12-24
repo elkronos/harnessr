@@ -200,3 +200,228 @@ test_that("arms rotate, and registered contrasts are told from the others", {
                              contrasts = hr_contrast("zz", "a", margin = 0.3)),
                class = "gr_bad_setting")
 })
+
+# ---- what the report may not claim ----------------------------------------
+
+coin_study <- function(p = 0.5, n = 60, usd = c(a = 0.03, b = 0.01), seeds = 1:6, ...) {
+  set.seed(11)
+  tasks <- stats::setNames(lapply(seq_len(n), function(i) list(i = i)), paste0("t", seq_len(n)))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = stats::runif(1) < p, spent_usd = usd[[arm$name]], fine = TRUE)
+  }
+  hr_experiment(list(a = list(name = "a"), b = list(name = "b")), tasks, runner,
+                withr::local_tempdir(.local_envir = parent.frame()), seeds = seeds, ...)
+}
+
+test_that("equal spend says so when the correct answers picked the run", {
+  ex <- coin_study()
+  expect_warning(
+    r <- withCallingHandlers(hr_experiment_report(ex, "a", B = 100, compare_at = "usd"),
+                             hr_no_rerun = function(w) invokeRestart("muffleWarning")),
+    class = "hr_accept_correct")
+  expect_true(r$matched$gold_picked)
+  expect_true(is.na(r$matched$lower) && is.na(r$matched$upper))
+  expect_match(r$notes, "correct answers picked the run for b", all = FALSE)
+  expect_false(any(grepl("tests it could see", r$notes)))
+  expect_output(print(r), "picked by the correct answers")
+  # What a run could see tells these runs apart in nothing: no difference.
+  own <- quiet_report(ex, "a", compare_at = "usd", accept = "fine")
+  expect_false(own$matched$gold_picked)
+  expect_lt(own$matched$lower, 0)
+  expect_gt(own$matched$upper, 0)
+  expect_match(own$notes, "one with `fine` TRUE", all = FALSE)
+  # Asked for by name, the score is what the run itself can see.
+  named <- quiet_report(ex, "a", compare_at = "usd", accept = "correct")
+  expect_false(is.na(named$matched$lower))
+  expect_equal(named$matched$estimate, r$matched$estimate)
+  # One run each leaves nothing to pick.
+  same <- quiet_report(coin_study(usd = c(a = 0.01, b = 0.01)), "a", compare_at = "usd")
+  expect_false(same$matched$gold_picked)
+  expect_false(is.na(same$matched$lower))
+})
+
+test_that("a coding agent's results pick the run by its visible tests", {
+  tasks <- stats::setNames(lapply(1:4, function(i) list(a = c(FALSE, TRUE), b = c(TRUE, TRUE))),
+                           paste0("t", 1:4))
+  for (kind in c("hidden_only", "never_ran", "bash_only")) {
+    r <- quiet_report(scripted_study(tasks, extra = list(
+      failure_kind = paste0("tests_failed:", kind))), "a", compare_at = "usd")
+    # No visible test failed the first run, so it is the one that counts.
+    expect_equal(r$matched$estimate, 1)
+    expect_false(r$matched$gold_picked)
+  }
+  # The runner's own record says it too, when every run passed.
+  passed <- scripted_study(stats::setNames(lapply(1:4, function(i) {
+    list(a = c(TRUE, TRUE), b = c(TRUE, TRUE))
+  }), paste0("t", 1:4)))
+  mf <- attr(passed, "manifest")
+  mf$runner <- list(kind = "coding agent")
+  attr(passed, "manifest") <- mf
+  expect_false(quiet_report(passed, "a", compare_at = "usd")$matched$gold_picked)
+})
+
+test_that("a registered margin is the one the report reads", {
+  tasks <- stats::setNames(lapply(1:200, function(i) list(i = i)), paste0("t", 1:200))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = task$i %% 10 != (if (arm$name == "a") 0 else 1), spent_usd = 0.01)
+  }
+  ex <- hr_experiment(list(a = list(name = "a"), b = list(name = "b"), c = list(name = "c")),
+                      tasks, runner, withr::local_tempdir(), seeds = 1:5,
+                      contrasts = hr_contrast("b", "a", margin = 0.01))
+  r <- quiet_report(ex, "a")
+  cmp <- r$comparisons
+  expect_equal(cmp$margin, c(0.01, 0.10))
+  expect_identical(cmp$label[1], "not detected")
+  expect_identical(cmp$registered, c(TRUE, FALSE))
+  expect_equal(cmp$registered_margin, c(0.01, NA))
+  expect_match(r$notes, "above the 1-point margin of b,", all = FALSE)
+  # Another margin is used as asked, and is not the registered test.
+  wide <- quiet_report(ex, "a", margin = 0.49)
+  expect_identical(wide$comparisons$label[1], "equivalent within margin")
+  expect_false(wide$comparisons$registered[1])
+  expect_match(wide$notes, "b was registered at a margin of 1 points and is read here at 49",
+               all = FALSE)
+  expect_match(wide$notes, "exploratory: c\\.", all = FALSE)
+  expect_output(print(wide), "within margin of 49 points")
+  same <- quiet_report(ex, "a", margin = 0.01)
+  expect_true(same$comparisons$registered[1])
+  expect_false(any(grepl("not the registered test", same$notes)))
+})
+
+test_that("an amount in dollars gets an interval that does not depend on the unit", {
+  tasks <- stats::setNames(lapply(1:20, function(i) list(i = i)), paste0("t", 1:20))
+  runner <- function(arm, task, seed, run_dir) {
+    usd <- 0.002 + arm$more + 0.0001 * ((task$i * 7 + arm$k) %% 5)
+    list(correct = TRUE, spent_usd = usd, cents = 100 * usd, seen = task$i > arm$k,
+         flag = as.integer(task$i > arm$k))
+  }
+  ex <- hr_experiment(list(a = list(more = 0, k = 0), b = list(more = 0.002, k = 19)), tasks,
+                      runner, withr::local_tempdir(), seeds = 1:2)
+  o <- quiet_report(ex, "a", outcome = c("spent_usd", "cents", "seen", "flag"))$outcomes
+  expect_equal(100 * o$lower[1], o$lower[2])
+  expect_equal(100 * o$upper[1], o$upper[2])
+  expect_gt(o$lower[1], 0)
+  # A share keeps its floor, and its interval stays a share.
+  expect_equal(o$estimate[3:4], c(-0.95, -0.95))
+  expect_equal(o$lower[3:4], c(-1, -1))
+  expect_gt(o$upper[3], -0.95 + 0.1)
+  # Free runs are no share either.
+  free <- quiet_report(scripted_study(list(t1 = list(a = TRUE, b = TRUE),
+                                           t2 = list(a = TRUE, b = TRUE)),
+                                      usd = c(a = 0, b = 0), seeds = 1), "a",
+                       outcome = "spent_usd")$outcomes
+  expect_equal(c(free$lower, free$upper), c(0, 0))
+})
+
+test_that("the interval at equal spend stays within -1 and 1", {
+  tasks <- stats::setNames(lapply(1:4, function(i) list(a = c(TRUE, TRUE), b = c(i == 1, FALSE))),
+                           paste0("t", 1:4))
+  m <- quiet_report(scripted_study(tasks, usd = c(a = 0.01, b = 0.01)), "a",
+                    compare_at = "usd")$matched
+  expect_gte(m$lower, -1)
+  expect_lte(m$upper, 1)
+})
+
+test_that("a task without a value for the outcome is counted in the notes", {
+  ex <- scripted_study(stats::setNames(lapply(1:6, function(i) {
+    list(a = c(TRUE, TRUE), b = c(TRUE, TRUE))
+  }), paste0("t", 1:6)), extra = list(steps = 3))
+  expect_false(any(grepl("left out of the comparison", quiet_report(ex, "a", outcome = "steps")$notes)))
+  ex$steps[ex$task == "t2" & ex$arm == "b" & ex$seed == 1] <- NA
+  r <- quiet_report(ex, "a", outcome = "steps")
+  expect_identical(r$outcomes$tasks, 5L)
+  expect_match(r$notes, "b: 1 of 6 task\\(s\\) were left out of the comparison of `steps`", all = FALSE)
+})
+
+test_that("dropping one capped run costs its task, not everyone's seed", {
+  tasks <- stats::setNames(lapply(1:24, function(i) list(i = i)), paste0("t", 1:24))
+  runner <- function(arm, task, seed, run_dir) {
+    hit <- arm$name == "b" && task$i <= 5 && seed == task$i
+    list(correct = arm$name == "a", spent_usd = 0.01, status = if (hit) "budget" else "done")
+  }
+  ex <- hr_experiment(list(a = list(name = "a"), b = list(name = "b")), tasks, runner,
+                      withr::local_tempdir(), seeds = 1:5)
+  # Five capped runs on five seeds: nothing would be left by seeds.
+  r <- quiet_report(ex, "a", capped = "drop")
+  expect_identical(r$report$n_items, 19L)
+  expect_identical(as.integer(r$report$runs), 5L)
+  expect_identical(r$comparisons$label, "detected: worse")
+  expect_match(r$notes, "other 40 run\\(s\\) of those 5 task\\(s\\)", all = FALSE)
+  expect_error(quiet_report(ex, "a", capped = "drop", balance = "seeds"), class = "hr_bad_bench")
+  # A budget that stopped inside seed 5 as well still costs only that seed.
+  cut <- ex[!(ex$seed == 5 & ex$task %in% paste0("t", 10:24)), ]
+  r <- quiet_report(cut, "a", capped = "drop")
+  expect_identical(r$report$n_items, 19L)
+  expect_identical(as.integer(r$report$runs), 4L)
+  # Every task capped on one seed: that seed goes.
+  all5 <- ex
+  all5$status <- ifelse(all5$seed == 5, "budget", "done")
+  r <- quiet_report(all5, "a", capped = "drop")
+  expect_identical(c(r$report$n_items, as.integer(r$report$runs)), c(24L, 4L))
+})
+
+test_that("the caps note agrees with what was done with capped runs", {
+  tasks <- stats::setNames(lapply(1:6, function(i) list(i = i)), paste0("t", 1:6))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = TRUE, spent_usd = 0.01,
+         status = if (arm$name == "b" && task$i == 1) "budget" else "passed")
+  }
+  ex <- hr_experiment(list(a = list(name = "a"), b = list(name = "b")), tasks, runner,
+                      withr::local_tempdir(), seeds = 1)
+  wrong <- quiet_report(ex, "a", capped = "wrong")$notes
+  expect_match(wrong, "counted as not solved", all = FALSE)
+  expect_match(wrong, "Arm b: a cap stopped 1 of 6 run\\(s\\), so part", all = FALSE)
+  expect_false(any(grepl("scored on what they had done", wrong)))
+  expect_match(quiet_report(ex, "a")$notes, "scored on what they had done", all = FALSE)
+  # A caller that does not say what it did gets the sentence it got before.
+  caps <- harnessr:::exp_caps(ex)
+  expect_match(harnessr:::exp_caps_notes(caps), "scored on what they had done")
+  expect_identical(harnessr:::exp_caps_notes(caps, "drop"), "Arm b: a cap stopped 1 of 6 run(s).")
+})
+
+test_that("equal spend says where a try went over the budget and which seeds it left", {
+  tasks <- stats::setNames(lapply(1:4, function(i) list(i = i)), paste0("t", 1:4))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = FALSE, spent_usd = if (arm$name == "a") 2 else c(1.6, 1.3, 0.1, 1, 1)[seed])
+  }
+  ex <- hr_experiment(list(a = list(name = "a"), b = list(name = "b")), tasks, runner,
+                      withr::local_tempdir(), seeds = 1:5)
+  r <- quiet_report(ex, "a", compare_at = "usd", accept = "correct")
+  expect_match(r$notes, "b: runs are admitted by an arm's mean cost .* 4 of 4 task\\(s\\)", all = FALSE)
+  expect_match(r$notes, "b: 4 run\\(s\\) on 4 task\\(s\\) were not used", all = FALSE)
+  even <- quiet_report(scripted_study(stats::setNames(lapply(1:3, function(i) {
+    list(a = c(TRUE, TRUE), b = c(TRUE, TRUE))
+  }), paste0("t", 1:3))), "a", compare_at = "usd", accept = "correct")
+  expect_false(any(grepl("admitted by|not used", even$notes)))
+})
+
+test_that("dropping capped runs leaves out the seed when that keeps more runs", {
+  tasks <- stats::setNames(lapply(1:12, function(i) list(i = i)), paste0("t", 1:12))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = arm$name == "a", spent_usd = 0.01,
+         status = if (arm$name == "b" && task$i > 1 && seed == 6) "budget" else "done")
+  }
+  ex <- hr_experiment(list(a = list(name = "a"), b = list(name = "b")), tasks, runner,
+                      withr::local_tempdir(), seeds = 1:6)
+  # Eleven of twelve tasks hit the cap on one seed: by task one would be left.
+  r <- quiet_report(ex, "a", capped = "drop")
+  expect_identical(c(r$report$n_items, as.integer(r$report$runs)), c(12L, 5L))
+  expect_identical(r$comparisons$label, "detected: worse")
+  expect_false(any(grepl("were left out too", r$notes)))
+})
+
+test_that("equal spend keeps its interval when the correct answers picked nothing", {
+  # Every run of a task gives the same answer, so any of them scores the same.
+  same <- stats::setNames(lapply(1:12, function(i) {
+    list(a = rep(i %% 2 == 0, 2), b = rep(i %% 3 == 0, 2))
+  }), paste0("t", 1:12))
+  ex <- scripted_study(same)
+  r <- quiet_report(ex, "a", compare_at = "usd")$matched
+  expect_equal(c(r$runs, r$reference_runs), c(1, 2))
+  expect_false(r$gold_picked)
+  expect_equal(r, quiet_report(ex, "a", compare_at = "usd", accept = "correct")$matched)
+  expect_false(is.na(r$lower))
+  same$t1$a <- c(FALSE, TRUE)
+  r <- quiet_report(scripted_study(same), "a", compare_at = "usd")$matched
+  expect_true(r$gold_picked && is.na(r$lower))
+})

@@ -47,6 +47,14 @@ seg_structural <- function(doc, spec, client, trace) {
     # the hashes, so comparing a normalised label against a raw one never
     # matched and the title was emitted twice.
     is_head <- !is.na(sec) & heading_label(b$text) == heading_label(sec)
+    # Without its number a body line can equal the heading and not be it:
+    # "2022 Results" under "# 2023 Results". One the extractor did not mark as a
+    # heading has to say the same as the label, number included, or its text
+    # would be in no chunk.
+    if (!is.null(b$kind)) {
+      is_head <- is_head & (b$kind %in% c("heading", NA) |
+                              heading_label(b$text, number = TRUE) == heading_label(sec, number = TRUE))
+    }
   }
   sec[is.na(sec)] <- .gr_no_section
   # One group per unbroken run of a section, not per label. Grouping by label
@@ -100,12 +108,12 @@ seg_structural <- function(doc, spec, client, trace) {
 #' in different shapes: the markdown extractor stores "3.1 Methods" while the
 #' block itself still reads "## 3.1 Methods". The label the segmenter PREFIXES
 #' is the extractor's section string, or for a heading found inline the heading
-#' line itself, never this normalised form.
+#' line itself, never this normalised form. `number = TRUE` keeps the number.
 #' @noRd
-heading_label <- function(x) {
+heading_label <- function(x, number = FALSE) {
   x <- trimws(as.character(x))
   x <- sub("^#{1,6}[ \t]*", "", x, perl = TRUE)
-  x <- sub("^\\d+(?:\\.\\d+)*[ \t.)]+", "", x, perl = TRUE)
+  if (!number) x <- sub("^\\d+(?:\\.\\d+)*[ \t.)]+", "", x, perl = TRUE)
   x <- sub("[ \t:.\u2014-]+$", "", x, perl = TRUE)
   trimws(x)
 }

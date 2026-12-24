@@ -77,7 +77,9 @@
 #'   `n_tasks` under the model above, `NA` when the design is too large to
 #'   enumerate), `power_target`, `expected_discordant` and `note`. With
 #'   `base` it also has `spec`, `NULL` when the design is not runnable: a list
-#'   with `proposal` (the registered [hr_propose()] proposal), `experiment`
+#'   with `proposal` (the registered [hr_propose()] proposal, which records
+#'   `n_tasks` as its planned size: run that many tasks and gate them once,
+#'   since a sign-off rule refuses any other number), `experiment`
 #'   (the `arms`, `seeds`, `max_usd`, `run_usd` and `contrasts` of
 #'   [hr_experiment()]) and `n_tasks`. Making it runs and spends nothing. Add
 #'   your tasks, runner and folder:
@@ -230,6 +232,10 @@ design_spec <- function(d, base, run_usd, search_tasks, signoff_rule) {
   proposal <- hr_propose(d$new$name, contrast, change = arms[[1]]$values[changed],
                          hypothesis = d$hypothesis, search_tasks = search_tasks,
                          max_usd = d$max_usd, signoff_rule = signoff_rule)
+  # The size is registered with the rest, so the gate can say when it decides
+  # at another one.
+  proposal$n_tasks <- d$n_tasks
+  proposal$hash <- proposal_hash(proposal)
   list(proposal = proposal, n_tasks = d$n_tasks,
        experiment = list(arms = arms, seeds = seq_len(d$seeds), max_usd = d$max_usd,
                          run_usd = run_usd, contrasts = contrast))

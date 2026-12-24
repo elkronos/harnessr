@@ -214,3 +214,20 @@ test_that("a stop at the token cap names its setting", {
   hr_call(hr_mock_client("x"), "a prompt of some words", trace = tr)
   expect_true("budget.max_tokens" %in% hr_decisions(tr)$config_key)
 })
+
+test_that("names on a setting's vector do not stop it being hashed or printed", {
+  same <- function(a, b) {
+    expect_identical(a$values, b$values)
+    expect_identical(hr_config_hash(a), hr_config_hash(b))
+    expect_output(print(a), "hr_config|profile")
+  }
+  same(hr_config(controller.rules = c("*" = "p", x = "q")),
+       hr_config(controller.rules = list("*" = "p", x = "q")))
+  same(hr_config(tools.omit = c(first = "run_r")), hr_config(tools.omit = "run_r"))
+  same(hr_config(prompts.set = c(a = "2026-12")), hr_config(prompts.set = "2026-12"))
+  same(hr_config(budget.max_usd = c(a = 1)), hr_config(budget.max_usd = 1))
+  same(hr_config(overlay = list(controller.rules = c("*" = "p"))),
+       hr_config(overlay = list(controller.rules = list("*" = "p"))))
+  expect_error(hr_config(controller.rules = c("p", x = "q")), "controller.rules",
+               class = "gr_bad_setting")
+})

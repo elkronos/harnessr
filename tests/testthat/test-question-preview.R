@@ -265,3 +265,47 @@ test_that("the direct reader and preview stop at the cited prompt's fit boundary
   expect_error(gr_read(chunks, x$question, client, spec), class = "gr_overflow")
   expect_length(client$calls(), 1L)
 })
+
+test_that("the preview gives the limit an HTTP client sends a reasoning model, and its cost", {
+  x <- preview_fixture()
+  hr_register_model("preview-raised", context_window = 50000L, max_output = 16000L,
+                    reasoning = TRUE, input_usd = 2, output_usd = 8)
+  hr_register_model("preview-plain", context_window = 50000L, max_output = 16000L,
+                    input_usd = 2, output_usd = 8)
+  look <- function(model, limit) {
+    spec <- gr_read_spec("stuff", model = model, on_overflow = "error", max_answer_tokens = limit)
+    plan <- gr_read_preview(x$sources, "private_name", x$question, spec)
+    checked <- gr_check_preview(plan, x$sources, "private_name", x$question, spec,
+                                allow_local = TRUE)
+    # The body a client would send for the same request.
+    cl <- hr_client(api_key = "sk-local-test-not-a-key", api = "chat",
+                    base_url = "https://x.invalid", model = model)
+    req <- list(messages = list(list(role = "user", content = "q")), model = model,
+                max_output = limit, info = hr_model_info(model), label = "call",
+                params = list(prompt_tokens = checked$call$prompt_tokens))
+    body <- harnessr:::request_body(cl, req)
+    list(plan = plan, checked = checked$call, sent = harnessr:::body_output_cap(body),
+         said = paste(capture.output(print(plan), print(checked)), collapse = "\n"))
+  }
+  low <- look("preview-raised", 300L)
+  expect_identical(low$checked$max_output, 300L)
+  expect_identical(low$checked$sent_max_output, low$sent)
+  expect_identical(low$checked$sent_max_output, 2048L)
+  expect_equal(low$checked$sent_estimate_usd,
+               hr_estimate_cost("preview-raised", low$checked$prompt_tokens, 2048L))
+  expect_equal(low$checked$estimate_usd,
+               hr_estimate_cost("preview-raised", low$checked$prompt_tokens, 300L))
+  expect_identical(low$plan$call$sent_max_output, 2048L)
+  expect_true(is.na(low$plan$call$sent_estimate_usd))
+  expect_match(low$said, "raises that limit to 2048 tokens", fixed = TRUE)
+  expect_match(low$said, "At the raised limit it is", fixed = TRUE)
+  # A preview saved before the sent limit was recorded still prints.
+  old <- low$plan
+  old$call$sent_max_output <- old$call$sent_estimate_usd <- NULL
+  expect_output(print(old), "Nothing sent", fixed = TRUE)
+  for (same in list(look("preview-raised", 3000L), look("preview-plain", 300L))) {
+    expect_identical(same$checked$sent_max_output, same$sent)
+    expect_identical(same$checked$sent_estimate_usd, same$checked$estimate_usd)
+    expect_false(grepl("raises that limit", same$said, fixed = TRUE))
+  }
+})

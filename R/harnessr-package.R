@@ -379,7 +379,10 @@ NULL
 #'     `clean_steps`, `clean_log` (characters removed per cleaning step, useful
 #'     when cleaning ate more than you expected) and `unread_pages` (pages that
 #'     never became text, such as scanned pages read without OCR; an answer
-#'     drawn from the document is marked partial when there are any).}
+#'     drawn from the document is marked partial when there are any). For a PDF
+#'     whose running heads and feet were dropped, also `running_lines`: one row
+#'     per line dropped, with its `page` and `text` (`chars_removed` does not
+#'     count them).}
 #'   \item{`warnings`}{Character. The warnings harnessr raised while
 #'     extracting and cleaning, named by class. Kept with the document, so a
 #'     copy served from the ingestion cache still carries them.}

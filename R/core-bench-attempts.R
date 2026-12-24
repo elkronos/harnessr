@@ -70,12 +70,14 @@ exp_pending_file <- function(dir, g) {
 }
 
 #' @noRd
-exp_pending_start <- function(dir, g, hash, coordinator, worker = coordinator) {
+exp_pending_start <- function(dir, g, hash, coordinator, worker = coordinator, run_usd = NULL) {
   path <- exp_pending_file(dir, g)
   dir.create(dirname(path), showWarnings = FALSE, mode = "0700")
   attempt <- list(id = basename(tempfile("attempt-")), arm = g$arm, task = g$task,
                   arm_hash = hash, seed = as.integer(g$seed), host = exp_host(),
                   coordinator = coordinator, worker = worker)
+  # The most it can cost, should it be cut off. As text, to keep every digit.
+  if (!is.null(run_usd)) attempt$run_usd <- format(run_usd, digits = 15)
   write_text_atomic(as.character(jsonlite::toJSON(attempt, auto_unbox = TRUE)), path)
   attempt
 }
@@ -111,9 +113,10 @@ exp_pending_clear <- function(path) {
 exp_pending_record <- function(dir, x, run_dir, recorded) {
   if (!x$id %in% recorded) {
     exp_append(file.path(dir, "interrupted.jsonl"),
-               list(arm = x$arm, arm_hash = x$arm_hash, task = x$task, seed = x$seed,
-                    spent_usd = exp_left_spend(run_dir), attempt_id = x$id,
-                    found = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")))
+               c(list(arm = x$arm, arm_hash = x$arm_hash, task = x$task, seed = x$seed,
+                      spent_usd = exp_left_spend(run_dir), attempt_id = x$id,
+                      found = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")),
+                 if (!is.null(x[["run_usd"]])) list(run_usd = x[["run_usd"]])))
   }
   if (unlink(run_dir, recursive = TRUE, expand = FALSE) != 0L || dir.exists(run_dir)) {
     gr_abort("Could not retire an interrupted run folder.", class = "hr_experiment_busy")

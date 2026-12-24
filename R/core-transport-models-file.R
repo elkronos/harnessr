@@ -163,11 +163,21 @@ models_file_read <- function(file, shipped = FALSE) {
     models_file_abort(file, row, column, problem, shipped = shipped)
   }
   if (!file.exists(file) || dir.exists(file)) fail(NA_integer_, NA_character_, "no such file.")
+  # Excel's "CSV UTF-8" opens with a byte order mark. R drops it only in a
+  # UTF-8 session; in a C locale it stayed on the first column's name, which
+  # was then refused. `path` is the same file without it.
+  path <- file
+  lead <- tryCatch(readBin(file, "raw", 3L), error = function(e) raw(0))
+  if (identical(lead, as.raw(c(0xef, 0xbb, 0xbf)))) {
+    path <- tempfile(fileext = ".csv")
+    on.exit(unlink(path, expand = FALSE), add = TRUE)
+    writeBin(readBin(file, "raw", file.size(file))[-(1:3)], path)
+  }
   # Count the fields of every line first. read.csv() fills a short row with
   # blanks and wraps a long one onto a new row, so a missing or extra comma
   # would shift values into the wrong columns without an error.
   fields <- tryCatch(
-    utils::count.fields(file, sep = ",", quote = "\"", blank.lines.skip = TRUE,
+    utils::count.fields(path, sep = ",", quote = "\"", blank.lines.skip = TRUE,
                         comment.char = ""),
     error = function(e) fail(NA_integer_, NA_character_,
                              paste0("could not be read: ", conditionMessage(e)))
@@ -183,7 +193,7 @@ models_file_read <- function(file, shipped = FALSE) {
                  fields[uneven[1]], fields[1]))
   }
   raw <- tryCatch(
-    utils::read.csv(file, colClasses = "character", na.strings = c("", "NA"),
+    utils::read.csv(path, colClasses = "character", na.strings = c("", "NA"),
                     check.names = FALSE, strip.white = TRUE, fill = FALSE,
                     comment.char = "", encoding = "UTF-8", stringsAsFactors = FALSE),
     error = function(e) fail(NA_integer_, NA_character_,

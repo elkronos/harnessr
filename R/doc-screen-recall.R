@@ -343,7 +343,7 @@ gr_screen_sample_size <- function(recall_target = 0.95, conf = 0.95, prevalence 
                                "about %s eligible records, fewer than the %s needed. Only judging ",
                                "every record (n = Inf in gr_reference()) can show the target; ",
                                "recall is then known exactly."),
-                        format(n_binomial), format(frame_n),
+                        format(n_binomial, scientific = FALSE), format(frame_n, scientific = FALSE),
                         format(round(prevalence * frame_n, 1)), format(positives))
       }
     } else {

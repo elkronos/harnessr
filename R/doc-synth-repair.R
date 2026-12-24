@@ -281,7 +281,20 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
   }
   verified <- study_verified(x$studies, x$values)
   ok_ids <- as.integer(names(verified)[verified %in% TRUE])
-  tail_ws <- sub("^.*?([[:space:]]*)$", "\\1", target, perl = TRUE)
+  # The space after a sentence is part of its piece, and a paragraph's break
+  # is the space after its last sentence. The break belongs to the place, not
+  # the sentence: a sentence taken out leaves it to the one before, and one put
+  # in after the last of a paragraph goes before it.
+  space_of <- function(p) regmatches(p, regexpr("[[:space:]]*$", p))
+  with_space <- function(p, space) paste0(sub("[[:space:]]+$", "", p), space)
+  breaks <- function(space) nchar(gsub("[^\n]", "", space))
+  take_out <- function(v, i) {
+    if (i > 1L && breaks(space_of(v[i])) > breaks(space_of(v[i - 1L]))) {
+      v[i - 1L] <- with_space(v[i - 1L], space_of(v[i]))
+    }
+    v[-i]
+  }
+  tail_ws <- space_of(target)
   new <- pieces
   new_flag <- flagged
   new_ids <- ids
@@ -291,7 +304,7 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
     if (length(intersect(cited_ids(target, "study"), ok_ids))) {
       return(fail("the sentence cites a verified record", trimws(target)))
     }
-    new <- pieces[-n]
+    new <- take_out(pieces, n)
     new_flag <- flagged[-n]
     new_ids <- ids[-n]
   } else if (kind == "insert_quote") {
@@ -314,14 +327,30 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
     if (is.na(to) || to == n) {
       return(fail("there is no such place to put it", trimws(target)))
     }
-    piece <- if (grepl("[[:space:]]$", target)) target else paste0(target, " ")
     after_text <- trimws(target)
-    new <- append(pieces, piece, after = to)
+    # Moving it to where it stands changes nothing.
+    if (kind == "move" && to == n - 1L) {
+      return(list(pieces = pieces, flagged = flagged, ids = ids, check = NA_character_,
+                  before = after_text, after = after_text))
+    }
+    item <- grepl("^[ \t]*[-*+][ \t]", target)
+    joins <- to < length(pieces) && editable[to + 1L]
+    if (to > 0L && editable[to]) {
+      # After a sentence: in its paragraph, or as a line of its own for a
+      # list item. The space that followed the sentence now follows the piece.
+      space <- space_of(pieces[to])
+      new[to] <- with_space(pieces[to], if (item) "\n" else " ")
+      if (item && nzchar(space) && !breaks(space)) space <- "\n"
+    } else {
+      # At the start, or after a heading or a table: before what follows.
+      space <- if (joins && !item) " " else if (joins) "\n" else "\n\n"
+    }
+    new <- append(new, with_space(target, space), after = to)
     new_flag <- append(flagged, flagged[n], after = to)
     new_ids <- append(ids, if (kind == "move") ids[n] else NA_integer_, after = to)
     if (kind == "move") {
       drop <- if (to < n) n + 1L else n
-      new <- new[-drop]
+      new <- take_out(new, drop)
       new_flag <- new_flag[-drop]
       new_ids <- new_ids[-drop]
     }

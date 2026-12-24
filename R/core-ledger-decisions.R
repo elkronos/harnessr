@@ -6,6 +6,11 @@
 # can be explained after the fact. hr_decisions() reads them back, together
 # with the effort raises hr_effort_log() already records, as one table.
 
+#' What a cap event says of a limit that did not hold as set, other than
+#' "off".
+#' @noRd
+.hr_cap_changed <- c("not enforced", "raised", "loosened")
+
 #' Who can make a decision: the harness's own code, the model within the
 #' bounds its configuration allows, or a person.
 #' @noRd
@@ -45,7 +50,9 @@ trace_config <- function(trace, config) {
 }
 
 #' Whether a typed event is a choice for the decision log. A cap reached is
-#' listed through the governor's refusals, so only a stop file is taken here.
+#' listed through the governor's refusals, so what is taken here is a stop
+#' file and a limit that did not hold as set: switched off, raised, loosened
+#' or not enforced.
 #' @noRd
 decision_event <- function(d) {
   switch(as_chr1(d$event, ""),
@@ -58,7 +65,7 @@ decision_event <- function(d) {
          # An allow is a choice when a list written before the run gave it.
          policy = !identical(as_chr1(d$decision, ""), "allow") || !is.null(d$rule_id),
          cap = identical(as_chr1(d$limit, ""), "stop_file") ||
-           identical(as_chr1(d$value, ""), "off"),
+           as_chr1(d$value, "") %in% c("off", .hr_cap_changed),
          FALSE)
 }
 
@@ -115,7 +122,7 @@ decision_from_event <- function(d) {
                      config_key = f("key")),
     policy = list(point = "policy", choice = paste0(f("decision"), ": ", f("action")),
                   reason = why(sprintf("rule %s", f("rule"))), config_key = "safety"),
-    cap = if (f("value") %in% c("not enforced", "raised", "loosened")) {
+    cap = if (f("value") %in% .hr_cap_changed) {
       list(point = "cap", choice = f("value"), reason = why("a limit did not hold as set"),
            config_key = f("limit"))
     } else if (identical(f("value"), "off")) {
@@ -167,9 +174,10 @@ trace_auto_recipe <- function(s) {
 #' recorded on its trace, in the order they were made: decisions written as
 #' such, and the typed events of [hr_trace_event()] that are choices (a
 #' compaction, a guard that fired, a policy decision other than allow, a
-#' stop file, a cap switched off, a setting a model changed, each setting
-#' a run started with, and a repair round that kept the best attempt). An
-#' event may carry `reason`, `actor` and `config_key`; without them the row
+#' stop file, a cap switched off, raised by a model's overlay or not enforced
+#' because the model has no price, a safety setting loosened, a setting a
+#' model changed, each setting a run started with, and a repair round that
+#' kept the best attempt). An event may carry `reason`, `actor` and `config_key`; without them the row
 #' says what the event shows and names the setting that governs it. A
 #' setting a run started with is the person's choice (`actor` `"user"`)
 #' when it came from an argument, the configuration, a profile or an

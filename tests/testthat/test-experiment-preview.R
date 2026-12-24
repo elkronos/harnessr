@@ -72,3 +72,102 @@ test_that("a pilot needs a budget and a folder of its own", {
   expect_error(hr_experiment_pilot(list(a = 1), preview_tasks(), runner, dir, max_usd = 1),
                "folder of its own", class = "gr_bad_setting")
 })
+
+two_arms <- list(a = list(name = "a"), b = list(name = "b"))
+quiet_pilot <- function(...) suppressWarnings(hr_experiment_pilot(...))
+
+test_that("the bound counts the tasks that could have disagreed", {
+  # b is scored on k of the 10 tasks.
+  scored_on <- function(k) function(arm, task, seed, run_dir) {
+    list(correct = if (arm$name == "b" && task$k > k) NA else TRUE, spent_usd = 0.01)
+  }
+  for (k in c(10, 5, 1)) {
+    p <- quiet_pilot(two_arms, preview_tasks(10), scored_on(k), withr::local_tempdir(),
+                     max_usd = 5, n_tasks = 10, seeds = 1)
+    expect_equal(p$p_disc_upper, 1 - 0.05^(1 / k))
+    expect_equal(p$p_disc_design, 1 - 0.05^(1 / k))
+  }
+  # One arm: only a task with two runs can disagree with itself.
+  one <- quiet_pilot(two_arms["a"], preview_tasks(10), function(arm, task, seed, run_dir) {
+    list(correct = TRUE, spent_usd = 1)
+  }, withr::local_tempdir(), max_usd = 12, n_tasks = 10)
+  expect_equal(one$p_disc_upper, 1 - 0.05^(1 / 2))
+})
+
+test_that("a pilot reports the seeds and tasks of this call", {
+  dir <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = arm$name == "a" || seed > 2, spent_usd = if (seed > 2) 1 else 0.01)
+  }
+  hr_experiment_pilot(two_arms, preview_tasks(4), runner, dir, max_usd = 100, seeds = 1:4)
+  p <- hr_experiment_pilot(two_arms, preview_tasks(4), runner, dir, max_usd = 100, seeds = 1:2)
+  expect_identical(p$arms$runs, c(8L, 8L))
+  expect_equal(p$arms$usd_per_run, c(0.01, 0.01))
+  expect_equal(p$p_disc, 1)
+  # The folder's spend is the folder's.
+  expect_equal(p$spent_usd, 16 * 1.01)
+  # A budget that stopped it: only the tasks that ran are listed.
+  short <- quiet_pilot(two_arms, preview_tasks(4), function(arm, task, seed, run_dir) {
+    list(correct = TRUE, spent_usd = 1)
+  }, withr::local_tempdir(), max_usd = 3)
+  expect_identical(short$tasks, c("t01", "t02"))
+  expect_output(print(short), "2 task\\(s\\)")
+})
+
+test_that("a pilot run of unknown cost is counted at the most it can have cost", {
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = TRUE, spent_usd = if (arm$name == "b" && task$k == 1) NA else 0.2)
+  }
+  pilot <- function(run_usd) quiet_pilot(two_arms, preview_tasks(4), runner,
+                                         withr::local_tempdir(.local_envir = parent.frame()),
+                                         max_usd = 1000, run_usd = run_usd)
+  p <- pilot(3)
+  expect_equal(p$arms$usd_unknown, c(0, 2))
+  expect_equal(p$arms$usd_per_run, c(0.2, 0.2))
+  expect_equal(p$arms$usd_per_run_max, c(0.2, 3))
+  expect_equal(p$usd_per_run_max, 3)
+  expect_output(print(p), "2 run\\(s\\) of unknown cost not counted")
+  v <- hr_experiment_preview(two_arms, preview_tasks(4), seeds = 1:2, run_usd = 3, pilot = p)
+  expect_match(v$notes, "of b leaves out 2 of its 8 pilot run\\(s\\)", all = FALSE)
+  # Without a bound the most is not known.
+  no_cost <- quiet_pilot(two_arms, preview_tasks(2), function(arm, task, seed, run_dir) {
+    list(correct = TRUE, spent_usd = if (arm$name == "b") NA else 0.2)
+  }, withr::local_tempdir(), max_usd = 50, run_usd = 1, n_tasks = 2)
+  v <- hr_experiment_preview(two_arms, preview_tasks(4), pilot = no_cost)
+  expect_match(v$notes, "all 4 pilot run\\(s\\) of b is unknown", all = FALSE)
+  # A pilot from an earlier version has no such count.
+  p$arms$usd_unknown <- NULL
+  expect_false(any(grepl("leaves out", hr_experiment_preview(two_arms, preview_tasks(4),
+                                                             pilot = p)$notes)))
+})
+
+test_that("the preview refuses what the experiment refuses", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0.01)
+  tasks <- preview_tasks(3)
+  same <- list(a = list(x = 1), b = list(x = 1))
+  spaced <- stats::setNames(two_arms, c("a b", "c"))
+  tagged <- list(t1 = list(tags = "R;Mac"))
+  bad <- list(list(two_arms, tasks, seeds = 1.5), list(two_arms, tasks, seeds = Inf),
+              list(two_arms, tasks, seeds = 1, workers = 0.25),
+              list(two_arms, tasks, seeds = 1, workers = 5),
+              list(two_arms, tasks, seeds = 1, reruns = "b"), list(same, tasks, seeds = 1),
+              list(spaced, tasks, seeds = 1), list(two_arms, tagged, seeds = 1))
+  for (args in bad) {
+    expect_error(do.call(hr_experiment_preview, args), class = "gr_bad_setting")
+    expect_error(do.call(hr_experiment, c(args, list(runner = runner, dir = tempfile("no-")))),
+                 class = "gr_bad_setting")
+  }
+  expect_identical(hr_experiment_preview(same, tasks, seeds = 1, reruns = "b")$runs, 6L)
+})
+
+test_that("an arm held to one configuration is priced at its cap", {
+  cfg <- hr_config("automated", budget.max_usd = 2)
+  p <- hr_experiment_preview(list(ref = cfg, edited = ag_edits_arm(cfg)), preview_tasks(3),
+                             seeds = 1:2)
+  expect_equal(p$arms$run_cap_usd, c(2, 2))
+  expect_equal(p$worst_usd, 24)
+  expect_false(any(grepl("No limit", p$notes)))
+  # An ordinary hr_arm() names no configuration, so it has no cap.
+  open <- hr_experiment_preview(list(x = hr_arm("x", function(item, ctx) "y")), preview_tasks(3))
+  expect_identical(open$worst_usd, Inf)
+})

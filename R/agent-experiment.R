@@ -214,7 +214,7 @@ ag_client_cached <- function(client) {
 #'
 #' A specification is a list with `id`, `prompt` and `test` (as in
 #' [ag_task()]), optionally `ref`, `protected`, `hidden`, `cluster`,
-#' `replaced`, `family`, `size` and `tags`, and
+#' `replaced`, `family`, `size`, `tags` and `test_parse`, and
 #' where its repository comes from: either `files`, a named list of file
 #' contents from which a small git repository is made (a toy task), or
 #' `repo = TRUE` for a task on the repository given to
@@ -369,10 +369,10 @@ ag_task_set_tasks <- function(set, repo = NULL) {
       }
       repo
     }
-    ag_task(root, s$prompt, test = s$test, ref = s$ref %ag||% "HEAD", id = s$id,
+    ag_task(root, s$prompt, test = s[["test"]], ref = s$ref %ag||% "HEAD", id = s$id,
             protected = s$protected, hidden = s$hidden, cluster = s$cluster,
             replaced = s$replaced %ag||% "remove", family = s$family, size = s$size,
-            tags = s$tags)
+            tags = s$tags, test_parse = s[["test_parse"]] %ag||% "testthat")
   })
   names(out) <- vapply(set$specs, function(s) s$id, character(1))
   out
@@ -478,12 +478,20 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
       ag_abort(sprintf("Task '%s': `%s` must not hold NA.", s$id, nm), "gr_bad_setting")
     }
   }
+  # By exact name: `$` would read `test_parse` for a `test` that is not there.
+  test <- s[["test"]]
+  # Kept only when it is not the default, as ag_task() does, so a set that
+  # reads a testthat summary line has the version it always had.
+  parse <- if (!is.null(test) && !is.null(s[["test_parse"]])) {
+    ag_task_test_parse(as.character(unlist(s[["test_parse"]])))
+  }
   protected <- if (length(s$protected)) {
     p <- as.character(unlist(s$protected))
     if (isTRUE(protected_as_given)) p else sort(p, method = "radix")
   }
   out <- list(id = s$id, prompt = s$prompt,
-              test = if (is.null(s$test)) NULL else as.character(unlist(s$test)),
+              test = if (is.null(test)) NULL else as.character(unlist(test)),
+              test_parse = if (identical(parse, "exit")) parse,
               ref = s$ref %ag||% "HEAD",
               protected = protected,
               hidden = named_text(s$hidden, "hidden"), cluster = s$cluster %ag||% s$id,
@@ -506,7 +514,7 @@ ag_json_form <- function(x) {
 #' A specification as read from JSON: lists of one string back to strings.
 #' @noRd
 ag_task_spec_restore <- function(s) {
-  if (!is.null(s$test)) s$test <- as.character(unlist(s$test))
+  if (!is.null(s[["test"]])) s$test <- as.character(unlist(s[["test"]]))
   if (!is.null(s$protected)) s$protected <- as.character(unlist(s$protected))
   if (!is.null(s$tags)) s$tags <- as.character(unlist(s$tags))
   s

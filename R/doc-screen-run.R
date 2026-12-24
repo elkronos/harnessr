@@ -411,9 +411,19 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' @section Stopping early:
 #' `stop_rule = "act"` is for sources given most likely relevant first. Before
 #' each source it runs the test of [gr_stop_test()] on the records screened so
-#' far, counting every record that was not excluded as relevant. Once the test
-#' holds, the sources left are not screened: each keeps a row with status
-#' `"skipped"` and an `error` that says so, except one restored from `store`.
+#' far. A record left `"unclear"`, or whose screening failed, may be relevant or
+#' not, so the test has to hold however many of those records are relevant.
+#' Once it does, the sources left are not screened: each keeps a row with
+#' status `"skipped"` and an `error` that says so, except one restored from
+#' `store`.
+#'
+#' Unclear and failed records therefore make screening stop later, and many of
+#' them can save most of the work the rule would have saved. Settling them
+#' first lets it stop sooner: screen in batches, decide each batch's unclear
+#' records, and run [gr_stop_test()] on the decisions so far. The `unclear`
+#' argument does not help here, because its second look comes after the last
+#' source is screened.
+#'
 #' A review that stops early can miss studies, and the test has limits that
 #' [gr_stop_test()] lists, so report the rule and its settings.
 #'

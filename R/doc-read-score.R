@@ -7,16 +7,23 @@
 #' labelled non-semantic wherever it is used.
 #' @noRd
 lexical_embed <- function(texts, dim = 512L) {
-  m <- t(vapply(texts, function(tx) {
+  counts <- lapply(texts, function(tx) {
     w <- lexical_terms(tx, min_chars = 3L)
+    if (length(w)) table(w)
+  })
+  # Each distinct term is hashed once for all the texts: hashing is most of the
+  # work, and a document's chunks share most of their words.
+  vocab <- unique(as.character(unlist(lapply(counts, names), use.names = FALSE)))
+  h <- strtoi(substr(vapply(vocab, gr_hash, character(1), USE.NAMES = FALSE), 1, 6), 16L)
+  slots <- (h %% dim) + 1L
+  m <- t(vapply(counts, function(tf) {
     v <- numeric(dim)
-    if (!length(w)) return(v)
-    tf <- table(w)
-    for (i in seq_along(tf)) {
-      h <- strtoi(substr(gr_hash(names(tf)[i]), 1, 6), 16L)
-      slot <- (h %% dim) + 1L
-      v[slot] <- v[slot] + (1 + log(as.numeric(tf[i])))
-    }
+    if (is.null(tf)) return(v)
+    slot <- slots[match(names(tf), vocab)]
+    add <- 1 + log(as.numeric(tf))
+    # Term by term, in this order: a sum in another order can differ in its
+    # last digit, and stored vectors have to stay as they were.
+    for (i in seq_along(slot)) v[slot[i]] <- v[slot[i]] + add[i]
     n <- sqrt(sum(v^2)); if (n > 0) v / n else v
   }, numeric(dim), USE.NAMES = FALSE))
   m

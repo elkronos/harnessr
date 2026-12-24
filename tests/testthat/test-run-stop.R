@@ -78,3 +78,27 @@ test_that("a question for the approver is reported before it is answered", {
            listener = function(e) if (e$event == "ask") order <<- c(order, e$note))
   expect_identical(order, c("It uses the network.", "answered"))
 })
+
+test_that("a watch takes away its own request to stop and no other folder's", {
+  root <- withr::local_tempdir()
+  a <- file.path(root, "job[ab]")
+  b <- file.path(root, "joba")
+  dir.create(a)
+  dir.create(b)
+  hr_request_stop(b)
+  hr_watch(hr_request_stop(a), dir = a)
+  expect_true(file.exists(file.path(b, "STOP")))
+  expect_false(file.exists(file.path(a, "STOP")))
+})
+
+test_that("a stop asked for inside an inner watch holds for the outer one", {
+  dir <- withr::local_tempdir()
+  other <- withr::local_tempdir()
+  hr_watch({
+    hr_watch(hr_request_stop(other), dir = other)
+    expect_false(file.exists(file.path(other, "STOP")))
+    hr_watch(hr_request_stop(dir), dir = dir)
+    expect_true(hr_stop_requested())
+  }, dir = dir)
+  expect_false(file.exists(file.path(dir, "STOP")))
+})

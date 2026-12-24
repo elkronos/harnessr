@@ -31,7 +31,10 @@
 #'   question use hashes. The model ID is visible. Keep the record private
 #'   if these values could identify your inputs. The \code{call} field is
 #'   from [hr_preview_call()]. Only a local check fills in the request hash
-#'   and input count. Missing prices leave the estimate unknown.
+#'   and input count. Missing prices leave the estimate unknown. When an
+#'   HTTP client would send a reasoning model a higher output limit than the
+#'   one you set, the printed text gives that limit and, once checked, the
+#'   cost at it.
 #' @examples
 #' f <- tempfile(fileext = ".txt")
 #' writeLines("Keep the leading zeros in 0017.", f)
@@ -181,6 +184,13 @@ print.gr_read_preview <- function(x, ...) {
   cat(sprintf("One question and %s. Stop if they do not fit.\n", scope))
   cat(sprintf("Fixed model %s, effort %s, at most %d output tokens.\n",
               call$model, effort, call$max_output))
+  # A reasoning model is sent room for its reasoning on top of a low limit,
+  # and that can all be billed. A preview saved by an earlier version does not say.
+  raised <- isTRUE(call$sent_max_output > call$max_output)
+  if (raised) {
+    cat(sprintf("An HTTP client raises that limit to %s%d tokens, to leave room for reasoning.\n",
+                if (x$checked) "" else "as many as ", call$sent_max_output))
+  }
   if (x$checked) {
     cat(sprintf("Checked locally. About %d input tokens.\n", call$prompt_tokens))
   } else {
@@ -191,6 +201,10 @@ print.gr_read_preview <- function(x, ...) {
   else {
     cat(sprintf("Estimated cost at the output limit is %s US dollars for one request.\n",
                 format(call$estimate_usd, digits = 4L)))
+    if (raised) {
+      cat(sprintf("At the raised limit it is %s US dollars. Plan for this one over HTTP.\n",
+                  format(call$sent_estimate_usd, digits = 4L)))
+    }
     if (!is.na(call$as_of)) cat(sprintf("Prices as of %s.\n", call$as_of))
   }
   cat("Local only. Nothing sent. No spending approved.\n")

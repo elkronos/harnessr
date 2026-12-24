@@ -9,11 +9,24 @@
 #' corpus store). Changing it would orphan every one of them. Never returns NA.
 #' @noRd
 gr_hash <- function(x) {
-  s <- paste(hash_parts(x, exact = FALSE), collapse = "\u0001")
+  s <- with_plain_numbers(paste(hash_parts(x, exact = FALSE), collapse = "\u0001"))
   if (requireNamespace("digest", quietly = TRUE)) {
     return(digest::digest(s, algo = "xxhash64"))
   }
   hash_fallback(s)
+}
+
+#' Evaluate `expr` with numbers written as R writes them by default.
+#'
+#' as.character(), format() and deparse() follow `options(OutDec)` and
+#' `options(scipen)`: 0.35 became "0,35" and 1e+05 became "100000". A key is
+#' made from that text, so a session that set either option found nothing a
+#' session without it had cached or recorded. Both options are put back.
+#' @noRd
+with_plain_numbers <- function(expr) {
+  old <- options(OutDec = ".", scipen = 0)
+  on.exit(options(old))
+  force(expr)
 }
 
 #' A stable hash of an R value
@@ -42,7 +55,11 @@ gr_hash <- function(x) {
 #'
 #' Attributes other than names, dimensions and factor levels are not hashed,
 #' and a classed value such as a date-time goes in as `as.character()`
-#' prints it.
+#' prints it. Numbers are written the same whatever `options(OutDec)` and
+#' `options(scipen)` are, and text with no declared encoding whose bytes are
+#' valid UTF-8 is read as UTF-8. The code of a function goes in as
+#' `deparse()` writes it, which depends on the locale when the code holds
+#' text that is not ASCII.
 #'
 #' @param x Any R value.
 #' @param exact `TRUE`, the default, tells apart the values described above.
@@ -57,7 +74,8 @@ hr_hash <- function(x, exact = TRUE) {
   if (!isTRUE(exact) && !isFALSE(exact)) {
     gr_abort("`exact` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
-  s <- paste(hash_parts(x, envid = env_name, exact = exact), collapse = "\u0001")
+  s <- with_plain_numbers(paste(hash_parts(x, envid = env_name, exact = exact, mark = TRUE),
+                                collapse = "\u0001"))
   if (!requireNamespace("digest", quietly = TRUE)) return(hash_fallback(s))
   digest::digest(charToRaw(enc2utf8(s)), algo = "sha256", serialize = FALSE)
 }
@@ -87,8 +105,14 @@ hr_hash <- function(x, exact = TRUE) {
 #' hash_escape() keeps out of every real string, so no value can spell
 #' another, and a value that hits none of the cases serialises as before.
 #' gr_hash() is frozen and passes `exact = FALSE`.
+#'
+#' `mark` puts each string through hash_text() before it is joined to
+#' others, so a C locale gives the hash a UTF-8 one does. gr_hash() hashes
+#' the encoding labels too, so it leaves this off.
 #' @noRd
-hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact = TRUE) {
+hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact = TRUE,
+                       mark = FALSE) {
+  tag <- if (mark) hash_text else identity
   if (depth > 32L) return(paste0(prefix, "=<depth>"))
   if (is.null(x)) return(paste0(prefix, "=<null>"))
   if (is.list(x)) {
@@ -97,11 +121,12 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
     if (is.null(nms)) nms <- rep("", length(x))
     nms <- hash_escape(nms)
     if (exact) nms <- hash_list_names(nms)
+    nms <- tag(nms)
     return(c(sprintf("%s=<%s:%d>", prefix, class(x)[1], length(x)),
              unlist(lapply(seq_along(x), function(i) {
                hash_parts(x[[i]],
                           paste0(prefix, "/", if (nzchar(nms[i])) nms[i] else i),
-                          depth + 1L, envid, exact)
+                          depth + 1L, envid, exact, mark)
              }), use.names = FALSE)))
   }
   if (is.function(x)) {
@@ -119,6 +144,8 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
   v <- hash_escape(tryCatch(as.character(x), error = function(e) class(x)[1]))
   nms <- hash_escape(names(x))
   if (!exact) {
+    v <- tag(v)
+    nms <- tag(nms)
     return(paste0(prefix, "=", class(x)[1], ":",
                   if (is.null(nms)) "" else paste0("[", paste(nms, collapse = ","), "]"),
                   paste(v, collapse = "\u0002")))
@@ -132,10 +159,29 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
     nms <- gsub(",", "\u0003c", nms, fixed = TRUE, useBytes = TRUE)
     nms <- gsub("]", "\u0003b", nms, fixed = TRUE, useBytes = TRUE)
   }
+  v <- tag(v)
+  nms <- tag(nms)
   paste0(prefix, "=", class(x)[1], ":",
          if (is.null(nms)) "" else paste0("[", paste(nms, collapse = ","), "]"),
-         hash_shape(x),
+         hash_shape(x, tag),
          if (length(v) || hash_plain_number(x)) paste(v, collapse = "\u0002") else "\u0003<0>")
+}
+
+#' Text as UTF-8, labelled, whatever locale the session is in.
+#'
+#' In a C locale paste() and enc2utf8() read text with no declared encoding
+#' (a line from readLines(), a file name) as bytes of the session's own, and
+#' wrote an e with an acute accent as "<c3><a9>"; paste() wrote one declared
+#' latin1 as "<e9>". So the first is labelled when its bytes are valid UTF-8
+#' and the second is converted. A UTF-8 session joins the same bytes with or
+#' without this.
+#' @noRd
+hash_text <- function(x) {
+  if (!is.character(x)) return(x)
+  x <- fp_mark_utf8(x)
+  lat <- which(Encoding(x) == "latin1")
+  if (length(lat)) x[lat] <- enc2utf8(x[lat])
+  x
 }
 
 #' The names of a list's elements, written so that none can pass for
@@ -184,9 +230,9 @@ hash_values <- function(x, v) {
 hash_plain_number <- function(x) is.numeric(x) || is.logical(x) || is.complex(x)
 
 #' The dimensions of an array and the levels of a factor, for hash_parts():
-#' empty for a value that has neither.
+#' empty for a value that has neither. `tag` labels text (see hash_parts()).
 #' @noRd
-hash_shape <- function(x) {
+hash_shape <- function(x, tag = identity) {
   d <- dim(x)
   lv <- if (is.factor(x)) levels(x)
   paste0(
@@ -194,6 +240,7 @@ hash_shape <- function(x) {
     if (!is.null(lv)) {
       lv <- hash_escape(lv)
       lv[is.na(lv)] <- "\u0003NA"
+      lv <- tag(lv)
       paste0("\u0003l", length(lv), ";", paste(lv, collapse = "\u0002"), "\u0002")
     })
 }

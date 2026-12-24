@@ -37,7 +37,8 @@ ag_protected_default <- function() {
 #'     `.github/`, `AGENTS.md`, `CLAUDE.md`, `.Rprofile` and `.Renviron`, so
 #'     a run cannot pass by changing its tests or what R runs when the tests
 #'     start. Paths are compared without regard to case, as macOS and
-#'     Windows filesystems treat them, and with `..` steps resolved. A
+#'     Windows filesystems treat them, with `..` steps resolved and, in a
+#'     run, links followed. A
 #'     `path` that is not one string is denied when any name in it is
 #'     protected.}
 #'   \item{`irreversible`}{A shell command that reaches outside the workspace
@@ -96,12 +97,14 @@ ag_protected_default <- function() {
 #'   names a shell command may run, such as [ag_command_allowlist()]. With
 #'   one, rule `allowlist` asks a person about any command not on it, and
 #'   about an interpreter given inline code (`Rscript -e`, `python -c`,
-#'   `sh -c`, `node -e`, `perl -e`), which can run anything; in an automated
-#'   run that is a denial. It is checked after the default denials.
+#'   `sh -c`, `node -e`, `perl -e`) or code from a pipe or a here-document
+#'   (`Rscript -`, `... | R`), which can run anything; in an automated run
+#'   that is a denial. It is checked after the default denials.
 #' @param rules Extra rules, each a function of `(call, args, ctx)` that
 #'   returns `NULL` for no opinion or a list with `decision` and `reason`,
-#'   named by its id. They are checked after the default denials and before
-#'   the default allow.
+#'   named by its id, which may not be blank, used twice or the name of a
+#'   rule above. They are checked after the default denials and before the
+#'   default allow.
 #' @param new_tests Whether the model may add test files of its own: the
 #'   `create` tool may make a new `tests/testthat/test-*.R`, though the rest
 #'   of `tests/` stays protected. [ag_run()] takes such files out before the
@@ -140,6 +143,14 @@ ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_d
   if (!is.list(rules) || (length(rules) && (is.null(names(rules)) ||
                                             !all(vapply(rules, is.function, logical(1)))))) {
     ag_abort("`rules` must be a named list of functions.", "gr_bad_setting")
+  }
+  taken <- c(names(ag_policy_denials(list(protected = protected))), "default_allow")
+  bad <- names(rules)[is.na(names(rules)) | !nzchar(names(rules)) | duplicated(names(rules)) |
+                        names(rules) %in% taken]
+  if (length(bad)) {
+    ag_abort(sprintf(paste0("Each of `rules` needs a name of its own that no built-in rule has; ",
+                            "'%s' is blank, given twice or built in."), bad[[1L]]),
+             "gr_bad_setting")
   }
   if (automated) {
     dropped <- setdiff(ag_protected_default(), protected)
@@ -200,6 +211,27 @@ ag_policy_rel_path <- function(path, ctx) {
     }
   }
   if (!length(out)) "." else paste(out, collapse = "/")
+}
+
+#' Where a write to `path` lands, relative to the workspace root, with
+#' every link on the way followed; NULL with no sandbox, or for a path the
+#' sandbox refuses. A file that does not exist yet is placed in the nearest
+#' folder that does.
+#' @noRd
+ag_policy_real_path <- function(path, ctx) {
+  sb <- ctx$sandbox
+  if (!ag_is_string(path) || !is.function(sb$path) || !ag_is_string(sb$root)) return(NULL)
+  tryCatch({
+    root <- normalizePath(sb$root, winslash = "/", mustWork = TRUE)
+    at <- sb$path(path)
+    rest <- character(0)
+    while (!file.exists(at) && dirname(at) != at) {
+      rest <- c(basename(at), rest)
+      at <- dirname(at)
+    }
+    full <- paste(c(normalizePath(at, winslash = "/", mustWork = TRUE), rest), collapse = "/")
+    if (startsWith(full, paste0(root, "/"))) substring(full, nchar(root) + 2L)
+  }, error = function(e) NULL)
 }
 
 #' The arguments of a tool call as the rules read them: a list as it is,
@@ -273,10 +305,14 @@ ag_policy_check <- function(policy, call, ctx = list()) {
   # Every rule that denies is heard before an approval counts: an approval
   # used to end the check, so a later rule's denial was never reached.
   asks <- list()
-  for (id in names(rules)) {
+  # Taken by place, not by name: two rules may share one in a policy that
+  # was changed by hand.
+  ids <- make.unique(names(rules))
+  for (k in seq_along(rules)) {
+    id <- ids[[k]]
     # A rule that fails on what a model wrote denies the call; it must not
     # end the run or let the call through unjudged.
-    got <- tryCatch(rules[[id]](call, args, ctx), error = function(e) {
+    got <- tryCatch(rules[[k]](call, args, ctx), error = function(e) {
       list(decision = "deny", reason = paste0("The rule could not read this call (",
                                               conditionMessage(e), ")."))
     })
@@ -369,9 +405,47 @@ ag_shell_off_list <- function(cmd, allowlist) {
                               (nchar(c$args) > 2 & startsWith(c$args, flag)))) {
       return(sprintf("%s %s with inline code", c$verb, flag))
     }
+    if (ag_shell_stdin_code(c)) {
+      return(sprintf("%s with code from its standard input", c$verb))
+    }
     if (!c$verb %in% allowlist) return(c$verb)
   }
   NA_character_
+}
+
+#' Whether an interpreter is given no script by name, so it runs what its
+#' standard input or a process substitution sends (`Rscript -`, `... | R`).
+#' Its input from a file by name (`R --no-save < a.R`) is a script. The
+#' shells are left to the opaque rule, which asks about one with no script.
+#' @param c One command of ag_shell_commands().
+#' @noRd
+ag_shell_stdin_code <- function(c) {
+  takes <- list(R = character(0), Rscript = character(0), python = c("-W", "-X"),
+                python3 = c("-W", "-X"), node = c("-r", "--require", "--import"),
+                perl = "-I", ruby = c("-I", "-r"))
+  if (!c$verb %in% names(takes)) return(FALSE)
+  a <- c$args
+  stdin <- function(x) {
+    x == "<" | (!isTRUE(c$file_in) & (x == "-" | ag_shell_is_stdin(x)))
+  }
+  if (c$verb == "R") {
+    # R takes no script as an operand, only by -f, --file or its input.
+    if (length(a) && a[1] %in% c("CMD", "RHOME")) return(FALSE)
+    file <- c(a[which(a %in% c("-f", "--file")) + 1L],
+              sub("^--file=", "", grep("^--file=", a, value = TRUE)))
+    file <- file[!is.na(file)]
+    if (length(file)) return(any(stdin(file)))
+  } else {
+    while (length(a) && startsWith(a[1], "-") && a[1] != "-") {
+      if (grepl("^python", c$verb) && startsWith(a[1], "-m")) return(FALSE)
+      if (any(a[1] %in% c("--version", "--help", "-V", "-h", "-v"))) return(FALSE)
+      a <- a[-seq_len(min(length(a), if (a[1] %in% takes[[c$verb]]) 2L else 1L))]
+    }
+    if (length(a)) return(stdin(a[1]))
+    # Rscript with no file prints its usage.
+    if (c$verb == "Rscript") return(FALSE)
+  }
+  !isTRUE(c$file_in) && !any(a %in% c("--version", "--help", "-h"))
 }
 
 #' The default denials of a policy, as named rule functions.
@@ -423,13 +497,15 @@ ag_policy_denials <- function(policy) {
           "%s is protected: a run may not change its tests or how it is graded.", hit[[1]])))
       }
       rel <- ag_policy_rel_path(args$path, ctx)
+      # A link of an innocent name may lead to a protected file.
+      real <- ag_policy_real_path(args$path, ctx)
       # With new_tests, a new test file of the model's own may be created.
       if (identical(call$name, "create") && isTRUE(policy$new_tests) &&
-          ag_own_test_path(rel) &&
+          ag_own_test_path(rel) && (is.null(real) || !under(real) || ag_own_test_path(real)) &&
           !isTRUE(tryCatch(ctx$sandbox$exists(rel), error = function(e) TRUE))) {
         return(NULL)
       }
-      if (under(rel)) {
+      if (under(rel) || (!is.null(real) && under(real))) {
         list(decision = "deny", reason = sprintf(
           "%s is protected: a run may not change its tests or how it is graded.", args$path))
       }

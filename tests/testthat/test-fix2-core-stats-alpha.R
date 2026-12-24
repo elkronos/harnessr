@@ -162,3 +162,22 @@ test_that("perfect coder agreement gives no bootstrap interval", {
   expect_true(all(is.na(a$stats$lower)) && all(is.na(a$stats$upper)))
   expect_match(a$notes[1], "agreed on every pair")
 })
+
+test_that("an ordinal label outside the coders' factor levels is an error", {
+  lab <- rep(c("none", "some", "most"), 20)
+  a <- factor(ifelse(lab == "some", "most", lab), levels = c("none", "most"))
+  expect_error(hr_agreement(data.frame(a, b = lab), level = "ordinal", B = 0),
+               "some", class = "gr_bad_setting")
+  # Nominal agreement needs no order, and a text column within the levels is fine.
+  expect_s3_class(hr_agreement(data.frame(a, b = lab), B = 0), "hr_agreement")
+  full <- factor(lab, levels = c("none", "some", "most"))
+  expect_equal(hr_agreement(data.frame(full, b = lab), level = "ordinal", B = 0)$alpha, 1)
+})
+
+test_that("an integer and a double label of the same value are one category", {
+  i <- rep(c(100000L, 200000L), 20)
+  expect_equal(hr_agreement(i, as.numeric(i), B = 0)$po, 1)
+  expect_equal(hr_agreement(data.frame(i, as.numeric(i)), level = "ordinal", B = 0)$alpha, 1)
+  people <- data.frame(a = i, b = i, c = i)
+  expect_equal(suppressWarnings(hr_alt_test(as.numeric(i), people, expertise = "skilled"))$rho, 1)
+})

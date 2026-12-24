@@ -89,15 +89,26 @@ mask_stub <- function(turn, tokens) {
           turn$id, mask_title(turn), as.integer(tokens), from, turn$id)
 }
 
-#' The turn ids a text names as "turn 7" or "turn #7", or as a list after
-#' the plural: "turns 3 and 7", "turns 3, 5, or 7".
+#' The turn ids a text names as "turn 7" or "turn #7", or after the plural as
+#' a list ("turns 3 and 7", "turns 3, 5, or 7") or a range ("turns 3 to 7",
+#' "turns 3-7"). `known` are the ids of the conversation's turns: a range names
+#' those of them between its ends, however far it reaches. The singular names
+#' one turn, since "turn 3 to 5 minutes" is no range.
 #' @noRd
-mask_named_ids <- function(text) {
+mask_named_ids <- function(text, known = integer(0)) {
   one <- "#?\\s*[0-9]+"
+  to <- "(?:\\s*[-\u2013\u2014]\\s*|\\s+(?:to|through|thru)\\s+)"
+  part <- sprintf("%s(?:%s%s)?", one, to, one)
   sep <- "(?:\\s*,\\s*(?:(?:and|or)\\s+)?|\\s+(?:and|or|&)\\s+)"
-  pattern <- sprintf("(?i)\\bturn\\s*%s|\\bturns\\s*%s(?:%s%s)*", one, one, sep, one)
-  m <- regmatches(text, gregexpr(pattern, text, perl = TRUE))[[1]]
-  unique(as.integer(unlist(regmatches(m, gregexpr("[0-9]+", m)))))
+  pattern <- sprintf("(?i)\\bturn\\s*%s|\\bturns\\s*%s(?:%s%s)*", one, part, sep, part)
+  find <- function(p, x) regmatches(x, gregexpr(p, x, perl = TRUE))
+  ids <- lapply(unlist(find(paste0("(?i)", part), find(pattern, text)[[1]])), function(p) {
+    ends <- as.numeric(find("[0-9]+", p)[[1]])
+    if (length(ends) < 2L) return(ends)
+    c(ends[1L], sort(known[known > min(ends) & known < max(ends)]), ends[2L])
+  })
+  ids <- unique(as.numeric(unlist(ids)))
+  as.integer(ids[ids <= .Machine$integer.max])
 }
 
 #' The input budget masking measures the history against.
@@ -199,7 +210,7 @@ mask_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns,
   m <- conv$mask
   model <- conversation_model(conv)
   newest <- turns[[length(turns)]]
-  named <- mask_named_ids(newest$text)
+  named <- mask_named_ids(newest$text, vapply(turns, function(t) t$id, integer(1)))
   st <- mask_lift_state(turns, epoch, setdiff(named, newest$id), "reference", model)
   turns <- st$turns
   epoch <- st$epoch
@@ -287,8 +298,9 @@ hr_turn <- function(conv, id) {
 #' Send masked or summarised turns whole again
 #'
 #' `hr_unmask()` takes turns out of the mask, so the next request sends
-#' them whole. Naming a turn in the text of [hr_say()], as "turn 7" or in a
-#' list such as "turns 3 and 7", unmasks it the same way. Either changes
+#' them whole. Naming a turn in the text of [hr_say()], as "turn 7", in a
+#' list such as "turns 3 and 7" or in a range such as "turns 3 to 7",
+#' unmasks it the same way. Either changes
 #' the request at that turn, so it starts a new epoch and is recorded in the
 #' trace as a `"conversation.unmask"` step. The next request sends an
 #' unmasked turn whole, whatever the trigger. After that, when the

@@ -112,7 +112,7 @@ write_text_atomic <- function(text, path) {
   target <- link_target(path)
   tmp <- paste0(target, ".tmp-", Sys.getpid())
   done <- FALSE
-  on.exit(if (!done && file.exists(tmp) && !dir.exists(tmp)) unlink(tmp), add = TRUE)
+  on.exit(if (!done && file.exists(tmp) && !dir.exists(tmp)) unlink(tmp, expand = FALSE), add = TRUE)
   mode <- if (file.exists(target) && !dir.exists(target)) file.mode(target) else NA
   cause <- NULL
   ok <- tryCatch({
@@ -578,6 +578,8 @@ replay_steps <- function(source) {
       # The harnessr-replay-v2 key the call recorded, or NA for a step made
       # before it existed, which is looked up by readgpt-replay-v1 instead.
       key = replay_step_key(st$replay_key),
+      # The names of the tools it offered, for the message of a miss.
+      tools = as.character(unlist(st[["tools", exact = TRUE]])),
       # Which draw of a sampled request the call was; 0 for an ordinary call.
       draw = max(as_int1(params[["draw_index", exact = TRUE]], 0L), 0L),
       # Whose draw it was (an hr_benchmark() arm), or NA. See replay_lookup().
@@ -798,7 +800,8 @@ replay_prompt <- function(p) {
 #' @noRd
 replay_key <- function(messages, model, effort = NULL, temperature = NULL, max_output = NULL,
                        schema = NULL, schema_name = "result", tools = NULL) {
-  hr_hash(c("harnessr-replay-v2",
+  parts <- with_plain_numbers(c(
+            "harnessr-replay-v2",
             as_chr1(model, "?"),
             if (!is.null(effort)) paste0("effort:", as_chr1(effort)),
             paste0("temperature:",
@@ -810,6 +813,7 @@ replay_key <- function(messages, model, effort = NULL, temperature = NULL, max_o
             else paste0("schema:", as_chr1(schema_name, "result"), ":", hr_hash(schema)),
             tools_key_part(tools),
             key_text(message_key_parts(messages))))
+  hr_hash(parts)
 }
 
 #' A step's recorded replay_key, when it is one; NA otherwise.
@@ -1045,14 +1049,17 @@ replay_lookup <- function(client, req) {
 }
 
 #' The detail of a gr_replay_miss for a prompt recorded for this model at the
-#' effort the call asked for: the temperature, output cap or schema differ.
+#' effort the call asked for: the temperature, output cap, schema or tools
+#' differ.
 #'
 #' Names what the first such recorded step asked for next to what this call
-#' asks for, and which of the three differ. The step's params_sent holds the
+#' asks for, and which of them differ. The step's params_sent holds the
 #' cap after it was held to the model's limit, while the key holds the cap
 #' the call asked for, so that one is found by trying the likely values
 #' against the step's key. A schema is compared by the hash of its body as
-#' well as its name. A step with neither a key nor a params_sent is only said
+#' well as its name. A step keeps the names of its tools and not their
+#' definitions, so tools of the same names are taken to differ in their
+#' definitions only when nothing else can explain the miss. A step with neither a key nor a params_sent is only said
 #' to differ.
 #' @noRd
 replay_settings_miss <- function(idx, req, ask) {
@@ -1061,8 +1068,11 @@ replay_settings_miss <- function(idx, req, ask) {
     identical(legacy_replay_key_v1(st$prompt, st$model), km) &&
       identical(as_chr1(st$effort, "<none>"), ask)
   }, c(unlist(unname(idx$v2), recursive = FALSE), unlist(unname(idx$full), recursive = FALSE)))
+  has_tools <- length(req$tools) > 0L || any(vapply(steps, function(s) length(s$tools) > 0L,
+                                                    logical(1)))
   intro <- paste0(" The same prompt IS recorded for this model at the effort this call asked ",
-                 "for, but with another temperature, output cap or JSON schema.")
+                 "for, but with another temperature, output cap",
+                 if (has_tools) ", JSON schema or set of tools." else " or JSON schema.")
   advice <- " Replay the run with the settings it was recorded with."
   if (!length(steps)) return(paste0(intro, advice))
   st <- steps[[1]]
@@ -1081,6 +1091,12 @@ replay_settings_miss <- function(idx, req, ask) {
   name_rec <- if (is.list(sent)) as_chr1(sent$schema_name, NA_character_) else NA_character_
   hash_rec <- if (is.list(sent)) as_chr1(sent$schema_hash, NA_character_) else NA_character_
   schema_same <- if (is.list(sent)) identical(name_rec, name_now) && identical(hash_rec, hash_now)
+  tools_now <- vapply(req$tools %||% list(), function(t) as_chr1(t$name, "?"), character(1))
+  tools_rec <- as.character(st$tools)
+  tools_diff <- !identical(unname(tools_now), unname(tools_rec))
+  # A step that offered tools this call does not is not found by any key
+  # tried below, and one that offered none is tried without.
+  with_tools <- if (length(tools_rec)) req$tools
   cap_rec <- NULL
   cap_known <- FALSE
   if (!is.na(st$key) && (isTRUE(schema_same) || (is.list(sent) && is.na(hash_rec)))) {
@@ -1089,7 +1105,8 @@ replay_settings_miss <- function(idx, req, ask) {
       for (cap in unique(list(cap_now, cap_sent, NULL))) {
         if (cap_known) next
         k <- replay_key(st$prompt, st$model, e, temperature = t, max_output = cap,
-                        schema = sc, schema_name = if (!is.null(sc)) name_now else "result")
+                        schema = sc, schema_name = if (!is.null(sc)) name_now else "result",
+                        tools = with_tools)
         if (identical(k, st$key)) {
           temp_rec <- t
           cap_rec <- cap
@@ -1108,16 +1125,32 @@ replay_settings_miss <- function(idx, req, ask) {
   rec_cap <- if (cap_known) fmt_cap(cap_rec)
              else if (is.null(cap_sent)) "an output cap it did not record"
              else sprintf("an output cap it sent as %s once held to the model's limit", format(cap_sent))
-  rec <- sprintf("%s, %s and %s", fmt_temp(temp_rec), rec_cap,
-                 if (is.list(sent)) fmt_schema(name_rec) else "the schema this call has")
-  now <- sprintf("%s, %s and %s", fmt_temp(temp_now), fmt_cap(cap_now),
-                 fmt_schema(name_now, identical(name_rec, name_now) && !identical(hash_rec, hash_now)))
+  fmt_tools <- function(nms) {
+    if (!has_tools) ""
+    else if (!length(nms)) ", with no tools"
+    else sprintf(", with the tools %s", paste(sprintf("'%s'", nms), collapse = ", "))
+  }
+  rec <- sprintf("%s, %s and %s%s", fmt_temp(temp_rec), rec_cap,
+                 if (is.list(sent)) fmt_schema(name_rec) else "the schema this call has",
+                 fmt_tools(tools_rec))
+  now <- sprintf("%s, %s and %s%s", fmt_temp(temp_now), fmt_cap(cap_now),
+                 fmt_schema(name_now, identical(name_rec, name_now) && !identical(hash_rec, hash_now)),
+                 fmt_tools(tools_now))
 
   temp_diff <- !identical(temp_rec, temp_now)
   schema_diff <- is.list(sent) && !isTRUE(schema_same)
-  cap_diff <- if (cap_known) !identical(cap_rec, cap_now) else !temp_diff && !schema_diff
+  # Without the recorded cap, the one it was sent with is compared to the one
+  # this call would be sent with.
+  cap_sent_now <- num(reasoning_output_cap(req$max_output, req$info, request_window_tokens(req)))
+  cap_same <- !is.null(cap_sent) && cap_sent %in% c(num(req$max_output), cap_sent_now)
+  defs_diff <- !cap_known && !tools_diff && length(tools_now) > 0L && cap_same &&
+    !temp_diff && !schema_diff
+  cap_diff <- if (cap_known) !identical(cap_rec, cap_now)
+              else if (tools_diff) !is.null(cap_sent) && !cap_same
+              else !temp_diff && !schema_diff && !defs_diff
   causes <- c(if (temp_diff) "the temperature", if (cap_diff) "the output cap asked for",
-              if (schema_diff) "the JSON schema")
+              if (schema_diff) "the JSON schema", if (tools_diff) "the tools offered",
+              if (defs_diff) "the descriptions or parameters of the tools offered")
   paste0(intro, sprintf(" The recorded call asked for %s; this call asks for %s.", rec, now),
          if (length(causes)) sprintf(" They differ in %s.", paste(causes, collapse = " and ")),
          advice)

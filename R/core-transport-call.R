@@ -863,7 +863,8 @@ governor_input_tokens <- function(client, req) {
 #' @noRd
 json_token_count <- function(x, model) {
   if (is.null(x) || (is.list(x) && !length(x))) return(0L)
-  json <- jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA, null = "null", na = "null")
+  json <- jsonlite::toJSON(label_utf8_deep(x), auto_unbox = TRUE, digits = NA, null = "null",
+                           na = "null")
   as.integer(sum(hr_count_tokens(as.character(json), model = model)))
 }
 
@@ -1126,6 +1127,15 @@ client_dispatch.gr_client <- function(client, req) {
   refusal <- if (is.function(req$admit)) req$admit()
   if (!is.null(refusal)) return(refused_result(refusal, req$model))
   res <- client_send(client, req)
+  # What the reply itself used, when an attempt before it was charged too
+  # (client_send.gr_client()). The entry keeps the reply's own size: a later
+  # hit has no lost attempt of its own to report.
+  entry <- res
+  if (!is.null(res[["reply_usage", exact = TRUE]])) {
+    entry$usage <- res$reply_usage
+    entry$reply_usage <- NULL
+    res$reply_usage <- NULL
+  }
 
   # A reply cut off at the cap is not stored either. It is an incomplete answer,
   # and caching it made the cut permanent: every later run replayed the same
@@ -1134,7 +1144,7 @@ client_dispatch.gr_client <- function(client, req) {
   # not parse is as much a failure as a timeout.
   if (inherits(cache, "gr_cache") && isTRUE(res$ok) &&
       !identical(res$finish_reason, "length") && usable(res)) {
-    cache_put(cache, key, res)
+    cache_put(cache, key, entry)
   }
   res
 }
@@ -1181,7 +1191,8 @@ client_send.gr_client <- function(client, req) {
   }
   client[[".time_left"]] <- req$time_left
   client[[".flight"]] <- req$flight
-  out <- http_call(client, request_url(client), request_body(client, req))
+  body <- request_body(client, req)
+  out <- http_call(client, request_url(client), body)
   # The model asked for, which pricing and the trace key on. The one the
   # provider says answered is kept apart, in `served_model`.
   out$model <- req$model
@@ -1190,6 +1201,7 @@ client_send.gr_client <- function(client, req) {
   sent_tokens <- request_sent_tokens(req, schema = TRUE)
   out$usage <- settle_usage(out$usage, sent_tokens,
                             reply_counted_text(out$text, out[["tool_calls", exact = TRUE]]))
+  reply_usage <- out$usage
   # http_call() says how many attempts may have been billed that the usage
   # above does not stand for (a timeout before a good reply, each timeout
   # after the first of a call that failed). Each is charged one prompt here,
@@ -1203,20 +1215,35 @@ client_send.gr_client <- function(client, req) {
   }
   out$prompts_owed <- NULL
   # A reply that may have been written and billed but never came back is
-  # charged at the request's output cap, the most it can have cost.
+  # charged at the output cap the request was sent with, the most it can have
+  # cost.
   unread <- as_int1(out$outputs_owed, 0L)
   if (!is.na(unread) && unread > 0L) {
-    out$usage$output <- out$usage$output + unread * request_output_cap(req)
+    out$usage$output <- out$usage$output + unread * request_output_cap(req, body_output_cap(body))
     out$usage$provenance <- weaker_provenance(out$usage$provenance, local_provenance())
   }
   out$outputs_owed <- NULL
+  if (isTRUE(out$ok) && !identical(out$usage, reply_usage)) out$reply_usage <- reply_usage
   out
 }
 
-#' The output cap an HTTP request goes out with, as whole tokens.
+#' The output limit a request body carries, under whichever name its API uses.
 #' @noRd
-request_output_cap <- function(req) {
-  cap <- as_num1(reasoning_output_cap(req$max_output, req$info, request_window_tokens(req)), 0)
+body_output_cap <- function(body) {
+  body[["max_output_tokens", exact = TRUE]] %||%
+    body[["max_completion_tokens", exact = TRUE]] %||% body[["max_tokens", exact = TRUE]]
+}
+
+#' The output cap a request goes out with, as whole tokens. `sent` is the cap
+#' of the request as sent, which a field the caller added through
+#' `extra_body` or `...` can have replaced; without it the cap is worked out
+#' from what the call asked for.
+#' @noRd
+request_output_cap <- function(req, sent = NULL) {
+  cap <- as_num1(sent, NA_real_)
+  if (is.na(cap)) {
+    cap <- as_num1(reasoning_output_cap(req$max_output, req$info, request_window_tokens(req)), 0)
+  }
   if (is.finite(cap) && cap > 0) as.integer(min(cap, .Machine$integer.max)) else 0L
 }
 
@@ -1241,8 +1268,8 @@ record_interrupted <- function(trace, client, req, params, label, messages, sent
   # Not twice, should the interrupt be signalled again on its way out.
   req$flight$open <- FALSE
   req$flight$owed <- 0L
-  usage <- usage_record(n * request_sent_tokens(req, schema = TRUE), n * request_output_cap(req),
-                        local_provenance())
+  cap <- request_output_cap(req, if (is.list(sent)) sent$max_output)
+  usage <- usage_record(n * request_sent_tokens(req, schema = TRUE), n * cap, local_provenance())
   res <- gr_result(FALSE, model = req$model, usage = usage, attempts = n, error = paste0(
     "The request was interrupted. It may have been billed, so it is counted at its prompt and ",
     "its full output cap."))
@@ -1304,8 +1331,7 @@ client_sent_params.gr_client <- function(client, req) {
               if (is.list(oc)) oc[["effort", exact = TRUE]]
             }
             else body[["reasoning_effort", exact = TRUE]]
-  cap <- body[["max_output_tokens", exact = TRUE]] %||%
-    body[["max_completion_tokens", exact = TRUE]] %||% body[["max_tokens", exact = TRUE]]
+  cap <- body_output_cap(body)
   extra <- utils::modifyList(client$extra_body %||% list(), req$extra %||% list())
   sent_params(model = body[["model", exact = TRUE]], api = client$api,
               base_url = client$base_url, max_output = cap,
@@ -1354,7 +1380,8 @@ sent_params <- function(model, api, base_url, max_output, temperature, effort, s
 #' @noRd
 json_sha256 <- function(x) {
   if (is.null(x) || (is.list(x) && !length(x))) return(NA_character_)
-  json <- jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA, null = "null", na = "null")
+  json <- jsonlite::toJSON(label_utf8_deep(x), auto_unbox = TRUE, digits = NA, null = "null",
+                           na = "null")
   digest::digest(charToRaw(enc2utf8(as.character(json))), algo = "sha256", serialize = FALSE)
 }
 

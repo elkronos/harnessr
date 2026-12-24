@@ -14,7 +14,7 @@ hr_cache_sim_check(trace, prices, ...)
 \item{...}{Passed to \code{\link[=hr_cache_sim]{hr_cache_sim()}}, such as \code{ttl_s} or \code{tool_tokens}.}
 }
 \value{
-A data frame with one row per request: \code{step},
+A data frame with one row per request simulated: \code{step},
 \code{recorded_prompt} and \code{simulated_prompt}, \code{recorded_hit} and
 \code{simulated_hit}, \code{recorded_write} and \code{simulated_write} (\code{NA} where the
 provider reported nothing). The attribute \code{summary} holds the totals of

@@ -26,7 +26,8 @@ hr_review_sample(
 units in the population.}
 
 \item{strata}{\code{NULL} for one stratum, the names of one or more columns of
-\code{x} (their values joined with \code{" / "}), or a vector with one value per
+\code{x} (their values joined with \code{" / "}; an error when two different
+combinations join to one label), or a vector with one value per
 row of \code{x}. No \code{NA}. With \code{unit = "item"} the stratum must be the same
 on every row of an item.}
 

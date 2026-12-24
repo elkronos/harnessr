@@ -37,6 +37,9 @@ may not. It signs only when all of these hold:
 \item the gate passed, on a margin no wider than \code{max_margin}, at a confidence
 of at least \code{min_conf}, on at least \code{min_clusters} clusters, with the
 exact floor under its interval;
+\item when the proposal records a planned number of tasks, as one from
+\code{\link[=hr_design_study]{hr_design_study()}} does, the gate decided on that number: not fewer, and
+not a study extended after it was looked at;
 \item the proposal lists the tasks the change was found on, and no run used one;
 \item every run says when it started and what it cost;
 \item every run the experiment was meant to make was made, scored and used, so
@@ -49,6 +52,12 @@ arms differ by the proposed change alone;
 A rule never signs a change to a cap, to safety, to acceptance or to
 anything else a profile may not hold, nor one given in words, such as a
 change to code, tests or graders. It changes no default of the package.
+
+A proposal you write with \code{\link[=hr_propose]{hr_propose()}} records no planned size, and a
+rule cannot tell whether such a study was gated before (see "Decide once"
+in \code{\link[=hr_gate]{hr_gate()}}). Set \code{min_clusters} to the number of clusters you plan, so
+the rule cannot sign earlier, and \code{max_usd} in the proposal to what that
+study costs, so it cannot grow much past it.
 }
 
 \examples{

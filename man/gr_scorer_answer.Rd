@@ -13,7 +13,8 @@ An \code{\link[=hr_scorer]{hr_scorer()}} named \code{"answer_contains"}.
 An \code{\link[=hr_scorer]{hr_scorer()}} for the \link{gr_answer}s that \code{\link[=gr_arm]{gr_arm()}} returns, against a
 reference from \code{\link[=gr_qa_reference]{gr_qa_reference()}}. An answer is right when its text
 contains any of the item's acceptable answers, after both are folded the
-same way: lower case, runs of white space as one space, and thousands
+same way: lower case, runs of white space as one space, curly apostrophes
+and quotation marks as straight ones, and thousands
 separators dropped between digits, so \code{"1,204"}, \code{"1 204"} (with a
 no-break or thin space) and \code{"1204"} are the same. A number in a label is
 written in plain digits, so the label \code{100000} accepts \code{"100,000"}. A
@@ -25,7 +26,8 @@ a range, not a minus sign (\code{"12-15"} contains \code{"15"}). A number matche
 by its value however its decimals are written (\code{"0.6"} matches \code{".6"} and
 \code{"0.600"}), except that three digits after a point following a whole part
 above 0 are left as written: \code{"5.000"} is five thousand in many locales.
-An exponent is part of its number (\code{"1"} does not match \code{"1e+05"}).
+An exponent is part of its number (\code{"1"} does not match \code{"1e+05"}, and
+\code{"5"} does not match \code{"5 x 10^3"}).
 On an unanswerable
 item, labelled \code{"NOT_IN_DOCUMENT"}, the answer is right when
 \code{\link[=is_not_found]{is_not_found()}} says it reports the document does not hold the answer.

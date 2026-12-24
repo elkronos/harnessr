@@ -83,6 +83,18 @@ results are seen is not pre-registered. The registration records the
 reference's hash, the time and a SHA-256 hash of its own content;
 \code{\link[=hr_report]{hr_report()}} refuses a registration whose content no longer matches its
 hash or that names another reference.
+
+\strong{How often a worse arm passes.} At a one-sided alpha of 0.025 an arm that
+is worse by exactly the margin should pass the accuracy test 2.5\% of the
+time. When the reference is right on nearly every item and the new arm only
+loses items, the cluster-robust t bound is too close to the estimate and
+the true rate is higher. Simulated with one item per cluster and one run an
+item, it was 5.8\% at 100 and at 200 items for a margin of 0.10, and 6.4\% at
+400 and 4.4\% at 1000 items for a margin of 0.05. For 200 items and a margin
+of 0.10 it fell to 3.5\% when the new arm also won 2\% of the items, 2.8\% at
+5\% and 2.6\% at 10\%. With five runs an item it was 3.8\% to 6.4\% when whole
+items were lost. The report prints Tango's interval beside the verdict:
+when it does not agree with a pass of this shape, treat the pass as weak.
 }
 \examples{
 ref <- hr_reference(paste0("q", 1:480), labels = rep("yes", 480),

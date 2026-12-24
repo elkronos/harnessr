@@ -21,8 +21,10 @@
 #'   request, `NA` when the trace kept no start time), `seconds` (how long
 #'   it took), `tokens_in` (the input the provider reported, its cached
 #'   part included), `tokens_out`, `cached_in` and `cache_write` (`NA` when
-#'   not reported), and the list columns `prompt` (the messages, as
-#'   [hr_call()] takes them) and `tools` (the names of the tools offered).
+#'   not reported), `ok` (`FALSE` for a request that failed), `cached` (`TRUE`
+#'   for one answered by [hr_cache()] or a replay, which cost nothing), and
+#'   the list columns `prompt` (the messages, as [hr_call()] takes them) and
+#'   `tools` (the names of the tools offered).
 #' @seealso [hr_cache_sim()], [hr_cache_sim_check()]
 #' @family harness
 #' @export
@@ -60,11 +62,24 @@ hr_trace_requests <- function(trace) {
     tokens_out = vapply(steps, function(s) int_na(s$tokens$output), numeric(1)),
     cached_in = vapply(steps, function(s) int_na(s$tokens$cached_input), numeric(1)),
     cache_write = vapply(steps, function(s) int_na(s$tokens$cache_write), numeric(1)),
+    ok = vapply(steps, function(s) isTRUE(s[["ok", exact = TRUE]]), logical(1)),
+    cached = vapply(steps, function(s) isTRUE(s[["cached", exact = TRUE]]), logical(1)),
     stringsAsFactors = FALSE)
   out$prompt <- lapply(steps, function(s) s$prompt)
   out$tools <- lapply(steps, function(s) as.character(unlist(s[["tools", exact = TRUE]])))
   rownames(out) <- NULL
   out
+}
+
+#' The requests of hr_trace_requests() a provider may have billed: all but a
+#' failed one with no tokens, such as one refused with an HTTP 400. Rows made
+#' without the columns this reads are all kept.
+#' @noRd
+cache_sim_billed <- function(requests) {
+  if (!all(c("ok", "tokens_in", "tokens_out") %in% names(requests))) return(requests)
+  none <- function(v) !is.na(v) & v == 0
+  free <- !is.na(requests$ok) & !requests$ok & none(requests$tokens_in) & none(requests$tokens_out)
+  requests[!free, , drop = FALSE]
 }
 
 #' The breakpoints a cache simulation may place.
@@ -192,6 +207,12 @@ cache_sim_segments <- function(prompt, tools, model, tool_tokens, memo = NULL, p
 #' that was written or read within `ttl_s` seconds; a read keeps the entry
 #' alive. Caches are kept apart by model.
 #'
+#' A failed request that used no tokens, such as one the provider refused
+#' with an HTTP 400, is left out: it was not billed and wrote no cache. A
+#' request answered by [hr_cache()] or a replay is simulated as if it had
+#' been sent, so a mock or replayed run can be priced. To price only what
+#' was sent, drop those rows first: `requests[!requests$cached, ]`.
+#'
 #' The tokens are counted with [hr_count_tokens()], so they differ from the
 #' provider's own counts, and a trace does not keep the tools' definitions,
 #' only their names: give `tool_tokens` for their size, or the tools count
@@ -213,7 +234,7 @@ cache_sim_segments <- function(prompt, tools, model, tool_tokens, memo = NULL, p
 #'   offered tools. A trace keeps only their names.
 #' @param model The model whose tokenizer counts, or `NULL` for each
 #'   request's own.
-#' @return A data frame with one row per request: `step`, `at_s`,
+#' @return A data frame with one row per request simulated: `step`, `at_s`,
 #'   `prompt_tokens` (the simulated prompt), `hit_tokens` (read from the
 #'   cache), `write_tokens` (written to it), `plain_tokens` (the rest),
 #'   `output_tokens` and `usd`. The attribute `summary` is a list with
@@ -261,6 +282,7 @@ hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
     gr_abort("`model` must be a model id, or NULL.", class = "gr_bad_setting")
   }
   p <- cache_sim_prices(prices)
+  requests <- cache_sim_billed(requests)
   # Requests with no start time keep their order, one second apart.
   at <- as.numeric(requests$at_s)
   if (anyNA(at)) at <- ifelse(is.na(at), seq_along(at) - 1, at)
@@ -343,7 +365,7 @@ hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
 #' @param trace A trace from [hr_trace()] or [hr_trace_read()].
 #' @param prices As in [hr_cache_sim()].
 #' @param ... Passed to [hr_cache_sim()], such as `ttl_s` or `tool_tokens`.
-#' @return A data frame with one row per request: `step`,
+#' @return A data frame with one row per request simulated: `step`,
 #'   `recorded_prompt` and `simulated_prompt`, `recorded_hit` and
 #'   `simulated_hit`, `recorded_write` and `simulated_write` (`NA` where the
 #'   provider reported nothing). The attribute `summary` holds the totals of
@@ -367,7 +389,8 @@ hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
 #'                cache_write_usd = 3.75)
 #' hr_cache_sim_check(tr, prices)
 hr_cache_sim_check <- function(trace, prices, ...) {
-  req <- hr_trace_requests(trace)
+  # The same requests hr_cache_sim() keeps, so the two sides line up.
+  req <- cache_sim_billed(hr_trace_requests(trace))
   sim <- hr_cache_sim(req, prices, ...)
   out <- data.frame(step = req$step, recorded_prompt = req$tokens_in,
                     simulated_prompt = sim$prompt_tokens, recorded_hit = req$cached_in,

@@ -304,3 +304,70 @@ test_that("the arm is an arm of its own in an experiment", {
   expect_error(ag_edits_arm(cfg, model = 1), class = "gr_bad_setting")
   expect_error(ag_edits_arm(cfg, client = "x"), class = "gr_bad_setting")
 })
+
+# The arm on a task whose reference run fails and whose edited runs pass.
+better_edits <- function(two = FALSE, solve = NULL, ...) {
+  x <- edits_client(method = list(text = habit), domain = if (two) list(text = fact),
+                    combine = c(list(keep("method", habit, "- Round 1: passed.")),
+                                if (two) list(keep("domain", fact, "- Round 1: passed."))),
+                    solve = solve %||% function(s) {
+                      if (grepl(habit, s, fixed = TRUE) ||
+                          grepl("task-notes.md", s, fixed = TRUE)) "x + 1" else "x + 2"
+                    })
+  edits_go(x, hr_config("automated", repair.rounds = 0, ...),
+           dir = withr::local_tempdir(.local_envir = parent.frame()))
+}
+
+test_that("an arm whose budget ends answers with the best run it has", {
+  skip_if_no_agent()
+  # Nothing is left to ask the editor what to keep.
+  got <- better_edits(budget.max_calls = 6)
+  expect_identical(got$rec$edits_answer, "method")
+  expect_true(got$rec$correct)
+  expect_match(got$rec$edits_note, "nothing is left of budget.max_calls", fixed = TRUE)
+  expect_match(got$edits$method$outcome, "not judged: nothing is left", fixed = TRUE)
+  expect_equal(got$rec$edits_kept, 0)
+  # Both kept, and nothing is left to run them together.
+  got <- better_edits(two = TRUE, budget.max_calls = 9)
+  expect_true(got$rec$edits_answer %in% c("method", "domain"))
+  expect_true(got$rec$correct)
+  expect_equal(got$rec$edits_kept, 2)
+  # The reference run is the answer on a tie.
+  got <- better_edits(solve = function(s) "x + 1", budget.max_calls = 6)
+  expect_identical(got$rec$edits_answer, "reference")
+  got <- better_edits(solve = function(s) "x + 2", budget.max_calls = 6)
+  expect_identical(got$rec$edits_answer, "reference")
+  expect_false(got$rec$correct)
+})
+
+test_that("the note names a limit only when it cut the arm short", {
+  skip_if_no_agent()
+  worse <- function(s) if (grepl(habit, s, fixed = TRUE)) "x + 2" else "x + 1"
+  # Every edit was asked for, tried and dropped, on the last call there was.
+  got <- better_edits(solve = worse, budget.max_calls = 6)
+  expect_identical(got$rec$edits_note, "no edit was supported by a run")
+  expect_equal(got$rec$calls, 6)
+  # The second edit was never tried.
+  got <- better_edits(two = TRUE, solve = function(s) {
+    if (grepl(habit, s, fixed = TRUE)) "x + 2" else "x + 1"
+  }, budget.max_calls = 6)
+  expect_identical(got$rec$edits_answer, "reference")
+  expect_match(got$rec$edits_note, "nothing is left of budget.max_calls", fixed = TRUE)
+})
+
+test_that("a stop during any request of the editor ends the arm as stopped", {
+  skip_if_no_agent()
+  for (at in c("HOW TO WORK", "WHAT THIS KIND", "Each edit below")) {
+    dir <- withr::local_tempdir()
+    x <- edits_client(method = list(text = habit),
+                      combine = list(list(id = "method", keep = FALSE, text = "", quote = "")))
+    client <- hr_mock_client(function(messages, params) {
+      if (grepl(at, messages[[1]]$content, fixed = TRUE)) hr_request_stop(dir)
+      hr_call(x$client, messages)
+    })
+    got <- edits_go(list(client = client), dir = dir)
+    expect_identical(got$rec$status, "stopped", label = at)
+    expect_false(got$rec$correct)
+    expect_identical(got$rec$edits_note, "asked to stop")
+  }
+})

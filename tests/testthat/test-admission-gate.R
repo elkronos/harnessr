@@ -254,3 +254,20 @@ test_that("a run store keeps the triage rows and the provenance, and its scores 
   expect_identical(nrow(all_fail), 6L)
   expect_false(any(all_fail$reportable))
 })
+
+test_that("the judge reads a number label in plain digits", {
+  cfg <- ag_config()
+  v <- hr_judge_validate(cfg, ag_labels(), B = 0)
+  cl <- ag_grader()
+  sc <- suppressWarnings(hr_scorer_judge(cfg, v, cl))
+  asked <- function(label) {
+    sc$fn(NULL, "200000", label)
+    calls <- cl$calls()
+    calls[[length(calls)]]$messages[[2]]$content
+  }
+  expect_match(asked(200000), "Reference answer:\n200000", fixed = TRUE)
+  expect_match(asked(list(1e-5, "x")), "- 0.00001\n- x", fixed = TRUE)
+  expect_match(asked(45.2), "Reference answer:\n45.2", fixed = TRUE)
+  withr::local_options(OutDec = ",")
+  expect_match(asked(45.2), "Reference answer:\n45.2", fixed = TRUE)
+})

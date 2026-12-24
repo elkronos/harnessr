@@ -688,8 +688,11 @@ model and no calls, and `gr_stop_test()` accepts its result;
 
 Give `gr_screen()` sources in ranked order with `stop_rule = "act"`, and it
 runs this test itself and stops once it holds (`stop_target`, 0.95, and
-`stop_alpha`, 0.05). A record left unclear or not read counts as relevant, so
-it never brings the stop nearer. The records left are not dropped in silence:
+`stop_alpha`, 0.05). A record left unclear or not read may be relevant or not,
+so the test has to hold however many of them are relevant, and many such
+records make it stop later. To stop sooner, screen in batches, settle each
+batch's unclear records and run `gr_stop_test()` on the decisions so far. The
+records left are not dropped in silence:
 each keeps a row marked `"skipped"`, and `gr_flow()` counts them as not
 screened. The caveats above hold here too, and nobody reviews the stop.
 

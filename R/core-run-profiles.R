@@ -74,7 +74,8 @@ hr_register_profile <- function(name, values, model = "*", task_family = "*",
     by <- signed$by
   }
   profile_check_values(values)
-  loss <- evidence$quality_loss
+  # By exact name: `$` would read `quality_loss_upper` for a missing `quality_loss`.
+  loss <- evidence[["quality_loss", exact = TRUE]]
   if (!is.null(loss) && (!is.numeric(loss) || length(loss) != 1L || is.na(loss) ||
                          loss < 0 || loss > 1)) {
     gr_abort("`evidence$quality_loss` must be one number from 0 to 1.", class = "gr_bad_setting")
@@ -163,8 +164,12 @@ hr_profiles <- function() {
     model = vapply(p, function(x) x$model, ""),
     task_family = vapply(p, function(x) x$task_family, ""),
     objective = vapply(p, function(x) x$objective, ""),
-    quality_loss = vapply(p, function(x) as_num1(x$evidence$quality_loss, NA_real_), 0),
-    source = vapply(p, function(x) as_chr1(x$evidence$source, NA_character_), ""),
+    quality_loss = vapply(p, function(x) {
+      as_num1(x$evidence[["quality_loss", exact = TRUE]], NA_real_)
+    }, 0),
+    source = vapply(p, function(x) {
+      as_chr1(x$evidence[["source", exact = TRUE]], NA_character_)
+    }, ""),
     settings = vapply(p, function(x) paste(names(x$values), collapse = ", "), ""),
     decided_by = vapply(p, function(x) as_chr1(x$decided_by, "person"), ""),
     by = vapply(p, function(x) as_chr1(x$by, NA_character_), ""),
@@ -196,13 +201,13 @@ hr_profiles <- function() {
 hr_profile_choose <- function(model, task_family, objective, max_quality_loss) {
   if (identical(objective, "quality")) return(NULL)
   p <- Filter(function(x) {
-    loss <- as_num1(x$evidence$quality_loss, NA_real_)
+    loss <- as_num1(x$evidence[["quality_loss", exact = TRUE]], NA_real_)
     identical(x$objective, objective) && !is.na(loss) && loss <= max_quality_loss &&
       x$model %in% c("*", model %||% "") && x$task_family %in% c("*", task_family %||% "")
   }, hr_state$profiles %||% list())
   if (!length(p)) return(NULL)
   rank <- vapply(p, function(x) (x$model != "*") * 2 + (x$task_family != "*"), 0)
-  loss <- vapply(p, function(x) x$evidence$quality_loss, 0)
+  loss <- vapply(p, function(x) as.numeric(x$evidence[["quality_loss", exact = TRUE]]), 0)
   nm <- vapply(p, function(x) x$name, "")
   unname(nm[order(-rank, loss, nm)][1])
 }

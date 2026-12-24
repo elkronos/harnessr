@@ -1214,9 +1214,9 @@ report_design <- function(bench) {
   # A run with no outcome is keyed by its failure kind, so two refusals agree.
   key <- ifelse(is.na(out_raw), paste0("<", ifelse(is.na(fk_raw), "none", fk_raw), ">"),
                 paste0("=", out_raw))
-  usd_raw <- if ("usd" %in% cols) as.numeric(df$usd[idx]) else rep(NA_real_, length(idx))
+  usd_raw <- if ("usd" %in% cols) exp_num(df$usd[idx]) else rep(NA_real_, length(idx))
   tok_raw <- if (all(c("tokens_in", "tokens_out") %in% cols)) {
-    as.numeric(df$tokens_in[idx]) + as.numeric(df$tokens_out[idx])
+    exp_num(df$tokens_in[idx]) + exp_num(df$tokens_out[idx])
   } else rep(NA_real_, length(idx))
   share <- vapply(arms, function(a) {
     if (!"usd_provenance" %in% cols) return(NA_real_)

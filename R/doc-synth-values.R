@@ -42,38 +42,40 @@ value_status <- function(extraction, used, fields) {
   key_ev <- if (!is.null(ev$document_id) && !is.null(used$document_id) &&
                 !all(is.na(used$document_id)))
     as.character(ev$document_id) else as.character(ev$document %||% rep(NA, nrow(ev)))
-  rows <- lapply(seq_len(nrow(used)), function(i) {
-    lapply(fields, function(f) {
-      v <- used[[f]][i]
-      if (is.na(v)) {
-        return(data.frame(study = used$study[i], field = f, value = NA_character_,
-                          status = "not reported", quote = NA_character_,
-                          document_id = NA_character_, chunk_id = NA_integer_,
-                          page = NA_integer_, stringsAsFactors = FALSE))
-      }
-      hit <- which(key_ev == key_used[i] & as.character(ev$field) == f)
-      ok <- hit[isTRUE_vec(ev$verified[hit])]
-      # The evidence row the quote comes from: the first verified one, else
-      # the closest given.
-      at <- if (length(ok)) ok[1] else if (length(hit)) {
-        m <- suppressWarnings(as.numeric(ev$match[hit]))
-        hit[order(-ifelse(is.na(m), -1, m))][1]
-      } else NA_integer_
-      pick <- function(col, na) {
-        if (is.na(at) || is.null(ev[[col]])) na else ev[[col]][at]
-      }
-      q <- pick("quote", NA_character_)
-      data.frame(study = used$study[i], field = f, value = as_chr1(v),
-                 status = if (length(ok)) "verified" else "unverified",
-                 quote = if (is.null(q) || !nzchar(trimws(as_chr1(q, "")))) NA_character_
-                         else as_chr1(q),
-                 document_id = as_chr1(pick("document_id", NA_character_), NA_character_),
-                 chunk_id = suppressWarnings(as.integer(pick("chunk_id", NA_integer_))),
-                 page = suppressWarnings(as.integer(pick("page", NA_integer_))),
-                 stringsAsFactors = FALSE)
-    })
+  verified <- isTRUE_vec(ev[["verified"]] %||% rep(NA, nrow(ev)))
+  score <- suppressWarnings(as.numeric(ev[["match"]] %||% rep(NA_real_, nrow(ev))))
+  # The evidence row the quote comes from: the first verified one, else the
+  # closest given, the first of those on a tie. Sorted so, the first row of a
+  # study and field is the one, and match() finds it for all of them at once.
+  by_rank <- order(!verified, ifelse(verified, 0, -ifelse(is.na(score), -1, score)),
+                   seq_len(nrow(ev)))
+  by_rank <- by_rank[!is.na(key_ev[by_rank])]
+  ev_field <- as.character(ev$field)[by_rank]
+  cols <- lapply(fields, function(f) {
+    cell <- used[[f]]
+    here <- by_rank[ev_field %in% f]
+    at <- here[match(key_used, key_ev[here])]
+    given <- !is.na(cell)
+    at[!given] <- NA_integer_
+    pick <- function(col) if (is.null(ev[[col]])) rep(NA, length(at)) else ev[[col]][at]
+    quote <- as.character(pick("quote"))
+    quote[!is.na(quote) & !nzchar(trimws(quote))] <- NA_character_
+    list(value = vapply(seq_along(cell), function(i) as_chr1(cell[i], NA_character_),
+                        character(1)),
+         status = ifelse(!given, "not reported",
+                         ifelse(!is.na(at) & verified[at], "verified", "unverified")),
+         quote = quote,
+         document_id = as.character(pick("document_id")),
+         chunk_id = suppressWarnings(as.integer(pick("chunk_id"))),
+         page = suppressWarnings(as.integer(pick("page"))))
   })
-  out <- do.call(rbind, unlist(rows, recursive = FALSE))
+  # One row per study and field, a study's fields together.
+  weave <- function(what) as.vector(t(do.call(cbind, lapply(cols, `[[`, what))))
+  out <- data.frame(study = rep(used$study, each = length(fields)),
+                    field = rep(fields, times = nrow(used)), value = weave("value"),
+                    status = weave("status"), quote = weave("quote"),
+                    document_id = weave("document_id"), chunk_id = weave("chunk_id"),
+                    page = weave("page"), stringsAsFactors = FALSE)
   out$document <- if (is.null(used$document)) NA_character_ else
     as.character(used$document)[match(out$study, used$study)]
   out <- out[, names(empty), drop = FALSE]

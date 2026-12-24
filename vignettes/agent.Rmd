@@ -542,8 +542,10 @@ Two more settings bear on hidden tests, and both are off by default.
 `verifier.baseline = TRUE` runs the deciding tests once on the untouched copy
 before the model starts; hidden tests that already pass mark the task invalid,
 and the run ends `"error"` with the failure kind `task_invalid`.
-`safety.new_tests = TRUE` lets the model add test files of its own. They never
-decide the result and are not in the patch ("The policy" in
+`safety.new_tests = TRUE` lets the model add test files of its own. They are
+not in the patch, and with hidden tests they never decide the result. Without
+hidden tests they run in the visible rounds, which decide the run, so a wrong
+test the model wrote can fail a right change ("The policy" in
 `vignette("agent-safety")`).
 
 ### A verifier of your own {#own-verifier}
@@ -569,6 +571,9 @@ Named in `verifier.extra`, it only advises: its verdict is in
 `verifier.kind`, it can also turn a pass down, and the run goes on to a
 repair round. In neither place does it turn failed tests into a pass, and a
 model may set neither.
+When the best attempt is put back, one that passed its tests ranks above one
+that failed them, also when the verifier turned it down or stopped with an
+error.
 
 ## Guards and caps
 
@@ -663,7 +668,11 @@ failure that may pass: a provider error worth asking again, or an error of
 the sandbox. With a real provider it waits 30, 60 and then 120 seconds. The
 caps cover the run and its resumes together, and `res$auto_resumes` counts
 them. It never resumes a run you stopped, one a cap or a denial ended, or a
-verdict of the harness.
+verdict of the harness. A stop you ask for during the wait ends the run as
+`"stopped"` with no further request.
+
+A run stopped while its tests decided the result runs those tests first when
+it resumes, before it asks the model anything.
 
 ```{r eval = FALSE}
 writeLines("stop", file.path(run_dir, "STOP"))

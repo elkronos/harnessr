@@ -439,3 +439,13 @@ test_that("the rubric test vector in vignette('judges') equals the literals here
   expect_identical(enc2utf8(block("json")), rubric_vector$json)
   expect_identical(sha, rubric_vector$sha256)
 })
+
+test_that("numbers in a rubric's examples are written in full, each on its own", {
+  out <- function(v) {
+    hr_rubric("How well?", examples = data.frame(input = "i", output = v, grade = "pass"))
+  }
+  expect_identical(out(c(1234567.89, 0.5))$examples$output, c("1234567.89", "0.5"))
+  expect_identical(out(c(NA, 3.14159265))$examples$output, c("", "3.14159265"))
+  # A number and its text are the same rubric.
+  expect_identical(out(1234567.89)$rubric_sha256, out("1234567.89")$rubric_sha256)
+})

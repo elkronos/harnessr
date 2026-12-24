@@ -70,7 +70,9 @@ margin when no task differs), \code{power} (the gate's exact power at
 \code{n_tasks} under the model above, \code{NA} when the design is too large to
 enumerate), \code{power_target}, \code{expected_discordant} and \code{note}. With
 \code{base} it also has \code{spec}, \code{NULL} when the design is not runnable: a list
-with \code{proposal} (the registered \code{\link[=hr_propose]{hr_propose()}} proposal), \code{experiment}
+with \code{proposal} (the registered \code{\link[=hr_propose]{hr_propose()}} proposal, which records
+\code{n_tasks} as its planned size: run that many tasks and gate them once,
+since a sign-off rule refuses any other number), \code{experiment}
 (the \code{arms}, \code{seeds}, \code{max_usd}, \code{run_usd} and \code{contrasts} of
 \code{\link[=hr_experiment]{hr_experiment()}}) and \code{n_tasks}. Making it runs and spends nothing. Add
 your tasks, runner and folder:

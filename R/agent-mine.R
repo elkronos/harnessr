@@ -279,11 +279,16 @@ ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
 #' @noRd
 ag_mine_one <- function(top, sha, parents, subject, body, max_r_files, max_r_lines,
                         max_test_files, prefix) {
-  ns <- ag_git(c("-C", top, "show", "--numstat", "--format=", "--no-renames", sha))
+  # Read with -z: git quotes a name outside ASCII, or with a quote or a tab
+  # in it, and a quoted name is under neither R/ nor tests/.
+  ns <- ag_git_z(c("-C", top, "show", "--numstat", "-z", "--format=", "--no-renames", sha))
+  # git may set a line break between the empty message and the first record.
+  ns <- sub("^\n+", "", ns)
   ns <- ns[nzchar(ns)]
-  if (!length(ns)) return(NULL)
+  # A task set keeps UTF-8 text only, names included.
+  if (!length(ns) || !all(validUTF8(ns))) return(NULL)
   parts <- strsplit(ns, "\t", fixed = TRUE)
-  path <- vapply(parts, function(p) p[3], character(1))
+  path <- sub("^[^\t]*\t[^\t]*\t", "", ns)
   added <- suppressWarnings(as.integer(vapply(parts, function(p) p[1], character(1))))
   removed <- suppressWarnings(as.integer(vapply(parts, function(p) p[2], character(1))))
   is_r <- grepl("^R/.*[.][Rr]$", path)
@@ -432,9 +437,11 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
   sb <- do.call(ag_sandbox, c(list(repo, ref = s$ref, kind = sandbox), sandbox_args))
   on.exit(sb$dispose(), add = TRUE)
   slowest <- NA_real_
+  argv <- s[["test"]]
+  if (identical(s[["test_parse"]], "exit")) argv <- ag_exit_test_argv(argv)
   run <- function() {
     res <- ag_exec_tidy(sb, ag_with_hidden(sb, s$hidden,
-                                           sb$exec(s$test, timeout = timeout, parse = "testthat")))
+                                           sb$exec(argv, timeout = timeout, parse = "testthat")))
     sec <- as.numeric(res$seconds %ag||% NA_real_)
     if (length(sec) == 1L && !is.na(sec) && (is.na(slowest) || sec > slowest)) slowest <<- sec
     list(status = hr_tests_verdict(res)$status, cause = ag_verify_cause(res),

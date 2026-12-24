@@ -246,7 +246,8 @@ hr_cache_stats <- function(cache) {
 hr_cache_clear <- function(cache) {
   stopifnot(inherits(cache, "gr_cache"))
   files <- cache_files(cache$dir)
-  if (length(files)) unlink(files)
+  # Taken as names, not patterns: a cache in "run[1]" emptied the one in "run1".
+  if (length(files)) unlink(files, expand = FALSE)
   cache$.stats$hits <- 0L
   cache$.stats$misses <- 0L
   cache$.stats$writes <- 0L
@@ -313,12 +314,14 @@ cache_files <- function(dir) {
 #' leading version string is what lets a change to the key scheme invalidate
 #' old entries instead of silently mixing two schemes in one directory. The
 #' previous scheme is still read: see legacy_cache_key_v2() and cache_get().
+#' Every number in it is written in one way, whatever the session's number
+#' options are (with_plain_numbers()).
 #' @noRd
 cache_key <- function(client, messages, model, max_output, temperature,
                       schema, schema_name, extra, effort = NULL, draw_index = 0L,
                       tools = NULL) {
   draw_index <- as_int1(draw_index, 0L)
-  parts <- c(
+  parts <- with_plain_numbers(c(
     # v3: SHA-256 through hr_hash() in place of xxhash64, and the draw index.
     # The v2 key is looked up after this one, so entries written under it
     # still answer.
@@ -355,7 +358,7 @@ cache_key <- function(client, messages, model, max_output, temperature,
     # The tools offered, only when there are some (core-transport-tools.R).
     tools_key_part(tools),
     key_text(message_key_parts(messages))
-  )
+  ))
   hr_hash(parts)
 }
 
@@ -547,7 +550,7 @@ cache_put <- function(cache, key, res) {
     file.rename(tmp, path)
   }, error = function(e) FALSE, warning = function(w) FALSE)
   if (!isTRUE(ok)) {
-    if (file.exists(tmp)) unlink(tmp)
+    if (file.exists(tmp)) unlink(tmp, expand = FALSE)
     return(invisible(FALSE))
   }
   cache$.stats$writes <- cache$.stats$writes + 1L

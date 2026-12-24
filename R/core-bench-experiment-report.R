@@ -74,7 +74,11 @@
 #'   arm with the reference's own hash, when there is one, and says so in
 #'   a warning (class `hr_no_rerun`).
 #' @param margin The equivalence margin, a share in (0, 1): 0.05 for cheap
-#'   components, 0.10 at laptop scale.
+#'   components, 0.10 at laptop scale. Left out, a comparison registered with
+#'   `hr_experiment(contrasts = )` is read at its registered margin and any
+#'   other at 0.10. Given, it holds for every comparison; one registered at
+#'   another margin is then not the registered test, so its `registered` is
+#'   `FALSE` and a note names both margins.
 #' @param icc The intra-cluster correlation for [hr_mdd()], needed only when
 #'   some cluster holds more than one task.
 #' @param conf The confidence level.
@@ -85,7 +89,7 @@
 #'   seeds, as after a budget stop inside a seed: `"seeds"` (the default)
 #'   leaves out the seeds some task lacks, `"tasks"` the tasks that lack
 #'   some seed. Passed to [hr_experiment_bench()]; what was left out is in
-#'   `notes`.
+#'   `notes`. `capped = "drop"` changes what happens when it is not given.
 #' @param adjust How the labels and the MDD allow for several arms:
 #'   `"bonferroni"` (the default) takes the comparisons other than the rerun
 #'   as one family, `"none"` takes each comparison on its own. See "The
@@ -99,22 +103,46 @@
 #'   `"usd"` and `"tokens"` add `matched`: the arms at equal spend, for a
 #'   method that costs more than the one it is compared with. On each task
 #'   both arms get the same budget; an arm makes as many of its recorded
-#'   runs as fit, at least one, stops at the first it accepts and is scored
-#'   on that one. It takes several seeds for the cheaper arm to use what the
-#'   dearer one spends.
+#'   runs as fit at their mean cost on that task, at least one, stops at the
+#'   first it accepts and is scored on that one. As the mean decides, a try
+#'   can cost more than the budget on one task and less on another; `matched`
+#'   has the mean `budget`, `spent` and `reference_spent`, and a note counts
+#'   the tasks that went over. It takes several seeds for the cheaper arm to
+#'   use what the dearer one spends. Seeds are used in order, in full tries:
+#'   of 5 seeds at 2 runs a try the fifth is not used, and a note says so.
 #' @param at The budget of a task for `compare_at`, in US dollars or tokens.
 #'   `NULL` is what one run of the dearer arm costs on that task.
 #' @param accept The name of a logical column that says a run looked good
-#'   from what the run itself could see. `NULL` accepts a run that passed, or
-#'   failed only the hidden tests, so the hidden tests choose nothing.
+#'   from what the run itself could see. `NULL` accepts a run that passed. The
+#'   coding agent's results also tell a run that failed only hidden tests,
+#'   which is accepted too, so the hidden tests choose nothing. Other runners'
+#'   results say only whether the answer was right, and an arm that may stop
+#'   at its first right answer is scored on the best of its runs. When that
+#'   changed a score (the runs of a try were not all right or all wrong), the row
+#'   of `matched` keeps its estimate, has `gold_picked` `TRUE` and no
+#'   interval, and a warning (class `hr_accept_correct`) and a note say so:
+#'   it is what the cheaper arm could reach if it knew which run was right.
+#'   Name a column to get a fair comparison, or give `accept = "correct"` when
+#'   a run can see its own result, as with a test it runs itself.
 #' @param outcome Names of logged number or `TRUE`/`FALSE` columns to compare
-#'   as well, such as `"steps"` or `"spent_usd"`, or `NULL`.
+#'   as well, such as `"steps"` or `"spent_usd"`, or `NULL`. A task with a run
+#'   that lacks the number is left out of that comparison, and a note counts
+#'   it. A `TRUE`/`FALSE` or 0/1 column is a share, whose interval is never
+#'   narrower than the number of tasks allows. Any other number gets a plain
+#'   t interval, which has no width when every task shows the same difference.
 #' @param by A column to break the results down by, such as `"family"`,
 #'   `"size"` or `"split"`, which a task's own fields of those names fill.
 #' @param capped What to do with runs a cap stopped (status `"budget"`):
 #'   `"as_scored"` (the default) leaves their scores, `"drop"` leaves out
 #'   their task and seed under every arm, `"wrong"` counts them as not
-#'   solved. [hr_gate()] takes the same choice.
+#'   solved. [hr_gate()] takes the same choice. The report needs the same
+#'   seeds on every task, so `"drop"` takes more than that one pair: when
+#'   `balance` is not given, the whole task goes, and the other tasks keep
+#'   their seeds. When leaving out the seeds of the capped runs keeps more
+#'   runs, as when a cap stopped most tasks on one seed, those seeds go
+#'   instead.
+#'   Tasks that hit a cap are often the hard ones, so what is left can be an
+#'   easier set.
 #' @param acted Whether to read the runs' traces for the settings each arm
 #'   changed, and say in how many runs they did anything. `FALSE` skips the
 #'   reading, which takes a while for many long runs. No score, interval or
@@ -149,8 +177,9 @@
 #'       about them.}
 #'     \item{`matched`, `outcomes`, `groups`}{The tables `compare_at`,
 #'       `outcome` and `by` ask for, or `NULL`. With contrasts registered on
-#'       the experiment, `comparisons` also has `registered` and
-#'       `registered_after_runs`.}
+#'       the experiment, `comparisons` also has `registered` (whether the row
+#'       is a registered comparison at its registered margin),
+#'       `registered_after_runs` and `registered_margin`.}
 #'   }
 #' @seealso [hr_experiment()], [hr_report()], [hr_mdd()]
 #' @family harness
@@ -174,6 +203,8 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
                                  compare_at = c("run", "usd", "tokens"), at = NULL,
                                  accept = NULL, outcome = NULL, by = NULL,
                                  capped = c("as_scored", "drop", "wrong"), acted = TRUE) {
+  margin_given <- !missing(margin)
+  balance_given <- !missing(balance)
   compare_at <- match.arg(compare_at)
   capped <- match.arg(capped)
   if (!isTRUE(acted) && !isFALSE(acted)) {
@@ -182,6 +213,19 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
   if (!is.null(at)) check_positive(at, "at")
   if (is.data.frame(x) && "status" %in% names(x)) {
     kept <- exp_capped_apply(x, capped)
+    # A task that lost one seed would cost every other task that seed, so the
+    # task goes, unless leaving out the seeds keeps more of the work: when a
+    # cap stopped nearly every task on one seed, only that seed should go.
+    whole <- if (!balance_given) kept$df$task %in% kept$tasks
+    if (any(whole) && !all(whole) &&
+        sum(!x$task %in% kept$tasks) >= sum(!x$seed %in% kept$seeds)) {
+      kept$df <- kept$df[!whole, , drop = FALSE]
+      kept$note <- c(kept$note, sprintf(paste0(
+        "The other %d run(s) of those %d task(s) were left out too, so that the rest keep all ",
+        "their seeds (balance = \"seeds\" leaves out the seeds instead). Tasks that hit a cap ",
+        "are often the hard ones, so the tasks compared may be easier than the whole set."),
+        sum(whole), length(kept$tasks)))
+    }
     # `[` drops the attributes the notes below read.
     for (nm in c("manifest", "dir")) attr(kept$df, nm) <- attr(x, nm)
     x <- kept$df
@@ -248,6 +292,15 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
     notes <- c(notes, "The rerun arm's configuration differs from the reference's.")
   }
   others <- setdiff(arms, reference)
+  reg <- attr(x, "manifest")[["contrasts"]]
+  at_reg <- match(others, vapply(reg, function(r) {
+    if (identical(r[["reference"]], reference)) r[["new"]] else NA_character_
+  }, ""))
+  reg_margin <- vapply(at_reg, function(i) {
+    if (is.na(i)) NA_real_ else as_num1(reg[[i]][["margin"]])
+  }, 0)
+  margins <- stats::setNames(rep(margin, length(others)), others)
+  if (!margin_given) margins[!is.na(reg_margin)] <- reg_margin[!is.na(reg_margin)]
   pairs <- cbind(others, rep(reference, length(others)))
   rpt <- hr_report(bench, contrasts = pairs, B = B, conf = conf, seed = seed,
                    min_runs = min_runs)
@@ -317,6 +370,7 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
                       mdd_errors <<- c(mdd_errors, conditionMessage(e))
                       NA_real_
                     })
+    margin <- margins[[a]]
     below <- !is.na(mdd) && margin < mdd
     label <- if (is.na(lo_f) || is.na(up_f) || isTRUE(rpt$descriptive)) "descriptive only"
              else if (lo_f > 0) "detected: better"
@@ -347,12 +401,16 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
       "comparisons other than the rerun, the chance that some label says detected when no ",
       "arm differs is above %s%%."), pct(conf), n_family, pct(1 - conf)))
   }
-  if (any(comp$margin_below_mdd)) {
+  for (m in unique(comp$margin[comp$margin_below_mdd])) {
+    at_m <- comp$margin_below_mdd & comp$margin == m
     notes <- c(notes, sprintf(paste0(
       "At %d task(s) the smallest difference the design detects is %s points, above the ",
-      "%s-point margin, so no comparison is called equivalent: \"not detected\" there means ",
+      "%s-point margin%s, so no comparison is called equivalent: \"not detected\" there means ",
       "the experiment is too small to tell, not that the arms are alike."), I,
-      format(round(100 * min(comp$mdd[comp$margin_below_mdd]), 1)), format(100 * margin)))
+      format(round(100 * min(comp$mdd[at_m]), 1)), format(100 * m),
+      if (length(unique(comp$margin)) > 1L) {
+        sprintf(" of %s", paste(comp$arm[at_m], collapse = ", "))
+      } else ""))
   }
   if (anyNA(comp$mdd)) {
     why <- if (C < I && is.null(icc)) {
@@ -387,29 +445,45 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
   caps <- exp_caps(keep)
   matched <- NULL
   if (!identical(compare_at, "run")) {
-    m <- exp_matched(keep, others, reference, compare_at, accept, at, conf)
+    sees <- exp_sees_itself(keep, attr(x, "manifest")[["runner"]])
+    m <- exp_matched(keep, others, reference, compare_at, accept, at, conf,
+                     gold = is.null(accept) && !sees)
     matched <- m$table
     notes <- c(notes, m$notes, sprintf(paste0(
       "At equal %s: on each task both arms get the same budget, and an arm whose runs cost less ",
-      "makes more of them, stopping at the first it accepts%s. The intervals are each ",
+      "makes more of them, stopping at the first it accepts (%s). The intervals are each ",
       "comparison's own."), if (identical(compare_at, "usd")) "dollars" else "tokens",
-      if (is.null(accept)) " (a run that passed the tests it could see)" else ""))
+      if (!is.null(accept)) sprintf("one with `%s` TRUE", accept)
+      else if (sees) "a run that passed the tests it could see" else "a run scored correct"))
+    if (any(matched$gold_picked)) {
+      said <- sprintf(paste0(
+        "At equal spend the correct answers picked the run for %s: these results do not say ",
+        "which runs looked good to the run itself, so an arm with several runs stops at its ",
+        "first right one. Its score is the best it could reach, not what it would reach, and ",
+        "gets no interval. Name a column a run could see with `accept`, or give ",
+        "`accept = \"correct\"` if a run can see its own result."),
+        paste(matched$arm[matched$gold_picked], collapse = ", "))
+      gr_warn(said, class = "hr_accept_correct")
+      notes <- c(notes, said)
+    }
   }
   outcomes <- if (!is.null(outcome)) {
     do.call(rbind, lapply(outcome, function(o) {
       exp_outcome_table(keep, others, reference, o, conf)
     }))
   }
+  for (i in which(outcomes$tasks < length(unique(keep$task)))) {
+    notes <- c(notes, sprintf(paste0("%s: %d of %d task(s) were left out of the comparison of ",
+                                     "`%s`, since one of their runs has no value for it."),
+                              outcomes$arm[i], length(unique(keep$task)) - outcomes$tasks[i],
+                              length(unique(keep$task)), outcomes$outcome[i]))
+  }
   groups <- if (!is.null(by)) exp_group_table(keep, others, reference, by)
   if (!is.null(groups)) {
     notes <- c(notes, sprintf(paste0("The results by %s have no intervals: they say where to look ",
                                      "next, not what holds."), by))
   }
-  reg <- attr(x, "manifest")[["contrasts"]]
   if (length(reg)) {
-    at_reg <- match(comp$arm, vapply(reg, function(r) {
-      if (identical(r[["reference"]], reference)) r[["new"]] else NA_character_
-    }, ""))
     comp$registered <- !is.na(at_reg)
     comp$registered_after_runs <- vapply(at_reg, function(i) {
       if (is.na(i)) NA else isTRUE(reg[[i]][["after_runs"]])
@@ -424,8 +498,19 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
       notes <- c(notes, sprintf("Registered only after results existed: %s.",
                                 paste(late, collapse = ", ")))
     }
+    comp$registered_margin <- reg_margin
+    # The registered test is the pair at its margin, so a row read at
+    # another margin is not it.
+    moved <- which(!is.na(reg_margin) & abs(comp$margin - reg_margin) > 1e-9)
+    comp$registered[moved] <- FALSE
+    for (i in moved) {
+      notes <- c(notes, sprintf(paste0(
+        "%s was registered at a margin of %s points and is read here at %s, so this is not the ",
+        "registered test. Leave `margin` out to use the registered one."), comp$arm[i],
+        format(100 * reg_margin[i]), format(100 * comp$margin[i])))
+    }
   }
-  notes <- c(notes, exp_caps_notes(caps))
+  notes <- c(notes, exp_caps_notes(caps, capped))
   did <- if (acted) exp_acted(keep, attr(x, "manifest")[["arm_settings"]], setdiff(others, rerun), reference)
   if (!is.null(did)) {
     comp$never_acted <- vapply(comp$arm, function(a) {
@@ -457,7 +542,10 @@ print.hr_experiment_report <- function(x, ...) {
     up <- if (has_family) r$upper_family else r$upper
     cat(sprintf("  %-18s %s points [%s, %s]  MDD %s  %s%s\n", r$arm, pp(r$estimate),
                 pp(lo), pp(up),
-                if (is.na(r$mdd)) "-" else sprintf("%.1f", 100 * r$mdd), r$label,
+                if (is.na(r$mdd)) "-" else sprintf("%.1f", 100 * r$mdd),
+                if (identical(r$label, "equivalent within margin")) {
+                  sprintf("%s of %s points", r$label, format(100 * r$margin))
+                } else r$label,
                 if (r$rerun) " (rerun)" else if (isTRUE(r$never_acted)) " (never acted)" else ""))
   }
   d <- x[["acted"]]
@@ -468,10 +556,13 @@ print.hr_experiment_report <- function(x, ...) {
   }
   m <- x[["matched"]]
   for (i in seq_len(NROW(m))) {
-    cat(sprintf("  %-18s %s points [%s, %s] at equal %s (%s against %s run(s) a task)\n", m$arm[i],
-                pp(m$estimate[i]), pp(m$lower[i]), pp(m$upper[i]),
+    cat(sprintf("  %-18s %s points [%s, %s] at equal %s (%s against %s run(s) a task)%s\n",
+                m$arm[i], pp(m$estimate[i]), pp(m$lower[i]), pp(m$upper[i]),
                 if (identical(m$unit[i], "usd")) "dollars" else m$unit[i],
-                format(round(m$runs[i], 1)), format(round(m$reference_runs[i], 1))))
+                format(round(m$runs[i], 1)), format(round(m$reference_runs[i], 1)),
+                if (isTRUE(m[["gold_picked"]][i])) {
+                  ", the run picked by the correct answers: not a fair comparison"
+                } else ""))
   }
   o <- x[["outcomes"]]
   for (i in seq_len(NROW(o))) {

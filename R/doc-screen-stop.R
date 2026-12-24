@@ -144,14 +144,22 @@ stop_p_value <- function(t, hits, n_total, target) {
 }
 
 #' What read_corpus() asks before each document under stop_rule = "act": the
-#' reason to stop, or NULL. A record counts as relevant unless it was
-#' excluded, so one left unclear or not read never brings the stop nearer.
+#' reason to stop, or NULL. A record left unclear or not read may be relevant
+#' or not, and either can bring the stop nearer, so the test has to hold
+#' however many of them are relevant. For a given number of relevant ones the
+#' p-value is largest when they are the latest of those records: every window
+#' then holds the most relevant records it can. So the largest over that number
+#' is the largest over every way of labelling them.
 #' A duplicate is the study it repeats, so it is not a record of its own.
 #' @noRd
 screen_stop_when <- function(target, alpha) {
-  y <- logical(0)
+  relevant <- logical(0)
+  open <- logical(0)
   read <- 0L
   dups <- 0L
+  # The number of relevant open records that last kept the test from holding:
+  # tried first, since it mostly does so again after the next record.
+  held <- 0L
   function(rows, answers, n) {
     for (r in rows[seq_len(length(rows) - read) + read]) {
       if (!is.na(r$duplicate_of)) {
@@ -159,15 +167,27 @@ screen_stop_when <- function(target, alpha) {
       } else {
         settled <- r$status %in% c("ok", "restored")
         d <- if (settled) answers[[r$document]]$notes$decision
-        y <<- c(y, !identical(as_chr1(d, NA_character_), "exclude"))
+        d <- as_chr1(d, NA_character_)
+        relevant <<- c(relevant, d %in% "include")
+        open <<- c(open, !d %in% c("include", "exclude"))
       }
     }
     read <<- length(rows)
-    if (!length(y)) return(NULL)
-    p <- stop_p_value(length(y), which(y), n - dups, target)
-    if (!(p < alpha)) return(NULL)
+    if (!length(relevant)) return(NULL)
+    hits <- which(relevant)
+    unsettled <- which(open)
+    p <- 0
+    for (j in unique(c(held, 0:length(unsettled)))) {
+      p_j <- stop_p_value(length(relevant), sort(c(hits, utils::tail(unsettled, j))),
+                          n - dups, target)
+      if (!(p_j < alpha)) {
+        held <<- j
+        return(NULL)
+      }
+      p <- max(p, p_j)
+    }
     sprintf(paste0("not screened: the stopping rule held after %d records (recall below %s ",
-                   "rejected at p = %s, under %s)"), length(y), format(target),
+                   "rejected at p = %s, under %s)"), length(relevant), format(target),
             format(signif(p, 2)), format(alpha))
   }
 }

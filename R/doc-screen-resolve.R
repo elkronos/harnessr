@@ -13,7 +13,9 @@
 #' [gr_calibrate()] compares against that one: a calibration over resolved
 #' records would otherwise credit the screener with the person's calls. A
 #' record a rule or a model settled counts by that decision, since no person
-#' had a part in it.
+#' had a part in it, and goes on counting by it if a person later decides
+#' otherwise: the rule's or model's decision is then kept in
+#' `automatic_decision`.
 #' [gr_flow()] counts the resolved records in a row of their own.
 #'
 #' @param screening A `gr_screening` from [gr_screen()].
@@ -29,7 +31,9 @@
 #'   UTC.
 #' @return The `gr_screening`, with `table` gaining `screener_decision`,
 #'   `resolved_by`, `resolved_at`, `resolved_reason` and `resolved_kind`
-#'   (`"person"`, `"rule"` or `"model"`) the first time a record is resolved.
+#'   (`"person"`, `"rule"` or `"model"`) the first time a record is resolved,
+#'   and `automatic_decision` the first time a person decides on a record a
+#'   rule or a model had settled.
 #' @seealso [gr_screen()], [gr_flow()], [gr_calibrate()]
 #' @family corpus functions
 #' @export
@@ -119,6 +123,17 @@ gr_resolve <- function(screening, document, decision, by, reason = NA_character_
   # Resolutions made before the kind was recorded were a person's.
   if (is.null(tab$resolved_kind)) {
     tab$resolved_kind <- ifelse(is.na(tab$resolved_by), NA_character_, "person")
+  }
+  # What a rule or a model had decided, kept when a person decides again, or
+  # gr_calibrate() would credit the run with the person's correction. Added
+  # only when there is one to keep.
+  if (identical(who$decided_by, "person")) {
+    over <- row[tab$resolved_kind[row] %in% c("rule", "model")]
+    over <- c(over, which(tab$duplicate_of %in% tab$document[over]))
+    if (length(over)) {
+      if (is.null(tab[["automatic_decision"]])) tab$automatic_decision <- NA_character_
+      tab$automatic_decision[over] <- tab$decision[over]
+    }
   }
   from <- tab$decision[row]
   tab$decision[row] <- decision

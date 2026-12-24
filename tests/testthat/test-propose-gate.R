@@ -178,3 +178,37 @@ test_that("a rule cannot be registered for what only a person may accept", {
   # A proposal without a rule keeps its record.
   expect_null(prop()$signoff_rule)
 })
+
+test_that("an errored run is kept, and a new folder under the same proposal answers it", {
+  s <- rule_study()
+  broken <- TRUE
+  study <- function(dir) {
+    hr_experiment(s$arms, stats::setNames(lapply(1:40, function(i) list(q = i)), sprintf("h%02d", 1:40)),
+                  function(arm, task, seed, run_dir) {
+                    if (broken && task$q <= 2) stop("no connection")
+                    new <- identical(arm$values$context.strategy, "clear_then_summary")
+                    list(correct = TRUE, status = "passed", spent_usd = if (new) 0.001 else 0.002)
+                  }, dir, seeds = 1L)
+  }
+  first <- withr::local_tempdir()
+  g <- hr_gate(s$p, study(first), arms = s$arms)
+  expect_identical(g$verdict, "fail")
+  expect_match(g$reasons, "4 run\\(s\\) .* does not repeat them: make the study again in a new folder",
+               all = FALSE)
+  broken <- FALSE
+  # The same folder again repeats nothing.
+  again <- study(first)
+  expect_equal(nrow(again), 80L)
+  expect_identical(sum(again$status == "error"), 4L)
+  expect_identical(hr_gate(s$p, again, arms = s$arms)$verdict, "fail")
+  # Left out or counted as wrong, a person may sign it and the rule may not.
+  for (how in c("drop", "count_wrong")) {
+    left <- hr_gate(s$p, again, arms = s$arms, errors = how)
+    expect_identical(left$verdict, "pass")
+    expect_error(hr_signoff(left, rule = s$rule), class = "hr_signoff_rule_failed")
+    expect_identical(hr_signoff(left, by = "A. Person")$decided_by, "person")
+  }
+  whole <- hr_gate(s$p, study(withr::local_tempdir()), arms = s$arms)
+  expect_identical(whole$verdict, "pass")
+  expect_identical(hr_signoff(whole, rule = s$rule)$decided_by, "rule")
+})

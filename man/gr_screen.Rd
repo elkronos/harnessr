@@ -198,9 +198,19 @@ records people have judged.
 
 \code{stop_rule = "act"} is for sources given most likely relevant first. Before
 each source it runs the test of \code{\link[=gr_stop_test]{gr_stop_test()}} on the records screened so
-far, counting every record that was not excluded as relevant. Once the test
-holds, the sources left are not screened: each keeps a row with status
-\code{"skipped"} and an \code{error} that says so, except one restored from \code{store}.
+far. A record left \code{"unclear"}, or whose screening failed, may be relevant or
+not, so the test has to hold however many of those records are relevant.
+Once it does, the sources left are not screened: each keeps a row with
+status \code{"skipped"} and an \code{error} that says so, except one restored from
+\code{store}.
+
+Unclear and failed records therefore make screening stop later, and many of
+them can save most of the work the rule would have saved. Settling them
+first lets it stop sooner: screen in batches, decide each batch's unclear
+records, and run \code{\link[=gr_stop_test]{gr_stop_test()}} on the decisions so far. The \code{unclear}
+argument does not help here, because its second look comes after the last
+source is screened.
+
 A review that stops early can miss studies, and the test has limits that
 \code{\link[=gr_stop_test]{gr_stop_test()}} lists, so report the rule and its settings.
 }

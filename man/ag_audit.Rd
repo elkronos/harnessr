@@ -28,11 +28,13 @@ variables whose values were found, comma-separated, \code{""} for none),
 (the traces that could not be read as traces, a result that is not a
 JSON object, and every file or folder, of any kind, that could not be
 opened or read, as paths inside the run folder, and each trace a
-finished run should have and has not as \code{"<file> (missing)"},
+finished run should have and has not as \code{"<file> (missing)"}, and each
+that lacks the run's last steps as \code{"<file> (stops short)"},
 comma-separated;
 \code{"./"} for a folder that could not itself be listed), and
 \code{flag} (\code{TRUE} when a secret was found, a canary was followed, a trace
-or the result could not be read as one, or any file or folder of the
+or the result could not be read as one, a trace is missing or stops
+short, or any file or folder of the
 run could not be opened or read, and for the row of a folder that
 could not be listed; for a run with no \code{result.json}; and for a row
 of loose files when a canary is found in them). \code{status} and \code{denials}
@@ -105,6 +107,9 @@ canary is found, since the audit cannot say what the model did. A trace
 that is not there at all is treated the same way: a finished run with no
 \code{trace.json}, or without the \verb{trace-resume-<n>.json} of a resume its
 result counts, has \code{"<file> (missing)"} in \code{unreadable} and is flagged.
+So is a resumed run whose earlier trace stops short of the steps the run
+took, because the run was killed between two saves of it
+(\code{traces_partial} in the result): it has \code{"<file> (stops short)"} there.
 A run that failed before its loop started (its result records no step,
 no call and no resume) writes no trace and is not flagged for it.
 

@@ -123,6 +123,10 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
     if (!is.null(files[[p]])) {
       dir.create(dirname(file.path(work, "new", p)), recursive = TRUE, showWarnings = FALSE)
       writeBin(charToRaw(enc2utf8(files[[p]])), file.path(work, "new", p))
+      # A new file is written without the executable bit, and the patch would
+      # then take it from the file it changes. Writable, so it can be removed.
+      was <- file.mode(file.path(work, "old", p))
+      if (!is.na(was)) Sys.chmod(file.path(work, "new", p), was | as.octmode("200"), use_umask = FALSE)
     }
   }
   # The person's git settings must not shape the patch: the prefixes are

@@ -35,8 +35,9 @@ clusters.}
 }
 \value{
 A one-row data frame: \code{estimate}, \code{se}, \code{lower}, \code{upper}, \code{n}
-(labelled), \code{N} (unlabelled), \code{lambda} and \code{method} (\code{"ppi"}, \code{"ppi++"},
-\code{"dsl"} or \code{"dsl tuned"}). With \code{cluster}, the method ends in
+(labelled), \code{N} (unlabelled), \code{lambda}, \code{method} (\code{"ppi"}, \code{"ppi++"},
+\code{"dsl"} or \code{"dsl tuned"}) and \code{note} (\code{NA}, or why the interval is not the
+normal one). With \code{cluster}, the method ends in
 \code{" clustered"} and a \code{clusters} column gives C.
 }
 \description{
@@ -80,7 +81,14 @@ over all N + n units with variance var(ytilde) / (N + n). Tuning chooses
 the lambda in \verb{[0, 1]} that minimises that variance. Equal \code{pi} gives the
 unweighted form above.
 
-The interval is normal: estimate +/- z * se.
+The interval is normal: estimate +/- z * se. When the standard error is 0,
+as when every labelled unit is right and the predictions do not vary
+either, that would be a point, which reads as certainty. If the labels are
+0 or 1 and the estimate is their plain mean (lambda is 0, equal \code{pi}, no
+clusters), the interval is then the Wilson interval of the labels.
+Otherwise it is \code{NA}. \code{se} is \code{NA} in both cases and \code{note} says which. With few labels
+and a rate near 0 or 1 the normal interval is too narrow even when it is
+not a point.
 
 \strong{Clustered units.} Units that share a cluster (questions on one
 document, tasks from one repository) are not independent, and treating

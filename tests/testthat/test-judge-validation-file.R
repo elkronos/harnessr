@@ -597,3 +597,18 @@ test_that("the label table test vector in vignette('runs') holds", {
   table$outcome <- factor(table$outcome)
   expect_identical(harnessr:::canonical_sha256(harnessr:::validation_label_table(table)), sha)
 })
+
+test_that("a record that holds kappa's old point interval still matches its labels", {
+  labels <- vf_labels()
+  labels$judge <- TRUE
+  v <- hr_judge_validate(vf_config(), labels, B = 200)
+  expect_true(is.na(v$kappa$lower))
+  expect_true(hr_judge_validation_check(v, labels)$ok)
+  # As written before the interval was left out.
+  v$kappa$lower <- v$kappa$upper <- 0
+  v$hash <- harnessr:::validation_hash(v)
+  expect_true(hr_judge_validation_check(v, labels)$ok)
+  # Other labels are still told apart.
+  labels$human[1] <- FALSE
+  expect_false(hr_judge_validation_check(v, labels)$ok)
+})

@@ -351,3 +351,8 @@ test_that("reviewers > 1 gives one decision column per reviewer", {
   expect_identical(ref$document, gr_reference(scr, n = 3, of = "excluded", seed = 1)$document)
   expect_error(gr_reference(scr, reviewers = 0), class = "gr_bad_setting")
 })
+
+test_that("a sample size note writes a frame of 100,000 in digits", {
+  note <- gr_screen_sample_size(prevalence = 0.0001, frame_n = 100000)$note
+  expect_match(note, "the frame (100000)", fixed = TRUE)
+})

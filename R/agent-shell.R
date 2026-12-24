@@ -528,6 +528,56 @@ ag_shell_sets_nothing <- function(cmd) {
   TRUE
 }
 
+#' Names in R code that may start a program, change a file or run text as
+#' code. Broad on purpose: a match only keeps the stricter reading.
+#' @noRd
+ag_shell_r_acts <- paste0("system|shell|pipe|process|sys::|exec|write|file|unlink|sink|save|dump|",
+                          "dput|cat *\\(|copy|rename|remove|delete|dir|link|download|source|eval|",
+                          "parse|call|get|open|con|png|pdf|::|\\\\")
+
+#' Which words of a command are code given to `Rscript -e` or `R -e` that
+#' starts no other program and names no function that may change a file
+#' @param w,d The words of a command, and whether each is left to the
+#'   shell.
+#' @noRd
+ag_shell_r_words <- function(w, d) {
+  out <- logical(length(w))
+  # By its plain name: `./Rscript` is a file of the workspace.
+  at <- which(!d & w %in% c("R", "Rscript"))[1]
+  if (is.na(at)) return(out)
+  # Before it only wrappers written plainly and their numbers.
+  if (!all(w[seq_len(at - 1L)] %in% c("timeout", "env", "nice", "nohup", "time") |
+           grepl("^[0-9.]+[smh]?$", w[seq_len(at - 1L)]))) return(out)
+  after <- which(w == "-e") + 1L
+  after <- after[after > at + 1L & after <= length(w)]
+  out[after] <- !d[after] & !grepl(ag_shell_r_acts, w[after], ignore.case = TRUE)
+  out
+}
+
+#' Note whether a line has a place where text is evaluated as arithmetic
+#' (see `ag_shell_arith`) outside the code it gives to R
+#' @param cmds `ag_shell_parse()$cmds` of the whole line.
+#' @param work The line's state (see ag_shell_work()); `arith_outside` is
+#'   set in it.
+#' @noRd
+ag_shell_note_arith <- function(cmds, work) {
+  work$arith_outside <- work$arith
+  if (!isTRUE(work$arith)) return(invisible())
+  line <- work$line
+  for (cm in cmds) {
+    for (x in cm$words[ag_shell_r_words(cm$words, cm$dyn)]) {
+      x <- gsub("\\\\\n|['\"\\\\]", "", x)
+      # Only code that holds such a place itself: taking out a lone `[`
+      # could break up a `[[` of the shell's own.
+      if (grepl(ag_shell_arith, x, perl = TRUE)) line <- sub(x, " ", line, fixed = TRUE)
+    }
+  }
+  # `Rscript` may be a function or an alias of the line's own, and `eval`
+  # may read the code again.
+  work$arith_outside <- grepl(ag_shell_arith, line, perl = TRUE) ||
+    grepl("\\([ \t]*\\)|(?<![A-Za-z0-9_])(function|alias|eval)(?![A-Za-z0-9_])", line, perl = TRUE)
+}
+
 #' Text a shell runs later than where it is written
 #'
 #' Single quotes keep a `$(` or a backtick as text, but the shell runs it
@@ -544,7 +594,12 @@ ag_shell_sets_nothing <- function(cmd) {
 ag_shell_late_texts <- function(w, d, work) {
   held <- !d & (grepl("$(", w, fixed = TRUE) | grepl("`", w, fixed = TRUE))
   if (!any(held)) return(character(0))
-  if (isTRUE(work$arith)) w[held] else w[held & grepl("^(PS4|PROMPT4)\\+?=", w)]
+  # The code given to R is no text of the shell's: its `x[[1]]` alone does
+  # not make the line one that evaluates text later.
+  if (isTRUE(work$arith)) {
+    own <- !isTRUE(work$arith_outside) & ag_shell_r_words(w, d)
+    w[held & !own]
+  } else w[held & grepl("^(PS4|PROMPT4)\\+?=", w)]
 }
 
 #' Whether a command's name is a pattern the shell fills in
@@ -909,7 +964,11 @@ ag_shell_env_split <- function(w) {
 #'   quoted), `pipe` (commands joined by `|` share a number) and `after_pipe`
 #'   (whether the operator before the command was `|`, or the command
 #'   stands in a `(...)`, `{ ...; }`, `if`, `while`, `until`, `for`, `case`
-#'   or `select` group, or a `>(...)`, that a pipe feeds); `dynamic`,
+#'   or `select` group, or a `>(...)`, that a pipe feeds), `before` and
+#'   `after` (the operators on its two sides), `open` (the groups it stands
+#'   in, outermost first, each a list of `id`, `kind` and `before`),
+#'   `closes` (whether it is the word that ends a group, such as `}`) and
+#'   `branch` (whether a `;;` stands before it); `dynamic`,
 #'   whether anything outside single quotes is left for the shell to expand;
 #'   `unclosed`, whether a `$(`, `${` or backtick ran to the end of the text
 #'   without its close (or a `${` whose close shells do not agree on, a
@@ -967,6 +1026,45 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close", work = NULL) {
   case_head <- FALSE     # the command just ended was `case word in`
   pat_from <- 0L         # the first command of a case pattern being read, if any
   prev_op <- ""          # the operator before the command being read
+  levels <- list()       # the open groups, for telling where a `cd` holds
+  level_id <- 0L
+  after_break <- FALSE   # a `;;` stands before the command being read
+  open_level <- function(kind, before) {
+    level_id <<- level_id + 1L
+    levels[[length(levels) + 1L]] <<- list(id = level_id, kind = kind, before = before)
+  }
+  # The groups the leading words of a command open or close. Gives back
+  # whether it closes one.
+  word_levels <- function(w, plain, before) {
+    j <- 1L
+    while (j <= length(w) && plain[j]) {
+      x <- w[j]
+      if (x == "function") {
+        j <- j + 2L
+      } else if (x == "coproc") {
+        j <- j + (if (j + 2L <= length(w) && w[j + 2L] %in% openers) 2L else 1L)
+      } else if (x %in% openers) {
+        open_level(x, before)
+        before <- ""
+        if (x %in% c("for", "case", "select")) break
+        j <- j + 1L
+      } else if (x %in% c("then", "do", "else", "elif", "!", "time")) {
+        j <- j + 1L
+      } else {
+        if (!x %in% closers) break
+        n_open <- length(levels)
+        if (n_open && levels[[n_open]]$kind != "(") levels <<- levels[-n_open]
+        return(TRUE)
+      }
+    }
+    FALSE
+  }
+  close_level <- function() {
+    kinds <- vapply(levels, `[[`, "", "kind")
+    if (!length(kinds) || kinds[length(kinds)] == "case") return(invisible())
+    at <- which(kinds == "(")
+    if (length(at)) levels <<- levels[seq_len(at[length(at)] - 1L)]
+  }
 
   finish_word <- function() {
     if (!in_word) return(invisible())
@@ -1016,6 +1114,12 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close", work = NULL) {
     # before `;`, a new line or nothing.
     cur$seq <<- !length(grp_kind) && prev_op %in% c("", ";", "\n", "&") &&
       op %in% c("", ";", "\n")
+    if (ended) {
+      cur$before <<- prev_op
+      cur$after <<- op
+      cur$branch <<- after_break
+      after_break <<- FALSE
+    }
     if (ended || op != "\n") prev_op <<- op
     if (ended) {
       # The words of `name=(...)` are elements: the shell runs none of them,
@@ -1051,6 +1155,8 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close", work = NULL) {
         grp_fed <<- grp_fed[-length(grp_fed)]
         grp_arr <<- grp_arr[-length(grp_arr)]
       }
+      cur$closes <<- !cur$array && word_levels(cur$words, plain, cur$before)
+      cur$open <<- levels
       cmds[[length(cmds) + 1L]] <<- cur
     }
     cur <<- new_cmd()
@@ -1223,7 +1329,7 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close", work = NULL) {
       buf <- character(0)
       while (j <= n && ch[j] != "\"") {
         if (ch[j] == "\\" && j < n && ch[j + 1L] %in% c("\"", "\\", "$", "`")) {
-          buf <- c(buf, ch[j + 1L])
+          buf[length(buf) + 1L] <- ch[j + 1L]
           j <- j + 2L
           next
         }
@@ -1236,11 +1342,12 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close", work = NULL) {
           else if (j < n && ch[j + 1L] == "(") balanced(j + 1L, "(", ")")
           else if (j < n && ch[j + 1L] == "{") balanced(j + 1L, "{", "}", dq = TRUE)
           else j
-          buf <- c(buf, ch[j:min(e, n)])
+          part <- ch[j:min(e, n)]
+          buf[length(buf) + seq_along(part)] <- part
           j <- e + 1L
           next
         }
-        buf <- c(buf, ch[j])
+        buf[length(buf) + 1L] <- ch[j]
         j <- j + 1L
       }
       add(if (length(buf)) buf else "")
@@ -1265,18 +1372,18 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close", work = NULL) {
         if (ch[j] == "\\" && j < n) {
           esc <- ch[j + 1L]
           if (esc %in% names(plain)) {
-            buf <- c(buf, plain[[esc]])
+            buf[length(buf) + 1L] <- plain[[esc]]
           } else {
             if (esc %in% c("x", "u", "U", "c", 0:7)) {
               dynamic <- TRUE
               wdyn <- TRUE
             }
-            buf <- c(buf, ch[j], esc)
+            buf[length(buf) + 1:2] <- c(ch[j], esc)
           }
           j <- j + 2L
           next
         }
-        buf <- c(buf, ch[j])
+        buf[length(buf) + 1L] <- ch[j]
         j <- j + 1L
       }
       add(if (length(buf)) buf else "")
@@ -1313,7 +1420,10 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close", work = NULL) {
       }
       from <- pat_from
       arr <- c1 == "(" && opens_array()
-      finish_cmd(op = c1)
+      before <- prev_op
+      ended <- finish_cmd(op = c1)
+      if (c1 == "(") open_level("(", if (ended) "" else before) else if (c1 == ")") close_level()
+      if (c1 == ";" && c2 == ";") after_break <- TRUE
       if (c1 == ")") end_pattern(from)
       if (c1 == ";" && c2 == ";" && case_open > 0L) pat_from <- length(cmds) + 1L
       if (c1 == "(") open_paren(fed, arr) else if (c1 == ")") close_paren()
@@ -1364,6 +1474,7 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close", work = NULL) {
         finish_cmd(next_pipe = FALSE, op = "<(")
         # What is written to `>(cmd)` is that command's input.
         open_paren(c1 == ">")
+        open_level("(", "")
         i <- i + 2L
         next
       }
@@ -1433,8 +1544,109 @@ ag_shell_opts_with_arg <- list(
            "--user", "--group", "--host", "--prompt", "--chdir", "--chroot"),
   doas = c("-u", "-C"), exec = c("-a"),
   time = c("-f", "-o", "--format", "--output"),
-  git = c("-C", "-c"), truncate = c("-s", "-r"),
+  ionice = c("-c", "-n", "-p", "-P", "-u", "--class", "--classdata", "--pid", "--pgid", "--uid"),
+  flock = c("-w", "-E", "--wait", "--timeout", "--conflict-exit-code"),
+  chrt = c("-T", "-P", "-D", "--sched-runtime", "--sched-period", "--sched-deadline"),
+  script = c("-c", "-t", "-E", "-I", "-O", "-B", "-T", "-m", "-o", "--command", "--echo",
+             "--log-in", "--log-out", "--log-io", "--log-timing", "--logging-format",
+             "--output-limit"),
+  parallel = c("-j", "-P", "-a", "-N", "-n", "-L", "-I", "-d", "-S", "-C", "-E", "-s", "--jobs",
+               "--max-procs", "--arg-file", "--max-args", "--max-replace-args", "--max-lines",
+               "--delimiter", "--delay", "--timeout", "--retries", "--joblog", "--results",
+               "--tmpdir", "--wd", "--workdir", "--sshlogin", "--colsep", "--memfree", "--load",
+               "--nice", "--halt", "--tagstring", "--env"),
+  git = c("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix",
+          "--config-env", "--attr-source"), truncate = c("-s", "-r"),
   install = c("-m", "-o", "-g", "-t"), cp = c("-t"), mv = c("-t"), ln = c("-t"))
+
+# Commands that run the command given after their options, and how many
+# words of their own some of them take first (the lock file of flock, the
+# processors of taskset). ag_shell_commands() and
+# ag_shell_writes_protected() both read this one list.
+ag_shell_wrappers <- c("env", "nohup", "nice", "timeout", "stdbuf", "command", "builtin", "exec",
+                       "xargs", "sudo", "doas", "time", "setsid", "ionice", "flock", "taskset",
+                       "chrt", "busybox", "unbuffer", "chroot", "script")
+ag_shell_wrapper_operands <- c(timeout = 1L, flock = 1L, taskset = 1L, chrt = 1L, chroot = 1L,
+                               script = 1L)
+
+#' How many words `coproc` takes before its command: itself, and a name
+#' when a group follows it (`coproc NAME { ...; }`)
+#' @param w Words, `coproc` first.
+#' @noRd
+ag_shell_coproc <- function(w) {
+  if (length(w) > 2L && w[3] %in% c("{", "if", "while", "until", "for", "case", "select")) 2L
+  else 1L
+}
+
+#' The command string a wrapper's option carries, when a word is one:
+#' `env -S` and `script -c`
+#' @param verb The wrapper.
+#' @param w Words, the option first.
+#' @return As ag_shell_env_split().
+#' @noRd
+ag_shell_run_option <- function(verb, w) {
+  if (verb == "env") return(ag_shell_env_split(w))
+  none <- list(text = NA_character_, separate = FALSE)
+  if (verb != "script") return(none)
+  a <- w[1]
+  if (a == "--command" || grepl("^-[aefqr]*c$", a)) {
+    return(list(text = if (length(w) > 1L) w[2] else "", separate = TRUE))
+  }
+  if (grepl("^--command=", a)) return(list(text = sub("^[^=]*=", "", a), separate = FALSE))
+  if (grepl("^-[aefqr]*c.", a)) {
+    return(list(text = sub("^-[aefqr]*c", "", a), separate = FALSE))
+  }
+  none
+}
+
+#' The command line a `parallel` call runs, and the words it is filled with
+#'
+#' GNU parallel joins the words before `:::` (or `--`, in the moreutils
+#' version) and gives them to a shell, with each item in place of `{}`, or
+#' after them when they hold none.
+#' @param args The words after `parallel`.
+#' @return A list: `text`, the command line, `""` when the commands
+#'   themselves are the items; and `items`, the words after the `:::`.
+#' @noRd
+ag_shell_parallel <- function(args) {
+  takes <- ag_shell_opts_with_arg$parallel
+  while (length(args) && startsWith(args[1], "-") && args[1] != "--") {
+    args <- args[-seq_len(min(length(args), if (ag_shell_opt_takes(args[1], takes)) 2L else 1L))]
+  }
+  end <- which(args == "--" | grepl("^::::?\\+?$", args))[1]
+  text <- paste(if (is.na(end)) args else args[seq_len(end - 1L)], collapse = " ")
+  if (nzchar(text) && !grepl("{", text, fixed = TRUE)) text <- paste(text, "{}")
+  list(text = text, items = if (is.na(end)) character(0) else args[-seq_len(end)])
+}
+
+#' Whether a command that a find runs on each file only reads it
+#'
+#' Read narrowly: `sed` with one script made of plain print, delete, quit
+#' and substitute commands, given only the files found (`{}`). A sed script
+#' can write a file (`w`) or run a command (`e`), so anything else counts as
+#' a write, and so does a word left to the shell. perl always counts as one:
+#' its patterns can hold code, and `-n` opens a name such as `cmd|` as a
+#' command.
+#' @param w,d The command's words, and whether each is left to the shell.
+#' @noRd
+ag_shell_exec_reads <- function(w, d) {
+  # By its plain name: `./sed` is a file of the workspace.
+  if (any(d) || !identical(w[1], "sed")) return(FALSE)
+  a <- w[-1]
+  opts <- cumsum(!startsWith(a, "-")) == 0L
+  o <- a[opts]
+  rest <- a[!opts]
+  if (length(rest) < 2L || !all(rest[-1] == "{}")) return(FALSE)
+  if (!all(grepl("^-[nEru]*e?$", o)) || any(grepl("e$", o[-length(o)]))) return(FALSE)
+  # A `[` must close before the next `/`: sed takes a `/` in brackets as
+  # text, which would shift where the command is read. A `]` that comes
+  # first, also after a `^`, does not close them.
+  part <- "([^/\\\\\n\\[]|\\\\.|\\[\\^?[^/\\[\\]\n^][^/\\[\\]\n]*\\])*"
+  addr <- paste0("([0-9]+|\\$|/", part, "/)")
+  one <- paste0("[ ]*(", addr, "([ ]*,[ ]*", addr, ")?)?[ ]*!?[ ]*([pdq=]|s/", part, "/", part,
+                "/[gpI0-9]*)[ ]*")
+  grepl(paste0("^", one, "(;", one, ")*;?$"), rest[1], perl = TRUE)
+}
 
 #' Whether a wrapper's option takes the next word as its value
 #'
@@ -2288,6 +2500,56 @@ ag_shell_script_unknown <- function(sc, args, aq, assigned, work, at = NA_intege
   sc$at %in% sc$dyn_at && kinds[match(sc$at, sc$dyn_at)] != "plain"
 }
 
+#' The string literals an awk program pipes its output to
+#'
+#' The strings are taken out from left to right first, so the `|` in
+#' `$1 "|" $2 "|" $3` is not read as a pipe to a command ` $2 `. A quote in
+#' a regular expression or a comment would shift that reading: the string
+#' that starts at it then holds the `/` that ends the expression, or a new
+#' line. Such a program is not read here, nor is one that may write a file
+#' (a `>` outside its strings, `@include "inplace"`, an option such as `-i
+#' inplace`), that has more code in a file (`-f`), or that joins the command
+#' from parts (`| "tee " $1`): those keep the stricter reading.
+#' @param args The words given to awk.
+#' @return The command texts, or NULL when the strings cannot be told
+#'   apart for sure.
+#' @noRd
+ag_shell_awk_pipes <- function(args) {
+  str <- "\"((?:[^\"\\\\]|\\\\[\\s\\S])*)\""
+  out <- character(0)
+  if (any(grepl("^-", args) & !grepl("^-[Fv]", args))) return(NULL)
+  for (a in args) {
+    if (grepl("\001", a, fixed = TRUE)) return(NULL)
+    m <- gregexpr(str, a, perl = TRUE)
+    lits <- regmatches(a, m)[[1]]
+    bare <- a
+    if (length(lits)) regmatches(bare, m) <- list(sprintf("\001%d\001", seq_along(lits)))
+    if (grepl("[\">@]", bare) || any(grepl("\n", lits, fixed = TRUE)) ||
+        (grepl("/", bare, fixed = TRUE) && any(grepl("/", lits, fixed = TRUE)))) return(NULL)
+    hit <- regmatches(bare, gregexpr("(?<!\\|)\\|&?\\s*\001[0-9]+\001", bare, perl = TRUE))[[1]]
+    whole <- gregexpr("(?<!\\|)\\|&?\\s*\001[0-9]+\001[ \t]*(?=[;}\n#]|$)", bare, perl = TRUE)[[1]]
+    if (length(hit) != sum(whole > 0L)) return(NULL)
+    if (length(hit)) {
+      text <- lits[as.integer(gsub("^[^\001]*\001|\001", "", hit))]
+      out <- c(out, gsub("\\\\(.)", "\\1", substr(text, 2L, nchar(text) - 1L)))
+    }
+  }
+  out
+}
+
+#' Every string an awk program may pipe its output to, when its strings
+#' cannot be told apart: each `|` with a quote behind it is tried, also one
+#' inside the text of another
+#' @param txt The program.
+#' @param str The pattern of a string literal, its text in a group.
+#' @noRd
+ag_shell_awk_near <- function(txt, str) {
+  m <- gregexpr(paste0("(?=(?<!\\|)\\|&?\\s*", str, ")"), txt, perl = TRUE)[[1]]
+  if (m[1] < 0L) return(character(0))
+  at <- attr(m, "capture.start")[, 1L]
+  gsub("\\\\(.)", "\\1", substring(txt, at, at + attr(m, "capture.length")[, 1L] - 1L))
+}
+
 #' The commands an awk program hands to a shell
 #'
 #' Reads `system("...")`, `print ... | "..."` and `"..." | getline` when the
@@ -2295,11 +2557,13 @@ ag_shell_script_unknown <- function(sc, args, aq, assigned, work, at = NA_intege
 #' command is built some other way cannot be read, and neither can a
 #' `print` or `printf` piped to a command that is not one string literal
 #' (`print | cmd`, `print | ("sort " f)`). The `||` operator is not a pipe.
+#' A `|` inside a string is text: see ag_shell_awk_pipes().
 #' @param args The words given to awk.
+#' @param dyn Whether each is left to the shell.
 #' @return A list: `cmds`, the command texts read, and `opaque`, whether a
 #'   command is run that could not be read.
 #' @noRd
-ag_shell_awk <- function(args) {
+ag_shell_awk <- function(args, dyn = FALSE) {
   txt <- paste(args, collapse = "\n")
   str <- "\"((?:[^\"\\\\]|\\\\.)*)\""
   grab <- function(pat) {
@@ -2309,7 +2573,8 @@ ag_shell_awk <- function(args) {
   count <- function(pat) length(regmatches(txt, gregexpr(pat, txt, perl = TRUE))[[1]])
   sys_lit <- grab(paste0("\\bsystem\\s*\\(\\s*", str, "\\s*\\)"))
   in_lit <- grab(paste0(str, "\\s*(?<!\\|)\\|&?\\s*getline"))
-  out_lit <- grab(paste0("(?<!\\|)\\|&?\\s*", str))
+  out_lit <- (if (!any(dyn)) ag_shell_awk_pipes(args)) %ag||%
+    ag_shell_awk_near(txt, str)
   # With string literals emptied, a `|` after print that is followed by a
   # name or `(` pipes to a command the program builds.
   bare <- gsub(str, "\"\"", txt, perl = TRUE)
@@ -2325,7 +2590,12 @@ ag_shell_awk <- function(args) {
 #' command (`rm`, `mv`, `cp`, `tee`, `sed -i`, `git checkout`, `find
 #' -delete` and the like) and the paths it is given. Reading a protected
 #' file, writing to `/dev/null`, and here-document text are not writes.
-#' After `cd` into a protected path every relative write counts. A write
+#' After `cd` into a protected path every relative write counts, up to the
+#' close of the subshell it stands in. After a `cd` out of the workspace no
+#' relative write does, where the shell is sure to have made it: not after
+#' `cd dir &`, `cd dir | cmd`, `cmd || cd dir`, `! cd dir`, `pushd`,
+#' `popd`, or the close of the group the `cd` stands in, and not in the
+#' `||` branch behind it. A `cd` that fails before a `;` is not seen. A write
 #' whose target or arguments hold an unresolved `$` or backtick is denied
 #' when any protected name appears anywhere in the command, and so is a
 #' command with a `$(`, `${` or backtick that never closes, whose words
@@ -2453,6 +2723,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
   sinks <- c("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")
   relative <- function(x) !grepl("^[/~]", x) & !x %in% sinks
   p <- ag_shell_parse(cmd, shift, docs, work)
+  if (top) ag_shell_note_arith(p$cmds, work)
   alias_last <- new.env(parent = emptyenv())
   alt_docs <- p$alt_docs
   named_any <- named_outer || names_protected(p$text)
@@ -2571,8 +2842,74 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
     }
     pipes[[key]]
   }
+  # Where a `cd` holds. A `cd` out of the workspace makes later relative
+  # writes harmless, so it counts only where the shell is sure to have made
+  # it: not past the group it stands in, not in a pipe, in the background,
+  # behind `||` or `!`, or in the other branch of an `if` or `case`. A `cd`
+  # into a protected path counts everywhere after it but past the close of
+  # a subshell. For each open group: `away` and `inside` where it opened,
+  # `start` where its current list of commands began, and `held`, a `cd`
+  # that counts again once an `||` behind it is over.
+  tracks <- isTRUE(work$moved)
+  # Whether the close of a subshell gives nothing back. The `)` of a `case`
+  # pattern may be taken for that close, and an alias may stand for `case` or
+  # `(`. In a loop, a `cd` holds for the commands before it too.
+  sticky <- tracks &&
+    (grepl("(?<![A-Za-z0-9_])(case|alias)(?![A-Za-z0-9_])", work$line, perl = TRUE) ||
+       any(vapply(p$cmds, function(o) {
+         any(vapply(o$open, `[[`, "", "kind") %in% c("while", "until", "for", "select")) &&
+           any(grepl(ag_shell_moves, o$words, perl = TRUE))
+       }, NA)))
+  stack <- list(list(id = 0L, kind = "", away = away, inside = inside, start = away,
+                     held = FALSE))
+  next_part <- function(op) {
+    at <- length(stack)
+    if (op == "&") {
+      away <<- stack[[at]]$start
+      stack[[at]]$held <<- FALSE
+    } else if (op %in% c("", ";", "\n")) {
+      if (stack[[at]]$held) away <<- TRUE
+      stack[[at]]$held <<- FALSE
+      stack[[at]]$start <<- away
+    } else if (op == "||" && away && !stack[[at]]$start) {
+      stack[[at]]$held <<- TRUE
+      away <<- FALSE
+    }
+  }
+  # The shell may be back in the workspace: no `cd` before counts, in any
+  # group around this place (`cd /tmp || { cd /work; }`).
+  back <- function() {
+    away <<- FALSE
+    for (g in seq_along(stack)) stack[[g]]$held <<- FALSE
+  }
+  enter <- function(cm) {
+    ids <- vapply(cm$open, `[[`, 0L, "id")
+    while (length(stack) > 1L && !stack[[length(stack)]]$id %in% ids) {
+      g <- stack[[length(stack)]]
+      stack <<- stack[-length(stack)]
+      if (g$kind == "(") {
+        away <<- g$away && (away || !sticky)
+        if (!sticky) inside <<- g$inside
+      } else {
+        away <<- away && g$away
+      }
+    }
+    if (isTRUE(cm$branch) || (length(cm$words) && !cm$dyn[1] &&
+                              cm$words[1] %in% c("else", "elif"))) {
+      away <<- away && stack[[length(stack)]]$away
+      stack[[length(stack)]]$held <<- FALSE
+    }
+    fresh <- cm$open[!ids %in% vapply(stack, `[[`, 0L, "id")]
+    if (!length(fresh) && !isTRUE(cm$closes)) next_part(cm$before)
+    for (g in fresh) {
+      next_part(g$before)
+      stack[[length(stack) + 1L]] <<- list(id = g$id, kind = g$kind, away = away,
+                                           inside = inside, start = away, held = FALSE)
+    }
+  }
   for (k in seq_along(p$cmds)) {
     cm <- p$cmds[[k]]
+    if (tracks) enter(cm)
     w <- cm$words
     d <- cm$dyn
     # Output redirections: `2>&1` and `>&2` move a descriptor, not a file.
@@ -2622,6 +2959,8 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
     env_script <- "none" # what an assignment of BASH_ENV or ENV names
     built <- FALSE       # a wrapper's option or value came from braces
     describes <- FALSE   # `command -v`: the words after it are not run
+    unsure <- FALSE      # a `cd` here moves another process, or may have failed
+    ran <- FALSE         # an option gave the wrapper its command
     cut <- function(n) {
       drop <- seq_len(min(n, length(w)))
       if (any(b[drop])) built <<- TRUE
@@ -2634,24 +2973,31 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
     }
     # A command read from text, in a shell of its own unless `vars` says
     # which variables it knows.
-    nested <- function(text, vars = list()) {
-      ag_shell_writes_protected(text, protected, inside = inside, named_outer = named_any,
-                                depth = depth + 1L, roots = roots, away = away, vars = vars,
-                                work = work, named_all = named_line())$deny
+    nested <- function(text, vars = list(), all = FALSE) {
+      got <- ag_shell_writes_protected(text, protected, inside = inside, named_outer = named_any,
+                                       depth = depth + 1L, roots = roots, away = away, vars = vars,
+                                       work = work, named_all = named_line())
+      if (all) got else got$deny
     }
     repeat {
       if (!length(w)) break
       if (w[1] == "function" && !d[1]) {
         # `function name { ...; }`: the body runs when the name is called.
         cut(2L)
+      } else if (w[1] == "coproc" && !d[1]) {
+        unsure <- TRUE
+        cut(ag_shell_coproc(w))
       } else if (w[1] %in% keywords && !d[1]) {
+        if (w[1] %in% c("!", "until")) unsure <- TRUE
         cut(1L)
       } else if (grepl("^[A-Za-z_][A-Za-z0-9_]*\\+?=", w[1]) && !(w[1] %in% keywords)) {
         note_env(w[1], d[1])
         cut(1L)
-      } else if (ag_shell_base(w[1]) %in% c("env", "nohup", "nice", "timeout", "stdbuf", "command",
-                                       "builtin", "exec", "xargs", "sudo", "doas", "time")) {
+      } else if (ag_shell_base(w[1]) %in% ag_shell_wrappers) {
         verb <- ag_shell_base(w[1])
+        if (!verb %in% c("command", "builtin", "time")) unsure <- TRUE
+        # `./script` is a file of the workspace, which starts no shell.
+        if (grepl("^[^/]+/", w[1])) ran <- TRUE
         if (verb == "xargs") fed <- TRUE
         last <- verb
         cut(1L)
@@ -2660,9 +3006,10 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         while (length(w) && ((startsWith(w[1], "-") && nchar(w[1]) > 1L) ||
                              (verb == "env" && (w[1] == "-" ||
                                                 grepl("^[A-Za-z_][A-Za-z0-9_]*=", w[1]))))) {
-          # `env -S 'cmd args'` runs the string as a command.
-          sp <- if (verb == "env") ag_shell_env_split(w) else list(text = NA_character_,
-                                                                   separate = FALSE)
+          # `env -S 'cmd args'` and `script -c 'cmd'` run the string as a
+          # command.
+          sp <- ag_shell_run_option(verb, w)
+          if (!is.na(sp$text)) ran <- TRUE
           if (!is.na(sp$text) && nzchar(sp$text) && nested(sp$text)) deny <- TRUE
           if (verb == "xargs" && !is.na(tk <- ag_shell_xargs_token(w))) {
             token <- c(token, tk)
@@ -2672,7 +3019,16 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
           if (verb == "command" && grepl("^-[A-Za-z]*[vV]", w[1])) describes <- TRUE
           cut(if (ag_shell_opt_takes(w[1], takes) || sp$separate) 2L else 1L)
         }
-        if (verb == "timeout" && length(w)) cut(1L)
+        if (length(w) && verb %in% names(ag_shell_wrapper_operands)) {
+          cut(ag_shell_wrapper_operands[[verb]])
+        }
+        # `flock file -c 'cmd'` gives the string to a shell.
+        if (verb == "flock" && length(w) && w[1] %in% c("-c", "--command")) {
+          w <- c("sh", "-c", w[-1])
+          d <- c(FALSE, d)
+          b <- c(FALSE, b)
+          q <- c(FALSE, q)
+        }
         # `command -v name` says what the name is and runs nothing.
         if (describes) cut(length(w))
       } else {
@@ -2695,6 +3051,8 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       # A wrapper that xargs runs with no command of its own takes the
       # command from what xargs reads.
       if (fed && last != "xargs" && named_line()) deny <- TRUE
+      # With no command these start a shell, which reads the standard input.
+      if (last %in% c("script", "chroot") && !ran && named_line()) deny <- TRUE
       next
     }
     verb <- ag_shell_base(w[1])
@@ -2793,9 +3151,20 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       # relative writes are judged as before.
       to <- args[!startsWith(args, "-")]
       at <- if (length(to) == 1L && !adyn[match(to, args)]) locate(to) else NA_character_
-      if (is.na(at)) away <- FALSE
-      else if (identical(at, "outside")) away <- TRUE
-      else if (grepl("^/", to)) away <- FALSE
+      # `pushd +1` turns the stack of folders: where to is not known.
+      if (verb == "pushd" && any(grepl("^[-+][0-9]", args))) at <- NA_character_
+      if (identical(at, "outside")) {
+        # The tool runs `sh`, which may have no `pushd`.
+        if (verb == "cd" && !unsure && !cm$before %in% c("|", "||")) {
+          if (cm$after == "||") stack[[length(stack)]]$held <- TRUE
+          else if (!cm$after %in% c("|", "&")) away <- TRUE
+        }
+      } else if (is.na(at) || grepl("^/", to)) {
+        back()
+      }
+    } else if (verb == "popd") {
+      # Back to a folder that is not known: taken to be the workspace.
+      back()
     } else if (verb %in% any_verbs) {
       o <- operands(verb, args, adyn)
       if (hits_fed(o$w, o$d)) deny <- TRUE
@@ -2860,11 +3229,21 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
            (fed && (!length(token) || pastes))) && named_line()) {
         deny <- TRUE
       }
+      # A `+` ends the command only after `{}`, and a `\;` that kept its
+      # backslash never does: the words behind one are still arguments.
+      ends_for_sure <- function(w, end) {
+        !is.na(end) && (w[end] == ";" || (w[end] == "+" && end > 1L && w[end - 1L] == "{}"))
+      }
       exec_writes <- any(vapply(exec_at, function(e) {
         tail_w <- args[-seq_len(e)]
         end <- which(tail_w %in% c(";", "+", "\\;"))[1]
         inner <- if (is.na(end)) tail_w else tail_w[seq_len(end - 1L)]
-        length(inner) > 0L && ag_shell_base(inner[1]) %in% c(any_verbs, dest_verbs, "sed", "perl")
+        if (!length(inner)) return(FALSE)
+        # `cp` stays a write wherever it copies to: the file found keeps its
+        # own name there (`cp {} .` on a DESCRIPTION), `-execdir` runs beside
+        # it, and `cp -l` makes a second name for it.
+        ag_shell_base(inner[1]) %in% c(any_verbs, dest_verbs, "sed", "perl") &&
+          !(ends_for_sure(tail_w, end) && ag_shell_exec_reads(inner, adyn[e + seq_along(inner)]))
       }, logical(1)))
       found_protected <- names_protected(paths) || piped_named() || inside ||
         suspect(paths, pdyn)
@@ -2918,12 +3297,23 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
     } else if (verb %in% c("awk", "gawk", "mawk", "nawk")) {
       # The commands an awk program hands to a shell are judged as
       # commands; one it builds is not read.
-      aw <- ag_shell_awk(args)
+      aw <- ag_shell_awk(args, adyn)
       for (text in aw$cmds) if (nested(text)) deny <- TRUE
       if (aw$opaque && named_line()) deny <- TRUE
       # Under xargs, an awk with no program takes it from what xargs reads,
       # and a program that holds the replaced text has it pasted in.
       if (fed && ag_shell_awk_fed(args, token) != "none" && named_line()) deny <- TRUE
+    } else if (verb == "parallel") {
+      pl <- ag_shell_parallel(args)
+      if (nzchar(pl$text)) {
+        if (nested(pl$text)) deny <- TRUE
+        # The items may come from the pipeline, as they do for xargs.
+        fed <- TRUE
+        if ((inside || piped_named() || names_protected(pl$items)) &&
+            ag_shell_any_write(pl$text, work)) deny <- TRUE
+      } else if (named_line()) {
+        deny <- TRUE
+      }
     } else if (verb %in% shells || verb %in% c("eval", "trap")) {
       sc <- if (verb %in% shells) ag_shell_script(args, cm$here, isTRUE(work$moved)) else NULL
       inner <- if (verb == "eval") paste(ag_shell_after_dashes(args), collapse = " ")
@@ -2960,7 +3350,13 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         if (pasted && sent_denied()) deny <- TRUE
       }
       if (nzchar(inner)) {
-        if (nested(inner, if (verb %in% shells) list() else assigned)) deny <- TRUE
+        got <- nested(inner, if (verb %in% shells) list() else assigned, all = TRUE)
+        if (got$deny) deny <- TRUE
+        # A `cd` in `eval` moves this shell.
+        if (verb == "eval" && grepl(ag_shell_moves, inner, perl = TRUE)) {
+          if (got$inside) inside <- TRUE
+          back()
+        }
         if (fed && (inside || piped_named()) && ag_shell_any_write(inner, work)) deny <- TRUE
       }
     }
@@ -3074,8 +3470,8 @@ ag_shell_any_write <- function(cmd, work = NULL) {
 #'   ag_shell_assigned()).
 #' @return A list of commands, each a list of `verb` (the command's name
 #'   without its folder), `args` (its words after the name), `dyn` (whether
-#'   the name itself is left to the shell) and `here` (here-document text fed
-#'   to it).
+#'   the name itself is left to the shell), `here` (here-document text fed
+#'   to it) and, when its standard input is a file given by name, `file_in`.
 #' @noRd
 ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", work = NULL,
                               vars = list()) {
@@ -3089,11 +3485,10 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     return(list(list(verb = "", args = character(0), dyn = TRUE, here = NULL, too_deep = TRUE)))
   }
   p <- ag_shell_parse(cmd, shift, docs, work)
+  if (top) ag_shell_note_arith(p$cmds, work)
   alias_last <- new.env(parent = emptyenv())
   alt_docs <- p$alt_docs
   assigned <- ag_shell_assigned(p$cmds, vars)
-  wrappers <- c("env", "nohup", "nice", "timeout", "stdbuf", "command", "builtin", "exec",
-                "xargs", "sudo", "doas", "time")
   keywords <- c("!", "{", "}", "if", "then", "else", "elif", "fi", "do", "done", "while",
                 "until", "for", "in", "case", "esac", "select", "function")
   shells <- c("sh", "bash", "zsh", "dash", "ksh")
@@ -3126,6 +3521,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     env_script <- "none" # what an assignment of BASH_ENV or ENV names
     built <- FALSE       # a wrapper's option or value came from braces
     describes <- FALSE   # `command -v`: the words after it are not run
+    ran <- FALSE         # an option gave the wrapper its command
     cut <- function(k) {
       drop <- seq_len(min(k, length(w)))
       if (any(b[drop])) built <<- TRUE
@@ -3141,13 +3537,17 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       if (w[1] == "function" && !d[1]) {
         # `function name { ...; }`: the name is defined here, not run.
         cut(2L)
+      } else if (w[1] == "coproc" && !d[1]) {
+        cut(ag_shell_coproc(w))
       } else if (w[1] %in% keywords && !d[1]) {
         cut(1L)
       } else if (grepl("^[A-Za-z_][A-Za-z0-9_]*\\+?=", w[1])) {
         note_env(w[1], d[1])
         cut(1L)
-      } else if (!d[1] && ag_shell_base(w[1]) %in% wrappers) {
+      } else if (!d[1] && ag_shell_base(w[1]) %in% ag_shell_wrappers) {
         verb <- ag_shell_base(w[1])
+        # `./script` is a file of the workspace, which starts no shell.
+        if (grepl("^[^/]+/", w[1])) ran <- TRUE
         out[[length(out) + 1L]] <- list(verb = verb, args = w[-1], dyn = FALSE,
                                          here = character(0))
         cut(1L)
@@ -3158,9 +3558,10 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
         while (length(w) && ((startsWith(w[1], "-") && nchar(w[1]) > 1L) ||
                              (verb == "env" && (w[1] == "-" ||
                                                 grepl("^[A-Za-z_][A-Za-z0-9_]*=", w[1]))))) {
-          # `env -S 'cmd args'` runs the string as a command.
-          sp <- if (verb == "env") ag_shell_env_split(w) else list(text = NA_character_,
-                                                                   separate = FALSE)
+          # `env -S 'cmd args'` and `script -c 'cmd'` run the string as a
+          # command.
+          sp <- ag_shell_run_option(verb, w)
+          if (!is.na(sp$text)) ran <- TRUE
           if (!is.na(sp$text)) out <- c(out, ag_shell_commands(sp$text, depth + 1L, work = work))
           if (verb == "xargs" && !is.na(tk <- ag_shell_xargs_token(w))) {
             token <- c(token, tk)
@@ -3170,7 +3571,16 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
           if (verb == "command" && grepl("^-[A-Za-z]*[vV]", w[1])) describes <- TRUE
           cut(if (ag_shell_opt_takes(w[1], takes) || sp$separate) 2L else 1L)
         }
-        if (verb == "timeout" && length(w)) cut(1L)
+        if (length(w) && verb %in% names(ag_shell_wrapper_operands)) {
+          cut(ag_shell_wrapper_operands[[verb]])
+        }
+        # `flock file -c 'cmd'` gives the string to a shell.
+        if (verb == "flock" && length(w) && w[1] %in% c("-c", "--command")) {
+          w <- c("sh", "-c", w[-1])
+          d <- c(FALSE, d)
+          b <- c(FALSE, b)
+          q <- c(FALSE, q)
+        }
         # `command -v name` says what the name is and runs nothing.
         if (describes) return(out)
       } else {
@@ -3194,6 +3604,10 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       # A wrapper that xargs runs with no command of its own takes the
       # command from what xargs reads: `... | xargs env`.
       if (by_xargs && last != "xargs") out <- c(out, unread(last, character(0), NULL))
+      # With no command these start a shell, which reads the standard input.
+      if (last %in% c("script", "chroot") && !ran) {
+        out <- c(out, unread(last, character(0), "shell_reads_pipe"))
+      }
       return(out)
     }
     verb <- ag_shell_base(w[1])
@@ -3221,6 +3635,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       !(!is.na(k) && isTRUE(p$cmds[[k]]$array))
     one <- list(verb = verb, args = args, dyn = d[1] || braces || globbed, here = here)
     if (braces) one$why <- "brace_expansion"
+    if (file_in && !piped) one$file_in <- TRUE
     out[[length(out) + 1L]] <- one
     if (d[1] || braces || globbed) return(out)
     # The standard input is a file given by name, which a shell with no
@@ -3265,6 +3680,11 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       if (nzchar(inner)) {
         out <- c(out, ag_shell_commands(inner, depth + 1L, work = work, vars = assigned))
       }
+    } else if (verb == "parallel") {
+      # With no command of its own, the items it reads are the commands.
+      pl <- ag_shell_parallel(args)
+      out <- c(out, if (nzchar(pl$text)) ag_shell_commands(pl$text, depth + 1L, work = work)
+                    else unread(verb, args, NULL))
     } else if (verb == "trap") {
       if (any(ab)) out <- c(out, unread(verb, args, "brace_expansion"))
       inner <- ag_shell_trap(args)
@@ -3323,7 +3743,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
         }
       }
     } else if (verb %in% awks) {
-      aw <- ag_shell_awk(args)
+      aw <- ag_shell_awk(args, adyn)
       for (s in aw$cmds) out <- c(out, ag_shell_commands(s, depth + 1L, work = work))
       if (aw$opaque) out <- c(out, unread(verb, args, "awk_command"))
       # Under xargs, an awk with no program takes it from what xargs reads,
@@ -3416,7 +3836,8 @@ ag_shell_r_code <- function(c) {
   a <- c$args
   e_at <- which(a %in% c("-e", "--expr"))
   code <- c(a[e_at[e_at < length(a)] + 1L], sub("^--expr=", "", grep("^--expr=", a, value = TRUE)))
-  files <- a[!startsWith(a, "-") & !(seq_along(a) %in% (e_at + 1L))]
+  # `/dev/stdin` as the script is the here-document.
+  files <- a[!startsWith(a, "-") & !(seq_along(a) %in% (e_at + 1L)) & !ag_shell_is_stdin(a)]
   if (!length(code) && !length(files)) code <- c$here
   code
 }
@@ -3440,13 +3861,11 @@ ag_shell_risks <- function(cmd) {
              "${HOME}/", "${HOME}/*")
   fetch <- c("curl", "wget", "ssh", "scp", "sftp", "nc", "ncat", "netcat", "ftp", "telnet")
   sub_of <- function(a) {
-    o <- a[!startsWith(a, "-")]
-    if (length(a) && any(a %in% c("-C", "-c"))) {
-      at <- which(a %in% c("-C", "-c"))
-      o <- a[-c(at, at + 1L)]
-      o <- o[!startsWith(o, "-")]
+    # The first word that is neither an option of git's own nor its value.
+    while (length(a) && startsWith(a[1], "-")) {
+      a <- a[-seq_len(min(length(a), if (a[1] %in% ag_shell_opts_with_arg$git) 2L else 1L))]
     }
-    if (length(o)) o[1] else ""
+    if (length(a)) a[1] else ""
   }
   opaque <- NA_character_
   for (c in ag_shell_commands(cmd)) {

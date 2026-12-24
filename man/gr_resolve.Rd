@@ -34,7 +34,9 @@ UTC.}
 \value{
 The \code{gr_screening}, with \code{table} gaining \code{screener_decision},
 \code{resolved_by}, \code{resolved_at}, \code{resolved_reason} and \code{resolved_kind}
-(\code{"person"}, \code{"rule"} or \code{"model"}) the first time a record is resolved.
+(\code{"person"}, \code{"rule"} or \code{"model"}) the first time a record is resolved,
+and \code{automatic_decision} the first time a person decides on a record a
+rule or a model had settled.
 }
 \description{
 An \code{"unclear"} record is deferred to a person, and a record whose screening
@@ -49,7 +51,9 @@ The screener's own decision is kept in \code{screener_decision}, and
 \code{\link[=gr_calibrate]{gr_calibrate()}} compares against that one: a calibration over resolved
 records would otherwise credit the screener with the person's calls. A
 record a rule or a model settled counts by that decision, since no person
-had a part in it.
+had a part in it, and goes on counting by it if a person later decides
+otherwise: the rule's or model's decision is then kept in
+\code{automatic_decision}.
 \code{\link[=gr_flow]{gr_flow()}} counts the resolved records in a row of their own.
 }
 \examples{

@@ -94,9 +94,10 @@ questions each has), \code{runs} (scored runs, without those a cap stopped),
 \code{stopped} (runs a per-run cap stopped), \code{unscored} (other requested
 runs without a usable score), \code{accuracy} (of the scored runs, \code{NA}
 with none), \code{mean_usd} (the mean cost in US dollars of the scored
-runs, the same runs as \code{accuracy}, and \code{NA} with none: a run a cap
-stopped is not in it, so a run refused before its first request
-does not lower it) and \code{max_tokens} (the longest document in the
+runs, the same runs as \code{accuracy}, and \code{NA} with none or when the
+cost of any of them is unknown, as with a model that has no price:
+a run a cap stopped is not in it, so a run refused before its first
+request does not lower it) and \code{max_tokens} (the longest document in the
 bucket).}
 \item{\code{proposal}}{A list with \code{model}, \code{cutoff} (tokens; 0 when
 whole-document reading was not good enough in the shortest bucket,

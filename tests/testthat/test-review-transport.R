@@ -1,0 +1,353 @@
+# Charges, records and messages of the transport and the ledger.
+# Nothing here reaches the network: httr::POST is replaced where a client
+# would send.
+
+review_timeout <- paste0("Timeout was reached: Operation timed out after 5000 ",
+                         "milliseconds with 0 bytes received")
+
+review_response <- function(body, status = 200L) {
+  structure(list(url = "https://x.invalid", status_code = status,
+                 headers = structure(list(`content-type` = "application/json"),
+                                     class = c("insensitive", "list")),
+                 content = charToRaw(body)), class = "response")
+}
+
+review_reply <- function(text = "Seven.", input = 11L, output = 2L, error = "null") {
+  sprintf(paste0('{"id":"x","model":"review-m","choices":[{"index":0,"message":{"role":',
+                 '"assistant","content":"%s"},"finish_reason":"stop"}],"error":%s,',
+                 '"usage":{"prompt_tokens":%d,"completion_tokens":%d}}'),
+          text, error, input, output)
+}
+
+review_client <- function(retries = 0L, ..., env = parent.frame()) {
+  local_registries(env)
+  hr_register_model("review-m", context_window = 100000, max_output = 20000, input_usd = 1,
+                    output_usd = 20)
+  hr_register_model("review-embed", context_window = 8000, max_output = 1, input_usd = 10,
+                    kind = "embedding")
+  hr_client(api_key = "sk-local-test-not-a-key", api = "chat", base_url = "https://x.invalid",
+            model = "review-m", embedding_model = "review-embed", max_retries = retries,
+            retry_pause_base = 0, ...)
+}
+
+review_interrupt <- function() {
+  signalCondition(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+  stop("the interrupt was not caught")
+}
+
+test_that("a lost reply is charged at the output limit that was sent", {
+  cl <- review_client(extra_body = list(max_completion_tokens = 4000))
+  local_mocked_bindings(POST = function(...) simpleError(review_timeout), .package = "httr")
+  tr <- hr_trace()
+  hr_call(cl, "Hi.", max_output = 60, trace = tr)
+  expect_identical(tr$steps[[1]]$params_sent$max_output, 4000L)
+  expect_identical(tr$steps[[1]]$tokens$output, 4000L)
+  # The other way round too: a lower limit in the extra fields.
+  tr <- hr_trace()
+  hr_call(review_client(), "Hi.", max_output = 4000, trace = tr, max_tokens = 60)
+  expect_identical(tr$steps[[1]]$tokens$output, 60L)
+  # And a request with no limit field of its own is charged as before.
+  tr <- hr_trace()
+  hr_call(review_client(), "Hi.", max_output = 70, trace = tr)
+  expect_identical(tr$steps[[1]]$tokens$output, 70L)
+})
+
+test_that("an interrupted request is charged at the output limit that was sent", {
+  cl <- review_client(extra_body = list(max_completion_tokens = 4000))
+  local_mocked_bindings(POST = function(...) review_interrupt(), .package = "httr")
+  tr <- hr_trace()
+  tryCatch(hr_call(cl, "Hi.", max_output = 60, trace = tr), interrupt = function(e) NULL)
+  expect_length(tr$steps, 1L)
+  expect_identical(tr$steps[[1]]$tokens$output, 4000L)
+})
+
+test_that("a 200 reply that carries an error keeps the tokens it reports", {
+  cl <- review_client()
+  ask <- function(body) {
+    local_mocked_bindings(POST = function(...) review_response(body), .package = "httr")
+    tr <- hr_trace()
+    res <- hr_call(cl, "Hi.", max_output = 5000, trace = tr)
+    expect_false(res$ok)
+    expect_identical(res$error, "it broke")
+    tr$steps[[1]]$tokens
+  }
+  err <- '{"message":"it broke"}'
+  tok <- ask(review_reply(input = 2000L, output = 900L, error = err))
+  expect_identical(c(tok$input, tok$output), c(2000L, 900L))
+  expect_identical(tok$provenance, "reported")
+  # With no figures it stays at nothing, not at a full reply.
+  for (usage in c("", ',"usage":null', ',"usage":{}')) {
+    tok <- ask(sprintf('{"error":%s%s}', err, usage))
+    expect_identical(c(tok$input, tok$output), c(0L, 0L))
+  }
+})
+
+test_that("a cached reply keeps its own size after an attempt was lost", {
+  cl <- hr_cache_client(review_client(1L), hr_cache(withr::local_tempdir()))
+  n <- 0L
+  local_mocked_bindings(POST = function(...) {
+    n <<- n + 1L
+    if (n == 1L) simpleError(review_timeout) else review_response(review_reply())
+  }, .package = "httr")
+  tr <- hr_trace()
+  hr_call(cl, "Hi.", max_output = 700, trace = tr)
+  hr_call(cl, "Hi.", max_output = 700, trace = tr)
+  expect_identical(n, 2L)
+  expect_identical(tr$steps[[1]]$tokens$output, 702L)
+  expect_true(tr$steps[[2]]$cached)
+  expect_identical(c(tr$steps[[2]]$tokens$input, tr$steps[[2]]$tokens$output), c(11L, 2L))
+  # Nothing of the bookkeeping is left on a result.
+  expect_null(hr_call(cl, "Hi.", max_output = 700)[["reply_usage"]])
+})
+
+test_that("an interrupted embeddings request is recorded with its spend", {
+  cl <- review_client(1L)
+  texts <- c("some words to embed", "some other words")
+  local <- sum(hr_count_tokens(texts))
+  n <- 0L
+  local_mocked_bindings(POST = function(...) {
+    n <<- n + 1L
+    if (n == 1L) simpleError(review_timeout) else review_interrupt()
+  }, .package = "httr")
+  tr <- hr_trace()
+  tryCatch(hr_embed(cl, texts, trace = tr, cache = FALSE), interrupt = function(e) NULL)
+  expect_identical(n, 2L)
+  expect_length(tr$steps, 1L)
+  # The attempt that timed out and the one that was interrupted.
+  expect_identical(tr$steps[[1]]$tokens$input, as.integer(2 * local))
+  expect_gt(tr$spent_usd, 0)
+  # A client's own embed function is handed the texts before the interrupt.
+  own <- hr_backend_client(function(m, p) "x", embed = function(t, p) review_interrupt(),
+                           model = "review-m", embedding_model = "review-embed")
+  tr <- hr_trace()
+  tryCatch(hr_embed(own, texts, trace = tr, cache = FALSE), interrupt = function(e) NULL)
+  expect_identical(vapply(tr$steps, function(s) s$tokens$input, 1L), as.integer(local))
+})
+
+test_that("hr_embed() repairs text that is not valid UTF-8, as hr_call() does", {
+  cl <- review_client()
+  sent <- NULL
+  local_mocked_bindings(POST = function(url, ..., body = NULL, encode = NULL) {
+    sent <<- body$input
+    review_response('{"data":[{"index":0,"embedding":[1,2]},{"index":1,"embedding":[1,3]}]}')
+  }, .package = "httr")
+  quiet(hr_embed(cl, c("na\xefve", "plain \u00e9"), cache = FALSE))
+  expect_identical(lapply(sent, charToRaw), lapply(list("na\u00efve", "plain \u00e9"), charToRaw))
+})
+
+test_that("a cache folder whose name is a pattern clears only itself", {
+  top <- withr::local_tempdir()
+  handler <- hr_mock_client("ok")
+  one <- hr_cache(file.path(top, "batch[2]"))
+  two <- hr_cache(file.path(top, "batch2"))
+  for (ch in list(one, two)) hr_call(hr_cache_client(handler, ch), "Hi.")
+  expect_identical(hr_cache_clear(one), 1L)
+  expect_identical(hr_cache_stats(one)$entries, 0L)
+  expect_identical(hr_cache_stats(two)$entries, 1L)
+})
+
+test_that("a models file with a byte order mark loads in any locale", {
+  local_registries()
+  f <- withr::local_tempfile(fileext = ".csv")
+  csv <- 'id,context_window,max_output,input_usd,output_usd\nbom-m,1000,100,1,2\n'
+  quoted <- sub("id", '"id"', csv, fixed = TRUE)
+  for (text in c(csv, quoted)) for (loc in c(Sys.getlocale("LC_CTYPE"), "C")) {
+    writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw(text)), f)
+    withr::with_locale(c(LC_CTYPE = loc), expect_no_error(quiet(hr_load_models(f))))
+    expect_identical(hr_model_info("bom-m")$context_window, 1000L)
+  }
+})
+
+test_that("a replay miss caused by the tools says so", {
+  local_registries()
+  tool <- function(name, description = "d") hr_tool(name, description)
+  tr <- hr_trace()
+  ask <- function(client, tools = NULL, max_output = 250, trace = NULL) {
+    msg <- list(list(role = "user", content = "Hi."))
+    tryCatch(harnessr:::model_call(client, harnessr:::normalise_messages(msg), model = "mock-model",
+                                   max_output = max_output, trace = trace, tools = tools),
+             gr_replay_miss = conditionMessage)
+  }
+  ask(hr_mock_client("ok"), list(tool("look")), trace = tr)
+  replay <- function(...) ask(hr_replay_client(tr), ...)
+  expect_true(replay(list(tool("look")))$ok)
+  other <- replay(list(tool("find")))
+  expect_match(other, "They differ in the tools offered.", fixed = TRUE)
+  expect_match(other, "'look'", fixed = TRUE)
+  expect_match(replay(), "They differ in the tools offered.", fixed = TRUE)
+  expect_match(replay(list(tool("look", "another"))),
+               "differ in the descriptions or parameters of the tools offered.", fixed = TRUE)
+  expect_match(replay(list(tool("look")), max_output = 90),
+               "They differ in the output cap asked for.", fixed = TRUE)
+  # Recorded with none, asked with some.
+  bare <- hr_trace()
+  ask(hr_mock_client("ok"), trace = bare)
+  expect_match(ask(hr_replay_client(bare), list(tool("look"))),
+               "They differ in the tools offered.", fixed = TRUE)
+  expect_match(ask(hr_replay_client(bare), max_output = 90),
+               "output cap or JSON schema.", fixed = TRUE)
+})
+
+test_that("a long string does not stop numbers being written in short form", {
+  x <- list(text = paste0("a \"quoted\" 0.10000000000000001 ", strrep("x", 6e6)),
+            q = 0.1 + 0.2, p = 0.1)
+  expect_no_warning(json <- as.character(as_json(x)))
+  expect_match(substr(json, nchar(json) - 20L, nchar(json)), "0.1}|0.1\n}", perl = TRUE)
+  expect_identical(jsonlite::fromJSON(json)$text, x$text)
+})
+
+test_that("the simulated prompt cache leaves out a refused request", {
+  local_registries()
+  cl <- hr_mock_client(function(m, p) {
+    if (grepl("bad", m[[2]]$content)) {
+      gr_result(FALSE, error = "HTTP 400", usage = list(input = 0L, output = 0L,
+                                                        provenance = "counted"))
+    } else "ok"
+  })
+  sys <- list(role = "system", content = strrep("You fix bugs. ", 600))
+  ask <- function(text, trace) hr_call(cl, list(sys, list(role = "user", content = text)),
+                                       trace = trace)
+  prices <- list(input_usd = 3, output_usd = 15, cached_input_usd = 0.3, cache_write_usd = 3.75)
+  both <- hr_trace(); ask("bad", both); ask("good", both)
+  alone <- hr_trace(); ask("good", alone)
+  req <- hr_trace_requests(both)
+  expect_identical(req$ok, c(FALSE, TRUE))
+  expect_identical(req$cached, c(FALSE, FALSE))
+  sim <- hr_cache_sim(req, prices)
+  want <- hr_cache_sim(hr_trace_requests(alone), prices)
+  expect_identical(sim$step, 2L)
+  expect_identical(attr(sim, "summary")$total_usd, attr(want, "summary")$total_usd)
+  expect_identical(sim$hit_tokens, 0)
+  expect_identical(hr_cache_sim_check(both, prices)$step, 2L)
+  # A request a cache or a replay answered is simulated, and marked.
+  again <- hr_trace()
+  hr_call(hr_replay_client(alone), list(sys, list(role = "user", content = "good")),
+          trace = again)
+  req <- hr_trace_requests(again)
+  expect_true(req$cached)
+  expect_identical(nrow(hr_cache_sim(req, prices)), 1L)
+})
+
+test_that("a limit that did not hold as set is in the decision log", {
+  tr <- hr_trace()
+  for (v in c("not enforced", "raised", "loosened", "off")) {
+    hr_trace_event(tr, "cap", limit = "budget.max_usd", value = v, actor = "user",
+                   reason = paste("because", v))
+  }
+  hr_trace_event(tr, "cap", limit = "steps", value = 12L)
+  d <- hr_decisions(tr)
+  expect_identical(d$choice, c("not enforced", "raised", "loosened", "off"))
+  expect_identical(d$config_key, rep("budget.max_usd", 4L))
+  expect_identical(d$reason[3], "because loosened")
+  note <- hr_trace_events(tr)$note
+  expect_identical(note, c("budget.max_usd not enforced", "budget.max_usd raised",
+                           "budget.max_usd loosened", "budget.max_usd off",
+                           "steps reached at 12"))
+})
+
+test_that("nothing is run again once an item of a batch has failed", {
+  gov <- hr_governor(max_calls = 10)
+  refused <- hr_trace(governor = gov)
+  refused$refusals <- list(list(limit = "tokens", message = "share"))
+  item <- function(trace, error = NULL) list(value = NULL, error = error, trace = trace,
+                                             pid = Sys.getpid())
+  ran <- integer(0)
+  rerun <- function(i) { ran <<- c(ran, i); "again" }
+  collect <- function(out) harnessr:::batch_collect(out, hr_trace(governor = gov), NULL, rerun)
+  expect_error(collect(list(item(refused), item(hr_trace(), simpleError("item 2 broke")))),
+               "item 2 broke")
+  expect_identical(ran, integer(0))
+  expect_identical(collect(list(item(refused), item(hr_trace())))[[1]], "again")
+  expect_identical(ran, 1L)
+})
+
+# An ellmer chat stands in for one, as in test-cache-round1.R; its turns are
+# ellmer's own objects.
+review_chat <- function(seen, fail = FALSE) {
+  make <- function(turns = list()) {
+    self <- new.env(parent = emptyenv())
+    self$turns <- turns
+    self$chat <- function(user, echo = "none") {
+      seen$user <- user
+      seen$turns <- self$turns
+      if (fail) stop("HTTP 500")
+      self$turns <- c(self$turns, list(ellmer::UserTurn(list(ellmer::ContentText(user))),
+                                       ellmer::AssistantTurn(list(ellmer::ContentText("Blue.")))))
+      "Blue."
+    }
+    self$chat_structured <- function(user, type = NULL, echo = "none") list()
+    self$clone <- function(deep = FALSE) make(self$turns)
+    self$set_turns <- function(value) self$turns <- value
+    self$get_turns <- function() self$turns
+    self$last_turn <- function() if (length(self$turns)) self$turns[[length(self$turns)]]
+    self$set_system_prompt <- function(value) seen$system <- value
+    self$get_model <- function() "review-m"
+    self
+  }
+  make()
+}
+
+test_that("a conversation through ellmer keeps who said what", {
+  skip_if_not_installed("ellmer", "0.4.0")
+  local_registries()
+  hr_register_model("review-m", context_window = 100000, max_output = 20000)
+  seen <- new.env()
+  cl <- quiet(hr_ellmer_client(review_chat(seen)))
+  msg <- function(...) {
+    x <- c(...)
+    lapply(seq_along(x), function(i) list(role = names(x)[i], content = x[[i]]))
+  }
+  res <- quiet(hr_call(cl, msg(system = "Be brief.", user = "Pick a colour.", user = "Any.",
+                               assistant = "Red.", user = "A different one?")))
+  expect_identical(res$text, "Blue.")
+  expect_identical(seen$user, "A different one?")
+  expect_identical(seen$system, "Be brief.")
+  expect_length(seen$turns, 2L)
+  expect_true(inherits(seen$turns[[1]], "ellmer::UserTurn"))
+  expect_true(inherits(seen$turns[[2]], "ellmer::AssistantTurn"))
+  expect_identical(vapply(seen$turns, function(t) t@contents[[1]]@text, ""),
+                   c("Pick a colour.\n\nAny.", "Red."))
+  # The next call starts clean, and one without a reply in it goes as before.
+  quiet(hr_call(cl, msg(user = "A", user = "B")))
+  expect_identical(seen$user, "A\n\nB")
+  expect_length(seen$turns, 0L)
+  # Nothing left to ask: one user message, and a warning.
+  expect_warning(hr_call(cl, msg(user = "A", assistant = "B"), max_output = 50),
+                 class = "gr_ellmer_roles")
+  expect_identical(seen$user, "A\n\nB")
+})
+
+test_that("a request ellmer could not make is not read as an earlier reply", {
+  skip_if_not_installed("ellmer", "0.4.0")
+  local_registries()
+  cl <- quiet(hr_ellmer_client(review_chat(new.env(), fail = TRUE)))
+  msgs <- list(list(role = "user", content = "A"), list(role = "assistant", content = "B"),
+               list(role = "user", content = "C"))
+  tr <- hr_trace()
+  res <- quiet(hr_call(cl, msgs, trace = tr))
+  expect_false(res$ok)
+  expect_match(res$error, "HTTP 500", fixed = TRUE)
+  # Charged its prompt, as a request that raised always was.
+  expect_identical(tr$steps[[1]]$tokens$input, tr$steps[[1]]$params$prompt_tokens)
+})
+
+test_that("the tokens of a reply are read when the history opens with the assistant", {
+  skip_if_not_installed("ellmer", "0.4.0")
+  skip_if_not_installed("httr2")
+  local_registries()
+  # ellmer's own chat, with the request answered here.
+  chat <- quiet(ellmer::chat_openai_compatible("http://localhost:1/v1", model = "review-m",
+                                               credentials = function() "k", echo = "none"))
+  cl <- quiet(hr_ellmer_client(chat))
+  httr2::local_mocked_responses(function(req) httr2::response_json(body = list(
+    id = "c", model = "review-m",
+    choices = list(list(index = 0, finish_reason = "stop",
+                        message = list(role = "assistant", content = "Blue."))),
+    usage = list(prompt_tokens = 900, completion_tokens = 30, total_tokens = 930))))
+  msgs <- list(list(role = "assistant", content = "Hello."), list(role = "user", content = "A"),
+               list(role = "assistant", content = "B"), list(role = "user", content = "C"))
+  res <- quiet(hr_call(cl, msgs, max_output = 50))
+  expect_identical(res$text, "Blue.")
+  expect_identical(c(res$usage$input, res$usage$output), c(900L, 30L))
+  expect_identical(res$usage$provenance, "reported")
+})

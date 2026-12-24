@@ -74,6 +74,7 @@ read_extract <- function(chunks, question, client, spec, trace) {
   # the limit.
   capped <- vapply(got, function(g) isTRUE(g$capped), logical(1))
   failed <- sum(!vapply(got, function(g) isTRUE(g$ok), logical(1)) & !capped)
+  unread <- failed > 0 || any(capped)
   rec <- reconcile_fields(got, fields, d, client, spec, trace)
 
   src <- extract_verbatim_source(d)
@@ -174,17 +175,18 @@ read_extract <- function(chunks, question, client, spec, trace) {
              # document backs, and that is exactly what `partial` is for.
              # A value that could not be read is a field the document may well
              # report, and nothing in the table says what it was.
-             partial = failed > 0 || any(capped) || length(unsupported) > 0 ||
+             partial = unread || length(unsupported) > 0 ||
                length(rec$unreadable) > 0,
-             # With a request failed, an empty field may be in the excerpt that
-             # was never read, so it is unknown rather than not reported. So is
+             # With a request failed or refused by a limit, an empty field may
+             # be in the excerpt that was never read, so it is unknown rather
+             # than not reported. So is
              # one a chunk gave a value for that could not be read as its type.
              notes = list(chunks = nrow(d), fields = length(fields),
                           filled = length(filled),
-                          not_reported = if (failed > 0) character(0)
+                          not_reported = if (unread) character(0)
                                          else setdiff(names(fields), c(filled, rec$unreadable)),
                           unknown = union(rec$unreadable,
-                                          if (failed > 0) setdiff(names(fields), filled)
+                                          if (unread) setdiff(names(fields), filled)
                                           else character(0)),
                           unsupported = unsupported,
                           dropped_unverified = if (isTRUE(spec[["require_quote"]]))
@@ -395,11 +397,19 @@ extract_item_usd <- function(client, model, input_tokens, max_output) {
 }
 
 #' Does the quotation give this value with the other sign only?
+#'
+#' A quotation that is one figure and at most a unit ("- 45", "- 45 mg") is
+#' read as numeric_token() reads a value, where a dash that opens it is a
+#' minus. signed_values() takes that dash for a list's, which it may be in
+#' running text.
 #' @noRd
 sign_mismatch <- function(value, quote, field) {
   if (!isTRUE(field$type %in% c("integer", "number"))) return(FALSE)
   v <- suppressWarnings(as.numeric(value))
   if (length(v) != 1L || is.na(v) || v == 0) return(FALSE)
+  q <- as_chr1(quote, "")
+  if (!grepl("\\p{L}\\P{L}*\\s\\P{L}*\\p{L}", q, perl = TRUE) &&
+      identical(as.numeric(numeric_token(q, exponent = TRUE)), v)) return(FALSE)
   any(sign_flipped(data.frame(size = abs(v), negative = v < 0, fall = FALSE),
                    signed_values(quote)))
 }

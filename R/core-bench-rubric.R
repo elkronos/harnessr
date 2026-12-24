@@ -357,8 +357,9 @@ rubric_examples <- function(examples, levels) {
     if (!is.atomic(v) || !(is.character(v) || is.numeric(v) || all(is.na(v)))) {
       rubric_refuse(sprintf("The `%s` column of `examples` must hold text.", nm))
     }
-    v <- if (is.numeric(v)) ifelse(is.na(v), NA_character_,
-                                   format(v, scientific = FALSE, trim = TRUE)) else as.character(v)
+    # Each number on its own, in full: format() of the column rounds to 7
+    # digits and pads every value to the same decimals.
+    v <- if (is.numeric(v)) label_text(v) else as.character(v)
     ifelse(is.na(v), "", rubric_trim(ifelse(is.na(v), "", v)))
   }
   out <- data.frame(input = col("input"), output = col("output"), grade = col("grade"),

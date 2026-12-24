@@ -65,7 +65,8 @@ trace are not recorded, so they are not reported.
 
 \code{\link[=hr_request_stop]{hr_request_stop()}} asks the run in \code{dir} to stop, from any process. The
 request in hand is finished and no other is sent. The request to stop is
-removed when \code{hr_watch()} ends. One left by a process that was killed stops
+removed when \code{hr_watch()} ends, or, when one watch runs inside another on
+the same folder, when the outer one ends. One left by a process that was killed stops
 the next watched run in that folder at once.
 }
 

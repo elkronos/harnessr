@@ -1067,3 +1067,88 @@ test_that("no function a store reader or writer reaches calls readRDS()", {
   expect_true(all(c("envelope_read", "read_plain_json", "trace_from_json", "store_read_file",
                     "store_hashed_bytes") %in% seen))
 })
+
+# ---- creating a store twice, limits and the run index ---------------------------
+
+test_that("a folder left by a store that was never finished opens", {
+  dir <- withr::local_tempdir()
+  half <- file.path(dir, "half")
+  for (d in c("runs", "steps", "benches", "objects")) {
+    dir.create(file.path(half, d), recursive = TRUE)
+  }
+  # The name another process writes store.json under before it is renamed.
+  writeLines("{", file.path(half, ".tmp-store.json-99999"))
+  expect_s3_class(hr_store(half), "hr_store")
+  # A person's own folder is refused still, whatever its folders are called.
+  own <- file.path(dir, "own")
+  dir.create(file.path(own, "runs"), recursive = TRUE)
+  writeLines("mine", file.path(own, "runs", "notes.txt"))
+  expect_error(hr_store(own), class = "hr_store_not_store")
+  file.rename(file.path(own, "runs", "notes.txt"), file.path(own, "steps"))
+  expect_error(hr_store(own), class = "hr_store_not_store")
+})
+
+test_that("of two processes creating one store, the first to finish sets it", {
+  dir <- withr::local_tempdir()
+  # The other process, let in after the folders are made and before store.json.
+  real <- harnessr:::utc_stamp
+  path <- NULL
+  first <- TRUE
+  local_mocked_bindings(utc_stamp = function(...) {
+    if (first) {
+      first <<- FALSE
+      hr_store(path, holds = "heldout")
+    }
+    real(...)
+  }, .package = "harnessr")
+  path <- file.path(dir, "a")
+  expect_identical(hr_store(path)$holds, "heldout")
+  first <- TRUE
+  path <- file.path(dir, "b")
+  expect_error(hr_store(path, holds = "runs"), class = "hr_store_settings_differ")
+  expect_identical(hr_store(path)$holds, "heldout")
+  expect_identical(list.files(path, pattern = "store", all.files = TRUE), "store.json")
+})
+
+test_that("a run or benchmark over a limit leaves no file behind", {
+  s <- store_tmp()
+  files <- function() list.files(s$path, recursive = TRUE, all.files = TRUE)
+  before <- files()
+  tr <- store_run("the private prompt")
+  tr$meta$note <- strrep("x", 6e6)
+  expect_error(hr_store_put(s, tr), "Nothing was written", class = "hr_file_too_large")
+  expect_identical(files(), before)
+  # The last run of a benchmark: the ones before it had been written.
+  b <- store_bench()
+  traces <- attr(b, "traces")
+  traces[[length(traces)]]$meta$note <- strrep("x", 6e6)
+  expect_error(hr_store_put(s, b), "Nothing was written", class = "hr_file_too_large")
+  expect_identical(files(), before)
+})
+
+test_that("a put looks only at the headers it has not seen, and finds a changed one", {
+  s <- store_tmp()
+  real <- harnessr:::store_header_run_ids
+  looked <- 0L
+  local_mocked_bindings(store_header_run_ids = function(file) {
+    looked <<- looked + 1L
+    real(file)
+  }, .package = "harnessr")
+  for (i in 1:5) hr_store_put(s, store_run(paste("Question", i)))
+  expect_identical(looked, 4L)
+  # Another process's run is seen, and continued as its later snapshot.
+  tr <- hr_trace(run_id = "caf\u00e9 \"one\"")
+  cl <- hr_mock_client(store_answer)
+  invisible(hr_call(cl, "First?", trace = tr))
+  uid <- hr_store_put(s, tr)
+  assign("store_run_ids", NULL, envir = harnessr:::hr_state)
+  invisible(hr_call(cl, "Second?", trace = tr))
+  later <- hr_store_put(s, tr)
+  head <- jsonlite::read_json(store_file(s, "runs", later))
+  expect_identical(head$supersedes, uid)
+  # A header changed on disk is read again, and refused.
+  store_bend(store_file(s, "runs", later), '"n_steps":')
+  Sys.setFileTime(store_file(s, "runs", later), Sys.time() + 60)
+  invisible(hr_call(cl, "Third?", trace = tr))
+  expect_error(hr_store_put(s, tr), class = "hr_store_corrupt")
+})

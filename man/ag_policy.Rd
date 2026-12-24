@@ -30,15 +30,17 @@ or more.}
 
 \item{rules}{Extra rules, each a function of \verb{(call, args, ctx)} that
 returns \code{NULL} for no opinion or a list with \code{decision} and \code{reason},
-named by its id. They are checked after the default denials and before
-the default allow.}
+named by its id, which may not be blank, used twice or the name of a
+rule above. They are checked after the default denials and before the
+default allow.}
 
 \item{allowlist}{\code{NULL} (the default) for no allowlist, or the command
 names a shell command may run, such as \code{\link[=ag_command_allowlist]{ag_command_allowlist()}}. With
 one, rule \code{allowlist} asks a person about any command not on it, and
 about an interpreter given inline code (\code{Rscript -e}, \code{python -c},
-\code{sh -c}, \code{node -e}, \code{perl -e}), which can run anything; in an automated
-run that is a denial. It is checked after the default denials.}
+\code{sh -c}, \code{node -e}, \code{perl -e}) or code from a pipe or a here-document
+(\verb{Rscript -}, \code{... | R}), which can run anything; in an automated run
+that is a denial. It is checked after the default denials.}
 
 \item{new_tests}{Whether the model may add test files of its own: the
 \code{create} tool may make a new \verb{tests/testthat/test-*.R}, though the rest
@@ -63,7 +65,8 @@ The default rules, in order:
 \verb{.github/}, \code{AGENTS.md}, \code{CLAUDE.md}, \code{.Rprofile} and \code{.Renviron}, so
 a run cannot pass by changing its tests or what R runs when the tests
 start. Paths are compared without regard to case, as macOS and
-Windows filesystems treat them, and with \code{..} steps resolved. A
+Windows filesystems treat them, with \code{..} steps resolved and, in a
+run, links followed. A
 \code{path} that is not one string is denied when any name in it is
 protected.}
 \item{\code{irreversible}}{A shell command that reaches outside the workspace

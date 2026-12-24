@@ -603,7 +603,7 @@ render_citations <- function(text, used, keys, style, leave = integer(0)) {
     # An unknown row was already reported by the citation check. Leaving the
     # marker visible is the point: rendering it would hide the fault.
     if (!length(ids) || anyNA(hit) || any(ids %in% leave)) return(tok)
-    if (identical(style, "numeric")) return(paste0("(", paste(ids, collapse = ", "), ")"))
+    if (identical(style, "numeric")) return(paste0("(", paste(unique(ids), collapse = ", "), ")"))
     # Ordered as a reference list is, not as the model happened to write them,
     # and by the same key, so the two agree on every machine.
     k <- unique(keys[hit])

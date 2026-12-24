@@ -310,7 +310,9 @@ The prompt grows from request to request, so most of each prompt repeats
 the one before. A provider's prompt cache charges less for that repeated
 prefix. `hr_cache_sim()` replays the recorded requests against such a cache
 and prices each one. `prices` is a model id with registered prices, or a
-list of four prices per million tokens.
+list of four prices per million tokens. A request that failed with no tokens
+used is left out. One answered from a response cache or a replay is priced as
+if it had been sent: drop the rows where `cached` is `TRUE` to leave them out.
 
 ```{r}
 sim <- hr_cache_sim(req, "priced-mock")

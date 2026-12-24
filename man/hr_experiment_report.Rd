@@ -39,7 +39,11 @@ arm with the reference's own hash, when there is one, and says so in
 a warning (class \code{hr_no_rerun}).}
 
 \item{margin}{The equivalence margin, a share in (0, 1): 0.05 for cheap
-components, 0.10 at laptop scale.}
+components, 0.10 at laptop scale. Left out, a comparison registered with
+\code{hr_experiment(contrasts = )} is read at its registered margin and any
+other at 0.10. Given, it holds for every comparison; one registered at
+another margin is then not the registered test, so its \code{registered} is
+\code{FALSE} and a note names both margins.}
 
 \item{icc}{The intra-cluster correlation for \code{\link[=hr_mdd]{hr_mdd()}}, needed only when
 some cluster holds more than one task.}
@@ -56,7 +60,7 @@ some cluster holds more than one task.}
 seeds, as after a budget stop inside a seed: \code{"seeds"} (the default)
 leaves out the seeds some task lacks, \code{"tasks"} the tasks that lack
 some seed. Passed to \code{\link[=hr_experiment_bench]{hr_experiment_bench()}}; what was left out is in
-\code{notes}.}
+\code{notes}. \code{capped = "drop"} changes what happens when it is not given.}
 
 \item{adjust}{How the labels and the MDD allow for several arms:
 \code{"bonferroni"} (the default) takes the comparisons other than the rerun
@@ -73,19 +77,36 @@ above.}
 \code{"usd"} and \code{"tokens"} add \code{matched}: the arms at equal spend, for a
 method that costs more than the one it is compared with. On each task
 both arms get the same budget; an arm makes as many of its recorded
-runs as fit, at least one, stops at the first it accepts and is scored
-on that one. It takes several seeds for the cheaper arm to use what the
-dearer one spends.}
+runs as fit at their mean cost on that task, at least one, stops at the
+first it accepts and is scored on that one. As the mean decides, a try
+can cost more than the budget on one task and less on another; \code{matched}
+has the mean \code{budget}, \code{spent} and \code{reference_spent}, and a note counts
+the tasks that went over. It takes several seeds for the cheaper arm to
+use what the dearer one spends. Seeds are used in order, in full tries:
+of 5 seeds at 2 runs a try the fifth is not used, and a note says so.}
 
 \item{at}{The budget of a task for \code{compare_at}, in US dollars or tokens.
 \code{NULL} is what one run of the dearer arm costs on that task.}
 
 \item{accept}{The name of a logical column that says a run looked good
-from what the run itself could see. \code{NULL} accepts a run that passed, or
-failed only the hidden tests, so the hidden tests choose nothing.}
+from what the run itself could see. \code{NULL} accepts a run that passed. The
+coding agent's results also tell a run that failed only hidden tests,
+which is accepted too, so the hidden tests choose nothing. Other runners'
+results say only whether the answer was right, and an arm that may stop
+at its first right answer is scored on the best of its runs. When that
+changed a score (the runs of a try were not all right or all wrong), the row
+of \code{matched} keeps its estimate, has \code{gold_picked} \code{TRUE} and no
+interval, and a warning (class \code{hr_accept_correct}) and a note say so:
+it is what the cheaper arm could reach if it knew which run was right.
+Name a column to get a fair comparison, or give \code{accept = "correct"} when
+a run can see its own result, as with a test it runs itself.}
 
 \item{outcome}{Names of logged number or \code{TRUE}/\code{FALSE} columns to compare
-as well, such as \code{"steps"} or \code{"spent_usd"}, or \code{NULL}.}
+as well, such as \code{"steps"} or \code{"spent_usd"}, or \code{NULL}. A task with a run
+that lacks the number is left out of that comparison, and a note counts
+it. A \code{TRUE}/\code{FALSE} or 0/1 column is a share, whose interval is never
+narrower than the number of tasks allows. Any other number gets a plain
+t interval, which has no width when every task shows the same difference.}
 
 \item{by}{A column to break the results down by, such as \code{"family"},
 \code{"size"} or \code{"split"}, which a task's own fields of those names fill.}
@@ -93,7 +114,14 @@ as well, such as \code{"steps"} or \code{"spent_usd"}, or \code{NULL}.}
 \item{capped}{What to do with runs a cap stopped (status \code{"budget"}):
 \code{"as_scored"} (the default) leaves their scores, \code{"drop"} leaves out
 their task and seed under every arm, \code{"wrong"} counts them as not
-solved. \code{\link[=hr_gate]{hr_gate()}} takes the same choice.}
+solved. \code{\link[=hr_gate]{hr_gate()}} takes the same choice. The report needs the same
+seeds on every task, so \code{"drop"} takes more than that one pair: when
+\code{balance} is not given, the whole task goes, and the other tasks keep
+their seeds. When leaving out the seeds of the capped runs keeps more
+runs, as when a cap stopped most tasks on one seed, those seeds go
+instead.
+Tasks that hit a cap are often the hard ones, so what is left can be an
+easier set.}
 
 \item{acted}{Whether to read the runs' traces for the settings each arm
 changed, and say in how many runs they did anything. \code{FALSE} skips the
@@ -132,8 +160,9 @@ for an arm none of whose changes ever acted: its result says nothing
 about them.}
 \item{\code{matched}, \code{outcomes}, \code{groups}}{The tables \code{compare_at},
 \code{outcome} and \code{by} ask for, or \code{NULL}. With contrasts registered on
-the experiment, \code{comparisons} also has \code{registered} and
-\code{registered_after_runs}.}
+the experiment, \code{comparisons} also has \code{registered} (whether the row
+is a registered comparison at its registered margin),
+\code{registered_after_runs} and \code{registered_margin}.}
 }
 }
 \description{

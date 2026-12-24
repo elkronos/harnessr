@@ -33,6 +33,7 @@ ag_loop_state <- function(messages) {
   st$verdict <- NULL
   st$nudged_empty <- FALSE
   st$warned_budget <- FALSE
+  st$finish_pending <- FALSE
   st
 }
 
@@ -264,6 +265,11 @@ ag_recent <- function(messages, recent, steps) {
 #' there are no tests), "budget" (a cap stopped it; `stop_reason` names it),
 #' "guard" (bad or repeated calls), "denied" (too many policy denials),
 #' "stopped" (the STOP file) or "error" (the model call failed).
+#'
+#' A state restored with `finish_pending` holds a final reply whose test gate
+#' never gave a result. The gate runs first then, with no request: the reply
+#' stands, and a conversation that ends with the assistant is one that
+#' providers refuse.
 #' @noRd
 ag_loop_react_min <- function(state, ctx) {
   tr <- ctx$trace
@@ -281,6 +287,14 @@ ag_loop_react_min <- function(state, ctx) {
     if (hr_stop_requested()) {
       hr_trace_event(tr, "cap", limit = "stopped", value = state$step)
       return(stop_with("stopped", "stop_requested"))
+    }
+    if (isTRUE(state$finish_pending)) {
+      hr_trace_event(tr, "guard", guard = "pending_gate", outcome = "run",
+                     reason = "the run stopped before the test gate gave a result")
+      ag_loop_finish(state, ctx)
+      state$finish_pending <- FALSE
+      ag_loop_checkpoint(state, ctx)
+      next
     }
     refused <- hr_governor_tick(tr, "agent step")
     if (!is.null(refused)) {
@@ -391,22 +405,8 @@ ag_loop_react_min <- function(state, ctx) {
       }
       state$continuations <- 0L
       state$final_text <- res$text %ag||% ""
-      if (identical(ctx$on_underspecified, "stop_with_questions") &&
-          length(ag_reply_section(state$final_text, "Questions"))) {
-        hr_trace_event(tr, "guard", guard = "questions", outcome = "stopped",
-                       reason = "the model asked questions instead of guessing")
-        return(stop_with("submitted", "questions"))
-      }
-      if (isTRUE(ctx$nudge_empty) && !state$nudged_empty && identical(ctx$sandbox$diff(), "")) {
-        # Finishing with no change is most often a model that gave up early.
-        state$nudged_empty <- TRUE
-        hr_trace_event(tr, "guard", guard = "empty_patch", outcome = "nudged")
-        state$messages <- c(state$messages, list(list(role = "user", content = ctx$prompts$empty_patch)))
-        ag_loop_checkpoint(state, ctx)
-        next
-      }
-      ag_loop_protect(ctx, list(id = NA_character_, name = "finish"))
-      ag_loop_gate(state, ctx)
+      ag_loop_finish(state, ctx)
+      if (identical(state$stop_reason, "questions")) return(state)
       ag_loop_checkpoint(state, ctx)
       next
     }
@@ -478,6 +478,31 @@ ag_loop_react_min <- function(state, ctx) {
   state
 }
 
+#' What follows the model's final reply, `state$final_text`: the run stops
+#' when it asked questions and may, the model is asked once more when it
+#' changed nothing, and otherwise the test gate runs.
+#' @noRd
+ag_loop_finish <- function(state, ctx) {
+  if (identical(ctx$on_underspecified, "stop_with_questions") &&
+      length(ag_reply_section(state$final_text, "Questions"))) {
+    hr_trace_event(ctx$trace, "guard", guard = "questions", outcome = "stopped",
+                   reason = "the model asked questions instead of guessing")
+    state$status <- "submitted"
+    state$stop_reason <- "questions"
+    return(invisible(state))
+  }
+  if (isTRUE(ctx$nudge_empty) && !state$nudged_empty && identical(ctx$sandbox$diff(), "")) {
+    # Finishing with no change is most often a model that gave up early.
+    state$nudged_empty <- TRUE
+    hr_trace_event(ctx$trace, "guard", guard = "empty_patch", outcome = "nudged")
+    state$messages <- c(state$messages,
+                        list(list(role = "user", content = ctx$prompts$empty_patch)))
+    return(invisible(state))
+  }
+  ag_loop_protect(ctx, list(id = NA_character_, name = "finish"))
+  ag_loop_gate(state, ctx)
+}
+
 #' The test gate, run when the model finishes. Without a test command the
 #' run is "submitted". Otherwise the tests run in the sandbox: a pass ends
 #' the run "passed"; a failure with repair rounds left sends the failures
@@ -500,9 +525,7 @@ ag_loop_gate <- function(state, ctx) {
   decision <- if (!identical(verdict$status, "passed")) ag_repair_decision(state, ctx, run)
   state <- ag_gate_record(state, ctx, verdict, fails, verdict$detail, run$res)
   if (!is.null(decision)) state$rounds[[state$round]]$progress <- decision
-  attempt <- list(round = state$round, verdict = verdict$status, detail = verdict$detail,
-                  fails = fails, passed = ag_gate_passes(verdict, run$res),
-                  diff = sb$diff(), step = state$step)
+  attempt <- ag_gate_attempt(state$round, run, sb$diff(), state$step)
   if (is.null(state$best) || ag_attempt_better(attempt, state$best, ctx$best_by)) {
     state$best <- attempt
   }
@@ -603,14 +626,23 @@ ag_gate_note_attempt <- function(state, ctx, vis) {
       return(invisible(state))
     }
   }
-  attempt <- list(round = state$round + 1L, verdict = vis$verdict$status,
-                  detail = vis$verdict$detail, fails = ag_gate_fails(vis$verdict, vis$res),
-                  passed = ag_gate_passes(vis$verdict, vis$res), diff = ctx$sandbox$diff(),
-                  step = state$step)
+  attempt <- ag_gate_attempt(state$round + 1L, vis, ctx$sandbox$diff(), state$step)
   if (is.null(state$best) || ag_attempt_better(attempt, state$best, ctx$best_by)) {
     state$best <- attempt
   }
   invisible(state)
+}
+
+#' An attempt as `state$best` keeps it, from its gate run. `verdict` is the
+#' gate's, a verifier's part in it included. `tests`, `fails` and `passed`
+#' are the tests' own: a verifier that stops with an error says nothing about
+#' how many tests passed, so the ranking does not read its verdict for them.
+#' @noRd
+ag_gate_attempt <- function(round, run, diff, step) {
+  tests <- if (isTRUE(run$tampered)) run$verdict else hr_tests_verdict(run$res)
+  list(round = round, verdict = run$verdict$status, detail = run$verdict$detail,
+       tests = tests$status, fails = ag_gate_fails(tests, run$res),
+       passed = ag_gate_passes(tests, run$res), diff = diff, step = step)
 }
 
 #' Run the deciding tests once, the hidden ones put in place when `hidden`,
@@ -822,22 +854,32 @@ ag_gate_passes <- function(verdict, res) {
 #'   since it holds the later work. testthat counts a test block that throws
 #'   as one failure however many expectations it never reached, so code that
 #'   errors everywhere shows fewer failures than code that runs and misses a
-#'   few: failures alone cannot rank the two, passes can.
+#'   few: failures alone cannot rank the two, passes can. The tests' own
+#'   verdict (`tests`) is what is ranked. Among attempts whose tests passed,
+#'   one the verifier of `verifier.kind` passed too comes first.
 #' - "fails": the rule before, kept so it can be measured against the other:
 #'   fewest failed expectations, the earliest attempt on a tie, attempts
-#'   that could not be judged all equal.
+#'   that could not be judged all equal. A verifier's pass breaks a tie of
+#'   attempts that passed their tests here as well.
 #'
 #' A best attempt saved before passes were recorded has no `passed`; it is
-#' then compared on failures alone, the later attempt winning a tie.
+#' then compared on failures alone, the later attempt winning a tie. One
+#' saved before `tests` was has its `verdict` read instead.
 #' @noRd
 ag_attempt_better <- function(new, old, by = "passed") {
-  if (identical(by, "fails")) return(new$fails < old$fails)
-  judged <- function(a) a$verdict %in% c("passed", "failed")
+  tests <- function(a) a[["tests"]] %ag||% a$verdict
+  green <- function(a) identical(tests(a), "passed")
+  # Both passed their tests, and the verifier passed one of them alone.
+  verified <- function(a) identical(a$verdict, "passed")
+  split <- green(new) && green(old) && verified(new) != verified(old)
+  if (identical(by, "fails")) {
+    return(new$fails < old$fails || (split && verified(new)))
+  }
+  judged <- function(a) tests(a) %in% c("passed", "failed")
   if (judged(new) != judged(old)) return(judged(new))
   if (!judged(new)) return(TRUE)
-  if (identical(new$verdict, "passed") != identical(old$verdict, "passed")) {
-    return(identical(new$verdict, "passed"))
-  }
+  if (green(new) != green(old)) return(green(new))
+  if (split) return(verified(new))
   np <- new$passed %ag||% NA_integer_
   op <- old$passed %ag||% NA_integer_
   if (!is.na(np) && !is.na(op) && np != op) return(np > op)

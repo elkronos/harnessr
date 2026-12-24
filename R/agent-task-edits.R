@@ -49,8 +49,10 @@
 #'     tried, the run that tried it is used and not paid for again.
 #' }
 #'
-#' The last run is the arm's answer. The reference run is the answer when no
-#' edit is kept, or when the combined run did worse on the visible tests.
+#' The last run is the arm's answer. The reference run is the answer when the
+#' runs support no edit, or when the combined run did worse on the visible
+#' tests. An arm whose budget ends before that is settled answers with its
+#' best run so far (see Budget).
 #'
 #' @section What an edit may change:
 #' An edit is text of at most 2,000 characters for the prompt or the note. A
@@ -74,9 +76,15 @@
 #' @section Budget:
 #' The caps of `config` hold for the whole arm: every run and every request
 #' of the editor counts, and each step gets what is left. An arm with this
-#' configuration and one with the edits can so spend the same at most. When
-#' too little is left for the next step, the arm answers with the best run it
-#' has. A run that uses the whole budget leaves nothing for edits.
+#' configuration and one with the edits can so spend the same at most. A run
+#' that uses the whole budget leaves nothing for edits.
+#'
+#' When too little is left to ask the editor which edits to keep, or to run
+#' the kept ones together, the arm answers with the best run it has: the one
+#' that did best on the visible tests, and the reference run on a tie. An
+#' edit can so be the answer although the editor never judged it. Its
+#' `outcome` in `edits.json` then says it was not judged, and `edits_note`
+#' names the cap. An arm asked to stop is `"stopped"`, never a pass.
 #'
 #' @param config The [hr_config()] every run starts from.
 #' @param model The editor's model, or `NULL` for the model that runs the
@@ -155,6 +163,7 @@ ag_edits_run <- function(arm, task, run_dir, once, client, model = NULL) {
   st$used <- list(usd = 0, steps = 0, calls = 0, tokens = 0)
   st$editor <- list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0)
   st$note <- NA_character_
+  st$short <- NULL
   st$edits <- list()
   # A request to stop, written to the arm's own folder, stops the run in hand.
   hr_watch(ag_edits_steps(st, task, once, editor), dir = run_dir)
@@ -186,6 +195,7 @@ ag_edits_steps <- function(st, task, once, editor) {
     e <- st$edits[[scope]]
     if (!nzchar(e$text)) next
     if (!is.null(why <- ag_edits_short(st))) {
+      st$short <- why
       st$edits[[scope]]$outcome <- paste("not tried:", why)
       next
     }
@@ -200,21 +210,46 @@ ag_edits_steps <- function(st, task, once, editor) {
       st$edits[[scope]]$evidence <- ag_edit_evidence(got$res)
     }
   }
+  # A stop that came during a request of the editor, which answered it.
+  if (hr_stop_requested()) return(end("reference", "asked to stop"))
+  # The note names a limit only when it kept an edit from being asked for or
+  # tried: an arm that did all of it and ended on a cap was not cut short.
+  unsupported <- function() st$short %ag||% "no edit was supported by a run"
   left <- Filter(function(e) !is.null(e$evidence), st$edits)
-  if (!length(left)) return(end("reference", "no edit was supported by a run"))
-  if (!is.null(why <- ag_edits_short(st))) return(end("reference", why))
+  if (!length(left)) return(end("reference", unsupported()))
+  unjudged <- function(why) {
+    for (n in names(left)) st$edits[[n]]$outcome <- paste("not judged:", why)
+    end(ag_edits_best(st, names(left)), why)
+  }
+  if (!is.null(why <- ag_edits_short(st))) return(unjudged(why))
+  before <- st$short
+  st$short <- NULL
   kept <- ag_edits_combine(st, task, ref, left, editor)
-  if (!length(kept)) return(end("reference", "no edit was supported by a run"))
+  if (hr_stop_requested()) return(end("reference", "asked to stop"))
+  if (!is.null(st$short)) return(unjudged(st$short))
+  st$short <- before
+  if (!length(kept)) return(end("reference", unsupported()))
   if (length(kept) == 1L && identical(kept[[1]], st$edits[[names(kept)]]$text)) {
     return(end(names(kept)))
   }
-  if (!is.null(why <- ag_edits_short(st))) return(end("reference", why))
+  if (!is.null(why <- ag_edits_short(st))) return(end(ag_edits_best(st, names(kept)), why))
   both <- run("combined", kept)
   if (identical(both$res$status, "stopped")) return(end("combined", "asked to stop"))
   if (ag_edit_worse(both$visible, ref$visible)) {
     return(end("reference", "the combined run did worse on the visible tests"))
   }
   end("combined")
+}
+
+#' The best of the runs so far by the visible tests: the reference, unless a
+#' run of `among` did better than it and than those before it.
+#' @noRd
+ag_edits_best <- function(st, among) {
+  best <- "reference"
+  for (n in among) {
+    if (ag_edit_worse(st$runs[[best]]$visible, st$runs[[n]]$visible)) best <- n
+  }
+  best
 }
 
 #' Run the task with `texts` in place, on what is left of the caps, and count
@@ -464,6 +499,9 @@ ag_edits_ask <- function(st, name, editor, system, user, schema) {
   st$editor$tokens_in <- st$editor$tokens_in + tokens[1]
   st$editor$tokens_out <- st$editor$tokens_out + tokens[2]
   ag_edits_spend_file(st, st$used$usd)
+  if (!isTRUE(res$ok) && isTRUE(tr$budget_stop)) {
+    st$short <- sprintf("a cap refused the editor's request (%s)", tr$stop_reason %ag||% "budget")
+  }
   if (!isTRUE(res$ok)) return(paste("the request failed:", res$error %ag||% "no reason given"))
   v <- tryCatch(jsonlite::fromJSON(res$text %ag||% "", simplifyVector = FALSE),
                 error = function(e) NULL)
@@ -491,6 +529,7 @@ ag_edits_propose <- function(st, task, ref, editor) {
     sc <- .ag_edit_scopes[[scope]]
     e <- list(text = "", why = "", tried = FALSE, kept = FALSE)
     if (!is.null(why <- ag_edits_short(st))) {
+      st$short <- why
       out[[scope]] <- c(e, list(outcome = paste("not asked for:", why)))
       next
     }

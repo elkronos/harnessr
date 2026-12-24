@@ -41,11 +41,22 @@ agreement_coders <- function(coders, level, B, conf, seed) {
             class = "hr_agreement")
 }
 
+#' Labels as text, with numbers in plain digits: as.character() writes the
+#' integer 100000 as "100000" and the double as "1e+05", which would make one
+#' label two categories.
+#' @noRd
+agreement_text <- function(v) {
+  if (!is.numeric(v)) return(as.character(v))
+  u <- unique(v)
+  label_text(u)[match(v, u)]
+}
+
 #' Coder labels as a matrix of category indices, with the categories.
 #'
 #' Nominal and ordinal labels become indices into the sorted (or factor
 #' level) categories, with the coders' factor levels merged by
-#' merge_levels(); interval and ratio labels must be numeric and their
+#' merge_levels(). At the ordinal level a label outside those levels is an
+#' error, since nothing says where it ranks. Interval and ratio labels must be numeric and their
 #' distinct values are the categories.
 #' @noRd
 coder_matrix <- function(coders, level) {
@@ -71,15 +82,23 @@ coder_matrix <- function(coders, level) {
   } else {
     facs <- vapply(cols, is.factor, logical(1))
     vals <- if (any(facs)) merge_levels(lapply(cols[facs], levels), level) else character(0)
-    rest <- unique(unlist(lapply(cols, function(v) as.character(v[!is.na(v)]))))
+    cols <- lapply(cols, agreement_text)
+    rest <- unique(unlist(lapply(cols, function(v) v[!is.na(v)])))
     extra <- setdiff(rest, vals)
+    if (length(extra) && any(facs) && level == "ordinal") {
+      gr_abort(sprintf(paste0("Some coders' labels are not among the levels of the coders that ",
+                              "are factors (%s), so their place in the order is unknown. For the ",
+                              "ordinal level give every coder a factor with the same levels in ",
+                              "the same order."), paste(extra, collapse = ", ")),
+               class = "gr_bad_setting")
+    }
     # Numbers sort as numbers, so an ordinal 1-10 scale is not read as "1", "10", "2".
     if (length(extra)) {
       num <- suppressWarnings(as.numeric(extra))
       extra <- if (!anyNA(num)) extra[order(num)] else sort(extra)
     }
     vals <- c(vals, extra)
-    idx <- vapply(cols, function(v) match(as.character(v), vals), integer(nrow(coders)))
+    idx <- vapply(cols, function(v) match(v, vals), integer(nrow(coders)))
   }
   idx <- matrix(idx, nrow = nrow(coders))
   pairable <- rowSums(!is.na(idx)) >= 2L

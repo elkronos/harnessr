@@ -107,3 +107,27 @@ test_that("the help for hr_verify does not count the built-in verifiers", {
   skip_if_not(file.exists(src))
   expect_false(any(grepl("Two verifiers are built in", readLines(src), fixed = TRUE)))
 })
+
+test_that("the quote verifier refuses a number that lost its minus sign", {
+  status <- function(quote, source) hr_verify("quote", list(quote = quote, source = source))$status
+  minus <- "\u2212"
+  dropped <- list(c("5% growth", "It reported -5% growth"),
+                  c("0.41 (p < .01)", paste0("r ", minus, "0.41 (p < .01)")),
+                  c("4 degrees", "(-4 degrees"), c(".32", "r = -.32"),
+                  c("12 million", "-12 million was lost"),
+                  c("$5 million", "a result of -$5 million"))
+  for (d in dropped) expect_identical(status(d[1], d[2]), "failed", info = d[2])
+  faithful <- list(c("10% of patients", "5%-10% of patients"),
+                   c("10% of patients", "5%\u201310% of patients"),
+                   c("20 were women", "(n = 40)-20 were women"),
+                   c("15 patients withdrew", "many \u201415 patients withdrew"),
+                   c("2021", "2020-2021"), c("19", "COVID-19"), c("5% growth", "- 5% growth"),
+                   c("-5% growth", paste0("It was ", minus, "5% growth")))
+  for (d in faithful) expect_identical(status(d[1], d[2]), "passed", info = d[2])
+})
+
+test_that("the quote verifier finds overlapping places and reads exact names", {
+  expect_identical(hr_verify("quote", list(quote = "no no", source = "xno no no"))$status,
+                   "passed")
+  expect_identical(hr_verify("quote", list(quote = "a b", source_url = "a b"))$status, "error")
+})

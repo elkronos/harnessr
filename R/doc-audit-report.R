@@ -620,8 +620,8 @@ audit_screening <- function(screening) {
   # reason and quote, so the row says who decided and what the screener said.
   keep <- c("document", "decision", "criterion", "criterion_valid", "reason", "quote",
             "verified", "error",
-            intersect(c("screener_decision", "resolved_by", "resolved_kind", "resolved_at",
-                        "resolved_reason"),
+            intersect(c("screener_decision", "automatic_decision", "resolved_by",
+                        "resolved_kind", "resolved_at", "resolved_reason"),
                       names(t)))
   c("<h2>Screening decisions</h2>",
     sprintf("<p class='sub'>%s%s</p>", screening_calls_note(screening),

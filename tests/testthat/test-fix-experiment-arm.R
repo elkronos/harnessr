@@ -687,3 +687,198 @@ test_that("gr_route_calibrate() resumes under a moved folder and passes `tasks_c
   expect_error(cal(moved, tasks_changed = "never"), class = "gr_bad_setting")
   expect_error(cal(moved, tasks_changed = NA), class = "gr_bad_setting")
 })
+
+test_that("a lower run_usd on a restart does not reprice runs of unknown cost", {
+  tasks <- stats::setNames(lapply(1:30, function(i) list(i = i)), paste0("t", 1:30))
+  study <- function(dir, run_usd, cost = NA_real_, max_usd = 3.1) {
+    runner <- function(arm, task, seed, run_dir) {
+      list(correct = TRUE, spent_usd = if (task$i == 1L) cost else 0.15)
+    }
+    suppressWarnings(hr_experiment(list(a = list(x = 1)), tasks, runner, dir, seeds = 1L,
+                                   max_usd = max_usd, run_usd = run_usd))
+  }
+  d <- fx_dir()
+  expect_equal(nrow(study(d, 3)), 1L)
+  for (i in 1:2) {
+    again <- study(d, 0.2)
+    expect_equal(nrow(again), 1L)
+    expect_equal(attr(again, "spent_usd"), 3)
+  }
+  expect_warning(expect_warning(
+    hr_experiment(list(a = list(x = 1)), tasks, function(...) list(correct = TRUE), d,
+                  seeds = 1L, max_usd = 3.1, run_usd = 0.2),
+    "in force when it was made, not the one given now: 1 at 3 US dollars", class = "hr_experiment_unknown_spend"),
+    class = "hr_experiment_budget")
+  # Through a call without run_usd the higher figure is kept too.
+  study(d, NULL)
+  expect_equal(attr(study(d, 0.2), "spent_usd"), 3)
+  # A larger budget still buys the rest, at the lower price.
+  expect_gt(nrow(study(d, 0.2, max_usd = 4)), 1L)
+  # A run of known cost is counted at that cost.
+  k <- fx_dir()
+  study(k, 3, cost = 0.1)
+  expect_equal(attr(study(k, 0.2, cost = 0.1), "spent_usd"), 0.1 + 0.15 * 19)
+  # A folder with no run yet forgets a run_usd that was a slip.
+  e <- fx_dir()
+  study(e, 300)
+  expect_equal(attr(study(e, 3), "spent_usd"), 3)
+})
+
+test_that("a cost given as a factor or as text is read by its value", {
+  tasks <- stats::setNames(lapply(1:12, function(i) list(i = i)), paste0("t", 1:12))
+  go <- function(cost) {
+    suppressWarnings(hr_experiment(list(a = list(x = 1)), tasks, function(arm, task, seed, run_dir) {
+      list(correct = TRUE, spent_usd = cost)
+    }, fx_dir(), seeds = 1L, max_usd = 10, run_usd = 2))
+  }
+  for (cost in list(2, "2.00", factor("2.00"))) {
+    ex <- go(cost)
+    expect_equal(nrow(ex), 5L)
+    expect_equal(ex$spent_usd, rep(2, 5))
+  }
+  # What is no number is unknown, and counts as the most a run can cost.
+  for (cost in list(factor("$2.00"), list(1, 2), list(1:2))) {
+    ex <- go(cost)
+    expect_equal(nrow(ex), 5L)
+    expect_true(all(is.na(ex$spent_usd)))
+  }
+  tb <- data.frame(arm = "a", task = c("x", "y", "z"), seed = 1L, correct = TRUE, status = "passed",
+                   spent_usd = factor(c("0.75", "0.10", "-1")), tokens_in = factor(c("900", "50", "7")))
+  b <- hr_experiment_bench(tb)
+  expect_equal(b$usd, c(0.75, 0.10, NA))
+  expect_equal(b$tokens_in, c(900, 50, 7))
+  expect_equal(hr_experiment_metrics(tb)$tokens_in, mean(c(900, 50, 7)))
+})
+
+test_that("metrics keep a missing group apart from one named NA", {
+  tasks <- list(t1 = list(family = "NA"), t2 = list(), t3 = list(family = "x"))
+  ex <- hr_experiment(list(a = list(x = 1)), tasks, function(arm, task, seed, run_dir) {
+    list(correct = identical(task$family, "NA"), spent_usd = 1)
+  }, fx_dir(), seeds = 1:2)
+  m <- hr_experiment_metrics(ex, by = "family")
+  expect_identical(m$family, c("NA", NA, "x"))
+  expect_equal(m$runs, c(2, 2, 2))
+  expect_equal(m$solved, c(1, 0, 0))
+  expect_equal(nrow(hr_experiment_metrics(ex, by = c("arm", "family"))), 3L)
+  expect_equal(nrow(hr_experiment_metrics(ex, by = character(0))), 1L)
+})
+
+test_that("a tag that would be read as two is refused before anything runs", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0.01)
+  d <- file.path(fx_dir(), "new")
+  tasks <- list(t1 = list(tags = c("ok", "R;Mac")))
+  expect_error(hr_experiment(list(a = list(x = 1)), tasks, runner, d, seeds = 1L),
+               "'t1' has a tag", class = "gr_bad_setting")
+  expect_false(dir.exists(d))
+  # A folder that already has one goes on: the tag is in the task's hash.
+  dir.create(d, recursive = TRUE)
+  writeLines("{}", file.path(d, "experiment.json"))
+  expect_warning(ex <- hr_experiment(list(a = list(x = 1)), tasks, runner, d, seeds = 1L),
+                 class = "hr_experiment_tags")
+  expect_equal(nrow(ex), 1L)
+})
+
+# One arm over `n` tasks whose runs never say what they cost, except where
+# `known` says so. Returns the experiment, its warnings muffled.
+fx_blind <- function(dir, n, run_usd, max_usd = NULL, stop_at = NULL, known = NULL, ...) {
+  runner <- function(arm, task, seed, run_dir) {
+    if (identical(task$i, stop_at)) {
+      stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+    }
+    list(correct = TRUE, spent_usd = if (task$i %in% known) 0.5 else NA_real_)
+  }
+  tasks <- stats::setNames(lapply(seq_len(n), function(i) list(i = i)), paste0("t", seq_len(n)))
+  suppressWarnings(hr_experiment(list(a = list(x = 1)), tasks, runner, dir, seeds = 1L,
+                                 max_usd = max_usd, run_usd = run_usd, ...))
+}
+fx_spent <- function(...) attr(fx_blind(...), "spent_usd")
+
+test_that("each run of unknown cost counts as the run_usd of the call that made it", {
+  d <- fx_dir()
+  expect_equal(fx_spent(d, 2, 3), 6)
+  expect_equal(fx_spent(d, 5, 0.2), 6.6)     # lowered: three new ones at 0.2
+  expect_equal(fx_spent(d, 6, 5), 11.6)      # raised: one new one at 5
+  expect_equal(fx_spent(d, 8, 1), 13.6)      # and lowered again
+  expect_equal(fx_spent(d, 8, 1), 13.6)
+  # A figure no run was made under leaves nothing behind.
+  expect_equal(fx_spent(d, 8, 300), 13.6)
+  expect_equal(fx_spent(d, 9, 1), 14.6)
+  # No figure now takes nothing off the runs that had one.
+  expect_equal(fx_spent(d, 9, NULL), 14.6)
+  expect_warning(
+    hr_experiment(list(a = list(x = 1)), list(t1 = list(i = 1L)), function(...) NULL, d,
+                  seeds = 1L, run_usd = 1),
+    "1 at 5, 2 at 3, 3 at 1, 3 at 0.2 US dollars", class = "hr_experiment_unknown_spend")
+  expect_false("run_usd" %in% names(hr_experiment_read(d)))
+  # The budget holds the new runs at the new figure.
+  b <- fx_dir()
+  fx_blind(b, 1, 3, max_usd = 4)
+  ex <- fx_blind(b, 30, 0.2, max_usd = 4)
+  expect_equal(nrow(ex), 6L)
+  expect_equal(attr(ex, "spent_usd"), 4)
+})
+
+test_that("runs made without a run_usd take the first one given, for good", {
+  d <- fx_dir()
+  expect_equal(fx_spent(d, 2, NULL), 0)
+  expect_equal(fx_spent(d, 3, 2), 6)
+  expect_equal(fx_spent(d, 4, 0.5), 6.5)
+  # Between two figures, the larger of the one before and the one after.
+  e <- fx_dir()
+  fx_blind(e, 1, 3)
+  fx_blind(e, 2, NULL)
+  expect_equal(fx_spent(e, 3, 0.5), 6.5)
+})
+
+test_that("an interrupted run counts as the run_usd it was started under", {
+  cut <- function(...) tryCatch(fx_blind(...), interrupt = function(e) NULL)
+  d <- fx_dir()
+  cut(d, 2, 3, stop_at = 2L)
+  expect_equal(fx_spent(d, 2, 0.2), 3 + 3 + 0.2)
+  cut(d, 3, 0.2, stop_at = 3L)
+  expect_equal(fx_spent(d, 3, 5), 3 + 3 + 0.2 + 0.2 + 5)
+  expect_equal(fx_spent(d, 3, 0.1), 11.4)
+  # Not counted by the call after it, it still keeps its own figure.
+  e <- fx_dir()
+  cut(e, 1, 3, stop_at = 1L)
+  ignored <- suppressWarnings(hr_experiment(
+    list(a = list(x = 1)), list(u = list(i = 9L)), function(arm, task, seed, run_dir) {
+      list(correct = TRUE, spent_usd = 0.5)
+    }, e, seeds = 1L, run_usd = 0.2, interrupted = "ignore"))
+  expect_equal(attr(ignored, "spent_usd"), 0.5)
+  expect_equal(fx_spent(e, 1, 0.2), 0.5 + 3 + 0.2)
+})
+
+test_that("a folder without the log of run_usd counts its runs at the largest it shows", {
+  strip <- function(d, held = NULL) {
+    f <- file.path(d, "experiment.json")
+    mf <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+    mf$budget$run_usd_log <- NULL
+    mf$budget$run_usd_held <- held
+    writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE), f)
+  }
+  for (held in list(NULL, "7")) for (now in c(0.5, 4)) {
+    d <- fx_dir()
+    fx_blind(d, 2, 3)
+    strip(d, held)
+    old <- max(3, as.numeric(held), now)
+    expect_equal(fx_spent(d, 3, now), 2 * old + now)
+    expect_equal(fx_spent(d, 4, 0.1), 2 * old + now + 0.1)
+  }
+  # Rows taken out by hand: which call made the rest is not known. The two
+  # that are gone left their run folders, so they count as interrupted.
+  d <- fx_dir()
+  fx_blind(d, 3, 0.2)
+  fx_blind(d, 4, 3)
+  f <- file.path(d, "results.jsonl")
+  writeLines(readLines(f)[3:4], f)
+  expect_equal(fx_spent(d, 4, 0.1), 2 * 3 + 2 * 3 + 2 * 0.1)
+})
+
+test_that("runs on workers are priced by the call that made them", {
+  skip_on_cran()
+  d <- fx_dir()
+  expect_equal(fx_spent(d, 2, 3, workers = 2L), 6)
+  expect_equal(fx_spent(d, 5, 0.2, workers = 2L, max_usd = 6.6), 6.6)
+  expect_equal(fx_spent(d, 5, 0.2, workers = 2L, max_usd = 6.6), 6.6)
+})

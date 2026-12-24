@@ -188,9 +188,11 @@ url_download <- function(url, dest, max_bytes = .gr_max_download_bytes,
   }
   for (hop in 0:10) {
     cfg <- list(followlocation = 0L, maxfilesize_large = max_bytes)
+    target <- url
     if (!allow_local) {
       if (url_is_local(url)) refuse("it is")
       host <- url_host(url)
+      target <- url_with_host(url, host$name)
       if (is.na(ipv4_number(host$name)) && !grepl(":", host$name, fixed = TRUE)) {
         ips <- lookup(host$name)
         if (length(ips)) {
@@ -220,7 +222,7 @@ url_download <- function(url, dest, max_bytes = .gr_max_download_bytes,
     # in the session failed with "Handle is already in use elsewhere".
     res <- tryCatch(
       withCallingHandlers(
-        httr::GET(url, handle = httr::handle(url), httr::write_stream(function(x) {
+        httr::GET(target, handle = httr::handle(target), httr::write_stream(function(x) {
                     written <<- written + length(x)
                     if (written > max_bytes) too_big()
                     writeBin(x, out)
@@ -332,6 +334,31 @@ url_host <- function(url) {
   port <- suppressWarnings(as.integer(port))
   if (is.na(port)) port <- if (identical(scheme, "https")) 443L else 80L
   list(name = name, port = port)
+}
+
+#' `url` asked of the host that was checked: `name`, as url_host() gives it.
+#'
+#' curl holds a request to the checked addresses only when the name it is given
+#' is the one they were listed under. "host.example." (a trailing dot) or a name
+#' written in fullwidth letters was not, so it was looked up again and could
+#' lead elsewhere. The user, port, path and query stay as they were, and so
+#' does an address whose host is already `name`, whatever its case. So does one
+#' whose decoded name holds a character that ends a host ("localhost%2f."):
+#' written out, it would name another host than the one checked.
+#' @noRd
+url_with_host <- function(url, name) {
+  if (!nzchar(name) || grepl("[][/?#@:%\\\\[:space:][:cntrl:]]", name)) return(url)
+  m <- regmatches(url, regexec("^([A-Za-z][A-Za-z0-9+.-]*://)([^/?#]*)(.*)$", url))[[1]]
+  if (length(m) != 4L) return(url)
+  user <- if (grepl("@", m[3], fixed = TRUE)) sub("^(.*@).*$", "\\1", m[3]) else ""
+  host <- substring(m[3], nchar(user) + 1L)
+  if (startsWith(host, "[")) return(url)
+  port <- if (grepl(":[0-9]*$", host)) sub("^.*(:[0-9]*)$", "\\1", host) else ""
+  host <- substr(host, 1L, nchar(host) - nchar(port))
+  if (identical(lower_text(mark_utf8(tryCatch(utils::URLdecode(host), error = function(e) host))), name)) {
+    return(url)
+  }
+  paste0(m[2], user, name, port, m[4])
 }
 
 #' A host name with the characters a browser or libcurl reads as ASCII put
@@ -453,7 +480,7 @@ fetch_url <- function(url) {
   # alone when the address is encoded already.
   got <- tryCatch(url_download(utils::URLencode(url), dest), error = function(e) e)
   if (inherits(got, "error")) {
-    unlink(dest)
+    unlink(dest, expand = FALSE)
     # A refusal (too large, a private address) already says what to do.
     if (inherits(got, "gr_url_error")) stop(got)
     # The reason is curl's, and it can quote the address it was given.
@@ -462,7 +489,7 @@ fetch_url <- function(url) {
   }
   status <- as_int1(got$status, NA_integer_)
   if (is.na(status) || status >= 400L) {
-    unlink(dest)
+    unlink(dest, expand = FALSE)
     gr_abort(sprintf(paste0("Fetching '%s' returned HTTP %s. Check the address, or download ",
                             "the file yourself and pass its path."), shown,
                      if (is.na(status)) "with no status" else status),
@@ -470,7 +497,7 @@ fetch_url <- function(url) {
   }
   ext <- url_extension(got$type, url, dest)
   if (is.na(ext)) {
-    unlink(dest)
+    unlink(dest, expand = FALSE)
     gr_abort(sprintf(paste0("'%s' served %s, which no registered extractor reads. Registered ",
                             "extensions: %s. Add one with gr_register_extractor()."),
                      shown, if (nzchar(trimws(as_chr1(got$type, "")))) sprintf("a file of type '%s'",

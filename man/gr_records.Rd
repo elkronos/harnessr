@@ -24,7 +24,10 @@ warning if its decoded text contains one.}
 
 \item{files}{A directory of documents, or a character vector of paths, to
 match records against. Optional: a record set is useful before anything has
-been downloaded.}
+been downloaded. A path the export gives is tried first: a plain path,
+Mendeley's \verb{:path:pdf}, or Zotero's list of attachments
+(\code{title:path:type}, joined by \verb{;}), of which the first PDF on disk is
+taken.}
 
 \item{search}{A \code{\link[=gr_search]{gr_search()}} describing how the export was produced.
 Optional; supply it because a review has to report the search.}

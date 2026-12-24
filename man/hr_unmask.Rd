@@ -18,8 +18,9 @@ not, invisibly, in order.
 }
 \description{
 \code{hr_unmask()} takes turns out of the mask, so the next request sends
-them whole. Naming a turn in the text of \code{\link[=hr_say]{hr_say()}}, as "turn 7" or in a
-list such as "turns 3 and 7", unmasks it the same way. Either changes
+them whole. Naming a turn in the text of \code{\link[=hr_say]{hr_say()}}, as "turn 7", in a
+list such as "turns 3 and 7" or in a range such as "turns 3 to 7",
+unmasks it the same way. Either changes
 the request at that turn, so it starts a new epoch and is recorded in the
 trace as a \code{"conversation.unmask"} step. The next request sends an
 unmasked turn whole, whatever the trigger. After that, when the

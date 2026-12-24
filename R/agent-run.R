@@ -676,7 +676,9 @@ ag_check_deliver <- function(deliver) {
 #' guard, a cap, a failed gate, a stop a person asked for and an error of
 #' harnessr's own never do. Each resume is ag_resume()'s own, with the caps
 #' less what the run has used. A real provider is given time first: 30
-#' seconds, then 60, then 120.
+#' seconds, then 60, then 120. A request to stop ends the wait. It is left
+#' for the resumed loop to find, which sends nothing and ends the run
+#' "stopped", so a person can resume it.
 #' @noRd
 ag_auto_resume <- function(res, state, client, values, offline, allow_uncapped, approve = NULL,
                            keep_sandbox = FALSE, approve_rules = NULL, sandbox_args = list()) {
@@ -684,7 +686,7 @@ ag_auto_resume <- function(res, state, client, values, offline, allow_uncapped, 
   n <- 0L
   while (n < limit && identical(res$status, "error") && ag_is_string(state$transient)) {
     n <- n + 1L
-    if (!isTRUE(offline)) Sys.sleep(30 * 2^(n - 1L))
+    if (!isTRUE(offline)) ag_auto_wait(30 * 2^(n - 1L), res$run_dir)
     why <- sprintf("resumed by itself after a failure of the %s (%d of at most %d)",
                    if (identical(state$transient, "api")) "provider" else "sandbox", n, limit)
     # A failure to resume (the sandbox still cannot be built) leaves the
@@ -702,6 +704,26 @@ ag_auto_resume <- function(res, state, client, values, offline, allow_uncapped, 
     state <- got$state
   }
   res
+}
+
+#' Whether a person asked the run in `run_dir` to stop: the STOP file of its
+#' folder, or the watch the session is under.
+#' @noRd
+ag_stop_asked <- function(run_dir) {
+  file.exists(file.path(run_dir, "STOP")) || hr_stop_requested()
+}
+
+#' Wait `seconds` before a run resumes by itself, or until it is asked to
+#' stop.
+#' @noRd
+ag_auto_wait <- function(seconds, run_dir) {
+  until <- Sys.time() + seconds
+  while (!ag_stop_asked(run_dir)) {
+    left <- as.numeric(difftime(until, Sys.time(), units = "secs"))
+    if (left <= 0) break
+    Sys.sleep(min(1, left))
+  }
+  invisible(NULL)
 }
 
 #' What a run ran with besides its configuration, so two runs with the same
@@ -1411,11 +1433,11 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
 }
 
 #' Run the configured loop on `state`, turning an error or an interrupt into
-#' a terminal state instead of a throw.
+#' a terminal state instead of a throw. `fn` stands in for the loop.
 #' @noRd
-ag_run_loop <- function(state, ctx, values) {
-  loop <- ag_entry("loops", ag_setting(values, "loop.kind"), "loop")
-  tryCatch(loop$fn(state, ctx),
+ag_run_loop <- function(state, ctx, values, fn = NULL) {
+  if (is.null(fn)) fn <- ag_entry("loops", ag_setting(values, "loop.kind"), "loop")$fn
+  tryCatch(fn(state, ctx),
            interrupt = function(e) {
              state$status <- "stopped"
              state$stop_reason <- "interrupt"
@@ -1447,7 +1469,7 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE) {
              continuations = state$continuations, round = state$round, rounds = state$rounds,
              best = state$best, final_text = state$final_text, verdict = state$verdict,
              nudged_empty = state$nudged_empty, warned_budget = state$warned_budget,
-             max_output = state$max_output,
+             max_output = state$max_output, baseline = state$baseline,
              guards = list(bad = g$bad, recent = g$recent, nudged_repeat = g$nudged_repeat),
              patch = ctx$sandbox$diff(),
              spent_usd = (ctx$prior$spent_usd %ag||% 0) + (ctx$trace$spent_usd %ag||% 0),
@@ -1994,6 +2016,17 @@ print.ag_result <- function(x, ...) {
 #' interrupted and may or may not have taken effect, since a provider
 #' refuses a conversation with an unanswered tool call.
 #'
+#' A run stopped after the model's final reply and before its tests gave a
+#' result (an interrupt, or an error of the sandbox) runs those tests first
+#' when it resumes, also when a cap is used up. The model is asked again only
+#' when they fail, and repair rounds and budget are left.
+#'
+#' A resume you ask for removes the `STOP` file it finds. A stop asked for after
+#' that, also while the sandbox is built, stops the resumed run. A resume the
+#' run makes itself (`loop.auto_resume`) leaves the file there: a run asked to
+#' stop, also during the wait before such a resume, sends no further request
+#' and ends `"stopped"`.
+#'
 #' @param run_dir The run folder.
 #' @param client The client to continue with.
 #' @param config The original configuration or the one saved after profile
@@ -2052,6 +2085,7 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
     ag_abort("`approve` must be NULL or a function of (call, reason).", "gr_bad_setting")
   }
   meta <- ag_read_run(run_dir)
+  spent_stop <- file.exists(file.path(run_dir, "STOP"))
   saved <- readRDS(file.path(run_dir, "config.rds"))
   allowed <- c(meta$config_hash, meta[["config_given_hash"]])
   if (!identical(hr_config_hash(saved), meta$config_hash) ||
@@ -2112,8 +2146,10 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
       substr(sb$base, 1L, 12L), task$ref, conditionMessage(e)), "ag_not_resumable")
   })
   ag_restore_harness_files(sb, cp, run_dir, config$values[["scratch.file"]])
-  # The run goes on from here, so the request to stop it is spent.
-  unlink(file.path(run_dir, "STOP"))
+  # A person's resume spends the request to stop. A resume of the run's own
+  # leaves it for the loop, which ends the run before anything is sent.
+  # One made since this resume was called, while the sandbox was built, is new.
+  if (is.null(auto) && spent_stop) unlink(file.path(run_dir, "STOP"), expand = FALSE)
   # A model with no price may be new to this segment (its price was dropped,
   # or the run was not allowed uncapped before): the run says so from here.
   if (isTRUE(pre$unpriced) && !isTRUE(meta$usd_cap_unenforced)) {
@@ -2135,7 +2171,10 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
                  meta = list(task = task$id, config_hash = meta$config_hash, resume = segment))
   ag_log_unpriced(tr, pre, run_model)
   ag_log_base_commit(tr, meta, sb, task)
-  if (!is.null(auto)) {
+  if (!is.null(auto) && ag_stop_asked(run_dir)) {
+    hr_trace_event(tr, "guard", guard = "auto_resume", outcome = "stopped",
+                   reason = "asked to stop before the run went on", config_key = "loop.auto_resume")
+  } else if (!is.null(auto)) {
     meta$auto_resumes <- as.integer(meta$auto_resumes %ag||% 0L) + 1L
     hr_trace_event(tr, "guard", guard = "auto_resume", outcome = "resumed", reason = auto,
                    config_key = "loop.auto_resume")
@@ -2151,7 +2190,9 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   if (!is.null(approve_rules)) meta$approve_rules <- ag_approve_record(approve_rules)
   state <- ag_state_from_checkpoint(cp, ctx)
   done <- attr(governor, "exhausted")
-  if (length(done)) {
+  if (length(done) && isTRUE(state$finish_pending)) {
+    ag_run_loop(state, ctx, config$values, fn = ag_finish_used_up(done[1], run_dir))
+  } else if (length(done)) {
     hr_trace_event(tr, "cap", limit = done[1], value = "used up before the resume")
     state$status <- "budget"
     state$stop_reason <- paste(done[1], "was used up before the resume")
@@ -2160,6 +2201,34 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   }
   res <- ag_finish(state, ctx, task, config, run_dir, list(tr), meta, segment = segment)
   list(res = res, state = state, values = config$values, offline = pre$offline)
+}
+
+#' What a resume runs in place of the loop when the cap `limit` is used up and
+#' the model's final reply still waits for its tests: those tests, which a
+#' run that was not interrupted also runs after its last request. Nothing is
+#' sent, so tests that fail end the run at the cap. The work stays as the
+#' model left it then: a fresh repair would undo it with nobody to start over.
+#' @noRd
+ag_finish_used_up <- function(limit, run_dir) {
+  function(state, ctx) {
+    if (ag_stop_asked(run_dir)) {
+      why <- if (file.exists(ctx$stop_file)) "stop_file" else "stop_requested"
+      hr_trace_event(ctx$trace, "cap", limit = why, value = state$step)
+      state$status <- "stopped"
+      state$stop_reason <- why
+      return(state)
+    }
+    hr_trace_event(ctx$trace, "guard", guard = "pending_gate", outcome = "run",
+                   reason = "the run stopped before the test gate gave a result")
+    ctx$repair_strategy <- NULL
+    ag_loop_finish(state, ctx)
+    if (identical(state$status, "running")) {
+      hr_trace_event(ctx$trace, "cap", limit = limit, value = "used up before the resume")
+      state$status <- "budget"
+      state$stop_reason <- paste(limit, "was used up before the resume")
+    }
+    state
+  }
 }
 
 #' The commit a resume or a replay builds its sandbox from: the one run.json
@@ -2258,8 +2327,16 @@ ag_state_from_checkpoint <- function(cp, ctx) {
                                           "each was answered with a note"), closed$n))
   }
   for (f in c("step", "denials", "continuations", "round", "rounds", "best", "final_text",
-              "verdict", "nudged_empty", "warned_budget", "max_output")) {
+              "verdict", "nudged_empty", "warned_budget", "max_output", "baseline")) {
     if (!is.null(cp[[f]])) assign(f, cp[[f]], envir = state)
+  }
+  # A reply with no tool calls at the end is a final one: every other such
+  # reply is followed by a message of the harness. So the run stopped before
+  # the test gate gave a result.
+  last <- if (length(state$messages)) state$messages[[length(state$messages)]]
+  if (identical(last$role, "assistant") && !length(last$tool_calls)) {
+    state$finish_pending <- TRUE
+    state$final_text <- as.character(last$content %ag||% "")
   }
   state$status <- "running"
   state$stop_reason <- NA_character_
@@ -2320,7 +2397,9 @@ ag_close_open_calls <- function(messages) {
 
 #' The governor of a resumed run: the configuration's caps less what the run
 #' used before it stopped, wall clock included. A cap already used up is
-#' named in the attribute `exhausted`, and the resumed run ends at once.
+#' named in the attribute `exhausted`, and the resumed run ends at once, after
+#' the tests of a final reply that waits for them. A verifier or a later
+#' opinion then sends nothing either, unless steps alone are used up.
 #' @noRd
 ag_governor_left <- function(config, cp) {
   v <- config$values
@@ -2336,7 +2415,9 @@ ag_governor_left <- function(config, cp) {
   done <- names(left)[vapply(left, function(x) is.numeric(x) && is.finite(x) && x <= 0, logical(1))]
   if (length(done)) left[done] <- list(NULL)
   whole <- function(x) if (is.numeric(x) && is.finite(x)) max(1, floor(x)) else x
-  g <- hr_governor(max_calls = whole(left$budget.max_calls), max_cost_usd = left$budget.max_usd,
+  calls <- if (length(setdiff(done, "budget.max_steps"))) 0 else whole(left$budget.max_calls)
+  g <- hr_governor(max_calls = calls, max_cost_usd = left$budget.max_usd,
+                   reserve_calls = if (identical(calls, 0)) 0 else hr_options("reserve_calls"),
                    max_steps = whole(left$budget.max_steps),
                    max_wall_clock_s = left$budget.max_wall_clock_s,
                    max_tokens_total = whole(left$budget.max_tokens))

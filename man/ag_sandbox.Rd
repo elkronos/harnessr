@@ -64,7 +64,9 @@ CPUs and memory, which \code{\link[=ag_run]{ag_run()}} keeps in \code{run.json}.
 \code{ag_sandbox()} makes a fresh workspace from a git repository at a commit
 and returns a sandbox the agent's tools run in. Your repository is read
 with \verb{git archive}; nothing in it is changed, and untracked files are not
-copied.
+copied. \verb{git archive} leaves out files marked \code{export-ignore} in
+\code{.gitattributes} and fills in those marked \code{export-subst}; a warning of
+class \code{ag_altered_workspace} names them.
 }
 \details{
 \code{"copy"} runs commands on this machine, with the credential variables

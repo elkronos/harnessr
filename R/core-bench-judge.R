@@ -1296,11 +1296,11 @@ validation_weighted <- function(inclusion_prob, stats, B, conf, seed) {
     lower <- e$lower
     upper <- e$upper
     # A judge right, or wrong, on every item of the class gives the same
-    # ratio in every bootstrap replicate, so the percentile interval has no
-    # width. That is no evidence the rate is exactly 0 or 1. The interval is
+    # ratio in every bootstrap replicate, so hr_ht_estimate() gives no
+    # interval: that is no evidence the rate is exactly 0 or 1. The interval is
     # then the Wilson one at the class's effective sample size (Kish), which
     # is never narrower than the plain Wilson interval of the same rate.
-    if (is.finite(lower) && is.finite(upper) && upper - lower < 1e-12) {
+    if (B > 0 && is.finite(e$estimate) && is.na(lower)) {
       w <- 1 / pi[as.logical(den)]
       n_eff <- sum(w)^2 / sum(w^2)
       z2 <- stats::qnorm(1 - (1 - conf) / 2)^2
@@ -1664,8 +1664,9 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
     if (is.na(text) || !nzchar(trimws(text))) {
       return(list(correct = FALSE, outcome = NA_character_, failure_kind = "parse_failure"))
     }
-    accepted <- unlist(label, use.names = FALSE)
-    accepted <- as.character(accepted[!is.na(accepted)])
+    # A number in plain digits, as hr_scorer_exact() reads it, not "1e+05".
+    accepted <- label_text(label)
+    accepted <- accepted[!is.na(accepted)]
     if (!length(accepted)) return(list(correct = NA, outcome = NA_character_,
                                        failure_kind = NA_character_))
     ref <- if (length(accepted) == 1L) accepted
@@ -1812,7 +1813,7 @@ judge_not_admitted_first <- function() {
 #' @param cluster `NULL`, or the cluster of every item (such as its
 #'   document or repository), one per item, for a cluster-robust interval;
 #'   see [hr_ppi()].
-#' @return The one-row data frame of [hr_ppi()], with `judge_mean`, the
+#' @return The one-row data frame of [hr_ppi()], its `note` included, with `judge_mean`, the
 #'   uncorrected mean of `judge_scores`, added.
 #' @references
 #' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
