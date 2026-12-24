@@ -94,7 +94,12 @@ coder_matrix <- function(coders, level) {
     if (!all(vapply(cols, function(v) is.numeric(v) || all(is.na(v)), logical(1)))) {
       gr_abort(sprintf("The %s level needs numeric labels.", level), class = "gr_bad_setting")
     }
+    # An empty text column must not coerce the numeric categories to text.
+    cols <- lapply(cols, function(v) if (is.numeric(v)) v else rep(NA_real_, length(v)))
     vals <- sort(unique(unlist(lapply(cols, function(v) v[!is.na(v)]))))
+    if (any(!is.finite(vals))) {
+      gr_abort("Numeric labels must be finite or missing.", class = "gr_bad_setting")
+    }
     if (level == "ratio" && any(vals < 0)) {
       gr_abort("The ratio level needs labels of zero or more.", class = "gr_bad_setting")
     }
@@ -299,8 +304,13 @@ kripp_weighted <- function(units, counts, K, level, categories) {
       de <- switch(level,
         nominal = n^2 - colSums(rowsum(ew, units$ec)^2),
         interval = {
-          centre <- colSums(ew * xi[units$ec]) / n
-          2 * n * colSums(ew * outer(xi[units$ec], centre, "-")^2)
+          part <- rowsum(ew, units$ec)
+          values <- xi[as.integer(rownames(part))]
+          centre <- colSums(part * values) / n
+          # A single observed category has exactly zero disagreement,
+          # even when the weighted mean rounds away from its value.
+          varied <- colSums(part > 0) > 1L
+          ifelse(varied, 2 * n * colSums(part * outer(values, centre, "-")^2), 0)
         },
         ratio = {
           part <- rowsum(ew, units$ec)
@@ -317,7 +327,7 @@ kripp_weighted <- function(units, counts, K, level, categories) {
           tot
         })
     }
-    ok <- n > 1 & de > 1e-12
+    ok <- n > 1 & de > 0
     out[cols[ok]] <- 1 - (n[ok] - 1) * do[ok] / de[ok]
   }
   out

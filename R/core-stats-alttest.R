@@ -127,7 +127,17 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
     if (!ok_num(model_labels) || !all(vapply(H, ok_num, logical(1)))) {
       gr_abort("The neg_rmse metric needs numeric labels.", class = "gr_bad_setting")
     }
-    M <- as.matrix(H); m <- as.numeric(model_labels)
+    # Subtract in double precision. An empty column from a character
+    # import must not turn the numeric labels into strings.
+    numeric_labels <- function(v) {
+      if (all(is.na(v))) return(rep(NA_real_, length(v)))
+      if (any(is.infinite(v))) {
+        gr_abort("Numeric labels must be finite or missing.", class = "gr_bad_setting")
+      }
+      as.numeric(v)
+    }
+    M <- matrix(unlist(lapply(H, numeric_labels), use.names = FALSE), ncol = ncol(H))
+    m <- numeric_labels(model_labels)
   } else {
     labels <- agreement_plain(c(unname(as.list(H)), list(model_labels)))
     M <- vapply(labels[-length(labels)], agreement_text, character(nrow(H)))

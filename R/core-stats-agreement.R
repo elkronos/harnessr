@@ -312,7 +312,7 @@ hr_agreement <- function(x, y = NULL, coders = NULL,
   level <- match.arg(level)
   check_conf(conf)
   check_boot(B, seed)
-  if (is.null(coders) && (is.matrix(x) || is.data.frame(x))) {
+  if (is.null(coders) && !missing(x) && (is.matrix(x) || is.data.frame(x))) {
     if (!is.null(y)) {
       gr_abort("Give a matrix of coders on its own, or two label vectors `x` and `y`.",
                class = "gr_bad_setting")

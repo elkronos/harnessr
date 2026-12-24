@@ -1111,7 +1111,7 @@ signed_values <- function(text) {
 sign_flipped <- function(values, source) {
   vapply(seq_len(nrow(values)), function(i) {
     v <- values[i, ]
-    s <- source[abs(source$size - v$size) <= 1e-9 * max(1, v$size), , drop = FALSE]
+    s <- source[abs(source$size - v$size) <= pmin(0.25, 8 * .Machine$double.eps * v$size), , drop = FALSE]
     nrow(s) > 0L && !any(s$negative == v$negative) && !v$fall && !any(s$fall)
   }, logical(1))
 }
@@ -1119,7 +1119,7 @@ sign_flipped <- function(values, source) {
 #' Is `x` among the numbers a quotation states?
 #' @noRd
 value_among <- function(x, got) {
-  length(got) > 0L && is.finite(x) && any(abs(got - x) <= 1e-9 * max(1, x))
+  length(got) > 0L && is.finite(x) && any(abs(got - x) <= pmin(0.25, 8 * .Machine$double.eps * abs(x)))
 }
 
 #' Does a quotation carry the value it is cited for?

@@ -102,6 +102,13 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
         call_args[[a]] <- unlist(v, use.names = FALSE)
       }
     }
+    # Only optional choices have a default to supply. Check it by the
+    # same rule as an explicit argument, including for a custom schema.
+    for (a in setdiff(offered, c(required, names(call_args)))) {
+      if (length(props[[a]]$enum) && !is.null(props[[a]]$default)) {
+        call_args[[a]] <- props[[a]]$default
+      }
+    }
     for (a in names(call_args)) {
       choices <- unlist(props[[a]]$enum)
       if (!is.null(choices) && !(length(call_args[[a]]) == 1L && call_args[[a]] %in% choices)) {
@@ -152,7 +159,19 @@ ag_tool_arg_schema <- function(name, d, given) {
     return(if (given == "array") list(type = "array", items = list(type = "string"))
            else list(type = given))
   }
-  if (is.call(d)) d <- tryCatch(eval(d, baseenv()), error = function(e) NULL)
+  # Only inspect literal choices and signed constants. Running a default
+  # here can consume random draws or do work before the tool is called.
+  while (is.call(d) && identical(d[[1L]], quote(`(`)) && length(d) == 2L) d <- d[[2L]]
+  if (is.call(d)) {
+    parts <- as.list(d)[-1L]
+    combine <- identical(d[[1L]], quote(c)) || identical(d[[1L]], quote(base::c))
+    if (combine && length(parts) && all(vapply(parts, is.atomic, logical(1)))) {
+      d <- unlist(parts, use.names = FALSE)
+    } else if (length(parts) == 1L && is.numeric(parts[[1L]]) &&
+               (identical(d[[1L]], quote(`-`)) || identical(d[[1L]], quote(`+`)))) {
+      d <- if (identical(d[[1L]], quote(`-`))) -parts[[1L]] else parts[[1L]]
+    } else d <- NULL
+  }
   if (is.null(d)) return(list(type = "string"))
   if (is.logical(d) && length(d) == 1L) return(list(type = "boolean", default = d))
   if (is.numeric(d) && length(d) == 1L && !is.na(d)) {

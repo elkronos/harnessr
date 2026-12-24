@@ -338,8 +338,14 @@ seg_proposition <- function(doc, spec, client, trace) {
     # A proposition with no support in its batch was invented. It is counted,
     # and under proposition_check = "drop" dropped; a batch left with none is
     # then kept as written.
-    ok <- vapply(p, proposition_supported, logical(1), batch = batches$text[i],
-                 context = context[i], USE.NAMES = FALSE)
+    batch <- batches$text[i]
+    numeric_batch <- any(grepl("[0-9]", p))
+    lang <- if (numeric_batch) quote_language(batch)
+    numbers <- if (numeric_batch) quote_numbers(batch, lang)
+    signed <- if (numeric_batch) signed_values(batch)
+    ok <- vapply(p, proposition_supported, logical(1), batch = batch,
+                 context = context[i], lang = lang, numbers = numbers, signed = signed,
+                 USE.NAMES = FALSE)
     if (!drop_invented) return(list(p = p, kept = FALSE, dropped = 0L, unsupported = sum(!ok)))
     dropped <- sum(!ok)
     p <- p[ok]
@@ -352,10 +358,24 @@ seg_proposition <- function(doc, spec, client, trace) {
   # which chunks are not propositions.
   seg_mark_recovered(trace, mark, "segment.proposition")
   kept <- vapply(res, function(r) isTRUE(r$kept), logical(1))
+  dropped <- vapply(res, function(r) as_int1(r$dropped, 0L), integer(1))
+  extra <- list(propositions = sum(lengths(lapply(res[!kept], `[[`, "p"))),
+                batches = length(batches$text), batches_kept_as_written = sum(kept),
+                propositions_unsupported = sum(vapply(res, function(r)
+                  as_int1(r$unsupported, 0L), integer(1))) + sum(dropped),
+                propositions_dropped = sum(dropped),
+                cost = segmenter_cost("proposition", spec, length(batches$text)))
+  if (sum(dropped)) {
+    gr_warn(sprintf(paste0("%d proposition(s) were dropped as invented: nothing in the text ",
+                           "they were written from supports them (a number it does not give, ",
+                           "or words it mostly does not use)."), sum(dropped)),
+            class = "gr_proposition_dropped")
+  }
   if (all(kept)) {
     gr_warn("Proposition extraction returned nothing; falling back to 'sentence'.",
             class = "gr_segment_fallback")
     out <- seg_sentence(doc, spec, client, trace); out$method <- "proposition->sentence"
+    out$extra <- utils::modifyList(out$extra %||% list(), extra)
     return(out)
   }
   if (any(kept)) {
@@ -363,13 +383,6 @@ seg_proposition <- function(doc, spec, client, trace) {
                            "as written, so no text is lost; those chunks are paragraphs, not ",
                            "propositions."), sum(kept), length(kept)),
             class = "gr_segment_fallback")
-  }
-  dropped <- vapply(res, function(r) as_int1(r$dropped, 0L), integer(1))
-  if (sum(dropped)) {
-    gr_warn(sprintf(paste0("%d proposition(s) were dropped as invented: nothing in the text ",
-                           "they were written from supports them (a number it does not give, ",
-                           "or words it mostly does not use)."), sum(dropped)),
-            class = "gr_proposition_dropped")
   }
   props <- unlist(lapply(res, function(r) r$p), use.names = FALSE)
   # Which batch each proposition came from, so each chunk can name the
@@ -398,15 +411,7 @@ seg_proposition <- function(doc, spec, client, trace) {
   out <- new_chunks(packed$text, "proposition", spec, source_text = source,
                     page = packed$meta$page %||% NA_integer_,
                     section = packed$meta$section %||% NA_character_)
-  # `propositions` counts propositions: a batch kept as written is a paragraph,
-  # and counting it here reported a partly decomposed document as fully done.
-  n_props <- sum(vapply(res[!kept], function(r) length(r$p), integer(1)))
-  out$extra <- list(propositions = n_props, batches = length(batches$text),
-                    batches_kept_as_written = sum(kept),
-                    propositions_unsupported = sum(vapply(res, function(r)
-                      as_int1(r$unsupported, 0L), integer(1))) + sum(dropped),
-                    propositions_dropped = sum(dropped),
-                    cost = segmenter_cost("proposition", spec, length(batches$text)))
+  out$extra <- extra
   out
 }
 
@@ -418,19 +423,17 @@ seg_proposition <- function(doc, spec, client, trace) {
 #' proposition that fails is one the model added, not one it rewrote: its
 #' figures, or most of its words, are not in the text.
 #'
-#' A number counts as in the batch when its digits are, or when its value is
-#' one the batch writes in another form (quote_numbers()): "1200" for
-#' "1,200", "12" for "twelve".
+#' Compare complete values, allowing another spelling such as "twelve" for 12.
 #' @noRd
-proposition_supported <- function(p, batch, context = "") {
-  digits <- function(x) regmatches(x, gregexpr("[0-9]+", x))[[1]]
-  nums <- digits(p)
-  if (length(nums) && !all(nums %in% digits(batch))) {
-    vals <- abs(digit_numbers(fold_numerals(p)))
-    have <- quote_numbers(batch)
-    found <- vapply(vals, function(v) any(abs(have - v) <= 1e-9 * max(1, abs(v))),
-                    logical(1))
-    if (!length(vals) || !all(found)) return(FALSE)
+proposition_supported <- function(p, batch, context = "", lang = quote_language(batch),
+                                  numbers = quote_numbers(batch, lang),
+                                  signed = signed_values(batch)) {
+  if (grepl("[0-9]", p)) {
+    # Match the decimal middle dot that quote_numbers reads in the batch.
+    folded <- gsub("(?<=[0-9])\u00b7(?=[0-9])", ".", fold_numerals(p), perl = TRUE)
+    vals <- abs(digit_numbers(folded, lang))
+    if (!length(vals) || !all(vapply(vals, value_among, logical(1), got = numbers))) return(FALSE)
+    if (any(sign_flipped(signed_values(p), signed))) return(FALSE)
   }
   w <- unique(lexical_terms(p, min_chars = 3L))
   if (!length(w)) return(TRUE)
