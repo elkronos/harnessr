@@ -11,6 +11,10 @@ needs <- sub("^--needs=", "", grep("^--needs=", args, value = TRUE))
 needs <- if (length(needs)) strsplit(needs, ",", fixed = TRUE)[[1L]] else character(0)
 stems <- args[!startsWith(args, "--")]
 files <- if (length(needs)) {
+  # The database test checks its opt-in before it checks the driver.
+  if ("RPostgres" %in% needs && !nzchar(Sys.getenv("HARNESSR_TEST_POSTGRES"))) {
+    stop("Set HARNESSR_TEST_POSTGRES to a disposable test database for RPostgres.")
+  }
   absent <- needs[!vapply(needs, requireNamespace, NA, quietly = TRUE)]
   if (length(absent)) stop("Not installed: ", paste(absent, collapse = ", "))
   all <- list.files("tests/testthat", "^test.*[.]R$", full.names = TRUE)

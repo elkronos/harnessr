@@ -140,8 +140,7 @@ r6_scans_pdf <- function(stamp = TRUE, env = parent.frame()) {
 
 test_that("scanned pages with only a stamp in their text layer count as unread", {
   skip_if_not_installed("pdftools")
-  skip_if(requireNamespace("tesseract", quietly = TRUE) && requireNamespace("magick", quietly = TRUE),
-          "OCR is installed, so the pages would be read")
+  local_missing_package("tesseract")
   local_clean_cache()
   f <- r6_scans_pdf()
   expect_warning(doc <- suppressMessages(gr_ingest(f, cache = FALSE)),

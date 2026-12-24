@@ -387,7 +387,7 @@ test_that("a reviewer turns a yes into a no, and never the other way", {
     asked <<- asked + 1L
     reply
   })
-  with_reviewer <- function(reply) ruled("seq 1 3", reviewer = says(reply), reviewer_model = "m")
+  with_reviewer <- function(reply) ruled("seq 1 3", reviewer = says(reply), reviewer_model = "mock-model")
   ok <- with_reviewer('{"allow": true, "reason": "Harmless."}')
   expect_identical(decide(pcall("bash", command = "seq 1 3"), pol, ok)$decided_by, "rule")
   expect_identical(asked, 1L)

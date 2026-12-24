@@ -464,10 +464,11 @@ test_that("a range after the plural names the turns that exist between its ends"
 test_that("a new turn that names a range unmasks all of it", {
   conv <- hr_conversation(mask_echo(), condense = "mask", budget = 300, mask_recent = 0)
   for (i in 1:3) hr_add_turn(conv, big_text(paste("Log", i)), origin = "tool")
-  hr_say(conv, "Read the logs.")
-  hr_say(conv, "Next step?")
+  # The first request protects the new logs. Only the next can mask them.
+  expect_warning(hr_say(conv, "Read the logs."), class = "hr_conversation_unfit")
+  expect_no_warning(hr_say(conv, "Next step?"))
   masked <- as.data.frame(conv)$masked
   expect_true(all(masked[1:3]))
-  suppressWarnings(hr_say(conv, "Compare turns 1 to 3 again."))
+  expect_warning(hr_say(conv, "Compare turns 1 to 3 again."), class = "hr_conversation_unfit")
   expect_false(any(as.data.frame(conv)$masked[1:3]))
 })

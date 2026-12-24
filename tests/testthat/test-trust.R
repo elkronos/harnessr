@@ -307,8 +307,7 @@ test_that("pages that never became text mark the answer partial", {
 
 test_that("a scanned PDF page read without OCR is recorded as unread", {
   skip_if_not_installed("pdftools")
-  skip_if(requireNamespace("tesseract", quietly = TRUE) && requireNamespace("magick", quietly = TRUE),
-          "OCR is installed, so the page would be read")
+  local_missing_package("tesseract")
   local_clean_cache()
   f <- tempfile(fileext = ".pdf")
   grDevices::pdf(f)
@@ -400,8 +399,7 @@ test_that("a run whose documents are all in the store needs no key", {
 
 test_that("a PDF page with a little text is read, not listed as unread", {
   skip_if_not_installed("pdftools")
-  skip_if(requireNamespace("tesseract", quietly = TRUE) && requireNamespace("magick", quietly = TRUE),
-          "OCR is installed, so every page would be read")
+  local_missing_package("tesseract")
   local_clean_cache()
   f <- tempfile(fileext = ".pdf")
   grDevices::pdf(f)

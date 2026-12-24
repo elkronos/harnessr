@@ -228,8 +228,7 @@ test_that("token usage is read from ellmer when it can be, and counted locally w
 })
 
 test_that("hr_ellmer_client reports a missing ellmer clearly", {
-  skip_if(requireNamespace("ellmer", quietly = TRUE),
-          "ellmer is installed; this asserts the message when it is not")
+  local_missing_package("ellmer")
   expect_error(hr_ellmer_client(list()), class = "gr_missing_dep")
 })
 

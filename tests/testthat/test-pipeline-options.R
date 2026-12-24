@@ -448,6 +448,7 @@ test_that("a real OCR pass tags a PDF's pages and records tesseract's confidence
                           cache = FALSE))
   ocr <- d$blocks[d$blocks$kind == "ocr", , drop = FALSE]
   expect_gt(nrow(ocr), 0L)
+  expect_true(any(is.finite(ocr$ocr_confidence)))
   expect_true(all(ocr$ocr_confidence >= 0 & ocr$ocr_confidence <= 100, na.rm = TRUE))
   expect_true(all(is.na(d$blocks$ocr_confidence[d$blocks$kind != "ocr"])))
 })
