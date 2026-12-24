@@ -82,7 +82,7 @@ A pull request runs these workflows:
 | `pr-lint.yaml` | `lint changed R files` | the `lint` mode |
 | `pkgdown.yaml` | `pkgdown` | builds the site without publishing it, only when the pull request changes a file the site is built from (the list is in the workflow) |
 | `wider-checks.yaml` | `ubuntu-latest (R 4.1)`, `windows-latest (R release)`, `SQLite and PDF tests` | the same package check on the oldest R the package supports and on Windows, and every test file that needs RSQLite, DBI or pdftools |
-| `cran-check.yaml` | `as CRAN` on Ubuntu, Windows and macOS | Runs `--as-cran` with suggested packages on both R release and R-devel |
+| `cran-check.yaml`, `cran-macos-release.yaml`, `cran-macos-devel.yaml` | `as CRAN` on Ubuntu, Windows and macOS | Runs `--as-cran` with suggested packages on both R release and R-devel |
 | `sandbox-image.yaml` | `image` | builds the coding agent's container image and runs the container tests in it, only when the pull request changes the image or the sandbox (the list is in the workflow); also weekly and by hand |
 
 For an early failure, open the failed `source` job. Its log names the
@@ -95,23 +95,25 @@ same test files as `test_check()` in one process per core, through
 function. Three guides (`compare`, `evaluate`, `experiments`) are rebuilt there
 without running their code; `R CMD build` always runs it.
 
-The six CRAN checks also run every Monday at 05:17 UTC. Both Mac workflows
-start on Intel and use Apple silicon on even attempts. The regular Mac
-check uses two test processes to leave room for the runner and allows
-180 minutes. The Mac CRAN jobs allow 150 minutes.
+The six CRAN checks also run every Monday at 05:17 UTC. Each Mac check
+runs in its own workflow so GitHub can retry a lost machine without waiting
+for another job. Macs start on Intel and use Apple silicon on even attempts.
+The regular Mac check uses two test processes and allows 180 minutes. Each
+Mac CRAN check allows 150 minutes.
 
-`retry-macos.yaml` checks GitHub's annotations and step results. It retries
-failed jobs when GitHub could not assign a Mac or lost contact with one
-during an unfinished step. The regular Mac check also retries network
-failures during setup. A completed package failure or a failure on another
-platform stops recovery. No pull request code runs in the retry workflow.
+`retry-macos.yaml` covers the package checks on macOS, Windows and Linux.
+It retries failed or cancelled jobs when GitHub reports that it could not
+assign a runner or lost contact during an unfinished step. The regular Mac
+check also retries network failures during setup. A completed package
+failure or a manual cancellation stops recovery. The retry workflow reads
+GitHub metadata and never checks out pull request code.
 
-After five attempts, only an allocation failure on the latest run of each
-workflow on the current main commit qualifies for further retries. GitHub
-checks every three hours for up to five more attempts. A prolonged outage
-can still leave a failed check. If the retry workflow itself fails on one
-of the first four attempts, nothing retries that check: rerun it by hand.
-No other platform can certify a Mac build.
+GitHub can show a failure until a new attempt succeeds. A completion event
+starts recovery for the first four attempts. Twice an hour a scheduled
+check also looks for missed events and longer outages on the current
+default branch commit. It checks the latest run of each workflow and stops
+after ten attempts. A prolonged outage still needs a working runner to
+certify the build.
 
 All five package checks must pass: three on Linux, one on macOS and one on Windows. Run `Rscript dev/ci/check-package-workflows.R`
 with `yaml` installed to verify the platform settings and shared check.

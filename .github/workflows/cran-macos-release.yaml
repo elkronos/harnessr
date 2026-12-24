@@ -1,0 +1,42 @@
+name: cran-macos-release
+
+# A lost Mac can be retried as soon as this check ends.
+# The CRAN test selection runs in one process. The regular checks run every file.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  as-cran:
+    runs-on: ${{ contains(fromJSON('["2", "4", "6", "8", "10"]'), github.run_attempt) && 'macos-latest' || matrix.os }}
+    name: as CRAN, ${{ matrix.os }} (R ${{ matrix.r }})
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel]
+        r: [release]
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: 'false'
+      OPENAI_API_KEY: ''
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/check-as-cran
+        with:
+          r-version: ${{ matrix.r }}
