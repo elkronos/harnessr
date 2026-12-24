@@ -110,7 +110,8 @@ shows how to apply a recommendation with <code><a href="hr_options.html">hr_opti
 <span>  max_calls <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  tasks_changed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"ignore"</span><span class="op">)</span>,</span>
 <span>  reserve_run <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  apply <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  apply <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  changed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"allow"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -208,6 +209,16 @@ to reserve and the rule of <code>FALSE</code> applies.</p></dd>
 route above the cut-off is set only when it is <code>"retrieve"</code> or
 <code>"agentic"</code>; any other reads with <code>"thorough"</code>. Each run's trace
 records the option it ran with.</p></dd>
+
+
+<dt id="arg-changed">changed<a class="anchor" aria-label="anchor" href="#arg-changed"></a></dt>
+<dd><p>What to do when the calibration is run again with the same
+<code>dir</code> and the client, the version of harnessr or a session option
+differs from the last runs there, passed to <code><a href="hr_experiment.html">hr_experiment()</a></code>:
+<code>"error"</code> (the default) refuses with class <code>hr_experiment_changed</code>,
+<code>"warning"</code> goes on with a warning of class
+<code>hr_experiment_setup_changed</code>, <code>"allow"</code> goes on. New runs then stand
+beside old ones under the same routes.</p></dd>
 
 </dl></div>
     <div class="section level2">

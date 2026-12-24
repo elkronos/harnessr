@@ -51,7 +51,8 @@ gr_outline(
 
 - max_sections:
 
-  Upper bound on sections, before the closing one.
+  Upper bound on sections, before the closing one: one number, at least
+  1.
 
 - closing:
 
@@ -217,12 +218,12 @@ o
 #> attr(,"claims_fingerprint")
 #> [1] "28ca983a36369f10"
 #> attr(,"trace")
-#> <gr_trace run_20261224042852.667_a8113f>  1 steps, 1 model calls, 240 in / 72 out tokens, 0 error(s)
+#> <gr_trace run_20261224104321.295_bb6077>  1 steps, 1 model calls, 240 in / 72 out tokens, 0 error(s)
 #>   steps: outline.derive x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.01 s (requests 13%, local 0%, overhead 87%)
+#>   time: 0.01 s (requests 11%, local 0%, overhead 89%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-24T04:28:52.667Z 
+#>   started: 2026-12-24T10:43:21.295Z 
 attr(o, "claims")
 #>         section claim_id
 #> 1 What it finds        1

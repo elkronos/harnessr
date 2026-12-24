@@ -5,7 +5,10 @@ opening files, running a tool or calling a client. This supports a fixed
 actor and the built-in `clear_tool_outputs` context strategy. The
 session can restrict the model and output, even when the run sets all
 five budget limits. The governor checks the output of each assembled
-request. A smaller session ceiling does not resize the request.
+request. A smaller session ceiling does not resize the request. A
+reasoning model is sent at least `hr_options("reasoning_floor")` output
+tokens, so `sent_output` can be above `initial_output`. The ceiling is
+checked against what is sent.
 
 ## Usage
 

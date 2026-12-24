@@ -28,7 +28,8 @@ gr_route_calibrate(
   max_calls = NULL,
   tasks_changed = c("error", "warning", "ignore"),
   reserve_run = TRUE,
-  apply = FALSE
+  apply = FALSE,
+  changed = c("error", "warning", "allow")
 )
 ```
 
@@ -130,6 +131,17 @@ gr_route_calibrate(
   The route above the cut-off is set only when it is `"retrieve"` or
   `"agentic"`; any other reads with `"thorough"`. Each run's trace
   records the option it ran with.
+
+- changed:
+
+  What to do when the calibration is run again with the same `dir` and
+  the client, the version of harnessr or a session option differs from
+  the last runs there, passed to
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md):
+  `"error"` (the default) refuses with class `hr_experiment_changed`,
+  `"warning"` goes on with a warning of class
+  `hr_experiment_setup_changed`, `"allow"` goes on. New runs then stand
+  beside old ones under the same routes.
 
 ## Value
 

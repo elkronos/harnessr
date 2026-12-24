@@ -216,11 +216,14 @@ in its own empty folder `run_dir` and returns a list. `correct` (`TRUE`,
 `FALSE`, or `NA` when the task cannot be scored) is required, and a
 `correct` that is none of these (several values, or a string such as
 `"pass"`) records the run as an error; numbers and strings among
-`status`, `stop_reason`, `spent_usd`, `steps`, `calls`, `seconds`,
-`tokens_in`, `tokens_out`, `tokens_cached`, `tokens_reasoning`,
-`rounds`, `denials`, `patch_lines`, `compactions`, `refusals` and
-`cap_hit` are kept, and so is any other single value. A runner that
-raises an error records the run as `status = "error"`,
+`status`, `stop_reason`, `spent_usd`, `steps`, `calls`, `tokens_in`,
+`tokens_out`, `tokens_cached`, `tokens_reasoning`, `rounds`, `denials`,
+`patch_lines`, `compactions`, `refusals` and `cap_hit` are kept, and so
+is any other single value whose name is not one of the fields each line
+holds. `seconds` is one of those: it is the time the call of `runner`
+took by the clock, whatever the runner returns under that name. Return a
+time of your own under another name, such as `model_seconds`. A runner
+that raises an error records the run as `status = "error"`,
 `correct = FALSE`, with the message. Each line also holds the arm, its
 hash, the task, its cluster, the seed, the run folder and the times, and
 the task's tags when it has any.

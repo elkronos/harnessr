@@ -281,13 +281,16 @@ in its own empty folder <code>run_dir</code> and returns a list. <code>correct</
 <code>correct</code> that is none of these (several values, or a string such as
 <code>"pass"</code>) records the run as an error; numbers and
 strings among <code>status</code>, <code>stop_reason</code>, <code>spent_usd</code>, <code>steps</code>, <code>calls</code>,
-<code>seconds</code>, <code>tokens_in</code>, <code>tokens_out</code>, <code>tokens_cached</code>,
-<code>tokens_reasoning</code>, <code>rounds</code>, <code>denials</code>, <code>patch_lines</code>, <code>compactions</code>,
-<code>refusals</code> and <code>cap_hit</code> are kept, and so is any other single value. A
-runner that raises an error records the run as <code>status = "error"</code>,
-<code>correct = FALSE</code>, with the message. Each line also holds the arm, its
-hash, the task, its cluster, the seed, the run folder and the times,
-and the task's tags when it has any.</p>
+<code>tokens_in</code>, <code>tokens_out</code>, <code>tokens_cached</code>, <code>tokens_reasoning</code>,
+<code>rounds</code>, <code>denials</code>, <code>patch_lines</code>, <code>compactions</code>, <code>refusals</code> and
+<code>cap_hit</code> are kept, and so is any other single value whose name is not
+one of the fields each line holds. <code>seconds</code> is one of those: it is the
+time the call of <code>runner</code> took by the clock, whatever the runner returns
+under that name. Return a time of your own under another name, such as
+<code>model_seconds</code>. A runner that raises an error records the run as
+<code>status = "error"</code>, <code>correct = FALSE</code>, with the message. Each line also
+holds the arm, its hash, the task, its cluster, the seed, the run folder
+and the times, and the task's tags when it has any.</p>
 <p><strong>A run that ended in an error is finished.</strong> Like a run a cap stopped, it
 is written to <code>results.jsonl</code> and kept, and calling the experiment again
 in the same folder does not repeat it. Only runs that were interrupted or

@@ -75,7 +75,7 @@ arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/Rtmpm1vkag/exp-69eb8642c3c
+#> <hr_experiment> 180 run(s) in /tmp/Rtmp3dPxtj/exp-6acc4f333875
 #>   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars
 #>   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars
 #>   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars
@@ -600,7 +600,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 #> comparison will be descriptive only, so this calibration can estimate but
 #> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmpm1vkag/cal-69eb13cd5e9a
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmp3dPxtj/cal-6acc198d1fde
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -723,7 +723,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-24T04:36:51.690Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-24T10:52:44.551Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate

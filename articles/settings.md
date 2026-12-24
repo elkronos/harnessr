@@ -558,7 +558,7 @@ and
 | [`unverified`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis) | [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md) | `exclude` | advanced | untested | What the claims prompt does with an extracted value whose quote did not verify, or that came with no quote (see gr_extract(), “Verifying it”). |
 | `model` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `NULL` | advanced |  | Passed to the model call. |
 | `temperature` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `NULL` | advanced |  | Passed to the model call. |
-| `max_sections` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `6` | basic |  | Upper bound on sections, before the closing one. |
+| `max_sections` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `6` | basic |  | Upper bound on sections, before the closing one: one number, at least 1. |
 | `closing` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `What is missing` | advanced |  | The heading of the closing section, which receives gap claims and anything unplaced. |
 | `max_outline_tokens` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `NULL` | advanced |  | The reply limit for the outline call. |
 | `effort` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `NULL` | advanced |  | Reasoning effort, or NULL (the default) to send none: one string, or a character vector named by stage, as effort in gr_read_spec(). |

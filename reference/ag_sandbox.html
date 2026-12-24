@@ -114,7 +114,9 @@ name of a sandbox you registered with <code>hr_register("sandbox", ...)</code>.
 <code>sandbox-exec</code> (see <code><a href="ag_seatbelt_profile.html">ag_seatbelt_profile()</a></code>): no network, no writes
 outside the workspace, and no reads of the files that usually hold
 credentials. It does not hide the rest of the machine, so like
-<code>"copy"</code> it is for offline clients only.</p></dd>
+<code>"copy"</code> it is for offline clients only. A plain <code>mktemp</code> fails there,
+since on macOS it does not use <code>TMPDIR</code>: write
+<code>mktemp "$TMPDIR/x.XXXXXX"</code>.</p></dd>
 
 
 <dt id="arg-dir">dir<a class="anchor" aria-label="anchor" href="#arg-dir"></a></dt>

@@ -32,7 +32,9 @@ ag_sandbox(repo, ref = "HEAD", kind = "copy", dir = NULL, ...)
   [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md)):
   no network, no writes outside the workspace, and no reads of the files
   that usually hold credentials. It does not hide the rest of the
-  machine, so like `"copy"` it is for offline clients only.
+  machine, so like `"copy"` it is for offline clients only. A plain
+  `mktemp` fails there, since on macOS it does not use `TMPDIR`: write
+  `mktemp "$TMPDIR/x.XXXXXX"`.
 
 - dir:
 

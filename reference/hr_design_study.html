@@ -185,7 +185,8 @@ default). With one, every name in <code>settings</code> must be a setting of
 
 
 <dt id="arg-search-tasks-signoff-rule">search_tasks, signoff_rule<a class="anchor" aria-label="anchor" href="#arg-search-tasks-signoff-rule"></a></dt>
-<dd><p>Passed to <code><a href="hr_propose.html">hr_propose()</a></code> for <code>spec</code>.</p></dd>
+<dd><p>Passed to <code><a href="hr_propose.html">hr_propose()</a></code> for <code>spec</code>. A
+rule's <code>min_conf</code> and <code>min_clusters</code> also set the least size of the study.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -200,8 +201,8 @@ margin when no task differs), <code>power</code> (the gate's exact power at
 enumerate), <code>power_target</code>, <code>expected_discordant</code> and <code>note</code>. With
 <code>base</code> it also has <code>spec</code>, <code>NULL</code> when the design is not runnable: a list
 with <code>proposal</code> (the registered <code><a href="hr_propose.html">hr_propose()</a></code> proposal, which records
-<code>n_tasks</code> as its planned size: run that many tasks and gate them once,
-since a sign-off rule refuses any other number), <code>experiment</code>
+<code>n_tasks</code> and <code>seeds</code> as its planned size: run that many and gate them
+once, since a sign-off rule refuses any other number), <code>experiment</code>
 (the <code>arms</code>, <code>seeds</code>, <code>max_usd</code>, <code>run_usd</code> and <code>contrasts</code> of
 <code><a href="hr_experiment.html">hr_experiment()</a></code>) and <code>n_tasks</code>. Making it runs and spends nothing. Add
 your tasks, runner and folder:
@@ -229,8 +230,8 @@ with one paired difference, discordant with probability <code>p_disc</code> and
 then as often better as worse, and the gate's rule is applied to every
 count of better and worse tasks. Tasks are added until the power
 reaches <code>power</code> (one at a time, or 1% at a time above 100 tasks).
-<code>set_by</code> says which bound set the size: <code>"formula"</code>, <code>"floor"</code> or
-<code>"power"</code>. More than one seed a task makes the differences smaller than
+<code>set_by</code> says which bound set the size: <code>"formula"</code>, <code>"floor"</code>,
+<code>"power"</code> or, below, <code>"rule"</code>. More than one seed a task makes the differences smaller than
 this model takes them, so the size is then on the safe side.</p>
 <p>The closed form alone is far too small when the arms mostly agree: at a
 margin of 0.10 and <code>p_disc = 0.02</code> it gives 18 tasks, with which the
@@ -238,6 +239,13 @@ gate passes equal arms about 1% of the time. <code>size_by = "formula"</code>
 keeps that earlier sizing, to compare; the design then still reports
 the gate's <code>power</code> at it. A design that expects fewer than 5 discordant
 tasks carries a <code>note</code>.</p>
+<p>With a <code>signoff_rule</code> the study is sized so that the rule can sign it: at
+the rule's <code>min_conf</code>, and on at least its <code>min_clusters</code> tasks, each taken
+as its own cluster. When <code>min_clusters</code> raised the size, <code>set_by</code> is
+<code>"rule"</code>. When <code>min_conf</code> is above 0.95, <code>note</code> says that the size is for
+that level: give it to <code><a href="hr_gate.html">hr_gate()</a></code> as <code>conf</code>. <code>size_by = "formula"</code> never
+raises the size to <code>min_clusters</code>; a design with fewer tasks is then not
+runnable. If your tasks share clusters, <code>min_clusters</code> needs more tasks.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

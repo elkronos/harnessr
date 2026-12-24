@@ -111,7 +111,7 @@ not show that none was missed. A census keeps its point interval. The
 interval is also too narrow when the sample holds only one or two of the
 rare units. For a rare event use an exact bound, such as
 [`hr_prop_ci()`](https://elkronos.github.io/harnessr/reference/hr_prop_ci.md)
-with `method = "clopper-pearson"` on the sampled stratum.
+with `method = "clopper_pearson"` on the sampled stratum.
 
 ## See also
 

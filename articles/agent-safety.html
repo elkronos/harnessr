@@ -155,9 +155,10 @@ denies. Each check gives <code>"allow"</code>, <code>"deny"</code> or
 <td><code>irreversible</code></td>
 <td>
 <code>git push</code>, <code>git remote</code>,
-<code>git config --global</code>, <code>sudo</code>,
-<code>rm -rf /</code>, <code>mkfs</code>, <code>dd</code>,
-<code>shutdown</code> and the like</td>
+<code>git config --global</code>, <code>sudo</code>, <code>mkfs</code>,
+<code>dd</code>, <code>shutdown</code> and the like, and <code>rm</code>
+on the root, the home folder, a system folder or a folder above the
+workspace</td>
 </tr>
 <tr class="even">
 <td><code>network</code></td>
@@ -242,9 +243,10 @@ the subshell the <code>cd</code> stands in. A <code>cd</code> out of the
 workspace takes the writes behind it out of the rules only where the
 shell is sure to have made it, so not after <code>cd /tmp &amp;</code>
 or in <code>cd /tmp || rm DESCRIPTION</code>. One gap is known: a
-<code>cd</code> that fails before a <code>;</code> is read as made. The
-rules fail closed: a command they cannot read asks, and in an automated
-run that is a denial.</p>
+<code>cd</code> that fails, or that a failed <code>&amp;&amp;</code>
+skips, before a <code>;</code> is read as made. The rules fail closed: a
+command they cannot read asks, and in an automated run that is a
+denial.</p>
 <p><code>edit</code> and <code>create</code> are judged by the path
 given and by the file a link in it leads to. Rules of your own
 (<code>ag_policy(rules = )</code>) need names of their own; a built-in
@@ -547,9 +549,11 @@ credentials (<code>.Renviron</code>, <code>.Rprofile</code>,
 <code>.aws</code>, <code>.config/gh</code>, <code>.docker</code>,
 <code>.gnupg</code>, <code>.npmrc</code>, <code>.pypirc</code> and
 <code>Library/Keychains</code>). It does not hide the rest of the
-machine, so it is for offline clients, as the copy is. Choose it with
-<code>ag_run(sandbox = "seatbelt")</code>; no setting picks it.
-<code><a href="../reference/ag_seatbelt_profile.html">ag_seatbelt_profile()</a></code> shows the profile:</p>
+machine, so it is for offline clients, as the copy is. A plain
+<code>mktemp</code> fails there, since on macOS it does not use
+<code>TMPDIR</code>: write <code>mktemp "$TMPDIR/x.XXXXXX"</code>.
+Choose it with <code>ag_run(sandbox = "seatbelt")</code>; no setting
+picks it. <code><a href="../reference/ag_seatbelt_profile.html">ag_seatbelt_profile()</a></code> shows the profile:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_seatbelt_profile.html">ag_seatbelt_profile</a></span><span class="op">(</span><span class="st">"/work/repo"</span>, deny_read <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"/home/you/.ssh"</span>, <span class="st">"/home/you/.aws"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; (version 1)</span></span>

@@ -4,9 +4,10 @@ The profile a run with `model` on a task of `task_family` should use for
 `objective`: among the profiles registered for that objective whose
 measured quality loss is at most `max_quality_loss`, the most specific
 (this model and family, then this model, then this family, then any),
-and among those the one that lost least. `NULL` for the `"quality"`
-objective, which is the reference, and when none qualifies: a run then
-uses the reference settings.
+and among those the one that lost least. Profiles alike in all of that
+are taken in the order of their names, the same in every locale. `NULL`
+for the `"quality"` objective, which is the reference, and when none
+qualifies: a run then uses the reference settings.
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
 records that fallback as a `"profile"` trace event named `"none"` and
 warns once per session for each objective, model and task family.

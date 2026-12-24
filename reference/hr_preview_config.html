@@ -4,12 +4,18 @@ opening files, running a tool or calling a client. This supports a fixed
 actor and the built-in clear_tool_outputs context strategy.
 The session can restrict the model and output, even when the run sets
 all five budget limits. The governor checks the output of each assembled
-request. A smaller session ceiling does not resize the request."><meta property="og:description" content="Read the effective values of a configuration without choosing a profile,
+request. A smaller session ceiling does not resize the request.
+A reasoning model is sent at least hr_options(&quot;reasoning_floor&quot;)
+output tokens, so sent_output can be above initial_output.
+The ceiling is checked against what is sent."><meta property="og:description" content="Read the effective values of a configuration without choosing a profile,
 opening files, running a tool or calling a client. This supports a fixed
 actor and the built-in clear_tool_outputs context strategy.
 The session can restrict the model and output, even when the run sets
 all five budget limits. The governor checks the output of each assembled
-request. A smaller session ceiling does not resize the request."></head><body>
+request. A smaller session ceiling does not resize the request.
+A reasoning model is sent at least hr_options(&quot;reasoning_floor&quot;)
+output tokens, so sent_output can be above initial_output.
+The ceiling is checked against what is sent."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -87,7 +93,10 @@ opening files, running a tool or calling a client. This supports a fixed
 actor and the built-in <code>clear_tool_outputs</code> context strategy.
 The session can restrict the model and output, even when the run sets
 all five budget limits. The governor checks the output of each assembled
-request. A smaller session ceiling does not resize the request.</p>
+request. A smaller session ceiling does not resize the request.
+A reasoning model is sent at least <code>hr_options("reasoning_floor")</code>
+output tokens, so <code>sent_output</code> can be above <code>initial_output</code>.
+The ceiling is checked against what is sent.</p>
     </div>
 
     <div class="section level2">

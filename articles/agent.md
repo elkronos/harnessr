@@ -82,7 +82,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpkGXnEg/toy-5631469e6758 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpU6o68L/toy-57066ed863d (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -151,7 +151,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpkGXnEg/run-56315ee602ed
+#>   folder: /tmp/RtmpU6o68L/run-5706684ec26a
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -372,6 +372,7 @@ nothing the run did not record.
 | `tests_failed` | The tests failed, and none of the kinds above applies. |
 | `cap:<limit>` | A cap stopped the run, such as `cap:max_usd` or `cap:max_steps`. |
 | `guard:<name>` | A guard stopped the run, such as `guard:repeat`. |
+| `verifier` | The tests passed, and the verifier that `verifier.kind` names turned the change down. |
 | `denied` | Too many tool calls were denied by the policy. |
 | `stopped` | The `STOP` file, or an interrupt, stopped the run. |
 | `model_error` | A model call failed. |
@@ -406,7 +407,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 10% on tools (0% on test runs the model asked for) and 90% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0

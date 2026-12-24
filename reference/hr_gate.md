@@ -110,7 +110,8 @@ when the runs record no seed, left out), `tasks_dropped` (tasks left
 out), `tasks_uneven` (tasks whose arms were scored on different runs,
 when pairs are not matched), `unscored` and `errors` (the arguments),
 `notes`, `proposal_hash` and `hash`. When the proposal records a planned
-size, also `planned_tasks`.
+size, also `planned_tasks`; when it records its seeds, also
+`planned_seeds` and `seeds`, the number a task was run on.
 
 ## No variation between clusters
 
@@ -166,11 +167,12 @@ a study, settle on a higher `conf` before it runs.
 ## Decide once
 
 These rates are for one look at one study of a size fixed beforehand.
-Adding tasks to the same experiment and gating it again until it passes
-gives a worse arm more chances: with a true loss equal to the margin, a
-pass at some look came in 4% of simulated studies with two looks, 5.3%
-with three, 7% with five and 10% with fourteen, against 2.5% with one.
-So plan the number of tasks first
+Adding tasks or seeds to the same experiment and gating it again until
+it passes gives a worse arm more chances. With tasks added, and a true
+loss equal to the margin, a pass at some look came in 4% of simulated
+studies with two looks, 5.3% with three, 7% with five and 10% with
+fourteen, against 2.5% with one. So plan the number of tasks and seeds
+first
 ([`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
 gives one), set the proposal's `max_usd` to what that study costs, and
 gate it once. After a fail, register a new proposal and test it on new
@@ -179,8 +181,8 @@ tasks.
 The gate cannot see earlier looks. When the proposal records a planned
 size, as one from
 [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
-does, and the gate decides on another number of tasks, `notes` says so
-and a rule may not sign it (see
+does, and the gate decides on another number of tasks, or of seeds when
+it records them, `notes` says so and a rule may not sign it (see
 [`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md)).
 A proposal with a rule and no planned size gets a note too.
 
@@ -198,8 +200,8 @@ one that repeats an arm, task and seed (`hr_gate_duplicate_runs`), such
 as two overlapping exports bound together, and one where a task carries
 more than one `cluster` (`hr_gate_cluster_conflict`). A table with no
 `seed`, or none recorded, may hold several rows a task, which are its
-runs. A missing `cluster` is filled from the task's other runs. Columns
-are read by their exact names, so `started_at` is not taken for
+runs. A missing or blank `cluster` is filled from the task's other runs.
+Columns are read by their exact names, so `started_at` is not taken for
 `started`.
 
 A run whose `spent_usd` is missing, not a number or negative does not
@@ -417,7 +419,7 @@ g
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-24T04:29:36.798Z
-#>   gate 4225169ddf80
+#> <hr_signoff> short, signed by A. Person at 2026-12-24T10:44:11.946Z
+#>   gate b7fdcb7be35f
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

@@ -153,6 +153,9 @@ positions in the file: `seq`, `row_index` and `source_row`. The store's
 readers do not check that step numbers, or a score row's `cluster`,
 `item`, `arm` and `run`, are unique, so a key on those values could
 refuse a file the readers accept. SQL does not enforce them either.
+`signals` is keyed on the step number, the signal and its index, so an
+edited trace that has signals and whose step numbers are missing or
+repeated can be refused here, though the store's readers accept it.
 
 The `file_json` and `steps_file_json` columns of `runs`, `file_json` of
 `benches` and `json` of `objects` hold each store file's text as it was
@@ -203,6 +206,6 @@ if (requireNamespace("RSQLite", quietly = TRUE)) {
   unlink(s$path, recursive = TRUE)
 }
 #>                          run_id calls tokens_in spent_usd
-#> 1 run_20261224043005.517_cfca9a     1         7         0
+#> 1 run_20261224104444.527_38a790     1         7         0
 #> [1] FALSE
 ```

@@ -255,8 +255,10 @@ trace's ingest step and a warning of class <code>gr_hidden_text</code>. <code>"d
 also takes it out of the text; a PDF finding is removed only where its
 words are found together in the page's text, and <code>removed</code> says so.
 Hiding that needs rendering to see (white text on white, text behind an
-image, hiding by a style sheet or script) is not found. This reports
-and makes no safety claim. Stored in the spec only when it is not <code>"off"</code>.</p></dd>
+image, hiding by a style sheet or script) is not found. Neither is PDF
+text on the page but outside its crop box, the part a viewer shows: it
+can be read into the document with no finding. This reports and makes no
+safety claim. Stored in the spec only when it is not <code>"off"</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

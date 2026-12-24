@@ -106,7 +106,8 @@ hr_design_study(
 
   Passed to
   [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
-  for `spec`.
+  for `spec`. A rule's `min_conf` and `min_clusters` also set the least
+  size of the study.
 
 ## Value
 
@@ -121,8 +122,8 @@ enumerate), `power_target`, `expected_discordant` and `note`. With
 `base` it also has `spec`, `NULL` when the design is not runnable: a
 list with `proposal` (the registered
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
-proposal, which records `n_tasks` as its planned size: run that many
-tasks and gate them once, since a sign-off rule refuses any other
+proposal, which records `n_tasks` and `seeds` as its planned size: run
+that many and gate them once, since a sign-off rule refuses any other
 number), `experiment` (the `arms`, `seeds`, `max_usd`, `run_usd` and
 `contrasts` of
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md))
@@ -153,9 +154,9 @@ difference, discordant with probability `p_disc` and then as often
 better as worse, and the gate's rule is applied to every count of better
 and worse tasks. Tasks are added until the power reaches `power` (one at
 a time, or 1% at a time above 100 tasks). `set_by` says which bound set
-the size: `"formula"`, `"floor"` or `"power"`. More than one seed a task
-makes the differences smaller than this model takes them, so the size is
-then on the safe side.
+the size: `"formula"`, `"floor"`, `"power"` or, below, `"rule"`. More
+than one seed a task makes the differences smaller than this model takes
+them, so the size is then on the safe side.
 
 The closed form alone is far too small when the arms mostly agree: at a
 margin of 0.10 and `p_disc = 0.02` it gives 18 tasks, with which the
@@ -163,6 +164,16 @@ gate passes equal arms about 1% of the time. `size_by = "formula"` keeps
 that earlier sizing, to compare; the design then still reports the
 gate's `power` at it. A design that expects fewer than 5 discordant
 tasks carries a `note`.
+
+With a `signoff_rule` the study is sized so that the rule can sign it:
+at the rule's `min_conf`, and on at least its `min_clusters` tasks, each
+taken as its own cluster. When `min_clusters` raised the size, `set_by`
+is `"rule"`. When `min_conf` is above 0.95, `note` says that the size is
+for that level: give it to
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+as `conf`. `size_by = "formula"` never raises the size to
+`min_clusters`; a design with fewer tasks is then not runnable. If your
+tasks share clusters, `min_clusters` needs more tasks.
 
 ## See also
 

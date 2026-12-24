@@ -145,10 +145,11 @@ route: no run_tests call, no test command through bash, no visible
 gate round); <code>"tests_failed:bash_only"</code> (tests ran only as commands
 through bash); <code>"tests_failed"</code> (none of
 those); <code>"cap:&lt;limit&gt;"</code>, such as <code>"cap:max_usd"</code>; <code>"guard:&lt;name&gt;"</code>,
-such as <code>"guard:repeat"</code>; <code>"denied"</code>; <code>"stopped"</code>; <code>"model_error"</code>;
-<code>"oom"</code> (the test run ran out of memory); <code>"secret"</code> (the output
-carried a credential and was withheld); <code>"task_invalid"</code>; and
-<code>"other"</code>.</p>
+such as <code>"guard:repeat"</code>; <code>"verifier"</code> (the tests passed, and the
+verifier that <code>verifier.kind</code> names turned the change down); <code>"denied"</code>;
+<code>"stopped"</code>; <code>"model_error"</code>; <code>"oom"</code> (the test run ran out of memory);
+<code>"secret"</code> (the output carried a credential and was withheld);
+<code>"task_invalid"</code>; and <code>"other"</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

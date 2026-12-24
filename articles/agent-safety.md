@@ -46,7 +46,7 @@ only when some rule asks and none denies. Each check gives `"allow"`,
 |----|----|
 | `unknown_tool` | a tool not offered in this run |
 | `protected_path` | `edit` or `create` on a protected path |
-| `irreversible` | `git push`, `git remote`, `git config --global`, `sudo`, `rm -rf /`, `mkfs`, `dd`, `shutdown` and the like |
+| `irreversible` | `git push`, `git remote`, `git config --global`, `sudo`, `mkfs`, `dd`, `shutdown` and the like, and `rm` on the root, the home folder, a system folder or a folder above the workspace |
 | `network` | `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`, and R code given to `Rscript -e` that installs packages or calls a network tool through [`system()`](https://rdrr.io/r/base/system.html) |
 | `opaque` | a command the rules cannot read: one whose name is left to the shell (`$CMD`) or built from braces (`{curl,example.org}`), a shell with no script of its own, which runs whatever it is fed (`... | sh`, a bare `sh`), a shell or `find` whose option may come from a variable or from braces (`sh $x 'cmd'`), an awk program that builds the command it runs, a command substitution with no close, or one nested in `sh -c` or `eval` more than three deep |
 | `protected_write` | a shell command that writes to a protected path |
@@ -100,9 +100,9 @@ after `cd tests`, every relative write is one, up to the close of the
 subshell the `cd` stands in. A `cd` out of the workspace takes the
 writes behind it out of the rules only where the shell is sure to have
 made it, so not after `cd /tmp &` or in `cd /tmp || rm DESCRIPTION`. One
-gap is known: a `cd` that fails before a `;` is read as made. The rules
-fail closed: a command they cannot read asks, and in an automated run
-that is a denial.
+gap is known: a `cd` that fails, or that a failed `&&` skips, before a
+`;` is read as made. The rules fail closed: a command they cannot read
+asks, and in an automated run that is a denial.
 
 `edit` and `create` are judged by the path given and by the file a link
 in it leads to. Rules of your own (`ag_policy(rules = )`) need names of
@@ -364,8 +364,10 @@ own temporary and home folders, and denies reads of the files under your
 home folder that usually hold credentials (`.Renviron`, `.Rprofile`,
 `.netrc`, `.git-credentials`, `.ssh`, `.aws`, `.config/gh`, `.docker`,
 `.gnupg`, `.npmrc`, `.pypirc` and `Library/Keychains`). It does not hide
-the rest of the machine, so it is for offline clients, as the copy is.
-Choose it with `ag_run(sandbox = "seatbelt")`; no setting picks it.
+the rest of the machine, so it is for offline clients, as the copy is. A
+plain `mktemp` fails there, since on macOS it does not use `TMPDIR`:
+write `mktemp "$TMPDIR/x.XXXXXX"`. Choose it with
+`ag_run(sandbox = "seatbelt")`; no setting picks it.
 [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md)
 shows the profile:
 

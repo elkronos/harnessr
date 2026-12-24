@@ -74,9 +74,11 @@ by any route: no run_tests call, no test command through bash, no
 visible gate round); `"tests_failed:bash_only"` (tests ran only as
 commands through bash); `"tests_failed"` (none of those);
 `"cap:<limit>"`, such as `"cap:max_usd"`; `"guard:<name>"`, such as
-`"guard:repeat"`; `"denied"`; `"stopped"`; `"model_error"`; `"oom"` (the
-test run ran out of memory); `"secret"` (the output carried a credential
-and was withheld); `"task_invalid"`; and `"other"`.
+`"guard:repeat"`; `"verifier"` (the tests passed, and the verifier that
+`verifier.kind` names turned the change down); `"denied"`; `"stopped"`;
+`"model_error"`; `"oom"` (the test run ran out of memory); `"secret"`
+(the output carried a credential and was withheld); `"task_invalid"`;
+and `"other"`.
 
 ## See also
 

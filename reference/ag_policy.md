@@ -96,7 +96,12 @@ The default rules, in order:
 
   A shell command that reaches outside the workspace or cannot be undone
   is denied: `git push`, `git remote`, `git config --global`, `sudo`,
-  `rm -rf /`, `mkfs`, `dd`, `shutdown` and the like.
+  `mkfs`, `dd`, `shutdown` and the like, and `rm`, `find -delete` or a
+  recursive `chmod` or `chown` on the root, the home folder or a folder
+  above the workspace. The recursive ones and `find -delete` may not
+  name a system folder (`/etc`, `/usr/local`) or a folder directly in
+  the home folder either. A folder elsewhere is not judged, nor what
+  `rm` does after a `cd` out.
 
 - `network`:
 
@@ -125,8 +130,9 @@ The default rules, in order:
   path every relative write counts, `sh -c` and `eval` are read inside,
   and a write whose target is left to a variable the command does not
   set is denied when a protected name appears anywhere in it. Writes
-  made from code (an R or Python script) are not seen here; the loop
-  puts those back after the call (see
+  made from code (an R or Python script), and by other programs that
+  write (`tar -x`, `sort -o`), are not seen here; the loop puts those
+  back after the call (see
   [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)).
 
 - `allowlist`:

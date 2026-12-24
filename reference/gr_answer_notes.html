@@ -127,9 +127,10 @@ give no reason, where <code><a href="https://rdrr.io/r/base/print.html" class="e
 <dt><code>not_found_wording</code></dt>
 <dd><p>Character(1). The sentence <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows in
 place of the marker. It is "Not found in the document." only when the
-answer is not partial and its <code>signature</code> starts with <code>"all|"</code>, the
+answer is not partial, its <code>signature</code> starts with <code>"all|"</code>, the
 mark of a strategy that reads every chunk (see
-<code><a href="gr_reader_signature.html">gr_reader_signature()</a></code>). Otherwise it is "Not found in the part of the
+<code><a href="gr_reader_signature.html">gr_reader_signature()</a></code>), and no <code><a href="gr_step.html">gr_step_retrieve()</a></code> left chunks out
+before the reader. Otherwise it is "Not found in the part of the
 document that was read." An answer from <code><a href="new_answer.html">new_answer()</a></code> has no
 signature unless you set one, so it always gets the second sentence.
 <code>NA</code> when the answer was found. The sentence does not say that the

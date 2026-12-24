@@ -3,7 +3,8 @@
 objective: among the profiles registered for that objective whose
 measured quality loss is at most max_quality_loss, the most specific
 (this model and family, then this model, then this family, then any),
-and among those the one that lost least. NULL for the &quot;quality&quot;
+and among those the one that lost least. Profiles alike in all of that are
+taken in the order of their names, the same in every locale. NULL for the &quot;quality&quot;
 objective, which is the reference, and when none qualifies: a run then
 uses the reference settings. ag_run() records that fallback as a
 &quot;profile&quot; trace event named &quot;none&quot; and warns once per session for
@@ -11,7 +12,8 @@ each objective, model and task family."><meta property="og:description" content=
 objective: among the profiles registered for that objective whose
 measured quality loss is at most max_quality_loss, the most specific
 (this model and family, then this model, then this family, then any),
-and among those the one that lost least. NULL for the &quot;quality&quot;
+and among those the one that lost least. Profiles alike in all of that are
+taken in the order of their names, the same in every locale. NULL for the &quot;quality&quot;
 objective, which is the reference, and when none qualifies: a run then
 uses the reference settings. ag_run() records that fallback as a
 &quot;profile&quot; trace event named &quot;none&quot; and warns once per session for
@@ -92,7 +94,8 @@ each objective, model and task family."></head><body>
 <code>objective</code>: among the profiles registered for that objective whose
 measured quality loss is at most <code>max_quality_loss</code>, the most specific
 (this model and family, then this model, then this family, then any),
-and among those the one that lost least. <code>NULL</code> for the <code>"quality"</code>
+and among those the one that lost least. Profiles alike in all of that are
+taken in the order of their names, the same in every locale. <code>NULL</code> for the <code>"quality"</code>
 objective, which is the reference, and when none qualifies: a run then
 uses the reference settings. <code><a href="ag_run.html">ag_run()</a></code> records that fallback as a
 <code>"profile"</code> trace event named <code>"none"</code> and warns once per session for

@@ -61,11 +61,13 @@ A list with these five elements, in this order:
   Character(1). The sentence
   [`print()`](https://rdrr.io/r/base/print.html) shows in place of the
   marker. It is "Not found in the document." only when the answer is not
-  partial and its `signature` starts with `"all|"`, the mark of a
-  strategy that reads every chunk (see
-  [`gr_reader_signature()`](https://elkronos.github.io/harnessr/reference/gr_reader_signature.md)).
-  Otherwise it is "Not found in the part of the document that was read."
-  An answer from
+  partial, its `signature` starts with `"all|"`, the mark of a strategy
+  that reads every chunk (see
+  [`gr_reader_signature()`](https://elkronos.github.io/harnessr/reference/gr_reader_signature.md)),
+  and no
+  [`gr_step_retrieve()`](https://elkronos.github.io/harnessr/reference/gr_step.md)
+  left chunks out before the reader. Otherwise it is "Not found in the
+  part of the document that was read." An answer from
   [`new_answer()`](https://elkronos.github.io/harnessr/reference/new_answer.md)
   has no signature unless you set one, so it always gets the second
   sentence. `NA` when the answer was found. The sentence does not say

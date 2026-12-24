@@ -40,7 +40,9 @@ gr_records(
   been downloaded. A path the export gives is tried first: a plain path,
   Mendeley's `:path:pdf`, or Zotero's list of attachments
   (`title:path:type`, joined by `;`), of which the first PDF on disk is
-  taken.
+  taken. A file name that two works give is matched only by its path,
+  folders included. When that fails, no later attachment is tried in its
+  place.
 
 - search:
 
@@ -153,7 +155,7 @@ writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - A trial of spacing",
 recs <- gr_records(ris)
 recs
 #> <gr_records> 1 record(s) from 1 export(s)
-#>   file1b4e3defd12a.ris 1
+#>   file1c037c901ae4.ris 1
 #>   records identified       1
 #>   duplicates removed       0
 #>   records screened         1

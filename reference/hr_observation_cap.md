@@ -8,7 +8,11 @@ output was written to. That line counts toward the cap; with a long
 folder path and a small cap it can take most of it. When no whole line
 fits, the text is cut inside a line instead, with
 [`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md),
-and the line that says what was cut still sits where the cut is.
+and the line that says what was cut still sits where the cut is. The
+same is done at one end when the lines that fit there leave more than
+half of its room unused, as when a short line comes before or after a
+very long one: the rest of the room is filled from the line that did not
+fit.
 
 ## Usage
 
@@ -152,10 +156,10 @@ Other harness:
 log <- paste(sprintf("test %d ... ok", 1:400), collapse = "\n")
 out <- hr_observation_cap(log, 60, dir = tempdir())
 cat(out)
-#> [... about 2621 tokens, cut here. The full output is in /tmp/Rtmpt1Ngw1/observation-a054f688e558fec6.txt.]
+#> [... about 2621 tokens, cut here. The full output is in /tmp/RtmpILvAnT/observation-a054f688e558fec6.txt.]
 attr(out, "truncated")
 #> [1] TRUE
 length(readLines(attr(out, "spill")))
-#> Warning: incomplete final line found on '/tmp/Rtmpt1Ngw1/observation-a054f688e558fec6.txt'
+#> Warning: incomplete final line found on '/tmp/RtmpILvAnT/observation-a054f688e558fec6.txt'
 #> [1] 400
 ```

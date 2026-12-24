@@ -341,6 +341,11 @@ run that passed or was submitted, and otherwise one of:
 
   A guard stopped the run, such as `"guard:repeat"`.
 
+- `"verifier"`:
+
+  The tests passed, and the verifier that `verifier.kind` names turned
+  the change down.
+
 - `"denied"`:
 
   Too many tool calls were denied by the policy.
@@ -460,7 +465,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmpt1Ngw1/run-1b4e5c501be3
+#>   folder: /tmp/RtmpILvAnT/run-1c034df3d884
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

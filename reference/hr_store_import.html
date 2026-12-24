@@ -215,7 +215,10 @@ readers check by its hash.</p></dd>
 positions in the file: <code>seq</code>, <code>row_index</code> and <code>source_row</code>. The store's
 readers do not check that step numbers, or a score row's
 <code>cluster</code>, <code>item</code>, <code>arm</code> and <code>run</code>, are unique, so a key on those values
-could refuse a file the readers accept. SQL does not enforce them either.</p>
+could refuse a file the readers accept. SQL does not enforce them either.
+<code>signals</code> is keyed on the step number, the signal and its index, so an
+edited trace that has signals and whose step numbers are missing or
+repeated can be refused here, though the store's readers accept it.</p>
 <p>The <code>file_json</code> and <code>steps_file_json</code> columns of <code>runs</code>, <code>file_json</code> of
 <code>benches</code> and <code>json</code> of <code>objects</code> hold each store file's text as it was
 written. Times are UTC text, flags are 0 or 1, and JSON is text.</p>
@@ -264,7 +267,7 @@ writes. Write-ahead logging needs every process on one machine, so leave
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">path</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          run_id calls tokens_in spent_usd</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261224043005.517_cfca9a     1         7         0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261224104444.527_38a790     1         7         0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] FALSE</span>
 </code></pre></div>
     </div>

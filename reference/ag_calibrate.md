@@ -134,8 +134,10 @@ print(x, ...)
   and set of sandbox arguments: called again with another of these once
   it holds runs, `ag_calibrate()` stops with an error of class
   `hr_experiment_changed`, since the runs there would pass for the new
-  setup's. Give each its own folder. A folder begun by harnessr 0.8.0 or
-  earlier does not say what it ran with, and is not checked.
+  setup's. Give each its own folder. A folder whose last runs were made
+  under another version of harnessr or other session options is refused
+  in the same way. A folder begun by harnessr 0.8.0 or earlier does not
+  say what it ran with, and is not checked.
 
 - max_usd:
 

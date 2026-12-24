@@ -191,7 +191,8 @@ record no seed, left out), <code>tasks_dropped</code> (tasks left out),
 <code>tasks_uneven</code> (tasks whose arms were scored on different runs, when
 pairs are not matched), <code>unscored</code> and <code>errors</code> (the arguments),
 <code>notes</code>, <code>proposal_hash</code> and <code>hash</code>. When the proposal records a planned
-size, also <code>planned_tasks</code>.</p>
+size, also <code>planned_tasks</code>; when it records its seeds, also
+<code>planned_seeds</code> and <code>seeds</code>, the number a task was run on.</p>
     </div>
     <div class="section level2">
     <h2 id="no-variation-between-clusters">No variation between clusters<a class="anchor" aria-label="anchor" href="#no-variation-between-clusters"></a></h2>
@@ -252,17 +253,17 @@ higher <code>conf</code> before it runs.</p>
 
 
 <p>These rates are for one look at one study of a size fixed beforehand.
-Adding tasks to the same experiment and gating it again until it passes
-gives a worse arm more chances: with a true loss equal to the margin, a
-pass at some look came in 4% of simulated studies with two looks, 5.3%
-with three, 7% with five and 10% with fourteen, against 2.5% with one. So
-plan the number of tasks first (<code><a href="hr_design_study.html">hr_design_study()</a></code> gives one), set the
+Adding tasks or seeds to the same experiment and gating it again until it
+passes gives a worse arm more chances. With tasks added, and a true loss
+equal to the margin, a pass at some look came in 4% of simulated studies
+with two looks, 5.3% with three, 7% with five and 10% with fourteen,
+against 2.5% with one. So plan the number of tasks and seeds first (<code><a href="hr_design_study.html">hr_design_study()</a></code> gives one), set the
 proposal's <code>max_usd</code> to what that study costs, and gate it once. After a
 fail, register a new proposal and test it on new tasks.</p>
 <p>The gate cannot see earlier looks. When the proposal records a planned
 size, as one from <code><a href="hr_design_study.html">hr_design_study()</a></code> does, and the gate decides on
-another number of tasks, <code>notes</code> says so and a rule may not sign it (see
-<code><a href="hr_signoff_rule.html">hr_signoff_rule()</a></code>). A proposal with a rule and no planned size gets a
+another number of tasks, or of seeds when it records them, <code>notes</code> says so
+and a rule may not sign it (see <code><a href="hr_signoff_rule.html">hr_signoff_rule()</a></code>). A proposal with a rule and no planned size gets a
 note too.</p>
     </div>
     <div class="section level2">
@@ -279,7 +280,7 @@ one that repeats an arm, task and seed (<code>hr_gate_duplicate_runs</code>), su
 two overlapping exports bound together, and one where a task carries more
 than one <code>cluster</code> (<code>hr_gate_cluster_conflict</code>). A table with no <code>seed</code>, or
 none recorded, may hold several rows a task, which are its runs. A missing
-<code>cluster</code> is filled from the task's other runs. Columns are read by their
+or blank <code>cluster</code> is filled from the task's other runs. Columns are read by their
 exact names, so <code>started_at</code> is not taken for <code>started</code>.</p>
 <p>A run whose <code>spent_usd</code> is missing, not a number or negative does not say
 what it cost, and a table with no <code>spent_usd</code> column, or one whose column
@@ -478,8 +479,8 @@ fiducial limits illustrated in the case of the binomial. <em>Biometrika</em>,
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered</span>
 <span class="r-in"><span><span class="fu"><a href="hr_signoff.html">hr_signoff</a></span><span class="op">(</span><span class="va">g</span>, by <span class="op">=</span> <span class="st">"A. Person"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-24T04:29:36.798Z</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   gate 4225169ddf80</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-24T10:44:11.946Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   gate b7fdcb7be35f</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: the gate could not check that every run was made after the proposal was registered</span>
 </code></pre></div>
     </div>

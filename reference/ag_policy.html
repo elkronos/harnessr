@@ -170,8 +170,12 @@ protected.</p></dd>
 <dt><code>irreversible</code></dt>
 <dd><p>A shell command that reaches outside the workspace
 or cannot be undone is denied: <code>git push</code>, <code>git remote</code>,
-<code>git config --global</code>, <code>sudo</code>, <code>rm -rf /</code>, <code>mkfs</code>, <code>dd</code>, <code>shutdown</code>
-and the like.</p></dd>
+<code>git config --global</code>, <code>sudo</code>, <code>mkfs</code>, <code>dd</code>, <code>shutdown</code> and the like,
+and <code>rm</code>, <code>find -delete</code> or a recursive <code>chmod</code> or <code>chown</code> on the
+root, the home folder or a folder above the workspace. The recursive
+ones and <code>find -delete</code> may not name a system folder (<code>/etc</code>,
+<code>/usr/local</code>) or a folder directly in the home folder either. A folder
+elsewhere is not judged, nor what <code>rm</code> does after a <code>cd</code> out.</p></dd>
 
 <dt><code>network</code></dt>
 <dd><p>A shell command that fetches or installs from the
@@ -201,8 +205,9 @@ writes, so <code>cat DESCRIPTION &gt; notes.txt</code> is allowed. After <code>c
 a protected path every relative write counts, <code>sh -c</code> and <code>eval</code> are
 read inside, and a write whose target is left to a variable the
 command does not set is denied when a protected name appears
-anywhere in it. Writes made from code (an R or Python script) are not
-seen here; the loop puts those back after the call (see <code><a href="ag_run.html">ag_run()</a></code>).</p></dd>
+anywhere in it. Writes made from code (an R or Python script), and
+by other programs that write (<code>tar -x</code>, <code>sort -o</code>), are not seen here;
+the loop puts those back after the call (see <code><a href="ag_run.html">ag_run()</a></code>).</p></dd>
 
 <dt><code>allowlist</code></dt>
 <dd><p>Only when the policy has an allowlist: a shell

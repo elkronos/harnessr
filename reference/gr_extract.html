@@ -295,9 +295,12 @@ fragment supports only a value it spells. A number counts when the
 sentence writes it in one of these forms: "1,204", "1 204", "0,45", a
 middle-dot decimal point (U+00B7, as the Lancet prints "0.84"),
 "3.2 x 10^-5", "1.2 million" or
-"$1.2 bn", "54%" or "Fifty-four percent" for 0.54, "a quarter", "one in
-five", "two and a half", and English number words ("Twenty-four",
-"three"). A word that is not a numeral counts only where it counts
+"$1.2 bn", "half a million", "54%" or "Fifty-four percent" for 0.54,
+"a quarter", "one in five", "two and a half", and English number words
+("Twenty-four", "three"). One figure with a dot and three digits after it,
+such as "1.204", can be read both ways: it supports 1.204 and, as many
+European papers write thousands, 1204. Look at the quote where a value could
+be a thousand times too large. A word that is not a numeral counts only where it counts
 something: "no deaths" and "none" state zero, "no difference" does not,
 and "the first visit" states no 1. A quotation in Spanish, Portuguese,
 French, Italian, German or Dutch is read with that language's number words
@@ -379,14 +382,14 @@ document.</p>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"We ran a randomised controlled trial. We enrolled 120 participants."</span>, <span class="va">f</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu">gr_extract</span><span class="op">(</span><span class="va">f</span>, <span class="va">fields</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1b4e66822c98.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1b4e66822c98.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1c0324abf8bc.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1c0324abf8bc.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~22 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).</span>
 <span class="r-in"><span><span class="va">x</span><span class="op">$</span><span class="va">table</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"document"</span>, <span class="st">"design"</span>, <span class="st">"n"</span>, <span class="st">"n_unverified"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>               document                      design   n n_unverified status</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1b4e66822c98.txt randomised controlled trial 120            0     ok</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1c0324abf8bc.txt randomised controlled trial 120            0     ok</span>
 <span class="r-in"><span><span class="va">x</span><span class="op">$</span><span class="va">evidence</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"field"</span>, <span class="st">"quote"</span>, <span class="st">"verified"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    field                                 quote verified</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1 design We ran a randomised controlled trial.     TRUE</span>

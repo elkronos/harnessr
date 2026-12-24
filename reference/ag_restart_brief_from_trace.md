@@ -30,7 +30,8 @@ fresh start of the run could begin from. Its sections, in order:
 - What was tried:
 
   One line per test round: its round, outcome and the visible tests that
-  failed.
+  failed, or that the tests passed and the verifier `verifier.kind`
+  names did not.
 
 - Open questions:
 

@@ -8,13 +8,14 @@ separators dropped between digits, so &quot;1,204&quot;, &quot;1 204&quot; (with
 no-break or thin space) and &quot;1204&quot; are the same. A number in a label is
 written in plain digits, so the label 100000 accepts &quot;100,000&quot;. A
 number is matched whole: &quot;45.2&quot; is not found in &quot;145.2&quot; or &quot;45.25&quot;,
-and &quot;12&quot; is not found in &quot;.12&quot; (the decimal 0.12) or in
-&quot;-12&quot;. A unit written against a number does not hide it (&quot;45.2m&quot; and
-&quot;5mg&quot; contain &quot;45.2&quot; and &quot;5&quot;), and a hyphen between two numbers is
-a range, not a minus sign (&quot;12-15&quot; contains &quot;15&quot;). A number matches
-by its value however its decimals are written (&quot;0.6&quot; matches &quot;.6&quot; and
-&quot;0.600&quot;), except that three digits after a point following a whole part
-above 0 are left as written: &quot;5.000&quot; is five thousand in many locales.
+and &quot;12&quot; is not found in &quot;.12&quot; (the decimal 0.12), in
+&quot;-12&quot; or in &quot;-$12&quot;, which the label -12 matches. A unit written
+against a number does not hide it (&quot;45.2m&quot; and &quot;5mg&quot; contain &quot;45.2&quot; and
+&quot;5&quot;), and a hyphen between two numbers is a range, not a minus sign
+(&quot;12-15&quot; contains &quot;15&quot;). A number matches by its value however its
+decimals are written (&quot;0.6&quot; matches &quot;.6&quot; and &quot;0.600&quot;), except that
+three digits after a point following a whole part above 0 are left as
+written: &quot;5.000&quot; is five thousand in many locales.
 An exponent is part of its number (&quot;1&quot; does not match &quot;1e+05&quot;, and
 &quot;5&quot; does not match &quot;5 x 10^3&quot;).
 On an unanswerable
@@ -28,13 +29,14 @@ separators dropped between digits, so &quot;1,204&quot;, &quot;1 204&quot; (with
 no-break or thin space) and &quot;1204&quot; are the same. A number in a label is
 written in plain digits, so the label 100000 accepts &quot;100,000&quot;. A
 number is matched whole: &quot;45.2&quot; is not found in &quot;145.2&quot; or &quot;45.25&quot;,
-and &quot;12&quot; is not found in &quot;.12&quot; (the decimal 0.12) or in
-&quot;-12&quot;. A unit written against a number does not hide it (&quot;45.2m&quot; and
-&quot;5mg&quot; contain &quot;45.2&quot; and &quot;5&quot;), and a hyphen between two numbers is
-a range, not a minus sign (&quot;12-15&quot; contains &quot;15&quot;). A number matches
-by its value however its decimals are written (&quot;0.6&quot; matches &quot;.6&quot; and
-&quot;0.600&quot;), except that three digits after a point following a whole part
-above 0 are left as written: &quot;5.000&quot; is five thousand in many locales.
+and &quot;12&quot; is not found in &quot;.12&quot; (the decimal 0.12), in
+&quot;-12&quot; or in &quot;-$12&quot;, which the label -12 matches. A unit written
+against a number does not hide it (&quot;45.2m&quot; and &quot;5mg&quot; contain &quot;45.2&quot; and
+&quot;5&quot;), and a hyphen between two numbers is a range, not a minus sign
+(&quot;12-15&quot; contains &quot;15&quot;). A number matches by its value however its
+decimals are written (&quot;0.6&quot; matches &quot;.6&quot; and &quot;0.600&quot;), except that
+three digits after a point following a whole part above 0 are left as
+written: &quot;5.000&quot; is five thousand in many locales.
 An exponent is part of its number (&quot;1&quot; does not match &quot;1e+05&quot;, and
 &quot;5&quot; does not match &quot;5 x 10^3&quot;).
 On an unanswerable
@@ -121,13 +123,14 @@ separators dropped between digits, so <code>"1,204"</code>, <code>"1 204"</code>
 no-break or thin space) and <code>"1204"</code> are the same. A number in a label is
 written in plain digits, so the label <code>100000</code> accepts <code>"100,000"</code>. A
 number is matched whole: <code>"45.2"</code> is not found in <code>"145.2"</code> or <code>"45.25"</code>,
-and <code>"12"</code> is not found in <code>".12"</code> (the decimal 0.12) or in
-<code>"-12"</code>. A unit written against a number does not hide it (<code>"45.2m"</code> and
-<code>"5mg"</code> contain <code>"45.2"</code> and <code>"5"</code>), and a hyphen between two numbers is
-a range, not a minus sign (<code>"12-15"</code> contains <code>"15"</code>). A number matches
-by its value however its decimals are written (<code>"0.6"</code> matches <code>".6"</code> and
-<code>"0.600"</code>), except that three digits after a point following a whole part
-above 0 are left as written: <code>"5.000"</code> is five thousand in many locales.
+and <code>"12"</code> is not found in <code>".12"</code> (the decimal 0.12), in
+<code>"-12"</code> or in <code>"-$12"</code>, which the label <code>-12</code> matches. A unit written
+against a number does not hide it (<code>"45.2m"</code> and <code>"5mg"</code> contain <code>"45.2"</code> and
+<code>"5"</code>), and a hyphen between two numbers is a range, not a minus sign
+(<code>"12-15"</code> contains <code>"15"</code>). A number matches by its value however its
+decimals are written (<code>"0.6"</code> matches <code>".6"</code> and <code>"0.600"</code>), except that
+three digits after a point following a whole part above 0 are left as
+written: <code>"5.000"</code> is five thousand in many locales.
 An exponent is part of its number (<code>"1"</code> does not match <code>"1e+05"</code>, and
 <code>"5"</code> does not match <code>"5 x 10^3"</code>).
 On an unanswerable
@@ -163,7 +166,8 @@ answer's trace finished with reason <code>"refusal"</code> or <code>"content_fil
 or the output is a refused <a href="gr_result.html">gr_result</a>.</p></dd>
 
 <dt><code>"error"</code></dt>
-<dd><p>The reader reported a failed outcome.</p></dd>
+<dd><p>The reader reported a failed outcome, or, on an
+unanswerable item, it found nothing and some of its requests failed.</p></dd>
 
 <dt><code>"not_in_document"</code></dt>
 <dd><p>An answer was expected and the reader said
@@ -178,7 +182,14 @@ included.</p></dd>
 <a href="gr_result.html">gr_result</a> is an <code>"error"</code>, as with <code><a href="hr_scorer.html">hr_scorer_exact()</a></code>. A stopped or
 refused run that still found an acceptable answer is right. A not-found
 answer from a run that was stopped or refused is that stop on an
-unanswerable item as well: a reader that ran out of budget did not look.</p>
+unanswerable item as well: a reader that ran out of budget did not look.
+The same holds when requests of the read failed, as when 3 of 10 chunks came
+back with an error: the answer may stand in what was not read, so "not
+found" is not right. The answer's <code>outcome</code> is still <code>"not_found"</code>. In an
+ensemble, one member that lost no request and found nothing is enough.
+A failed plan in <code>preview</code>, search step in <code>iterative</code> or embeddings request
+does not count: the reader went on to read without it. A failed scoring
+request in <code>rerank</code> does.</p>
 <p>The <code>outcome</code> is the answer's folded text.</p>
     </div>
     <div class="section level2">
