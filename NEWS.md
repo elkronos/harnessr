@@ -422,6 +422,13 @@ person.
   With 5,000 distinct scores the risk curve of 2,000 resamples takes about 2
   seconds, down from about 170. Choosing among 600 units takes under a second,
   down from 4 to 19. The results are the same.
+* **`gr_scorer_answer()` does not score "not found" right when part of the read
+  failed.** On a question the document does not answer, `map_reduce`, `refine`,
+  `skim` or `hierarchical` could lose some chunks to failed requests, find
+  nothing in the rest and be scored right. That is now wrong, with the failure
+  kind `"error"`. The answer's `outcome` is still `"not_found"`. For an
+  ensemble, one member that lost no request is enough. Benchmarks scored again
+  may score lower.
 * **`gr_scorer_answer()` reads a minus sign before a currency mark.** The
   label `12` was accepted for a reported loss of 12 US dollars written with
   the sign before the dollar mark, and the label `-12` was refused. Both are
@@ -1000,6 +1007,10 @@ person.
   "ledger"` when the last request failed and what they carried forward was
   only the not-found marker. An ensemble with one member that read cleanly is
   still "not found". Runs scored again may score lower.
+* **An ensemble whose members all read cleanly and found nothing is not
+  partial.** It always was, with no reason given. It is still partial when a
+  member's own read was. `notes$clean_members` names the members that lost no
+  request.
 * **`preview` says when its second look failed.** With `reread_on =
   "not_found"`, a failed re-read looked the same as one that found nothing.
   The answer is now partial, with outcome `"failed"` and the error.

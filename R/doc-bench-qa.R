@@ -229,7 +229,8 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #'   \item{`"refusal"`}{A model refused a request of the run: a step of the
 #'     answer's trace finished with reason `"refusal"` or `"content_filter"`,
 #'     or the output is a refused [gr_result].}
-#'   \item{`"error"`}{The reader reported a failed outcome.}
+#'   \item{`"error"`}{The reader reported a failed outcome, or, on an
+#'     unanswerable item, it found nothing and some of its requests failed.}
 #'   \item{`"not_in_document"`}{An answer was expected and the reader said
 #'     the document does not hold one.}
 #'   \item{`"wrong"`}{Anything else, an answer to an unanswerable question
@@ -240,6 +241,13 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #' refused run that still found an acceptable answer is right. A not-found
 #' answer from a run that was stopped or refused is that stop on an
 #' unanswerable item as well: a reader that ran out of budget did not look.
+#' The same holds when requests of the read failed, as when 3 of 10 chunks came
+#' back with an error: the answer may stand in what was not read, so "not
+#' found" is not right. The answer's `outcome` is still `"not_found"`. In an
+#' ensemble, one member that lost no request and found nothing is enough.
+#' A failed plan in `preview`, search step in `iterative` or embeddings request
+#' does not count: the reader went on to read without it. A failed scoring
+#' request in `rerank` does.
 #'
 #' The `outcome` is the answer's folded text.
 #'
@@ -293,10 +301,21 @@ score_answer <- function(item, output, label) {
     return(list(correct = TRUE, outcome = seen, failure_kind = NA_character_))
   }
   if (!found && absent_ok && is.na(stop)) {
+    if (read_with_failures(output)) return(fail("error", seen))
     return(list(correct = TRUE, outcome = seen, failure_kind = NA_character_))
   }
   if (!is.na(stop)) return(fail(stop, seen))
   fail(if (!found && length(wanted)) "not_in_document" else "wrong", seen)
+}
+
+#' TRUE when requests of the read behind `output` failed, so part of the
+#' document was not looked at. From the reader's notes, as failed_note() counts
+#' them; an ensemble names the members that lost no request, and one is enough.
+#' @noRd
+read_with_failures <- function(output) {
+  notes <- if (is.list(output)) as.list(output[["notes", exact = TRUE]])
+  if (length(notes[["clean_members", exact = TRUE]])) return(FALSE)
+  !is.null(failed_note(list(notes = notes)))
 }
 
 #' The text without its citation markers, "[chunk 3]" and "[study 1, 2]"

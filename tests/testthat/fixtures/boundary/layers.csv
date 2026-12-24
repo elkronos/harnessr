@@ -3301,6 +3301,7 @@
 "read_stuff","doc","function"
 "read_text_lines","doc","function"
 "read_text_snapshot","doc","function"
+"read_with_failures","doc","function"
 "reader_cost","doc","function"
 "reader_registry","doc","function"
 "reader_source_text","doc","function"

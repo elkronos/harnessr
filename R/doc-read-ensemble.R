@@ -80,8 +80,16 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
       said <- lapply(results, function(r) as.list(r$notes)[["error", exact = TRUE]])
       as_chr1(Filter(is_nonblank, said)[1L][[1L]], "every member's read failed")
     }
-    return(new_answer(.NOT_FOUND, "ensemble", question, integer(0), trace, partial = TRUE,
+    # Partial when a member's read was, as for an answer. Members that all read
+    # what they set out to and found nothing give a not-found like their own.
+    # A clean member is one that lost no request, partial or not: a not-found
+    # from `iterative`, or from `retrieve` with no embeddings, always is.
+    clean <- !failed_read & vapply(results, function(r) is.null(failed_note(r)), logical(1))
+    whole <- !vapply(results, function(r) isTRUE(r$partial), logical(1))
+    return(new_answer(.NOT_FOUND, "ensemble", question, integer(0), trace,
+                      partial = !all(clean & whole),
                       notes = c(list(members = members, failed_calls = failed,
+                                     clean_members = members[clean],
                                      reason = "no member produced an answer"),
                                 if (!is.null(error)) list(error = error))))
   }

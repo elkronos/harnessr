@@ -46,7 +46,8 @@ stopped it: the spending limit (\code{cost_cap_reached}), the call limit
 \item{\code{"refusal"}}{A model refused a request of the run: a step of the
 answer's trace finished with reason \code{"refusal"} or \code{"content_filter"},
 or the output is a refused \link{gr_result}.}
-\item{\code{"error"}}{The reader reported a failed outcome.}
+\item{\code{"error"}}{The reader reported a failed outcome, or, on an
+unanswerable item, it found nothing and some of its requests failed.}
 \item{\code{"not_in_document"}}{An answer was expected and the reader said
 the document does not hold one.}
 \item{\code{"wrong"}}{Anything else, an answer to an unanswerable question
@@ -57,6 +58,13 @@ An output that carries its own \code{failure_kind} keeps it, and a failed
 refused run that still found an acceptable answer is right. A not-found
 answer from a run that was stopped or refused is that stop on an
 unanswerable item as well: a reader that ran out of budget did not look.
+The same holds when requests of the read failed, as when 3 of 10 chunks came
+back with an error: the answer may stand in what was not read, so "not
+found" is not right. The answer's \code{outcome} is still \code{"not_found"}. In an
+ensemble, one member that lost no request and found nothing is enough.
+A failed plan in \code{preview}, search step in \code{iterative} or embeddings request
+does not count: the reader went on to read without it. A failed scoring
+request in \code{rerank} does.
 
 The \code{outcome} is the answer's folded text.
 }
