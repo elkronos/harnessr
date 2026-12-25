@@ -349,8 +349,7 @@ test_that("the screen reader is a distinct traversal", {
 
 test_that("unclear records go forward, and the flow accounts for every record", {
   # 3 include, 2 unclear, 5 exclude. `forward` holds the five kept for full
-  # text; gr_extract(screened) still reads only the included three in this
-  # release, and says so instead of dropping the other two silently.
+  # text, and gr_extract(screened) reads all five and says two are unclear.
   inc <- vapply(1:3, function(i) txt_file(paste("We randomly assigned group", i)), "")
   unc <- vapply(1:2, function(i) txt_file(paste("Participants were adults, cohort", i)), "")
   exc <- vapply(1:5, function(i) txt_file(paste("This editorial comments, number", i)), "")
@@ -368,17 +367,26 @@ test_that("unclear records go forward, and the flow accounts for every record", 
 
   fields <- gr_fields(n = gr_field("Participants", type = "integer"))
   ex <- hr_mock_client(function(messages, params) '{"n":null,"n__quote":null}')
-  expect_warning(x <- suppressMessages(gr_extract(s, fields, client = ex, recipe = "fast")),
-                 class = "gr_unclear_dropped")
+  withr::defer(hr_options(verbose = old))
+  old <- hr_options("verbose")
+  hr_options(verbose = TRUE)
+  expect_no_warning(
+    said <- capture_messages(x <- gr_extract(s, fields, client = ex, recipe = "fast")),
+    class = "gr_unclear_dropped")
+  expect_match(said, "Reading 2 record(s) screened as 'unclear'", fixed = TRUE, all = FALSE)
+  expect_equal(nrow(x$table), 5L)
+  x <- quiet(gr_extract(s$included, fields, client = ex, recipe = "fast"))
   expect_equal(nrow(x$table), 3L)
-  # The warning names the release that switches to `forward`. The old text
-  # promised "the next release" with no number.
-  w <- expect_warning(suppressMessages(gr_extract(s, fields, client = ex, recipe = "fast")),
+
+  # A screening saved before there was a `forward` still reads what it kept,
+  # and says what that leaves out.
+  older <- s
+  older$forward <- older$deferred <- NULL
+  w <- expect_warning(x <- suppressMessages(gr_extract(older, fields, client = ex,
+                                                       recipe = "fast")),
                       class = "gr_unclear_dropped")
-  msg <- conditionMessage(w)
-  expect_match(msg, "2 record(s) screened as 'unclear' are not read", fixed = TRUE)
-  expect_match(msg, "From 0.9.0 `forward` is the default.", fixed = TRUE)
-  expect_no_match(msg, "next release", fixed = TRUE)
+  expect_match(conditionMessage(w), "2 record(s) screened as 'unclear' are not read", fixed = TRUE)
+  expect_equal(nrow(x$table), 3L)
 
   fl <- gr_flow(s)
   n <- function(stage) fl$n[trimws(fl$stage) == stage]

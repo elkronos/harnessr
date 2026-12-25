@@ -1169,21 +1169,27 @@ corpus_sources <- function(sources, recursive = FALSE, quiet = FALSE) {
     rs <- sources$records
     # A screening of abstracts kept records, not files. What can be read is
     # the documents found for them, never the abstracts it screened.
-    on_records <- inherits(sources$included, "gr_records")
-    inc <- if (on_records) sources$included else
-      as.character(sources$included %||% character(0))
-    # Unclear records are a deferral, and this reads only the included ones, as
-    # 0.6.0 did. Said every time it happens, so the drop is never silent; 0.9.0
-    # reads `forward` here instead.
+    # Unclear records are a deferral, not an exclusion, so they are read with
+    # the included ones. Said each time, since they cost requests too.
+    # A screening saved by a version with no `forward` has only `included`.
+    kept <- sources[["forward", exact = TRUE]]
+    has_forward <- !is.null(kept)
+    if (!has_forward) kept <- sources$included
+    on_records <- inherits(kept, "gr_records")
+    inc <- if (on_records) kept else as.character(kept %||% character(0))
     t <- sources$table
     n_unclear <- if (is.data.frame(t)) {
       sum(!is.na(t$decision) & t$decision == "unclear" & is.na(t$duplicate_of))
     } else 0L
-    if (!quiet && n_unclear) {
-      gr_warn(sprintf(paste0("%d record(s) screened as 'unclear' are not read: a screening ",
-                             "hands on only its `included` records in this release. Pass ",
-                             "`screening$forward` to read them too, or settle them with ",
-                             "gr_resolve() first. From 0.9.0 `forward` is the default."),
+    # Not for records screened on abstracts: they may have no file to read yet.
+    if (!quiet && n_unclear && has_forward && !on_records) {
+      gr_msg(sprintf(paste0("Reading %d record(s) screened as 'unclear' with the included ones. ",
+                            "Pass `screening$included` to leave them out, or settle them with ",
+                            "gr_resolve() first."), n_unclear))
+    } else if (!quiet && n_unclear && !has_forward) {
+      gr_warn(sprintf(paste0("%d record(s) screened as 'unclear' are not read: this screening ",
+                             "has no `forward`, which versions before 0.7.0 did not write. ",
+                             "Settle them with gr_resolve() first, or screen again."),
                       n_unclear),
               class = "gr_unclear_dropped")
     }

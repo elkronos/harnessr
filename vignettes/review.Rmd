@@ -442,12 +442,13 @@ again <- gr_screen(one, question = "Did revenue change?", include = "Reports act
 again$table[, c("decision", "screener_decision", "resolved_by", "resolved_kind")]
 ```
 
-Pass `screened` itself to `gr_extract()`. Until 0.9.0, `gr_extract()` then
-reads the included records only, and warns (class `gr_unclear_dropped`) when it
-leaves unclear ones out; from 0.9.0 it reads `$forward`. To read the
-unclear records now, pass `screened$forward`. `screened$included` works too,
-but a character vector of paths cannot carry the search, so you lose the
-audit's search section and the bibliographic columns.
+Pass `screened` itself to `gr_extract()`. It reads `$forward`, the included and
+unclear records, and says how many unclear ones it reads (before 0.9.0 it read
+the included ones only). An unclear record you have not settled is then
+extracted and can reach the write-up, so settle it with `gr_resolve()` once you
+have read it. `screened$included` leaves the unclear ones out, but a character
+vector of paths cannot carry the search, so you lose the audit's search section
+and the bibliographic columns.
 `table(screened$table$criterion)` gives the breakdown a flow diagram asks for.
 
 ### Screening titles and abstracts first {#screening-abstracts}

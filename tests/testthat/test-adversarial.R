@@ -885,12 +885,12 @@ test_that("the search travels with the corpus it produced", {
   gone <- withr::local_tempdir()
   file.copy(sc$included, file.path(gone, basename(sc$included)))
   sc2 <- sc
-  sc2$included <- c(sc$included, file.path(gone, "not-here.txt"))
+  sc2$forward <- c(sc$forward, file.path(gone, "not-here.txt"))
   expect_s3_class(attr(harnessr:::corpus_sources(sc2), "record_set"), "gr_records")
 
   # A screening that kept nothing says so, rather than telling somebody who
   # passed a screening result to pass file paths.
-  sc3 <- sc; sc3$included <- character(0)
+  sc3 <- sc; sc3$included <- sc3$forward <- character(0)
   expect_error(quiet(gr_extract(sc3, gr_fields(n = gr_field("N", type = "number")),
                                 goal = "Q?", client = ex)),
                "Screening kept no documents", class = "gr_no_sources")

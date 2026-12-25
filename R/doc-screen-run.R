@@ -363,10 +363,8 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'       keeps it and `gr_extract(screened$included)` does not.}
 #'     \item{`forward`}{The distinct sources kept for full text: `"include"`
 #'       and `"unclear"`. An unclear record is a deferral, not an exclusion,
-#'       so this is the set a review should read next. In this release
-#'       `gr_extract(screened)` still reads `included`, and warns (class
-#'       `gr_unclear_dropped`) when that leaves unclear records out; from 0.9.0
-#'       it reads `forward`.}
+#'       so this is the set a review should read next, and the one
+#'       `gr_extract(screened)` reads. Before 0.9.0 that read `included`.}
 #'     \item{`deferred`}{The distinct sources whose decision was
 #'       `"unclear"`: the ones a person still has to decide, with
 #'       [gr_resolve()].}

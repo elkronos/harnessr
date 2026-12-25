@@ -202,7 +202,7 @@ check that never starts stays pending.
   Two exceptions were made on purpose. Since 0.8.0 the reasoning a model
   returns on the Messages API goes back with the tool results that follow,
   because the API asks for it and dropping it lost the model its own
-  reasoning. In the version after 0.8.0, two sentences of the coding agent's
+  reasoning. Since 0.9.0, two sentences of the coding agent's
   prompt changed; `prompts.set = "2026-12"` sends the old ones. NEWS.md says
   what moved.
 - **The golden fixtures are the record of what the package does.**
