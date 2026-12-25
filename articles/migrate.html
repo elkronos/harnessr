@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -102,7 +102,7 @@
 name up to version 0.6.0, or for its first version (v1), and want it to
 run on harnessr 0.7.0 or later. “From harnessr 0.7.0” covers the changes
 in 0.8.0 most likely to stop code written for 0.7.0, and “From harnessr
-0.8.0” those since then. Each table lists an old name, the name that
+0.8.0” those in 0.9.0. Each table lists an old name, the name that
 replaced it and what to change in your code. None of the old names has
 an alias: calling an old function stops with “could not find function”.
 One section has no table: from 0.7.0 built-in models carry no prices, so
@@ -473,6 +473,16 @@ under <code>tools::R_user_dir("harnessr", "data")</code>
 folder can still be read.</td>
 </tr>
 <tr class="even">
+<td>
+<code>gr_extract(screening)</code> read the included records and
+warned about unclear ones</td>
+<td>it reads unclear records too, from
+<code>screening$forward</code>
+</td>
+<td>Settle them with <code><a href="../reference/gr_resolve.html">gr_resolve()</a></code> first, or pass
+<code>screening$included</code> to leave them out.</td>
+</tr>
+<tr class="odd">
 <td>
 <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> resumed a folder under another model,
 version or option</td>

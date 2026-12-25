@@ -66,14 +66,14 @@ of the other may offer.
 ## Install
 
 Requires R 4.1 or later. The only non-base hard dependencies are
-`digest`, `httr` and `jsonlite`. Install the 0.8.0 release, or the
+`digest`, `httr` and `jsonlite`. Install the 0.9.0 release, or the
 development version:
 
 ``` r
 
 install.packages(c("remotes", "knitr", "rmarkdown"))
-# The 0.8.0 release
-remotes::install_github("elkronos/harnessr@v0.8.0", build_vignettes = TRUE)
+# The 0.9.0 release
+remotes::install_github("elkronos/harnessr@v0.9.0", build_vignettes = TRUE)
 # The development version, which the website documents
 remotes::install_github("elkronos/harnessr", build_vignettes = TRUE)
 ```

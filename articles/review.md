@@ -619,15 +619,16 @@ again$table[, c("decision", "screener_decision", "resolved_by", "resolved_kind")
 
 Pass `screened` itself to
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md).
-Until 0.9.0,
-[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
-then reads the included records only, and warns (class
-`gr_unclear_dropped`) when it leaves unclear ones out; from 0.9.0 it
-reads `$forward`. To read the unclear records now, pass
-`screened$forward`. `screened$included` works too, but a character
-vector of paths cannot carry the search, so you lose the audit’s search
-section and the bibliographic columns. `table(screened$table$criterion)`
-gives the breakdown a flow diagram asks for.
+It reads `$forward`, the included and unclear records, and says how many
+unclear ones it reads (before 0.9.0 it read the included ones only). An
+unclear record you have not settled is then extracted and can reach the
+write-up, so settle it with
+[`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
+once you have read it. `screened$included` leaves the unclear ones out,
+but a character vector of paths cannot carry the search, so you lose the
+audit’s search section and the bibliographic columns.
+`table(screened$table$criterion)` gives the breakdown a flow diagram
+asks for.
 
 ### Screening titles and abstracts first
 
@@ -2594,8 +2595,8 @@ its own:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-25 03:45:13 UTC</td><td>0.8.0.9000</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-25 03:45:15 UTC</td><td>0.8.0.9000</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-25 05:29:25 UTC</td><td>0.9.0</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-25 05:29:27 UTC</td><td>0.9.0</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:

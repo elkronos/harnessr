@@ -4,7 +4,7 @@ Read this page if you have code written for readgpt, the package’s name
 up to version 0.6.0, or for its first version (v1), and want it to run
 on harnessr 0.7.0 or later. “From harnessr 0.7.0” covers the changes in
 0.8.0 most likely to stop code written for 0.7.0, and “From harnessr
-0.8.0” those since then. Each table lists an old name, the name that
+0.8.0” those in 0.9.0. Each table lists an old name, the name that
 replaced it and what to change in your code. None of the old names has
 an alias: calling an old function stops with “could not find function”.
 One section has no table: from 0.7.0 built-in models carry no prices, so
@@ -165,6 +165,7 @@ current.
 | [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md), [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) and [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) had no total spending limit | they stop once a run has spent 25 US dollars | Set `max_total_usd` for a larger run. `Inf` switches the limit off. |
 | the coding agent’s prompt said the copy is a git repository | two sentences of the prompt changed, so requests differ from 0.8.0’s | To send the old words, set `prompts.set = "2026-12"` in [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md). |
 | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) without `run_dir` kept the run under `tools::R_user_dir("harnessr", "data")` | it stops and asks for a folder, and so does a run file without `run_dir` | Give `run_dir`, a new or empty folder. Runs in the old folder can still be read. |
+| `gr_extract(screening)` read the included records and warned about unclear ones | it reads unclear records too, from `screening$forward` | Settle them with [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md) first, or pass `screening$included` to leave them out. |
 | [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md) resumed a folder under another model, version or option | it stops with class `hr_experiment_changed` | Use a new folder, or pass `changed = "warning"` or `"allow"`. Folders from earlier versions still resume. |
 
 ## From v1

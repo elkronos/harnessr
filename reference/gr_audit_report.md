@@ -280,14 +280,14 @@ cl <- hr_mock_client(function(messages, params) {
 })
 f <- tempfile(fileext = ".txt"); writeLines("We ran a randomised trial.", f)
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1ce368beb0c0.txt
-#> Extracting 'file1ce368beb0c0.txt' with the 'txt' extractor.
+#> [1/1] file1b135d0955f.txt
+#> Extracting 'file1b135d0955f.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~10 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
 
 out <- gr_audit_report(tempfile(fileext = ".html"), extraction = x, open = FALSE)
-#> Audit report written to /tmp/RtmpwN3pA6/file1ce35f15a7f3.html
+#> Audit report written to /tmp/RtmpTOWq6D/file1b137531d76c.html
 file.exists(out)
 #> [1] TRUE
 
@@ -298,5 +298,5 @@ ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl2)
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 page <- gr_audit_report(tempfile(fileext = ".html"), answer = ans, open = FALSE)
-#> Audit report written to /tmp/RtmpwN3pA6/file1ce3189ea732.html
+#> Audit report written to /tmp/RtmpTOWq6D/file1b13613dbccb.html
 ```

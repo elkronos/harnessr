@@ -212,9 +212,8 @@ An object of class `gr_screening`:
 
   The distinct sources kept for full text: `"include"` and `"unclear"`.
   An unclear record is a deferral, not an exclusion, so this is the set
-  a review should read next. In this release `gr_extract(screened)`
-  still reads `included`, and warns (class `gr_unclear_dropped`) when
-  that leaves unclear records out; from 0.9.0 it reads `forward`.
+  a review should read next, and the one `gr_extract(screened)` reads.
+  Before 0.9.0 that read `included`.
 
 - `deferred`:
 
@@ -418,12 +417,12 @@ writeLines("We randomly assigned participants to two groups.", f)
 
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file1ce320920713.txt
-#> Extracting 'file1ce320920713.txt' with the 'txt' extractor.
+#> [1/1] file1b134fa341ef.txt
+#> Extracting 'file1b134fa341ef.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$table[, c("document", "decision", "reason")]
 #>               document decision                           reason
-#> 1 file1ce320920713.txt  include Reports a randomised comparison.
+#> 1 file1b134fa341ef.txt  include Reports a randomised comparison.
 ```

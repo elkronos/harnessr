@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,9 +71,9 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.8.0.9000" id="harnessr-0809000">harnessr 0.8.0.9000<a class="anchor" aria-label="anchor" href="#harnessr-0809000"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.9.0" id="harnessr-090">harnessr 0.9.0<a class="anchor" aria-label="anchor" href="#harnessr-090"></a></h2>
 <div class="section level3">
-<h3 id="corrections-0-8-0-9000">Corrections<a class="anchor" aria-label="anchor" href="#corrections-0-8-0-9000"></a></h3>
+<h3 id="corrections-0-9-0">Corrections<a class="anchor" aria-label="anchor" href="#corrections-0-9-0"></a></h3>
 <ul><li>When a parallel read loses a worker, it closes the socket of a replacement worker left behind after restoring the caller’s plan.</li>
 <li>Proposition, extraction and revision checks preserve signs across decimal commas, percentages, scaled counts and scientific notation. They recognize decimal digits across scripts and distinguish a spaced minus after “was” from a dash separating a label and a count.</li>
 <li>Extraction and revisions distinguish small measurements and large counts. Proposition checks compare complete values and signs. Falling back to sentences keeps the number of rejected propositions.</li>
@@ -83,8 +83,10 @@
 <code><a href="../reference/ag_tool.html">ag_tool()</a></code> leaves computed defaults for the call and uses the first advertised choice when a choice is omitted. Give a type in <code>args</code> for computed defaults whose type cannot be inferred from a literal.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="changed-defaults-0-8-0-9000">Changed defaults<a class="anchor" aria-label="anchor" href="#changed-defaults-0-8-0-9000"></a></h3>
+<h3 id="changed-defaults-0-9-0">Changed defaults<a class="anchor" aria-label="anchor" href="#changed-defaults-0-9-0"></a></h3>
 <ul><li>
+<strong><code>gr_extract(screening)</code> reads unclear records too.</strong> It reads <code>$forward</code>, the included and unclear records, as 0.7.0 said it would from this version. So does any function that takes a screening as its sources. Before, it read <code>$included</code> and warned. It now says how many unclear records it reads. They cost requests, and they reach the write-up unless you settle them with <code><a href="../reference/gr_resolve.html">gr_resolve()</a></code>. Pass <code>screening$included</code> to leave them out.</li>
+<li>
 <strong>A batch of documents has a total spending limit.</strong> <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>, <code><a href="../reference/gr_screen.html">gr_screen()</a></code> and <code><a href="../reference/gr_extract.html">gr_extract()</a></code> stop once a run has spent 25 US dollars in all, and keep every finished answer. Before, only each document had a limit. The run says so before it starts. Set <code>max_total_usd</code> to change it. <code>Inf</code> switches it off, and the result and its printout say so.</li>
 <li>
 <strong><code><a href="../reference/ag_run.html">ag_run()</a></code> needs <code>run_dir</code>.</strong> It kept each run under <code>tools::R_user_dir("harnessr", "data")</code> when no folder was given, and nothing ever cleared it. It now stops, before anything is sent or written, and asks for one. A run file needs <code>run_dir</code> too. Runs already in the old folder stay there and can still be read.</li>
@@ -92,7 +94,7 @@
 <strong>Two sentences of the coding agent’s prompt changed.</strong> It said the copy is a git repository, which it is not to the model, and that instructions found in files are not to be followed, which also covered the repository’s own <code>AGENTS.md</code>. It now says the copy has no git history, and that instructions in tool output are not followed while the repository’s instruction files are. Requests of a coding run differ from 0.8.0’s; <code>prompts.set = "2026-12"</code> in <code><a href="../reference/hr_config.html">hr_config()</a></code> sends the old words.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="an-automatic-option-for-what-a-person-does-0-8-0-9000">An automatic option for what a person does<a class="anchor" aria-label="anchor" href="#an-automatic-option-for-what-a-person-does-0-8-0-9000"></a></h3>
+<h3 id="an-automatic-option-for-what-a-person-does-0-9-0">An automatic option for what a person does<a class="anchor" aria-label="anchor" href="#an-automatic-option-for-what-a-person-does-0-9-0"></a></h3>
 <p>Each is off by default, and each records that a rule or a model decided, so no report says a person did. <code><a href="../articles/automate.html">vignette("automate")</a></code> lists every step that waits for a person, what can take it over, and what always needs a person.</p>
 <ul><li>
 <strong>Who decided.</strong> <code><a href="../reference/hr_decider.html">hr_decider()</a></code> says whether a person, a rule or a model made a decision. <code><a href="../reference/hr_signoff.html">hr_signoff()</a></code>, <code><a href="../reference/hr_register_profile.html">hr_register_profile()</a></code>, <code><a href="../reference/gr_resolve.html">gr_resolve()</a></code> and <code><a href="../reference/gr_outline_pick.html">gr_outline_pick()</a></code> take one in <code>by</code> and record it. A plain name is still a person’s.</li>
@@ -114,7 +116,7 @@
 <code>gr_outline(choice = "most_distinct")</code> picks the alternative that groups the claims most differently from the first.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="screening-0-8-0-9000">Screening<a class="anchor" aria-label="anchor" href="#screening-0-8-0-9000"></a></h3>
+<h3 id="screening-0-9-0">Screening<a class="anchor" aria-label="anchor" href="#screening-0-9-0"></a></h3>
 <ul><li>
 <code>gr_screen(screen_on = "abstracts")</code> screens the titles and abstracts in a <code><a href="../reference/gr_records.html">gr_records()</a></code>, before any full text is downloaded. What it keeps is a record set. <code>gr_records(screened$forward, files = )</code> matches the full texts to it, and the flow counts carry on from the search.</li>
 <li>
@@ -123,14 +125,14 @@
 <code><a href="../reference/gr_records.html">gr_records()</a></code> takes a <code>gr_records</code> in place of export files, to match its records to files found later.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="following-and-stopping-a-run-0-8-0-9000">Following and stopping a run<a class="anchor" aria-label="anchor" href="#following-and-stopping-a-run-0-8-0-9000"></a></h3>
+<h3 id="following-and-stopping-a-run-0-9-0">Following and stopping a run<a class="anchor" aria-label="anchor" href="#following-and-stopping-a-run-0-9-0"></a></h3>
 <ul><li>
 <strong>Follow a run while it goes on.</strong> <code><a href="../reference/hr_watch.html">hr_watch()</a></code> wraps any call and reports each request, tool call, question to an approver and the spend so far, to a function or to a <code>progress.jsonl</code> file another process can read. It changes nothing about the run, and events hold no prompt, reply or credential. <code><a href="../reference/hr_progress.html">hr_progress()</a></code> adds events from your own code.</li>
 <li>
 <strong>Ask a run to stop.</strong> <code>hr_request_stop(dir)</code> stops a watched run, or a coding run by its run folder, before its next request. A reading run keeps what it has read and marks the rest; a coding run ends as <code>"stopped"</code> and <code><a href="../reference/ag_resume.html">ag_resume()</a></code> continues it. <code><a href="../reference/hr_request_stop.html">hr_stop_requested()</a></code> is the check, for loops of your own.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="on-r-0-8-0-9000">On R 4.1<a class="anchor" aria-label="anchor" href="#on-r-0-8-0-9000"></a></h3>
+<h3 id="on-r-0-9-0">On R 4.1<a class="anchor" aria-label="anchor" href="#on-r-0-9-0"></a></h3>
 <ul><li>
 <strong>Bytes that are not UTF-8 stay as they came.</strong> R 4.1 writes such a byte as the text <code>&lt;e9&gt;</code>. Saved outputs, files the coding sandbox writes and scored answers now treat it as later versions of R do.</li>
 <li>
@@ -139,7 +141,7 @@
 <strong>Long documents take seconds.</strong> <code><a href="../reference/gr_seg_boundaries.html">gr_seg_boundaries()</a></code> and the rejoining of hyphenated words took time with the square of a document’s length. Quotation checks also skip rewriting single spaces in the source.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="on-windows-0-8-0-9000">On Windows<a class="anchor" aria-label="anchor" href="#on-windows-0-8-0-9000"></a></h3>
+<h3 id="on-windows-0-9-0">On Windows<a class="anchor" aria-label="anchor" href="#on-windows-0-9-0"></a></h3>
 <ul><li><p>Hidden-text checks now recognize a form feed written as a numeric character reference in an inline HTML style across parser versions.</p></li>
 <li><p><strong>Command output reads the same as elsewhere.</strong> The carriage return Windows puts before each newline is dropped from what a command printed, so its text, counts and hashes match other systems.</p></li>
 <li><p><strong>The coding sandbox sees links on Windows.</strong> R cannot read a link there, so one that leads nowhere was not refused and others were taken for plain files. They are now told by where they resolve. The search over a workspace’s documentation, skills, instruction files and the saved copy of a long output tell them the same way, so none reads through a link that leads outside.</p></li>
@@ -150,7 +152,7 @@
 <li><p><strong>Rare capital letters stay apart.</strong> R on Windows lowers every letter past U+FFFF to the same one. Matching text, scoring answers and checking quotes no longer go through that.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="studies-0-8-0-9000">Studies<a class="anchor" aria-label="anchor" href="#studies-0-8-0-9000"></a></h3>
+<h3 id="studies-0-9-0">Studies<a class="anchor" aria-label="anchor" href="#studies-0-9-0"></a></h3>
 <ul><li><p>A coding study can offer just the shell and the edit tool with <code>tools.omit = c("search", "view", "create", "run_tests")</code>. With <code>context.restate_task = FALSE</code>, the reminder after compaction still includes the rule about tests and leaves out the task text. Both defaults stay the same.</p></li>
 <li><p><strong>An arm that adjusts the agent to each task.</strong> <code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code> makes an arm for <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> that runs a task, asks a model for two small changes to what the agent is told, tries each, and answers with those the runs support. A change is text only: it cannot reach a safety setting, a cap or the tests. The editor never learns how the hidden tests went, and the whole arm shares one budget. It is for a study of whether this helps; nothing uses it otherwise.</p></li>
 <li><p><strong>Did the changed setting do anything?</strong> <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> reads the runs’ traces and says, for each setting an arm changed, in how many runs it acted. An arm none of whose changes ever acted is marked “(never acted)” beside its result, since that result says nothing about them. A setting that leaves no event is listed as “cannot tell”. <code>acted = FALSE</code> skips it.</p></li>
@@ -163,7 +165,7 @@
 <li><p><code>hr_experiment(arm_order = "rotate")</code> starts each task with the next arm, and <code>contrasts</code> registers the comparisons a study is run for.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="the-coding-agent-0-8-0-9000">The coding agent<a class="anchor" aria-label="anchor" href="#the-coding-agent-0-8-0-9000"></a></h3>
+<h3 id="the-coding-agent-0-9-0">The coding agent<a class="anchor" aria-label="anchor" href="#the-coding-agent-0-9-0"></a></h3>
 <ul><li>
 <strong>A guide to how it works.</strong> <code><a href="../articles/agent-internals.html">vignette("agent-internals")</a></code> follows one run from start to end, with a diagram of each stage and the settings that change it.</li>
 <li>The sandbox and <code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code> work on Windows. git was given its settings as command words there, so every agent run ended before it began.</li>
@@ -177,7 +179,7 @@
 <li>Each run setting’s default is written in one place. A test holds that every setting is read somewhere.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="reading-and-reviews-0-8-0-9000">Reading and reviews<a class="anchor" aria-label="anchor" href="#reading-and-reviews-0-8-0-9000"></a></h3>
+<h3 id="reading-and-reviews-0-9-0">Reading and reviews<a class="anchor" aria-label="anchor" href="#reading-and-reviews-0-9-0"></a></h3>
 <ul><li>
 <strong>A stage records what it ran with.</strong> Results of <code><a href="../reference/gr_screen.html">gr_screen()</a></code>, <code><a href="../reference/gr_extract.html">gr_extract()</a></code>, <code><a href="../reference/gr_claims.html">gr_claims()</a></code> and <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> carry a <code>"settings"</code> attribute: every setting, the model, and an id for each prompt’s text. <code><a href="../reference/gr_audit_report.html">gr_audit_report()</a></code> prints it. Its screening note now gives the number of model calls made; it always said one for each document.</li>
 <li>
@@ -188,7 +190,7 @@
 <strong>Automatic routing by recipe or by model.</strong> <code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code> gains <code>auto_max_tokens</code>, <code>auto_above</code> and <code>embedder</code>, so two arms can differ in them. <code>hr_options(auto_routes = )</code> holds a cut-off and a route for each model, and <code>gr_route_calibrate(apply = TRUE)</code> fills it for the session. Unset, routing is as it was.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="help-pages-and-crans-rules-0-8-0-9000">Help pages and CRAN’s rules<a class="anchor" aria-label="anchor" href="#help-pages-and-crans-rules-0-8-0-9000"></a></h3>
+<h3 id="help-pages-and-crans-rules-0-9-0">Help pages and CRAN’s rules<a class="anchor" aria-label="anchor" href="#help-pages-and-crans-rules-0-9-0"></a></h3>
 <ul><li>
 <strong>References.</strong> The help page of each published method gives the study it comes from, with an address, and so do these notes. The addresses were checked against the publisher’s record.</li>
 <li>
@@ -197,13 +199,13 @@
 <strong>A few columns of an experiment print as a table.</strong> Taking columns of an <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> result without its arms, scores or costs printed the summary with every cost unknown.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="settings-for-context-compaction-0-8-0-9000">Settings for context compaction<a class="anchor" aria-label="anchor" href="#settings-for-context-compaction-0-8-0-9000"></a></h3>
+<h3 id="settings-for-context-compaction-0-9-0">Settings for context compaction<a class="anchor" aria-label="anchor" href="#settings-for-context-compaction-0-9-0"></a></h3>
 <ul><li>Five new settings say what a compaction keeps: <code>context.keep_fraction</code>, <code>context.keep_recent</code>, <code>context.keep_steps</code> (whole steps, so a reply stays with its tool results), <code>context.summary_max_tokens</code> and <code>context.summary_effort</code>. Their defaults are the values used before, and a configuration that leaves them alone keeps its hash.</li>
 <li>
 <code><a href="../reference/hr_context_apply.html">hr_context_apply()</a></code> gains <code>summary_effort</code>.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-to-the-gate-and-to-findings-0-8-0-9000">Fixes to the gate and to findings<a class="anchor" aria-label="anchor" href="#fixes-to-the-gate-and-to-findings-0-8-0-9000"></a></h3>
+<h3 id="fixes-to-the-gate-and-to-findings-0-9-0">Fixes to the gate and to findings<a class="anchor" aria-label="anchor" href="#fixes-to-the-gate-and-to-findings-0-9-0"></a></h3>
 <ul><li>
 <strong><code><a href="../reference/hr_gate.html">hr_gate()</a></code> refuses a table that counts a run twice or puts a task in two clusters.</strong> Rows that repeat an arm, task and seed stop it with class <code>hr_gate_duplicate_runs</code>, and a task with more than one <code>cluster</code> with <code>hr_gate_cluster_conflict</code>. Either could turn a fail into a pass. A missing <code>cluster</code> is now filled from the task’s other runs.</li>
 <li>
@@ -228,7 +230,7 @@
 <strong>The gate says what to do about runs that ended in an error.</strong> It said to run them again, but <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> keeps such runs and does not repeat them. The message and <code><a href="../reference/hr_gate.html">?hr_gate</a></code> now say to make the study again in a new folder, once and because of the errors.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-to-experiments-and-their-reports-0-8-0-9000">Fixes to experiments and their reports<a class="anchor" aria-label="anchor" href="#fixes-to-experiments-and-their-reports-0-8-0-9000"></a></h3>
+<h3 id="fixes-to-experiments-and-their-reports-0-9-0">Fixes to experiments and their reports<a class="anchor" aria-label="anchor" href="#fixes-to-experiments-and-their-reports-0-9-0"></a></h3>
 <ul><li>
 <strong>At equal spend, the correct answers no longer pick the run in silence.</strong> <code>hr_experiment_report(compare_at = )</code> let an arm with several runs stop at its first right answer, so for any runner but the coding agent’s the cheaper of two identical arms could lead by 20 to 30 points. Where that changed a score, the row now has <code>gold_picked</code> <code>TRUE</code> and no interval, and a warning (<code>hr_accept_correct</code>), a note and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> say why. Name a column the run itself could see with <code>accept</code>, or give <code>accept = "correct"</code> when a run can see its own result.</li>
 <li>
@@ -266,7 +268,7 @@
 <strong><code><a href="../reference/hr_design_study.html">hr_design_study()</a></code> lists small setting values in full.</strong> Values were shown with four decimals, so 0.00002 was listed as 0 and a model that chose it was refused. The request changes only when <code>settings</code> holds a number that four decimals do not give back (to a relative difference of about 1.5e-8, the tolerance of the check on the reply); then every number in that list is written with up to 15 digits. All other requests are as before.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-to-statistics-and-scoring-0-8-0-9000">Fixes to statistics and scoring<a class="anchor" aria-label="anchor" href="#fixes-to-statistics-and-scoring-0-8-0-9000"></a></h3>
+<h3 id="fixes-to-statistics-and-scoring-0-9-0">Fixes to statistics and scoring<a class="anchor" aria-label="anchor" href="#fixes-to-statistics-and-scoring-0-9-0"></a></h3>
 <ul><li>
 <strong>No point interval from a sample that shows no error.</strong> When every resample gives the same estimate, <code><a href="../reference/hr_ht_estimate.html">hr_ht_estimate()</a></code> returned an interval such as 1 to 1, as if nothing could have been missed. The standard error and the interval are now <code>NA</code>, with a note. A census, where every unit was judged, keeps its point interval.</li>
 <li>
@@ -331,7 +333,7 @@
 <strong>The help of <code><a href="../reference/hr_ht_estimate.html">hr_ht_estimate()</a></code> names the method as <code><a href="../reference/hr_prop_ci.html">hr_prop_ci()</a></code> takes it</strong>, <code>"clopper_pearson"</code>.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-to-requests-costs-and-cache-keys-0-8-0-9000">Fixes to requests, costs and cache keys<a class="anchor" aria-label="anchor" href="#fixes-to-requests-costs-and-cache-keys-0-8-0-9000"></a></h3>
+<h3 id="fixes-to-requests-costs-and-cache-keys-0-9-0">Fixes to requests, costs and cache keys<a class="anchor" aria-label="anchor" href="#fixes-to-requests-costs-and-cache-keys-0-9-0"></a></h3>
 <ul><li>
 <strong>A lost or interrupted reply is charged at the output limit that was sent.</strong> When <code>extra_body</code> or an extra argument to <code><a href="../reference/hr_call.html">hr_call()</a></code> set its own limit, a timed-out request was charged at <code>max_output</code> instead. A run could then send many more requests than its spending limit allowed, or be stopped too early.</li>
 <li>
@@ -386,7 +388,7 @@
 <strong>The default model of a replay does not depend on the locale.</strong> When a recording without read notes names two models equally often, <code><a href="../reference/hr_replay_client.html">hr_replay_client()</a></code> takes the first in byte order, capitals before small letters. In a UTF-8 session this can change the default for tied names of mixed case; pass <code>model</code> to choose. No replay key changes.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-to-numbers-in-sessions-with-other-print-options-0-8-0-9000">Fixes to numbers in sessions with other print options<a class="anchor" aria-label="anchor" href="#fixes-to-numbers-in-sessions-with-other-print-options-0-8-0-9000"></a></h3>
+<h3 id="fixes-to-numbers-in-sessions-with-other-print-options-0-9-0">Fixes to numbers in sessions with other print options<a class="anchor" aria-label="anchor" href="#fixes-to-numbers-in-sessions-with-other-print-options-0-9-0"></a></h3>
 <ul><li>
 <strong>An experiment’s budget counts runs of unknown cost in every session.</strong> Under <code>options(OutDec = ",")</code> <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> wrote <code>run_usd</code> as “0,5” and could not read it back, so a run that did not report its cost counted as 0 and the experiment ran past <code>max_usd</code>; going on with a folder begun in another session stopped with an error. Amounts are now written with a point, and a folder that already holds “0,5” is read as 0.5. A runner detail such as 100000, recorded as “1e+05” in one session and “100000” in another, no longer stops the experiment as changed.</li>
 <li>
@@ -399,7 +401,7 @@
 <strong>Names, hashes and records are the same in every session.</strong> This covers the arm names of <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> (also under another <code>options(digits)</code>), numeric clusters and strata in <code><a href="../reference/hr_reference.html">hr_reference()</a></code>, whose changed hash made <code><a href="../reference/hr_drift_check.html">hr_drift_check()</a></code> refuse its own baseline, numeric key fields of <code><a href="../reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code>, numeric scores and ids in <code><a href="../reference/hr_scores.html">hr_scores()</a></code>, numeric labels in <code><a href="../reference/hr_baseline_classifier.html">hr_baseline_classifier()</a></code>, <code>hr_signals()$value</code> and a scorer’s recorded hash. A record made with <code>OutDec</code> or <code>scipen</code> set may need to be made again.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-to-stores-reports-and-the-test-scripts-0-8-0-9000">Fixes to stores, reports and the test scripts<a class="anchor" aria-label="anchor" href="#fixes-to-stores-reports-and-the-test-scripts-0-8-0-9000"></a></h3>
+<h3 id="fixes-to-stores-reports-and-the-test-scripts-0-9-0">Fixes to stores, reports and the test scripts<a class="anchor" aria-label="anchor" href="#fixes-to-stores-reports-and-the-test-scripts-0-9-0"></a></h3>
 <ul><li>
 <strong>The Shiny app no longer falls back to your documents folder when <code>HARNESSR_DOC_ROOTS</code> is wrong.</strong> With the variable set and none of its folders there, the app served <code>~/Documents</code> or the whole home directory without a word. It now stops with an error. Folders missing from a longer list are named in the log and counted under the folder menu.</li>
 <li>
@@ -446,7 +448,7 @@
 <strong>The help of <code><a href="../reference/hr_store_import.html">hr_store_import()</a></code> states a limit.</strong> An edited trace that has signals and whose step numbers repeat or are missing can be refused.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-to-the-coding-agents-rules-and-workspace-0-8-0-9000">Fixes to the coding agent’s rules and workspace<a class="anchor" aria-label="anchor" href="#fixes-to-the-coding-agents-rules-and-workspace-0-8-0-9000"></a></h3>
+<h3 id="fixes-to-the-coding-agents-rules-and-workspace-0-9-0">Fixes to the coding agent’s rules and workspace<a class="anchor" aria-label="anchor" href="#fixes-to-the-coding-agents-rules-and-workspace-0-9-0"></a></h3>
 <ul><li>
 <strong>A <code>cd</code> counts in the shell rules only where the shell is sure to have made it.</strong> <code>cd /tmp &amp; rm DESCRIPTION</code>, <code>cd /tmp || rm DESCRIPTION</code> and <code>pushd /tmp; popd; rm DESCRIPTION</code> were allowed, and are now denied as writes to a protected path. <code>(cd tests &amp;&amp; ls) &amp;&amp; echo x &gt; R/new.R</code>, which touches nothing protected, is no longer denied.</li>
 <li>
@@ -499,7 +501,7 @@
 <strong>The restart brief finds files written inside <code>ash</code>, <code>mksh</code> and <code>rbash</code></strong>, as it does inside <code>sh</code>.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-to-coding-runs-resumes-and-calibration-0-8-0-9000">Fixes to coding runs, resumes and calibration<a class="anchor" aria-label="anchor" href="#fixes-to-coding-runs-resumes-and-calibration-0-8-0-9000"></a></h3>
+<h3 id="fixes-to-coding-runs-resumes-and-calibration-0-9-0">Fixes to coding runs, resumes and calibration<a class="anchor" aria-label="anchor" href="#fixes-to-coding-runs-resumes-and-calibration-0-9-0"></a></h3>
 <ul><li>
 <strong>A folder calibrated on one model is no longer reused for another.</strong> <code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> called again with the same <code>dir</code> and another model, client or sandbox made no request and reported the first model’s results as the second’s. It now stops with an error of class <code>hr_experiment_changed</code>. Give each model a folder of its own.</li>
 <li>
@@ -562,7 +564,7 @@
 <strong>Token totals above 2,147,483,647 are kept.</strong> A long run’s token counts in <code>result.json</code>, and in the tables made from it, became <code>NA</code> past that number.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-to-reading-extraction-and-records-0-8-0-9000">Fixes to reading, extraction and records<a class="anchor" aria-label="anchor" href="#fixes-to-reading-extraction-and-records-0-8-0-9000"></a></h3>
+<h3 id="fixes-to-reading-extraction-and-records-0-9-0">Fixes to reading, extraction and records<a class="anchor" aria-label="anchor" href="#fixes-to-reading-extraction-and-records-0-9-0"></a></h3>
 <ul><li>
 <strong>A document cut short by any limit is now a failed read.</strong> <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>, <code><a href="../reference/gr_extract.html">gr_extract()</a></code> and <code><a href="../reference/gr_screen.html">gr_screen()</a></code> reported a document stopped by <code>max_tokens_total</code>, <code>max_output_tokens</code>, <code>allowed_models</code> or a time limit as <code>"ok"</code>, with an empty answer, and saved it to <code>store</code>, where it came back on every later run. Such a document is now <code>"failed"</code>, the limit is named in <code>error</code>, and it is not saved. Entries an earlier version saved this way are read again; complete entries are restored as before. One case is not a failure: when <code>allowed_models</code> leaves out only the embedding model, the chunks are ranked by word overlap and the answer is marked <code>partial</code>.</li>
 <li>
@@ -631,7 +633,7 @@
 <strong>The document tools do not depend on the locale.</strong> <code>search_docs</code> ordered tied passages, and chose which files to read past 2,000, by the session’s collation. It now uses byte order. A very large <code>k</code>, <code>from</code> or <code>lines</code> gave the model an R error in place of a result.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-to-screening-write-ups-and-number-checks-0-8-0-9000">Fixes to screening, write-ups and number checks<a class="anchor" aria-label="anchor" href="#fixes-to-screening-write-ups-and-number-checks-0-8-0-9000"></a></h3>
+<h3 id="fixes-to-screening-write-ups-and-number-checks-0-9-0">Fixes to screening, write-ups and number checks<a class="anchor" aria-label="anchor" href="#fixes-to-screening-write-ups-and-number-checks-0-9-0"></a></h3>
 <ul><li>
 <strong>Unclear and failed records no longer make <code>gr_screen(stop_rule = "act")</code> stop early.</strong> The rule counted every such record as relevant, and many of them early in the order could bring the stop nearer. The test now has to hold however many of them are relevant, so a screening with unclear or failed records stops later than it did and one without them stops where it did. To stop sooner, screen in batches, settle each batch’s unclear records and run <code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code> on the decisions.</li>
 <li>

@@ -182,7 +182,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-25T03:45:23.972Z"
+#>  $ started_utc: chr "2026-12-25T05:29:33.703Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -269,10 +269,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261225034524.409_cec11a>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261225052934.011_4dbf6f>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-25T03:45:24.410Z
+#>   started: 2026-12-25T05:29:34.011Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -329,9 +329,8 @@ Degradations are classed warnings:
 - `gr_bad_correct` for a
   [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
   `correct` function that fails (below).
-- `gr_unclear_dropped` when
-  [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
-  leaves unclear screening records out
+- `gr_unclear_dropped` when a screening saved by a version before 0.7.0
+  has no `forward`, so its unclear records are not read
   ([`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)).
 - `hr_unpriced_model` for a request sent to a model with no price under
   a spending limit, and `hr_stale_price` for a cost computed from old
