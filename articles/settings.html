@@ -127,7 +127,7 @@ and how to test a change.</p>
 <span><span class="co">#&gt;   ingest             19     3</span></span>
 <span><span class="co">#&gt;   segment            17     3</span></span>
 <span><span class="co">#&gt;   read               47     8</span></span>
-<span><span class="co">#&gt;   screen             28    11</span></span>
+<span><span class="co">#&gt;   screen             30    11</span></span>
 <span><span class="co">#&gt;   extract             8     3</span></span>
 <span><span class="co">#&gt;   synthesise         27     5</span></span></code></pre></div>
 <div class="section level2">
@@ -2425,6 +2425,24 @@ alpha of gr_stop_test().</td>
 <td align="left">untested</td>
 <td align="left">Under stop_rule = “act”, the target recall and the
 alpha of gr_stop_test().</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="review.html#screening-abstracts"><code>screen_on</code></a></td>
+<td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
+<td align="left"><code>documents</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">“documents” (the default) screens the opening of each
+document.</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="review.html#screening-concurrent"><code>concurrent</code></a></td>
+<td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
+<td align="left"><code>1</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">How many documents may have a request in flight at
+once, from 1 (the default) to 32.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>n</code></td>

@@ -1380,7 +1380,7 @@ reviews](https://elkronos.github.io/harnessr/articles/review.html#the-review-pro
 
 | Argument | Default | What it is |
 |----|----|----|
-| `sources` |  | As gr_read_many(): file paths, a directory, or raw text. |
+| `sources` |  | As gr_read_many(): file paths, a directory, or raw text; or a gr_records(). |
 | `protocol` | `NULL` | A gr_protocol() carrying the criteria and the review question. Give this, or include/exclude directly. |
 | `question` | `NULL` | The review question and the criteria, if you are not passing a protocol. Each criterion is one statement a document either meets or does not. |
 | `include` | `NULL` | The review question and the criteria, if you are not passing a protocol. Each criterion is one statement a document either meets or does not. |
@@ -1404,6 +1404,8 @@ reviews](https://elkronos.github.io/harnessr/articles/review.html#the-review-pro
 | `stop_rule` | `c("advise", "act")` | "advise" (the default) screens every source; run gr_stop_test() yourself to see whether it could have stopped. "act" stops once that test holds. See "Stopping early". |
 | `stop_target` | `0.95` | Under stop_rule = "act", the target recall and the alpha of gr_stop_test(). |
 | `stop_alpha` | `0.05` | Under stop_rule = "act", the target recall and the alpha of gr_stop_test(). |
+| `screen_on` | `c("documents", "abstracts")` | "documents" (the default) screens the opening of each document. "abstracts" screens the titles and abstracts in a gr_records(), before any full text is downloaded. |
+| `concurrent` | `1L` | How many documents may have a request in flight at once, from 1 (the default) to 32. See "Several requests at once". |
 | `...` |  | Recipe overrides, as in gr_extract(). |
 
 Arguments {.table .map-args}

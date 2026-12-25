@@ -105,6 +105,8 @@ records a decision and a reason for each, without dropping any document.</p>
 <span>  stop_rule <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"advise"</span>, <span class="st">"act"</span><span class="op">)</span>,</span>
 <span>  stop_target <span class="op">=</span> <span class="fl">0.95</span>,</span>
 <span>  stop_alpha <span class="op">=</span> <span class="fl">0.05</span>,</span>
+<span>  screen_on <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"documents"</span>, <span class="st">"abstracts"</span><span class="op">)</span>,</span>
+<span>  concurrent <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -114,7 +116,8 @@ records a decision and a reason for each, without dropping any document.</p>
 
 
 <dl><dt id="arg-sources">sources<a class="anchor" aria-label="anchor" href="#arg-sources"></a></dt>
-<dd><p>As <code><a href="gr_read_many.html">gr_read_many()</a></code>: file paths, a directory, or raw text.</p></dd>
+<dd><p>As <code><a href="gr_read_many.html">gr_read_many()</a></code>: file paths, a directory, or raw text; or
+a <code><a href="gr_records.html">gr_records()</a></code>.</p></dd>
 
 
 <dt id="arg-protocol">protocol<a class="anchor" aria-label="anchor" href="#arg-protocol"></a></dt>
@@ -225,6 +228,18 @@ stops once that test holds. See "Stopping early".</p></dd>
 recall and the <code>alpha</code> of <code><a href="gr_stop_test.html">gr_stop_test()</a></code>.</p></dd>
 
 
+<dt id="arg-screen-on">screen_on<a class="anchor" aria-label="anchor" href="#arg-screen-on"></a></dt>
+<dd><p><code>"documents"</code> (the default) screens the opening of each
+document. <code>"abstracts"</code> screens the titles and abstracts in a
+<code><a href="gr_records.html">gr_records()</a></code>, before any full text is downloaded. See "Screening titles
+and abstracts".</p></dd>
+
+
+<dt id="arg-concurrent">concurrent<a class="anchor" aria-label="anchor" href="#arg-concurrent"></a></dt>
+<dd><p>How many documents may have a request in flight at once,
+from 1 (the default) to 32. See "Several requests at once".</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Recipe overrides, as in <code><a href="gr_extract.html">gr_extract()</a></code>.</p></dd>
 
@@ -265,6 +280,11 @@ it reads <code>forward</code>.</p></dd>
 <dt><code>records</code></dt>
 <dd><p>The <code><a href="gr_records.html">gr_records()</a></code> the run was made over, or <code>NULL</code>.</p></dd>
 
+<dt><code>screen_on</code></dt>
+<dd><p>Only under <code>screen_on = "abstracts"</code>, that value.
+<code>table</code> then also has <code>record_id</code>, <code>title</code> and <code>has_abstract</code>, and
+<code>included</code>, <code>forward</code> and <code>deferred</code> are record sets.</p></dd>
+
 <dt><code>sampling</code></dt>
 <dd><p>Only when <code>samples</code> is above 1: a list of <code>samples</code>,
 <code>sample_rule</code> and, under <code>"k_of_n"</code>, <code>sample_k</code>, the rule that turned
@@ -302,6 +322,44 @@ denominator stays known. The
 same goes for a document whose screening request failed, or whose reply was
 not the JSON asked for: no model judged it, so it is not "unclear" either.
 <code>error</code> says what happened, and with a <code>store</code> the next run screens it again.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="screening-titles-and-abstracts">Screening titles and abstracts<a class="anchor" aria-label="anchor" href="#screening-titles-and-abstracts"></a></h2>
+
+
+<p>With <code>screen_on = "abstracts"</code>, <code>sources</code> is a <code><a href="gr_records.html">gr_records()</a></code> and each
+distinct record is screened on the title and abstract in its export. No
+file is read. Each row is named <code>"record &lt;record_id&gt;"</code>. A record with no
+abstract is screened on its title, the model is told that the abstract is
+missing, and <code>has_abstract</code> is <code>FALSE</code>. Duplicates are the ones
+<code><a href="gr_records.html">gr_records()</a></code> found, so two works with the same title stay two.</p>
+<p><code>included</code>, <code>forward</code> and <code>deferred</code> are then record sets, not texts, so
+that <code><a href="gr_extract.html">gr_extract()</a></code> can never take an abstract for a paper. Download the
+full texts of <code>forward</code> and match them with
+<code>gr_records(screened$forward, files = )</code>. The result goes to <code>gr_screen()</code>
+for a full-text screening or to <code><a href="gr_extract.html">gr_extract()</a></code>, and its counts carry on
+from this screening. How well a model screens on abstracts depends on the
+review: check it with <code><a href="gr_calibrate.html">gr_calibrate()</a></code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="several-requests-at-once">Several requests at once<a class="anchor" aria-label="anchor" href="#several-requests-at-once"></a></h2>
+
+
+<p>Screening waits for each reply before it sends the next request. With
+<code>concurrent</code> above 1 it sends the requests of up to 10 times that many
+documents as one group, that many at a time, and then records the replies
+in the order of <code>sources</code>. The requests, the table, the store and the cost
+are the same. It needs the packages 'future' and 'future.apply'; without
+them it warns and screens one at a time.</p>
+<p>A group is only as large as the limits allow with every reply at its
+longest: the limits of the trace's <code><a href="hr_governor.html">hr_governor()</a></code>, <code>max_total_calls</code> and,
+when the model has a price, <code>max_total_usd</code>. Near a limit it goes back to
+one document at a time and stops where it would have stopped. Two things
+differ. A request to stop (<code><a href="hr_request_stop.html">hr_request_stop()</a></code>) takes effect after the
+group in flight, and an interrupted group's requests are counted but its
+replies are lost. Providers limit requests per minute, so raise
+<code>concurrent</code> in steps. <code>stop_rule = "act"</code> needs each decision before the
+next request and takes <code>concurrent = 1</code> only.</p>
     </div>
     <div class="section level2">
     <h2 id="settling-unclear-records-without-a-person">Settling unclear records without a person<a class="anchor" aria-label="anchor" href="#settling-unclear-records-without-a-person"></a></h2>
@@ -389,14 +447,14 @@ removed" count and every one of them still has a row; see <code><a href="gr_read
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu">gr_screen</span><span class="op">(</span><span class="va">f</span>, question <span class="op">=</span> <span class="st">"Does the treatment work?"</span>,</span></span>
 <span class="r-in"><span>               include <span class="op">=</span> <span class="st">"Reports a randomised comparison"</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1ba46d90d768.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1ba46d90d768.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1ce320920713.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1ce320920713.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'screen' (head|1|none) over 1 chunk(s).</span>
 <span class="r-in"><span><span class="va">s</span><span class="op">$</span><span class="va">table</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"document"</span>, <span class="st">"decision"</span>, <span class="st">"reason"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>               document decision                           reason</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1ba46d90d768.txt  include Reports a randomised comparison.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1ce320920713.txt  include Reports a randomised comparison.</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -629,6 +629,92 @@ vector of paths cannot carry the search, so you lose the audit’s search
 section and the bibliographic columns. `table(screened$table$criterion)`
 gives the breakdown a flow diagram asks for.
 
+### Screening titles and abstracts first
+
+A search returns far more records than you will download. With
+`screen_on = "abstracts"`,
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+reads the title and abstract of each distinct record in the export,
+before you have any file:
+
+``` r
+
+found <- file.path(tempdir(), "found.ris")
+writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - Spacing and retention", "PY  - 2019",
+             "DO  - 10.1000/spacing1", "AB  - We randomised 90 adults to two schedules.",
+             "ER  - ",
+             "TY  - JOUR", "AU  - Lee, K.", "TI  - A history of flashcards", "PY  - 2021",
+             "DO  - 10.1000/cards22", "AB  - An essay.", "ER  - "), found)
+by_abstract <- hr_mock_client(function(messages, params) {
+  seen <- messages[[length(messages)]]$content
+  sprintf('{"decision":"%s","reason":"From the abstract.",
+            "criterion":"Randomised trial","quote":null}',
+          if (grepl("randomised", seen)) "include" else "exclude")
+})
+first <- gr_screen(gr_records(found), question = "Does spacing improve retention?",
+                   include = "Randomised trial", screen_on = "abstracts",
+                   client = by_abstract)
+first$table[, c("record_id", "title", "has_abstract", "decision")]
+#>   record_id                   title has_abstract decision
+#> 1         1   Spacing and retention         TRUE  include
+#> 2         2 A history of flashcards         TRUE  exclude
+```
+
+A record with no abstract is screened on its title and marked `FALSE` in
+`has_abstract`. `first$forward` is a record set, not the abstracts, so
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+cannot take an abstract for a paper. Download the full texts of those
+records, match them, and carry on:
+
+``` r
+
+got <- file.path(tempdir(), "full-texts"); dir.create(got, showWarnings = FALSE)
+writeLines("Ninety adults were randomised to spaced or massed practice.",
+           file.path(got, "spacing1.txt"))
+full <- gr_records(first$forward, files = got)
+full$counts
+#>                   stage n
+#> 1    records identified 2
+#> 2    duplicates removed 0
+#> 3      records screened 2
+#> 4      records excluded 1
+#> 5        reports sought 1
+#> 6     reports retrieved 1
+#> 7 reports not retrieved 0
+```
+
+The counts carry on from the search, with the records excluded on their
+abstract. Give `full` to
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+for a full-text screening, or to
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md).
+An abstract leaves out much of what criteria ask about, so expect more
+`"unclear"`, and check what was excluded with
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md).
+The sheet
+[`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md)
+draws for that names each record and gives its title.
+
+### Screening faster
+
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+waits for each reply before it sends the next request. A thousand
+records at two seconds each take over half an hour. `concurrent = 8`
+sends eight at a time and gives the same table, trace and cost:
+
+``` r
+
+first <- gr_screen(recs, protocol, screen_on = "abstracts", concurrent = 8,
+                   store = "screening-store")
+```
+
+It needs the packages future and future.apply. Requests go out in groups
+of up to 10 times `concurrent`, and only when the whole group fits
+inside the run’s limits; near a limit it goes back to one at a time. A
+request to stop waits for the group in flight, and an interrupted group
+is paid for without its answers. Providers limit requests per minute, so
+raise the number in steps.
+
 ### Knowing how good the screening is
 
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
@@ -2508,8 +2594,8 @@ its own:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-25 01:08:26 UTC</td><td>0.8.0.9000</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-25 01:08:28 UTC</td><td>0.8.0.9000</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-25 03:45:13 UTC</td><td>0.8.0.9000</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-25 03:45:15 UTC</td><td>0.8.0.9000</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:

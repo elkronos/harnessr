@@ -33,6 +33,8 @@ gr_screen(
   stop_rule = c("advise", "act"),
   stop_target = 0.95,
   stop_alpha = 0.05,
+  screen_on = c("documents", "abstracts"),
+  concurrent = 1L,
   ...
 )
 ```
@@ -43,7 +45,8 @@ gr_screen(
 
   As
   [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md):
-  file paths, a directory, or raw text.
+  file paths, a directory, or raw text; or a
+  [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md).
 
 - protocol:
 
@@ -166,6 +169,19 @@ gr_screen(
   Under `stop_rule = "act"`, the `target` recall and the `alpha` of
   [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md).
 
+- screen_on:
+
+  `"documents"` (the default) screens the opening of each document.
+  `"abstracts"` screens the titles and abstracts in a
+  [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
+  before any full text is downloaded. See "Screening titles and
+  abstracts".
+
+- concurrent:
+
+  How many documents may have a request in flight at once, from 1 (the
+  default) to 32. See "Several requests at once".
+
 - ...:
 
   Recipe overrides, as in
@@ -218,6 +234,12 @@ An object of class `gr_screening`:
   [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md)
   the run was made over, or `NULL`.
 
+- `screen_on`:
+
+  Only under `screen_on = "abstracts"`, that value. `table` then also
+  has `record_id`, `title` and `has_abstract`, and `included`, `forward`
+  and `deferred` are record sets.
+
 - `sampling`:
 
   Only when `samples` is above 1: a list of `samples`, `sample_rule`
@@ -257,6 +279,50 @@ denominator stays known. The same goes for a document whose screening
 request failed, or whose reply was not the JSON asked for: no model
 judged it, so it is not "unclear" either. `error` says what happened,
 and with a `store` the next run screens it again.
+
+## Screening titles and abstracts
+
+With `screen_on = "abstracts"`, `sources` is a
+[`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md)
+and each distinct record is screened on the title and abstract in its
+export. No file is read. Each row is named `"record <record_id>"`. A
+record with no abstract is screened on its title, the model is told that
+the abstract is missing, and `has_abstract` is `FALSE`. Duplicates are
+the ones
+[`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md)
+found, so two works with the same title stay two.
+
+`included`, `forward` and `deferred` are then record sets, not texts, so
+that
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+can never take an abstract for a paper. Download the full texts of
+`forward` and match them with `gr_records(screened$forward, files = )`.
+The result goes to `gr_screen()` for a full-text screening or to
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md),
+and its counts carry on from this screening. How well a model screens on
+abstracts depends on the review: check it with
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md).
+
+## Several requests at once
+
+Screening waits for each reply before it sends the next request. With
+`concurrent` above 1 it sends the requests of up to 10 times that many
+documents as one group, that many at a time, and then records the
+replies in the order of `sources`. The requests, the table, the store
+and the cost are the same. It needs the packages 'future' and
+'future.apply'; without them it warns and screens one at a time.
+
+A group is only as large as the limits allow with every reply at its
+longest: the limits of the trace's
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
+`max_total_calls` and, when the model has a price, `max_total_usd`. Near
+a limit it goes back to one document at a time and stops where it would
+have stopped. Two things differ. A request to stop
+([`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md))
+takes effect after the group in flight, and an interrupted group's
+requests are counted but its replies are lost. Providers limit requests
+per minute, so raise `concurrent` in steps. `stop_rule = "act"` needs
+each decision before the next request and takes `concurrent = 1` only.
 
 ## Settling unclear records without a person
 
@@ -352,12 +418,12 @@ writeLines("We randomly assigned participants to two groups.", f)
 
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file1ba46d90d768.txt
-#> Extracting 'file1ba46d90d768.txt' with the 'txt' extractor.
+#> [1/1] file1ce320920713.txt
+#> Extracting 'file1ce320920713.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$table[, c("document", "decision", "reason")]
 #>               document decision                           reason
-#> 1 file1ba46d90d768.txt  include Reports a randomised comparison.
+#> 1 file1ce320920713.txt  include Reports a randomised comparison.
 ```

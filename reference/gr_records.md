@@ -31,7 +31,10 @@ gr_records(
   `.nbib`). Lines that are not valid UTF-8 after decoding are read as
   Windows-1252, with a warning naming the file. A NUL character can cut
   a title or DOI short, so the whole export is skipped with a
-  `gr_export_unreadable` warning if its decoded text contains one.
+  `gr_export_unreadable` warning if its decoded text contains one. Or a
+  `gr_records`, to match its records to `files` without reading the
+  exports again; `dedupe` then does nothing, and a record that has a
+  file keeps it unless `files` gives it another.
 
 - files:
 
@@ -96,6 +99,10 @@ An object of class `gr_records`:
   [`gr_search()`](https://elkronos.github.io/harnessr/reference/gr_search.md),
   or `NULL`.
 
+- `export_file`:
+
+  The file each row's export named, as it was written there.
+
 - `unmatched_files`:
 
   Documents on disk that no record claims, usually a sign the export and
@@ -120,6 +127,14 @@ cites by author and year, and without an export those come from a model
 reading a title page. Author and year must be exact, and a model's
 reading is the loosest guarantee in the pipeline. An export supplies
 them as recorded data.
+
+## After screening on abstracts
+
+`gr_screen(screen_on = "abstracts")` returns the records it kept as
+`$forward`, a record set of its own. Once their full texts are
+downloaded, `gr_records(screened$forward, files = "pdfs")` matches the
+files to those records. The counts carry on from the search: records
+excluded on their abstract, reports sought, reports retrieved.
 
 ## References
 
@@ -155,7 +170,7 @@ writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - A trial of spacing",
 recs <- gr_records(ris)
 recs
 #> <gr_records> 1 record(s) from 1 export(s)
-#>   file1ba451d8f28e.ris 1
+#>   file1ce3798a8f74.ris 1
 #>   records identified       1
 #>   duplicates removed       0
 #>   records screened         1

@@ -2287,7 +2287,7 @@ each guide covers.</p>
 <tr>
 <td><code>sources</code></td>
 <td></td>
-<td>As gr_read_many(): file paths, a directory, or raw text.</td>
+<td>As gr_read_many(): file paths, a directory, or raw text; or a gr_records().</td>
 </tr>
 <tr>
 <td><code>protocol</code></td>
@@ -2403,6 +2403,16 @@ each guide covers.</p>
 <td><code>stop_alpha</code></td>
 <td><code>0.05</code></td>
 <td>Under stop_rule = "act", the target recall and the alpha of gr_stop_test().</td>
+</tr>
+<tr>
+<td><code>screen_on</code></td>
+<td><code>c("documents", "abstracts")</code></td>
+<td>"documents" (the default) screens the opening of each document. "abstracts" screens the titles and abstracts in a gr_records(), before any full text is downloaded.</td>
+</tr>
+<tr>
+<td><code>concurrent</code></td>
+<td><code>1L</code></td>
+<td>How many documents may have a request in flight at once, from 1 (the default) to 32. See "Several requests at once".</td>
 </tr>
 <tr>
 <td><code>...</code></td>

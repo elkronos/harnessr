@@ -110,7 +110,10 @@ format (what its "Send to: Citation manager" writes, usually <code>.nbib</code>)
 Lines that are not valid UTF-8 after decoding are read as Windows-1252,
 with a warning naming the file. A NUL character can cut a title or DOI
 short, so the whole export is skipped with a <code>gr_export_unreadable</code>
-warning if its decoded text contains one.</p></dd>
+warning if its decoded text contains one. Or a <code>gr_records</code>, to match its
+records to <code>files</code> without reading the exports again; <code>dedupe</code> then does
+nothing, and a record that has a file keeps it unless <code>files</code> gives it
+another.</p></dd>
 
 
 <dt id="arg-files">files<a class="anchor" aria-label="anchor" href="#arg-files"></a></dt>
@@ -166,6 +169,10 @@ records, reports sought, reports retrieved, reports not retrieved.</p></dd>
 <dt><code>search</code></dt>
 <dd><p>The <code><a href="gr_search.html">gr_search()</a></code>, or <code>NULL</code>.</p></dd>
 
+<dt><code>export_file</code></dt>
+<dd><p>The file each row's export named, as it was written
+there.</p></dd>
+
 <dt><code>unmatched_files</code></dt>
 <dd><p>Documents on disk that no record claims, usually
 a sign the export and the folder are out of step.</p></dd>
@@ -190,6 +197,16 @@ about the review, and a folder leaves it out.</p>
 year, and without an export those come from a model reading a title page.
 Author and year must be exact, and a model's reading is the loosest
 guarantee in the pipeline. An export supplies them as recorded data.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="after-screening-on-abstracts">After screening on abstracts<a class="anchor" aria-label="anchor" href="#after-screening-on-abstracts"></a></h2>
+
+
+<p><code>gr_screen(screen_on = "abstracts")</code> returns the records it kept as
+<code>$forward</code>, a record set of its own. Once their full texts are downloaded,
+<code>gr_records(screened$forward, files = "pdfs")</code> matches the files to those
+records. The counts carry on from the search: records excluded on their
+abstract, reports sought, reports retrieved.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -221,7 +238,7 @@ guideline for reporting systematic reviews. <em>BMJ</em>, n71.
 <span class="r-in"><span><span class="va">recs</span> <span class="op">&lt;-</span> <span class="fu">gr_records</span><span class="op">(</span><span class="va">ris</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">recs</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_records&gt; 1 record(s) from 1 export(s)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   file1ba451d8f28e.ris 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   file1ce3798a8f74.ris 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   records identified       1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   duplicates removed       0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   records screened         1</span>

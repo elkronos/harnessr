@@ -793,7 +793,7 @@ The table groups them by the stage of a run they belong to:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span>, <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;       ingest      segment         read       screen      extract   synthesise </span></span>
-<span><span class="co">#&gt;           22           20           55           39           11           32 </span></span>
+<span><span class="co">#&gt;           22           20           55           41           11           32 </span></span>
 <span><span class="co">#&gt;     evaluate conversation      options </span></span>
 <span><span class="co">#&gt;           34           25           47</span></span></code></pre></div>
 <table class="table">
@@ -836,7 +836,7 @@ for a folder</td>
 </tr>
 <tr class="even">
 <td>screen</td>
-<td>39</td>
+<td>41</td>
 <td>the arguments of <code><a href="../reference/gr_screen.html">gr_screen()</a></code> and the functions beside
 it</td>
 <td><code><a href="../articles/review.html">vignette("review")</a></code></td>
@@ -998,8 +998,7 @@ all</td>
 <td>
 <code>screen_tokens</code> of <code><a href="../reference/gr_screen.html">gr_screen()</a></code> (all that
 fits)</td>
-<td>you screen on titles and abstracts, or the deciding sentence lies
-past the cap</td>
+<td>the deciding sentence lies past the cap</td>
 </tr>
 <tr class="even">
 <td>screen</td>
@@ -1071,7 +1070,7 @@ way will inform them, and any change will be announced in NEWS. See
 “Where defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>. The
 spending limits are the exception: they are safety rules and stay
 on.</p>
-<p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists all 285 with their defaults
+<p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists all 287 with their defaults
 and where each default came from, and <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>
 returns them in R. The settings page links each setting that has a
 walkthrough to it; the walkthroughs are in ten guides, most of them near
@@ -1162,7 +1161,7 @@ the run then says so in its record and its report. The
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpCWP2cS/run-8cce52d62b6f</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmpGat7Bp/run-8e8a63437de1</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">run</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>

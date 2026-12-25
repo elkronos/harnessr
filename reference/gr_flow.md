@@ -31,7 +31,10 @@ gr_flow(screening = NULL, extraction = NULL, records = NULL, claims = NULL)
   so the counts begin where the search did: records identified,
   duplicates removed, reports sought and reports never retrieved.
   Without one the diagram starts at "sources given" and leaves out the
-  search, which a reader needs in order to repeat the review.
+  search, which a reader needs in order to repeat the review. For a
+  screening of abstracts, give the set the full texts were matched to
+  (`gr_records(screened$forward, files = )`): the reports sought and
+  retrieved then follow the screening.
 
 - claims:
 
@@ -70,8 +73,8 @@ cl <- hr_mock_client(function(messages, params) {
 f <- tempfile(fileext = ".txt"); writeLines("Revenue was 45.2 million.", f)
 s <- gr_screen(f, question = "What was revenue?",
                include = "Reports a revenue figure", client = cl)
-#> [1/1] file1ba42a2b7b9.txt
-#> Extracting 'file1ba42a2b7b9.txt' with the 'txt' extractor.
+#> [1/1] file1ce36ffdd0a.txt
+#> Extracting 'file1ce36ffdd0a.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).

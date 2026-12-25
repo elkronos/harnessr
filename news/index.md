@@ -105,6 +105,22 @@ what always needs a person.
 - `gr_outline(choice = "most_distinct")` picks the alternative that
   groups the claims most differently from the first.
 
+### Screening
+
+- `gr_screen(screen_on = "abstracts")` screens the titles and abstracts
+  in a
+  [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
+  before any full text is downloaded. What it keeps is a record set.
+  `gr_records(screened$forward, files = )` matches the full texts to it,
+  and the flow counts carry on from the search.
+- `gr_screen(concurrent = )` sends the requests of several documents at
+  once. The table, the trace, the store and the cost are those of one at
+  a time, and the run’s limits hold. The default is 1, as before. It
+  needs the packages future and future.apply.
+- [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md)
+  takes a `gr_records` in place of export files, to match its records to
+  files found later.
+
 ### Following and stopping a run
 
 - **Follow a run while it goes on.**

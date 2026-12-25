@@ -34,7 +34,7 @@ table(settings$stage, settings$tier)[stages, ]
 #>   ingest             19     3
 #>   segment            17     3
 #>   read               47     8
-#>   screen             28    11
+#>   screen             30    11
 #>   extract             8     3
 #>   synthesise         27     5
 ```
@@ -495,6 +495,8 @@ covers:
 | [`stop_rule`](https://elkronos.github.io/harnessr/articles/review.html#set-automatic) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `advise` | advanced | untested | “advise” (the default) screens every source; run gr_stop_test() yourself to see whether it could have stopped. |
 | [`stop_target`](https://elkronos.github.io/harnessr/articles/review.html#set-automatic) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `0.95` | advanced | untested | Under stop_rule = “act”, the target recall and the alpha of gr_stop_test(). |
 | [`stop_alpha`](https://elkronos.github.io/harnessr/articles/review.html#set-automatic) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `0.05` | advanced | untested | Under stop_rule = “act”, the target recall and the alpha of gr_stop_test(). |
+| [`screen_on`](https://elkronos.github.io/harnessr/articles/review.html#screening-abstracts) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `documents` | advanced | untested | “documents” (the default) screens the opening of each document. |
+| [`concurrent`](https://elkronos.github.io/harnessr/articles/review.html#screening-concurrent) | [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | `1` | advanced | untested | How many documents may have a request in flight at once, from 1 (the default) to 32. |
 | `n` | [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md) | `50` | basic |  | How many to draw: a whole number of at least 1. |
 | `of` | [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md) | `excluded` | basic |  | Which rows to sample from: “excluded”, “kept” (include and unclear), “all”, or “stacked” (every kept record and a sample of the excluded ones). |
 | `seed` | [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md) | `NULL` | advanced |  | A seed for the draw, so it is reproducible: the sample is drawn after set.seed(seed) and your session’s random number stream is put back afterwards. |

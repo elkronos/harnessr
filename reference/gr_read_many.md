@@ -318,6 +318,9 @@ helper could carry the accounting, but duplicate detection, the resume
 store and both run-level ceilings depend on order, and a parallel loop
 would have to serialise on each of them. Within a document,
 `hr_options(parallel = TRUE)` already applies.
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md),
+whose requests do not depend on one another, can send several at once:
+see its `concurrent`.
 
 ## See also
 
@@ -337,26 +340,26 @@ b <- tempfile(fileext = ".txt"); writeLines("Revenue was 51.8 million.", b)
 out <- gr_read_many(c(a, b), "What was revenue?", "fast", client = cl)
 #> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1ba4341e1665.txt
-#> Extracting 'file1ba4341e1665.txt' with the 'txt' extractor.
+#> [1/2] file1ce3303421de.txt
+#> Extracting 'file1ce3303421de.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
-#> [2/2] file1ba46a664212.txt
-#> Extracting 'file1ba46a664212.txt' with the 'txt' extractor.
+#> [2/2] file1ce343c22f66.txt
+#> Extracting 'file1ce343c22f66.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 out$summary[, c("document", "answer", "not_found", "status")]
 #>               document                            answer not_found status
-#> 1 file1ba4341e1665.txt Revenue was 45.2 million dollars.     FALSE     ok
-#> 2 file1ba46a664212.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 1 file1ce3303421de.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 2 file1ce343c22f66.txt Revenue was 45.2 million dollars.     FALSE     ok
 
 # A missing file gives one bad row, and the run goes on.
 bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", client = cl)
 #> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1ba4341e1665.txt
+#> [1/2] file1ce3303421de.txt
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
@@ -364,7 +367,7 @@ bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", clien
 #> Warning: Document 'no-such-file.txt' failed: File not found: 'no-such-file.txt'. If you meant to pass document text rather than a path, it must not end in something that looks like a file extension.
 bad$summary[, c("document", "status", "error")]
 #>               document status
-#> 1 file1ba4341e1665.txt     ok
+#> 1 file1ce3303421de.txt     ok
 #> 2     no-such-file.txt failed
 #>                                                                                                                                                       error
 #> 1                                                                                                                                                      <NA>

@@ -114,6 +114,15 @@
 <code>gr_outline(choice = "most_distinct")</code> picks the alternative that groups the claims most differently from the first.</li>
 </ul></div>
 <div class="section level3">
+<h3 id="screening-0-8-0-9000">Screening<a class="anchor" aria-label="anchor" href="#screening-0-8-0-9000"></a></h3>
+<ul><li>
+<code>gr_screen(screen_on = "abstracts")</code> screens the titles and abstracts in a <code><a href="../reference/gr_records.html">gr_records()</a></code>, before any full text is downloaded. What it keeps is a record set. <code>gr_records(screened$forward, files = )</code> matches the full texts to it, and the flow counts carry on from the search.</li>
+<li>
+<code>gr_screen(concurrent = )</code> sends the requests of several documents at once. The table, the trace, the store and the cost are those of one at a time, and the run’s limits hold. The default is 1, as before. It needs the packages future and future.apply.</li>
+<li>
+<code><a href="../reference/gr_records.html">gr_records()</a></code> takes a <code>gr_records</code> in place of export files, to match its records to files found later.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="following-and-stopping-a-run-0-8-0-9000">Following and stopping a run<a class="anchor" aria-label="anchor" href="#following-and-stopping-a-run-0-8-0-9000"></a></h3>
 <ul><li>
 <strong>Follow a run while it goes on.</strong> <code><a href="../reference/hr_watch.html">hr_watch()</a></code> wraps any call and reports each request, tool call, question to an approver and the spend so far, to a function or to a <code>progress.jsonl</code> file another process can read. It changes nothing about the run, and events hold no prompt, reply or credential. <code><a href="../reference/hr_progress.html">hr_progress()</a></code> adds events from your own code.</li>
