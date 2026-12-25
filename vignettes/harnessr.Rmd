@@ -618,7 +618,7 @@ table(factor(settings$stage, unique(settings$stage)))
 | ingest | 22 | `gr_ingest_spec()`, or by name in `answer_document()` | `vignette("ingest")` |
 | segment | 20 | `gr_segment_spec()`, or by name | `vignette("segment")` |
 | read | 55 | `gr_read_spec()`, or by name; `gr_read_many()` for a folder | `vignette("readers")` |
-| screen | 39 | the arguments of `gr_screen()` and the functions beside it | `vignette("review")` |
+| screen | 41 | the arguments of `gr_screen()` and the functions beside it | `vignette("review")` |
 | extract | 11 | the arguments of `gr_extract()` | `vignette("review")` |
 | synthesise | 32 | the arguments of `gr_synthesise()` and the functions beside it | `vignette("review")` |
 | evaluate | 34 | the arguments of `hr_benchmark()`, `hr_report()` and `hr_judge()` | `vignette("evaluate")`, `vignette("judges")`, `vignette("compare")` |
@@ -643,7 +643,7 @@ when to change each:
 | read | `cite` (`FALSE`) | you need to trace each statement to a chunk and a page |
 | read | `verify` (`FALSE`) | you will act on quotations without reading the source |
 | read | `recipe` (`"thorough"`), `store` (none) and `max_total_usd` (25 US dollars for the whole run) of `gr_read_many()` | a folder needs another recipe, a run is long enough to be interrupted, or the run should be allowed to spend more or less in all |
-| screen | `screen_tokens` of `gr_screen()` (all that fits) | you screen on titles and abstracts, or the deciding sentence lies past the cap |
+| screen | `screen_tokens` of `gr_screen()` (all that fits) | the deciding sentence lies past the cap |
 | screen | `recall_target` and `conf` (0.95 each), `n` and `of` of `gr_reference()` | your protocol promises a different recall, or the sample is too small to show it |
 | extract | `resolve` (`"first"`) | chunks of one document disagree and the later value is the right one |
 | extract | `require_quote` (`FALSE`) | the protocol says no quote, no datum |
@@ -659,7 +659,7 @@ inform them, and any change will be announced in NEWS. See "Where defaults come
 from" in `vignette("settings")`. The spending limits are the exception: they
 are safety rules and stay on.
 
-`vignette("settings")` lists all 285 with their defaults and where each
+`vignette("settings")` lists all 287 with their defaults and where each
 default came from, and `gr_settings_table()` returns them in R. The settings
 page links each setting that has a walkthrough to it; the walkthroughs are in
 ten guides, most of them near the end. Each walkthrough says what the setting

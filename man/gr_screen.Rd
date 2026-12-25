@@ -29,11 +29,14 @@ gr_screen(
   stop_rule = c("advise", "act"),
   stop_target = 0.95,
   stop_alpha = 0.05,
+  screen_on = c("documents", "abstracts"),
+  concurrent = 1L,
   ...
 )
 }
 \arguments{
-\item{sources}{As \code{\link[=gr_read_many]{gr_read_many()}}: file paths, a directory, or raw text.}
+\item{sources}{As \code{\link[=gr_read_many]{gr_read_many()}}: file paths, a directory, or raw text; or
+a \code{\link[=gr_records]{gr_records()}}.}
 
 \item{protocol}{A \code{\link[=gr_protocol]{gr_protocol()}} carrying the criteria and the review
 question. Give this, or \code{include}/\code{exclude} directly.}
@@ -117,6 +120,14 @@ stops once that test holds. See "Stopping early".}
 \item{stop_target, stop_alpha}{Under \code{stop_rule = "act"}, the \code{target}
 recall and the \code{alpha} of \code{\link[=gr_stop_test]{gr_stop_test()}}.}
 
+\item{screen_on}{\code{"documents"} (the default) screens the opening of each
+document. \code{"abstracts"} screens the titles and abstracts in a
+\code{\link[=gr_records]{gr_records()}}, before any full text is downloaded. See "Screening titles
+and abstracts".}
+
+\item{concurrent}{How many documents may have a request in flight at once,
+from 1 (the default) to 32. See "Several requests at once".}
+
 \item{...}{Recipe overrides, as in \code{\link[=gr_extract]{gr_extract()}}.}
 }
 \value{
@@ -144,6 +155,9 @@ it reads \code{forward}.}
 \item{\code{sources}}{Every source, one per row of \code{table}, so that
 \code{\link[=gr_resolve]{gr_resolve()}} can rebuild the sets above.}
 \item{\code{records}}{The \code{\link[=gr_records]{gr_records()}} the run was made over, or \code{NULL}.}
+\item{\code{screen_on}}{Only under \code{screen_on = "abstracts"}, that value.
+\code{table} then also has \code{record_id}, \code{title} and \code{has_abstract}, and
+\code{included}, \code{forward} and \code{deferred} are record sets.}
 \item{\code{sampling}}{Only when \code{samples} is above 1: a list of \code{samples},
 \code{sample_rule} and, under \code{"k_of_n"}, \code{sample_k}, the rule that turned
 the draws in \code{sample_decisions} into \code{decision}.}
@@ -174,6 +188,44 @@ denominator stays known. The
 same goes for a document whose screening request failed, or whose reply was
 not the JSON asked for: no model judged it, so it is not "unclear" either.
 \code{error} says what happened, and with a \code{store} the next run screens it again.
+}
+
+\section{Screening titles and abstracts}{
+
+With \code{screen_on = "abstracts"}, \code{sources} is a \code{\link[=gr_records]{gr_records()}} and each
+distinct record is screened on the title and abstract in its export. No
+file is read. Each row is named \code{"record <record_id>"}. A record with no
+abstract is screened on its title, the model is told that the abstract is
+missing, and \code{has_abstract} is \code{FALSE}. Duplicates are the ones
+\code{\link[=gr_records]{gr_records()}} found, so two works with the same title stay two.
+
+\code{included}, \code{forward} and \code{deferred} are then record sets, not texts, so
+that \code{\link[=gr_extract]{gr_extract()}} can never take an abstract for a paper. Download the
+full texts of \code{forward} and match them with
+\code{gr_records(screened$forward, files = )}. The result goes to \code{gr_screen()}
+for a full-text screening or to \code{\link[=gr_extract]{gr_extract()}}, and its counts carry on
+from this screening. How well a model screens on abstracts depends on the
+review: check it with \code{\link[=gr_calibrate]{gr_calibrate()}}.
+}
+
+\section{Several requests at once}{
+
+Screening waits for each reply before it sends the next request. With
+\code{concurrent} above 1 it sends the requests of up to 10 times that many
+documents as one group, that many at a time, and then records the replies
+in the order of \code{sources}. The requests, the table, the store and the cost
+are the same. It needs the packages 'future' and 'future.apply'; without
+them it warns and screens one at a time.
+
+A group is only as large as the limits allow with every reply at its
+longest: the limits of the trace's \code{\link[=hr_governor]{hr_governor()}}, \code{max_total_calls} and,
+when the model has a price, \code{max_total_usd}. Near a limit it goes back to
+one document at a time and stops where it would have stopped. Two things
+differ. A request to stop (\code{\link[=hr_request_stop]{hr_request_stop()}}) takes effect after the
+group in flight, and an interrupted group's requests are counted but its
+replies are lost. Providers limit requests per minute, so raise
+\code{concurrent} in steps. \code{stop_rule = "act"} needs each decision before the
+next request and takes \code{concurrent = 1} only.
 }
 
 \section{Settling unclear records without a person}{

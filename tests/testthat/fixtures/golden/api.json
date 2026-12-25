@@ -429,7 +429,7 @@
       "type": "function"
     },
     "gr_screen": {
-      "formals": ["sources", "protocol = NULL", "question = NULL", "include = NULL", "exclude = NULL", "recipe = \"research\"", "client = NULL", "store = NULL", "screen_tokens = NULL", "on_error = c(\"continue\", \"stop\")", "max_total_usd = NULL", "max_total_calls = NULL", "keep_answers = FALSE", "recursive = FALSE", "trace = NULL", "criteria_schema = c(\"decision\", \"per_criterion\")", "samples = 1L", "sample_rule = c(\"include_if_any\", \"majority\", \"k_of_n\")", "sample_k = NULL", "unclear = c(\"forward\", \"redraw\", \"second_model\")", "second_model = NULL", "stop_rule = c(\"advise\", \"act\")", "stop_target = 0.95", "stop_alpha = 0.05", "..."],
+      "formals": ["sources", "protocol = NULL", "question = NULL", "include = NULL", "exclude = NULL", "recipe = \"research\"", "client = NULL", "store = NULL", "screen_tokens = NULL", "on_error = c(\"continue\", \"stop\")", "max_total_usd = NULL", "max_total_calls = NULL", "keep_answers = FALSE", "recursive = FALSE", "trace = NULL", "criteria_schema = c(\"decision\", \"per_criterion\")", "samples = 1L", "sample_rule = c(\"include_if_any\", \"majority\", \"k_of_n\")", "sample_k = NULL", "unclear = c(\"forward\", \"redraw\", \"second_model\")", "second_model = NULL", "stop_rule = c(\"advise\", \"act\")", "stop_target = 0.95", "stop_alpha = 0.05", "screen_on = c(\"documents\", \"abstracts\")", "concurrent = 1L", "..."],
       "type": "function"
     },
     "gr_screen_sample_size": {

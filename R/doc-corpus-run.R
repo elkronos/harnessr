@@ -359,7 +359,9 @@ corpus_models_have <- function(models) {
 #' helper could carry the accounting, but duplicate detection, the resume store
 #' and both run-level ceilings depend on order, and a parallel loop would have
 #' to serialise on each of them. Within a document,
-#' `hr_options(parallel = TRUE)` already applies.
+#' `hr_options(parallel = TRUE)` already applies. [gr_screen()], whose requests
+#' do not depend on one another, can send several at once: see its
+#' `concurrent`.
 #'
 #' @seealso [answer_document()], [gr_compare()], [hr_cache_client()],
 #'   [hr_trace_cost()]
@@ -391,11 +393,13 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
 #' The work of gr_read_many(). `stop_when`, when given, is asked before each
 #' document that would be read, with the rows and answers so far and how many
 #' sources there are: a string it returns ends the reading, and is the reason
-#' in the row of every document left.
+#' in the row of every document left. With `concurrent` above 1, the documents
+#' are read in groups by read_ahead(), and the loop takes each one's answer in
+#' its turn. It is for readers whose requests do not depend on one another.
 #' @noRd
 read_corpus <- function(sources, question, recipe, client, store, on_error, max_total_usd,
                         max_total_calls, keep_answers, recursive, trace, overrides,
-                        stop_when = NULL) {
+                        stop_when = NULL, concurrent = 1L) {
   if (!is_nonblank(question)) gr_abort("`question` must be a non-empty string.")
   # Labelled UTF-8 when it is, before anything keeps or pastes it. A question
   # read from a file without an encoding is marked "unknown", and in a C
@@ -410,6 +414,12 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       gr_abort(paste0("Screening kept no documents, so there is nothing to read. `$table` says ",
                       "why each one was excluded, and `$summary` says which could not be read ",
                       "at all."), class = "gr_no_sources")
+    }
+    if (isTRUE(attr(sources, "no_files"))) {
+      gr_abort(paste0("None of these records has a document to read. Download the full texts ",
+                      "and match them with gr_records(records, files = \"folder\"). To screen ",
+                      "titles and abstracts, use gr_screen(records, screen_on = \"abstracts\")."),
+               class = "gr_no_sources")
     }
     gr_abort(paste0(
       # "Pass file paths" is not useful advice to somebody who just passed file
@@ -443,14 +453,17 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   # every document is already in `store` sends no request and needs no key.
   credentials_checked <- FALSE
   root <- attr(sources, "root")
-  labels <- make.unique(vapply(sources, corpus_label, character(1),
-                               root = root, USE.NAMES = FALSE), sep = "#")
+  # Titles and abstracts from a record set (abstract_sources()), not documents.
+  abstracts <- isTRUE(attr(sources, "abstracts"))
+  labels <- if (abstracts) attr(sources, "labels") else
+    make.unique(vapply(sources, corpus_label, character(1),
+                       root = root, USE.NAMES = FALSE), sep = "#")
   # Carried through so gr_extract()'s table can join to bibliographic fields the
   # export supplied, rather than to ones a model read off a title page.
   from_records <- attr(sources, "record_set")
   # Only with records to check against, so a run over files alone keeps the
   # columns it had.
-  check_identity <- inherits(from_records, "gr_records")
+  check_identity <- inherits(from_records, "gr_records") && !abstracts
 
   # A given trace is the PARENT, and this run still gets its own. This function
   # already uses the same arrangement for each document below. Running
@@ -547,6 +560,28 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   }
   # Cleaned-text hash -> index of the first source that had it.
   seen <- new.env(parent = emptyenv())
+  # The first source with this text, or NULL. Never for abstracts:
+  # gr_records() has already said which records are one work, and two works
+  # with one title and no abstract ("Editorial") are still two.
+  first_with <- function(h) {
+    if (is.null(h) || abstracts) NULL else mget(h, envir = seen, ifnotfound = list(NULL))[[1]]
+  }
+
+  concurrent <- can_read_ahead(concurrent)
+  # What read_ahead() has read and the loop has not taken yet, by index. A run
+  # that ends before it takes them has paid for them all the same.
+  ahead <- list()
+  ahead_from <- 1L
+  if (concurrent > 1L) {
+    on.exit(for (a in ahead) if (a$trace$calls > 0L) trace_absorb(trace, a$trace),
+            add = TRUE, after = FALSE)
+  }
+  # Quietly: the loop restores it again in its turn, and warns then.
+  in_store <- function(j) {
+    if (!is.null(store)) {
+      suppressWarnings(corpus_restore(store, corpus_key(sources[[j]], question, rec, client)))
+    }
+  }
 
   for (i in seq_along(sources)) {
     src <- sources[[i]]
@@ -611,7 +646,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       # distinct set. And a first copy restored after its duplicate was
       # counted twice.
       h <- restored$doc_hash
-      prior <- if (is.null(h)) NULL else mget(h, envir = seen, ifnotfound = list(NULL))[[1]]
+      prior <- first_with(h)
       restored$row$duplicate_of <- if (!is.null(prior)) labels[[prior]] else
         if (!is.null(h)) NA_character_ else
           corpus_stored_duplicate(restored$row[["duplicate_of", exact = TRUE]],
@@ -624,7 +659,12 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       next
     }
 
-    if (!stopped && hr_stop_requested()) {
+    # Read already, and paid for: no limit has anything left to stop. One that
+    # was only prepared has no answer, and every limit still holds for it.
+    pre <- ahead[[as.character(i)]]
+    ahead[[as.character(i)]] <- NULL
+    answered <- !is.null(pre$answer)
+    if (!answered && !stopped && hr_stop_requested()) {
       stopped <- TRUE
       stopped_why <- "the run was asked to stop before this document"
       # As the cost ceiling below is, so a saved trace says it was cut short.
@@ -647,7 +687,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # only be checked afterwards, since what a document costs is not knowable
     # until it has been read. That is why they are enforced in different
     # places.)
-    if (!stopped && !is.null(max_total_calls) && trace$calls >= max_total_calls) {
+    if (!answered && !stopped && !is.null(max_total_calls) && trace$calls >= max_total_calls) {
       stopped <- TRUE
       # Named as requests, with the two kinds apart: the ceiling counts
       # embeddings requests as hr_options(max_calls =) does, and "3 call(s)"
@@ -663,7 +703,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
                       format(max_total_calls, scientific = FALSE, trim = TRUE)),
               class = "gr_corpus_call_cap")
     }
-    if (stopped) {
+    if (stopped && !answered) {
+      if (!is.null(pre) && pre$trace$calls > 0L) trace_absorb(trace, pre$trace)
       rows[[i]] <- corpus_row(lab, status = "skipped",
                               error = stopped_why %||%
                                 "corpus ceiling reached before this document",
@@ -677,6 +718,20 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     if (!credentials_checked) {
       stop_if_no_credentials(client)
       credentials_checked <- TRUE
+    }
+    if (concurrent > 1L && is.null(pre) && i >= ahead_from) {
+      got <- read_ahead(i, sources, labels, question, rec, client, trace, concurrent,
+                        usd_left = if (!is.null(max_total_usd)) {
+                          max_total_usd - spent_priced - replayed
+                        },
+                        calls_left = if (!is.null(max_total_calls)) max_total_calls - trace$calls,
+                        stored = in_store, is_copy = function(h) !is.null(first_with(h)),
+                        copies = !abstracts)
+      ahead <- got$read
+      ahead_from <- got$upto + 1L
+      pre <- ahead[[as.character(i)]]
+      ahead[[as.character(i)]] <- NULL
+      answered <- !is.null(pre$answer)
     }
     # With what the run has spent so far, so a long run shows its cost as it
     # goes. Left off when nothing has been spent, and when a model with no
@@ -694,9 +749,10 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # corpus, the bug gr_compare() had between recipes. With a governor, the
     # forked one holds its call, spending and token limits less what the
     # documents before this one used, so they bound the whole run.
-    sub <- hr_trace(meta = list(recipe = rec$name, question = question, source = lab),
-                    governor = fork_governor(trace))
-    trace_inherit_draw(sub, trace)
+    sub <- pre$trace %||% corpus_doc_trace(trace, rec, question, lab)
+    # Prepared with a group and left out of it, this document is still held to
+    # what the group has since spent.
+    if (!is.null(pre) && !answered) sub$governor <- fork_governor(trace)
     # What the run spent before this document, so the progress line gives the
     # run's total and not this document's. NA when that is unknown.
     sub$spent_before <- spent
@@ -710,7 +766,9 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # Whether the file is the paper its record names: NA until the text is in.
     ident <- NA
     out <- withCallingHandlers(tryCatch({
-      doc <- gr_ingest(src, rec$ingest, trace = sub)
+      # Raised here, where this document's recorder hears it.
+      for (w in pre$warnings) warning(w)
+      doc <- pre$doc %||% gr_ingest(src, rec$ingest, trace = sub)
       # From the document, not from what was raised just now: a document served
       # from the ingestion cache raises nothing a second time.
       doc_w <- doc$warnings
@@ -728,19 +786,16 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       # two databases differs in metadata and whitespace and is the same
       # document. Hashing before segmentation also means the check costs one
       # local ingest rather than one read.
-      h <- gr_hash(list("readgpt-doc-v1", key_text(doc$text)))
-      # A document with pages that never became text is not a copy of one that
-      # was read in full, even when the text that did come out is the same.
-      # Documents read in full keep the hash they always had.
-      if (length(doc$stats$unread_pages)) h <- gr_hash(list(h, doc$stats$unread_pages))
-      prior <- mget(h, envir = seen, ifnotfound = list(NULL))[[1]]
+      h <- corpus_text_hash(doc)
+      prior <- first_with(h)
       if (!is.null(prior)) {
         structure(list(of = prior, hash = h, warnings = doc$warnings),
                   class = "gr_corpus_duplicate")
       } else {
-        ch <- gr_segment(doc, segment_for_read(rec$segment, rec$read), client = client,
-                         trace = sub)
-        a <- finish_answer(gr_read(ch, question, client, rec$read, trace = sub),
+        ch <- pre$chunks %||% gr_segment(doc, segment_for_read(rec$segment, rec$read),
+                                         client = client, trace = sub)
+        if (inherits(pre$answer, "condition")) stop(pre$answer)
+        a <- finish_answer(pre$answer %||% gr_read(ch, question, client, rec$read, trace = sub),
                            doc, ch, rec$name)
         attr(a, "doc_hash") <- h
         a
@@ -760,7 +815,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # parent the on.exit above folds it into.
     finally = trace_absorb(trace, sub)), gr_warning = doc_rec$record)
 
-    secs <- round(as.numeric(difftime(Sys.time(), started, units = "secs")), 2)
+    secs <- round(as.numeric(difftime(Sys.time(), started, units = "secs")) +
+                    as_num1(pre$seconds, 0), 2)
     # NOT na.rm = TRUE. hr_trace_cost() returns NA for a model with no registered
     # price precisely so that a total cannot quietly omit it; dropping the NA here
     # turned "we do not know what this cost" into "$0.0000", which then made
@@ -883,7 +939,10 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
                       if (length(unpriced_embed) == 1L) "its" else "their", unpriced_embed[[1]]),
               class = "gr_corpus_cost_floor")
     }
-    if (enforced && spent_priced + replayed >= max_total_usd) {
+    # Not while a group already read is still being taken in: those documents
+    # are not skipped, and the count of those that are would be wrong.
+    unread <- vapply(ahead, function(a) is.null(a$answer), logical(1))
+    if (enforced && all(unread) && spent_priced + replayed >= max_total_usd) {
       stopped <- TRUE
       if (i < length(sources)) {
         # On the run's trace, as a limit that stops a read is on the read's: a
@@ -1108,7 +1167,11 @@ corpus_sources <- function(sources, recursive = FALSE, quiet = FALSE) {
   # paths, which is the thing a user looks at most.
   if (inherits(sources, "gr_screening")) {
     rs <- sources$records
-    inc <- as.character(sources$included %||% character(0))
+    # A screening of abstracts kept records, not files. What can be read is
+    # the documents found for them, never the abstracts it screened.
+    on_records <- inherits(sources$included, "gr_records")
+    inc <- if (on_records) sources$included else
+      as.character(sources$included %||% character(0))
     # Unclear records are a deferral, and this reads only the included ones, as
     # 0.6.0 did. Said every time it happens, so the drop is never silent; 0.9.0
     # reads `forward` here instead.
@@ -1127,9 +1190,10 @@ corpus_sources <- function(sources, recursive = FALSE, quiet = FALSE) {
     # Explicitly, not by falling through: the file-vector branch below requires
     # every path to exist, so one moved or deleted file dropped the record set
     # and the search vanished from the audit.
-    out <- if (!length(inc)) structure(character(0), screened_out = TRUE) else
+    none <- if (on_records) !nrow(inc$records) else !length(inc)
+    out <- if (none) structure(character(0), screened_out = TRUE) else
       corpus_sources(inc, recursive = recursive, quiet = quiet)
-    if (inherits(rs, "gr_records")) attr(out, "record_set") <- rs
+    if (inherits(rs, "gr_records") && !on_records) attr(out, "record_set") <- rs
     return(out)
   }
   # A record set names the documents a search actually retrieved, which is a
@@ -1141,6 +1205,7 @@ corpus_sources <- function(sources, recursive = FALSE, quiet = FALSE) {
     keep <- is.na(r$duplicate_of) & !is.na(r$file)
     out <- r$file[keep]
     attr(out, "root") <- NULL
+    attr(out, "no_files") <- !length(out) && nrow(r) > 0L
     # The whole record set, not just its rows: the search strategy lives on the
     # object, and the audit's "The search" section is built from it.
     attr(out, "record_set") <- sources

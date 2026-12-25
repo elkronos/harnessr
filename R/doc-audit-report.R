@@ -249,7 +249,11 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
   # The screening and extraction objects now carry the record set they were run
   # over, so the search reaches the report whether or not the caller remembered
   # to hand it over a second time at the end. Passing `records` still wins.
-  records <- records %||% screening$records %||% extraction$records
+  # An extraction after a screening of abstracts knows more: which reports
+  # were sought and found.
+  records <- records %||%
+    (if (identical(screening[["screen_on", exact = TRUE]], "abstracts")) extraction$records) %||%
+    screening$records %||% extraction$records
   review <- !is.null(screening) || !is.null(extraction) || !is.null(synthesis)
   body <- c(
     audit_header(title, question, protocol, screening, extraction, synthesis, answer,
