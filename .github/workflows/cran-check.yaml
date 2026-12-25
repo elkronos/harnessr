@@ -1,11 +1,11 @@
 name: cran-check
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} on {1}', github.event.pull_request.number, github.event.pull_request.base.sha) || github.workflow }}
 
-# Check the release and development versions of R on all three systems.
+# Check the release and development versions of R on Linux and Windows. Each Mac has its own workflow.
 # The CRAN test selection runs in one process. The regular checks run every file.
 
 on:
-  push:
-    branches: [main, master]
+  workflow_call:
   pull_request:
     branches: [main, master]
   schedule:
@@ -16,20 +16,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: cran-check-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   as-cran:
-    # Start on the same Intel pool as the regular Mac check. On a retry
-    # use the other pool if GitHub could not allocate a runner.
-    runs-on: ${{ matrix.os == 'macos-26-intel' && contains(fromJSON('["2", "4", "6", "8", "10"]'), github.run_attempt) && 'macos-latest' || matrix.os }}
+    runs-on: ${{ matrix.os }}
     name: as CRAN, ${{ matrix.os }} (R ${{ matrix.r }})
-    timeout-minutes: ${{ matrix.os == 'macos-26-intel' && 150 || 120 }}
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-26-intel]
+        os: [ubuntu-latest, windows-latest]
         r: [release, devel]
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -39,22 +37,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: r-lib/actions/setup-r@v2
+      - uses: ./.github/actions/check-as-cran
         with:
           r-version: ${{ matrix.r }}
-          http-user-agent: ${{ matrix.r == 'devel' && 'release' || '' }}
-          use-public-rspm: true
-
-      - uses: r-lib/actions/setup-pandoc@v2
-
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::rcmdcheck
-
-      - uses: r-lib/actions/check-r-package@v2
-        env:
-          NOT_CRAN: 'false'
-        with:
-          args: 'c("--no-manual", "--as-cran")'
-          # A note is expected until the package is on CRAN. Warnings fail.
-          error-on: '"warning"'

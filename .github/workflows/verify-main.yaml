@@ -1,0 +1,61 @@
+name: verify-main
+
+on:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    name: Verify the merged tree and PR checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+    outputs:
+      reuse: ${{ steps.verify.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: verify
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 dev/ci/verify-merge.py
+
+  # Local reusable workflows run at the caller's commit, even if another
+  # merge lands while the jobs are queued. Only positive proof skips them.
+  r-cmd-check:
+    needs: evidence
+    if: ${{ !cancelled() && needs.evidence.outputs.reuse != 'true' }}
+    uses: ./.github/workflows/R-CMD-check.yaml
+  r-cmd-check-macos:
+    needs: evidence
+    if: ${{ !cancelled() && needs.evidence.outputs.reuse != 'true' }}
+    uses: ./.github/workflows/R-CMD-check-macos.yaml
+  cran-check:
+    needs: evidence
+    if: ${{ !cancelled() && needs.evidence.outputs.reuse != 'true' }}
+    uses: ./.github/workflows/cran-check.yaml
+  cran-macos-devel:
+    needs: evidence
+    if: ${{ !cancelled() && needs.evidence.outputs.reuse != 'true' }}
+    uses: ./.github/workflows/cran-macos-devel.yaml
+  cran-macos-release:
+    needs: evidence
+    if: ${{ !cancelled() && needs.evidence.outputs.reuse != 'true' }}
+    uses: ./.github/workflows/cran-macos-release.yaml
+  wider-checks:
+    needs: evidence
+    if: ${{ !cancelled() && needs.evidence.outputs.reuse != 'true' }}
+    uses: ./.github/workflows/wider-checks.yaml
+  tests:
+    needs: evidence
+    if: ${{ !cancelled() && needs.evidence.outputs.reuse != 'true' }}
+    uses: ./.github/workflows/tests.yaml

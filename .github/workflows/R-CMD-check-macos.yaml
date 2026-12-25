@@ -1,8 +1,8 @@
 name: R-CMD-check-macos
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} on {1}', github.event.pull_request.number, github.event.pull_request.base.sha) || github.workflow }}
 
 on:
-  push:
-    branches: [main, master]
+  workflow_call:
   pull_request:
     branches: [main, master]
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
 # A Mac that never gets a runner can be retried as soon as this workflow
 # finishes, even when Linux is still checking the same commit.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: R-CMD-check-macos-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

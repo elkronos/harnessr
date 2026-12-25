@@ -1,11 +1,11 @@
 name: wider-checks
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} on {1}', github.event.pull_request.number, github.event.pull_request.base.sha) || github.workflow }}
 
 # What the other checks leave out: the oldest R the package says it supports,
 # Windows, database imports, PDF extraction and OCR.
 
 on:
-  push:
-    branches: [main, master]
+  workflow_call:
   pull_request:
     branches: [main, master]
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: wider-checks-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

@@ -52,7 +52,7 @@ test_filter <- function(files) {
 # in a process with the machine to itself.
 timed_files <- function(files, dir) {
   files[vapply(file.path(dir, files), function(f) {
-    any(grepl("system[.]time|proc[.]time|expect_lte?[(]took", readLines(f, warn = FALSE)))
+    any(grepl("system[.]time|proc[.]time|scaling_time[(]|expect_lte?[(]took", readLines(f, warn = FALSE)))
   }, logical(1))]
 }
 

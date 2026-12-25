@@ -339,7 +339,9 @@ test_that("document-scoped cleaning takes time in proportion to the document", {
     b[round(n * 0.85)] <- "References"
     b
   }
-  timed <- function(n) system.time(gr_clean(mk(n), steps = c("references", "headers_footers")))[["elapsed"]]
+  timed <- function(n) {
+    scaling_time(function() gr_clean(mk(n), steps = c("references", "headers_footers")))
+  }
   small <- max(timed(1000L), 0.02)
   # Eight times the blocks. Before: about 50 times the time.
   expect_lt(timed(8000L) / small, 20)

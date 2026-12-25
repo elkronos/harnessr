@@ -1,0 +1,42 @@
+name: Check as CRAN
+description: Check the package with suggested dependencies and CRAN settings.
+inputs:
+  r-version:
+    description: R version to install
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: r-lib/actions/setup-r@v2
+      with:
+        r-version: ${{ inputs.r-version }}
+        http-user-agent: ${{ inputs.r-version == 'devel' && 'release' || '' }}
+        use-public-rspm: true
+
+    - uses: r-lib/actions/setup-pandoc@v2
+
+    # R-devel on Apple silicon can need source builds before binaries
+    # appear. data.table includes libintl.h when R has translations.
+    - name: Supply gettext headers for Apple silicon source builds
+      if: runner.os == 'macOS' && runner.arch == 'ARM64'
+      shell: bash
+      run: |
+        if [[ ! -f "$(brew --prefix gettext)/include/libintl.h" ]]; then
+          brew install gettext
+        fi
+        headers="$(brew --prefix gettext)/include"
+        test -f "$headers/libintl.h"
+        echo "CPATH=$headers${CPATH:+:$CPATH}" >> "$GITHUB_ENV"
+
+    - uses: r-lib/actions/setup-r-dependencies@v2
+      with:
+        extra-packages: any::rcmdcheck
+
+    - uses: r-lib/actions/check-r-package@v2
+      env:
+        NOT_CRAN: 'false'
+      with:
+        artifact-name: cran-${{ runner.os }}-${{ runner.arch }}-${{ inputs.r-version }}
+        args: 'c("--no-manual", "--as-cran")'
+        # A note is expected until the package is on CRAN. Warnings fail.
+        error-on: '"warning"'

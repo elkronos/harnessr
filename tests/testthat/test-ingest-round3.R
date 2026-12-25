@@ -111,9 +111,7 @@ test_that("reading HTML takes time in proportion to the page", {
   timed <- function(html, reps = 1L) {
     p <- withr::local_tempfile(fileext = ".html")
     writeLines(html, p)
-    min(vapply(seq_len(reps), function(i) {
-      system.time(harnessr:::extract_html(p, list()))[["elapsed"]]
-    }, numeric(1)))
+    scaling_time(function() harnessr:::extract_html(p, list()), reps)
   }
   br_page <- function(n) paste0("<html><body>", paste0("line ", seq_len(n), collapse = "<br>"),
                                 "</body></html>")
