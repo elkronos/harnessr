@@ -87,7 +87,7 @@ A pull request runs these workflows:
 | `pr-lint.yaml` | `lint changed R files` | the `lint` mode |
 | `pkgdown.yaml` | `pkgdown` | builds the site without publishing it, only when the pull request changes a file the site is built from (the list is in the workflow) |
 | `wider-checks.yaml` | `ubuntu-latest (R 4.1)`, `windows-latest (R release)`, `SQLite and PDF tests` | the same package check on the oldest R the package supports and on Windows, and the SQLite, PostgreSQL, PDF and OCR tests |
-| `cran-check.yaml` | `as CRAN` on Ubuntu, Windows and macOS | Runs `--as-cran` with suggested packages on both R release and R-devel |
+| `cran-check.yaml`, `cran-macos-release.yaml`, `cran-macos-devel.yaml` | `as CRAN` on Ubuntu, Windows and macOS | Runs `--as-cran` with suggested packages on both R release and R-devel |
 | `sandbox-image.yaml` | `image` | builds the coding agent’s container image and runs the container tests in it, only when the pull request changes the image or the sandbox (the list is in the workflow); also weekly and by hand |
 
 The SQLite and PDF job starts a disposable PostgreSQL cluster with
@@ -109,28 +109,32 @@ must fit CRAN’s time limit and use every exported function. Three guides
 (`compare`, `evaluate`, `experiments`) are rebuilt there without running
 their code; `R CMD build` always runs it.
 
-The six CRAN checks also run every Monday at 05:17 UTC. Both Mac
-workflows start on Intel and use Apple silicon on even attempts. The
-regular Mac check uses two test processes to leave room for the runner
-and allows 180 minutes. The Mac CRAN jobs allow 150 minutes.
+The six CRAN checks also run every Monday at 05:17 UTC. Each Mac check
+runs in its own workflow so GitHub can retry a lost machine without
+waiting for another job. Macs start on Intel and use Apple silicon on
+even attempts. The regular Mac check uses two test processes and allows
+180 minutes. Each Mac CRAN check allows 150 minutes.
 
-`retry-macos.yaml` checks GitHub’s annotations and step results. It
-retries failed jobs when GitHub could not assign a Mac or lost contact
-with one during an unfinished step. The regular Mac check also retries
-network failures during setup. A completed package failure or a failure
-on another platform stops recovery. No pull request code runs in the
-retry workflow.
+`retry-macos.yaml` covers the package checks on macOS, Windows and
+Linux. It retries failed or cancelled jobs when GitHub reports that it
+could not assign a runner or lost contact during an unfinished step. The
+regular Mac check also retries network failures during setup. A
+completed package failure or a manual cancellation stops recovery. The
+retry workflow reads GitHub metadata and never checks out pull request
+code.
 
-After five attempts, only an allocation failure on the latest run of
-each workflow on the current main commit qualifies for further retries.
-GitHub checks every three hours for up to five more attempts. A
-prolonged outage can still leave a failed check. If the retry workflow
-itself fails on one of the first four attempts, nothing retries that
-check: rerun it by hand. No other platform can certify a Mac build.
+GitHub can show a failure until a new attempt succeeds. A completion
+event starts recovery for the first four attempts. Twice an hour a
+scheduled check also looks for missed events and longer outages on the
+current default branch commit. It checks the latest run of each workflow
+and stops after ten attempts. A prolonged outage still needs a working
+runner to certify the build.
 
-All five package checks must pass: three on Linux, one on macOS and one
-on Windows. Run `Rscript dev/ci/check-package-workflows.R` with `yaml`
-installed to verify the platform settings and shared check.
+The branch must be up to date with main before merging. Its 21 required
+GitHub Actions checks include all six CRAN jobs and all five regular
+package checks across Linux, macOS and Windows. Run
+`Rscript dev/ci/check-package-workflows.R` with `yaml` installed to
+verify the platform settings and shared check.
 
 After installing the current source, run
 `Rscript dev/ci/test-groups.R 2 4` from the repository root to repeat
@@ -180,12 +184,21 @@ Adding or removing a label reruns `pr-checks.yaml`, so a label added
 after review turns its check green without a new push. Lint reads no
 label, so a label change does not rerun it; a push or a reopen does. A
 new push to a pull request cancels the older runs of the same workflow.
-On `main`, each merge gets its own run of the package checks, the source
-tests and `wider-checks.yaml`. The `pkgdown.yaml` workflow builds and
-publishes the site from the newest push to `main`. Only a run on `main`
-publishes: a release does not start `pkgdown.yaml`, and a run by hand on
-another branch builds the site without publishing it. Each publish
-replaces everything on `gh-pages`.
+
+On every push to `main`, `verify-main.yaml` checks the previous tip,
+merged pull request and Git tree. Each required result must come from
+the expected GitHub Actions workflow for that pull request, base and
+head, and must have passed before merge. The run summary links to the
+evidence. If any proof is missing, including when the API is
+unavailable, all seven source and package workflows run on the pushed
+commit. The Monday CRAN runs always use fresh workers. Run
+`python3 dev/ci/check-merge.py` to test the decision.
+
+The `pkgdown.yaml` workflow builds and publishes the site from the
+newest push to `main`. Only a run on `main` publishes: a release does
+not start `pkgdown.yaml`, and a run by hand on another branch builds the
+site without publishing it. Each publish replaces everything on
+`gh-pages`.
 
 `pr-checks.yaml` used to run five checks: `no weakened tests`,
 `no unreviewed dependencies`, `lint changed R files`,

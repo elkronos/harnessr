@@ -172,6 +172,6 @@ set <- ag_mine_tasks(repo, "mine")
 # The tests call g(), a name the task never states.
 ag_task_set_review(set, repo)$review[, c("id", "unstated")]
 #>            id unstated
-#> 1 c3b64932e6e      g()
+#> 1 cbaad9c141a      g()
 fixed <- ag_task_set_review(set, repo, apply = "state")$set
 ```

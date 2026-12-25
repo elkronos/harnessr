@@ -124,9 +124,9 @@ hr_signal("demo.confident", TRUE, tr, item_id = "q1")
 hr_signal("demo.confident", c(0.9, 0.2), tr, item_id = c("q2", "q3"))
 hr_signals(tr)
 #>                          run_id step source recipe         signal    type
-#> 1 run_20261224221026.688_22be1f    1   <NA>   <NA> demo.confident logical
-#> 2 run_20261224221026.688_22be1f    2   <NA>   <NA> demo.confident numeric
-#> 3 run_20261224221026.688_22be1f    2   <NA>   <NA> demo.confident numeric
+#> 1 run_20261225010110.216_74acd9    1   <NA>   <NA> demo.confident logical
+#> 2 run_20261225010110.216_74acd9    2   <NA>   <NA> demo.confident numeric
+#> 3 run_20261225010110.216_74acd9    2   <NA>   <NA> demo.confident numeric
 #>   item_id index value score refs
 #> 1      q1     1  TRUE   1.0 <NA>
 #> 2      q2     1   0.9   0.9 <NA>
@@ -143,7 +143,7 @@ ans <- gr_read(ch, "What was revenue?", cl, "iterative")
 #> Reading with 'iterative' (topk|rounds*2|forward) over 5 chunk(s).
 hr_signals(ans)
 #>                          run_id step source recipe                  signal
-#> 1 run_20261224221026.713_baaf1a    5   <NA>   <NA> gr.iterative.can_answer
+#> 1 run_20261225010110.250_0d21f4    5   <NA>   <NA> gr.iterative.can_answer
 #>      type item_id index value score        refs
 #> 1 logical    <NA>     1  TRUE     1 {"round":1}
 

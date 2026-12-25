@@ -155,7 +155,7 @@ writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - A trial of spacing",
 recs <- gr_records(ris)
 recs
 #> <gr_records> 1 record(s) from 1 export(s)
-#>   file1d0960e71cab.ris 1
+#>   file1ba451d8f28e.ris 1
 #>   records identified       1
 #>   duplicates removed       0
 #>   records screened         1

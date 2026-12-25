@@ -265,7 +265,7 @@ the model never saw was not checked. <code><a href="https://rdrr.io/r/base/print
 <span class="r-in"><span><span class="co"># The tests call g(), a name the task never states.</span></span></span>
 <span class="r-in"><span><span class="fu">ag_task_set_review</span><span class="op">(</span><span class="va">set</span>, <span class="va">repo</span><span class="op">)</span><span class="op">$</span><span class="va">review</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"unstated"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>            id unstated</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 c3b64932e6e      g()</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 cbaad9c141a      g()</span>
 <span class="r-in"><span><span class="va">fixed</span> <span class="op">&lt;-</span> <span class="fu">ag_task_set_review</span><span class="op">(</span><span class="va">set</span>, <span class="va">repo</span>, apply <span class="op">=</span> <span class="st">"state"</span><span class="op">)</span><span class="op">$</span><span class="va">set</span></span></span>
 </code></pre></div>
     </div>
