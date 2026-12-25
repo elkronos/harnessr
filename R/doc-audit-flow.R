@@ -120,8 +120,7 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
     fwd <- sum(!is.na(t$decision) & t$decision %in% c("include", "unclear") & own)
     add("kept for full text", fwd, "include and unclear: $forward")
     add("  deferred to full text", sum(!is.na(t$decision) & t$decision == "unclear" & own),
-        paste0("unclear: $deferred. gr_extract(screening) reads only the included ones ",
-               "in this release, and warns when it leaves these out"))
+        "unclear: $deferred. gr_extract(screening) reads these with the included ones")
     # Only a set made after this screening knows which reports were sought.
     if (abstracts && inherits(records, "gr_records") &&
         "records excluded" %in% records$counts$stage) {

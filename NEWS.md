@@ -1,4 +1,4 @@
-# harnessr 0.8.0.9000
+# harnessr 0.9.0
 
 ## Corrections
 
@@ -23,6 +23,13 @@
 
 ## Changed defaults
 
+* **`gr_extract(screening)` reads unclear records too.** It reads
+  `$forward`, the included and unclear records, as 0.7.0 said it would from
+  this version. So does any function that takes a screening as its sources.
+  Before, it read `$included` and warned. It now says how many unclear
+  records it reads. They cost requests, and they reach the write-up unless
+  you settle them with `gr_resolve()`. Pass `screening$included` to leave
+  them out.
 * **A batch of documents has a total spending limit.** `gr_read_many()`,
   `gr_screen()` and `gr_extract()` stop once a run has spent 25 US dollars
   in all, and keep every finished answer. Before, only each document had a

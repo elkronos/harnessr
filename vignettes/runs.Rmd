@@ -237,8 +237,8 @@ Degradations are classed warnings:
 - `gr_parallel_share` for a parallel item whose share refused a later request
   (below).
 - `gr_bad_correct` for a `gr_compare()` `correct` function that fails (below).
-- `gr_unclear_dropped` when `gr_extract()` leaves unclear screening records out
-  (`vignette("review")`).
+- `gr_unclear_dropped` when a screening saved by a version before 0.7.0 has no
+  `forward`, so its unclear records are not read (`vignette("review")`).
 - `hr_unpriced_model` for a request sent to a model with no price under a
   spending limit, and `hr_stale_price` for a cost computed from old prices,
   each once per model per session (below).

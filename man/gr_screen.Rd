@@ -145,10 +145,8 @@ vector of paths cannot carry the search, so \code{gr_extract(screened)}
 keeps it and \code{gr_extract(screened$included)} does not.}
 \item{\code{forward}}{The distinct sources kept for full text: \code{"include"}
 and \code{"unclear"}. An unclear record is a deferral, not an exclusion,
-so this is the set a review should read next. In this release
-\code{gr_extract(screened)} still reads \code{included}, and warns (class
-\code{gr_unclear_dropped}) when that leaves unclear records out; from 0.9.0
-it reads \code{forward}.}
+so this is the set a review should read next, and the one
+\code{gr_extract(screened)} reads. Before 0.9.0 that read \code{included}.}
 \item{\code{deferred}}{The distinct sources whose decision was
 \code{"unclear"}: the ones a person still has to decide, with
 \code{\link[=gr_resolve]{gr_resolve()}}.}
