@@ -20,7 +20,10 @@ format (what its "Send to: Citation manager" writes, usually \code{.nbib}).
 Lines that are not valid UTF-8 after decoding are read as Windows-1252,
 with a warning naming the file. A NUL character can cut a title or DOI
 short, so the whole export is skipped with a \code{gr_export_unreadable}
-warning if its decoded text contains one.}
+warning if its decoded text contains one. Or a \code{gr_records}, to match its
+records to \code{files} without reading the exports again; \code{dedupe} then does
+nothing, and a record that has a file keeps it unless \code{files} gives it
+another.}
 
 \item{files}{A directory of documents, or a character vector of paths, to
 match records against. Optional: a record set is useful before anything has
@@ -64,6 +67,8 @@ duplicate's row.}
 \item{\code{counts}}{Identified, per database, duplicates removed, distinct
 records, reports sought, reports retrieved, reports not retrieved.}
 \item{\code{search}}{The \code{gr_search()}, or \code{NULL}.}
+\item{\code{export_file}}{The file each row's export named, as it was written
+there.}
 \item{\code{unmatched_files}}{Documents on disk that no record claims, usually
 a sign the export and the folder are out of step.}
 }
@@ -91,6 +96,15 @@ An export also supplies citations. \code{\link[=gr_synthesise]{gr_synthesise()}}
 year, and without an export those come from a model reading a title page.
 Author and year must be exact, and a model's reading is the loosest
 guarantee in the pipeline. An export supplies them as recorded data.
+}
+
+\section{After screening on abstracts}{
+
+\code{gr_screen(screen_on = "abstracts")} returns the records it kept as
+\verb{$forward}, a record set of its own. Once their full texts are downloaded,
+\code{gr_records(screened$forward, files = "pdfs")} matches the files to those
+records. The counts carry on from the search: records excluded on their
+abstract, reports sought, reports retrieved.
 }
 
 \examples{

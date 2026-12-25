@@ -129,6 +129,12 @@
     "test has not been measured here.")),
   gr_screen.stop_target = ev_untested("The recall target gr_stop_test() has."),
   gr_screen.stop_alpha = ev_untested("The significance level gr_stop_test() has."),
+  gr_screen.screen_on = ev_untested(paste0(
+    "\"documents\": the opening of each document, as before the setting existed; screening ",
+    "on abstracts has not been compared with people here.")),
+  gr_screen.concurrent = ev_untested(paste0(
+    "1: one document at a time, as before the setting existed. It changes how long a run ",
+    "takes, not what it asks or decides.")),
   gr_outline.choice = ev_untested(paste0(
     "\"first\": the outline that came back before the setting existed; the most distinct ",
     "one has not been compared.")),
@@ -318,7 +324,8 @@
   screen.sample_k = "review#set-screen-reply",
   screen.unclear = "review#set-automatic", screen.second_model = "review#set-automatic",
   screen.stop_rule = "review#set-automatic", screen.stop_target = "review#set-automatic",
-  screen.stop_alpha = "review#set-automatic", synthesise.choice = "review#set-automatic",
+  screen.stop_alpha = "review#set-automatic", screen.screen_on = "review#screening-abstracts",
+  screen.concurrent = "review#screening-concurrent", synthesise.choice = "review#set-automatic",
   screen.gr_calibrate.recall_target = "review#set-calibration",
   screen.gr_calibrate.conf = "review#set-calibration",
   screen.gr_calibrate.max_width = "review#set-calibration",

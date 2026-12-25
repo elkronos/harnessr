@@ -270,7 +270,8 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' The stage before [gr_extract()]. It makes one model call per document and
 #' records a decision and a reason for each, without dropping any document.
 #'
-#' @param sources As [gr_read_many()]: file paths, a directory, or raw text.
+#' @param sources As [gr_read_many()]: file paths, a directory, or raw text; or
+#'   a [gr_records()].
 #' @param max_total_calls,trace As [gr_read_many()]. Pass the same `trace` to
 #'   [gr_extract()] and [gr_synthesise()] and it accumulates the whole review,
 #'   while each stage keeps its own for its own cost and its own ceiling.
@@ -340,6 +341,12 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'   stops once that test holds. See "Stopping early".
 #' @param stop_target,stop_alpha Under `stop_rule = "act"`, the `target`
 #'   recall and the `alpha` of [gr_stop_test()].
+#' @param screen_on `"documents"` (the default) screens the opening of each
+#'   document. `"abstracts"` screens the titles and abstracts in a
+#'   [gr_records()], before any full text is downloaded. See "Screening titles
+#'   and abstracts".
+#' @param concurrent How many documents may have a request in flight at once,
+#'   from 1 (the default) to 32. See "Several requests at once".
 #' @param ... Recipe overrides, as in [gr_extract()].
 #'
 #' @return An object of class `gr_screening`:
@@ -366,6 +373,9 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'     \item{`sources`}{Every source, one per row of `table`, so that
 #'       [gr_resolve()] can rebuild the sets above.}
 #'     \item{`records`}{The [gr_records()] the run was made over, or `NULL`.}
+#'     \item{`screen_on`}{Only under `screen_on = "abstracts"`, that value.
+#'       `table` then also has `record_id`, `title` and `has_abstract`, and
+#'       `included`, `forward` and `deferred` are record sets.}
 #'     \item{`sampling`}{Only when `samples` is above 1: a list of `samples`,
 #'       `sample_rule` and, under `"k_of_n"`, `sample_k`, the rule that turned
 #'       the draws in `sample_decisions` into `decision`.}
@@ -391,6 +401,40 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' same goes for a document whose screening request failed, or whose reply was
 #' not the JSON asked for: no model judged it, so it is not "unclear" either.
 #' `error` says what happened, and with a `store` the next run screens it again.
+#'
+#' @section Screening titles and abstracts:
+#' With `screen_on = "abstracts"`, `sources` is a [gr_records()] and each
+#' distinct record is screened on the title and abstract in its export. No
+#' file is read. Each row is named `"record <record_id>"`. A record with no
+#' abstract is screened on its title, the model is told that the abstract is
+#' missing, and `has_abstract` is `FALSE`. Duplicates are the ones
+#' [gr_records()] found, so two works with the same title stay two.
+#'
+#' `included`, `forward` and `deferred` are then record sets, not texts, so
+#' that [gr_extract()] can never take an abstract for a paper. Download the
+#' full texts of `forward` and match them with
+#' `gr_records(screened$forward, files = )`. The result goes to `gr_screen()`
+#' for a full-text screening or to [gr_extract()], and its counts carry on
+#' from this screening. How well a model screens on abstracts depends on the
+#' review: check it with [gr_calibrate()].
+#'
+#' @section Several requests at once:
+#' Screening waits for each reply before it sends the next request. With
+#' `concurrent` above 1 it sends the requests of up to 10 times that many
+#' documents as one group, that many at a time, and then records the replies
+#' in the order of `sources`. The requests, the table, the store and the cost
+#' are the same. It needs the packages 'future' and 'future.apply'; without
+#' them it warns and screens one at a time.
+#'
+#' A group is only as large as the limits allow with every reply at its
+#' longest: the limits of the trace's [hr_governor()], `max_total_calls` and,
+#' when the model has a price, `max_total_usd`. Near a limit it goes back to
+#' one document at a time and stops where it would have stopped. Two things
+#' differ. A request to stop ([hr_request_stop()]) takes effect after the
+#' group in flight, and an interrupted group's requests are counted but its
+#' replies are lost. Providers limit requests per minute, so raise
+#' `concurrent` in steps. `stop_rule = "act"` needs each decision before the
+#' next request and takes `concurrent = 1` only.
 #'
 #' @section Settling unclear records without a person:
 #' With `unclear = "redraw"` or `"second_model"`, the records left `"unclear"`
@@ -476,9 +520,20 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
                       sample_rule = c("include_if_any", "majority", "k_of_n"),
                       sample_k = NULL, unclear = c("forward", "redraw", "second_model"),
                       second_model = NULL, stop_rule = c("advise", "act"),
-                      stop_target = 0.95, stop_alpha = 0.05, ...) {
+                      stop_target = 0.95, stop_alpha = 0.05,
+                      screen_on = c("documents", "abstracts"), concurrent = 1L, ...) {
   unclear <- match.arg(unclear)
   stop_rule <- match.arg(stop_rule)
+  screen_on <- match.arg(screen_on)
+  abstracts <- identical(screen_on, "abstracts")
+  concurrent <- check_concurrent(concurrent, stop_rule)
+  if (abstracts) {
+    if (!inherits(sources, "gr_records")) {
+      gr_abort(paste0("`screen_on = \"abstracts\"` needs `sources` to be a gr_records(), which ",
+                      "holds each record's title and abstract."), class = "gr_bad_setting")
+    }
+    sources <- abstract_sources(sources)
+  }
   second_model <- check_second_model(second_model, unclear)
   for (nm in c("stop_target", "stop_alpha")) {
     v <- get(nm)
@@ -542,7 +597,7 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
                      overrides = list(...),
                      stop_when = if (identical(stop_rule, "act")) {
                        screen_stop_when(stop_target, stop_alpha)
-                     })
+                     }, concurrent = concurrent)
 
   docs <- out$summary$document
   answers <- out$answers[docs]
@@ -550,7 +605,14 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
   tab <- screening_table(docs, answers, out$summary, include, exclude,
                          criteria_status = identical(criteria_schema, "per_criterion"),
                          draws = samples > 1L)
-  sets <- screening_sets(tab, out$sources)
+  if (abstracts) {
+    r <- out$records$records
+    r <- r[match(attr(sources, "record_id"), r$record_id), , drop = FALSE]
+    tab$record_id <- r$record_id
+    tab$title <- r$title
+    tab$has_abstract <- !is.na(r$abstract) & nzchar(trimws(r$abstract))
+  }
+  sets <- screening_sets(tab, out$sources, if (abstracts) out$records)
 
   res <- new_stage(list(
     table    = tab,
@@ -569,6 +631,7 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
     store    = out$store
   ), "gr_screening")
   # Absent when the limit acted, so such a result has the fields it had.
+  if (abstracts) res$screen_on <- screen_on
   if (!is.finite(out$max_total_usd)) res$max_total_usd <- out$max_total_usd
   # The rule that made each decision from its draws. Absent at one sample, so
   # a default screening has the fields it had.
@@ -584,7 +647,8 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
   if (!identical(unclear, "forward")) {
     res <- screen_second_look(res, unclear, second_model, rec, question, client, store,
                               on_error, max_total_usd, max_total_calls, trace, list(...),
-                              per_criterion = identical(criteria_schema, "per_criterion"))
+                              per_criterion = identical(criteria_schema, "per_criterion"),
+                              concurrent = concurrent)
   }
   attr(res, "settings") <- read_stage_settings(rec, list(...), client,
                                       list(criteria_schema = criteria_schema, samples = samples,
@@ -594,9 +658,26 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
                                            second_model = second_model$model,
                                            stop_rule = if (identical(stop_rule, "act")) stop_rule,
                                            stop_target = if (identical(stop_rule, "act")) stop_target,
-                                           stop_alpha = if (identical(stop_rule, "act")) stop_alpha),
+                                           stop_alpha = if (identical(stop_rule, "act")) stop_alpha,
+                                           screen_on = if (abstracts) screen_on,
+                                           concurrent = if (concurrent > 1L) concurrent),
                                       "screen_system")
   res
+}
+
+#' `concurrent` checked: a whole number from 1 to 32, and 1 under a stopping
+#' rule that needs each decision before the next request.
+#' @noRd
+check_concurrent <- function(concurrent, stop_rule = "advise") {
+  if (!is.numeric(concurrent) || length(concurrent) != 1L || is.na(concurrent) ||
+      concurrent < 1 || concurrent > 32 || concurrent != round(concurrent)) {
+    gr_abort("`concurrent` must be a whole number from 1 to 32.", class = "gr_bad_setting")
+  }
+  if (concurrent > 1 && identical(stop_rule, "act")) {
+    gr_abort(paste0("`stop_rule = \"act\"` decides after each document whether to screen the ",
+                    "next, so it takes `concurrent = 1` only."), class = "gr_bad_setting")
+  }
+  as.integer(concurrent)
 }
 
 #' `second_model` checked: NULL unless unclear = "second_model", which needs a
@@ -629,7 +710,8 @@ check_second_model <- function(second_model, unclear) {
 #' left of the run's ceilings; its calls join the run's trace and `trace`.
 #' @noRd
 screen_second_look <- function(res, how, second_model, rec, question, client, store, on_error,
-                               max_total_usd, max_total_calls, trace, dots, per_criterion) {
+                               max_total_usd, max_total_calls, trace, dots, per_criterion,
+                               concurrent = 1L) {
   redraw <- identical(how, "redraw")
   at <- which(res$table$decision %in% "unclear" & is.na(res$table$duplicate_of))
   look <- list(how = how, model = second_model$model, tried = 0L, settled = 0L, table = NULL)
@@ -664,7 +746,9 @@ screen_second_look <- function(res, how, second_model, rec, question, client, st
   }
   again <- gr_recipe(paste0(rec$name, if (redraw) "+redraw" else "+second"), ingest = rec$ingest,
                      segment = rec$segment, read = rd)
-  src <- res$sources[at]
+  on <- screened_records(res)
+  src <- if (is.null(on)) res$sources[at] else
+    abstract_sources(on, match(res$table$record_id[at], on$records$record_id))
   # The caller's trace took the first look when that ended. This look is kept
   # on a trace of its own and folded into both, however it ends: an interrupt
   # used to leave the calls it had made out of the caller's.
@@ -674,7 +758,7 @@ screen_second_look <- function(res, how, second_model, rec, question, client, st
   out <- tryCatch(
     read_corpus(src, question, again, second_model$client %||% client, store, on_error,
                 usd %||% Inf, calls, keep_answers = TRUE, recursive = FALSE,
-                trace = own, overrides = dots),
+                trace = own, overrides = dots, concurrent = concurrent),
     finally = {
       trace_absorb(res$trace, own)
       trace_absorb(parent, own)
@@ -731,11 +815,24 @@ check_sample_k <- function(sample_k, sample_rule, samples) {
 #' `forward` holds the unclear records as well as the included ones, because
 #' "unclear" sends a record to a person; leaving it out of the next stage
 #' turned a deferral into an exclusion nobody recorded.
+#'
+#' With `records`, the screening was of their titles and abstracts, and each
+#' set is a record set: handed the texts instead, gr_extract() would have
+#' extracted from abstracts and said nothing of it.
 #' @noRd
-screening_sets <- function(tab, sources) {
+screened_records <- function(screening) {
+  if (identical(screening[["screen_on", exact = TRUE]], "abstracts")) screening$records
+}
+
+#' @noRd
+screening_sets <- function(tab, sources, records = NULL) {
   own <- is.na(tab$duplicate_of)
   dec <- tab$decision
-  pick <- function(d) sources[!is.na(dec) & dec %in% d & own]
+  pick <- function(d) {
+    at <- !is.na(dec) & dec %in% d & own
+    if (is.null(records)) return(sources[at])
+    records_kept(records, tab$record_id[at], left = dec[!at])
+  }
   list(included = pick("include"), forward = pick(c("include", "unclear")),
        deferred = pick("unclear"))
 }

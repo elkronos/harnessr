@@ -254,7 +254,9 @@ It reads documents one at a time. The per-worker traces of the parallel
 helper could carry the accounting, but duplicate detection, the resume store
 and both run-level ceilings depend on order, and a parallel loop would have
 to serialise on each of them. Within a document,
-\code{hr_options(parallel = TRUE)} already applies.
+\code{hr_options(parallel = TRUE)} already applies. \code{\link[=gr_screen]{gr_screen()}}, whose requests
+do not depend on one another, can send several at once: see its
+\code{concurrent}.
 }
 
 \examples{

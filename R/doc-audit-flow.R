@@ -21,7 +21,10 @@
 #' @param records A [gr_records()], so the counts begin where the search did:
 #'   records identified, duplicates removed, reports sought and reports never
 #'   retrieved. Without one the diagram starts at "sources given" and leaves
-#'   out the search, which a reader needs in order to repeat the review.
+#'   out the search, which a reader needs in order to repeat the review. For a
+#'   screening of abstracts, give the set the full texts were matched to
+#'   (`gr_records(screened$forward, files = )`): the reports sought and
+#'   retrieved then follow the screening.
 #' @seealso [gr_audit_report()], [gr_screen()], [gr_extract()]
 #' @export
 #' @examples
@@ -44,8 +47,11 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
   # the same work, and how many reports were sought but never obtained. Without
   # a record set the diagram starts at "sources given", which is already past
   # the step that decides whether the review can be repeated.
-  if (inherits(records, "gr_records")) {
-    for (i in seq_len(nrow(records$counts))) {
+  # A screening of titles and abstracts comes before any report is sought, so
+  # the search's rows go above it and the reports' rows below.
+  abstracts <- identical(screening[["screen_on", exact = TRUE]], "abstracts")
+  add_records <- function(stages) {
+    for (i in which(records$counts$stage %in% stages)) {
       st <- records$counts$stage[i]
       add(st, records$counts$n[i],
           switch(st,
@@ -53,17 +59,29 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
                                                       as.integer(records$by_database)),
                                               collapse = ", "),
                  "duplicates removed" = sprintf("same work by %s", records$dedupe),
+                 "records excluded" = "on the title and abstract",
+                 "records left unclear" = "not settled by the abstract, and not in this set",
+                 "records already included" = "kept on the abstract, and not in this set",
+                 "records with no decision" =
+                   "screening the abstract failed or did not reach these; they are outstanding",
                  "reports not retrieved" = "no document was found for these records",
                  ""))
     }
+  }
+  found <- c("records identified", "duplicates removed", "records screened")
+  if (inherits(records, "gr_records")) {
+    add_records(if (abstracts) found else records$counts$stage)
   }
   if (!is.null(screening)) {
     t <- screening$table
     own <- is.na(t[["duplicate_of"]] %||% rep(NA_character_, nrow(t)))
     dup <- sum(!own)
-    add("sources given", nrow(t))
-    add("duplicates removed", dup, "same cleaned text as a document already seen")
-    add("screened", nrow(t) - dup)
+    # The rows above say the same of the same records.
+    if (!abstracts || !inherits(records, "gr_records")) {
+      add("sources given", nrow(t))
+      add("duplicates removed", dup, "same cleaned text as a document already seen")
+      add("screened", nrow(t) - dup)
+    }
     for (d in c("include", "exclude", "unclear")) {
       add(sprintf("  %s", d), sum(!is.na(t$decision) & t$decision == d & own),
           if (d == "unclear") "the excerpt did not settle it; deferred to a person" else "")
@@ -104,6 +122,11 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
     add("  deferred to full text", sum(!is.na(t$decision) & t$decision == "unclear" & own),
         paste0("unclear: $deferred. gr_extract(screening) reads only the included ones ",
                "in this release, and warns when it leaves these out"))
+    # Only a set made after this screening knows which reports were sought.
+    if (abstracts && inherits(records, "gr_records") &&
+        "records excluded" %in% records$counts$stage) {
+      add_records(c("reports sought", "reports retrieved", "reports not retrieved"))
+    }
   }
   if (!is.null(extraction)) {
     t <- extraction$table

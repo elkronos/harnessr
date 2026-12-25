@@ -767,6 +767,13 @@ finish_records <- function(df) {
 #' Author and year must be exact, and a model's reading is the loosest
 #' guarantee in the pipeline. An export supplies them as recorded data.
 #'
+#' @section After screening on abstracts:
+#' `gr_screen(screen_on = "abstracts")` returns the records it kept as
+#' `$forward`, a record set of its own. Once their full texts are downloaded,
+#' `gr_records(screened$forward, files = "pdfs")` matches the files to those
+#' records. The counts carry on from the search: records excluded on their
+#' abstract, reports sought, reports retrieved.
+#'
 #' @param exports Paths to `.ris`, `.txt`, `.bib`, `.bibtex` or `.nbib` files,
 #'   or directories containing them. Several exports from several databases is
 #'   the normal case and is what the duplicate counts are for. The format is
@@ -775,7 +782,10 @@ finish_records <- function(df) {
 #'   Lines that are not valid UTF-8 after decoding are read as Windows-1252,
 #'   with a warning naming the file. A NUL character can cut a title or DOI
 #'   short, so the whole export is skipped with a `gr_export_unreadable`
-#'   warning if its decoded text contains one.
+#'   warning if its decoded text contains one. Or a `gr_records`, to match its
+#'   records to `files` without reading the exports again; `dedupe` then does
+#'   nothing, and a record that has a file keeps it unless `files` gives it
+#'   another.
 #' @param files A directory of documents, or a character vector of paths, to
 #'   match records against. Optional: a record set is useful before anything has
 #'   been downloaded. A path the export gives is tried first: a plain path,
@@ -814,6 +824,8 @@ finish_records <- function(df) {
 #'     \item{`counts`}{Identified, per database, duplicates removed, distinct
 #'       records, reports sought, reports retrieved, reports not retrieved.}
 #'     \item{`search`}{The `gr_search()`, or `NULL`.}
+#'     \item{`export_file`}{The file each row's export named, as it was written
+#'       there.}
 #'     \item{`unmatched_files`}{Documents on disk that no record claims, usually
 #'       a sign the export and the folder are out of step.}
 #'   }
@@ -837,6 +849,7 @@ gr_records <- function(exports, files = NULL, search = NULL,
   if (!is.null(search) && !inherits(search, "gr_search")) {
     gr_abort("`search` must come from gr_search().", class = "gr_bad_search")
   }
+  if (inherits(exports, "gr_records")) return(rematch_records(exports, files, search))
   paths <- export_paths(exports)
   if (!length(paths)) {
     gr_abort(paste0("No export files found. Pass .ris, .bib or .txt files from a reference ",
@@ -858,6 +871,7 @@ gr_records <- function(exports, files = NULL, search = NULL,
   distinct <- is.na(recs$duplicate_of)
   recs <- merge_duplicate_fields(recs)
 
+  export_file <- recs$file
   matched <- match_files(recs, files)
   recs$file <- matched$file
   recs$retrieved <- !is.na(recs$file)
@@ -875,8 +889,92 @@ gr_records <- function(exports, files = NULL, search = NULL,
 
   structure(list(records = recs, counts = counts, by_database = by_db,
                  search = search, exports = paths,
-                 unmatched_files = matched$unmatched, dedupe = dedupe),
+                 unmatched_files = matched$unmatched, dedupe = dedupe,
+                 export_file = export_file),
             class = "gr_records")
+}
+
+#' Match a record set's records to files again, as gr_records() given the set
+#' does: the files are new, everything the search found is not.
+#' @noRd
+rematch_records <- function(x, files, search = NULL) {
+  if (!is.null(search)) x$search <- search
+  if (is.null(files)) return(x)
+  recs <- x$records
+  before <- recs$file
+  # The path as the export wrote it, not the file found last time: it is the
+  # best evidence there is, and it is gone from `file` once nothing matched it.
+  recs$file <- x[["export_file", exact = TRUE]] %||% before
+  matched <- match_files(recs, files)
+  recs$file <- ifelse(is.na(matched$file), before, matched$file)
+  x$records <- recs
+  x$unmatched_files <- matched$unmatched
+  recount_reports(x)
+}
+
+#' The report counts of a record set, from its rows: sought, retrieved and
+#' not. The rows above them (what the search found) stay as they are.
+#' @noRd
+recount_reports <- function(x) {
+  r <- x$records
+  own <- is.na(r$duplicate_of)
+  r$retrieved <- ifelse(own, !is.na(r$file), NA)
+  x$records <- r
+  report <- c("reports sought", "reports retrieved", "reports not retrieved")
+  x$counts <- rbind(
+    x$counts[!x$counts$stage %in% report, , drop = FALSE],
+    data.frame(stage = report,
+               n = c(sum(own), sum(own & !is.na(r$file)), sum(own & is.na(r$file))),
+               stringsAsFactors = FALSE))
+  rownames(x$counts) <- NULL
+  x
+}
+
+#' The part of a record set a screening of its abstracts kept.
+#'
+#' `keep` are the `record_id`s kept. Their duplicates stay beside them, because
+#' a duplicate's path or DOI can be what finds the paper's file. The records
+#' that left are counted by their decision (`left`), so an unclear one or a
+#' failed call is never reported as an exclusion.
+#' @noRd
+records_kept <- function(x, keep, left) {
+  r <- x$records
+  at <- r$record_id %in% keep | r$duplicate_of %in% keep
+  x$records <- r[at, , drop = FALSE]
+  rownames(x$records) <- NULL
+  x$export_file <- x$export_file[at]
+  left <- c("records excluded" = sum(left %in% "exclude"),
+            "records left unclear" = sum(left %in% "unclear"),
+            "records already included" = sum(left %in% "include"),
+            "records with no decision" = sum(is.na(left)))
+  for (stage in names(left)) {
+    row <- match(stage, x$counts$stage)
+    if (!is.na(row)) {
+      x$counts$n[row] <- x$counts$n[row] + left[[stage]]
+    } else if (left[[stage]] > 0L || stage == "records excluded") {
+      x$counts <- rbind(x$counts, data.frame(stage = stage, n = as.integer(left[[stage]]),
+                                             stringsAsFactors = FALSE))
+    }
+  }
+  recount_reports(x)
+}
+
+#' A record set's titles and abstracts as sources to screen, one text per
+#' distinct record, with what read_corpus() needs to know about them.
+#'
+#' Each text says when the export had no title or no abstract, so the model
+#' does not take a missing one for a short one. It always holds a line break,
+#' so none can be read as a path or an address.
+#' @noRd
+abstract_sources <- function(x, rows = which(is.na(x$records$duplicate_of))) {
+  r <- x$records[rows, , drop = FALSE]
+  said <- function(v) {
+    v <- trimws(as.character(v))
+    ifelse(is.na(v) | !nzchar(v), "(not in the export)", v)
+  }
+  structure(as.list(sprintf("Title: %s\n\nAbstract: %s", said(r$title), said(r$abstract))),
+            abstracts = TRUE, record_set = x, record_id = r$record_id,
+            labels = sprintf("record %d", r$record_id))
 }
 
 #' @noRd

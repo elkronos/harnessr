@@ -14,7 +14,10 @@ gr_flow(screening = NULL, extraction = NULL, records = NULL, claims = NULL)
 \item{records}{A \code{\link[=gr_records]{gr_records()}}, so the counts begin where the search did:
 records identified, duplicates removed, reports sought and reports never
 retrieved. Without one the diagram starts at "sources given" and leaves
-out the search, which a reader needs in order to repeat the review.}
+out the search, which a reader needs in order to repeat the review. For a
+screening of abstracts, give the set the full texts were matched to
+(\code{gr_records(screened$forward, files = )}): the reports sought and
+retrieved then follow the screening.}
 
 \item{claims}{A \code{\link[=gr_claims]{gr_claims()}} result, to add the claim-level counts.}
 }

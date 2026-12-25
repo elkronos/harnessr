@@ -153,7 +153,7 @@ gr_resolve <- function(screening, document, decision, by, reason = NA_character_
     tab$resolved_kind[copies] <- who$decided_by
   }
   screening$table <- tab
-  sets <- screening_sets(tab, screening$sources)
+  sets <- screening_sets(tab, screening$sources, screened_records(screening))
   screening$included <- sets$included
   screening$forward <- sets$forward
   screening$deferred <- sets$deferred
