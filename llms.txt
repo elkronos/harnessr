@@ -6,15 +6,21 @@ Linux](https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml/b
 macOS](https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check-macos.yaml/badge.svg)](https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check-macos.yaml)
 [![tests](https://github.com/elkronos/harnessr/actions/workflows/tests.yaml/badge.svg)](https://github.com/elkronos/harnessr/actions/workflows/tests.yaml)
 
-harnessr is a harness for calls to large language models. It composes
-calls into steps and chains, checks spending limits before each request,
-can cache replies so a repeated request is paid for once, records every
-call in a trace you can save and replay offline, and checks what came
-back. Any client goes through it: an OpenAI-compatible endpoint, the
-Messages API, any provider ellmer supports, a function of your own, or
-an offline stand-in.
+harnessr is an R package for building and running workflows with large
+language models. Its core groups calls into steps and chains, checks
+spending limits before each request and validates replies. It records
+every call in a trace you can save and replay offline. Caching replies
+lets you repeat a request without paying twice. The package works with
+OpenAI-compatible endpoints, the Messages API, any provider ellmer
+supports, your own R functions and offline stand-ins.
 
-The document layer sits on that core. For one document,
+You can use harnessr on its own in R or pair it with
+[reviewr](#how-reviewr-uses-harnessr), a local Shiny app for checking
+evidence, revising a draft and reviewing R code. [Try the interactive
+examples](https://elkronos.github.io/reviewr/) in your browser without
+installing either project.
+
+The document layer builds on the core. For one document,
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
 picks an ingest, a segmentation and a reading strategy, and returns an
 answer with the trace of everything it did. For a folder,
@@ -244,6 +250,35 @@ model and says whether it ended with the same patch. [What a run
 did](https://elkronos.github.io/harnessr/articles/observe.html) works
 through each of these offline: what a run did, what it cost, what each
 module changed, and why it failed.
+
+## How reviewr uses harnessr
+
+For a literature review, [reviewr](https://github.com/elkronos/reviewr)
+uses harnessr’s
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+and
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+with an offline client to screen excerpts and extract findings. You can
+read the cited page beside your draft, mark a claim as verified or
+incorrect and save your notes and revisions in the local project.
+
+For the coding example above, open `runs/add-one/result.json` in [Coding
+replay](https://github.com/elkronos/reviewr/blob/main/docs/GUIDE.md#coding-replay)
+to see the status and recorded counts from
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+without running the code again.
+
+| Interactive example | Question to answer |
+|----|----|
+| [Check a claim](https://elkronos.github.io/reviewr/#evidence) | Did the library count visits or visitors? |
+| [Review an edit](https://elkronos.github.io/reviewr/#edits) | Does the new wording match the cited page? |
+| [Inspect a run](https://elkronos.github.io/reviewr/#workflow) | Why did one report need manual review? |
+| [Review R code](https://elkronos.github.io/reviewr/#code) | Which change fixes `f()` without breaking `g()`? |
+| [Edit source metadata](https://elkronos.github.io/reviewr/#metadata) | How does a corrected title affect both citations? |
+
+The examples use sample data and reset when you reload the page. [Run
+reviewr locally](https://github.com/elkronos/reviewr#run-reviewr) to
+work with your own files and keep your decisions between sessions.
 
 ## Connecting a model
 
