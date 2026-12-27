@@ -954,6 +954,8 @@ audit_synthesis <- function(synthesis) {
   cites <- synthesis$citations
   rep_df <- synthesis$coherence
   revised <- is.data.frame(rep_df) && nrow(rep_df) && any(isTRUE_vec(rep_df$kept))
+  history <- synthesis[["repair_history", exact = TRUE]]
+  revised <- revised || length(history) > 0L
   lvl <- if (revised) "h4" else "h3"
   col <- function(nm, i) if (is.null(s[[nm]])) NA else s[[nm]][i]
   per <- function(i) {
@@ -1066,12 +1068,15 @@ audit_synthesis <- function(synthesis) {
               if (length(unrendered) == 1L) "Study" else "Studies",
               esc(and_words(as.character(unrendered))),
               if (length(unrendered) == 1L) "is" else "are"),
-    if (revised) c(synthesis_published(synthesis), "<h3>Draft before revision</h3>",
+    if (revised) c(synthesis_published(synthesis),
+                   if (length(history)) NULL else "<h3>Draft before revision</h3>",
                    paste0("<p class='sub'>The sections as first written, each with the checks ",
                           "that ran on it. The revision above was made from these.</p>"))
     else if (is.data.frame(rep_df) && nrow(rep_df))
       paste0("<p class='sub'>Revision passes ran and none was kept, so the sections below are ",
              "the text as published.</p>"),
+    if (length(history)) audit_repairs(history),
+    if (length(history)) "<h3>Original draft</h3>",
     drafts,
     if (is.data.frame(rep_df) && nrow(rep_df)) c(
       "<h3>Revision passes</h3>",
@@ -1090,6 +1095,18 @@ audit_synthesis <- function(synthesis) {
                      "document that could not be read in full, or one with nothing ",
                      "extracted.</p>"),
               synthesis$skipped))
+}
+
+# Each repair entry carries its own request costs, including a failed reply.
+audit_repairs <- function(history) {
+  c("<h3>Editorial repair</h3>", unlist(lapply(history, function(entry) {
+    c(sprintf("<p>Mode %s. Flagged sentences before and after: %d and %d.</p>",
+              esc(entry$mode), entry$flagged_before, entry$flagged_after),
+      if (!is.null(entry$problem)) sprintf("<p class='flag'>%s</p>", esc(entry$problem)),
+      if (!is.na(entry$effort)) sprintf("<p>Reasoning effort: %s</p>", esc(entry$effort)),
+      if (nrow(entry$changes)) html_table(entry$changes, caption = "Proposed edits", scope = TRUE),
+      if (nrow(entry$cost)) html_table(entry$cost, caption = "Repair requests", scope = TRUE))
+  }), use.names = FALSE))
 }
 
 #' The published text of a synthesis whose revision was kept, and the studies
@@ -1113,7 +1130,8 @@ synthesis_published <- function(synthesis) {
   })
   tab <- do.call(rbind, rows)
   unknown <- if (is.null(tab)) 0L else sum(!tab$study %in% studies$study)
-  c(paste0("<p class='sub'>A revision pass was kept, so this is the text as published: the ",
+  c(if (length(synthesis[["repair_history", exact = TRUE]])) "<p>Current text after review</p>"
+    else paste0("<p class='sub'>A revision pass was kept, so this is the text as published: the ",
            "draft below after revision. Its headings, and where each citation sits, are the ",
            "revision's.</p>"),
     sprintf("<blockquote class='passage'>%s</blockquote>", esc(as_chr1(synthesis$text, marked))),

@@ -267,3 +267,72 @@ test_that("a sentence that ends a paragraph or a section can be deleted and move
   expect_identical(edit(items, move("One", "Two")),
                    paste0("## A\n\n- Two is so.\n- One is so.", end))
 })
+
+test_that("the published figures and contradictions identify repair targets", {
+  sy <- readRDS(test_path("fixtures", "stages", "synthesis.rds"))
+  wrong <- quiet(gr_recheck(sy, sub("45.2", "91.7", sy$text_marked, fixed = TRUE)))
+  cl <- edits_client(list(op = "rewrite", sentence = sentence_no(wrong, "91.7"),
+                          text = "Revenue rose to 45.2 million dollars [study 1].",
+                          reason = "Match the report."))
+  fixed <- quiet(gr_repair(wrong, cl))
+  expect_identical(fixed$flagged_before, 1L)
+  expect_identical(fixed$flagged_after, 0L)
+  expect_identical(fixed$synthesis$text_marked, sy$text_marked)
+  sy$claims$support$role <- "contradicts"
+  conflict <- quiet(gr_recheck(sy, "## Findings\n\nRevenue rose in fiscal 2024 [study 1]."))
+  expect_equal(nrow(conflict$contradictions), 1L)
+  out <- quiet(gr_repair(conflict, hr_mock_client('{"edits":[]}')))
+  expect_identical(out$flagged_before, 1L)
+  expect_identical(out$rounds, 1L)
+})
+
+test_that("a comparison takes one unmarked pass and a bad reply has a recorded cost", {
+  sy <- flagged_synthesis()
+  shown <- NULL
+  cl <- hr_mock_client(function(m, p) {
+    shown <<- m[[2]]$content
+    '{"edits":[{"op":"copy","sentence":2,"after":3,"reason":"Repeat."}]}'
+  })
+  out <- quiet(gr_repair(sy, cl, mode = "second_pass"))
+  expect_identical(out$rounds, 1L)
+  expect_false(grepl("[FLAGGED]", shown, fixed = TRUE))
+  tr <- hr_trace()
+  quiet(hr_call(hr_mock_client("Earlier"), list(list(role = "user", content = "Earlier")),
+                trace = tr))
+  expect_warning(bad <- gr_repair(sy, hr_mock_client("This is not JSON."), trace = tr),
+                        class = "gr_repair_unreadable")
+  expect_equal(sum(bad$cost$calls), 1L)
+  expect_equal(tr$calls, 2L)
+  expect_identical(bad$problem, "unreadable")
+  expect_identical(bad$synthesis$text_marked, sy$text_marked)
+  expect_null(quiet(gr_repair(sy, hr_mock_client('{"edits":[]}')))$problem)
+})
+
+test_that("only chosen suggestions are applied to the reviewed text and evidence", {
+  sy <- flagged_synthesis()
+  cl <- edits_client(
+    list(op = "delete", sentence = sentence_no(sy, "Most firms"), reason = "First."),
+    list(op = "delete", sentence = sentence_no(sy, "Costs fell"), reason = "<b>Second</b>"))
+  offer <- quiet(gr_repair(sy, cl, mode = "suggest"))
+  expect_identical(offer$synthesis, sy)
+  expect_identical(quiet(gr_accept_repairs(offer, sy, integer())), sy)
+  file <- tempfile()
+  saveRDS(offer, file)
+  revised <- quiet(gr_accept_repairs(readRDS(file), sy, 2))
+  expect_match(revised$text_marked, "Most firms")
+  expect_false(grepl("Costs fell", revised$text_marked))
+  expect_identical(revised$repair_history[[1]]$changes$status, c("suggested", "applied"))
+  expect_error(gr_accept_repairs(offer, revised, 1), class = "gr_repair_stale")
+  newer <- sy
+  newer$values$quote[1] <- "A revised source."
+  expect_error(gr_accept_repairs(offer, newer, 1), class = "gr_repair_stale")
+  expect_error(gr_accept_repairs(offer, sy, c(1, 1)), class = "gr_bad_setting")
+  expect_error(gr_accept_repairs(offer, sy, 1.5), class = "gr_bad_setting")
+  audit <- tempfile(fileext = ".html")
+  quiet(gr_audit_report(audit, synthesis = revised, open = FALSE))
+  html <- paste(readLines(audit, warn = FALSE), collapse = "\n")
+  expect_match(html, "Editorial repair")
+  expect_match(html, "&lt;b&gt;Second&lt;/b&gt;")
+  expect_false(grepl("<b>Second</b>", html, fixed = TRUE))
+  expect_match(html, "Repair requests")
+})
