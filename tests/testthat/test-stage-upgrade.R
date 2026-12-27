@@ -42,11 +42,23 @@ report_lines <- function(...) {
   path <- tempfile(fileext = ".html")
   on.exit(unlink(path), add = TRUE)
   quiet(gr_audit_report(path, ..., open = FALSE))
-  # The minute the report was written: two reports compared here may be
-  # written on either side of one.
-  sub("Report written [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC", "Report written",
-      readLines(path, warn = FALSE))
+  without_report_minute(readLines(path, warn = FALSE))
 }
+
+# The report uses local time. Two editions can be written a minute apart.
+# Keep the time zone and every stage timestamp in the comparison.
+without_report_minute <- function(lines) {
+  sub("Report written [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}", "Report written", lines)
+}
+
+test_that("report comparisons ignore only the local minute of generation", {
+  for (zone in c("CST", "UTC", "+0530")) {
+    lines <- paste("Report written 2026-12-26", c("18:56", "18:57"), zone, "by harnessr")
+    expect_identical(without_report_minute(lines), rep(paste("Report written", zone, "by harnessr"), 2L))
+  }
+  stage <- "Stage completed 2026-12-26 18:56 CST"
+  expect_identical(without_report_minute(stage), stage)
+})
 
 test_that("an object made by this version comes back unchanged", {
   for (nm in c("screening", "extraction", "claims", "gaps", "outline", "synthesis")) {
