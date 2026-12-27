@@ -336,3 +336,107 @@ test_that("only chosen suggestions are applied to the reviewed text and evidence
   expect_false(grepl("<b>Second</b>", html, fixed = TRUE))
   expect_match(html, "Repair requests")
 })
+
+test_that("a missing destination never matches an insertion and a quote is exact", {
+  sy <- flagged_synthesis()
+  first <- sentence_no(sy, "Most firms")
+  last <- sentence_no(sy, "Costs fell")
+  cl <- edits_client(
+    list(op = "copy", sentence = first, after = last, reason = "Repeat."),
+    list(op = "move", sentence = last, reason = "No destination."),
+    list(op = "insert_quote", sentence = first, study = 1,
+         quote = "NORTHWIND INSTRUMENTS", reason = "Changed the case."))
+  out <- quiet(gr_repair(sy, cl, max_rounds = 1))
+  expect_identical(out$changes$status, c("applied", "reverted", "reverted"))
+  expect_match(out$changes$check[2], "no such place")
+  expect_match(out$changes$check[3], "verified evidence")
+  expect_false(grepl("NORTHWIND", out$synthesis$text_marked))
+})
+
+test_that("a conflict cancels the entire selection and a modified preview is refused", {
+  sy <- flagged_synthesis()
+  first <- sentence_no(sy, "Most firms")
+  cl <- edits_client(list(op = "delete", sentence = first, reason = "Remove."),
+                     list(op = "move", sentence = sentence_no(sy, "Costs fell"),
+                          after = first, reason = "Use that position."))
+  out <- quiet(gr_repair(sy, cl, "suggest"))
+  expect_identical(out$changes$status, c("suggested", "suggested"))
+  expect_error(gr_accept_repairs(out, sy, 2:1), class = "gr_repair_conflict")
+  expect_identical(out$synthesis, sy)
+  altered <- out
+  altered$operations[[1]]$sentence <- first + 1L
+  expect_error(gr_accept_repairs(altered, sy, 1), class = "gr_repair_stale")
+  altered <- out
+  altered$changes$before[1] <- "An earlier sentence."
+  expect_error(gr_accept_repairs(altered, sy, 1), class = "gr_repair_stale")
+  changed <- sy
+  changed$studies$document_id <- "new edition"
+  expect_error(gr_accept_repairs(out, changed, 1), class = "gr_repair_stale")
+  changed <- sy
+  changed$claims$support$role <- "contradicts"
+  expect_error(gr_accept_repairs(out, changed, 1), class = "gr_repair_stale")
+})
+
+test_that("an editor cannot add a contradiction or replace the whole paragraph", {
+  sy <- flagged_synthesis()
+  sy$claims$support$role <- "contradicts"
+  sy <- quiet(gr_recheck(sy))
+  n <- sentence_no(sy, "Most firms")
+  cl <- edits_client(
+    list(op = "rewrite", sentence = n, text = "Revenue rose in fiscal 2024 [study 1].",
+         reason = "Introduces a contradiction."),
+    list(op = "rewrite", sentence = n, text = "First [study 1]. Another claim [study 1].",
+         reason = "Two sentences."))
+  out <- quiet(gr_repair(sy, cl, max_rounds = 1))
+  expect_identical(out$changes$status, rep("reverted", 2))
+  expect_match(out$changes$check[1], "contradiction")
+  expect_match(out$changes$check[2], "one sentence")
+  expect_identical(out$synthesis$text_marked, sy$text_marked)
+})
+
+test_that("repair pricing isolates previous calls, effort and budget refusals", {
+  sy <- flagged_synthesis()
+  seen <- character()
+  cl <- hr_mock_client(function(m, p) {
+    seen <<- c(seen, p$effort)
+    '{"edits":[]}'
+  })
+  tr <- hr_trace(governor = hr_governor(max_calls = 1L))
+  one <- quiet(gr_repair(sy, cl, model = "gpt-5.6-luna", effort = "high", trace = tr))
+  expect_identical(seen, "high")
+  expect_match(one$effort, "high on 1")
+  expect_identical(one$cost, hr_trace_cost(tr))
+  two <- quiet(gr_repair(sy, cl, model = "gpt-5.6-luna", effort = "high", trace = tr))
+  expect_identical(two$problem, "request_failed")
+  expect_equal(sum(two$cost$calls), 0)
+  expect_identical(seen, "high")
+  expect_equal(sum(hr_trace_cost(tr)$calls), 1)
+})
+
+test_that("previous successful repairs survive a malformed second round", {
+  sy <- flagged_synthesis()
+  cl <- hr_script_client(list(sprintf(
+    '{"edits":[{"op":"delete","sentence":%d,"reason":"Uncited."}]}',
+    sentence_no(sy, "Most firms")), "broken"))
+  result <- quiet(gr_repair(sy, cl))
+  expect_identical(result$rounds, 2L)
+  expect_identical(result$problem, "unreadable")
+  expect_equal(sum(result$cost$calls), 2)
+  expect_false(grepl("Most firms", result$synthesis$text_marked))
+  expect_identical(result$flagged_after, 1L)
+  expect_identical(result$synthesis$repair_history[[1]]$problem, "unreadable")
+})
+
+test_that("a shared synthesis trace is counted once and a cut-off proposal is refused", {
+  sy <- flagged_synthesis()
+  calls <- sy$trace$calls
+  cl <- hr_mock_client(function(m, p) harnessr:::gr_result(
+    TRUE, '{"edits":[{"op":"delete","sentence":3,"reason":"Incomplete."}]}',
+    finish_reason = "length"))
+  out <- quiet(gr_repair(sy, cl, trace = sy$trace))
+  expect_identical(out$problem, "unreadable")
+  expect_identical(out$synthesis$text_marked, sy$text_marked)
+  expect_equal(out$synthesis$trace$calls, calls)
+  expect_equal(sum(out$cost$calls), 1)
+  expect_equal(sy$trace$calls, calls + 1L)
+})

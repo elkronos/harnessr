@@ -147,8 +147,11 @@ gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged",
   if (!is.null(trace) && !inherits(trace, "gr_trace")) {
     gr_abort("`trace` must be a gr_trace or NULL.", class = "gr_bad_setting")
   }
-  if (is.null(trace)) trace <- hr_trace(purpose = "editorial repair")
+  if (is.null(trace)) trace <- hr_trace(purpose = "editorial repair", governor = hr_governor())
   start <- length(trace$steps)
+  # An audit must not price the same requests in two stages when a caller
+  # passes the original trace. Freeze its original reporting window.
+  if (identical(x$trace, trace)) x$trace <- trace_slice(trace, seq_len(start))
   if (mode %in% c("second_pass", "suggest")) max_rounds <- 1L
   problem <- NULL
   operations <- list()
@@ -184,7 +187,7 @@ gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged",
                 else "applied"
       changes[[length(changes) + 1L]] <- data.frame(
         round = r, op = as_chr1(op$op, NA_character_),
-        sentence = as.integer(as_num1(op$sentence, NA_real_)), status = status,
+        sentence = suppressWarnings(as.integer(as_num1(op$sentence, NA_real_))), status = status,
         check = res$check, before = res$before, after = res$after,
         reason = as_chr1(op$reason, NA_character_), stringsAsFactors = FALSE)
       if (status == "applied") {
@@ -320,6 +323,7 @@ repair_propose <- function(client, pieces, flagged, x, mode, model, trace, round
   if (!isTRUE(res$ok)) {
     return(list(problem = if (isTRUE(res$result$ok)) "unreadable" else "request_failed"))
   }
+  if (identical(res$result$finish_reason, "length")) return(list(problem = "unreadable"))
   e <- res$value$edits
   if (is.data.frame(e)) e <- lapply(seq_len(nrow(e)), function(i) as.list(e[i, , drop = FALSE]))
   if (!is.list(e)) return(list(problem = "unreadable"))
@@ -339,7 +343,14 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
   }
   kind <- as_chr1(op$op, "")
   if (!kind %in% .gr_repair_ops[[mode]]) return(fail(sprintf("'%s' is not an edit of this mode", kind)))
-  n <- match(as.integer(as_num1(op$sentence, NA_real_)), ids)
+  # Inserted pieces have no identifier in the original prompt. Missing
+  # positions and out-of-range numbers must never point to those pieces.
+  position <- function(value) {
+    v <- as_num1(value, NA_real_)
+    if (!is.finite(v) || v < 0 || v > .Machine$integer.max || v != floor(v)) return(NA_integer_)
+    as.integer(v)
+  }
+  n <- match(position(op$sentence), ids, incomparables = NA_integer_)
   editable <- repair_editable(pieces)
   if (is.na(n) || !editable[n]) {
     return(fail("there is no such sentence"))
@@ -390,12 +401,12 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
     new_flag <- flagged[-n]
     new_ids <- ids[-n]
   } else if (kind == "insert_quote") {
-    s <- as.integer(as_num1(op$study, NA_real_))
+    s <- position(op$study)
     quote <- trimws(as_chr1(op$quote, ""))
     q <- repair_quotes(x)
     pool <- q$quote[q$study %in% s]
     if (is.na(s) || !s %in% ok_ids || !nzchar(quote) ||
-        !any(vapply(pool, function(src) isTRUE(span_match(quote, src)$verified), logical(1)))) {
+        !any(grepl(quote, pool, fixed = TRUE))) {
       return(fail("the quote is not in that study's verified evidence", trimws(target)))
     }
     after_text <- sprintf("Study %d reports: \"%s\" [study %d].", s, quote, s)
@@ -404,8 +415,8 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
     new_flag <- append(flagged, FALSE, after = n)
     new_ids <- append(ids, NA_integer_, after = n)
   } else if (kind %in% c("copy", "move")) {
-    to_id <- as.integer(as_num1(op$after, NA_real_))
-    to <- if (identical(to_id, 0L)) 0L else match(to_id, ids)
+    to_id <- position(op$after)
+    to <- if (identical(to_id, 0L)) 0L else match(to_id, ids, incomparables = NA_integer_)
     if (is.na(to) || to == n) {
       return(fail("there is no such place to put it", trimws(target)))
     }

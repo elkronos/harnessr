@@ -6,6 +6,8 @@
 * `gr_accept_repairs()` checks selected suggestions against the current draft
   and evidence before applying them together. `gr_audit_report()` shows the
   edits, the current text and the cost of each repair.
+* Quote insertions require an exact match, including case. A missing move
+  destination can no longer select text inserted earlier in the round.
 
 # harnessr 0.9.0
 
