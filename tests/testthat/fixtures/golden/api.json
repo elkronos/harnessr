@@ -140,6 +140,10 @@
       "formals": ["x", "pretty = TRUE", "..."],
       "type": "function"
     },
+    "gr_accept_repairs": {
+      "formals": ["repair", "synthesis", "rows"],
+      "type": "function"
+    },
     "gr_answer_notes": {
       "formals": ["answer"],
       "type": "function"
@@ -405,7 +409,7 @@
       "type": "function"
     },
     "gr_repair": {
-      "formals": ["synthesis", "client", "mode = c(\"verbatim\", \"rewrite_flagged\", \"second_pass\", \"suggest\")", "max_rounds = 2L", "model = NULL", "trace = NULL"],
+      "formals": ["synthesis", "client", "mode = c(\"verbatim\", \"rewrite_flagged\", \"second_pass\", \"suggest\")", "max_rounds = 2L", "model = NULL", "trace = NULL", "effort = NULL"],
       "type": "function"
     },
     "gr_resolve": {

@@ -1,3 +1,14 @@
+# harnessr 0.9.0.9000
+
+* `gr_repair()` flags unsupported figures and possible contradictions in the
+  current text. It records unreadable replies, request costs and reasoning
+  effort. The whole-draft comparison now takes one pass without flag labels.
+* `gr_accept_repairs()` checks selected suggestions against the current draft
+  and evidence before applying them together. `gr_audit_report()` shows the
+  edits, the current text and the cost of each repair.
+* Quote insertions require an exact match, including case. A missing move
+  destination can no longer select text inserted earlier in the round.
+
 # harnessr 0.9.0
 
 ## Corrections

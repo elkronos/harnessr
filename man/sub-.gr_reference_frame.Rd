@@ -21,3 +21,13 @@ without its \code{of}, \code{frame_n}, \code{screened_n} and \code{seed}. This m
 plain data frame, so \code{\link[=gr_calibrate]{gr_calibrate()}} cannot mistake a subset for a full
 reference frame.
 }
+\examples{
+tab <- data.frame(document = c("a.pdf", "b.pdf"),
+                  decision = c("include", "exclude"), reason = "screened")
+screening <- structure(list(table = tab), class = "gr_screening")
+ref <- gr_reference(screening, n = 2, of = "all", seed = 1)
+first <- ref[1, , drop = FALSE]
+# The original sample size describes the complete frame only.
+stopifnot(inherits(ref, "gr_reference_frame"), attr(ref, "frame_n") == 2L,
+          identical(class(first), "data.frame"), is.null(attr(first, "frame_n")))
+}
