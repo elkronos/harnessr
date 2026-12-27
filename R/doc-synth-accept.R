@@ -10,7 +10,8 @@ repair_revision <- function(x) {
 }
 
 repair_proposal_id <- function(x) {
-  hr_hash(x[c("revision", "operations", "changes", "mode", "cost", "effort", "problem")])
+  hr_hash(x[c("revision", "operations", "changes", "mode", "cost", "effort", "problem",
+              "shared_window", "rounds", "flagged_before", "flagged_after")])
 }
 
 repair_record <- function(x, out) {
@@ -75,6 +76,15 @@ gr_accept_repairs <- function(repair, synthesis, rows) {
     ids <- step$ids
     pieces <- step$pieces
     flagged <- step$flagged
+  }
+  # After reopening, the caller may supply the original, still growing
+  # trace or the frozen copy from the proposal. Remove only the exact
+  # requests that are already priced in this entry. Leave the caller's
+  # trace and any subsequent requests intact.
+  window <- repair$shared_window
+  if (length(window$index) && max(window$index) <= length(x$trace$steps) &&
+      identical(window$id, hr_hash(x$trace$steps[window$index]))) {
+    x$trace <- trace_slice(x$trace, -window$index)
   }
   repair$changes$status[rows] <- "applied"
   repair$flagged_after <- repair_flag_count(x)

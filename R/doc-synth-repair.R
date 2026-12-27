@@ -96,6 +96,8 @@
 #'       or `"unreadable"`. Earlier successful edits remain in the result.}
 #'     \item{`revision`, `operations`, `proposal_id`}{The reviewed revision,
 #'       exact suggestions and their identifier for [gr_accept_repairs()].}
+#'     \item{`shared_window`}{Positions and a fingerprint of any suggestion
+#'       requests recorded on the original synthesis trace.}
 #'   }
 #' @seealso [gr_synthesise()], [gr_recheck()]
 #' @family corpus functions
@@ -151,7 +153,8 @@ gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged",
   start <- length(trace$steps)
   # An audit must not price the same requests in two stages when a caller
   # passes the original trace. Freeze its original reporting window.
-  if (identical(x$trace, trace)) x$trace <- trace_slice(trace, seq_len(start))
+  shared <- identical(x$trace, trace)
+  if (shared) x$trace <- trace_slice(trace, seq_len(start))
   if (mode %in% c("second_pass", "suggest")) max_rounds <- 1L
   problem <- NULL
   operations <- list()
@@ -206,12 +209,16 @@ gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged",
     data.frame(round = integer(0), op = character(0), sentence = integer(0),
                status = character(0), check = character(0), before = character(0),
                after = character(0), reason = character(0), stringsAsFactors = FALSE)
-  own <- trace_slice(trace, seq_along(trace$steps) > start)
+  index <- which(seq_along(trace$steps) > start)
+  own <- trace_slice(trace, index)
+  window <- if (shared && mode == "suggest" && length(index)) {
+    list(index = index, id = hr_hash(own$steps))
+  }
   out <- structure(list(synthesis = out_syn, changes = changes, flagged_before = flagged_before,
                         flagged_after = repair_flag_count(out_syn), rounds = rounds, mode = mode,
                         problem = problem, cost = hr_trace_cost(own),
                         effort = trace_effort_text(own), operations = operations,
-                        revision = repair_revision(x)), class = "gr_repair")
+                        revision = repair_revision(x), shared_window = window), class = "gr_repair")
   out$proposal_id <- repair_proposal_id(out)
   if (mode != "suggest" && rounds > 0L) out$synthesis <- repair_record(out_syn, out)
   out

@@ -65,6 +65,8 @@ proposal stops the round with a warning and records \code{"request_failed"}
 or \code{"unreadable"}. Earlier successful edits remain in the result.}
 \item{\code{revision}, \code{operations}, \code{proposal_id}}{The reviewed revision,
 exact suggestions and their identifier for \code{\link[=gr_accept_repairs]{gr_accept_repairs()}}.}
+\item{\code{shared_window}}{Positions and a fingerprint of any suggestion
+requests recorded on the original synthesis trace.}
 }
 }
 \description{

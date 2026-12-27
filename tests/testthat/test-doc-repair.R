@@ -440,3 +440,29 @@ test_that("a shared synthesis trace is counted once and a cut-off proposal is re
   expect_equal(sum(out$cost$calls), 1)
   expect_equal(sy$trace$calls, calls + 1L)
 })
+
+test_that("accepting saved proposals leaves each call in just one reporting window", {
+  sy <- flagged_synthesis()
+  original <- sy$trace$calls
+  cl <- edits_client(list(op = "delete", sentence = sentence_no(sy, "Most firms"),
+                          reason = "Uncited."))
+  offer <- quiet(gr_repair(sy, cl, mode = "suggest", trace = sy$trace))
+  path <- tempfile()
+  on.exit(unlink(path), add = TRUE)
+  saveRDS(offer, path)
+  saved <- readRDS(path)
+  accepted <- quiet(gr_accept_repairs(saved, sy, 1))
+  expect_equal(accepted$trace$calls, original)
+  expect_equal(sum(accepted$repair_history[[1]]$cost$calls), 1)
+  expect_equal(sy$trace$calls, original + 1L)
+  # An already separated trace must stay intact.
+  again <- quiet(gr_accept_repairs(saved, offer$synthesis, 1))
+  expect_equal(again$trace$calls, original)
+  # The accounting window excludes only this proposal, even after another call.
+  quiet(gr_repair(sy, hr_mock_client('{"edits":[]}'), trace = sy$trace))
+  later <- quiet(gr_accept_repairs(saved, sy, 1))
+  expect_equal(later$trace$calls, original + 1L)
+  expect_equal(sy$trace$calls, original + 2L)
+  saved$flagged_before <- 100L
+  expect_error(gr_accept_repairs(saved, sy, 1), class = "gr_repair_stale")
+})
