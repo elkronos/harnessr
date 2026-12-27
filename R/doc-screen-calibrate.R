@@ -1320,6 +1320,15 @@ read_reference_csv <- function(path, na.strings = c("", "NA"), ...) {
 #' @param ... Passed to the data frame method.
 #' @return A plain data frame.
 #' @export
+#' @examples
+#' tab <- data.frame(document = c("a.pdf", "b.pdf"),
+#'                   decision = c("include", "exclude"), reason = "screened")
+#' screening <- structure(list(table = tab), class = "gr_screening")
+#' ref <- gr_reference(screening, n = 2, of = "all", seed = 1)
+#' first <- ref[1, , drop = FALSE]
+#' # The original sample size describes the complete frame only.
+#' stopifnot(inherits(ref, "gr_reference_frame"), attr(ref, "frame_n") == 2L,
+#'           identical(class(first), "data.frame"), is.null(attr(first, "frame_n")))
 `[.gr_reference_frame` <- function(x, ...) {
   out <- NextMethod()
   if (is.data.frame(out)) {
