@@ -3,6 +3,11 @@ url: https://elkronos.github.io/harnessr/
 template:
   bootstrap: 5
 
+home:
+  links:
+  - text: Try the reviewr examples
+    href: https://elkronos.github.io/reviewr/
+
 # The Articles menu, written out so that it starts with the overview of every
 # guide. Keep it in step with the articles groups below: test-guide-groups.R
 # checks that it lists each group and each guide in the same order.
