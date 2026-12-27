@@ -808,6 +808,7 @@ stopping test for prioritised screening. See
 - [`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
   : Check and render an edited write-up again
 - [`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md)
+  [`gr_accept_repairs()`](https://elkronos.github.io/harnessr/reference/gr_repair.md)
   : Repair the flagged sentences of a write-up
 - [`gr_validate_stage()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
   [`gr_validate_answer()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)

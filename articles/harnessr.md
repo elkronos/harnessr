@@ -967,7 +967,7 @@ run
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmp7JqgBf/run-8c56681bdc7f
+#>   folder: /tmp/Rtmp5UAktz/run-8c4b797b67ca
 cat(run$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

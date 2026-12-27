@@ -2,10 +2,13 @@
 
 `gr_repair()` asks a model for edits to the sentences of a write-up that
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
-flagged (a sentence that cites no study, or cites no verified record),
-applies each edit, checks it, and puts back any edit that fails a check.
-The result is rechecked with
-[`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md).
+flagged. It checks missing citations, citations without verified
+evidence, unbacked figures in the published version and possible
+contradictions. Each sentence counts once.
+[`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
+checks each candidate. A flag is a reason to inspect a passage. Clearing
+it does not prove the claim. The function uses the supplied evidence
+snapshot. Update the extraction first if a source file has changed.
 
 ## Usage
 
@@ -16,15 +19,18 @@ gr_repair(
   mode = c("verbatim", "rewrite_flagged", "second_pass", "suggest"),
   max_rounds = 2L,
   model = NULL,
-  trace = NULL
+  trace = NULL,
+  effort = NULL
 )
+
+gr_accept_repairs(repair, synthesis, rows)
 ```
 
 ## Arguments
 
 - synthesis:
 
-  A
+  The current
   [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
   result.
 
@@ -36,14 +42,14 @@ gr_repair(
 
   `"verbatim"`: all operations, on flagged sentences.
   `"rewrite_flagged"`: rewrite only, on flagged sentences.
-  `"second_pass"`: all operations on any sentence, flagged or not, for
-  comparison with an unflagged second pass; the same checks apply.
-  `"suggest"`: the edits are checked as for `"verbatim"` and returned as
-  tracked changes, and nothing is changed.
+  `"second_pass"`: all operations on any sentence in one pass with the
+  flag labels hidden. `"suggest"`: the edits are checked as for
+  `"verbatim"` and returned as tracked changes, and nothing is changed.
 
 - max_rounds:
 
-  Rounds of proposing and applying: 1 or 2.
+  One or two rounds. `"second_pass"` and `"suggest"` always stop after
+  the first request for proposals.
 
 - model:
 
@@ -51,16 +57,37 @@ gr_repair(
 
 - trace:
 
-  A `gr_trace` to record the requests in, or `NULL`.
+  An
+  [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
+  to record the requests in, or `NULL` to start a separate trace. The
+  returned cost covers only this repair.
+
+- effort:
+
+  Optional reasoning effort passed to
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md).
+
+- repair:
+
+  A `gr_repair()` result with `mode = "suggest"`.
+
+- rows:
+
+  The row numbers in `repair$changes` selected by the reader. Use
+  [`integer()`](https://rdrr.io/r/base/integer.html) to leave the
+  write-up unchanged.
 
 ## Value
 
-An object of class `gr_repair`, a list with:
+`gr_accept_repairs()` returns the rechecked `gr_synthesis` with the
+chosen edits and a record of the proposals in `repair_history`.
+`gr_repair()` returns an object of class `gr_repair`, a list with:
 
 - `synthesis`:
 
   The repaired write-up, rechecked; under `"suggest"`, the write-up as
-  it was.
+  it was. Applied rounds are logged in `repair_history` and appear in
+  [`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md).
 
 - `changes`:
 
@@ -76,6 +103,28 @@ An object of class `gr_repair`, a list with:
 - `rounds`, `mode`:
 
   The rounds run and the mode.
+
+- `cost`, `effort`:
+
+  [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+  for the repair requests and the effort they used. An unknown price
+  stays missing.
+
+- `problem`:
+
+  `NULL` on success. A failed request or unreadable proposal stops the
+  round with a warning and records `"request_failed"` or `"unreadable"`.
+  Earlier successful edits remain in the result.
+
+- `revision`, `operations`, `proposal_id`:
+
+  The reviewed revision, exact suggestions and their identifier for
+  `gr_accept_repairs()`.
+
+- `shared_window`:
+
+  Positions and a fingerprint of any suggestion requests recorded on the
+  original synthesis trace.
 
 ## Details
 
@@ -113,6 +162,11 @@ made stronger (the check
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
 applies to a revision: no new universal words or boosters, no dropped
 hedging).
+
+`gr_accept_repairs()` applies the reader's selection in proposal order
+without a new request. If the draft or its evidence changed, or the
+selected edits conflict, no changes are applied. Request new suggestions
+after revising the text.
 
 ## See also
 
@@ -152,8 +206,8 @@ writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 syn <- gr_synthesise(gr_extract(f, fields, client = cl), question = "Does it work?",
                      outline = c("Included studies" = "How many, of what design"),
                      client = cl)
-#> [1/1] file1b131520c37c.txt
-#> Extracting 'file1b131520c37c.txt' with the 'txt' extractor.
+#> [1/1] file1b0d4a7227d9.txt
+#> Extracting 'file1b0d4a7227d9.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
@@ -170,4 +224,15 @@ fixed$changes[, c("op", "sentence", "status")]
 c(before = fixed$flagged_before, after = fixed$flagged_after)
 #> before  after 
 #>      1      0 
+proposed <- gr_repair(syn, editor, mode = "suggest")
+proposed$changes
+#>   round     op sentence    status check                before after
+#> 1     1 delete        3 suggested  <NA> Most people improved.  <NA>
+#>              reason
+#> 1 No study says it.
+if (identical(proposed$changes$status, "suggested")) {
+  accepted <- gr_accept_repairs(proposed, syn, rows = 1)
+  accepted$text
+}
+#> [1] "## Included studies\n\nOne randomised trial of 120 people [study 1]. "
 ```
