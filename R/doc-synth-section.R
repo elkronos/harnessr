@@ -206,7 +206,7 @@ synth_section <- function(heading, brief, question, rendered, used, client, spec
                    temperature = spec$temperature, trace = trace, label = "synthesise.section",
                    effort = spec$effort)
     if (is_refused(res)) not_written() else {
-      if (usable_text(res) && reply_cut_off(res)) cut_off <- cut_off + 1L
+      if (usable_text(res) && reply_partial(res)) cut_off <- cut_off + 1L
       if (usable_text(res)) res$text else ""
     }
   } else {
@@ -253,7 +253,7 @@ synth_section <- function(heading, brief, question, rendered, used, client, spec
       if (is_refused(res)) { capped_batches <<- capped_batches + 1L; return("") }
       # Kept for the merge, as the one-call section keeps its text: part of a
       # batch's draft beats none of it. Counted, so the section says it.
-      if (usable_text(res) && reply_cut_off(res)) cut_off <<- cut_off + 1L
+      if (usable_text(res) && reply_partial(res)) cut_off <<- cut_off + 1L
       if (usable_text(res)) res$text else ""
     }, character(1), USE.NAMES = FALSE)
     # tree_merge() strips empty pieces, so a merge over the survivors reads
@@ -490,7 +490,8 @@ trace_cut_off <- function(trace, from, prefix) {
   if (!inherits(trace, "gr_trace") || from > length(trace$steps)) return(0L)
   steps <- trace$steps[seq.int(from, length(trace$steps))]
   sum(vapply(steps, function(st) {
-    startsWith(as_chr1(st$label), prefix) && identical(as_chr1(st$finish_reason, ""), "length")
+    startsWith(as_chr1(st$label), prefix) &&
+      reply_partial(gr_result(isTRUE(st$ok), finish_reason = as_chr1(st$finish_reason, "")))
   }, logical(1)))
 }
 

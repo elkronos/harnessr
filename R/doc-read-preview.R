@@ -343,7 +343,7 @@ read_preview <- function(chunks, question, client, spec, trace) {
          temperature = spec$temperature, trace = trace, label = "preview.skim",
          effort = spec$effort)
       if (is_refused(r)) return(list(ok = FALSE, text = "", rows = rows, capped = TRUE))
-      list(ok = usable_text(r), text = r$text, rows = rows, lost = lost, cut = reply_cut_off(r),
+      list(ok = usable_text(r), text = r$text, rows = rows, lost = lost, cut = reply_partial(r),
            error = unanswered_note(r))
     }, parallel = spec$parallel, label = "preview section", trace = trace,
        client = client, item_usd = worst)
@@ -504,7 +504,7 @@ read_preview <- function(chunks, question, client, spec, trace) {
                  sources = c(reader_source_text(d[keep_rows, , drop = FALSE]),
                              if (!is.null(ev_skim)) ev_skim$text),
                  document = reader_source_text(d), closing = TRUE)
-  if (usable_text(res2) && reply_cut_off(res2)) cut <- cut + 1L
+  if (usable_text(res2) && reply_partial(res2)) cut <- cut + 1L
 
   used <- unique(c(d$chunk_id[keep_rows],
                    if (!is.null(ev_skim)) d$chunk_id[as.integer(unlist(ev_rows, use.names = FALSE))]))
@@ -591,7 +591,7 @@ preview_reread_answer <- function(rr, d, question, trace, spec, n_units, plan_ta
                                   demoted, failed, degraded, skipped_rows, truncated,
                                   ev_dropped, extra, sent) {
   sub <- d[rr$rows, , drop = FALSE]
-  cut <- as.integer(reply_cut_off(rr$res))
+  cut <- as.integer(reply_partial(rr$res))
   ans <- new_answer(rr$text, "preview", question, sub$chunk_id, trace, premise = rr$premise,
              chunks_sent = sent,
              evidence = evidence_table(sub$chunk_id, reader_source_text(sub), sub$page,

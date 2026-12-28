@@ -220,7 +220,7 @@ read_rerank <- function(chunks, question, client, spec, trace) {
                                          structure = answer_structure(spec)),
                  spec, trace, "rerank.answer", spec$max_answer_tokens,
                  sources = reader_source_text(sub), closing = TRUE)
-  cut <- as.integer(res$ok && reply_cut_off(res))
+  cut <- as.integer(res$ok && reply_partial(res))
   out <- premise_reply(if (res$ok) res$text else .NOT_FOUND, spec$premise)
   # Under low_score = "read_top_k", what the answer request was sent scored
   # below the cut. A NOT_IN_DOCUMENT from it carries retrieval_low_score, as

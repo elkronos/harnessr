@@ -742,6 +742,15 @@ reply_cut_off <- function(res) {
   lower_text(as_chr1(res$finish_reason, "")) %in% .gr_cut_off_reasons
 }
 
+#' Whether a reply is not whole: cut off at its output limit, or ended early
+#' by the provider for another reason (`incomplete` on a gr_result). What every
+#' reader asks before it takes a reply for a complete answer. reply_cut_off()
+#' stays for the messages that name the limit and how to raise it.
+#' @noRd
+reply_partial <- function(res) {
+  reply_cut_off(res) || isTRUE(res$incomplete)
+}
+
 #' @noRd
 revise_once <- function(drafted, question, client, spec, trace, style, pass) {
   sys <- .gr_revise_prompts[[pass]]
@@ -790,7 +799,7 @@ revise_once <- function(drafted, question, client, spec, trace, style, pass) {
   # Before usable_text(): a reply cut off at the limit is truncated whether or
   # not the client counts it as a success, and saying "the call failed" about it
   # would send the reader looking at the network instead of at the limit.
-  if (reply_cut_off(res)) {
+  if (reply_partial(res)) {
     gr_warn(sprintf(paste0("The '%s' pass was discarded: the revision arrived cut off before it ",
                            "finished (finish reason '%s')."),
                     pass, as_chr1(res$finish_reason)),

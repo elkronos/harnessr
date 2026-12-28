@@ -319,6 +319,10 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
         if (temperature_dropped_first(as_chr1(w$model, ""))) warning(w)
         invokeRestart("muffleWarning")
       }
+      if (inherits(w, "hr_reply_incomplete")) {
+        if (unfinished_reply_first(as_chr1(w$model, ""), as_chr1(w$finish_reason, ""))) warning(w)
+        invokeRestart("muffleWarning")
+      }
       # And the one about the price of cache writes.
       if (inherits(w, "hr_cache_write_price")) {
         if (price_warning_first(paste0("cache_", w$ttl), as_chr1(w$model, ""))) warning(w)

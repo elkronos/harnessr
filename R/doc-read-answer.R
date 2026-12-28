@@ -435,7 +435,7 @@ partial_reasons <- function(x) {
   cnt <- function(k, what) if (num(k) > 0) sprintf(what, format(num(k), scientific = FALSE))
   why <- c(
     cnt("failed_calls", "%s request(s) failed"),
-    cnt("truncated_calls", "%s response(s) cut off at the output cap"),
+    cnt("truncated_calls", "%s response(s) cut off at the output cap or ended early by the provider"),
     cnt("scoring_failures", "%s relevance score(s) failed"),
     cnt("failed_summaries", "%s summary request(s) failed"),
     cnt("dropped_chunks", "%s chunk(s) did not fit"),
@@ -733,7 +733,7 @@ is_none_reply <- function(x) is_sentinel_reply(trimws(to_utf8(as.character(x))),
 #' A reply cut off at its output cap passes: its text is real, and gr_result()
 #' keeps it ok with finish_reason "length". It is not whole, though, so every
 #' reader that takes one as an answer, a finding or a summary counts it with
-#' reply_cut_off() in `notes$truncated_calls` and marks the answer partial.
+#' reply_partial() in `notes$truncated_calls` and marks the answer partial.
 #' @noRd
 usable_text <- function(res) {
   isTRUE(res$ok) && nzchar(trimws(as_chr1(res$text)))

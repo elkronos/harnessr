@@ -119,8 +119,12 @@ from an \code{\link[=hr_cache]{hr_cache()}} or an \code{\link[=hr_replay_client]
 A reply cut off at the output cap keeps \code{ok = TRUE}, since its text is what
 the model wrote, but always carries \code{finish_reason = "length"}, whatever the
 provider called it (\code{"max_tokens"}, \code{"MAX_TOKENS"}, a Responses API status
-of \code{"incomplete"}); check for it wherever a complete reply matters. Such a
-reply is not written to an \code{\link[=hr_cache]{hr_cache()}}.
+of \code{"incomplete"}). A reply the provider ended early for another reason (a
+content filter, an error part way, a turn it paused) is \code{ok = TRUE} too and
+keeps the provider's \code{finish_reason}, with a warning of class
+\code{hr_reply_incomplete} once for each model and reason in a session. Both
+carry \code{incomplete = TRUE}: check for it wherever a complete reply matters.
+Such a reply is not written to an \code{\link[=hr_cache]{hr_cache()}}.
 \verb{$served_model}, \verb{$response_id} and \verb{$fingerprint} are what the provider
 said about its reply (\code{NA} where it said nothing; \verb{$model} stays the model
 asked for), and \verb{$attempts} is how many requests were sent for it,

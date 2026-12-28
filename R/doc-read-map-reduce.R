@@ -37,7 +37,7 @@ read_map_reduce <- function(chunks, question, client, spec, trace) {
                  sources = reader_source_text(d[i, , drop = FALSE]))
     if (is_refused(r)) return(list(ok = FALSE, text = "", capped = TRUE))
     if (spec$delay_between_calls > 0) Sys.sleep(spec$delay_between_calls)
-    list(ok = usable_text(r), text = r$text, capped = FALSE, cut = reply_cut_off(r),
+    list(ok = usable_text(r), text = r$text, capped = FALSE, cut = reply_partial(r),
          structured = r[["structured", exact = TRUE]])
   }, parallel = spec$parallel, label = "chunk", trace = trace, client = client, item_usd = worst)
 

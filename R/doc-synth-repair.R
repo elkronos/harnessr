@@ -330,7 +330,7 @@ repair_propose <- function(client, pieces, flagged, x, mode, model, trace, round
   if (!isTRUE(res$ok)) {
     return(list(problem = if (isTRUE(res$result$ok)) "unreadable" else "request_failed"))
   }
-  if (identical(res$result$finish_reason, "length")) return(list(problem = "unreadable"))
+  if (reply_partial(res$result)) return(list(problem = "unreadable"))
   e <- res$value$edits
   if (is.data.frame(e)) e <- lapply(seq_len(nrow(e)), function(i) as.list(e[i, , drop = FALSE]))
   if (!is.list(e)) return(list(problem = "unreadable"))

@@ -117,6 +117,13 @@
   `hr_cache_write_price`). The tokens written are then priced as plain input,
   below the 1.25 times it that is billed, so the recorded cost is too low and
   a spending limit can be passed. The recorded prices have not changed.
+* A reply the provider ended early (finish reason `content_filter`, `error`,
+  `pause_turn`, or a Responses API status such as `failed` or `cancelled`) is
+  no longer taken for a whole one. It keeps its text and finish reason,
+  carries `incomplete = TRUE` as a reply cut off at the output cap now does,
+  warns once for each model and reason (class `hr_reply_incomplete`), and
+  makes an answer partial. It is not written to an `hr_cache()`, and one
+  stored there by an earlier version is asked again.
 
 # harnessr 0.9.0
 

@@ -97,7 +97,7 @@ read_retrieve <- function(chunks, question, client, spec, trace) {
                                          structure = answer_structure(spec)),
                  spec, trace, "retrieve.answer", spec$max_answer_tokens,
                  sources = reader_source_text(sub))
-  cut <- as.integer(res$ok && reply_cut_off(res))
+  cut <- as.integer(res$ok && reply_partial(res))
   out <- premise_reply(if (res$ok) res$text else .NOT_FOUND, spec$premise)
   with_structure(new_answer(out$text, "retrieve", question, sub$chunk_id, trace, premise = out$premise,
              evidence = if (res$ok) evidence_table(sub$chunk_id, reader_source_text(sub), sub$page,

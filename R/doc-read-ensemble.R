@@ -167,7 +167,7 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
             class = "gr_ensemble_degenerate")
   }
 
-  if (res$ok && reply_cut_off(res)) cut <- cut + 1L
+  if (res$ok && reply_partial(res)) cut <- cut + 1L
   # A member's own flag is part of what is adjudicated. Left out, a map_reduce
   # member that read 3 of 10 chunks (7 requests failed) was merged with the
   # other member's answer and the ensemble said it rested on the whole

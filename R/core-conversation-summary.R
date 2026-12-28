@@ -132,6 +132,7 @@ summary_fetch <- function(conv, seg) {
   if (identical(as_chr1(res$finish_reason, ""), "length")) {
     return(fail("the summary was cut off at the output cap"))
   }
+  if (isTRUE(res$incomplete)) return(fail("the provider ended the summary early"))
   # hr_call() reports an empty reply as a failed request, so text is here.
   text <- trimws(as_chr1(res$text, ""))
   conv$summary_cache[[key]] <- text

@@ -501,3 +501,109 @@ test_that("a 307 on the same server is followed with the request", {
   expect_false(ok("https://gw.invalid/v1", "https://gw.invalid\\@evil.invalid/"))
   expect_false(ok("https://gw.invalid/v1", "file:///etc/passwd"))
 })
+
+# ---------------------------------------------------------------------------
+# A reply the provider ended early
+# ---------------------------------------------------------------------------
+
+local_unfinished <- function(env = parent.frame()) {
+  st <- harnessr:::hr_state
+  old <- st$unfinished_warned
+  st$unfinished_warned <- NULL
+  withr::defer(st$unfinished_warned <- old, envir = env)
+}
+
+test_that("a reply the provider ended early is marked, warned about once and not cached", {
+  local_registries()
+  local_unfinished()
+  for (fr in c("content_filter", "error", "failed", "cancelled", "in_progress", "pause_turn",
+               "SAFETY")) {
+    n <- 0L
+    cl <- hr_cache_client(hr_mock_client(function(m, p) {
+      n <<- n + 1L
+      harnessr:::gr_result(TRUE, "The trial enrolled 482 part", finish_reason = fr)
+    }), hr_cache(withr::local_tempdir()))
+    expect_warning(r <- hr_call(cl, "q"), fr, class = "hr_reply_incomplete")
+    expect_true(r$ok, info = fr)
+    expect_true(r$incomplete, info = fr)
+    expect_identical(r$finish_reason, fr)
+    expect_no_warning(r <- hr_call(cl, "q"))
+    expect_false(r$cached, info = fr)
+    expect_identical(n, 2L, info = fr)
+  }
+  # A finished reply, and one with a stop reason not known here, as before.
+  for (fr in c("stop", "end_turn", "completed", "stop_sequence", "eos", NA)) {
+    cl <- hr_cache_client(hr_mock_client(function(m, p) {
+      harnessr:::gr_result(TRUE, "done", finish_reason = fr)
+    }), hr_cache(withr::local_tempdir()))
+    expect_no_warning(r <- hr_call(cl, "q"))
+    expect_null(r$incomplete)
+    expect_true(hr_call(cl, "q")$cached, info = fr)
+  }
+  # Cut off at the cap: marked, with no warning.
+  expect_no_warning(r <- hr_call(hr_mock_client("Reven", mode = "at_cap"), "q"))
+  expect_true(r$incomplete)
+  # A failed call is a failure, not half an answer.
+  expect_null(harnessr:::gr_result(FALSE, finish_reason = "content_filter")$incomplete)
+})
+
+test_that("a reply that is not whole and is already in a cache is asked again", {
+  local_registries()
+  local_unfinished()
+  cache <- hr_cache(withr::local_tempdir())
+  cl <- hr_cache_client(hr_mock_client("Whole."), cache)
+  hr_call(cl, "q")
+  f <- list.files(cache$dir, "[.]rds$", recursive = TRUE, full.names = TRUE)
+  expect_length(f, 1L)
+  # As an earlier version stored it.
+  old <- readRDS(f)
+  old$result$text <- "The trial enrolled 482 part"
+  old$result$finish_reason <- "content_filter"
+  saveRDS(old, f)
+  r <- hr_call(cl, "q")
+  expect_false(r$cached)
+  expect_identical(r$text, "Whole.")
+  expect_true(hr_call(cl, "q")$cached)
+})
+
+test_that("an answer from a reply the provider ended early is partial in every reader", {
+  local_registries()
+  local_unfinished()
+  f <- withr::local_tempfile(fileext = ".txt")
+  writeLines("The trial enrolled 482 participants in two sites.", f)
+  doc <- gr_segment(gr_ingest(f))
+  cl <- hr_mock_client(function(m, p) {
+    harnessr:::gr_result(TRUE, "The trial enrolled 482 part", finish_reason = "content_filter")
+  })
+  for (reader in c("stuff", "map_reduce", "refine", "skim", "hierarchical", "retrieve")) {
+    a <- suppressWarnings(gr_read(doc, "How many?", cl, gr_read_spec(reader = reader)))
+    expect_true(a$partial, info = reader)
+    expect_gt(a$notes$truncated_calls, 0)
+    expect_true(any(grepl("ended early by the provider", harnessr:::partial_reasons(a))),
+                info = reader)
+  }
+  # A replay of the run says the same.
+  b <- suppressWarnings(gr_read(doc, "How many?", hr_replay_client(a$trace),
+                                gr_read_spec(reader = "retrieve")))
+  expect_true(b$partial)
+})
+
+test_that("a structured reply the provider ended early is not blamed on the reply limit", {
+  r <- harnessr:::gr_result(TRUE, '{"claims":[', finish_reason = "content_filter")
+  expect_match(harnessr:::call_failure(r, list(list(role = "user", content = "x")), "gpt-4o",
+                                       500L, "`x`", "not JSON"),
+               "ended early by the provider (finish reason 'content_filter')", fixed = TRUE)
+})
+
+test_that("a tool loop does not call a filtered reply answered", {
+  local_registries()
+  local_unfinished()
+  cl <- hr_mock_client(function(m, p) {
+    harnessr:::gr_result(TRUE, "Half an ans", finish_reason = "content_filter")
+  })
+  out <- suppressWarnings(hr_tool_loop(cl, list(list(role = "user", content = "q")),
+                                       hr_tool_fn(hr_tool("look", "d"), function(args) "x"),
+                                       model = "gpt-4o"))
+  expect_identical(out$stop, "cut_off")
+  expect_identical(out$text, "Half an ans")
+})

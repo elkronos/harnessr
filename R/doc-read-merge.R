@@ -109,7 +109,7 @@ tree_merge <- function(client, question, pieces, spec, trace, label = "merge",
                     error = res$error))
       }
       return(list(text = res$text, ok = TRUE, levels = level, truncated = truncated,
-                  truncated_calls = cut + reply_cut_off(res), failed = failed))
+                  truncated_calls = cut + reply_partial(res), failed = failed))
     }
 
     gr_msg(sprintf("Merge level %d: %d finding(s) -> %d group(s).", level, length(pieces), length(groups)))
@@ -131,7 +131,7 @@ tree_merge <- function(client, question, pieces, spec, trace, label = "merge",
       if (is_refused(res)) return(list(text = merge_giveup(g, spec, trace, label), cut = FALSE, failed = FALSE))
       # A failed group goes up unmerged, which keeps its findings and says
       # nothing of the failure, so it is counted.
-      if (res$ok) list(text = res$text, cut = reply_cut_off(res), failed = FALSE)
+      if (res$ok) list(text = res$text, cut = reply_partial(res), failed = FALSE)
       else list(text = paste(g, collapse = "\n\n"), cut = FALSE, failed = TRUE)
     }, parallel = spec$parallel, label = "merge group", trace = trace,
        client = client, item_usd = worst)

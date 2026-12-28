@@ -24,7 +24,7 @@ read_skim <- function(chunks, question, client, spec, trace) {
        temperature = spec$temperature, trace = trace, label = "skim.extract", effort = spec$effort)
     if (is_refused(r)) return(list(ok = FALSE, text = "", capped = TRUE))
     if (spec$delay_between_calls > 0) Sys.sleep(spec$delay_between_calls)
-    list(ok = usable_text(r), text = r$text, cut = reply_cut_off(r))
+    list(ok = usable_text(r), text = r$text, cut = reply_partial(r))
   }, parallel = spec$parallel, label = "skim chunk", trace = trace,
      client = client, item_usd = worst)
 
@@ -95,7 +95,7 @@ read_skim <- function(chunks, question, client, spec, trace) {
                  # not the chunks: a quote counts when it is in what was shown
                  # and in the document.
                  sources = body, document = reader_source_text(d), closing = TRUE)
-  if (usable_text(res2) && reply_cut_off(res2)) cut <- cut + 1L
+  if (usable_text(res2) && reply_partial(res2)) cut <- cut + 1L
   out <- premise_reply(if (usable_text(res2)) res2$text else .NOT_FOUND, spec$premise)
   # No answer, no evidence; see stuff. The passages found are counted in the
   # notes all the same.

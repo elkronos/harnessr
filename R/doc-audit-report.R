@@ -980,7 +980,7 @@ audit_synthesis <- function(synthesis) {
                        "name were not checked.</p>"), s$n_unparsed[i]),
       if (isTRUE(s$n_truncated[i] > 0L))
         sprintf(paste0("<p class='flag'>%d response(s) for this section were cut off at the ",
-                       "output cap, so the section may be incomplete.</p>"), s$n_truncated[i]),
+                       "output cap or ended early by the provider, so the section may be incomplete.</p>"), s$n_truncated[i]),
       # An empty section is partial too, and "cites nothing" did not say why.
       if (blank)
         paste0("<p class='flag'>This section is empty: no usable reply came back for it, or ",

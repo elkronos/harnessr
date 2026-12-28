@@ -164,6 +164,12 @@ restart_message <- function(rec, covered, words) {
     lines <- c(lines, sprintf("Did not complete: turn %d, a reply cut off at the output cap.",
                               t$id))
   }
+  early <- Filter(function(t) {
+    !identical(t$finish, "length") && finish_incomplete(t$finish)
+  }, covered)
+  for (t in early) {
+    lines <- c(lines, sprintf("Did not complete: turn %d, a reply the provider ended early.", t$id))
+  }
   mark_utf8(paste(lines, collapse = "\n"))
 }
 
@@ -228,7 +234,8 @@ restart_due <- function(conv, packed, max_output) {
 #'   \item the decisions ledger as it stands, when the conversation keeps
 #'     one (see "Decisions ledger" in [hr_conversation()]);
 #'   \item a note of the turns left out, by id and by who wrote them, and a
-#'     fixed line for each reply cut off at the output cap.
+#'     fixed line for each reply cut off at the output cap or ended early by
+#'     the provider.
 #' }
 #' The restart covers every turn but the system prompt and the turns added
 #' since the last reply, that reply included, which follow the restart
@@ -260,6 +267,7 @@ restart_due <- function(conv, packed, max_output) {
 #' characters of that turn left out. The ledger follows the user's words
 #' under its own heading, and each reply cut off at the output cap adds the
 #' line "Did not complete: turn K, a reply cut off at the output cap."
+#' One the provider ended early gets a line that says so.
 #'
 #' The stored history never changes: `as.data.frame(conv)` lists every
 #' turn and [hr_turn()] returns any of them. Each later restart is built

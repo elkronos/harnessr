@@ -71,6 +71,8 @@ gr_result <- function(ok, text = "", error = NULL, status = NA_integer_,
   # so every other result has the fields it always had.
   calls <- tool_call_records(tool_calls)
   if (!is.null(calls)) res$tool_calls <- calls
+  # Only on a reply that is not whole, for the same reason.
+  if (res$ok && finish_incomplete(res$finish_reason)) res$incomplete <- TRUE
   if (!is.null(thinking)) res$thinking <- thinking_record(thinking)
   res
 }
@@ -131,6 +133,59 @@ repair_utf8_deep <- function(x) {
 #' @noRd
 .gr_truncation_reasons <- c("length", "max_tokens", "max_output_tokens", "incomplete",
                             "context_window", "model_context_window_exceeded")
+
+#' The provider spellings of "the reply ended before it was finished" for a
+#' reason other than the output cap.
+#'
+#' The text up to there is real and the call is `ok`, but it is not the whole
+#' answer: a content filter stopped it (Chat Completions and ellmer
+#' `content_filter`, Azure and Bedrock's own names, Gemini's `SAFETY` and the
+#' reasons beside it), the server failed or was stopped part way (`error`,
+#' vLLM's `abort`, a Responses API status of `failed`, `cancelled`,
+#' `in_progress` or `queued`), or the provider paused a long turn
+#' (`pause_turn`). A list of what is incomplete, not of what is complete, so
+#' the stop reason of a server not known here still reads as a finished reply.
+#' @noRd
+.hr_unfinished_reasons <- c("content_filter", "content_filtered", "guardrail_intervened",
+                            "safety", "recitation", "blocklist", "prohibited_content", "spii",
+                            "error", "abort", "aborted", "failed", "cancelled", "canceled",
+                            "in_progress", "queued", "expired", "pause_turn",
+                            "insufficient_system_resource", "model_length", "refusal")
+
+#' Whether a finish reason says the reply is not whole: cut off at the output
+#' cap or ended early for another reason. The one place this is decided;
+#' gr_result() writes the answer on the reply as `incomplete`.
+#' @noRd
+finish_incomplete <- function(x) {
+  x <- normalise_finish_reason(x)
+  !is.na(x) && (identical(x, "length") || tolower(x) %in% .hr_unfinished_reasons)
+}
+
+#' Warn, once for each model and reason in a session, that a provider ended a
+#' reply before it was finished. Not for one cut off at the output cap, which
+#' has its own spelling and is the caller's own setting.
+#' @noRd
+unfinished_reply_warn <- function(res, model) {
+  if (!isTRUE(res$incomplete) || identical(res$finish_reason, "length")) return(invisible(FALSE))
+  model <- as_chr1(model, "")
+  reason <- substr(as_chr1(res$finish_reason), 1L, 40L)
+  if (!unfinished_reply_first(model, reason)) return(invisible(FALSE))
+  gr_warn(sprintf(paste0(
+    "A reply of model '%s' ended before it was finished (finish reason '%s'). Its text is kept, ",
+    "marked `incomplete`, and is not written to a cache; an answer made from it is partial. ",
+    "Shown once for each model and reason this session."), model, reason),
+    class = "hr_reply_incomplete", model = model, finish_reason = reason)
+  invisible(TRUE)
+}
+
+#' @noRd
+unfinished_reply_first <- function(model, reason) {
+  seen <- hr_state$unfinished_warned %||% character(0)
+  id <- paste(model, reason, sep = "\r")
+  if (id %in% seen) return(FALSE)
+  hr_state$unfinished_warned <- c(seen, id)
+  TRUE
+}
 
 #' @noRd
 normalise_finish_reason <- function(x) {
@@ -234,8 +289,12 @@ print.gr_result <- function(x, ...) {
 #'   A reply cut off at the output cap keeps `ok = TRUE`, since its text is what
 #'   the model wrote, but always carries `finish_reason = "length"`, whatever the
 #'   provider called it (`"max_tokens"`, `"MAX_TOKENS"`, a Responses API status
-#'   of `"incomplete"`); check for it wherever a complete reply matters. Such a
-#'   reply is not written to an [hr_cache()].
+#'   of `"incomplete"`). A reply the provider ended early for another reason (a
+#'   content filter, an error part way, a turn it paused) is `ok = TRUE` too and
+#'   keeps the provider's `finish_reason`, with a warning of class
+#'   `hr_reply_incomplete` once for each model and reason in a session. Both
+#'   carry `incomplete = TRUE`: check for it wherever a complete reply matters.
+#'   Such a reply is not written to an [hr_cache()].
 #'   `$served_model`, `$response_id` and `$fingerprint` are what the provider
 #'   said about its reply (`NA` where it said nothing; `$model` stays the model
 #'   asked for), and `$attempts` is how many requests were sent for it,
@@ -607,6 +666,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   if (!is.null(retry_refusal)) governor_refuse(trace, retry_refusal)
   # After the step is recorded, so a warning made an error loses no paid call.
   if (!isTRUE(res$cached)) messages_warn_5m_price(client, model, res$usage, trace)
+  unfinished_reply_warn(res, model)
   if (is.null(overflow)) return(res)
   signalCondition(structure(class = c("hr_context_overflow", "condition"), list(
     message = as_chr1(res$error, "context overflow"), call = NULL, label = label, model = model,
@@ -1124,17 +1184,15 @@ client_dispatch.gr_client <- function(client, req) {
                           req$schema, req$schema_name, req$extra, effort = req$params$effort)
     }
     hit <- cache_get(cache, key, legacy)
-    if (!is.null(hit) && !usable(hit)) {
-      # Stored before the caller's test existed. Asked again, and written
-      # below under the new key if the new reply passes.
+    if (!is.null(hit) && (!usable(hit) || isTRUE(hit$incomplete))) {
+      # Stored before the caller's test existed, or before a reply that is
+      # not whole was kept out. Asked again, and written below under the new
+      # key if the new reply passes.
       cache_unhit(cache, hit)
       hit <- NULL
     }
     if (!is.null(hit)) {
       attr(hit, "legacy_key") <- NULL
-      # Entries are stored as built. One written before the truncation
-      # spellings were unified can still say "incomplete" or "max_tokens".
-      hit$finish_reason <- normalise_finish_reason(hit$finish_reason)
       # Nothing was sent for it this time.
       hit$attempts <- 0L
       return(hit)
@@ -1160,13 +1218,14 @@ client_dispatch.gr_client <- function(client, req) {
     res$reply_usage <- NULL
   }
 
-  # A reply cut off at the cap is not stored either. It is an incomplete answer,
-  # and caching it made the cut permanent: every later run replayed the same
-  # half sentence instead of asking again.
+  # A reply cut off at the cap, or ended early by a content filter or an
+  # error (finish_incomplete()), is not stored either. It is an incomplete
+  # answer, and caching it made the cut permanent: every later run replayed
+  # the same half sentence instead of asking again.
   # Nor is a reply the caller has said it cannot use: a schema reply that does
   # not parse is as much a failure as a timeout.
   if (inherits(cache, "gr_cache") && isTRUE(res$ok) &&
-      !identical(res$finish_reason, "length") && usable(res)) {
+      !isTRUE(res$incomplete) && usable(res)) {
     cache_put(cache, key, entry)
   }
   res

@@ -576,6 +576,10 @@ call_failure <- function(result, messages, model, cap, knob, problem = NULL) {
     return(sprintf("stopped at the %d-token reply limit (raise %s)",
                    as.integer(min(cap, info$max_output)), knob))
   }
+  if (isTRUE(result$incomplete)) {
+    return(sprintf("was ended early by the provider (finish reason '%s')",
+                   substr(as_chr1(result$finish_reason), 1L, 40L)))
+  }
   # After the cut-off test: a reply stopped at the cap is also not JSON, and
   # the remedy for it is the limit, not the schema.
   if (isTRUE(result$ok) && length(problem)) {

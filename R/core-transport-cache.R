@@ -29,8 +29,8 @@
 # FAILURES ARE NEVER CACHED. A transport error, a rate limit or a refusal is a
 # property of the moment, not of the request. Caching one would turn a blip into
 # a permanent wrong answer that no amount of re-running could clear. That
-# includes a reply that arrived but cannot be used: one cut off at the output
-# cap, and a structured reply that does not parse (see model_call()).
+# includes a reply that arrived but cannot be used: one that is not whole
+# (finish_incomplete()), and a structured reply that does not parse (see model_call()).
 
 #' A response cache
 #'
@@ -38,8 +38,9 @@
 #' written to disk, keyed on the exact request. Re-issuing the same request
 #' returns the stored response without a network request, at no cost and
 #' byte-identical even at a temperature above zero. A failed call is never
-#' written, and neither is a reply cut off at the output cap, so re-running
-#' asks again. A structured (JSON-schema) reply that does not parse is not
+#' written, and neither is a reply cut off at the output cap or ended early by
+#' the provider (`incomplete` on a [gr_result]), so re-running asks again; one an
+#' earlier version stored is asked again too. A structured (JSON-schema) reply that does not parse is not
 #' written either when the package's own structured calls make the request
 #' (the readers, `ctx$call_json()` in an [hr_arm()]), and one an earlier
 #' version did store is asked again rather than replayed. [hr_call()] does not

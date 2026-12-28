@@ -91,7 +91,7 @@ map_findings_one <- function(client, row, question, spec, trace) {
   f$verified <- vapply(f$quote, function(q) {
     nzchar(q) && isTRUE(span_match(q, source)$verified)
   }, logical(1), USE.NAMES = FALSE)
-  list(ok = TRUE, capped = FALSE, cut = reply_cut_off(res), findings = f)
+  list(ok = TRUE, capped = FALSE, cut = reply_partial(res), findings = f)
 }
 
 #' One chunk's verified findings as the reduce step reads them.

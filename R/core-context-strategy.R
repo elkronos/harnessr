@@ -856,6 +856,7 @@ context_clear_then_summary <- function(messages, ctx) {
   if (identical(as_chr1(res$finish_reason, ""), "length")) {
     return(skip("the summary was cut off at the output cap"))
   }
+  if (isTRUE(res$incomplete)) return(skip("the provider ended the summary early"))
   summary <- list(role = "user", content = paste0(.hr_summary_prefix, "\n", res$text),
                   source = "summary")
   summary_tokens <- context_tokens(list(summary), ctx$model, ctx$counts)

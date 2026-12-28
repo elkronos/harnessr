@@ -34,7 +34,7 @@ read_hierarchical <- function(chunks, question, client, spec, trace) {
       trace_state(trace, from, lab, tokens_in = hr_count_tokens(texts[i]),
                   tokens_out = if (usable_text(r)) hr_count_tokens(r$text) else 0L)
       list(text = if (usable_text(r)) r$text else "", capped = FALSE,
-           cut = usable_text(r) && reply_cut_off(r))
+           cut = usable_text(r) && reply_partial(r))
     }, parallel = spec$parallel, label = sprintf("summary L%d", level), trace = trace,
        client = client, item_usd = worst)
     # A summary cut off at the cap is passed up the tree like any other, so the
@@ -128,7 +128,7 @@ read_hierarchical <- function(chunks, question, client, spec, trace) {
                  sources = body, document = reader_source_text(d), closing = TRUE)
   # A refused request adds no step, so this records nothing for it.
   trace_state(trace, from, "hier.answer", tokens_in = hr_count_tokens(body))
-  if (usable_text(res) && reply_cut_off(res)) cut <- cut + 1L
+  if (usable_text(res) && reply_partial(res)) cut <- cut + 1L
   # Summaries handed back in place of an answer are no reply to classify.
   out <- if (usable_text(res)) premise_reply(res$text, spec$premise)
          else list(text = body, premise = NULL)

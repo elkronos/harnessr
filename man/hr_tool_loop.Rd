@@ -63,7 +63,8 @@ A list of class \code{hr_tool_loop}:
 \describe{
 \item{\code{text}}{The model's last reply, \code{""} when it gave none.}
 \item{\code{stop}}{Why the loop ended: \code{"answered"}, \code{"cut_off"} (the
-reply ended at the output cap, so \code{text} is not all of it),
+reply ended at the output cap, or the provider ended it early, so
+\code{text} is not all of it),
 \code{"steps"}, \code{"cost"},
 \code{"tokens"}, another limit of the trace's governor, or \code{"error"} when
 a request failed.}
