@@ -339,8 +339,8 @@ digit_numbers <- function(s, lang = NULL) {
 #' Do the two figures of `x` ("1,2"), at `at` in the English text `s`, make a
 #' list? Where they rise and more items follow ("arms 1,2 and 3"), after the
 #' plural that names them ("weeks 4,8"), or where the second is too long for
-#' the decimals of a measurement ("2019,2020"); and where they count people or
-#' are the degrees of freedom of "F(1,48)". Else the comma is a decimal
+#' the decimals of a measurement ("2019,2020"); and where they are the degrees
+#' of freedom of "F(1,48)". Else the comma is a decimal
 #' one ("132,6 mmHg"), and neither half is a number the text states.
 #' @noRd
 comma_listed <- function(s, at, x) {
@@ -349,21 +349,19 @@ comma_listed <- function(s, at, x) {
   if (grepl(",[0-9]{4,},*$", x, perl = TRUE)) return(TRUE)
   end <- at + nchar(sub(",+$", "", x))
   rest <- substr(s, end, end + 30L)
-  # The degrees of freedom of "F(1,48)", and two counts of people or things.
-  # Not a rate ("12,45 deaths per 1000"), nor a second part of one digit,
-  # which is as often the decimal of a mean.
+  # The degrees of freedom of "F(1,48)". Two counts with no space between them
+  # ("45,38 patients") look like a rate with a decimal comma ("12,45 deaths"),
+  # whose "per 1000" a quotation may leave out, so they are not told apart.
   if (startsWith(rest, ")") && grepl("(?<![\\p{L}\\p{N}])[Ff] ?[(]$", substr(s, max(1L, at - 5L), at - 1L),
                                      perl = TRUE)) return(TRUE)
-  if (p[2L] >= 10 && grepl(paste0("(?i)^ (?:patients|participants|people|persons|adults|children|women|",
-                                  "men|subjects|individuals|studies|trials|cases|events|deaths)\\b",
-                                  "(?!\\W+(?:\\w+\\W+){0,3}(?:per|for every|a year)\\b)"), rest, perl = TRUE)) {
-    return(TRUE)
-  }
   if (p[1L] >= p[2L]) return(FALSE)
   if (grepl(paste0("(?i)\\b(?:arms|groups|studies|trials|phases|grades|stages|weeks|days|months|years|",
                    "visits|doses|cohorts|sites|types|tables|figures|refs|references|items|questions|",
                    "levels|classes|cycles|parts|steps|waves|chapters|sections|panels|appendices)\\s+$"),
-            substr(s, max(1L, at - 24L), at - 1L), perl = TRUE)) return(TRUE)
+            substr(s, max(1L, at - 24L), at - 1L), perl = TRUE)) {
+    # "Duration, days 4,8 (1,2)" is a mean and its deviation.
+    return(!grepl("^ ?(?:[(\u00b1]|[+]/-)", rest, perl = TRUE))
+  }
   more <- regmatches(rest, regexec("^(?:\\s*,\\s*|,?\\s*(?:and|or|&)\\s+)([0-9]+)(?![0-9]|[.,][0-9])",
                                    rest, perl = TRUE))[[1L]]
   length(more) == 2L && as.numeric(more[2L]) > p[2L]

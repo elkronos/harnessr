@@ -253,9 +253,9 @@ match_source <- function(x) {
   minus <- grepl("\u2212", marks, fixed = TRUE)
   if (minus) marks <- gsub("\u2212", "\ufdd1", marks, fixed = TRUE)
   marks <- fold_for_match(marks, keep = TRUE)
-  # One that starts a line before a decimal signs it, even under another figure.
+  # One that starts a line signs the number after it, even under another figure.
   if (minus) {
-    marks <- gsub("(?m)^(\\h*)\ufdd1(?=\\h*\\p{Sc}?[0-9]*[.,\u00b7][0-9])", "\\1\ufdd4", marks,
+    marks <- gsub("(?m)^(\\h*)\ufdd1(?=\\h*\\p{Sc}?[.]?[0-9])", "\\1\ufdd4", marks,
                   perl = TRUE)
   }
   listed <- mark_list_dashes(marks)
@@ -550,6 +550,9 @@ boundaries_ok <- function(at, sc, src, scale = FALSE) {
 
   if (ends[1L] == 1L) {
     ok <- k1 != 1L & !(b1 == 45L & k2 == 1L)
+    # "US$5" and "EUR 5": as "$5" below.
+    if (grepl(paste0("^", .gr_currency, " ?[0-9]"), intToUtf8(sc[seq_len(min(n, 6L))]),
+              perl = TRUE, ignore.case = TRUE)) ok <- ok & !sign_comes_before(q, src)
   } else if (ends[1L] == 2L) {
     three <- n >= 3L && all(kind[at[1L] + 2:4] == 2L) && (n == 3L || kind[at[1L] + 5L] != 2L)
     # "--" is an em dash as plain text writes it, and as the ligatures
@@ -787,7 +790,8 @@ sign_comes_before <- function(q, src) {
   # sign or may be a currency mark: a number after most words costs nothing.
   last <- ifelse(spacing(b1), b2, b1)
   near <- last %in% c(45L, 0x2013L) | (spacing(b1) & last %in% c(83L, 115L, 69L, 101L)) |
-    last %in% c(36L, 0xA2L:0xA5L) | (last >= 0x20A0L & last <= 0x20CFL)
+    last %in% c(36L, 0xA2L:0xA5L) | (last >= 0x20A0L & last <= 0x20CFL) |
+    (last >= 65L & last <= 90L)
   for (i in which(near)) {
     from <- max(3L, q[i] - 40L)
     at <- from:(q[i] + 1L)
@@ -796,31 +800,49 @@ sign_comes_before <- function(q, src) {
     x[spacing(x)] <- 32L
     x <- intToUtf8(x)
     out[i] <- grepl("\ufdd4 ?(?:\\p{Sc} ?)?$", x, perl = TRUE) ||
-      (grepl(.gr_sign_before, x, perl = TRUE) && !dash_not_sign(x, after))
+      ((grepl(.gr_sign_before, x, perl = TRUE) ||
+          (grepl(.gr_sign_before_decimal, x, perl = TRUE) &&
+             grepl("^(?![0-9]{1,3}(?:,[0-9]{3})+(?![0-9]))[0-9]*[.,\u00b7][0-9]", after, perl = TRUE))) &&
+         !dash_not_sign(x, after))
   }
   out
 }
 
+#' A currency mark or code as it stands before an amount.
+#' @noRd
+.gr_currency <- paste0("(?:(?:US|AU|CA|NZ|HK|SG|A|C)?\\p{Sc}|(?i:USD|EUR|GBP|CHF|JPY|CNY|RMB|INR|AUD|CAD|",
+                       "NZD|SEK|NOK|DKK|ZAR|BRL|KRW|SGD|HKD|PLN))")
+
 .gr_sign_before <- local({
   value <- paste0("(?:(?<![\\p{L}\\p{N}])(?:was|were|is|are|be|been|of|equals?|at|to|by|CIs?|CrIs?|",
+                  "from|between|than|about|around|approximately|approx[.]?|roughly|nearly|almost|only|",
+                  "as|below|above|under|over|mov(?:ed|ing)|chang(?:ed|ing)|scor(?:ed|ing)|averag(?:ed|ing)|reach(?:ed|ing)|intervals?|differences?|change|",
                   "S?MDs?|WMD|mean difference|beta|coefficient)|",
                   "[=<>~\u2248\u2264\u2265\u223c\u2243\u2245(\\[|])[,:]?")
-  money <- "(?:\\p{Sc} ?)?"
+  money <- paste0("(?:", .gr_currency, " ?)?")
   paste0("(?i)(?:",
-         value, " ?[-\u2013] ", money, "|",
-         "(?:[^\\p{N}%)\\].!? ]|[\\p{L}(]%?\\)) ?\u2212 ", money, "|",
+         value, " ?[-\u2013\u2212] ", money, "|",
+         # Spaced on both sides, a minus sign is one whatever stands before it.
+         "[^.!? ] ?\u2212 ", money, "|",
          "(?:^|[^\\p{N}\\p{L}%)\\]\u2013-])[-\u2013\u2212]", money, "|",
          "(?<![\\p{L}\\p{N}])(?<![\\p{N}%] )(?<!plus or )(?<!plus/)minus ", money, "|",
          value, " (?:an? )?negative ", money, ")$")
 })
 
+#' What may stand between a dash and a decimal it signs: after a word, a colon
+#' or a unit in brackets, "Change: - 0.41" is a value more often than prose.
+#' @noRd
+.gr_sign_before_decimal <- paste0("(?:[\\p{L}:;,]|[\\p{L}(]%?\\)) [-\u2013] ?(?:", .gr_currency, " ?)?$")
+
+
 #' Is the dash or "minus" that ends `before` punctuation rather than the sign
-#' of the number `after` starts with? Two cases only, since passing over a real
+#' of the number `after` starts with? These cases only, since passing over a real
 #' sign turns an effect round:
-#' * a range that repeats its unit: "20 mg <minus> 40 mg";
+#' * a range of whole numbers, or one that repeats its unit: "20 mg <minus> 40 mg";
 #' * a count of people or things beside what it counts: "control group <minus>
 #'   58 participants", "the total minus 3 dropouts". Not "risk difference
-#'   <minus> 12 deaths", nor after "was" or "of".
+#'   <minus> 12 deaths", nor a rate or a change ("change in placebo <minus> 12
+#'   events").
 #' @noRd
 dash_not_sign <- function(before, after) {
   unit <- regmatches(before, regexec(paste0("(?i)[0-9] ?((?:[mk\u00b5\u03bc]?g|[mkc]?m|[mdc]?l|iu|mmhg|cc|years?|",
@@ -830,11 +852,23 @@ dash_not_sign <- function(before, after) {
     u <- sub("s$", "", unit[2L])
     return(grepl(paste0("(?i)^[0-9.,]+ ?", u, "s?(?![\\p{L}])"), after, perl = TRUE))
   }
+  # "aged 12 <minus> 15 years": whole numbers that rise.
+  low <- regmatches(before, regexec("(?<![0-9.,\u00b7\u2212-])([0-9]{1,4}) ?\u2212 ?$", before,
+                                    perl = TRUE))[[1L]]
+  high <- regmatches(after, regexec("^([0-9]{1,4})(?![0-9]|[.,\u00b7][0-9])", after, perl = TRUE))[[1L]]
+  if (length(low) && length(high) && as.numeric(low[2L]) < as.numeric(high[2L]) &&
+      !grepl("(?i)\\b(?:weeks?|months?|days?|years?|baseline|visit) [0-9]+ ?\u2212 ?$", before,
+             perl = TRUE)) {
+    return(TRUE)
+  }
   grepl(paste0("(?i)(?<![\\p{L}])(?:(?:group|arm|cohort|sample|placebo|controls?|intervention) ?[-\u2013\u2212]|",
                "(?:total|sample|n|group) minus) ?$"), before, perl = TRUE) &&
     grepl(paste0("(?i)^[0-9][0-9,]* (?:patients|participants|people|persons|adults|children|women|men|",
                  "subjects|individuals|studies|trials|cases|events|deaths|dropouts|withdrawals|",
-                 "exclusions|completers|records|articles)\\b"), after, perl = TRUE)
+                 "exclusions|completers|records|articles)\\b(?! ?/|\\W+(?:\\w+\\W+)?(?:per|in|for)\\b)"),
+          after, perl = TRUE) &&
+    !grepl("(?i)\\b(?:change|differences?|effect|reduction|increase|decrease|rate|risk)\\b", before,
+           perl = TRUE)
 }
 
 #' Does a quotation open with a dash and a number ("- 0.41 points")? The dash

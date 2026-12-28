@@ -19,15 +19,16 @@ test_that("a comma pair with a number after it is read, whatever stands before",
   expect_true(all(out$figures$backed))
 })
 
-test_that("degrees of freedom and counts of people are a list, a measurement is not", {
+test_that("degrees of freedom are a list, a measurement or a rate is not", {
   expect_true(all(c(1, 48) %in% numbers("The test gave F(1,48) = 7.2.")))
-  expect_true(all(c(45, 38) %in% numbers("The sites enrolled 45,38 patients.")))
   expect_true(all(c(1, 2) %in% numbers("In phase 1/2 dose finding, 30 enrolled.")))
   expect_false(132 %in% numbers("Mean pressure was 132,6 mmHg."))
   # A rate of people or events is one figure.
   for (s in c("There were 132,6 cases per 1000.", "There were 12,45 deaths per 100 000 people.",
+              "There were 12,45 cases in 100 000.", "The rate was 12,45 deaths/1000.",
+              "A mean of 12,45 events was seen.", "Duration, days 4,8 (1,2) in all.",
               "There were 1,5 events per patient.")) {
-    expect_false(any(c(132, 6, 12, 45, 1, 5) %in% numbers(s)), info = s)
+    expect_false(any(c(132, 6, 12, 45, 1, 5, 4, 8) %in% numbers(s)), info = s)
   }
   expect_false(38 %in% numbers("The means were 45,2 and 38,4 respectively."))
 })
@@ -50,7 +51,7 @@ test_that("the dash of a list item, a range or a count is no sign", {
   q <- "18 years or older"
   for (s in c("Inclusion criteria were:\n\n- 18 years or older\n- 6 months of symptoms",
               "The criteria are\n\n- 18 years or older\n- 6 months of symptoms",
-              "Criteria were:\n\u2212 18 years or older", "The age was\n\u2013 18 years or older\n\u2013 any sex")) {
+              "The age was\n\u2013 18 years or older\n\u2013 any sex")) {
     expect_true(backs(q, s), info = s)
   }
   expect_true(backs("40 mg daily", "Doses ranged from 20 mg \u2212 40 mg daily."))
@@ -70,6 +71,22 @@ test_that("the dash of a list item, a range or a count is no sign", {
   column <- paste0("Change:\n", m, "0.41 points (drug)\n", m, "0.12 points (placebo)")
   expect_false(backs("0.41 points", column))
   expect_false(backs("0.12 points", column))
+  expect_false(backs("15 (5)", paste0("Change:\n", m, "12 (4)\n", m, "15 (5)")))
+  expect_false(backs("3.2 kg", paste0("The change at week 12 ", m, "3.2 kg.")))
+  expect_false(backs("12 events", paste0("Change in placebo ", m, "12 events per 1000.")))
+  expect_true(backs("15 years", paste0("Aged 12 ", m, "15 years.")))
+  # A hyphen with a space after it, in the words an estimate is given with.
+  for (s in c("It ranged from - 0.41 points up.", "It averaged - 0.41 points.", "Change: - 0.41 points.",
+              "Risk difference \u2013 0.41 points.", "Confidence interval - 0.41 points up.",
+              "At 12 weeks - 0.41 points.", "It was about - 0.41 points.")) {
+    expect_false(backs("0.41 points", s), info = s)
+  }
+  for (s in c("The saving was -US$1200 each.", "The saving was \u2212EUR 1200 each.",
+              "The saving was - US$1200 each.")) {
+    expect_false(backs("1200 each", s), info = s)
+  }
+  expect_false(backs("US$1200 each", "The saving was -US$1200 each."))
+  expect_true(backs("US$1200 each", "The cost was US$1200 each."))
   expect_false(backs("0.12", paste0("Mean change\n", m, "0.41\n", m, "0.12\nNext.")))
 })
 
