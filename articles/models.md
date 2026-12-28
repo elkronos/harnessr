@@ -465,10 +465,11 @@ month. Four rules hold for every price:
   embedding model needs only `input_usd`, since it returns no output
   tokens.
 - Set `cached_input_usd` for input read from the provider’s prompt cache
-  and `cache_write_usd` for input written to it. A missing rate defaults
-  to the ordinary input price. Before a request, the governor uses the
-  highest of the three rates for the whole prompt. The trace uses each
-  rate for the tokens the provider reports in that category.
+  and `cache_write_usd` for input written to it. A missing cached rate
+  defaults to the ordinary input price, and a missing write rate to 1.25
+  times it. Before a request, the governor uses the highest of the three
+  rates for the whole prompt. The trace uses each rate for the tokens
+  the provider reports in that category.
 - A local model costs nothing: give it `input_usd = 0` and
   `output_usd = 0`. Its cost is then 0, not `NA`, and the spending limit
   counts it at zero with no warning.
@@ -632,7 +633,7 @@ bad <- file.path(tempdir(), "models-guide-bad.csv")
 writeLines(c("id,input_usd,output_usd", "gpt-4.1,2,8", "gpt-4.1-mini,two,1.6"), bad)
 err <- tryCatch(hr_load_models(bad), hr_bad_models_file = function(e) e)
 conditionMessage(err)
-#> [1] "Models file '/tmp/RtmpaEDDHL/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpW3Prhm/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 c(row = err$row, column = err$column)
 #>         row      column 
 #>         "2" "input_usd"
@@ -857,7 +858,7 @@ old_prices <- file.path(tempdir(), "models-guide-old.csv")
 writeLines(c("id,input_usd,output_usd,as_of", "gpt-4.1,2,8,2025-01"), old_prices)
 hr_load_models(old_prices)
 hr_estimate_cost("gpt-4.1", 120000, 4000)
-#> Warning: The prices of model 'gpt-4.1' are as of 2025-01, 725 days ago, more
+#> Warning: The prices of model 'gpt-4.1' are as of 2025-01, 726 days ago, more
 #> than the 120 days of hr_options(price_max_age_days =). Check your provider's
 #> current prices and set them with hr_register_model(input_usd =, output_usd =)
 #> or hr_load_models(). Shown once per model per session.
@@ -1134,18 +1135,18 @@ p <- m[!is.na(m$input_usd_per_1m), c("id", "as_of")]
 p$age_days <- as.numeric(Sys.Date() - as.Date(paste0(p$as_of, "-01")))
 p
 #>                 id   as_of age_days
-#> 1   claude-example 2026-12       26
-#> 11 claude-opus-5-5 2026-12       26
-#> 20         gpt-4.1 2025-01      725
-#> 23          gpt-4o 2026-12       26
-#> 24     gpt-4o-mini 2026-12       26
-#> 33   gpt-5.6-terra 2026-12       26
-#> 34     local-llama 2026-12       26
-#> 35      mock-model 2026-12       26
-#> 37   partner-model 2026-10       87
-#> 38      probe-mock 2026-12       26
-#> 40   gateway-embed 2026-12       26
-#> 41      mock-embed 2026-12       26
+#> 1   claude-example 2026-12       27
+#> 11 claude-opus-5-5 2026-12       27
+#> 20         gpt-4.1 2025-01      726
+#> 23          gpt-4o 2026-12       27
+#> 24     gpt-4o-mini 2026-12       27
+#> 33   gpt-5.6-terra 2026-12       27
+#> 34     local-llama 2026-12       27
+#> 35      mock-model 2026-12       27
+#> 37   partner-model 2026-10       88
+#> 38      probe-mock 2026-12       27
+#> 40   gateway-embed 2026-12       27
+#> 41      mock-embed 2026-12       27
 ```
 
 To see the option at work, load a price checked in January 2025 for a
@@ -1164,7 +1165,7 @@ hr_estimate_cost("contract-model", 100000, 2000)
 #> [1] 0.108
 hr_options(prev_age)
 hr_estimate_cost("contract-model", 100000, 2000)
-#> Warning: The prices of model 'contract-model' are as of 2025-01, 725 days ago,
+#> Warning: The prices of model 'contract-model' are as of 2025-01, 726 days ago,
 #> more than the 120 days of hr_options(price_max_age_days =). Check your
 #> provider's current prices and set them with hr_register_model(input_usd =,
 #> output_usd =) or hr_load_models(). Shown once per model per session.

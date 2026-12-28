@@ -68,13 +68,15 @@ call asked for, the reasoning effort it was sent with when it had one
 (see `effort` in
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)),
 the temperature it was made with once the session default was filled in
-(none for a model that takes none), the output cap it asked for, and its
-JSON schema. These make up the key `harnessr-replay-v2`, which each step
-of a trace records as `replay_key`. A replay under another effort,
-temperature, cap or schema therefore misses instead of passing for the
-recording. A replay under the same effort matches even where this
-session's registry does not list a model as a reasoning model and the
-recording session's did (a gateway model registered with
+(none for a model that takes none), the output cap it asked for, its
+JSON schema, and the body fields it passed in the `...` of
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+(`seed`, `top_p`, `stop`). These make up the key `harnessr-replay-v2`,
+which each step of a trace records as `replay_key`. A replay under
+another effort, temperature, cap or schema therefore misses instead of
+passing for the recording. A replay under the same effort matches even
+where this session's registry does not list a model as a reasoning model
+and the recording session's did (a gateway model registered with
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
 there and not here), and a call through an ellmer chat, which sends no
 effort, is matched on the one it asked for. The model id can differ from
@@ -82,6 +84,19 @@ the model the trace records as answering. An
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 answers with its chat's model whatever the recipe asked for, and its
 runs still replay.
+
+The key does not cover the `extra_body` of the client the run was
+recorded with, which a replay client cannot know: a run through two
+clients that differ only in it holds their replies under one key, in the
+order they came.
+
+A recording made before the key covered the fields in `...` is still
+answered: a call with some takes the replies whose step records the same
+fields (as a hash, `extra_body_hash` in its `params_sent`). Where the
+step cannot say, as with a mock or backend client, which is sent none of
+them, the reply is used with an `hr_legacy_key` warning. Where the step
+had other fields, or had the same ones beside the client's own
+`extra_body`, the call misses.
 
 A step recorded before `replay_key` existed (readgpt 0.6.0, and harnessr
 before this key) is matched on the old key, `readgpt-replay-v1`: the

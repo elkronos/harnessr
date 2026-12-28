@@ -203,7 +203,10 @@ An object of class `hr_bench_report`, a list with
   month among those prices) and `certain` (every model's registry entry
   is a fact, not a guess), from the columns of the same names in an
   [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
-  result, `NA` for a table without them.
+  result, `NA` for a table without them. When some cluster resamples
+  have nothing correct, their cost per correct item has no limit: they
+  count as above any cost, so the upper bound can be `Inf`, and a note
+  says so.
 
 - `frontier`:
 

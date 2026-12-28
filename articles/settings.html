@@ -2261,11 +2261,11 @@ measure the screening against a person.</li>
 <table class="table">
 <colgroup>
 <col width="6%">
-<col width="10%">
+<col width="9%">
 <col width="6%">
 <col width="3%">
 <col width="3%">
-<col width="69%">
+<col width="72%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
@@ -2469,8 +2469,9 @@ excluded ones).</td>
 <td align="left">advanced</td>
 <td align="left"></td>
 <td align="left">A seed for the draw, so it is reproducible: the sample
-is drawn after set.seed(seed) and your session’s random number stream is
-put back afterwards.</td>
+is drawn after set.seed(seed) with R’s default generators, whatever
+RNGkind() your session has, and its random number stream is put back
+afterwards.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>blind</code></td>

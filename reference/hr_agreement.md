@@ -34,7 +34,7 @@ hr_agreement(
 - coders:
 
   A matrix or data frame with items in rows and coders in columns, `NA`
-  for a missing label. Used in place of `x` and `y`.
+  or a blank for a missing label. Used in place of `x` and `y`.
 
 - level:
 

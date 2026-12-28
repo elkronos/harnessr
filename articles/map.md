@@ -458,7 +458,7 @@ tokens](https://elkronos.github.io/harnessr/articles/models.html#what-a-cost-est
 | `output_tokens` | `0` | Token counts (scalars or vectors; vectors are summed). |
 | `cached_input_tokens` | `0` | How many of input_tokens the provider served from its prompt cache. They are priced at the model's cached_input_usd when it has one, and as other input tokens when it does not. |
 | `detail` | `FALSE` | FALSE (the default) for the figure alone; TRUE for a data frame that also says where the prices came from. |
-| `cache_write_tokens` | `0` | How many of input_tokens the provider wrote to its prompt cache. They are priced at the model's cache_write_usd when it has one, and as other input tokens when it does not. |
+| `cache_write_tokens` | `0` | How many of input_tokens the provider wrote to its prompt cache. They are priced at the model's cache_write_usd when it has one, and at 1.25 times its input_usd when it does not. |
 
 Arguments {.table .map-args}
 

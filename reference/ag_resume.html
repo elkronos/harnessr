@@ -4,13 +4,15 @@ at the commit the run started from (the base_commit of run.json, not
 where the task's ref points now) with the checkpoint's patch applied,
 the model's notes (scratch.file) and the tool output kept under
 .harnessr/spill/ put back, the conversation as it was, and the caps
-less what the run had used. A run whose starting commit is no longer in
+less what the run had used. New files the patch does not hold (see
+ignored_files in ag_run()) are not in the new sandbox: the model is
+told their names, and the result lists them as ignored_lost. A run whose starting commit is no longer in
 the repository cannot resume (class ag_not_resumable). A run folder
 written before the commit was recorded resumes from where ref points
 now, and its trace says which commit that was (a &quot;base_commit&quot; guard
 event). A run that ended
 &quot;stopped&quot; or &quot;error&quot;, or that was killed while running, can resume;
-one that ended in another state is done, and so is one whose error is the
+one that ended in another state and has its result is done, and so is one whose error is the
 harness's own verdict on the run: stop_reason &quot;task_invalid&quot; (the
 baseline found the hidden tests already pass) or &quot;secret_in_output&quot;.
 Those are refused with an error of class ag_not_resumable. The
@@ -19,13 +21,15 @@ at the commit the run started from (the base_commit of run.json, not
 where the task's ref points now) with the checkpoint's patch applied,
 the model's notes (scratch.file) and the tool output kept under
 .harnessr/spill/ put back, the conversation as it was, and the caps
-less what the run had used. A run whose starting commit is no longer in
+less what the run had used. New files the patch does not hold (see
+ignored_files in ag_run()) are not in the new sandbox: the model is
+told their names, and the result lists them as ignored_lost. A run whose starting commit is no longer in
 the repository cannot resume (class ag_not_resumable). A run folder
 written before the commit was recorded resumes from where ref points
 now, and its trace says which commit that was (a &quot;base_commit&quot; guard
 event). A run that ended
 &quot;stopped&quot; or &quot;error&quot;, or that was killed while running, can resume;
-one that ended in another state is done, and so is one whose error is the
+one that ended in another state and has its result is done, and so is one whose error is the
 harness's own verdict on the run: stop_reason &quot;task_invalid&quot; (the
 baseline found the hidden tests already pass) or &quot;secret_in_output&quot;.
 Those are refused with an error of class ag_not_resumable. The
@@ -107,13 +111,15 @@ at the commit the run started from (the <code>base_commit</code> of run.json, no
 where the task's <code>ref</code> points now) with the checkpoint's patch applied,
 the model's notes (<code>scratch.file</code>) and the tool output kept under
 <code>.harnessr/spill/</code> put back, the conversation as it was, and the caps
-less what the run had used. A run whose starting commit is no longer in
+less what the run had used. New files the patch does not hold (see
+<code>ignored_files</code> in <code><a href="ag_run.html">ag_run()</a></code>) are not in the new sandbox: the model is
+told their names, and the result lists them as <code>ignored_lost</code>. A run whose starting commit is no longer in
 the repository cannot resume (class <code>ag_not_resumable</code>). A run folder
 written before the commit was recorded resumes from where <code>ref</code> points
 now, and its trace says which commit that was (a <code>"base_commit"</code> guard
 event). A run that ended
 <code>"stopped"</code> or <code>"error"</code>, or that was killed while running, can resume;
-one that ended in another state is done, and so is one whose error is the
+one that ended in another state and has its result is done, and so is one whose error is the
 harness's own verdict on the run: <code>stop_reason</code> <code>"task_invalid"</code> (the
 baseline found the hidden tests already pass) or <code>"secret_in_output"</code>.
 Those are refused with an error of class <code>ag_not_resumable</code>. The
@@ -185,13 +191,22 @@ every resume.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>A run stopped in the middle of a step (an interrupt, or an error inside
-a tool) has tool calls the model made and never got a result for. The
+    <p>Each reply is saved with its cost before its tools or the tests run, so a
+run killed there keeps the reply it paid for, and its caps count it. A
+request the run was waiting on when it was killed is not counted: there
+was no reply to say what it cost, and the provider may charge for it.</p>
+<p>A run killed after it ended and before its result was written (while a
+verifier of <code>verifier.extra</code> gave its opinion, say) is finished from its
+checkpoint: the actor is asked nothing, the tests do not run again, and the
+patch is checked and delivered as <code><a href="ag_run.html">ag_run()</a></code> does. A branch that was made
+or a patch that was applied before the kill is not made or applied again.</p>
+<p>A run stopped in the middle of a step (a kill, an interrupt, or an error
+inside a tool) has tool calls the model made and never got a result for. The
 resumed conversation answers each of them with a note that the call was
 interrupted and may or may not have taken effect, since a provider
 refuses a conversation with an unanswered tool call.</p>
 <p>A run stopped after the model's final reply and before its tests gave a
-result (an interrupt, or an error of the sandbox) runs those tests first
+result (a kill, an interrupt, or an error of the sandbox) runs those tests first
 when it resumes, also when a cap is used up. The model is asked again only
 when they fail, and repair rounds and budget are left.</p>
 <p>A resume you ask for removes the <code>STOP</code> file it finds. A stop asked for after

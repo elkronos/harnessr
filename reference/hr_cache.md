@@ -6,10 +6,12 @@ and every successful model call is written to disk, keyed on the exact
 request. Re-issuing the same request returns the stored response without
 a network request, at no cost and byte-identical even at a temperature
 above zero. A failed call is never written, and neither is a reply cut
-off at the output cap, so re-running asks again. A structured
-(JSON-schema) reply that does not parse is not written either when the
-package's own structured calls make the request (the readers,
-`ctx$call_json()` in an
+off at the output cap or ended early by the provider (`incomplete` on a
+[gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md)),
+so re-running asks again; one an earlier version stored is asked again
+too. A structured (JSON-schema) reply that does not parse is not written
+either when the package's own structured calls make the request (the
+readers, `ctx$call_json()` in an
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)),
 and one an earlier version did store is asked again rather than
 replayed.
@@ -130,7 +132,7 @@ for reproducing a recorded run
 ``` r
 cache <- hr_cache(dir = file.path(tempdir(), "harnessr-example-cache"))
 cache
-#> <gr_cache> /tmp/RtmpWH5nbH/harnessr-example-cache
+#> <gr_cache> /tmp/RtmpV2bXHO/harnessr-example-cache
 #>   0 entries, 0.0 B on disk; 0 hit(s), 0 miss(es), 0 write(s)
 
 # Nothing is written until a call is cached.

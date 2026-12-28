@@ -43,9 +43,9 @@ hr_reference_add(
 - labels:
 
   The label of each item, one per item: an atomic vector, or a list
-  whose elements may hold several accepted answers. `NA` for an item
-  with no label, which is scored `NA`. Unnamed, the labels go to the
-  items in order; named, they go to the items by name, and the names
+  whose elements may hold several accepted answers. `NA` or a blank for
+  an item with no label, which is scored `NA`. Unnamed, the labels go to
+  the items in order; named, they go to the items by name, and the names
   must be the item ids. The same holds for `cluster`, `split`,
   `inclusion_prob` and `strata` when they give one value per item.
 

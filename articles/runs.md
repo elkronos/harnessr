@@ -182,7 +182,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-27T06:12:10.435Z"
+#>  $ started_utc: chr "2026-12-28T08:40:39.635Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -269,10 +269,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261227061211.021_8f256c>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261228084040.046_180e00>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-27T06:12:11.021Z
+#>   started: 2026-12-28T08:40:40.046Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -792,8 +792,8 @@ and the call still goes out. `hr_client(api = "messages")` marks
 requests for Anthropic’s prompt cache (`prompt_cache = "5m"` by
 default). The trace records the tokens read from that cache as
 `cached_input` and those written to it as `cache_write`, and prices them
-at the model’s `cached_input_usd` and `cache_write_usd` when you set
-them
+at the model’s `cached_input_usd` and `cache_write_usd`. A missing write
+price counts as 1.25 times the input price
 ([`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
 
 ### Repeated draws

@@ -178,7 +178,9 @@ default) prices them as other input tokens, which never undercounts.</p></dd>
 <dd><p>Price per 1M input tokens the provider wrote to its
 prompt cache, where writing is billed at its own rate (Anthropic bills a
 five-minute write at 1.25 times the input price). <code>NA</code> (the default)
-prices them as other input tokens.</p></dd>
+prices them at 1.25 times <code>input_usd</code>, in the recorded cost and in what a
+Messages client's request is held to a spending limit at. That client
+warns of the assumed rate once per model (class <code>hr_cache_write_price</code>).</p></dd>
 
 
 <dt id="arg-effective-window">effective_window<a class="anchor" aria-label="anchor" href="#arg-effective-window"></a></dt>

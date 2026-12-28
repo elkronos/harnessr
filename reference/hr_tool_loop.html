@@ -182,7 +182,8 @@ default: the loop stops with <code>"cut_off"</code>.</p></dd>
 
 <dt><code>stop</code></dt>
 <dd><p>Why the loop ended: <code>"answered"</code>, <code>"cut_off"</code> (the
-reply ended at the output cap, so <code>text</code> is not all of it),
+reply ended at the output cap, or the provider ended it early, so
+<code>text</code> is not all of it),
 <code>"steps"</code>, <code>"cost"</code>,
 <code>"tokens"</code>, another limit of the trace's governor, or <code>"error"</code> when
 a request failed.</p></dd>

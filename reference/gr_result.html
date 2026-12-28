@@ -113,6 +113,12 @@ whatever the provider called it, and <code>NA</code> when the client reports non
 whether a retry could help, the model id the call asked for, and the
 parsed response body.</p></dd>
 
+<dt><code>incomplete</code></dt>
+<dd><p><code>TRUE</code>, and there only then, when <code>ok</code> is <code>TRUE</code> and
+<code>finish_reason</code> says that the reply is not whole: it was cut off at the
+output cap, or the provider ended it early (a content filter, an error,
+a paused turn).</p></dd>
+
 <dt><code>cached</code></dt>
 <dd><p><code>TRUE</code> when the reply came from an <code><a href="hr_cache.html">hr_cache()</a></code> or an
 <code><a href="hr_replay_client.html">hr_replay_client()</a></code> rather than the network.</p></dd>

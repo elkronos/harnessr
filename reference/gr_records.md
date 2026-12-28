@@ -56,10 +56,10 @@ gr_records(
 
 - dedupe:
 
-  `"doi"` matches on DOI alone; `"doi+title"` (the default) falls back
-  to normalised title and year when a DOI cannot settle it, which is
-  what catches the same conference paper indexed twice, or indexed once
-  with its DOI and once without. The title fallback also needs the first
+  `"doi"` matches on the DOI; `"doi+title"` (the default) falls back to
+  normalised title and year when a DOI cannot settle it, which is what
+  catches the same conference paper indexed twice, or indexed once with
+  its DOI and once without. The title fallback also needs the first
   author's surname to agree as a whole name ("Smith, J." and "Smith JA"
   agree, "Li" and "Lin" do not) and the first initials not to differ
   ("Wang, L." and "Wang, H." are two people), or, when a record has no
@@ -74,6 +74,10 @@ gr_records(
   the venues do not disagree and the surname (not a given name) or the
   venue confirms it. The kept row takes any field it lacks (the DOI, the
   journal) from the rows merged into it. `"none"` keeps everything.
+  Records with one DOI whose titles and first authors are both plainly
+  different, as in a conference supplement exported under a single DOI,
+  are kept apart, and records merged on a DOI although their titles
+  differ are named, each with a warning of class `gr_shared_doi`.
 
 ## Value
 
@@ -102,6 +106,14 @@ An object of class `gr_records`:
 - `export_file`:
 
   The file each row's export named, as it was written there.
+
+- `left_records`:
+
+  Only in the part of a set that a screening of titles and abstracts
+  kept: the rows it did not keep. When files are matched later, one that
+  belongs to such a row goes to no kept one. A file that fits such a row
+  and a kept one as well goes to the kept one, with a warning (class
+  `gr_file_contested`): check it.
 
 - `unmatched_files`:
 
@@ -170,7 +182,7 @@ writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - A trial of spacing",
 recs <- gr_records(ris)
 recs
 #> <gr_records> 1 record(s) from 1 export(s)
-#>   file1db6e5f6740.ris 1
+#>   file1bac60accd62.ris 1
 #>   records identified       1
 #>   duplicates removed       0
 #>   records screened         1

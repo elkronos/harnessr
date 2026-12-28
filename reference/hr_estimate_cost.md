@@ -40,8 +40,8 @@ hr_estimate_cost(
 
   How many of `input_tokens` the provider wrote to its prompt cache.
   They are priced at the model's `cache_write_usd` when it has one, and
-  as other input tokens when it does not. Cached and written tokens
-  together are at most `input_tokens`.
+  at 1.25 times its `input_usd` when it does not. Cached and written
+  tokens together are at most `input_tokens`.
 
 ## Value
 

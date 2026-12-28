@@ -319,9 +319,12 @@ a limit it goes back to one document at a time and stops where it would
 have stopped. Two things differ. A request to stop
 ([`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md))
 takes effect after the group in flight, and an interrupted group's
-requests are counted but its replies are lost. Providers limit requests
-per minute, so raise `concurrent` in steps. `stop_rule = "act"` needs
-each decision before the next request and takes `concurrent = 1` only.
+requests are counted but its replies are lost. So are those of a group
+whose worker process was killed: under `on_error = "continue"` it warns
+(class `gr_group_lost`) and screens that group and the rest one document
+at a time. Providers limit requests per minute, so raise `concurrent` in
+steps. `stop_rule = "act"` needs each decision before the next request
+and takes `concurrent = 1` only.
 
 ## Settling unclear records without a person
 
@@ -417,12 +420,12 @@ writeLines("We randomly assigned participants to two groups.", f)
 
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file1db6b3b7dd8.txt
-#> Extracting 'file1db6b3b7dd8.txt' with the 'txt' extractor.
+#> [1/1] file1bac31580d32.txt
+#> Extracting 'file1bac31580d32.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$table[, c("document", "decision", "reason")]
-#>              document decision                           reason
-#> 1 file1db6b3b7dd8.txt  include Reports a randomised comparison.
+#>               document decision                           reason
+#> 1 file1bac31580d32.txt  include Reports a randomised comparison.
 ```

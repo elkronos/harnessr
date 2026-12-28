@@ -44,7 +44,7 @@ required; a blank cell, or `NA`, means the value is not given.
 - `cache_write_usd`:
 
   Price per 1M input tokens written to the provider's prompt cache.
-  Blank prices them as other input tokens.
+  Blank prices them at 1.25 times `input_usd`.
 
 - `as_of`:
 
@@ -156,6 +156,6 @@ m[m$id %in% c("gpt-4o", "gpt-4o-mini"),
 # A malformed file names the row and column, and registers nothing.
 writeLines(c("id,input_usd,output_usd", "gpt-4o,two,10"), prices)
 tryCatch(hr_load_models(prices), hr_bad_models_file = conditionMessage)
-#> [1] "Models file '/tmp/RtmpWH5nbH/file1db61357f6d8.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpV2bXHO/file1bac2b44b5a7.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 unlink(prices)
 ```

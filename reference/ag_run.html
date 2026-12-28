@@ -182,7 +182,11 @@ default) leaves it in the run folder. <code>"branch"</code> also makes a new loc
 branch, <code>harnessr/&lt;run id&gt;</code>, with one commit on the commit the run
 started from, by the committer harnessr. Your files, your index and the
 branch you are on stay as they are, no hook or filter runs, and nothing
-is pushed. A run that did not pass makes no branch. No profile, overlay
+is pushed. A run that did not pass makes no branch. Where git changes
+line ends on checkout (files stored with CRLF under a <code>text</code> attribute,
+or <code>core.autocrlf</code> in the repository's own settings), the patch may not
+fit the stored files: no branch is made then, with a warning, and
+<code>git apply</code> of <code>patch.diff</code> in a checkout works. No profile, overlay
 or model can set this.</p></dd>
 
 </dl></div>
@@ -234,8 +238,14 @@ to your repository (<code>safety.apply_patch</code>).</p></dd>
 
 <dt><code>ignored_files</code></dt>
 <dd><p>New files in the workspace that are not in the
-patch because a <code>.gitignore</code> covers them, if any. A run that passed
-with one of them may not pass from its patch alone. Under
+patch because a <code>.gitignore</code> covers them, or because the harness
+leaves them out (<code>.harnessr/</code>, <code>.RData</code>, <code>.Rhistory</code> and an <code>.Rcheck</code>
+folder at the root, and what testthat leaves under
+<code>tests/testthat/</code>), if any. The harness's own files in <code>.harnessr/</code>
+are not listed. A file this user may not read is: it ends the run
+<code>"error"</code>, and <code>stop_reason</code> names it. The tests that decide the run never see the ones the
+harness leaves out; a run that passed with one of the others may not
+pass from its patch alone. Under
 <code>safety.ignored_files = "include"</code>, the default, new text files a
 <code>.gitignore</code> covers are put in the patch (up to 20 files and 256 KB
 together) and named in <code>ignored_included</code>; binary files, files past
@@ -243,6 +253,11 @@ the limits and what a test run leaves behind stay out and are
 listed here. <code>"flag"</code> puts none in the patch, and <code>"fail"</code> ends a
 run <code>"failed"</code>, with the stop reason <code>"ignored_files"</code>, when its
 tests passed with such a text file.</p></dd>
+
+<dt><code>ignored_lost</code></dt>
+<dd><p>Files of that kind that the run had made before it
+was stopped or killed and that <code><a href="ag_resume.html">ag_resume()</a></code> could not put back, if
+any: a run keeps their names and not their contents.</p></dd>
 
 <dt><code>caps_off</code></dt>
 <dd><p>The caps the run had switched off, if any.</p></dd>
@@ -503,7 +518,7 @@ a finished run back from its folder, <code><a href="ag_report.html">ag_report()<
 <span class="r-out co"><span class="r-pr">#&gt;</span>   3 steps, 3 model calls, 0.00 US dollars spent</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   test rounds: passed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   patch: 7 lines</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/RtmpWH5nbH/run-1db64dc816e2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/RtmpV2bXHO/run-1bac1f389f43</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> diff --git a/R/a.R b/R/a.R</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> index a2a3ff6..93a350e 100644</span>

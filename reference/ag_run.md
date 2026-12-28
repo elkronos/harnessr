@@ -109,8 +109,12 @@ ag_run(
   `harnessr/<run id>`, with one commit on the commit the run started
   from, by the committer harnessr. Your files, your index and the branch
   you are on stay as they are, no hook or filter runs, and nothing is
-  pushed. A run that did not pass makes no branch. No profile, overlay
-  or model can set this.
+  pushed. A run that did not pass makes no branch. Where git changes
+  line ends on checkout (files stored with CRLF under a `text`
+  attribute, or `core.autocrlf` in the repository's own settings), the
+  patch may not fit the stored files: no branch is made then, with a
+  warning, and `git apply` of `patch.diff` in a checkout works. No
+  profile, overlay or model can set this.
 
 ## Value
 
@@ -167,15 +171,28 @@ state, why the run stopped, the numbers and the folder. Its main fields:
 - `ignored_files`:
 
   New files in the workspace that are not in the patch because a
-  `.gitignore` covers them, if any. A run that passed with one of them
-  may not pass from its patch alone. Under
-  `safety.ignored_files = "include"`, the default, new text files a
-  `.gitignore` covers are put in the patch (up to 20 files and 256 KB
-  together) and named in `ignored_included`; binary files, files past
-  the limits and what a test run leaves behind stay out and are listed
-  here. `"flag"` puts none in the patch, and `"fail"` ends a run
-  `"failed"`, with the stop reason `"ignored_files"`, when its tests
-  passed with such a text file.
+  `.gitignore` covers them, or because the harness leaves them out
+  (`.harnessr/`, `.RData`, `.Rhistory` and an `.Rcheck` folder at the
+  root, and what testthat leaves under `tests/testthat/`), if any. The
+  harness's own files in `.harnessr/` are not listed. A file this user
+  may not read is: it ends the run `"error"`, and `stop_reason` names
+  it. The tests that decide the run never see the ones the harness
+  leaves out; a run that passed with one of the others may not pass from
+  its patch alone. Under `safety.ignored_files = "include"`, the
+  default, new text files a `.gitignore` covers are put in the patch (up
+  to 20 files and 256 KB together) and named in `ignored_included`;
+  binary files, files past the limits and what a test run leaves behind
+  stay out and are listed here. `"flag"` puts none in the patch, and
+  `"fail"` ends a run `"failed"`, with the stop reason
+  `"ignored_files"`, when its tests passed with such a text file.
+
+- `ignored_lost`:
+
+  Files of that kind that the run had made before it was stopped or
+  killed and that
+  [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  could not put back, if any: a run keeps their names and not their
+  contents.
 
 - `caps_off`:
 
@@ -465,7 +482,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpWH5nbH/run-1db64dc816e2
+#>   folder: /tmp/RtmpV2bXHO/run-1bac1f389f43
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

@@ -80,8 +80,8 @@
 <path d="M524 715 L564 715" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#request-arrow-core)"/>
 <rect x="564" y="666" width="312" height="98" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
 <text x="720" y="702.7" text-anchor="middle" font-weight="bold">the reply is cached</text>
-<text x="720" y="719.9" font-size="13" text-anchor="middle">unless it failed, was cut off at</text>
-<text x="720" y="736.8" font-size="13" text-anchor="middle">its cap or fails the caller's check</text>
+<text x="720" y="719.9" font-size="13" text-anchor="middle">unless it failed, ended early</text>
+<text x="720" y="736.8" font-size="13" text-anchor="middle">or fails the caller's check</text>
 <path d="M274 764 L274 784" fill="none" stroke="#8c959f" stroke-width="1.75" marker-end="url(#request-arrow-neutral)"/>
 <rect x="24" y="784" width="500" height="64" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
 <text x="274" y="803.7" text-anchor="middle" font-weight="bold" class="step">7. trace_record()</text>

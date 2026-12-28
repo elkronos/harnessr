@@ -259,7 +259,7 @@ are kept as <code>tokens$reasoning</code> and
 <span><span class="co">#&gt; List of 4</span></span>
 <span><span class="co">#&gt;  $ label      : chr "reduce"</span></span>
 <span><span class="co">#&gt;  $ attempts   : int 1</span></span>
-<span><span class="co">#&gt;  $ started_utc: chr "2026-12-27T06:12:10.435Z"</span></span>
+<span><span class="co">#&gt;  $ started_utc: chr "2026-12-28T08:40:39.635Z"</span></span>
 <span><span class="co">#&gt;  $ tokens     :List of 3</span></span>
 <span><span class="co">#&gt;   ..$ input     : int 296</span></span>
 <span><span class="co">#&gt;   ..$ output    : int 13</span></span>
@@ -339,10 +339,10 @@ values of <code>api_headers</code>, since they can hold credentials.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span>owner <span class="op">=</span> <span class="st">"finance team"</span>, run_by <span class="op">=</span> <span class="st">"ana"</span>, purpose <span class="op">=</span> <span class="st">"Q3 check"</span><span class="op">)</span></span>
 <span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261227061211.021_8f256c&gt;  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261228084040.046_180e00&gt;  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
 <span><span class="co">#&gt;   actor: owner = finance team, run_by = ana, purpose = Q3 check </span></span>
-<span><span class="co">#&gt;   started: 2026-12-27T06:12:11.021Z</span></span>
+<span><span class="co">#&gt;   started: 2026-12-28T08:40:40.046Z</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">tr</span><span class="op">$</span><span class="va">config</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "options"   "r_version"</span></span></code></pre></div>
 <p><code>as_json(ans)</code> writes the answer with every prompt and
@@ -849,8 +849,9 @@ before at a lower rate, and the call still goes out.
 prompt cache (<code>prompt_cache = "5m"</code> by default). The trace
 records the tokens read from that cache as <code>cached_input</code> and
 those written to it as <code>cache_write</code>, and prices them at the
-model’s <code>cached_input_usd</code> and <code>cache_write_usd</code>
-when you set them (<code><a href="../articles/models.html">vignette("models")</a></code>).</p>
+model’s <code>cached_input_usd</code> and <code>cache_write_usd</code>.
+A missing write price counts as 1.25 times the input price
+(<code><a href="../articles/models.html">vignette("models")</a></code>).</p>
 <div class="section level3">
 <h3 id="repeated-draws">Repeated draws<a class="anchor" aria-label="anchor" href="#repeated-draws"></a>
 </h3>

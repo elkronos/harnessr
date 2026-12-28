@@ -100,7 +100,9 @@ hr_register_model(
   Price per 1M input tokens the provider wrote to its prompt cache,
   where writing is billed at its own rate (Anthropic bills a five-minute
   write at 1.25 times the input price). `NA` (the default) prices them
-  as other input tokens.
+  at 1.25 times `input_usd`, in the recorded cost and in what a Messages
+  client's request is held to a spending limit at. That client warns of
+  the assumed rate once per model (class `hr_cache_write_price`).
 
 - effective_window:
 

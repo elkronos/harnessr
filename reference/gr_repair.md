@@ -140,7 +140,8 @@ text they move:
 
   Insert, after a flagged sentence, a quotation from a study's verified
   evidence, word for word, with its citation. Refused unless the quote
-  is found in that study's verified values.
+  is found in that study's verified values and starts and ends on whole
+  words and whole numbers, with their signs.
 
 - `copy`, `move`:
 
@@ -151,10 +152,12 @@ text they move:
   Replace a flagged sentence with new words: the last resort. Refused
   unless the new sentence cites only verified records, cites at least
   one, and each recognized numeric figure occurs in the old sentence or
-  the verified quotes of the cited studies. This checks written figures.
-  It cannot confirm units, quantities spelled out in words or the
-  meaning of a claim. A spaced hyphen in `12 - 15` separates two values.
-  In `2024 -3.5` the minus belongs to the second value.
+  the verified quotes of the cited studies. A figure may not change its
+  percent sign or its scale, as from million to billion. This checks
+  written figures. It cannot confirm units, quantities spelled out in
+  words or the meaning of a claim. A spaced hyphen in `12 - 15`
+  separates two values. In `2024 -3.5` the minus belongs to the second
+  value.
 
 After each edit the write-up is checked as a whole: no verified record
 is cited less often, no heading or table line is lost, and no claim is
@@ -206,8 +209,8 @@ writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 syn <- gr_synthesise(gr_extract(f, fields, client = cl), question = "Does it work?",
                      outline = c("Included studies" = "How many, of what design"),
                      client = cl)
-#> [1/1] file1db62af2186e.txt
-#> Extracting 'file1db62af2186e.txt' with the 'txt' extractor.
+#> [1/1] file1bac5b3735c6.txt
+#> Extracting 'file1bac5b3735c6.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).

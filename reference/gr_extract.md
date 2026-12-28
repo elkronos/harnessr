@@ -130,8 +130,10 @@ gr_extract(
   sign only, such as 0.41 for a quoted "-0.41". Off by default: the
   mismatch is then a warning in the row's `summary$warnings` (class
   `gr_extract_sign_mismatch`) and in the answer's `notes$sign_mismatch`,
-  and the value still counts as verified. A quote that says the fall in
-  words ("fell by 0.41") is no mismatch.
+  and the value still counts as verified. A quote that says in words
+  that the figure is a fall ("fell by 0.41", "a reduction of 0.41") is
+  no mismatch. A fall word said of something else ("lower back pain")
+  excuses nothing.
 
 - ...:
 
@@ -156,9 +158,9 @@ An object of class `gr_extraction`:
   was). `unknown_fields` names the fields whose empty cell in that row
   is unknown and not a finding, comma-separated, or `NA` when there is
   none: a value was given that could not be read as the field's type
-  ("120 (60 per arm)" in an integer field), or a request failed or was
-  refused by a limit and the field may sit in the part that was not
-  read.
+  ("120 (60 per arm)" in an integer field), or was discarded by
+  `require_quote = TRUE`, or a request failed or was refused by a limit
+  and the field may sit in the part that was not read.
   [`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md)
   leaves those cells out. `status` is the run status from `summary`,
   except that a document some of whose extraction requests failed is
@@ -339,14 +341,14 @@ f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised controlled trial. We enrolled 120 participants.", f)
 
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1db62077b79.txt
-#> Extracting 'file1db62077b79.txt' with the 'txt' extractor.
+#> [1/1] file1bac1cbf13cd.txt
+#> Extracting 'file1bac1cbf13cd.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~22 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
 x$table[, c("document", "design", "n", "n_unverified", "status")]
-#>              document                      design   n n_unverified status
-#> 1 file1db62077b79.txt randomised controlled trial 120            0     ok
+#>               document                      design   n n_unverified status
+#> 1 file1bac1cbf13cd.txt randomised controlled trial 120            0     ok
 x$evidence[, c("field", "quote", "verified")]
 #>    field                                 quote verified
 #> 1 design We ran a randomised controlled trial.     TRUE

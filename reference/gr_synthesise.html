@@ -209,7 +209,11 @@ studies are cited, wrote a citation the check cannot read, cited a study
 more often than the draft did, or took the citation marker off a claim
 sentence that stays (each a <code>gr_coherence_rejected</code> warning); if it
 arrived truncated (<code>gr_coherence_truncated</code>); if it strengthened a
-claim (<code>gr_revision_escalated</code>); or if it introduced a figure the draft
+claim (<code>gr_revision_escalated</code>); if it turned a claim round, taking out or
+putting in a "not", writing "higher" for "lower" or exchanging the two
+sides of a comparison (<code>gr_revision_reversed</code>), or gave a claim to another
+study (<code>gr_coherence_rejected</code>), as far as the words of the two sentences
+show it; or if it introduced a figure the draft
 did not have (<code>gr_revision_new_figure</code>): one the draft gives in no form,
 so a figure changed or rounded counts, and 0.61 written as .61 does not.
 Off by default: each pass costs a call and lets a model change finished
@@ -631,12 +635,14 @@ against a person checking the figures.</p>
 <p>A figure counts as found in any form a faithful copy may give it: <code>.61</code> for
 0.61, <code>45.20</code> for 45.2, <code>1204</code> for 1,204, <code>12 450</code> for 12,450 (grouped by
 a space, where that is the row's figure), a minus sign or none, either side
-of a dash in a range, <code>45.2 million</code> for 45,200,000, <code>4 x 10^-4</code> for
+of a dash in a range, <code>0,61</code> or a middle dot for 0.61, <code>45.2 million</code> for 45,200,000, <code>4 x 10^-4</code> for
 0.0004, <code>100,000</code> for a numeric field shown as <code>1e+05</code>, <code>45%</code> for 0.45,
 <code>12</code> for "twelve", and rounded to the places it is written to (0.61 or 0.6
 for 0.613, never 0.62). A row's percentage read as a proportion, or its
 scaled figure at full value, must match exactly: rounded as well, a pooled
-estimate no study reported matched a row's unrelated percentage.</p>
+estimate no study reported matched a row's unrelated percentage. The
+digits of a scaled figure count only where the row gives them with no
+scale: <code>45.2 billion</code> is not found in <code>45.2 million</code>.</p>
 <p>A figure also counts when it is the total of a numeric field over the rows
 the sentence cites. It counts when it is worked out from two other figures
 of the same sentence ("120 of 1,020 (11.8%)"), or from a ratio in it read
@@ -688,8 +694,8 @@ check and render an edited <code>text_marked</code> again</p></div>
 <span class="r-in"><span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".txt"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"We ran a randomised trial. We enrolled 120 people."</span>, <span class="va">f</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="gr_extract.html">gr_extract</a></span><span class="op">(</span><span class="va">f</span>, <span class="va">fields</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1db67fa40c42.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1db67fa40c42.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1bac3d6de23b.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1bac3d6de23b.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).</span>

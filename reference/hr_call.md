@@ -182,8 +182,12 @@ instead of the network. A reply cut off at the output cap keeps
 `ok = TRUE`, since its text is what the model wrote, but always carries
 `finish_reason = "length"`, whatever the provider called it
 (`"max_tokens"`, `"MAX_TOKENS"`, a Responses API status of
-`"incomplete"`); check for it wherever a complete reply matters. Such a
-reply is not written to an
+`"incomplete"`). A reply the provider ended early for another reason (a
+content filter, an error part way, a turn it paused) is `ok = TRUE` too
+and keeps the provider's `finish_reason`, with a warning of class
+`hr_reply_incomplete` once for each model and reason in a session. Both
+carry `incomplete = TRUE`: check for it wherever a complete reply
+matters. Such a reply is not written to an
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md).
 `$served_model`, `$response_id` and `$fingerprint` are what the provider
 said about its reply (`NA` where it said nothing; `$model` stays the

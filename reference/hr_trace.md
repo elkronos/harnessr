@@ -182,7 +182,8 @@ and the model it asked for (`model`), a step records:
   [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)),
   `temperature` (`NA` when none was sent), `effort`, `schema_name`, and
   SHA-256 hashes of the JSON schema (`schema_hash`) and of the extra
-  body fields the client and the call added (`extra_body_hash`). For an
+  body fields the client and the call added (`extra_body_hash`), with
+  `extra_body_from = "client"` when the call added none. For an
   [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
   it is read from the request body; for a handler, from the parameters
   the handler was given, which carry no extra body fields. A call
@@ -337,12 +338,12 @@ cl <- hr_mock_client(function(m, p) "an answer")
 invisible(hr_call(cl, "A question?", trace = tr, label = "ask"))
 hr_trace_event(tr, "tool", name = "search", call_id = "c1", status = "ok")
 print(tr)
-#> <gr_trace run_20261227060205.128_732de7>  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)
+#> <gr_trace run_20261228083313.980_43c23b>  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)
 #>   steps: ask x1, event.tool x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.01 s (requests 20%, local 0%, overhead 80%)
+#>   time: 0.00 s (requests 23%, local 0%, overhead 77%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-27T06:02:05.128Z 
+#>   started: 2026-12-28T08:33:13.980Z 
 hr_trace_events(tr)[, c("step", "label", "note")]
 #>   step      label          note
 #> 1    2 event.tool search c1: ok
@@ -355,12 +356,12 @@ ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).
 print(tr)
-#> <gr_trace run_20261227060205.141_6a225b>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
+#> <gr_trace run_20261228083313.990_3305fa>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
 #>   steps: map.answer x5, preflight x1, reduce x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.07 s (requests 8%, local 0%, overhead 92%)
+#>   time: 0.06 s (requests 9%, local 0%, overhead 91%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-27T06:02:05.141Z 
+#>   started: 2026-12-28T08:33:13.990Z 
 
 # One row per request, with what each cost and how long it took.
 reqs <- as.data.frame(tr)

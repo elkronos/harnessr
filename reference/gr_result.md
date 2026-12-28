@@ -41,6 +41,13 @@ shows each field on a worked call.
   client reports none), whether a retry could help, the model id the
   call asked for, and the parsed response body.
 
+- `incomplete`:
+
+  `TRUE`, and there only then, when `ok` is `TRUE` and `finish_reason`
+  says that the reply is not whole: it was cut off at the output cap, or
+  the provider ended it early (a content filter, an error, a paused
+  turn).
+
 - `cached`:
 
   `TRUE` when the reply came from an

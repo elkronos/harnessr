@@ -45,13 +45,18 @@ gr_reference(
 - seed:
 
   A seed for the draw, so it is reproducible: the sample is drawn after
-  `set.seed(seed)` and your session's random number stream is put back
-  afterwards. A calibration sample is part of the method and has to be
-  re-drawable.
+  `set.seed(seed)` with R's default generators, whatever
+  [`RNGkind()`](https://rdrr.io/r/base/Random.html) your session has,
+  and its random number stream is put back afterwards. A calibration
+  sample is part of the method and has to be re-drawable.
 
 - path:
 
-  Where to write the CSV. `NULL` returns the frame without writing.
+  Where to write the CSV. `NULL` returns the frame without writing. Text
+  a spreadsheet would run as a formula (a title that begins with `=`) is
+  written with an apostrophe in front, which
+  [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+  takes off.
 
 - blind:
 

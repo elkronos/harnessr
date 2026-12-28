@@ -49,8 +49,9 @@ print(x, ...)
 
   `human`
 
-  :   The blind human label on the same scale; rows with `NA` are left
-      out.
+  :   The blind human label on the same scale; rows with `NA` or a blank
+      are left out. Labels given as grades that are not among the
+      configuration's grades count as negative, with a warning.
 
   `consistent`
 
@@ -388,7 +389,7 @@ judge[c(5, 70)] <- NA   # two items unresolved
 v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
 v
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 da1be0bc9a7e
+#>   origin: session, record_sha256 33bbd06c20d8
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]

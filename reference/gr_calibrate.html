@@ -194,6 +194,13 @@ themselves, because a list of the misses says more than a rate.</p></dd>
 <dd><p>Every row where the two differ, in either
 direction.</p></dd>
 
+<dt><code>undecided</code></dt>
+<dd><p>The judged records the screening left without a
+decision, which are in no figure: <code>n</code>, <code>eligible</code> and <code>documents</code>.
+<code>not_judged</code> counts the run's other records without a decision, which
+nobody judged: <code>$verdict$met</code> says nothing of them, and a warning
+says so when it is <code>TRUE</code>.</p></dd>
+
 <dt><code>adequate</code></dt>
 <dd><p>Whether the sample supports a claim from its frame's
 headline rate: sensitivity in an <code>"all"</code> sample, the frame's own rate
@@ -384,6 +391,12 @@ kept records alone holds none of the misses.</p>
 bound on recall is at least <code>recall_target</code>, or, when <code>max_lost</code> is given,
 when the upper bound on M is at most <code>max_lost</code>. On a stacked reference
 this verdict is also <code>$adequate</code>.</p>
+<p>A judged record the screening never decided (it stopped early, reached a
+cap, or the request failed) is not an exclusion and is in none of the
+figures. <code>gr_calibrate()</code> warns and counts these in <code>$undecided</code>. When the
+target is met without the eligible ones, <code>$verdict$met</code> is <code>NA</code> if it would
+not be with them counted as not kept, and on any sample, since each of them
+then stands for records nobody judged.</p>
 <p>Weights come from the run: N is the number of records the screening
 excluded (or kept), and n the rows of that stratum with a human decision.
 On a complete sheet that is the inclusion probability the sheet records; a

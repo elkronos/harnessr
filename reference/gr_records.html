@@ -133,7 +133,7 @@ Optional; supply it because a review has to report the search.</p></dd>
 
 
 <dt id="arg-dedupe">dedupe<a class="anchor" aria-label="anchor" href="#arg-dedupe"></a></dt>
-<dd><p><code>"doi"</code> matches on DOI alone; <code>"doi+title"</code> (the default) falls
+<dd><p><code>"doi"</code> matches on the DOI; <code>"doi+title"</code> (the default) falls
 back to normalised title and year when a DOI cannot settle it, which is
 what catches the same conference paper indexed twice, or indexed once with
 its DOI and once without. The title fallback also needs the first author's
@@ -149,7 +149,11 @@ carrying two different DOIs. A record without a DOI is merged with one that
 has a DOI, and a title with fewer than 12 Latin letters or digits is merged
 at all, only when the venues do not disagree and the surname (not a given
 name) or the venue confirms it. The kept row takes any field it lacks (the
-DOI, the journal) from the rows merged into it. <code>"none"</code> keeps everything.</p></dd>
+DOI, the journal) from the rows merged into it. <code>"none"</code> keeps everything.
+Records with one DOI whose titles and first authors are both plainly
+different, as in a conference supplement exported under a single DOI, are
+kept apart, and records merged on a DOI although their titles differ are
+named, each with a warning of class <code>gr_shared_doi</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -172,6 +176,13 @@ records, reports sought, reports retrieved, reports not retrieved.</p></dd>
 <dt><code>export_file</code></dt>
 <dd><p>The file each row's export named, as it was written
 there.</p></dd>
+
+<dt><code>left_records</code></dt>
+<dd><p>Only in the part of a set that a screening of
+titles and abstracts kept: the rows it did not keep. When files are
+matched later, one that belongs to such a row goes to no kept one. A
+file that fits such a row and a kept one as well goes to the kept
+one, with a warning (class <code>gr_file_contested</code>): check it.</p></dd>
 
 <dt><code>unmatched_files</code></dt>
 <dd><p>Documents on disk that no record claims, usually
@@ -238,7 +249,7 @@ guideline for reporting systematic reviews. <em>BMJ</em>, n71.
 <span class="r-in"><span><span class="va">recs</span> <span class="op">&lt;-</span> <span class="fu">gr_records</span><span class="op">(</span><span class="va">ris</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">recs</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_records&gt; 1 record(s) from 1 export(s)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   file1db6e5f6740.ris 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   file1bac60accd62.ris 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   records identified       1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   duplicates removed       0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   records screened         1</span>

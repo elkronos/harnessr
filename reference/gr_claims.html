@@ -231,7 +231,8 @@ reconciled, so one finding may appear as more than one claim.</p></dd>
 <dt><code>values</code></dt>
 <dd><p>Each extracted value of the studies, one row per study
 and field: <code>study</code>, <code>document</code>, <code>field</code>, <code>value</code>, <code>status</code>
-(<code>"verified"</code>, <code>"unverified"</code> or <code>"not reported"</code>), <code>quote</code> (the
+(<code>"verified"</code>, <code>"unverified"</code>, <code>"not reported"</code>, or <code>"unknown"</code> for a
+cell in the extraction's <code>unknown_fields</code>), <code>quote</code> (the
 verified quote, else the closest one given, else <code>NA</code>), and
 <code>document_id</code>, <code>chunk_id</code> and <code>page</code>, where that quote is in the
 document. Empty for a bare table, which carries no quotes.</p></dd>

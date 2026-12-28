@@ -124,6 +124,14 @@ An object of class `gr_calibration`:
 
   Every row where the two differ, in either direction.
 
+- `undecided`:
+
+  The judged records the screening left without a decision, which are in
+  no figure: `n`, `eligible` and `documents`. `not_judged` counts the
+  run's other records without a decision, which nobody judged:
+  `$verdict$met` says nothing of them, and a warning says so when it is
+  `TRUE`.
+
 - `adequate`:
 
   Whether the sample supports a claim from its frame's headline rate:
@@ -328,6 +336,13 @@ The verdict in `$verdict` says the target is met when the one-sided
 lower bound on recall is at least `recall_target`, or, when `max_lost`
 is given, when the upper bound on M is at most `max_lost`. On a stacked
 reference this verdict is also `$adequate`.
+
+A judged record the screening never decided (it stopped early, reached a
+cap, or the request failed) is not an exclusion and is in none of the
+figures. `gr_calibrate()` warns and counts these in `$undecided`. When
+the target is met without the eligible ones, `$verdict$met` is `NA` if
+it would not be with them counted as not kept, and on any sample, since
+each of them then stands for records nobody judged.
 
 Weights come from the run: N is the number of records the screening
 excluded (or kept), and n the rows of that stratum with a human

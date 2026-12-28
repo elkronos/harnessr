@@ -5,17 +5,21 @@ at the commit the run started from (the `base_commit` of run.json, not
 where the task's `ref` points now) with the checkpoint's patch applied,
 the model's notes (`scratch.file`) and the tool output kept under
 `.harnessr/spill/` put back, the conversation as it was, and the caps
-less what the run had used. A run whose starting commit is no longer in
-the repository cannot resume (class `ag_not_resumable`). A run folder
-written before the commit was recorded resumes from where `ref` points
-now, and its trace says which commit that was (a `"base_commit"` guard
-event). A run that ended `"stopped"` or `"error"`, or that was killed
-while running, can resume; one that ended in another state is done, and
-so is one whose error is the harness's own verdict on the run:
-`stop_reason` `"task_invalid"` (the baseline found the hidden tests
-already pass) or `"secret_in_output"`. Those are refused with an error
-of class `ag_not_resumable`. The configuration must be the one the run
-started with: its hash is checked.
+less what the run had used. New files the patch does not hold (see
+`ignored_files` in
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md))
+are not in the new sandbox: the model is told their names, and the
+result lists them as `ignored_lost`. A run whose starting commit is no
+longer in the repository cannot resume (class `ag_not_resumable`). A run
+folder written before the commit was recorded resumes from where `ref`
+points now, and its trace says which commit that was (a `"base_commit"`
+guard event). A run that ended `"stopped"` or `"error"`, or that was
+killed while running, can resume; one that ended in another state and
+has its result is done, and so is one whose error is the harness's own
+verdict on the run: `stop_reason` `"task_invalid"` (the baseline found
+the hidden tests already pass) or `"secret_in_output"`. Those are
+refused with an error of class `ag_not_resumable`. The configuration
+must be the one the run started with: its hash is checked.
 
 ## Usage
 
@@ -87,16 +91,29 @@ returns.
 
 ## Details
 
-A run stopped in the middle of a step (an interrupt, or an error inside
-a tool) has tool calls the model made and never got a result for. The
-resumed conversation answers each of them with a note that the call was
-interrupted and may or may not have taken effect, since a provider
+Each reply is saved with its cost before its tools or the tests run, so
+a run killed there keeps the reply it paid for, and its caps count it. A
+request the run was waiting on when it was killed is not counted: there
+was no reply to say what it cost, and the provider may charge for it.
+
+A run killed after it ended and before its result was written (while a
+verifier of `verifier.extra` gave its opinion, say) is finished from its
+checkpoint: the actor is asked nothing, the tests do not run again, and
+the patch is checked and delivered as
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+does. A branch that was made or a patch that was applied before the kill
+is not made or applied again.
+
+A run stopped in the middle of a step (a kill, an interrupt, or an error
+inside a tool) has tool calls the model made and never got a result for.
+The resumed conversation answers each of them with a note that the call
+was interrupted and may or may not have taken effect, since a provider
 refuses a conversation with an unanswered tool call.
 
 A run stopped after the model's final reply and before its tests gave a
-result (an interrupt, or an error of the sandbox) runs those tests first
-when it resumes, also when a cap is used up. The model is asked again
-only when they fail, and repair rounds and budget are left.
+result (a kill, an interrupt, or an error of the sandbox) runs those
+tests first when it resumes, also when a cap is used up. The model is
+asked again only when they fail, and repair rounds and budget are left.
 
 A resume you ask for removes the `STOP` file it finds. A stop asked for
 after that, also while the sandbox is built, stops the resumed run. A

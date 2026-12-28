@@ -101,7 +101,7 @@ judged[c(5, 70)] <- NA       # unresolved by the judge
 v <- hr_judge_validate(cfg, data.frame(judge = judged, human = human), B = 200)
 v
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: session, record_sha256 d85e391b8b5d
+#>   origin: session, record_sha256 a7ed90e12478
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -398,7 +398,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-27T06:10:11Z",
+#>   "created_utc": "2026-12-28T08:39:11Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.9.0.9000",
 #>   "hr_schema_version": 1,
@@ -601,7 +601,7 @@ hr_judge_validation_save(v, record_path)
 shared <- hr_judge_validation_read(record_path)
 shared
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: file, record_sha256 d85e391b8b5d
+#>   origin: file, record_sha256 a7ed90e12478
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -878,7 +878,7 @@ ls_scores
 #>   scale: rubric faithful-answer, rubric_sha256 db80a095c2be
 #>   status: column `was_cancelled`, kept submitted; dropped none
 #>   rater ids: HMAC-SHA256 under a key not stored
-#>   source: "/tmp/RtmpzGgthV/file914c6c60857b.json", source_sha256 af5165d53d5e
+#>   source: "/tmp/RtmpgHVkyN/file97fd1b310a21.json", source_sha256 af5165d53d5e
 #>  item_id                                                         rater_id value
 #>        1 0345b64b4f441fc964e49d80250f1930027a633a606b8c970c4f6b6f204d3a78  pass
 #>        1 4ae4d09c3afe10f3984fef1d8f909c8d84ed2b6a35943065f312cb8e139ebc66  fail
@@ -1019,7 +1019,7 @@ panel_labels <- hr_scores_judge_labels(panel, panel_verdicts, consensus = settle
                                        judge_config = graded)
 hr_judge_validate(graded, panel_labels, B = 200)
 #> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
-#>   origin: session, record_sha256 3b042aceafc8
+#>   origin: session, record_sha256 183a5ddd321e
 #>   task: not given, labels_sha256 58ed7f31721a
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
@@ -1200,7 +1200,7 @@ sums_registration <- hr_judge_registration(sens_min = 0.85, spec_min = 0.50,
                                            task = "sums")
 sums_registration
 #> <hr_judge_registration> replacement claim, route ceiling
-#>   origin: session, record_sha256 a883c9188b0d, created 2026-12-27T06:10:19.422Z
+#>   origin: session, record_sha256 7ee0adf905a9, created 2026-12-28T08:39:17.590Z
 #>   task: sums
 #>   sensitivity lower bound >= 0.85, specificity lower bound >= 0.50
 #>   swap inconsistency <= 0.10
@@ -1351,7 +1351,7 @@ review_pairs <- hr_scores_judge_labels(review_scores, on_sheet, consensus = revi
                                        judge_config = graded)
 hr_judge_validate(graded, review_pairs, B = 200)
 #> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
-#>   origin: session, record_sha256 8f2909440977
+#>   origin: session, record_sha256 e8f40446468f
 #>   task: not given, labels_sha256 e2450ec010f3
 #>   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped
 #>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
@@ -1418,9 +1418,9 @@ admit_validation <- hr_judge_validate(graded, review_pairs, B = 200, ceiling = r
                                       registration = sums_registration)
 admit_validation
 #> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
-#>   origin: session, record_sha256 effdf9a78108
+#>   origin: session, record_sha256 80bca26da4cd
 #>   task: not given, labels_sha256 e2450ec010f3
-#>   registration: record_sha256 a883c9188b0d; labels imported: 2026-12-27T06:10:19Z
+#>   registration: record_sha256 7ee0adf905a9; labels imported: 2026-12-28T08:39:17Z
 #>   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped
 #>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
 #>   kappa:       0.713 [0.598, 0.807]
@@ -1441,8 +1441,8 @@ condition, and leaves the record as it was:
 
 hr_judge_admit(admit_validation, hr_judge_registration_read(registration_path))
 #> <hr_judge_admission> not admitted for a replacement claim by the ceiling route
-#>   thresholds: registered (from the registration); the registration was made at 2026-12-27T06:10:19.422Z, in the second the scores were imported (2026-12-27T06:10:19Z, kept to the second); their order within that second is not shown
-#>   record: config 6ee3f529e08f, record_sha256 effdf9a78108, task sums
+#>   thresholds: registered (from the registration); the registration was made at 2026-12-28T08:39:17.590Z, in the second the scores were imported (2026-12-28T08:39:17Z, kept to the second); their order within that second is not shown
+#>   record: config 6ee3f529e08f, record_sha256 80bca26da4cd, task sums
 #>   sensitivity pass       lower bound of the Wilson interval 0.939 is at or above 0.85
 #>   specificity pass       lower bound of the Wilson interval 0.590 is at or above 0.50
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -1470,7 +1470,7 @@ directly, with the record at hand, the bounds are labelled post hoc:
 hr_judge_admit(admit_validation, sens_min = 0.85, spec_min = 0.50)
 #> <hr_judge_admission> admitted for a scoring claim
 #>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
-#>   record: config 6ee3f529e08f, record_sha256 effdf9a78108
+#>   record: config 6ee3f529e08f, record_sha256 80bca26da4cd
 #>   sensitivity pass       lower bound of the Wilson interval 0.939 is at or above 0.85
 #>   specificity pass       lower bound of the Wilson interval 0.590 is at or above 0.50
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -1526,7 +1526,7 @@ triage_bench
 #>  careful -        0.950  200   10   0      0           0.0000
 #>  hasty   -        0.400  200  120   0      0           0.0000
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   400 row(s) were scored by a judge that failed admission (admission 6c6d8e364951): their accuracy is triage, the triage column alone, and is not reportable.
+#>   400 row(s) were scored by a judge that failed admission (admission 14911699c748): their accuracy is triage, the triage column alone, and is not reportable.
 #>   Descriptive only: accuracy is the mean over runs within each item, then over labelled items, with no interval.
 try(hr_report(triage_bench, B = 200))
 #> Error in hr_report(triage_bench, B = 200) : 
@@ -1554,8 +1554,8 @@ str(attr(triage_bench, "scorer_provenance"))
 #>  $ fn_sha256        : chr "daaf4e3f7d9d7938dc5c8f234f894a35d2bcce9590b850f51c456714103b1c45"
 #>  $ fn_hash_method   : chr "deparse"
 #>  $ config_hash      : chr "6ee3f529e08f95cd589b87f48ce52fcdb122d1890fb91913f3f92e89ca889d78"
-#>  $ validation_sha256: chr "effdf9a78108af0f7eed4d0ad622dcc0f8dd844f6502a07873a16e5ca7d974f0"
-#>  $ admission_sha256 : chr "6c6d8e3649512427f15fea0310444c87404ca9a16c9609ad162cf8a23d8ceb99"
+#>  $ validation_sha256: chr "80bca26da4cd2de69d1ec6ddcc0b25a6ec5cab74b56317533cab2fbd5e1e6977"
+#>  $ admission_sha256 : chr "14911699c7486bbe2e96905aacecca733a04461e08aa41c94d473ebe23d5bf1b"
 #>  $ admitted         : logi FALSE
 ```
 

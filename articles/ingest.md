@@ -468,7 +468,9 @@ flagged$stats$hidden_text
 
 The `"standard"` preset’s `control_chars` cleaner removes zero-width
 characters later in any case, so here the finding is the only trace of
-the character. Hiding that only rendering shows, such as white text on a
+the character. It also removes a soft hyphen inside a word. Beside a
+number it writes one as a hyphen, since some PDF fonts use it for a
+minus sign. Hiding that only rendering shows, such as white text on a
 white page or text behind an image, is not found.
 [`?gr_ingest_spec`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
 lists what each format is checked for. The setting reports what it finds
@@ -663,7 +665,7 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/Rtmp43cyPz/inbox
+#> <gr_inventory> /tmp/Rtmpz5cUnB/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
 #>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12

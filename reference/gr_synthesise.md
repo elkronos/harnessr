@@ -143,10 +143,14 @@ gr_synthesise(
   a study more often than the draft did, or took the citation marker off
   a claim sentence that stays (each a `gr_coherence_rejected` warning);
   if it arrived truncated (`gr_coherence_truncated`); if it strengthened
-  a claim (`gr_revision_escalated`); or if it introduced a figure the
-  draft did not have (`gr_revision_new_figure`): one the draft gives in
-  no form, so a figure changed or rounded counts, and 0.61 written as
-  .61 does not. Off by default: each pass costs a call and lets a model
+  a claim (`gr_revision_escalated`); if it turned a claim round, taking
+  out or putting in a "not", writing "higher" for "lower" or exchanging
+  the two sides of a comparison (`gr_revision_reversed`), or gave a
+  claim to another study (`gr_coherence_rejected`), as far as the words
+  of the two sentences show it; or if it introduced a figure the draft
+  did not have (`gr_revision_new_figure`): one the draft gives in no
+  form, so a figure changed or rounded counts, and 0.61 written as .61
+  does not. Off by default: each pass costs a call and lets a model
   change finished prose.
 
   The `"cut"` pass is also discarded when the cut pass did not shorten
@@ -619,13 +623,15 @@ against a person checking the figures.
 A figure counts as found in any form a faithful copy may give it: `.61`
 for 0.61, `45.20` for 45.2, `1204` for 1,204, `12 450` for 12,450
 (grouped by a space, where that is the row's figure), a minus sign or
-none, either side of a dash in a range, `45.2 million` for 45,200,000,
-`4 x 10^-4` for 0.0004, `100,000` for a numeric field shown as `1e+05`,
-`45%` for 0.45, `12` for "twelve", and rounded to the places it is
-written to (0.61 or 0.6 for 0.613, never 0.62). A row's percentage read
-as a proportion, or its scaled figure at full value, must match exactly:
-rounded as well, a pooled estimate no study reported matched a row's
-unrelated percentage.
+none, either side of a dash in a range, `0,61` or a middle dot for 0.61,
+`45.2 million` for 45,200,000, `4 x 10^-4` for 0.0004, `100,000` for a
+numeric field shown as `1e+05`, `45%` for 0.45, `12` for "twelve", and
+rounded to the places it is written to (0.61 or 0.6 for 0.613, never
+0.62). A row's percentage read as a proportion, or its scaled figure at
+full value, must match exactly: rounded as well, a pooled estimate no
+study reported matched a row's unrelated percentage. The digits of a
+scaled figure count only where the row gives them with no scale:
+`45.2 billion` is not found in `45.2 million`.
 
 A figure also counts when it is the total of a numeric field over the
 rows the sentence cites. It counts when it is worked out from two other
@@ -684,8 +690,8 @@ cl <- hr_mock_client(function(messages, params) {
 f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1db67fa40c42.txt
-#> Extracting 'file1db67fa40c42.txt' with the 'txt' extractor.
+#> [1/1] file1bac3d6de23b.txt
+#> Extracting 'file1bac3d6de23b.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).

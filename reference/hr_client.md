@@ -123,9 +123,12 @@ every step resends the whole conversation, that is most of the cost. The
 tokens read from and written to the cache are reported in each step's
 usage and priced with `cached_input_usd` and `cache_write_usd`
 ([`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)).
-An account whose key is not tied to a workspace also needs
-`headers = c("anthropic-workspace-id" = ...)`. The API version used
-refuses `temperature`, so none is sent.
+Without a `cache_write_usd` the tokens written are priced at 1.25 times
+the input price, the five-minute rate, and the first request that writes
+some warns (class `hr_cache_write_price`). Register the rate of a
+one-hour cache, which is higher. An account whose key is not tied to a
+workspace also needs `headers = c("anthropic-workspace-id" = ...)`. The
+API version used refuses `temperature`, so none is sent.
 
 ## Endpoints behind a company gateway
 
@@ -152,6 +155,11 @@ key, as it leaves out `api_key`. A rotating bearer or a per-request
 correlation id would otherwise make every cache lookup miss. If a header
 changes *which* model answers, give that client its own `base_url` or
 `model` so the cache can tell them apart.
+
+A redirect to another host is not followed, since the request would take
+its key header and its text there: the call fails and names the address.
+A 307 or 308 within the same scheme, host and port is followed, and so
+is one from `http` to `https` on the same host.
 
 ## See also
 

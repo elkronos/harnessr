@@ -107,9 +107,9 @@ A list of class `hr_tool_loop`:
 - `stop`:
 
   Why the loop ended: `"answered"`, `"cut_off"` (the reply ended at the
-  output cap, so `text` is not all of it), `"steps"`, `"cost"`,
-  `"tokens"`, another limit of the trace's governor, or `"error"` when a
-  request failed.
+  output cap, or the provider ended it early, so `text` is not all of
+  it), `"steps"`, `"cost"`, `"tokens"`, another limit of the trace's
+  governor, or `"error"` when a request failed.
 
 - `steps`:
 

@@ -49,6 +49,8 @@ session in a single-byte code page: in the file, in the criteria sent to
 the screening model and in the audit report. If the decoded file
 contains a NUL character, `gr_protocol_read()` stops with
 `gr_bad_protocol` because cutting a line short could lose a criterion.
+It stops the same way on a key a protocol does not have, such as
+"exclusion" for "exclude".
 
 ## See also
 

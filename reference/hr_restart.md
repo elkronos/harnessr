@@ -11,7 +11,8 @@ system prompt, takes their place. It joins three things:
   [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md));
 
 - a note of the turns left out, by id and by who wrote them, and a fixed
-  line for each reply cut off at the output cap.
+  line for each reply cut off at the output cap or ended early by the
+  provider.
 
 The restart covers every turn but the system prompt and the turns added
 since the last reply, that reply included, which follow the restart
@@ -72,7 +73,8 @@ are shown oldest first. The message the example below sends reads:
 A turn cut to fit ends with a marker in square brackets that gives the
 characters of that turn left out. The ledger follows the user's words
 under its own heading, and each reply cut off at the output cap adds the
-line "Did not complete: turn K, a reply cut off at the output cap."
+line "Did not complete: turn K, a reply cut off at the output cap." One
+the provider ended early gets a line that says so.
 
 The stored history never changes: `as.data.frame(conv)` lists every turn
 and

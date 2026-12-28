@@ -120,13 +120,15 @@ excluded ones).</p></dd>
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
 <dd><p>A seed for the draw, so it is reproducible: the sample is drawn
-after <code>set.seed(seed)</code> and your session's random number stream is put back
-afterwards. A calibration sample is part of the method and has to be
+after <code>set.seed(seed)</code> with R's default generators, whatever <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">RNGkind()</a></code>
+your session has, and its random number stream is put back afterwards. A calibration sample is part of the method and has to be
 re-drawable.</p></dd>
 
 
 <dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Where to write the CSV. <code>NULL</code> returns the frame without writing.</p></dd>
+<dd><p>Where to write the CSV. <code>NULL</code> returns the frame without writing.
+Text a spreadsheet would run as a formula (a title that begins with <code>=</code>)
+is written with an apostrophe in front, which <code><a href="gr_calibrate.html">gr_calibrate()</a></code> takes off.</p></dd>
 
 
 <dt id="arg-blind">blind<a class="anchor" aria-label="anchor" href="#arg-blind"></a></dt>

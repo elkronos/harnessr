@@ -577,7 +577,9 @@ tell it apart from visible copies of the same words. The
 <span><span class="co">#&gt; 1 zero_width   NA     1 near: Revenue rose to 45.2 million dollars.&lt;?&gt;   FALSE</span></span></code></pre></div>
 <p>The <code>"standard"</code> preset’s <code>control_chars</code>
 cleaner removes zero-width characters later in any case, so here the
-finding is the only trace of the character. Hiding that only rendering
+finding is the only trace of the character. It also removes a soft
+hyphen inside a word. Beside a number it writes one as a hyphen, since
+some PDF fonts use it for a minus sign. Hiding that only rendering
 shows, such as white text on a white page or text behind an image, is
 not found. <code><a href="../reference/gr_ingest_spec.html">?gr_ingest_spec</a></code> lists what each format is
 checked for. The setting reports what it finds and makes no claim that a
@@ -747,7 +749,7 @@ your model’s price, which harnessr does not ship (“Prices” in
 <span></span>
 <span><span class="va">inv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_inventory.html">gr_inventory</a></span><span class="op">(</span><span class="va">inbox</span><span class="op">)</span></span>
 <span><span class="va">inv</span></span>
-<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/Rtmp43cyPz/inbox</span></span>
+<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/Rtmpz5cUnB/inbox</span></span>
 <span><span class="co">#&gt;   4 file(s), 1.9 KB; 2 readable</span></span>
 <span><span class="co">#&gt;   2 ready, 1 no_extractor, 1 empty</span></span>
 <span><span class="co">#&gt;   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12</span></span>

@@ -27,8 +27,8 @@ hr_alt_test(
 - human_labels:
 
   A matrix or data frame, items in rows and human annotators in columns,
-  `NA` where an annotator did not label an item. Column names, when
-  given, must be unique and non-empty; they name the rows of
+  `NA` or a blank where an annotator did not label an item. Column
+  names, when given, must be unique and non-empty; they name the rows of
   `per_annotator`.
 
 - expertise:

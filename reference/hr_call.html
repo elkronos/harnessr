@@ -225,8 +225,12 @@ from an <code><a href="hr_cache.html">hr_cache()</a></code> or an <code><a href=
 A reply cut off at the output cap keeps <code>ok = TRUE</code>, since its text is what
 the model wrote, but always carries <code>finish_reason = "length"</code>, whatever the
 provider called it (<code>"max_tokens"</code>, <code>"MAX_TOKENS"</code>, a Responses API status
-of <code>"incomplete"</code>); check for it wherever a complete reply matters. Such a
-reply is not written to an <code><a href="hr_cache.html">hr_cache()</a></code>.
+of <code>"incomplete"</code>). A reply the provider ended early for another reason (a
+content filter, an error part way, a turn it paused) is <code>ok = TRUE</code> too and
+keeps the provider's <code>finish_reason</code>, with a warning of class
+<code>hr_reply_incomplete</code> once for each model and reason in a session. Both
+carry <code>incomplete = TRUE</code>: check for it wherever a complete reply matters.
+Such a reply is not written to an <code><a href="hr_cache.html">hr_cache()</a></code>.
 <code>$served_model</code>, <code>$response_id</code> and <code>$fingerprint</code> are what the provider
 said about its reply (<code>NA</code> where it said nothing; <code>$model</code> stays the model
 asked for), and <code>$attempts</code> is how many requests were sent for it,

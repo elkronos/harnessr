@@ -142,7 +142,8 @@ it records each request and reply of the run that went wrong.</p>
 call asked for, the reasoning effort it was sent with when it had one
 (see <code>effort</code> in <code><a href="gr_read_spec.html">gr_read_spec()</a></code>), the temperature it was made with once
 the session default was filled in (none for a model that takes none), the
-output cap it asked for, and its JSON schema. These make up the key
+output cap it asked for, its JSON schema, and the body fields it passed in
+the <code>...</code> of <code><a href="hr_call.html">hr_call()</a></code> (<code>seed</code>, <code>top_p</code>, <code>stop</code>). These make up the key
 <code>harnessr-replay-v2</code>, which each step of a trace records as <code>replay_key</code>.
 A replay under another effort, temperature, cap or schema therefore misses
 instead of passing for the recording. A replay under the same effort
@@ -153,6 +154,17 @@ through an ellmer chat, which sends no effort, is matched on the one it
 asked for. The model id can differ from the model the trace records as
 answering. An <code><a href="hr_ellmer_client.html">hr_ellmer_client()</a></code> answers with its chat's model whatever
 the recipe asked for, and its runs still replay.</p>
+<p>The key does not cover the <code>extra_body</code> of the client the run was recorded
+with, which a replay client cannot know: a run through two clients that
+differ only in it holds their replies under one key, in the order they
+came.</p>
+<p>A recording made before the key covered the fields in <code>...</code> is still
+answered: a call with some takes the replies whose step records the same
+fields (as a hash, <code>extra_body_hash</code> in its <code>params_sent</code>). Where the step
+cannot say, as with a mock or backend client, which is sent none of them,
+the reply is used with an <code>hr_legacy_key</code> warning. Where the step had other
+fields, or had the same ones beside the client's own <code>extra_body</code>, the call
+misses.</p>
 <p>A step recorded before <code>replay_key</code> existed (readgpt 0.6.0, and harnessr
 before this key) is matched on the old key, <code>readgpt-replay-v1</code>: the
 messages, the model and the effort only. A call that finds nothing under the
