@@ -27,7 +27,7 @@ doc_tool_files <- function(root, max_files = 2000L, max_bytes = 1e6) {
   sizes <- file.size(file.path(root, f))
   f <- f[!is.na(sizes) & sizes <= max_bytes]
   # Byte order, not the locale's: the cut and the order of tied passages follow.
-  utils::head(sort(f, method = "radix"), max_files)
+  utils::head(f[order(to_utf8(f), method = "radix")], max_files)
 }
 
 #' Every file under `root`, relative to it, without going through a

@@ -158,7 +158,7 @@ improve_by_tag <- function(runs, scored, arms) {
                correct = scored$correct[i], stringsAsFactors = FALSE)
   })
   e <- do.call(rbind, each)
-  tags <- c(sort(setdiff(unique(e$tag), "untagged"), method = "radix"), "untagged")
+  tags <- c(sort_radix(setdiff(unique(e$tag), "untagged")), "untagged")
   rows <- list()
   for (a in arms) for (t in tags) {
     r <- e[e$arm == a & e$tag == t, , drop = FALSE]

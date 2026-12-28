@@ -231,7 +231,7 @@ exp_group_table <- function(df, others, reference, by) {
   }
   g <- as.character(df[[by]])
   g[is.na(g)] <- "(none)"
-  do.call(rbind, lapply(sort(unique(g), method = "radix"), function(v) {
+  do.call(rbind, lapply(sort_radix(unique(g)), function(v) {
     out <- exp_outcome_table(df[g == v, , drop = FALSE], others, reference, "correct", 0.95)
     data.frame(by = by, group = v, arm = out$arm, tasks = out$tasks, solved = out$mean,
                reference_solved = out$reference_mean, estimate = out$estimate,

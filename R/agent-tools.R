@@ -302,7 +302,7 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
     ag_abort("Two knowledge files have the same visible name. Give each a distinct name.",
              "gr_bad_setting")
   }
-  if (length(out)) out <- out[order(names(out), method = "radix")]
+  if (length(out)) out <- out[order(audit_sort_key(names(out)), method = "radix")]
   inspected <- vapply(out, function(p) {
     bytes <- ag_knowledge_bytes(p)
     if (is.raw(bytes)) digest::digest(bytes, algo = "sha256", serialize = FALSE) else bytes
@@ -985,7 +985,7 @@ tool_view <- function(args, ctx) {
     entries <- list.files(p, all.files = TRUE, no.. = TRUE)
     entries <- entries[entries != ".git"]
     marks <- ifelse(dir.exists(file.path(p, entries)), paste0(entries, "/"), entries)
-    return(ag_observation(if (length(marks)) sort(marks, method = "radix") else "(empty folder)"))
+    return(ag_observation(if (length(marks)) audit_sort(marks) else "(empty folder)"))
   }
   txt <- ag_tool_read(sb, args$path)
   if (isTRUE(ctx$view_unchanged)) {

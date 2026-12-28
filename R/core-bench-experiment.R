@@ -1674,7 +1674,7 @@ exp_base_record <- function(g, hash, task, run_dir, started) {
   # A task's tags, when it has any, as one string: "a;b".
   tags <- if (is.list(task)) task[["tags"]]
   if (is.character(tags) && length(tags) && !anyNA(tags)) {
-    rec$tags <- paste(sort(unique(tags), method = "radix"), collapse = ";")
+    rec$tags <- paste(sort_radix(unique(tags)), collapse = ";")
   }
   # What the report groups by, when a task says it.
   for (nm in c("family", "size", "split")) {

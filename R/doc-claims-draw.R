@@ -841,14 +841,14 @@ claims_reconcile <- function(claims, question, client, spec, trace) {
     # absorbing an opposite one ("did not improve symptoms" taking in "improved
     # symptoms") left the first claim's studies supporting the second's words,
     # with nothing anywhere to show that a merge had happened.
-    others <- sort(unique(claims$claim[v][-keep]), method = "radix")
+    others <- claim_sort(claims$claim[v][-keep])
     others <- others[norm(others) != norm(first$claim)]
     absorbed <- if (length(others)) sprintf("merged with: %s", paste(sprintf(
       "'%s'", others), collapse = "; ")) else NULL
-    mods <- sort(unique(stats::na.omit(claims$moderator[v])), method = "radix")
+    mods <- claim_sort(claims$moderator[v])
     first$moderator <- if (!is.na(claims$moderator[v[keep]])) claims$moderator[v[keep]] else
       if (length(mods)) mods[1] else NA_character_
-    sc <- sort(unique(stats::na.omit(claims$scope[v])), method = "radix")
+    sc <- claim_sort(claims$scope[v])
     first$scope <- if (length(sc)) sc[which.max(nchar(sc))] else NA_character_
     sup <- sort(unique(unlist(claims$.support[v], use.names = FALSE)))
     con <- sort(unique(unlist(claims$.contradict[v], use.names = FALSE)))
@@ -871,6 +871,16 @@ claims_reconcile <- function(claims, question, client, spec, trace) {
     first
   })
   reindex_claims(do.call(rbind, merged))
+}
+
+#' The distinct texts of a claims column, without NA, in byte order. A text
+#' read from a file may carry no encoding mark, and a radix sort refuses one
+#' that comes first and is not ASCII, so the keys are marked and the texts
+#' stay as they are.
+#' @noRd
+claim_sort <- function(x) {
+  x <- unique(x[!is.na(x)])
+  x[order(to_utf8(x), method = "radix")]
 }
 
 #' Which member of a merge group gives the merged claim its wording: the one

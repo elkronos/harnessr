@@ -507,7 +507,7 @@ sandbox_files <- function(root, aliases = FALSE) {
     })
     out <- c(out, unlist(extra, use.names = FALSE))
   }
-  sort(out, method = "radix")
+  audit_sort(out)
 }
 
 #' The entries beneath `root` that are neither a regular file, a folder nor
@@ -758,7 +758,7 @@ sandbox_nested_git <- function(root) {
     sub <- names[dir.exists(full) & (is.na(link) | !nzchar(link))]
     if (length(sub)) todo <- c(if (nzchar(rel)) paste0(rel, "/", sub) else sub, todo)
   }
-  sort(hits, method = "radix")
+  audit_sort(hits)
 }
 
 #' Run `code` with each `.git` entry in `nested` (paths relative to the

@@ -116,7 +116,7 @@ ag_diagnose <- function(path) {
     ag_abort("`path` must be a run folder or a folder of runs.", "gr_bad_setting")
   }
   found <- list.files(path, pattern = "^result\\.json$", recursive = TRUE, full.names = TRUE)
-  dirs <- sort(unique(dirname(found)), method = "radix")
+  dirs <- audit_sort(unique(dirname(found)))
   parts <- lapply(dirs, ag_diag_run)
   runs <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "run")) else ag_diag_run_row()
   issues <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "issues")) else ag_diag_issue_rows()

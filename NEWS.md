@@ -171,6 +171,12 @@
   "lower", or the two sides of a comparison exchanged. One that gives a claim
   to another study is discarded too. The check compares words, in English, so
   a reversal said in quite other words can still pass.
+## Coding agent
+
+* A file whose name is not ASCII and sorts first no longer stops a coding
+  run, `ag_resume()`, `ag_diagnose()`, the `view` tool, `hr_instructions()`
+  with a pattern, the document tools or a merge of claims. R refused to sort
+  such names when they carried no encoding mark.
 
 # harnessr 0.9.0
 

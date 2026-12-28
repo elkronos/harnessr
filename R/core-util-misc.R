@@ -324,6 +324,21 @@ mark_utf8 <- function(x) {
   x
 }
 
+#' Text sorted by its bytes, as sort(method = "radix") does, NA left out.
+#'
+#' A radix sort stops when its first element is not ASCII and carries no
+#' encoding mark, as names from list.files() and text from read.csv() do.
+#' The keys are marked here (as bytes when they are not valid UTF-8); the
+#' text comes back as it was given, so a file name still opens its file.
+#' @noRd
+sort_radix <- function(x) {
+  x <- x[!is.na(x)]
+  key <- mark_utf8(x)
+  bad <- Encoding(key) == "unknown" & !validUTF8(key)
+  if (any(bad)) Encoding(key[bad]) <- "bytes"
+  x[order(key, method = "radix")]
+}
+
 #' enc2utf8() that leaves bytes it cannot read as they are.
 #'
 #' In a UTF-8 session an unlabelled string is UTF-8 already. When its bytes

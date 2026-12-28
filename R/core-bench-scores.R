@@ -833,7 +833,7 @@ scores_hashed_columns <- function(data, used) {
 #' @noRd
 scores_counts <- function(x) {
   if (!length(x)) return(stats::setNames(integer(0), character(0)))
-  u <- sort(unique(x), method = "radix")
+  u <- sort_radix(unique(x))
   stats::setNames(as.integer(table(factor(x, levels = u))), u)
 }
 

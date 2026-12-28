@@ -141,7 +141,7 @@ instruction_paths <- function(root, files) {
     if (grepl("[*?[]", f)) {
       hits <- Sys.glob(file.path(root, f))
       hits <- hits[!dir.exists(hits)]
-      out <- c(out, sort(substring(hits, nchar(root) + 2L), method = "radix"))
+      out <- c(out, sort_radix(substring(hits, nchar(root) + 2L)))
     } else {
       out <- c(out, f)
     }
