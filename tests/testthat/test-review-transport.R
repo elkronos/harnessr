@@ -408,3 +408,24 @@ test_that("tool arguments and an agent's JSON replies keep what follows an escap
   expect_null(harnessr:::ag_parse_reply(NULL))
   expect_null(harnessr:::ag_parse_reply("not json"))
 })
+
+test_that("cache counts beside prompt_tokens are part of it, and beside input_tokens are not", {
+  use <- function(json) harnessr:::usage_from_reply(jsonlite::parse_json(json))
+  u <- use(paste0('{"prompt_tokens":1000,"completion_tokens":10,"prompt_tokens_details":',
+                  '{"cached_tokens":900},"cache_read_input_tokens":900,',
+                  '"cache_creation_input_tokens":0}'))
+  expect_identical(u[c("input", "cached_input", "cache_write")],
+                   list(input = 1000L, cached_input = 900L, cache_write = 0L))
+  u <- use('{"prompt_tokens":1000,"completion_tokens":10,"cache_creation_input_tokens":900}')
+  expect_identical(u[c("input", "cache_write")], list(input = 1000L, cache_write = 900L))
+  # Both names for the input: the total, once.
+  u <- use(paste0('{"input_tokens":100,"prompt_tokens":1000,"output_tokens":1,',
+                  '"cache_read_input_tokens":900}'))
+  expect_identical(u$input, 1000L)
+  # The Messages API's own shape, and a total its parts do not fit in.
+  u <- use('{"input_tokens":100,"output_tokens":10,"cache_read_input_tokens":900}')
+  expect_identical(u[c("input", "cached_input", "convention")],
+                   list(input = 1000L, cached_input = 900L, convention = "cache_apart"))
+  u <- use('{"prompt_tokens":100,"completion_tokens":10,"cache_read_input_tokens":900}')
+  expect_identical(u$input, 1000L)
+})

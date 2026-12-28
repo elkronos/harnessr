@@ -722,10 +722,18 @@ usage_from_reply <- function(ug) {
   wrote_in <- int1(fld(ug, "cache_creation_input_tokens") %||% NA_integer_)
   if (!is.na(read_in) || !is.na(wrote_in)) {
     extra <- sum(c(read_in, wrote_in), na.rm = TRUE)
-    if (!is.na(usage$input)) usage$input <- usage$input + extra
-    if (!is.na(read_in)) usage$cached_input <- read_in
+    if (!is.na(read_in)) usage$cached_input <- max(read_in, cached_in, na.rm = TRUE)
     if (!is.na(wrote_in)) usage$cache_write <- wrote_in
-    usage$convention <- "cache_apart"
+    # A gateway can send the two counts beside `prompt_tokens`, which already
+    # holds them: added again, the cached part was counted and priced twice.
+    # A total smaller than its parts is not one, and is the remainder after all.
+    total <- int1(fld(ug, "prompt_tokens") %||% NA_integer_)
+    if (!is.na(total) && total >= extra) {
+      usage$input <- total
+    } else {
+      if (!is.na(usage$input)) usage$input <- usage$input + extra
+      usage$convention <- "cache_apart"
+    }
   }
   usage
 }

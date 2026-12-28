@@ -104,6 +104,9 @@
   U+FFFD, so the text keeps its length and a quotation or value that holds one
   fails its check. This covers the provider's reply, JSON the model wrote and
   the arguments of a tool call.
+* A reply that gives `prompt_tokens` with Anthropic's cache counts beside it,
+  as some gateways send, no longer has its cached tokens counted twice. Its
+  recorded tokens and cost were too high.
 
 # harnessr 0.9.0
 
