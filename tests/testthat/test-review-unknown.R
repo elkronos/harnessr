@@ -244,3 +244,29 @@ test_that("a document with pages that could not be read is no copy of one read i
   expect_length(unique(h), 3L)
   expect_identical(corpus_text_hash(full), h[1])
 })
+
+test_that("a concurrent screening reserves the dollars of every sample", {
+  local_registries()
+  hr_register_model("priced-m", context_window = 100000, max_output = 1000,
+                    input_usd = 10, output_usd = 20)
+  cl <- hr_mock_client("x")
+  ch <- list(chunks = data.frame(tokens = 50))
+  worst <- function(n) {
+    screen_worst(ch, "Eligible?", cl, list(model = "priced-m", samples = n, max_answer_tokens = 100L,
+                                           include = "adults"))
+  }
+  expect_gt(worst(1L)[["usd"]], 0)
+  expect_equal(worst(3L), 3 * worst(1L))
+})
+
+test_that("a command that writes a protected file by the container's name for it is refused", {
+  ask <- function(cmd, aliases) {
+    ctx <- list(root = "/tmp/run/workspace", sandbox = list(aliases = aliases),
+                tool_names = "bash")
+    args <- as.character(jsonlite::toJSON(list(command = cmd), auto_unbox = TRUE))
+    ag_policy_check(ag_policy(), list(id = "x", name = "bash", arguments = args), ctx)$decision
+  }
+  cmd <- "echo 1 > /work/tests/testthat/test-a.R"
+  expect_identical(ask(cmd, "/work"), "deny")
+  expect_identical(ask("echo 1 > /work/R/a.R", "/work"), "allow")
+})
