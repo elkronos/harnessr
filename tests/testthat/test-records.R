@@ -298,3 +298,59 @@ test_that("gr_records rejects what it cannot read, clearly", {
   expect_error(gr_records(ris_file(c("TY  - JOUR", "TI  - x", "ER  -")), search = "not a search"),
                class = "gr_bad_search")
 })
+
+test_that("a record that lost its first line is kept, and said", {
+  rec <- function(title, author, ty = "TY  - JOUR", er = "ER  - ") {
+    c(ty, paste0("AU  - ", author), paste0("TI  - ", title), "PY  - 2020", er, "")
+  }
+  read <- function(...) {
+    f <- withr::local_tempfile(fileext = ".ris")
+    writeLines(c(...), f)
+    said <- NULL
+    r <- withCallingHandlers(gr_records(f), gr_export_mended = function(w) {
+      said <<- c(said, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    list(titles = r$records$title, authors = r$records$authors, n = r$counts$n[1], said = said)
+  }
+  titles <- c("Alpha trial of spacing", "Beta trial of spacing", "Gamma trial of spacing")
+  who <- c("A, B.", "C, D.", "E, F.")
+  whole <- read(rec(titles[1], who[1]), rec(titles[2], who[2]), rec(titles[3], who[3]))
+  expect_null(whole$said)
+  for (k in 1:3) {
+    ty <- replace(rep("TY  - JOUR", 3), k, "")
+    r <- read(rec(titles[1], who[1], ty[1]), rec(titles[2], who[2], ty[2]),
+              rec(titles[3], who[3], ty[3]))
+    expect_setequal(r$titles, titles)
+    expect_equal(r$n, 3)
+    expect_length(r$said, 1L)
+  }
+  # Written otherwise, it is still the start of a record, with or without ER.
+  for (l in c(" TY  - JOUR", "ty  - JOUR", "TY- JOUR", "\u200bTY  - JOUR")) for (er in c("ER  - ", "")) {
+    r <- read(rec(titles[1], who[1], er = er), rec(titles[2], who[2], l))
+    expect_equal(r$titles, titles[1:2])
+    expect_null(r$said)
+  }
+  # Fields written before TY belong to the record that has no title without them.
+  r <- read("ID  - 1", "TI  - Alpha trial of spacing", "TY  - JOUR", "AU  - A, B.", "ER  - ")
+  expect_equal(r$titles, titles[1])
+  expect_equal(r$authors, "A, B.")
+  # Neither a doubled ER nor a stray field is a record.
+  r <- read(rec(titles[1], who[1]), "ER  - ", "", "some header", rec(titles[2], who[2]))
+  expect_equal(r$n, 2)
+  expect_null(r$said)
+  r <- read(rec(titles[1], who[1]), "DB  - Scopus", "ER  - ")
+  expect_equal(r$n, 1)
+  expect_length(r$said, 1L)
+  # Both lines lost: nothing marks where one ends, so it is said.
+  r <- read(rec(titles[1], who[1], er = ""), rec(titles[2], who[2], ""))
+  expect_match(r$said, "more than one title")
+
+  f <- withr::local_tempfile(fileext = ".nbib")
+  writeLines(c("PMID- 1", "TI  - Alpha trial of spacing", "AU  - Smith J", "DP  - 2020", "",
+               "TI  - Beta trial of spacing", "AU  - Lee K", "DP  - 2020", "",
+               "PMID- 3", "TI  - Gamma trial of spacing", "", "AU  - Kim S", "DP  - 2020"), f)
+  expect_warning(r <- gr_records(f), "PMID", class = "gr_export_mended")
+  expect_equal(r$records$title, titles)
+  expect_equal(r$records$authors, c("Smith J", "Lee K", "Kim S"))
+})

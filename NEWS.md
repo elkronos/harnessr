@@ -45,6 +45,10 @@
   copy of it is read instead. The answers of its group that were not recorded
   yet were left out of the count, so the run could pass the limit without a
   word. A copy with no room left is now marked `"skipped"`, with a warning.
+* `gr_records()` keeps a RIS record whose `TY` line is missing or misspelled
+  and a PubMed record whose `PMID` line is missing, with a warning (class
+  `gr_export_mended`). Such a record was dropped, or joined to the one before
+  it, and "records identified" counted one less.
 
 # harnessr 0.9.0
 

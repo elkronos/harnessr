@@ -117,8 +117,16 @@ ris_tags <- function(lines) {
   end <- !std & !one & grepl("^ER {0,2}-[[:space:]]*$", lines)
   tag <- rep(NA_character_, length(lines))
   val <- rep(NA_character_, length(lines))
+  # A start of record written otherwise: indented, in lower case, with other
+  # spacing, or after an invisible character. Only a line that holds nothing
+  # but the tag and a type, so no wrapped sentence is taken for one. Missed,
+  # it lost the record, or joined it to the one before.
+  type <- !std & !one & !end &
+    grepl("^[\\s\u200b\ufeff]*(?i:TY)\\s{0,3}-\\s*[A-Za-z]{0,12}\\s*$", lines, perl = TRUE)
   hit <- std | one | end
   tag[hit] <- substr(lines[hit], 1L, 2L)
+  tag[type] <- "TY"
+  val[type] <- trimws(sub("^[^-]*-", "", lines[type]))
   val[std] <- trimws(substring(lines[std], 6L))
   val[one] <- trimws(substring(lines[one], 5L))
   val[end] <- ""
@@ -131,6 +139,13 @@ ris_tags <- function(lines) {
 #' format and both are routinely mangled: some exporters omit the trailing `ER`
 #' on the last record, and Scholar writes `TY  - ` with no type. Splitting on
 #' `ER` and tolerating a missing final one is what survives real files.
+#'
+#' Tagged lines outside every record are one whose `TY` was lost. With a title
+#' or a DOI among them they are read as a record; where they only precede a
+#' record that has neither, they are that record's. Before, they were dropped
+#' without a word, and the search counted one record less. The attributes
+#' `untyped` and `stray` count the records read so and the blocks that held
+#' neither a title nor a DOI.
 #' @noRd
 ris_records <- function(lines) {
   # A continuation line has no tag and belongs to the tag above. See ris_tags()
@@ -139,17 +154,9 @@ ris_records <- function(lines) {
   ends <- which(rt$tag %in% "ER")
   starts <- which(rt$tag %in% "TY")
   if (!length(starts)) return(list())
-  # Pair each start with the first end after it; a start with no end runs to the
-  # next start, or to the end of the file.
-  out <- vector("list", length(starts))
-  for (i in seq_along(starts)) {
-    s <- starts[i]
-    nxt <- if (i < length(starts)) starts[i + 1L] - 1L else length(lines)
-    # findInterval(), not ends[ends > s]: that scan grew with the file squared.
-    k <- findInterval(s, ends) + 1L
-    stop_at <- if (k <= length(ends)) min(ends[k] - 1L, nxt) else nxt
+  block <- function(from, to) {
     tags <- list(); last <- NULL
-    for (k in s:max(s, stop_at)) {
+    for (k in seq.int(from, length.out = to - from + 1L)) {
       if (!is.na(rt$tag[k])) {
         last <- rt$tag[k]
         tags[[last]] <- c(tags[[last]], rt$val[k])
@@ -160,9 +167,63 @@ ris_records <- function(lines) {
         tags[[last]][n] <- paste(tags[[last]][n], trimws(lines[k]))
       }
     }
-    out[[i]] <- tags
+    tags
   }
-  out
+  names_work <- function(tags) {
+    !is.na(tag_value(tags, .gr_ris_map$title)) || !is.na(tag_value(tags, "DO"))
+  }
+  # Pair each start with the first end after it; a start with no end runs to the
+  # next start, or to the end of the file.
+  out <- list()
+  untyped <- stray <- 0L
+  # The tagged lines from `from` to `to`, which no record holds: one block for
+  # each ER among them, and what is left before the next record. Returns that.
+  outside <- function(from, to) {
+    left <- NULL
+    if (from > to) return(left)
+    at <- from
+    here <- from:to
+    for (e in c(here[rt$tag[here] %in% "ER"], to + 1L)) {
+      if (e > at && any(!is.na(rt$tag[at:(e - 1L)]))) {
+        tags <- block(at, e - 1L)
+        if (e > to) left <- tags
+        else if (names_work(tags)) {
+          out[[length(out) + 1L]] <<- tags
+          untyped <<- untyped + 1L
+        } else stray <<- stray + 1L
+      }
+      at <- e + 1L
+    }
+    left
+  }
+  free <- 1L
+  for (i in seq_along(starts)) {
+    s <- starts[i]
+    nxt <- if (i < length(starts)) starts[i + 1L] - 1L else length(lines)
+    # findInterval(), not ends[ends > s]: that scan grew with the file squared.
+    k <- findInterval(s, ends) + 1L
+    stop_at <- if (k <= length(ends)) min(ends[k] - 1L, nxt) else nxt
+    tags <- block(s, max(s, stop_at))
+    left <- outside(free, s - 1L)
+    if (!is.null(left)) {
+      if (names_work(left) && names_work(tags)) {
+        out[[length(out) + 1L]] <- left
+        untyped <- untyped + 1L
+      } else if (names_work(left) || names_work(tags)) {
+        for (f in names(left)) tags[[f]] <- c(left[[f]], tags[[f]])
+      } else stray <- stray + 1L
+    }
+    out[[length(out) + 1L]] <- tags
+    free <- stop_at + 1L
+  }
+  left <- outside(free, length(lines))
+  if (!is.null(left)) {
+    if (names_work(left)) {
+      out[[length(out) + 1L]] <- left
+      untyped <- untyped + 1L
+    } else stray <- stray + 1L
+  }
+  structure(out, untyped = untyped, stray = stray)
 }
 
 #' Pull one field out of a tag list, following the alias order.
@@ -208,10 +269,33 @@ ris_page_range <- function(first, last) {
   paste0(first, "-", last)
 }
 
+#' Say that records were read although the line that starts one was missing, or
+#' that lines belong to no record. `what` names the missing line.
+#' @noRd
+warn_records_mended <- function(source_file, untyped, what, stray = 0L) {
+  said <- c(
+    if (untyped) sprintf("%d record(s) have no %s and were read from their other fields",
+                         untyped, what),
+    if (stray) sprintf("%d group(s) of fields have no title and no DOI and were left out", stray))
+  if (length(said)) {
+    gr_warn(sprintf("In '%s', %s. Check the export.", source_file, paste(said, collapse = "; ")),
+            class = "gr_export_mended")
+  }
+}
+
 #' @noRd
 records_from_ris <- function(lines, source_file) {
   recs <- ris_records(lines)
   if (!length(recs)) return(empty_records())
+  warn_records_mended(source_file, attr(recs, "untyped"), "line 'TY  -'", attr(recs, "stray"))
+  # Two titles in one tag are two records whose TY and ER are both missing.
+  twice <- sum(vapply(recs, function(r) length(r[["TI"]]) > 1L || length(r[["T1"]]) > 1L,
+                      logical(1)))
+  if (twice) {
+    gr_warn(sprintf(paste0("%d record(s) in '%s' have more than one title, so each may be two ",
+                           "records that lost the lines between them. Check the export."),
+                    twice, source_file), class = "gr_export_mended")
+  }
   rows <- lapply(recs, function(tags) {
     vals <- lapply(names(.gr_ris_map), function(f) tag_value(tags, .gr_ris_map[[f]]))
     names(vals) <- names(.gr_ris_map)
@@ -255,8 +339,21 @@ medline_records <- function(lines) {
   val <- ifelse(tagged, trimws(substring(lines, 6L)), NA_character_)
   starts <- which(tag %in% "PMID")
   if (!length(starts)) return(list())
+  # A blank line parts two records. A block after one with a title of its own,
+  # where the record already has one, is a record whose PMID line was lost;
+  # so is a titled block before the first PMID. Read on, its fields joined the
+  # record before it.
+  first <- which(!is.na(tag) & c(TRUE, !nzchar(trimws(lines[-length(lines)]))))
+  lost <- first[!first %in% starts]
+  titled <- which(tag %in% c("TI", "BTI"))
+  lost <- lost[vapply(lost, function(b) {
+    stop_at <- min(c(first[first > b], starts[starts > b], length(lines) + 1L)) - 1L
+    from <- max(c(starts[starts < b], 0L))
+    any(titled >= b & titled <= stop_at) && (from == 0L || any(titled > from & titled < b))
+  }, logical(1))]
+  starts <- sort(c(starts, lost))
   ends <- c(starts[-1L] - 1L, length(lines))
-  lapply(seq_along(starts), function(i) {
+  out <- lapply(seq_along(starts), function(i) {
     tg <- character(0); vl <- character(0)
     for (k in starts[i]:ends[i]) {
       if (!is.na(tag[k])) {
@@ -269,12 +366,14 @@ medline_records <- function(lines) {
     }
     list(tag = tg, val = vl)
   })
+  structure(out, untyped = length(lost))
 }
 
 #' @noRd
 records_from_medline <- function(lines, source_file) {
   recs <- medline_records(lines)
   if (!length(recs)) return(empty_records())
+  warn_records_mended(source_file, attr(recs, "untyped"), "line 'PMID- '")
   rows <- lapply(recs, function(r) {
     tags <- split(r$val, factor(r$tag, levels = unique(r$tag)))
     vals <- lapply(names(.gr_medline_map), function(f) tag_value(tags, .gr_medline_map[[f]]))
