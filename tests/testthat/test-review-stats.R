@@ -111,6 +111,20 @@ test_that("drift is not detected between sessions tied in every cluster", {
   }
 })
 
+test_that("neg_rmse win rates do not depend on the unit of the scores", {
+  for (s in 1:20) {
+    set.seed(s)
+    truth <- sample(1:5, 50, TRUE)
+    rate <- function() pmin(5, pmax(1, truth + sample(-1:1, 50, TRUE, c(0.2, 0.6, 0.2))))
+    H <- cbind(a = rate(), b = rate(), c = rate())
+    m <- rate()
+    whole <- hr_alt_test(m, H, "expert", metric = "neg_rmse")
+    tenth <- hr_alt_test(m * 0.1, H * 0.1, "expert", metric = "neg_rmse")
+    expect_equal(tenth$per_annotator$rho_model, whole$per_annotator$rho_model)
+    expect_identical(tenth$passed, whole$passed)
+  }
+})
+
 test_that("64-bit integer columns are read as their values", {
   # Built without bit64: the class stores the integer's bits in a double.
   i64 <- function(x) {

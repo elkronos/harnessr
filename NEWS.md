@@ -28,6 +28,8 @@
   Rounding in the last bit could give `hr_report()` an interval of no width, a
   passed non-inferiority test, a different rank, and `hr_drift_check()` a
   detected change.
+* `hr_alt_test(metric = "neg_rmse")` counts tied errors as ties for both
+  whatever the unit of the labels. Labels in tenths could change the verdict.
 
 # harnessr 0.9.0
 

@@ -160,6 +160,13 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
     notes <- c(notes, msg)
   }
   M <- M[usable, , drop = FALSE]; m <- m[usable]
+  # Scores equal in exact arithmetic can differ in the last bits when the
+  # labels are tenths, and a tie has to count for both whatever the unit. The
+  # scores are root mean squares of label differences, so the size of the
+  # labels is the size of their rounding error.
+  slack <- if (metric == "accuracy") 0 else {
+    64 * .Machine$double.eps * max(abs(M), abs(m), na.rm = TRUE)
+  }
   score <- function(pred, others) {
     if (metric == "accuracy") mean(pred == others) else -sqrt(mean((pred - others)^2))
   }
@@ -177,7 +184,7 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
       i <- items[t]
       others <- M[i, -j]; others <- others[!is.na(others)]
       sh <- score(M[i, j], others); sm <- score(m[i], others)
-      wm[t] <- as.numeric(sm >= sh); wh[t] <- as.numeric(sh >= sm)
+      wm[t] <- as.numeric(sm >= sh - slack); wh[t] <- as.numeric(sh >= sm - slack)
     }
     diffs[[ids[j]]] <- wh - wm
     rows[[ids[j]]] <- data.frame(annotator = ids[j], n = length(items), rho_model = mean(wm),
