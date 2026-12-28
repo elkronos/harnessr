@@ -663,6 +663,10 @@ ag_gate_attempt <- function(round, run, diff, step) {
 #' counted on `state` when one is given. `ctx$gate_recheck = FALSE` leaves
 #' the check out, as it was before, so the two can be compared. With
 #' `own_tests = FALSE` a visible run leaves out the test files the model added.
+#'
+#' The files the harness keeps out of every patch (`.harnessr/`, an `.Rcheck`
+#' folder and the like) are set aside while the tests run: a pass that read
+#' one would not follow from the patch.
 #' @noRd
 ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden) {
   sb <- ctx$sandbox
@@ -691,7 +695,9 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
       res
     }, own = own)
   })
-  res <- ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
+  aside <- if (is.function(sb$left_out) && is.function(sb$without)) sb$left_out(harness = TRUE)
+  tests <- function() ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
+  res <- if (length(aside)) sb$without(aside, tests()) else tests()
   undone <- if (isFALSE(ctx$gate_recheck)) character(0) else ag_gate_protect(ctx, held, swapped)
   if (!length(undone)) {
     out <- list(res = res, verdict = ag_gate_verdict(ctx, res), tampered = FALSE)

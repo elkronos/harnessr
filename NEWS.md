@@ -190,6 +190,10 @@
   does not hold, such as a binary file a `.gitignore` covers. The model is
   told their names, the trace has an event, and the result and the report
   list them as `ignored_lost`. They were dropped without a word before.
+* The tests that decide a coding run no longer see the files the harness
+  leaves out of every patch: `.harnessr/`, `.RData`, `.Rhistory`, an `.Rcheck`
+  folder and what testthat leaves behind. A run could pass because of one.
+  `ignored_files` lists those a run made, as its help said.
 
 # harnessr 0.9.0
 

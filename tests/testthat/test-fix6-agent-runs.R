@@ -313,3 +313,53 @@ test_that("finishing a killed run keeps what the patch left out", {
   expect_identical(res$status, "failed")
   expect_identical(res$stop_reason, "ignored_files")
 })
+
+# files the harness itself leaves out ---------------------------------------------------------
+
+test_that("a pass cannot rest on a file under .harnessr/ or in an .Rcheck folder", {
+  skip_if_no_agent()
+  for (path in c(".harnessr/x.txt", "toy.Rcheck/x.txt", ".RData")) {
+    script <- list(
+      ag_turn(ag_tc("m", "bash", command = sprintf("mkdir -p '%s'; echo 1 > '%s'", dirname(path), path))),
+      ag_turn(ag_tc("e", "edit", path = "R/a.R", old_text = "x + 0",
+                    new_text = sprintf("x + scan('../../%s', quiet = TRUE)", path))), "Done.")
+    res <- ag_toy_run(script, config = hr_config("automated", repair.rounds = 0))
+    expect_identical(res$status, "failed", label = path)
+    expect_identical(res$ignored_files, path)
+  }
+})
+
+test_that("the harness's own files and a check's leftovers fail and clutter no run", {
+  skip_if_no_agent()
+  long <- ag_turn(ag_tc("l", "bash", command = "seq 1 20000"))
+  notes <- ag_turn(ag_tc("n", "create", path = ".harnessr/notes.md", content = "mine\n"))
+  check <- ag_turn(ag_tc("r", "bash", command = paste(
+    "mkdir -p toy.Rcheck; for i in $(seq 1 30); do echo 1 > toy.Rcheck/f$i; done")))
+  config <- function(...) hr_config("automated", safety.ignored_files = "fail",
+                                    scratch.file = "notes.md", ...)
+  res <- ag_toy_run(c(list(long, notes), ag_fix_script()), config = config())
+  expect_gt(length(list.files(file.path(res$run_dir, "spill"))), 0L)
+  expect_identical(res$status, "passed")
+  expect_null(res$ignored_files)
+  expect_identical(readLines(file.path(res$run_dir, "scratch.md")), "mine")
+  res <- ag_toy_run(c(list(check), ag_fix_script()), config = config(), keep_sandbox = TRUE)
+  expect_identical(res$status, "passed")
+  expect_identical(res$ignored_files, "toy.Rcheck/")
+})
+
+test_that("files set aside for a test run come back as they were", {
+  skip_if_no_agent()
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  withr::defer(sb$dispose())
+  sb$write("toy.Rcheck/a.txt", "one")
+  sb$write(".harnessr/b.txt", "two")
+  expect_identical(sb$left_out(harness = TRUE), c(".harnessr/b.txt", "toy.Rcheck/a.txt"))
+  seen <- sb$without(sb$left_out(harness = TRUE), {
+    sb$write("toy.Rcheck/a.txt", "from a test")
+    sb$files()
+  })
+  expect_false(".harnessr/b.txt" %in% seen)
+  expect_identical(c(sb$read("toy.Rcheck/a.txt"), sb$read(".harnessr/b.txt")), c("one", "two"))
+  expect_error(sb$without("toy.Rcheck/a.txt", stop("a test failed")), "a test failed")
+  expect_identical(sb$read("toy.Rcheck/a.txt"), "one")
+})

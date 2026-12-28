@@ -101,8 +101,13 @@ to your repository (\code{safety.apply_patch}).}
 \item{\code{auto_resumes}}{How many times the run resumed by itself
 (\code{loop.auto_resume}), if it did.}
 \item{\code{ignored_files}}{New files in the workspace that are not in the
-patch because a \code{.gitignore} covers them, if any. A run that passed
-with one of them may not pass from its patch alone. Under
+patch because a \code{.gitignore} covers them, or because the harness
+leaves them out (\verb{.harnessr/}, \code{.RData}, \code{.Rhistory} and an \code{.Rcheck}
+folder at the root, and what testthat leaves under
+\verb{tests/testthat/}), if any. The harness's own files in \verb{.harnessr/}
+are not listed. The tests that decide the run never see the ones the
+harness leaves out; a run that passed with one of the others may not
+pass from its patch alone. Under
 \code{safety.ignored_files = "include"}, the default, new text files a
 \code{.gitignore} covers are put in the patch (up to 20 files and 256 KB
 together) and named in \code{ignored_included}; binary files, files past

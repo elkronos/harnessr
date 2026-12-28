@@ -426,7 +426,8 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   # covers, within those limits. NULL: diff() leaves them out.
   sb$ignored_into_diff <- NULL
   sb$ignored_text <- function() sandbox_ignored_text(sb)
-  sb$left_out <- function() sandbox_left_out(sb)
+  sb$left_out <- function(harness = FALSE) sandbox_left_out(sb, harness)
+  sb$without <- function(paths, code) sandbox_without(sb, paths, code)
   sb$ignored_included <- function() sandbox_ignored_included(sb)
   sb$restore <- function(changes) sb$track(sandbox_restore(sb, changes))
   sb$reset <- function(patch = "") sb$track(sandbox_reset(sb, patch))
@@ -959,14 +960,42 @@ sandbox_ignored <- function(sb, paths = NULL, leftovers = FALSE) {
 #' Every new file the last diff() left out: those a `.gitignore` in the
 #' workspace covers and those the harness itself leaves out. The index is
 #' read as that diff left it, so this is one git call, which a checkpoint
-#' can afford after each step.
+#' can afford after each step. `harness = TRUE` lists only what the harness
+#' leaves out.
 #' @noRd
-sandbox_left_out <- function(sb) {
+sandbox_left_out <- function(sb, harness = FALSE) {
   out <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
-                    "--exclude-per-directory=.gitignore",
+                    if (!isTRUE(harness)) "--exclude-per-directory=.gitignore",
                     paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
                   git_dir = sb$base_dir, work_tree = sb$root)
   sort(out[nzchar(out)], method = "radix")
+}
+
+#' Run `code` with the files `paths` (relative to the root) set aside, beside
+#' the workspace, and put back after, over anything `code` left there.
+#' @noRd
+sandbox_without <- function(sb, paths, code) {
+  if (!length(paths)) return(force(code))
+  hold <- tempfile("ag-aside-", tmpdir = sb$dir %ag||% dirname(sb$root))
+  dir.create(hold)
+  from <- file.path(sb$root, paths)
+  to <- file.path(hold, as.character(seq_along(paths)))
+  moved <- logical(length(paths))
+  on.exit({
+    for (i in which(moved)) {
+      dir.create(dirname(from[i]), recursive = TRUE, showWarnings = FALSE)
+      file.rename(to[i], from[i])
+    }
+    sb$mark(paths[moved])
+    unlink(hold, recursive = TRUE, force = TRUE, expand = FALSE)
+  }, add = TRUE)
+  for (i in seq_along(paths)) moved[i] <- isTRUE(file.rename(from[i], to[i]))
+  if (!all(moved)) {
+    ag_abort(sprintf("'%s' could not be set aside for the test run.", paths[!moved][1]),
+             "ag_sandbox_error")
+  }
+  sb$mark(paths)
+  force(code)
 }
 
 #' Files changed against the base commit under `paths` (files or folders,

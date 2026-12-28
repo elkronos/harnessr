@@ -454,8 +454,13 @@ ag_offline_client <- function(client) {
 #'     \item{`auto_resumes`}{How many times the run resumed by itself
 #'       (`loop.auto_resume`), if it did.}
 #'     \item{`ignored_files`}{New files in the workspace that are not in the
-#'       patch because a `.gitignore` covers them, if any. A run that passed
-#'       with one of them may not pass from its patch alone. Under
+#'       patch because a `.gitignore` covers them, or because the harness
+#'       leaves them out (`.harnessr/`, `.RData`, `.Rhistory` and an `.Rcheck`
+#'       folder at the root, and what testthat leaves under
+#'       `tests/testthat/`), if any. The harness's own files in `.harnessr/`
+#'       are not listed. The tests that decide the run never see the ones the
+#'       harness leaves out; a run that passed with one of the others may not
+#'       pass from its patch alone. Under
 #'       `safety.ignored_files = "include"`, the default, new text files a
 #'       `.gitignore` covers are put in the patch (up to 20 files and 256 KB
 #'       together) and named in `ignored_included`; binary files, files past
@@ -1543,6 +1548,30 @@ ag_left_out <- function(ctx, status = NULL) {
   list(files = utils::head(files, 1000L), n = length(files), needed = needed)
 }
 
+#' The files a patch left out as `ignored_files` lists them. What the harness
+#' put in the workspace itself is not listed: the model's notes, and the cut
+#' tool output, told from a file of the model's by the copy in the run folder.
+#' An `.Rcheck` folder with more than 20 files is listed by its name, since
+#' one `R CMD check` leaves hundreds.
+#' @noRd
+ag_ignored_shown <- function(ctx, run_dir, files) {
+  files <- unique(files)
+  if (!is.null(ctx$scratch_file)) files <- setdiff(files, ag_scratch_rel(ctx$scratch_file))
+  spilled <- files[dirname(files) == ag_spill_rel]
+  if (length(spilled)) {
+    md5 <- function(f) unname(tools::md5sum(f))
+    here <- md5(file.path(ctx$sandbox$root, spilled))
+    kept <- md5(file.path(run_dir, "spill", basename(spilled)))
+    files <- setdiff(files, spilled[!is.na(here) & !is.na(kept) & here == kept])
+  }
+  top <- sub("/.*$", "", files)
+  check <- grepl("/", files, fixed = TRUE) & grepl("[.]Rcheck$", top)
+  many <- names(which(table(top[check]) > 20L))
+  whole <- check & top %in% many
+  files[whole] <- paste0(top[whole], "/")
+  audit_sort(unique(files))
+}
+
 #' The files among those a checkpoint says its patch left out that the
 #' workspace of a resumed run, made again from the patch, does not have.
 #' @noRd
@@ -1714,9 +1743,9 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # tests ran with them, so a pass may not follow from the patch alone. A run
   # killed before its result was written had them in the workspace it lost.
   gone <- if (isTRUE(ctx$finishing)) ctx$saver$left_out
-  ignored <- if (!is.null(gone)) {
-    own <- if (is.function(sb$ignored)) sb$ignored() else character(0)
-    unique(c(own, as.character(unlist(gone$files))))
+  ignored <- if (is.function(sb$left_out)) {
+    left <- tryCatch(sb$left_out(), error = function(e) character(0))
+    ag_ignored_shown(ctx, run_dir, c(left, as.character(unlist(gone$files))))
   } else if (is.function(sb$ignored)) {
     tryCatch(sb$ignored(), error = function(e) character(0))
   } else character(0)
@@ -1734,8 +1763,8 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   if (length(ignored)) {
     hr_trace_event(traces[[length(traces)]], "guard", guard = "ignored_files",
                    outcome = "not_in_patch", paths = utils::head(ignored, 50L),
-                   detail = sprintf("%d new file(s) a .gitignore covers are not in the patch",
-                                    length(ignored)))
+                   detail = sprintf(paste("%d new file(s) a .gitignore covers, or that the harness",
+                                          "leaves out, are not in the patch"), length(ignored)))
   }
   # safety.ignored_files = "fail": a pass that used a text file the patch
   # does not hold is not a pass.
@@ -2123,7 +2152,7 @@ print.ag_result <- function(x, ...) {
                 length(x$ignored_included)))
   }
   if (length(x$ignored_files)) {
-    cat(sprintf("  not in the patch: %d new file(s) a .gitignore covers (ignored_files)\n",
+    cat(sprintf("  not in the patch: %d new file(s) left out of it (ignored_files)\n",
                 length(x$ignored_files)))
   }
   if (length(x$ignored_lost)) {
