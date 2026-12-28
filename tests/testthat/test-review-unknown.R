@@ -103,3 +103,40 @@ test_that("a very long quotation does not fail its document", {
   expect_equal(x$table$status, "ok")
   expect_equal(x$table$n, 120L)
 })
+
+test_that("judged records the screening never decided are counted, and hold back the verdict", {
+  docs <- sprintf("d%03d", 1:100)
+  truth <- rep(c("include", "exclude"), c(20, 80))
+  ref <- data.frame(document = docs, human_decision = truth)
+  full <- data.frame(document = docs, decision = truth)
+  expect_no_warning(done <- gr_calibrate(full, ref, of = "all"))
+  expect_identical(done$undecided$n, 0L)
+  expect_true(done$verdict$met)
+
+  part <- full
+  part$decision[c(1:4, 90:95)] <- NA
+  for (of in c("all", "stacked")) {
+    expect_warning(cal <- gr_calibrate(part, ref, of = of), "10 judged record.*4 of them",
+                   class = "gr_reference_undecided")
+    expect_identical(cal$undecided[c("n", "eligible")], list(n = 10L, eligible = 4L))
+    expect_identical(cal$recall$estimate, 1)
+    expect_identical(nrow(cal$missed), 0L)
+    expect_identical(cal$verdict$met, NA)
+    expect_match(cal$verdict$note, "without a decision")
+    expect_output(print(cal), "no screening decision, 4 of them")
+  }
+  # Few enough that the target holds with them counted as not kept.
+  expect_warning(cal <- gr_calibrate(part, ref, of = "all", recall_target = 0.79),
+                 class = "gr_reference_undecided")
+  expect_true(cal$verdict$met)
+  # None of them eligible: said, and the verdict stands.
+  part$decision[1:4] <- "include"
+  expect_warning(cal <- gr_calibrate(part, ref, of = "all"), "0 of them eligible",
+                 class = "gr_reference_undecided")
+  expect_true(cal$verdict$met)
+  # Records lost: the unread eligible ones count against `max_lost`.
+  part$decision[1:4] <- NA
+  met <- function(k) suppressWarnings(gr_calibrate(part, ref, of = "all", max_lost = k))$verdict$met
+  expect_identical(met(3), NA)
+  expect_true(met(4))
+})

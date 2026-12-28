@@ -461,6 +461,12 @@ as_screening_table <- function(screening) {
 #' when the upper bound on M is at most `max_lost`. On a stacked reference
 #' this verdict is also `$adequate`.
 #'
+#' A judged record the screening never decided (it stopped early, reached a
+#' cap, or the request failed) is not an exclusion and is in none of the
+#' figures. `gr_calibrate()` warns and counts these in `$undecided`. When the
+#' target is met without the eligible ones and would not be with them counted
+#' as not kept, `$verdict$met` is `NA`.
+#'
 #' Weights come from the run: N is the number of records the screening
 #' excluded (or kept), and n the rows of that stratum with a human decision.
 #' On a complete sheet that is the inclusion probability the sheet records; a
@@ -565,6 +571,8 @@ as_screening_table <- function(screening) {
 #'       themselves, because a list of the misses says more than a rate.}
 #'     \item{`disagreements`}{Every row where the two differ, in either
 #'       direction.}
+#'     \item{`undecided`}{The judged records the screening left without a
+#'       decision, which are in no figure: `n`, `eligible` and `documents`.}
 #'     \item{`adequate`}{Whether the sample supports a claim from its frame's
 #'       headline rate: sensitivity in an `"all"` sample, the frame's own rate
 #'       in an `"excluded"` or `"kept"` one.}
@@ -721,11 +729,28 @@ gr_calibrate <- function(screening, reference, positive = "include", min_positiv
                            "and are counted once."), sum(again)),
             class = "gr_reference_duplicate")
   }
+  # A judged record the screening never decided (a stop rule or a cap came
+  # first, or its request failed) is not an exclusion, and is in no figure
+  # below. Left out without a word, the figures read as a census of the sheet
+  # while eligible records were still unread.
+  open <- !blank & !again & is.na(model)
+  left <- ref[open, , drop = FALSE]
+  left_eligible <- human[open] == positive
   use <- !blank & !again & !is.na(model)
   model <- model[use]; human <- human[use]; rows <- ref[use, , drop = FALSE]
   if (!length(model)) {
     gr_abort("Nothing to compare: no reference row has both a human decision and a model one.",
              class = "gr_bad_reference")
+  }
+
+  if (nrow(left)) {
+    gr_warn(sprintf(paste0("The screening left %d judged record(s) without a decision, %d of them ",
+                           "eligible, starting with '%s'. They are not counted as exclusions and ",
+                           "are in none of the figures, which describe the decided records only. ",
+                           "Finish the screening before quoting recall for all of them."),
+                    nrow(left), sum(left_eligible),
+                    c(left$document[left_eligible], left$document)[1]),
+            class = "gr_reference_undecided")
   }
 
   eligible <- human == positive
@@ -857,7 +882,8 @@ gr_calibrate <- function(screening, reference, positive = "include", min_positiv
   # Recall, records lost and the run's rates, from the strata the frame drew
   # on. Added beside the figures above, which are unchanged for every frame
   # that had them.
-  rec <- screening_recall(of, kept, eligible, tab, recall_target, conf, max_lost)
+  rec <- screening_recall(of, kept, eligible, tab, recall_target, conf, max_lost,
+                          undecided = sum(left_eligible))
   metrics <- switch(
     of,
     stacked = stacked_metrics(rec, sum(eligible)),
@@ -1001,7 +1027,10 @@ gr_calibrate <- function(screening, reference, positive = "include", min_positiv
   # was before.
   if (!is.null(reviewers)) out$reviewers <- reviewers
   out$worst_case <- worst_case_recall(of, kept, eligible, rows, tab, recall_target, conf,
-                                      max_lost, multi = !is.null(panel))
+                                      max_lost, multi = !is.null(panel), left = left,
+                                      left_eligible = left_eligible)
+  out$undecided <- list(n = nrow(left), eligible = sum(left_eligible),
+                        documents = as.character(left$document))
   out
 }
 
@@ -1359,6 +1388,9 @@ print.gr_calibration <- function(x, ...) {
                 p$frame_n, p$lost, if (round(p$lost) == 1) "y" else "ies", p$lower, p$upper))
   }
   print_calibration_recall(x)
+  und <- calibration_undecided_text(x)
+  if (!is.null(und)) cat(sprintf("  ! %s\n", paste(strwrap(und, width = 72, exdent = 4),
+                                                   collapse = "\n")))
   print_calibration_reviewers(x)
   if (identical(x$frame$of, "stacked")) {
     cat("  (every kept record and a sample of the exclusions: each stratum weighted by\n")
@@ -1466,6 +1498,18 @@ print_calibration_recall <- function(x) {
                "   study the reference missed is not counted)\n"))
   }
   invisible(NULL)
+}
+
+#' The sentence on judged records the screening never decided, or `NULL` when
+#' there are none or the calibration was saved before they were counted.
+#' @noRd
+calibration_undecided_text <- function(x) {
+  u <- x[["undecided", exact = TRUE]]
+  if (!is.list(u) || !isTRUE(u$n > 0)) return(NULL)
+  sprintf(paste0("%d judged record(s) have no screening decision, %d of them eligible. The ",
+                 "figures leave them out and describe the decided records only.%s"), u$n, u$eligible,
+          if (u$eligible > 0 && is.na(x$verdict$met) && !is.na(x$recall$bound))
+            " With them counted as not kept, the recall target is not shown." else "")
 }
 
 #' Whether a calibration reports a recall figure: recall itself, or a

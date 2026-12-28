@@ -1507,7 +1507,8 @@ audit_calibration_recall <- function(calibration) {
            "person judged eligible that the screener kept, not of every eligible study. A study ",
            "the reference missed is not counted.</p>")
   }
-  c(main, worst, caveat)
+  und <- calibration_undecided_text(calibration)
+  c(main, if (!is.null(und)) sprintf("<p class='flag'>%s</p>", esc(und)), worst, caveat)
 }
 
 #' The search, as the review has to report it.

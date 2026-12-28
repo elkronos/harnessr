@@ -101,6 +101,13 @@
   such a value are unchanged.
 * A quotation of more than 10,000 bytes no longer fails the document
   `gr_extract()` read it from, or a revision in `gr_synthesise()`.
+* `gr_calibrate()` warns when judged records have no screening decision, as
+  after an early stop, a cap or a failed request. It left them out without a
+  word, so recall could read 100% with the target met while eligible records
+  were unread. They are still not counted as exclusions; `$undecided`, the print
+  and the audit report count them, and the target is no longer called met when
+  counting them as not kept would miss it.
+
 ## Requests, replies and cost
 
 * An escaped NUL (`\u0000`) in a reply no longer cuts the text short. The

@@ -64,8 +64,13 @@ check_count_arg <- function(v, name, min = 0) {
 #' excluded records, with sizes counted from `tab`. A stratum is used only when
 #' the frame drew from it, and a stratum that was drawn from is treated as a
 #' simple random sample of its records, which is what gr_reference() takes.
+#'
+#' `undecided` counts the eligible reference rows the screening left without a
+#' decision. They are in no figure, but the target is not called met when it
+#' would be missed with them counted as not kept.
 #' @noRd
-screening_recall <- function(of, kept, eligible, tab, recall_target, conf, max_lost) {
+screening_recall <- function(of, kept, eligible, tab, recall_target, conf, max_lost,
+                             undecided = 0L) {
   alpha <- 1 - conf
   dec <- tab$decision
   judged <- !is.na(dec)
@@ -164,8 +169,28 @@ screening_recall <- function(of, kept, eligible, tab, recall_target, conf, max_l
   recall_ok <- if (is.na(recall$bound)) NA else recall$bound >= recall_target - 1e-12
   lost_ok <- if (is.null(max_lost) || is.na(lost$bound)) NA else lost$bound <= max_lost
   met <- if (is.na(recall_ok) && is.na(lost_ok)) NA else isTRUE(recall_ok) || isTRUE(lost_ok)
+  held_back <- FALSE
+  if (isTRUE(met) && undecided > 0L) {
+    low <- if (!isTRUE(recall_ok)) 0 else if (of == "stacked") {
+      # M from the bound itself, with the fewest eligible records kept.
+      K <- strata$lower[strata$stratum == "kept"]
+      if (recall$bound > 0) recall_of(K, K * (1 / recall$bound - 1) + undecided, 0) else 0
+    } else if (identical(recall$method, "census")) {
+      x[["kept"]] / (sum(eligible) + undecided)
+    } else {
+      hr_prop_ci(x[["kept"]], sum(eligible) + undecided, method = "clopper_pearson",
+                 side = "lower", conf = conf)$lower
+    }
+    held_back <- low < recall_target - 1e-12 &&
+      !(isTRUE(lost_ok) && lost$bound + undecided <= max_lost)
+    if (held_back) met <- NA
+  }
   rule <- c(if (!is.na(recall_ok)) "recall bound", if (!is.na(lost_ok)) "lost bound")
-  note <- if (isTRUE(met)) NA_character_ else if (is.na(met)) {
+  note <- if (isTRUE(met)) NA_character_ else if (held_back) {
+    sprintf(paste0("The figures meet the target only for the records the screening decided. It ",
+                   "left %d record(s) judged eligible without a decision, and with those counted ",
+                   "as not kept the target is not shown."), undecided)
+  } else if (is.na(met)) {
     if (!is.na(recall$note)) recall$note else
       "Nothing in this sample bounds recall or the number of records lost."
   } else {
@@ -198,18 +223,17 @@ screening_recall <- function(of, kept, eligible, tab, recall_target, conf, max_l
 #' document there are no conflicts, and the figures are the main ones.
 #' @noRd
 worst_case_recall <- function(of, kept, eligible, rows, tab, recall_target, conf, max_lost,
-                              multi = FALSE) {
-  conflict <- rep(FALSE, length(eligible))
-  if (multi) {
-    cols <- reviewer_columns(rows)
-    if (length(cols)) {
-      D <- do.call(cbind, lapply(cols, function(cl) reviewer_decisions(rows[[cl]], cl)))
-      conflict <- rowSums(D == "include", na.rm = TRUE) > 0 &
-        rowSums(D == "exclude", na.rm = TRUE) > 0
-    }
+                              multi = FALSE, left = NULL, left_eligible = logical(0)) {
+  split_rows <- function(rows) {
+    cols <- if (multi && NROW(rows)) reviewer_columns(rows)
+    if (!length(cols)) return(rep(FALSE, NROW(rows)))
+    D <- do.call(cbind, lapply(cols, function(cl) reviewer_decisions(rows[[cl]], cl)))
+    rowSums(D == "include", na.rm = TRUE) > 0 & rowSums(D == "exclude", na.rm = TRUE) > 0
   }
+  conflict <- split_rows(rows)
   worst <- eligible | conflict
-  rec <- screening_recall(of, kept, worst, tab, recall_target, conf, max_lost)
+  rec <- screening_recall(of, kept, worst, tab, recall_target, conf, max_lost,
+                          undecided = sum(left_eligible | split_rows(left)))
   changed <- sum(conflict & !eligible)
   list(rule = "reviewer conflicts counted as eligible",
        conflicts = sum(conflict), changed = changed,
