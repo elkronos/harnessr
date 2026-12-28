@@ -661,10 +661,6 @@ test_that("a recording from before the key covered `...` replays or misses, neve
   expect_no_warning(b <- hr_call(rp, "q", seed = 2))
   expect_identical(b$text, "reply 2")
   expect_error(hr_call(rp, "q", seed = 3), class = "gr_replay_miss")
-  # The whole run, in its order.
-  rp <- hr_replay_client(f)
-  expect_identical(c(hr_call(rp, "q", seed = 1)$text, hr_call(rp, "q", seed = 2)$text,
-                     hr_call(rp, "q")$text), paste("reply", 1:3))
   # The recording cannot say whether the fields were the calls' or their
   # clients' own, so calls without fields take the replies in the order they
   # were recorded, and each says it is unsure from the first.
@@ -673,6 +669,10 @@ test_that("a recording from before the key covered `...` replays or misses, neve
   expect_identical(b$text, "reply 1")
   expect_identical(c(hr_call(rp, "q")$text, hr_call(rp, "q")$text), c("reply 2", "reply 3"))
   expect_identical(rp$stats()$legacy_hits, 3L)
+  # The whole run, in its order.
+  rp <- hr_replay_client(f)
+  expect_identical(c(hr_call(rp, "q", seed = 1)$text, hr_call(rp, "q", seed = 2)$text,
+                     hr_call(rp, "q")$text), paste("reply", 1:3))
   # The same fields beside a client's own cannot be told from others.
   own <- extra_trace(review_client(extra_body = list(top_p = 0.1)), list(list(seed = 1)),
                      old = TRUE)
@@ -895,6 +895,11 @@ test_that("a replay of a stopped run stops there when only some clients wrote a 
   rp <- hr_replay_client(tr)
   again <- hr_trace()
   expect_identical(c(ask(rp, 1, again), ask(rp, 2, again)), c(TRUE, FALSE))
+  expect_identical(rp$stats()$misses, 0L)
+  rp <- hr_replay_client(tr, strict = FALSE)
+  again <- hr_trace()
+  expect_identical(c(ask(rp, 1, again), ask(rp, 2, again)), c(TRUE, FALSE))
+  expect_true(again$budget_stop)
   expect_identical(rp$stats()$misses, 0L)
   # A mark given in the call counts as the client's does.
   tr <- hr_trace()

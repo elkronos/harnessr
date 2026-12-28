@@ -1163,13 +1163,18 @@ client_dispatch.gr_replay_client <- function(client, req) {
   # The recording was stopped at a request held to an assumed cache-write
   # rate, and does not say which of its requests were. One it has a reply to
   # was let through; one it has none to may be the one that was refused.
-  tryCatch(replay_lookup(client, req), error = function(e) {
-    if (!inherits(e, c("gr_replay_miss", "hr_replay_exhausted"))) stop(e)
+  res <- tryCatch(replay_lookup(client, req), gr_replay_miss = identity,
+                  hr_replay_exhausted = identity)
+  # Without `strict` a miss is a result, and shows in the count alone.
+  if (inherits(res, "error") || length(client$.idx$misses) > missed) {
     refusal <- req$admit_write()
-    if (is.null(refusal)) stop(e)
-    client$.idx$misses <- utils::head(client$.idx$misses, missed)
-    refused_result(refusal, req$model)
-  })
+    if (!is.null(refusal)) {
+      client$.idx$misses <- utils::head(client$.idx$misses, missed)
+      return(refused_result(refusal, req$model))
+    }
+    if (inherits(res, "error")) stop(res)
+  }
+  res
 }
 
 #' @noRd
