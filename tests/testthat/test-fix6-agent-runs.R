@@ -56,7 +56,7 @@ fix6_kill <- function(from, to) {
 # Run the toy task, and copy its folder while `when` says so. `when` is a
 # function of the command the sandbox is about to run.
 fix6_killed_run <- function(script, when, config = hr_config("automated"), model = "mock-model",
-                            ...) {
+                            repo = ag_toy_fix_repo(), ...) {
   rd <- tempfile("ag-run-")
   killed <- tempfile("ag-killed-")
   real <- harnessr:::sandbox_run_local
@@ -67,7 +67,7 @@ fix6_killed_run <- function(script, when, config = hr_config("automated"), model
       run(argv, ...)
     }
   }, .package = "harnessr")
-  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  task <- ag_task(repo, "Make f add one.", test = "testthat", id = "toy")
   whole <- ag_run(task, hr_script_client(script), config, model = model, run_dir = rd, ...)
   list(whole = whole, dir = killed)
 }
@@ -228,4 +228,88 @@ test_that("a killed run whose tools printed a key is finished with its patch wit
   expect_identical(res$status, "error")
   expect_identical(res$stop_reason, "secret_in_output")
   expect_identical(res$patch, "")
+})
+
+# files a resume cannot put back --------------------------------------------------------------
+
+test_that("a resume says which new files are gone, to the model and in the result", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo(list(".gitignore" = "cache/\n"))
+  mk <- ag_turn(ag_tc("m", "bash", command = paste(
+    "mkdir -p cache; printf 'text' > cache/a.txt; printf 'a\\000b' > cache/a.bin;",
+    "printf 'a\\000b' > cache/b.bin")))
+  go <- function(mode, script = ag_fix_script()) {
+    task <- ag_task(repo, "Make f add one.", test = "testthat", id = "toy")
+    rd <- tempfile("ag-run-")
+    ag_run(task, ag_hook_client(list(mk), function(n) writeLines("stop", file.path(rd, "STOP"))),
+           hr_config("automated", safety.ignored_files = mode), model = "mock-model", run_dir = rd)
+    asked <- list()
+    res <- ag_resume(rd, hr_mock_client(function(messages, params) {
+      asked[[length(asked) + 1L]] <<- messages
+      hr_call(hr_script_client(script[length(asked)]), messages, model = "mock-model")
+    }))
+    list(res = res, asked = asked, dir = rd)
+  }
+  again <- ag_turn(ag_tc("n", "bash", command = "mkdir -p cache; printf 'a\\000b' > cache/b.bin"))
+  x <- go("include", c(list(again), ag_fix_script()))
+  expect_identical(x$res$status, "passed")
+  # The text file is in the patch, one binary is gone, the other made again.
+  expect_identical(x$res$ignored_included, "cache/a.txt")
+  expect_identical(x$res$ignored_lost, "cache/a.bin")
+  expect_identical(x$res$ignored_files, "cache/b.bin")
+  note <- x$asked[[1L]][[length(x$asked[[1L]])]]
+  expect_identical(note$role, "user")
+  expect_match(note$content, "cache/a.bin, cache/b.bin", fixed = TRUE)
+  expect_true(any(vapply(x$res$trace$steps, function(s) {
+    identical(s$detail$outcome, "lost_on_resume")
+  }, logical(1))))
+  expect_match(paste(readLines(file.path(x$dir, "report.html")), collapse = "\n"),
+               "New files lost when the run resumed", fixed = TRUE)
+  expect_output(print(x$res), "ignored_lost", fixed = TRUE)
+  # Text files are lost too where the patch does not take them.
+  expect_identical(go("flag")$res$ignored_lost, c("cache/a.bin", "cache/a.txt", "cache/b.bin"))
+  # Nothing lost: no message, and no field.
+  plain <- fix6_killed_run(ag_fix_script(), function(argv) any(grepl("testthat", argv)))
+  res <- ag_resume(plain$dir, fix6_no_client())
+  expect_null(res$ignored_lost)
+  expect_false(any(grepl("new workspace", unlist(readRDS(file.path(plain$dir, "checkpoint.rds"))$messages))))
+})
+
+test_that("a run killed at its tests hears of its lost files once they fail", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo(list(".gitignore" = "*.bin\n", "tests/testthat/test-b.R" =
+                                 "test_that('data', expect_true(file.exists('../../a.bin')))\n"))
+  mk <- ag_turn(ag_tc("m", "bash", command = "printf 'a\\000b' > a.bin"))
+  k <- fix6_killed_run(c(list(mk), ag_fix_script()), function(argv) any(grepl("testthat", argv)),
+                       repo = repo)
+  expect_identical(k$whole$status, "passed")
+  asked <- list()
+  res <- ag_resume(k$dir, hr_mock_client(function(messages, params) {
+    asked[[length(asked) + 1L]] <<- messages
+    hr_call(hr_script_client(if (length(asked) == 1L) list(mk) else list("Done.")), messages,
+            model = "mock-model")
+  }))
+  expect_identical(res$status, "passed")
+  last <- asked[[1L]][[length(asked[[1L]])]]
+  expect_match(last$content, "are gone: a.bin.", fixed = TRUE)
+  expect_match(asked[[1L]][[length(asked[[1L]]) - 1L]]$content, "tests do not pass", fixed = TRUE)
+})
+
+test_that("finishing a killed run keeps what the patch left out", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo(list(".gitignore" = "gen.txt\n"))
+  script <- c(list(ag_turn(ag_tc("m", "bash", command = "echo 1 > gen.txt"))), ag_fix_script())
+  k <- fix6_unfinished(script, repo = repo, config = hr_config("automated", safety.ignored_files = "flag"))
+  res <- ag_resume(k$dir, fix6_no_client())
+  expect_identical(res$status, "passed")
+  expect_identical(res$ignored_files, "gen.txt")
+  # Under "fail" the pass does not stand, killed or not.
+  k <- fix6_unfinished(script, repo = repo, config = hr_config("automated", safety.ignored_files = "fail"))
+  cp <- readRDS(file.path(k$dir, "checkpoint.rds"))
+  cp$status <- "passed"
+  cp$stop_reason <- "tests_pass"
+  saveRDS(cp, file.path(k$dir, "checkpoint.rds"))
+  res <- ag_resume(k$dir, fix6_no_client())
+  expect_identical(res$status, "failed")
+  expect_identical(res$stop_reason, "ignored_files")
 })

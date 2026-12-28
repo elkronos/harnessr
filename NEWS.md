@@ -186,6 +186,10 @@
   `result.json` was written. Such a run could be neither resumed nor read. No
   model is asked to go on, and a branch or a patch delivered before the kill
   is not delivered again.
+* `ag_resume()` says which new files it could not put back: those the patch
+  does not hold, such as a binary file a `.gitignore` covers. The model is
+  told their names, the trace has an event, and the result and the report
+  list them as `ignored_lost`. They were dropped without a word before.
 
 # harnessr 0.9.0
 

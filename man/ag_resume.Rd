@@ -50,7 +50,9 @@ at the commit the run started from (the \code{base_commit} of run.json, not
 where the task's \code{ref} points now) with the checkpoint's patch applied,
 the model's notes (\code{scratch.file}) and the tool output kept under
 \verb{.harnessr/spill/} put back, the conversation as it was, and the caps
-less what the run had used. A run whose starting commit is no longer in
+less what the run had used. New files the patch does not hold (see
+\code{ignored_files} in \code{\link[=ag_run]{ag_run()}}) are not in the new sandbox: the model is
+told their names, and the result lists them as \code{ignored_lost}. A run whose starting commit is no longer in
 the repository cannot resume (class \code{ag_not_resumable}). A run folder
 written before the commit was recorded resumes from where \code{ref} points
 now, and its trace says which commit that was (a \code{"base_commit"} guard

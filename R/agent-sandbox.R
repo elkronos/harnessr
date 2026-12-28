@@ -426,6 +426,7 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   # covers, within those limits. NULL: diff() leaves them out.
   sb$ignored_into_diff <- NULL
   sb$ignored_text <- function() sandbox_ignored_text(sb)
+  sb$left_out <- function() sandbox_left_out(sb)
   sb$ignored_included <- function() sandbox_ignored_included(sb)
   sb$restore <- function(changes) sb$track(sandbox_restore(sb, changes))
   sb$reset <- function(patch = "") sb$track(sandbox_reset(sb, patch))
@@ -951,6 +952,19 @@ sandbox_ignored <- function(sb, paths = NULL, leftovers = FALSE) {
                     "--exclude-per-directory=.gitignore",
                     if (isTRUE(leftovers)) paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude")),
                     if (length(paths)) c("--", paths)),
+                  git_dir = sb$base_dir, work_tree = sb$root)
+  sort(out[nzchar(out)], method = "radix")
+}
+
+#' Every new file the last diff() left out: those a `.gitignore` in the
+#' workspace covers and those the harness itself leaves out. The index is
+#' read as that diff left it, so this is one git call, which a checkpoint
+#' can afford after each step.
+#' @noRd
+sandbox_left_out <- function(sb) {
+  out <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
+                    "--exclude-per-directory=.gitignore",
+                    paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
                   git_dir = sb$base_dir, work_tree = sb$root)
   sort(out[nzchar(out)], method = "radix")
 }

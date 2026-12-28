@@ -293,6 +293,11 @@ ag_loop_react_min <- function(state, ctx) {
                      reason = "the run stopped before the test gate gave a result")
       ag_loop_finish(state, ctx)
       state$finish_pending <- FALSE
+      # What a resume could not put back is said once the model is asked again.
+      if (identical(state$status, "running") && !is.null(state$resume_note)) {
+        state$messages <- c(state$messages, list(state$resume_note))
+      }
+      state$resume_note <- NULL
       ag_loop_checkpoint(state, ctx)
       next
     }

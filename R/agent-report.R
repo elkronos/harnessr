@@ -383,6 +383,10 @@ ag_report_summary <- function(r, mask = TRUE) {
             if (length(r$ignored_included)) {
               row("New files in the patch that a .gitignore covers", files(r$ignored_included))
             },
+            if (length(r$ignored_lost)) {
+              row("New files lost when the run resumed (the patch did not hold them)",
+                  files(r$ignored_lost))
+            },
             if (length(r$traces_missing)) {
               row("Traces missing (the token counts are not known)", files(r$traces_missing))
             },

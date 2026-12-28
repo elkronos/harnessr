@@ -110,6 +110,9 @@ the limits and what a test run leaves behind stay out and are
 listed here. \code{"flag"} puts none in the patch, and \code{"fail"} ends a
 run \code{"failed"}, with the stop reason \code{"ignored_files"}, when its
 tests passed with such a text file.}
+\item{\code{ignored_lost}}{Files of that kind that the run had made before it
+was stopped or killed and that \code{\link[=ag_resume]{ag_resume()}} could not put back, if
+any: a run keeps their names and not their contents.}
 \item{\code{caps_off}}{The caps the run had switched off, if any.}
 \item{\code{secrets_found}}{The names of credentials whose values turned up
 in the patch, the last reply or the trace. Such a run ends
