@@ -30,6 +30,8 @@ test_that("a human label outside the judge's grades is said to count as negative
                   human = rep(c("Pass", "pass", "fail"), c(3, 57, 60)))
   expect_warning(v <- hr_judge_validate(cfg, d, B = 0), "\"Pass\"", class = "hr_label_off_scale")
   expect_equal(v$n_pos, 57L)
+  expect_warning(hr_judge_validate(cfg, d, B = 0, positive = "pass"),
+                 class = "hr_label_off_scale")
   d$human <- rep(c("pass", "fail"), c(60, 60))
   expect_no_warning(hr_judge_validate(cfg, d, B = 0))
   pair <- hr_judge_config("mock-model", "Which is better?", mode = "pairwise")
@@ -137,6 +139,7 @@ test_that("cost per correct is unbounded when too many resamples have no correct
   expect_equal(co$usd_per_correct_upper, Inf)
   expect_equal(co$tokens_per_correct_upper, Inf)
   expect_true(any(grepl("nothing correct", r$notes)))
+  expect_lt(co$usd_per_correct_lower, co$usd_per_correct)
   good <- r$cost[r$cost$arm == "good", ]
   expect_true(is.finite(good$usd_per_correct_upper))
 })
@@ -166,6 +169,15 @@ test_that("64-bit integer columns are read as their values", {
   expect_equal(hr_agreement(i64(x), z, B = 0)$kappa, hr_agreement(x, z, B = 0)$kappa)
   ref <- hr_reference(list(q1 = "a", q2 = "b"), labels = i64(c(42, 7)), cluster = c("a", "b"))
   expect_equal(unlist(ref$labels, use.names = FALSE), c(42, 7))
+  # A matrix keeps its shape, and a benchmark read back without bit64 its values.
+  coders <- cbind(a = x, b = z)
+  wide <- i64(coders)
+  attributes(wide) <- list(class = "integer64", dim = dim(coders), dimnames = dimnames(coders))
+  expect_equal(hr_agreement(coders = wide, B = 0)$alpha, hr_agreement(coders = coders, B = 0)$alpha)
+  d <- tied_bench(noisy_a, noisy_b)
+  right <- suppressWarnings(hr_report(d, B = 100))$accuracy$estimate
+  d$correct <- i64(as.integer(d$correct))
+  expect_equal(suppressWarnings(hr_report(d, B = 100))$accuracy$estimate, right)
 })
 
 test_that("a blank cluster is refused, as NA is", {
@@ -186,4 +198,31 @@ test_that("a blank cluster is refused, as NA is", {
   }
   expect_no_error(hr_reference(items, 1:4, cluster = 0:3))
   expect_no_error(hr_reference(items, 1:4, cluster = "one"))
+})
+
+test_that("arms with as many right runs in all share one estimate", {
+  for (s in 1:40) {
+    set.seed(s)
+    k <- sample(0:5, 24, TRUE)
+    r <- suppressWarnings(hr_report(tied_bench(k, sample(k)), B = 100))
+    expect_identical(r$accuracy$estimate[1], r$accuracy$estimate[2])
+    expect_false(r$frontier$on_frontier[r$frontier$arm == "b"])
+  }
+})
+
+test_that("the lower bound of the cost per correct item is not raised by its inverse", {
+  # Small samples of an arm right one time in ten: the true cost, 0.1, has to
+  # lie above the lower bound about as often as the bootstrap's own says.
+  below <- 0
+  for (s in 1:60) {
+    set.seed(s)
+    k <- stats::rbinom(30, 5, 0.1)
+    if (!sum(k)) next
+    g <- expand.grid(run = 1:5, i = 1:30)
+    d <- data.frame(cluster = paste0("c", (g$i - 1) %/% 3 + 1), item = paste0("q", g$i),
+                    arm = "a", run = g$run, correct = g$run <= k[g$i], usd = 0.01)
+    co <- suppressWarnings(hr_report(d, B = 200, k = 1, seed = s))$cost
+    below <- below + (co$usd_per_correct_lower > 0.1)
+  }
+  expect_lte(below, 12)
 })

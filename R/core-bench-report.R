@@ -783,12 +783,15 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
       # A resample with nothing correct has no finite cost per correct item.
       # Leaving it out made the upper bound the worst of the lucky resamples.
       # What was correct per unit of cost is finite in all of them and orders
-      # them the other way round, so its interval is taken and inverted.
+      # them the other way round, so the upper bound is its lower one,
+      # inverted. The lower bound stays the ratio's own where that is lower:
+      # inverted as well, it left the true cost below it too often.
       none <- which(is.finite(val) & val > 0 & colSums(is.infinite(rb$t)) > 0)
       if (length(none)) {
         inv <- bca_table(ratio_boot(den[, none, drop = FALSE], num[, none, drop = FALSE],
                                     counts), conf)
-        lo[none] <- 1 / inv$upper; hi[none] <- 1 / pmax(inv$lower, 0)
+        lo[none] <- pmin(lo[none], 1 / inv$upper, na.rm = TRUE)
+        hi[none] <- 1 / pmax(inv$lower, 0)
         per_correct_none <<- union(per_correct_none, none)
       }
     }
