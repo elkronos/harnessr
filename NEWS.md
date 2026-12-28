@@ -107,6 +107,11 @@
 * A reply that gives `prompt_tokens` with Anthropic's cache counts beside it,
   as some gateways send, no longer has its cached tokens counted twice. Its
   recorded tokens and cost were too high.
+* A client no longer follows a redirect to another host. The request took its
+  `x-api-key` or custom key header with it and, on a 307 or 308, its text. The
+  call now fails and names the address, for model calls and embeddings alike.
+  A 307 or 308 within the same scheme, host and port, or from http to https on
+  the same host, is still followed.
 
 # harnessr 0.9.0
 

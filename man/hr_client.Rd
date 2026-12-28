@@ -120,6 +120,11 @@ of the \code{\link[=hr_cache]{hr_cache()}} key, as it leaves out \code{api_key}.
 A rotating bearer or a per-request correlation id would otherwise make
 every cache lookup miss. If a header changes \emph{which} model answers, give that
 client its own \code{base_url} or \code{model} so the cache can tell them apart.
+
+A redirect to another host is not followed, since the request would take
+its key header and its text there: the call fails and names the address. A
+307 or 308 within the same scheme, host and port is followed, and so is
+one from \code{http} to \code{https} on the same host.
 }
 
 \examples{

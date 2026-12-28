@@ -429,3 +429,75 @@ test_that("cache counts beside prompt_tokens are part of it, and beside input_to
   u <- use('{"prompt_tokens":100,"completion_tokens":10,"cache_read_input_tokens":900}')
   expect_identical(u$input, 1000L)
 })
+
+# ---------------------------------------------------------------------------
+# Redirects
+# ---------------------------------------------------------------------------
+
+test_that("a redirect that would take the key to another host is not followed", {
+  cl <- review_client(headers = c("api-key" = "SENTINEL"))
+  sent <- character(0)
+  follows <- list()
+  answer <- function(status, to) function(url, ..., body) {
+    sent <<- c(sent, url)
+    follows <<- c(follows, list(list(...)))
+    if (length(sent) > 1L) return(review_response(review_reply()))
+    r <- review_response("{}", status)
+    r$url <- url
+    r$headers$location <- to
+    r
+  }
+  for (status in c(301L, 302L, 307L, 308L)) {
+    for (to in c("https://evil.invalid/steal?key=SECRETQ", "//evil.invalid/x",
+                 "https://x.invalid:8443/chat", "https://x.invalid.evil.invalid/",
+                 "https://u:SECRETQ@x.invalid/", "http://x.invalid/chat")) {
+      sent <- character(0)
+      local_mocked_bindings(POST = answer(status, to), .package = "httr")
+      r <- hr_call(cl, "Hi.")
+      expect_length(sent, 1L)
+      expect_false(r$ok)
+      expect_match(r$error, sprintf("^HTTP %d: the server redirects the request to ", status))
+      expect_no_match(r$error, "SECRETQ|SENTINEL")
+      expect_identical(r$usage$output, 0L)
+    }
+  }
+  # libcurl is told to follow none itself, which is where the key left.
+  opts <- unlist(lapply(follows, function(a) {
+    vapply(a, function(x) is.list(x) && isTRUE(x$options$followlocation == 0L), logical(1))
+  }))
+  expect_identical(sum(opts), length(follows))
+
+  sent <- character(0)
+  local_mocked_bindings(POST = answer(307L, "https://evil.invalid/steal"), .package = "httr")
+  expect_error(hr_embed(cl, "a text", embedder = "api", fallback = "error", cache = FALSE),
+               "redirects the request to https://evil.invalid/steal")
+  expect_length(sent, 1L)
+})
+
+test_that("a 307 on the same server is followed with the request", {
+  cl <- review_client(headers = c("api-key" = "SENTINEL"))
+  bodies <- list()
+  for (to in c("https://x.invalid/v2/chat", "/v2/chat", "https://X.invalid:443/v2/chat")) {
+    sent <- character(0)
+    local_mocked_bindings(POST = function(url, ..., body) {
+      sent <<- c(sent, url)
+      bodies <<- c(bodies, list(body))
+      if (length(sent) > 1L) return(review_response(review_reply()))
+      r <- review_response("{}", 307L)
+      r$headers$location <- to
+      r
+    }, .package = "httr")
+    r <- hr_call(cl, "Hi.")
+    expect_true(r$ok)
+    expect_length(sent, 2L)
+    expect_match(sent[2], "^https://x.invalid(:443)?/v2/chat$", ignore.case = TRUE)
+  }
+  expect_length(unique(bodies), 1L)
+  ok <- harnessr:::redirect_followed
+  expect_true(ok("http://gw.invalid/v1", "https://gw.invalid/v1"))
+  expect_true(ok("https://u:p@gw.invalid/v1", "https://gw.invalid/v2"))
+  expect_false(ok("https://gw.invalid/v1", "http://gw.invalid/v1"))
+  expect_false(ok("http://gw.invalid:8080/v1", "https://gw.invalid/v1"))
+  expect_false(ok("https://gw.invalid/v1", "https://gw.invalid\\@evil.invalid/"))
+  expect_false(ok("https://gw.invalid/v1", "file:///etc/passwd"))
+})

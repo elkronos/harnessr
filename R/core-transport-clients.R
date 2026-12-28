@@ -187,6 +187,11 @@ stop_if_no_credentials <- function(client) {
 #' A rotating bearer or a per-request correlation id would otherwise make
 #' every cache lookup miss. If a header changes *which* model answers, give that
 #' client its own `base_url` or `model` so the cache can tell them apart.
+#'
+#' A redirect to another host is not followed, since the request would take
+#' its key header and its text there: the call fails and names the address. A
+#' 307 or 308 within the same scheme, host and port is followed, and so is
+#' one from `http` to `https` on the same host.
 #' @details
 #' **One provider's key never goes to another.** With no `base_url`, a Claude
 #' model needs `api = "messages"`, and an OpenAI model one of the other two.
