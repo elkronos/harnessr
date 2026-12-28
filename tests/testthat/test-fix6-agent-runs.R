@@ -527,6 +527,16 @@ test_that("putting a set-aside file back never follows a link out of the workspa
     file.symlink(outside, h)
   })
   put(file.symlink(file.path(outside, "own.txt"), file.path(h, "b")))
+  put({
+    unlink(file.path(h, "b"))
+    file.symlink(outside, file.path(h, "b"))
+  })
+  # Folders the code closed.
+  put(Sys.chmod(c(file.path(h, "a"), h), "0500"))
+  put({
+    unlink(file.path(h, "b"))
+    dir.create(file.path(h, "b"), mode = "0500")
+  })
   # A folder, or a file, where the other should be.
   put(dir.create(file.path(h, "b", "deep"), recursive = TRUE))
   put({
@@ -549,4 +559,26 @@ test_that("a closed folder behind a link is not the run's", {
     ifelse(basename(names) == "shut", -1L, 0L)
   }, .package = "base")
   expect_identical(sandbox_closed_dirs(sb), "own/shut")
+})
+
+test_that("removing a sandbox leaves the rights on what its links lead to", {
+  skip_if_no_agent()
+  skip_on_os("windows")
+  outside <- withr::local_tempdir()
+  own <- file.path(outside, c("folder", "file.txt"))
+  dir.create(own[1])
+  writeLines("mine", own[2])
+  Sys.chmod(own, c("0700", "0600"), use_umask = FALSE)
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  closed <- file.path(sb$root, "closed", "deep")
+  dir.create(closed, recursive = TRUE)
+  file.symlink(own, file.path(sb$root, c("l1", "l2")))
+  file.symlink(own[1], file.path(closed, "l3"))
+  Sys.chmod(c(closed, dirname(closed)), "0000", use_umask = FALSE)
+  sb$write("aside.txt", "x\n")
+  sb$without("aside.txt", file.symlink(own[1], file.path(sb$root, "aside.txt")))
+  sb$dispose()
+  expect_false(dir.exists(sb$dir))
+  expect_identical(format(file.mode(own)), c("700", "600"))
+  expect_identical(readLines(own[2]), "mine")
 })

@@ -163,6 +163,11 @@
   nothing but that line and a list is still read as one, and only when
   `constraints` are given.
 
+* Removing the sandbox of `ag_run()` no longer changes the rights on files
+  outside it. A link the run had made, or the repository held, to a folder or a
+  file of the user's left that folder or file open to every account of the
+  machine (mode 777).
+
 ## Reading, checking and writing
 
 * A quotation that starts just after a sign the document writes with a space,

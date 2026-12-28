@@ -437,7 +437,7 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$rebase <- function(message = "rebase") sandbox_rebase(sb, message)
   sb$dispose <- function() {
     # By its exact name: `box[2]` is a pattern that matches `box2`.
-    unlink(sb$dir, recursive = TRUE, force = TRUE, expand = FALSE)
+    sandbox_remove(sb$dir)
     invisible(NULL)
   }
   class(sb) <- "ag_sandbox"
@@ -779,7 +779,7 @@ sandbox_without_git <- function(sb, nested, code) {
     for (i in which(moved)) {
       if (dir.exists(dirname(from[i]))) file.rename(to[i], from[i])
     }
-    unlink(hold, recursive = TRUE, force = TRUE, expand = FALSE)
+    sandbox_remove(hold)
   }, add = TRUE)
   for (i in seq_along(nested)) moved[i] <- isTRUE(file.rename(from[i], to[i]))
   if (!all(moved)) {
@@ -1037,23 +1037,66 @@ sandbox_left_out <- function(sb, harness = FALSE) {
   sort(out[nzchar(out)], method = "radix")
 }
 
+#' Is there a link at each of `paths`?
+#' @noRd
+is_link <- function(paths) {
+  link <- ag_readlink(paths)
+  !is.na(link) & nzchar(link)
+}
+
+#' Give the user full rights on the folder `path`, unless it is a link.
+#' TRUE when it is a folder the user may now list, enter and write.
+#' @noRd
+open_folder <- function(path) {
+  if (is_link(path) || !dir.exists(path)) return(FALSE)
+  if (file.access(path, 7L) != 0L) suppressWarnings(Sys.chmod(path, "0700", use_umask = FALSE))
+  file.access(path, 7L) == 0L
+}
+
+#' Remove the folder `dir` and all in it, closed folders included. Not
+#' unlink(force = TRUE), which gives everybody full rights on what a link in
+#' the folder leads to, anywhere on the machine. Folders are opened one by one,
+#' links never, and unlink() then removes a link and not its target.
+#' @noRd
+sandbox_remove <- function(dir) {
+  todo <- if (is_link(dir)) character(0) else dir
+  while (length(todo)) {
+    here <- todo[1L]
+    todo <- todo[-1L]
+    if (!open_folder(here)) next
+    full <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE, full.names = TRUE)
+    full <- full[dir.exists(full)]
+    if (length(full)) todo <- c(full[!is_link(full)], todo)
+  }
+  invisible(unlink(dir, recursive = TRUE, expand = FALSE))
+}
+
 #' Make room for the file `path` (relative to `root`): its folders are real
 #' folders of the workspace and nothing has its name. A link or a file where a
 #' folder should be, and whatever has the name, is moved into `hold` under a
 #' name of its own. Renaming a link moves the link, so nothing outside the
-#' workspace is written or removed, whatever the code that ran left there. FALSE
-#' when the way cannot be cleared.
+#' workspace is written or removed, whatever the code that ran left there. A
+#' folder on the way that it closed is opened. FALSE when the way cannot be
+#' cleared.
 #' @noRd
 sandbox_clear_way <- function(root, path, hold) {
-  parts <- strsplit(path, "/", fixed = TRUE)[[1L]]
-  steps <- Reduce(file.path, parts, accumulate = TRUE)
+  if (!open_folder(root)) return(FALSE)
+  # By bytes: a name need not be valid in the session's encoding.
+  cut <- c(as.integer(gregexpr("/", path, fixed = TRUE, useBytes = TRUE)[[1L]]) - 1L,
+           nchar(path, "bytes"))
+  bytes <- charToRaw(path)
+  steps <- vapply(cut[cut > 0L], function(n) {
+    x <- rawToChar(bytes[seq_len(n)])
+    Encoding(x) <- Encoding(path)
+    x
+  }, "")
   for (k in seq_along(steps)) {
     p <- file.path(root, steps[k])
-    # NA (nothing there), "" (no link) or where the link leads.
-    link <- ag_readlink(p)
-    is_link <- !is.na(link) && nzchar(link)
-    if (k < length(steps) && !is_link && dir.exists(p)) next
-    if (is_link || file.exists(p)) {
+    link <- is_link(p)
+    if (k < length(steps) && open_folder(p)) next
+    if (link || file.exists(p)) {
+      # A folder is written to when it moves, so it is opened first.
+      if (!link) open_folder(p)
       if (!suppressWarnings(file.rename(p, tempfile("left-", tmpdir = hold)))) return(FALSE)
     }
     if (k < length(steps) && !dir.create(p, showWarnings = FALSE)) return(FALSE)
@@ -1081,7 +1124,7 @@ sandbox_without <- function(sb, paths, code) {
                       sum(left), paths[moved][left][1]), call. = FALSE)
     }
     sb$mark(paths[moved])
-    unlink(hold, recursive = TRUE, force = TRUE, expand = FALSE)
+    sandbox_remove(hold)
   }, add = TRUE)
   for (i in seq_along(paths)) moved[i] <- isTRUE(file.rename(from[i], to[i]))
   if (!all(moved)) {
