@@ -534,3 +534,19 @@ test_that("putting a set-aside file back never follows a link out of the workspa
     writeLines("x", h)
   })
 })
+
+test_that("a closed folder behind a link is not the run's", {
+  skip_if_no_agent()
+  skip_on_os("windows")
+  shared <- withr::local_tempdir()
+  dir.create(file.path(shared, "shut"))
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  withr::defer(sb$dispose())
+  file.symlink(shared, file.path(sb$root, "link"))
+  dir.create(file.path(sb$root, "own", "shut"), recursive = TRUE)
+  # Root opens every folder, so what the check sees is stubbed.
+  local_mocked_bindings(file.access = function(names, mode = 0) {
+    ifelse(basename(names) == "shut", -1L, 0L)
+  }, .package = "base")
+  expect_identical(sandbox_closed_dirs(sb), "own/shut")
+})
