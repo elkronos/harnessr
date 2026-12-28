@@ -93,6 +93,8 @@ and ends on whole words and whole numbers, with their signs.}
 resort. Refused unless the new sentence cites only verified records,
 cites at least one, and each recognized numeric figure occurs in
 the old sentence or the verified quotes of the cited studies.
+A figure may not change its percent sign or its scale, as from
+million to billion.
 This checks written figures. It cannot confirm units, quantities
 spelled out in words or the meaning of a claim. A spaced hyphen
 in \code{12 - 15} separates two values. In \code{2024 -3.5} the minus

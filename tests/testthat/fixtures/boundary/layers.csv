@@ -2859,6 +2859,7 @@
 "figure_words","doc","function"
 "figure_worked","doc","function"
 "figure_years","doc","function"
+"figures_rescaled","doc","function"
 "fill_assigned_briefs","doc","function"
 "findings_frame","doc","function"
 "findings_merge_system","doc","function"

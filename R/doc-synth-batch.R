@@ -439,7 +439,9 @@
 #' `12` for "twelve", and rounded to the places it is written to (0.61 or 0.6
 #' for 0.613, never 0.62). A row's percentage read as a proportion, or its
 #' scaled figure at full value, must match exactly: rounded as well, a pooled
-#' estimate no study reported matched a row's unrelated percentage.
+#' estimate no study reported matched a row's unrelated percentage. The
+#' digits of a scaled figure count only where the row gives them with no
+#' scale: `45.2 billion` is not found in `45.2 million`.
 #'
 #' A figure also counts when it is the total of a numeric field over the rows
 #' the sentence cites. It counts when it is worked out from two other figures

@@ -1217,8 +1217,35 @@ repair_figures <- function(text, source = FALSE, readings = FALSE) {
   keep <- is.finite(raw) & raw != 0 & is.finite(mult)
   negative <- startsWith(values, "-")
   fall <- figure_falls(text, as.integer(at[[1L]]), as.integer(end), negative)
+  # "40.1 and 45.2 million" are both in millions: a figure joined to the next
+  # may share what follows that one.
+  shared <- mult
+  n <- length(values)
+  if (n > 1L) {
+    joined <- grepl("^\\s*(?:,|,?\\s*(?:and|or|to|versus|vs\\.?)|-|/)\\s*\\W?\\s*$",
+                    substring(text, end[-n], at[[1L]][-1L] - 1L), perl = TRUE, ignore.case = TRUE)
+    for (i in rev(seq_len(n - 1L))) if (joined[i] && mult[i] == 1) shared[i] <- shared[i + 1L]
+  }
   data.frame(size = raw[keep] * mult[keep], written = raw[keep], negative = negative[keep],
-             fall = fall[keep])
+             fall = fall[keep], mult = mult[keep], shared = shared[keep],
+             alone = (mult == 1 & !grepl("^\\W*(?!(?:and|or|to|minus|versus|vs)\\b)[\\p{L}]", tail,
+                                         perl = TRUE))[keep])
+}
+
+#' Which figures of `readings` (repair_figures()) have the digits of a figure
+#' of `source` and none of its scales: "45.2 billion" for "45.2 million", or
+#' "12 people" for "12%". A figure with no word after it says nothing of its
+#' unit, so "15" and "15%" may be the same.
+#' @noRd
+figures_rescaled <- function(readings, source) {
+  if (!NROW(readings) || !NROW(source)) return(numeric(0))
+  bad <- vapply(seq_len(nrow(readings)), function(i) {
+    same <- source[source$written == readings$written[i], , drop = FALSE]
+    own <- c(readings$mult[i], readings$shared[i])
+    nrow(same) > 0L && !any(own %in% c(same$mult, same$shared)) &&
+      !(readings$alone[i] && any(same$mult == 0.01)) && !(any(same$alone) && 0.01 %in% own)
+  }, logical(1))
+  unique(readings$written[bad])
 }
 
 # How a sentence says in words that a figure is a fall, so "fell by 0.41" and

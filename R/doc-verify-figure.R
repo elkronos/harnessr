@@ -354,14 +354,18 @@ figure_words <- function(text) {
 #' out. Rounding both, a pooled "d = 0.38" no study reported matched a row's
 #' "38.5%", read as 0.385 and rounded; the writer that turns a row's
 #' percentage into a proportion copies it exactly or has done arithmetic.
+#'
+#' `scaled` holds the scaled figures of `derived` alone, and `bare` the `raw`
+#' figures that had no scale: "45.2 million" is no 45.2 for "45.2 billion" to
+#' be found in, but a plain 45.2, as a column in millions gives it, is one.
 #' @noRd
 figure_values <- function(text, word = "study") {
   txt <- as_chr1(text, "")
-  if (!nzchar(txt)) return(list(raw = numeric(0), derived = numeric(0)))
+  if (!nzchar(txt)) return(figure_pool(list()))
   f <- figure_find(txt, word, strict = FALSE)
   sc <- f$scale != 0L
-  derived <- c(unlist(Map(figure_shift, f$value[sc], f$scale[sc]), use.names = FALSE),
-               figure_shift(f$value[f$pct], -2L))
+  scaled <- as.numeric(unlist(Map(figure_shift, f$value[sc], f$scale[sc]), use.names = FALSE))
+  derived <- c(scaled, as.numeric(figure_shift(f$value[f$pct], -2L)))
   # Digits grouped by an ordinary space ("1 204", as SI style writes it), and
   # a decimal comma ("45,2"): ambiguous in a sentence being checked, but in
   # what backs it, reading them both ways can only find more.
@@ -372,9 +376,10 @@ figure_values <- function(text, word = "study") {
   # E notation is what the row wrote, as render_studies() shows a numeric
   # field, so rounding it is copying it: "0.00004" for "4.12e-05".
   sci <- regmatches(txt, gregexpr(.gr_figure_sci_re, txt, perl = TRUE))[[1]]
-  raw <- c(f$value, figure_canon(grp), figure_canon(sub(",", ".", dec, fixed = TRUE)), sci)
-  list(raw = unique(c(as.numeric(raw), figure_words(txt))),
-       derived = unique(as.numeric(derived)))
+  other <- c(as.numeric(c(figure_canon(grp), figure_canon(sub(",", ".", dec, fixed = TRUE)), sci)),
+             figure_words(txt))
+  list(raw = unique(c(as.numeric(f$value), other)), derived = unique(derived),
+       bare = unique(c(as.numeric(f$value[!sc]), other)), scaled = unique(scaled))
 }
 
 #' A sentence with digits grouped by an ordinary space ("12 450") rejoined by a
@@ -398,16 +403,17 @@ figure_join <- function(text, backed) {
 #' Several figure_values() as one.
 #' @noRd
 figure_pool <- function(vals) {
-  list(raw = unique(unlist(lapply(vals, `[[`, "raw"), use.names = FALSE)),
-       derived = unique(unlist(lapply(vals, `[[`, "derived"), use.names = FALSE)))
+  all <- function(what) as.numeric(unique(unlist(lapply(vals, `[[`, what), use.names = FALSE)))
+  list(raw = all("raw"), derived = all("derived"), bare = all("bare"), scaled = all("scaled"))
 }
 
 #' What each figure of a sentence may equal, and how near: as written, to
 #' within half a unit in the last place it was written to (0.61 is 0.605 to
 #' 0.615, so 0.613 backs it and 0.62 does not); at full value when scaled, to
 #' the same places ("45.2 million" is 45,150,000 to 45,250,000); and as a
-#' proportion when a percentage ("45%" is 0.445 to 0.455). `exact` compares
-#' values alone, for figure_guard().
+#' proportion when a percentage ("45%" is 0.445 to 0.455). `scaled` says the
+#' figure has a scale, so its first target is only its digits (figure_hit()).
+#' `exact` compares values alone, for figure_guard().
 #' @noRd
 figure_targets <- function(f, exact = FALSE) {
   lapply(seq_along(f$value), function(i) {
@@ -424,7 +430,8 @@ figure_targets <- function(f, exact = FALSE) {
     }
     if (exact) tol[] <- 0
     # For the doubles the strings became: 0.615 - 0.61 is not 0.005 exactly.
-    list(t = t, tol = tol + pmin(0.25, 8 * .Machine$double.eps * abs(t)))
+    list(t = t, tol = tol + pmin(0.25, 8 * .Machine$double.eps * abs(t)),
+         scaled = f$scale[i] != 0L)
   })
 }
 
@@ -432,11 +439,19 @@ figure_targets <- function(f, exact = FALSE) {
 #' figure's precision, a derived one exactly (see figure_values()). A plain
 #' vector is raw: a total, or a value worked out in the sentence, may be
 #' rounded as the writer gives it.
+#'
+#' The digits of a scaled figure are found only among figures written without a
+#' scale: those of "45.2 billion" in a row's "45.2 million" backed it. At full
+#' value it may round a scaled one, as "45 million" does "45.2 million".
 #' @noRd
 figure_hit <- function(tg, pool) {
-  if (!is.list(pool)) pool <- list(raw = pool, derived = numeric(0))
+  if (!is.list(pool)) pool <- list(raw = pool, derived = numeric(0), bare = pool)
+  scaled <- isTRUE(tg$scaled)
   for (j in seq_along(tg$t)) {
-    if (any(abs(pool$raw - tg$t[j]) <= tg$tol[j])) return(TRUE)
+    raw <- if (scaled) pool$bare else pool$raw
+    if (any(abs(raw - tg$t[j]) <= tg$tol[j])) return(TRUE)
+    if (scaled && j == 1L) next
+    if (scaled && any(abs(pool$scaled - tg$t[j]) <= tg$tol[j])) return(TRUE)
     if (any(abs(pool$derived - tg$t[j]) <= pmin(0.25, 8 * .Machine$double.eps * abs(tg$t[j])))) return(TRUE)
   }
   FALSE
@@ -447,9 +462,13 @@ figure_hit <- function(tg, pool) {
 #' covers, and the share above and below that `over` and `under` cover.
 #' @noRd
 figure_near <- function(tg, pool, qualifier, bands = .gr_figure_bands) {
-  if (is.list(pool)) pool <- unlist(pool, use.names = FALSE)
-  if (!length(pool) || is.na(qualifier)) return(FALSE)
-  any(vapply(tg$t, function(c) {
+  if (!is.list(pool)) pool <- list(raw = pool, derived = numeric(0), bare = pool)
+  if (is.na(qualifier)) return(FALSE)
+  every <- c(pool$raw, pool$derived)
+  any(vapply(seq_along(tg$t), function(j) {
+    c <- tg$t[j]
+    # As in figure_hit(): the digits of a scaled figure are not its size.
+    pool <- if (!isTRUE(tg$scaled)) every else if (j == 1L) pool$bare else c(pool$bare, pool$derived)
     if (c <= 0) return(FALSE)
     switch(qualifier,
            about = any(abs(pool - c) <= bands[["about"]] * c),
@@ -818,8 +837,7 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
       }
       # Near a row's value only for a sentence that cites the row: near any of
       # every row shown is a match by chance.
-      near <- c(if (length(cited)) unlist(pool, use.names = FALSE), sums,
-                unlist(cpool, use.names = FALSE), unlist(cx$fixed, use.names = FALSE))
+      near <- figure_pool(list(if (length(cited)) pool, list(raw = sums, bare = sums), cpool, cx$fixed))
       if (figure_near(tg, near, f$qualifier[k], bands)) return("approximate")
       NA_character_
     }, character(1))

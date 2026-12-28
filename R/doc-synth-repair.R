@@ -45,6 +45,8 @@
 #'     resort. Refused unless the new sentence cites only verified records,
 #'     cites at least one, and each recognized numeric figure occurs in
 #'     the old sentence or the verified quotes of the cited studies.
+#'     A figure may not change its percent sign or its scale, as from
+#'     million to billion.
 #'     This checks written figures. It cannot confirm units, quantities
 #'     spelled out in words or the meaning of a claim. A spaced hyphen
 #'     in `12 - 15` separates two values. In `2024 -3.5` the minus
@@ -482,6 +484,18 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
     if (length(stray)) {
       return(fail(sprintf("the rewrite has a number its sources lack: %s", paste(stray, collapse = ", ")),
                   trimws(target)))
+    }
+    # The digits alone are not the number: "45.2 billion" has those of "45.2
+    # million".
+    source_figures <- do.call(rbind, lapply(allowed, function(a) {
+      f <- repair_figures(a, source = TRUE, readings = TRUE)
+      if (is.data.frame(f)) f
+    }))
+    own <- repair_figures(body, readings = TRUE)
+    moved <- figures_rescaled(if (is.data.frame(own)) own, source_figures)
+    if (length(moved)) {
+      return(fail(sprintf("the rewrite gives a number another scale than its sources: %s",
+                          paste(moved, collapse = ", ")), trimws(target)))
     }
     txt <- paste0(bullet, body)
     after_text <- trimws(txt)

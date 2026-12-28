@@ -692,3 +692,30 @@ test_that("a decimal comma or a middle dot is read as a decimal point", {
   g <- harnessr:::figure_guard("It was 13,4 points [study 1].", "It was 13,8 points [study 1].")
   expect_false(g$ok)
 })
+
+test_that("the digits of a scaled figure do not back it at another scale", {
+  backed <- function(sentence, row) {
+    f <- harnessr:::figure_find(sentence)
+    harnessr:::figure_hit(harnessr:::figure_targets(f)[[1]], harnessr:::figure_values(row))
+  }
+  expect_false(backed("45.2 billion", "45.2 million"))
+  expect_false(backed("45.2 billion", "45,200,000"))
+  expect_false(backed("p = 3.2 x 10^-2", "p = 3.2 x 10^-5"))
+  expect_false(backed("p = 3.2e-02", "p = 3.2e-05"))
+  # A column in millions, a full value, a rounding, and either way of a power.
+  expect_true(backed("45.2 million", "45.2"))
+  expect_true(backed("45.2 million", "45,200,000"))
+  expect_true(backed("45,200,000", "45.2 million"))
+  expect_true(backed("45 million", "45.2 million"))
+  expect_true(backed("p = 0.000032", "p = 3.2 x 10^-5"))
+  expect_false(backed("44 million", "45.2 million"))
+  near <- function(sentence, row) {
+    f <- harnessr:::figure_find(sentence)
+    harnessr:::figure_near(harnessr:::figure_targets(f)[[1]], harnessr:::figure_values(row), "about")
+  }
+  expect_false(near("about 44 billion", "45.2 million"))
+  expect_true(near("about 44 million", "45.2 million"))
+  guard <- harnessr:::figure_guard
+  expect_false(guard("It was 45.2 million dollars.", "It was 45.2 billion dollars.")$ok)
+  expect_true(guard("It was 45.2 million dollars.", "It was 45,200,000 dollars.")$ok)
+})

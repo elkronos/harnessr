@@ -490,3 +490,24 @@ test_that("an inserted quotation is whole words, whole numbers and their signs",
     expect_match(out$changes$check, "cuts a word or a number", info = q)
   }
 })
+
+test_that("a rewrite may not change the scale of a number", {
+  moved <- function(rewrite, source) {
+    read <- function(x, ...) harnessr:::repair_figures(x, ..., readings = TRUE)
+    harnessr:::figures_rescaled(read(rewrite), read(source, source = TRUE))
+  }
+  expect_identical(moved("was 45.2 billion", "was 45.2 million"), 45.2)
+  expect_identical(moved("in 12 people", "in 12% of people"), 12)
+  for (p in list(c("40.1 and 45.2 million", "40.1 million and 45.2 million"),
+                 c("40.1 million and 45.2 million", "40.1 and 45.2 million"),
+                 c("12-15%", "from 12% to 15%"), c("$45.2m", "$45.2 million"),
+                 c("12 per cent", "12%"), c("in 14 people", "in 12% of people"))) {
+    expect_length(moved(p[1], p[2]), 0L)
+  }
+  sy <- flagged_synthesis()
+  text <- "Revenue may have been 45.2 billion dollars [study 1]."
+  edit <- list(op = "rewrite", sentence = sentence_no(sy, "Costs fell"), text = text, reason = "x")
+  out <- quiet(gr_repair(sy, edits_client(edit), max_rounds = 1))
+  expect_identical(out$changes$status, "reverted")
+  expect_match(out$changes$check, "another scale")
+})

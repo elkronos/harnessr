@@ -163,6 +163,9 @@
   1,2 and 3" is still a list.
 * The figure check on a written review reads a decimal comma and a middle dot.
   "0,61" was not checked at all, and "13,4" was checked as 13.
+* "45.2 billion" is no longer backed by a row, a draft or a quotation that says
+  "45.2 million", and `gr_repair()` refuses a rewrite that changes a number's
+  scale or drops its percent sign.
 
 # harnessr 0.9.0
 
