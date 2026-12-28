@@ -107,6 +107,10 @@
   were unread. They are still not counted as exclusions; `$undecided`, the print
   and the audit report count them, and the target is no longer called met when
   counting them as not kept would miss it.
+* `gr_protocol_read()` refuses a key it does not know, naming it and the keys
+  it reads. A file with "exclusion" for "exclude" was read without its exclusion
+  criteria and without a word. A file with "includes" or "excludes", which worked
+  by accident, has to be corrected, and notes under a key of their own removed.
 
 ## Requests, replies and cost
 

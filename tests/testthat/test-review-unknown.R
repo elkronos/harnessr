@@ -140,3 +140,19 @@ test_that("judged records the screening never decided are counted, and hold back
   expect_identical(met(3), NA)
   expect_true(met(4))
 })
+
+test_that("a protocol file with a misspelt key is refused, not read without its criteria", {
+  text <- function(...) as.character(jsonlite::toJSON(list(name = "p", question = "q?", ...),
+                                                      auto_unbox = TRUE))
+  f <- withr::local_tempfile(fileext = ".json")
+  for (key in c("exclusion", "Exclude", "excludes", "exclusion_criteria")) {
+    txt <- text(include = list("a"), x = list("no data"))
+    txt <- sub('"x"', sprintf('"%s"', key), txt, fixed = TRUE)
+    expect_error(gr_protocol_read(txt), key, class = "gr_bad_protocol")
+    writeLines(txt, f)
+    expect_error(gr_protocol_read(f), key, class = "gr_bad_protocol")
+  }
+  expect_error(gr_protocol_read(text(fields = list(n = list(description = "Number", typ = "integer")))),
+               "Field 'n'.*typ", class = "gr_bad_protocol")
+  expect_identical(gr_protocol_read(text(exclude = list("no data")))$exclude, "no data")
+})
