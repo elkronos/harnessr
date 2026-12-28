@@ -562,11 +562,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   }
 
   p <- d$p
-  S <- rowsum(p, d$cluster_index, reorder = TRUE)
   nmat <- matrix(d$n, C, A)
-  est <- colSums(S) / I
-  names(est) <- arms
-
   # Correct runs and scored runs per item and arm, and their cluster sums:
   # the Bayesian model counts runs as trials, and run-to-run agreement within
   # an item is part of the cluster's overdispersion. Every other interval
@@ -581,6 +577,14 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   }
   Xc <- rowsum(cnt, d$cluster_index, reorder = TRUE)
   Mc <- rowsum(nr, d$cluster_index, reorder = TRUE)
+  # The items' mean correctness summed by cluster. Every item has every run,
+  # so the sum is the correct runs over R: taken from the counts, two arms
+  # with as many correct runs have the same sum to the last bit. Summed from
+  # the shares, thirds and fifths added in another order gave a tie a
+  # difference, a standard error and a rank.
+  S <- if (all(nr == R)) Xc / R else rowsum(p, d$cluster_index, reorder = TRUE)
+  est <- colSums(S) / I
+  names(est) <- arms
 
   # The cluster resamples, then the multivariate t draws of the simultaneous
   # intervals, from one private stream: the resamples are the ones the seed
@@ -665,7 +669,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   diff_rows <- function(pr, level, simultaneous = FALSE) {
     if (!nrow(pr)) return(NULL)
     i1 <- match(pr[, 1], arms); i2 <- match(pr[, 2], arms)
-    D <- S[, i1, drop = FALSE] - S[, i2, drop = FALSE]
+    D <- paired_sums(S[, i1, drop = FALSE], S[, i2, drop = FALSE])
     out <- data.frame(arm1 = pr[, 1], arm2 = pr[, 2], estimate = colSums(D) / I,
                       lower = NA_real_, upper = NA_real_, method = "descriptive",
                       stringsAsFactors = FALSE, row.names = NULL)
@@ -677,7 +681,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     # (paired_items_interval()), the interval the non-inferiority bound uses
     # there too, and a note below.
     den <- matrix(d$n, C, ncol(D))
-    v <- cluster_ratio_se(D, den)
+    v <- cluster_ratio_se(D, den, size = S[, i1, drop = FALSE] + S[, i2, drop = FALSE])
     se <- unname(v$se)
     use <- se > 0
     if (simultaneous) {
@@ -695,7 +699,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
       # Bonferroni over all pairs for the rows the max-t method cannot take.
       a_zero <- (1 - level) / (2 * nrow(pr))
     } else {
-      tab <- cluster_t_table(D, den, level)
+      tab <- cluster_t_table(D, den, level, v = v)
       out$lower <- tab$lower; out$upper <- tab$upper
       out$method <- "cluster_robust_t"
       a_zero <- (1 - level) / 2

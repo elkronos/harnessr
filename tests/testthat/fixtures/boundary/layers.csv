@@ -1631,6 +1631,7 @@
 "overflow_status","core","function"
 "overflow_statuses","core","function"
 "paired_items_interval","core","function"
+"paired_sums","core","function"
 "param_as_given","core","function"
 "param_looser","core","function"
 "param_resolve","core","function"

@@ -88,7 +88,7 @@ bca_interval <- function(t, t0, jack, conf = 0.95) {
   if (!is.finite(t0) || length(t) < 2L) {
     return(list(lower = NA_real_, upper = NA_real_, bca = FALSE, z0 = NA_real_, a = NA_real_))
   }
-  if (diff(range(t)) == 0) {
+  if (diff(range(t)) <= 8 * .Machine$double.eps * max(abs(t))) {
     return(list(lower = t[1L], upper = t[1L], bca = TRUE, z0 = NA_real_, a = NA_real_))
   }
   alpha <- (1 + c(-conf, conf)) / 2
@@ -130,19 +130,40 @@ bca_table <- function(rb, conf) {
 #' V_k = C / (C - 1) * sum_c e_ck^2 / (sum_c den_ck)^2. The covariance of r_j
 #' and r_k is the same sum over e_cj e_ck. `df` is C - 1, the degrees of
 #' freedom the t quantiles take with few clusters.
+#'
+#' `size` is the magnitude of what `num` was summed from, C x K: for a paired
+#' difference, the two arms' sums added. A difference holds
+#' the rounding error of both, however small the difference itself is, so
+#' judging a residual against the difference took that error for spread.
 #' @noRd
-cluster_ratio_se <- function(num, den) {
-  num <- as.matrix(num); den <- as.matrix(den)
+cluster_ratio_se <- function(num, den, size = abs(num)) {
+  num <- as.matrix(num); den <- as.matrix(den); size <- as.matrix(size)
   C <- nrow(num)
   td <- colSums(den)
   est <- colSums(num) / td
   res <- num - sweep(den, 2L, est, `*`)
   # Residuals that are 0 in exact arithmetic (every cluster at the same
   # ratio) can come out at rounding-error size; they are set to 0.
-  res[abs(res) < 8 * .Machine$double.eps * abs(num)] <- 0
+  if (missing(size)) {
+    res[abs(res) < 8 * .Machine$double.eps * abs(num)] <- 0
+  } else {
+    # The ratio carries the error of every cluster's sum into each residual.
+    noise <- size + sweep(den, 2L, colSums(size) / td, `*`)
+    res[abs(res) <= 8 * .Machine$double.eps * noise] <- 0
+  }
   scaled <- sweep(res, 2L, td, `/`)
   vc <- C / (C - 1) * crossprod(scaled)
   list(estimate = est, se = sqrt(diag(vc)), vcov = vc, df = C - 1L)
+}
+
+#' The difference of two matrices of cluster sums, with an entry that is no
+#' more than the rounding error of the two sums set to 0. Two arms with the
+#' same dollars in a cluster, spent on different items, are tied there.
+#' @noRd
+paired_sums <- function(a, b) {
+  d <- a - b
+  d[abs(d) <= 8 * .Machine$double.eps * (abs(a) + abs(b))] <- 0
+  d
 }
 
 #' Cluster-robust t intervals for ratios of cluster sums: the estimate plus
@@ -154,11 +175,12 @@ cluster_ratio_se <- function(num, den) {
 #' method standard error se / (r (1 - r)), and mapped back, so it stays inside
 #' (0, 1) and follows the skew of a proportion near a bound.
 #' It is undefined at r = 0 or 1 and
-#' when se = 0; those rows come back NA with `defined = FALSE`.
+#' when se = 0; those rows come back NA with `defined = FALSE`. `v` is the
+#' cluster_ratio_se() of the sums, given when the caller has it.
 #' @noRd
-cluster_t_table <- function(num, den, conf, scale = c("identity", "logit")) {
+cluster_t_table <- function(num, den, conf, scale = c("identity", "logit"),
+                            v = cluster_ratio_se(num, den)) {
   scale <- match.arg(scale)
-  v <- cluster_ratio_se(num, den)
   q <- stats::qt((1 + conf) / 2, v$df)
   est <- unname(v$estimate); se <- unname(v$se)
   zero <- se == 0

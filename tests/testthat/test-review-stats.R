@@ -63,6 +63,54 @@ test_that("a blank benchmark label leaves the item unlabelled", {
   expect_identical(b$correct, c(TRUE, NA))
 })
 
+# Runs right out of 5 for 3 items in each of 8 clusters. Both arms have the
+# same total in every cluster, on other items, so the shares sum in another
+# order and differ in their last bit.
+tied_bench <- function(a, b) {
+  g <- expand.grid(run = 1:5, i = 1:24, arm = c("a", "b"), stringsAsFactors = FALSE)
+  k <- ifelse(g$arm == "a", a[g$i], b[g$i])
+  data.frame(cluster = paste0("c", (g$i - 1) %/% 3 + 1), item = paste0("q", g$i), arm = g$arm,
+             run = g$run, correct = g$run <= k, usd = ifelse(g$arm == "a", 0.001, 0.004))
+}
+noisy_a <- c(rep(c(1, 1, 4), 2), rep(c(5, 4, 5), 6))
+noisy_b <- c(rep(c(1, 4, 1), 2), rep(c(4, 5, 5), 6))
+
+test_that("arms tied in every cluster do not get a zero-width interval from rounding", {
+  r <- suppressWarnings(hr_report(tied_bench(noisy_a, noisy_b), B = 200))
+  expect_equal(r$contrasts$method, "tango_items")
+  expect_gt(r$contrasts$upper - r$contrasts$lower, 0.01)
+  # The same difference in every cluster, not zero.
+  a <- c(rep(c(1, 3, 4), 4), rep(c(4, 3, 1), 4))
+  b <- c(rep(c(1, 4, 1), 4), rep(c(1, 1, 4), 4))
+  r <- suppressWarnings(hr_report(tied_bench(a, b), B = 200))
+  expect_equal(r$contrasts$method, "tango_items")
+})
+
+test_that("drift is not detected between sessions tied in every cluster", {
+  ids <- paste0("q", 1:24)
+  ref <- hr_reference(stats::setNames(as.list(ids), ids), labels = rep("yes", 24),
+                      cluster = rep(paste0("d", 1:8), each = 3), split = "test")
+  session <- function(k) {
+    seen <- stats::setNames(numeric(24), ids)
+    hr_mock_client(function(messages, params) {
+      q <- messages[[length(messages)]]$content
+      seen[[q]] <<- seen[[q]] + 1
+      if (seen[[q]] <= k[[match(q, ids)]]) "yes" else "no"
+    })
+  }
+  arm <- hr_arm("ask", function(item, ctx) ctx$call(item)$text)
+  frozen <- c(rep(c(3, 1, 5), 7), 5, 4, 5)
+  live <- c(rep(c(1, 5, 3), 7), 4, 5, 5)
+  fz <- suppressWarnings(hr_benchmark(arm, ref, runs = 5, client = session(frozen)))
+  for (m in c("cluster_t", "bca")) {
+    d <- suppressWarnings(hr_drift_check(fz, arm, client = session(live), reference = ref,
+                                         method = m))$accuracy
+    expect_identical(d$change, 0)
+    expect_false(isTRUE(d$detected))
+    expect_gt(d$upper - d$lower, 0.01)
+  }
+})
+
 test_that("64-bit integer columns are read as their values", {
   # Built without bit64: the class stores the integer's bits in a double.
   i64 <- function(x) {

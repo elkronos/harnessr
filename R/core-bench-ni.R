@@ -818,8 +818,8 @@ report_ni <- function(reg, arms, S, U, n, p, counts) {
   t_power <- if (C > 1L) stats::qt(reg$power, C - 1L) else NA_real_
   i1 <- match(tab$new, arms); i2 <- match(tab$reference, arms)
   den <- matrix(n, C, K)
-  D <- S[, i1, drop = FALSE] - S[, i2, drop = FALSE]
-  Du <- U[, i1, drop = FALSE] - U[, i2, drop = FALSE]
+  D <- paired_sums(S[, i1, drop = FALSE], S[, i2, drop = FALSE])
+  Du <- paired_sums(U[, i1, drop = FALSE], U[, i2, drop = FALSE])
   est <- colSums(D) / I
   cost_est <- colSums(Du) / I
   out <- data.frame(new = tab$new, reference = tab$reference, label = tab$label,
@@ -832,7 +832,7 @@ report_ni <- function(reg, arms, S, U, n, p, counts) {
   if (is.null(counts)) return(out)
   # The accuracy difference: the cluster-robust t interval of the report's
   # paired differences, one-sided, on C - 1 degrees of freedom.
-  va <- cluster_ratio_se(D, den)
+  va <- cluster_ratio_se(D, den, size = S[, i1, drop = FALSE] + S[, i2, drop = FALSE])
   se <- unname(va$se)
   ru <- ratio_boot(Du, den, counts)
   sh <- discordant_shares(p, i1, i2)

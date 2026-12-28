@@ -478,10 +478,15 @@ drift_compare <- function(fz, lv, arm, reference_hash, alpha, alert, B, seed, li
   ci <- match(fz$cluster, clusters)
   C <- length(clusters)
   n <- tabulate(ci, nbins = C)
-  sums <- rowsum(cbind(p, q, q - p, ex), ci, reorder = TRUE)
+  # From the counts, so clusters with as many right answers in both sessions
+  # are tied to the last bit, whichever items they are on.
+  by_count <- rowsum(cbind(k, mm), ci, reorder = TRUE)
+  by_flip <- rowsum(cbind(g, (f0 + h) / 2), ci, reorder = TRUE)
+  sums <- cbind(by_count[, 1] / Rf, by_count[, 2] / Rl)
+  sums <- cbind(sums, paired_sums(sums[, 2], sums[, 1]), paired_sums(by_flip[, 1], by_flip[, 2]))
   notes <- character(0)
 
-  acc <- data.frame(frozen = mean(p), live = mean(q), change = mean(q - p),
+  acc <- data.frame(frozen = mean(p), live = mean(q), change = sum(sums[, 3]) / I,
                     lower = NA_real_, upper = NA_real_, bca = NA, p_value = NA_real_,
                     detected = NA, method = NA_character_, stringsAsFactors = FALSE)
   ins <- data.frame(replicate_flip = mean(f0), live_flip = mean(h), cross_flip = mean(g),
@@ -490,7 +495,8 @@ drift_compare <- function(fz, lv, arm, reference_hash, alpha, alert, B, seed, li
                     method = NA_character_, stringsAsFactors = FALSE)
   if (C >= 2L) {
     den <- matrix(n, C, 2L)
-    va <- cluster_ratio_se(sums[, 3:4, drop = FALSE], den)
+    va <- cluster_ratio_se(sums[, 3:4, drop = FALSE], den,
+                           size = cbind(sums[, 1] + sums[, 2], rowSums(by_flip)))
     se <- unname(va$se); df <- va$df
     # A statistic that is the same in every cluster has cluster variance 0
     # and every resample equal: that says nothing about how much it varies,
@@ -500,7 +506,7 @@ drift_compare <- function(fz, lv, arm, reference_hash, alpha, alert, B, seed, li
       counts <- with_private_rng(seed, cluster_counts(C, B))
       rb <- ratio_boot(sums[, 3:4, drop = FALSE], den, counts)
       floor <- 1 / (B + 1)
-      flat <- flat | c(diff(range(rb$t[, 1])) == 0, diff(range(rb$t[, 2])) == 0)
+      flat <- flat | c(diff(range(rb$t[, 1])) <= tol, diff(range(rb$t[, 2])) <= tol)
     }
 
     # Test (a), two-sided at level a.

@@ -23,6 +23,11 @@
 * `hr_judge_validate()` warns (class `hr_label_off_scale`) when a human label
   is not one of the judge's grades, such as `"Pass"` for `"pass"`. It still
   counts as negative.
+* Two arms, or two sessions, with the same number of right runs in every
+  cluster have a cluster variance of 0, whichever items the runs are on.
+  Rounding in the last bit could give `hr_report()` an interval of no width, a
+  passed non-inferiority test, a different rank, and `hr_drift_check()` a
+  detected change.
 
 # harnessr 0.9.0
 
