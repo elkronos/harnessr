@@ -18,7 +18,8 @@
 * A blank human label is missing, as `NA` is. `hr_judge_validate()` and
   `hr_judge_revalidate()` counted a blank cell of a labelling sheet as a
   negative, which could pass the minimum number of negatives and move the
-  specificity. `hr_agreement()` and `hr_alt_test()` took it for a category,
+  specificity. A validation made from such labels no longer agrees with them
+  when it is checked: run it again. `hr_agreement()` and `hr_alt_test()` took it for a category,
   and `hr_benchmark()` scored the item as wrong.
 * `hr_judge_validate()` warns (class `hr_label_off_scale`) when a human label
   is not one of the judge's grades, such as `"Pass"` for `"pass"`. It still

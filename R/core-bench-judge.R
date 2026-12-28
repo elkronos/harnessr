@@ -1076,6 +1076,8 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
     by_grade <- grade_text && !is.null(pass)
   } else if (length(positive) != 1L || is.na(positive)) {
     gr_abort("`positive` must be one value.", class = "gr_bad_setting")
+  } else {
+    by_grade <- identical(parts$mode, "grade") && as.character(positive) %in% parts[["grades"]]
   }
   if (!is.null(column("config_hash"))) {
     h <- as.character(column("config_hash"))
