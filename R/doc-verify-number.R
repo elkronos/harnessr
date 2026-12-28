@@ -1268,7 +1268,8 @@ figures_rescaled <- function(readings, source) {
 .gr_fall_patterns <- local({
   start <- "(?<![\\p{L}\\p{N}-])"
   noun <- paste0("(?:reductions?|decreases?|declines?|drops?|falls?|loss(?:es)?|deficits?|",
-                 "decrements?|shrinkage|lowering|worsening)(?![\\p{L}-])")
+                 "decrements?|shrinkage|lowering|worsening|(?:weight|blood|height|volume|time|",
+                 "income) lost)(?![\\p{L}-])")
   verb <- paste0("(?:fell|fallen|falls?|falling|(?:decreas|reduc|declin)(?:e|ed|es|ing)|",
                  "drop(?:s|ped|ping)?|lower(?:ed|s|ing)|shr[aiu]nk(?:s|ing)?|lost|los(?:e|es|ing)|",
                  "down|worsen(?:ed|s|ing)?)(?![\\p{L}-])")
@@ -1279,7 +1280,7 @@ figures_rescaled <- function(readings, source) {
                   "greater\\b|more\\b|improv|var(?:y|ied|ies)\\b|trials?\\b|stud(?:y|ies)\\b|",
                   "with\\s+an?\\b)")
   words <- function(n) sprintf("(?:\\s+(?!%s)[\\p{L}\\p{N}'.%%/-]+){0,%d}?", other, n)
-  about <- paste0("(?:\\s*(?:about|approximately|around|some|only|just|nearly|almost|roughly|over|",
+  about <- paste0("(?:\\s*(?:about|approximately|around|some|only|just|nearly|almost|roughly|over|more than|",
                   "on average|an? (?:average|mean|median|total|estimated)(?: of)?|as much as|up to|",
                   "at least|a further|another|an additional|an?|\\w+ly)\\b,?)*")
   says <- "(?:\\s*(?:,?\\s*\\b(?:of|was|were|is|are|by|averag(?:ed|ing)|being|reached|equal(?:led|s)?)\\b|[:=|,]))?"
@@ -1290,9 +1291,12 @@ figures_rescaled <- function(readings, source) {
   list(
     # "a reduction in pain of 0.41", "weight loss at a year was 0.41"
     noun = paste0(start, noun, "(?:\\s+(?:in|of|from|for|with|at|after|over|during|on)\\b",
-                  words(8L), ")?", says, about, open),
+                  words(8L), ")?(?:\\s*\\([^()\\p{N}]{1,20}\\))?", says, about, open),
     # "fell by 0.41", "reduced the mean score by about 0.41", "lost 3.2 kg"
-    verb = paste0(start, verb, "(?:", words(8L), ",?\\s+by)?", about, open),
+    # "declined at a rate of 45 mL", "reduced from 130 to 92, a change of 38"
+    verb = paste0(start, verb, "(?:", words(8L), ",?\\s+by|\\s+at an?(?: \\p{L}+)? rate of|",
+                  "\\s+from [^;:()]{1,40} to [^;:()]{1,30}?,? (?:a|an|with a) (?:\\p{L}+ )?",
+                  "(?:change|difference) of)?", about, open),
     # "was lower in the treated group by 0.41", "lower by 0.41"
     lower = paste0(start, "(?:", be, "\\s+(?:[\\p{L}]+\\s+){0,2}", worse, words(8L), "|", worse, ")",
                    "\\s+by", about, open),
@@ -1300,12 +1304,17 @@ figures_rescaled <- function(readings, source) {
     negative = paste0(start, "(?:negative|inverse)\\s+(?!variance|probability)(?:[\\p{L}]+\\s+){0,3}?",
                       "(?:differences?|changes?|associations?|correlations?|relationships?|effects?|",
                       "coefficients?|slopes?|estimates?)", words(6L), "\\s*[(\\[,]?\\s*",
-                      "(?:[\\p{L}]{1,4}\\s*[=:])?", says, open),
+                      "(?:[\\p{L}]{1,4}\\s*[=:])?", says, open, "|",
+                      # "the correlation was inverse (r = 0.34)"
+                      "(?:association|correlation|relationship) (?:was|is) (?:\\p{L}+ )?",
+                      "(?:negative|inverse)\\s*[(\\[,]\\s*(?:[\\p{L}]{1,4}\\s*[=:])?\\s*$"),
     # "Pain was lower with the drug (mean difference 0.41": the direction in the
     # clause and the size after it. Only for a figure written without a minus.
     clause = paste0("(?:", start, be, "\\s+(?:(?!not\\b)[\\p{L}]+\\s+){0,2}",
                     "(?:lower|less|fewer|worse|shorter|smaller)\\b|",
-                    start, "(?:negatively|inversely)\\b|", start, verb, ")",
+                    start, "(?:negatively|inversely)\\b|", start, verb, "|",
+                    # "less pain (MD 1.2)"
+                    start, "(?:less|fewer)\\s+(?!than\\b)\\p{L}+(?=\\s*\\()", ")",
                     "[^().;:\\[\\]\\p{N}]{0,120}[(\\[,:][^().;\\[\\]\\p{N}]{0,60}$"),
     # "0.41 points lower than placebo", "a 0.41-point reduction", "45 fewer deaths"
     after = paste0(unit, "(?:fewer\\b|", noun, "|(?:lower|less|below|down|worse|shorter)",
@@ -1316,7 +1325,14 @@ figures_rescaled <- function(readings, source) {
     # What may stand between a figure and the range, interval or pair it opens.
     joined = paste0("^\\s*(?:%|[\\p{L}/]+(?:[ -][\\p{L}]+)?)?\\s*",
                     "(?:(?:[,;:(\\[=%\u00b1]|\\+/-|(?:to|and|or|by|ci|cri|confidence|credible|",
-                    "intervals?|sd|se|range|iqr|from|between)\\b)\\s*)+$"))
+                    "intervals?|sd|se|range|iqr|from|between)\\b)\\s*)+$"),
+    # "12.4 in the drug group and 5.1 in the placebo group": one verb, two arms.
+    arms = paste0("^\\s*%?(?:\\s+(?!(?:in|with|for|among|on|at)\\b)[\\p{L}/]+){0,3}\\s+",
+                  "(?:in|with|for|among|on|at)", words(6L),
+                  ",? (?:and|versus|vs\\.?|compared with|but)(?: only| just| by)?\\s*$"),
+    # What makes the figure after "and" some other quantity.
+    in_arm = paste0("^\\s*%?(?:\\s+(?!(?:in|with|for|among|on|at)\\b)[\\p{L}/]+){0,2}\\s+",
+                    "(?:in|with|for|among|on|at)\\b"))
 })
 
 #' Whether a sentence says in words that each of its figures is a fall.
@@ -1340,7 +1356,8 @@ figure_falls <- function(text, at, end, negative) {
   fall <- has(p$noun, before) | has(p$verb, before) | has(p$lower, before) |
     has(p$negative, before) | has(p$after, after) | (!negative & has(p$clause, before))
   if (n > 1L) {
-    joined <- has(p$joined, substring(text, end[-n], at[-1L] - 1L))
+    between <- substring(text, end[-n], at[-1L] - 1L)
+    joined <- has(p$joined, between) | (has(p$arms, between) & has(p$in_arm, after[-1L]))
     for (i in seq_len(n)[-1L]) fall[i] <- fall[i] || (fall[i - 1L] && joined[i - 1L])
   }
   fall
