@@ -432,7 +432,7 @@ seed_matches <- function(recs, seeds) {
       sub <- rbind(recs[cand, cols, drop = FALSE], seeds[s, cols, drop = FALSE])
       sub$record_id <- c(which(cand), 0L)
       rownames(sub) <- NULL
-      hit <- dedupe_records(sub, "doi+title")[nrow(sub)]
+      hit <- dedupe_records(sub, "doi+title", say = FALSE)[nrow(sub)]
       if (!is.na(hit)) {
         out$record_id[s] <- as.integer(hit)
         next

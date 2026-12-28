@@ -354,3 +354,36 @@ test_that("a record that lost its first line is kept, and said", {
   expect_equal(r$records$title, titles)
   expect_equal(r$records$authors, c("Smith J", "Lee K", "Kim S"))
 })
+
+test_that("works that share a DOI are not merged when title and author both differ", {
+  rec <- function(title, author, doi, ab = NULL) {
+    c("TY  - ABST", if (!is.null(author)) paste0("AU  - ", author), paste0("TI  - ", title),
+      "PY  - 2020", paste0("DO  - ", doi), if (!is.null(ab)) paste0("AB  - ", ab), "ER  - ")
+  }
+  f <- withr::local_tempfile(fileext = ".ris")
+  supp <- "10.1111/suppl.123"
+  writeLines(c(rec("Sleep and memory in older adults: a cohort", "Smith, J.", supp),
+               rec("Exercise reduces falls: a randomised trial", "Jones, K.", supp, "Falls fell."),
+               rec("Exercise reduces falls", "Jones K", supp),
+               rec("Sleep & memory in older adults", "Smith J", supp, "Memory held.")), f)
+  for (how in c("doi", "doi+title")) {
+    expect_warning(r <- gr_records(f, dedupe = how), "works of their own", class = "gr_shared_doi")
+    expect_identical(r$records$duplicate_of, c(NA, NA, 2L, 1L))
+    expect_equal(r$records$abstract[1:2], c("Memory held.", "Falls fell."))
+  }
+
+  # One paper, written otherwise: still merged, and without a word where the
+  # titles share their words.
+  one <- "10.1000/x12345"
+  writeLines(c(rec("Sleep and memory in older adults: a cohort study", "Smith, J.", one),
+               rec("SLEEP AND MEMORY IN OLDER ADULTS", "Jane Smith", one),
+               rec("Memory and sleep in older adults", "Lee P", one)), f)
+  expect_no_warning(r <- gr_records(f))
+  expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
+  # A translated title keeps its author, and an unknown author settles nothing.
+  writeLines(c(rec("Sleep and memory in older adults", "Garcia, M.", one),
+               rec("Sue\u00f1o y rendimiento en personas mayores", "Garcia M", one),
+               rec("Schlaf bei \u00e4lteren Menschen", NULL, one)), f)
+  expect_warning(r <- gr_records(f), "titles differ", class = "gr_shared_doi")
+  expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
+})

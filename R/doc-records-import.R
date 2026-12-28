@@ -895,7 +895,7 @@ finish_records <- function(df) {
 #'   place.
 #' @param search A [gr_search()] describing how the export was produced.
 #'   Optional; supply it because a review has to report the search.
-#' @param dedupe `"doi"` matches on DOI alone; `"doi+title"` (the default) falls
+#' @param dedupe `"doi"` matches on the DOI; `"doi+title"` (the default) falls
 #'   back to normalised title and year when a DOI cannot settle it, which is
 #'   what catches the same conference paper indexed twice, or indexed once with
 #'   its DOI and once without. The title fallback also needs the first author's
@@ -912,6 +912,10 @@ finish_records <- function(df) {
 #'   at all, only when the venues do not disagree and the surname (not a given
 #'   name) or the venue confirms it. The kept row takes any field it lacks (the
 #'   DOI, the journal) from the rows merged into it. `"none"` keeps everything.
+#'   Records with one DOI whose titles and first authors are both plainly
+#'   different, as in a conference supplement exported under a single DOI, are
+#'   kept apart, and records merged on a DOI although their titles differ are
+#'   named, each with a warning of class `gr_shared_doi`.
 #' @return An object of class `gr_records`:
 #'   \describe{
 #'     \item{`records`}{One row per distinct work, with `duplicate_of` naming the
