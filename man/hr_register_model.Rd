@@ -67,7 +67,10 @@ default) prices them as other input tokens, which never undercounts.}
 \item{cache_write_usd}{Price per 1M input tokens the provider wrote to its
 prompt cache, where writing is billed at its own rate (Anthropic bills a
 five-minute write at 1.25 times the input price). \code{NA} (the default)
-prices them as other input tokens.}
+prices them as other input tokens, which is too low where writing costs
+more: the recorded cost is then below the bill, and a spending limit lets
+through that much more. A Messages client warns of it once per model
+(class \code{hr_cache_write_price}).}
 
 \item{effective_window}{The length in tokens up to which the model was
 measured to use its context well, as \code{\link[=hr_probe_window]{hr_probe_window()}} measures it;

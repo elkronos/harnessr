@@ -160,7 +160,9 @@ stop_if_no_credentials <- function(client) {
 #' step resends the whole conversation, that is most of the cost. The
 #' tokens read from and written to the cache are reported in each step's
 #' usage and priced with `cached_input_usd` and `cache_write_usd`
-#' ([hr_register_model()]). An account whose key is not tied to a
+#' ([hr_register_model()]). Register `cache_write_usd`: without it the tokens
+#' written are priced as plain input, below what is billed, and the first
+#' request that writes some warns (class `hr_cache_write_price`). An account whose key is not tied to a
 #' workspace also needs `headers = c("anthropic-workspace-id" = ...)`.
 #' The API version used refuses `temperature`, so none is sent.
 #' @section Endpoints behind a company gateway:

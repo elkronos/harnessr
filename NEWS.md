@@ -112,6 +112,11 @@
   call now fails and names the address, for model calls and embeddings alike.
   A 307 or 308 within the same scheme, host and port, or from http to https on
   the same host, is still followed.
+* A request that writes to Anthropic's five-minute prompt cache warns, once
+  per model, when the model has no `cache_write_usd` (class
+  `hr_cache_write_price`). The tokens written are then priced as plain input,
+  below the 1.25 times it that is billed, so the recorded cost is too low and
+  a spending limit can be passed. The recorded prices have not changed.
 
 # harnessr 0.9.0
 

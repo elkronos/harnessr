@@ -319,6 +319,11 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
         if (temperature_dropped_first(as_chr1(w$model, ""))) warning(w)
         invokeRestart("muffleWarning")
       }
+      # And the one about the price of cache writes.
+      if (inherits(w, "hr_cache_write_price")) {
+        if (price_warning_first(paste0("cache_", w$ttl), as_chr1(w$model, ""))) warning(w)
+        invokeRestart("muffleWarning")
+      }
       if (inherits(w, "hr_unpriced_model") || inherits(w, "hr_stale_price")) {
         model <- as_chr1(w$model, NA_character_)
         limit <- finite_limit(trace_governor(trace)$max_cost_usd)

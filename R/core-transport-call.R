@@ -605,6 +605,8 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
                draw_scope = draw_scope, overflow = overflow,
                overflow_retry = overflow_retry)
   if (!is.null(retry_refusal)) governor_refuse(trace, retry_refusal)
+  # After the step is recorded, so a warning made an error loses no paid call.
+  if (!isTRUE(res$cached)) messages_warn_5m_price(client, model, res$usage, trace)
   if (is.null(overflow)) return(res)
   signalCondition(structure(class = c("hr_context_overflow", "condition"), list(
     message = as_chr1(res$error, "context overflow"), call = NULL, label = label, model = model,

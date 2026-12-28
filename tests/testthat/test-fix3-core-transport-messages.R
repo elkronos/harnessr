@@ -58,3 +58,45 @@ test_that("with the one-hour rate registered the ledger and the worst case are t
                                            cache_write_tokens = 100000)), 0.6)
   expect_equal(harnessr:::worst_case_usd("fix3-1h-hour", 100000, 0), 0.6)
 })
+
+test_that("a five-minute cache write with no write price warns once, when one is reported", {
+  local_1h_models()
+  written <- 3000L
+  local_mocked_bindings(POST = function(...) {
+    structure(list(url = "https://x.invalid", status_code = 200L,
+                   headers = structure(list(`content-type` = "application/json"),
+                                       class = c("insensitive", "list")),
+                   content = charToRaw(sprintf(paste0(
+                     '{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":',
+                     '{"input_tokens":10,"cache_creation_input_tokens":%d,"output_tokens":10}}'),
+                     written))), class = "response")
+  }, .package = "httr")
+  ask <- function(model, ttl = "5m", trace = hr_trace()) {
+    hr_call(hr_client(model = model, api = "messages", api_key = "not-a-key",
+                      base_url = "https://x.invalid", prompt_cache = ttl, max_retries = 0L),
+            "U", trace = trace)
+  }
+  # Nothing written, nothing under-priced.
+  written <- 0L
+  expect_no_warning(ask("fix3-1h-nowrite"))
+  written <- 3000L
+  # No trace: no cost and no limit is kept.
+  expect_no_warning(ask("fix3-1h-nowrite", trace = NULL))
+  tr <- hr_trace()
+  w <- NULL
+  withCallingHandlers(ask("fix3-1h-nowrite", trace = tr), hr_cache_write_price = function(e) {
+    w <<- e
+    invokeRestart("muffleWarning")
+  })
+  expect_match(conditionMessage(w), "cache_write_usd = 3.75", fixed = TRUE)
+  expect_equal(w$needed_usd, 3.75)
+  # The recorded cost is what it was.
+  expect_equal(tr$spent_usd, (3010 * 3 + 10 * 15) / 1e6)
+  expect_no_warning(ask("fix3-1h-nowrite"))
+  # A registered rate, no price and no cache are left alone.
+  st <- harnessr:::hr_state
+  st$price_warned <- list()
+  expect_no_warning(ask("fix3-1h-five"))
+  expect_no_warning(ask("fix3-1h-nowrite", ttl = "none"))
+  expect_no_warning(suppressWarnings(ask("fix3-1h-noprice"), classes = "hr_unpriced_model"))
+})
