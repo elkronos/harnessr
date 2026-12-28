@@ -1104,7 +1104,8 @@ request_replay_key <- function(req, model, effort, sent_effort = FALSE) {
   if (is.null(info)) return(NA_character_)
   temperature <- if (isTRUE(sent_effort)) NULL else call_temperature(req$temperature, info)
   replay_key(req$messages, model, effort, temperature = temperature, max_output = req$asked_cap,
-             schema = req$schema, schema_name = req$schema_name, tools = req$tools)
+             schema = req$schema, schema_name = req$schema_name, tools = req$tools,
+             extra = req$extra)
 }
 
 #' The address a prepared request goes to.

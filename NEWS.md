@@ -124,6 +124,13 @@
   warns once for each model and reason (class `hr_reply_incomplete`), and
   makes an answer partial. It is not written to an `hr_cache()`, and one
   stored there by an earlier version is asked again.
+* A replay tells apart calls that differ in the fields passed in the `...` of
+  `hr_call()` (`seed`, `top_p`, `stop`). They were left out of the replay key,
+  so a call with one seed was answered with the reply to another and no miss
+  was counted. The key of a call without such fields is what it was. An older
+  recording still replays where its steps show the same fields, warns
+  (`hr_legacy_key`) where they cannot show them, and otherwise misses. A
+  client's own `extra_body` is still not compared, and the help now says so.
 
 # harnessr 0.9.0
 

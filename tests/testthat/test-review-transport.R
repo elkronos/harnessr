@@ -607,3 +607,84 @@ test_that("a tool loop does not call a filtered reply answered", {
   expect_identical(out$stop, "cut_off")
   expect_identical(out$text, "Half an ans")
 })
+
+# ---------------------------------------------------------------------------
+# A replay of calls with fields in `...`
+# ---------------------------------------------------------------------------
+
+# A trace of hr_call()s that differ only in what they pass in `...`. `old`
+# gives the steps the key they had before it covered those fields.
+extra_trace <- function(client, asked, old = FALSE) {
+  tr <- hr_trace()
+  n <- 0L
+  local_mocked_bindings(POST = function(...) {
+    n <<- n + 1L
+    review_response(review_reply(paste("reply", n)))
+  }, .package = "httr")
+  for (a in asked) do.call(hr_call, c(list(client, "q", trace = tr), a))
+  if (old) {
+    plain <- hr_trace()
+    hr_call(client, "q", trace = plain)
+    for (i in seq_along(tr$steps)) tr$steps[[i]]$replay_key <- plain$steps[[1]]$replay_key
+  }
+  tr
+}
+
+test_that("a replay does not answer a call with the reply to other fields in `...`", {
+  cl <- review_client()
+  tr <- extra_trace(cl, list(list(seed = 1), list(seed = 2, top_p = 0.5), list()))
+  keys <- vapply(tr$steps, function(s) s$replay_key, "")
+  expect_length(unique(keys), 3L)
+  rp <- hr_replay_client(tr)
+  # In any order, and with the fields in any order.
+  expect_identical(hr_call(rp, "q")$text, "reply 3")
+  expect_identical(hr_call(rp, "q", top_p = 0.5, seed = 2)$text, "reply 2")
+  expect_identical(hr_call(rp, "q", seed = 1L)$text, "reply 1")
+  expect_identical(rp$stats()$legacy_hits, 0L)
+  expect_error(hr_call(hr_replay_client(tr), "q", seed = 3), "passes in `...` (seed)",
+               class = "gr_replay_miss", fixed = TRUE)
+  # And no fields where only a call with some was recorded.
+  one <- extra_trace(cl, list(list(seed = 1)))
+  expect_error(hr_call(hr_replay_client(one), "q"), "They differ in the fields passed in `...`.",
+               class = "gr_replay_miss", fixed = TRUE)
+  # A field given as NULL is not sent, and is no part of the key.
+  expect_identical(harnessr:::replay_key(list(), "m", extra = list(seed = NULL)),
+                   harnessr:::replay_key(list(), "m"))
+})
+
+test_that("a recording from before the key covered `...` replays or misses, never mixes", {
+  cl <- review_client()
+  tr <- extra_trace(cl, list(list(seed = 1), list(seed = 2), list()), old = TRUE)
+  f <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, f)
+  rp <- hr_replay_client(f)
+  expect_no_warning(b <- hr_call(rp, "q", seed = 2))
+  expect_identical(b$text, "reply 2")
+  expect_error(hr_call(rp, "q", seed = 3), class = "gr_replay_miss")
+  # The whole run, in its order.
+  rp <- hr_replay_client(f)
+  expect_identical(c(hr_call(rp, "q", seed = 1)$text, hr_call(rp, "q", seed = 2)$text,
+                     hr_call(rp, "q")$text), paste("reply", 1:3))
+  # The same fields beside a client's own cannot be told from others.
+  own <- extra_trace(review_client(extra_body = list(top_p = 0.1)), list(list(seed = 1)),
+                     old = TRUE)
+  expect_error(hr_call(hr_replay_client(own), "q", seed = 1), "extra_body",
+               class = "gr_replay_miss")
+  # Without fields of the call, a run recorded with an extra_body replays.
+  own <- extra_trace(review_client(extra_body = list(top_p = 0.1)), list(list()))
+  expect_identical(hr_call(hr_replay_client(own), "q")$text, "reply 1")
+})
+
+test_that("an older recording through a mock client replays its fields with a warning", {
+  local_registries()
+  n <- 0L
+  cl <- hr_mock_client(function(m, p) paste("reply", n <<- n + 1L))
+  tr <- extra_trace(cl, list(list(seed = 1), list(seed = 2)), old = TRUE)
+  rp <- hr_replay_client(tr)
+  expect_warning(a <- hr_call(rp, "q", seed = 1), "passed in `...`", class = "hr_legacy_key",
+                 fixed = TRUE)
+  expect_identical(a$text, "reply 1")
+  expect_no_warning(b <- hr_call(rp, "q", seed = 2))
+  expect_identical(b$text, "reply 2")
+  expect_identical(rp$stats()$legacy_hits, 2L)
+})
