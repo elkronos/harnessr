@@ -156,6 +156,11 @@
 * A MathML formula in an HTML page is read with its structure: "1/2", "10^6",
   "sqrt(16)". Its numbers were run together, so a fraction 1/2 read "12".
   Requests change only for pages with such a formula.
+* The parts of one written number no longer verify as values: 200 from "1'200"
+  or from a number grouped by a thin space, 3.2 or 5 from "3.2 x 10^-5", 2 from
+  "2 1/2 tablets". The 5.6 of "5.6 x 10^9/L" still does, as the count in that
+  unit. In an English sentence "132,6 mmHg" is 132.6, and not 132 or 6; "arms
+  1,2 and 3" is still a list.
 
 # harnessr 0.9.0
 

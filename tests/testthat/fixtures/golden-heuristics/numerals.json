@@ -22,27 +22,27 @@
   {
     "input": "1 234 567",
     "language": ["en"],
-    "numbers": [1, 234, 567, 1234, 1234567, 234567]
+    "numbers": [1234567]
   },
   {
     "input": "1 234",
     "language": ["en"],
-    "numbers": [1, 234, 1234]
+    "numbers": [1234]
   },
   {
     "input": "1.234.567",
     "language": ["en"],
-    "numbers": [1.234, 0.567, 1234567]
+    "numbers": [1234567]
   },
   {
     "input": "1'234'567",
     "language": ["en"],
-    "numbers": [1, 234, 567, 1234, 1234567, 234567]
+    "numbers": [1234567]
   },
   {
     "input": "1 234,5",
     "language": ["en"],
-    "numbers": [1, 234, 5, 1234.5, 234.5]
+    "numbers": [1, 1234.5, 234.5]
   },
   {
     "input": "3.14",
@@ -62,7 +62,7 @@
   {
     "input": "45,2",
     "language": ["en"],
-    "numbers": [45, 2, 45.2]
+    "numbers": [45.2]
   },
   {
     "input": "2·5",
@@ -182,7 +182,7 @@
   {
     "input": "€45,2 Mio.",
     "language": ["en"],
-    "numbers": [45, 2, 45.2, 45200000]
+    "numbers": [45.2, 45200000]
   },
   {
     "input": "¥3万",
@@ -192,12 +192,12 @@
   {
     "input": "1,2 millions d'euros",
     "language": ["en"],
-    "numbers": [1, 2, 1.2, 1200000]
+    "numbers": [1.2, 1200000]
   },
   {
     "input": "1,2 Millionen Euro",
     "language": ["en"],
-    "numbers": [1, 2, 1.2, 1200000]
+    "numbers": [1.2, 1200000]
   },
   {
     "input": "1,2 millones de dólares",
@@ -292,22 +292,22 @@
   {
     "input": "3.2 x 10^-5",
     "language": ["en"],
-    "numbers": [3.2, 10, 5, 3.2e-05, 1e-05]
+    "numbers": [3.2e-05]
   },
   {
     "input": "3.2 × 10⁻⁵",
     "language": ["en"],
-    "numbers": [3.2, 10, 5, 3.2e-05, 1e-05]
+    "numbers": [3.2e-05]
   },
   {
     "input": "3.2 x 10-5",
     "language": ["en"],
-    "numbers": [3.2, 10, 5, 3.2e-05]
+    "numbers": [3.2e-05]
   },
   {
     "input": "2.1·10⁻³",
     "language": ["en"],
-    "numbers": [2.1, 0.1, 3, 10, 0.0021, 0.001]
+    "numbers": [0.0021]
   },
   {
     "input": "p < 0.001",

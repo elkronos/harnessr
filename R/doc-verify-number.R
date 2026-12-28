@@ -35,10 +35,12 @@ extract_verbatim_source <- function(d) {
 #' * digits with comma thousands, a decimal point and an exponent; ".05" is
 #'   0.05, as APA style writes p-values. A comma is a thousands separator
 #'   only in a well-formed group ("1,204", "3,120,000", the Indian
-#'   "1,20,000"): "12,5" is never 125. In an English quotation it is 12 and 5,
-#'   as a list writes them, besides 12.5;
-#' * thousands grouped by a space (thin and no-break spaces included), an
-#'   apostrophe or, with a decimal comma, a dot: "1 204", "1'204", "1.204,5";
+#'   "1,20,000"): "12,5" is never 125. In an English quotation it is 12.5,
+#'   and 1 and 2 as well only where the sentence lists them ("arms 1,2 and
+#'   3", comma_listed());
+#' * thousands grouped by a space, an apostrophe or, with a decimal comma, a
+#'   dot: "1 204", "1'204", "1.204,5". Only around an ordinary space are the
+#'   parts numbers too, since "arm 1 200 patients" is two;
 #' * a decimal comma ("0,45") and the Lancet's middle-dot decimal point
 #'   (U+00B7). A figure that is a thousands group as well ("120,000") is
 #'   read as a decimal too only where commas are decimal: in a quotation
@@ -48,7 +50,8 @@ extract_verbatim_source <- function(d) {
 #'   which it is;
 #' * scientific notation: "3.2 x 10^-5", with a multiplication sign (U+00D7)
 #'   and a superscript exponent (U+207B U+2075), and "3.2 x 10-5" as a PDF
-#'   text layer flattens the superscript;
+#'   text layer flattens the superscript. Its parts are not numbers it
+#'   states, but for the 5.6 of "5.6 x 10^9/L";
 #' * a scale word or suffix on the whole figure before it, never its tail, and
 #'   on a half that belongs to it ("half a million", "2 and a half million",
 #'   "1.2 million", "$3bn", "$1.2 bn", 3 followed by
@@ -75,7 +78,9 @@ quote_numbers <- function(s, lang = NULL) {
   if (grepl(",", s, fixed = TRUE)) s <- comparison_decimals(s, signed_only = TRUE)
   if (is.null(lang)) lang <- quote_language(s, folded = TRUE)
   # A middle dot (U+00B7) is a decimal point in Lancet style, between two
-  # digits, and a multiplication sign before a power of ten.
+  # digits, and a multiplication sign before a power of ten: with an exponent
+  # after the 10 it is nothing else.
+  s <- gsub("\u00b7(?=\\s*10\\s*(?:\\^|\\*\\*))", " x ", s, perl = TRUE)
   times <- gsub("\u00b7(?=\\s*10)", " x ", s, perl = TRUE)
   forms <- c(gsub("(?<=[0-9])\u00b7(?=[0-9])", ".", s, perl = TRUE),
              if (!identical(times, s)) times)
@@ -112,12 +117,26 @@ fold_numerals <- function(s) {
     sign <- ifelse(grepl("^[-\u2212]", x, perl = TRUE), "-", "")
     paste0("^", sign, chartr(sup, "0123456789+-", sub("^[-\u2212]", "", x, perl = TRUE)))
   })
+  # A no-break or thin space before three digits groups them: one number, never
+  # two. An ordinary space may part two, and stays (digit_numbers()).
+  s <- join_groups(s, "[\u00a0\u2007\u2009\u202f]")
   s <- gsub("[\u00a0\u2007\u2009\u202f]", " ", s, perl = TRUE)
   s <- lower_text(gsub("\u2212", "-", s, fixed = TRUE))
   s <- gsub("(?<=\\p{Latin})\\p{M}+", "", s, perl = TRUE)
   s <- chartr(.gr_accent_fold$from, .gr_accent_fold$to, s)
   gsub("\u00df", "ss", gsub("\u00e6", "ae", gsub("\u0153", "oe", s, fixed = TRUE),
                             fixed = TRUE), fixed = TRUE)
+}
+
+#' `s` with the thousands that `mark` groups written without it: "1'200" as
+#' "1200".
+#' @noRd
+join_groups <- function(s, mark) {
+  m <- gregexpr(paste0("(?<![0-9.,])(?<![0-9]", mark, ")[1-9][0-9]{0,2}(?:", mark, "[0-9]{3})+(?![0-9])"),
+                s, perl = TRUE)
+  hit <- regmatches(s, m)[[1L]]
+  if (length(hit)) regmatches(s, m) <- list(gsub(mark, "", hit, perl = TRUE))
+  s
 }
 
 #' Lower-case Latin letters with a diacritic, and the letter each is without
@@ -163,14 +182,8 @@ digit_numbers <- function(s, lang = NULL) {
   s <- gsub(paste0("(?<![0-9.,])([0-9]{1,3})(?: and a half| ?\u00bd)", before_scale), "\\1.5", s,
             perl = TRUE)
   s <- gsub(paste0("(?<![0-9])(?<![0-9] )\u00bd", before_scale), "0.5", s, perl = TRUE)
-  # A group of three zeros after a digit and a space is the rest of a number:
-  # "10 000 patients" states no 0 and, before a scale word, no 0 million.
-  spaced <- s
-  s <- gsub("(?<![0-9.,])([0-9]{1,3})[ ']000(?![0-9])", "\\1000", s, perl = TRUE)
-  s <- gsub("(?<=000)[ ']000(?![0-9])", "000", s, perl = TRUE)
-  grab <- function(pat, x = s) regmatches(x, gregexpr(pat, x, perl = TRUE))[[1]]
-  groups <- function(pat) lapply(grab(pat), function(x)
-    regmatches(x, regexec(pat, x, perl = TRUE))[[1]][-1L])
+  # An apostrophe between digits only ever groups them.
+  s <- join_groups(s, "'")
   # A figure before a scale word may use either comma: "1,200 million" is
   # 1.2e9 in English and "1,2 millions" 1.2e6 in French.
   figure <- function(x) {
@@ -184,14 +197,65 @@ digit_numbers <- function(s, lang = NULL) {
   # "1,234.5 million" 234.5 million.
   fig <- paste0("(?<![0-9])(?<![0-9][.,'])([1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\\.[0-9]+)?|",
                 "[0-9]+(?:[.,][0-9]+)?|(?<![a-z])\\.[0-9]+)")
-
+  # The forms that are one number however they are cut. Each is read here and
+  # taken out, so none of its parts is read as a number of its own: 3.2 is not
+  # what "3.2 x 10^-5" states, nor 2 what "2" and a half sign does.
+  out <- numeric(0)
+  take <- function(pat, value, left = function(g) "") {
+    m <- gregexpr(pat, s, perl = TRUE)
+    if (m[[1L]][1L] < 0L) return(invisible())
+    from <- attr(m[[1L]], "capture.start")
+    size <- attr(m[[1L]], "capture.length")
+    keep <- vapply(seq_len(nrow(from)), function(i) {
+      g <- substring(s, from[i, ], from[i, ] + size[i, ] - 1L)
+      out <<- c(out, value(g))
+      paste0(left(g), " ; ")
+    }, character(1))
+    regmatches(s, m) <<- list(keep)
+    invisible()
+  }
+  # a x 10^b. The figure alone is what a count per litre is given as ("5.6 x
+  # 10^9/L" in a column headed 10^9/L), so it is kept before a slash.
+  times <- "\\s*[x\u00d7\u22c5*]\\s*10"
+  power <- function(g) figure(g[1]) * 10^num(g[2])
+  take(paste0(fig, times, "\\s*(?:\\^|\\*\\*)\\s*[({]?([-+]?[0-9]{1,3})(?![0-9])[)}]?(\\s?/\\s?[a-z\u00b5\u03bc])?"),
+       power, function(g) if (nzchar(g[3])) g[1] else "")
+  # As a PDF's text layer flattens it, "3.2 x 10-5". Not "3 x 10-12", which is
+  # three sets of 10 to 12.
+  take(paste0("(?<![0-9])(?<![0-9][.,'])([0-9]+[.,][0-9]+|[0-9]+(?=", times, "[-+](?:[0-9]|10)(?![0-9])))",
+              times, "([-+][0-9]{1,3})(?![0-9])"), power)
+  signs <- paste(names(.gr_fraction_signs), collapse = "")
+  take(paste0("(?<![0-9.,])([0-9]*)([", signs, "])"), function(g)
+    fraction_readings(if (nzchar(g[1])) num(g[1]) else 0, .gr_fraction_signs[[g[2]]]))
+  # "1/2 tablet", "2 1/2 hours", "1/3 of the women". Not "7/12 patients", which
+  # is two counts.
+  take(paste0("(?<![0-9.,/])(?:([0-9]{1,2}) )?(1/2|[12]/3|[13]/4|[1357]/8)(?= ?-?(?:of|tablets?|tabs?|pills?|",
+              "capsules?|doses?|hours?|hrs?|h|minutes?|days?|weeks?|months?|years?|inch(?:es)?|",
+              "miles?|cups?|teaspoons?|tablespoons?|lit(?:re|er)s?|pints?)(?![a-z]))"), function(g) {
+                part <- num(strsplit(g[2], "/", fixed = TRUE)[[1L]])
+                fraction_readings(if (nzchar(g[1])) num(g[1]) else 0, part[1L] / part[2L])
+              })
+  # Two dots or more group thousands: "1.204.500" is one number.
+  take("(?<![0-9.,])([1-9][0-9]{0,2}(?:\\.[0-9]{3}){2,})(,[0-9]+)?(?![0-9]|[.,][0-9])", function(g)
+    num(paste0(gsub(".", "", g[1], fixed = TRUE), chartr(",", ".", g[2]))))
+  # A group of three zeros after a digit and a space is the rest of a number:
+  # "10 000 patients" states no 0 and, before a scale word, no 0 million.
+  spaced <- s
+  s <- gsub("(?<![0-9.,])([0-9]{1,3})[ ']000(?![0-9])", "\\1000", s, perl = TRUE)
+  s <- gsub("(?<=000)[ ']000(?![0-9])", "000", s, perl = TRUE)
+  grab <- function(pat, x = s) regmatches(x, gregexpr(pat, x, perl = TRUE))[[1]]
+  groups <- function(pat) lapply(grab(pat), function(x)
+    regmatches(x, regexec(pat, x, perl = TRUE))[[1]][-1L])
   # As written: digits, comma thousands, a decimal point, an exponent. A
   # comma that groups no thousands joins a list ("1,2,3" is 1, 2 and 3).
-  # Two figures and one comma are a list in English only: elsewhere "12,5" is
-  # the decimal read below, and so is "0,75" anywhere.
-  written <- grab("(?:[0-9][0-9,]*(?:\\.[0-9]+)?|\\.[0-9]+)(?:e[-+]?[0-9]+)?")
-  commas <- grepl(",", written, fixed = TRUE)
-  out <- c(num(written[!commas]), unlist(lapply(written[commas], function(x) {
+  # Two figures and one comma are a list in English only, and only where the
+  # sentence makes them one (comma_listed()): elsewhere "12,5" is the decimal
+  # read below, and so is "0,75" anywhere.
+  at <- gregexpr("(?:[0-9][0-9,]*(?:\\.[0-9]+)?|\\.[0-9]+)(?:e[-+]?[0-9]+)?", s, perl = TRUE)
+  written <- regmatches(s, at)[[1]]
+  commas <- which(grepl(",", written, fixed = TRUE))
+  out <- c(out, num(written[setdiff(seq_along(written), commas)]), unlist(lapply(commas, function(i) {
+      x <- written[i]
       whole <- sub(",+$", "", sub("[.e].*$", "", x, perl = TRUE))
       rest <- substring(x, nchar(sub("[.e].*$", "", x, perl = TRUE)) + 1L)
       if (grepl(thousands, whole, perl = TRUE)) {
@@ -199,7 +263,8 @@ digit_numbers <- function(s, lang = NULL) {
       }
       parts <- strsplit(whole, ",+", perl = TRUE)[[1]]
       k <- length(parts)
-      if (k == 2L && (!english || grepl("^0+$", parts[1]))) return(numeric(0))
+      if (k == 2L && (!english || grepl("^0+$", parts[1]) ||
+                      (!nzchar(rest) && !comma_listed(s, at[[1]][i], x)))) return(numeric(0))
       parts[k] <- paste0(parts[k], rest)
       num(parts)
     }), use.names = FALSE))
@@ -228,11 +293,9 @@ digit_numbers <- function(s, lang = NULL) {
   if (!comma_decimal) lone <- lone[!grepl(group, lone, perl = TRUE)]
   out <- c(out, num(chartr(",", ".", gsub(".", "", eur, fixed = TRUE))),
            num(chartr(",", ".", lone)))
-  # a x 10^b, and 10^b alone. The caret is optional straight after "10" once
-  # an "x" has said this is a power, because a PDF's text layer writes the
-  # superscript exponent of 3.2 x 10^-5 as "10-5".
-  for (g in groups(paste0(fig, "\\s*[x\u00d7\u22c5*]\\s*10(?:\\s*(?:\\^|\\*\\*)\\s*|(?=[-+]?[0-9]))",
-                          "([-+]?[0-9]{1,3})(?![0-9])"))) {
+  # "2 x 105", which a flattened superscript may be, and "3 x 10-12": a power
+  # and the numbers it is written with. And 10^b alone.
+  for (g in groups(paste0(fig, times, "(?=[-+]?[0-9])([-+]?[0-9]{1,3})(?![0-9])"))) {
     out <- c(out, figure(g[1]) * 10^num(g[2]))
   }
   out <- c(out, 10^num(unlist(groups("(?<![0-9.,])10\\s*(?:\\^|\\*\\*)\\s*([-+]?[0-9]{1,3})"))))
@@ -266,12 +329,28 @@ digit_numbers <- function(s, lang = NULL) {
     if (num(g[1]) < num(g[2])) out <- c(out, num(g[1]) / num(g[2]))
   }
   out <- c(out, num(unlist(groups("(?<![0-9.,])([0-9]+) and a half(?![a-z])"))) + 0.5)
-  signs <- paste(names(.gr_fraction_signs), collapse = "")
-  for (g in groups(paste0("(?<![0-9.,])([0-9]*)([", signs, "])"))) {
-    out <- c(out, fraction_readings(if (nzchar(g[1])) num(g[1]) else 0,
-                                    .gr_fraction_signs[[g[2]]]))
-  }
   out
+}
+
+#' Do the two figures of `x` ("1,2"), at `at` in the English text `s`, make a
+#' list? Where they rise and more items follow ("arms 1,2 and 3"), after the
+#' plural that names them ("weeks 4,8"), or where the second is too long for
+#' the decimals of a measurement ("2019,2020"). Else the comma is a decimal
+#' one ("132,6 mmHg"), and neither half is a number the text states.
+#' @noRd
+comma_listed <- function(s, at, x) {
+  p <- suppressWarnings(as.numeric(strsplit(sub(",+$", "", x), ",+", perl = TRUE)[[1L]]))
+  if (length(p) != 2L || anyNA(p)) return(TRUE)
+  if (grepl(",[0-9]{4,},*$", x, perl = TRUE)) return(TRUE)
+  if (p[1L] >= p[2L]) return(FALSE)
+  if (grepl(paste0("(?i)\\b(?:arms|groups|studies|trials|phases|grades|stages|weeks|days|months|years|",
+                   "visits|doses|cohorts|sites|types|tables|figures|refs|references|items|questions|",
+                   "levels|classes|cycles|parts|steps|waves|chapters|sections|panels|appendices)\\s+$"),
+            substr(s, max(1L, at - 24L), at - 1L), perl = TRUE)) return(TRUE)
+  more <- regmatches(s, regexec("^\\s*(?:,|;|and|or|&)?\\s*(?:and|or|&)?\\s*([0-9]+)(?![0-9]|[.,][0-9])",
+                                substr(s, at + nchar(sub(",+$", "", x)), at + nchar(x) + 24L),
+                                perl = TRUE))[[1L]]
+  length(more) == 2L && as.numeric(more[2L]) > p[2L]
 }
 
 #' A fraction as the numbers a paper may round it to: 2/3 is 0.667 and 0.67

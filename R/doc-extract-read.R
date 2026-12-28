@@ -427,6 +427,22 @@ sign_mismatch <- function(value, quote, field) {
                    signed_values(quote)))
 }
 
+#' A normalised piece of a quotation with the no-break and thin spaces its
+#' source groups digits with, which normalising made ordinary: they say that
+#' "1 200" is one number and not 1 and 200.
+#' @noRd
+as_grouped <- function(piece, src) {
+  if (!grepl("[0-9] [0-9]{3}", piece, perl = TRUE)) return(piece)
+  at <- found_at(piece, src)
+  if (is.na(at)) return(piece)
+  x <- utf8ToInt(piece)
+  own <- src$cp[at + 1L + seq_along(x)]
+  g <- own %in% c(0xa0L, 0x2007L, 0x2009L, 0x202fL)
+  if (!any(g)) return(piece)
+  x[g] <- own[g]
+  intToUtf8(x)
+}
+
 #' quote_backs_value() for one reading of the quotation: `passages`, as
 #' quote_passages() gives them (each the pieces an elision splits it into,
 #' normalised), and `src`, a match_source() of the chunk.
@@ -447,7 +463,8 @@ pieces_back_value <- function(value, passages, src, field) {
   }, logical(1)))
   if (field$type %in% c("integer", "number")) {
     lang <- quote_language(paste(pieces, collapse = " "))
-    got <- unlist(lapply(pieces, quote_numbers, lang = lang), use.names = FALSE)
+    got <- unlist(lapply(pieces, function(p) quote_numbers(as_grouped(p, src), lang = lang)),
+                  use.names = FALSE)
     if (value_among(abs(as.numeric(value)), got)) return(TRUE)
     # A passage in a script whose number words nothing here reads (Cyrillic,
     # Greek, Arabic, Hangul), which states no number that can be read, is
