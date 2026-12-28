@@ -1155,7 +1155,7 @@ signed_values <- function(text) {
     s <- gsub("(?m)^\\h*[-*+\u2013\u2014]\\h+", "", s, perl = TRUE)
     # A copula introduces a value. Preserve prose separators such as
     # "Patients enrolled - 45" and the dash opening a list item.
-    s <- gsub("(\\b(?:was|were|is|are|of|equals?|at|to))\\h+-\\h+(?=[.,$]?\\p{Nd})",
+    s <- gsub("(\\b(?:was|were|is|are|of|equals?|at|to))\\h+[-\u2013]\\h+(?=[.,$]?\\p{Nd})",
               "\\1 -", s, perl = TRUE, ignore.case = TRUE)
     # After "=" or another comparison sign it is a minus: "d = - 0.5".
     s <- gsub(paste0("([=<>~\u2248\u2264\u2265\u223c\u2243\u2245])\\h+[-\u2013\u2014]\\h+",
@@ -1239,10 +1239,17 @@ quote_backs_value <- function(value, quote, source, field) {
   # space as written rather than folded into a minus sign or a word break.
   src <- match_source(txt)
   if (!length(q$raw) || !nzchar(src$text)) return(FALSE)
+  # A quotation that shows the sign ("- 0.41 points") backs a value that has
+  # it, and never the positive one.
+  signed <- opens_with_sign(quote) &&
+    !(isTRUE(field$type %in% c("integer", "number")) && isTRUE(as_num1(value, NA_real_) > 0))
+  src$signed <- signed
   # Bold is emphasis, in the quotation or the source: try the quotation as
   # written and, failing that, with bold taken out of both sides, as
   # span_match() does. Never out of one side only.
   if (pieces_back_value(value, q$raw, src, field)) return(TRUE)
   if (is.null(q$plain) && !grepl("**", txt, fixed = TRUE)) return(FALSE)
-  pieces_back_value(value, q$plain %||% q$raw, match_source(strip_bold(txt)), field)
+  plain <- match_source(strip_bold(txt))
+  plain$signed <- signed
+  pieces_back_value(value, q$plain %||% q$raw, plain, field)
 }

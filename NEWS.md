@@ -131,6 +131,12 @@
   recording still replays where its steps show the same fields, warns
   (`hr_legacy_key`) where they cannot show them, and otherwise misses. A
   client's own `extra_body` is still not compared, and the help now says so.
+## Reading, checking and writing
+
+* A quotation that starts just after a sign the document writes with a space,
+  as a word or before a currency mark no longer verifies: "0.41 points" is not
+  a quotation of "minus 0.41 points". A dash between a label and a count is
+  still a dash.
 
 # harnessr 0.9.0
 

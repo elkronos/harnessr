@@ -96,3 +96,47 @@ test_that("a bracket that names an id anywhere is reported, not passed as clean"
   expect_false(a$partial)
   expect_null(a$notes$cited_unparsed)
 })
+
+test_that("a quotation does not start just after the number's sign", {
+  verified <- function(source, quote) isTRUE(harnessr:::span_match(quote, source)$verified)
+  q <- "0.41 points in the treated group."
+  for (sign in c("\u2212 ", "\u2212\u00a0", "\u2212\u2009", "- ", "\u2013 ", "minus ", "Minus ",
+                 "negative ", "\u2212 $", "\u2212$", "-$", "- $")) {
+    src <- paste0("The mean difference was ", sign, q)
+    expect_false(verified(src, q), info = src)
+    expect_true(verified(src, src), info = src)
+  }
+  for (src in c("The change \u2212 0.41 points.", "The change (- 0.41 points).",
+                "The effect (95% CI \u2013 0.41 points).", "It gave d = - 0.41 points.",
+                "The effect | \u2212 0.41 points | 12")) {
+    expect_false(verified(src, "0.41 points"), info = src)
+  }
+  expect_false(verified("It saved -$0.41 a day.", "$0.41 a day."))
+  # A dash that is no sign, and a minus that subtracts.
+  ok <- list(c("Patients enrolled \u2013 45 people in all.", "45 people in all."),
+             c("Low back pain - 45 patients.", "45 patients"),
+             c("It rose from 5 minus 3 points.", "3 points"),
+             c("Aged 12 \u2212 15 years.", "15 years"),
+             c("A mean of 3, plus or minus 0.41 points.", "0.41 points"),
+             c("Of those testing negative 45 patients left.", "45 patients left"),
+             c("Each paid $20-$30 a day.", "$30 a day"),
+             # The quotation has the sign, or a list's dash.
+             c("The change was - 0.41 points.", "- 0.41 points"),
+             c("The change was \u2212 0.41 points.", "\u2212 0.41 points"),
+             c("\u2022 45 patients enrolled.", "- 45 patients enrolled."))
+  for (x in ok) expect_true(verified(x[1], x[2]), info = x[1])
+})
+
+test_that("a value is not certified by a quotation cut after its sign", {
+  num <- gr_field("The difference", type = "number")
+  backs <- function(v, q) harnessr:::quote_backs_value(v, q, "It was \u2212 0.41 points lower.", num)
+  expect_false(backs(0.41, "0.41 points"))
+  expect_false(backs(0.41, "\u2212 0.41 points"))
+  expect_true(backs(-0.41, "\u2212 0.41 points"))
+  f <- tempfile(fileext = ".txt")
+  writeLines("The mean difference was minus 0.41 points in the treated group.", f)
+  cl <- hr_mock_client(function(m, p) '{"d": 0.41, "d__quote": "0.41 points in the treated group."}')
+  x <- quiet(gr_extract(f, gr_fields(d = num), client = cl, require_sign = TRUE))
+  expect_false(x$evidence$verified[1])
+  expect_equal(x$table$n_unverified, 1)
+})
