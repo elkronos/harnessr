@@ -111,6 +111,9 @@
   it reads. A file with "exclusion" for "exclude" was read without its exclusion
   criteria and without a word. A file with "includes" or "excludes", which worked
   by accident, has to be corrected, and notes under a key of their own removed.
+* Sheets for people, from `gr_reference()` and `gr_label_sheet()`, put an
+  apostrophe before text a spreadsheet would run as a formula, such as a title
+  that begins with "=". Reading the sheet takes it off.
 
 ## Requests, replies and cost
 

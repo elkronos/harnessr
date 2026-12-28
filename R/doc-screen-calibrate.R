@@ -83,6 +83,8 @@
 #'   your session has, and its random number stream is put back afterwards. A calibration sample is part of the method and has to be
 #'   re-drawable.
 #' @param path Where to write the CSV. `NULL` returns the frame without writing.
+#'   Text a spreadsheet would run as a formula (a title that begins with `=`)
+#'   is written with an apostrophe in front, which [gr_calibrate()] takes off.
 #' @param blind Leave the model's decision and reason out of the file. On by
 #'   default: a person shown the model's answer tends to agree with it, which
 #'   biases the figure toward the model. A blind sheet does not name its frame either, since
@@ -1293,7 +1295,7 @@ write_reference_csv <- function(df, path) {
   cell <- function(v) {
     if (is.factor(v)) v <- as.character(v)
     if (is.character(v)) {
-      out <- paste0("\"", gsub("\"", "\"\"", to_utf8(v), fixed = TRUE), "\"")
+      out <- paste0("\"", gsub("\"", "\"\"", sheet_text(to_utf8(v)), fixed = TRUE), "\"")
     } else {
       # Not quoted, so a decimal comma would start a new cell.
       out <- number_cells(v)
@@ -1334,7 +1336,30 @@ read_reference_csv <- function(path, na.strings = c("", "NA"), ...) {
   lines <- strsplit(rawToChar(bytes), "\n", fixed = TRUE, useBytes = TRUE)[[1]]
   lines <- to_utf8(sub("\r$", "", lines, useBytes = TRUE))
   if (!length(lines)) return(data.frame())
-  utils::read.csv(text = lines, stringsAsFactors = FALSE, na.strings = na.strings, ...)
+  out <- utils::read.csv(text = lines, stringsAsFactors = FALSE, na.strings = na.strings, ...)
+  text <- vapply(out, is.character, logical(1))
+  out[text] <- lapply(out[text], sheet_text_back)
+  out
+}
+
+#' Text for a sheet a person opens in a spreadsheet, where a cell that begins
+#' with one of these characters is run as a formula. A record's title is
+#' someone else's text, so such a cell gets an apostrophe in front, and
+#' sheet_text_back() takes it off again. A cell that begins with apostrophes
+#' and then one of them gets one more, so it too reads back as it was. A plain
+#' number, such as an answer of "-5", is left alone.
+#' @noRd
+sheet_text <- function(v) {
+  hit <- grepl("^'*[-=+@\t\r]", v) & !grepl("^[-+][0-9][0-9.,]*%?$", v)
+  v[hit] <- paste0("'", v[hit])
+  v
+}
+
+#' @noRd
+sheet_text_back <- function(v) {
+  hit <- grepl("^'+[-=+@\t\r]", v)
+  v[hit] <- substring(v[hit], 2L)
+  v
 }
 
 #' Subsetting a reference frame gives a plain data frame

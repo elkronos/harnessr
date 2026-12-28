@@ -156,3 +156,24 @@ test_that("a protocol file with a misspelt key is refused, not read without its 
                "Field 'n'.*typ", class = "gr_bad_protocol")
   expect_identical(gr_protocol_read(text(exclude = list("no data")))$exclude, "no data")
 })
+
+test_that("a sheet's text cannot run as a formula, and reads back as it was", {
+  f <- withr::local_tempfile(fileext = ".csv")
+  d <- data.frame(text = c("=HYPERLINK(\"http://x\")", "+1 (555) 01", "@me", "-5", "- a point",
+                           "'quoted'", "'=kept", "''", "plain", "-1,200.5%"),
+                  n = c(-1.5, 2:10))
+  harnessr:::write_reference_csv(d, f)
+  raw <- utils::read.csv(f, fileEncoding = "UTF-8-BOM")
+  expect_false(any(grepl("^[=@]", raw$text)))
+  expect_identical(raw$text[c(1, 4, 6, 7, 10)],
+                   c(paste0("'", d$text[1]), "-5", "'quoted'", "''=kept", "-1,200.5%"))
+  expect_equal(harnessr:::read_reference_csv(f), d)
+
+  # A file whose name begins so still matches when its sheet comes back.
+  screen <- data.frame(document = c("=a.pdf", "b.pdf"), decision = c("include", "exclude"))
+  sheet <- gr_reference(structure(list(table = screen), class = "gr_screening"), n = 2,
+                        of = "all", seed = 1)
+  sheet$human_decision <- screen$decision[match(sheet$document, screen$document)]
+  harnessr:::write_reference_csv(sheet, f)
+  expect_identical(gr_calibrate(screen, f)$n, 2L)
+})
