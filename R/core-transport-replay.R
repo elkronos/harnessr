@@ -893,24 +893,22 @@ replay_step_sent <- function(s, nm) {
   if (is.list(p)) as_chr1(p[[nm, exact = TRUE]], NA_character_) else NA_character_
 }
 
-#' The steps under the key of a call with no extra body fields, those sent
-#' with none first, and the ids of the ones that may have had some.
+#' The ids of the steps under the key of a call with no extra body fields
+#' that may be another request's.
 #'
 #' A recording made before the key covered the fields of `...` holds calls
-#' with different fields under one key. Where the steps' hashes differ, the
-#' ones with a hash may be another request's, so they come last, and one that
-#' is used is warned about. One hash on every step is taken for the client's
-#' own `extra_body`: a recording of nothing but one set of fields cannot be
-#' told from that. A step that says its fields were the client's
-#' (`extra_body_from`) is a call with none, and keeps its place.
+#' with different fields under one key, and does not say whether the fields
+#' were the call's or its client's own. Where the steps' hashes differ, any of
+#' them may be the wrong one, so each is given in the order it was recorded
+#' and warned about. One hash on every step is taken for the client's own
+#' `extra_body`. A step that says its fields were the client's
+#' (`extra_body_from`) is a call with none.
 #' @noRd
-replay_order_plain <- function(steps) {
+replay_mixed_steps <- function(steps) {
   hash <- vapply(steps, replay_step_sent, character(1), nm = "extra_body_hash")
   hash[!is.na(vapply(steps, replay_step_sent, character(1), nm = "extra_body_from"))] <- NA
-  if (length(unique(hash)) < 2L) return(list(steps = steps, odd = integer(0)))
-  with <- !is.na(hash)
-  list(steps = c(steps[!with], steps[with]),
-       odd = vapply(steps[with], function(s) as.integer(s$id), integer(1)))
+  if (length(unique(hash)) < 2L) return(integer(0))
+  vapply(steps, function(s) as.integer(s$id), integer(1))
 }
 
 #' The steps recorded under a key without extra body fields that may answer a
@@ -1052,9 +1050,7 @@ replay_lookup <- function(client, req) {
   } else if (!is.null(kf)) {
     recorded <- idx$v2[[kf]]
     if (!has_extra) {
-      plain <- replay_order_plain(recorded)
-      recorded <- plain$steps
-      odd <- plain$odd
+      odd <- replay_mixed_steps(recorded)
     }
   }
   legacy <- is.null(kf)

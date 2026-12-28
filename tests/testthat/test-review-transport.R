@@ -665,13 +665,14 @@ test_that("a recording from before the key covered `...` replays or misses, neve
   rp <- hr_replay_client(f)
   expect_identical(c(hr_call(rp, "q", seed = 1)$text, hr_call(rp, "q", seed = 2)$text,
                      hr_call(rp, "q")$text), paste("reply", 1:3))
-  # A call without fields takes the reply to one without, whatever the order,
-  # and one that is left with a reply to other fields says so.
+  # The recording cannot say whether the fields were the calls' or their
+  # clients' own, so calls without fields take the replies in the order they
+  # were recorded, and each says it is unsure from the first.
   rp <- hr_replay_client(f)
-  expect_no_warning(b <- hr_call(rp, "q"))
-  expect_identical(b$text, "reply 3")
-  expect_warning(hr_call(rp, "q"), "passed in `...`", class = "hr_legacy_key", fixed = TRUE)
-  expect_identical(rp$stats()$legacy_hits, 1L)
+  expect_warning(b <- hr_call(rp, "q"), "passed in `...`", class = "hr_legacy_key", fixed = TRUE)
+  expect_identical(b$text, "reply 1")
+  expect_identical(c(hr_call(rp, "q")$text, hr_call(rp, "q")$text), c("reply 2", "reply 3"))
+  expect_identical(rp$stats()$legacy_hits, 3L)
   # The same fields beside a client's own cannot be told from others.
   own <- extra_trace(review_client(extra_body = list(top_p = 0.1)), list(list(seed = 1)),
                      old = TRUE)
