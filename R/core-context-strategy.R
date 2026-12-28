@@ -399,7 +399,7 @@ context_ctx <- function(budget, trigger, keep, recent, constraints, client, mode
 #' count the tokens before and after.
 #' @noRd
 context_run <- function(fn, name, messages, ctx) {
-  stale <- context_is_constraints(messages)
+  stale <- context_is_constraints(messages, ctx$constraints)
   base <- messages[!stale]
   before <- context_tokens(base, ctx$model, ctx$counts)
   out <- fn(base, ctx)
@@ -519,12 +519,29 @@ trace_last_request <- function(trace) {
   list(label = NA_character_, step = NA_integer_)
 }
 
-#' Whether each message is a restatement of the constraints.
+#' Whether each message is a restatement of the constraints, which is taken
+#' out and written again at the end.
+#'
+#' The package marks its own with a source. Messages rebuilt from a recording
+#' carry none, so one of those is known by its form, and only while there are
+#' constraints to write again: known by its opening words alone, a person's
+#' own message was dropped.
 #' @noRd
-context_is_constraints <- function(messages) {
+context_is_constraints <- function(messages, constraints = NULL) {
   vapply(messages, function(m) {
-    identical(m$role, "user") && startsWith(as_chr1(m$content, ""), .hr_constraints_prefix)
+    if (!identical(m$role, "user")) return(FALSE)
+    if (!is.null(m[["source", exact = TRUE]])) return(identical(m$source, "constraints"))
+    length(constraints) > 0L && context_constraints_form(as_chr1(m$content, ""), constraints)
   }, logical(1))
+}
+
+#' Whether a text has the form of a restatement: the opening line, then
+#' nothing but items; or exactly what these constraints are written as.
+#' @noRd
+context_constraints_form <- function(text, constraints = NULL) {
+  if (!startsWith(text, paste0(.hr_constraints_prefix, "\n- "))) return(FALSE)
+  if (length(constraints) && identical(text, context_constraints_text(constraints))) return(TRUE)
+  all(startsWith(strsplit(text, "\n", fixed = TRUE)[[1]][-1], "- "))
 }
 
 #' The text of the constraints message.

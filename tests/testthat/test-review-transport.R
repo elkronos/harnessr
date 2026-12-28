@@ -721,3 +721,28 @@ test_that("the total a gateway sends settles whether prompt_tokens holds the cac
   expect_equal(usage(1010), 1000)
   expect_equal(usage(1910), 1900)
 })
+
+test_that("a person's message that opens like a restatement of constraints is kept", {
+  own <- "Constraints that still hold: no new packages.\nNow fix the parser."
+  listed <- "Constraints that still hold:\n- no new packages\nNow fix the parser."
+  for (text in c(own, listed)) for (keep in list(NULL, hr_constraints("Stay in R."))) {
+    msgs <- list(list(role = "system", content = "s"), list(role = "user", content = text))
+    out <- hr_context_apply("none", msgs, budget = 1000, constraints = keep)
+    expect_true(text %in% vapply(out$messages, function(m) m$content, ""))
+  }
+  # Tagged by a caller as its own, in the very form of a restatement.
+  form <- "Constraints that still hold:\n- Stay in R."
+  msgs <- list(list(role = "user", content = form, source = "task"))
+  out <- hr_context_apply("none", msgs, budget = 1000, constraints = hr_constraints("Stay in R."))
+  expect_identical(out$messages[[1]]$source, "task")
+  # The package's own is still written once, at the end, tagged or not.
+  for (src in list("constraints", NULL)) {
+    stale <- list(role = "user", content = "Constraints that still hold:\n- Old.")
+    stale$source <- src
+    msgs <- list(list(role = "user", content = "Fix it."), stale,
+                 list(role = "assistant", content = "ok"))
+    out <- hr_context_apply("none", msgs, budget = 1000, constraints = hr_constraints("New."))
+    got <- vapply(out$messages, function(m) m$content, "")
+    expect_identical(got, c("Fix it.", "ok", "Constraints that still hold:\n- New."))
+  }
+})

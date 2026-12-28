@@ -149,6 +149,10 @@
   without such fields takes the replies recorded without them first, and warns
   when it is given another. A client's own `extra_body` is still not compared,
   and the help now says so.
+* `hr_context_apply()` keeps a user message that begins "Constraints that still
+  hold:". It was taken for the package's own restatement and dropped, with
+  `changed` false and nothing in `changes`.
+
 ## Reading, checking and writing
 
 * A quotation that starts just after a sign the document writes with a space,

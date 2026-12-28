@@ -15,7 +15,7 @@
 #' @noRd
 ctx_replay_is_artifact <- function(m) {
   txt <- as_chr1(m$content, "")
-  startsWith(txt, .hr_constraints_prefix) || startsWith(txt, .hr_summary_prefix) ||
+  context_constraints_form(txt) || startsWith(txt, .hr_summary_prefix) ||
     startsWith(txt, .hr_snapshot_prefix) || startsWith(txt, .hr_cleared_prefix)
 }
 
