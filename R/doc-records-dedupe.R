@@ -384,6 +384,11 @@ record_venue_match <- function(wa, wb, loose = TRUE) {
   FALSE
 }
 
+#' The first five letters of words that name a design and not a topic.
+#' @noRd
+.gr_design_stems <- c("effec", "trial", "study", "studi", "rando", "contr", "revie", "analy",
+                      "syste", "meta", "cohor", "proto", "pilot", "repor", "evalu", "resul")
+
 #' For each row whose DOI an earlier row has, the earlier row it repeats, and
 #' the pairs that need a person's eye.
 #'
@@ -421,7 +426,8 @@ dedupe_doi <- function(recs) {
     unique(w[nchar(w) >= 4L])
   })
   # "Behavior" and "behaviour", "effect" and "effects": the same word.
-  stems <- lapply(words, function(w) unique(substr(w, 1L, 5L)))
+  # Words that say what kind of study it is come and go between two exports.
+  stems <- lapply(words, function(w) setdiff(substr(w, 1L, 5L), .gr_design_stems))
   latin <- !is.na(tk) & nchar(gsub("[^a-z]", "", tk)) >= 12L
   fa <- record_first_author(recs$authors[rows])
   first <- record_name_words(fa$surname)
@@ -438,7 +444,7 @@ dedupe_doi <- function(recs) {
     # How many of a row's words each row of the group has.
     shared <- function(x, of = x) {
       held <- split(rep(seq_len(m), lengths(of[g])), unlist(of[g], use.names = FALSE))
-      function(k) tabulate(unlist(held[x[[g[k]]]], use.names = FALSE), m)
+      function(k) tabulate(as.integer(unlist(held[x[[g[k]]]], use.names = FALSE)), m)
     }
     by_word <- shared(words); by_stem <- shared(stems)
     by_first <- shared(first, all_names); by_all <- shared(all_names, first)

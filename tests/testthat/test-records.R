@@ -311,7 +311,8 @@ test_that("a record that lost its first line is kept, and said", {
       said <<- c(said, conditionMessage(w))
       invokeRestart("muffleWarning")
     })
-    list(titles = r$records$title, authors = r$records$authors, n = r$counts$n[1], said = said)
+    list(titles = r$records$title, authors = r$records$authors, n = r$counts$n[1], said = said,
+         records = r$records)
   }
   titles <- c("Alpha trial of spacing", "Beta trial of spacing", "Gamma trial of spacing")
   who <- c("A, B.", "C, D.", "E, F.")
@@ -357,7 +358,7 @@ test_that("a record that lost its first line is kept, and said", {
   r <- read("TY  - JOUR", paste0("TI  - ", titles[1]), "AB  - Tumours were",
             "ER - positive in most patients.", "PY  - 2020", "ER  - ", "EF  - ")
   expect_equal(r$n, 1)
-  expect_equal(r$records$year, 2020L)
+  expect_equal(as.integer(r$records$year), 2020L)
   expect_match(r$records$abstract, "positive in most")
   expect_null(r$said)
 
