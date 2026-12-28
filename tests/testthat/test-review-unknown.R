@@ -198,4 +198,24 @@ test_that("a sheet's text cannot run as a formula, and reads back as it was", {
   expect_identical(gr_calibrate(screen, f)$n, 2L)
   back <- utils::read.csv(f, fileEncoding = "UTF-8-BOM")
   expect_identical(gr_calibrate(screen, back)$n, 2L)
+  back$document <- factor(back$document)
+  expect_identical(gr_calibrate(screen, back)$n, 2L)
+  # A name that really starts with an apostrophe is not a sheet's.
+  odd <- data.frame(document = c("'=c.pdf", "b.pdf"), decision = c("include", "exclude"))
+  ref <- data.frame(document = odd$document, human_decision = odd$decision)
+  expect_identical(suppressWarnings(gr_calibrate(odd, ref))$n, 2L)
+})
+
+test_that("a target met on a run cut short says how many records it never read", {
+  run <- data.frame(document = sprintf("d%02d", 1:40),
+                    decision = rep(c("include", "exclude", NA), c(15, 5, 20)))
+  sheet <- data.frame(document = run$document[1:20], human_decision = run$decision[1:20])
+  expect_warning(cal <- gr_calibrate(run, sheet, of = "all", recall_target = 0.9),
+                 "20 record.s. of the run have no screening decision",
+                 class = "gr_reference_undecided")
+  expect_true(cal$verdict$met)
+  expect_identical(as.integer(cal$undecided$not_judged), 20L)
+  expect_match(paste(capture.output(print(cal)), collapse = " "), "say nothing of them")
+  expect_no_warning(cal <- gr_calibrate(run[1:20, ], sheet, of = "all", recall_target = 0.9))
+  expect_identical(as.integer(cal$undecided$not_judged), 0L)
 })

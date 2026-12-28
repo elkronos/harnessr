@@ -107,7 +107,9 @@
   were unread. They are still not counted as exclusions; `$undecided`, the print
   and the audit report count them. The target is no longer called met when
   counting them as not kept would miss it, or when the sheet is a sample, which
-  cannot say how many there are.
+  cannot say how many there are. Records that nobody judged either are counted
+  in `$undecided$not_judged` and named in the print, and a target that is met
+  while there are some comes with a warning.
 * `gr_protocol_read()` refuses a key it does not know, naming it and the keys
   it reads. A file with "exclusion" for "exclude" was read without its exclusion
   criteria and without a word. A file with "includes" or "excludes", which worked

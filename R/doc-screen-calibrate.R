@@ -575,7 +575,10 @@ as_screening_table <- function(screening) {
 #'     \item{`disagreements`}{Every row where the two differ, in either
 #'       direction.}
 #'     \item{`undecided`}{The judged records the screening left without a
-#'       decision, which are in no figure: `n`, `eligible` and `documents`.}
+#'       decision, which are in no figure: `n`, `eligible` and `documents`.
+#'       `not_judged` counts the run's other records without a decision, which
+#'       nobody judged: `$verdict$met` says nothing of them, and a warning
+#'       says so when it is `TRUE`.}
 #'     \item{`adequate`}{Whether the sample supports a claim from its frame's
 #'       headline rate: sensitivity in an `"all"` sample, the frame's own rate
 #'       in an `"excluded"` or `"kept"` one.}
@@ -672,6 +675,7 @@ gr_calibrate <- function(screening, reference, positive = "include", min_positiv
   max_lost <- check_count_arg(max_lost, "max_lost", 0)
   tab <- as_screening_table(screening)
   ref <- read_reference(reference)
+  if (is.data.frame(reference)) ref$document <- sheet_names_back(ref$document, tab$document)
   # Several reviewers: one row per document with their consensus in
   # `human_decision`, the reviewers' own decisions kept beside it.
   panel <- reviewer_panel(ref)
@@ -746,6 +750,9 @@ gr_calibrate <- function(screening, reference, positive = "include", min_positiv
              class = "gr_bad_reference")
   }
 
+  # Records nobody judged and the screening never read. gr_reference() draws
+  # from decided records, so a run cut short is calibrated on what it read.
+  unread <- sum(is.na(tab$decision)) - length(unique(hit[open]))
   if (nrow(left)) {
     gr_warn(sprintf(paste0("The screening left %d judged record(s) without a decision, %d of them ",
                            "eligible, starting with '%s'. They are not counted as exclusions and ",
@@ -1033,7 +1040,11 @@ gr_calibrate <- function(screening, reference, positive = "include", min_positiv
                                       max_lost, multi = !is.null(panel), left = left,
                                       left_eligible = left_eligible)
   out$undecided <- list(n = nrow(left), eligible = sum(left_eligible),
-                        documents = as.character(left$document))
+                        documents = as.character(left$document), not_judged = unread)
+  if (unread > 0 && isTRUE(out$verdict$met)) {
+    gr_warn(paste0("The target is met for the records this run decided. ",
+                   calibration_unread_text(out)), class = "gr_reference_undecided")
+  }
   out
 }
 
@@ -1114,11 +1125,6 @@ read_reference <- function(reference) {
     raw[!as_text] <- lapply(raw[!as_text], utils::type.convert, na.strings = c("", "NA"),
                             as.is = TRUE)
     raw
-  } else if (is.data.frame(reference) && !inherits(reference, "gr_reference_frame")) {
-    # A sheet someone read with read.csv() still has its apostrophes.
-    text <- vapply(reference, is.character, logical(1))
-    reference[text] <- lapply(reference[text], sheet_text_back)
-    reference
   } else reference
   if (!is.data.frame(ref) || !nrow(ref)) {
     gr_abort("`reference` must be a data frame, or a path to the CSV gr_reference() wrote.",
@@ -1368,6 +1374,19 @@ sheet_text_back <- function(v) {
   v
 }
 
+#' Document names of a sheet someone read with read.csv(): one that is not in
+#' the run as it stands, and is without the sheet's apostrophe, loses it. A
+#' name that really starts with one stays.
+#' @noRd
+sheet_names_back <- function(v, known) {
+  v <- if (is.factor(v)) as.character(v) else v
+  if (!is.character(v)) return(v)
+  back <- sheet_text_back(v)
+  hit <- !v %in% known & back %in% known
+  v[hit] <- back[hit]
+  v
+}
+
 #' Subsetting a reference frame gives a plain data frame
 #'
 #' The default `[` on a data frame subclass keeps the class and drops every
@@ -1536,11 +1555,22 @@ print_calibration_recall <- function(x) {
 #' @noRd
 calibration_undecided_text <- function(x) {
   u <- x[["undecided", exact = TRUE]]
-  if (!is.list(u) || !isTRUE(u$n > 0)) return(NULL)
-  sprintf(paste0("%d judged record(s) have no screening decision, %d of them eligible. The ",
+  if (!is.list(u) || !isTRUE(u$n > 0)) return(calibration_unread_text(x))
+  paste(c(sprintf(paste0("%d judged record(s) have no screening decision, %d of them eligible. The ",
                  "figures leave them out and describe the decided records only.%s"), u$n, u$eligible,
           if (u$eligible > 0 && is.na(x$verdict$met) && !is.na(x$recall$bound))
-            " With them counted as not kept, the recall target is not shown." else "")
+            " With them counted as not kept, the recall target is not shown." else ""),
+    calibration_unread_text(x)), collapse = " ")
+}
+
+#' The sentence on records of the run with no screening decision and no
+#' person's, or `NULL`.
+#' @noRd
+calibration_unread_text <- function(x) {
+  n <- x[["undecided", exact = TRUE]]$not_judged
+  if (!isTRUE(n > 0)) return(NULL)
+  sprintf(paste0("%d record(s) of the run have no screening decision and were not judged, so the ",
+                 "figures and the verdict say nothing of them."), as.integer(n))
 }
 
 #' Whether a calibration reports a recall figure: recall itself, or a
