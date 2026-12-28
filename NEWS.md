@@ -137,6 +137,9 @@
   as a word or before a currency mark no longer verifies: "0.41 points" is not
   a quotation of "minus 0.41 points". A dash between a label and a count is
   still a dash.
+* `gr_repair()` and `gr_accept_repairs()` refuse a quotation cut inside a word
+  or a number, or just after its sign. "Enrolled 120" was inserted as the words
+  of a study that enrolled 1204.
 
 # harnessr 0.9.0
 

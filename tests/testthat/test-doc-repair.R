@@ -466,3 +466,27 @@ test_that("accepting saved proposals leaves each call in just one reporting wind
   saved$flagged_before <- 100L
   expect_error(gr_accept_repairs(saved, sy, 1), class = "gr_repair_stale")
 })
+
+test_that("an inserted quotation is whole words, whole numbers and their signs", {
+  ev <- paste("The standardised mean difference was -0.41 in 1204 participants with irritable",
+              "bowel disease. The cost was \u2212 5 million dollars.")
+  whole <- function(q) harnessr:::quote_is_whole(q, ev)
+  for (q in c(ev, "was -0.41 in 1204 participants", "in 1204 participants", "irritable bowel disease.",
+              "The cost was \u2212 5 million dollars.", "\u2212 5 million dollars")) {
+    expect_true(whole(q), info = q)
+  }
+  for (q in c("0.41 in 1204 participants", "was -0.41 in 120", "The standardised mean difference was -0",
+              "The standardised mean difference was -0.", "204 participants", "table bowel disease",
+              "with irritable bow", "5 million dollars", "The cost was \u2212 5")) {
+    expect_true(grepl(q, ev, fixed = TRUE), info = q)
+    expect_false(whole(q), info = q)
+  }
+  sy <- flagged_synthesis()
+  costs <- sentence_no(sy, "Costs fell")
+  for (q in c("revenue of 45", "45.2", "strument")) {
+    edit <- list(op = "insert_quote", sentence = costs, study = 1, quote = q, reason = "x")
+    out <- quiet(gr_repair(sy, edits_client(edit), max_rounds = 1))
+    expect_identical(out$changes$status, "reverted", info = q)
+    expect_match(out$changes$check, "cuts a word or a number", info = q)
+  }
+})

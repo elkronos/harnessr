@@ -38,7 +38,8 @@
 #'     for a sentence that cites a verified record.}
 #'   \item{`insert_quote`}{Insert, after a flagged sentence, a quotation from
 #'     a study's verified evidence, word for word, with its citation. Refused
-#'     unless the quote is found in that study's verified values.}
+#'     unless the quote is found in that study's verified values and starts
+#'     and ends on whole words and whole numbers, with their signs.}
 #'   \item{`copy`, `move`}{Copy or move one exact sentence to after another.}
 #'   \item{`rewrite`}{Replace a flagged sentence with new words: the last
 #'     resort. Refused unless the new sentence cites only verified records,
@@ -416,6 +417,13 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
         !any(grepl(quote, pool, fixed = TRUE))) {
       return(fail("the quote is not in that study's verified evidence", trimws(target)))
     }
+    # In the words of the evidence and still not what it says: "0.41 points"
+    # from "-0.41 points", "enrolled 120" from "enrolled 1204", "5" from "5
+    # million", "table" from "irritable".
+    if (!any(vapply(pool, quote_is_whole, logical(1), quote = quote))) {
+      return(fail("the quote cuts a word or a number of the evidence, or leaves out its sign",
+                  trimws(target)))
+    }
     after_text <- sprintf("Study %d reports: \"%s\" [study %d].", s, quote, s)
     new[n] <- with_space(target, " ")
     new <- append(new, paste0(after_text, tail_ws), after = n)
@@ -484,6 +492,18 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
   if (!is.na(check)) return(fail(check, trimws(target)))
   list(pieces = new, flagged = new_flag, ids = new_ids, check = NA_character_,
        before = trimws(target), after = after_text)
+}
+
+#' Does `quote` start and end where a word or a number of `source` does, with
+#' the number's sign? The boundary test of the quotation check, with `scale`,
+#' since the quotation is published as the study's own words.
+#' @noRd
+quote_is_whole <- function(quote, source) {
+  s <- trim_quote_edges(normalise_for_match(quote))
+  if (!nzchar(s)) return(FALSE)
+  src <- match_source(source)
+  src$signed <- opens_with_sign(quote)
+  found_whole(s, src, scale = TRUE)
 }
 
 #' The checks on the write-up as a whole after one edit. NA when it passes.
