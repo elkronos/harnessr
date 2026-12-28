@@ -75,7 +75,9 @@ records, reports sought, reports retrieved, reports not retrieved.}
 there.}
 \item{\code{left_records}}{Only in the part of a set that a screening of
 titles and abstracts kept: the rows it did not keep. When files are
-matched later, one that belongs to such a row goes to no kept one.}
+matched later, one that belongs to such a row goes to no kept one. A
+file that fits such a row and a kept one as well goes to the kept
+one, with a warning (class \code{gr_file_contested}): check it.}
 \item{\code{unmatched_files}}{Documents on disk that no record claims, usually
 a sign the export and the folder are out of step.}
 }

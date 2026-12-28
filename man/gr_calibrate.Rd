@@ -74,6 +74,8 @@ exclude by the person's eligible and not.}
 themselves, because a list of the misses says more than a rate.}
 \item{\code{disagreements}}{Every row where the two differ, in either
 direction.}
+\item{\code{undecided}}{The judged records the screening left without a
+decision, which are in no figure: \code{n}, \code{eligible} and \code{documents}.}
 \item{\code{adequate}}{Whether the sample supports a claim from its frame's
 headline rate: sensitivity in an \code{"all"} sample, the frame's own rate
 in an \code{"excluded"} or \code{"kept"} one.}
@@ -251,6 +253,12 @@ The verdict in \verb{$verdict} says the target is met when the one-sided lower
 bound on recall is at least \code{recall_target}, or, when \code{max_lost} is given,
 when the upper bound on M is at most \code{max_lost}. On a stacked reference
 this verdict is also \verb{$adequate}.
+
+A judged record the screening never decided (it stopped early, reached a
+cap, or the request failed) is not an exclusion and is in none of the
+figures. \code{gr_calibrate()} warns and counts these in \verb{$undecided}. When the
+target is met without the eligible ones and would not be with them counted
+as not kept, \verb{$verdict$met} is \code{NA}.
 
 Weights come from the run: N is the number of records the screening
 excluded (or kept), and n the rows of that stratum with a human decision.

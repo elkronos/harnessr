@@ -27,11 +27,13 @@ unclear), \code{"all"}, or \code{"stacked"} (every kept record and a sample of t
 excluded ones).}
 
 \item{seed}{A seed for the draw, so it is reproducible: the sample is drawn
-after \code{set.seed(seed)} and your session's random number stream is put back
-afterwards. A calibration sample is part of the method and has to be
+after \code{set.seed(seed)} with R's default generators, whatever \code{\link[=RNGkind]{RNGkind()}}
+your session has, and its random number stream is put back afterwards. A calibration sample is part of the method and has to be
 re-drawable.}
 
-\item{path}{Where to write the CSV. \code{NULL} returns the frame without writing.}
+\item{path}{Where to write the CSV. \code{NULL} returns the frame without writing.
+Text a spreadsheet would run as a formula (a title that begins with \code{=})
+is written with an apostrophe in front, which \code{\link[=gr_calibrate]{gr_calibrate()}} takes off.}
 
 \item{blind}{Leave the model's decision and reason out of the file. On by
 default: a person shown the model's answer tends to agree with it, which

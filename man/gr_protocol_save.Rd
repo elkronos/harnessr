@@ -40,7 +40,8 @@ sign of "aged 18 or over") therefore survives a C locale or a Windows
 session in a single-byte code page: in the file, in the criteria sent to
 the screening model and in the audit report. If the decoded file contains
 a NUL character, \code{gr_protocol_read()} stops with \code{gr_bad_protocol} because
-cutting a line short could lose a criterion.
+cutting a line short could lose a criterion. It stops the same way on a key
+a protocol does not have, such as "exclusion" for "exclude".
 }
 \examples{
 p <- gr_protocols("bibliography")
