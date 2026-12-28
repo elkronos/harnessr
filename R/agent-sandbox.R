@@ -1024,6 +1024,30 @@ sandbox_left_out <- function(sb, harness = FALSE) {
   sort(out[nzchar(out)], method = "radix")
 }
 
+#' Make room for the file `path` (relative to `root`): its folders are real
+#' folders of the workspace and nothing has its name. A link or a file where a
+#' folder should be, and whatever has the name, is moved into `hold` under a
+#' name of its own. Renaming a link moves the link, so nothing outside the
+#' workspace is written or removed, whatever the code that ran left there. FALSE
+#' when the way cannot be cleared.
+#' @noRd
+sandbox_clear_way <- function(root, path, hold) {
+  parts <- strsplit(path, "/", fixed = TRUE)[[1L]]
+  steps <- Reduce(file.path, parts, accumulate = TRUE)
+  for (k in seq_along(steps)) {
+    p <- file.path(root, steps[k])
+    # NA (nothing there), "" (no link) or where the link leads.
+    link <- ag_readlink(p)
+    is_link <- !is.na(link) && nzchar(link)
+    if (k < length(steps) && !is_link && dir.exists(p)) next
+    if (is_link || file.exists(p)) {
+      if (!suppressWarnings(file.rename(p, tempfile("left-", tmpdir = hold)))) return(FALSE)
+    }
+    if (k < length(steps) && !dir.create(p, showWarnings = FALSE)) return(FALSE)
+  }
+  TRUE
+}
+
 #' Run `code` with the files `paths` (relative to the root) set aside, beside
 #' the workspace, and put back after, over anything `code` left there.
 #' @noRd
@@ -1035,12 +1059,13 @@ sandbox_without <- function(sb, paths, code) {
   to <- file.path(hold, as.character(seq_along(paths)))
   moved <- logical(length(paths))
   on.exit({
-    for (i in which(moved)) {
-      dir.create(dirname(from[i]), recursive = TRUE, showWarnings = FALSE)
-      # A file cannot be renamed over a folder left at its name.
-      ag_unlink(from[i], aside = dirname(sb$root))
-      if (dir.exists(from[i])) unlink(from[i], recursive = TRUE, force = TRUE, expand = FALSE)
-      file.rename(to[i], from[i])
+    left <- vapply(which(moved), function(i) {
+      !sandbox_clear_way(sb$root, paths[i], hold) ||
+        !suppressWarnings(file.rename(to[i], from[i]))
+    }, logical(1))
+    if (any(left)) {
+      warning(sprintf("%d file(s) set aside for the test run could not be put back, such as '%s'.",
+                      sum(left), paths[moved][left][1]), call. = FALSE)
     }
     sb$mark(paths[moved])
     unlink(hold, recursive = TRUE, force = TRUE, expand = FALSE)

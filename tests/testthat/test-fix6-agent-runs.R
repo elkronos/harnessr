@@ -496,3 +496,41 @@ test_that("a run whose model gives an address as arguments sends no request", {
   ag_audit(res$run_dir)
   expect_identical(opened, character(0))
 })
+
+test_that("putting a set-aside file back never follows a link out of the workspace", {
+  skip_if_no_agent()
+  skip_on_os("windows")
+  outside <- withr::local_tempdir()
+  dir.create(file.path(outside, "keep"))
+  writeLines("mine", file.path(outside, "keep", "marker.txt"))
+  writeLines("mine", file.path(outside, "own.txt"))
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  withr::defer(sb$dispose())
+  paths <- c(".harnessr/a/keep", ".harnessr/a/own.txt", ".harnessr/b", "top.RData")
+  for (i in 1:4) sb$write(paths[i], paste0(c("one", "two", "three", "four")[i], "\n"))
+  h <- file.path(sb$root, ".harnessr")
+  put <- function(code) {
+    expect_no_warning(sb$without(paths, code))
+    expect_identical(vapply(file.path(sb$root, paths), readLines, "", USE.NAMES = FALSE),
+                     c("one", "two", "three", "four"))
+    expect_identical(readLines(file.path(outside, "keep", "marker.txt")), "mine")
+    expect_identical(readLines(file.path(outside, "own.txt")), "mine")
+    expect_identical(sort(list.files(outside)), c("keep", "own.txt"))
+  }
+  # A link in place of a folder on the way, of the first folder, and of the file.
+  put({
+    unlink(file.path(h, "a"), recursive = TRUE)
+    file.symlink(outside, file.path(h, "a"))
+  })
+  put({
+    unlink(h, recursive = TRUE)
+    file.symlink(outside, h)
+  })
+  put(file.symlink(file.path(outside, "own.txt"), file.path(h, "b")))
+  # A folder, or a file, where the other should be.
+  put(dir.create(file.path(h, "b", "deep"), recursive = TRUE))
+  put({
+    unlink(h, recursive = TRUE)
+    writeLines("x", h)
+  })
+})
