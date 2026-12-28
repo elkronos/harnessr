@@ -41,3 +41,89 @@ test_that("a run on a repository whose first file is not ASCII passes", {
   expect_identical(names(harnessr:::ag_knowledge_files(docs)),
                    file.path(basename(docs), first))
 })
+
+# replies are saved before what follows them --------------------------------------------------
+
+# A copy of the run folder `from` in `to`, as a kill now would leave it.
+fix6_kill <- function(from, to) {
+  if (dir.exists(to)) return(invisible(FALSE))
+  dir.create(to)
+  file.copy(list.files(from, full.names = TRUE, all.files = TRUE, no.. = TRUE), to,
+            recursive = TRUE)
+  invisible(TRUE)
+}
+
+# Run the toy task, and copy its folder while `when` says so. `when` is a
+# function of the command the sandbox is about to run.
+fix6_killed_run <- function(script, when, config = hr_config("automated"), model = "mock-model",
+                            ...) {
+  rd <- tempfile("ag-run-")
+  killed <- tempfile("ag-killed-")
+  real <- harnessr:::sandbox_run_local
+  testthat::local_mocked_bindings(sandbox_run_local = function(root) {
+    run <- real(root)
+    function(argv, ...) {
+      if (when(argv)) fix6_kill(rd, killed)
+      run(argv, ...)
+    }
+  }, .package = "harnessr")
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  whole <- ag_run(task, hr_script_client(script), config, model = model, run_dir = rd, ...)
+  list(whole = whole, dir = killed)
+}
+
+test_that("a run killed in a tool of its first step keeps the reply it paid for", {
+  skip_if_no_agent()
+  hr_register_model("fix6-model", context_window = 128000L, max_output = 16384L, input_usd = 10,
+                    output_usd = 10)
+  slow <- ag_turn(ag_tc("s1", "bash", command = "echo one > made.txt"))
+  slow$usage <- list(input = 1000, output = 100)
+  k <- fix6_killed_run(c(list(slow), ag_fix_script()), function(argv) any(grepl("made", argv)),
+                       config = hr_config("automated", budget.max_calls = 4L),
+                       model = "fix6-model")
+  cp <- readRDS(file.path(k$dir, "checkpoint.rds"))
+  expect_identical(cp$step, 1L)
+  expect_equal(cp$calls, 1)
+  expect_identical(sum(hr_trace_cost(hr_trace_read(file.path(k$dir, "trace.json")))$calls), 1L)
+  expect_equal(cp$spent_usd, 0.011)
+  expect_equal(as.numeric(readLines(file.path(k$dir, "spent_usd.txt"))), 0.011)
+  asked <- list()
+  res <- ag_resume(k$dir, hr_mock_client(function(messages, params) {
+    asked[[length(asked) + 1L]] <<- messages
+    hr_call(hr_script_client(ag_fix_script()[length(asked)]), messages, model = "mock-model")
+  }))
+  expect_identical(res$status, "passed")
+  expect_identical(res$calls, 4L)
+  expect_gte(res$spent_usd, 0.011)
+  expect_null(res$traces_partial)
+  # The tool is not run again unannounced: the model is told, and decides.
+  last <- asked[[1L]][[length(asked[[1L]])]]
+  expect_identical(last$role, "tool")
+  expect_match(last$content, "may or may not have taken effect", fixed = TRUE)
+  expect_no_match(res$patch, "made.txt", fixed = TRUE)
+})
+
+test_that("a run killed in the test gate runs its tests again and asks nothing", {
+  skip_if_no_agent()
+  k <- fix6_killed_run(ag_fix_script(), function(argv) any(grepl("testthat", argv)))
+  asked <- 0L
+  res <- ag_resume(k$dir, hr_mock_client(function(messages, params) {
+    asked <<- asked + 1L
+    "Done."
+  }))
+  expect_identical(asked, 0L)
+  expect_identical(res$status, "passed")
+  expect_identical(res$calls, 3L)
+  expect_identical(res$patch, k$whole$patch)
+})
+
+test_that("a trace that holds a step's reply alone is behind the whole step", {
+  f <- file.path(withr::local_tempdir(), "trace.json")
+  writeLines("{}", f)
+  harnessr:::ag_trace_mark(f, 3L, reply = TRUE)
+  expect_false(harnessr:::ag_trace_behind(f, 3L, reply = TRUE))
+  expect_true(harnessr:::ag_trace_behind(f, 3L))
+  expect_true(harnessr:::ag_trace_behind(f, 4L, reply = TRUE))
+  harnessr:::ag_trace_mark(f, 3L)
+  expect_false(harnessr:::ag_trace_behind(f, 3L))
+})

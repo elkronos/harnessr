@@ -63,14 +63,19 @@ Those are refused with an error of class \code{ag_not_resumable}. The
 configuration must be the one the run started with: its hash is checked.
 }
 \details{
-A run stopped in the middle of a step (an interrupt, or an error inside
-a tool) has tool calls the model made and never got a result for. The
+Each reply is saved with its cost before its tools or the tests run, so a
+run killed there keeps the reply it paid for, and its caps count it. A
+request the run was waiting on when it was killed is not counted: there
+was no reply to say what it cost, and the provider may charge for it.
+
+A run stopped in the middle of a step (a kill, an interrupt, or an error
+inside a tool) has tool calls the model made and never got a result for. The
 resumed conversation answers each of them with a note that the call was
 interrupted and may or may not have taken effect, since a provider
 refuses a conversation with an unanswered tool call.
 
 A run stopped after the model's final reply and before its tests gave a
-result (an interrupt, or an error of the sandbox) runs those tests first
+result (a kill, an interrupt, or an error of the sandbox) runs those tests first
 when it resumes, also when a cap is used up. The model is asked again only
 when they fail, and repair rounds and budget are left.
 

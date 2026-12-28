@@ -405,12 +405,14 @@ ag_loop_react_min <- function(state, ctx) {
       }
       state$continuations <- 0L
       state$final_text <- res$text %ag||% ""
+      ag_loop_save_reply(state, ctx)
       ag_loop_finish(state, ctx)
       if (identical(state$stop_reason, "questions")) return(state)
       ag_loop_checkpoint(state, ctx)
       next
     }
     state$continuations <- 0L
+    ag_loop_save_reply(state, ctx)
     nudge <- FALSE
     for (call in calls) {
       decision <- ag_policy_check(ctx$policy, call, ctx)
@@ -1089,6 +1091,16 @@ ag_loop_checkpoint <- function(state, ctx) {
     ref <- ctx$checkpoint(state)
     if (ag_is_string(ref)) hr_trace_event(ctx$trace, "checkpoint", ref = ref)
   }
+  invisible(NULL)
+}
+
+#' Save the reply just received, before its tools or the test gate run, when
+#' the context says how. A run killed in a tool or in the tests then keeps
+#' the reply it paid for, its cost and its place in the call count. It adds
+#' no event: the checkpoint after the step is the one the trace lists.
+#' @noRd
+ag_loop_save_reply <- function(state, ctx) {
+  if (is.function(ctx$save_reply)) ctx$save_reply(state)
   invisible(NULL)
 }
 

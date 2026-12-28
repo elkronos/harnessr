@@ -1421,6 +1421,9 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
   ctx$saver$total <- 0
   ctx$saver$cost <- 0
   ctx$saver$at <- NULL
+  ctx$save_reply <- function(state) {
+    ag_checkpoint_save(state, ctx_ref$ctx, run_dir, reply = TRUE)
+  }
   # New text files a .gitignore covers go into the patch, within limits,
   # unless safety.ignored_files says otherwise.
   ctx$ignored_files <- ag_setting(v, "safety.ignored_files")
@@ -1463,9 +1466,16 @@ ag_run_loop <- function(state, ctx, values, fn = NULL) {
 #' is due, so a run that is killed leaves the steps it took, and a resume
 #' adds to them instead of standing alone. `trace = FALSE` leaves the trace
 #' to the caller. Returns the checkpoint's reference for the trace.
+#'
+#' `reply = TRUE` saves in the middle of a step, once the model has replied
+#' and before a tool or the test gate runs. The workspace is as the last
+#' checkpoint left it, so its patch is used again. A resume answers the calls
+#' such a checkpoint leaves open, or runs the gate of a final reply.
 #' @noRd
-ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE) {
+ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE, reply = FALSE) {
   g <- ctx$guards
+  sv <- if (is.environment(ctx$saver)) ctx$saver else new.env(parent = emptyenv())
+  if (!isTRUE(reply) || is.null(sv$patch)) sv$patch <- ctx$sandbox$diff()
   cp <- list(step = state$step, status = state$status, stop_reason = state$stop_reason,
              messages = state$messages, denials = state$denials,
              continuations = state$continuations, round = state$round, rounds = state$rounds,
@@ -1473,7 +1483,10 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE) {
              nudged_empty = state$nudged_empty, warned_budget = state$warned_budget,
              max_output = state$max_output, baseline = state$baseline,
              guards = list(bad = g$bad, recent = g$recent, nudged_repeat = g$nudged_repeat),
-             patch = ctx$sandbox$diff(),
+             patch = sv$patch,
+             # Which segment of the run saved this, so a result.json left by
+             # an earlier one is not read as this one's.
+             segment = ctx$segment, reply = isTRUE(reply),
              spent_usd = (ctx$prior$spent_usd %ag||% 0) + (ctx$trace$spent_usd %ag||% 0),
              calls = (ctx$prior$calls %ag||% 0) + (ctx$trace$calls %ag||% 0L),
              tokens = (ctx$prior$tokens %ag||% 0) + ag_tokens_used(ctx$trace),
@@ -1493,7 +1506,7 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE) {
   tmp <- file.path(run_dir, ".checkpoint.rds")
   saveRDS(cp, tmp)
   file.rename(tmp, file.path(run_dir, "checkpoint.rds"))
-  if (isTRUE(trace)) ag_trace_save_step(state, ctx, run_dir)
+  if (isTRUE(trace)) ag_trace_save_step(state, ctx, run_dir, reply = reply)
   # The running spend, one number, which hr_experiment() reads if the run's
   # worker dies before the result is written. Keep the known part in
   # the checkpoint. The experiment needs to know when the total is unknown.
@@ -1515,7 +1528,7 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE) {
 #' report. The seconds spent are summed in ctx$saver, which ag_elapsed()
 #' leaves out.
 #' @noRd
-ag_trace_save_step <- function(state, ctx, run_dir) {
+ag_trace_save_step <- function(state, ctx, run_dir, reply = FALSE) {
   if (!inherits(ctx$trace, "gr_trace")) return(invisible(FALSE))
   mode <- ctx$trace_save %ag||% "throttled"
   if (identical(mode, "end")) return(invisible(FALSE))
@@ -1531,7 +1544,7 @@ ag_trace_save_step <- function(state, ctx, run_dir) {
     hr_trace_save(ctx$trace, file)
     TRUE
   }, error = function(e) FALSE)
-  if (ok) ag_trace_mark(file, state$step)
+  if (ok) ag_trace_mark(file, state$step, reply = reply)
   if (is.environment(sv)) {
     sv$at <- Sys.time()
     sv$cost <- as.numeric(difftime(sv$at, t0, units = "secs"))
@@ -1541,10 +1554,12 @@ ag_trace_save_step <- function(state, ctx, run_dir) {
 }
 
 #' Write beside a saved trace the step of the run it holds, in
-#' `<trace file>.step`.
+#' `<trace file>.step`. A second line, "reply", says the trace holds the
+#' step's reply and not yet what followed it.
 #' @noRd
-ag_trace_mark <- function(file, step) {
-  tryCatch(writeLines(as.character(as.integer(step %ag||% 0L)), paste0(file, ".step")),
+ag_trace_mark <- function(file, step, reply = FALSE) {
+  tryCatch(writeLines(c(as.character(as.integer(step %ag||% 0L)), if (isTRUE(reply)) "reply"),
+                      paste0(file, ".step")),
            error = function(e) NULL, warning = function(w) NULL)
   invisible(NULL)
 }
@@ -1552,14 +1567,17 @@ ag_trace_mark <- function(file, step) {
 #' Whether the trace saved in `file` stops short of `step`, the step the
 #' run's checkpoint holds: the run was killed between two saves of a
 #' throttled trace. FALSE with no trace or no mark (a trace saved before
-#' marks were written held every step).
+#' marks were written held every step). `reply` says the checkpoint was saved
+#' with the step's reply, before its tools ran.
 #' @noRd
-ag_trace_behind <- function(file, step) {
+ag_trace_behind <- function(file, step, reply = FALSE) {
   mark <- paste0(file, ".step")
   if (!file.exists(file) || !file.exists(mark)) return(FALSE)
-  at <- suppressWarnings(as.integer(readLines(mark, n = 1L, warn = FALSE)))
+  held <- readLines(mark, n = 2L, warn = FALSE)
+  at <- suppressWarnings(as.integer(held[1L]))
   step <- suppressWarnings(as.integer(step %ag||% NA))
-  length(at) == 1L && !is.na(at) && length(step) == 1L && !is.na(step) && at < step
+  if (is.na(at) || length(step) != 1L || is.na(step)) return(FALSE)
+  at < step || (at == step && identical(held[2L], "reply") && !isTRUE(reply))
 }
 
 #' Wall-clock seconds the run has used, over every segment of a resumed run.
@@ -2016,14 +2034,19 @@ print.ag_result <- function(x, ...) {
 #' Those are refused with an error of class `ag_not_resumable`. The
 #' configuration must be the one the run started with: its hash is checked.
 #'
-#' A run stopped in the middle of a step (an interrupt, or an error inside
-#' a tool) has tool calls the model made and never got a result for. The
+#' Each reply is saved with its cost before its tools or the tests run, so a
+#' run killed there keeps the reply it paid for, and its caps count it. A
+#' request the run was waiting on when it was killed is not counted: there
+#' was no reply to say what it cost, and the provider may charge for it.
+#'
+#' A run stopped in the middle of a step (a kill, an interrupt, or an error
+#' inside a tool) has tool calls the model made and never got a result for. The
 #' resumed conversation answers each of them with a note that the call was
 #' interrupted and may or may not have taken effect, since a provider
 #' refuses a conversation with an unanswered tool call.
 #'
 #' A run stopped after the model's final reply and before its tests gave a
-#' result (an interrupt, or an error of the sandbox) runs those tests first
+#' result (a kill, an interrupt, or an error of the sandbox) runs those tests first
 #' when it resumes, also when a cap is used up. The model is asked again only
 #' when they fail, and repair rounds and budget are left.
 #'
@@ -2167,12 +2190,14 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   # One more than the segments there are: those result.json counts, and any
   # whose trace is in the folder. A resume that was killed left its trace
   # (saved with every checkpoint) and no result, and must not be written over.
-  segment <- max(as.integer(prior$resumes %ag||% 0L), ag_resume_segments(run_dir)) + 1L
+  segment <- max(as.integer(prior$resumes %ag||% 0L), as.integer(cp$segment %ag||% 0L),
+                 ag_resume_segments(run_dir)) + 1L
   # The segment before this one, when its saved trace stops short of the
   # checkpoint: it was killed between two saves (loop.trace_save).
   last_trace <- ag_trace_file(segment - 1L)
   partial <- unique(c(as.character(unlist(cp$traces_partial)),
-                      if (ag_trace_behind(file.path(run_dir, last_trace), cp$step)) last_trace))
+                      if (ag_trace_behind(file.path(run_dir, last_trace), cp$step,
+                                          isTRUE(cp$reply))) last_trace))
   tr <- hr_trace(run_id = meta$run_id, governor = governor, purpose = "agent run, resumed",
                  meta = list(task = task$id, config_hash = meta$config_hash, resume = segment))
   ag_log_unpriced(tr, pre, run_model)
@@ -2511,6 +2536,7 @@ ag_replay <- function(run_dir, ..., sandbox = NULL) {
   ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, scratch,
                     approve = function(call, reason) FALSE)
   ctx$checkpoint <- NULL
+  ctx$save_reply <- NULL
   if (is.function(ctx$approve)) ctx$approve <- ag_recorded_approver(recorded, tr)
   ctx$rule_approver <- ag_recorded_rules(recorded, tr)
   pos <- 0L

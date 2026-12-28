@@ -177,6 +177,11 @@
   run, `ag_resume()`, `ag_diagnose()`, the `view` tool, `hr_instructions()`
   with a pattern, the document tools or a merge of claims. R refused to sort
   such names when they carried no encoding mark.
+* A coding run saves each reply, with its cost and its place in the call
+  count, before the reply's tools or the tests run. A run killed there, in its
+  first step too, resumes with that call counted against its caps. The model
+  is told which tool calls were cut off, and a final reply goes straight to
+  its tests without being asked for again.
 
 # harnessr 0.9.0
 

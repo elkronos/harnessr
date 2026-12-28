@@ -187,6 +187,7 @@
 "ag_loop_oom","agent","function"
 "ag_loop_protect","agent","function"
 "ag_loop_react_min","agent","function"
+"ag_loop_save_reply","agent","function"
 "ag_loop_state","agent","function"
 "ag_mine_cut_keys","agent","function"
 "ag_mine_failed","agent","function"
