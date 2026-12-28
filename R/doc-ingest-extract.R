@@ -634,7 +634,8 @@ extract_html <- function(path, opts) {
 #' per row, `table`, its cells joined with " | ", with a table inside a cell read
 #' as rows of its own after the row that holds it, as the Word extractor does.
 #' A table that lays out the page rather than holding data is read as the rest
-#' of the page is; see `is_layout` below.
+#' of the page is; see `is_layout` below. A cell over several columns or rows
+#' keeps the ones after it in their columns (table_grid()).
 #'
 #' The text of a <sup> or a <sub> is read as a superscript or a subscript, see
 #' `resolve_scripts()`: read as plain text, "5 x 10<sup>6</sup>" was "5 x 106".
@@ -838,9 +839,23 @@ html_blocks <- function(doc, scripts = "mark") {
     }
     for (cap in find(tbl, "./caption")) emit(flat_text(cap), "body")
     has_nested <- length(find(tbl, ".//table")) > 0L
+    # A cell over several columns or rows moves the cells after it, so a value
+    # read under the next arm's heading. Only a table that has one is placed.
+    spans <- lapply(cells, function(x) list(
+      col = cell_span(xml2::xml_attr(x, "colspan")), row = cell_span(xml2::xml_attr(x, "rowspan"), 0L)))
+    place <- if (any(vapply(spans, function(s) any(s$col != 1L) || any(s$row != 1L), logical(1)))) {
+      # A cell never runs past the thead, tbody or tfoot it is in.
+      group <- vapply(rows, function(row) xml2::xml_path(xml2::xml_parent(row)), character(1))
+      table_grid(spans, group)
+    }
     for (r in seq_along(rows)) {
       vals <- vapply(cells[[r]], flat_text, character(1))
-      if (any(nzchar(vals))) emit(paste(vals, collapse = " | "), "table")
+      if (any(nzchar(vals))) {
+        head <- if (r == 1L) TRUE else tolower(xml2::xml_name(cells[[r]])) == "th"
+        emit(paste(if (is.null(place)) vals else place(r, vals, head), collapse = " | "), "table")
+      } else if (!is.null(place)) {
+        place(r, vals, FALSE)
+      }
       if (!has_nested) next
       for (inner in find(rows[[r]], sprintf(".//table[count(ancestor::table) = %d]", level))) {
         read_table(inner, in_data = TRUE)
@@ -887,6 +902,106 @@ html_blocks <- function(doc, scripts = "mark") {
   keep <- seq_len(n)
   data.frame(text = text[keep], section = section[keep], kind = kind[keep],
              stringsAsFactors = FALSE)
+}
+
+#' The number of columns or rows a table cell says it covers: 1 where it does
+#' not say, or says no number. `zero` is what 0 means: `rowspan="0"` runs to
+#' the end of the row group, and is returned as 0.
+#' @noRd
+cell_span <- function(x, zero = 1L) {
+  n <- suppressWarnings(as.numeric(sub("^\\s*([0-9]+).*$", "\\1", x, perl = TRUE)))
+  n[is.na(n) | n < 0] <- 1
+  n[n == 0] <- zero
+  as.integer(pmin(n, 65534))
+}
+
+#' Puts the cells of a table with merged cells in the columns they stand in.
+#'
+#' `spans` is, for each row, its cells' `col` and `row` spans (cell_span()),
+#' with `before`, the columns a row leaves out at its start, if it says any.
+#' Returns a function to call once for each row, in order, with its number, the
+#' text of its cells and which of them are headings; it gives the text of
+#' every column.
+#'
+#' A cell merged down is repeated in each row it covers, so each names what it
+#' is about. A heading over several columns is repeated in each. Any other
+#' cell over several columns is followed by empty ones. A cell alone in its
+#' row, as the title of a group of rows is, is given once.
+#'
+#' `colspan="100000"` is a page's to write: no cell is taken to cover more
+#' columns than some row has cells, nor more than 100, a text of more than 200
+#' characters is not repeated, and past 20000 added cells none are.
+#' @noRd
+table_grid <- function(spans, group = rep("", length(spans))) {
+  n <- length(spans)
+  # The last row of each row's group.
+  last <- rep(n, n)
+  if (n > 1L) for (r in rev(seq_len(n - 1L))) {
+    last[r] <- if (identical(group[r], group[r + 1L])) last[r + 1L] else r
+  }
+  # How many cells each row shows, those merged into it from above included.
+  shown <- lengths(lapply(spans, `[[`, "col")) +
+    vapply(spans, function(s) as.integer(s$before %||% 0L), integer(1))
+  down <- integer(n + 1L)
+  for (r in seq_len(n)) {
+    rs <- spans[[r]]$row
+    to <- if (length(rs)) pmin(ifelse(rs == 0L, n, r + rs - 1L), last[r])
+    for (e in to[to > r]) {
+      down[r + 1L] <- down[r + 1L] + 1L
+      down[e + 1L] <- down[e + 1L] - 1L
+    }
+  }
+  widest <- min(100L, max(1L, shown + cumsum(down)[seq_len(n)]))
+  budget <- 20000L
+  held <- character(0)      # the text merged down into each column, from above
+  until <- integer(0)       # the last row it covers
+  function(r, vals, head) {
+    head <- rep_len(head, length(vals))
+    out <- character(0)
+    col <- 0L
+    # The columns the cells above still cover, up to the next free one.
+    carry <- function() {
+      while (col < length(until) && until[col + 1L] >= r) {
+        col <<- col + 1L
+        out[col] <<- held[col]
+      }
+    }
+    before <- spans[[r]]$before %||% 0L
+    if (before > 0L) {
+      col <- min(as.integer(before), widest)
+      out[seq_len(col)] <- ""
+    }
+    alone <- length(vals) == 1L && !any(until >= r)
+    for (i in seq_along(vals)) {
+      carry()
+      wide <- if (alone) 1L else min(spans[[r]]$col[i], widest)
+      rs <- spans[[r]]$row[i]
+      to <- min(if (rs == 0L) n else r + rs - 1L, last[r])
+      if (wide > 1L || to > r) {
+        budget <<- budget - wide * (to - r + 1L)
+        if (budget < 0L) {
+          wide <- 1L
+          to <- r
+        }
+      }
+      at <- col + seq_len(wide)
+      again <- if (nchar(vals[i]) <= 200L) vals[i] else ""
+      out[at] <- c(vals[i], rep(if (head[i]) again else "", wide - 1L))
+      if (to > r) {
+        # A column not reached before is one no cell above covers.
+        if (length(until) < max(at)) {
+          new <- seq.int(length(until) + 1L, max(at))
+          until[new] <<- 0L
+          held[new] <<- ""
+        }
+        until[at] <<- to
+        held[at] <<- c(again, rep(if (head[i]) again else "", wide - 1L))
+      }
+      col <- col + wide
+    }
+    carry()
+    out
+  }
 }
 
 #' A string built from many pieces, appended one at a time.

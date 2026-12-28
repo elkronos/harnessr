@@ -149,6 +149,10 @@
   use it for every hyphen and minus, and the default cleaning deleted it: a
   difference of -0.41 was read as 0.41 and "12-15 years" as 1215 years. Inside a
   word it is still removed. Requests change only for documents that have one.
+* Merged cells of a table in an HTML page or a Word file keep the cells after
+  them in their columns. They moved left, so a value of one arm was read under
+  the other. A cell merged down is repeated in each row it covers. Requests
+  change only for documents with merged cells.
 
 # harnessr 0.9.0
 

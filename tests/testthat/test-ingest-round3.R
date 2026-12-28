@@ -241,3 +241,35 @@ test_that("registering a cleaner or extractor again starts a new cache entry", {
   hr_options(verbose = TRUE)          # restored by local_registries()
   expect_message(gr_ingest(z), "cached", fixed = TRUE)
 })
+
+test_that("merged cells of an HTML table keep the cells after them in their columns", {
+  skip_if_not_installed("xml2")
+  rows <- function(...) {
+    b <- html_blocks_of(paste0("<html><body><table>", ..., "</table></body></html>"))
+    b$text[b$kind == "table"]
+  }
+  head <- "<tr><th>Outcome</th><th>Time</th><th>Drug</th><th>Placebo</th></tr>"
+  expect_identical(
+    rows(head, "<tr><td rowspan=2>Pain</td><td>6 wk</td><td>11</td><td>22</td></tr>",
+         "<tr><td>12 wk</td><td>33</td><td>44</td></tr>",
+         "<tr><td colspan='2'>Death</td><td>5</td><td>6</td></tr>"),
+    c("Outcome | Time | Drug | Placebo", "Pain | 6 wk | 11 | 22", "Pain | 12 wk | 33 | 44",
+      "Death |  | 5 | 6"))
+  # A heading over two columns is given for each; a title alone is given once.
+  expect_identical(
+    rows("<tr><th colspan=5>Pain by arm</th></tr><tr><th rowspan=2>Outcome</th>",
+         "<th colspan=2>Six weeks</th><th colspan=2>One year</th></tr>",
+         "<tr><th>Drug</th><th>Placebo</th><th>Drug</th><th>Placebo</th></tr>",
+         "<tr><td colspan=5>Adults</td></tr>",
+         "<tr><td>Pain</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>"),
+    c("Pain by arm", "Outcome | Six weeks | Six weeks | One year | One year",
+      "Outcome | Drug | Placebo | Drug | Placebo", "Adults", "Pain | 1 | 2 | 3 | 4"))
+  # A cell merged down stops at the end of its row group, and spans that no
+  # row supports are cut to the table.
+  expect_identical(
+    rows("<thead><tr><th rowspan=9>A</th><th>B</th></tr></thead><tbody><tr><td rowspan=0>x</td>",
+         "<td>1</td></tr><tr><td>2</td></tr><tr><td colspan=100000>3</td></tr></tbody>"),
+    c("A | B", "x | 1", "x | 2", "x | 3 | "))
+  expect_identical(rows("<tr><td colspan=x>a</td><td colspan=-2>b</td><td rowspan=1.5>c</td></tr>"),
+                   "a | b | c")
+})

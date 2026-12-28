@@ -356,3 +356,20 @@ test_that("Word notes use the same hidden text setting as body paragraphs", {
     if (mode != "off") expect_equal(nrow(attr(blocks, "gr_hidden")), 2L)
   }
 })
+
+test_that("a merged Word cell keeps the cells after it in their columns", {
+  skip_without_docx_tools()
+  cell <- function(text, span = NULL) paste0(
+    "<w:tc>", if (!is.null(span)) sprintf('<w:tcPr><w:gridSpan w:val="%s"/></w:tcPr>', span),
+    wpara(text), "</w:tc>")
+  row <- function(..., pr = "") paste0("<w:tr>", pr, ..., "</w:tr>")
+  f <- write_docx(paste0(
+    "<w:tbl>", row(cell("Outcome"), cell("N"), cell("Arms", 2)),
+    row(cell("Outcome"), cell("N"), cell("Drug"), cell("Placebo")),
+    row(cell("Death", 2), cell("11"), cell("22")),
+    row(cell("90"), cell("33"), cell("44"), pr = '<w:trPr><w:gridBefore w:val="1"/></w:trPr>'),
+    row(cell("Adults", 4)), "</w:tbl>"))
+  expect_identical(read_docx_blocks(f)$text,
+                   c("Outcome | N | Arms | Arms", "Outcome | N | Drug | Placebo",
+                     "Death |  | 11 | 22", " | 90 | 33 | 44", "Adults"))
+})
