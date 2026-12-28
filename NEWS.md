@@ -38,6 +38,14 @@
   other than 0, 1, `TRUE`, `FALSE` or `NA`. A partial score of 0.4 counted as
   right.
 
+## Screening and records
+
+* `concurrent` in `gr_screen()` and `gr_read_many()` keeps `max_total_calls`,
+  `max_total_usd` and a governor's limits when a document's read fails and a
+  copy of it is read instead. The answers of its group that were not recorded
+  yet were left out of the count, so the run could pass the limit without a
+  word. A copy with no room left is now marked `"skipped"`, with a warning.
+
 # harnessr 0.9.0
 
 ## Corrections

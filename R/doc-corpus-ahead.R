@@ -39,6 +39,37 @@ corpus_doc_trace <- function(trace, rec, question, label) {
   sub
 }
 
+#' What the answers of a group the loop has not taken yet have cost: requests,
+#' and US dollars where a price is known. They are on their own traces, so the
+#' run's trace does not show them.
+#' @noRd
+ahead_cost <- function(ahead) {
+  calls <- usd <- 0
+  for (a in ahead) if (!is.null(a$answer)) {
+    calls <- calls + as_num1(a$trace$calls, 0)
+    usd <- usd + corpus_cost(a$trace)$priced + as_num1(a$trace$replayed_usd, 0)
+  }
+  c(calls = calls, usd = usd)
+}
+
+#' The run's governor for a document read by itself while answers of a group
+#' wait: what the run has left, less what those answers used.
+#' @noRd
+ahead_governor <- function(trace, ahead) {
+  gov <- fork_governor(trace)
+  if (is.null(gov)) return(NULL)
+  # The time limit is a clock and not a sum: it stays as the run has it.
+  left <- gov$max_wall_clock_s
+  for (a in ahead) if (!is.null(a$answer)) {
+    used <- a$trace$governor
+    a$trace$governor <- gov
+    gov <- fork_governor(a$trace)
+    a$trace$governor <- used
+  }
+  gov$max_wall_clock_s <- left
+  gov
+}
+
 #' The hash two sources with the same cleaned text share.
 #' @noRd
 corpus_text_hash <- function(doc) {
