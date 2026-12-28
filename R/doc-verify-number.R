@@ -214,14 +214,15 @@ digit_numbers <- function(s, lang = NULL) {
     regmatches(s, m) <<- list(keep)
     invisible()
   }
-  # a x 10^b. The figure alone is what a count per litre is given as ("5.6 x
+  # a x 10^b. The figure alone is what a blood count is given as ("5.6 x
   # 10^9/L" or "x 10^9 cells per litre" in a column headed 10^9/L), so it is
-  # kept before a unit that divides. Not for a rate, "3.2 x 10^-5/site".
+  # kept before a slash or such a unit. Not for a rate, "3.2 x 10^-5/site".
   times <- "\\s*[x\u00d7\u22c5*]\\s*10"
   power <- function(g) figure(g[1]) * 10^num(g[2])
   take(paste0(fig, times, "\\s*(?:\\^|\\*\\*)\\s*[({]?([-+]?[0-9]{1,3})(?![0-9])[)}]?",
-              "(?=(\\s?(?:[a-z\u00b5\u03bc]+\\s?)?(?:/\\s?[a-z\u00b5\u03bc]|\\bper [a-z\u00b5\u03bc]|",
-              "(?<=[a-z])\\^-[1-3](?![0-9])))?)"),
+              "(?=(\\s?/\\s?[a-z\u00b5\u03bc]|\\s?(?:(?:white |red |blood )*(?:cells?|platelets|leuk?cocytes|",
+              "leukocytes|neutrophils|lymphocytes|eosinophils) ?)?(?:(?:/|per) ?(?:[nm\u00b5\u03bcdc]?l(?![a-z])|",
+              "(?:micro|nano|milli|deci)?lit(?:re|er)|mm|cubic)|[nm\u00b5\u03bcdc]?l ?\\^-1(?![0-9])))?)"),
        power, function(g) if (nzchar(g[3]) && !startsWith(g[2], "-")) g[1] else "")
   # As a PDF's text layer flattens it, "3.2 x 10-5". Not "3 x 10-12", which is
   # three sets of 10 to 12.
@@ -349,11 +350,15 @@ comma_listed <- function(s, at, x) {
   end <- at + nchar(sub(",+$", "", x))
   rest <- substr(s, end, end + 30L)
   # The degrees of freedom of "F(1,48)", and two counts of people or things.
-  if (startsWith(rest, ")") && grepl("(?i)(?<![\\p{L}\\p{N}])(?:F|chi2|t|df ?=?) ?[(]$",
-                                     substr(s, max(1L, at - 7L), at - 1L), perl = TRUE)) return(TRUE)
-  if (grepl(paste0("(?i)^ (?:patients|participants|people|persons|adults|children|women|men|subjects|",
-                   "individuals|studies|trials|cases|events|deaths|respectively)\\b"), rest,
-            perl = TRUE)) return(TRUE)
+  # Not a rate ("12,45 deaths per 1000"), nor a second part of one digit,
+  # which is as often the decimal of a mean.
+  if (startsWith(rest, ")") && grepl("(?<![\\p{L}\\p{N}])[Ff] ?[(]$", substr(s, max(1L, at - 5L), at - 1L),
+                                     perl = TRUE)) return(TRUE)
+  if (p[2L] >= 10 && grepl(paste0("(?i)^ (?:patients|participants|people|persons|adults|children|women|",
+                                  "men|subjects|individuals|studies|trials|cases|events|deaths)\\b",
+                                  "(?!\\W+(?:\\w+\\W+){0,3}(?:per|for every|a year)\\b)"), rest, perl = TRUE)) {
+    return(TRUE)
+  }
   if (p[1L] >= p[2L]) return(FALSE)
   if (grepl(paste0("(?i)\\b(?:arms|groups|studies|trials|phases|grades|stages|weeks|days|months|years|",
                    "visits|doses|cohorts|sites|types|tables|figures|refs|references|items|questions|",
@@ -1295,7 +1300,8 @@ figures_rescaled <- function(readings, source) {
     # "fell by 0.41", "reduced the mean score by about 0.41", "lost 3.2 kg"
     # "declined at a rate of 45 mL", "reduced from 130 to 92, a change of 38"
     verb = paste0(start, verb, "(?:", words(8L), ",?\\s+by|\\s+at an?(?: \\p{L}+)? rate of|",
-                  "\\s+from [^;:()]{1,40} to [^;:()]{1,30}?,? (?:a|an|with a) (?:\\p{L}+ )?",
+                  "\\s+from [^;:()]{1,40} to \\p{N}[\\p{N}.,]*(?: ?[\\p{L}/%]+){0,2},? (?:a|an|with a) ",
+                  "(?:\\p{L}+ )?",
                   "(?:change|difference) of)?", about, open),
     # "was lower in the treated group by 0.41", "lower by 0.41"
     lower = paste0(start, "(?:", be, "\\s+(?:[\\p{L}]+\\s+){0,2}", worse, words(8L), "|", worse, ")",
@@ -1304,10 +1310,10 @@ figures_rescaled <- function(readings, source) {
     negative = paste0(start, "(?:negative|inverse)\\s+(?!variance|probability)(?:[\\p{L}]+\\s+){0,3}?",
                       "(?:differences?|changes?|associations?|correlations?|relationships?|effects?|",
                       "coefficients?|slopes?|estimates?)", words(6L), "\\s*[(\\[,]?\\s*",
-                      "(?:[\\p{L}]{1,4}\\s*[=:])?", says, open, "|",
+                      "(?:(?![np]\\s*[=:])[\\p{L}]{1,4}\\s*[=:])?", says, open, "|",
                       # "the correlation was inverse (r = 0.34)"
                       "(?:association|correlation|relationship) (?:was|is) (?:\\p{L}+ )?",
-                      "(?:negative|inverse)\\s*[(\\[,]\\s*(?:[\\p{L}]{1,4}\\s*[=:])?\\s*$"),
+                      "(?:negative|inverse)\\s*[(\\[,]\\s*(?:(?![np]\\s*[=:])[\\p{L}]{1,4}\\s*[=:])?\\s*$"),
     # "Pain was lower with the drug (mean difference 0.41": the direction in the
     # clause and the size after it. Only for a figure written without a minus.
     clause = paste0("(?:", start, be, "\\s+(?:(?!not\\b)[\\p{L}]+\\s+){0,2}",
@@ -1355,10 +1361,13 @@ figure_falls <- function(text, at, end, negative) {
   has <- function(pattern, x) grepl(pattern, x, perl = TRUE, ignore.case = TRUE)
   fall <- has(p$noun, before) | has(p$verb, before) | has(p$lower, before) |
     has(p$negative, before) | has(p$after, after) | (!negative & has(p$clause, before))
+  # A figure written with a plus is no fall, whatever the one before it is.
+  plus <- grepl("[+]\\s*$", before, perl = TRUE) | substring(text, at, at) == "+"
+  fall <- fall & !plus
   if (n > 1L) {
     between <- substring(text, end[-n], at[-1L] - 1L)
     joined <- has(p$joined, between) | (has(p$arms, between) & has(p$in_arm, after[-1L]))
-    for (i in seq_len(n)[-1L]) fall[i] <- fall[i] || (fall[i - 1L] && joined[i - 1L])
+    for (i in seq_len(n)[-1L]) fall[i] <- fall[i] || (fall[i - 1L] && joined[i - 1L] && !plus[i])
   }
   fall
 }

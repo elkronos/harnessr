@@ -315,8 +315,14 @@ match_source <- function(x) {
   memo$lc <- low
   list(text = if (identical(low, cp)) marks else intToUtf8(low), cp = c(0L, 0L, cp, integer(5L)),
        kind = c(0L, 0L, kind, integer(5L)), n = length(cp), memo = memo,
-       # Where the source writes a minus sign, in `cp`; see sign_comes_before().
-       minus = signs + 2L, bullets = bullets + 2L)
+       # `cp` with each minus sign and list dash told apart; see
+       # sign_comes_before().
+       signs = if (length(signs) || length(bullets)) {
+         told <- c(0L, 0L, cp, integer(5L))
+         told[signs + 2L] <- 0x2212L
+         told[bullets + 2L] <- 0x2022L
+         told
+       })
 }
 
 #' `x` with each dash that opens a list item before a number held as a
@@ -325,14 +331,15 @@ match_source <- function(x) {
 #' "criteria were:", a new line and "- 18 years or older" read as the sign of
 #' 18. A dash that starts a line opens an item after a colon or a blank line,
 #' or beside another line that starts with one; else it may be a sign that
-#' wrapped to the next line ("the change was", a new line, "- 0.41").
+#' wrapped to the next line ("the change was", a new line, "- 0.41"). Before a
+#' decimal it is left alone too: few items open with one and results do.
 #' @noRd
 mark_list_dashes <- function(x) {
   item <- "^[\\h]*[-\u2013\ufdd1][\\h]+"
-  if (!grepl(paste0("(?m)", item, "\\p{Sc}?[.]?[0-9]"), x, perl = TRUE)) return(NULL)
+  if (!grepl(paste0("(?m)", item, "\\p{Sc}?[0-9]"), x, perl = TRUE)) return(NULL)
   lines <- strsplit(x, "\n", fixed = TRUE)[[1L]]
   n <- length(lines)
-  dash <- grepl(item, lines, perl = TRUE)
+  dash <- grepl(paste0(item, "(?!\\p{Sc}?[0-9]*[.,\u00b7][0-9])"), lines, perl = TRUE)
   above <- c("", lines[-n])
   near <- c(FALSE, dash[-n]) | c(dash[-1L], FALSE)
   at <- which(dash & (near | !grepl("[^[:space:]]", above) | grepl(":[[:space:]*]*$", above)))
@@ -763,6 +770,7 @@ sign_comes_before <- function(q, src) {
   out <- logical(length(q))
   if (isTRUE(src$signed)) return(out)
   cp <- src$cp
+  signs <- src$signs %||% cp
   b1 <- cp[q + 1L]
   b2 <- cp[q]
   spacing <- function(x) x == 32L | x == 10L | x == 0xa0L | x == 0x2007L | x == 0x2009L |
@@ -775,17 +783,11 @@ sign_comes_before <- function(q, src) {
   for (i in which(near)) {
     from <- max(3L, q[i] - 40L)
     at <- from:(q[i] + 1L)
-    x <- cp[at]
-    x[at %in% src$minus] <- 0x2212L
-    x[at %in% src$bullets] <- 0x2022L
+    x <- signs[at]
     x[spacing(x)] <- 32L
     x <- intToUtf8(x)
     out[i] <- grepl(.gr_sign_before, x, perl = TRUE) &&
-      # "20 mg <minus> 40 mg" is a range. A count of people or things has no
-      # sign: "control group <minus> 58 participants" and "the total minus 3
-      # dropouts" are punctuation and a subtraction.
-      !grepl(.gr_range_opens, x, perl = TRUE) &&
-      !grepl(.gr_counted_things, intToUtf8(cp[(q[i] + 2L):min(length(cp), q[i] + 40L)]), perl = TRUE)
+      !dash_not_sign(x, intToUtf8(cp[(q[i] + 2L):min(length(cp), q[i] + 40L)]))
   }
   out
 }
@@ -803,12 +805,28 @@ sign_comes_before <- function(q, src) {
          value, " (?:an? )?negative ", money, ")$")
 })
 
-.gr_range_opens <- paste0("(?i)[0-9] ?(?:[mk\u00b5\u03bc]?g|[mkc]?m|[mdc]?l|iu|mmhg|cc|years?|yrs?|months?|",
-                          "weeks?|days?|hours?|min(?:utes)?|h) ?[-\u2013\u2212] ?$")
-
-.gr_counted_things <- paste0("(?i)^[0-9][0-9,]* (?:patients|participants|people|persons|adults|",
-                             "children|women|men|subjects|individuals|studies|trials|cases|events|",
-                             "deaths|dropouts|withdrawals|exclusions|completers|records|articles)\\b")
+#' Is the dash or "minus" that ends `before` punctuation rather than the sign
+#' of the number `after` starts with? Two cases only, since passing over a real
+#' sign turns an effect round:
+#' * a range that repeats its unit: "20 mg <minus> 40 mg";
+#' * a count of people or things beside what it counts: "control group <minus>
+#'   58 participants", "the total minus 3 dropouts". Not "risk difference
+#'   <minus> 12 deaths", nor after "was" or "of".
+#' @noRd
+dash_not_sign <- function(before, after) {
+  unit <- regmatches(before, regexec(paste0("(?i)[0-9] ?((?:[mk\u00b5\u03bc]?g|[mkc]?m|[mdc]?l|iu|mmhg|cc|years?|",
+                                            "yrs?|months?|weeks?|days?|hours?|min(?:utes)?|h)) ?[-\u2013\u2212] ?$"),
+                                     before, perl = TRUE))[[1L]]
+  if (length(unit) == 2L) {
+    u <- sub("s$", "", unit[2L])
+    return(grepl(paste0("(?i)^[0-9.,]+ ?", u, "s?(?![\\p{L}])"), after, perl = TRUE))
+  }
+  grepl(paste0("(?i)(?<![\\p{L}])(?:(?:group|arm|cohort|sample|placebo|controls?|intervention) ?[-\u2013\u2212]|",
+               "(?:total|sample|n|group) minus) ?$"), before, perl = TRUE) &&
+    grepl(paste0("(?i)^[0-9][0-9,]* (?:patients|participants|people|persons|adults|children|women|men|",
+                 "subjects|individuals|studies|trials|cases|events|deaths|dropouts|withdrawals|",
+                 "exclusions|completers|records|articles)\\b"), after, perl = TRUE)
+}
 
 #' Does a quotation open with a dash and a number ("- 0.41 points")? The dash
 #' may be the number's sign or a list's, so it is trimmed as a list's is, and
