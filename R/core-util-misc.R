@@ -548,6 +548,18 @@ plain_int64 <- function(v) {
   out
 }
 
+#' Labels with a blank text one as NA. read.csv() leaves an unfilled cell of a
+#' text column as "", which is no more a label than NA is.
+#' @noRd
+blank_label_na <- function(v) {
+  if (is.factor(v)) {
+    levels(v)[!has_visible(levels(v))] <- NA
+  } else if (is.character(v)) {
+    v[!has_visible(v)] <- NA
+  }
+  v
+}
+
 #' Run an expression with a private RNG stream, restoring the caller's state.
 #' @noRd
 with_private_rng <- function(seed, expr) {

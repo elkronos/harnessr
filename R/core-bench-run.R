@@ -633,11 +633,11 @@ warn_judge_family <- function(traces, judge_model) {
   invisible(same)
 }
 
-#' Whether a label holds any value that is not NA.
+#' Whether a label holds any value that is not NA or blank text.
 #' @noRd
 has_label <- function(label) {
   v <- unlist(label, use.names = FALSE)
-  length(v) > 0L && !all(is.na(v))
+  length(v) > 0L && !all(is.na(blank_label_na(v)))
 }
 
 #' Why a run is a copy of an earlier run of the same arm on the same item, or

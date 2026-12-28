@@ -51,7 +51,8 @@
 #' @param model_labels The model's label for each item: a vector with one
 #'   value per row of `human_labels`, `NA` where it gave none.
 #' @param human_labels A matrix or data frame, items in rows and human
-#'   annotators in columns, `NA` where an annotator did not label an item.
+#'   annotators in columns, `NA` or a blank where an annotator did not label
+#'   an item.
 #'   Column names, when given, must be unique and non-empty; they name the
 #'   rows of `per_annotator`.
 #' @param expertise The annotators' expertise: `"expert"`, `"skilled"` or
@@ -139,8 +140,9 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
     M <- matrix(unlist(lapply(H, numeric_labels), use.names = FALSE), ncol = ncol(H))
     m <- numeric_labels(model_labels)
   } else {
+    # An unfilled cell is a missing label, as in hr_agreement().
     labels <- agreement_plain(lapply(c(unname(as.list(H)), list(model_labels)),
-                                     plain_int64))
+                                     function(v) blank_label_na(plain_int64(v))))
     M <- vapply(labels[-length(labels)], agreement_text, character(nrow(H)))
     M <- matrix(M, nrow = nrow(H))
     m <- agreement_text(labels[[length(labels)]])

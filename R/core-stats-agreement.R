@@ -262,7 +262,7 @@ kappa_boot <- function(cells, n, conf) {
 #'   reference when `positive` is given. Items where either is `NA` are left
 #'   out, and the result says how many.
 #' @param coders A matrix or data frame with items in rows and coders in
-#'   columns, `NA` for a missing label. Used in place of `x` and `y`.
+#'   columns, `NA` or a blank for a missing label. Used in place of `x` and `y`.
 #' @param level Level of measurement of the labels: `"nominal"`, `"ordinal"`,
 #'   `"interval"` or `"ratio"`. Anything but nominal is reported as alpha.
 #' @param positive For two raters, the label that counts as positive. Turns on
@@ -312,7 +312,8 @@ hr_agreement <- function(x, y = NULL, coders = NULL,
   level <- match.arg(level)
   check_conf(conf)
   check_boot(B, seed)
-  as_given <- plain_int64
+  # An unfilled cell is a missing label, not a category of its own.
+  as_given <- function(v) blank_label_na(plain_int64(v))
   if (is.data.frame(coders)) coders[] <- lapply(coders, as_given) else coders <- as_given(coders)
   if (!missing(x)) {
     if (is.data.frame(x)) x[] <- lapply(x, as_given) else x <- as_given(x)

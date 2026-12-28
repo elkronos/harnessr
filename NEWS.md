@@ -15,6 +15,14 @@
   return, are read as their values. `hr_ppi()`, `hr_ht_estimate()`,
   `hr_agreement()`, `hr_alt_test()`, `hr_assign_splits()` and
   `hr_reference()` read the bits of the number instead, so a 1 counted as 0.
+* A blank human label is missing, as `NA` is. `hr_judge_validate()` and
+  `hr_judge_revalidate()` counted a blank cell of a labelling sheet as a
+  negative, which could pass the minimum number of negatives and move the
+  specificity. `hr_agreement()` and `hr_alt_test()` took it for a category,
+  and `hr_benchmark()` scored the item as wrong.
+* `hr_judge_validate()` warns (class `hr_label_off_scale`) when a human label
+  is not one of the judge's grades, such as `"Pass"` for `"pass"`. It still
+  counts as negative.
 
 # harnessr 0.9.0
 

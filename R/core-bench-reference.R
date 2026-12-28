@@ -43,10 +43,10 @@
 #'   character vector (names are ids, values payloads), or an unnamed
 #'   character vector of ids, which are then their own payloads.
 #' @param labels The label of each item, one per item: an atomic vector, or a
-#'   list whose elements may hold several accepted answers. `NA` for an item
-#'   with no label, which is scored `NA`. Unnamed, the labels go to the items
-#'   in order; named, they go to the items by name, and the names must be the
-#'   item ids. The same holds for `cluster`, `split`, `inclusion_prob` and
+#'   list whose elements may hold several accepted answers. `NA` or a blank
+#'   for an item with no label, which is scored `NA`. Unnamed, the labels go
+#'   to the items in order; named, they go to the items by name, and the
+#'   names must be the item ids. The same holds for `cluster`, `split`, `inclusion_prob` and
 #'   `strata` when they give one value per item.
 #' @param cluster The cluster of each item, one per item, or one value for
 #'   all. Taken as text.
