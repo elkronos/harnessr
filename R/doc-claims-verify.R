@@ -109,11 +109,11 @@ moderator_split <- function(used, col, sup, con, vals = moderator_values(used, c
   }
   a <- side(sup); b <- side(con)
   if (!length(a) || !length(b)) {
-    return(sprintf("the table does not give it for any %s study",
+    return(sprintf("the table does not report it for any %s study",
                    if (!length(a)) "supporting" else "contradicting"))
   }
   if (length(a) < length(sup) || length(b) < length(con)) {
-    return("the table does not give it for every study on both sides")
+    return("the table does not report it for every study on both sides")
   }
   na <- suppressWarnings(as.numeric(a)); nb <- suppressWarnings(as.numeric(b))
   if (!anyNA(na) && !anyNA(nb)) {
