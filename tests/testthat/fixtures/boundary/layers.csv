@@ -3125,6 +3125,7 @@
 "match_passage","doc","function"
 "match_source","doc","function"
 "match_span","doc","function"
+"mathml_text","doc","function"
 "max_tokens_of","doc","function"
 "measured_sentences","doc","function"
 "medline_records","doc","function"

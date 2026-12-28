@@ -153,6 +153,9 @@
   them in their columns. They moved left, so a value of one arm was read under
   the other. A cell merged down is repeated in each row it covers. Requests
   change only for documents with merged cells.
+* A MathML formula in an HTML page is read with its structure: "1/2", "10^6",
+  "sqrt(16)". Its numbers were run together, so a fraction 1/2 read "12".
+  Requests change only for pages with such a formula.
 
 # harnessr 0.9.0
 

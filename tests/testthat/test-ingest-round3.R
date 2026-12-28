@@ -273,3 +273,34 @@ test_that("merged cells of an HTML table keep the cells after them in their colu
   expect_identical(rows("<tr><td colspan=x>a</td><td colspan=-2>b</td><td rowspan=1.5>c</td></tr>"),
                    "a | b | c")
 })
+
+test_that("a MathML formula says its fractions, powers and roots", {
+  skip_if_not_installed("xml2")
+  math <- function(...) paste0("<math xmlns='http://www.w3.org/1998/Math/MathML'>", ..., "</math>")
+  n <- function(x) paste0("<mn>", x, "</mn>")
+  half <- paste0("<mfrac>", n(1), n(2), "</mfrac>")
+  ten <- function(e) paste0("<mo>&#xD7;</mo><msup>", n(10), "<mrow>", e, "</mrow></msup>")
+  read <- function(...) html_blocks_of(paste0("<html><body><p>A ", ..., " b</p></body></html>"))$text
+  expect_identical(read(math(half)), "A 1/2 b")
+  expect_identical(read(math(n(2), half)), "A 2 1/2 b")
+  expect_identical(read("2", math(half)), "A 2 1/2 b")
+  expect_identical(read(math("<mrow>", n(5), ten(n(6)), "</mrow>")), "A 5\u00d710^6 b")
+  expect_identical(read(math(n("3.2"), ten(paste0("<mo>&#x2212;</mo>", n(5))))),
+                   "A 3.2\u00d710^\u22125 b")
+  expect_identical(read("I", math("<msup><mi>x</mi>", n(2), "</msup>")), "A Ix^2 b")
+  expect_identical(read(math("<msub><mi>k</mi>", n(1), "</msub>")), "A k1 b")
+  expect_identical(read(math("<msub>", n(482), n(1), "</msub>")), "A 482_1 b")
+  expect_identical(read(math("<msqrt>", n(16), "</msqrt>")), "A sqrt(16) b")
+  expect_identical(read(math("<mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow>", n(2), "</mfrac>")),
+                   "A (a+b)/2 b")
+  expect_identical(read(math("<semantics><mrow>", n("0.41"), "</mrow><annotation>0.41</annotation>",
+                             "</semantics>")), "A 0.41 b")
+  # In a table cell too, and a number is then read as the page gives it.
+  b <- html_blocks_of(paste0("<html><body><table><tr><th>Dose</th></tr><tr><td>", math(half),
+                             "</td></tr></table></body></html>"))
+  expect_identical(b$text, c("Dose", "1/2"))
+  num <- gr_field("The load", type = "number")
+  got <- read("load of ", math(n(5), ten(n(6))), " copies in")
+  expect_true(harnessr:::quote_backs_value(5e6, got, got, num))
+  expect_false(harnessr:::quote_backs_value(106, got, got, num))
+})
