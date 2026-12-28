@@ -91,3 +91,15 @@ test_that("a value require_quote discarded is unknown, not agreement on nothing"
   ag <- hush(gr_extract_agreement(x, person, B = 0))$table
   expect_equal(ag$unknown[ag$field == "n"][1], 4)
 })
+
+test_that("a very long quotation does not fail its document", {
+  long <- paste(sprintf("Sentence %d of the long passage gives 120 adults.", 1:300), collapse = " ")
+  f <- withr::local_tempfile(lines = long, fileext = ".txt")
+  cl <- hr_mock_client(function(m, p) {
+    as.character(harnessr:::as_json(list(n = 120, n__quote = long)))
+  })
+  x <- hush(gr_extract(f, gr_fields(n = gr_field("Adults", type = "integer")), client = cl,
+                       max_tokens = 8000))
+  expect_equal(x$table$status, "ok")
+  expect_equal(x$table$n, 120L)
+})

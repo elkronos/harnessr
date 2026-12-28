@@ -93,6 +93,8 @@
   the field. The prompt now says "unknown", the status in `$values` is
   `"unknown"`, and a gap names how many studies are unknown. Requests without
   such a value are unchanged.
+* A quotation of more than 10,000 bytes no longer fails the document
+  `gr_extract()` read it from, or a revision in `gr_synthesise()`.
 
 # harnessr 0.9.0
 

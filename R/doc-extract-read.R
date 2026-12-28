@@ -204,6 +204,15 @@ read_extract <- function(chunks, question, client, spec, trace) {
                           record = record))
 }
 
+#' Text as names of an environment. R refuses a name over 10,000 bytes, and a
+#' long quotation then failed the document it was read from.
+#' @noRd
+env_key <- function(x) {
+  long <- nchar(x, type = "bytes") > 9000L
+  x[long] <- vapply(x[long], gr_hash, character(1))
+  x
+}
+
 #' Turn per-chunk partial records into one record.
 #'
 #' Agreement is free; only disagreement costs a call. `resolve = "first"` (the
@@ -240,7 +249,7 @@ reconcile_fields <- function(got, fields, d, client, spec, trace) {
   # cited for, and a model often quotes one sentence for several fields.
   seen <- new.env(parent = emptyenv())
   verbatim <- function(q, i) {
-    key <- paste0(i, "\r", q)
+    key <- env_key(paste0(i, "\r", q))
     if (is.null(seen[[key]])) assign(key, isTRUE(span_match(q, src[i])$verified), envir = seen)
     seen[[key]]
   }

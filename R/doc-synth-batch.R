@@ -1371,16 +1371,16 @@ render_revised <- function(texts, headings, marked, unsupplied, render) {
   said <- new.env(parent = emptyenv())
   words <- function(x) {
     x <- unique(x[nzchar(x)])
-    new <- x[!vapply(x, exists, logical(1), envir = said, inherits = FALSE)]
+    new <- x[!vapply(env_key(x), exists, logical(1), envir = said, inherits = FALSE)]
     if (length(new)) {
       low <- lower_text(to_utf8(gsub(grammar, " ", new, perl = TRUE, ignore.case = TRUE)))
       for (q in seq_along(new)) {
         w <- strsplit(low[q], "[^\\p{L}\\p{N}]+", perl = TRUE)[[1]]
-        assign(new[q], unique(w[(nchar(w) >= 3L | grepl("[0-9]", w)) &
+        assign(env_key(new[q]), unique(w[(nchar(w) >= 3L | grepl("[0-9]", w)) &
                                   !w %in% .gr_revise_stopwords]), envir = said)
       }
     }
-    unique(unlist(mget(x, envir = said), use.names = FALSE))
+    unique(unlist(mget(env_key(x), envir = said), use.names = FALSE))
   }
   # How many of `a` are not matched in `b`, counting repeats.
   missing_from <- function(a, b) {
