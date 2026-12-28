@@ -285,3 +285,21 @@ test_that("a rule's decision in a table of factors is read by its label", {
   expect_identical(harnessr:::as_screening_table(tab)$decision,
                    c("exclude", "include", "include", "include"))
 })
+
+test_that("a document_id two records share names neither", {
+  f <- withr::local_tempfile(fileext = ".ris")
+  writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - Editorial", "DO  - 10.1000/aaaa1", "ER  - ",
+               "TY  - JOUR", "AU  - Lee, B.", "TI  - Editorial", "DO  - 10.1000/bbbb2", "ER  - ",
+               "TY  - JOUR", "AU  - Kim, B.", "TI  - Another trial of spacing", "ER  - "), f)
+  cl <- hr_mock_client(function(m, p) {
+    '{"decision":"unclear","reason":"r","criterion":"A trial","quote":null}'
+  })
+  s <- suppressWarnings(suppressMessages(
+    gr_screen(gr_records(f), question = "Q?", include = "A trial", screen_on = "abstracts",
+              client = cl)))
+  id <- s$table$document_id
+  expect_identical(id[1], id[2])
+  expect_error(gr_resolve(s, id[1], "exclude", by = "AR"), "record 1", class = "gr_reference_mismatch")
+  expect_equal(gr_resolve(s, id[3], "exclude", by = "AR")$table$decision[3], "exclude")
+  expect_equal(gr_resolve(s, "record 2", "exclude", by = "AR")$table$decision[2], "exclude")
+})

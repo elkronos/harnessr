@@ -49,6 +49,9 @@
   and a PubMed record whose `PMID` line is missing, with a warning (class
   `gr_export_mended`). Such a record was dropped, or joined to the one before
   it, and "records identified" counted one less.
+* `gr_resolve()` refuses a `document_id` that two records share, as two
+  editorials with no abstract do. It settled the first of them and left the
+  other, without a word.
 
 # harnessr 0.9.0
 

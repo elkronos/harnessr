@@ -90,6 +90,19 @@ gr_resolve <- function(screening, document, decision, by, reason = NA_character_
   row <- match(document, tab$document)
   by_id <- is.na(row)
   row[by_id] <- match(document[by_id], tab$document_id)
+  # Two records with one text (two editorials with no abstract) share an id,
+  # and neither is marked a copy. The id says which text, not which record.
+  own <- tab$document_id[is.na(tab$duplicate_of)]
+  shared <- document[by_id] %in% own[duplicated(own) & !is.na(own)]
+  if (any(shared)) {
+    id <- document[by_id][shared][1]
+    gr_abort(sprintf(paste0("The `document_id` '%s' belongs to more than one record (%s). Name ",
+                            "the record by its `document` instead."), id,
+                     paste(sprintf("'%s'", utils::head(
+                       tab$document[tab$document_id %in% id & is.na(tab$duplicate_of)], 5)),
+                       collapse = ", ")),
+             class = "gr_reference_mismatch")
+  }
   if (anyNA(row)) {
     gr_abort(sprintf("%d document(s) are not in this screening, starting with '%s'.",
                      sum(is.na(row)), document[which(is.na(row))[1]]),
