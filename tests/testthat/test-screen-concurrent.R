@@ -119,9 +119,25 @@ test_that("a group that ends early leaves the count of what it sent with the run
     fn(x[[1]], trace)
     stop("a worker died")
   }, .package = "harnessr")
-  expect_error(quiet(screen_abstracts(abstract_records(4), trace = tr, concurrent = 2)),
-               "a worker died")
+  expect_error(quiet(screen_abstracts(abstract_records(4), trace = tr, concurrent = 2,
+                                      on_error = "stop")), "a worker died")
   expect_identical(tr$calls, 1L)
+
+  # Told to go on, it reads the group and the rest one at a time.
+  tr <- hr_trace()
+  expect_warning(s <- suppressMessages(screen_abstracts(abstract_records(30), trace = tr,
+                                                        concurrent = 2)),
+                 "a worker died", class = "gr_group_lost")
+  expect_true(all(s$table$status == "ok"))
+  expect_identical(tr$calls, 31L)
+  # The lost request counts against the limits.
+  for (cap in c(1, 3)) {
+    s <- quiet(screen_abstracts(abstract_records(4), max_total_calls = cap, concurrent = 2))
+    expect_lte(s$trace$calls, cap)
+  }
+  tr <- hr_trace(governor = hr_governor(max_calls = 3))
+  quiet(screen_abstracts(abstract_records(4), trace = tr, concurrent = 2))
+  expect_identical(tr$calls, 3L)
 })
 
 test_that("without the packages that run workers it says so and screens one at a time", {

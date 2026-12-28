@@ -430,7 +430,9 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' one document at a time and stops where it would have stopped. Two things
 #' differ. A request to stop ([hr_request_stop()]) takes effect after the
 #' group in flight, and an interrupted group's requests are counted but its
-#' replies are lost. Providers limit requests per minute, so raise
+#' replies are lost. So are those of a group whose worker process was killed:
+#' under `on_error = "continue"` it warns (class `gr_group_lost`) and screens
+#' that group and the rest one document at a time. Providers limit requests per minute, so raise
 #' `concurrent` in steps. `stop_rule = "act"` needs each decision before the
 #' next request and takes `concurrent = 1` only.
 #'

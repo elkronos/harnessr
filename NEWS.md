@@ -74,6 +74,11 @@
   The abstracts of a conference supplement often share its DOI. They were
   merged into one record, which could take the abstract of another work. It
   also warns when it merges records on a DOI although their titles differ.
+* `gr_screen(concurrent = )` goes on when a worker process is killed, under
+  `on_error = "continue"`. It ended with an error and returned none of the
+  decisions made so far. The group's documents and the rest are now screened
+  one at a time, with a warning (class `gr_group_lost`), and the requests that
+  were lost stay counted.
 
 # harnessr 0.9.0
 

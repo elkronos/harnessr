@@ -170,9 +170,15 @@ screen_worst <- function(chunks, question, client, spec) {
 #' with, `seconds`), and `upto`, the last source in it or passed over. One that
 #' was prepared and did not fit is in it without an `answer`: the loop reads
 #' it, and nothing its segmenter was paid for is paid for again.
+#'
+#' A group whose worker process was killed has no answers either. Under
+#' `on_error = "continue"` its documents are in `read` without one and `lost`
+#' is what the lost requests are known to have cost, so the loop reads them one
+#' at a time. Otherwise the error is the run's.
 #' @noRd
 read_ahead <- function(from, sources, labels, question, rec, client, trace, concurrent,
-                       usd_left = NULL, calls_left = NULL, stored, is_copy, copies = TRUE) {
+                       usd_left = NULL, calls_left = NULL, stored, is_copy, copies = TRUE,
+                       on_error = "stop") {
   gov <- fork_governor(trace)
   # What is left of each limit on the run. Limits that hold for one document
   # at a time (no governor) are not the group's to share.
@@ -228,9 +234,26 @@ read_ahead <- function(from, sources, labels, question, rec, client, trace, conc
     trace_absorb(trace, group)
     for (d in out$read) trace_absorb(trace, d$trace)
   }, add = TRUE)
-  got <- gr_lapply(lapply(unname(ready), `[[`, "chunks"), ahead_reader(question, client, rec$read),
-                   parallel = TRUE, workers = concurrent, label = "document", trace = group,
-                   client = client)
+  got <- tryCatch(
+    gr_lapply(lapply(unname(ready), `[[`, "chunks"), ahead_reader(question, client, rec$read),
+              parallel = TRUE, workers = concurrent, label = "document", trace = group,
+              client = client),
+    error = function(e) {
+      # A bad key fails every document, so it ends the run as it always does.
+      if (identical(on_error, "stop") || inherits(e, "gr_auth_error")) stop(e)
+      e
+    })
+  if (inherits(got, "condition")) {
+    gr_warn(sprintf(paste0("A group of %d documents was read in parallel and its replies were ",
+                           "lost: %s. Its %d request(s) are counted. These documents and the ",
+                           "rest are read one at a time."), n,
+                    sub("[.[:space:]]*(\n.*)?$", "", conditionMessage(got)),
+                    as.integer(group$calls)), class = "gr_group_lost")
+    taken <- TRUE
+    trace_absorb(trace, group)
+    out$lost <- corpus_cost(group)
+    return(out)
+  }
   taken <- TRUE
 
   for (k in seq_len(n)) {
