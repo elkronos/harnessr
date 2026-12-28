@@ -70,7 +70,11 @@ default) leaves it in the run folder. \code{"branch"} also makes a new local
 branch, \verb{harnessr/<run id>}, with one commit on the commit the run
 started from, by the committer harnessr. Your files, your index and the
 branch you are on stay as they are, no hook or filter runs, and nothing
-is pushed. A run that did not pass makes no branch. No profile, overlay
+is pushed. A run that did not pass makes no branch. Where git changes
+line ends on checkout (files stored with CRLF under a \code{text} attribute,
+or \code{core.autocrlf} in the repository's own settings), the patch may not
+fit the stored files: no branch is made then, with a warning, and
+\verb{git apply} of \code{patch.diff} in a checkout works. No profile, overlay
 or model can set this.}
 }
 \value{

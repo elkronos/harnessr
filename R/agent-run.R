@@ -415,7 +415,11 @@ ag_offline_client <- function(client) {
 #'   branch, `harnessr/<run id>`, with one commit on the commit the run
 #'   started from, by the committer harnessr. Your files, your index and the
 #'   branch you are on stay as they are, no hook or filter runs, and nothing
-#'   is pushed. A run that did not pass makes no branch. No profile, overlay
+#'   is pushed. A run that did not pass makes no branch. Where git changes
+#'   line ends on checkout (files stored with CRLF under a `text` attribute,
+#'   or `core.autocrlf` in the repository's own settings), the patch may not
+#'   fit the stored files: no branch is made then, with a warning, and
+#'   `git apply` of `patch.diff` in a checkout works. No profile, overlay
 #'   or model can set this.
 #' @param keep_sandbox Whether to keep the sandbox's folder after the run.
 #' @param allow_uncapped Whether a run with a real model may run with its
