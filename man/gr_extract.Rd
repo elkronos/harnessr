@@ -110,7 +110,8 @@ fields whose value a model call chose, comma-separated, or \code{NA} when
 none was). \code{unknown_fields} names the fields whose empty cell in
 that row is unknown and not a finding, comma-separated, or \code{NA} when
 there is none: a value was given that could not be read as the
-field's type ("120 (60 per arm)" in an integer field), or a request
+field's type ("120 (60 per arm)" in an integer field), or was
+discarded by \code{require_quote = TRUE}, or a request
 failed or was refused by a limit and the field may sit in the part
 that was not read.
 \code{\link[=gr_extract_agreement]{gr_extract_agreement()}} leaves those cells out. \code{status} is the run

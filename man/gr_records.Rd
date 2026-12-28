@@ -37,7 +37,7 @@ place.}
 \item{search}{A \code{\link[=gr_search]{gr_search()}} describing how the export was produced.
 Optional; supply it because a review has to report the search.}
 
-\item{dedupe}{\code{"doi"} matches on DOI alone; \code{"doi+title"} (the default) falls
+\item{dedupe}{\code{"doi"} matches on the DOI; \code{"doi+title"} (the default) falls
 back to normalised title and year when a DOI cannot settle it, which is
 what catches the same conference paper indexed twice, or indexed once with
 its DOI and once without. The title fallback also needs the first author's
@@ -53,7 +53,11 @@ carrying two different DOIs. A record without a DOI is merged with one that
 has a DOI, and a title with fewer than 12 Latin letters or digits is merged
 at all, only when the venues do not disagree and the surname (not a given
 name) or the venue confirms it. The kept row takes any field it lacks (the
-DOI, the journal) from the rows merged into it. \code{"none"} keeps everything.}
+DOI, the journal) from the rows merged into it. \code{"none"} keeps everything.
+Records with one DOI whose titles and first authors are both plainly
+different, as in a conference supplement exported under a single DOI, are
+kept apart, and records merged on a DOI although their titles differ are
+named, each with a warning of class \code{gr_shared_doi}.}
 }
 \value{
 An object of class \code{gr_records}:
@@ -69,6 +73,9 @@ records, reports sought, reports retrieved, reports not retrieved.}
 \item{\code{search}}{The \code{gr_search()}, or \code{NULL}.}
 \item{\code{export_file}}{The file each row's export named, as it was written
 there.}
+\item{\code{left_records}}{Only in the part of a set that a screening of
+titles and abstracts kept: the rows it did not keep. When files are
+matched later, one that belongs to such a row goes to no kept one.}
 \item{\code{unmatched_files}}{Documents on disk that no record claims, usually
 a sign the export and the folder are out of step.}
 }
