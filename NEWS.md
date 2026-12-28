@@ -171,9 +171,14 @@
 ## Reading, checking and writing
 
 * A quotation that starts just after a sign the document writes with a space,
-  as a word or before a currency mark no longer verifies: "0.41 points" is not
-  a quotation of "minus 0.41 points". A dash between a label and a count is
-  still a dash.
+  as a word or before a currency mark no longer verifies in the wordings the
+  check knows: "0.41 points" is not a quotation of "minus 0.41 points" or of
+  "from - 0.41 points". A hyphen with a space before a whole number, after a
+  word it does not know ("remained - 12 mm Hg"), can still be missed. Some
+  quotations that verified are now refused: a decimal after a bullet ("- 2.5 mg
+  daily") or after a word and a dash, and many after a true minus sign (U+2212)
+  used as a bullet or a dash. Include the dash in the quotation, or check these
+  by eye.
 * `gr_repair()` and `gr_accept_repairs()` refuse a quotation cut inside a word
   or a number, or just after its sign. "Enrolled 120" was inserted as the words
   of a study that enrolled 1204.
