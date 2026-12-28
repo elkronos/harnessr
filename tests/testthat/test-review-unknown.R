@@ -115,6 +115,7 @@ test_that("judged records the screening never decided are counted, and hold back
 
   part <- full
   part$decision[c(1:4, 90:95)] <- NA
+  part0 <- part
   for (of in c("all", "stacked")) {
     expect_warning(cal <- gr_calibrate(part, ref, of = of), "10 judged record.*4 of them",
                    class = "gr_reference_undecided")
@@ -142,6 +143,10 @@ test_that("judged records the screening never decided are counted, and hold back
   sheet$human_decision <- ifelse(match(sheet$document, big$document) <= 400, "include", "exclude")
   cal <- suppressWarnings(gr_calibrate(big, sheet, of = "all", max_lost = 60, recall_target = 0.8))
   expect_identical(cal$undecided$eligible, 10L)
+  expect_identical(cal$verdict$met, NA)
+  # Every decided record judged, but not every undecided one.
+  most <- ref[-95, ]
+  cal <- suppressWarnings(gr_calibrate(part0, most, of = "all", recall_target = 0.79))
   expect_identical(cal$verdict$met, NA)
   # Records lost: the unread eligible ones count against `max_lost`.
   part$decision[1:4] <- NA

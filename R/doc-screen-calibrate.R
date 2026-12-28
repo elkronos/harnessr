@@ -886,7 +886,7 @@ gr_calibrate <- function(screening, reference, positive = "include", min_positiv
   # on. Added beside the figures above, which are unchanged for every frame
   # that had them.
   rec <- screening_recall(of, kept, eligible, tab, recall_target, conf, max_lost,
-                          undecided = sum(left_eligible))
+                          undecided = sum(left_eligible), judged_undecided = nrow(left))
   metrics <- switch(
     of,
     stacked = stacked_metrics(rec, sum(eligible)),

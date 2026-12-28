@@ -71,7 +71,7 @@ check_count_arg <- function(v, name, min = 0) {
 #' number in the whole frame is not known.
 #' @noRd
 screening_recall <- function(of, kept, eligible, tab, recall_target, conf, max_lost,
-                             undecided = 0L) {
+                             undecided = 0L, judged_undecided = 0L) {
   alpha <- 1 - conf
   dec <- tab$decision
   judged <- !is.na(dec)
@@ -172,9 +172,9 @@ screening_recall <- function(of, kept, eligible, tab, recall_target, conf, max_l
   met <- if (is.na(recall_ok) && is.na(lost_ok)) NA else isTRUE(recall_ok) || isTRUE(lost_ok)
   held_back <- FALSE
   if (isTRUE(met) && undecided > 0L) {
-    # Exact when every decided record of the frame was judged. In a sample each
+    # Exact when every record of the frame was judged, decided or not. In a sample each
     # of them stands for records nobody counted, so nothing is shown.
-    whole <- all(n[drawn] >= N[drawn])
+    whole <- all(n[drawn] >= N[drawn]) && sum(!judged) <= judged_undecided
     recall_holds <- isTRUE(recall_ok) &&
       x[["kept"]] / (sum(eligible) + undecided) >= recall_target - 1e-12
     held_back <- !whole ||
@@ -230,7 +230,8 @@ worst_case_recall <- function(of, kept, eligible, rows, tab, recall_target, conf
   conflict <- split_rows(rows)
   worst <- eligible | conflict
   rec <- screening_recall(of, kept, worst, tab, recall_target, conf, max_lost,
-                          undecided = sum(left_eligible | split_rows(left)))
+                          undecided = sum(left_eligible | split_rows(left)),
+                          judged_undecided = NROW(left))
   changed <- sum(conflict & !eligible)
   list(rule = "reviewer conflicts counted as eligible",
        conflicts = sum(conflict), changed = changed,
