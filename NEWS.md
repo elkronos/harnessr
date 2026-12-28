@@ -34,6 +34,9 @@
   the cluster resamples with nothing correct. They were left out, so the upper
   bound of an arm that is rarely right was too low. It can now be `Inf`, with
   a note.
+* `hr_report()` and `hr_drift_check()` refuse a `correct` column with a value
+  other than 0, 1, `TRUE`, `FALSE` or `NA`. A partial score of 0.4 counted as
+  right.
 
 # harnessr 0.9.0
 

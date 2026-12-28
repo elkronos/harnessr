@@ -352,7 +352,7 @@ drift_matrix <- function(bench, arm, what) {
   df <- unclass(bench)
   sel <- which(df$arm == arm)
   item <- as.character(df$item[sel]); run <- df$run[sel]
-  correct <- as.logical(df$correct[sel])
+  correct <- bench_correct(df$correct[sel])
   labelled <- unique(item[!is.na(correct)])
   part <- intersect(labelled, unique(item[is.na(correct)]))
   if (length(part)) {

@@ -1073,6 +1073,17 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     notes = unique(notes)), class = "hr_bench_report")
 }
 
+#' The `correct` column of benchmark rows as TRUE, FALSE or NA: what
+#' improve_correct() reads. as.logical() alone made a score of 0.4 right.
+#' @noRd
+bench_correct <- function(v) {
+  tryCatch(improve_correct(v), gr_bad_setting = function(e) {
+    gr_abort(paste(conditionMessage(e), "A partial score is not a right or wrong run: choose the",
+                   "score from which a run counts as right and give that."),
+             class = c("hr_bad_bench", "gr_bad_setting"))
+  })
+}
+
 #' Which points are on the Pareto frontier of lower cost and higher accuracy:
 #' those no other point matches or beats on both with one strictly better.
 #' A point with no cost is neither on it nor considered.
@@ -1183,7 +1194,7 @@ report_design <- function(bench) {
   }
   item <- as.character(get("item", NA)); cluster <- as.character(get("cluster", NA))
   arm <- as.character(get("arm", NA)); run <- get("run", NA)
-  correct <- as.logical(get("correct", NA))
+  correct <- bench_correct(get("correct", NA))
   if (anyNA(item) || anyNA(cluster) || anyNA(arm) || anyNA(run)) {
     gr_abort("`cluster`, `item`, `arm` and `run` must not be NA.", class = "hr_bad_bench")
   }

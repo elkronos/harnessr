@@ -792,6 +792,7 @@
 "bench_atomic_type","core","function"
 "bench_call_json","core","function"
 "bench_column_out","core","function"
+"bench_correct","core","function"
 "bench_ctx","core","function"
 "bench_file_body","core","function"
 "bench_file_head","core","function"

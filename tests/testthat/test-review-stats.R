@@ -141,6 +141,14 @@ test_that("cost per correct is unbounded when too many resamples have no correct
   expect_true(is.finite(good$usd_per_correct_upper))
 })
 
+test_that("a fractional `correct` is refused, not counted as right", {
+  d <- tied_bench(noisy_a, noisy_b)
+  d$correct <- 0.4
+  expect_error(suppressWarnings(hr_report(d, B = 100)), "correct", class = "hr_bad_bench")
+  d$correct <- 2
+  expect_error(suppressWarnings(hr_report(d, B = 100)), class = "hr_bad_bench")
+})
+
 test_that("64-bit integer columns are read as their values", {
   # Built without bit64: the class stores the integer's bits in a double.
   i64 <- function(x) {
