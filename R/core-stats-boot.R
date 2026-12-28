@@ -78,7 +78,7 @@ norm_inter <- function(t, alpha) {
 #' counted 495 with its own t0, and the 95% limits differ in the fourth
 #' decimal (-0.17161 and -0.08384 here, -0.17085 and -0.08298 from boot).
 #'
-#' When every replicate equals t0 the interval is the point. When t0 lies
+#' When every replicate equals t0, within rounding, the interval is the point. When t0 lies
 #' outside the replicates, so z0 is infinite, or the acceleration is not
 #' finite, BCa is undefined and the percentile interval is returned, with
 #' `bca = FALSE` saying so.

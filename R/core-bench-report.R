@@ -377,7 +377,10 @@
 #'     prices came from: `priced` (every run's models have a price), `as_of`
 #'     (the oldest month among those prices) and `certain` (every model's
 #'     registry entry is a fact, not a guess), from the columns of the same
-#'     names in an [hr_benchmark()] result, `NA` for a table without them.}
+#'     names in an [hr_benchmark()] result, `NA` for a table without them.
+#'     When some cluster resamples have nothing correct, their cost per
+#'     correct item has no limit: they count as above any cost, so the upper
+#'     bound can be `Inf`, and a note says so.}
 #'   \item{`frontier`}{Per arm: `usd_per_item`, `accuracy`, `on_frontier`,
 #'     `frontier_share`.}
 #'   \item{`failures`}{Per arm: counts by failure kind, `accuracy` and
@@ -768,13 +771,26 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   U <- rowsum(ubar, d$cluster_index, reorder = TRUE)
   Tk <- rowsum(tbar, d$cluster_index, reorder = TRUE)
   cost <- data.frame(arm = arms, stringsAsFactors = FALSE)
+  per_correct_none <- integer(0)
   cost_stat <- function(name, num, den) {
     val <- colSums(num) / colSums(den)
     cost[[name]] <<- unname(val)
     lo <- hi <- rep(NA_real_, A)
     if (intervals) {
-      tab <- bca_table(ratio_boot(num, den, counts), conf)
+      rb <- ratio_boot(num, den, counts)
+      tab <- bca_table(rb, conf)
       lo <- tab$lower; hi <- tab$upper
+      # A resample with nothing correct has no finite cost per correct item.
+      # Leaving it out made the upper bound the worst of the lucky resamples.
+      # What was correct per unit of cost is finite in all of them and orders
+      # them the other way round, so its interval is taken and inverted.
+      none <- which(is.finite(val) & val > 0 & colSums(is.infinite(rb$t)) > 0)
+      if (length(none)) {
+        inv <- bca_table(ratio_boot(den[, none, drop = FALSE], num[, none, drop = FALSE],
+                                    counts), conf)
+        lo[none] <- 1 / inv$upper; hi[none] <- 1 / pmax(inv$lower, 0)
+        per_correct_none <<- union(per_correct_none, none)
+      }
     }
     cost[[paste0(name, "_lower")]] <<- lo
     cost[[paste0(name, "_upper")]] <<- hi
@@ -783,6 +799,12 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   cost_stat("usd_per_correct", U, S)
   cost_stat("tokens_per_item", Tk, nmat)
   cost_stat("tokens_per_correct", Tk, S)
+  if (length(per_correct_none)) {
+    notes <- c(notes, sprintf(paste0(
+      "Some cluster resamples of %s have nothing correct, where the cost per correct item has ",
+      "no limit; they count as above any cost, so its upper bound can be infinite."),
+      paste(arms[sort(per_correct_none)], collapse = ", ")))
+  }
   cost$usd_estimated_share <- d$estimated_share
   cost$estimated_flag <- !is.na(d$estimated_share) & d$estimated_share > 0.05
   # Where each arm's prices came from, after the columns that were always

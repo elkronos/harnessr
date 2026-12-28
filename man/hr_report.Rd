@@ -122,7 +122,10 @@ arm2), \code{lower}, \code{upper}, \code{method} (\code{"cluster_robust_t"}, or
 prices came from: \code{priced} (every run's models have a price), \code{as_of}
 (the oldest month among those prices) and \code{certain} (every model's
 registry entry is a fact, not a guess), from the columns of the same
-names in an \code{\link[=hr_benchmark]{hr_benchmark()}} result, \code{NA} for a table without them.}
+names in an \code{\link[=hr_benchmark]{hr_benchmark()}} result, \code{NA} for a table without them.
+When some cluster resamples have nothing correct, their cost per
+correct item has no limit: they count as above any cost, so the upper
+bound can be \code{Inf}, and a note says so.}
 \item{\code{frontier}}{Per arm: \code{usd_per_item}, \code{accuracy}, \code{on_frontier},
 \code{frontier_share}.}
 \item{\code{failures}}{Per arm: counts by failure kind, \code{accuracy} and

@@ -30,6 +30,10 @@
   detected change.
 * `hr_alt_test(metric = "neg_rmse")` counts tied errors as ties for both
   whatever the unit of the labels. Labels in tenths could change the verdict.
+* The interval for the cost or tokens per correct item in `hr_report()` counts
+  the cluster resamples with nothing correct. They were left out, so the upper
+  bound of an arm that is rarely right was too low. It can now be `Inf`, with
+  a note.
 
 # harnessr 0.9.0
 

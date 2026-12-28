@@ -125,6 +125,22 @@ test_that("neg_rmse win rates do not depend on the unit of the scores", {
   }
 })
 
+test_that("cost per correct is unbounded when too many resamples have no correct run", {
+  bench <- function(k) {
+    g <- expand.grid(run = 1:5, i = 1:30, arm = c("rare", "good"), stringsAsFactors = FALSE)
+    data.frame(cluster = paste0("c", (g$i - 1) %/% 3 + 1), item = paste0("q", g$i), arm = g$arm,
+               run = g$run, correct = g$run <= ifelse(g$arm == "rare", k[g$i], 4), usd = 0.01,
+               tokens_in = 100, tokens_out = 10)
+  }
+  r <- hr_report(bench(replace(numeric(30), 1, 1)), B = 500)
+  co <- r$cost[r$cost$arm == "rare", ]
+  expect_equal(co$usd_per_correct_upper, Inf)
+  expect_equal(co$tokens_per_correct_upper, Inf)
+  expect_true(any(grepl("nothing correct", r$notes)))
+  good <- r$cost[r$cost$arm == "good", ]
+  expect_true(is.finite(good$usd_per_correct_upper))
+})
+
 test_that("64-bit integer columns are read as their values", {
   # Built without bit64: the class stores the integer's bits in a double.
   i64 <- function(x) {
