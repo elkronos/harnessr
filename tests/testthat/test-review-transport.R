@@ -757,3 +757,30 @@ test_that("a replay leaves out a restatement of a constraint of several lines, n
   expect_identical(lapply(added, function(x) vapply(x, function(m) m$content, "")),
                    list(own$content, "ok", "ok"))
 })
+
+test_that("everything that can change a reply changes the cache key", {
+  key <- function(client = hr_client(api = "chat", base_url = "https://a.example/v1", api_key = "k"),
+                  messages = list(list(role = "user", content = "Q?")), model = "m", max_output = 100L,
+                  temperature = 0, extra = list(), effort = NULL) {
+    harnessr:::cache_key(client, messages, model, max_output, temperature, NULL, "result", extra, effort)
+  }
+  host <- function(url, ...) hr_client(api = "chat", base_url = url, api_key = "k", ...)
+  keys <- list(
+    base = key(),
+    host = key(host("https://b.example/v1")),
+    extra_body = key(host("https://a.example/v1", extra_body = list(seed = 7L))),
+    other_body = key(host("https://a.example/v1", extra_body = list(seed = 8L))),
+    extra = key(extra = list(seed = 7L)),
+    model = key(model = "n"),
+    cap = key(max_output = 101L),
+    temperature = key(temperature = 1),
+    effort = key(effort = "low"),
+    text = key(messages = list(list(role = "user", content = "Q"))))
+  was <- hr_options("reasoning_floor")
+  withr::defer(hr_options(reasoning_floor = was))
+  hr_options(reasoning_floor = 512)
+  keys$floor <- key()
+  hr_options(reasoning_floor = was)
+  expect_identical(key(), keys$base)
+  expect_identical(anyDuplicated(unlist(keys)), 0L)
+})
