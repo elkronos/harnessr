@@ -253,6 +253,8 @@ match_source <- function(x) {
   minus <- grepl("\u2212", marks, fixed = TRUE)
   if (minus) marks <- gsub("\u2212", "\ufdd1", marks, fixed = TRUE)
   marks <- fold_for_match(marks, keep = TRUE)
+  listed <- mark_list_dashes(marks)
+  if (!is.null(listed)) marks <- listed
   # A run of spacing with a line break in it, after a hyphen or an en dash,
   # held as one character through the collapsing below and then made a line
   # feed. The one it is held as, U+FDD0, is a noncharacter: Unicode reserves
@@ -287,6 +289,13 @@ match_source <- function(x) {
     cp[signs] <- 45L
     marks <- intToUtf8(cp)
   }
+  bullets <- integer(0)
+  if (!is.null(listed)) {
+    bullets <- which(cp == 0xFDD2L | cp == 0xFDD3L)
+    cp[cp == 0xFDD2L] <- 45L
+    cp[cp == 0xFDD3L] <- 0x2013L
+    marks <- intToUtf8(cp)
+  }
   hi <- which(cp > 127L)
   kind <- .gr_ascii_kind[replace(cp, hi, 0L) + 1L]
   low <- cp
@@ -307,7 +316,29 @@ match_source <- function(x) {
   list(text = if (identical(low, cp)) marks else intToUtf8(low), cp = c(0L, 0L, cp, integer(5L)),
        kind = c(0L, 0L, kind, integer(5L)), n = length(cp), memo = memo,
        # Where the source writes a minus sign, in `cp`; see sign_comes_before().
-       minus = signs + 2L)
+       minus = signs + 2L, bullets = bullets + 2L)
+}
+
+#' `x` with each dash that opens a list item before a number held as a
+#' noncharacter (U+FDD2, or U+FDD3 for an en dash), or `NULL` when there is
+#' none. A line break is a space to the reader below, so the dash of
+#' "criteria were:", a new line and "- 18 years or older" read as the sign of
+#' 18. A dash that starts a line opens an item after a colon or a blank line,
+#' or beside another line that starts with one; else it may be a sign that
+#' wrapped to the next line ("the change was", a new line, "- 0.41").
+#' @noRd
+mark_list_dashes <- function(x) {
+  item <- "^[\\h]*[-\u2013\ufdd1][\\h]+"
+  if (!grepl(paste0("(?m)", item, "\\p{Sc}?[.]?[0-9]"), x, perl = TRUE)) return(NULL)
+  lines <- strsplit(x, "\n", fixed = TRUE)[[1L]]
+  n <- length(lines)
+  dash <- grepl(item, lines, perl = TRUE)
+  above <- c("", lines[-n])
+  near <- c(FALSE, dash[-n]) | c(dash[-1L], FALSE)
+  at <- which(dash & (near | !grepl("[^[:space:]]", above) | grepl(":[[:space:]*]*$", above)))
+  if (!length(at)) return(NULL)
+  lines[at] <- sub("[-\ufdd1]", "\ufdd2", sub("^(\\h*)\u2013", "\\1\ufdd3", lines[at], perl = TRUE))
+  paste(lines, collapse = "\n")
 }
 
 #' char_kind() of every ASCII code point, by code point + 1.
@@ -746,8 +777,15 @@ sign_comes_before <- function(q, src) {
     at <- from:(q[i] + 1L)
     x <- cp[at]
     x[at %in% src$minus] <- 0x2212L
+    x[at %in% src$bullets] <- 0x2022L
     x[spacing(x)] <- 32L
-    out[i] <- grepl(.gr_sign_before, intToUtf8(x), perl = TRUE)
+    x <- intToUtf8(x)
+    out[i] <- grepl(.gr_sign_before, x, perl = TRUE) &&
+      # "20 mg <minus> 40 mg" is a range. A count of people or things has no
+      # sign: "control group <minus> 58 participants" and "the total minus 3
+      # dropouts" are punctuation and a subtraction.
+      !grepl(.gr_range_opens, x, perl = TRUE) &&
+      !grepl(.gr_counted_things, intToUtf8(cp[(q[i] + 2L):min(length(cp), q[i] + 40L)]), perl = TRUE)
   }
   out
 }
@@ -759,11 +797,18 @@ sign_comes_before <- function(q, src) {
   money <- "(?:\\p{Sc} ?)?"
   paste0("(?i)(?:",
          value, " ?[-\u2013] ", money, "|",
-         "[^\\p{N}%)\\].!? ] ?\u2212 ", money, "|",
+         "(?:[^\\p{N}%)\\].!? ]|[\\p{L}(]%?\\)) ?\u2212 ", money, "|",
          "(?:^|[^\\p{N}\\p{L}%)\\]\u2013-])[-\u2013\u2212]", money, "|",
          "(?<![\\p{L}\\p{N}])(?<![\\p{N}%] )(?<!plus or )(?<!plus/)minus ", money, "|",
          value, " (?:an? )?negative ", money, ")$")
 })
+
+.gr_range_opens <- paste0("(?i)[0-9] ?(?:[mk\u00b5\u03bc]?g|[mkc]?m|[mdc]?l|iu|mmhg|cc|years?|yrs?|months?|",
+                          "weeks?|days?|hours?|min(?:utes)?|h) ?[-\u2013\u2212] ?$")
+
+.gr_counted_things <- paste0("(?i)^[0-9][0-9,]* (?:patients|participants|people|persons|adults|",
+                             "children|women|men|subjects|individuals|studies|trials|cases|events|",
+                             "deaths|dropouts|withdrawals|exclusions|completers|records|articles)\\b")
 
 #' Does a quotation open with a dash and a number ("- 0.41 points")? The dash
 #' may be the number's sign or a list's, so it is trimmed as a list's is, and
