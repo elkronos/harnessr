@@ -234,3 +234,13 @@ test_that("the decisions of a flow count a copied document once", {
   expect_equal(n(f, "duplicates removed"), 1)
   expect_equal(n(f, "include"), 2)
 })
+
+test_that("a document with pages that could not be read is no copy of one read in full", {
+  # As a reader leaves them: the same text, one with two pages it could not read.
+  full <- list(text = "Twelve patients improved.", stats = list())
+  part <- list(text = full$text, stats = list(unread_pages = c(2L, 3L)))
+  other <- list(text = full$text, stats = list(unread_pages = 4L))
+  h <- vapply(list(full, part, other), corpus_text_hash, "")
+  expect_length(unique(h), 3L)
+  expect_identical(corpus_text_hash(full), h[1])
+})
