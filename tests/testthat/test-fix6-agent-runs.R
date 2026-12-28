@@ -363,3 +363,65 @@ test_that("files set aside for a test run come back as they were", {
   expect_error(sb$without("toy.Rcheck/a.txt", stop("a test failed")), "a test failed")
   expect_identical(sb$read("toy.Rcheck/a.txt"), "one")
 })
+
+# files the user may not read -----------------------------------------------------------------
+
+test_that("a file git cannot read ends a run in an error that names it", {
+  skip_if_no_agent()
+  skip_on_os("windows")
+  # Root reads every file, so git is stood in for: it stops at a file of mode
+  # 000, as it does for any other user.
+  closed <- function(sb) {
+    f <- harnessr:::sandbox_files(sb$root)
+    f[as.integer(file.mode(file.path(sb$root, f))) == 0L]
+  }
+  real <- harnessr:::ag_git
+  local_mocked_bindings(sandbox_unreadable = closed, ag_git = function(args, ..., work_tree = NULL) {
+    if (identical(args, c("add", "-A")) && length(bad <- closed(list(root = work_tree)))) {
+      harnessr:::ag_abort(sprintf("git add failed: open(\"%s\"): Permission denied", bad[1]),
+                          "ag_sandbox_error")
+    }
+    real(args, ..., work_tree = work_tree)
+  }, .package = "harnessr")
+  hide <- ag_turn(ag_tc("e", "edit", path = "R/a.R", old_text = "x + 0", new_text = "x + 1"),
+                  ag_tc("b", "bash", command = "mkdir -p data; echo 1 > data/x.txt; chmod 000 data/x.txt"))
+  res <- ag_toy_run(list(hide, "Done."))
+  expect_identical(res$status, "error")
+  expect_match(res$stop_reason, "data/x.txt", fixed = TRUE)
+  expect_identical(res$ignored_files, "data/x.txt")
+  # The rest of the change is kept, and the paid call is on the trace.
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  expect_identical(res$calls, 1L)
+  expect_identical(ag_result(res$run_dir)$status, "error")
+  asked <- NULL
+  back <- ag_resume(res$run_dir, hr_mock_client(function(messages, params) {
+    asked <<- messages
+    "Done."
+  }))
+  expect_identical(back$status, "passed")
+  expect_identical(back$calls, 2L)
+  expect_identical(back$ignored_lost, "data/x.txt")
+  expect_match(asked[[length(asked)]]$content, "data/x.txt", fixed = TRUE)
+  # A file of the commit is put back, not deleted by the patch.
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  withr::defer(sb$dispose())
+  sb$write("R/a.R", "f <- 1\n")
+  Sys.chmod(file.path(sb$root, "R/a.R"), "000")
+  expect_identical(sb$drop_unreadable(), "R/a.R")
+  expect_identical(sb$diff(), "")
+})
+
+test_that("a change that cannot be read at all leaves the last checkpoint's patch", {
+  skip_if_no_agent()
+  real <- harnessr:::ag_git
+  broken <- FALSE
+  local_mocked_bindings(ag_git = function(args, ...) {
+    if (broken && identical(args, c("add", "-A"))) harnessr:::ag_abort("git add failed: disk full", "ag_sandbox_error")
+    real(args, ...)
+  }, .package = "harnessr")
+  res <- ag_toy_run(NULL, client = ag_hook_client(ag_fix_script(), function(n) broken <<- n >= 3L))
+  expect_identical(res$status, "error")
+  expect_match(res$stop_reason, "disk full", fixed = TRUE)
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  expect_true(file.exists(file.path(res$run_dir, "result.json")))
+})

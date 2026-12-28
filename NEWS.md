@@ -194,6 +194,10 @@
   leaves out of every patch: `.harnessr/`, `.RData`, `.Rhistory`, an `.Rcheck`
   folder and what testthat leaves behind. A run could pass because of one.
   `ignored_files` lists those a run made, as its help said.
+* A file the user may not read, such as one a command left with mode 000, no
+  longer makes `ag_run()` stop with no result. The run ends `"error"`, its
+  `stop_reason` names the file, and the rest of the change and every paid
+  call are kept.
 
 # harnessr 0.9.0
 

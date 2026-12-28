@@ -105,7 +105,8 @@ patch because a \code{.gitignore} covers them, or because the harness
 leaves them out (\verb{.harnessr/}, \code{.RData}, \code{.Rhistory} and an \code{.Rcheck}
 folder at the root, and what testthat leaves under
 \verb{tests/testthat/}), if any. The harness's own files in \verb{.harnessr/}
-are not listed. The tests that decide the run never see the ones the
+are not listed. A file this user may not read is: it ends the run
+\code{"error"}, and \code{stop_reason} names it. The tests that decide the run never see the ones the
 harness leaves out; a run that passed with one of the others may not
 pass from its patch alone. Under
 \code{safety.ignored_files = "include"}, the default, new text files a

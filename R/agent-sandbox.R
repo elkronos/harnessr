@@ -427,6 +427,8 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$ignored_into_diff <- NULL
   sb$ignored_text <- function() sandbox_ignored_text(sb)
   sb$left_out <- function(harness = FALSE) sandbox_left_out(sb, harness)
+  sb$unreadable <- function() sandbox_unreadable(sb)
+  sb$drop_unreadable <- function() sandbox_drop_unreadable(sb)
   sb$without <- function(paths, code) sandbox_without(sb, paths, code)
   sb$ignored_included <- function() sandbox_ignored_included(sb)
   sb$restore <- function(changes) sb$track(sandbox_restore(sb, changes))
@@ -831,7 +833,14 @@ sandbox_add_all <- function(sb) {
     if (!is.null(failed)) {
       nested <- if (walked) character(0) else sandbox_nested_git(sb$root)
       walked <- TRUE
-      if (!length(nested)) stop(failed)
+      if (!length(nested)) {
+        closed <- sandbox_unreadable(sb)
+        if (!length(closed)) stop(failed)
+        ag_abort(sprintf("The change cannot be read: this user may not read %s. (%s)",
+                         paste(c(paste0("'", utils::head(closed, 10L), "'"),
+                                 if (length(closed) > 10L) sprintf("%d more", length(closed) - 10L)),
+                               collapse = ", "), conditionMessage(failed)), "ag_sandbox_error")
+      }
       sandbox_without_git(sb, nested, add())
     }
     links <- sandbox_new_gitlinks(sb)
@@ -846,6 +855,38 @@ sandbox_add_all <- function(sb) {
   }
   ag_abort("The workspace holds git repositories inside one another, too deep to read.",
            "ag_sandbox_error")
+}
+
+#' The workspace's files this user may not read, such as one a command left
+#' with mode 000: git stops at the first it would have to add. Links are
+#' left out, since git reads only their names.
+#' @noRd
+sandbox_unreadable <- function(sb) {
+  files <- sandbox_files(sb$root)
+  if (!length(files)) return(character(0))
+  full <- file.path(sb$root, files)
+  link <- ag_readlink(full)
+  files[(is.na(link) | !nzchar(link)) & file.access(full, 4L) != 0L]
+}
+
+#' Take the files this user may not read out of the workspace, so the rest of
+#' the change can be read when a run ends in an error: a new file is
+#' removed, one of the base commit is put back as it was. Returns their names.
+#' @noRd
+sandbox_drop_unreadable <- function(sb) {
+  closed <- sandbox_unreadable(sb)
+  if (!length(closed)) return(character(0))
+  ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--force", "--quiet",
+           "--ignore-unmatch", "--", closed), git_dir = sb$base_dir, work_tree = sb$root)
+  ag_unlink(file.path(sb$root, closed), aside = dirname(sb$root))
+  based <- ag_git_z(c("ls-tree", "-r", "-z", "--name-only", "HEAD"), git_dir = sb$base_dir)
+  kept <- intersect(closed, based)
+  if (length(kept)) {
+    ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
+           git_dir = sb$base_dir, work_tree = sb$root)
+  }
+  sb$mark(closed)
+  closed
 }
 
 #' New files a `.gitignore` in the workspace covers that a patch could

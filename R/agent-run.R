@@ -458,7 +458,8 @@ ag_offline_client <- function(client) {
 #'       leaves them out (`.harnessr/`, `.RData`, `.Rhistory` and an `.Rcheck`
 #'       folder at the root, and what testthat leaves under
 #'       `tests/testthat/`), if any. The harness's own files in `.harnessr/`
-#'       are not listed. The tests that decide the run never see the ones the
+#'       are not listed. A file this user may not read is: it ends the run
+#'       `"error"`, and `stop_reason` names it. The tests that decide the run never see the ones the
 #'       harness leaves out; a run that passed with one of the others may not
 #'       pass from its patch alone. Under
 #'       `safety.ignored_files = "include"`, the default, new text files a
@@ -1541,6 +1542,7 @@ ag_left_out <- function(ctx, status = NULL) {
   sb <- ctx$sandbox
   if (!is.function(sb$left_out)) return(NULL)
   files <- tryCatch(sb$left_out(), error = function(e) character(0))
+  files <- c(files, ctx$saver$dropped)
   needed <- if (identical(ctx$ignored_files, "fail") && identical(status, "passed") &&
                 is.function(sb$ignored_text)) {
     tryCatch(as.character(sb$ignored_text()), error = function(e) character(0))
@@ -1699,6 +1701,44 @@ ag_take_own_tests <- function(ctx, keep_dir = NULL) {
   own
 }
 
+#' Make sure the workspace's change can be read when a run ends, and return
+#' whether it can. `git add` stops at a file this user may not read, so the
+#' run is then an "error" that names it, never a pass: such files are taken
+#' out, so the patch holds the rest of the change, and are listed with the
+#' files the patch leaves out. When the change still cannot be read, the
+#' patch is the one the last checkpoint took.
+#' @noRd
+ag_finish_readable <- function(state, ctx, tr) {
+  sb <- ctx$sandbox
+  attempt <- function() {
+    tryCatch({
+      sb$diff()
+      NULL
+    }, ag_sandbox_error = function(e) e)
+  }
+  failed <- attempt()
+  if (is.null(failed)) return(TRUE)
+  if (!identical(state$status, "error")) {
+    state$status <- "error"
+    state$stop_reason <- conditionMessage(failed)
+    state$error_kind <- "harness"
+  }
+  closed <- if (is.function(sb$drop_unreadable)) {
+    tryCatch(sb$drop_unreadable(), error = function(e) character(0))
+  } else character(0)
+  if (length(closed)) {
+    ctx$saver$dropped <- closed
+    hr_trace_event(tr, "guard", guard = "unreadable_files", outcome = "not_in_patch",
+                   paths = utils::head(closed, 50L), detail = conditionMessage(failed))
+    if (is.null(attempt())) return(TRUE)
+  }
+  hr_trace_event(tr, "guard", guard = "unreadable_change", outcome = "last_checkpoint",
+                 detail = paste("The change could not be read, so the patch is the last",
+                                "checkpoint's:", conditionMessage(failed)))
+  if (is.null(ctx$saver$patch)) ctx$saver$patch <- ""
+  FALSE
+}
+
 #' End a run: write the patch, the trace, result.json and the report, apply
 #' the patch to the repository when the configuration says to and the tests
 #' pass, and return the result.
@@ -1706,16 +1746,18 @@ ag_take_own_tests <- function(ctx, keep_dir = NULL) {
 ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment = 0L) {
   # `traces` holds this segment's trace; earlier segments are in ctx$prior.
   sb <- ctx$sandbox
+  # A change that cannot be read ends the run as an error, with a result.
+  readable <- ag_finish_readable(state, ctx, traces[[length(traces)]])
   # The trace is saved below, once the last events are on it.
-  ag_checkpoint_save(state, ctx, run_dir, trace = FALSE)
+  ag_checkpoint_save(state, ctx, run_dir, trace = FALSE, reply = !readable)
   # The model's own test files (safety.new_tests) are kept with the run,
   # out of the patch.
-  own <- ag_take_own_tests(ctx, file.path(run_dir, "own-tests"))
+  own <- if (readable) ag_take_own_tests(ctx, file.path(run_dir, "own-tests"))
   if (length(own)) {
     hr_trace_event(traces[[length(traces)]], "guard", guard = "own_tests",
                    outcome = "kept_out_of_patch", paths = own)
   }
-  patch <- sb$diff()
+  patch <- if (readable) sb$diff() else ctx$saver$patch
   # A patch or a final message that carries a credential's value is not
   # delivered: the run ends as an error and the text is withheld.
   scratch <- ag_scratch_text(sb, config$values[["scratch.file"]])
@@ -1745,7 +1787,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   gone <- if (isTRUE(ctx$finishing)) ctx$saver$left_out
   ignored <- if (is.function(sb$left_out)) {
     left <- tryCatch(sb$left_out(), error = function(e) character(0))
-    ag_ignored_shown(ctx, run_dir, c(left, as.character(unlist(gone$files))))
+    ag_ignored_shown(ctx, run_dir, c(left, ctx$saver$dropped, as.character(unlist(gone$files))))
   } else if (is.function(sb$ignored)) {
     tryCatch(sb$ignored(), error = function(e) character(0))
   } else character(0)
