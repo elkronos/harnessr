@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">harnessr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,14 +71,14 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.9.0.9000" id="harnessr-0909000">harnessr 0.9.0.9000<a class="anchor" aria-label="anchor" href="#harnessr-0909000"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.9.0.9001" id="harnessr-0909001">harnessr 0.9.0.9001<a class="anchor" aria-label="anchor" href="#harnessr-0909001"></a></h2>
 <ul><li>
 <code><a href="../reference/gr_repair.html">gr_repair()</a></code> flags unsupported figures and possible contradictions in the current text. It records unreadable replies, request costs and reasoning effort. The whole-draft comparison now takes one pass without flag labels.</li>
 <li>
 <code><a href="../reference/gr_repair.html">gr_accept_repairs()</a></code> checks selected suggestions against the current draft and evidence before applying them together. <code><a href="../reference/gr_audit_report.html">gr_audit_report()</a></code> shows the edits, the current text and the cost of each repair.</li>
 <li>Quote insertions require an exact match, including case. A missing move destination can no longer select text inserted earlier in the round.</li>
 </ul><div class="section level3">
-<h3 id="statistics-and-evaluation-0-9-0-9000">Statistics and evaluation<a class="anchor" aria-label="anchor" href="#statistics-and-evaluation-0-9-0-9000"></a></h3>
+<h3 id="statistics-and-evaluation-0-9-0-9001">Statistics and evaluation<a class="anchor" aria-label="anchor" href="#statistics-and-evaluation-0-9-0-9001"></a></h3>
 <ul><li>Columns of class <code>integer64</code>, which data.table, readr and database drivers return, are read as their values. <code><a href="../reference/hr_ppi.html">hr_ppi()</a></code>, <code><a href="../reference/hr_ht_estimate.html">hr_ht_estimate()</a></code>, <code><a href="../reference/hr_agreement.html">hr_agreement()</a></code>, <code><a href="../reference/hr_alt_test.html">hr_alt_test()</a></code>, <code><a href="../reference/hr_assign_splits.html">hr_assign_splits()</a></code> and <code><a href="../reference/hr_reference.html">hr_reference()</a></code> read the bits of the number instead, so a 1 counted as 0.</li>
 <li>A blank human label is missing, as <code>NA</code> is. <code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code> and <code><a href="../reference/hr_judge_revalidate.html">hr_judge_revalidate()</a></code> counted a blank cell of a labelling sheet as a negative, which could pass the minimum number of negatives and move the specificity. A validation made from such labels no longer agrees with them when it is checked: run it again. <code><a href="../reference/hr_agreement.html">hr_agreement()</a></code> and <code><a href="../reference/hr_alt_test.html">hr_alt_test()</a></code> took it for a category, and <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> scored the item as wrong.</li>
 <li>
@@ -93,7 +93,7 @@
 <li>A seed gives the same draw whatever <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">RNGkind()</a></code> the session has. Intervals, splits and samples used the session’s generators, so <code><a href="../reference/hr_judge_validation_check.html">hr_judge_validation_check()</a></code> could refuse an honest record made in another session. Nothing changes under R’s default generators. In a session with others, <code><a href="../reference/gr_reference.html">gr_reference()</a></code> draws another sample from the same seed than before.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="screening-and-records-0-9-0-9000">Screening and records<a class="anchor" aria-label="anchor" href="#screening-and-records-0-9-0-9000"></a></h3>
+<h3 id="screening-and-records-0-9-0-9001">Screening and records<a class="anchor" aria-label="anchor" href="#screening-and-records-0-9-0-9001"></a></h3>
 <ul><li>
 <code>concurrent</code> in <code><a href="../reference/gr_screen.html">gr_screen()</a></code> and <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> keeps <code>max_total_calls</code>, <code>max_total_usd</code> and a governor’s limits when a document’s read fails and a copy of it is read instead. The answers of its group that were not recorded yet were left out of the count, so the run could pass the limit without a word. A copy with no room left is now marked <code>"skipped"</code>, with a warning.</li>
 <li>
@@ -122,7 +122,7 @@
 <li>Sheets for people, from <code><a href="../reference/gr_reference.html">gr_reference()</a></code> and <code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code>, put an apostrophe before text a spreadsheet would run as a formula, such as a title that begins with “=”. Reading the sheet takes it off.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="requests-replies-and-cost-0-9-0-9000">Requests, replies and cost<a class="anchor" aria-label="anchor" href="#requests-replies-and-cost-0-9-0-9000"></a></h3>
+<h3 id="requests-replies-and-cost-0-9-0-9001">Requests, replies and cost<a class="anchor" aria-label="anchor" href="#requests-replies-and-cost-0-9-0-9001"></a></h3>
 <ul><li><p>An escaped NUL (<code>\u0000</code>) in a reply no longer cuts the text short. The JSON parser ended the string there without a word, so <code>"12\u000065 years"</code> was read, and could be verified, as “12”. The character is now read as U+FFFD, so the text keeps its length and a quotation or value that holds one fails its check. This covers the provider’s reply, JSON the model wrote and the arguments of a tool call.</p></li>
 <li><p>A reply that gives <code>prompt_tokens</code> with Anthropic’s cache counts beside it, as some gateways send, no longer has its cached tokens counted twice. Its recorded tokens and cost were too high.</p></li>
 <li><p>A client no longer follows a redirect to another host. The request took its <code>x-api-key</code> or custom key header with it and, on a 307 or 308, its text. The call now fails and names the address, for model calls and embeddings alike. A 307 or 308 within the same scheme, host and port, or from http to https on the same host, is still followed.</p></li>
@@ -133,7 +133,7 @@
 <li><p>Removing the sandbox of <code><a href="../reference/ag_run.html">ag_run()</a></code> no longer changes the rights on files outside it. A link the run had made, or the repository held, to a folder or a file of the user’s left that folder or file open to every account of the machine (mode 777).</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="reading-checking-and-writing-0-9-0-9000">Reading, checking and writing<a class="anchor" aria-label="anchor" href="#reading-checking-and-writing-0-9-0-9000"></a></h3>
+<h3 id="reading-checking-and-writing-0-9-0-9001">Reading, checking and writing<a class="anchor" aria-label="anchor" href="#reading-checking-and-writing-0-9-0-9001"></a></h3>
 <ul><li><p>A quotation that starts just after a sign the document writes with a space, as a word or before a currency mark no longer verifies in the wordings the check knows: “0.41 points” is not a quotation of “minus 0.41 points” or of “from - 0.41 points”. A hyphen with a space before a whole number, after a word it does not know (“remained - 12 mm Hg”), can still be missed. Some quotations that verified are now refused: a decimal after a bullet (“- 2.5 mg daily”) or after a word and a dash, and many after a true minus sign (U+2212) used as a bullet or a dash. Include the dash in the quotation, or check these by eye.</p></li>
 <li><p><code><a href="../reference/gr_repair.html">gr_repair()</a></code> and <code><a href="../reference/gr_repair.html">gr_accept_repairs()</a></code> refuse a quotation cut inside a word or a number, or just after its sign. “Enrolled 120” was inserted as the words of a study that enrolled 1204.</p></li>
 <li><p>The sign check excuses a sign only where the sentence says that the figure itself is a fall (“fell by 0.41”, “a reduction of 0.41”, “0.41 points lower”). Words such as “lower back pain”, “less than 5% missing” and “weight loss trials” had switched it off for every figure in the sentence, in extraction, in revisions and in propositions.</p></li>

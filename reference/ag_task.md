@@ -168,7 +168,7 @@ Other agent:
 source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
 # The script made its task with this call, on a repository in tempdir().
 ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
-#> <ag_task> add-one at /tmp/RtmpV2bXHO/repo-1bac47c57615 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpgQXtBm/repo-1bd34384faf (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```

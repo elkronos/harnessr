@@ -1,6 +1,6 @@
 # Changelog
 
-## harnessr 0.9.0.9000
+## harnessr 0.9.0.9001
 
 - [`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md)
   flags unsupported figures and possible contradictions in the current
