@@ -161,6 +161,8 @@
   "2 1/2 tablets". The 5.6 of "5.6 x 10^9/L" still does, as the count in that
   unit. In an English sentence "132,6 mmHg" is 132.6, and not 132 or 6; "arms
   1,2 and 3" is still a list.
+* The figure check on a written review reads a decimal comma and a middle dot.
+  "0,61" was not checked at all, and "13,4" was checked as 13.
 
 # harnessr 0.9.0
 

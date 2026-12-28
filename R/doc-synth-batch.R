@@ -434,7 +434,7 @@
 #' A figure counts as found in any form a faithful copy may give it: `.61` for
 #' 0.61, `45.20` for 45.2, `1204` for 1,204, `12 450` for 12,450 (grouped by
 #' a space, where that is the row's figure), a minus sign or none, either side
-#' of a dash in a range, `45.2 million` for 45,200,000, `4 x 10^-4` for
+#' of a dash in a range, `0,61` or a middle dot for 0.61, `45.2 million` for 45,200,000, `4 x 10^-4` for
 #' 0.0004, `100,000` for a numeric field shown as `1e+05`, `45%` for 0.45,
 #' `12` for "twelve", and rounded to the places it is written to (0.61 or 0.6
 #' for 0.613, never 0.62). A row's percentage read as a proportion, or its

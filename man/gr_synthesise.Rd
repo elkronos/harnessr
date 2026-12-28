@@ -469,7 +469,7 @@ against a person checking the figures.
 A figure counts as found in any form a faithful copy may give it: \code{.61} for
 0.61, \code{45.20} for 45.2, \code{1204} for 1,204, \verb{12 450} for 12,450 (grouped by
 a space, where that is the row's figure), a minus sign or none, either side
-of a dash in a range, \verb{45.2 million} for 45,200,000, \verb{4 x 10^-4} for
+of a dash in a range, \verb{0,61} or a middle dot for 0.61, \verb{45.2 million} for 45,200,000, \verb{4 x 10^-4} for
 0.0004, \verb{100,000} for a numeric field shown as \code{1e+05}, \verb{45\%} for 0.45,
 \code{12} for "twelve", and rounded to the places it is written to (0.61 or 0.6
 for 0.613, never 0.62). A row's percentage read as a proportion, or its

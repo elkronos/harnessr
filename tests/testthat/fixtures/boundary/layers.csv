@@ -2837,6 +2837,7 @@
 "fields_schema","doc","function"
 "figure_canon","doc","function"
 "figure_chance","doc","function"
+"figure_decimals","doc","function"
 "figure_diffs","doc","function"
 "figure_empty_table","doc","function"
 "figure_falls","doc","function"

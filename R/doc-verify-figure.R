@@ -234,6 +234,10 @@ figure_find <- function(text, word = "study", strict = TRUE) {
   if (strict) {
     for (p in .gr_figure_conventions) txt <- gsub(p, "\\1", txt, perl = TRUE)
   }
+  # `shown` is what the text wrote; `txt` has a decimal comma or middle dot as a
+  # point, character for character.
+  shown <- txt
+  txt <- figure_decimals(txt)
   m <- gregexpr(.gr_figure_re, txt, perl = TRUE)[[1]]
   if (m[1] < 0L) return(figure_none())
   st <- as.integer(m)
@@ -287,9 +291,33 @@ figure_find <- function(text, word = "study", strict = TRUE) {
     small <- digits == 0L & nchar(value) == 1L & !pct & scale == 0L
     keep <- !(glued | ordinal | decade | small | inside)
   }
-  list(written = written[keep], value = value[keep], digits = as.integer(digits[keep]),
+  list(written = substring(shown, st, en)[keep], value = value[keep], digits = as.integer(digits[keep]),
        pct = pct[keep], points = points[keep], scale = as.integer(scale[keep]),
        qualifier = qualifier[keep])
+}
+
+#' `txt` with every decimal comma ("0,61", "13,4") and middle dot (the
+#' Lancet's "0<U+00B7>41") as a decimal point, and nothing moved.
+#'
+#' Read as they stood, "0,61" was no figure at all, "13,4" was 13, and
+#' "0<U+00B7>41" was 41. Not a thousands comma ("1,204"), not one that lists
+#' ("arms 1,2 and 3", comma_listed()), nor the dot of "3<U+00B7>10^8", which
+#' multiplies.
+#' @noRd
+figure_decimals <- function(txt) {
+  txt <- gsub(paste0("(?<=[0-9])\u00b7(?=[0-9])(?!10[[:space:]]*(?:\\^|",
+                     "[\u207a\u207b\u2070\u00b9\u00b2\u00b3\u2074-\u2079]))"), ".", txt, perl = TRUE)
+  if (!grepl("[0-9],[0-9]", txt, perl = TRUE)) return(txt)
+  m <- gregexpr("(?<![0-9.,])(?:0,[0-9]+|[0-9]+,[0-9]{1,2})(?![0-9]|[.,][0-9])", txt, perl = TRUE)
+  g <- regmatches(txt, m)[[1L]]
+  if (!length(g)) return(txt)
+  one <- startsWith(g, "0,") |
+    !vapply(seq_along(g), function(i) comma_listed(txt, m[[1L]][i], g[i]), logical(1))
+  # A list's comma parts two figures, and a figure straight after one is not
+  # read as a figure.
+  g <- ifelse(one, sub(",", ".", g, fixed = TRUE), sub(",", ";", g, fixed = TRUE))
+  regmatches(txt, m) <- list(g)
+  txt
 }
 
 #' The number words in a text, as values: "twelve", "forty-five", "a dozen".

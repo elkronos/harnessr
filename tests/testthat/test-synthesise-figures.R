@@ -672,3 +672,23 @@ test_that("a revision that turns a figure's sign is refused, and rewording a fal
   expect_true(ok("COVID-19 in 45 adults.", "- 45 adults had COVID-19."))
   expect_true(ok("There were 45 adults.", "Adults - 45 of them - took part."))
 })
+
+test_that("a decimal comma or a middle dot is read as a decimal point", {
+  find <- function(x) harnessr:::figure_find(x)[c("written", "value")]
+  expect_identical(find("The ratio was 0\u00b741 and the mean 13,4 or 0,613."),
+                   list(written = c("0\u00b741", "13,4", "0,613"), value = c("0.41", "13.4", "0.613")))
+  expect_identical(find("They enrolled 1,204 adults, 3\u00b75 \u00b7 10^8 cells.")$value, c("1204", "3.5"))
+  expect_identical(find("Arms 11,12 and 13 were followed.")$value, c("11", "12", "13"))
+  hit <- function(sentence, row) {
+    f <- harnessr:::figure_find(sentence)
+    harnessr:::figure_hit(harnessr:::figure_targets(f)[[1]], harnessr:::figure_values(row))
+  }
+  for (f in c("0\u00b741", "0,41", "0.41")) for (r in c("0\u00b741", "0,41", "0.41")) {
+    expect_true(hit(paste("d =", f), paste("d =", r)), info = paste(f, r))
+  }
+  expect_false(hit("d = 0,61", "d = 0.41"))
+  expect_false(hit("d = 0\u00b761", "d = 0\u00b741"))
+  expect_false(hit("41 people", "d = 0\u00b741"))
+  g <- harnessr:::figure_guard("It was 13,4 points [study 1].", "It was 13,8 points [study 1].")
+  expect_false(g$ok)
+})
