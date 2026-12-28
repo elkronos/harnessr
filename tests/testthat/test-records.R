@@ -398,6 +398,14 @@ test_that("works that share a DOI are not merged when title and author both diff
                rec("Prevalence of anxiety among nursing students", "Jones, K.", supp, "Anxiety.")), f)
   expect_warning(r <- gr_records(f), "works of their own", class = "gr_shared_doi")
   expect_identical(r$records$duplicate_of, c(NA_integer_, NA_integer_))
+  # The authors do not settle it (one team's two abstracts, say): said, not silent.
+  for (who in list(c("Smith, J.", "Smith, J."), c("Smith, J.", "Smith, B."), c("Smith, J.", NA))) {
+    writeLines(c(rec("Prevalence of depression among nursing students", who[1], supp),
+                 rec("Prevalence of anxiety among nursing students", if (!is.na(who[2])) who[2],
+                     supp, "Anxiety.")), f)
+    expect_warning(r <- gr_records(f), "titles differ", class = "gr_shared_doi")
+    expect_identical(r$records$duplicate_of, c(NA, 1L))
+  }
   # A longer title by another author may be either, so it is said.
   writeLines(c(rec("Postpartum depression and sleep", "Smith, J.", supp),
                rec("Postpartum depression and sleep in fathers of twins", "Jones, K.", supp)), f)

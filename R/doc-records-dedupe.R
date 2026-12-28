@@ -467,7 +467,7 @@ dedupe_doi <- function(recs) {
       swapped <- told & kept < n_stem[k] & kept < n_stem[j]
       strangers <- known[g[k]] & known[g[j]] & by_first(k)[j] == 0L & by_all(k)[j] == 0L
       apart <- (few | swapped) & strangers
-      doubt <- few | strangers & !same_key
+      doubt <- few | swapped | strangers & !same_key
       i <- rows[g[k]]
       at <- root[rows[g[j]]]
       works <- unique(at)
