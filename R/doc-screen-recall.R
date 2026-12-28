@@ -67,7 +67,8 @@ check_count_arg <- function(v, name, min = 0) {
 #'
 #' `undecided` counts the eligible reference rows the screening left without a
 #' decision. They are in no figure, but the target is not called met when it
-#' would be missed with them counted as not kept.
+#' would be missed with them counted as not kept, nor on a sample, where their
+#' number in the whole frame is not known.
 #' @noRd
 screening_recall <- function(of, kept, eligible, tab, recall_target, conf, max_lost,
                              undecided = 0L) {
@@ -171,25 +172,21 @@ screening_recall <- function(of, kept, eligible, tab, recall_target, conf, max_l
   met <- if (is.na(recall_ok) && is.na(lost_ok)) NA else isTRUE(recall_ok) || isTRUE(lost_ok)
   held_back <- FALSE
   if (isTRUE(met) && undecided > 0L) {
-    low <- if (!isTRUE(recall_ok)) 0 else if (of == "stacked") {
-      # M from the bound itself, with the fewest eligible records kept.
-      K <- strata$lower[strata$stratum == "kept"]
-      if (recall$bound > 0) recall_of(K, K * (1 / recall$bound - 1) + undecided, 0) else 0
-    } else if (identical(recall$method, "census")) {
-      x[["kept"]] / (sum(eligible) + undecided)
-    } else {
-      hr_prop_ci(x[["kept"]], sum(eligible) + undecided, method = "clopper_pearson",
-                 side = "lower", conf = conf)$lower
-    }
-    held_back <- low < recall_target - 1e-12 &&
-      !(isTRUE(lost_ok) && lost$bound + undecided <= max_lost)
+    # Exact when every decided record of the frame was judged. In a sample each
+    # of them stands for records nobody counted, so nothing is shown.
+    whole <- all(n[drawn] >= N[drawn])
+    recall_holds <- isTRUE(recall_ok) &&
+      x[["kept"]] / (sum(eligible) + undecided) >= recall_target - 1e-12
+    held_back <- !whole ||
+      !(recall_holds || (isTRUE(lost_ok) && lost$bound + undecided <= max_lost))
     if (held_back) met <- NA
   }
   rule <- c(if (!is.na(recall_ok)) "recall bound", if (!is.na(lost_ok)) "lost bound")
   note <- if (isTRUE(met)) NA_character_ else if (held_back) {
     sprintf(paste0("The figures meet the target only for the records the screening decided. It ",
-                   "left %d record(s) judged eligible without a decision, and with those counted ",
-                   "as not kept the target is not shown."), undecided)
+                   "left %d record(s) judged eligible without a decision, and counted as not ",
+                   "kept, with any like them that the sample did not draw, they leave the ",
+                   "target unshown."), undecided)
   } else if (is.na(met)) {
     if (!is.na(recall$note)) recall$note else
       "Nothing in this sample bounds recall or the number of records lost."

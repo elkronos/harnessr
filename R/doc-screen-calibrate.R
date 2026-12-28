@@ -466,8 +466,9 @@ as_screening_table <- function(screening) {
 #' A judged record the screening never decided (it stopped early, reached a
 #' cap, or the request failed) is not an exclusion and is in none of the
 #' figures. `gr_calibrate()` warns and counts these in `$undecided`. When the
-#' target is met without the eligible ones and would not be with them counted
-#' as not kept, `$verdict$met` is `NA`.
+#' target is met without the eligible ones, `$verdict$met` is `NA` if it would
+#' not be with them counted as not kept, and on any sample, since each of them
+#' then stands for records nobody judged.
 #'
 #' Weights come from the run: N is the number of records the screening
 #' excluded (or kept), and n the rows of that stratum with a human decision.

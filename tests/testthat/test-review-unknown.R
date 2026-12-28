@@ -134,6 +134,15 @@ test_that("judged records the screening never decided are counted, and hold back
   expect_warning(cal <- gr_calibrate(part, ref, of = "all"), "0 of them eligible",
                  class = "gr_reference_undecided")
   expect_true(cal$verdict$met)
+  # A sample: each unread one stands for others, so nothing is called met.
+  big <- data.frame(document = sprintf("s%04d", 1:4000),
+                    decision = rep(c("include", "exclude"), c(400, 3600)))
+  big$decision[c(1:100, 4000)] <- NA
+  sheet <- big[c(seq(1, 400, 10), seq(401, 3900, 10)), "document", drop = FALSE]
+  sheet$human_decision <- ifelse(match(sheet$document, big$document) <= 400, "include", "exclude")
+  cal <- suppressWarnings(gr_calibrate(big, sheet, of = "all", max_lost = 60, recall_target = 0.8))
+  expect_identical(cal$undecided$eligible, 10L)
+  expect_identical(cal$verdict$met, NA)
   # Records lost: the unread eligible ones count against `max_lost`.
   part$decision[1:4] <- NA
   met <- function(k) suppressWarnings(gr_calibrate(part, ref, of = "all", max_lost = k))$verdict$met
