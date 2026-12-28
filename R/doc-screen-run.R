@@ -595,7 +595,10 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
                      overrides = list(...),
                      stop_when = if (identical(stop_rule, "act")) {
                        screen_stop_when(stop_target, stop_alpha)
-                     }, concurrent = concurrent)
+                     }, concurrent = concurrent,
+                     # Found missing at the second look, its key stopped the call
+                     # after the whole first look was paid for, and lost it.
+                     also_client = second_model$client)
 
   docs <- out$summary$document
   answers <- out$answers[docs]

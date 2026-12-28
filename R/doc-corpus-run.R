@@ -396,10 +396,12 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
 #' in the row of every document left. With `concurrent` above 1, the documents
 #' are read in groups by read_ahead(), and the loop takes each one's answer in
 #' its turn. It is for readers whose requests do not depend on one another.
+#' `also_client` is a client a later stage sends to: its key is looked for with
+#' the run's own, before the first request.
 #' @noRd
 read_corpus <- function(sources, question, recipe, client, store, on_error, max_total_usd,
                         max_total_calls, keep_answers, recursive, trace, overrides,
-                        stop_when = NULL, concurrent = 1L) {
+                        stop_when = NULL, concurrent = 1L, also_client = NULL) {
   if (!is_nonblank(question)) gr_abort("`question` must be a non-empty string.")
   # Labelled UTF-8 when it is, before anything keeps or pastes it. A question
   # read from a file without an encoding is marked "unknown", and in a C
@@ -717,6 +719,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # would report a folder of failures instead of the one thing that is wrong.
     if (!credentials_checked) {
       stop_if_no_credentials(client)
+      if (!is.null(also_client)) stop_if_no_credentials(also_client)
       credentials_checked <- TRUE
     }
     if (concurrent > 1L && is.null(pre) && i >= ahead_from) {

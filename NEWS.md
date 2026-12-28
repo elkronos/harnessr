@@ -52,6 +52,9 @@
 * `gr_resolve()` refuses a `document_id` that two records share, as two
   editorials with no abstract do. It settled the first of them and left the
   other, without a word.
+* `gr_screen(unclear = "second_model")` looks for the second model's key before
+  the first request. A missing key stopped the call after every record had been
+  read and paid for, and no decision was returned.
 
 # harnessr 0.9.0
 
