@@ -191,4 +191,6 @@ test_that("a sheet's text cannot run as a formula, and reads back as it was", {
   sheet$human_decision <- screen$decision[match(sheet$document, screen$document)]
   harnessr:::write_reference_csv(sheet, f)
   expect_identical(gr_calibrate(screen, f)$n, 2L)
+  back <- utils::read.csv(f, fileEncoding = "UTF-8-BOM")
+  expect_identical(gr_calibrate(screen, back)$n, 2L)
 })

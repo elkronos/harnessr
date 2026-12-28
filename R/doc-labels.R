@@ -1041,7 +1041,7 @@ label_read_sheets <- function(path) {
   if (is.data.frame(path)) {
     d <- as.data.frame(lapply(path, function(v) {
       v <- if (is.factor(v)) as.character(v) else v
-      if (is.logical(v)) ifelse(v, "yes", "no") else label_column_text(v)
+      if (is.logical(v)) ifelse(v, "yes", "no") else sheet_text_back(label_column_text(v))
     }), stringsAsFactors = FALSE, optional = TRUE)
     sheets <- list(d)
     names_of <- "the sheet"

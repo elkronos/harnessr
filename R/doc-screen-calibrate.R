@@ -1114,6 +1114,11 @@ read_reference <- function(reference) {
     raw[!as_text] <- lapply(raw[!as_text], utils::type.convert, na.strings = c("", "NA"),
                             as.is = TRUE)
     raw
+  } else if (is.data.frame(reference) && !inherits(reference, "gr_reference_frame")) {
+    # A sheet someone read with read.csv() still has its apostrophes.
+    text <- vapply(reference, is.character, logical(1))
+    reference[text] <- lapply(reference[text], sheet_text_back)
+    reference
   } else reference
   if (!is.data.frame(ref) || !nrow(ref)) {
     gr_abort("`reference` must be a data frame, or a path to the CSV gr_reference() wrote.",
