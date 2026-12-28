@@ -544,7 +544,8 @@ plain_int64 <- function(v) {
     out <- ifelse(neg, paste0("-", txt), txt)
   }
   out[gone] <- NA
-  names(out) <- nm
+  dim(out) <- dim(v)
+  if (is.null(dim(v))) names(out) <- nm else dimnames(out) <- dimnames(v)
   out
 }
 

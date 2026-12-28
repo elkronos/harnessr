@@ -1190,7 +1190,9 @@ report_design <- function(bench) {
   }
   if ("self_judged" %in% cols) notes <- c(notes, self_judged_note(df, rep_ok))
   get <- function(name, default) {
-    if (name %in% cols) df[[name]][rep_ok] else rep(default, sum(rep_ok))
+    # plain_int64() first: with 'bit64' not loaded, `[` drops the class and
+    # leaves the bits.
+    if (name %in% cols) plain_int64(df[[name]])[rep_ok] else rep(default, sum(rep_ok))
   }
   item <- as.character(get("item", NA)); cluster <- as.character(get("cluster", NA))
   arm <- as.character(get("arm", NA)); run <- get("run", NA)
