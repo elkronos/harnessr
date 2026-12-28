@@ -24,6 +24,12 @@ test_that("degrees of freedom and counts of people are a list, a measurement is 
   expect_true(all(c(45, 38) %in% numbers("The sites enrolled 45,38 patients.")))
   expect_true(all(c(1, 2) %in% numbers("In phase 1/2 dose finding, 30 enrolled.")))
   expect_false(132 %in% numbers("Mean pressure was 132,6 mmHg."))
+  # A rate of people or events is one figure.
+  for (s in c("There were 132,6 cases per 1000.", "There were 12,45 deaths per 100 000 people.",
+              "There were 1,5 events per patient.")) {
+    expect_false(any(c(132, 6, 12, 45, 1, 5) %in% numbers(s)), info = s)
+  }
+  expect_false(38 %in% numbers("The means were 45,2 and 38,4 respectively."))
 })
 
 test_that("a count keeps its figure before a unit that divides, a rate does not", {
@@ -37,6 +43,7 @@ test_that("a count keeps its figure before a unit that divides, a rate does not"
     expect_false(3.2 %in% got, info = s)
     expect_true(any(abs(got - 3.2e-5) < 1e-12), info = s)
   }
+  expect_false(5 %in% numbers("There were 5 \u00d7 10^6 copies per ml."))
 })
 
 test_that("the dash of a list item, a range or a count is no sign", {
@@ -54,6 +61,16 @@ test_that("the dash of a list item, a range or a count is no sign", {
               "Change (%) \u2212 0.41 points in all.", "The change was \u2212 0.41 points in all.")) {
     expect_false(backs("0.41 points in all.", s), info = s)
   }
+  # Nor is one before a count of deaths, after a time or a dose, or down a column.
+  m <- "\u2212 "
+  expect_false(backs("12 deaths per 1000", paste0("The risk difference was ", m, "12 deaths per 1000.")))
+  expect_false(backs("1,200 people", "Net migration was minus 1,200 people."))
+  expect_false(backs("0.41 points", paste0("The mean change at 12 weeks ", m, "0.41 points.")))
+  expect_false(backs("3.2 kg", paste0("Weight change at 10 mg ", m, "3.2 kg.")))
+  column <- paste0("Change:\n", m, "0.41 points (drug)\n", m, "0.12 points (placebo)")
+  expect_false(backs("0.41 points", column))
+  expect_false(backs("0.12 points", column))
+  expect_false(backs("0.12", paste0("Mean change\n", m, "0.41\n", m, "0.12\nNext.")))
 })
 
 test_that("one verb says the fall of both arms, and other plain wordings are read", {
@@ -72,6 +89,8 @@ test_that("one verb says the fall of both arms, and other plain wordings are rea
     expect_false(any(falls(s)), info = s)
   }
   expect_identical(falls("A fall of 5.1 in the drug group and a rise of 3.2 in the placebo group."),
+                   c(TRUE, FALSE))
+  expect_identical(falls("Weight fell by 3.2 kg in the diet arm versus +1.1 kg in controls."),
                    c(TRUE, FALSE))
 })
 

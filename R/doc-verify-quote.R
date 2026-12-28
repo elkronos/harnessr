@@ -253,6 +253,11 @@ match_source <- function(x) {
   minus <- grepl("\u2212", marks, fixed = TRUE)
   if (minus) marks <- gsub("\u2212", "\ufdd1", marks, fixed = TRUE)
   marks <- fold_for_match(marks, keep = TRUE)
+  # One that starts a line before a decimal signs it, even under another figure.
+  if (minus) {
+    marks <- gsub("(?m)^(\\h*)\ufdd1(?=\\h*\\p{Sc}?[0-9]*[.,\u00b7][0-9])", "\\1\ufdd4", marks,
+                  perl = TRUE)
+  }
   listed <- mark_list_dashes(marks)
   if (!is.null(listed)) marks <- listed
   # A run of spacing with a line break in it, after a hyphen or an en dash,
@@ -260,9 +265,10 @@ match_source <- function(x) {
   # feed. The one it is held as, U+FDD0, is a noncharacter: Unicode reserves
   # it for a program's own use, so no text carries it.
   lf <- "[\n\r\f\u000b\u0085\u2028\u2029]"
-  broken <- grepl(paste0("[-\u2013\ufdd1][[:space:]\u00a0\u2007\u2009\u202f]*", lf), marks, perl = TRUE)
+  broken <- grepl(paste0("[-\u2013\ufdd1\ufdd4][[:space:]\u00a0\u2007\u2009\u202f]*", lf),
+                  marks, perl = TRUE)
   if (broken) {
-    marks <- gsub(paste0("(?<=[-\u2013\ufdd1])[[:space:]\u00a0\u2007\u2009\u202f]*", lf,
+    marks <- gsub(paste0("(?<=[-\u2013\ufdd1\ufdd4])[[:space:]\u00a0\u2007\u2009\u202f]*", lf,
                          "[[:space:]\u00a0\u2007\u2009\u202f]*"),
                   "\ufdd0", marks, perl = TRUE)
   }
@@ -283,9 +289,10 @@ match_source <- function(x) {
     cp <- if (to >= from) cp[from:to] else integer(0)
     marks <- intToUtf8(cp)
   }
-  signs <- integer(0)
+  signs <- column <- integer(0)
   if (minus) {
-    signs <- which(cp == 0xFDD1L)
+    signs <- which(cp == 0xFDD1L | cp == 0xFDD4L)
+    column <- which(cp == 0xFDD4L)
     cp[signs] <- 45L
     marks <- intToUtf8(cp)
   }
@@ -320,6 +327,7 @@ match_source <- function(x) {
        signs = if (length(signs) || length(bullets)) {
          told <- c(0L, 0L, cp, integer(5L))
          told[signs + 2L] <- 0x2212L
+         told[column + 2L] <- 0xFDD4L
          told[bullets + 2L] <- 0x2022L
          told
        })
@@ -784,10 +792,11 @@ sign_comes_before <- function(q, src) {
     from <- max(3L, q[i] - 40L)
     at <- from:(q[i] + 1L)
     x <- signs[at]
+    after <- intToUtf8(cp[(q[i] + 2L):min(length(cp), q[i] + 40L)])
     x[spacing(x)] <- 32L
     x <- intToUtf8(x)
-    out[i] <- grepl(.gr_sign_before, x, perl = TRUE) &&
-      !dash_not_sign(x, intToUtf8(cp[(q[i] + 2L):min(length(cp), q[i] + 40L)]))
+    out[i] <- grepl("\ufdd4 ?(?:\\p{Sc} ?)?$", x, perl = TRUE) ||
+      (grepl(.gr_sign_before, x, perl = TRUE) && !dash_not_sign(x, after))
   }
   out
 }
