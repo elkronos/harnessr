@@ -17,9 +17,11 @@ ag_deliver_git <- function(top, args, index = NULL) {
 
 #' Make the branch. Returns a list with `branch` and `commit`, or, when it
 #' could not be made, NULL with a warning: the patch is in the run folder
-#' either way.
+#' either way. With `made = TRUE` (a run that was killed near its end is being
+#' finished) a branch of that name with the same files on the same commit is
+#' the run's own, made before the kill, and is returned as it is.
 #' @noRd
-ag_deliver_branch <- function(repo, base, patch, run_id, task_id) {
+ag_deliver_branch <- function(repo, base, patch, run_id, task_id, made = FALSE) {
   patch_file <- tempfile("ag-deliver-", fileext = ".diff")
   index <- tempfile("ag-index-")
   message_file <- tempfile("ag-message-")
@@ -38,6 +40,17 @@ ag_deliver_branch <- function(repo, base, patch, run_id, task_id) {
     ag_deliver_git(top, c("read-tree", base), index)
     ag_deliver_git(top, c("apply", "--cached", "--whitespace=nowarn", patch_file), index)
     tree <- ag_deliver_git(top, "write-tree", index)
+    if (isTRUE(made)) {
+      old <- tryCatch(ag_deliver_git(top, c("rev-parse", "--verify", "--quiet", ref)),
+                      ag_sandbox_error = function(e) NULL)
+      if (!is.null(old)) {
+        of <- function(rev) ag_deliver_git(top, c("rev-parse", "--verify", rev))
+        if (identical(of(paste0(old, "^{tree}")), tree) &&
+            identical(of(paste0(old, "^")), of(paste0(base, "^{commit}")))) {
+          return(list(branch = branch, commit = old))
+        }
+      }
+    }
     commit <- ag_deliver_git(top, c("commit-tree", tree, "-p", base, "-F", message_file))
     # An old value of zeros: the update fails when the branch exists.
     ag_deliver_git(top, c("update-ref", ref, commit, strrep("0", nchar(commit))))

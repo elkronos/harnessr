@@ -56,7 +56,7 @@ written before the commit was recorded resumes from where \code{ref} points
 now, and its trace says which commit that was (a \code{"base_commit"} guard
 event). A run that ended
 \code{"stopped"} or \code{"error"}, or that was killed while running, can resume;
-one that ended in another state is done, and so is one whose error is the
+one that ended in another state and has its result is done, and so is one whose error is the
 harness's own verdict on the run: \code{stop_reason} \code{"task_invalid"} (the
 baseline found the hidden tests already pass) or \code{"secret_in_output"}.
 Those are refused with an error of class \code{ag_not_resumable}. The
@@ -67,6 +67,12 @@ Each reply is saved with its cost before its tools or the tests run, so a
 run killed there keeps the reply it paid for, and its caps count it. A
 request the run was waiting on when it was killed is not counted: there
 was no reply to say what it cost, and the provider may charge for it.
+
+A run killed after it ended and before its result was written (while a
+verifier of \code{verifier.extra} gave its opinion, say) is finished from its
+checkpoint: the actor is asked nothing, the tests do not run again, and the
+patch is checked and delivered as \code{\link[=ag_run]{ag_run()}} does. A branch that was made
+or a patch that was applied before the kill is not made or applied again.
 
 A run stopped in the middle of a step (a kill, an interrupt, or an error
 inside a tool) has tool calls the model made and never got a result for. The

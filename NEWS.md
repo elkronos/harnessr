@@ -182,6 +182,10 @@
   first step too, resumes with that call counted against its caps. The model
   is told which tool calls were cut off, and a final reply goes straight to
   its tests without being asked for again.
+* `ag_resume()` finishes a run that was killed after it ended and before its
+  `result.json` was written. Such a run could be neither resumed nor read. No
+  model is asked to go on, and a branch or a patch delivered before the kill
+  is not delivered again.
 
 # harnessr 0.9.0
 

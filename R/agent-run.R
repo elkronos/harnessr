@@ -1211,11 +1211,15 @@ ag_run_dir <- function(run_dir) {
   normalizePath(run_dir, winslash = "/")
 }
 
-#' Write `x` as pretty JSON.
+#' Write `x` as pretty JSON. The file is written beside `path` and renamed
+#' over it, so a run killed here leaves the old file or the new one whole.
 #' @noRd
 ag_write_json <- function(x, path) {
+  tmp <- file.path(dirname(path), paste0(".", basename(path)))
   writeLines(jsonlite::toJSON(x, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null",
-                              digits = NA), path, useBytes = TRUE)
+                              digits = NA), tmp, useBytes = TRUE)
+  if (!file.rename(tmp, path)) ag_abort(sprintf("Could not write '%s'.", path))
+  invisible(path)
 }
 
 #' The record of the tools offered through tools.extra: name, version and
@@ -1631,7 +1635,12 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # A patch or a final message that carries a credential's value is not
   # delivered: the run ends as an error and the text is withheld.
   scratch <- ag_scratch_text(sb, config$values[["scratch.file"]])
-  leaked <- hr_secrets_found(c(patch, state$final_text %ag||% character(0), scratch))
+  # A run killed before its result was written is finished from its
+  # checkpoint, and what its tools printed is in the conversation.
+  leaked <- hr_secrets_found(c(patch, state$final_text %ag||% character(0), scratch,
+                               if (isTRUE(ctx$finishing)) {
+                                 as.character(unlist(state$messages, use.names = FALSE))
+                               }))
   # The model's notes are kept with the run, out of the patch, unless they
   # carry a credential's value.
   if (!is.null(scratch) && !length(leaked)) {
@@ -1685,6 +1694,8 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   verdicts <- if (!length(leaked)) {
     ag_extra_verdicts(ctx, patch, state$status, traces[[length(traces)]])
   }
+  # An opinion may have been paid for: its cost is saved before the result.
+  if (length(verdicts)) ag_checkpoint_save(state, ctx, run_dir, trace = FALSE, reply = TRUE)
   # The patch is bytes: a change to a file that is not UTF-8 holds bytes
   # that are not, and they are written as they are.
   writeBin(ag_text_bytes(patch), file.path(run_dir, "patch.diff"))
@@ -1712,11 +1723,22 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   applied <- FALSE
   if (isTRUE(config$values[["safety.apply_patch"]]) && identical(state$status, "passed") &&
       nzchar(patch)) {
-    applied <- ag_apply_patch(task$repo, patch)
+    # run.json says that the change is being applied, and then how it went, so
+    # a run killed in between does not apply it a second time.
+    if (is.null(meta$apply_patch)) {
+      meta$apply_patch <- "started"
+      ag_write_json(meta, file.path(run_dir, "run.json"))
+      applied <- ag_apply_patch(task$repo, patch)
+      meta$apply_patch <- if (isTRUE(applied)) "applied" else "not_applied"
+      ag_write_json(meta, file.path(run_dir, "run.json"))
+    } else {
+      applied <- ag_patch_was_applied(task$repo, patch, meta$apply_patch)
+    }
   }
   delivered <- if (identical(meta$deliver, "branch") && identical(state$status, "passed") &&
                    nzchar(patch)) {
-    ag_deliver_branch(task$repo, ag_run_base_ref(meta, task), patch, meta$run_id, task$id)
+    ag_deliver_branch(task$repo, ag_run_base_ref(meta, task), patch, meta$run_id, task$id,
+                      made = isTRUE(ctx$finishing))
   }
   # What is known of the spend: requests to a model with no price add
   # nothing to it. When a real model with no price was asked, in this
@@ -1946,6 +1968,29 @@ ag_apply_patch <- function(repo, patch) {
   ok
 }
 
+#' Whether a run that was killed had applied its patch to the repository,
+#' given what run.json says of it. A change whose applying began and has no
+#' recorded end is looked for in the working tree and never applied again:
+#' a person may have changed the files since.
+#' @noRd
+ag_patch_was_applied <- function(repo, patch, said) {
+  if (!identical(said, "started")) return(identical(said, "applied"))
+  f <- tempfile("ag-apply-", fileext = ".diff")
+  on.exit(unlink(f), add = TRUE)
+  writeBin(ag_text_bytes(patch), f)
+  there <- tryCatch({
+    top <- ag_git(c("-C", repo, "rev-parse", "--show-toplevel"))
+    ag_git(c("-C", top, "apply", "--whitespace=nowarn", "--reverse", "--check", f))
+    TRUE
+  }, ag_sandbox_error = function(e) FALSE)
+  if (!there) {
+    warning(paste("The run was killed while its patch was being applied, and the repository",
+                  "does not hold it whole. It was not applied again: compare the repository",
+                  "with patch.diff in the run folder."), call. = FALSE)
+  }
+  there
+}
+
 #' The result of a run
 #'
 #' `ag_result()` reads the result of a run from its folder: the terminal
@@ -1971,7 +2016,12 @@ ag_apply_patch <- function(repo, patch) {
 #' back$stop_reason
 ag_result <- function(run_dir) {
   res <- ag_read_result(run_dir)
-  if (is.null(res)) ag_abort(sprintf("No result.json in '%s'.", run_dir), "gr_bad_setting")
+  if (is.null(res)) {
+    ag_abort(paste0(sprintf("No result.json in '%s'.", run_dir),
+                    if (file.exists(file.path(run_dir, "checkpoint.rds"))) {
+                      " The run is going on, or was killed: ag_resume() finishes a killed run."
+                    }), "gr_bad_setting")
+  }
   pf <- file.path(run_dir, "patch.diff")
   patch <- if (file.exists(pf)) ag_bytes_text(readBin(pf, "raw", file.size(pf))) else ""
   # result.json holds an unknown cost as null; it is NA here, never missing.
@@ -2028,7 +2078,7 @@ print.ag_result <- function(x, ...) {
 #' now, and its trace says which commit that was (a `"base_commit"` guard
 #' event). A run that ended
 #' `"stopped"` or `"error"`, or that was killed while running, can resume;
-#' one that ended in another state is done, and so is one whose error is the
+#' one that ended in another state and has its result is done, and so is one whose error is the
 #' harness's own verdict on the run: `stop_reason` `"task_invalid"` (the
 #' baseline found the hidden tests already pass) or `"secret_in_output"`.
 #' Those are refused with an error of class `ag_not_resumable`. The
@@ -2038,6 +2088,12 @@ print.ag_result <- function(x, ...) {
 #' run killed there keeps the reply it paid for, and its caps count it. A
 #' request the run was waiting on when it was killed is not counted: there
 #' was no reply to say what it cost, and the provider may charge for it.
+#'
+#' A run killed after it ended and before its result was written (while a
+#' verifier of `verifier.extra` gave its opinion, say) is finished from its
+#' checkpoint: the actor is asked nothing, the tests do not run again, and the
+#' patch is checked and delivered as [ag_run()] does. A branch that was made
+#' or a patch that was applied before the kill is not made or applied again.
 #'
 #' A run stopped in the middle of a step (a kill, an interrupt, or an error
 #' inside a tool) has tool calls the model made and never got a result for. The
@@ -2134,8 +2190,12 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   }
   cp <- readRDS(file.path(run_dir, "checkpoint.rds"))
   prior <- ag_read_result(run_dir)
-  status <- prior$status %ag||% cp$status
-  if (!status %in% c("stopped", "error", "running")) {
+  # A result an earlier segment left says nothing of the segment that saved
+  # the checkpoint: that one was killed before it wrote its own.
+  last <- if (!ag_result_stale(prior, cp)) prior
+  status <- last$status %ag||% cp$status
+  finishing <- is.null(last) && cp$status %in% .ag_ended
+  if (!finishing && !status %in% c("stopped", "error", "running")) {
     ag_abort(sprintf("The run ended '%s', which is final; it cannot resume.", status),
              "ag_not_resumable")
   }
@@ -2143,7 +2203,7 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   # carry on from. A resume would skip the check that gave the verdict (the
   # baseline runs only when a run starts), so an invalid task could end as
   # a pass.
-  reason <- prior$stop_reason %ag||% cp$stop_reason
+  reason <- last$stop_reason %ag||% cp$stop_reason
   if (identical(status, "error") && length(reason) == 1L && reason %in% .ag_final_errors) {
     ag_abort(sprintf(paste("The run ended in the error '%s', which is the harness's verdict on",
                            "the run and is final; it cannot resume. Start a new run instead."),
@@ -2221,7 +2281,14 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   if (!is.null(approve_rules)) meta$approve_rules <- ag_approve_record(approve_rules)
   state <- ag_state_from_checkpoint(cp, ctx)
   done <- attr(governor, "exhausted")
-  if (length(done) && isTRUE(state$finish_pending)) {
+  if (finishing) {
+    state$status <- cp$status
+    state$stop_reason <- cp$stop_reason
+    ctx$finishing <- TRUE
+    hr_trace_event(tr, "guard", guard = "unfinished_run", outcome = "finished",
+                   reason = sprintf("the run was killed after it ended '%s', before its result was written",
+                                    cp$status))
+  } else if (length(done) && isTRUE(state$finish_pending)) {
     ag_run_loop(state, ctx, config$values, fn = ag_finish_used_up(done[1], run_dir))
   } else if (length(done)) {
     hr_trace_event(tr, "cap", limit = done[1], value = "used up before the resume")
@@ -2327,6 +2394,19 @@ ag_check_sandbox_args <- function(kind, args) {
              "gr_bad_setting")
   }
   invisible(NULL)
+}
+
+#' The states a run ends in for good, which leave nothing to go on with.
+#' @noRd
+.ag_ended <- c("passed", "failed", "submitted", "budget", "guard", "denied")
+
+#' Whether `result`, a run folder's result.json, was written by a segment of
+#' the run before the one that saved the checkpoint `cp`. FALSE with no
+#' result, and for a checkpoint saved before it named its segment.
+#' @noRd
+ag_result_stale <- function(result, cp) {
+  !is.null(result) && !is.null(cp$segment) &&
+    as.integer(cp$segment) > as.integer(result$resumes %ag||% 0L)
 }
 
 #' The stop reasons of an "error" run that are a verdict, not a failure: the

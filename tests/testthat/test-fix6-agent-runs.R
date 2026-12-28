@@ -127,3 +127,105 @@ test_that("a trace that holds a step's reply alone is behind the whole step", {
   harnessr:::ag_trace_mark(f, 3L)
   expect_false(harnessr:::ag_trace_behind(f, 3L))
 })
+
+# killed after the end and before the result --------------------------------------------------
+
+# Run the toy task, and copy its folder just before result.json is written.
+fix6_unfinished <- function(script, ..., repo = ag_toy_fix_repo()) {
+  killed <- tempfile("ag-killed-")
+  real <- harnessr:::ag_write_json
+  testthat::local_mocked_bindings(ag_write_json = function(x, path) {
+    if (basename(path) == "result.json") fix6_kill(dirname(path), killed)
+    real(x, path)
+  }, .package = "harnessr")
+  list(whole = ag_toy_run(script, repo = repo, ...), dir = killed, repo = repo)
+}
+
+fix6_no_client <- function() {
+  hr_mock_client(function(messages, params) stop("a finished run asked its model"))
+}
+
+test_that("a run killed before its result was written is finished, asking nothing", {
+  skip_if_no_agent()
+  wrong <- list(ag_turn(ag_tc("e", "edit", path = "R/a.R", old_text = "x + 0", new_text = "x + 2")),
+                "Done.")
+  push <- lapply(1:3, function(i) ag_turn(ag_tc(paste0("p", i), "bash", command = "git push")))
+  runs <- list(
+    passed = fix6_unfinished(ag_fix_script()),
+    failed = fix6_unfinished(wrong, config = hr_config("automated", repair.rounds = 0)),
+    submitted = fix6_unfinished(ag_fix_script(), test = NULL),
+    budget = fix6_unfinished(ag_fix_script(), config = hr_config("automated", budget.max_steps = 1)),
+    denied = fix6_unfinished(push, config = hr_config("automated", safety.max_denials = 2)))
+  for (want in names(runs)) {
+    k <- runs[[want]]
+    expect_identical(k$whole$status, want)
+    expect_error(ag_result(k$dir), "ag_resume", class = "gr_bad_setting")
+    res <- ag_resume(k$dir, fix6_no_client())
+    expect_identical(res[c("status", "stop_reason", "calls", "steps", "patch")],
+                     k$whole[c("status", "stop_reason", "calls", "steps", "patch")], label = want)
+    expect_identical(ag_result(k$dir)$status, want)
+    # With its result written it is final, as before.
+    expect_error(ag_resume(k$dir, fix6_no_client()), class = "ag_not_resumable")
+  }
+})
+
+test_that("a run killed during a later opinion is finished too, a resumed one as well", {
+  skip_if_no_agent()
+  asked <- 0L
+  killed <- tempfile("ag-killed-")
+  rd <- tempfile("ag-run-")
+  old <- get("verifiers", envir = harnessr:::hr_state)
+  withr::defer(assign("verifiers", old, envir = harnessr:::hr_state))
+  hr_register("verifier", "fix6_opinion", function(artifact, ...) {
+    asked <<- asked + 1L
+    if (asked == 1L) fix6_kill(rd, killed)
+    hr_verdict("passed", "fine")
+  }, version = "1", description = "An opinion.")
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  first <- ag_run(task, ag_hook_client(ag_fix_script(), function(n) {
+    if (n == 1L) writeLines("stop", file.path(rd, "STOP"))
+  }), hr_config("automated", verifier.extra = "fix6_opinion"), model = "mock-model", run_dir = rd)
+  expect_identical(first$status, "stopped")
+  whole <- ag_resume(rd, hr_script_client(ag_fix_script()[2:3]))
+  expect_identical(whole$status, "passed")
+  # The folder holds the first segment's "stopped" and a later checkpoint.
+  expect_identical(ag_result(killed)$status, "stopped")
+  res <- ag_resume(killed, fix6_no_client())
+  expect_identical(res$status, "passed")
+  expect_identical(res$calls, 3L)
+  expect_length(res$verdicts, 1L)
+  expect_identical(res$patch, whole$patch)
+})
+
+test_that("finishing a killed run delivers its change once", {
+  skip_if_no_agent()
+  k <- fix6_unfinished(ag_fix_script(), deliver = "branch",
+                       config = hr_config("laptop", safety.apply_patch = TRUE))
+  git <- function(...) harnessr:::ag_git(c("-C", k$repo, ...))
+  expect_true(k$whole$applied)
+  before <- list(git("for-each-ref"), git("status", "--porcelain"), git("diff"))
+  expect_silent(res <- ag_resume(k$dir, fix6_no_client()))
+  expect_true(res$applied)
+  expect_identical(res$delivered, k$whole$delivered)
+  expect_identical(list(git("for-each-ref"), git("status", "--porcelain"), git("diff")), before)
+  # Killed while the patch was being applied: it is looked for, not applied.
+  expect_true(harnessr:::ag_patch_was_applied(k$repo, res$patch, "started"))
+  git("checkout", "--", "R/a.R")
+  expect_warning(there <- harnessr:::ag_patch_was_applied(k$repo, res$patch, "started"),
+                 "not applied again")
+  expect_false(there)
+  expect_identical(git("status", "--porcelain"), character(0))
+})
+
+test_that("a killed run whose tools printed a key is finished with its patch withheld", {
+  skip_if_no_agent()
+  key <- paste0("sk-fix6-", strrep("Zq7", 12))
+  repo <- ag_toy_fix_repo(list("notes.txt" = paste0(key, "\n")))
+  k <- fix6_unfinished(c(list(ag_turn(ag_tc("v", "view", path = "notes.txt"))), ag_fix_script()),
+                       repo = repo)
+  withr::local_envvar(OPENAI_API_KEY = key)
+  expect_warning(res <- ag_resume(k$dir, fix6_no_client()), "withheld")
+  expect_identical(res$status, "error")
+  expect_identical(res$stop_reason, "secret_in_output")
+  expect_identical(res$patch, "")
+})
