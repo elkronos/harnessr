@@ -346,7 +346,27 @@ test_that("a record that lost its first line is kept, and said", {
   r <- read(rec(titles[1], who[1], er = ""), rec(titles[2], who[2], ""))
   expect_match(r$said, "more than one title")
 
+  # Fields left after an ER never join the next record, which would give one
+  # paper another's abstract.
+  r <- read(rec(titles[1], who[1]), "AB  - Abstract of the Smith paper.", "ER  - ",
+            rec(titles[2], who[2]))
+  expect_equal(r$n, 2)
+  expect_equal(r$records$abstract, c(NA_character_, NA_character_))
+  expect_match(r$said, "left out")
+  # A line of an abstract that opens "ER - " ends no record.
+  r <- read("TY  - JOUR", paste0("TI  - ", titles[1]), "AB  - Tumours were",
+            "ER - positive in most patients.", "PY  - 2020", "ER  - ", "EF  - ")
+  expect_equal(r$n, 1)
+  expect_equal(r$records$year, 2020L)
+  expect_match(r$records$abstract, "positive in most")
+  expect_null(r$said)
+
   f <- withr::local_tempfile(fileext = ".nbib")
+  # A chapter with blank lines between its fields is one record.
+  writeLines(c("PMID- 1", "", "TI  - Alpha chapter on spacing", "", "BTI - The book of spacing", "",
+               "DP  - 2020"), f)
+  expect_no_warning(r <- gr_records(f))
+  expect_equal(nrow(r$records), 1)
   writeLines(c("PMID- 1", "TI  - Alpha trial of spacing", "AU  - Smith J", "DP  - 2020", "",
                "TI  - Beta trial of spacing", "AU  - Lee K", "DP  - 2020", "",
                "PMID- 3", "TI  - Gamma trial of spacing", "", "AU  - Kim S", "DP  - 2020"), f)

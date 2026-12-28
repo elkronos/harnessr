@@ -113,7 +113,10 @@ empty_records <- function() {
 ris_tags <- function(lines) {
   std <- grepl("^[A-Z][A-Z0-9]  -", lines)
   known <- unique(c(.gr_ris_tags, unlist(.gr_ris_map, use.names = FALSE)))
-  one <- !std & grepl(sprintf("^(?:%s) -(?: |$)", paste(known, collapse = "|")), lines, perl = TRUE)
+  # Not ER: "ER - positive tumours" is a line of an abstract, and an ER that
+  # ends a record has nothing after it (`end`).
+  one <- !std & grepl(sprintf("^(?:%s) -(?: |$)", paste(setdiff(known, "ER"), collapse = "|")),
+                      lines, perl = TRUE)
   end <- !std & !one & grepl("^ER {0,2}-[[:space:]]*$", lines)
   tag <- rep(NA_character_, length(lines))
   val <- rep(NA_character_, length(lines))
@@ -141,16 +144,20 @@ ris_tags <- function(lines) {
 #' `ER` and tolerating a missing final one is what survives real files.
 #'
 #' Tagged lines outside every record are one whose `TY` was lost. With a title
-#' or a DOI among them they are read as a record; where they only precede a
-#' record that has neither, they are that record's. Before, they were dropped
-#' without a word, and the search counted one record less. The attributes
-#' `untyped` and `stray` count the records read so and the blocks that held
-#' neither a title nor a DOI.
+#' or a DOI among them they are read as a record. Before, they were dropped
+#' without a word, and the search counted one record less. They never join the
+#' record after them, which would give one paper another's abstract. Only the
+#' lines before the first `TY` of a file, when that record has no title or DOI
+#' and they do, are its own, written out of order. The attributes `untyped` and
+#' `stray` count the records read so and the blocks that held neither a title
+#' nor a DOI.
 #' @noRd
 ris_records <- function(lines) {
   # A continuation line has no tag and belongs to the tag above. See ris_tags()
   # for what counts as a tag.
   rt <- ris_tags(lines)
+  # The header and trailer lines of a file, which are no record's.
+  rt$tag[rt$tag %in% c("FN", "VR", "EF")] <- NA_character_
   ends <- which(rt$tag %in% "ER")
   starts <- which(rt$tag %in% "TY")
   if (!length(starts)) return(list())
@@ -206,12 +213,14 @@ ris_records <- function(lines) {
     tags <- block(s, max(s, stop_at))
     left <- outside(free, s - 1L)
     if (!is.null(left)) {
-      if (names_work(left) && names_work(tags)) {
+      if (!names_work(left)) {
+        stray <- stray + 1L
+      } else if (free == 1L && !names_work(tags)) {
+        for (f in names(left)) tags[[f]] <- c(left[[f]], tags[[f]])
+      } else {
         out[[length(out) + 1L]] <- left
         untyped <- untyped + 1L
-      } else if (names_work(left) || names_work(tags)) {
-        for (f in names(left)) tags[[f]] <- c(left[[f]], tags[[f]])
-      } else stray <- stray + 1L
+      }
     }
     out[[length(out) + 1L]] <- tags
     free <- stop_at + 1L
@@ -345,12 +354,18 @@ medline_records <- function(lines) {
   # record before it.
   first <- which(!is.na(tag) & c(TRUE, !nzchar(trimws(lines[-length(lines)]))))
   lost <- first[!first %in% starts]
-  titled <- which(tag %in% c("TI", "BTI"))
-  lost <- lost[vapply(lost, function(b) {
-    stop_at <- min(c(first[first > b], starts[starts > b], length(lines) + 1L)) - 1L
-    from <- max(c(starts[starts < b], 0L))
-    any(titled >= b & titled <= stop_at) && (from == 0L || any(titled > from & titled < b))
-  }, logical(1))]
+  if (length(lost)) {
+    from <- c(0L, starts)[findInterval(lost, starts) + 1L]
+    marks <- sort(unique(c(first, starts)))
+    to <- c(marks, length(lines) + 1L)[findInterval(lost, marks) + 1L] - 1L
+    # A chapter has a title (TI) and its book's (BTI): one of each is no second
+    # record.
+    again <- lapply(c("TI", "BTI"), function(t) {
+      n <- cumsum(tag %in% t)
+      n[to] > c(0L, n)[lost] & (from == 0L | c(0L, n)[lost] > c(0L, n)[from + 1L])
+    })
+    lost <- lost[again[[1]] | again[[2]]]
+  }
   starts <- sort(c(starts, lost))
   ends <- c(starts[-1L] - 1L, length(lines))
   out <- lapply(seq_along(starts), function(i) {
@@ -931,7 +946,9 @@ finish_records <- function(df) {
 #'       there.}
 #'     \item{`left_records`}{Only in the part of a set that a screening of
 #'       titles and abstracts kept: the rows it did not keep. When files are
-#'       matched later, one that belongs to such a row goes to no kept one.}
+#'       matched later, one that belongs to such a row goes to no kept one. A
+#'       file that fits such a row and a kept one as well goes to the kept
+#'       one, with a warning (class `gr_file_contested`): check it.}
 #'     \item{`unmatched_files`}{Documents on disk that no record claims, usually
 #'       a sign the export and the folder are out of step.}
 #'   }
