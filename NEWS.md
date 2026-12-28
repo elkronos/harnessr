@@ -228,6 +228,9 @@
   opened, by the R process itself, outside the sandbox and before the policy
   saw the call. The same held for a line of an experiment's record and for the
   text of a protocol file.
+* A run that leaves a folder it may not read ends in an error that names the
+  folder. git passes over one with a warning, so the run ended "passed" with a
+  patch that lacked it.
 
 # harnessr 0.9.0
 

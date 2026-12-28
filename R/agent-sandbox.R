@@ -429,6 +429,7 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   sb$left_out <- function(harness = FALSE) sandbox_left_out(sb, harness)
   sb$unreadable <- function() sandbox_unreadable(sb)
   sb$drop_unreadable <- function() sandbox_drop_unreadable(sb)
+  sb$closed_dirs <- function() sandbox_closed_dirs(sb)
   sb$without <- function(paths, code) sandbox_without(sb, paths, code)
   sb$ignored_included <- function() sandbox_ignored_included(sb)
   sb$restore <- function(changes) sb$track(sandbox_restore(sb, changes))
@@ -867,6 +868,26 @@ sandbox_unreadable <- function(sb) {
   full <- file.path(sb$root, files)
   link <- ag_readlink(full)
   files[(is.na(link) | !nzchar(link)) & file.access(full, 4L) != 0L]
+}
+
+#' The workspace's folders this user may not list or enter, that no ignore
+#' rule covers. `git add` only warns of one and leaves it out, so the change
+#' reads as whole without it.
+#' @noRd
+sandbox_closed_dirs <- function(sb) {
+  dirs <- list.dirs(sb$root, full.names = FALSE)
+  dirs <- dirs[nzchar(dirs) & !grepl("(^|/)[.]git(/|$)", dirs)]
+  dirs <- dirs[file.access(file.path(sb$root, dirs), 5L) != 0L]
+  if (!length(dirs)) return(character(0))
+  # check-ignore fails for a folder no rule covers.
+  ignored <- vapply(dirs, function(d) {
+    tryCatch({
+      ag_git(c("-C", sb$root, "check-ignore", "-q", "--", d), git_dir = sb$base_dir,
+             work_tree = sb$root)
+      TRUE
+    }, error = function(e) FALSE)
+  }, logical(1))
+  dirs[!ignored]
 }
 
 #' Take the files this user may not read out of the workspace, so the rest of

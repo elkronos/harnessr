@@ -1721,7 +1721,24 @@ ag_finish_readable <- function(state, ctx, tr) {
     }, ag_sandbox_error = function(e) e)
   }
   failed <- attempt()
-  if (is.null(failed)) return(TRUE)
+  if (is.null(failed)) {
+    # git passes over a folder it may not enter and exits with success.
+    shut <- if (is.function(sb$closed_dirs)) {
+      tryCatch(sb$closed_dirs(), error = function(e) character(0))
+    }
+    if (!length(shut)) return(TRUE)
+    why <- sprintf("The run left %d folder(s) that cannot be read, so the patch is without them: %s.",
+                   length(shut), paste(utils::head(shut, 5L), collapse = ", "))
+    if (!identical(state$status, "error")) {
+      state$status <- "error"
+      state$stop_reason <- why
+      state$error_kind <- "harness"
+    }
+    ctx$saver$dropped <- paste0(shut, "/")
+    hr_trace_event(tr, "guard", guard = "unreadable_files", outcome = "not_in_patch",
+                   paths = utils::head(paste0(shut, "/"), 50L), detail = why)
+    return(TRUE)
+  }
   if (!identical(state$status, "error")) {
     state$status <- "error"
     state$stop_reason <- conditionMessage(failed)

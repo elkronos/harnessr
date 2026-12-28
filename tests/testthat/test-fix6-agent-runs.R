@@ -411,6 +411,28 @@ test_that("a file git cannot read ends a run in an error that names it", {
   expect_identical(sb$diff(), "")
 })
 
+test_that("a folder git cannot enter ends a run in an error that names it", {
+  skip_if_no_agent()
+  skip_on_os("windows")
+  hide <- function(dir) ag_turn(ag_tc("e", "edit", path = "R/a.R", old_text = "x + 0", new_text = "x + 1"),
+                                ag_tc("b", "bash", command = sprintf("mkdir -p %s/in; chmod 000 %s", dir, dir)))
+  # Root enters every folder, so what this user may enter is stood in for.
+  real <- file.access
+  local_mocked_bindings(file.access = function(names, mode = 0) {
+    out <- real(names, mode)
+    out[as.integer(file.mode(names)) == 0L] <- -1L
+    out
+  }, .package = "base")
+  res <- ag_toy_run(list(hide("data"), "Done."))
+  expect_identical(res$status, "error")
+  expect_match(res$stop_reason, "cannot be read.*data")
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  expect_true("data/" %in% res$ignored_files)
+  # One an ignore rule covers was never part of the change.
+  res <- ag_toy_run(list(hide("toy.Rcheck"), "Done."))
+  expect_identical(res$status, "passed")
+})
+
 test_that("a change that cannot be read at all leaves the last checkpoint's patch", {
   skip_if_no_agent()
   real <- harnessr:::ag_git
