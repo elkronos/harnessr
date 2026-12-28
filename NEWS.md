@@ -1,4 +1,4 @@
-# harnessr 0.9.0.9000
+# harnessr 0.9.0.9001
 
 * `gr_repair()` flags unsupported figures and possible contradictions in the
   current text. It records unreadable replies, request costs and reasoning
