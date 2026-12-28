@@ -392,12 +392,28 @@ test_that("works that share a DOI are not merged when title and author both diff
     expect_equal(r$records$abstract[1:2], c("Memory held.", "Falls fell."))
   }
 
+  # A swapped word is another work, however much of the title is the same.
+  writeLines(c(rec("Prevalence of depression among nursing students", "Smith, J.", supp),
+               rec("Prevalence of anxiety among nursing students", "Jones, K.", supp, "Anxiety.")), f)
+  expect_warning(r <- gr_records(f), "works of their own", class = "gr_shared_doi")
+  expect_identical(r$records$duplicate_of, c(NA_integer_, NA_integer_))
+  # A longer title by another author may be either, so it is said.
+  writeLines(c(rec("Postpartum depression and sleep", "Smith, J.", supp),
+               rec("Postpartum depression and sleep in fathers of twins", "Jones, K.", supp)), f)
+  expect_warning(r <- gr_records(f), "the authors do", class = "gr_shared_doi")
+  # One surname, two spellings.
+  writeLines(c(rec("Sleep and memory in older adults", "O'Brien, J.", supp),
+               rec("Sommeil et souvenirs chez des personnes", "OBrien J", supp),
+               rec("Sueno y recuerdos de personas mayores", "Anonymous", supp)), f)
+  expect_warning(r <- gr_records(f), "titles differ", class = "gr_shared_doi")
+  expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
+
   # One paper, written otherwise: still merged, and without a word where the
   # titles share their words.
   one <- "10.1000/x12345"
   writeLines(c(rec("Sleep and memory in older adults: a cohort study", "Smith, J.", one),
                rec("SLEEP AND MEMORY IN OLDER ADULTS", "Jane Smith", one),
-               rec("Memory and sleep in older adults", "Lee P", one)), f)
+               rec("Memory and sleep in older adults", "Smith JA", one)), f)
   expect_no_warning(r <- gr_records(f))
   expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
   # A translated title keeps its author, and an unknown author settles nothing.

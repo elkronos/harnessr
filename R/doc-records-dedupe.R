@@ -390,11 +390,16 @@ record_venue_match <- function(wa, wb, loose = TRUE) {
 #' A DOI names one work, but an export can give one DOI to many: the abstracts
 #' of a conference supplement all carry the supplement's. Merged on it, they
 #' were one record, which took the abstract of one work beside the title of
-#' another. Two rows are kept apart only when both their titles and their
-#' first authors are plainly different, since the titles of one paper differ
-#' too: a translation, a missing subtitle, another alphabet. Where the titles
-#' differ and the authors do not settle it, the rows are merged, as a DOI
-#' says, and listed in `doubt`.
+#' another. Two rows are kept apart when their first authors are plainly
+#' different and so are their titles: few words in common, or a word of each
+#' that the other lacks ("depression among nursing students" and "anxiety
+#' among nursing students"). Both are asked for, since the titles of one paper
+#' differ too: a translation, a missing subtitle, another alphabet. Where only
+#' one of the two differs, the rows are merged, as a DOI says, and listed in
+#' `doubt`.
+#'
+#' Each row is compared with all the rows of its DOI at once, through the rows
+#' each word is in: pair by pair, a supplement of 2,000 took minutes.
 #' @noRd
 dedupe_doi <- function(recs) {
   doi <- recs$doi
@@ -410,55 +415,72 @@ dedupe_doi <- function(recs) {
   look <- doi[rows] %in% varied
   if (!any(look)) return(out)
   rows <- rows[look]; tk <- tk[look]
-  at <- match(seq_len(n), rows)
   words <- lapply(lower_text(fold_latin(recs$title[rows])), function(v) {
     if (is.na(v)) return(character(0))
     w <- strsplit(v, "[^\\p{L}\\p{N}]+", perl = TRUE)[[1]]
     unique(w[nchar(w) >= 4L])
   })
+  # "Behavior" and "behaviour", "effect" and "effects": the same word.
+  stems <- lapply(words, function(w) unique(substr(w, 1L, 5L)))
   latin <- !is.na(tk) & nchar(gsub("[^a-z]", "", tk)) >= 12L
   fa <- record_first_author(recs$authors[rows])
   first <- record_name_words(fa$surname)
   all_names <- record_name_words(recs$authors[rows])
-  # TRUE when the titles are of two works as far as they can say.
-  titles_differ <- function(a, b) {
-    if (is.na(tk[a]) || is.na(tk[b]) || identical(tk[a], tk[b])) return(FALSE)
-    if (grepl(tk[a], tk[b], fixed = TRUE) || grepl(tk[b], tk[a], fixed = TRUE)) return(FALSE)
-    small <- min(length(words[[a]]), length(words[[b]]))
-    small == 0L || length(intersect(words[[a]], words[[b]])) < small / 2
-  }
-  authors_differ <- function(a, b) {
-    if (!latin[a] || !latin[b] || fa$corporate[a] || fa$corporate[b]) return(FALSE)
-    known <- length(first[[a]]) && length(first[[b]]) &&
-      all(grepl("^[a-z0-9]+$", c(first[[a]], first[[b]])))
-    known && !any(first[[a]] %in% all_names[[b]]) && !any(first[[b]] %in% all_names[[a]])
-  }
-  # The rows already placed under each DOI, by the work they were placed in.
+  # "O'Brien" is "OBrien" too, and "van der Berg" "Vanderberg".
+  joined <- gsub("[^a-z0-9]", "", lower_text(fold_latin(fa$surname)))
+  known <- latin & !fa$corporate & lengths(first) > 0L & !joined %in% c("anonymous", "anon") &
+    vapply(first, function(w) all(grepl("^[a-z0-9]+$", w)), logical(1))
+  first <- Map(c, first, joined)
+  all_names <- Map(c, all_names, joined)
   root <- seq_len(n)
-  slot <- match(doi, doi)
-  held <- vector("list", n)
-  for (i in rows) {
-    a <- at[i]
-    before <- held[[slot[i]]]
-    if (length(before)) {
-      differ <- vapply(before, function(j) titles_differ(a, at[j]), logical(1))
-      apart <- differ & vapply(before, function(j) authors_differ(a, at[j]), logical(1))
-      works <- unique(root[before])
-      open <- works[!vapply(works, function(w) any(apart[root[before] == w]), logical(1))]
+  for (g in split(seq_along(rows), doi[rows])) {
+    m <- length(g)
+    # How many of a row's words each row of the group has.
+    shared <- function(x, of = x) {
+      held <- split(rep(seq_len(m), lengths(of[g])), unlist(of[g], use.names = FALSE))
+      function(k) tabulate(unlist(held[x[[g[k]]]], use.names = FALSE), m)
+    }
+    by_word <- shared(words); by_stem <- shared(stems)
+    by_first <- shared(first, all_names); by_all <- shared(all_names, first)
+    key <- tk[g]; size <- lengths(words[g]); n_stem <- lengths(stems[g])
+    long <- nchar(key)
+    for (k in seq_len(m)[-1L]) {
+      j <- seq_len(k - 1L)
+      common <- by_word(k)[j]
+      kept <- by_stem(k)[j]
+      same_key <- (key[j] == key[k]) %in% TRUE
+      within <- rep(FALSE, k - 1L)
+      if (!is.na(key[k])) {
+        within <- grepl(key[k], key[j], fixed = TRUE)
+        # Only a title whose words are all in this one can be a part of it.
+        part <- which(!within & (long[j] < long[k]) %in% TRUE & common >= size[j] - 2L)
+        within[part] <- vapply(key[j][part], grepl, logical(1), x = key[k], fixed = TRUE)
+      }
+      told <- !is.na(key[k]) & !is.na(key[j]) & !same_key & !within
+      few <- told & (pmin(size[k], size[j]) == 0L | common < pmin(size[k], size[j]) / 2)
+      swapped <- told & kept < n_stem[k] & kept < n_stem[j]
+      strangers <- known[g[k]] & known[g[j]] & by_first(k)[j] == 0L & by_all(k)[j] == 0L
+      apart <- (few | swapped) & strangers
+      doubt <- few | strangers & !same_key
+      i <- rows[g[k]]
+      at <- root[rows[g[j]]]
+      works <- unique(at)
+      open <- works[!works %in% at[apart]]
       if (length(open)) {
         # A work whose title it shares before one it merely does not contradict.
-        same <- open[vapply(open, function(w) !any(differ[root[before] == w]), logical(1))]
+        same <- open[!open %in% at[doubt]]
         to <- c(same, open)[1]
         root[i] <- to
         out$hit[i] <- to
-        if (!length(same) || length(works) > 1L && is.na(tk[a])) out$doubt <- c(out$doubt, i)
+        if (!length(same) || length(works) > 1L && is.na(key[k])) out$doubt <- c(out$doubt, i)
       } else {
         out$hit[i] <- NA_integer_
         out$apart <- c(out$apart, i)
       }
     }
-    held[[slot[i]]] <- c(before, i)
   }
+  out$apart <- sort(out$apart)
+  out$doubt <- sort(out$doubt)
   out
 }
 
@@ -475,7 +497,7 @@ warn_shared_doi <- function(recs, by_doi) {
   }
   if (length(by_doi$doubt)) {
     gr_warn(sprintf(paste0("%d record(s) were merged with an earlier one on their DOI although the ",
-                           "titles differ: record %s. Check `duplicate_of` in `$records`; ",
+                           "titles differ or the authors do: record %s. Check `duplicate_of` in `$records`; ",
                            "correct the DOI in the export if they are two works."),
                     length(by_doi$doubt), shown(by_doi$doubt)), class = "gr_shared_doi")
   }

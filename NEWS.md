@@ -71,7 +71,7 @@
   now goes to none, and one that fits both goes to the kept record with a
   warning (class `gr_file_contested`).
 * `gr_records()` keeps two records with one DOI apart when their titles and
-  first authors are both plainly different, and warns (class `gr_shared_doi`).
+  first authors both differ, and warns (class `gr_shared_doi`).
   The abstracts of a conference supplement often share its DOI. They were
   merged into one record, which could take the abstract of another work. It
   also warns when it merges records on a DOI although their titles differ.
