@@ -405,6 +405,10 @@ hr_replay_client <- function(source, strict = TRUE, on_exhausted = c("error", "f
     model = default_model, api = "replay", base_url = "replay://",
     embedding_model = "replay-embed", max_retries = 0L, retry_pause_base = 0,
     timeout = 1, extra_body = list(),
+    # The API the recorded requests went to, NA for a mock's or for several: a
+    # caller that adds a body field for one API only has to add it again, or
+    # its request is not the recorded one.
+    recorded_api = replay_recorded_api(steps),
     strict = isTRUE(strict), on_exhausted = on_exhausted, .idx = idx,
     .alt_models = defaults$alts,
     # Derived from the recording, not from this object: two replays of the same
@@ -856,6 +860,39 @@ replay_extra_hash <- function(extra, sorted = TRUE) {
   tryCatch(json_sha256(extra), error = function(e) gr_hash(extra))
 }
 
+#' The one HTTP API the recorded steps used, or NA.
+#' @noRd
+replay_recorded_api <- function(steps) {
+  api <- unique(unlist(lapply(steps, replay_step_sent, nm = "api")))
+  api <- api[api %in% c("chat", "responses", "messages")]
+  if (length(api) == 1L) api else NA_character_
+}
+
+#' One entry of what a recorded step says it sent, or NA.
+#' @noRd
+replay_step_sent <- function(s, nm) {
+  p <- s[["params_sent", exact = TRUE]]
+  if (is.list(p)) as_chr1(p[[nm, exact = TRUE]], NA_character_) else NA_character_
+}
+
+#' The steps under the key of a call with no extra body fields, those sent
+#' with none first, and the ids of the ones that may have had some.
+#'
+#' A recording made before the key covered the fields of `...` holds calls
+#' with different fields under one key. Where the steps' hashes differ, the
+#' ones with a hash may be another request's, so they come last, and one that
+#' is used is warned about. One hash on every step is taken for the client's
+#' own `extra_body`: a recording of nothing but one set of fields cannot be
+#' told from that.
+#' @noRd
+replay_order_plain <- function(steps) {
+  hash <- vapply(steps, replay_step_sent, character(1), nm = "extra_body_hash")
+  if (length(unique(hash)) < 2L) return(list(steps = steps, odd = integer(0)))
+  with <- !is.na(hash)
+  list(steps = c(steps[!with], steps[with]),
+       odd = vapply(steps[with], function(s) as.integer(s$id), integer(1)))
+}
+
 #' The steps recorded under a key without extra body fields that may answer a
 #' call with some, and how surely.
 #'
@@ -870,15 +907,11 @@ replay_extra_hash <- function(extra, sorted = TRUE) {
 #' from other fields, and a miss that says so is the safer of the two.
 #' @noRd
 replay_match_extra <- function(steps, extra) {
-  sent <- function(s, nm) {
-    p <- s[["params_sent", exact = TRUE]]
-    if (is.list(p)) as_chr1(p[[nm, exact = TRUE]], NA_character_) else NA_character_
-  }
-  hash <- vapply(steps, sent, character(1), nm = "extra_body_hash")
+  hash <- vapply(steps, replay_step_sent, character(1), nm = "extra_body_hash")
   want <- replay_extra_hash(extra, sorted = FALSE)
   same <- !is.na(hash) & hash == want
   if (any(same)) return(list(steps = steps[same], sure = TRUE))
-  api <- vapply(steps, sent, character(1), nm = "api")
+  api <- vapply(steps, replay_step_sent, character(1), nm = "api")
   own <- !is.na(api) & !api %in% c("chat", "responses", "messages")
   list(steps = steps[own], sure = FALSE)
 }
@@ -978,6 +1011,7 @@ replay_lookup <- function(client, req) {
   # a client whose steps cannot say which it had. `only`: the part of the
   # steps under a key this call may take, which then has its own cursor.
   unsure <- FALSE
+  odd <- integer(0)
   only <- NULL
   other_extra <- FALSE
   if (is.null(kf) && has_extra) {
@@ -997,6 +1031,11 @@ replay_lookup <- function(client, req) {
     }
   } else if (!is.null(kf)) {
     recorded <- idx$v2[[kf]]
+    if (!has_extra) {
+      plain <- replay_order_plain(recorded)
+      recorded <- plain$steps
+      odd <- plain$odd
+    }
   }
   legacy <- is.null(kf)
   if (legacy) {
@@ -1107,6 +1146,7 @@ replay_lookup <- function(client, req) {
     repeated <- FALSE
   }
   idx$hits <- idx$hits + 1L
+  unsure <- unsure || st$id %in% odd
   if (legacy) {
     idx$legacy_hits <- idx$legacy_hits + 1L
     legacy_key_warn("replay", as_chr1(client$.client_id, "replay"))

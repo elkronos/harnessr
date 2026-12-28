@@ -665,6 +665,13 @@ test_that("a recording from before the key covered `...` replays or misses, neve
   rp <- hr_replay_client(f)
   expect_identical(c(hr_call(rp, "q", seed = 1)$text, hr_call(rp, "q", seed = 2)$text,
                      hr_call(rp, "q")$text), paste("reply", 1:3))
+  # A call without fields takes the reply to one without, whatever the order,
+  # and one that is left with a reply to other fields says so.
+  rp <- hr_replay_client(f)
+  expect_no_warning(b <- hr_call(rp, "q"))
+  expect_identical(b$text, "reply 3")
+  expect_warning(hr_call(rp, "q"), "passed in `...`", class = "hr_legacy_key", fixed = TRUE)
+  expect_identical(rp$stats()$legacy_hits, 1L)
   # The same fields beside a client's own cannot be told from others.
   own <- extra_trace(review_client(extra_body = list(top_p = 0.1)), list(list(seed = 1)),
                      old = TRUE)
@@ -687,4 +694,19 @@ test_that("an older recording through a mock client replays its fields with a wa
   expect_no_warning(b <- hr_call(rp, "q", seed = 2))
   expect_identical(b$text, "reply 2")
   expect_identical(rp$stats()$legacy_hits, 2L)
+})
+
+test_that("a replay of a Messages run with thinking set asks for what was recorded", {
+  body <- harnessr:::ag_thinking_body("on", list(api = "messages"))
+  tr <- hr_trace()
+  local_mocked_bindings(POST = function(...) {
+    review_response(paste0('{"content":[{"type":"text","text":"done"}],"stop_reason":"end_turn",',
+                           '"usage":{"input_tokens":5,"output_tokens":1}}'))
+  }, .package = "httr")
+  do.call(hr_call, c(list(review_client(api = "messages"), "q", trace = tr), body))
+  rp <- hr_replay_client(tr)
+  expect_identical(harnessr:::ag_thinking_body("on", rp), body)
+  expect_identical(harnessr:::ag_thinking_body("auto", rp), list())
+  expect_identical(do.call(hr_call, c(list(rp, "q"), harnessr:::ag_thinking_body("on", rp)))$text,
+                   "done")
 })

@@ -129,8 +129,10 @@
   so a call with one seed was answered with the reply to another and no miss
   was counted. The key of a call without such fields is what it was. An older
   recording still replays where its steps show the same fields, warns
-  (`hr_legacy_key`) where they cannot show them, and otherwise misses. A
-  client's own `extra_body` is still not compared, and the help now says so.
+  (`hr_legacy_key`) where they cannot show them, and otherwise misses. A call
+  without such fields takes the replies recorded without them first, and warns
+  when it is given another. A client's own `extra_body` is still not compared,
+  and the help now says so.
 ## Reading, checking and writing
 
 * A quotation that starts just after a sign the document writes with a space,
