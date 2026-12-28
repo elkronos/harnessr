@@ -250,3 +250,26 @@ test_that("a seed gives one draw under every RNGkind(), and the session keeps it
   expect_false(exists(".Random.seed", globalenv(), inherits = FALSE))
   expect_identical(RNGkind(), c("L'Ecuyer-CMRG", "Box-Muller", "Rounding"))
 })
+
+test_that("the tuned weight and the clustered error of hr_ppi() are the formulas by hand", {
+  yu <- c(1, 0, 1, 1, 0, 1, 1, 0); yl <- c(1, 0, 1, 0, 1); y <- c(1, 1, 1, 0, 0)
+  lam <- cov(y, yl) / ((1 + 5 / 8) * var(yl))
+  r <- hr_ppi(yu, yl, y)
+  expect_equal(r$lambda, lam)
+  expect_equal(r$se, sqrt(lam^2 * var(yu) / 8 + var(y - lam * yl) / 5))
+  # Clusters over the unlabelled units, then the labelled ones.
+  cl <- c("a", "a", "b", "b", "c", "c", "d", "d", "a", "b", "c", "d", "d")
+  rect <- y - yl
+  infl <- c((yu - mean(yu)) / 8, (rect - mean(rect)) / 5)
+  se <- sqrt(4 / 3 * sum(tapply(infl, cl, sum)^2))
+  r <- hr_ppi(yu, yl, y, tune = FALSE, cluster = cl)
+  expect_equal(r$se, se)
+  expect_equal(r$upper - r$estimate, qt(0.975, 3) * se)
+})
+
+test_that("the bootstrap error of a stratified total is the textbook one", {
+  x <- c(2, 4, 7, 11, 16)
+  r <- hr_ht_estimate(x, rep(5 / 20, 5), strata = rep("a", 5), estimand = "total", B = 4000, seed = 1)
+  expect_equal(r$estimate, 4 * sum(x))
+  expect_equal(r$se, sqrt(20^2 * (1 - 5 / 20) * var(x) / 5), tolerance = 0.05)
+})

@@ -219,3 +219,18 @@ test_that("a target met on a run cut short says how many records it never read",
   expect_no_warning(cal <- gr_calibrate(run[1:20, ], sheet, of = "all", recall_target = 0.9))
   expect_identical(as.integer(cal$undecided$not_judged), 0L)
 })
+
+test_that("the decisions of a flow count a copied document once", {
+  d <- withr::local_tempdir()
+  body <- function(x) strrep(paste0("A trial of ", x, " in wheat plots over two seasons. "), 30)
+  for (f in c("a.txt", "b.txt")) writeLines(body("spacing"), file.path(d, f))
+  writeLines(body("pots"), file.path(d, "c.txt"))
+  cl <- hr_mock_client(function(m, p) '{"decision":"include","reason":"r","criterion":"A trial","quote":null}')
+  s <- suppressWarnings(gr_screen(list.files(d, full.names = TRUE), question = "Q?",
+                                  include = "A trial", client = cl))
+  expect_identical(s$table$decision, rep("include", 3))
+  n <- function(flow, stage) flow$n[trimws(flow$stage) == stage]
+  f <- gr_flow(screening = s)
+  expect_equal(n(f, "duplicates removed"), 1)
+  expect_equal(n(f, "include"), 2)
+})
