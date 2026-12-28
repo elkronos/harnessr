@@ -50,6 +50,25 @@ test_that("a word broken at a soft hyphen is rejoined", {
                    "MitoChondria and soft\u00adhyphen")
 })
 
+test_that("a soft hyphen beside a number is the hyphen the page shows", {
+  sh <- "\u00ad"
+  clean <- function(...) f3_clean(paste0(...), "control_chars")
+  expect_identical(clean("was ", sh, "0.41 (95% CI ", sh, ".60 to ", sh, "0.22)"),
+                   "was -0.41 (95% CI -.60 to -0.22)")
+  expect_identical(clean("aged 12", sh, "15 years, a 12", sh, "week trial, COVID", sh, "19"),
+                   "aged 12-15 years, a 12-week trial, COVID-19")
+  expect_identical(clean("was ", sh, " 0.41, saved ", sh, "$5"), "was - 0.41, saved -$5")
+  expect_identical(clean("aged 12", sh, "\n15 years"), "aged 12-\n15 years")
+  # Inside a word it is still no part of the word.
+  expect_identical(clean("the inter", sh, "vention in 120 people", sh), "the intervention in 120 people")
+  expect_identical(clean("the inter", sh, " 5"), "the inter 5")
+  d <- quiet(gr_ingest(paste0("The difference was ", sh, "0.41. Aged 12", sh, "15 years.")))
+  expect_identical(d$text, "The difference was -0.41. Aged 12-15 years.")
+  num <- gr_field("The difference", type = "number")
+  expect_false(harnessr:::quote_backs_value(0.41, "was 0.41", d$text, num))
+  expect_false(harnessr:::quote_backs_value(1215, "aged 1215 years", d$text, num))
+})
+
 # ---------------------------------------------------------------------------
 # headers_footers
 # ---------------------------------------------------------------------------

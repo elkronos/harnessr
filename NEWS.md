@@ -145,6 +145,10 @@
   lower"). Words such as "lower back pain", "less than 5% missing" and "weight
   loss trials" had switched it off for every figure in the sentence, in
   extraction, in revisions and in propositions.
+* A soft hyphen (U+00AD) beside a number is read as a hyphen. Some PDF fonts
+  use it for every hyphen and minus, and the default cleaning deleted it: a
+  difference of -0.41 was read as 0.41 and "12-15 years" as 1215 years. Inside a
+  word it is still removed. Requests change only for documents that have one.
 
 # harnessr 0.9.0
 

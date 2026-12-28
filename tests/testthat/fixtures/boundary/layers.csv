@@ -3523,6 +3523,7 @@
 "sign_test_min","doc","function"
 "signed_values","doc","function"
 "simplify_sources","doc","function"
+"soft_hyphens","doc","function"
 "source_check_reference","doc","function"
 "source_chunk_intervals","doc","function"
 "source_chunk_map","doc","function"

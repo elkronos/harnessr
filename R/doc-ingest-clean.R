@@ -492,7 +492,8 @@ register_builtin_cleaners <- function() {
       # U+200C ZWNJ and U+200D ZWJ are NOT stripped: they are meaningful in
       # Indic and Persian orthography and in emoji sequences. Removing them
       # turned one family emoji into three people and mis-spelled Devanagari.
-      x <- gsub("[\u200b\u200e\u200f\ufeff\u00ad]", "", x, perl = TRUE)
+      x <- gsub("[\u200b\u200e\u200f\ufeff]", "", x, perl = TRUE)
+      if (any(grepl("\u00ad", x, fixed = TRUE))) x <- soft_hyphens(x)
       gsub("[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]", " ", x, perl = TRUE)
     })
 
@@ -533,6 +534,24 @@ register_builtin_cleaners <- function() {
     fn = function(x, o) lower_text(x))
 
   invisible(NULL)
+}
+
+#' Soft hyphens (U+00AD) taken out of words, and written as a hyphen beside a
+#' number.
+#'
+#' Some PDF fonts map the glyph they draw every hyphen and minus with to
+#' U+00AD. Deleted there, "<U+00AD>0.41" became 0.41 and "12<U+00AD>15 years"
+#' 1215 years, and the quotation check verified both. No word is broken before
+#' a digit or after one, so beside a number it is the hyphen the page shows: a
+#' minus, a range or a compound ("COVID<U+00AD>19", "12<U+00AD>week").
+#' @noRd
+soft_hyphens <- function(x) {
+  number <- "(?:\\p{Sc} ?)?[.,]?\\p{Nd}"
+  sp <- "[ \u00a0\u2007\u2009\u202f]"
+  x <- gsub(paste0("\u00ad(?=", number, ")|(?<![\\p{L}\\p{M}])\u00ad(?=", sp, number, ")|",
+                   "(?<=\\p{Nd})\u00ad(?=\\p{L}|[ \t]*\r?\n[ \t]*\\p{Nd})"),
+            "-", x, perl = TRUE)
+  gsub("\u00ad", "", x, fixed = TRUE)
 }
 
 #' Text in ASCII: what the `ascii_only` cleaner does.
