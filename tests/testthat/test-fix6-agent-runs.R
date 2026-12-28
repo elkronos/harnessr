@@ -428,9 +428,10 @@ test_that("a folder git cannot enter ends a run in an error that names it", {
   expect_match(res$stop_reason, "cannot be read.*data")
   expect_match(res$patch, "x + 1", fixed = TRUE)
   expect_true("data/" %in% res$ignored_files)
-  # One an ignore rule covers was never part of the change.
+  # One an ignore rule covers as well: code can read a file in it by name.
   res <- ag_toy_run(list(hide("toy.Rcheck"), "Done."))
-  expect_identical(res$status, "passed")
+  expect_identical(res$status, "error")
+  expect_true("toy.Rcheck/" %in% res$ignored_files)
 })
 
 test_that("a change that cannot be read at all leaves the last checkpoint's patch", {
