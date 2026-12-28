@@ -1057,8 +1057,13 @@ open_folder <- function(path) {
 #' unlink(force = TRUE), which gives everybody full rights on what a link in
 #' the folder leads to, anywhere on the machine. Folders are opened one by one,
 #' links never, and unlink() then removes a link and not its target.
+#'
+#' Windows needs `force`: git marks the files of its store read-only, and a
+#' plain unlink() leaves those. It takes only that mark off there, and gives
+#' nobody a right.
 #' @noRd
-sandbox_remove <- function(dir) {
+sandbox_remove <- function(dir, windows = .Platform$OS.type == "windows") {
+  if (windows) return(invisible(unlink(dir, recursive = TRUE, force = TRUE, expand = FALSE)))
   todo <- if (is_link(dir)) character(0) else dir
   while (length(todo)) {
     here <- todo[1L]
