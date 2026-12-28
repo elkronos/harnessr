@@ -82,6 +82,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
   check_conf(conf)
   check_boot(B, seed)
   num_vec <- function(v, name) {
+    v <- plain_int64(v)
     if (is.logical(v)) v <- as.numeric(v)
     if (!is.numeric(v) || any(!is.finite(v))) {
       gr_abort(sprintf("`%s` must be finite numeric (or logical) with no NA.", name),
@@ -100,7 +101,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
     gr_abort("Every inclusion probability in `pi` must be in (0, 1], with no NA.",
              class = "gr_bad_setting")
   }
-  if (is.null(strata)) strata <- rep(1L, n)
+  strata <- if (is.null(strata)) rep(1L, n) else plain_int64(strata)
   if (length(strata) != n || anyNA(strata)) {
     gr_abort(sprintf("`strata` must have one value per unit of `y` (%d), with no NA.", n),
              class = "gr_bad_setting")
@@ -299,6 +300,7 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
                    conf = 0.95, tune = TRUE, cluster = NULL) {
   check_conf(conf)
   num_vec <- function(v, name) {
+    v <- plain_int64(v)
     if (is.logical(v)) v <- as.numeric(v)
     if (!is.numeric(v) || any(!is.finite(v))) {
       gr_abort(sprintf("`%s` must be finite numeric (or logical) with no NA.", name),
@@ -333,7 +335,7 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
                               "then labelled (%d values), with no NA."), N + n),
                class = "gr_bad_setting")
     }
-    cluster <- as.character(cluster)
+    cluster <- as.character(plain_int64(cluster))
     if (length(unique(cluster)) < 2L) {
       gr_abort("`cluster` must hold at least two clusters.", class = "gr_bad_setting")
     }

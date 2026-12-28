@@ -139,7 +139,8 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
     M <- matrix(unlist(lapply(H, numeric_labels), use.names = FALSE), ncol = ncol(H))
     m <- numeric_labels(model_labels)
   } else {
-    labels <- agreement_plain(c(unname(as.list(H)), list(model_labels)))
+    labels <- agreement_plain(lapply(c(unname(as.list(H)), list(model_labels)),
+                                     plain_int64))
     M <- vapply(labels[-length(labels)], agreement_text, character(nrow(H)))
     M <- matrix(M, nrow = nrow(H))
     m <- agreement_text(labels[[length(labels)]])

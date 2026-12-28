@@ -312,6 +312,13 @@ hr_agreement <- function(x, y = NULL, coders = NULL,
   level <- match.arg(level)
   check_conf(conf)
   check_boot(B, seed)
+  as_given <- plain_int64
+  if (is.data.frame(coders)) coders[] <- lapply(coders, as_given) else coders <- as_given(coders)
+  if (!missing(x)) {
+    if (is.data.frame(x)) x[] <- lapply(x, as_given) else x <- as_given(x)
+  }
+  y <- as_given(y)
+  positive <- plain_int64(positive)
   if (is.null(coders) && !missing(x) && (is.matrix(x) || is.data.frame(x))) {
     if (!is.null(y)) {
       gr_abort("Give a matrix of coders on its own, or two label vectors `x` and `y`.",

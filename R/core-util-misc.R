@@ -509,6 +509,45 @@ gr_new_id <- function(prefix = "run", now = Sys.time()) {
                 1, 6))
 }
 
+#' A `bit64::integer64` vector as ordinary numbers, or as text when one is past
+#' 15 digits, which a double may round; anything else as it is.
+#'
+#' data.table, readr and database drivers return whole numbers in this class.
+#' is.numeric() is TRUE for it, but the values are stored in the bits of a
+#' double, so arithmetic that does not know the class reads 1 as 5e-324. The
+#' bits are read here, so 'bit64' need not be installed.
+#' @noRd
+plain_int64 <- function(v) {
+  if (!inherits(v, "integer64")) return(v)
+  nm <- names(v)
+  bits <- readBin(writeBin(as.double(unclass(v)), raw(), endian = "little"), "integer",
+                  n = 2L * length(v), size = 4L, endian = "little")
+  # readBin() gives the lowest 32-bit integer as NA.
+  bits <- as.double(bits)
+  bits[is.na(bits)] <- -2^31
+  odd <- seq_along(v) * 2L - 1L
+  low <- bits[odd]
+  low[low < 0] <- low[low < 0] + 2^32
+  high <- bits[odd + 1L]
+  # The lowest 64-bit value is the class's NA.
+  gone <- high == -2^31 & low == 0
+  out <- high * 2^32 + low
+  if (any(abs(out[!gone]) >= 1e15)) {
+    # Digits by halves, each exact in a double: the last six, and the rest.
+    neg <- high < 0
+    h <- ifelse(neg, -high - 1, high)
+    l <- ifelse(neg, 2^32 - low, low)
+    part <- h * 967296 + l
+    top <- h * 4294 + floor(part / 1e6)
+    last <- part - floor(part / 1e6) * 1e6
+    txt <- ifelse(top > 0, sprintf("%.0f%06.0f", top, last), sprintf("%.0f", last))
+    out <- ifelse(neg, paste0("-", txt), txt)
+  }
+  out[gone] <- NA
+  names(out) <- nm
+  out
+}
+
 #' Run an expression with a private RNG stream, restoring the caller's state.
 #' @noRd
 with_private_rng <- function(seed, expr) {

@@ -1650,6 +1650,7 @@
 "phi_coef","core","function"
 "pick_embedder","core","function"
 "plain_data_check","core","function"
+"plain_int64","core","function"
 "policy_keep","core","function"
 "post_hoc_registration","core","function"
 "preflight_limit","core","function"

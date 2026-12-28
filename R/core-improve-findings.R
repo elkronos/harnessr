@@ -207,6 +207,7 @@ improve_runs <- function(x) {
 #' run would count as not scored without a word.
 #' @noRd
 improve_correct <- function(v) {
+  v <- plain_int64(v)
   if (is.factor(v)) v <- as.character(v)
   if (is.logical(v)) return(v)
   bad <- NULL

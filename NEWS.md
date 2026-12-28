@@ -9,6 +9,13 @@
 * Quote insertions require an exact match, including case. A missing move
   destination can no longer select text inserted earlier in the round.
 
+## Statistics and evaluation
+
+* Columns of class `integer64`, which data.table, readr and database drivers
+  return, are read as their values. `hr_ppi()`, `hr_ht_estimate()`,
+  `hr_agreement()`, `hr_alt_test()`, `hr_assign_splits()` and
+  `hr_reference()` read the bits of the number instead, so a 1 counted as 0.
+
 # harnessr 0.9.0
 
 ## Corrections

@@ -249,6 +249,7 @@ split_props <- function(props) {
 #' @noRd
 split_id_text <- function(x) {
   if (is.factor(x)) return(as.character(x))
+  x <- plain_int64(x)
   out <- with_plain_numbers(as.character(x))
   if (is.double(x)) {
     whole <- !is.na(x) & is.finite(x) & x == round(x) & abs(x) < 2^53

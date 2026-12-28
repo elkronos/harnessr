@@ -225,6 +225,7 @@ monitor_outcome <- function(v, col) {
                            "TRUE and FALSE; %s. Turn it into TRUE and FALSE first."), col, why),
              class = "gr_bad_setting")
   }
+  v <- plain_int64(v)
   if (is.factor(v)) v <- as.character(v)
   if (is.logical(v)) return(as.vector(v))
   if (is.numeric(v)) {

@@ -188,7 +188,8 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
     }
     x[match(ids, nm)]
   }
-  labels <- as.list(by_id(per_item(labels, "labels", recycle = FALSE), "labels"))
+  # as.list() on a 64-bit integer vector gives the raw bits of each value.
+  labels <- as.list(by_id(per_item(plain_int64(labels), "labels", recycle = FALSE), "labels"))
   names(labels) <- ids
   if (missing(cluster) || is.null(cluster) || !is.atomic(cluster) || anyNA(cluster)) {
     gr_abort("`cluster` must give each item a cluster, with no NA.", class = "hr_bad_reference")
