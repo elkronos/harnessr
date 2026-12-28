@@ -703,7 +703,9 @@ test_that("a replay of a Messages run with thinking set asks for what was record
     review_response(paste0('{"content":[{"type":"text","text":"done"}],"stop_reason":"end_turn",',
                            '"usage":{"input_tokens":5,"output_tokens":1}}'))
   }, .package = "httr")
-  do.call(hr_call, c(list(review_client(api = "messages"), "q", trace = tr), body))
+  client <- hr_client(api_key = "sk-local-test-not-a-key", api = "messages",
+                      base_url = "https://x.invalid", model = "review-m", max_retries = 0)
+  do.call(hr_call, c(list(client, "q", trace = tr), body))
   rp <- hr_replay_client(tr)
   expect_identical(harnessr:::ag_thinking_body("on", rp), body)
   expect_identical(harnessr:::ag_thinking_body("auto", rp), list())
