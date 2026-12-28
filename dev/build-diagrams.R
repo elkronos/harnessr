@@ -919,9 +919,9 @@ must(calls_in_order(get("client_dispatch.gr_replay_client", envir = ns),
 # What the cache does not keep.
 dispatch_src <- paste(deparse(body(get("client_dispatch.gr_client", envir = ns)),
                               width.cutoff = 500L), collapse = "\n")
-must(grepl("isTRUE(res$ok) && !identical(res$finish_reason, \"length\") && usable(res)",
+must(grepl("isTRUE(res$ok) && !isTRUE(res$incomplete) && usable(res)",
            dispatch_src, fixed = TRUE),
-     "the cache keeps only a usable reply that was not cut off")
+     "the cache keeps only a usable reply that is whole")
 # HTTP retries (R/core-transport-http.R).
 http_src <- paste(deparse(body(ns$http_call), width.cutoff = 500L), collapse = "\n")
 must(all(vapply(c("retryable_response(resp, status)", "again && attempt <= client$max_retries"),
@@ -1011,8 +1011,8 @@ draw_request <- function() {
                      ln("an account out of quota is not retried", 13)),
          main_style = "neutral",
          out = list(ln("the reply is cached", 14, bold = TRUE),
-                    ln("unless it failed, was cut off at", 13),
-                    ln("its cap or fails the caller's check", 13)), out_style = "core"),
+                    ln("unless it failed, ended early", 13),
+                    ln("or fails the caller's check", 13)), out_style = "core"),
     list(main = step(sprintf("7. %s()", fn("trace_record", "core", internal = TRUE)),
                      ln("adds one step: tokens, cost, seconds, when it started", 13),
                      ln("and ended, and the overflow fields when there is one", 13))),
