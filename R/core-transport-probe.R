@@ -189,7 +189,8 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
     sum(vapply(tokens, function(n) {
       req <- list(model = model, params = list(prompt_tokens = n),
                   messages = list(list(role = "user", content = "")))
-      worst_case_usd(model, governor_input_tokens(client, req), out_cap)
+      worst_case_usd(model, governor_input_tokens(client, req), out_cap,
+                     messages_may_write_cache(client))
     }, numeric(1)))
   }
   gov <- NULL

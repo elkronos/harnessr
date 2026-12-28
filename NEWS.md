@@ -132,11 +132,13 @@
   call now fails and names the address, for model calls and embeddings alike.
   A 307 or 308 within the same scheme, host and port, or from http to https on
   the same host, is still followed.
-* A request that writes to Anthropic's five-minute prompt cache warns, once
-  per model, when the model has no `cache_write_usd` (class
-  `hr_cache_write_price`). The tokens written are then priced as plain input,
-  below the 1.25 times it that is billed, so the recorded cost is too low and
-  a spending limit can be passed. The recorded prices have not changed.
+* Tokens written to a prompt cache are priced at 1.25 times `input_usd`, the
+  rate Anthropic bills a five-minute write at, when the model has no
+  `cache_write_usd`. They were priced as plain input, so the recorded cost was
+  too low and a spending limit could be passed. The first such write warns,
+  once per model (class `hr_cache_write_price`). Recorded costs of runs with
+  Anthropic's prompt cache are higher than before, and such a run may stop
+  earlier at the same limit. A registered `cache_write_usd` is used as before.
 * A reply the provider ended early (finish reason `content_filter`, `error`,
   `pause_turn`, or a Responses API status such as `failed` or `cancelled`) is
   no longer taken for a whole one. It keeps its text and finish reason,

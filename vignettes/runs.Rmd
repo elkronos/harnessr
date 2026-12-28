@@ -600,7 +600,8 @@ rate, and the call still goes out. `hr_client(api = "messages")` marks
 requests for Anthropic's prompt cache (`prompt_cache = "5m"` by default).
 The trace records the tokens read from that cache as `cached_input` and those
 written to it as `cache_write`, and prices them at the model's
-`cached_input_usd` and `cache_write_usd` when you set them
+`cached_input_usd` and `cache_write_usd`. A missing write price counts as
+1.25 times the input price
 (`vignette("models")`).
 
 ### Repeated draws

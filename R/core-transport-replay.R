@@ -434,6 +434,11 @@ hr_replay_client <- function(source, strict = TRUE, on_exhausted = c("error", "f
     # $5 when someone else replayed it.
     .replay_costs = isTRUE(source$budget_stop) &&
       identical(as_chr1(source$stop_reason, ""), "cost"),
+    # Whether the stopped request was held to a cache-write rate nobody
+    # registered. A recording from before that was done says nothing.
+    .cache_writes = any(vapply(source$refusals, function(r) {
+      is.list(r) && isTRUE(r[["cache_writes", exact = TRUE]])
+    }, logical(1))),
     # The recipe answer_document()'s "auto" chose in the recording for a
     # document and question, found by their key. Replayed rather than chosen
     # again: what the choice rests on (the token count, the registered models,

@@ -219,10 +219,9 @@ model_family <- function(model) {
 #' @param cache_write_usd Price per 1M input tokens the provider wrote to its
 #'   prompt cache, where writing is billed at its own rate (Anthropic bills a
 #'   five-minute write at 1.25 times the input price). `NA` (the default)
-#'   prices them as other input tokens, which is too low where writing costs
-#'   more: the recorded cost is then below the bill, and a spending limit lets
-#'   through that much more. A Messages client warns of it once per model
-#'   (class `hr_cache_write_price`).
+#'   prices them at 1.25 times `input_usd`, in the recorded cost and in what a
+#'   Messages client's request is held to a spending limit at. That client
+#'   warns of the assumed rate once per model (class `hr_cache_write_price`).
 #' @param effective_window The length in tokens up to which the model was
 #'   measured to use its context well, as [hr_probe_window()] measures it;
 #'   `NA` (the default) when not measured. At most `context_window`.
@@ -542,8 +541,8 @@ hr_models <- function() {
 #'   when it has one, and as other input tokens when it does not.
 #' @param cache_write_tokens How many of `input_tokens` the provider wrote to
 #'   its prompt cache. They are priced at the model's `cache_write_usd` when it
-#'   has one, and as other input tokens when it does not. Cached and written
-#'   tokens together are at most `input_tokens`.
+#'   has one, and at 1.25 times its `input_usd` when it does not. Cached and
+#'   written tokens together are at most `input_tokens`.
 #' @return A single numeric USD figure, or `NA_real_` when the model has no
 #'   pricing in the registry, or no output price and `output_tokens` above zero
 #'   (an embedding model's missing output price counts as zero, since it
@@ -635,7 +634,10 @@ token_cost_usd <- function(info, input_tokens, output_tokens, cached_input_token
   # Cache writes likewise, from what is left of the input once the cached
   # part is taken out, at the extra the write rate adds over the input rate.
   written <- suppressWarnings(usable(cache_write_tokens))
+  # With no rate registered, at the one Anthropic documents for a five-minute
+  # write: at the input rate the cost was below the bill and a limit was passed.
   write_usd <- as_num1(info$cache_write_usd)
+  if (is.na(write_usd)) write_usd <- .hr_cache_5m_write_factor * info$input_usd
   if (!is.na(write_usd) && !is.na(written) && written > 0) {
     taken <- if (is.na(cached_usd) || is.na(cached) || cached <= 0) 0 else min(cached, tin)
     written <- min(written, tin - taken)

@@ -844,9 +844,10 @@ governor_request <- function(client, req, sent) {
   }
   out <- list(model = model, label = req$label, input_tokens = prompt, output_tokens = cap,
               unpriced_ok = inherits(client, "gr_mock_client"))
+  if (messages_may_write_cache(client)) out$cache_writes <- TRUE
   if (inherits(client, "gr_replay_client")) {
     worst <- if (isTRUE(client[[".replay_costs", exact = TRUE]])) {
-      worst_case_usd(model, prompt, cap)
+      worst_case_usd(model, prompt, cap, isTRUE(client[[".cache_writes", exact = TRUE]]))
     } else 0
     out$worst_usd <- if (is.na(worst)) 0 else worst
   }

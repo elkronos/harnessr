@@ -784,3 +784,42 @@ test_that("everything that can change a reply changes the cache key", {
   expect_identical(key(), keys$base)
   expect_identical(anyDuplicated(unlist(keys)), 0L)
 })
+
+test_that("a limit counts a cache write nobody priced, for a client that may write one", {
+  local_registries()
+  hr_register_model("write-m", context_window = 100000, max_output = 20000, input_usd = 10,
+                    output_usd = 20)
+  plain <- harnessr:::worst_case_usd("write-m", 1000, 0)
+  expect_equal(plain, 0.01)
+  expect_equal(harnessr:::worst_case_usd("write-m", 1000, 0, TRUE), 0.0125)
+  sent <- 0L
+  local_mocked_bindings(POST = function(...) {
+    sent <<- sent + 1L
+    structure(list(url = "https://x.invalid", status_code = 500L, headers = list(),
+                   content = charToRaw("{}")), class = "response")
+  }, .package = "httr")
+  ask <- function(limit, ...) {
+    tr <- hr_trace()
+    old <- hr_options("max_cost_usd")
+    on.exit(hr_options(max_cost_usd = old))
+    hr_options(max_cost_usd = limit)
+    hr_call(hr_client(api_key = "sk-local-test-not-a-key", model = "write-m", max_retries = 0L,
+                      base_url = "https://x.invalid", ...),
+            paste(rep("word", 4000), collapse = " "), max_output = 1L, trace = tr)
+    tr
+  }
+  worst <- ask(0.0001, api = "messages")$refusals[[1]]
+  expect_true(worst$cache_writes)
+  none <- ask(0.0001, api = "messages", prompt_cache = "none")$refusals[[1]]
+  chat <- ask(0.0001, api = "chat")$refusals[[1]]
+  expect_null(none$cache_writes)
+  expect_null(chat$cache_writes)
+  expect_equal(worst$worst_usd / none$worst_usd, 1.25, tolerance = 0.01)
+  expect_identical(sent, 0L)
+  # A limit between the two lets through only the client that writes no cache.
+  between <- (worst$worst_usd + none$worst_usd) / 2
+  expect_length(ask(between, api = "messages")$refusals, 1L)
+  expect_identical(sent, 0L)
+  ask(between, api = "messages", prompt_cache = "none")
+  expect_identical(sent, 1L)
+})

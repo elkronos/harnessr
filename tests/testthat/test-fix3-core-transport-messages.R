@@ -38,7 +38,7 @@ test_that("a one-hour cache with the five-minute write price warns, once per mod
   expect_identical(body$system[[1]]$cache_control, list(type = "ephemeral", ttl = "1h"))
 })
 
-test_that("a one-hour cache with no write price warns that writes are priced as input", {
+test_that("a one-hour cache with no write price warns of the rate its writes are priced at", {
   local_1h_models()
   expect_warning(body_1h("fix3-1h-nowrite"), "no cache_write_usd",
                  class = "hr_cache_write_price")
@@ -90,8 +90,8 @@ test_that("a five-minute cache write with no write price warns once, when one is
   })
   expect_match(conditionMessage(w), "cache_write_usd = 3.75", fixed = TRUE)
   expect_equal(w$needed_usd, 3.75)
-  # The recorded cost is what it was.
-  expect_equal(tr$spent_usd, (3010 * 3 + 10 * 15) / 1e6)
+  # Priced at the rate a five-minute write is billed at.
+  expect_equal(tr$spent_usd, (10 * 3 + 3000 * 3.75 + 10 * 15) / 1e6)
   expect_no_warning(ask("fix3-1h-nowrite"))
   # A registered rate, no price and no cache are left alone.
   st <- harnessr:::hr_state
