@@ -119,3 +119,38 @@ test_that("abstracts need a record set, and a report can be made of the screenin
   quiet(gr_audit_report(screening = s, path = out))
   expect_match(paste(readLines(out, warn = FALSE), collapse = " "), "records identified")
 })
+
+test_that("the file of an excluded record does not go to a kept one", {
+  ris <- withr::local_tempfile(fileext = ".ris")
+  rec <- function(title, author, doi = NULL) {
+    c("TY  - JOUR", paste0("AU  - ", author), paste0("TI  - ", title), "PY  - 2019",
+      "AB  - An abstract.", if (!is.null(doi)) paste0("DO  - ", doi), "ER  - ")
+  }
+  writeLines(c(rec("Cognitive load during driving", "Smith, J."),
+               rec("Cardiac output in rats", "Smith, B.", "10.1000/rats.2019.77")), ris)
+  cl <- hr_mock_client(function(m, p) {
+    out <- grepl("rats", m[[length(m)]]$content)
+    sprintf('{"decision":"%s","reason":"r","criterion":"A trial","quote":null}',
+            if (out) "exclude" else "include")
+  })
+  s <- suppressWarnings(suppressMessages(
+    gr_screen(gr_records(ris), question = "Q?", include = "A trial", screen_on = "abstracts",
+              client = cl)))
+  expect_equal(s$forward$records$record_id, 1L)
+  folder <- function(name) {
+    d <- withr::local_tempdir(.local_envir = parent.frame())
+    writeLines("text", file.path(d, name))
+    d
+  }
+  # Its DOI is in the name, so the file is the excluded paper.
+  expect_no_warning(r <- gr_records(s$forward, files = folder("Smith 2019 - rats.2019.77.txt")))
+  expect_true(is.na(r$records$file))
+  expect_length(r$unmatched_files, 1L)
+  # The name fits both: kept, since only kept papers may be there, and said.
+  expect_warning(r <- gr_records(s$forward, files = folder("smith2019.txt")), "record 1",
+                 class = "gr_file_contested")
+  expect_equal(basename(r$records$file), "smith2019.txt")
+  # And no word where the name says which.
+  expect_no_warning(r <- gr_records(s$forward, files = folder("Cognitive load during driving.txt")))
+  expect_false(is.na(r$records$file))
+})

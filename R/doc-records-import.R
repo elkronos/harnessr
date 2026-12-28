@@ -925,6 +925,9 @@ finish_records <- function(df) {
 #'     \item{`search`}{The `gr_search()`, or `NULL`.}
 #'     \item{`export_file`}{The file each row's export named, as it was written
 #'       there.}
+#'     \item{`left_records`}{Only in the part of a set that a screening of
+#'       titles and abstracts kept: the rows it did not keep. When files are
+#'       matched later, one that belongs to such a row goes to no kept one.}
 #'     \item{`unmatched_files`}{Documents on disk that no record claims, usually
 #'       a sign the export and the folder are out of step.}
 #'   }
@@ -993,6 +996,38 @@ gr_records <- function(exports, files = NULL, search = NULL,
             class = "gr_records")
 }
 
+#' The files matched to the records a screening kept, with the records that
+#' left (`left`, see records_kept()) allowed to claim theirs.
+#'
+#' Matched alone, a kept record took the file of an excluded paper with the
+#' same surname and year, which two such records in one set are left without. A
+#' file that is an excluded record's goes to no kept one. Where the names fit
+#' both, the kept record keeps it, since the folder often holds the kept papers
+#' alone, and it is said: only the text can tell.
+#' @noRd
+contested_files <- function(recs, matched, left, files) {
+  if (is.null(left) || !nrow(left)) return(matched)
+  mine <- seq_len(nrow(recs))
+  all_recs <- rbind(recs[names(left)], left)
+  full <- match_files(all_recs, files)$file
+  theirs <- full[-mine]
+  got <- full[mine]
+  alone <- is.na(got) & !is.na(matched$file)
+  got[alone] <- matched$file[alone]
+  got[alone & (got %in% theirs | duplicated(got))] <- NA_character_
+  doubt <- which(alone & !is.na(got))
+  if (length(doubt)) {
+    gr_warn(sprintf(paste0("%d file(s) fit a record that was kept and one that was not, and went ",
+                           "to the one kept: %s. Check that each is the right paper, or put the ",
+                           "DOI or title in its name."), length(doubt),
+                    paste(sprintf("'%s' (record %d)", basename(utils::head(got[doubt], 5)),
+                                  utils::head(recs$record_id[doubt], 5)), collapse = ", ")),
+            class = "gr_file_contested")
+  }
+  list(file = got, unmatched = union(matched$unmatched, setdiff(matched$file[!is.na(matched$file)],
+                                                                got)))
+}
+
 #' Match a record set's records to files again, as gr_records() given the set
 #' does: the files are new, everything the search found is not.
 #' @noRd
@@ -1005,6 +1040,7 @@ rematch_records <- function(x, files, search = NULL) {
   # best evidence there is, and it is gone from `file` once nothing matched it.
   recs$file <- x[["export_file", exact = TRUE]] %||% before
   matched <- match_files(recs, files)
+  matched <- contested_files(recs, matched, x[["left_records", exact = TRUE]], files)
   recs$file <- ifelse(is.na(matched$file), before, matched$file)
   x$records <- recs
   x$unmatched_files <- matched$unmatched
@@ -1034,11 +1070,18 @@ recount_reports <- function(x) {
 #' `keep` are the `record_id`s kept. Their duplicates stay beside them, because
 #' a duplicate's path or DOI can be what finds the paper's file. The records
 #' that left are counted by their decision (`left`), so an unclear one or a
-#' failed call is never reported as an exclusion.
+#' failed call is never reported as an exclusion. They stay in `left_records`,
+#' because a file in the folder can still be one of theirs (contested_files()).
 #' @noRd
 records_kept <- function(x, keep, left) {
   r <- x$records
   at <- r$record_id %in% keep | r$duplicate_of %in% keep
+  gone <- r[!at, , drop = FALSE]
+  gone$file <- if (is.null(x$export_file)) gone$file else x$export_file[!at]
+  before <- x[["left_records", exact = TRUE]]
+  gone <- if (is.null(before)) gone else rbind(before, gone[names(before)])
+  rownames(gone) <- NULL
+  x$left_records <- if (nrow(gone)) gone
   x$records <- r[at, , drop = FALSE]
   rownames(x$records) <- NULL
   x$export_file <- x$export_file[at]

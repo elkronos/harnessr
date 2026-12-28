@@ -59,6 +59,11 @@
   later run restored the first run's answer, so `hr_benchmark()` counted one
   reply as several and saw no spread between runs. Stores used outside a
   benchmark keep their keys.
+* `gr_records(screening$forward, files =)` remembers the records the screening
+  of abstracts did not keep. The file of an excluded paper could go to a kept
+  one with the same first author and year. A file that is an excluded record's
+  now goes to none, and one that fits both goes to the kept record with a
+  warning (class `gr_file_contested`).
 
 # harnessr 0.9.0
 
