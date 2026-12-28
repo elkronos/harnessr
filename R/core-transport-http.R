@@ -732,9 +732,11 @@ usage_from_reply <- function(ug) {
 
 #' @noRd
 parse_response <- function(resp, api) {
-  parsed <- tryCatch(httr::content(resp, as = "parsed", type = "application/json",
-                                   encoding = "UTF-8"),
-                     error = function(e) NULL)
+  # Parsed here, not by httr::content(as = "parsed"), so that an escaped NUL
+  # does not cut a string short without a word (json_nul_marked()).
+  parsed <- tryCatch(jsonlite::parse_json(json_nul_marked(
+    httr::content(resp, as = "text", type = "application/json", encoding = "UTF-8"))),
+    error = function(e) NULL)
   if (is.null(parsed)) {
     # A 200 was sent and may have been billed, and its body says nothing of
     # tokens: usage unknown, not zero, so hr_call() settles it against the

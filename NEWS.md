@@ -96,6 +96,14 @@
   such a value are unchanged.
 * A quotation of more than 10,000 bytes no longer fails the document
   `gr_extract()` read it from, or a revision in `gr_synthesise()`.
+## Requests, replies and cost
+
+* An escaped NUL (`\u0000`) in a reply no longer cuts the text short. The
+  JSON parser ended the string there without a word, so `"12\u000065 years"`
+  was read, and could be verified, as "12". The character is now read as
+  U+FFFD, so the text keeps its length and a quotation or value that holds one
+  fails its check. This covers the provider's reply, JSON the model wrote and
+  the arguments of a tool call.
 
 # harnessr 0.9.0
 

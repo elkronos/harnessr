@@ -351,3 +351,60 @@ test_that("the tokens of a reply are read when the history opens with the assist
   expect_identical(c(res$usage$input, res$usage$output), c(900L, 30L))
   expect_identical(res$usage$provenance, "reported")
 })
+
+# ---------------------------------------------------------------------------
+# An escaped NUL in a reply
+# ---------------------------------------------------------------------------
+
+test_that("an escaped NUL in a provider's reply does not cut the text short", {
+  whole <- "Dose 12\ufffd.5 mg. No benefit."
+  bodies <- list(
+    chat = paste0('{"choices":[{"finish_reason":"stop","message":{"content":',
+                  '"Dose 12\\u0000.5 mg. No benefit."}}]}'),
+    responses = paste0('{"status":"completed","output":[{"type":"message","content":[{"type":',
+                       '"output_text","text":"Dose 12\\u0000.5 mg. No benefit."}]}]}'),
+    messages = paste0('{"content":[{"type":"text","text":"Dose 12\\u0000.5 mg. No benefit."}],',
+                      '"stop_reason":"end_turn"}'))
+  for (api in names(bodies)) {
+    r <- harnessr:::parse_response(review_response(bodies[[api]]), api)
+    expect_true(r$ok, info = api)
+    expect_identical(r$text, whole, info = api)
+  }
+})
+
+test_that("only a real NUL escape is replaced, and several in a row all are", {
+  f <- harnessr:::json_nul_marked
+  read <- function(txt) jsonlite::parse_json(f(txt))$a
+  expect_identical(read('{"a":"12\\u000065"}'), "12\ufffd65")
+  expect_identical(read('{"a":"x\\u0000\\u0000\u00e9"}'), "x\ufffd\ufffd\u00e9")
+  # An escaped backslash before it: the text spells the escape out.
+  expect_identical(read('{"a":"12\\\\u0000.5"}'), "12\\u0000.5")
+  expect_identical(read('{"a":"12\\\\\\u0000.5"}'), "12\\\ufffd.5")
+  expect_identical(f(c("plain", NA)), c("plain", NA))
+})
+
+test_that("a value cut at an escaped NUL is not verified", {
+  f <- withr::local_tempfile(fileext = ".txt")
+  writeLines("Participants were aged 12-65 years.", f)
+  cl <- hr_mock_client(function(m, p) paste0(
+    '{"decision":"include","reason":"Not \\u0000 eligible","criterion":"A trial",',
+    '"quote":"aged 12\\u000065 years"}'))
+  s <- suppressWarnings(gr_screen(f, question = "Q?", include = "A trial", client = cl))
+  expect_identical(s$table$quote, "aged 12\ufffd65 years")
+  expect_false(isTRUE(s$table$verified))
+  expect_identical(s$table$reason, "Not \ufffd eligible")
+  cl <- hr_mock_client(function(m, p) paste0(
+    '{"age":"12\\u000065","age__quote":"Participants were aged 12\\u000065 years."}'))
+  x <- suppressWarnings(gr_extract(f, gr_fields(age = gr_field("Age", type = "string")),
+                                   client = cl, recipe = "fast", require_quote = TRUE))
+  expect_false(x$table$age %in% "12")
+})
+
+test_that("tool arguments and an agent's JSON replies keep what follows an escaped NUL", {
+  calls <- harnessr:::tool_call_records(list(list(id = "a", name = "f",
+                                                  arguments = '{"path":"x\\u0000y"}')))
+  expect_identical(jsonlite::parse_json(calls[[1]]$arguments)$path, "x\ufffdy")
+  expect_identical(harnessr:::ag_parse_reply('{"reason":"no\\u0000t"}')$reason, "no\ufffdt")
+  expect_null(harnessr:::ag_parse_reply(NULL))
+  expect_null(harnessr:::ag_parse_reply("not json"))
+})

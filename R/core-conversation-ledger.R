@@ -370,6 +370,7 @@ conv_ledger_model_delta <- function(x) {
 #' @noRd
 conv_ledger_parse <- function(text) {
   text <- gsub("^\\s*```(?:json)?\\s*|\\s*```\\s*$", "", as_chr1(text), perl = TRUE)
+  text <- json_nul_marked(text)
   val <- tryCatch(suppressWarnings(jsonlite::parse_json(text, simplifyVector = FALSE)),
                   error = function(e) NULL)
   deltas <- if (is.list(val)) val[["deltas", exact = TRUE]]

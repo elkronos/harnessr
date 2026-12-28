@@ -108,7 +108,9 @@ tool_args_json <- function(args) {
 #' JSON text the model wrote. Arguments given as a list are written as JSON,
 #' numbers exact and an empty list as an empty object (tool_args_json()).
 #' The text is kept as it is, not parsed: a model can write arguments that are
-#' not valid JSON, and the caller has to see that, not a repaired version.
+#' not valid JSON, and the caller has to see that, not a repaired version. An
+#' escaped NUL is the exception (json_nul_marked()): every reader of the
+#' arguments would take the string for one that ends there.
 #' @noRd
 tool_call_record <- function(call) {
   if (!is.list(call)) gr_abort("A tool call must be a list.", class = "gr_bad_setting")
@@ -123,7 +125,7 @@ tool_call_record <- function(call) {
           else if (is.list(args)) tool_args_json(args)
           else gr_abort("A tool call's `arguments` must be JSON text or a list.",
                         class = "gr_bad_setting")
-  list(id = mark_utf8(id), name = mark_utf8(name), arguments = mark_utf8(args))
+  list(id = mark_utf8(id), name = mark_utf8(name), arguments = mark_utf8(json_nul_marked(args)))
 }
 
 #' A list of tool calls as stored, or NULL for none.
