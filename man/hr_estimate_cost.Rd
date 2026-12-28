@@ -28,8 +28,8 @@ data frame that also says where the prices came from.}
 
 \item{cache_write_tokens}{How many of \code{input_tokens} the provider wrote to
 its prompt cache. They are priced at the model's \code{cache_write_usd} when it
-has one, and as other input tokens when it does not. Cached and written
-tokens together are at most \code{input_tokens}.}
+has one, and at 1.25 times its \code{input_usd} when it does not. Cached and
+written tokens together are at most \code{input_tokens}.}
 }
 \value{
 A single numeric USD figure, or \code{NA_real_} when the model has no

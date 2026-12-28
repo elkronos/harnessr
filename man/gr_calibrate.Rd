@@ -75,7 +75,10 @@ themselves, because a list of the misses says more than a rate.}
 \item{\code{disagreements}}{Every row where the two differ, in either
 direction.}
 \item{\code{undecided}}{The judged records the screening left without a
-decision, which are in no figure: \code{n}, \code{eligible} and \code{documents}.}
+decision, which are in no figure: \code{n}, \code{eligible} and \code{documents}.
+\code{not_judged} counts the run's other records without a decision, which
+nobody judged: \verb{$verdict$met} says nothing of them, and a warning
+says so when it is \code{TRUE}.}
 \item{\code{adequate}}{Whether the sample supports a claim from its frame's
 headline rate: sensitivity in an \code{"all"} sample, the frame's own rate
 in an \code{"excluded"} or \code{"kept"} one.}

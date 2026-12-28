@@ -91,9 +91,10 @@ a tenth of the input price or less for it. In a coding agent, where every
 step resends the whole conversation, that is most of the cost. The
 tokens read from and written to the cache are reported in each step's
 usage and priced with \code{cached_input_usd} and \code{cache_write_usd}
-(\code{\link[=hr_register_model]{hr_register_model()}}). Register \code{cache_write_usd}: without it the tokens
-written are priced as plain input, below what is billed, and the first
-request that writes some warns (class \code{hr_cache_write_price}). An account whose key is not tied to a
+(\code{\link[=hr_register_model]{hr_register_model()}}). Without a \code{cache_write_usd} the tokens written are
+priced at 1.25 times the input price, the five-minute rate, and the first
+request that writes some warns (class \code{hr_cache_write_price}). Register
+the rate of a one-hour cache, which is higher. An account whose key is not tied to a
 workspace also needs \code{headers = c("anthropic-workspace-id" = ...)}.
 The API version used refuses \code{temperature}, so none is sent.
 }

@@ -32,7 +32,7 @@ for a chat model, or neither. An embedding model needs only
 \item{\code{cached_input_usd}}{Price per 1M input tokens served from the
 provider's prompt cache. Blank prices them as other input tokens.}
 \item{\code{cache_write_usd}}{Price per 1M input tokens written to the
-provider's prompt cache. Blank prices them as other input tokens.}
+provider's prompt cache. Blank prices them at 1.25 times \code{input_usd}.}
 \item{\code{as_of}}{The month the prices were checked, as \code{YYYY-MM}. Blank
 stamps the current month, and a month after the current one is an
 error. A row that gives only some of a priced model's prices keeps the
