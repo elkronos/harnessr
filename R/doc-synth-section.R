@@ -401,7 +401,8 @@ synth_section <- function(heading, brief, question, rendered, used, client, spec
   }
   if (cut_off > 0L) {
     gr_warn(sprintf(paste0("Section '%s': %d repl%s stopped at the %d-token reply limit before ",
-                           "finishing, so the section is incomplete. It is marked partial; raise ",
+                           "finishing, or ended early by the provider, so the section is ",
+                           "incomplete. It is marked partial; if the limit was the cause, raise ",
                            "`max_section_tokens`."),
                     heading, cut_off, if (cut_off == 1L) "y" else "ies", spec$max_answer_tokens),
             class = "gr_synth_truncated")

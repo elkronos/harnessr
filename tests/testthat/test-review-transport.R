@@ -710,3 +710,12 @@ test_that("a replay of a Messages run with thinking set asks for what was record
   expect_identical(do.call(hr_call, c(list(rp, "q"), harnessr:::ag_thinking_body("on", rp)))$text,
                    "done")
 })
+
+test_that("the total a gateway sends settles whether prompt_tokens holds the cache", {
+  usage <- function(all) {
+    harnessr:::usage_from_reply(list(prompt_tokens = 1000, completion_tokens = 10,
+                                     total_tokens = all, cache_read_input_tokens = 900))$input
+  }
+  expect_equal(usage(1010), 1000)
+  expect_equal(usage(1910), 1900)
+})

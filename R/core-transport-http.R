@@ -806,7 +806,11 @@ usage_from_reply <- function(ug) {
     # holds them: added again, the cached part was counted and priced twice.
     # A total smaller than its parts is not one, and is the remainder after all.
     total <- int1(fld(ug, "prompt_tokens") %||% NA_integer_)
-    if (!is.na(total) && total >= extra) {
+    # `total_tokens`, where it is sent, says which of the two it is.
+    all <- int1(fld(ug, "total_tokens") %||% NA_integer_)
+    apart <- !is.na(total) && !is.na(all) && !is.na(usage$output) && extra > 0L &&
+      all == total + extra + usage$output
+    if (!is.na(total) && total >= extra && !apart) {
       usage$input <- total
     } else {
       if (!is.na(usage$input)) usage$input <- usage$input + extra
