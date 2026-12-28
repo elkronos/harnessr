@@ -860,3 +860,45 @@ test_that("a replay knows the API of each model of a recording that used several
                    list(thinking = list(type = "adaptive")))
   expect_identical(harnessr:::ag_thinking_body("on", rp, "judge"), list())
 })
+
+test_that("a replay of a stopped run stops there when only some clients wrote a cache", {
+  local_registries()
+  hr_register_model("write-m", context_window = 100000, max_output = 20000, input_usd = 10,
+                    output_usd = 20)
+  local_mocked_bindings(POST = function(url, ...) {
+    text <- if (grepl("messages", url)) {
+      '{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":4000,"output_tokens":1}}'
+    } else {
+      '{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":4000,"completion_tokens":1}}'
+    }
+    structure(list(url = url, status_code = 200L,
+                   headers = structure(list(`content-type` = "application/json"),
+                                       class = c("insensitive", "list")),
+                   content = charToRaw(text)), class = "response")
+  }, .package = "httr")
+  client <- function(...) {
+    hr_client(api_key = "sk-local-test-not-a-key", model = "write-m", max_retries = 0L,
+              base_url = "https://x.invalid", ...)
+  }
+  ask <- function(cl, i, tr) {
+    hr_call(cl, paste(i, paste(rep("word", 4000), collapse = " ")), max_output = 1L, trace = tr)$ok
+  }
+  old <- hr_options("max_cost_usd")
+  withr::defer(hr_options(max_cost_usd = old))
+  # Room for the first request at the plain rate only, and none for a second.
+  hr_options(max_cost_usd = 0.047)
+  tr <- hr_trace()
+  expect_identical(c(ask(client(api = "chat"), 1, tr), ask(client(api = "messages"), 2, tr)),
+                   c(TRUE, FALSE))
+  expect_true(tr$refusals[[1]]$cache_writes)
+  rp <- hr_replay_client(tr)
+  again <- hr_trace()
+  expect_identical(c(ask(rp, 1, again), ask(rp, 2, again)), c(TRUE, FALSE))
+  expect_identical(rp$stats()$misses, 0L)
+  # A mark given in the call counts as the client's does.
+  tr <- hr_trace()
+  hr_options(max_cost_usd = 0.0001)
+  hr_call(client(api = "messages", prompt_cache = "none"), "Q", max_output = 1L, trace = tr,
+          cache_control = list(type = "ephemeral"))
+  expect_true(tr$refusals[[1]]$cache_writes)
+})

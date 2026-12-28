@@ -587,6 +587,12 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
       no
     }
     req$admit <- function() admitted(governor_check(trace, gate, "send"), 1L)
+    if (!is.null(gate$worst_write_usd) && !is.na(gate$worst_write_usd)) {
+      req$admit_write <- function() {
+        governor_check(trace, utils::modifyList(gate, list(worst_usd = gate$worst_write_usd,
+                                                           cache_writes = TRUE)), "send")
+      }
+    }
     req$admit_retry <- function(owed = 0L, wait = 0) {
       admitted(retry_check(trace, gate, req, owed, wait), as_int1(owed, 0L) + 1L)
     }
@@ -844,11 +850,16 @@ governor_request <- function(client, req, sent) {
   }
   out <- list(model = model, label = req$label, input_tokens = prompt, output_tokens = cap,
               unpriced_ok = inherits(client, "gr_mock_client"))
-  if (messages_may_write_cache(client)) out$cache_writes <- TRUE
+  if (messages_may_write_cache(client, req$extra)) out$cache_writes <- TRUE
   if (inherits(client, "gr_replay_client")) {
     worst <- if (isTRUE(client[[".replay_costs", exact = TRUE]])) {
-      worst_case_usd(model, prompt, cap, isTRUE(client[[".cache_writes", exact = TRUE]]))
+      worst_case_usd(model, prompt, cap)
     } else 0
+    # What the request the recording was stopped at was held to; see
+    # client_dispatch.gr_replay_client().
+    if (isTRUE(client[[".cache_writes", exact = TRUE]])) {
+      out$worst_write_usd <- worst_case_usd(model, prompt, cap, TRUE)
+    }
     out$worst_usd <- if (is.na(worst)) 0 else worst
   }
   out
@@ -1147,7 +1158,18 @@ client_dispatch <- function(client, req) UseMethod("client_dispatch")
 client_dispatch.gr_replay_client <- function(client, req) {
   refusal <- if (is.function(req$admit)) req$admit()
   if (!is.null(refusal)) return(refused_result(refusal, req$model))
-  replay_lookup(client, req)
+  if (!is.function(req$admit_write)) return(replay_lookup(client, req))
+  missed <- length(client$.idx$misses)
+  # The recording was stopped at a request held to an assumed cache-write
+  # rate, and does not say which of its requests were. One it has a reply to
+  # was let through; one it has none to may be the one that was refused.
+  tryCatch(replay_lookup(client, req), error = function(e) {
+    if (!inherits(e, c("gr_replay_miss", "hr_replay_exhausted"))) stop(e)
+    refusal <- req$admit_write()
+    if (is.null(refusal)) stop(e)
+    client$.idx$misses <- utils::head(client$.idx$misses, missed)
+    refused_result(refusal, req$model)
+  })
 }
 
 #' @noRd

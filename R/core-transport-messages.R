@@ -56,11 +56,12 @@ messages_headers <- function(client) {
 
 #' Whether a request of this client may write to a prompt cache billed at a
 #' rate of its own: a Messages client that marks its requests, or whose extra
-#' fields do.
+#' fields, or the call's (`extra`), do.
 #' @noRd
-messages_may_write_cache <- function(client) {
+messages_may_write_cache <- function(client, extra = NULL) {
   identical(client$api, "messages") &&
-    (!is.null(messages_cache_mark(client)) || !is.null(client$extra_body$cache_control))
+    (!is.null(messages_cache_mark(client)) || !is.null(client$extra_body$cache_control) ||
+       !is.null(extra$cache_control))
 }
 
 #' A cache mark, or NULL when the client caches nothing.
