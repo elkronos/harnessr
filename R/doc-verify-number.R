@@ -1136,17 +1136,100 @@ repair_figures <- function(text, source = FALSE, readings = FALSE) {
   }
   raw <- suppressWarnings(as.numeric(gsub("[,'\u2019]", "", sub("^-", "", values), perl = TRUE)))
   keep <- is.finite(raw) & raw != 0 & is.finite(mult)
-  data.frame(size = raw[keep] * mult[keep], written = raw[keep],
-             negative = startsWith(values[keep], "-"))
+  negative <- startsWith(values, "-")
+  fall <- figure_falls(text, as.integer(at[[1L]]), as.integer(end), negative)
+  data.frame(size = raw[keep] * mult[keep], written = raw[keep], negative = negative[keep],
+             fall = fall[keep])
 }
 
-# Words that say a figure is a fall, so "fell by 0.41" and "-0.41" agree.
-.gr_fall_words <- paste0("\\b(?:fell|fall(?:s|en|ing)?|lower\\w*|less|fewer|decreas\\w*|reduc\\w*|",
-                         "declin\\w*|drop\\w*|below|down\\w*|los(?:s|ses|t|e|ing)|negativ\\w*|",
-                         "shr[aiu]nk\\w*|worse\\w*|minus|inverse\\w*|deficit)\\b")
+# How a sentence says in words that a figure is a fall, so "fell by 0.41" and
+# "-0.41" agree. Only words said of the figure count: "lower back pain", "less
+# than 5% missing", "weight loss trials" and "the lower limit" say nothing
+# about the figures around them, and once excused every sign in the sentence.
+# Each pattern but `after` ends where the figure starts; see figure_falls().
+.gr_fall_patterns <- local({
+  start <- "(?<![\\p{L}\\p{N}-])"
+  noun <- paste0("(?:reductions?|decreases?|declines?|drops?|falls?|loss(?:es)?|deficits?|",
+                 "decrements?|shrinkage|lowering|worsening)(?![\\p{L}-])")
+  verb <- paste0("(?:fell|fallen|falls?|falling|(?:decreas|reduc|declin)(?:e|ed|es|ing)|",
+                 "drop(?:s|ped|ping)?|lower(?:ed|s|ing)|shr[aiu]nk(?:s|ing)?|lost|los(?:e|es|ing)|",
+                 "down|worsen(?:ed|s|ing)?)(?![\\p{L}-])")
+  be <- "(?:was|were|is|are|be|been|being|became|remained|scored)"
+  worse <- "(?:lower|less|fewer|worse|shorter)"
+  # Up to `n` words, none of which names another quantity or a rise.
+  other <- paste0("(?:differen|chang|increas|ris(?:e|en|es|ing)\\b|rose\\b|gain|higher\\b|",
+                  "greater\\b|more\\b|improv|var(?:y|ied|ies)\\b|trials?\\b|stud(?:y|ies)\\b|",
+                  "with\\s+an?\\b)")
+  words <- function(n) sprintf("(?:\\s+(?!%s)[\\p{L}\\p{N}'.%%/-]+){0,%d}?", other, n)
+  about <- paste0("(?:\\s*(?:about|approximately|around|some|only|just|nearly|almost|roughly|over|",
+                  "on average|an? (?:average|mean|median|total|estimated)(?: of)?|as much as|up to|",
+                  "at least|a further|another|an additional|an?|\\w+ly)\\b,?)*")
+  says <- "(?:\\s*(?:,?\\s*\\b(?:of|was|were|is|are|by|averag(?:ed|ing)|being|reached|equal(?:led|s)?)\\b|[:=|,]))?"
+  open <- "\\s*[(\\[]?\\s*(?:[a-z]{0,3}\\p{Sc}\\s*)?$"
+  prep <- paste0("(?!(?:in|with|for|among|at|and|or|of|on|than|to|versus|vs|from|by|after|but|",
+                 "was|were|is|are|had|has|as|while|when|who|that|which)\\b)")
+  unit <- paste0("^\\s*%?(?:[\\s-]*", prep, "[\\p{L}%/]+){0,3}?(?:\\s*\\([^()]*\\))?[\\s-]+")
+  list(
+    # "a reduction in pain of 0.41", "weight loss at a year was 0.41"
+    noun = paste0(start, noun, "(?:\\s+(?:in|of|from|for|with|at|after|over|during|on)\\b",
+                  words(8L), ")?", says, about, open),
+    # "fell by 0.41", "reduced the mean score by about 0.41", "lost 3.2 kg"
+    verb = paste0(start, verb, "(?:", words(8L), ",?\\s+by)?", about, open),
+    # "was lower in the treated group by 0.41", "lower by 0.41"
+    lower = paste0(start, "(?:", be, "\\s+(?:[\\p{L}]+\\s+){0,2}", worse, words(8L), "|", worse, ")",
+                   "\\s+by", about, open),
+    # "a negative association (r = 0.41)", "an inverse correlation of 0.41"
+    negative = paste0(start, "(?:negative|inverse)\\s+(?!variance|probability)(?:[\\p{L}]+\\s+){0,3}?",
+                      "(?:differences?|changes?|associations?|correlations?|relationships?|effects?|",
+                      "coefficients?|slopes?|estimates?)", words(6L), "\\s*[(\\[,]?\\s*",
+                      "(?:[\\p{L}]{1,4}\\s*[=:])?", says, open),
+    # "Pain was lower with the drug (mean difference 0.41": the direction in the
+    # clause and the size after it. Only for a figure written without a minus.
+    clause = paste0("(?:", start, be, "\\s+(?:(?!not\\b)[\\p{L}]+\\s+){0,2}",
+                    "(?:lower|less|fewer|worse|shorter|smaller)\\b|",
+                    start, "(?:negatively|inversely)\\b|", start, verb, ")",
+                    "[^().;:\\[\\]\\p{N}]{0,120}[(\\[,:][^().;\\[\\]\\p{N}]{0,60}$"),
+    # "0.41 points lower than placebo", "a 0.41-point reduction", "45 fewer deaths"
+    after = paste0(unit, "(?:fewer\\b|", noun, "|(?:lower|less|below|down|worse|shorter)",
+                   "(?=\\s*(?:$|[.,;:()\\]]|(?:than|with|in|at|for|on|after|among|by|and|or|when|if|",
+                   "compared|relative|versus|vs|from|during|baseline|zero|the|average|placebo|",
+                   "controls?)\\b)))|^\\s*%?\\s*(?:[\\p{L}]+\\s+){0,2}of\\s+(?:[\\p{L}]+\\s+){0,2}loss\\b|",
+                   "^\\s*%?\\s*(?:[\\p{L}]+\\s+){0,2}(?:was|were)\\s+lost\\b"),
+    # What may stand between a figure and the range, interval or pair it opens.
+    joined = paste0("^\\s*(?:%|[\\p{L}/]+(?:[ -][\\p{L}]+)?)?\\s*",
+                    "(?:(?:[,;:(\\[=%\u00b1]|\\+/-|(?:to|and|or|by|ci|cri|confidence|credible|",
+                    "intervals?|sd|se|range|iqr|from|between)\\b)\\s*)+$"))
+})
+
+#' Whether a sentence says in words that each of its figures is a fall.
+#'
+#' `at` and `end` are where the figures of `text` start (sign included) and
+#' where what follows them does; `negative`, whether each is written negative.
+#' A figure is one when .gr_fall_patterns says so of it, or when it carries on
+#' the figure before it: the bounds in "a fall of 0.41 (95% CI 0.22 to 0.60)".
+#' @noRd
+figure_falls <- function(text, at, end, negative) {
+  n <- length(at)
+  # A word of one of the patterns, before anything is read figure by figure.
+  if (!n || !grepl(paste0("(?i)fall|fell|decr|reduc|declin|drop|low|less|fewer|worse|short|small|loss|",
+                          "los[ti]|lose|deficit|shr|down|below|negative|inverse"), text, perl = TRUE)) {
+    return(logical(n))
+  }
+  p <- .gr_fall_patterns
+  before <- substring(text, pmax(1L, at - 240L), at - 1L)
+  after <- substring(text, end, end + 160L)
+  has <- function(pattern, x) grepl(pattern, x, perl = TRUE, ignore.case = TRUE)
+  fall <- has(p$noun, before) | has(p$verb, before) | has(p$lower, before) |
+    has(p$negative, before) | has(p$after, after) | (!negative & has(p$clause, before))
+  if (n > 1L) {
+    joined <- has(p$joined, substring(text, end[-n], at[-1L] - 1L))
+    for (i in seq_len(n)[-1L]) fall[i] <- fall[i] || (fall[i - 1L] && joined[i - 1L])
+  }
+  fall
+}
 
 #' The values a text states, each with whether it is written negative and
-#' whether its sentence speaks of a fall. A list dash and a dash between
+#' whether its sentence says it is a fall (figure_falls()). A list dash and a dash between
 #' words are not signs.
 #' @noRd
 signed_values <- function(text) {
@@ -1162,9 +1245,7 @@ signed_values <- function(text) {
                      "(?=\\P{L}{0,3}\\p{Nd})"), "\\1 -", s, perl = TRUE)
     s <- gsub("(?<=\\h)[-\u2013\u2014] +(?=\\P{L}{0,3}\\p{Nd})", "; ", s, perl = TRUE)
     f <- repair_figures(comparison_decimals(s), readings = TRUE)
-    if (!NROW(f)) return(none)
-    f$fall <- grepl(.gr_fall_words, s, perl = TRUE, ignore.case = TRUE)
-    f
+    if (NROW(f)) f[names(none)] else none
   })
   do.call(rbind, c(list(none), rows))
 }

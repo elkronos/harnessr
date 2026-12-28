@@ -89,3 +89,51 @@ test_that("\"second\" after a tens word is read as the unit of time too", {
   expect_identical(w("the thirty third visit"), 33)
   expect_false(20 %in% w("on the twenty-second of May"))
 })
+
+test_that("a fall word excuses a sign only when it is said of the figure", {
+  num <- gr_field("The difference", type = "number")
+  turned <- function(v, s) harnessr:::sign_mismatch(v, s, num)
+  for (s in c("In adults with lower back pain the mean difference was -0.41 points.",
+              "With less than 5% missing data the mean difference was -0.41 points.",
+              "In lower-income countries the mean difference was -0.41 points.",
+              "Below the age of 65 the mean difference was -0.41 points.",
+              "Weight loss trials gave a mean difference of -0.41 points.",
+              "The mean difference was -0.41 (lower limit -0.60).",
+              "HIV-negative adults had a mean difference of -0.41 points.",
+              "In people with worse baseline scores the mean difference was -0.41 points.",
+              "In adults with reduced kidney function the mean difference was -0.41.",
+              "Loss to follow-up was low and the mean difference was -0.41.",
+              "Scores fell to -0.41.", "Pain fell; the mean difference was -0.41.",
+              "The mean difference was -0.41 points in lower back pain.",
+              "Pain was lower with the drug (mean difference -0.41).")) {
+    expect_true(turned(0.41, s), info = s)
+    expect_false(turned(-0.41, s), info = s)
+  }
+  expect_true(turned(-0.41, "In lower back pain the mean difference was 0.41 points."))
+  for (s in c("Scores fell by 0.41 points.", "Scores fell significantly, by 0.41 points.",
+              "The drug reduced pain scores by an average of 0.41 points.",
+              "There was a mean reduction in pain at one year of 0.41 points.",
+              "The mean reduction from baseline was 0.41 points.", "Weight loss was 0.41 kg.",
+              "Pain was lower in the treated group by 0.41 points.",
+              "Pain was 0.41 points lower than with placebo.", "It gave a 0.41-point reduction.",
+              "They lost 0.41 kg.", "Costs fell by $0.41 a day.",
+              "Pain was lower with the drug (mean difference 0.41 points).",
+              "There was a negative correlation with age (r = 0.41).",
+              "Pain fell by 0.60 (95% CI 0.41 to 0.80).")) {
+    expect_false(turned(-0.41, s), info = s)
+    expect_false(turned(0.41, s), info = s)
+  }
+  expect_false(turned(0.41, "There was a mean reduction of -0.41 points."))
+})
+
+test_that("a sign dropped beside an unrelated fall word is caught in every caller", {
+  expect_false(harnessr:::figure_guard(
+    "In lower back pain the mean difference was -0.41 [study 1].",
+    "In lower back pain the mean difference was 0.41 [study 1].")$ok)
+  expect_true(harnessr:::figure_guard(
+    "In lower back pain scores changed by -0.41 [study 1].",
+    "In lower back pain scores fell by 0.41 [study 1].")$ok)
+  expect_false(harnessr:::proposition_supported(
+    "In lower back pain the mean change was 3.4 units.",
+    "In lower back pain the mean change was -3.4 units."))
+})

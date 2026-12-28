@@ -140,6 +140,11 @@
 * `gr_repair()` and `gr_accept_repairs()` refuse a quotation cut inside a word
   or a number, or just after its sign. "Enrolled 120" was inserted as the words
   of a study that enrolled 1204.
+* The sign check excuses a sign only where the sentence says that the figure
+  itself is a fall ("fell by 0.41", "a reduction of 0.41", "0.41 points
+  lower"). Words such as "lower back pain", "less than 5% missing" and "weight
+  loss trials" had switched it off for every figure in the sentence, in
+  extraction, in revisions and in propositions.
 
 # harnessr 0.9.0
 
