@@ -144,13 +144,9 @@ cluster_ratio_se <- function(num, den, size = abs(num)) {
   res <- num - sweep(den, 2L, est, `*`)
   # Residuals that are 0 in exact arithmetic (every cluster at the same
   # ratio) can come out at rounding-error size; they are set to 0.
-  if (missing(size)) {
-    res[abs(res) < 8 * .Machine$double.eps * abs(num)] <- 0
-  } else {
-    # The ratio carries the error of every cluster's sum into each residual.
-    noise <- size + sweep(den, 2L, colSums(size) / td, `*`)
-    res[abs(res) <= 8 * .Machine$double.eps * noise] <- 0
-  }
+  # The ratio carries the error of every cluster's sum into each residual.
+  noise <- size + sweep(den, 2L, colSums(size) / td, `*`)
+  res[abs(res) <= 8 * .Machine$double.eps * noise] <- 0
   scaled <- sweep(res, 2L, td, `/`)
   vc <- C / (C - 1) * crossprod(scaled)
   list(estimate = est, se = sqrt(diag(vc)), vcov = vc, df = C - 1L)

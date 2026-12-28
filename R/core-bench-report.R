@@ -586,7 +586,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   # the shares, thirds and fifths added in another order gave a tie a
   # difference, a standard error and a rank.
   S <- if (all(nr == R)) Xc / R else rowsum(p, d$cluster_index, reorder = TRUE)
-  est <- colSums(S) / I
+  est <- if (all(nr == R)) colSums(Xc) / (R * I) else colSums(S) / I
   names(est) <- arms
 
   # The cluster resamples, then the multivariate t draws of the simultaneous
