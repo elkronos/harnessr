@@ -99,3 +99,164 @@ test_that("the figures, the links and the guard read a citation after the stop",
                  mode = "second_pass", max_rounds = 1)
   expect_identical(r$changes$check, "the sentence cites a verified record")
 })
+
+test_that("a revision that turns a claim round is refused", {
+  # Each pair is a draft and its revision.
+  pairs <- c(
+    "The drug did not reduce mortality in adults [study 1].",
+    "The drug did reduce mortality in adults [study 1].",
+    "The drug reduced mortality in adults [study 1].",
+    "The drug did not reduce mortality in adults [study 1].",
+    "Mortality was lower with the drug [study 1].",
+    "Mortality was higher with the drug [study 1].",
+    "Mortality was lower with the drug than with placebo [study 1].",
+    "Mortality was lower with placebo than with the drug [study 1].",
+    "There was no difference in pain between groups [study 1].",
+    "There was a difference in pain between groups [study 1].",
+    "Pain was unchanged at a year with the drug [study 1].",
+    "Pain changed at a year with the drug [study 1].",
+    "The drug improved sleep in adults [study 1].",
+    "The drug worsened sleep in adults [study 1].",
+    "The drug was superior to placebo for pain [study 1].",
+    "Placebo was superior to the drug for pain [study 1].",
+    "The drug did not reduce mortality, and no harms were seen [study 1].",
+    "The drug reduced mortality, and no harms were seen [study 1].",
+    "The drug failed to reduce mortality [study 1].",
+    "The drug reduced mortality [study 1].",
+    "Pain improved without added harm in adults [study 1].",
+    "Pain improved with added harm in adults [study 1].",
+    "The drug reduced pain [study 1]. The drug did not reduce pain [study 2].",
+    "The drug did not reduce pain [study 1]. The drug reduced pain [study 2].",
+    "The drug reduced pain in adults [study 1], but sleep did not improve in children [study 2].",
+    "The drug reduced pain in adults [study 2], but sleep did not improve in children [study 1].",
+    "Pain was not reduced in adults given the drug [study 1].",
+    "Pain was reduced in adults given the drug [study 1].",
+    "Deaths were fewer with the drug than with placebo [study 1].",
+    "Deaths were more common with the drug than with placebo [study 1].")
+  for (i in seq(1L, length(pairs), 2L)) {
+    r <- harnessr:::claim_shift(pairs[i], pairs[i + 1L])
+    expect_false(r$ok, info = pairs[i + 1L])
+  }
+})
+
+test_that("a revision that says the same thing another way is not refused", {
+  pairs <- c(
+    "Mortality was similar with the drug [study 1].",
+    "Mortality did not differ with the drug [study 1].",
+    "The drug did not reduce mortality in adults [study 1].",
+    "Mortality in adults was not reduced by the drug [study 1].",
+    "The drug reduced deaths, and no harms were seen [study 1].",
+    "The drug reduced deaths [study 1].",
+    "There was no evidence that the drug reduced pain [study 1].",
+    "Evidence was insufficient that the drug reduced pain [study 1].",
+    "The drug reduced deaths without raising harm [study 1].",
+    "The drug reduced deaths and did not raise harm [study 1].",
+    "Not only did the drug reduce pain, it improved sleep [study 1].",
+    "The drug reduced pain and improved sleep [study 1].",
+    "The drug enrolled no fewer than 12 centres [study 1].",
+    "The drug enrolled at least 12 centres [study 1].",
+    "Mortality was lower with the drug than with placebo [study 1].",
+    "Mortality was higher with placebo than with the drug [study 1].",
+    "Compared with placebo, the drug reduced mortality [study 1].",
+    "The drug reduced mortality compared with placebo [study 1].",
+    "The drug reduced mortality [study 1].",
+    "Mortality was lower with the drug [study 1].",
+    "Pain was lower in the drug group than in the placebo group at one year [study 1].",
+    "At one year, pain was lower in the drug group than in the placebo group [study 1].",
+    "The trial, which was small, found that pain fell more with the drug [study 1].",
+    "In a small trial pain fell further with the drug [study 1].",
+    "Neither pain nor sleep improved with the drug [study 1].",
+    "Pain and sleep did not improve with the drug [study 1].",
+    "The drug didn\u2019t reduce pain [study 1].",
+    "The drug did not reduce pain [study 1].",
+    "Pain was unchanged at a year [study 1].",
+    "Pain stayed the same at a year [study 1].",
+    "More than 100 adults had lower pain with the drug [study 1].",
+    "Pain was lower with the drug in over 100 adults [study 1].",
+    "The effect on pain was not statistically significant [study 1].",
+    "The effect on pain was nonsignificant [study 1].",
+    "The effect on pain was not statistically significant [study 1].",
+    "No significant effect on pain was found [study 1].",
+    "The effect remains unclear for pain in adults [study 1].",
+    "Whether pain in adults is affected is uncertain [study 1].",
+    "The drug reduced pain in adults [study 1]. It did not improve sleep in adults [study 1].",
+    "The drug reduced pain in adults but did not improve sleep [study 1].",
+    "The drug reduced pain [study 1]. Sleep improved in older adults [study 2].",
+    "Sleep improved in older adults [study 2], and the drug reduced pain [study 1].",
+    "The drug reduced pain [study 1]. The drug did not reduce pain [study 2].",
+    "The drug did not reduce pain [study 2]. The drug reduced pain [study 1].",
+    "Smith [study 1] and Lee [study 2] found no effect on pain.",
+    "Lee [study 2] and Smith [study 1] found no effect on pain.",
+    "Pain fell in adults [study 1]. Sleep improved in children [study 2].",
+    "Pain fell in adults and sleep improved in children [studies 1, 2].",
+    "The drug reduced pain, but the difference was small [study 1].",
+    "The drug reduced pain, though not by much [study 1].",
+    "The drug reduced pain in adults with cancer who had no prior surgery [study 1].",
+    "The drug reduced pain in adults with cancer [study 1].",
+    "The drug was no better than placebo for pain [study 1].",
+    "The drug did not improve pain compared with placebo [study 1].",
+    "Little is known about the effect on sleep [study 1].",
+    "The effect on sleep is not well known [study 1].",
+    "Few adults reported less pain with the drug [study 1].",
+    "Pain fell in few adults with the drug [study 1].",
+    "The increase in dropout was greater with the drug than with placebo [study 1].",
+    "Dropout rose more with the drug than with placebo [study 1].",
+    "Dropout increased while pain fell with the drug [study 1].",
+    "Pain fell and dropout increased with the drug [study 1].",
+    "The authors reported a reduction in pain and an improvement in sleep, although the trial was small and lacked blinding [study 1].",
+    "The authors of this small unblinded trial reported a reduction in pain and an improvement in sleep [study 1].",
+    "The drug improved pain, sleep and mood in adults, and dropout was similar between arms [study 1].",
+    "The drug improved pain, sleep and mood in adults [study 1].",
+    "The drug improved pain and sleep [study 1].",
+    "The drug improved pain and sleep, with similar dropout [study 1].",
+    "The benefit of the drug was greater in women than in men [study 1].",
+    "Women gained more benefit from the drug than men [study 1].",
+    "The benefit was greater in women than in men [study 1].",
+    "Men had a smaller benefit than women [study 1].",
+    "The benefit was greater in women than in men [study 1].",
+    "The benefit was smaller in men than in women [study 1].",
+    "Pain scores were lower after a year than at baseline [study 1].",
+    "At a year, pain scores were lower than at baseline [study 1].",
+    "A significant improvement in pain was not found [study 1].",
+    "No significant improvement in pain was found [study 1].",
+    "The drug reduced harm in adults [study 1].",
+    "The drug reduced harms among adults [study 1].",
+    "The study did not report blinding, and pain fell in adults given the drug [study 1].",
+    "Pain fell in adults given the drug; blinding was not reported [study 1].",
+    "No study of children was found and pain was reduced in adults [study 1].",
+    "Pain was reduced in adults, but children were not studied [study 1].")
+  for (i in seq(1L, length(pairs), 2L)) {
+    r <- harnessr:::claim_shift(pairs[i], pairs[i + 1L])
+    expect_true(r$ok, info = paste(pairs[i + 1L], r$reason))
+  }
+})
+
+test_that("a pass that reverses a claim or exchanges two studies is discarded", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, effect = c("no fall in deaths", "no change"))
+  draft <- paste("The drug did not reduce mortality in adults [study 1].",
+                 "Pain was unchanged in the larger trial [study 2].")
+  run <- function(revision) {
+    seen <- character(0)
+    client <- hr_mock_client(function(m, p) {
+      if (grepl("<draft>", m[[length(m)]]$content, fixed = TRUE)) revision else draft
+    })
+    s <- withCallingHandlers(
+      suppressMessages(gr_synthesise(tab, question = "Does it work?", outline = c(F = "Effects"),
+                                     client = client, coherence = "register")),
+      warning = function(w) {
+        seen <<- c(seen, class(w)[1])
+        invokeRestart("muffleWarning")
+      })
+    list(kept = s$coherence$kept, seen = seen)
+  }
+  r <- run(sub("did not reduce", "did reduce", draft))
+  expect_false(r$kept)
+  expect_true("gr_revision_reversed" %in% r$seen)
+  r <- run(paste("The drug did not reduce mortality in adults [study 2].",
+                 "Pain was unchanged in the larger trial [study 1]."))
+  expect_false(r$kept)
+  expect_true("gr_coherence_rejected" %in% r$seen)
+  expect_true(run(paste("In adults, the drug failed to reduce mortality [study 1].",
+                        "In the larger trial, pain was unchanged [study 2]."))$kept)
+})

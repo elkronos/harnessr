@@ -107,7 +107,11 @@ studies are cited, wrote a citation the check cannot read, cited a study
 more often than the draft did, or took the citation marker off a claim
 sentence that stays (each a \code{gr_coherence_rejected} warning); if it
 arrived truncated (\code{gr_coherence_truncated}); if it strengthened a
-claim (\code{gr_revision_escalated}); or if it introduced a figure the draft
+claim (\code{gr_revision_escalated}); if it turned a claim round, taking out or
+putting in a "not", writing "higher" for "lower" or exchanging the two
+sides of a comparison (\code{gr_revision_reversed}), or gave a claim to another
+study (\code{gr_coherence_rejected}), as far as the words of the two sentences
+show it; or if it introduced a figure the draft
 did not have (\code{gr_revision_new_figure}): one the draft gives in no form,
 so a figure changed or rounded counts, and 0.61 written as .61 does not.
 Off by default: each pass costs a call and lets a model change finished

@@ -96,7 +96,11 @@
 #'   more often than the draft did, or took the citation marker off a claim
 #'   sentence that stays (each a `gr_coherence_rejected` warning); if it
 #'   arrived truncated (`gr_coherence_truncated`); if it strengthened a
-#'   claim (`gr_revision_escalated`); or if it introduced a figure the draft
+#'   claim (`gr_revision_escalated`); if it turned a claim round, taking out or
+#'   putting in a "not", writing "higher" for "lower" or exchanging the two
+#'   sides of a comparison (`gr_revision_reversed`), or gave a claim to another
+#'   study (`gr_coherence_rejected`), as far as the words of the two sentences
+#'   show it; or if it introduced a figure the draft
 #'   did not have (`gr_revision_new_figure`): one the draft gives in no form,
 #'   so a figure changed or rounded counts, and 0.61 written as .61 does not.
 #'   Off by default: each pass costs a call and lets a model change finished

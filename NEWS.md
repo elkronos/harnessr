@@ -166,6 +166,11 @@
 * "45.2 billion" is no longer backed by a row, a draft or a quotation that says
   "45.2 million", and `gr_repair()` refuses a rewrite that changes a number's
   scale or drops its percent sign.
+* A revision pass (`coherence =`) that turns a claim round is discarded with a
+  `gr_revision_reversed` warning: a "not" taken out or put in, "higher" for
+  "lower", or the two sides of a comparison exchanged. One that gives a claim
+  to another study is discarded too. The check compares words, in English, so
+  a reversal said in quite other words can still pass.
 
 # harnessr 0.9.0
 
