@@ -50,7 +50,12 @@ render_studies <- function(used, hide = character(0), values = NULL, withhold = 
     keep <- fields[!fields %in% gone]
     vals <- vapply(keep, function(f) {
       v <- used[[f]][i]
-      if (is.na(v)) return(sprintf("%s: not reported", labels[[f]]))
+      if (is.na(v)) {
+        # Not a finding: the document gave a value and it could not be used.
+        return(sprintf(if (unknown_cells(used, f)[i]) {
+          "%s: unknown (the document gives a value that could not be read or verified)"
+        } else "%s: not reported", labels[[f]]))
+      }
       line <- sprintf("%s: %s", labels[[f]], as_chr1(v))
       if (!has_values) return(line)
       at <- which(values$study == used$study[i] & values$field == f)

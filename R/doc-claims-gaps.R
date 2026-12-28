@@ -78,6 +78,13 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
     v[!is.na(v) & nzchar(v) & v != "NA"]
   }
 
+  # A value that could not be read is no gap in the literature, and may be the
+  # very category that looks unstudied, so a gap beside one says so.
+  unsure <- function(nms) {
+    n <- sum(Reduce(`|`, lapply(nms, function(nm) unknown_cells(st, nm))))
+    if (n) sprintf(" (unknown for %d of %d studies)", n, nrow(st)) else ""
+  }
+
   # 1. A category that was declared and nobody studied. Only knowable from the
   #    schema: without it, "no qualitative studies" and "we never asked about
   #    design" look identical.
@@ -89,7 +96,8 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
       enums <- c(enums, nm)
       absent <- setdiff(mark_utf8(as.character(f$values)), vals(nm))
       if (length(absent)) {
-        add("declared but unstudied", nm, paste(absent, collapse = "; "), length(absent))
+        add("declared but unstudied", nm,
+            paste0(paste(absent, collapse = "; "), unsure(nm)), length(absent))
       }
     }
   }
@@ -111,10 +119,10 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
     }
     # 3. A field most studies do not report is a gap in the literature's
     #    reporting, which is a finding about the literature.
-    miss <- nrow(st) - length(v)
+    miss <- nrow(st) - length(v) - sum(unknown_cells(st, nm))
     if (nrow(st) && miss / nrow(st) > min_reported) {
-      add("mostly not reported", nm, sprintf("%d of %d studies do not report it",
-                                             miss, nrow(st)), miss)
+      add("mostly not reported", nm, sprintf("%d of %d studies do not report it%s",
+                                             miss, nrow(st), unsure(nm)), miss)
     }
   }
 
@@ -135,7 +143,7 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
         if (cells >= max_cells) break
         if (!paste(x, y, sep = "\u0001") %in% seen) {
           add("combination unstudied", paste(pr, collapse = " x "),
-              sprintf("%s = '%s' with %s = '%s'", pr[1], x, pr[2], y), 0L)
+              sprintf("%s = '%s' with %s = '%s'%s", pr[1], x, pr[2], y, unsure(pr)), 0L)
           cells <- cells + 1L
         }
       }

@@ -34,3 +34,60 @@ test_that("a read whose every request failed is failed, whatever is on the trace
   a <- hush(gr_read(seg, "Revenue?", outage(), list(reader = "refine"), trace = tr))
   expect_identical(a$outcome, "failed")
 })
+
+unread_extraction <- function(..., n = "\"120 (60 per arm)\"", quote = "In total 120 (60 per arm)") {
+  d <- withr::local_tempdir(.local_envir = parent.frame())
+  for (i in 1:4) {
+    writeLines(sprintf("Study %d was a cohort. In total 120 (60 per arm) adults in site %d.", i, i),
+               file.path(d, sprintf("s%d.txt", i)))
+  }
+  f <- gr_fields(design = gr_field("Design", type = "enum", values = c("cohort", "rct")),
+                 n = gr_field("Number randomised", type = "integer"), dose = gr_field("Dose"))
+  reply <- sprintf(paste0('{"design":"cohort","design__quote":"was a cohort","n":%s,',
+                          '"n__quote":"%s","dose":null,"dose__quote":null}'), n, quote)
+  hush(gr_extract(d, f, client = hr_mock_client(function(m, p) reply), ...))
+}
+
+test_that("a value that could not be read is unknown to the claims, the write-up and the gaps", {
+  x <- unread_extraction()
+  expect_equal(x$table$unknown_fields, rep("n", 4))
+  seen <- character(0)
+  listen <- function(reply) hr_mock_client(function(m, p) {
+    seen <<- c(seen, paste(vapply(m, function(z) z$content, ""), collapse = "\n"))
+    reply
+  })
+  claims <- '{"claims":[{"claim":"The studies are cohorts.","kind":"finding","supported_by":[1,2],"contradicted_by":[],"moderator":null,"scope":"all"}]}'
+  cm <- hush(gr_claims(x, question = "How many?", client = listen(claims)))
+  expect_match(seen[1], "n: unknown (", fixed = TRUE)
+  expect_match(seen[1], "dose: not reported", fixed = TRUE)
+  expect_no_match(seen[1], "\nn: not reported", fixed = TRUE)
+  expect_equal(unique(cm$values$status[cm$values$field == "n"]), "unknown")
+  expect_equal(unique(cm$values$status[cm$values$field == "dose"]), "not reported")
+  g <- as.data.frame(gr_gaps(cm, x))
+  low <- g[g$kind == "mostly not reported", ]
+  expect_equal(low$dimension, "dose")
+  expect_equal(low$detail, "4 of 4 studies do not report it")
+  # From a bare table with the column too.
+  seen <- character(0)
+  hush(gr_claims(x$table, question = "How many?", client = listen(claims)))
+  expect_match(seen[1], "n: unknown (", fixed = TRUE)
+  seen <- character(0)
+  hush(gr_synthesise(x, question = "How many?", outline = "Findings",
+                     client = listen("The studies were cohorts [study 1].")))
+  expect_false(any(grepl("\nn: not reported", seen, fixed = TRUE)))
+})
+
+test_that("a value require_quote discarded is unknown, not agreement on nothing", {
+  x <- unread_extraction(n = "120", quote = "It recruited 120 grown-ups", require_quote = TRUE,
+                         keep_answers = TRUE)
+  expect_equal(x$table$n, rep(NA_integer_, 4))
+  expect_equal(x$table$unknown_fields, rep("n", 4))
+  expect_equal(x$table$n_unverified, rep(1L, 4))
+  notes <- x$answers[[1]]$notes
+  expect_false("n" %in% notes$not_reported)
+  expect_true("dose" %in% notes$not_reported)
+  person <- data.frame(document = x$table$document, n = NA_integer_, dose = NA_character_,
+                       design = "cohort")
+  ag <- hush(gr_extract_agreement(x, person, B = 0))$table
+  expect_equal(ag$unknown[ag$field == "n"][1], 4)
+})

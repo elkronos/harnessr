@@ -9,7 +9,17 @@
 
 #' The statuses a value can have, as `$values` reports them.
 #' @noRd
-.gr_value_status <- c("verified", "unverified", "not reported")
+.gr_value_status <- c("verified", "unverified", "not reported", "unknown")
+
+#' Which cells of a field are empty although the document gave a value, by row:
+#' those gr_extract() names in `unknown_fields`. FALSE for a table without it.
+#' @noRd
+unknown_cells <- function(tab, field) {
+  named <- tab[["unknown_fields"]]
+  if (is.null(named)) return(rep(FALSE, nrow(tab)))
+  is.na(tab[[field]]) & vapply(strsplit(as.character(named), ",", fixed = TRUE),
+                               function(f) field %in% trimws(f), logical(1))
+}
 
 #' Each extracted value's status and quote, one row per study and field.
 #'
@@ -20,7 +30,8 @@
 #' DOI) was never extracted, so there is nothing to verify.
 #'
 #' A value is "verified" when any quote given for it verified, "unverified"
-#' when none did or none was given, and "not reported" when the cell is NA.
+#' when none did or none was given, "unknown" when the cell is NA although the
+#' document gave a value (unknown_cells()), and else "not reported".
 #' `quote` is the verified quote, else the closest one given, else NA.
 #' `document_id`, `chunk_id` and `page` point at where that quote is in the
 #' document, from the same evidence row, NA when there is none, so a
@@ -63,7 +74,7 @@ value_status <- function(extraction, used, fields) {
     quote[!is.na(quote) & !nzchar(trimws(quote))] <- NA_character_
     list(value = vapply(seq_along(cell), function(i) as_chr1(cell[i], NA_character_),
                         character(1)),
-         status = ifelse(!given, "not reported",
+         status = ifelse(!given, ifelse(unknown_cells(used, f), "unknown", "not reported"),
                          ifelse(!is.na(at) & verified[at], "verified", "unverified")),
          quote = quote,
          document_id = as.character(pick("document_id")),

@@ -184,8 +184,12 @@ read_extract <- function(chunks, question, client, spec, trace) {
              notes = list(chunks = nrow(d), fields = length(fields),
                           filled = length(filled),
                           not_reported = if (unread) character(0)
-                                         else setdiff(names(fields), c(filled, rec$unreadable)),
-                          unknown = union(rec$unreadable,
+                                         else setdiff(names(fields),
+                                                      c(filled, rec$unreadable, unsupported)),
+                          # And so is one whose value `require_quote` discarded:
+                          # the document was not found to be silent on it.
+                          unknown = union(c(rec$unreadable,
+                                            if (isTRUE(spec[["require_quote"]])) unsupported),
                                           if (unread) setdiff(names(fields), filled)
                                           else character(0)),
                           unsupported = unsupported,

@@ -83,6 +83,16 @@
   failed has the outcome `"failed"` on a trace that already held steps and
   after `gr_step_retrieve()`. It said `"not_found"`, so an outage read as a
   document that does not say.
+* `gr_extract(require_quote = TRUE)` lists a discarded value in
+  `unknown_fields`. It was recorded as not reported, so
+  `gr_extract_agreement()` scored it as agreement with a reviewer who had left
+  the field empty.
+* `gr_claims()`, `gr_synthesise()` and `gr_gaps()` tell a value that could not
+  be read from one the document does not report. Both were sent to the model as
+  "not reported", and `gr_gaps()` counted both as studies that do not report
+  the field. The prompt now says "unknown", the status in `$values` is
+  `"unknown"`, and a gap names how many studies are unknown. Requests without
+  such a value are unchanged.
 
 # harnessr 0.9.0
 

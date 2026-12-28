@@ -263,7 +263,8 @@
 #'     \item{`hidden`}{The columns withheld from the model as bibliographic.}
 #'     \item{`values`}{Each extracted value of the studies, one row per study
 #'       and field: `study`, `document`, `field`, `value`, `status`
-#'       (`"verified"`, `"unverified"` or `"not reported"`), `quote` (the
+#'       (`"verified"`, `"unverified"`, `"not reported"`, or `"unknown"` for a
+#'       cell in the extraction's `unknown_fields`), `quote` (the
 #'       verified quote, else the closest one given, else `NA`), and
 #'       `document_id`, `chunk_id` and `page`, where that quote is in the
 #'       document. Empty for a bare table, which carries no quotes.}

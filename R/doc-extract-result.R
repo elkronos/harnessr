@@ -97,7 +97,8 @@
 #'       none was). `unknown_fields` names the fields whose empty cell in
 #'       that row is unknown and not a finding, comma-separated, or `NA` when
 #'       there is none: a value was given that could not be read as the
-#'       field's type ("120 (60 per arm)" in an integer field), or a request
+#'       field's type ("120 (60 per arm)" in an integer field), or was
+#'       discarded by `require_quote = TRUE`, or a request
 #'       failed or was refused by a limit and the field may sit in the part
 #'       that was not read.
 #'       [gr_extract_agreement()] leaves those cells out. `status` is the run
@@ -543,7 +544,10 @@ extraction_table <- function(docs, answers, fields, summary, agreement_columns =
   tab$unknown_fields <- vapply(docs, function(d) {
     a <- answers[[d]]
     u <- if (is.null(a)) NULL else {
-      union(as.character(unlist(a$notes$unknown)), as.character(unlist(a$notes$unreadable)))
+      # And `notes$dropped_unverified`, for a store written before a discarded
+      # value was called unknown.
+      Reduce(union, lapply(a$notes[c("unknown", "unreadable", "dropped_unverified")],
+                           function(v) as.character(unlist(v))))
     }
     u <- names(fields)[names(fields) %in% u]
     if (!length(u)) NA_character_ else paste(u, collapse = ", ")
