@@ -241,11 +241,14 @@ ag_policy_real_path <- function(path, ctx) {
 
 #' The arguments of a tool call as the rules read them: a list as it is,
 #' JSON text parsed. Text that is not a JSON object gives an empty list; no
-#' tool runs such a call, each answers that its arguments are bad.
+#' tool runs such a call, each answers that its arguments are bad. The text is
+#' the model's, so it is read with parse_json(): fromJSON() takes a short
+#' string that is not JSON for a location, and downloads or opens it, here,
+#' outside the sandbox and before any rule has seen the call.
 #' @noRd
 ag_policy_args <- function(arguments) {
   if (is.list(arguments)) return(arguments)
-  args <- tryCatch(jsonlite::fromJSON(arguments %ag||% "{}", simplifyVector = FALSE),
+  args <- tryCatch(jsonlite::parse_json(arguments %ag||% "{}", simplifyVector = FALSE),
                    error = function(e) list())
   if (is.list(args)) args else list()
 }

@@ -161,8 +161,8 @@ ag_brief_trace_files <- function(steps) {
     name <- as.character(d$name %ag||% "")
     if (!name %in% c("edit", "create", "bash")) next
     cl <- calls[[i]]
-    args <- tryCatch(jsonlite::fromJSON(as.character(cl$arguments %ag||% "{}"),
-                                        simplifyVector = FALSE), error = function(e) list())
+    args <- tryCatch(jsonlite::parse_json(as.character(cl$arguments %ag||% "{}"),
+                                          simplifyVector = FALSE), error = function(e) list())
     if (!is.list(args)) next
     out <- c(out, if (name == "bash") ag_brief_bash_writes(as.character(args$command %ag||% ""))
                   else as.character(args$path %ag||% character(0)))

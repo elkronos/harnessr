@@ -198,6 +198,11 @@
   longer makes `ag_run()` stop with no result. The run ends `"error"`, its
   `stop_reason` names the file, and the rest of the change and every paid
   call are kept.
+* Tool arguments and model replies that are not JSON are only parsed. A short
+  one that was a web address was requested, and one that named a file was
+  opened, by the R process itself, outside the sandbox and before the policy
+  saw the call. The same held for a line of an experiment's record and for the
+  text of a protocol file.
 
 # harnessr 0.9.0
 

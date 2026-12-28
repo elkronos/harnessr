@@ -613,7 +613,7 @@ context_clear_tool_outputs <- function(messages, ctx) {
 context_call_key <- function(call, test_tools = "run_tests", write_tools = c("edit", "create")) {
   name <- as_chr1(call$name, "")
   raw <- as_chr1(call$arguments, "{}")
-  args <- tryCatch(jsonlite::fromJSON(raw, simplifyVector = FALSE), error = function(e) NULL)
+  args <- tryCatch(jsonlite::parse_json(raw, simplifyVector = FALSE), error = function(e) NULL)
   p <- if (is.list(args)) args[["path", exact = TRUE]] else NULL
   path <- if (is.character(p) && length(p) == 1L && !is.na(p) && nzchar(p)) p else NA_character_
   # Arguments that do not parse are compared as the text they came as.

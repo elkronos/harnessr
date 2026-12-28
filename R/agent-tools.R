@@ -706,7 +706,7 @@ ag_parse_args <- function(json, tool) {
                                              " Call it again with valid arguments."),
                                       FALSE, "bad_args")
   if (is.character(json) && length(json) == 1L && trimws(json) %in% c("", "null")) json <- "{}"
-  args <- tryCatch(jsonlite::fromJSON(json %ag||% "{}", simplifyVector = FALSE),
+  args <- tryCatch(jsonlite::parse_json(json %ag||% "{}", simplifyVector = FALSE),
                    error = function(e) NULL)
   if (is.null(args) && !identical(trimws(json %ag||% "{}"), "{}")) {
     return(bad("they are not valid JSON."))

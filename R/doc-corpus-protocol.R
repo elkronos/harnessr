@@ -255,7 +255,8 @@ gr_protocol_save <- function(protocol, path) {
 #' @rdname gr_protocol_save
 #' @export
 gr_protocol_read <- function(path) {
-  txt <- if (length(path) == 1L && !grepl("[{}]", path) && file.exists(path)) {
+  from_file <- length(path) == 1L && !grepl("[{}]", path) && file.exists(path)
+  txt <- if (from_file) {
     # Read as UTF-8, which is what gr_protocol_save() writes. A file written
     # by an older version in a single-byte code page is transcoded rather
     # than read as mojibake.
@@ -264,7 +265,9 @@ gr_protocol_read <- function(path) {
     mark_utf8(as_chr1(path))
   }
   txt <- sub("^\ufeff", "", txt)                               # a byte-order mark
-  raw <- tryCatch(jsonlite::fromJSON(txt, simplifyVector = FALSE),
+  # A file's text is only parsed: fromJSON() would follow an address in it.
+  read <- if (from_file) jsonlite::parse_json else jsonlite::fromJSON
+  raw <- tryCatch(read(txt, simplifyVector = FALSE),
                   error = function(e) NULL)
   if (!is.list(raw)) {
     gr_abort("Could not read a protocol from that path or string: it is not JSON.",

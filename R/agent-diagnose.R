@@ -432,8 +432,8 @@ ag_diag_run <- function(dir) {
       obs <- as.character(d$observation %ag||% "")
       status <- as.character(d$status %ag||% "ok")
       cl <- calls[[as.character(d$call_id %ag||% "")]]
-      args <- tryCatch(jsonlite::fromJSON(as.character(cl$arguments %ag||% "{}"),
-                                          simplifyVector = FALSE), error = function(e) list())
+      args <- tryCatch(jsonlite::parse_json(as.character(cl$arguments %ag||% "{}"),
+                                            simplifyVector = FALSE), error = function(e) list())
       if (!is.list(args)) args <- list()
       if (identical(name, "run_tests")) {
         n_tests <- n_tests + 1L

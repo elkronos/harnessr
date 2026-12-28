@@ -831,7 +831,7 @@ secret_json_decoded <- function(x) {
   if (!is.character(x)) return(character(0))
   x <- x[!is.na(x) & grepl("\\", x, fixed = TRUE)]
   unlist(lapply(x, function(s) {
-    tryCatch(secret_list_texts(jsonlite::fromJSON(s, simplifyVector = FALSE)),
+    tryCatch(secret_list_texts(jsonlite::parse_json(s, simplifyVector = FALSE)),
              error = function(e) character(0))
   }), use.names = FALSE)
 }

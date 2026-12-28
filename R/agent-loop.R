@@ -1065,7 +1065,7 @@ ag_test_byproducts <- function(changes, call) {
 ag_runs_tests <- function(call) {
   if (!identical(call$name, "bash")) return(FALSE)
   args <- if (is.list(call$arguments)) call$arguments else
-    tryCatch(jsonlite::fromJSON(call$arguments %ag||% "{}", simplifyVector = FALSE),
+    tryCatch(jsonlite::parse_json(call$arguments %ag||% "{}", simplifyVector = FALSE),
              error = function(e) list())
   if (!is.list(args) || !ag_is_string(args$command)) return(FALSE)
   pat <- paste0("\\b(test_(dir|file|check|local|package|active_file)|devtools::test|",

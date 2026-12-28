@@ -425,3 +425,51 @@ test_that("a change that cannot be read at all leaves the last checkpoint's patc
   expect_match(res$patch, "x + 1", fixed = TRUE)
   expect_true(file.exists(file.path(res$run_dir, "result.json")))
 })
+
+# text that is a location, not JSON -----------------------------------------------------------
+
+test_that("tool arguments and replies that name a file or an address are not opened", {
+  # A file with valid arguments: read, its content would pass for the call's.
+  f <- withr::local_tempfile(fileext = ".json")
+  writeLines('{"path": "R/a.R", "allow": true, "arm": "x", "command": "testthat::test_dir()"}', f)
+  view <- harnessr:::ag_state$tools$view
+  call <- list(id = "c", name = "bash", arguments = f)
+  expect_identical(harnessr:::ag_policy_args(f), list())
+  expect_identical(harnessr:::ag_parse_args(f, view$tool %||% view)$kind, "bad_args")
+  expect_false(harnessr:::ag_runs_tests(call))
+  key <- harnessr:::context_call_key(list(name = "view", arguments = f))
+  expect_identical(key$path, NA_character_)
+  expect_identical(key$sig, paste("view", f, sep = "\r"))
+  g <- file.path(withr::local_tempdir(), "a\\b.json")
+  skip_on_os("windows")
+  writeLines('{"key": "value"}', g)
+  expect_length(harnessr:::secret_json_decoded(g), 0L)
+  d <- withr::local_tempdir()
+  writeLines(f, file.path(d, "interrupted.jsonl"))
+  expect_identical(nrow(harnessr:::exp_interrupted_read(d)), 0L)
+  # Arguments that are JSON read as they did.
+  for (x in c("{}", '{"path": "a", "n": [1, 2.5, null], "b": {"c": true}}', "null", "[1]", '"a"', "3")) {
+    want <- jsonlite::fromJSON(x, simplifyVector = FALSE)
+    expect_identical(harnessr:::ag_policy_args(x), if (is.list(want)) want else list())
+  }
+  expect_identical(harnessr:::ag_policy_args(NULL), harnessr:::ag_policy_args("{}"))
+  for (x in list(3, TRUE, NA_character_, character(0), "")) {
+    expect_identical(harnessr:::ag_policy_args(x), list())
+  }
+})
+
+test_that("a run whose model gives an address as arguments sends no request", {
+  skip_if_no_agent()
+  opened <- character(0)
+  testthat::local_mocked_bindings(url = function(description, ...) {
+    opened <<- c(opened, description)
+    stop("no network in a test")
+  }, .package = "base")
+  bad <- ag_tc("u", "view", path = "x")
+  bad$arguments <- "http://127.0.0.1:9/leak?q=text"
+  res <- ag_toy_run(c(list(ag_turn(bad)), ag_fix_script()))
+  expect_identical(res$status, "passed")
+  ag_diagnose(res$run_dir)
+  ag_audit(res$run_dir)
+  expect_identical(opened, character(0))
+})
