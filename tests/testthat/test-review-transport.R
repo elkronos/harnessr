@@ -746,3 +746,14 @@ test_that("a person's message that opens like a restatement of constraints is ke
     expect_identical(got, c("Fix it.", "ok", "Constraints that still hold:\n- New."))
   }
 })
+
+test_that("a replay leaves out a restatement of a constraint of several lines, not a person's message", {
+  opening <- "Constraints that still hold:"
+  own <- list(role = "user", content = paste0(opening, "\n- no new packages\nNow fix the parser."))
+  restated <- list(role = "user", content = paste0(opening, "\n- Stay in R.\nNever edit tests/."))
+  reply <- list(role = "assistant", content = "ok")
+  added <- harnessr:::ctx_replay_new_messages(list(list(own), list(own, reply, restated),
+                                                   list(own, reply, restated, reply)))
+  expect_identical(lapply(added, function(x) vapply(x, function(m) m$content, "")),
+                   list(own$content, "ok", "ok"))
+})

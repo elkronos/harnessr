@@ -155,7 +155,9 @@
   and the help now says so.
 * `hr_context_apply()` keeps a user message that begins "Constraints that still
   hold:". It was taken for the package's own restatement and dropped, with
-  `changed` false and nothing in `changes`.
+  `changed` false and nothing in `changes`. Only an untagged message that is
+  nothing but that line and a list is still read as one, and only when
+  `constraints` are given.
 
 ## Reading, checking and writing
 
