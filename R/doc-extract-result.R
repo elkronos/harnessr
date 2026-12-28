@@ -80,7 +80,9 @@
 #'   default: the mismatch is then a warning in the row's `summary$warnings`
 #'   (class `gr_extract_sign_mismatch`) and in the answer's
 #'   `notes$sign_mismatch`, and the value still counts as verified. A quote
-#'   that says the fall in words ("fell by 0.41") is no mismatch.
+#'   that says in words that the figure is a fall ("fell by 0.41", "a
+#'   reduction of 0.41") is no mismatch. A fall word said of something else
+#'   ("lower back pain") excuses nothing.
 #' @param ... Recipe overrides, as in [gr_read_many()]. `max_tokens =` sets
 #'   how many chunks each document is cut into, and so how many calls it
 #'   costs.
@@ -97,7 +99,8 @@
 #'       none was). `unknown_fields` names the fields whose empty cell in
 #'       that row is unknown and not a finding, comma-separated, or `NA` when
 #'       there is none: a value was given that could not be read as the
-#'       field's type ("120 (60 per arm)" in an integer field), or a request
+#'       field's type ("120 (60 per arm)" in an integer field), or was
+#'       discarded by `require_quote = TRUE`, or a request
 #'       failed or was refused by a limit and the field may sit in the part
 #'       that was not read.
 #'       [gr_extract_agreement()] leaves those cells out. `status` is the run
@@ -543,7 +546,10 @@ extraction_table <- function(docs, answers, fields, summary, agreement_columns =
   tab$unknown_fields <- vapply(docs, function(d) {
     a <- answers[[d]]
     u <- if (is.null(a)) NULL else {
-      union(as.character(unlist(a$notes$unknown)), as.character(unlist(a$notes$unreadable)))
+      # And `notes$dropped_unverified`, for a store written before a discarded
+      # value was called unknown.
+      Reduce(union, lapply(a$notes[c("unknown", "unreadable", "dropped_unverified")],
+                           function(v) as.character(unlist(v))))
     }
     u <- names(fields)[names(fields) %in% u]
     if (!length(u)) NA_character_ else paste(u, collapse = ", ")

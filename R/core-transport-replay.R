@@ -195,7 +195,8 @@ link_target <- function(path) {
 #' call asked for, the reasoning effort it was sent with when it had one
 #' (see `effort` in [gr_read_spec()]), the temperature it was made with once
 #' the session default was filled in (none for a model that takes none), the
-#' output cap it asked for, and its JSON schema. These make up the key
+#' output cap it asked for, its JSON schema, and the body fields it passed in
+#' the `...` of [hr_call()] (`seed`, `top_p`, `stop`). These make up the key
 #' `harnessr-replay-v2`, which each step of a trace records as `replay_key`.
 #' A replay under another effort, temperature, cap or schema therefore misses
 #' instead of passing for the recording. A replay under the same effort
@@ -206,6 +207,19 @@ link_target <- function(path) {
 #' asked for. The model id can differ from the model the trace records as
 #' answering. An [hr_ellmer_client()] answers with its chat's model whatever
 #' the recipe asked for, and its runs still replay.
+#'
+#' The key does not cover the `extra_body` of the client the run was recorded
+#' with, which a replay client cannot know: a run through two clients that
+#' differ only in it holds their replies under one key, in the order they
+#' came.
+#'
+#' A recording made before the key covered the fields in `...` is still
+#' answered: a call with some takes the replies whose step records the same
+#' fields (as a hash, `extra_body_hash` in its `params_sent`). Where the step
+#' cannot say, as with a mock or backend client, which is sent none of them,
+#' the reply is used with an `hr_legacy_key` warning. Where the step had other
+#' fields, or had the same ones beside the client's own `extra_body`, the call
+#' misses.
 #'
 #' A step recorded before `replay_key` existed (readgpt 0.6.0, and harnessr
 #' before this key) is matched on the old key, `readgpt-replay-v1`: the
@@ -347,6 +361,7 @@ hr_replay_client <- function(source, strict = TRUE, on_exhausted = c("error", "f
   idx$repeats <- 0L
   idx$legacy_hits <- 0L
   idx$misses <- list()
+  idx$taken <- integer(0) # steps given to a call with fields in `...`, by id
   idx$auto_used <- rep(FALSE, nrow(auto_choices))
 
   idx$effort <- list()    # prompt + model  -> efforts seen, for diagnostics
@@ -390,6 +405,13 @@ hr_replay_client <- function(source, strict = TRUE, on_exhausted = c("error", "f
     model = default_model, api = "replay", base_url = "replay://",
     embedding_model = "replay-embed", max_retries = 0L, retry_pause_base = 0,
     timeout = 1, extra_body = list(),
+    # The API the recorded requests went to, NA for a mock's or for several: a
+    # caller that adds a body field for one API only has to add it again, or
+    # its request is not the recorded one.
+    recorded_api = replay_recorded_api(steps),
+    # And for each model, when the recording went to several: an agent and the
+    # reviewer of its commands can be on different ones.
+    recorded_apis = replay_recorded_apis(steps),
     strict = isTRUE(strict), on_exhausted = on_exhausted, .idx = idx,
     .alt_models = defaults$alts,
     # Derived from the recording, not from this object: two replays of the same
@@ -415,6 +437,11 @@ hr_replay_client <- function(source, strict = TRUE, on_exhausted = c("error", "f
     # $5 when someone else replayed it.
     .replay_costs = isTRUE(source$budget_stop) &&
       identical(as_chr1(source$stop_reason, ""), "cost"),
+    # Whether the stopped request was held to a cache-write rate nobody
+    # registered. A recording from before that was done says nothing.
+    .cache_writes = any(vapply(source$refusals, function(r) {
+      is.list(r) && isTRUE(r[["cache_writes", exact = TRUE]])
+    }, logical(1))),
     # The recipe answer_document()'s "auto" chose in the recording for a
     # document and question, found by their key. Replayed rather than chosen
     # again: what the choice rests on (the token count, the registered models,
@@ -523,6 +550,7 @@ replay_steps <- function(source) {
     requested <- as_chr1(params[["model", exact = TRUE]], NA_character_)
     answered <- as_chr1(st$model, NA_character_)
     out[[length(out) + 1L]] <- list(
+      id = i,
       prompt = prompt,
       # The model the call ASKED for, which is what a replayed hr_call() looks
       # up. The step's own `model` is the one that answered, and a client that
@@ -614,6 +642,7 @@ replay_sent_params <- function(x) {
                      extra = NULL)
   out$schema_hash <- as_chr1(x$schema_hash, NA_character_)
   out$extra_body_hash <- as_chr1(x$extra_body_hash, NA_character_)
+  if (identical(x$extra_body_from, "client")) out$extra_body_from <- "client"
   out
 }
 
@@ -792,7 +821,9 @@ replay_prompt <- function(p) {
 #' sent, the temperature once the default is filled in (call_temperature()),
 #' the output cap asked for (NULL for the model's own; see
 #' request_replay_key() for why not the clamped one), and the JSON schema with
-#' its name. The readgpt-replay-v1 key (legacy_replay_key_v1()) had the first three only, so
+#' its name, and the body fields given in `...` (see replay_extra_hash()). The
+#' client's own `extra_body` is not in it: a replay client has none to compare,
+#' so every run recorded with one would miss. The readgpt-replay-v1 key (legacy_replay_key_v1()) had the first three only, so
 #' a replay at another temperature, cap or schema was answered with the
 #' recorded replies and reported 0 misses. The draw index is not in it: the
 #' draws of one request share a key and are told apart by the index each step
@@ -803,7 +834,8 @@ replay_prompt <- function(p) {
 #' note on key_text() in core-transport-cache.R.
 #' @noRd
 replay_key <- function(messages, model, effort = NULL, temperature = NULL, max_output = NULL,
-                       schema = NULL, schema_name = "result", tools = NULL) {
+                       schema = NULL, schema_name = "result", tools = NULL, extra = NULL) {
+  extra_hash <- replay_extra_hash(extra)
   parts <- with_plain_numbers(c(
             "harnessr-replay-v2",
             as_chr1(model, "?"),
@@ -816,8 +848,90 @@ replay_key <- function(messages, model, effort = NULL, temperature = NULL, max_o
             if (is.null(schema)) "schema:<none>"
             else paste0("schema:", as_chr1(schema_name, "result"), ":", hr_hash(schema)),
             tools_key_part(tools),
+            # The body fields the call passed in `...` (seed, top_p, stop),
+            # only when there are some, so every other key is what it was.
+            if (!is.na(extra_hash)) paste0("extra:", extra_hash),
             key_text(message_key_parts(messages))))
   hr_hash(parts)
+}
+
+#' The hash of the body fields a call passes in `...`, or NA for none. They
+#' are hashed as JSON with NULL fields dropped, as `extra_body_hash` in a
+#' step's params_sent is, so for a client with no `extra_body` of its own the
+#' two are equal. `sorted = TRUE`, for the key, makes the order they were
+#' given in no part of it.
+#' @noRd
+replay_extra_hash <- function(extra, sorted = TRUE) {
+  extra <- utils::modifyList(list(), extra %||% list())
+  if (!length(extra)) return(NA_character_)
+  if (sorted && !is.null(names(extra))) extra <- extra[order(names(extra), method = "radix")]
+  # A client that ignores the fields can be given one that is not JSON.
+  tryCatch(json_sha256(extra), error = function(e) gr_hash(extra))
+}
+
+#' The one HTTP API the recorded steps used, or NA.
+#' @noRd
+replay_recorded_api <- function(steps) {
+  api <- unique(unlist(lapply(steps, replay_step_sent, nm = "api")))
+  api <- api[api %in% c("chat", "responses", "messages")]
+  if (length(api) == 1L) api else NA_character_
+}
+
+#' The HTTP API each recorded model was first asked through, named by model.
+#' @noRd
+replay_recorded_apis <- function(steps) {
+  api <- vapply(steps, replay_step_sent, character(1), nm = "api")
+  model <- vapply(steps, replay_step_sent, character(1), nm = "model")
+  use <- !is.na(model) & api %in% c("chat", "responses", "messages") & !duplicated(model)
+  stats::setNames(api[use], model[use])
+}
+
+#' One entry of what a recorded step says it sent, or NA.
+#' @noRd
+replay_step_sent <- function(s, nm) {
+  p <- s[["params_sent", exact = TRUE]]
+  if (is.list(p)) as_chr1(p[[nm, exact = TRUE]], NA_character_) else NA_character_
+}
+
+#' The ids of the steps under the key of a call with no extra body fields
+#' that may be another request's.
+#'
+#' A recording made before the key covered the fields of `...` holds calls
+#' with different fields under one key, and does not say whether the fields
+#' were the call's or its client's own. Where the steps' hashes differ, any of
+#' them may be the wrong one, so each is given in the order it was recorded
+#' and warned about. One hash on every step is taken for the client's own
+#' `extra_body`. A step that says its fields were the client's
+#' (`extra_body_from`) is a call with none.
+#' @noRd
+replay_mixed_steps <- function(steps) {
+  hash <- vapply(steps, replay_step_sent, character(1), nm = "extra_body_hash")
+  hash[!is.na(vapply(steps, replay_step_sent, character(1), nm = "extra_body_from"))] <- NA
+  if (length(unique(hash)) < 2L) return(integer(0))
+  vapply(steps, function(s) as.integer(s$id), integer(1))
+}
+
+#' The steps recorded under a key without extra body fields that may answer a
+#' call with some, and how surely.
+#'
+#' A recording made before the key covered the fields of `...` keeps a call
+#' that had some under the key of the same call without them. Its params_sent
+#' still says which: `extra_body_hash` is a hash of what was added to an HTTP
+#' request's body. So a call with extra fields is given the steps whose hash
+#' is its own (`sure`); then those of a mock or backend client, which is sent
+#' no such field and whose steps cannot say (`sure = FALSE`: used, with a
+#' warning); and else none, so it misses. A step whose hash is another's can be
+#' the same fields beside a client's own `extra_body`, which cannot be told
+#' from other fields, and a miss that says so is the safer of the two.
+#' @noRd
+replay_match_extra <- function(steps, extra) {
+  hash <- vapply(steps, replay_step_sent, character(1), nm = "extra_body_hash")
+  want <- replay_extra_hash(extra, sorted = FALSE)
+  same <- !is.na(hash) & hash == want
+  if (any(same)) return(list(steps = steps[same], sure = TRUE))
+  api <- vapply(steps, replay_step_sent, character(1), nm = "api")
+  own <- !is.na(api) & !api %in% c("chat", "responses", "messages")
+  list(steps = steps[own], sure = FALSE)
 }
 
 #' A step's recorded replay_key, when it is one; NA otherwise.
@@ -865,7 +979,9 @@ replay_step_effort <- function(params, unsent = FALSE) {
 #'
 #' Every one of those lookups is made under the harnessr-replay-v2 key first,
 #' and only when none finds anything, under the readgpt-replay-v1 key of steps
-#' recorded before the new key existed.
+#' recorded before the new key existed. In between, a call with body fields in
+#' `...` is looked up under the key it had before those were in it (see
+#' replay_match_extra()).
 #' @noRd
 replay_lookup <- function(client, req) {
   idx <- client$.idx
@@ -879,7 +995,7 @@ replay_lookup <- function(client, req) {
   asked <- effort_for(effort_map, label)
   # The key a lookup of model `m` at effort `e` uses under one scheme, and the
   # table it is looked up in.
-  find <- function(v2) {
+  find <- function(v2, req) {
     tab <- if (v2) idx$v2 else idx$full
     if (!length(tab)) return(NULL)
     held <- function(m, e, sent_effort = FALSE) {
@@ -907,10 +1023,41 @@ replay_lookup <- function(client, req) {
     }
     kf
   }
-  kf <- find(TRUE)
+  kf <- find(TRUE, req)
+  has_extra <- !is.na(replay_extra_hash(req$extra))
+  # `unsure`: a reply recorded before the key covered the fields of `...`, by
+  # a client whose steps cannot say which it had. `only`: the part of the
+  # steps under a key this call may take, which then has its own cursor.
+  unsure <- FALSE
+  odd <- integer(0)
+  only <- NULL
+  other_extra <- FALSE
+  if (is.null(kf) && has_extra) {
+    plain <- req
+    plain["extra"] <- list(NULL)
+    kp <- find(TRUE, plain)
+    if (!is.null(kp)) {
+      m <- replay_match_extra(idx$v2[[kp]], req$extra)
+      if (length(m$steps)) {
+        kf <- kp
+        recorded <- m$steps
+        unsure <- !m$sure
+        if (m$sure) only <- paste0("extra:", replay_extra_hash(req$extra))
+      } else {
+        other_extra <- TRUE
+      }
+    }
+  } else if (!is.null(kf)) {
+    recorded <- idx$v2[[kf]]
+    if (!has_extra) {
+      odd <- replay_mixed_steps(recorded)
+    }
+  }
   legacy <- is.null(kf)
-  if (legacy) kf <- find(FALSE)
-  recorded <- if (!is.null(kf)) (if (legacy) idx$full else idx$v2)[[kf]]
+  if (legacy) {
+    kf <- find(FALSE, req)
+    recorded <- if (!is.null(kf)) idx$full[[kf]]
+  }
 
   if (is.null(recorded)) {
     other <- idx$prompt[[legacy_replay_key_v1(messages, NULL)]]
@@ -918,7 +1065,13 @@ replay_lookup <- function(client, req) {
     # "replay the run with that model" would name the model it already asked.
     efforts <- if (is.list(idx$effort)) idx$effort[[legacy_replay_key_v1(messages, model)]] else NULL
     ask <- as_chr1(effort %||% asked, "<none>")
-    detail <- if (!is.null(efforts) && ask %in% efforts) {
+    detail <- if (other_extra) {
+      paste0(" The same request IS recorded, but not with the fields this call passes in `...` (",
+             paste(names(req$extra), collapse = ", "), "): with others, with none, or, in a ",
+             "recording made before the replay key covered them, beside the client's own ",
+             "`extra_body`, which cannot be told apart. Replay the run with the fields it was ",
+             "recorded with, or record it again.")
+    } else if (!is.null(efforts) && ask %in% efforts) {
       # Recorded for this model at this effort, so the v2 key missed on the
       # temperature, the output cap or the schema.
       replay_settings_miss(idx, req, ask)
@@ -972,7 +1125,12 @@ replay_lookup <- function(client, req) {
   if (scoped) {
     cand <- Filter(function(s) identical(as_chr1(s$scope, NA_character_), scope), cand)
   }
-  ck <- paste(if (legacy) "v1" else "v2", kf, draw, if (scoped) scope)
+  ck <- paste(c(if (legacy) "v1" else "v2", kf, draw, if (scoped) scope, only), collapse = " ")
+  # A reply given to a call with extra fields is not the next one for the
+  # calls without them that share its old key.
+  if (is.null(only) && length(idx$taken)) {
+    cand <- Filter(function(s) !s$id %in% idx$taken, cand)
+  }
   pos <- (idx$cursor[[ck]] %||% 0L) + 1L
   if (pos > length(cand)) {
     if (!identical(client$on_exhausted, "flag")) {
@@ -1000,12 +1158,17 @@ replay_lookup <- function(client, req) {
   } else {
     idx$cursor[[ck]] <- pos
     st <- cand[[pos]]
+    if (!is.null(only)) idx$taken <- c(idx$taken, st$id)
     repeated <- FALSE
   }
   idx$hits <- idx$hits + 1L
+  unsure <- unsure || st$id %in% odd
   if (legacy) {
     idx$legacy_hits <- idx$legacy_hits + 1L
     legacy_key_warn("replay", as_chr1(client$.client_id, "replay"))
+  } else if (unsure) {
+    idx$legacy_hits <- idx$legacy_hits + 1L
+    legacy_key_warn("replay_extra", as_chr1(client$.client_id, "replay"))
   }
 
   # A step keeps no status, except a provider's refusal of a prompt longer
@@ -1048,7 +1211,7 @@ replay_lookup <- function(client, req) {
   # is given a harnessr-replay-v2 key in the replay's own trace (see
   # model_call()), so a replay of that trace still goes through the old key,
   # or still runs out of replies, instead of counting as exact.
-  if (legacy || repeated || undrawn) res$unkeyed <- TRUE
+  if (legacy || repeated || undrawn || unsure) res$unkeyed <- TRUE
   res
 }
 
@@ -1111,7 +1274,7 @@ replay_settings_miss <- function(idx, req, ask) {
         if (cap_known) next
         k <- replay_key(st$prompt, st$model, e, temperature = t, max_output = cap,
                         schema = sc, schema_name = if (!is.null(sc)) name_now else "result",
-                        tools = with_tools)
+                        tools = with_tools, extra = req$extra)
         if (identical(k, st$key)) {
           temp_rec <- t
           cap_rec <- cap
@@ -1150,9 +1313,13 @@ replay_settings_miss <- function(idx, req, ask) {
   cap_same <- !is.null(cap_sent) && cap_sent %in% c(num(req$max_output), cap_sent_now)
   defs_diff <- !cap_known && !tools_diff && length(tools_now) > 0L && cap_same &&
     !temp_diff && !schema_diff
+  # The step keeps a hash of its extra body fields, for an HTTP client.
+  extra_rec <- if (is.list(sent)) as_chr1(sent$extra_body_hash, NA_character_) else NA_character_
+  extra_diff <- !cap_known && cap_same && !temp_diff && !schema_diff && !tools_diff &&
+    !defs_diff && !identical(extra_rec, replay_extra_hash(req$extra, sorted = FALSE))
   cap_diff <- if (cap_known) !identical(cap_rec, cap_now)
               else if (tools_diff) !is.null(cap_sent) && !cap_same
-              else !temp_diff && !schema_diff && !defs_diff
+              else !temp_diff && !schema_diff && !defs_diff && !extra_diff
   # Two asked caps can be sent as one: held to the most this prompt leaves room
   # for, or raised for a reasoning model. The cap can then differ unseen.
   cap_hidden <- defs_diff &&
@@ -1160,6 +1327,7 @@ replay_settings_miss <- function(idx, req, ask) {
        cap_sent_now > num(req$max_output))
   causes <- c(if (temp_diff) "the temperature", if (cap_diff) "the output cap asked for",
               if (schema_diff) "the JSON schema", if (tools_diff) "the tools offered",
+              if (extra_diff) "the fields passed in `...`",
               if (defs_diff) paste0(
                 if (cap_hidden) sprintf("the output cap asked for (both are sent as %s) or in ",
                                         format(cap_sent, scientific = FALSE)),

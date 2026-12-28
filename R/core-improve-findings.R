@@ -158,7 +158,7 @@ improve_by_tag <- function(runs, scored, arms) {
                correct = scored$correct[i], stringsAsFactors = FALSE)
   })
   e <- do.call(rbind, each)
-  tags <- c(sort(setdiff(unique(e$tag), "untagged"), method = "radix"), "untagged")
+  tags <- c(sort_radix(setdiff(unique(e$tag), "untagged")), "untagged")
   rows <- list()
   for (a in arms) for (t in tags) {
     r <- e[e$arm == a & e$tag == t, , drop = FALSE]
@@ -207,6 +207,7 @@ improve_runs <- function(x) {
 #' run would count as not scored without a word.
 #' @noRd
 improve_correct <- function(v) {
+  v <- plain_int64(v)
   if (is.factor(v)) v <- as.character(v)
   if (is.logical(v)) return(v)
   bad <- NULL

@@ -27,8 +27,9 @@ Wrap a client with \code{\link[=hr_cache_client]{hr_cache_client()}} and every s
 written to disk, keyed on the exact request. Re-issuing the same request
 returns the stored response without a network request, at no cost and
 byte-identical even at a temperature above zero. A failed call is never
-written, and neither is a reply cut off at the output cap, so re-running
-asks again. A structured (JSON-schema) reply that does not parse is not
+written, and neither is a reply cut off at the output cap or ended early by
+the provider (\code{incomplete} on a \link{gr_result}), so re-running asks again; one an
+earlier version stored is asked again too. A structured (JSON-schema) reply that does not parse is not
 written either when the package's own structured calls make the request
 (the readers, \code{ctx$call_json()} in an \code{\link[=hr_arm]{hr_arm()}}), and one an earlier
 version did store is asked again rather than replayed. \code{\link[=hr_call]{hr_call()}} does not

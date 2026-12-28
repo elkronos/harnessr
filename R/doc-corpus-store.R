@@ -6,7 +6,7 @@
 #' document is a new job rather than a stale hit. Anything that is not an
 #' existing file is identified by its own text.
 #' @noRd
-corpus_key <- function(src, question, rec, client) {
+corpus_key <- function(src, question, rec, client, draw = 0L) {
   ident <- if (is.character(src) && length(src) == 1L && !is.na(src) &&
                nchar(src, type = "bytes") < 1000L && file.exists(src)) {
     info <- file.info(src)
@@ -74,6 +74,11 @@ corpus_key <- function(src, question, rec, client) {
   # And the code of any module the recipe uses that is not the package's own.
   code <- corpus_custom_code(src, rec)
   if (length(code)) parts <- c(parts, list(list("code", code)))
+  # And the draw, in a benchmark's run: a second run has to ask again, as it
+  # does with a cached client, or it is the first run's answer counted twice.
+  # Only above 0, so every other store keeps its keys.
+  draw <- as_int1(draw, 0L)
+  if (draw > 0L) parts <- c(parts, list(list("draw", draw)))
   gr_hash(parts)
 }
 

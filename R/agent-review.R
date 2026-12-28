@@ -432,8 +432,7 @@ ag_review_call <- function(client, model, s, found, trace, max_test_tokens = NUL
     return(list(items = NULL, chars = chars,
                 error = paste("the call failed:", res$error %ag||% "no reason given")))
   }
-  v <- tryCatch(jsonlite::fromJSON(res$text %ag||% "", simplifyVector = FALSE),
-                error = function(e) NULL)
+  v <- ag_parse_reply(res$text)
   items <- v$items
   if (!is.list(items)) {
     # A reply that ran out of `max_output` is cut JSON; say which limit to raise.

@@ -426,13 +426,18 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   # covers, within those limits. NULL: diff() leaves them out.
   sb$ignored_into_diff <- NULL
   sb$ignored_text <- function() sandbox_ignored_text(sb)
+  sb$left_out <- function(harness = FALSE) sandbox_left_out(sb, harness)
+  sb$unreadable <- function() sandbox_unreadable(sb)
+  sb$drop_unreadable <- function() sandbox_drop_unreadable(sb)
+  sb$closed_dirs <- function() sandbox_closed_dirs(sb)
+  sb$without <- function(paths, code) sandbox_without(sb, paths, code)
   sb$ignored_included <- function() sandbox_ignored_included(sb)
   sb$restore <- function(changes) sb$track(sandbox_restore(sb, changes))
   sb$reset <- function(patch = "") sb$track(sandbox_reset(sb, patch))
   sb$rebase <- function(message = "rebase") sandbox_rebase(sb, message)
   sb$dispose <- function() {
     # By its exact name: `box[2]` is a pattern that matches `box2`.
-    unlink(sb$dir, recursive = TRUE, force = TRUE, expand = FALSE)
+    sandbox_remove(sb$dir)
     invisible(NULL)
   }
   class(sb) <- "ag_sandbox"
@@ -507,7 +512,7 @@ sandbox_files <- function(root, aliases = FALSE) {
     })
     out <- c(out, unlist(extra, use.names = FALSE))
   }
-  sort(out, method = "radix")
+  audit_sort(out)
 }
 
 #' The entries beneath `root` that are neither a regular file, a folder nor
@@ -758,7 +763,7 @@ sandbox_nested_git <- function(root) {
     sub <- names[dir.exists(full) & (is.na(link) | !nzchar(link))]
     if (length(sub)) todo <- c(if (nzchar(rel)) paste0(rel, "/", sub) else sub, todo)
   }
-  sort(hits, method = "radix")
+  audit_sort(hits)
 }
 
 #' Run `code` with each `.git` entry in `nested` (paths relative to the
@@ -774,7 +779,7 @@ sandbox_without_git <- function(sb, nested, code) {
     for (i in which(moved)) {
       if (dir.exists(dirname(from[i]))) file.rename(to[i], from[i])
     }
-    unlink(hold, recursive = TRUE, force = TRUE, expand = FALSE)
+    sandbox_remove(hold)
   }, add = TRUE)
   for (i in seq_along(nested)) moved[i] <- isTRUE(file.rename(from[i], to[i]))
   if (!all(moved)) {
@@ -829,7 +834,14 @@ sandbox_add_all <- function(sb) {
     if (!is.null(failed)) {
       nested <- if (walked) character(0) else sandbox_nested_git(sb$root)
       walked <- TRUE
-      if (!length(nested)) stop(failed)
+      if (!length(nested)) {
+        closed <- sandbox_unreadable(sb)
+        if (!length(closed)) stop(failed)
+        ag_abort(sprintf("The change cannot be read: this user may not read %s. (%s)",
+                         paste(c(paste0("'", utils::head(closed, 10L), "'"),
+                                 if (length(closed) > 10L) sprintf("%d more", length(closed) - 10L)),
+                               collapse = ", "), conditionMessage(failed)), "ag_sandbox_error")
+      }
       sandbox_without_git(sb, nested, add())
     }
     links <- sandbox_new_gitlinks(sb)
@@ -844,6 +856,62 @@ sandbox_add_all <- function(sb) {
   }
   ag_abort("The workspace holds git repositories inside one another, too deep to read.",
            "ag_sandbox_error")
+}
+
+#' The workspace's files this user may not read, such as one a command left
+#' with mode 000: git stops at the first it would have to add. Links are
+#' left out, since git reads only their names.
+#' @noRd
+sandbox_unreadable <- function(sb) {
+  files <- sandbox_files(sb$root)
+  if (!length(files)) return(character(0))
+  full <- file.path(sb$root, files)
+  link <- ag_readlink(full)
+  files[(is.na(link) | !nzchar(link)) & file.access(full, 4L) != 0L]
+}
+
+#' The workspace's folders this user may not list or enter. `git add` only
+#' warns of one and leaves it out, so the change reads as whole without it. One
+#' an ignore rule covers counts too: code can read a file in it by name, and
+#' nothing could say so.
+#' @noRd
+sandbox_closed_dirs <- function(sb) {
+  # Folder by folder, never into a link: what it leads to is not the run's.
+  shut <- character(0)
+  todo <- ""
+  while (length(todo)) {
+    here <- if (nzchar(todo[1L])) file.path(sb$root, todo[1L]) else sb$root
+    names <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
+    names <- names[names != ".git"]
+    full <- file.path(here, names)
+    link <- ag_readlink(full)
+    dir <- dir.exists(full) & (is.na(link) | !nzchar(link))
+    sub <- if (nzchar(todo[1L])) paste0(todo[1L], "/", names[dir]) else names[dir]
+    if (!any(dir)) sub <- character(0)
+    shut <- c(shut, sub[file.access(full[dir], 5L) != 0L])
+    todo <- c(todo[-1L], sub)
+  }
+  shut
+}
+
+#' Take the files this user may not read out of the workspace, so the rest of
+#' the change can be read when a run ends in an error: a new file is
+#' removed, one of the base commit is put back as it was. Returns their names.
+#' @noRd
+sandbox_drop_unreadable <- function(sb) {
+  closed <- sandbox_unreadable(sb)
+  if (!length(closed)) return(character(0))
+  ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--force", "--quiet",
+           "--ignore-unmatch", "--", closed), git_dir = sb$base_dir, work_tree = sb$root)
+  ag_unlink(file.path(sb$root, closed), aside = dirname(sb$root))
+  based <- ag_git_z(c("ls-tree", "-r", "-z", "--name-only", "HEAD"), git_dir = sb$base_dir)
+  kept <- intersect(closed, based)
+  if (length(kept)) {
+    ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
+           git_dir = sb$base_dir, work_tree = sb$root)
+  }
+  sb$mark(closed)
+  closed
 }
 
 #' New files a `.gitignore` in the workspace covers that a patch could
@@ -953,6 +1021,123 @@ sandbox_ignored <- function(sb, paths = NULL, leftovers = FALSE) {
                     if (length(paths)) c("--", paths)),
                   git_dir = sb$base_dir, work_tree = sb$root)
   sort(out[nzchar(out)], method = "radix")
+}
+
+#' Every new file the last diff() left out: those a `.gitignore` in the
+#' workspace covers and those the harness itself leaves out. The index is
+#' read as that diff left it, so this is one git call, which a checkpoint
+#' can afford after each step. `harness = TRUE` lists only what the harness
+#' leaves out.
+#' @noRd
+sandbox_left_out <- function(sb, harness = FALSE) {
+  out <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
+                    if (!isTRUE(harness)) "--exclude-per-directory=.gitignore",
+                    paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
+                  git_dir = sb$base_dir, work_tree = sb$root)
+  sort(out[nzchar(out)], method = "radix")
+}
+
+#' Is there a link at each of `paths`?
+#' @noRd
+is_link <- function(paths) {
+  link <- ag_readlink(paths)
+  !is.na(link) & nzchar(link)
+}
+
+#' Give the user full rights on the folder `path`, unless it is a link.
+#' TRUE when it is a folder the user may now list, enter and write.
+#' @noRd
+open_folder <- function(path) {
+  if (is_link(path) || !dir.exists(path)) return(FALSE)
+  if (file.access(path, 7L) != 0L) suppressWarnings(Sys.chmod(path, "0700", use_umask = FALSE))
+  file.access(path, 7L) == 0L
+}
+
+#' Remove the folder `dir` and all in it, closed folders included. Not
+#' unlink(force = TRUE), which gives everybody full rights on what a link in
+#' the folder leads to, anywhere on the machine. Folders are opened one by one,
+#' links never, and unlink() then removes a link and not its target.
+#'
+#' Windows needs `force`: git marks the files of its store read-only, and a
+#' plain unlink() leaves those. It takes only that mark off there, and gives
+#' nobody a right.
+#' @noRd
+sandbox_remove <- function(dir, windows = .Platform$OS.type == "windows") {
+  if (windows) return(invisible(unlink(dir, recursive = TRUE, force = TRUE, expand = FALSE)))
+  todo <- if (is_link(dir)) character(0) else dir
+  while (length(todo)) {
+    here <- todo[1L]
+    todo <- todo[-1L]
+    if (!open_folder(here)) next
+    full <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE, full.names = TRUE)
+    full <- full[dir.exists(full)]
+    if (length(full)) todo <- c(full[!is_link(full)], todo)
+  }
+  invisible(unlink(dir, recursive = TRUE, expand = FALSE))
+}
+
+#' Make room for the file `path` (relative to `root`): its folders are real
+#' folders of the workspace and nothing has its name. A link or a file where a
+#' folder should be, and whatever has the name, is moved into `hold` under a
+#' name of its own. Renaming a link moves the link, so nothing outside the
+#' workspace is written or removed, whatever the code that ran left there. A
+#' folder on the way that it closed is opened. FALSE when the way cannot be
+#' cleared.
+#' @noRd
+sandbox_clear_way <- function(root, path, hold) {
+  if (!open_folder(root)) return(FALSE)
+  # By bytes: a name need not be valid in the session's encoding.
+  cut <- c(as.integer(gregexpr("/", path, fixed = TRUE, useBytes = TRUE)[[1L]]) - 1L,
+           nchar(path, "bytes"))
+  bytes <- charToRaw(path)
+  steps <- vapply(cut[cut > 0L], function(n) {
+    x <- rawToChar(bytes[seq_len(n)])
+    Encoding(x) <- Encoding(path)
+    x
+  }, "")
+  for (k in seq_along(steps)) {
+    p <- file.path(root, steps[k])
+    link <- is_link(p)
+    if (k < length(steps) && open_folder(p)) next
+    if (link || file.exists(p)) {
+      # A folder is written to when it moves, so it is opened first.
+      if (!link) open_folder(p)
+      if (!suppressWarnings(file.rename(p, tempfile("left-", tmpdir = hold)))) return(FALSE)
+    }
+    if (k < length(steps) && !dir.create(p, showWarnings = FALSE)) return(FALSE)
+  }
+  TRUE
+}
+
+#' Run `code` with the files `paths` (relative to the root) set aside, beside
+#' the workspace, and put back after, over anything `code` left there.
+#' @noRd
+sandbox_without <- function(sb, paths, code) {
+  if (!length(paths)) return(force(code))
+  hold <- tempfile("ag-aside-", tmpdir = sb$dir %ag||% dirname(sb$root))
+  dir.create(hold)
+  from <- file.path(sb$root, paths)
+  to <- file.path(hold, as.character(seq_along(paths)))
+  moved <- logical(length(paths))
+  on.exit({
+    left <- vapply(which(moved), function(i) {
+      !sandbox_clear_way(sb$root, paths[i], hold) ||
+        !suppressWarnings(file.rename(to[i], from[i]))
+    }, logical(1))
+    if (any(left)) {
+      warning(sprintf("%d file(s) set aside for the test run could not be put back, such as '%s'.",
+                      sum(left), paths[moved][left][1]), call. = FALSE)
+    }
+    sb$mark(paths[moved])
+    sandbox_remove(hold)
+  }, add = TRUE)
+  for (i in seq_along(paths)) moved[i] <- isTRUE(file.rename(from[i], to[i]))
+  if (!all(moved)) {
+    ag_abort(sprintf("'%s' could not be set aside for the test run.", paths[!moved][1]),
+             "ag_sandbox_error")
+  }
+  sb$mark(paths)
+  force(code)
 }
 
 #' Files changed against the base commit under `paths` (files or folders,

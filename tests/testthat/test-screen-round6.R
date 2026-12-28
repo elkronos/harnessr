@@ -179,12 +179,17 @@ test_that("a screening table read back from a CSV calibrates as the one in memor
   ref <- data.frame(document = tab$document,
                     human_decision = c("include", "exclude", "include", "include",
                                        "exclude", "exclude"), stringsAsFactors = FALSE)
-  mem <- gr_calibrate(tab, ref, of = "all")
+  # The two unread documents are said to be left out.
+  calibrate <- function(...) {
+    expect_warning(cal <- gr_calibrate(...), class = "gr_reference_undecided")
+    cal
+  }
+  mem <- calibrate(tab, ref, of = "all")
   f <- withr::local_tempfile(fileext = ".csv")
   utils::write.csv(tab, f, row.names = FALSE, na = "")
   back <- utils::read.csv(f, stringsAsFactors = FALSE)
   expect_identical(back$decision[3], "")
-  cal <- gr_calibrate(back, ref, of = "all")
+  cal <- calibrate(back, ref, of = "all")
   # Was: tp 1, fn 2 -- the two unread documents listed as missed.
   expect_identical(cal$counts, mem$counts)
   expect_identical(nrow(cal$missed), 0L)
@@ -192,11 +197,11 @@ test_that("a screening table read back from a CSV calibrates as the one in memor
   # Capitalised and padded, as a spreadsheet leaves them.
   up <- tab
   up$decision <- c(" Include", "INCLUDE", NA, NA, "Exclude ", "exclude")
-  expect_identical(gr_calibrate(up, ref, of = "all")$counts, mem$counts)
+  expect_identical(calibrate(up, ref, of = "all")$counts, mem$counts)
   # A status that says the row was not read wins over its decision.
   st <- tab
   st$decision[3] <- "exclude"
-  expect_identical(gr_calibrate(st, ref, of = "all")$counts, mem$counts)
+  expect_identical(calibrate(st, ref, of = "all")$counts, mem$counts)
   # And the sampling frame is drawn from the decided rows only.
   expect_identical(nrow(gr_reference(back, n = Inf, of = "all")), 4L)
 })

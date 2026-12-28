@@ -52,7 +52,8 @@ A response is matched on the exact prompt messages plus the model id the
 call asked for, the reasoning effort it was sent with when it had one
 (see \code{effort} in \code{\link[=gr_read_spec]{gr_read_spec()}}), the temperature it was made with once
 the session default was filled in (none for a model that takes none), the
-output cap it asked for, and its JSON schema. These make up the key
+output cap it asked for, its JSON schema, and the body fields it passed in
+the \code{...} of \code{\link[=hr_call]{hr_call()}} (\code{seed}, \code{top_p}, \code{stop}). These make up the key
 \code{harnessr-replay-v2}, which each step of a trace records as \code{replay_key}.
 A replay under another effort, temperature, cap or schema therefore misses
 instead of passing for the recording. A replay under the same effort
@@ -63,6 +64,19 @@ through an ellmer chat, which sends no effort, is matched on the one it
 asked for. The model id can differ from the model the trace records as
 answering. An \code{\link[=hr_ellmer_client]{hr_ellmer_client()}} answers with its chat's model whatever
 the recipe asked for, and its runs still replay.
+
+The key does not cover the \code{extra_body} of the client the run was recorded
+with, which a replay client cannot know: a run through two clients that
+differ only in it holds their replies under one key, in the order they
+came.
+
+A recording made before the key covered the fields in \code{...} is still
+answered: a call with some takes the replies whose step records the same
+fields (as a hash, \code{extra_body_hash} in its \code{params_sent}). Where the step
+cannot say, as with a mock or backend client, which is sent none of them,
+the reply is used with an \code{hr_legacy_key} warning. Where the step had other
+fields, or had the same ones beside the client's own \code{extra_body}, the call
+misses.
 
 A step recorded before \code{replay_key} existed (readgpt 0.6.0, and harnessr
 before this key) is matched on the old key, \code{readgpt-replay-v1}: the

@@ -608,6 +608,203 @@ citation_shift <- function(before, after, word = "study") {
   NA_character_
 }
 
+# ---------------------------------------------------------------------------
+# The guard on what a claim says. Markers, hedges and figures can all stay
+# where they were while "did not reduce" becomes "did reduce", "lower" becomes
+# "higher", or two studies change places. Each claim of the revision is
+# compared with the draft claim it most resembles, and refused only where the
+# words the change is about are in both. A pass refused for nothing costs its
+# call; one kept wrongly is published.
+# ---------------------------------------------------------------------------
+
+#' Words that say a thing did not happen, before what they deny ("did not
+#' reduce") and after it ("pain was unchanged"). Either way of saying it is
+#' as good as the other, so "failed to reduce" is no change.
+#' @noRd
+.gr_denial_words <- paste0(
+  "\\b(?:not|no|never|none|neither|nor|without|cannot|fail(?:s|ed|ing|ure)?|lack(?:s|ed|ing)?|",
+  "absen(?:t|ce)|hardly|barely|scarcely|little|similar(?:ly)?|comparable|equivalent|equal(?:ly)?|",
+  "same|identical|stable|constant|steady|ineffective|insufficient|inconclusive|insignificant(?:ly)?|",
+  "un(?:changed|affected|altered|clear|likely|able|related|certain|supported)|",
+  "non-?(?:significant(?:ly)?|inferior(?:ity)?|existent)|fell short|unsuccessful(?:ly)?)\\b|n't\\b")
+
+#' Phrases with a negation in them that deny nothing.
+#' @noRd
+.gr_denial_exempt <- paste0(
+  "\\b(?:not (?:only|just|merely|all|every|always)|no (?:more|fewer|less|later|earlier) than|",
+  "no doubt|whether or not)\\b")
+
+#' Words that say which way, on two axes: up or down, and better or worse.
+#' @noRd
+.gr_claim_ways <- c(
+  up = paste0("\\b(?:increas(?:e|es|ed|ing)|rais(?:e|es|ed|ing)|rises?|risen|rising|rose|higher|greater|",
+              "more|gain(?:s|ed)?|gr[eo]w(?:s|n|th)?|longer|superior)\\b"),
+  down = paste0("\\b(?:decreas(?:e|es|ed|ing)|reduc(?:e|es|ed|ing|tions?)|lower(?:s|ed|ing)?|fall(?:s|en|ing)?|",
+                "fell|declin(?:e|es|ed|ing)|drop(?:s|ped)?|less|fewer|shorter|smaller|inferior)\\b"),
+  better = "\\b(?:improv(?:e|es|ed|ing|ements?)|better|benefi(?:t|ts|ted|cial))\\b",
+  worse = "\\b(?:wors(?:e|en|ens|ened|ening)|harm(?:s|ed|ful)?|deteriorat(?:e|es|ed|ion))\\b")
+
+#' @noRd
+.gr_claim_versus <- "\\b(?:than|versus|vs|compared (?:with|to)|relative to|(?:superior|inferior) to)\\b"
+
+#' @noRd
+.gr_claim_plain <- c(
+  "the", "and", "but", "was", "were", "are", "is", "be", "been", "had", "has", "have", "did", "does",
+  "do", "for", "with", "that", "this", "these", "those", "from", "who", "which", "while", "whereas",
+  "when", "than", "into", "its", "it", "their", "they", "there", "in", "on", "of", "to", "at",
+  "by", "an", "a", "or", "as", "also", "any", "some", "both", "one", "between", "among", "during",
+  "versus", "vs", "compared", "however", "although", "may", "might", "could", "can", "would",
+  "will", "study", "studies", "trial", "trials", "found", "showed", "reported", "observed", "seen")
+
+#' The words of a claim that carry its content, cut to a stem so "reduce" and
+#' "reduction" are one. Negations and the plainest words are left out.
+#' @noRd
+claim_words <- function(low) {
+  low <- gsub(.gr_denial_words, " ", low, perl = TRUE)
+  w <- regmatches(low, gregexpr("[0-9]+(?:[.,][0-9]+)*|\\p{L}+", low, perl = TRUE))[[1L]]
+  unique(substr(w[!w %in% .gr_claim_plain & !(nchar(w) < 3L & grepl("^\\p{L}+$", w, perl = TRUE))], 1L, 5L))
+}
+
+#' What each negation of a claim denies: the content words from it to the end
+#' of its clause, at most four, and with `wide`, or where none follow, those
+#' before it in the clause.
+#' @noRd
+claim_denials <- function(low, wide = FALSE) {
+  clauses <- strsplit(low, "[,;:()]|\\b(?:and|but|while|whereas|although|though)\\b", perl = TRUE)[[1L]]
+  out <- lapply(clauses, function(x) {
+    m <- gregexpr(.gr_denial_words, x, perl = TRUE)[[1L]]
+    if (m[1L] < 0L) return(NULL)
+    lapply(seq_along(m), function(i) {
+      after <- utils::head(claim_words(substring(x, m[i] + attr(m, "match.length")[i])), 4L)
+      before <- utils::tail(claim_words(substr(x, 1L, m[i] - 1L)), 4L)
+      word <- substr(x, m[i], m[i] + attr(m, "match.length")[i] - 1L)
+      # "pain was similar in both arms" denies a change of pain.
+      last <- grepl("^(?:similar|compar|equi|equal|same|ident|stab|const|stead|un|abs|insig|non)", word,
+                    perl = TRUE)
+      if (wide) unique(c(before, after)) else if (last && length(before)) before else
+        if (length(after)) after else before
+    })
+  })
+  Filter(length, unlist(out, recursive = FALSE))
+}
+
+#' The cited claims of a text: each citing sentence, cut after each run of
+#' markers where every piece has words enough to be a claim ("pain fell
+#' [study 1] and sleep improved [study 2]" is two, "Smith [study 1] and Lee
+#' [study 2] found it" is one).
+#' @noRd
+claim_pieces <- function(text, word = "study") {
+  marker <- cite_grammar(word)$marker
+  sents <- measured_sentences(text, word)
+  sents <- sents[grepl(marker, sents, perl = TRUE, ignore.case = TRUE)]
+  piece <- function(x) {
+    low <- lower_text(gsub("\u2019", "'", gsub(marker, " ", x, perl = TRUE, ignore.case = TRUE), fixed = TRUE))
+    low <- gsub(.gr_denial_exempt, " ", low, perl = TRUE)
+    # "more than 100 adults" says no direction.
+    low <- gsub("\\b(?:more|less|fewer|greater|higher|lower) than (?=\\W?[0-9])", " ", low, perl = TRUE)
+    list(text = x, low = low, words = claim_words(low), ids = cited_ids(x, word))
+  }
+  unlist(lapply(sents, function(s) {
+    run <- gregexpr(paste0("(?:", marker, "[\\s,;.]*)+"), s, perl = TRUE, ignore.case = TRUE)[[1L]]
+    end <- run + attr(run, "match.length") - 1L
+    if (length(end) > 1L) {
+      parts <- substring(s, c(1L, end[-length(end)] + 1L), c(end[-length(end)], nchar(s)))
+      parts <- lapply(parts, piece)
+      if (all(lengths(lapply(parts, `[[`, "words")) >= 3L)) return(parts)
+    }
+    list(piece(s))
+  }), recursive = FALSE)
+}
+
+#' Does claim `a` compare the same two things as claim `d` the other way round?
+#' "lower with the drug than with placebo", "lower with placebo than with the
+#' drug".
+#' @noRd
+claim_exchanged <- function(d, a) {
+  sides <- function(x) {
+    m <- regexpr(.gr_claim_versus, x$low, perl = TRUE)
+    if (m < 0L) return(NULL)
+    rest <- substring(x$low, m + attr(m, "match.length"))
+    than <- sub("[,;:()].*$|\\b(?:and|but|while|whereas|although|in|at|after|over|during)\\s.*$", "",
+                sub("^\\s*(?:in|with|for|among|after|at)\\s", "", rest, perl = TRUE), perl = TRUE)
+    than <- utils::head(claim_words(than), 3L)
+    list(than = than, other = setdiff(x$words, than))
+  }
+  sd <- sides(d)
+  sa <- sides(a)
+  if (is.null(sd) || is.null(sa)) return(FALSE)
+  any(sa$than %in% sd$other) && any(sd$than %in% sa$other)
+}
+
+#' Why a revision says something else than its draft did, or NA: a negation
+#' lost or gained, a direction or a comparison turned round, or a claim that
+#' moved to another study. `kind` is "citation" for the last.
+#'
+#' Reads English, as strength_guard() does, and sees only a change made to a
+#' claim that is otherwise recognisably the draft's.
+#' @noRd
+claim_shift <- function(before, after, word = "study") {
+  none <- list(ok = TRUE, reason = NA_character_, kind = NA_character_)
+  was <- claim_pieces(before, word)
+  now <- claim_pieces(after, word)
+  if (!length(was) || !length(now)) return(none)
+  no <- function(kind, what, d, a) {
+    short <- function(x) {
+      x <- trimws(gsub("\\s+", " ", x, perl = TRUE))
+      if (nchar(x) > 120L) paste0(substr(x, 1L, 117L), "...") else x
+    }
+    list(ok = FALSE, kind = kind, reason = sprintf("the revision %s: \"%s\" became \"%s\"", what,
+                                                   short(d$text), short(a$text)))
+  }
+  same_text <- vapply(was, `[[`, "", "low")
+  for (a in now) {
+    if (!length(a$words)) next
+    like <- vapply(was, function(d) {
+      if (!length(d$words)) 0 else
+        2 * length(intersect(a$words, d$words)) / (length(a$words) + length(d$words))
+    }, numeric(1))
+    ours <- vapply(was, function(d) any(d$ids %in% a$ids), logical(1))
+    # Its words are another study's claim, and no claim of its own study is
+    # nearly as close.
+    k <- which.max(like)
+    if (like[k] >= 0.6 && !ours[k] && max(0, like[ours]) <= like[k] - 0.3) {
+      return(no("citation", "cites another study for a claim", was[[k]], a))
+    }
+    if (!any(ours)) next
+    like[!ours] <- 0
+    k <- which.max(like)
+    if (like[k] < 0.5 || a$low %in% same_text[ours]) next
+    d <- was[[k]]
+    # The words denied are still there and nothing denies them.
+    lost <- function(from, to) {
+      wide <- claim_denials(to$low, wide = TRUE)
+      any(vapply(claim_denials(from$low), function(w) {
+        mean(w %in% to$words) >= 2 / 3 && !any(vapply(wide, function(x) any(w %in% x), logical(1)))
+      }, logical(1)))
+    }
+    if (lost(d, a)) return(no("claim", "took a negation out of a claim", d, a))
+    # Another draft claim of the study may have been merged in, and brought it.
+    others <- was[ours & like >= 0.3]
+    if (all(vapply(others, function(o) lost(a, o), logical(1)))) {
+      return(no("claim", "put a negation into a claim", d, a))
+    }
+    ways <- function(x) vapply(.gr_claim_ways, grepl, logical(1), x = x$low, perl = TRUE)
+    wd <- ways(d)
+    wa <- ways(a)
+    turned <- function(p, q) {
+      (wd[[p]] && !wd[[q]] && !wa[[p]] && wa[[q]]) || (wd[[q]] && !wd[[p]] && !wa[[q]] && wa[[p]])
+    }
+    axis <- turned("up", "down") || turned("better", "worse")
+    exchanged <- claim_exchanged(d, a)
+    # Both turned say the same thing again.
+    if (axis && !exchanged) return(no("claim", "turned a claim round", d, a))
+    if (exchanged && !axis && any(wd) && any(wa)) {
+      return(no("claim", "exchanged the two sides of a comparison", d, a))
+    }
+  }
+  none
+}
+
 #' Which passes a `coherence` argument asks for.
 #'
 #' `TRUE` means all three, for the callers written before there were three.
@@ -742,6 +939,15 @@ reply_cut_off <- function(res) {
   lower_text(as_chr1(res$finish_reason, "")) %in% .gr_cut_off_reasons
 }
 
+#' Whether a reply is not whole: cut off at its output limit, or ended early
+#' by the provider for another reason (`incomplete` on a gr_result). What every
+#' reader asks before it takes a reply for a complete answer. reply_cut_off()
+#' stays for the messages that name the limit and how to raise it.
+#' @noRd
+reply_partial <- function(res) {
+  reply_cut_off(res) || isTRUE(res$incomplete)
+}
+
 #' @noRd
 revise_once <- function(drafted, question, client, spec, trace, style, pass) {
   sys <- .gr_revise_prompts[[pass]]
@@ -790,7 +996,7 @@ revise_once <- function(drafted, question, client, spec, trace, style, pass) {
   # Before usable_text(): a reply cut off at the limit is truncated whether or
   # not the client counts it as a success, and saying "the call failed" about it
   # would send the reader looking at the network instead of at the limit.
-  if (reply_cut_off(res)) {
+  if (reply_partial(res)) {
     gr_warn(sprintf(paste0("The '%s' pass was discarded: the revision arrived cut off before it ",
                            "finished (finish reason '%s')."),
                     pass, as_chr1(res$finish_reason)),
@@ -853,6 +1059,14 @@ revise_once <- function(drafted, question, client, spec, trace, style, pass) {
     gr_warn(sprintf("The '%s' pass was discarded: %s.", pass, fg$reason),
             class = "gr_revision_new_figure")
     return(list(ran = TRUE, kept = FALSE, reason = fg$reason))
+  }
+  # Same markers, hedges and figures, and the opposite said.
+  cs <- claim_shift(drafted, res$text)
+  if (!isTRUE(cs$ok)) {
+    gr_warn(sprintf("The '%s' pass was discarded: %s.", pass, cs$reason),
+            class = if (identical(cs$kind, "citation")) "gr_coherence_rejected" else
+              "gr_revision_reversed")
+    return(list(ran = TRUE, kept = FALSE, reason = cs$reason))
   }
   # Safe is not the same as done. A 'cut' handed back as long as it went out
   # passed every check above and was kept as a cut. Last, so a revision that

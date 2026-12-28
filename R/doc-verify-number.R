@@ -35,10 +35,12 @@ extract_verbatim_source <- function(d) {
 #' * digits with comma thousands, a decimal point and an exponent; ".05" is
 #'   0.05, as APA style writes p-values. A comma is a thousands separator
 #'   only in a well-formed group ("1,204", "3,120,000", the Indian
-#'   "1,20,000"): "12,5" is never 125. In an English quotation it is 12 and 5,
-#'   as a list writes them, besides 12.5;
-#' * thousands grouped by a space (thin and no-break spaces included), an
-#'   apostrophe or, with a decimal comma, a dot: "1 204", "1'204", "1.204,5";
+#'   "1,20,000"): "12,5" is never 125. In an English quotation it is 12.5,
+#'   and 1 and 2 as well only where the sentence lists them ("arms 1,2 and
+#'   3", comma_listed());
+#' * thousands grouped by a space, an apostrophe or, with a decimal comma, a
+#'   dot: "1 204", "1'204", "1.204,5". Only around an ordinary space are the
+#'   parts numbers too, since "arm 1 200 patients" is two;
 #' * a decimal comma ("0,45") and the Lancet's middle-dot decimal point
 #'   (U+00B7). A figure that is a thousands group as well ("120,000") is
 #'   read as a decimal too only where commas are decimal: in a quotation
@@ -48,7 +50,8 @@ extract_verbatim_source <- function(d) {
 #'   which it is;
 #' * scientific notation: "3.2 x 10^-5", with a multiplication sign (U+00D7)
 #'   and a superscript exponent (U+207B U+2075), and "3.2 x 10-5" as a PDF
-#'   text layer flattens the superscript;
+#'   text layer flattens the superscript. Its parts are not numbers it
+#'   states, but for the 5.6 of "5.6 x 10^9/L";
 #' * a scale word or suffix on the whole figure before it, never its tail, and
 #'   on a half that belongs to it ("half a million", "2 and a half million",
 #'   "1.2 million", "$3bn", "$1.2 bn", 3 followed by
@@ -75,7 +78,9 @@ quote_numbers <- function(s, lang = NULL) {
   if (grepl(",", s, fixed = TRUE)) s <- comparison_decimals(s, signed_only = TRUE)
   if (is.null(lang)) lang <- quote_language(s, folded = TRUE)
   # A middle dot (U+00B7) is a decimal point in Lancet style, between two
-  # digits, and a multiplication sign before a power of ten.
+  # digits, and a multiplication sign before a power of ten: with an exponent
+  # after the 10 it is nothing else.
+  s <- gsub("\u00b7(?=\\s*10\\s*(?:\\^|\\*\\*))", " x ", s, perl = TRUE)
   times <- gsub("\u00b7(?=\\s*10)", " x ", s, perl = TRUE)
   forms <- c(gsub("(?<=[0-9])\u00b7(?=[0-9])", ".", s, perl = TRUE),
              if (!identical(times, s)) times)
@@ -112,12 +117,26 @@ fold_numerals <- function(s) {
     sign <- ifelse(grepl("^[-\u2212]", x, perl = TRUE), "-", "")
     paste0("^", sign, chartr(sup, "0123456789+-", sub("^[-\u2212]", "", x, perl = TRUE)))
   })
+  # A no-break or thin space before three digits groups them: one number, never
+  # two. An ordinary space may part two, and stays (digit_numbers()).
+  s <- join_groups(s, "[\u00a0\u2007\u2009\u202f]")
   s <- gsub("[\u00a0\u2007\u2009\u202f]", " ", s, perl = TRUE)
   s <- lower_text(gsub("\u2212", "-", s, fixed = TRUE))
   s <- gsub("(?<=\\p{Latin})\\p{M}+", "", s, perl = TRUE)
   s <- chartr(.gr_accent_fold$from, .gr_accent_fold$to, s)
   gsub("\u00df", "ss", gsub("\u00e6", "ae", gsub("\u0153", "oe", s, fixed = TRUE),
                             fixed = TRUE), fixed = TRUE)
+}
+
+#' `s` with the thousands that `mark` groups written without it: "1'200" as
+#' "1200".
+#' @noRd
+join_groups <- function(s, mark) {
+  m <- gregexpr(paste0("(?<![0-9.,])(?<![0-9]", mark, ")[1-9][0-9]{0,2}(?:", mark, "[0-9]{3})+(?![0-9])"),
+                s, perl = TRUE)
+  hit <- regmatches(s, m)[[1L]]
+  if (length(hit)) regmatches(s, m) <- list(gsub(mark, "", hit, perl = TRUE))
+  s
 }
 
 #' Lower-case Latin letters with a diacritic, and the letter each is without
@@ -163,14 +182,8 @@ digit_numbers <- function(s, lang = NULL) {
   s <- gsub(paste0("(?<![0-9.,])([0-9]{1,3})(?: and a half| ?\u00bd)", before_scale), "\\1.5", s,
             perl = TRUE)
   s <- gsub(paste0("(?<![0-9])(?<![0-9] )\u00bd", before_scale), "0.5", s, perl = TRUE)
-  # A group of three zeros after a digit and a space is the rest of a number:
-  # "10 000 patients" states no 0 and, before a scale word, no 0 million.
-  spaced <- s
-  s <- gsub("(?<![0-9.,])([0-9]{1,3})[ ']000(?![0-9])", "\\1000", s, perl = TRUE)
-  s <- gsub("(?<=000)[ ']000(?![0-9])", "000", s, perl = TRUE)
-  grab <- function(pat, x = s) regmatches(x, gregexpr(pat, x, perl = TRUE))[[1]]
-  groups <- function(pat) lapply(grab(pat), function(x)
-    regmatches(x, regexec(pat, x, perl = TRUE))[[1]][-1L])
+  # An apostrophe between digits only ever groups them.
+  s <- join_groups(s, "'")
   # A figure before a scale word may use either comma: "1,200 million" is
   # 1.2e9 in English and "1,2 millions" 1.2e6 in French.
   figure <- function(x) {
@@ -184,14 +197,69 @@ digit_numbers <- function(s, lang = NULL) {
   # "1,234.5 million" 234.5 million.
   fig <- paste0("(?<![0-9])(?<![0-9][.,'])([1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\\.[0-9]+)?|",
                 "[0-9]+(?:[.,][0-9]+)?|(?<![a-z])\\.[0-9]+)")
-
+  # The forms that are one number however they are cut. Each is read here and
+  # taken out, so none of its parts is read as a number of its own: 3.2 is not
+  # what "3.2 x 10^-5" states, nor 2 what "2" and a half sign does.
+  out <- numeric(0)
+  take <- function(pat, value, left = function(g) "") {
+    m <- gregexpr(pat, s, perl = TRUE)
+    if (m[[1L]][1L] < 0L) return(invisible())
+    from <- attr(m[[1L]], "capture.start")
+    size <- attr(m[[1L]], "capture.length")
+    keep <- vapply(seq_len(nrow(from)), function(i) {
+      g <- substring(s, from[i, ], from[i, ] + size[i, ] - 1L)
+      out <<- c(out, value(g))
+      paste0(left(g), " ; ")
+    }, character(1))
+    regmatches(s, m) <<- list(keep)
+    invisible()
+  }
+  # a x 10^b. The figure alone is what a blood count is given as ("5.6 x
+  # 10^9/L" or "x 10^9 cells per litre" in a column headed 10^9/L), so it is
+  # kept before a slash or such a unit. Not for a rate, "3.2 x 10^-5/site".
+  times <- "\\s*[x\u00d7\u22c5*]\\s*10"
+  power <- function(g) figure(g[1]) * 10^num(g[2])
+  take(paste0(fig, times, "\\s*(?:\\^|\\*\\*)\\s*[({]?([-+]?[0-9]{1,3})(?![0-9])[)}]?",
+              "(?=(\\s?/\\s?[a-z\u00b5\u03bc]|\\s?(?:(?:white |red |blood )*(?:cells?|platelets|leuk?cocytes|",
+              "leukocytes|neutrophils|lymphocytes|eosinophils) ?)?(?:(?:/|per) ?(?:[nm\u00b5\u03bcdc]?l(?![a-z])|",
+              "(?:micro|nano|milli|deci)?lit(?:re|er)|mm|cubic)|[nm\u00b5\u03bcdc]?l ?\\^-1(?![0-9])))?)"),
+       power, function(g) if (nzchar(g[3]) && !startsWith(g[2], "-")) g[1] else "")
+  # As a PDF's text layer flattens it, "3.2 x 10-5". Not "3 x 10-12", which is
+  # three sets of 10 to 12.
+  take(paste0("(?<![0-9])(?<![0-9][.,'])([0-9]+[.,][0-9]+|[0-9]+(?=", times, "[-+](?:[0-9]|10)(?![0-9])))",
+              times, "([-+][0-9]{1,3})(?![0-9])"), power)
+  signs <- paste(names(.gr_fraction_signs), collapse = "")
+  take(paste0("(?<![0-9.,])([0-9]*)([", signs, "])"), function(g)
+    fraction_readings(if (nzchar(g[1])) num(g[1]) else 0, .gr_fraction_signs[[g[2]]]))
+  # "1/2 tablet", "2 1/2 hours", "1/3 of the women". Not "7/12 patients", which
+  # is two counts, nor "phase 1/2 dose finding".
+  take(paste0("(?<![0-9.,/])(?<!phase )(?<!grade )(?<!stage )(?:([0-9]{1,2}) )?(1/2|[12]/3|[13]/4|[1357]/8)(?= ?-?(?:of|tablets?|tabs?|pills?|",
+              "capsules?|doses?|hours?|hrs?|h|minutes?|days?|weeks?|months?|years?|inch(?:es)?|",
+              "miles?|cups?|teaspoons?|tablespoons?|lit(?:re|er)s?|pints?)(?![a-z]))"), function(g) {
+                part <- num(strsplit(g[2], "/", fixed = TRUE)[[1L]])
+                fraction_readings(if (nzchar(g[1])) num(g[1]) else 0, part[1L] / part[2L])
+              })
+  # Two dots or more group thousands: "1.204.500" is one number.
+  take("(?<![0-9.,])([1-9][0-9]{0,2}(?:\\.[0-9]{3}){2,})(,[0-9]+)?(?![0-9]|[.,][0-9])", function(g)
+    num(paste0(gsub(".", "", g[1], fixed = TRUE), chartr(",", ".", g[2]))))
+  # A group of three zeros after a digit and a space is the rest of a number:
+  # "10 000 patients" states no 0 and, before a scale word, no 0 million.
+  spaced <- s
+  s <- gsub("(?<![0-9.,])([0-9]{1,3})[ ']000(?![0-9])", "\\1000", s, perl = TRUE)
+  s <- gsub("(?<=000)[ ']000(?![0-9])", "000", s, perl = TRUE)
+  grab <- function(pat, x = s) regmatches(x, gregexpr(pat, x, perl = TRUE))[[1]]
+  groups <- function(pat) lapply(grab(pat), function(x)
+    regmatches(x, regexec(pat, x, perl = TRUE))[[1]][-1L])
   # As written: digits, comma thousands, a decimal point, an exponent. A
   # comma that groups no thousands joins a list ("1,2,3" is 1, 2 and 3).
-  # Two figures and one comma are a list in English only: elsewhere "12,5" is
-  # the decimal read below, and so is "0,75" anywhere.
-  written <- grab("(?:[0-9][0-9,]*(?:\\.[0-9]+)?|\\.[0-9]+)(?:e[-+]?[0-9]+)?")
-  commas <- grepl(",", written, fixed = TRUE)
-  out <- c(num(written[!commas]), unlist(lapply(written[commas], function(x) {
+  # Two figures and one comma are a list in English only, and only where the
+  # sentence makes them one (comma_listed()): elsewhere "12,5" is the decimal
+  # read below, and so is "0,75" anywhere.
+  at <- gregexpr("(?:[0-9][0-9,]*(?:\\.[0-9]+)?|\\.[0-9]+)(?:e[-+]?[0-9]+)?", s, perl = TRUE)
+  written <- regmatches(s, at)[[1]]
+  commas <- which(grepl(",", written, fixed = TRUE))
+  out <- c(out, num(written[setdiff(seq_along(written), commas)]), unlist(lapply(commas, function(i) {
+      x <- written[i]
       whole <- sub(",+$", "", sub("[.e].*$", "", x, perl = TRUE))
       rest <- substring(x, nchar(sub("[.e].*$", "", x, perl = TRUE)) + 1L)
       if (grepl(thousands, whole, perl = TRUE)) {
@@ -199,7 +267,8 @@ digit_numbers <- function(s, lang = NULL) {
       }
       parts <- strsplit(whole, ",+", perl = TRUE)[[1]]
       k <- length(parts)
-      if (k == 2L && (!english || grepl("^0+$", parts[1]))) return(numeric(0))
+      if (k == 2L && (!english || grepl("^0+$", parts[1]) ||
+                      (!nzchar(rest) && !comma_listed(s, at[[1]][i], x)))) return(numeric(0))
       parts[k] <- paste0(parts[k], rest)
       num(parts)
     }), use.names = FALSE))
@@ -228,11 +297,9 @@ digit_numbers <- function(s, lang = NULL) {
   if (!comma_decimal) lone <- lone[!grepl(group, lone, perl = TRUE)]
   out <- c(out, num(chartr(",", ".", gsub(".", "", eur, fixed = TRUE))),
            num(chartr(",", ".", lone)))
-  # a x 10^b, and 10^b alone. The caret is optional straight after "10" once
-  # an "x" has said this is a power, because a PDF's text layer writes the
-  # superscript exponent of 3.2 x 10^-5 as "10-5".
-  for (g in groups(paste0(fig, "\\s*[x\u00d7\u22c5*]\\s*10(?:\\s*(?:\\^|\\*\\*)\\s*|(?=[-+]?[0-9]))",
-                          "([-+]?[0-9]{1,3})(?![0-9])"))) {
+  # "2 x 105", which a flattened superscript may be, and "3 x 10-12": a power
+  # and the numbers it is written with. And 10^b alone.
+  for (g in groups(paste0(fig, times, "(?=[-+]?[0-9])([-+]?[0-9]{1,3})(?![0-9])"))) {
     out <- c(out, figure(g[1]) * 10^num(g[2]))
   }
   out <- c(out, 10^num(unlist(groups("(?<![0-9.,])10\\s*(?:\\^|\\*\\*)\\s*([-+]?[0-9]{1,3})"))))
@@ -266,12 +333,38 @@ digit_numbers <- function(s, lang = NULL) {
     if (num(g[1]) < num(g[2])) out <- c(out, num(g[1]) / num(g[2]))
   }
   out <- c(out, num(unlist(groups("(?<![0-9.,])([0-9]+) and a half(?![a-z])"))) + 0.5)
-  signs <- paste(names(.gr_fraction_signs), collapse = "")
-  for (g in groups(paste0("(?<![0-9.,])([0-9]*)([", signs, "])"))) {
-    out <- c(out, fraction_readings(if (nzchar(g[1])) num(g[1]) else 0,
-                                    .gr_fraction_signs[[g[2]]]))
-  }
   out
+}
+
+#' Do the two figures of `x` ("1,2"), at `at` in the English text `s`, make a
+#' list? Where they rise and more items follow ("arms 1,2 and 3"), after the
+#' plural that names them ("weeks 4,8"), or where the second is too long for
+#' the decimals of a measurement ("2019,2020"); and where they are the degrees
+#' of freedom of "F(1,48)". Else the comma is a decimal
+#' one ("132,6 mmHg"), and neither half is a number the text states.
+#' @noRd
+comma_listed <- function(s, at, x) {
+  p <- suppressWarnings(as.numeric(strsplit(sub(",+$", "", x), ",+", perl = TRUE)[[1L]]))
+  if (length(p) != 2L || anyNA(p)) return(TRUE)
+  if (grepl(",[0-9]{4,},*$", x, perl = TRUE)) return(TRUE)
+  end <- at + nchar(sub(",+$", "", x))
+  rest <- substr(s, end, end + 30L)
+  # The degrees of freedom of "F(1,48)". Two counts with no space between them
+  # ("45,38 patients") look like a rate with a decimal comma ("12,45 deaths"),
+  # whose "per 1000" a quotation may leave out, so they are not told apart.
+  if (startsWith(rest, ")") && grepl("(?<![\\p{L}\\p{N}])[Ff] ?[(]$", substr(s, max(1L, at - 5L), at - 1L),
+                                     perl = TRUE)) return(TRUE)
+  if (p[1L] >= p[2L]) return(FALSE)
+  if (grepl(paste0("(?i)\\b(?:arms|groups|studies|trials|phases|grades|stages|weeks|days|months|years|",
+                   "visits|doses|cohorts|sites|types|tables|figures|refs|references|items|questions|",
+                   "levels|classes|cycles|parts|steps|waves|chapters|sections|panels|appendices)\\s+$"),
+            substr(s, max(1L, at - 24L), at - 1L), perl = TRUE)) {
+    # "Duration, days 4,8 (1,2)" is a mean and its deviation.
+    return(!grepl("^ ?(?:[(\u00b1]|[+]/-)", rest, perl = TRUE))
+  }
+  more <- regmatches(rest, regexec("^(?:\\s*,\\s*|,?\\s*(?:and|or|&)\\s+)([0-9]+)(?![0-9]|[.,][0-9])",
+                                   rest, perl = TRUE))[[1L]]
+  length(more) == 2L && as.numeric(more[2L]) > p[2L]
 }
 
 #' A fraction as the numbers a paper may round it to: 2/3 is 0.667 and 0.67
@@ -1049,7 +1142,8 @@ comparison_decimals <- function(x, signed_only = FALSE) {
   x <- fold_decimal_digits(x)
   x <- gsub("(?<=[0-9])\u00b7(?=[0-9])", ".", x, perl = TRUE)
   # Keep scientific notation together, including its exponent sign.
-  if (grepl("[xX*\u00d7\u22c5]", x, perl = TRUE)) {
+  # quote_numbers(), which asks for `signed_only`, reads it itself.
+  if (!signed_only && grepl("[xX*\u00d7\u22c5]", x, perl = TRUE)) {
     power <- paste0("(?<=[0-9])\\h*[xX*\u00d7\u22c5]\\h*10",
                     "(?:\\h*\\^\\h*[-+\u2212]?[0-9]{1,3}|",
                     "[\u207a\u207b]?[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{1,3})(?![0-9])")
@@ -1136,17 +1230,148 @@ repair_figures <- function(text, source = FALSE, readings = FALSE) {
   }
   raw <- suppressWarnings(as.numeric(gsub("[,'\u2019]", "", sub("^-", "", values), perl = TRUE)))
   keep <- is.finite(raw) & raw != 0 & is.finite(mult)
-  data.frame(size = raw[keep] * mult[keep], written = raw[keep],
-             negative = startsWith(values[keep], "-"))
+  negative <- startsWith(values, "-")
+  fall <- figure_falls(text, as.integer(at[[1L]]), as.integer(end), negative)
+  # "40.1 and 45.2 million" are both in millions: a figure joined to the next
+  # may share what follows that one.
+  shared <- mult
+  n <- length(values)
+  if (n > 1L) {
+    joined <- grepl("^\\s*(?:,|,?\\s*(?:and|or|to|versus|vs\\.?)|-|/)\\s*\\W?\\s*$",
+                    substring(text, end[-n], at[[1L]][-1L] - 1L), perl = TRUE, ignore.case = TRUE)
+    for (i in rev(seq_len(n - 1L))) if (joined[i] && mult[i] == 1) shared[i] <- shared[i + 1L]
+  }
+  data.frame(size = raw[keep] * mult[keep], written = raw[keep], negative = negative[keep],
+             fall = fall[keep], mult = mult[keep], shared = shared[keep],
+             alone = (mult == 1 & !grepl("^\\W*(?!(?:and|or|to|minus|versus|vs)\\b)[\\p{L}]", tail,
+                                         perl = TRUE))[keep])
 }
 
-# Words that say a figure is a fall, so "fell by 0.41" and "-0.41" agree.
-.gr_fall_words <- paste0("\\b(?:fell|fall(?:s|en|ing)?|lower\\w*|less|fewer|decreas\\w*|reduc\\w*|",
-                         "declin\\w*|drop\\w*|below|down\\w*|los(?:s|ses|t|e|ing)|negativ\\w*|",
-                         "shr[aiu]nk\\w*|worse\\w*|minus|inverse\\w*|deficit)\\b")
+#' Which figures of `readings` (repair_figures()) have the digits of a figure
+#' of `source` and none of its scales: "45.2 billion" for "45.2 million", or
+#' "12 people" for "12%". A figure with no word after it says nothing of its
+#' unit, so "15" and "15%" may be the same.
+#' @noRd
+figures_rescaled <- function(readings, source) {
+  if (!NROW(readings) || !NROW(source)) return(numeric(0))
+  bad <- vapply(seq_len(nrow(readings)), function(i) {
+    same <- source[source$written == readings$written[i], , drop = FALSE]
+    own <- c(readings$mult[i], readings$shared[i])
+    nrow(same) > 0L && !any(own %in% c(same$mult, same$shared)) &&
+      !(readings$alone[i] && any(same$mult == 0.01)) && !(any(same$alone) && 0.01 %in% own)
+  }, logical(1))
+  unique(readings$written[bad])
+}
+
+# How a sentence says in words that a figure is a fall, so "fell by 0.41" and
+# "-0.41" agree. Only words said of the figure count: "lower back pain", "less
+# than 5% missing", "weight loss trials" and "the lower limit" say nothing
+# about the figures around them, and once excused every sign in the sentence.
+# Each pattern but `after` ends where the figure starts; see figure_falls().
+.gr_fall_patterns <- local({
+  start <- "(?<![\\p{L}\\p{N}-])"
+  noun <- paste0("(?:reductions?|decreases?|declines?|drops?|falls?|loss(?:es)?|deficits?|",
+                 "decrements?|shrinkage|lowering|worsening|(?:weight|blood|height|volume|time|",
+                 "income) lost)(?![\\p{L}-])")
+  verb <- paste0("(?:fell|fallen|falls?|falling|(?:decreas|reduc|declin)(?:e|ed|es|ing)|",
+                 "drop(?:s|ped|ping)?|lower(?:ed|s|ing)|shr[aiu]nk(?:s|ing)?|lost|los(?:e|es|ing)|",
+                 "down|worsen(?:ed|s|ing)?)(?![\\p{L}-])")
+  be <- "(?:was|were|is|are|be|been|being|became|remained|scored)"
+  worse <- "(?:lower|less|fewer|worse|shorter)"
+  # Up to `n` words, none of which names another quantity or a rise.
+  other <- paste0("(?:differen|chang|increas|ris(?:e|en|es|ing)\\b|rose\\b|gain|higher\\b|",
+                  "greater\\b|more\\b|improv|var(?:y|ied|ies)\\b|trials?\\b|stud(?:y|ies)\\b|",
+                  "with\\s+an?\\b)")
+  words <- function(n) sprintf("(?:\\s+(?!%s)[\\p{L}\\p{N}'.%%/-]+){0,%d}?", other, n)
+  about <- paste0("(?:\\s*(?:about|approximately|around|some|only|just|nearly|almost|roughly|over|more than|",
+                  "on average|an? (?:average|mean|median|total|estimated)(?: of)?|as much as|up to|",
+                  "at least|a further|another|an additional|an?|\\w+ly)\\b,?)*")
+  says <- "(?:\\s*(?:,?\\s*\\b(?:of|was|were|is|are|by|averag(?:ed|ing)|being|reached|equal(?:led|s)?)\\b|[:=|,]))?"
+  open <- "\\s*[(\\[]?\\s*(?:[a-z]{0,3}\\p{Sc}\\s*)?$"
+  prep <- paste0("(?!(?:in|with|for|among|at|and|or|of|on|than|to|versus|vs|from|by|after|but|",
+                 "was|were|is|are|had|has|as|while|when|who|that|which)\\b)")
+  unit <- paste0("^\\s*%?(?:[\\s-]*", prep, "[\\p{L}%/]+){0,3}?(?:\\s*\\([^()]*\\))?[\\s-]+")
+  list(
+    # "a reduction in pain of 0.41", "weight loss at a year was 0.41"
+    noun = paste0(start, noun, "(?:\\s+(?:in|of|from|for|with|at|after|over|during|on)\\b",
+                  words(8L), ")?(?:\\s*\\([^()\\p{N}]{1,20}\\))?", says, about, open),
+    # "fell by 0.41", "reduced the mean score by about 0.41", "lost 3.2 kg"
+    # "declined at a rate of 45 mL", "reduced from 130 to 92, a change of 38"
+    verb = paste0(start, verb, "(?:", words(8L), ",?\\s+by|\\s+at an?(?: \\p{L}+)? rate of|",
+                  "\\s+from [^;:()]{1,40} to \\p{N}[\\p{N}.,]*(?: ?[\\p{L}/%]+){0,2},? (?:a|an|with a) ",
+                  "(?:\\p{L}+ )?",
+                  "(?:change|difference) of)?", about, open),
+    # "was lower in the treated group by 0.41", "lower by 0.41"
+    lower = paste0(start, "(?:", be, "\\s+(?:[\\p{L}]+\\s+){0,2}", worse, words(8L), "|", worse, ")",
+                   "\\s+by", about, open),
+    # "a negative association (r = 0.41)", "an inverse correlation of 0.41"
+    negative = paste0(start, "(?:negative|inverse)\\s+(?!variance|probability)(?:[\\p{L}]+\\s+){0,3}?",
+                      "(?:differences?|changes?|associations?|correlations?|relationships?|effects?|",
+                      "coefficients?|slopes?|estimates?)", words(6L), "\\s*[(\\[,]?\\s*",
+                      "(?:(?![np]\\s*[=:])[\\p{L}]{1,4}\\s*[=:])?", says, open, "|",
+                      # "the correlation was inverse (r = 0.34)"
+                      "(?:association|correlation|relationship) (?:was|is) (?:\\p{L}+ )?",
+                      "(?:negative|inverse)\\s*[(\\[,]\\s*(?:(?![np]\\s*[=:])[\\p{L}]{1,4}\\s*[=:])?\\s*$"),
+    # "Pain was lower with the drug (mean difference 0.41": the direction in the
+    # clause and the size after it. Only for a figure written without a minus.
+    clause = paste0("(?:", start, be, "\\s+(?:(?!not\\b)[\\p{L}]+\\s+){0,2}",
+                    "(?:lower|less|fewer|worse|shorter|smaller)\\b|",
+                    start, "(?:negatively|inversely)\\b|", start, verb, "|",
+                    # "less pain (MD 1.2)"
+                    start, "(?:less|fewer)\\s+(?!than\\b)\\p{L}+(?=\\s*\\()", ")",
+                    "[^().;:\\[\\]\\p{N}]{0,120}[(\\[,:][^().;\\[\\]\\p{N}]{0,60}$"),
+    # "0.41 points lower than placebo", "a 0.41-point reduction", "45 fewer deaths"
+    after = paste0(unit, "(?:fewer\\b|", noun, "|(?:lower|less|below|down|worse|shorter)",
+                   "(?=\\s*(?:$|[.,;:()\\]]|(?:than|with|in|at|for|on|after|among|by|and|or|when|if|",
+                   "compared|relative|versus|vs|from|during|baseline|zero|the|average|placebo|",
+                   "controls?)\\b)))|^\\s*%?\\s*(?:[\\p{L}]+\\s+){0,2}of\\s+(?:[\\p{L}]+\\s+){0,2}loss\\b|",
+                   "^\\s*%?\\s*(?:[\\p{L}]+\\s+){0,2}(?:was|were)\\s+lost\\b"),
+    # What may stand between a figure and the range, interval or pair it opens.
+    joined = paste0("^\\s*(?:%|[\\p{L}/]+(?:[ -][\\p{L}]+)?)?\\s*",
+                    "(?:(?:[,;:(\\[=%\u00b1]|\\+/-|(?:to|and|or|by|ci|cri|confidence|credible|",
+                    "intervals?|sd|se|range|iqr|from|between)\\b)\\s*)+$"),
+    # "12.4 in the drug group and 5.1 in the placebo group": one verb, two arms.
+    arms = paste0("^\\s*%?(?:\\s+(?!(?:in|with|for|among|on|at)\\b)[\\p{L}/]+){0,3}\\s+",
+                  "(?:in|with|for|among|on|at)", words(6L),
+                  ",? (?:and|versus|vs\\.?|compared with|but)(?: only| just| by)?\\s*$"),
+    # What makes the figure after "and" some other quantity.
+    in_arm = paste0("^\\s*%?(?:\\s+(?!(?:in|with|for|among|on|at)\\b)[\\p{L}/]+){0,2}\\s+",
+                    "(?:in|with|for|among|on|at)\\b"))
+})
+
+#' Whether a sentence says in words that each of its figures is a fall.
+#'
+#' `at` and `end` are where the figures of `text` start (sign included) and
+#' where what follows them does; `negative`, whether each is written negative.
+#' A figure is one when .gr_fall_patterns says so of it, or when it carries on
+#' the figure before it: the bounds in "a fall of 0.41 (95% CI 0.22 to 0.60)".
+#' @noRd
+figure_falls <- function(text, at, end, negative) {
+  n <- length(at)
+  # A word of one of the patterns, before anything is read figure by figure.
+  if (!n || !grepl(paste0("(?i)fall|fell|decr|reduc|declin|drop|low|less|fewer|worse|short|small|loss|",
+                          "los[ti]|lose|deficit|shr|down|below|negative|inverse"), text, perl = TRUE)) {
+    return(logical(n))
+  }
+  p <- .gr_fall_patterns
+  before <- substring(text, pmax(1L, at - 240L), at - 1L)
+  after <- substring(text, end, end + 160L)
+  has <- function(pattern, x) grepl(pattern, x, perl = TRUE, ignore.case = TRUE)
+  fall <- has(p$noun, before) | has(p$verb, before) | has(p$lower, before) |
+    has(p$negative, before) | has(p$after, after) | (!negative & has(p$clause, before))
+  # A figure written with a plus is no fall, whatever the one before it is.
+  plus <- grepl("[+]\\s*$", before, perl = TRUE) | substring(text, at, at) == "+"
+  fall <- fall & !plus
+  if (n > 1L) {
+    between <- substring(text, end[-n], at[-1L] - 1L)
+    joined <- has(p$joined, between) | (has(p$arms, between) & has(p$in_arm, after[-1L]))
+    for (i in seq_len(n)[-1L]) fall[i] <- fall[i] || (fall[i - 1L] && joined[i - 1L] && !plus[i])
+  }
+  fall
+}
 
 #' The values a text states, each with whether it is written negative and
-#' whether its sentence speaks of a fall. A list dash and a dash between
+#' whether its sentence says it is a fall (figure_falls()). A list dash and a dash between
 #' words are not signs.
 #' @noRd
 signed_values <- function(text) {
@@ -1155,16 +1380,14 @@ signed_values <- function(text) {
     s <- gsub("(?m)^\\h*[-*+\u2013\u2014]\\h+", "", s, perl = TRUE)
     # A copula introduces a value. Preserve prose separators such as
     # "Patients enrolled - 45" and the dash opening a list item.
-    s <- gsub("(\\b(?:was|were|is|are|of|equals?|at|to))\\h+-\\h+(?=[.,$]?\\p{Nd})",
+    s <- gsub("(\\b(?:was|were|is|are|of|equals?|at|to))\\h+[-\u2013]\\h+(?=[.,$]?\\p{Nd})",
               "\\1 -", s, perl = TRUE, ignore.case = TRUE)
     # After "=" or another comparison sign it is a minus: "d = - 0.5".
     s <- gsub(paste0("([=<>~\u2248\u2264\u2265\u223c\u2243\u2245])\\h+[-\u2013\u2014]\\h+",
                      "(?=\\P{L}{0,3}\\p{Nd})"), "\\1 -", s, perl = TRUE)
     s <- gsub("(?<=\\h)[-\u2013\u2014] +(?=\\P{L}{0,3}\\p{Nd})", "; ", s, perl = TRUE)
     f <- repair_figures(comparison_decimals(s), readings = TRUE)
-    if (!NROW(f)) return(none)
-    f$fall <- grepl(.gr_fall_words, s, perl = TRUE, ignore.case = TRUE)
-    f
+    if (NROW(f)) f[names(none)] else none
   })
   do.call(rbind, c(list(none), rows))
 }
@@ -1239,10 +1462,17 @@ quote_backs_value <- function(value, quote, source, field) {
   # space as written rather than folded into a minus sign or a word break.
   src <- match_source(txt)
   if (!length(q$raw) || !nzchar(src$text)) return(FALSE)
+  # A quotation that shows the sign ("- 0.41 points") backs a value that has
+  # it, and never the positive one.
+  signed <- opens_with_sign(quote) &&
+    !(isTRUE(field$type %in% c("integer", "number")) && isTRUE(as_num1(value, NA_real_) > 0))
+  src$signed <- signed
   # Bold is emphasis, in the quotation or the source: try the quotation as
   # written and, failing that, with bold taken out of both sides, as
   # span_match() does. Never out of one side only.
   if (pieces_back_value(value, q$raw, src, field)) return(TRUE)
   if (is.null(q$plain) && !grepl("**", txt, fixed = TRUE)) return(FALSE)
-  pieces_back_value(value, q$plain %||% q$raw, match_source(strip_bold(txt)), field)
+  plain <- match_source(strip_bold(txt))
+  plain$signed <- signed
+  pieces_back_value(value, q$plain %||% q$raw, plain, field)
 }

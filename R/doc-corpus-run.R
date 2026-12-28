@@ -396,10 +396,12 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
 #' in the row of every document left. With `concurrent` above 1, the documents
 #' are read in groups by read_ahead(), and the loop takes each one's answer in
 #' its turn. It is for readers whose requests do not depend on one another.
+#' `also_client` is a client a later stage sends to: its key is looked for with
+#' the run's own, before the first request.
 #' @noRd
 read_corpus <- function(sources, question, recipe, client, store, on_error, max_total_usd,
                         max_total_calls, keep_answers, recursive, trace, overrides,
-                        stop_when = NULL, concurrent = 1L) {
+                        stop_when = NULL, concurrent = 1L, also_client = NULL) {
   if (!is_nonblank(question)) gr_abort("`question` must be a non-empty string.")
   # Labelled UTF-8 when it is, before anything keeps or pastes it. A question
   # read from a file without an encoding is marked "unknown", and in a C
@@ -572,6 +574,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   # that ends before it takes them has paid for them all the same.
   ahead <- list()
   ahead_from <- 1L
+  after_loss <- FALSE
   if (concurrent > 1L) {
     on.exit(for (a in ahead) if (a$trace$calls > 0L) trace_absorb(trace, a$trace),
             add = TRUE, after = FALSE)
@@ -579,7 +582,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   # Quietly: the loop restores it again in its turn, and warns then.
   in_store <- function(j) {
     if (!is.null(store)) {
-      suppressWarnings(corpus_restore(store, corpus_key(sources[[j]], question, rec, client)))
+      suppressWarnings(corpus_restore(store, corpus_key(sources[[j]], question, rec, client,
+                                                          trace[["draw_index"]])))
     }
   }
 
@@ -591,7 +595,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # anything to stop there. Checked after the ceilings, a resumed run with a
     # new paper and max_total_calls = 1 spent the one call on the new paper and
     # marked every paper already in the store "skipped", with no values.
-    key <- if (is.null(store)) NULL else corpus_key(src, question, rec, client)
+    key <- if (is.null(store)) NULL else corpus_key(src, question, rec, client,
+                                                    trace[["draw_index"]])
     if (!is.null(key)) keys[[i]] <- key
     restored <- if (is.null(key)) NULL else corpus_restore(store, key)
     if (!is.null(restored) && !(restored$text_checked && restored$wide_text_checked) &&
@@ -717,6 +722,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # would report a folder of failures instead of the one thing that is wrong.
     if (!credentials_checked) {
       stop_if_no_credentials(client)
+      if (!is.null(also_client)) stop_if_no_credentials(also_client)
       credentials_checked <- TRUE
     }
     if (concurrent > 1L && is.null(pre) && i >= ahead_from) {
@@ -726,8 +732,15 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
                         },
                         calls_left = if (!is.null(max_total_calls)) max_total_calls - trace$calls,
                         stored = in_store, is_copy = function(h) !is.null(first_with(h)),
-                        copies = !abstracts)
+                        copies = !abstracts, on_error = on_error)
       ahead <- got$read
+      if (!is.null(got$lost)) {
+        # A worker that was killed may be killed again, for the same reason.
+        concurrent <- 1L
+        after_loss <- TRUE
+        spent <- spent + got$lost$usd
+        spent_priced <- spent_priced + got$lost$priced
+      }
       ahead_from <- got$upto + 1L
       pre <- ahead[[as.character(i)]]
       ahead[[as.character(i)]] <- NULL
@@ -753,6 +766,14 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # Prepared with a group and left out of it, this document is still held to
     # what the group has since spent.
     if (!is.null(pre) && !answered) sub$governor <- fork_governor(trace)
+    # Answers of a group still wait, so this document was passed over as a copy
+    # of one whose read then failed, or failed to ingest. What they cost is not
+    # on the run's trace yet, and it counts against every limit all the same.
+    waiting <- if (answered) c(calls = 0, usd = 0) else ahead_cost(ahead)
+    if (waiting[["calls"]] > 0) sub$governor <- ahead_governor(trace, ahead)
+    # Nor were the ceilings above checked with a group's lost requests counted.
+    recheck <- waiting[["calls"]] > 0 || after_loss
+    after_loss <- FALSE
     # What the run spent before this document, so the progress line gives the
     # run's total and not this document's. NA when that is unknown.
     sub$spent_before <- spent
@@ -791,6 +812,14 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       if (!is.null(prior)) {
         structure(list(of = prior, hash = h, warnings = doc$warnings),
                   class = "gr_corpus_duplicate")
+      } else if (recheck && !is.null(max_total_calls) &&
+                 trace$calls + sub$calls + waiting[["calls"]] >= max_total_calls) {
+        structure(list(limit = "max_total_calls", warnings = doc$warnings),
+                  class = "gr_corpus_no_room")
+      } else if (recheck && !is.null(max_total_usd) && !length(unpriced_chat) &&
+                 spent_priced + replayed + waiting[["usd"]] >= max_total_usd) {
+        structure(list(limit = "max_total_usd", warnings = doc$warnings),
+                  class = "gr_corpus_no_room")
       } else {
         ch <- pre$chunks %||% gr_segment(doc, segment_for_read(rec$segment, rec$read),
                                          client = client, trace = sub)
@@ -837,6 +866,17 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       rows[[i]] <- corpus_row(lab, status = "failed", error = conditionMessage(out),
                               trace = sub, seconds = secs, cost = cost,
                               warnings = c(doc_w, raised), premise = check_premise)
+    } else if (inherits(out, "gr_corpus_no_room")) {
+      # Not `stopped`: the answers that wait are paid for and are still taken.
+      why <- sprintf("the requests already sent used up `%s`", out$limit)
+      trace$budget_stop <- TRUE
+      trace$stop_reason <- if (identical(out$limit, "max_total_usd")) "cost" else "calls"
+      gr_warn(sprintf("Document '%s' is marked 'skipped': %s.", lab, why),
+              class = if (identical(out$limit, "max_total_usd")) "gr_corpus_cost_cap" else
+                "gr_corpus_call_cap")
+      rows[[i]] <- corpus_row(lab, status = "skipped", error = why, trace = sub, seconds = secs,
+                              cost = cost, warnings = c(doc_w, doc_rec$get()),
+                              premise = check_premise)
     } else if (inherits(out, "gr_corpus_duplicate")) {
       first <- labels[[out$of]]
       gr_msg(sprintf("[%d/%d] %s has the same text as '%s' and is not read again",

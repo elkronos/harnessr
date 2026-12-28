@@ -634,11 +634,13 @@ extract_html <- function(path, opts) {
 #' per row, `table`, its cells joined with " | ", with a table inside a cell read
 #' as rows of its own after the row that holds it, as the Word extractor does.
 #' A table that lays out the page rather than holding data is read as the rest
-#' of the page is; see `is_layout` below.
+#' of the page is; see `is_layout` below. A cell over several columns or rows
+#' keeps the ones after it in their columns (table_grid()).
 #'
 #' The text of a <sup> or a <sub> is read as a superscript or a subscript, see
 #' `resolve_scripts()`: read as plain text, "5 x 10<sup>6</sup>" was "5 x 106".
-#' `scripts = "plain"` reads it as plain text, as before.
+#' `scripts = "plain"` reads it as plain text, as before. A MathML formula is
+#' read as one line that says its structure (mathml_text()).
 #' @noRd
 html_blocks <- function(doc, scripts = "mark") {
   blocks <- .gr_html_block_tags
@@ -655,6 +657,13 @@ html_blocks <- function(doc, scripts = "mark") {
     read()
     pieces$add(.gr_script_marks[[paste0(nm, "_close")]])
     in_script <<- FALSE
+  }
+  is_math <- function(nm) identical(nm, "math") || endsWith(nm, ":math")
+  # Never run on to a number before it: "2" and the formula 1/2 are "2 1/2".
+  add_math <- function(run, node) {
+    s <- mathml_text(node)
+    if (grepl("^[0-9]", s) && grepl("[0-9]$", run$last())) s <- paste0(" ", s)
+    run$add(s)
   }
   # Looked up once: xml_find_all() otherwise collects the namespaces by walking
   # the whole page on every call, once per table row.
@@ -709,6 +718,10 @@ html_blocks <- function(doc, scripts = "mark") {
         } else if (identical(ty, "element")) {
           nm <- tolower(xml2::xml_name(ch))
           if (identical(nm, "table")) next
+          if (is_math(nm)) {
+            add_math(run, ch)
+            next
+          }
           if (identical(nm, "pre")) {
             close_run()
             code <- pre_text(ch)
@@ -838,9 +851,23 @@ html_blocks <- function(doc, scripts = "mark") {
     }
     for (cap in find(tbl, "./caption")) emit(flat_text(cap), "body")
     has_nested <- length(find(tbl, ".//table")) > 0L
+    # A cell over several columns or rows moves the cells after it, so a value
+    # read under the next arm's heading. Only a table that has one is placed.
+    spans <- lapply(cells, function(x) list(
+      col = cell_span(xml2::xml_attr(x, "colspan")), row = cell_span(xml2::xml_attr(x, "rowspan"), 0L)))
+    place <- if (any(vapply(spans, function(s) any(s$col != 1L) || any(s$row != 1L), logical(1)))) {
+      # A cell never runs past the thead, tbody or tfoot it is in.
+      group <- vapply(rows, function(row) xml2::xml_path(xml2::xml_parent(row)), character(1))
+      table_grid(spans, group)
+    }
     for (r in seq_along(rows)) {
       vals <- vapply(cells[[r]], flat_text, character(1))
-      if (any(nzchar(vals))) emit(paste(vals, collapse = " | "), "table")
+      if (any(nzchar(vals))) {
+        head <- if (r == 1L) TRUE else tolower(xml2::xml_name(cells[[r]])) == "th"
+        emit(paste(if (is.null(place)) vals else place(r, vals, head), collapse = " | "), "table")
+      } else if (!is.null(place)) {
+        place(r, vals, FALSE)
+      }
       if (!has_nested) next
       for (inner in find(rows[[r]], sprintf(".//table[count(ancestor::table) = %d]", level))) {
         read_table(inner, in_data = TRUE)
@@ -866,6 +893,8 @@ html_blocks <- function(doc, scripts = "mark") {
       nm <- tolower(xml2::xml_name(ch))
       if (identical(nm, "br")) {
         run$add("\n")
+      } else if (is_math(nm)) {
+        add_math(run, ch)
       } else if (!nm %in% blocks) {
         # inline: part of the run
         if (is_script(nm)) script(nm, run, function() walk(ch)) else walk(ch)
@@ -889,6 +918,170 @@ html_blocks <- function(doc, scripts = "mark") {
              stringsAsFactors = FALSE)
 }
 
+#' A MathML formula as one line of text, as docx_math_text() writes a Word one.
+#'
+#' A fraction is "1/2", a superscript "10^6", a subscript of a number "482_1"
+#' and of a name "k1" (as a <sub> is read), a root "sqrt(16)". Run together, a
+#' fraction 1/2 read "12" and 5 x 10^6 read "5x106", numbers the page does not
+#' give. An <annotation> is the formula again, in another notation, and is not
+#' read.
+#' @noRd
+mathml_text <- function(node) {
+  wrap <- function(s) {
+    s <- trimws(s)
+    if (!nzchar(s) || grepl("^[\\p{L}\\p{N}.]+$", s, perl = TRUE) || grepl("^\\([^()]*\\)$", s)) s
+    else paste0("(", s, ")")
+  }
+  script <- function(mark, s) {
+    s <- trimws(s)
+    # A signed number needs no brackets: "10^-5".
+    if (!nzchar(s)) "" else paste0(mark, if (grepl("^[-+\u2212][0-9]+$", s, perl = TRUE)) s else wrap(s))
+  }
+  below <- function(base, s) {
+    if (grepl("[0-9]$", base)) script("_", s) else gsub(" ", "", s, fixed = TRUE)
+  }
+  name <- function(x) sub("^.*:", "", tolower(xml2::xml_name(x)))
+  row <- function(kids) {
+    out <- ""
+    for (k in seq_along(kids)) {
+      s <- rd(kids[[k]])
+      # Two numbers side by side are two: "2" and 1/2 is "2 1/2".
+      if (grepl("[0-9]$", out) && grepl("^[0-9.]", s)) s <- paste0(" ", s)
+      out <- paste0(out, s)
+    }
+    out
+  }
+  rd <- function(x) {
+    k <- xml2::xml_children(x)
+    nm <- name(x)
+    part <- function(i) if (i <= length(k)) rd(k[[i]]) else ""
+    switch(nm,
+      annotation = , `annotation-xml` = , mphantom = , mprescripts = , none = "",
+      mspace = " ",
+      mfrac = paste0(wrap(part(1L)), "/", wrap(part(2L))),
+      msup = , mover = paste0(part(1L), if (nm == "msup" || grepl("[\\p{L}\\p{N}]", part(2L), perl = TRUE))
+        script("^", part(2L)) else part(2L)),
+      msub = { b <- part(1L); paste0(b, below(b, part(2L))) },
+      munder = paste0(part(1L), script("_", part(2L))),
+      msubsup = { b <- part(1L); paste0(b, below(b, part(2L)), script("^", part(3L))) },
+      munderover = paste0(part(1L), script("_", part(2L)), script("^", part(3L)), " "),
+      msqrt = paste0("sqrt(", row(k), ")"),
+      mroot = paste0("root(", part(2L), ", ", part(1L), ")"),
+      mfenced = {
+        a <- xml2::xml_attr(x, "open"); z <- xml2::xml_attr(x, "close")
+        paste0(if (is.na(a)) "(" else a, paste(vapply(k, rd, ""), collapse = ", "),
+               if (is.na(z)) ")" else z)
+      },
+      mtable = paste0("[", paste(vapply(k, rd, ""), collapse = "; "), "]"),
+      mtr = , mlabeledtr = paste(vapply(k, rd, ""), collapse = ", "),
+      if (length(k)) row(k) else gsub("[ \t\r\n\f]+", " ", trimws(xml2::xml_text(x)), perl = TRUE))
+  }
+  s <- gsub("[ \t\r\n\f]+", " ", rd(node), perl = TRUE)
+  # Invisible times, plus, comma and function application say nothing here.
+  s <- gsub("[\u2061-\u2064]", "", s, perl = TRUE)
+  trimws(s)
+}
+
+#' The number of columns or rows a table cell says it covers: 1 where it does
+#' not say, or says no number. `zero` is what 0 means: `rowspan="0"` runs to
+#' the end of the row group, and is returned as 0.
+#' @noRd
+cell_span <- function(x, zero = 1L) {
+  n <- suppressWarnings(as.numeric(sub("^\\s*([0-9]+).*$", "\\1", x, perl = TRUE)))
+  n[is.na(n) | n < 0] <- 1
+  n[n == 0] <- zero
+  as.integer(pmin(n, 65534))
+}
+
+#' Puts the cells of a table with merged cells in the columns they stand in.
+#'
+#' `spans` is, for each row, its cells' `col` and `row` spans (cell_span()),
+#' with `before`, the columns a row leaves out at its start, if it says any.
+#' Returns a function to call once for each row, in order, with its number, the
+#' text of its cells and which of them are headings; it gives the text of
+#' every column.
+#'
+#' A cell merged down is repeated in each row it covers, so each names what it
+#' is about. A heading over several columns is repeated in each. Any other
+#' cell over several columns is followed by empty ones. A cell alone in its
+#' row, as the title of a group of rows is, is given once.
+#'
+#' `colspan="100000"` is a page's to write: no cell is taken to cover more
+#' columns than some row has cells, nor more than 100, a text of more than 200
+#' characters is not repeated, and past 20000 added cells none are.
+#' @noRd
+table_grid <- function(spans, group = rep("", length(spans))) {
+  n <- length(spans)
+  # The last row of each row's group.
+  last <- rep(n, n)
+  if (n > 1L) for (r in rev(seq_len(n - 1L))) {
+    last[r] <- if (identical(group[r], group[r + 1L])) last[r + 1L] else r
+  }
+  # How many cells each row shows, those merged into it from above included.
+  shown <- lengths(lapply(spans, `[[`, "col")) +
+    vapply(spans, function(s) as.integer(s$before %||% 0L), integer(1))
+  down <- integer(n + 1L)
+  for (r in seq_len(n)) {
+    rs <- spans[[r]]$row
+    to <- if (length(rs)) pmin(ifelse(rs == 0L, n, r + rs - 1L), last[r])
+    for (e in to[to > r]) {
+      down[r + 1L] <- down[r + 1L] + 1L
+      down[e + 1L] <- down[e + 1L] - 1L
+    }
+  }
+  widest <- min(100L, max(1L, shown + cumsum(down)[seq_len(n)]))
+  budget <- 20000L
+  held <- character(0)      # the text merged down into each column, from above
+  until <- integer(0)       # the last row it covers
+  function(r, vals, head) {
+    head <- rep_len(head, length(vals))
+    out <- character(0)
+    col <- 0L
+    # The columns the cells above still cover, up to the next free one.
+    carry <- function() {
+      while (col < length(until) && until[col + 1L] >= r) {
+        col <<- col + 1L
+        out[col] <<- held[col]
+      }
+    }
+    before <- spans[[r]]$before %||% 0L
+    if (before > 0L) {
+      col <- min(as.integer(before), widest)
+      out[seq_len(col)] <- ""
+    }
+    alone <- length(vals) == 1L && !any(until >= r)
+    for (i in seq_along(vals)) {
+      carry()
+      wide <- if (alone) 1L else min(spans[[r]]$col[i], widest)
+      rs <- spans[[r]]$row[i]
+      to <- min(if (rs == 0L) n else r + rs - 1L, last[r])
+      if (wide > 1L || to > r) {
+        budget <<- budget - wide * (to - r + 1L)
+        if (budget < 0L) {
+          wide <- 1L
+          to <- r
+        }
+      }
+      at <- col + seq_len(wide)
+      again <- if (nchar(vals[i]) <= 200L) vals[i] else ""
+      out[at] <- c(vals[i], rep(if (head[i]) again else "", wide - 1L))
+      if (to > r) {
+        # A column not reached before is one no cell above covers.
+        if (length(until) < max(at)) {
+          new <- seq.int(length(until) + 1L, max(at))
+          until[new] <<- 0L
+          held[new] <<- ""
+        }
+        until[at] <<- to
+        held[at] <<- c(again, rep(if (head[i]) again else "", wide - 1L))
+      }
+      col <- col + wide
+    }
+    carry()
+    out
+  }
+}
+
 #' A string built from many pieces, appended one at a time.
 #'
 #' `x <- c(x, piece)` copies `x` on every append, so a run of n pieces cost
@@ -905,6 +1098,7 @@ text_pieces <- function() {
       buf[len] <<- s
       invisible(NULL)
     },
+    last = function() if (len) buf[len] else "",
     take = function(collapse = "") {
       if (!len) return("")
       s <- paste(buf[seq_len(len)], collapse = collapse)

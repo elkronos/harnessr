@@ -55,6 +55,15 @@ ag_is_string <- function(x) {
 #' @noRd
 `%ag||%` <- function(x, y) if (is.null(x)) y else x
 
+#' A model's reply read as JSON, or NULL when it is not JSON. An escaped NUL
+#' is read as U+FFFD: the parser ends a string at one without saying so. The
+#' core reads its replies the same way.
+#' @noRd
+ag_parse_reply <- function(text) {
+  text <- gsub("(?<!\\\\)((?:\\\\\\\\)*+)\\\\u0000", "\\1\\\\ufffd", text %ag||% "", perl = TRUE)
+  tryCatch(jsonlite::parse_json(text, simplifyVector = FALSE), error = function(e) NULL)
+}
+
 #' Evaluate `expr` with numbers written as R writes them by default, not as
 #' `options(OutDec)` and `options(scipen)` ask. Both are put back.
 #' @noRd

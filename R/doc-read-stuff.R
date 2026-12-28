@@ -41,7 +41,7 @@ read_stuff <- function(chunks, question, client, spec, trace) {
   }
   ok <- usable_text(res)
   # An answer cut off at the output cap is still text, and still partial.
-  cut <- as.integer(ok && reply_cut_off(res))
+  cut <- as.integer(ok && reply_partial(res))
   # A premise verdict becomes its correction (read-premise.R); without the
   # check, the reply as it came.
   out <- premise_reply(if (ok) res$text else .NOT_FOUND, spec$premise)

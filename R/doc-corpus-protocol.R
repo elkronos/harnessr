@@ -215,7 +215,8 @@ gr_protocols <- function(name = NULL) {
 #' session in a single-byte code page: in the file, in the criteria sent to
 #' the screening model and in the audit report. If the decoded file contains
 #' a NUL character, `gr_protocol_read()` stops with `gr_bad_protocol` because
-#' cutting a line short could lose a criterion.
+#' cutting a line short could lose a criterion. It stops the same way on a key
+#' a protocol does not have, such as "exclusion" for "exclude".
 #'
 #' @param protocol A [gr_protocol()].
 #' @param path File path. `gr_protocol_read()` also accepts a JSON string.
@@ -232,8 +233,7 @@ gr_protocol_save <- function(protocol, path) {
   if (!inherits(protocol, "gr_protocol")) {
     gr_abort("`protocol` must come from gr_protocol().", class = "gr_bad_protocol")
   }
-  known <- c("name", "question", "description", "include", "exclude", "fields", "outline",
-             "recipe", "search")
+  known <- .gr_protocol_keys
   extra <- setdiff(names(protocol)[!vapply(protocol, is.null, logical(1))], known)
   if (length(extra)) {
     gr_warn(sprintf("%s %s not part of a protocol and %s not saved. Only %s are written.",
@@ -255,7 +255,8 @@ gr_protocol_save <- function(protocol, path) {
 #' @rdname gr_protocol_save
 #' @export
 gr_protocol_read <- function(path) {
-  txt <- if (length(path) == 1L && !grepl("[{}]", path) && file.exists(path)) {
+  from_file <- length(path) == 1L && !grepl("[{}]", path) && file.exists(path)
+  txt <- if (from_file) {
     # Read as UTF-8, which is what gr_protocol_save() writes. A file written
     # by an older version in a single-byte code page is transcoded rather
     # than read as mojibake.
@@ -264,16 +265,51 @@ gr_protocol_read <- function(path) {
     mark_utf8(as_chr1(path))
   }
   txt <- sub("^\ufeff", "", txt)                               # a byte-order mark
-  raw <- tryCatch(jsonlite::fromJSON(txt, simplifyVector = FALSE),
+  # A file's text is only parsed: fromJSON() would follow an address in it.
+  read <- if (from_file) jsonlite::parse_json else jsonlite::fromJSON
+  raw <- tryCatch(read(txt, simplifyVector = FALSE),
                   error = function(e) NULL)
   if (!is.list(raw)) {
     gr_abort("Could not read a protocol from that path or string: it is not JSON.",
              class = "gr_bad_protocol")
   }
+  check_protocol_keys(names(raw), .gr_protocol_keys, "The protocol")
+  fields <- raw[["fields", exact = TRUE]]
+  for (i in seq_along(fields)) {
+    check_protocol_keys(names(fields[[i]]), .gr_protocol_field_keys,
+                        sprintf("Field '%s' of the protocol", as_chr1(names(fields)[i], i)))
+  }
+  search <- raw[["search", exact = TRUE]]
+  if (is.list(search)) {
+    check_protocol_keys(names(search), .gr_protocol_search_keys, "The search of the protocol")
+    for (d in search[["databases", exact = TRUE]]) {
+      check_protocol_keys(names(d), .gr_protocol_database_keys, "A database of the protocol's search")
+    }
+  }
   as_protocol(raw)
 }
 
 # --- internals -------------------------------------------------------------
+
+# What gr_protocol_save() writes, for a protocol and for the parts of one.
+.gr_protocol_keys <- c("name", "question", "description", "include", "exclude", "fields",
+                       "outline", "recipe", "search")
+.gr_protocol_field_keys <- c("description", "type", "values")
+.gr_protocol_search_keys <- c("databases", "limits", "registration", "other", "notes")
+.gr_protocol_database_keys <- c("source", "query", "date")
+
+#' Stop on a key a protocol does not have. Passed over, "exclusion" for
+#' "exclude" screened a corpus without its exclusion criteria. "$schema" is
+#' for the editor the file was written in.
+#' @noRd
+check_protocol_keys <- function(keys, known, what) {
+  bad <- setdiff(keys, c(known, "$schema"))
+  if (length(bad)) {
+    gr_abort(sprintf("%s has %s, which is not read. The keys are %s.", what,
+                     paste(sprintf("'%s'", bad), collapse = ", "), paste(known, collapse = ", ")),
+             class = "gr_bad_protocol")
+  }
+}
 
 #' @noRd
 criteria_vector <- function(x, what) {

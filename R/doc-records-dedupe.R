@@ -384,25 +384,147 @@ record_venue_match <- function(wa, wb, loose = TRUE) {
   FALSE
 }
 
+#' The first five letters of words that name a design and not a topic.
+#' @noRd
+.gr_design_stems <- c("effec", "trial", "study", "studi", "rando", "contr", "revie", "analy",
+                      "syste", "meta", "cohor", "proto", "pilot", "repor", "evalu", "resul")
+
+#' For each row whose DOI an earlier row has, the earlier row it repeats, and
+#' the pairs that need a person's eye.
+#'
+#' A DOI names one work, but an export can give one DOI to many: the abstracts
+#' of a conference supplement all carry the supplement's. Merged on it, they
+#' were one record, which took the abstract of one work beside the title of
+#' another. Two rows are kept apart when their first authors are plainly
+#' different and so are their titles: few words in common, or a word of each
+#' that the other lacks ("depression among nursing students" and "anxiety
+#' among nursing students"). Both are asked for, since the titles of one paper
+#' differ too: a translation, a missing subtitle, another alphabet. Where only
+#' one of the two differs, the rows are merged, as a DOI says, and listed in
+#' `doubt`.
+#'
+#' Each row is compared with all the rows of its DOI at once, through the rows
+#' each word is in: pair by pair, a supplement of 2,000 took minutes.
+#' @noRd
+dedupe_doi <- function(recs) {
+  doi <- recs$doi
+  n <- length(doi)
+  hit <- match(doi, doi)
+  hit[is.na(doi) | hit == seq_len(n)] <- NA_integer_
+  out <- list(hit = hit, apart = integer(0), doubt = integer(0))
+  rows <- which(doi %in% doi[!is.na(hit)] & !is.na(doi))
+  if (!length(rows)) return(out)
+  tk <- title_key(recs$title[rows])
+  # A DOI whose rows all have one title needs no look, and is nearly every one.
+  varied <- unique(doi[rows][(tk != tk[match(doi[rows], doi[rows])]) %in% TRUE | is.na(tk)])
+  look <- doi[rows] %in% varied
+  if (!any(look)) return(out)
+  rows <- rows[look]; tk <- tk[look]
+  words <- lapply(lower_text(fold_latin(recs$title[rows])), function(v) {
+    if (is.na(v)) return(character(0))
+    w <- strsplit(v, "[^\\p{L}\\p{N}]+", perl = TRUE)[[1]]
+    unique(w[nchar(w) >= 4L])
+  })
+  # "Behavior" and "behaviour", "effect" and "effects": the same word.
+  # Words that say what kind of study it is come and go between two exports.
+  stems <- lapply(words, function(w) setdiff(substr(w, 1L, 5L), .gr_design_stems))
+  latin <- !is.na(tk) & nchar(gsub("[^a-z]", "", tk)) >= 12L
+  fa <- record_first_author(recs$authors[rows])
+  first <- record_name_words(fa$surname)
+  all_names <- record_name_words(recs$authors[rows])
+  # "O'Brien" is "OBrien" too, and "van der Berg" "Vanderberg".
+  joined <- gsub("[^a-z0-9]", "", lower_text(fold_latin(fa$surname)))
+  known <- latin & !fa$corporate & lengths(first) > 0L & !joined %in% c("anonymous", "anon") &
+    vapply(first, function(w) all(grepl("^[a-z0-9]+$", w)), logical(1))
+  first <- Map(c, first, joined)
+  all_names <- Map(c, all_names, joined)
+  root <- seq_len(n)
+  for (g in split(seq_along(rows), doi[rows])) {
+    m <- length(g)
+    # How many of a row's words each row of the group has.
+    shared <- function(x, of = x) {
+      held <- split(rep(seq_len(m), lengths(of[g])), unlist(of[g], use.names = FALSE))
+      function(k) tabulate(as.integer(unlist(held[x[[g[k]]]], use.names = FALSE)), m)
+    }
+    by_word <- shared(words); by_stem <- shared(stems)
+    by_first <- shared(first, all_names); by_all <- shared(all_names, first)
+    key <- tk[g]; size <- lengths(words[g]); n_stem <- lengths(stems[g])
+    long <- nchar(key)
+    for (k in seq_len(m)[-1L]) {
+      j <- seq_len(k - 1L)
+      common <- by_word(k)[j]
+      kept <- by_stem(k)[j]
+      same_key <- (key[j] == key[k]) %in% TRUE
+      within <- rep(FALSE, k - 1L)
+      if (!is.na(key[k])) {
+        within <- grepl(key[k], key[j], fixed = TRUE)
+        # Only a title whose words are all in this one can be a part of it.
+        part <- which(!within & (long[j] < long[k]) %in% TRUE & common >= size[j] - 2L)
+        within[part] <- vapply(key[j][part], grepl, logical(1), x = key[k], fixed = TRUE)
+      }
+      told <- !is.na(key[k]) & !is.na(key[j]) & !same_key & !within
+      few <- told & (pmin(size[k], size[j]) == 0L | common < pmin(size[k], size[j]) / 2)
+      swapped <- told & kept < n_stem[k] & kept < n_stem[j]
+      strangers <- known[g[k]] & known[g[j]] & by_first(k)[j] == 0L & by_all(k)[j] == 0L
+      apart <- (few | swapped) & strangers
+      doubt <- few | swapped | strangers & !same_key
+      i <- rows[g[k]]
+      at <- root[rows[g[j]]]
+      works <- unique(at)
+      open <- works[!works %in% at[apart]]
+      if (length(open)) {
+        # A work whose title it shares before one it merely does not contradict.
+        same <- open[!open %in% at[doubt]]
+        to <- c(same, open)[1]
+        root[i] <- to
+        out$hit[i] <- to
+        if (!length(same) || length(works) > 1L && is.na(key[k])) out$doubt <- c(out$doubt, i)
+      } else {
+        out$hit[i] <- NA_integer_
+        out$apart <- c(out$apart, i)
+      }
+    }
+  }
+  out$apart <- sort(out$apart)
+  out$doubt <- sort(out$doubt)
+  out
+}
+
+#' Say which rows with one DOI were kept apart, or merged with titles that
+#' differ (see dedupe_doi()).
+#' @noRd
+warn_shared_doi <- function(recs, by_doi) {
+  shown <- function(i) paste(sprintf("%d (%s)", recs$record_id[i], recs$doi[i])[
+    seq_len(min(length(i), 5L))], collapse = ", ")
+  if (length(by_doi$apart)) {
+    gr_warn(sprintf(paste0("%d record(s) have the DOI of an earlier record with another title and ",
+                           "another first author, and are kept as works of their own: record %s."),
+                    length(by_doi$apart), shown(by_doi$apart)), class = "gr_shared_doi")
+  }
+  if (length(by_doi$doubt)) {
+    gr_warn(sprintf(paste0("%d record(s) were merged with an earlier one on their DOI although the ",
+                           "titles differ or the authors do: record %s. Check `duplicate_of` in `$records`; ",
+                           "correct the DOI in the export if they are two works."),
+                    length(by_doi$doubt), shown(by_doi$doubt)), class = "gr_shared_doi")
+  }
+}
+
 #' Which rows repeat an earlier one.
 #'
 #' Returns the `record_id` of the first row a duplicate repeats, or NA. A DOI is
-#' exact and is tried first; the title fallback exists because conference papers
+#' tried first, unless the rows are plainly two works (dedupe_doi()); the title fallback exists because conference papers
 #' and preprints are routinely indexed without one.
 #' @noRd
-dedupe_records <- function(recs, how) {
+dedupe_records <- function(recs, how, say = TRUE) {
   n <- nrow(recs)
   out <- rep(NA_integer_, n)
   if (identical(how, "none") || n < 2L) return(out)
   # The first earlier row with the same key, or NA. match(), not an environment
   # keyed on the value: an environment's names are symbols, translated to the
   # native encoding, so in the C locale every non-Latin title warned.
-  first_of <- function(key) {
-    m <- match(key, key)
-    m[is.na(key) | m == seq_along(key)] <- NA_integer_
-    m
-  }
-  doi_hit <- first_of(recs$doi)
+  by_doi <- dedupe_doi(recs)
+  doi_hit <- by_doi$hit
+  if (say) warn_shared_doi(recs, by_doi)
   by_title <- identical(how, "doi+title")
   key <- rep(NA_character_, n)
   if (by_title) {

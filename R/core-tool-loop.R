@@ -103,7 +103,8 @@ print.hr_tool_fn <- function(x, ...) {
 #'   \describe{
 #'     \item{`text`}{The model's last reply, `""` when it gave none.}
 #'     \item{`stop`}{Why the loop ended: `"answered"`, `"cut_off"` (the
-#'       reply ended at the output cap, so `text` is not all of it),
+#'       reply ended at the output cap, or the provider ended it early, so
+#'       `text` is not all of it),
 #'       `"steps"`, `"cost"`,
 #'       `"tokens"`, another limit of the trace's governor, or `"error"` when
 #'       a request failed.}
@@ -237,6 +238,7 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
           "Your reply was cut off at the output limit. Continue from where it stopped."))))
         next
       }
+      cut <- isTRUE(res$incomplete)
       stop_reason <- if (cut) "cut_off" else "answered"
       if (cut) hr_trace_event(trace, "guard", guard = "truncated", outcome = "stopped")
       break

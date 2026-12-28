@@ -980,7 +980,7 @@ audit_synthesis <- function(synthesis) {
                        "name were not checked.</p>"), s$n_unparsed[i]),
       if (isTRUE(s$n_truncated[i] > 0L))
         sprintf(paste0("<p class='flag'>%d response(s) for this section were cut off at the ",
-                       "output cap, so the section may be incomplete.</p>"), s$n_truncated[i]),
+                       "output cap or ended early by the provider, so the section may be incomplete.</p>"), s$n_truncated[i]),
       # An empty section is partial too, and "cites nothing" did not say why.
       if (blank)
         paste0("<p class='flag'>This section is empty: no usable reply came back for it, or ",
@@ -1507,7 +1507,8 @@ audit_calibration_recall <- function(calibration) {
            "person judged eligible that the screener kept, not of every eligible study. A study ",
            "the reference missed is not counted.</p>")
   }
-  c(main, worst, caveat)
+  und <- calibration_undecided_text(calibration)
+  c(main, if (!is.null(und)) sprintf("<p class='flag'>%s</p>", esc(und)), worst, caveat)
 }
 
 #' The search, as the review has to report it.

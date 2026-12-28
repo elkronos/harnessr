@@ -1,5 +1,25 @@
 # core-transport-json.R: a model reply read as JSON.
 
+#' JSON text with each escaped NUL replaced by an escaped U+FFFD.
+#'
+#' jsonlite ends a string at the escape of a NUL, with no error and no
+#' warning: "12\\u000065 years" is read as "12". R strings cannot hold the
+#' character, so the reader has to be told where it was: the value then holds
+#' U+FFFD, which a clean document does not have, and a check against the source fails instead
+#' of passing on the shortened value. An escape counts only when its own
+#' backslash is not escaped, so text that spells the escape out is kept.
+#' Every JSON text a provider or a model wrote goes through here before it is
+#' parsed.
+#' @noRd
+json_nul_marked <- function(txt) {
+  if (!is.character(txt)) return(txt)
+  hit <- which(!is.na(txt) & grepl("\\u0000", txt, fixed = TRUE, useBytes = TRUE))
+  if (!length(hit)) return(txt)
+  txt[hit] <- gsub("(?<!\\\\)((?:\\\\\\\\)*+)\\\\u0000", "\\1\\\\ufffd",
+                   enc2utf8(txt[hit]), perl = TRUE, useBytes = TRUE)
+  mark_utf8(txt)
+}
+
 #' A schema reply's text, parsed, and whether a caller can use it.
 #'
 #' `problem` says why a reply was not usable: "not JSON", "not an object", or
@@ -21,7 +41,7 @@ json_reply <- function(text, schema = NULL, allow_empty = FALSE, own_scalars = F
              error = function(e) NULL)
   }
   fail <- function(problem) list(ok = FALSE, value = NULL, problem = problem)
-  text <- as_chr1(text)
+  text <- json_nul_marked(as_chr1(text))
   val <- parse(text)
   if (is.null(val)) {
     # Some endpoints wrap JSON in a code fence even under strict mode.

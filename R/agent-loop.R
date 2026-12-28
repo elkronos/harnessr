@@ -185,7 +185,16 @@ ag_client_model <- function(client) {
 #' @noRd
 ag_thinking_body <- function(thinking, client, model = NULL) {
   if (is.null(thinking) || identical(thinking, "auto")) return(list())
-  if (!identical(client[["api", exact = TRUE]], "messages")) return(list())
+  # A replay client asks for what the recorded run asked for.
+  api <- client[["api", exact = TRUE]]
+  if (identical(api, "replay")) {
+    api <- client[["recorded_api", exact = TRUE]]
+    by_model <- client[["recorded_apis", exact = TRUE]]
+    if (!api %in% "messages" && !is.null(model) && model %in% names(by_model)) {
+      api <- by_model[[model]]
+    }
+  }
+  if (!identical(api, "messages")) return(list())
   if (identical(thinking, "on")) return(list(thinking = list(type = "adaptive")))
   info <- tryCatch(suppressWarnings(hr_model_info(model %ag||% "")), error = function(e) NULL)
   off <- as.character(info$thinking_off %ag||% NA_character_)[1]
@@ -293,6 +302,11 @@ ag_loop_react_min <- function(state, ctx) {
                      reason = "the run stopped before the test gate gave a result")
       ag_loop_finish(state, ctx)
       state$finish_pending <- FALSE
+      # What a resume could not put back is said once the model is asked again.
+      if (identical(state$status, "running") && !is.null(state$resume_note)) {
+        state$messages <- c(state$messages, list(state$resume_note))
+      }
+      state$resume_note <- NULL
       ag_loop_checkpoint(state, ctx)
       next
     }
@@ -405,12 +419,14 @@ ag_loop_react_min <- function(state, ctx) {
       }
       state$continuations <- 0L
       state$final_text <- res$text %ag||% ""
+      ag_loop_save_reply(state, ctx)
       ag_loop_finish(state, ctx)
       if (identical(state$stop_reason, "questions")) return(state)
       ag_loop_checkpoint(state, ctx)
       next
     }
     state$continuations <- 0L
+    ag_loop_save_reply(state, ctx)
     nudge <- FALSE
     for (call in calls) {
       decision <- ag_policy_check(ctx$policy, call, ctx)
@@ -656,6 +672,10 @@ ag_gate_attempt <- function(round, run, diff, step) {
 #' counted on `state` when one is given. `ctx$gate_recheck = FALSE` leaves
 #' the check out, as it was before, so the two can be compared. With
 #' `own_tests = FALSE` a visible run leaves out the test files the model added.
+#'
+#' The files the harness keeps out of every patch (`.harnessr/`, an `.Rcheck`
+#' folder and the like) are set aside while the tests run: a pass that read
+#' one would not follow from the patch.
 #' @noRd
 ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden) {
   sb <- ctx$sandbox
@@ -684,7 +704,9 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
       res
     }, own = own)
   })
-  res <- ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
+  aside <- if (is.function(sb$left_out) && is.function(sb$without)) sb$left_out(harness = TRUE)
+  tests <- function() ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
+  res <- if (length(aside)) sb$without(aside, tests()) else tests()
   undone <- if (isFALSE(ctx$gate_recheck)) character(0) else ag_gate_protect(ctx, held, swapped)
   if (!length(undone)) {
     out <- list(res = res, verdict = ag_gate_verdict(ctx, res), tampered = FALSE)
@@ -1052,7 +1074,7 @@ ag_test_byproducts <- function(changes, call) {
 ag_runs_tests <- function(call) {
   if (!identical(call$name, "bash")) return(FALSE)
   args <- if (is.list(call$arguments)) call$arguments else
-    tryCatch(jsonlite::fromJSON(call$arguments %ag||% "{}", simplifyVector = FALSE),
+    tryCatch(jsonlite::parse_json(call$arguments %ag||% "{}", simplifyVector = FALSE),
              error = function(e) list())
   if (!is.list(args) || !ag_is_string(args$command)) return(FALSE)
   pat <- paste0("\\b(test_(dir|file|check|local|package|active_file)|devtools::test|",
@@ -1089,6 +1111,16 @@ ag_loop_checkpoint <- function(state, ctx) {
     ref <- ctx$checkpoint(state)
     if (ag_is_string(ref)) hr_trace_event(ctx$trace, "checkpoint", ref = ref)
   }
+  invisible(NULL)
+}
+
+#' Save the reply just received, before its tools or the test gate run, when
+#' the context says how. A run killed in a tool or in the tests then keeps
+#' the reply it paid for, its cost and its place in the call count. It adds
+#' no event: the checkpoint after the step is the one the trace lists.
+#' @noRd
+ag_loop_save_reply <- function(state, ctx) {
+  if (is.function(ctx$save_reply)) ctx$save_reply(state)
   invisible(NULL)
 }
 

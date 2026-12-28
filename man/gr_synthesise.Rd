@@ -107,7 +107,11 @@ studies are cited, wrote a citation the check cannot read, cited a study
 more often than the draft did, or took the citation marker off a claim
 sentence that stays (each a \code{gr_coherence_rejected} warning); if it
 arrived truncated (\code{gr_coherence_truncated}); if it strengthened a
-claim (\code{gr_revision_escalated}); or if it introduced a figure the draft
+claim (\code{gr_revision_escalated}); if it turned a claim round, taking out or
+putting in a "not", writing "higher" for "lower" or exchanging the two
+sides of a comparison (\code{gr_revision_reversed}), or gave a claim to another
+study (\code{gr_coherence_rejected}), as far as the words of the two sentences
+show it; or if it introduced a figure the draft
 did not have (\code{gr_revision_new_figure}): one the draft gives in no form,
 so a figure changed or rounded counts, and 0.61 written as .61 does not.
 Off by default: each pass costs a call and lets a model change finished
@@ -469,12 +473,14 @@ against a person checking the figures.
 A figure counts as found in any form a faithful copy may give it: \code{.61} for
 0.61, \code{45.20} for 45.2, \code{1204} for 1,204, \verb{12 450} for 12,450 (grouped by
 a space, where that is the row's figure), a minus sign or none, either side
-of a dash in a range, \verb{45.2 million} for 45,200,000, \verb{4 x 10^-4} for
+of a dash in a range, \verb{0,61} or a middle dot for 0.61, \verb{45.2 million} for 45,200,000, \verb{4 x 10^-4} for
 0.0004, \verb{100,000} for a numeric field shown as \code{1e+05}, \verb{45\%} for 0.45,
 \code{12} for "twelve", and rounded to the places it is written to (0.61 or 0.6
 for 0.613, never 0.62). A row's percentage read as a proportion, or its
 scaled figure at full value, must match exactly: rounded as well, a pooled
-estimate no study reported matched a row's unrelated percentage.
+estimate no study reported matched a row's unrelated percentage. The
+digits of a scaled figure count only where the row gives them with no
+scale: \verb{45.2 billion} is not found in \verb{45.2 million}.
 
 A figure also counts when it is the total of a numeric field over the rows
 the sentence cites. It counts when it is worked out from two other figures

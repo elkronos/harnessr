@@ -91,7 +91,10 @@ a tenth of the input price or less for it. In a coding agent, where every
 step resends the whole conversation, that is most of the cost. The
 tokens read from and written to the cache are reported in each step's
 usage and priced with \code{cached_input_usd} and \code{cache_write_usd}
-(\code{\link[=hr_register_model]{hr_register_model()}}). An account whose key is not tied to a
+(\code{\link[=hr_register_model]{hr_register_model()}}). Without a \code{cache_write_usd} the tokens written are
+priced at 1.25 times the input price, the five-minute rate, and the first
+request that writes some warns (class \code{hr_cache_write_price}). Register
+the rate of a one-hour cache, which is higher. An account whose key is not tied to a
 workspace also needs \code{headers = c("anthropic-workspace-id" = ...)}.
 The API version used refuses \code{temperature}, so none is sent.
 }
@@ -120,6 +123,11 @@ of the \code{\link[=hr_cache]{hr_cache()}} key, as it leaves out \code{api_key}.
 A rotating bearer or a per-request correlation id would otherwise make
 every cache lookup miss. If a header changes \emph{which} model answers, give that
 client its own \code{base_url} or \code{model} so the cache can tell them apart.
+
+A redirect to another host is not followed, since the request would take
+its key header and its text there: the call fails and names the address. A
+307 or 308 within the same scheme, host and port is followed, and so is
+one from \code{http} to \code{https} on the same host.
 }
 
 \examples{

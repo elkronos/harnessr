@@ -116,7 +116,7 @@ ag_diagnose <- function(path) {
     ag_abort("`path` must be a run folder or a folder of runs.", "gr_bad_setting")
   }
   found <- list.files(path, pattern = "^result\\.json$", recursive = TRUE, full.names = TRUE)
-  dirs <- sort(unique(dirname(found)), method = "radix")
+  dirs <- audit_sort(unique(dirname(found)))
   parts <- lapply(dirs, ag_diag_run)
   runs <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "run")) else ag_diag_run_row()
   issues <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "issues")) else ag_diag_issue_rows()
@@ -432,8 +432,8 @@ ag_diag_run <- function(dir) {
       obs <- as.character(d$observation %ag||% "")
       status <- as.character(d$status %ag||% "ok")
       cl <- calls[[as.character(d$call_id %ag||% "")]]
-      args <- tryCatch(jsonlite::fromJSON(as.character(cl$arguments %ag||% "{}"),
-                                          simplifyVector = FALSE), error = function(e) list())
+      args <- tryCatch(jsonlite::parse_json(as.character(cl$arguments %ag||% "{}"),
+                                            simplifyVector = FALSE), error = function(e) list())
       if (!is.list(args)) args <- list()
       if (identical(name, "run_tests")) {
         n_tests <- n_tests + 1L

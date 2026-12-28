@@ -430,7 +430,9 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' one document at a time and stops where it would have stopped. Two things
 #' differ. A request to stop ([hr_request_stop()]) takes effect after the
 #' group in flight, and an interrupted group's requests are counted but its
-#' replies are lost. Providers limit requests per minute, so raise
+#' replies are lost. So are those of a group whose worker process was killed:
+#' under `on_error = "continue"` it warns (class `gr_group_lost`) and screens
+#' that group and the rest one document at a time. Providers limit requests per minute, so raise
 #' `concurrent` in steps. `stop_rule = "act"` needs each decision before the
 #' next request and takes `concurrent = 1` only.
 #'
@@ -595,7 +597,10 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
                      overrides = list(...),
                      stop_when = if (identical(stop_rule, "act")) {
                        screen_stop_when(stop_target, stop_alpha)
-                     }, concurrent = concurrent)
+                     }, concurrent = concurrent,
+                     # Found missing at the second look, its key stopped the call
+                     # after the whole first look was paid for, and lost it.
+                     also_client = second_model$client)
 
   docs <- out$summary$document
   answers <- out$answers[docs]

@@ -28,6 +28,10 @@ the API's stop reason (\code{"length"} for a reply cut off at the output cap,
 whatever the provider called it, and \code{NA} when the client reports none),
 whether a retry could help, the model id the call asked for, and the
 parsed response body.}
+\item{\code{incomplete}}{\code{TRUE}, and there only then, when \code{ok} is \code{TRUE} and
+\code{finish_reason} says that the reply is not whole: it was cut off at the
+output cap, or the provider ended it early (a content filter, an error,
+a paused turn).}
 \item{\code{cached}}{\code{TRUE} when the reply came from an \code{\link[=hr_cache]{hr_cache()}} or an
 \code{\link[=hr_replay_client]{hr_replay_client()}} rather than the network.}
 \item{\code{served_model}, \code{response_id}, \code{fingerprint}}{The provider's report

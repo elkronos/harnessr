@@ -459,3 +459,28 @@ test_that("gr_resolve() records who settled a deferred record, and when", {
   expect_error(gr_resolve(s, "not-a-document.txt", "exclude", by = "AB"),
                class = "gr_reference_mismatch")
 })
+
+test_that("a second model with no key stops the screen before anything is paid", {
+  withr::local_envvar(OPENAI_API_KEY = NA)
+  f <- withr::local_tempfile(lines = "Study one randomised adults.", fileext = ".txt")
+  n <- 0
+  cl <- hr_mock_client(function(m, p) {
+    n <<- n + 1
+    '{"decision":"unclear","reason":"r","criterion":"A trial","quote":null}'
+  })
+  run <- function(second, store = NULL) {
+    suppressWarnings(suppressMessages(
+      gr_screen(f, question = "Q?", include = "A trial", client = cl, unclear = "second_model",
+                second_model = list(model = "gpt-4o", client = second), store = store)))
+  }
+  expect_error(run(hr_client(model = "gpt-4o")), class = "gr_auth_error")
+  expect_equal(n, 0)
+  # A run answered from its store sends nothing and needs no key.
+  store <- withr::local_tempdir()
+  yes <- hr_mock_client(function(m, p) {
+    '{"decision":"include","reason":"r","criterion":"A trial","quote":null}'
+  })
+  cl <- yes
+  first <- run(yes, store)
+  expect_equal(run(hr_client(model = "gpt-4o"), store)$table$decision, "include")
+})

@@ -513,7 +513,7 @@ exp_interrupted_read <- function(dir, ids = FALSE) {
   lines <- readLines(f, warn = FALSE, encoding = "UTF-8")
   lines <- lines[grepl("[^[:space:]]", lines, useBytes = TRUE)]
   rows <- lapply(lines, function(ln) {
-    r <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
+    r <- tryCatch(jsonlite::parse_json(ln, simplifyVector = FALSE), error = function(e) NULL)
     if (!is.list(r) || is.null(r[["arm"]])) return(NULL)
     chr <- function(nm) if (is.null(r[[nm]])) NA_character_ else as.character(r[[nm]])[1]
     num <- function(nm) {
@@ -669,7 +669,7 @@ hr_experiment_read <- function(dir) {
     lines <- lines[grepl("[^[:space:]]", lines, useBytes = TRUE)]
     bad <- 0L
     for (ln in lines) {
-      r <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
+      r <- tryCatch(jsonlite::parse_json(ln, simplifyVector = FALSE), error = function(e) NULL)
       # By exact name: `$` would take a line with `arm_hash` alone for one
       # with an `arm`.
       if (is.null(r) || !is.list(r) || is.null(r[["arm"]])) {
@@ -1674,7 +1674,7 @@ exp_base_record <- function(g, hash, task, run_dir, started) {
   # A task's tags, when it has any, as one string: "a;b".
   tags <- if (is.list(task)) task[["tags"]]
   if (is.character(tags) && length(tags) && !anyNA(tags)) {
-    rec$tags <- paste(sort(unique(tags), method = "radix"), collapse = ";")
+    rec$tags <- paste(sort_radix(unique(tags)), collapse = ";")
   }
   # What the report groups by, when a task says it.
   for (nm in c("family", "size", "split")) {

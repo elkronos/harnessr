@@ -119,9 +119,25 @@ test_that("a group that ends early leaves the count of what it sent with the run
     fn(x[[1]], trace)
     stop("a worker died")
   }, .package = "harnessr")
-  expect_error(quiet(screen_abstracts(abstract_records(4), trace = tr, concurrent = 2)),
-               "a worker died")
+  expect_error(quiet(screen_abstracts(abstract_records(4), trace = tr, concurrent = 2,
+                                      on_error = "stop")), "a worker died")
   expect_identical(tr$calls, 1L)
+
+  # Told to go on, it reads the group and the rest one at a time.
+  tr <- hr_trace()
+  expect_warning(s <- suppressMessages(screen_abstracts(abstract_records(30), trace = tr,
+                                                        concurrent = 2)),
+                 "a worker died", class = "gr_group_lost")
+  expect_true(all(s$table$status == "ok"))
+  expect_identical(tr$calls, 31L)
+  # The lost request counts against the limits.
+  for (cap in c(1, 3)) {
+    s <- quiet(screen_abstracts(abstract_records(4), max_total_calls = cap, concurrent = 2))
+    expect_lte(s$trace$calls, cap)
+  }
+  tr <- hr_trace(governor = hr_governor(max_calls = 3))
+  quiet(screen_abstracts(abstract_records(4), trace = tr, concurrent = 2))
+  expect_identical(tr$calls, 3L)
 })
 
 test_that("without the packages that run workers it says so and screens one at a time", {
@@ -150,4 +166,74 @@ test_that("settings that cannot work are refused", {
     expect_error(screen_abstracts(recs, concurrent = v), class = "gr_bad_setting")
   }
   expect_error(screen_abstracts(recs, concurrent = 2, stop_rule = "act"), class = "gr_bad_setting")
+})
+
+test_that("copies of a text whose read failed do not take a group past a limit", {
+  skip_if_no_future()
+  f <- vapply(c(rep("one", 4), "two", "three", "four", "five"), function(w) {
+    p <- tempfile(fileext = ".txt")
+    writeLines(sprintf("Study %s randomised adults to two groups.", w), p)
+    p
+  }, "", USE.NAMES = FALSE)
+  failing <- function(price = NULL) {
+    cl <- hr_mock_client(function(m, p) {
+      if (grepl("Study one", m[[length(m)]]$content)) stop("HTTP 500")
+      '{"decision":"include","reason":"r","criterion":"A trial","quote":null}'
+    })
+    if (!is.null(price)) cl$model <- price
+    cl
+  }
+  run <- function(...) {
+    suppressMessages(gr_screen(f, question = "Q?", include = "A trial", concurrent = 2, ...))
+  }
+  classes <- character(0)
+  s <- withCallingHandlers(run(client = failing(), max_total_calls = 5), warning = function(w) {
+    classes <<- c(classes, class(w))
+    invokeRestart("muffleWarning")
+  })
+  expect_identical(s$trace$calls, 5L)
+  expect_true("gr_corpus_call_cap" %in% classes)
+  expect_identical(s$table$status, c("failed", rep("skipped", 3), rep("ok", 4)))
+
+  tr <- hr_trace(governor = hr_governor(max_calls = 5))
+  s <- suppressWarnings(run(client = failing(), trace = tr))
+  expect_identical(tr$calls, 5L)
+  expect_identical(sum(s$table$status == "ok"), 4L)
+
+  # With room for one more, one more copy is tried and the next is not.
+  s <- suppressWarnings(run(client = failing(), max_total_calls = 6))
+  expect_identical(s$trace$calls, 6L)
+
+  # A copy of a text that was read costs nothing and is still a duplicate.
+  g <- f[c(5, 5, 6, 7, 8)]
+  s <- suppressWarnings(suppressMessages(
+    gr_screen(g, question = "Q?", include = "A trial", concurrent = 2, client = failing(),
+              max_total_calls = 4)))
+  expect_identical(s$table$status, c("ok", "duplicate", "ok", "ok", "ok"))
+})
+
+test_that("the dollars of a group's waiting answers count when a copy is read", {
+  skip_if_no_future()
+  hr_register_model("priced-waiting", context_window = 1e5, max_output = 200, input_usd = 1,
+                    output_usd = 10000)
+  f <- vapply(c(rep("one", 6), "two", "three", "four", "five"), function(w) {
+    p <- tempfile(fileext = ".txt")
+    writeLines(sprintf("Study %s randomised adults to two groups.", w), p)
+    p
+  }, "", USE.NAMES = FALSE)
+  cl <- hr_mock_client(function(m, p) {
+    txt <- if (grepl("Study one", m[[length(m)]]$content)) "not json" else
+      '{"decision":"include","reason":"r","criterion":"A trial","quote":null}'
+    harnessr:::gr_result(TRUE, txt, usage = list(input = 100L, output = as.integer(p$max_output)))
+  })
+  cl$model <- "priced-waiting"
+  run <- function(...) {
+    suppressWarnings(quiet(gr_screen(f, question = "Q?", include = "A trial", client = cl,
+                                     model = "priced-waiting", concurrent = 2, ...)))
+  }
+  tr <- hr_trace(governor = hr_governor(max_cost_usd = 11))
+  run(trace = tr, max_total_usd = Inf)
+  expect_lte(tr$spent_usd, 11)
+  # The document that reaches `max_total_usd` is the last, as one at a time.
+  expect_lte(run(max_total_usd = 11)$trace$spent_usd, 13)
 })

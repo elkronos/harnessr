@@ -70,7 +70,11 @@ default) leaves it in the run folder. \code{"branch"} also makes a new local
 branch, \verb{harnessr/<run id>}, with one commit on the commit the run
 started from, by the committer harnessr. Your files, your index and the
 branch you are on stay as they are, no hook or filter runs, and nothing
-is pushed. A run that did not pass makes no branch. No profile, overlay
+is pushed. A run that did not pass makes no branch. Where git changes
+line ends on checkout (files stored with CRLF under a \code{text} attribute,
+or \code{core.autocrlf} in the repository's own settings), the patch may not
+fit the stored files: no branch is made then, with a warning, and
+\verb{git apply} of \code{patch.diff} in a checkout works. No profile, overlay
 or model can set this.}
 }
 \value{
@@ -101,8 +105,14 @@ to your repository (\code{safety.apply_patch}).}
 \item{\code{auto_resumes}}{How many times the run resumed by itself
 (\code{loop.auto_resume}), if it did.}
 \item{\code{ignored_files}}{New files in the workspace that are not in the
-patch because a \code{.gitignore} covers them, if any. A run that passed
-with one of them may not pass from its patch alone. Under
+patch because a \code{.gitignore} covers them, or because the harness
+leaves them out (\verb{.harnessr/}, \code{.RData}, \code{.Rhistory} and an \code{.Rcheck}
+folder at the root, and what testthat leaves under
+\verb{tests/testthat/}), if any. The harness's own files in \verb{.harnessr/}
+are not listed. A file this user may not read is: it ends the run
+\code{"error"}, and \code{stop_reason} names it. The tests that decide the run never see the ones the
+harness leaves out; a run that passed with one of the others may not
+pass from its patch alone. Under
 \code{safety.ignored_files = "include"}, the default, new text files a
 \code{.gitignore} covers are put in the patch (up to 20 files and 256 KB
 together) and named in \code{ignored_included}; binary files, files past
@@ -110,6 +120,9 @@ the limits and what a test run leaves behind stay out and are
 listed here. \code{"flag"} puts none in the patch, and \code{"fail"} ends a
 run \code{"failed"}, with the stop reason \code{"ignored_files"}, when its
 tests passed with such a text file.}
+\item{\code{ignored_lost}}{Files of that kind that the run had made before it
+was stopped or killed and that \code{\link[=ag_resume]{ag_resume()}} could not put back, if
+any: a run keeps their names and not their contents.}
 \item{\code{caps_off}}{The caps the run had switched off, if any.}
 \item{\code{secrets_found}}{The names of credentials whose values turned up
 in the patch, the last reply or the trace. Such a run ends

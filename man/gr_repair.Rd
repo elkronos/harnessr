@@ -86,12 +86,15 @@ text they move:
 for a sentence that cites a verified record.}
 \item{\code{insert_quote}}{Insert, after a flagged sentence, a quotation from
 a study's verified evidence, word for word, with its citation. Refused
-unless the quote is found in that study's verified values.}
+unless the quote is found in that study's verified values and starts
+and ends on whole words and whole numbers, with their signs.}
 \item{\code{copy}, \code{move}}{Copy or move one exact sentence to after another.}
 \item{\code{rewrite}}{Replace a flagged sentence with new words: the last
 resort. Refused unless the new sentence cites only verified records,
 cites at least one, and each recognized numeric figure occurs in
 the old sentence or the verified quotes of the cited studies.
+A figure may not change its percent sign or its scale, as from
+million to billion.
 This checks written figures. It cannot confirm units, quantities
 spelled out in words or the meaning of a claim. A spaced hyphen
 in \code{12 - 15} separates two values. In \code{2024 -3.5} the minus

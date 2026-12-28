@@ -781,7 +781,8 @@ print.hr_judgement <- function(x, ...) {
 #'   \item{`judge`}{The judge's decision: `positive` or another value, `NA`
 #'     when it was unresolved or failed.}
 #'   \item{`human`}{The blind human label on the same scale; rows with `NA`
-#'     are left out.}
+#'     or a blank are left out. Labels given as grades that are not among the
+#'     configuration's grades count as negative, with a warning.}
 #'   \item{`consistent`}{Optional. `FALSE` where the judge's verdict changed
 #'     with the order.}
 #'   \item{`outcome`}{Optional, used when `consistent` is absent: the
@@ -898,8 +899,8 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                               cluster = NULL) {
   check_judge_config(judge_config)
   if (!is.null(cluster) && (!is.data.frame(labels) || length(cluster) != nrow(labels) ||
-                            anyNA(cluster))) {
-    gr_abort("`cluster` must give the cluster of every row of `labels`, with no NA.",
+                            unnamed_cluster(cluster))) {
+    gr_abort("`cluster` must give the cluster of every row of `labels`, with no NA or blank.",
              class = "gr_bad_setting")
   }
   if (!is.null(task) && (!is.character(task) || length(task) != 1L || is.na(task) ||
@@ -911,7 +912,8 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   parts <- list(mode = judge_config$mode, orders = judge_config$orders,
                 positive = judge_config$positive,
                 pass_levels = judge_config[["pass_levels", exact = TRUE]],
-                levels = judge_config$rubric_object$levels, hash = judge_config$hash)
+                levels = judge_config$rubric_object$levels, hash = judge_config$hash,
+                grades = judge_config[["grades", exact = TRUE]])
   stats <- validation_stats(parts, labels, n_pos_min = n_pos_min, n_neg_min = n_neg_min,
                             positive = positive, B = B, conf = conf, seed = seed)
   rec <- c(list(config_hash = judge_config$hash,
@@ -1053,7 +1055,7 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
   # for a missing `consistent`.
   column <- function(nm) if (nm %in% names(labels)) labels[[nm]] else NULL
   pass_levels <- parts$pass_levels
-  by_pass_levels <- FALSE
+  by_pass_levels <- by_grade <- FALSE
   if (!is.null(resolved)) {
     positive <- resolved
     by_pass_levels <- !is.null(pass_levels) && identical(as.character(positive),
@@ -1071,8 +1073,11 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
     pass <- pass_levels %||% parts$positive
     positive <- if (grade_text && !is.null(pass)) pass else TRUE
     by_pass_levels <- grade_text && !is.null(pass_levels)
+    by_grade <- grade_text && !is.null(pass)
   } else if (length(positive) != 1L || is.na(positive)) {
     gr_abort("`positive` must be one value.", class = "gr_bad_setting")
+  } else {
+    by_grade <- identical(parts$mode, "grade") && as.character(positive) %in% parts[["grades"]]
   }
   if (!is.null(column("config_hash"))) {
     h <- as.character(column("config_hash"))
@@ -1082,11 +1087,11 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
                class = "hr_judge_config_mismatch")
     }
   }
-  human <- column("human")
+  human <- blank_label_na(column("human"))
   keep <- !is.na(human)
   n_dropped <- sum(!keep)
   pos_h <- as.character(human[keep]) %in% as.character(positive)
-  judge <- column("judge")[keep]
+  judge <- blank_label_na(column("judge"))[keep]
   resolved_j <- !is.na(judge)
   # An unresolved or failed verdict is not a positive call, as in the scorer.
   pos_j <- resolved_j & as.character(judge) %in% as.character(positive)
@@ -1110,6 +1115,21 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
               quoted(positive), quoted(utils::head(seen, 5)))
     }
     gr_abort(msg, class = "gr_bad_setting")
+  }
+  # Read against the configuration's own grades, a label that is not one of
+  # them ("Pass", "unclear", 7 on a scale of 5) counts as negative. That can
+  # be what the person meant, so it is said and not refused.
+  grades <- parts[["grades", exact = TRUE]]
+  if (by_grade && !is.null(grades)) {
+    off <- setdiff(as.character(human[keep]), as.character(grades))
+    if (length(off)) {
+      quoted <- function(v) paste(encodeString(as.character(v), quote = "\""), collapse = ", ")
+      gr_warn(sprintf(paste0("%d `human` label(s) are not among the judge's grades (%s) and ",
+                             "count as negative: %s. Correct the spelling, or set to `NA` a ",
+                             "row no person decided."),
+                      sum(as.character(human[keep]) %in% off), quoted(grades),
+                      quoted(utils::head(off, 5))), class = "hr_label_off_scale")
+    }
   }
   # A judge column on another scale than `human` (TRUE/FALSE beside
   # "pass"/"fail") would never equal `positive` and count as all negative.

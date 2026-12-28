@@ -30,7 +30,8 @@ prompt, takes their place. It joins three things:
 \item the decisions ledger as it stands, when the conversation keeps
 one (see "Decisions ledger" in \code{\link[=hr_conversation]{hr_conversation()}});
 \item a note of the turns left out, by id and by who wrote them, and a
-fixed line for each reply cut off at the output cap.
+fixed line for each reply cut off at the output cap or ended early by
+the provider.
 }
 The restart covers every turn but the system prompt and the turns added
 since the last reply, that reply included, which follow the restart
@@ -63,6 +64,7 @@ A turn cut to fit ends with a marker in square brackets that gives the
 characters of that turn left out. The ledger follows the user's words
 under its own heading, and each reply cut off at the output cap adds the
 line "Did not complete: turn K, a reply cut off at the output cap."
+One the provider ended early gets a line that says so.
 
 The stored history never changes: \code{as.data.frame(conv)} lists every
 turn and \code{\link[=hr_turn]{hr_turn()}} returns any of them. Each later restart is built

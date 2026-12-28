@@ -351,7 +351,8 @@ flagged$stats$hidden_text
 
 The `"standard"` preset's `control_chars` cleaner removes zero-width
 characters later in any case, so here the finding is the only trace of the
-character. Hiding that only rendering shows, such as white text on a white
+character. It also removes a soft hyphen inside a word. Beside a number it
+writes one as a hyphen, since some PDF fonts use it for a minus sign. Hiding that only rendering shows, such as white text on a white
 page or text behind an image, is not found. `?gr_ingest_spec` lists what each
 format is checked for. The setting reports what it finds and makes no claim
 that a document is safe. `vignette("agent-safety")` covers planted

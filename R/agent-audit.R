@@ -58,7 +58,7 @@ audit_trace_output <- function(file) {
       if (!is.list(cl)) { calls <- c(calls, chr(cl)); next }
       args <- chr(cl$arguments)
       decoded <- unlist(lapply(args, function(a) {
-        chr(tryCatch(jsonlite::fromJSON(a, simplifyVector = FALSE), error = function(e) NULL))
+        chr(tryCatch(jsonlite::parse_json(a, simplifyVector = FALSE), error = function(e) NULL))
       }), use.names = FALSE)
       calls <- c(calls, chr(cl$name), args, decoded)
     }

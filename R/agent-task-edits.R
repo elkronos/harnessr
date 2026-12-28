@@ -504,8 +504,7 @@ ag_edits_ask <- function(st, name, editor, system, user, schema) {
     st$short <- sprintf("a cap refused the editor's request (%s)", tr$stop_reason %ag||% "budget")
   }
   if (!isTRUE(res$ok)) return(paste("the request failed:", res$error %ag||% "no reason given"))
-  v <- tryCatch(jsonlite::fromJSON(res$text %ag||% "", simplifyVector = FALSE),
-                error = function(e) NULL)
+  v <- ag_parse_reply(res$text)
   if (is.list(v)) v else "the reply was not the JSON asked for"
 }
 

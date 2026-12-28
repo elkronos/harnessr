@@ -498,11 +498,11 @@ embed_post <- function(client, url, headers, body, admit = NULL) {
     attempt <- attempt + 1L
     track(TRUE)
     resp <- tryCatch(
-      httr::POST(url,
-                 httr::content_type_json(),
-                 httr::add_headers(.headers = headers),
-                 httr::timeout(timeout_within_run(client$timeout, client)),
-                 body = body, encode = "json"),
+      client_post(url,
+                  httr::content_type_json(),
+                  httr::add_headers(.headers = headers),
+                  httr::timeout(timeout_within_run(client$timeout, client)),
+                  body = body, encode = "json"),
       error = function(e) e)
     if (inherits(resp, "condition")) {
       if (!transport_error_unsent(conditionMessage(resp))) maybe_billed <- maybe_billed + 1L
@@ -535,6 +535,8 @@ embed_http_problem <- function(resp) {
   if (inherits(resp, "condition")) return(paste0("Transport error: ", conditionMessage(resp)))
   status <- as_int1(httr::status_code(resp), NA_integer_)
   if (is.na(status) || status < 300L) return("the response was not readable JSON")
+  moved <- redirect_problem(resp)
+  if (!is.null(moved)) return(sprintf("HTTP %d: %s", status, moved))
   body <- tryCatch(httr::content(resp, as = "text", encoding = "UTF-8"), error = function(e) "")
   msg <- tryCatch({
     js <- jsonlite::parse_json(body)

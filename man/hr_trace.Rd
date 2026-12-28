@@ -120,7 +120,9 @@ also what an \code{\link[=hr_replay_client]{hr_replay_client()}} looks a call up
 larger cap its request is sent with; see \code{\link[=hr_call]{hr_call()}}), \code{temperature}
 (\code{NA} when none was sent), \code{effort}, \code{schema_name}, and SHA-256 hashes
 of the JSON schema (\code{schema_hash}) and of the extra body fields the
-client and the call added (\code{extra_body_hash}). For an \code{\link[=hr_client]{hr_client()}} it
+client and the call added (\code{extra_body_hash}), with
+\code{extra_body_from = "client"} when the call added none. For an
+\code{\link[=hr_client]{hr_client()}} it
 is read from the request body; for a handler, from the parameters the
 handler was given, which carry no extra body fields. A call answered
 from an \code{\link[=hr_cache]{hr_cache()}} records what would have been sent, and one a replay

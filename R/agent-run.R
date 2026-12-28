@@ -415,7 +415,11 @@ ag_offline_client <- function(client) {
 #'   branch, `harnessr/<run id>`, with one commit on the commit the run
 #'   started from, by the committer harnessr. Your files, your index and the
 #'   branch you are on stay as they are, no hook or filter runs, and nothing
-#'   is pushed. A run that did not pass makes no branch. No profile, overlay
+#'   is pushed. A run that did not pass makes no branch. Where git changes
+#'   line ends on checkout (files stored with CRLF under a `text` attribute,
+#'   or `core.autocrlf` in the repository's own settings), the patch may not
+#'   fit the stored files: no branch is made then, with a warning, and
+#'   `git apply` of `patch.diff` in a checkout works. No profile, overlay
 #'   or model can set this.
 #' @param keep_sandbox Whether to keep the sandbox's folder after the run.
 #' @param allow_uncapped Whether a run with a real model may run with its
@@ -454,8 +458,14 @@ ag_offline_client <- function(client) {
 #'     \item{`auto_resumes`}{How many times the run resumed by itself
 #'       (`loop.auto_resume`), if it did.}
 #'     \item{`ignored_files`}{New files in the workspace that are not in the
-#'       patch because a `.gitignore` covers them, if any. A run that passed
-#'       with one of them may not pass from its patch alone. Under
+#'       patch because a `.gitignore` covers them, or because the harness
+#'       leaves them out (`.harnessr/`, `.RData`, `.Rhistory` and an `.Rcheck`
+#'       folder at the root, and what testthat leaves under
+#'       `tests/testthat/`), if any. The harness's own files in `.harnessr/`
+#'       are not listed. A file this user may not read is: it ends the run
+#'       `"error"`, and `stop_reason` names it. The tests that decide the run never see the ones the
+#'       harness leaves out; a run that passed with one of the others may not
+#'       pass from its patch alone. Under
 #'       `safety.ignored_files = "include"`, the default, new text files a
 #'       `.gitignore` covers are put in the patch (up to 20 files and 256 KB
 #'       together) and named in `ignored_included`; binary files, files past
@@ -463,6 +473,9 @@ ag_offline_client <- function(client) {
 #'       listed here. `"flag"` puts none in the patch, and `"fail"` ends a
 #'       run `"failed"`, with the stop reason `"ignored_files"`, when its
 #'       tests passed with such a text file.}
+#'     \item{`ignored_lost`}{Files of that kind that the run had made before it
+#'       was stopped or killed and that [ag_resume()] could not put back, if
+#'       any: a run keeps their names and not their contents.}
 #'     \item{`caps_off`}{The caps the run had switched off, if any.}
 #'     \item{`secrets_found`}{The names of credentials whose values turned up
 #'       in the patch, the last reply or the trace. Such a run ends
@@ -1211,11 +1224,15 @@ ag_run_dir <- function(run_dir) {
   normalizePath(run_dir, winslash = "/")
 }
 
-#' Write `x` as pretty JSON.
+#' Write `x` as pretty JSON. The file is written beside `path` and renamed
+#' over it, so a run killed here leaves the old file or the new one whole.
 #' @noRd
 ag_write_json <- function(x, path) {
+  tmp <- file.path(dirname(path), paste0(".", basename(path)))
   writeLines(jsonlite::toJSON(x, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null",
-                              digits = NA), path, useBytes = TRUE)
+                              digits = NA), tmp, useBytes = TRUE)
+  if (!file.rename(tmp, path)) ag_abort(sprintf("Could not write '%s'.", path))
+  invisible(path)
 }
 
 #' The record of the tools offered through tools.extra: name, version and
@@ -1421,6 +1438,9 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
   ctx$saver$total <- 0
   ctx$saver$cost <- 0
   ctx$saver$at <- NULL
+  ctx$save_reply <- function(state) {
+    ag_checkpoint_save(state, ctx_ref$ctx, run_dir, reply = TRUE)
+  }
   # New text files a .gitignore covers go into the patch, within limits,
   # unless safety.ignored_files says otherwise.
   ctx$ignored_files <- ag_setting(v, "safety.ignored_files")
@@ -1463,9 +1483,19 @@ ag_run_loop <- function(state, ctx, values, fn = NULL) {
 #' is due, so a run that is killed leaves the steps it took, and a resume
 #' adds to them instead of standing alone. `trace = FALSE` leaves the trace
 #' to the caller. Returns the checkpoint's reference for the trace.
+#'
+#' `reply = TRUE` saves in the middle of a step, once the model has replied
+#' and before a tool or the test gate runs. The workspace is as the last
+#' checkpoint left it, so its patch is used again. A resume answers the calls
+#' such a checkpoint leaves open, or runs the gate of a final reply.
 #' @noRd
-ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE) {
+ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE, reply = FALSE) {
   g <- ctx$guards
+  sv <- if (is.environment(ctx$saver)) ctx$saver else new.env(parent = emptyenv())
+  if (!isTRUE(reply) || is.null(sv$patch)) {
+    sv$patch <- ctx$sandbox$diff()
+    if (!isTRUE(ctx$finishing)) sv$left_out <- ag_left_out(ctx, state$status)
+  }
   cp <- list(step = state$step, status = state$status, stop_reason = state$stop_reason,
              messages = state$messages, denials = state$denials,
              continuations = state$continuations, round = state$round, rounds = state$rounds,
@@ -1473,7 +1503,13 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE) {
              nudged_empty = state$nudged_empty, warned_budget = state$warned_budget,
              max_output = state$max_output, baseline = state$baseline,
              guards = list(bad = g$bad, recent = g$recent, nudged_repeat = g$nudged_repeat),
-             patch = ctx$sandbox$diff(),
+             patch = sv$patch,
+             # Which segment of the run saved this, so a result.json left by
+             # an earlier one is not read as this one's.
+             segment = ctx$segment, reply = isTRUE(reply),
+             # New files the patch does not hold: a resume cannot make them
+             # again and says so. Those it could not are carried along.
+             left_out = sv$left_out, ignored_lost = ctx$prior$ignored_lost,
              spent_usd = (ctx$prior$spent_usd %ag||% 0) + (ctx$trace$spent_usd %ag||% 0),
              calls = (ctx$prior$calls %ag||% 0) + (ctx$trace$calls %ag||% 0L),
              tokens = (ctx$prior$tokens %ag||% 0) + ag_tokens_used(ctx$trace),
@@ -1493,13 +1529,84 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE) {
   tmp <- file.path(run_dir, ".checkpoint.rds")
   saveRDS(cp, tmp)
   file.rename(tmp, file.path(run_dir, "checkpoint.rds"))
-  if (isTRUE(trace)) ag_trace_save_step(state, ctx, run_dir)
+  if (isTRUE(trace)) ag_trace_save_step(state, ctx, run_dir, reply = reply)
   # The running spend, one number, which hr_experiment() reads if the run's
   # worker dies before the result is written. Keep the known part in
   # the checkpoint. The experiment needs to know when the total is unknown.
   total <- if (cp$spend_unknown) NA_real_ else cp$spent_usd
   writeLines(format(total, digits = 15, decimal.mark = "."), file.path(run_dir, "spent_usd.txt"))
   sprintf("checkpoint.rds#step-%d", state$step)
+}
+
+#' The new files the patch just taken leaves out, as a checkpoint keeps them:
+#' their names (at most 1000), how many there are, and `needed`, the text
+#' files among them that safety.ignored_files = "fail" fails a pass for.
+#' @noRd
+ag_left_out <- function(ctx, status = NULL) {
+  sb <- ctx$sandbox
+  if (!is.function(sb$left_out)) return(NULL)
+  files <- tryCatch(sb$left_out(), error = function(e) character(0))
+  files <- c(files, ctx$saver$dropped)
+  needed <- if (identical(ctx$ignored_files, "fail") && identical(status, "passed") &&
+                is.function(sb$ignored_text)) {
+    tryCatch(as.character(sb$ignored_text()), error = function(e) character(0))
+  }
+  list(files = utils::head(files, 1000L), n = length(files), needed = needed)
+}
+
+#' The files a patch left out as `ignored_files` lists them. What the harness
+#' put in the workspace itself is not listed: the model's notes, and the cut
+#' tool output, told from a file of the model's by the copy in the run folder.
+#' An `.Rcheck` folder with more than 20 files is listed by its name, since
+#' one `R CMD check` leaves hundreds.
+#' @noRd
+ag_ignored_shown <- function(ctx, run_dir, files) {
+  files <- unique(files)
+  if (!is.null(ctx$scratch_file)) files <- setdiff(files, ag_scratch_rel(ctx$scratch_file))
+  spilled <- files[dirname(files) == ag_spill_rel]
+  if (length(spilled)) {
+    md5 <- function(f) unname(tools::md5sum(f))
+    here <- md5(file.path(ctx$sandbox$root, spilled))
+    kept <- md5(file.path(run_dir, "spill", basename(spilled)))
+    files <- setdiff(files, spilled[!is.na(here) & !is.na(kept) & here == kept])
+  }
+  top <- sub("/.*$", "", files)
+  check <- grepl("/", files, fixed = TRUE) & grepl("[.]Rcheck$", top)
+  many <- names(which(table(top[check]) > 20L))
+  whole <- check & top %in% many
+  files[whole] <- paste0(top[whole], "/")
+  audit_sort(unique(files))
+}
+
+#' The files among those a checkpoint says its patch left out that the
+#' workspace of a resumed run, made again from the patch, does not have.
+#' @noRd
+ag_lost_files <- function(sb, left_out) {
+  files <- as.character(unlist(left_out$files))
+  if (!length(files)) return(character(0))
+  full <- file.path(sb$root, files)
+  link <- ag_readlink(full)
+  files[!file.exists(full) & (is.na(link) | !nzchar(link))]
+}
+
+#' Tell the model of a resumed run which files of its workspace are gone. The
+#' conversation still says they were made. After a final reply that waits for
+#' its tests the message waits too: the reply has to stay the last one.
+#' @noRd
+ag_note_lost <- function(state, lost, n = length(lost)) {
+  shown <- utils::head(lost, 20L)
+  note <- list(role = "user", source = "harness", content = paste0(
+    "The run was resumed in a new workspace, made from your change. New files your change does ",
+    "not hold, because git ignores them or they are too large, are gone: ",
+    paste(shown, collapse = ", "),
+    if (n > length(shown)) sprintf(" and %d more", n - length(shown)),
+    ". Make again the ones you need."))
+  if (isTRUE(state$finish_pending)) {
+    state$resume_note <- note
+  } else {
+    state$messages <- c(state$messages, list(note))
+  }
+  invisible(state)
 }
 
 #' Save the segment's trace with a checkpoint, when loop.trace_save says to.
@@ -1515,7 +1622,7 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE) {
 #' report. The seconds spent are summed in ctx$saver, which ag_elapsed()
 #' leaves out.
 #' @noRd
-ag_trace_save_step <- function(state, ctx, run_dir) {
+ag_trace_save_step <- function(state, ctx, run_dir, reply = FALSE) {
   if (!inherits(ctx$trace, "gr_trace")) return(invisible(FALSE))
   mode <- ctx$trace_save %ag||% "throttled"
   if (identical(mode, "end")) return(invisible(FALSE))
@@ -1531,7 +1638,7 @@ ag_trace_save_step <- function(state, ctx, run_dir) {
     hr_trace_save(ctx$trace, file)
     TRUE
   }, error = function(e) FALSE)
-  if (ok) ag_trace_mark(file, state$step)
+  if (ok) ag_trace_mark(file, state$step, reply = reply)
   if (is.environment(sv)) {
     sv$at <- Sys.time()
     sv$cost <- as.numeric(difftime(sv$at, t0, units = "secs"))
@@ -1541,10 +1648,12 @@ ag_trace_save_step <- function(state, ctx, run_dir) {
 }
 
 #' Write beside a saved trace the step of the run it holds, in
-#' `<trace file>.step`.
+#' `<trace file>.step`. A second line, "reply", says the trace holds the
+#' step's reply and not yet what followed it.
 #' @noRd
-ag_trace_mark <- function(file, step) {
-  tryCatch(writeLines(as.character(as.integer(step %ag||% 0L)), paste0(file, ".step")),
+ag_trace_mark <- function(file, step, reply = FALSE) {
+  tryCatch(writeLines(c(as.character(as.integer(step %ag||% 0L)), if (isTRUE(reply)) "reply"),
+                      paste0(file, ".step")),
            error = function(e) NULL, warning = function(w) NULL)
   invisible(NULL)
 }
@@ -1552,14 +1661,17 @@ ag_trace_mark <- function(file, step) {
 #' Whether the trace saved in `file` stops short of `step`, the step the
 #' run's checkpoint holds: the run was killed between two saves of a
 #' throttled trace. FALSE with no trace or no mark (a trace saved before
-#' marks were written held every step).
+#' marks were written held every step). `reply` says the checkpoint was saved
+#' with the step's reply, before its tools ran.
 #' @noRd
-ag_trace_behind <- function(file, step) {
+ag_trace_behind <- function(file, step, reply = FALSE) {
   mark <- paste0(file, ".step")
   if (!file.exists(file) || !file.exists(mark)) return(FALSE)
-  at <- suppressWarnings(as.integer(readLines(mark, n = 1L, warn = FALSE)))
+  held <- readLines(mark, n = 2L, warn = FALSE)
+  at <- suppressWarnings(as.integer(held[1L]))
   step <- suppressWarnings(as.integer(step %ag||% NA))
-  length(at) == 1L && !is.na(at) && length(step) == 1L && !is.na(step) && at < step
+  if (is.na(at) || length(step) != 1L || is.na(step)) return(FALSE)
+  at < step || (at == step && identical(held[2L], "reply") && !isTRUE(reply))
 }
 
 #' Wall-clock seconds the run has used, over every segment of a resumed run.
@@ -1593,6 +1705,61 @@ ag_take_own_tests <- function(ctx, keep_dir = NULL) {
   own
 }
 
+#' Make sure the workspace's change can be read when a run ends, and return
+#' whether it can. `git add` stops at a file this user may not read, so the
+#' run is then an "error" that names it, never a pass: such files are taken
+#' out, so the patch holds the rest of the change, and are listed with the
+#' files the patch leaves out. When the change still cannot be read, the
+#' patch is the one the last checkpoint took.
+#' @noRd
+ag_finish_readable <- function(state, ctx, tr) {
+  sb <- ctx$sandbox
+  attempt <- function() {
+    tryCatch({
+      sb$diff()
+      NULL
+    }, ag_sandbox_error = function(e) e)
+  }
+  failed <- attempt()
+  if (is.null(failed)) {
+    # git passes over a folder it may not enter and exits with success.
+    shut <- if (is.function(sb$closed_dirs)) {
+      tryCatch(sb$closed_dirs(), error = function(e) character(0))
+    }
+    if (!length(shut)) return(TRUE)
+    why <- sprintf("The run left %d folder(s) that cannot be read, so the patch is without them: %s.",
+                   length(shut), paste(utils::head(shut, 5L), collapse = ", "))
+    if (!identical(state$status, "error")) {
+      state$status <- "error"
+      state$stop_reason <- why
+      state$error_kind <- "harness"
+    }
+    ctx$saver$dropped <- paste0(shut, "/")
+    hr_trace_event(tr, "guard", guard = "unreadable_files", outcome = "not_in_patch",
+                   paths = utils::head(paste0(shut, "/"), 50L), detail = why)
+    return(TRUE)
+  }
+  if (!identical(state$status, "error")) {
+    state$status <- "error"
+    state$stop_reason <- conditionMessage(failed)
+    state$error_kind <- "harness"
+  }
+  closed <- if (is.function(sb$drop_unreadable)) {
+    tryCatch(sb$drop_unreadable(), error = function(e) character(0))
+  } else character(0)
+  if (length(closed)) {
+    ctx$saver$dropped <- closed
+    hr_trace_event(tr, "guard", guard = "unreadable_files", outcome = "not_in_patch",
+                   paths = utils::head(closed, 50L), detail = conditionMessage(failed))
+    if (is.null(attempt())) return(TRUE)
+  }
+  hr_trace_event(tr, "guard", guard = "unreadable_change", outcome = "last_checkpoint",
+                 detail = paste("The change could not be read, so the patch is the last",
+                                "checkpoint's:", conditionMessage(failed)))
+  if (is.null(ctx$saver$patch)) ctx$saver$patch <- ""
+  FALSE
+}
+
 #' End a run: write the patch, the trace, result.json and the report, apply
 #' the patch to the repository when the configuration says to and the tests
 #' pass, and return the result.
@@ -1600,20 +1767,27 @@ ag_take_own_tests <- function(ctx, keep_dir = NULL) {
 ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment = 0L) {
   # `traces` holds this segment's trace; earlier segments are in ctx$prior.
   sb <- ctx$sandbox
+  # A change that cannot be read ends the run as an error, with a result.
+  readable <- ag_finish_readable(state, ctx, traces[[length(traces)]])
   # The trace is saved below, once the last events are on it.
-  ag_checkpoint_save(state, ctx, run_dir, trace = FALSE)
+  ag_checkpoint_save(state, ctx, run_dir, trace = FALSE, reply = !readable)
   # The model's own test files (safety.new_tests) are kept with the run,
   # out of the patch.
-  own <- ag_take_own_tests(ctx, file.path(run_dir, "own-tests"))
+  own <- if (readable) ag_take_own_tests(ctx, file.path(run_dir, "own-tests"))
   if (length(own)) {
     hr_trace_event(traces[[length(traces)]], "guard", guard = "own_tests",
                    outcome = "kept_out_of_patch", paths = own)
   }
-  patch <- sb$diff()
+  patch <- if (readable) sb$diff() else ctx$saver$patch
   # A patch or a final message that carries a credential's value is not
   # delivered: the run ends as an error and the text is withheld.
   scratch <- ag_scratch_text(sb, config$values[["scratch.file"]])
-  leaked <- hr_secrets_found(c(patch, state$final_text %ag||% character(0), scratch))
+  # A run killed before its result was written is finished from its
+  # checkpoint, and what its tools printed is in the conversation.
+  leaked <- hr_secrets_found(c(patch, state$final_text %ag||% character(0), scratch,
+                               if (isTRUE(ctx$finishing)) {
+                                 as.character(unlist(state$messages, use.names = FALSE))
+                               }))
   # The model's notes are kept with the run, out of the patch, unless they
   # carry a credential's value.
   if (!is.null(scratch) && !length(leaked)) {
@@ -1629,8 +1803,13 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                    outcome = "withheld", detail = paste("found:", paste(leaked, collapse = ", ")))
   }
   # New files the patch leaves out because a .gitignore covers them: the
-  # tests ran with them, so a pass may not follow from the patch alone.
-  ignored <- if (is.function(sb$ignored)) {
+  # tests ran with them, so a pass may not follow from the patch alone. A run
+  # killed before its result was written had them in the workspace it lost.
+  gone <- if (isTRUE(ctx$finishing)) ctx$saver$left_out
+  ignored <- if (is.function(sb$left_out)) {
+    left <- tryCatch(sb$left_out(), error = function(e) character(0))
+    ag_ignored_shown(ctx, run_dir, c(left, ctx$saver$dropped, as.character(unlist(gone$files))))
+  } else if (is.function(sb$ignored)) {
     tryCatch(sb$ignored(), error = function(e) character(0))
   } else character(0)
   # Those the patch does hold (safety.ignored_files = "include").
@@ -1647,14 +1826,16 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   if (length(ignored)) {
     hr_trace_event(traces[[length(traces)]], "guard", guard = "ignored_files",
                    outcome = "not_in_patch", paths = utils::head(ignored, 50L),
-                   detail = sprintf("%d new file(s) a .gitignore covers are not in the patch",
-                                    length(ignored)))
+                   detail = sprintf(paste("%d new file(s) a .gitignore covers, or that the harness",
+                                          "leaves out, are not in the patch"), length(ignored)))
   }
   # safety.ignored_files = "fail": a pass that used a text file the patch
   # does not hold is not a pass.
   if (identical(ctx$ignored_files, "fail") && identical(state$status, "passed") &&
       is.function(sb$ignored_text)) {
-    needed <- tryCatch(as.character(sb$ignored_text()), error = function(e) character(0))
+    needed <- if (!is.null(gone)) as.character(unlist(gone$needed)) else {
+      tryCatch(as.character(sb$ignored_text()), error = function(e) character(0))
+    }
     if (length(needed)) {
       state$status <- "failed"
       state$stop_reason <- "ignored_files"
@@ -1667,6 +1848,8 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   verdicts <- if (!length(leaked)) {
     ag_extra_verdicts(ctx, patch, state$status, traces[[length(traces)]])
   }
+  # An opinion may have been paid for: its cost is saved before the result.
+  if (length(verdicts)) ag_checkpoint_save(state, ctx, run_dir, trace = FALSE, reply = TRUE)
   # The patch is bytes: a change to a file that is not UTF-8 holds bytes
   # that are not, and they are written as they are.
   writeBin(ag_text_bytes(patch), file.path(run_dir, "patch.diff"))
@@ -1694,11 +1877,22 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   applied <- FALSE
   if (isTRUE(config$values[["safety.apply_patch"]]) && identical(state$status, "passed") &&
       nzchar(patch)) {
-    applied <- ag_apply_patch(task$repo, patch)
+    # run.json says that the change is being applied, and then how it went, so
+    # a run killed in between does not apply it a second time.
+    if (is.null(meta$apply_patch)) {
+      meta$apply_patch <- "started"
+      ag_write_json(meta, file.path(run_dir, "run.json"))
+      applied <- ag_apply_patch(task$repo, patch)
+      meta$apply_patch <- if (isTRUE(applied)) "applied" else "not_applied"
+      ag_write_json(meta, file.path(run_dir, "run.json"))
+    } else {
+      applied <- ag_patch_was_applied(task$repo, patch, meta$apply_patch)
+    }
   }
   delivered <- if (identical(meta$deliver, "branch") && identical(state$status, "passed") &&
                    nzchar(patch)) {
-    ag_deliver_branch(task$repo, ag_run_base_ref(meta, task), patch, meta$run_id, task$id)
+    ag_deliver_branch(task$repo, ag_run_base_ref(meta, task), patch, meta$run_id, task$id,
+                      made = isTRUE(ctx$finishing))
   }
   # What is known of the spend: requests to a model with no price add
   # nothing to it. When a real model with no price was asked, in this
@@ -1728,6 +1922,8 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                                           auto_unbox = TRUE, null = "null", na = "null",
                                           digits = NA)))
   }
+  # What a resume could not put back, less what was made again since.
+  lost <- ag_lost_files(sb, list(files = ctx$prior$ignored_lost))
   failure_kind <- ag_failure_kind(list(status = state$status, stop_reason = state$stop_reason,
                                        error_kind = state$error_kind,
                                        patch_lines = if (nzchar(patch)) 1L else 0L),
@@ -1767,6 +1963,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                  secrets_found = if (length(leaked)) leaked,
                  ignored_files = if (length(ignored)) ignored,
                  ignored_included = if (length(included)) included,
+                 ignored_lost = if (length(lost)) lost,
                  traces_missing = if (length(traces_missing)) traces_missing,
                  traces_partial = if (length(traces_partial)) traces_partial,
                  served_model = served, environment_hash = env_hash,
@@ -1928,6 +2125,29 @@ ag_apply_patch <- function(repo, patch) {
   ok
 }
 
+#' Whether a run that was killed had applied its patch to the repository,
+#' given what run.json says of it. A change whose applying began and has no
+#' recorded end is looked for in the working tree and never applied again:
+#' a person may have changed the files since.
+#' @noRd
+ag_patch_was_applied <- function(repo, patch, said) {
+  if (!identical(said, "started")) return(identical(said, "applied"))
+  f <- tempfile("ag-apply-", fileext = ".diff")
+  on.exit(unlink(f), add = TRUE)
+  writeBin(ag_text_bytes(patch), f)
+  there <- tryCatch({
+    top <- ag_git(c("-C", repo, "rev-parse", "--show-toplevel"))
+    ag_git(c("-C", top, "apply", "--whitespace=nowarn", "--reverse", "--check", f))
+    TRUE
+  }, ag_sandbox_error = function(e) FALSE)
+  if (!there) {
+    warning(paste("The run was killed while its patch was being applied, and the repository",
+                  "does not hold it whole. It was not applied again: compare the repository",
+                  "with patch.diff in the run folder."), call. = FALSE)
+  }
+  there
+}
+
 #' The result of a run
 #'
 #' `ag_result()` reads the result of a run from its folder: the terminal
@@ -1953,7 +2173,12 @@ ag_apply_patch <- function(repo, patch) {
 #' back$stop_reason
 ag_result <- function(run_dir) {
   res <- ag_read_result(run_dir)
-  if (is.null(res)) ag_abort(sprintf("No result.json in '%s'.", run_dir), "gr_bad_setting")
+  if (is.null(res)) {
+    ag_abort(paste0(sprintf("No result.json in '%s'.", run_dir),
+                    if (file.exists(file.path(run_dir, "checkpoint.rds"))) {
+                      " The run is going on, or was killed: ag_resume() finishes a killed run."
+                    }), "gr_bad_setting")
+  }
   pf <- file.path(run_dir, "patch.diff")
   patch <- if (file.exists(pf)) ag_bytes_text(readBin(pf, "raw", file.size(pf))) else ""
   # result.json holds an unknown cost as null; it is NA here, never missing.
@@ -1990,8 +2215,12 @@ print.ag_result <- function(x, ...) {
                 length(x$ignored_included)))
   }
   if (length(x$ignored_files)) {
-    cat(sprintf("  not in the patch: %d new file(s) a .gitignore covers (ignored_files)\n",
+    cat(sprintf("  not in the patch: %d new file(s) left out of it (ignored_files)\n",
                 length(x$ignored_files)))
+  }
+  if (length(x$ignored_lost)) {
+    cat(sprintf("  lost when the run resumed: %d new file(s) the patch did not hold (ignored_lost)\n",
+                length(x$ignored_lost)))
   }
   cat(sprintf("  folder: %s\n", x$run_dir))
   invisible(x)
@@ -2004,26 +2233,39 @@ print.ag_result <- function(x, ...) {
 #' where the task's `ref` points now) with the checkpoint's patch applied,
 #' the model's notes (`scratch.file`) and the tool output kept under
 #' `.harnessr/spill/` put back, the conversation as it was, and the caps
-#' less what the run had used. A run whose starting commit is no longer in
+#' less what the run had used. New files the patch does not hold (see
+#' `ignored_files` in [ag_run()]) are not in the new sandbox: the model is
+#' told their names, and the result lists them as `ignored_lost`. A run whose starting commit is no longer in
 #' the repository cannot resume (class `ag_not_resumable`). A run folder
 #' written before the commit was recorded resumes from where `ref` points
 #' now, and its trace says which commit that was (a `"base_commit"` guard
 #' event). A run that ended
 #' `"stopped"` or `"error"`, or that was killed while running, can resume;
-#' one that ended in another state is done, and so is one whose error is the
+#' one that ended in another state and has its result is done, and so is one whose error is the
 #' harness's own verdict on the run: `stop_reason` `"task_invalid"` (the
 #' baseline found the hidden tests already pass) or `"secret_in_output"`.
 #' Those are refused with an error of class `ag_not_resumable`. The
 #' configuration must be the one the run started with: its hash is checked.
 #'
-#' A run stopped in the middle of a step (an interrupt, or an error inside
-#' a tool) has tool calls the model made and never got a result for. The
+#' Each reply is saved with its cost before its tools or the tests run, so a
+#' run killed there keeps the reply it paid for, and its caps count it. A
+#' request the run was waiting on when it was killed is not counted: there
+#' was no reply to say what it cost, and the provider may charge for it.
+#'
+#' A run killed after it ended and before its result was written (while a
+#' verifier of `verifier.extra` gave its opinion, say) is finished from its
+#' checkpoint: the actor is asked nothing, the tests do not run again, and the
+#' patch is checked and delivered as [ag_run()] does. A branch that was made
+#' or a patch that was applied before the kill is not made or applied again.
+#'
+#' A run stopped in the middle of a step (a kill, an interrupt, or an error
+#' inside a tool) has tool calls the model made and never got a result for. The
 #' resumed conversation answers each of them with a note that the call was
 #' interrupted and may or may not have taken effect, since a provider
 #' refuses a conversation with an unanswered tool call.
 #'
 #' A run stopped after the model's final reply and before its tests gave a
-#' result (an interrupt, or an error of the sandbox) runs those tests first
+#' result (a kill, an interrupt, or an error of the sandbox) runs those tests first
 #' when it resumes, also when a cap is used up. The model is asked again only
 #' when they fail, and repair rounds and budget are left.
 #'
@@ -2111,8 +2353,12 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   }
   cp <- readRDS(file.path(run_dir, "checkpoint.rds"))
   prior <- ag_read_result(run_dir)
-  status <- prior$status %ag||% cp$status
-  if (!status %in% c("stopped", "error", "running")) {
+  # A result an earlier segment left says nothing of the segment that saved
+  # the checkpoint: that one was killed before it wrote its own.
+  last <- if (!ag_result_stale(prior, cp)) prior
+  status <- last$status %ag||% cp$status
+  finishing <- is.null(last) && cp$status %in% .ag_ended
+  if (!finishing && !status %in% c("stopped", "error", "running")) {
     ag_abort(sprintf("The run ended '%s', which is final; it cannot resume.", status),
              "ag_not_resumable")
   }
@@ -2120,7 +2366,7 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   # carry on from. A resume would skip the check that gave the verdict (the
   # baseline runs only when a run starts), so an invalid task could end as
   # a pass.
-  reason <- prior$stop_reason %ag||% cp$stop_reason
+  reason <- last$stop_reason %ag||% cp$stop_reason
   if (identical(status, "error") && length(reason) == 1L && reason %in% .ag_final_errors) {
     ag_abort(sprintf(paste("The run ended in the error '%s', which is the harness's verdict on",
                            "the run and is final; it cannot resume. Start a new run instead."),
@@ -2152,6 +2398,10 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
       substr(sb$base, 1L, 12L), task$ref, conditionMessage(e)), "ag_not_resumable")
   })
   ag_restore_harness_files(sb, cp, run_dir, config$values[["scratch.file"]])
+  # New files the patch did not hold are not in this workspace. A run that is
+  # only being finished needs none of them, and lists them in its result.
+  lost <- if (finishing) character(0) else ag_lost_files(sb, cp$left_out)
+  gone <- unique(c(as.character(unlist(cp$ignored_lost)), lost))
   # A person's resume spends the request to stop. A resume of the run's own
   # leaves it for the loop, which ends the run before anything is sent.
   # One made since this resume was called, while the sandbox was built, is new.
@@ -2167,12 +2417,14 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   # One more than the segments there are: those result.json counts, and any
   # whose trace is in the folder. A resume that was killed left its trace
   # (saved with every checkpoint) and no result, and must not be written over.
-  segment <- max(as.integer(prior$resumes %ag||% 0L), ag_resume_segments(run_dir)) + 1L
+  segment <- max(as.integer(prior$resumes %ag||% 0L), as.integer(cp$segment %ag||% 0L),
+                 ag_resume_segments(run_dir)) + 1L
   # The segment before this one, when its saved trace stops short of the
   # checkpoint: it was killed between two saves (loop.trace_save).
   last_trace <- ag_trace_file(segment - 1L)
   partial <- unique(c(as.character(unlist(cp$traces_partial)),
-                      if (ag_trace_behind(file.path(run_dir, last_trace), cp$step)) last_trace))
+                      if (ag_trace_behind(file.path(run_dir, last_trace), cp$step,
+                                          isTRUE(cp$reply))) last_trace))
   tr <- hr_trace(run_id = meta$run_id, governor = governor, purpose = "agent run, resumed",
                  meta = list(task = task$id, config_hash = meta$config_hash, resume = segment))
   ag_log_unpriced(tr, pre, run_model)
@@ -2191,12 +2443,29 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
                     prior = list(spent_usd = cp$spent_usd %ag||% 0, calls = cp$calls %ag||% 0,
                                  elapsed_s = cp$elapsed_s %ag||% 0, tokens = cp$tokens %ag||% 0,
                                  spend_unknown = isTRUE(cp$spend_unknown),
+                                 ignored_lost = if (length(gone)) gone,
                                  traces_partial = if (length(partial)) partial),
                     segment = segment)
   if (!is.null(approve_rules)) meta$approve_rules <- ag_approve_record(approve_rules)
   state <- ag_state_from_checkpoint(cp, ctx)
+  if (length(lost)) {
+    n <- length(lost) + max(0L, (cp$left_out$n %ag||% 0L) - length(cp$left_out$files))
+    hr_trace_event(tr, "guard", guard = "ignored_files", outcome = "lost_on_resume",
+                   paths = utils::head(lost, 50L),
+                   detail = sprintf(paste("%d new file(s) the patch did not hold are not in the",
+                                          "resumed workspace"), n))
+    ag_note_lost(state, lost, n)
+  }
   done <- attr(governor, "exhausted")
-  if (length(done) && isTRUE(state$finish_pending)) {
+  if (finishing) {
+    state$status <- cp$status
+    state$stop_reason <- cp$stop_reason
+    ctx$finishing <- TRUE
+    ctx$saver$left_out <- cp$left_out
+    hr_trace_event(tr, "guard", guard = "unfinished_run", outcome = "finished",
+                   reason = sprintf("the run was killed after it ended '%s', before its result was written",
+                                    cp$status))
+  } else if (length(done) && isTRUE(state$finish_pending)) {
     ag_run_loop(state, ctx, config$values, fn = ag_finish_used_up(done[1], run_dir))
   } else if (length(done)) {
     hr_trace_event(tr, "cap", limit = done[1], value = "used up before the resume")
@@ -2302,6 +2571,19 @@ ag_check_sandbox_args <- function(kind, args) {
              "gr_bad_setting")
   }
   invisible(NULL)
+}
+
+#' The states a run ends in for good, which leave nothing to go on with.
+#' @noRd
+.ag_ended <- c("passed", "failed", "submitted", "budget", "guard", "denied")
+
+#' Whether `result`, a run folder's result.json, was written by a segment of
+#' the run before the one that saved the checkpoint `cp`. FALSE with no
+#' result, and for a checkpoint saved before it named its segment.
+#' @noRd
+ag_result_stale <- function(result, cp) {
+  !is.null(result) && !is.null(cp$segment) &&
+    as.integer(cp$segment) > as.integer(result$resumes %ag||% 0L)
 }
 
 #' The stop reasons of an "error" run that are a verdict, not a failure: the
@@ -2511,6 +2793,7 @@ ag_replay <- function(run_dir, ..., sandbox = NULL) {
   ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, scratch,
                     approve = function(call, reason) FALSE)
   ctx$checkpoint <- NULL
+  ctx$save_reply <- NULL
   if (is.function(ctx$approve)) ctx$approve <- ag_recorded_approver(recorded, tr)
   ctx$rule_approver <- ag_recorded_rules(recorded, tr)
   pos <- 0L

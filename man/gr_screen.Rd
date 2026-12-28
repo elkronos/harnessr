@@ -221,7 +221,9 @@ when the model has a price, \code{max_total_usd}. Near a limit it goes back to
 one document at a time and stops where it would have stopped. Two things
 differ. A request to stop (\code{\link[=hr_request_stop]{hr_request_stop()}}) takes effect after the
 group in flight, and an interrupted group's requests are counted but its
-replies are lost. Providers limit requests per minute, so raise
+replies are lost. So are those of a group whose worker process was killed:
+under \code{on_error = "continue"} it warns (class \code{gr_group_lost}) and screens
+that group and the rest one document at a time. Providers limit requests per minute, so raise
 \code{concurrent} in steps. \code{stop_rule = "act"} needs each decision before the
 next request and takes \code{concurrent = 1} only.
 }

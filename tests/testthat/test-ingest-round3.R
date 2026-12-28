@@ -241,3 +241,66 @@ test_that("registering a cleaner or extractor again starts a new cache entry", {
   hr_options(verbose = TRUE)          # restored by local_registries()
   expect_message(gr_ingest(z), "cached", fixed = TRUE)
 })
+
+test_that("merged cells of an HTML table keep the cells after them in their columns", {
+  skip_if_not_installed("xml2")
+  rows <- function(...) {
+    b <- html_blocks_of(paste0("<html><body><table>", ..., "</table></body></html>"))
+    b$text[b$kind == "table"]
+  }
+  head <- "<tr><th>Outcome</th><th>Time</th><th>Drug</th><th>Placebo</th></tr>"
+  expect_identical(
+    rows(head, "<tr><td rowspan=2>Pain</td><td>6 wk</td><td>11</td><td>22</td></tr>",
+         "<tr><td>12 wk</td><td>33</td><td>44</td></tr>",
+         "<tr><td colspan='2'>Death</td><td>5</td><td>6</td></tr>"),
+    c("Outcome | Time | Drug | Placebo", "Pain | 6 wk | 11 | 22", "Pain | 12 wk | 33 | 44",
+      "Death |  | 5 | 6"))
+  # A heading over two columns is given for each; a title alone is given once.
+  expect_identical(
+    rows("<tr><th colspan=5>Pain by arm</th></tr><tr><th rowspan=2>Outcome</th>",
+         "<th colspan=2>Six weeks</th><th colspan=2>One year</th></tr>",
+         "<tr><th>Drug</th><th>Placebo</th><th>Drug</th><th>Placebo</th></tr>",
+         "<tr><td colspan=5>Adults</td></tr>",
+         "<tr><td>Pain</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>"),
+    c("Pain by arm", "Outcome | Six weeks | Six weeks | One year | One year",
+      "Outcome | Drug | Placebo | Drug | Placebo", "Adults", "Pain | 1 | 2 | 3 | 4"))
+  # A cell merged down stops at the end of its row group, and spans that no
+  # row supports are cut to the table.
+  expect_identical(
+    rows("<thead><tr><th rowspan=9>A</th><th>B</th></tr></thead><tbody><tr><td rowspan=0>x</td>",
+         "<td>1</td></tr><tr><td>2</td></tr><tr><td colspan=100000>3</td></tr></tbody>"),
+    c("A | B", "x | 1", "x | 2", "x | 3 | "))
+  expect_identical(rows("<tr><td colspan=x>a</td><td colspan=-2>b</td><td rowspan=1.5>c</td></tr>"),
+                   "a | b | c")
+})
+
+test_that("a MathML formula says its fractions, powers and roots", {
+  skip_if_not_installed("xml2")
+  math <- function(...) paste0("<math xmlns='http://www.w3.org/1998/Math/MathML'>", ..., "</math>")
+  n <- function(x) paste0("<mn>", x, "</mn>")
+  half <- paste0("<mfrac>", n(1), n(2), "</mfrac>")
+  ten <- function(e) paste0("<mo>&#xD7;</mo><msup>", n(10), "<mrow>", e, "</mrow></msup>")
+  read <- function(...) html_blocks_of(paste0("<html><body><p>A ", ..., " b</p></body></html>"))$text
+  expect_identical(read(math(half)), "A 1/2 b")
+  expect_identical(read(math(n(2), half)), "A 2 1/2 b")
+  expect_identical(read("2", math(half)), "A 2 1/2 b")
+  expect_identical(read(math("<mrow>", n(5), ten(n(6)), "</mrow>")), "A 5\u00d710^6 b")
+  expect_identical(read(math(n("3.2"), ten(paste0("<mo>&#x2212;</mo>", n(5))))),
+                   "A 3.2\u00d710^\u22125 b")
+  expect_identical(read("I", math("<msup><mi>x</mi>", n(2), "</msup>")), "A Ix^2 b")
+  expect_identical(read(math("<msub><mi>k</mi>", n(1), "</msub>")), "A k1 b")
+  expect_identical(read(math("<msub>", n(482), n(1), "</msub>")), "A 482_1 b")
+  expect_identical(read(math("<msqrt>", n(16), "</msqrt>")), "A sqrt(16) b")
+  expect_identical(read(math("<mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow>", n(2), "</mfrac>")),
+                   "A (a+b)/2 b")
+  expect_identical(read(math("<semantics><mrow>", n("0.41"), "</mrow><annotation>0.41</annotation>",
+                             "</semantics>")), "A 0.41 b")
+  # In a table cell too, and a number is then read as the page gives it.
+  b <- html_blocks_of(paste0("<html><body><table><tr><th>Dose</th></tr><tr><td>", math(half),
+                             "</td></tr></table></body></html>"))
+  expect_identical(b$text, c("Dose", "1/2"))
+  num <- gr_field("The load", type = "number")
+  got <- read("load of ", math(n(5), ten(n(6))), " copies in")
+  expect_true(harnessr:::quote_backs_value(5e6, got, got, num))
+  expect_false(harnessr:::quote_backs_value(106, got, got, num))
+})

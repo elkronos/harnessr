@@ -89,3 +89,92 @@ test_that("\"second\" after a tens word is read as the unit of time too", {
   expect_identical(w("the thirty third visit"), 33)
   expect_false(20 %in% w("on the twenty-second of May"))
 })
+
+test_that("a fall word excuses a sign only when it is said of the figure", {
+  num <- gr_field("The difference", type = "number")
+  turned <- function(v, s) harnessr:::sign_mismatch(v, s, num)
+  for (s in c("In adults with lower back pain the mean difference was -0.41 points.",
+              "With less than 5% missing data the mean difference was -0.41 points.",
+              "In lower-income countries the mean difference was -0.41 points.",
+              "Below the age of 65 the mean difference was -0.41 points.",
+              "Weight loss trials gave a mean difference of -0.41 points.",
+              "The mean difference was -0.41 (lower limit -0.60).",
+              "HIV-negative adults had a mean difference of -0.41 points.",
+              "In people with worse baseline scores the mean difference was -0.41 points.",
+              "In adults with reduced kidney function the mean difference was -0.41.",
+              "Loss to follow-up was low and the mean difference was -0.41.",
+              "Scores fell to -0.41.", "Pain fell; the mean difference was -0.41.",
+              "The mean difference was -0.41 points in lower back pain.",
+              "Pain was lower with the drug (mean difference -0.41).")) {
+    expect_true(turned(0.41, s), info = s)
+    expect_false(turned(-0.41, s), info = s)
+  }
+  expect_true(turned(-0.41, "In lower back pain the mean difference was 0.41 points."))
+  for (s in c("Scores fell by 0.41 points.", "Scores fell significantly, by 0.41 points.",
+              "The drug reduced pain scores by an average of 0.41 points.",
+              "There was a mean reduction in pain at one year of 0.41 points.",
+              "The mean reduction from baseline was 0.41 points.", "Weight loss was 0.41 kg.",
+              "Pain was lower in the treated group by 0.41 points.",
+              "Pain was 0.41 points lower than with placebo.", "It gave a 0.41-point reduction.",
+              "They lost 0.41 kg.", "Costs fell by $0.41 a day.",
+              "Pain was lower with the drug (mean difference 0.41 points).",
+              "There was a negative correlation with age (r = 0.41).",
+              "Pain fell by 0.60 (95% CI 0.41 to 0.80).")) {
+    expect_false(turned(-0.41, s), info = s)
+    expect_false(turned(0.41, s), info = s)
+  }
+  expect_false(turned(0.41, "There was a mean reduction of -0.41 points."))
+})
+
+test_that("a sign dropped beside an unrelated fall word is caught in every caller", {
+  expect_false(harnessr:::figure_guard(
+    "In lower back pain the mean difference was -0.41 [study 1].",
+    "In lower back pain the mean difference was 0.41 [study 1].")$ok)
+  expect_true(harnessr:::figure_guard(
+    "In lower back pain scores changed by -0.41 [study 1].",
+    "In lower back pain scores fell by 0.41 [study 1].")$ok)
+  expect_false(harnessr:::proposition_supported(
+    "In lower back pain the mean change was 3.4 units.",
+    "In lower back pain the mean change was -3.4 units."))
+})
+
+test_that("the parts of one written number are not numbers it states", {
+  one <- function(s, v) expect_equal(sort(harnessr:::quote_numbers(s)), sort(v), info = s)
+  one("enrolled 1'200 adults", 1200)
+  one("enrolled 1\u2009200 adults", 1200)
+  one("enrolled 1\u00a0234\u00a0567 adults", 1234567)
+  one("enrolled 1.204.500 adults", 1204500)
+  one("p = 3.2 x 10^-5", 3.2e-5)
+  one("p = 3.2 \u00d7 10\u207b\u2075", 3.2e-5)
+  one("p = 3.2\u00b710\u207b\u2075", 3.2e-5)
+  one("p = 3.2 x 10-5", 3.2e-5)
+  one("a dose of 2\u00bd tablets", 2.5)
+  one("a dose of 1/2 tablet", 0.5)
+  one("a dose of 2 1/2 tablets", 2.5)
+  # What is two numbers, or may be, still is.
+  one("arm 1 200 patients", c(1, 200, 1200))
+  one("deaths in 7/12 patients", c(7, 12))
+  one("did 3 x 10-12 repetitions", c(3, 10, 12, 3e-12))
+  one("a load of 2 x 105 cells", c(2, 105, 2e5))
+  one("a count of 5.6 x 10^9/L", c(5.6, 5.6e9))
+  # The space a source groups with is read from the source, since a
+  # normalised quotation has lost it.
+  num <- gr_field("The sample size", type = "integer")
+  src <- "We enrolled 1\u2009200 adults in all."
+  for (q in c(src, "We enrolled 1 200 adults in all.")) {
+    expect_false(harnessr:::quote_backs_value(200, q, src, num))
+    expect_true(harnessr:::quote_backs_value(1200, q, src, num))
+  }
+  expect_true(harnessr:::quote_backs_value(200, "arm 1 200 adults", "In arm 1 200 adults", num))
+})
+
+test_that("a lone decimal comma in English states no two numbers", {
+  one <- function(s, v) expect_equal(sort(harnessr:::quote_numbers(s)), sort(v), info = s)
+  one("The mean systolic blood pressure was 132,6 mmHg in the group.", 132.6)
+  one("The mean age of the patients was 54,3 years.", 54.3)
+  one("The hazard ratio was 1,25 in the group.", 1.25)
+  one("It was 132,6 and 128,4 mmHg.", c(132.6, 128.4))
+  one("Participants in arms 1,2 and 3 were followed.", c(1, 2, 3, 1.2))
+  one("They were seen at weeks 4,8.", c(4, 8, 4.8))
+  one("They were seen in 2019,2020.", c(2019, 2020, 2019.202))
+})

@@ -377,7 +377,10 @@
 #'     prices came from: `priced` (every run's models have a price), `as_of`
 #'     (the oldest month among those prices) and `certain` (every model's
 #'     registry entry is a fact, not a guess), from the columns of the same
-#'     names in an [hr_benchmark()] result, `NA` for a table without them.}
+#'     names in an [hr_benchmark()] result, `NA` for a table without them.
+#'     When some cluster resamples have nothing correct, their cost per
+#'     correct item has no limit: they count as above any cost, so the upper
+#'     bound can be `Inf`, and a note says so.}
 #'   \item{`frontier`}{Per arm: `usd_per_item`, `accuracy`, `on_frontier`,
 #'     `frontier_share`.}
 #'   \item{`failures`}{Per arm: counts by failure kind, `accuracy` and
@@ -562,11 +565,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   }
 
   p <- d$p
-  S <- rowsum(p, d$cluster_index, reorder = TRUE)
   nmat <- matrix(d$n, C, A)
-  est <- colSums(S) / I
-  names(est) <- arms
-
   # Correct runs and scored runs per item and arm, and their cluster sums:
   # the Bayesian model counts runs as trials, and run-to-run agreement within
   # an item is part of the cluster's overdispersion. Every other interval
@@ -581,6 +580,14 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   }
   Xc <- rowsum(cnt, d$cluster_index, reorder = TRUE)
   Mc <- rowsum(nr, d$cluster_index, reorder = TRUE)
+  # The items' mean correctness summed by cluster. Every item has every run,
+  # so the sum is the correct runs over R: taken from the counts, two arms
+  # with as many correct runs have the same sum to the last bit. Summed from
+  # the shares, thirds and fifths added in another order gave a tie a
+  # difference, a standard error and a rank.
+  S <- if (all(nr == R)) Xc / R else rowsum(p, d$cluster_index, reorder = TRUE)
+  est <- if (all(nr == R)) colSums(Xc) / (R * I) else colSums(S) / I
+  names(est) <- arms
 
   # The cluster resamples, then the multivariate t draws of the simultaneous
   # intervals, from one private stream: the resamples are the ones the seed
@@ -665,7 +672,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   diff_rows <- function(pr, level, simultaneous = FALSE) {
     if (!nrow(pr)) return(NULL)
     i1 <- match(pr[, 1], arms); i2 <- match(pr[, 2], arms)
-    D <- S[, i1, drop = FALSE] - S[, i2, drop = FALSE]
+    D <- paired_sums(S[, i1, drop = FALSE], S[, i2, drop = FALSE])
     out <- data.frame(arm1 = pr[, 1], arm2 = pr[, 2], estimate = colSums(D) / I,
                       lower = NA_real_, upper = NA_real_, method = "descriptive",
                       stringsAsFactors = FALSE, row.names = NULL)
@@ -677,7 +684,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     # (paired_items_interval()), the interval the non-inferiority bound uses
     # there too, and a note below.
     den <- matrix(d$n, C, ncol(D))
-    v <- cluster_ratio_se(D, den)
+    v <- cluster_ratio_se(D, den, size = S[, i1, drop = FALSE] + S[, i2, drop = FALSE])
     se <- unname(v$se)
     use <- se > 0
     if (simultaneous) {
@@ -695,7 +702,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
       # Bonferroni over all pairs for the rows the max-t method cannot take.
       a_zero <- (1 - level) / (2 * nrow(pr))
     } else {
-      tab <- cluster_t_table(D, den, level)
+      tab <- cluster_t_table(D, den, level, v = v)
       out$lower <- tab$lower; out$upper <- tab$upper
       out$method <- "cluster_robust_t"
       a_zero <- (1 - level) / 2
@@ -764,13 +771,29 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   U <- rowsum(ubar, d$cluster_index, reorder = TRUE)
   Tk <- rowsum(tbar, d$cluster_index, reorder = TRUE)
   cost <- data.frame(arm = arms, stringsAsFactors = FALSE)
+  per_correct_none <- integer(0)
   cost_stat <- function(name, num, den) {
     val <- colSums(num) / colSums(den)
     cost[[name]] <<- unname(val)
     lo <- hi <- rep(NA_real_, A)
     if (intervals) {
-      tab <- bca_table(ratio_boot(num, den, counts), conf)
+      rb <- ratio_boot(num, den, counts)
+      tab <- bca_table(rb, conf)
       lo <- tab$lower; hi <- tab$upper
+      # A resample with nothing correct has no finite cost per correct item.
+      # Leaving it out made the upper bound the worst of the lucky resamples.
+      # What was correct per unit of cost is finite in all of them and orders
+      # them the other way round, so the upper bound is its lower one,
+      # inverted. The lower bound stays the ratio's own where that is lower:
+      # inverted as well, it left the true cost below it too often.
+      none <- which(is.finite(val) & val > 0 & colSums(is.infinite(rb$t)) > 0)
+      if (length(none)) {
+        inv <- bca_table(ratio_boot(den[, none, drop = FALSE], num[, none, drop = FALSE],
+                                    counts), conf)
+        lo[none] <- pmin(lo[none], 1 / inv$upper, na.rm = TRUE)
+        hi[none] <- 1 / pmax(inv$lower, 0)
+        per_correct_none <<- union(per_correct_none, none)
+      }
     }
     cost[[paste0(name, "_lower")]] <<- lo
     cost[[paste0(name, "_upper")]] <<- hi
@@ -779,6 +802,12 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   cost_stat("usd_per_correct", U, S)
   cost_stat("tokens_per_item", Tk, nmat)
   cost_stat("tokens_per_correct", Tk, S)
+  if (length(per_correct_none)) {
+    notes <- c(notes, sprintf(paste0(
+      "Some cluster resamples of %s have nothing correct, where the cost per correct item has ",
+      "no limit; they count as above any cost, so its upper bound can be infinite."),
+      paste(arms[sort(per_correct_none)], collapse = ", ")))
+  }
   cost$usd_estimated_share <- d$estimated_share
   cost$estimated_flag <- !is.na(d$estimated_share) & d$estimated_share > 0.05
   # Where each arm's prices came from, after the columns that were always
@@ -1047,6 +1076,17 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     notes = unique(notes)), class = "hr_bench_report")
 }
 
+#' The `correct` column of benchmark rows as TRUE, FALSE or NA: what
+#' improve_correct() reads. as.logical() alone made a score of 0.4 right.
+#' @noRd
+bench_correct <- function(v) {
+  tryCatch(improve_correct(v), gr_bad_setting = function(e) {
+    gr_abort(paste(conditionMessage(e), "A partial score is not a right or wrong run: choose the",
+                   "score from which a run counts as right and give that."),
+             class = c("hr_bad_bench", "gr_bad_setting"))
+  })
+}
+
 #' Which points are on the Pareto frontier of lower cost and higher accuracy:
 #' those no other point matches or beats on both with one strictly better.
 #' A point with no cost is neither on it nor considered.
@@ -1153,13 +1193,15 @@ report_design <- function(bench) {
   }
   if ("self_judged" %in% cols) notes <- c(notes, self_judged_note(df, rep_ok))
   get <- function(name, default) {
-    if (name %in% cols) df[[name]][rep_ok] else rep(default, sum(rep_ok))
+    # plain_int64() first: with 'bit64' not loaded, `[` drops the class and
+    # leaves the bits.
+    if (name %in% cols) plain_int64(df[[name]])[rep_ok] else rep(default, sum(rep_ok))
   }
   item <- as.character(get("item", NA)); cluster <- as.character(get("cluster", NA))
   arm <- as.character(get("arm", NA)); run <- get("run", NA)
-  correct <- as.logical(get("correct", NA))
-  if (anyNA(item) || anyNA(cluster) || anyNA(arm) || anyNA(run)) {
-    gr_abort("`cluster`, `item`, `arm` and `run` must not be NA.", class = "hr_bad_bench")
+  correct <- bench_correct(get("correct", NA))
+  if (anyNA(item) || unnamed_cluster(cluster) || anyNA(arm) || anyNA(run)) {
+    gr_abort("`cluster`, `item`, `arm` and `run` must not be NA, and `cluster` not blank.", class = "hr_bad_bench")
   }
   # Items with no label (every run NA) cannot be scored and are left out.
   labelled <- unique(item[!is.na(correct)])

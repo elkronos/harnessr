@@ -91,7 +91,9 @@ with the other sign only, such as 0.41 for a quoted "-0.41". Off by
 default: the mismatch is then a warning in the row's \code{summary$warnings}
 (class \code{gr_extract_sign_mismatch}) and in the answer's
 \code{notes$sign_mismatch}, and the value still counts as verified. A quote
-that says the fall in words ("fell by 0.41") is no mismatch.}
+that says in words that the figure is a fall ("fell by 0.41", "a
+reduction of 0.41") is no mismatch. A fall word said of something else
+("lower back pain") excuses nothing.}
 
 \item{...}{Recipe overrides, as in \code{\link[=gr_read_many]{gr_read_many()}}. \verb{max_tokens =} sets
 how many chunks each document is cut into, and so how many calls it
@@ -110,7 +112,8 @@ fields whose value a model call chose, comma-separated, or \code{NA} when
 none was). \code{unknown_fields} names the fields whose empty cell in
 that row is unknown and not a finding, comma-separated, or \code{NA} when
 there is none: a value was given that could not be read as the
-field's type ("120 (60 per arm)" in an integer field), or a request
+field's type ("120 (60 per arm)" in an integer field), or was
+discarded by \code{require_quote = TRUE}, or a request
 failed or was refused by a limit and the field may sit in the part
 that was not read.
 \code{\link[=gr_extract_agreement]{gr_extract_agreement()}} leaves those cells out. \code{status} is the run

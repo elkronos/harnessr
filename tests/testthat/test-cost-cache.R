@@ -53,8 +53,9 @@ test_that("cache writes are priced at their own rate only where the model has on
   expect_equal(hr_estimate_cost("cache-model", 1000, 0, cached_input_tokens = 800,
                                 cache_write_tokens = 300),
                (200 * 2 + 800 * 0.2 + 200 * 0.5) / 1e6)
+  # No rate registered: 1.25 times the input price.
   expect_equal(hr_estimate_cost("plain-model", 1000, 0, cache_write_tokens = 900),
-               hr_estimate_cost("plain-model", 1000, 0))
+               (100 * 2 + 900 * 2.5) / 1e6)
   expect_equal(hr_estimate_cost("cache-model", 1000, 0),
                hr_estimate_cost("cache-model", 1000, 0, cache_write_tokens = 0))
   m <- hr_models()

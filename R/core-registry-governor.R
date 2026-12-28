@@ -444,9 +444,11 @@ governor_tighter <- function(a, b) {
 #' the model has no price.
 #'
 #' Ordinary input, cached input and cache writes divide the prompt between
-#' them. Pricing all input in each category bounds any mix of the three.
+#' them. Pricing all input in each category bounds any mix of the three. A
+#' model with no registered write rate has an assumed one, which counts only
+#' for a request that may write to a cache (`cache_writes`).
 #' @noRd
-worst_case_usd <- function(model, input_tokens, output_tokens) {
+worst_case_usd <- function(model, input_tokens, output_tokens, cache_writes = FALSE) {
   model <- as_chr1(model, "unknown")
   tin <- max(as_num1(input_tokens, 0), 0)
   tout <- max(as_num1(output_tokens, 0), 0)
@@ -459,7 +461,9 @@ worst_case_usd <- function(model, input_tokens, output_tokens) {
   }
   plain <- price()
   if (is.na(plain)) return(NA_real_)
-  max(plain, price(cached = tin), price(written = tin), na.rm = TRUE)
+  writes <- isTRUE(cache_writes) ||
+    !is.na(as_num1(suppressWarnings(hr_model_info(model))$cache_write_usd))
+  max(plain, price(cached = tin), if (writes) price(written = tin), na.rm = TRUE)
 }
 
 #' Check a request against the governor before it goes out.
@@ -491,7 +495,8 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
              if (identical(limit, "model")) "hr_model_not_allowed",
              "hr_budget_refused", "condition")
     structure(class = cls, list(message = msg, call = NULL, limit = limit, label = label,
-                                model = model, worst_usd = worst))
+                                model = model, worst_usd = worst,
+                                cache_writes = isTRUE(request$cache_writes)))
   }
   # Before a request or a retry starts; the attempt in hand is finished.
   if (stage %in% c("both", "call") && hr_stop_requested()) {
@@ -554,7 +559,8 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
     }
     limit <- finite_limit(gov$max_cost_usd)
     if (is.null(limit)) return(NULL)
-    worst <- request$worst_usd %||% worst_case_usd(model, request$input_tokens, out_tokens)
+    worst <- request$worst_usd %||% worst_case_usd(model, request$input_tokens, out_tokens,
+                                                 isTRUE(request$cache_writes))
     if (is.na(worst)) {
       if (isTRUE(request$unpriced_ok)) return(NULL)
       if (isTRUE(gov$allow_unpriced)) {
@@ -606,11 +612,13 @@ governor_refuse <- function(trace, cnd) {
     trace_writable(trace)
     trace$budget_stop <- TRUE
     trace$stop_reason <- cnd$limit
-    trace$refusals <- c(trace$refusals, list(list(
+    trace$refusals <- c(trace$refusals, list(c(list(
       label = cnd$label, model = cnd$model, limit = cnd$limit,
       worst_usd = as_num1(cnd$worst_usd, NA_real_),
       calls = as_int1(trace$calls, 0L), after_step = length(trace$steps),
-      spent_usd = usd12(budget_spent(trace)), message = cnd$message)))
+      spent_usd = usd12(budget_spent(trace)), message = cnd$message),
+      # For a replay, which prices the refused request the same way.
+      if (isTRUE(cnd$cache_writes)) list(cache_writes = TRUE))))
   }
   signalCondition(cnd)
   invisible(cnd)

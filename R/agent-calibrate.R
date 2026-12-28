@@ -395,7 +395,7 @@ ag_pairing_failed_spend <- function(dir, run_usd = NULL) {
     f <- file.path(d, "interrupted.jsonl")
     lines <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8")
     cut <- lapply(lines[nzchar(lines)], function(ln) {
-      x <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
+      x <- tryCatch(jsonlite::parse_json(ln, simplifyVector = FALSE), error = function(e) NULL)
       if (is.list(x) && !is.null(x[["arm"]])) number(x[["spent_usd"]])
     })
     usd <- c(vapply(r[["spent_usd"]], number, numeric(1)), unlist(cut))

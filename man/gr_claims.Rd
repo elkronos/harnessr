@@ -107,7 +107,8 @@ reconciled, so one finding may appear as more than one claim.}
 \item{\code{hidden}}{The columns withheld from the model as bibliographic.}
 \item{\code{values}}{Each extracted value of the studies, one row per study
 and field: \code{study}, \code{document}, \code{field}, \code{value}, \code{status}
-(\code{"verified"}, \code{"unverified"} or \code{"not reported"}), \code{quote} (the
+(\code{"verified"}, \code{"unverified"}, \code{"not reported"}, or \code{"unknown"} for a
+cell in the extraction's \code{unknown_fields}), \code{quote} (the
 verified quote, else the closest one given, else \code{NA}), and
 \code{document_id}, \code{chunk_id} and \code{page}, where that quote is in the
 document. Empty for a bare table, which carries no quotes.}

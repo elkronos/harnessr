@@ -530,14 +530,14 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
     track(TRUE)
     resp <- tryCatch(
       if (identical(client$api, "messages")) {
-        httr::POST(url, httr::content_type_json(), hdr, httr::timeout(wait_for),
-                   body = messages_json(body), encode = "raw")
+        client_post(url, httr::content_type_json(), hdr, httr::timeout(wait_for),
+                    body = messages_json(body), encode = "raw")
       } else {
-        httr::POST(url,
-                   httr::content_type_json(),
-                   hdr,
-                   httr::timeout(wait_for),
-                   body = body, encode = "json")
+        client_post(url,
+                    httr::content_type_json(),
+                    hdr,
+                    httr::timeout(wait_for),
+                    body = body, encode = "json")
       },
       error = function(e) e
     )
@@ -576,7 +576,7 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
     track(FALSE)
     body_text <- repair_utf8(as_chr1(tryCatch(httr::content(resp, as = "text", encoding = "UTF-8"),
                                               error = function(e) "<unreadable body>")))
-    detail <- substr(body_text, 1, 800)
+    detail <- redirect_problem(resp) %||% substr(body_text, 1, 800)
     if (out_of_quota(status, body_text)) {
       # Terminal, whatever the status says: see out_of_quota().
       return(done(gr_result(FALSE, status = status, retryable = FALSE,
@@ -601,6 +601,84 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
     return(done(gr_result(FALSE, error = sprintf("HTTP %d: %s", status, detail),
                           status = status, retryable = again)))
   }
+}
+
+#' POST a request that carries the client's key.
+#'
+#' libcurl follows a redirect by itself and drops only `Authorization` when
+#' the host changes. An `x-api-key`, a gateway's own key header and, on a 307
+#' or 308, the whole body went to whatever host the reply named, and that
+#' host's answer was taken for the model's. So libcurl follows none here, and
+#' a 307 or 308 is followed by hand only where redirect_followed() allows it.
+#' Any other redirect comes back as the response it is, which the callers
+#' report as a failure (redirect_problem()).
+#' @noRd
+client_post <- function(url, ...) {
+  for (hop in 0:5) {
+    resp <- httr::POST(url, ..., httr::config(followlocation = 0L))
+    to <- if (inherits(resp, "response") && httr::status_code(resp) %in% c(307L, 308L)) {
+      redirect_target(resp, url)
+    }
+    if (is.null(to) || !redirect_followed(url, to)) return(resp)
+    url <- to
+  }
+  resp
+}
+
+#' The address a redirect names, made absolute against `url`, or NULL when it
+#' names none.
+#' @noRd
+redirect_target <- function(resp, url) {
+  to <- trimws(as_chr1(httr::headers(resp)[["location"]], ""))
+  if (!nzchar(to)) return(NULL)
+  if (grepl("^[a-z][a-z0-9+.-]*:", to, ignore.case = TRUE)) return(to)
+  base <- regmatches(url, regexpr("^[^:]+://[^/?#]*", url))
+  if (!length(base)) return(NULL)
+  if (startsWith(to, "//")) return(paste0(sub("//.*$", "", base), to))
+  path <- sub("[?#].*$", "", substr(url, nchar(base) + 1L, nchar(url)))
+  if (startsWith(to, "?")) return(paste0(base, path, to))
+  if (!startsWith(to, "/")) to <- paste0(sub("[^/]*$", "", path), to)
+  paste0(base, if (!startsWith(to, "/")) "/", to)
+}
+
+#' The scheme, host and port of an address, or NULL for one that is not plain
+#' http or https. An address with a user name, a backslash or a space in its
+#' host part is read differently by different parsers, so it has none.
+#' @noRd
+url_origin <- function(url) {
+  m <- regmatches(url, regexec("^(https?)://([^/?#]+)", url, ignore.case = TRUE))[[1]]
+  if (length(m) != 3L || grepl("[@\\\\[:space:][:cntrl:]]", m[3])) return(NULL)
+  scheme <- tolower(m[2])
+  host <- tolower(m[3])
+  port <- if (grepl(":[0-9]+$", host)) sub("^.*:", "", host) else if (scheme == "https") "443" else "80"
+  list(scheme = scheme, host = sub(":[0-9]*$", "", host), port = port)
+}
+
+#' Whether a request with a key may go on from one address to another: the
+#' same scheme, host and port, or the same host moved from http to https on
+#' their own ports.
+#' @noRd
+redirect_followed <- function(from, to) {
+  # The client's own address may hold a user name; the one it is sent to not.
+  a <- url_origin(sub("^([^:]+://)[^/?#@]*@", "\\1", from))
+  b <- url_origin(to)
+  if (is.null(a) || is.null(b) || !identical(a$host, b$host)) return(FALSE)
+  identical(a, b) || (identical(c(a$scheme, a$port), c("http", "80")) &&
+                        identical(c(b$scheme, b$port), c("https", "443")))
+}
+
+#' What to say of a redirect that was not followed, or NULL when the response
+#' is not one. The address is shown without a user name or a query, which can
+#' hold a secret.
+#' @noRd
+redirect_problem <- function(resp) {
+  if (!httr::status_code(resp) %in% c(301L, 302L, 303L, 307L, 308L)) return(NULL)
+  to <- redirect_target(resp, as_chr1(resp$url, ""))
+  if (is.null(to)) return(NULL)
+  shown <- sub("^([^:]+://)[^/]*@", "\\1", sub("[?#].*$", "", to))
+  paste0("the server redirects the request to ", substr(repair_utf8(shown), 1, 200),
+         ", which was not followed: the request carries your key and its text. If the ",
+         "address has moved, set `base_url` to the new one.")
 }
 
 #' Whether a transport error says the request never reached the provider.
@@ -722,19 +800,33 @@ usage_from_reply <- function(ug) {
   wrote_in <- int1(fld(ug, "cache_creation_input_tokens") %||% NA_integer_)
   if (!is.na(read_in) || !is.na(wrote_in)) {
     extra <- sum(c(read_in, wrote_in), na.rm = TRUE)
-    if (!is.na(usage$input)) usage$input <- usage$input + extra
-    if (!is.na(read_in)) usage$cached_input <- read_in
+    if (!is.na(read_in)) usage$cached_input <- max(read_in, cached_in, na.rm = TRUE)
     if (!is.na(wrote_in)) usage$cache_write <- wrote_in
-    usage$convention <- "cache_apart"
+    # A gateway can send the two counts beside `prompt_tokens`, which already
+    # holds them: added again, the cached part was counted and priced twice.
+    # A total smaller than its parts is not one, and is the remainder after all.
+    total <- int1(fld(ug, "prompt_tokens") %||% NA_integer_)
+    # `total_tokens`, where it is sent, says which of the two it is.
+    all <- int1(fld(ug, "total_tokens") %||% NA_integer_)
+    apart <- !is.na(total) && !is.na(all) && !is.na(usage$output) && extra > 0L &&
+      all == total + extra + usage$output
+    if (!is.na(total) && total >= extra && !apart) {
+      usage$input <- total
+    } else {
+      if (!is.na(usage$input)) usage$input <- usage$input + extra
+      usage$convention <- "cache_apart"
+    }
   }
   usage
 }
 
 #' @noRd
 parse_response <- function(resp, api) {
-  parsed <- tryCatch(httr::content(resp, as = "parsed", type = "application/json",
-                                   encoding = "UTF-8"),
-                     error = function(e) NULL)
+  # Parsed here, not by httr::content(as = "parsed"), so that an escaped NUL
+  # does not cut a string short without a word (json_nul_marked()).
+  parsed <- tryCatch(jsonlite::parse_json(json_nul_marked(
+    httr::content(resp, as = "text", type = "application/json", encoding = "UTF-8"))),
+    error = function(e) NULL)
   if (is.null(parsed)) {
     # A 200 was sent and may have been billed, and its body says nothing of
     # tokens: usage unknown, not zero, so hr_call() settles it against the

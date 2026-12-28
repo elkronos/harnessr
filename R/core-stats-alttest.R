@@ -51,7 +51,8 @@
 #' @param model_labels The model's label for each item: a vector with one
 #'   value per row of `human_labels`, `NA` where it gave none.
 #' @param human_labels A matrix or data frame, items in rows and human
-#'   annotators in columns, `NA` where an annotator did not label an item.
+#'   annotators in columns, `NA` or a blank where an annotator did not label
+#'   an item.
 #'   Column names, when given, must be unique and non-empty; they name the
 #'   rows of `per_annotator`.
 #' @param expertise The annotators' expertise: `"expert"`, `"skilled"` or
@@ -139,7 +140,9 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
     M <- matrix(unlist(lapply(H, numeric_labels), use.names = FALSE), ncol = ncol(H))
     m <- numeric_labels(model_labels)
   } else {
-    labels <- agreement_plain(c(unname(as.list(H)), list(model_labels)))
+    # An unfilled cell is a missing label, as in hr_agreement().
+    labels <- agreement_plain(lapply(c(unname(as.list(H)), list(model_labels)),
+                                     function(v) blank_label_na(plain_int64(v))))
     M <- vapply(labels[-length(labels)], agreement_text, character(nrow(H)))
     M <- matrix(M, nrow = nrow(H))
     m <- agreement_text(labels[[length(labels)]])
@@ -157,6 +160,13 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
     notes <- c(notes, msg)
   }
   M <- M[usable, , drop = FALSE]; m <- m[usable]
+  # Scores equal in exact arithmetic can differ in the last bits when the
+  # labels are tenths, and a tie has to count for both whatever the unit. The
+  # scores are root mean squares of label differences, so the size of the
+  # labels is the size of their rounding error.
+  slack <- if (metric == "accuracy") 0 else {
+    64 * .Machine$double.eps * max(abs(M), abs(m), na.rm = TRUE)
+  }
   score <- function(pred, others) {
     if (metric == "accuracy") mean(pred == others) else -sqrt(mean((pred - others)^2))
   }
@@ -174,7 +184,7 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
       i <- items[t]
       others <- M[i, -j]; others <- others[!is.na(others)]
       sh <- score(M[i, j], others); sm <- score(m[i], others)
-      wm[t] <- as.numeric(sm >= sh); wh[t] <- as.numeric(sh >= sm)
+      wm[t] <- as.numeric(sm >= sh - slack); wh[t] <- as.numeric(sh >= sm - slack)
     }
     diffs[[ids[j]]] <- wh - wm
     rows[[ids[j]]] <- data.frame(annotator = ids[j], n = length(items), rho_model = mean(wm),

@@ -94,7 +94,8 @@ gr_reading_set <- function(specs, name, root) {
                      paste(unique(ids[duplicated(ids)]), collapse = ", ")),
              class = "gr_bad_setting")
   }
-  docs <- sort(unique(vapply(specs, function(s) s$document, character(1))), method = "radix")
+  docs <- unique(vapply(specs, function(s) s$document, character(1)))
+  docs <- docs[order(to_utf8(docs), method = "radix")]
   paths <- file.path(root, docs)
   missing <- docs[!file.exists(paths)]
   if (length(missing)) {
@@ -118,7 +119,7 @@ reading_set_new <- function(name, documents, specs) {
 #' `exact = FALSE` is the hash earlier versions made (see hr_hash()).
 #' @noRd
 reading_set_version <- function(documents, specs, exact = TRUE) {
-  substr(hr_hash(list(documents = documents[sort(names(documents), method = "radix")],
+  substr(hr_hash(list(documents = documents[order(to_utf8(names(documents)), method = "radix")],
                       specs = specs), exact = exact), 1L, 12L)
 }
 

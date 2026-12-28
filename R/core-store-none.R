@@ -94,6 +94,7 @@
     model = "a model name",
     limit = "one of a fixed set of limit names",
     worst_usd = "a number",
+    cache_writes = "a flag",
     calls = "a count",
     after_step = "a step number",
     spent_usd = "a number"

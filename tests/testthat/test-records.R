@@ -298,3 +298,137 @@ test_that("gr_records rejects what it cannot read, clearly", {
   expect_error(gr_records(ris_file(c("TY  - JOUR", "TI  - x", "ER  -")), search = "not a search"),
                class = "gr_bad_search")
 })
+
+test_that("a record that lost its first line is kept, and said", {
+  rec <- function(title, author, ty = "TY  - JOUR", er = "ER  - ") {
+    c(ty, paste0("AU  - ", author), paste0("TI  - ", title), "PY  - 2020", er, "")
+  }
+  read <- function(...) {
+    f <- withr::local_tempfile(fileext = ".ris")
+    writeLines(c(...), f)
+    said <- NULL
+    r <- withCallingHandlers(gr_records(f), gr_export_mended = function(w) {
+      said <<- c(said, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    list(titles = r$records$title, authors = r$records$authors, n = r$counts$n[1], said = said,
+         records = r$records)
+  }
+  titles <- c("Alpha trial of spacing", "Beta trial of spacing", "Gamma trial of spacing")
+  who <- c("A, B.", "C, D.", "E, F.")
+  whole <- read(rec(titles[1], who[1]), rec(titles[2], who[2]), rec(titles[3], who[3]))
+  expect_null(whole$said)
+  for (k in 1:3) {
+    ty <- replace(rep("TY  - JOUR", 3), k, "")
+    r <- read(rec(titles[1], who[1], ty[1]), rec(titles[2], who[2], ty[2]),
+              rec(titles[3], who[3], ty[3]))
+    expect_setequal(r$titles, titles)
+    expect_equal(r$n, 3)
+    expect_length(r$said, 1L)
+  }
+  # Written otherwise, it is still the start of a record, with or without ER.
+  for (l in c(" TY  - JOUR", "ty  - JOUR", "TY- JOUR", "\u200bTY  - JOUR")) for (er in c("ER  - ", "")) {
+    r <- read(rec(titles[1], who[1], er = er), rec(titles[2], who[2], l))
+    expect_equal(r$titles, titles[1:2])
+    expect_null(r$said)
+  }
+  # Fields written before TY belong to the record that has no title without them.
+  r <- read("ID  - 1", "TI  - Alpha trial of spacing", "TY  - JOUR", "AU  - A, B.", "ER  - ")
+  expect_equal(r$titles, titles[1])
+  expect_equal(r$authors, "A, B.")
+  # Neither a doubled ER nor a stray field is a record.
+  r <- read(rec(titles[1], who[1]), "ER  - ", "", "some header", rec(titles[2], who[2]))
+  expect_equal(r$n, 2)
+  expect_null(r$said)
+  r <- read(rec(titles[1], who[1]), "DB  - Scopus", "ER  - ")
+  expect_equal(r$n, 1)
+  expect_length(r$said, 1L)
+  # Both lines lost: nothing marks where one ends, so it is said.
+  r <- read(rec(titles[1], who[1], er = ""), rec(titles[2], who[2], ""))
+  expect_match(r$said, "more than one title")
+
+  # Fields left after an ER never join the next record, which would give one
+  # paper another's abstract.
+  r <- read(rec(titles[1], who[1]), "AB  - Abstract of the Smith paper.", "ER  - ",
+            rec(titles[2], who[2]))
+  expect_equal(r$n, 2)
+  expect_equal(r$records$abstract, c(NA_character_, NA_character_))
+  expect_match(r$said, "left out")
+  # A line of an abstract that opens "ER - " ends no record.
+  r <- read("TY  - JOUR", paste0("TI  - ", titles[1]), "AB  - Tumours were",
+            "ER - positive in most patients.", "PY  - 2020", "ER  - ", "EF  - ")
+  expect_equal(r$n, 1)
+  expect_equal(as.integer(r$records$year), 2020L)
+  expect_match(r$records$abstract, "positive in most")
+  expect_null(r$said)
+
+  f <- withr::local_tempfile(fileext = ".nbib")
+  # A chapter with blank lines between its fields is one record.
+  writeLines(c("PMID- 1", "", "TI  - Alpha chapter on spacing", "", "BTI - The book of spacing", "",
+               "DP  - 2020"), f)
+  expect_no_warning(r <- gr_records(f))
+  expect_equal(nrow(r$records), 1)
+  writeLines(c("PMID- 1", "TI  - Alpha trial of spacing", "AU  - Smith J", "DP  - 2020", "",
+               "TI  - Beta trial of spacing", "AU  - Lee K", "DP  - 2020", "",
+               "PMID- 3", "TI  - Gamma trial of spacing", "", "AU  - Kim S", "DP  - 2020"), f)
+  expect_warning(r <- gr_records(f), "PMID", class = "gr_export_mended")
+  expect_equal(r$records$title, titles)
+  expect_equal(r$records$authors, c("Smith J", "Lee K", "Kim S"))
+})
+
+test_that("works that share a DOI are not merged when title and author both differ", {
+  rec <- function(title, author, doi, ab = NULL) {
+    c("TY  - ABST", if (!is.null(author)) paste0("AU  - ", author), paste0("TI  - ", title),
+      "PY  - 2020", paste0("DO  - ", doi), if (!is.null(ab)) paste0("AB  - ", ab), "ER  - ")
+  }
+  f <- withr::local_tempfile(fileext = ".ris")
+  supp <- "10.1111/suppl.123"
+  writeLines(c(rec("Sleep and memory in older adults: a cohort", "Smith, J.", supp),
+               rec("Exercise reduces falls: a randomised trial", "Jones, K.", supp, "Falls fell."),
+               rec("Exercise reduces falls", "Jones K", supp),
+               rec("Sleep & memory in older adults", "Smith J", supp, "Memory held.")), f)
+  for (how in c("doi", "doi+title")) {
+    expect_warning(r <- gr_records(f, dedupe = how), "works of their own", class = "gr_shared_doi")
+    expect_identical(r$records$duplicate_of, c(NA, NA, 2L, 1L))
+    expect_equal(r$records$abstract[1:2], c("Memory held.", "Falls fell."))
+  }
+
+  # A swapped word is another work, however much of the title is the same.
+  writeLines(c(rec("Prevalence of depression among nursing students", "Smith, J.", supp),
+               rec("Prevalence of anxiety among nursing students", "Jones, K.", supp, "Anxiety.")), f)
+  expect_warning(r <- gr_records(f), "works of their own", class = "gr_shared_doi")
+  expect_identical(r$records$duplicate_of, c(NA_integer_, NA_integer_))
+  # The authors do not settle it (one team's two abstracts, say): said, not silent.
+  for (who in list(c("Smith, J.", "Smith, J."), c("Smith, J.", "Smith, B."), c("Smith, J.", NA))) {
+    writeLines(c(rec("Prevalence of depression among nursing students", who[1], supp),
+                 rec("Prevalence of anxiety among nursing students", if (!is.na(who[2])) who[2],
+                     supp, "Anxiety.")), f)
+    expect_warning(r <- gr_records(f), "titles differ", class = "gr_shared_doi")
+    expect_identical(r$records$duplicate_of, c(NA, 1L))
+  }
+  # A longer title by another author may be either, so it is said.
+  writeLines(c(rec("Postpartum depression and sleep", "Smith, J.", supp),
+               rec("Postpartum depression and sleep in fathers of twins", "Jones, K.", supp)), f)
+  expect_warning(r <- gr_records(f), "the authors do", class = "gr_shared_doi")
+  # One surname, two spellings.
+  writeLines(c(rec("Sleep and memory in older adults", "O'Brien, J.", supp),
+               rec("Sommeil et souvenirs chez des personnes", "OBrien J", supp),
+               rec("Sueno y recuerdos de personas mayores", "Anonymous", supp)), f)
+  expect_warning(r <- gr_records(f), "titles differ", class = "gr_shared_doi")
+  expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
+
+  # One paper, written otherwise: still merged, and without a word where the
+  # titles share their words.
+  one <- "10.1000/x12345"
+  writeLines(c(rec("Sleep and memory in older adults: a cohort study", "Smith, J.", one),
+               rec("SLEEP AND MEMORY IN OLDER ADULTS", "Jane Smith", one),
+               rec("Memory and sleep in older adults", "Smith JA", one)), f)
+  expect_no_warning(r <- gr_records(f))
+  expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
+  # A translated title keeps its author, and an unknown author settles nothing.
+  writeLines(c(rec("Sleep and memory in older adults", "Garcia, M.", one),
+               rec("Sue\u00f1o y rendimiento en personas mayores", "Garcia M", one),
+               rec("Schlaf bei \u00e4lteren Menschen", NULL, one)), f)
+  expect_warning(r <- gr_records(f), "titles differ", class = "gr_shared_doi")
+  expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
+})

@@ -54,6 +54,16 @@ messages_headers <- function(client) {
   h[!is.na(h)]
 }
 
+#' Whether a request of this client may write to a prompt cache billed at a
+#' rate of its own: a Messages client that marks its requests, or whose extra
+#' fields, or the call's (`extra`), do.
+#' @noRd
+messages_may_write_cache <- function(client, extra = NULL) {
+  identical(client$api, "messages") &&
+    (!is.null(messages_cache_mark(client)) || !is.null(client$extra_body$cache_control) ||
+       !is.null(extra$cache_control))
+}
+
 #' A cache mark, or NULL when the client caches nothing.
 #' @noRd
 messages_cache_mark <- function(client) {
@@ -67,10 +77,14 @@ messages_cache_mark <- function(client) {
 #' @noRd
 .hr_cache_1h_write_factor <- 2
 
+#' And a five-minute one.
+#' @noRd
+.hr_cache_5m_write_factor <- 1.25
+
 #' Warn, once per model in a session, that a one-hour cache is asked for and
 #' the model's cache-write price is below the one-hour rate. A model has one
 #' cache-write price, `cache_write_usd`, and the life of the cache is no
-#' input to any cost: with the five-minute rate registered, or none, every
+#' input to any cost: with the five-minute rate registered or assumed, every
 #' one-hour write is recorded below what is billed, and the spending limit
 #' admits requests on the lower figure. A client with a one-hour cache writes
 #' nothing at the five-minute rate, so registering the one-hour rate as
@@ -96,11 +110,43 @@ messages_warn_1h_price <- function(model) {
     "hr_register_model(cache_write_usd = %s), or use prompt_cache = \"5m\". ",
     "Shown once per model per session."),
     format(.hr_cache_1h_write_factor), model,
-    if (is.na(write_usd)) "no cache_write_usd, so writes are priced as plain input"
+    if (is.na(write_usd)) "no cache_write_usd, so writes are priced at 1.25 times it"
     else sprintf("cache_write_usd = %s", format(write_usd, scientific = FALSE)),
     format(need, scientific = FALSE)),
     class = "hr_cache_write_price", model = model, cache_write_usd = write_usd,
-    needed_usd = need)
+    needed_usd = need, ttl = "1h")
+}
+
+#' Warn, once per model in a session, that a request wrote to the five-minute
+#' cache at a price nobody registered.
+#'
+#' Without `cache_write_usd` the tokens written are priced at an assumed rate
+#' (token_cost_usd()). Given after a reply that reports tokens written, not
+#' when the request is built: a prompt too short to be cached writes none.
+#' Only for a request on a trace, which is where a cost and a limit are kept.
+#' @noRd
+messages_warn_5m_price <- function(client, model, usage, trace) {
+  if (!inherits(trace, "gr_trace") || !identical(client$api, "messages")) return(invisible(NULL))
+  mark <- messages_cache_mark(client)
+  if (is.null(mark) || identical(mark$ttl, "1h")) return(invisible(NULL))
+  written <- as_num1(usage$cache_write, 0)
+  if (is.na(written) || written <= 0) return(invisible(NULL))
+  model <- as_chr1(model, "")
+  info <- tryCatch(suppressWarnings(hr_model_info(model)), error = function(e) NULL)
+  input_usd <- as_num1(info$input_usd)
+  if (is.na(input_usd) || input_usd <= 0 || !is.na(as_num1(info$cache_write_usd))) {
+    return(invisible(NULL))
+  }
+  if (!price_warning_first("cache_5m", model)) return(invisible(NULL))
+  need <- .hr_cache_5m_write_factor * input_usd
+  price_warn(sprintf(paste0(
+    "Model '%s' wrote to the five-minute prompt cache and has no cache_write_usd, so the ",
+    "tokens written are priced at %s times the input price, the rate Anthropic documents. ",
+    "Register the rate you are billed with hr_register_model(cache_write_usd = %s), or use ",
+    "hr_client(prompt_cache = \"none\"). Shown once per model per session."),
+    model, format(.hr_cache_5m_write_factor), format(need, scientific = FALSE)),
+    class = "hr_cache_write_price", model = model, cache_write_usd = NA_real_,
+    needed_usd = need, ttl = "5m")
 }
 
 #' A tool call's arguments as the object `tool_use` takes. Arguments a model

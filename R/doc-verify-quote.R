@@ -247,15 +247,28 @@ lower_cp <- function(cp) {
 #' out from the source once and read many times (sentence_marks()).
 #' @noRd
 match_source <- function(x) {
-  marks <- fold_for_match(compose_marks(to_utf8(as_chr1(x, ""))), keep = TRUE)
+  marks <- compose_marks(to_utf8(as_chr1(x, "")))
+  # A minus sign (U+2212) folds to a hyphen, which with a space after it is as
+  # often a dash. Held as a noncharacter until the positions are known.
+  minus <- grepl("\u2212", marks, fixed = TRUE)
+  if (minus) marks <- gsub("\u2212", "\ufdd1", marks, fixed = TRUE)
+  marks <- fold_for_match(marks, keep = TRUE)
+  # One that starts a line signs the number after it, even under another figure.
+  if (minus) {
+    marks <- gsub("(?m)^(\\h*)\ufdd1(?=\\h*\\p{Sc}?[.]?[0-9])", "\\1\ufdd4", marks,
+                  perl = TRUE)
+  }
+  listed <- mark_list_dashes(marks)
+  if (!is.null(listed)) marks <- listed
   # A run of spacing with a line break in it, after a hyphen or an en dash,
   # held as one character through the collapsing below and then made a line
   # feed. The one it is held as, U+FDD0, is a noncharacter: Unicode reserves
   # it for a program's own use, so no text carries it.
   lf <- "[\n\r\f\u000b\u0085\u2028\u2029]"
-  broken <- grepl(paste0("[-\u2013][[:space:]\u00a0\u2007\u2009\u202f]*", lf), marks, perl = TRUE)
+  broken <- grepl(paste0("[-\u2013\ufdd1\ufdd4][[:space:]\u00a0\u2007\u2009\u202f]*", lf),
+                  marks, perl = TRUE)
   if (broken) {
-    marks <- gsub(paste0("(?<=[-\u2013])[[:space:]\u00a0\u2007\u2009\u202f]*", lf,
+    marks <- gsub(paste0("(?<=[-\u2013\ufdd1\ufdd4])[[:space:]\u00a0\u2007\u2009\u202f]*", lf,
                          "[[:space:]\u00a0\u2007\u2009\u202f]*"),
                   "\ufdd0", marks, perl = TRUE)
   }
@@ -276,6 +289,20 @@ match_source <- function(x) {
     cp <- if (to >= from) cp[from:to] else integer(0)
     marks <- intToUtf8(cp)
   }
+  signs <- column <- integer(0)
+  if (minus) {
+    signs <- which(cp == 0xFDD1L | cp == 0xFDD4L)
+    column <- which(cp == 0xFDD4L)
+    cp[signs] <- 45L
+    marks <- intToUtf8(cp)
+  }
+  bullets <- integer(0)
+  if (!is.null(listed)) {
+    bullets <- which(cp == 0xFDD2L | cp == 0xFDD3L)
+    cp[cp == 0xFDD2L] <- 45L
+    cp[cp == 0xFDD3L] <- 0x2013L
+    marks <- intToUtf8(cp)
+  }
   hi <- which(cp > 127L)
   kind <- .gr_ascii_kind[replace(cp, hi, 0L) + 1L]
   low <- cp
@@ -294,7 +321,39 @@ match_source <- function(x) {
   memo <- new.env(parent = emptyenv())
   memo$lc <- low
   list(text = if (identical(low, cp)) marks else intToUtf8(low), cp = c(0L, 0L, cp, integer(5L)),
-       kind = c(0L, 0L, kind, integer(5L)), n = length(cp), memo = memo)
+       kind = c(0L, 0L, kind, integer(5L)), n = length(cp), memo = memo,
+       # `cp` with each minus sign and list dash told apart; see
+       # sign_comes_before().
+       signs = if (length(signs) || length(bullets)) {
+         told <- c(0L, 0L, cp, integer(5L))
+         told[signs + 2L] <- 0x2212L
+         told[column + 2L] <- 0xFDD4L
+         told[bullets + 2L] <- 0x2022L
+         told
+       })
+}
+
+#' `x` with each dash that opens a list item before a number held as a
+#' noncharacter (U+FDD2, or U+FDD3 for an en dash), or `NULL` when there is
+#' none. A line break is a space to the reader below, so the dash of
+#' "criteria were:", a new line and "- 18 years or older" read as the sign of
+#' 18. A dash that starts a line opens an item after a colon or a blank line,
+#' or beside another line that starts with one; else it may be a sign that
+#' wrapped to the next line ("the change was", a new line, "- 0.41"). Before a
+#' decimal it is left alone too: few items open with one and results do.
+#' @noRd
+mark_list_dashes <- function(x) {
+  item <- "^[\\h]*[-\u2013\ufdd1][\\h]+"
+  if (!grepl(paste0("(?m)", item, "\\p{Sc}?[0-9]"), x, perl = TRUE)) return(NULL)
+  lines <- strsplit(x, "\n", fixed = TRUE)[[1L]]
+  n <- length(lines)
+  dash <- grepl(paste0(item, "(?!\\p{Sc}?[0-9]*[.,\u00b7][0-9])"), lines, perl = TRUE)
+  above <- c("", lines[-n])
+  near <- c(FALSE, dash[-n]) | c(dash[-1L], FALSE)
+  at <- which(dash & (near | !grepl("[^[:space:]]", above) | grepl(":[[:space:]*]*$", above)))
+  if (!length(at)) return(NULL)
+  lines[at] <- sub("[-\ufdd1]", "\ufdd2", sub("^(\\h*)\u2013", "\\1\ufdd3", lines[at], perl = TRUE))
+  paste(lines, collapse = "\n")
 }
 
 #' char_kind() of every ASCII code point, by code point + 1.
@@ -455,7 +514,7 @@ char_kind <- function(cp) {
 #' (.gr_unspaced). A number is not ended either while it carries on in a form
 #' quote_numbers() reads as one number (number_goes_on(), which `scale` is
 #' passed to), and does not start where it is the rest of such a number
-#' (number_comes_before()).
+#' (number_comes_before()) or just after its sign (sign_comes_before()).
 #' @noRd
 boundaries_ok <- function(at, sc, src, scale = FALSE) {
   if (!length(at)) return(logical(0))
@@ -491,6 +550,9 @@ boundaries_ok <- function(at, sc, src, scale = FALSE) {
 
   if (ends[1L] == 1L) {
     ok <- k1 != 1L & !(b1 == 45L & k2 == 1L)
+    # "US$5" and "EUR 5": as "$5" below.
+    if (grepl(paste0("^", .gr_currency, " ?[0-9]"), intToUtf8(sc[seq_len(min(n, 6L))]),
+              perl = TRUE, ignore.case = TRUE)) ok <- ok & !sign_comes_before(q, src)
   } else if (ends[1L] == 2L) {
     three <- n >= 3L && all(kind[at[1L] + 2:4] == 2L) && (n == 3L || kind[at[1L] + 5L] != 2L)
     # "--" is an em dash as plain text writes it, and as the ligatures
@@ -502,10 +564,15 @@ boundaries_ok <- function(at, sc, src, scale = FALSE) {
         a >= 7L && grepl("^\\p{Ll}{5}$", intToUtf8(cp[(a - 4L):a]), perl = TRUE), logical(1))
     }
     ok <- number_starts(dash_ok) & !(group(b1) & k2 == 2L & three) &
-      !number_comes_before(q, src, scale)
+      !number_comes_before(q, src, scale) & !sign_comes_before(q, src)
   } else if (n >= 2L && sc[1L] == 46L && sc[2L] >= 48L && sc[2L] <= 57L) {
     # ".45": the full stop is the number's, so what is before it must not be.
-    ok <- number_starts() & !(b1 == 46L) & !number_comes_before(q, src, scale)
+    ok <- number_starts() & !(b1 == 46L) & !number_comes_before(q, src, scale) &
+      !sign_comes_before(q, src)
+  } else if (n >= 2L && grepl("^\\p{Sc}[ .]?[0-9]", intToUtf8(sc[seq_len(min(n, 3L))]),
+                                perl = TRUE)) {
+    # "$5": the sign of an amount stands before its currency mark.
+    ok <- !sign_comes_before(q, src)
   } else if (n >= 2L && sc[1L] == 45L && sc[2L] >= 48L && sc[2L] <= 57L) {
     # "-12": a sign here, so not the dash of "3-12%", "3%-12%" or "COVID-19".
     ok <- k1 == 0L & b1 != 37L
@@ -688,6 +755,129 @@ number_comes_before <- function(q, src, scale = FALSE) {
     out[i] <- grepl(pat, before, perl = TRUE)
   }
   out
+}
+
+#' Does the source write the sign of a number just before the span that starts
+#' with it?
+#'
+#' boundaries_ok() reads a sign glued to its number itself. A paper also
+#' writes one with a space after it, as a word, or before a currency mark:
+#' cut there, "0.41 points" from "was <minus> 0.41 points" is the effect the
+#' other way round, and it verified. `q` is as in number_comes_before(). A sign
+#' is:
+#' * a minus sign (U+2212) after anything but a number or the end of a
+#'   sentence;
+#' * a hyphen or an en dash where only a value can follow: after a word such
+#'   as "was", "of" or "CI", a comparison sign, or an opening bracket. After
+#'   any other word it is a dash ("Patients enrolled <en dash> 45 people");
+#' * "minus" not after a number ("5 minus 3") or "plus or", and "negative"
+#'   where a value follows, so not in "tested negative";
+#' * any of those before a currency mark, with or without a space.
+#'
+#' `src$signed` switches it off: the caller's quotation has the sign itself,
+#' as a dash that trimming took for a list's (opens_with_sign()).
+#' @noRd
+sign_comes_before <- function(q, src) {
+  out <- logical(length(q))
+  if (isTRUE(src$signed)) return(out)
+  cp <- src$cp
+  signs <- src$signs %||% cp
+  b1 <- cp[q + 1L]
+  b2 <- cp[q]
+  spacing <- function(x) x == 32L | x == 10L | x == 0xa0L | x == 0x2007L | x == 0x2009L |
+    x == 0x202fL
+  # Read only where the last character before the number, past a space, ends a
+  # sign or may be a currency mark: a number after most words costs nothing.
+  last <- ifelse(spacing(b1), b2, b1)
+  near <- last %in% c(45L, 0x2013L) | (spacing(b1) & last %in% c(83L, 115L, 69L, 101L)) |
+    last %in% c(36L, 0xA2L:0xA5L) | (last >= 0x20A0L & last <= 0x20CFL) |
+    (last >= 65L & last <= 90L)
+  for (i in which(near)) {
+    from <- max(3L, q[i] - 40L)
+    at <- from:(q[i] + 1L)
+    x <- signs[at]
+    after <- intToUtf8(cp[(q[i] + 2L):min(length(cp), q[i] + 40L)])
+    x[spacing(x)] <- 32L
+    x <- intToUtf8(x)
+    out[i] <- grepl("\ufdd4 ?(?:\\p{Sc} ?)?$", x, perl = TRUE) ||
+      ((grepl(.gr_sign_before, x, perl = TRUE) ||
+          (grepl(.gr_sign_before_decimal, x, perl = TRUE) &&
+             grepl("^(?![0-9]{1,3}(?:,[0-9]{3})+(?![0-9]))[0-9]*[.,\u00b7][0-9]", after, perl = TRUE))) &&
+         !dash_not_sign(x, after))
+  }
+  out
+}
+
+#' A currency mark or code as it stands before an amount.
+#' @noRd
+.gr_currency <- paste0("(?:(?:US|AU|CA|NZ|HK|SG|A|C)?\\p{Sc}|(?i:USD|EUR|GBP|CHF|JPY|CNY|RMB|INR|AUD|CAD|",
+                       "NZD|SEK|NOK|DKK|ZAR|BRL|KRW|SGD|HKD|PLN))")
+
+.gr_sign_before <- local({
+  value <- paste0("(?:(?<![\\p{L}\\p{N}])(?:was|were|is|are|be|been|of|equals?|at|to|by|CIs?|CrIs?|",
+                  "from|between|than|about|around|approximately|approx[.]?|roughly|nearly|almost|only|",
+                  "as|below|above|under|over|mov(?:ed|ing)|chang(?:ed|ing)|scor(?:ed|ing)|averag(?:ed|ing)|reach(?:ed|ing)|intervals?|differences?|change|",
+                  "S?MDs?|WMD|mean difference|beta|coefficient)|",
+                  "[=<>~\u2248\u2264\u2265\u223c\u2243\u2245(\\[|])[,:]?")
+  money <- paste0("(?:", .gr_currency, " ?)?")
+  paste0("(?i)(?:",
+         value, " ?[-\u2013\u2212] ", money, "|",
+         # Spaced on both sides, a minus sign is one whatever stands before it.
+         "[^.!? ] ?\u2212 ", money, "|",
+         "(?:^|[^\\p{N}\\p{L}%)\\]\u2013-])[-\u2013\u2212]", money, "|",
+         "(?<![\\p{L}\\p{N}])(?<![\\p{N}%] )(?<!plus or )(?<!plus/)minus ", money, "|",
+         value, " (?:an? )?negative ", money, ")$")
+})
+
+#' What may stand between a dash and a decimal it signs: after a word, a colon
+#' or a unit in brackets, "Change: - 0.41" is a value more often than prose.
+#' @noRd
+.gr_sign_before_decimal <- paste0("(?:[\\p{L}:;,]|[\\p{L}(]%?\\)) [-\u2013] ?(?:", .gr_currency, " ?)?$")
+
+
+#' Is the dash or "minus" that ends `before` punctuation rather than the sign
+#' of the number `after` starts with? These cases only, since passing over a real
+#' sign turns an effect round:
+#' * a range of whole numbers, or one that repeats its unit: "20 mg <minus> 40 mg";
+#' * a count of people or things beside what it counts: "control group <minus>
+#'   58 participants", "the total minus 3 dropouts". Not "risk difference
+#'   <minus> 12 deaths", nor a rate or a change ("change in placebo <minus> 12
+#'   events").
+#' @noRd
+dash_not_sign <- function(before, after) {
+  unit <- regmatches(before, regexec(paste0("(?i)[0-9] ?((?:[mk\u00b5\u03bc]?g|[mkc]?m|[mdc]?l|iu|mmhg|cc|years?|",
+                                            "yrs?|months?|weeks?|days?|hours?|min(?:utes)?|h)) ?[-\u2013\u2212] ?$"),
+                                     before, perl = TRUE))[[1L]]
+  if (length(unit) == 2L) {
+    u <- sub("s$", "", unit[2L])
+    return(grepl(paste0("(?i)^[0-9.,]+ ?", u, "s?(?![\\p{L}])"), after, perl = TRUE))
+  }
+  # "aged 12 <minus> 15 years": whole numbers that rise.
+  low <- regmatches(before, regexec("(?<![0-9.,\u00b7\u2212-])([0-9]{1,4}) ?\u2212 ?$", before,
+                                    perl = TRUE))[[1L]]
+  high <- regmatches(after, regexec("^([0-9]{1,4})(?![0-9]|[.,\u00b7][0-9])", after, perl = TRUE))[[1L]]
+  if (length(low) && length(high) && as.numeric(low[2L]) < as.numeric(high[2L]) &&
+      !grepl("(?i)\\b(?:weeks?|months?|days?|years?|baseline|visit) [0-9]+ ?\u2212 ?$", before,
+             perl = TRUE)) {
+    return(TRUE)
+  }
+  grepl(paste0("(?i)(?<![\\p{L}])(?:(?:group|arm|cohort|sample|placebo|controls?|intervention) ?[-\u2013\u2212]|",
+               "(?:total|sample|n|group) minus) ?$"), before, perl = TRUE) &&
+    grepl(paste0("(?i)^[0-9][0-9,]* (?:patients|participants|people|persons|adults|children|women|men|",
+                 "subjects|individuals|studies|trials|cases|events|deaths|dropouts|withdrawals|",
+                 "exclusions|completers|records|articles)\\b(?! ?/|\\W+(?:\\w+\\W+)?(?:per|in|for)\\b)"),
+          after, perl = TRUE) &&
+    !grepl("(?i)\\b(?:change|differences?|effect|reduction|increase|decrease|rate|risk)\\b", before,
+           perl = TRUE)
+}
+
+#' Does a quotation open with a dash and a number ("- 0.41 points")? The dash
+#' may be the number's sign or a list's, so it is trimmed as a list's is, and
+#' the source is then not asked for a sign the quotation shows.
+#' @noRd
+opens_with_sign <- function(quote) {
+  grepl("^[\\s\"'\u201c\u2018(*]*(?:[-\u2010-\u2015\u2212]|minus\\b)[\\h]*\\p{Sc}?[\\h]*[.,]?\\p{Nd}",
+        as_chr1(quote, ""), perl = TRUE, ignore.case = TRUE)
 }
 
 #' The scale words a figure is followed by, as digit_numbers() reads them
@@ -1709,12 +1899,14 @@ span_match <- function(span, source, whole = FALSE) {
   txt <- as_chr1(source, "")
   src <- match_source(txt)
   if (!nzchar(src$text)) return(list(verified = NA, match = NA_real_))
+  src$signed <- whole || opens_with_sign(span)
   r <- quote_reading(q$raw, q$join, src, q$items)
   if (r$verified) return(list(verified = TRUE, match = 1))
   # The bold-free reading, built only when the one as written fails.
   bold <- !whole && (!is.null(q$plain) || grepl("**", txt, fixed = TRUE))
   if (bold) {
     plain <- match_source(strip_bold(txt))
+    plain$signed <- src$signed
     p <- quote_reading(q$plain %||% q$raw, q$join, plain, q$plain_items %||% q$items)
     if (p$verified) return(list(verified = TRUE, match = 1))
   }

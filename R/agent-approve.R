@@ -189,8 +189,7 @@ ag_approve_review <- function(rules, cmd, trace) {
     model = rules$reviewer_model, schema = schema, schema_name = "approval", max_output = 1000L,
     trace = trace, label = "approve.review"), error = function(e) NULL)
   if (is.null(res) || !isTRUE(res$ok)) return("its call failed.")
-  v <- tryCatch(jsonlite::fromJSON(res$text %ag||% "", simplifyVector = FALSE),
-                error = function(e) NULL)
+  v <- ag_parse_reply(res$text)
   if (!is.list(v)) return("its reply could not be read.")
   if (isTRUE(v[["allow"]])) return(NA_character_)
   if (ag_is_string(v$reason)) substr(v$reason, 1L, 300L) else "it gave no reason."

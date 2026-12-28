@@ -34,7 +34,8 @@ hr_judge_valid(validation, judge_config)
 \item{\code{judge}}{The judge's decision: \code{positive} or another value, \code{NA}
 when it was unresolved or failed.}
 \item{\code{human}}{The blind human label on the same scale; rows with \code{NA}
-are left out.}
+or a blank are left out. Labels given as grades that are not among the
+configuration's grades count as negative, with a warning.}
 \item{\code{consistent}}{Optional. \code{FALSE} where the judge's verdict changed
 with the order.}
 \item{\code{outcome}}{Optional, used when \code{consistent} is absent: the

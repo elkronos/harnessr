@@ -432,7 +432,7 @@ seed_matches <- function(recs, seeds) {
       sub <- rbind(recs[cand, cols, drop = FALSE], seeds[s, cols, drop = FALSE])
       sub$record_id <- c(which(cand), 0L)
       rownames(sub) <- NULL
-      hit <- dedupe_records(sub, "doi+title")[nrow(sub)]
+      hit <- dedupe_records(sub, "doi+title", say = FALSE)[nrow(sub)]
       if (!is.na(hit)) {
         out$record_id[s] <- as.integer(hit)
         next
@@ -441,11 +441,11 @@ seed_matches <- function(recs, seeds) {
     same_title <- !is.na(sk$raw[s]) & !is.na(rk$raw) & rk$raw == sk$raw[s]
     out$reason[s] <- if (is.na(doi) && is.na(sk$raw[s])) {
       "no_identifier"
-    } else if (!any(same_title)) {
+    } else if (!any(same_title) && !doi %in% recs$doi[!is.na(recs$doi)]) {
       "not_in_records"
-    } else if (is.na(sk$key[s])) {
+    } else if (any(same_title) && is.na(sk$key[s])) {
       "short_title"
-    } else if (length(unique(stats::na.omit(c(doi, recs$doi[same_title])))) > 1L) {
+    } else if (any(same_title) && length(unique(stats::na.omit(c(doi, recs$doi[same_title])))) > 1L) {
       "multi_doi"
     } else {
       "not_confirmed"

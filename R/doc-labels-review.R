@@ -259,8 +259,6 @@ gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, 
   # One random stream for the whole layout: the drawn order of the rows,
   # then each sheet's own order.
   plan <- with_private_rng(mixed, {
-    suppressWarnings(set.seed(mixed, kind = "Mersenne-Twister", normal.kind = "Inversion",
-                              sample.kind = "Rejection"))
     order_all <- sample.int(n)
     owner <- vector("list", n)
     load <- stats::setNames(integer(rv), who)

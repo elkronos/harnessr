@@ -159,7 +159,7 @@ read_refine <- function(chunks, question, client, spec, trace) {
       ledger <- edits$ledger
       trace_state(trace, from, step_label, tokens_in = state_in,
                   tokens_out = hr_count_tokens(ledger_text(ledger)))
-      if (reply_cut_off(res)) cut <- cut + 1L
+      if (reply_partial(res)) cut <- cut + 1L
       used <- c(used, d$chunk_id[i])
       if (i > 1L && !identical(before, ledger)) revisions <- revisions + 1L
       if (spec$delay_between_calls > 0) Sys.sleep(spec$delay_between_calls)
@@ -170,7 +170,7 @@ read_refine <- function(chunks, question, client, spec, trace) {
     if (!usable_text(res)) { failures <- failures + 1L; next }
     # A draft cut off at the output cap is carried forward as the draft, so
     # whatever it lost is lost from every revision after it.
-    if (reply_cut_off(res)) cut <- cut + 1L
+    if (reply_partial(res)) cut <- cut + 1L
     used <- c(used, d$chunk_id[i])
     if (is.null(draft)) { draft <- res$text } else {
       if (!identical(trimws(res$text), trimws(draft))) revisions <- revisions + 1L
@@ -392,5 +392,5 @@ ledger_answer <- function(ledger, question, client, spec, trace) {
     return(list(text = paste(ledger, collapse = "\n"), failed = !is_refused(res),
                 error = unanswered_note(res)))
   }
-  list(text = res$text, cut = reply_cut_off(res))
+  list(text = res$text, cut = reply_partial(res))
 }

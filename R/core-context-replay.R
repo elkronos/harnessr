@@ -12,10 +12,15 @@
 # strategy keeps; hr_context_compare() puts several strategies side by side.
 
 #' Whether a message is something a compaction wrote rather than the run.
+#'
+#' A constraint may run over several lines, so a restatement is known by its
+#' first two, but in the `first` prompt only by its whole form: nothing was
+#' compacted yet, and such a message is more likely a person's own.
 #' @noRd
-ctx_replay_is_artifact <- function(m) {
+ctx_replay_is_artifact <- function(m, first = FALSE) {
   txt <- as_chr1(m$content, "")
-  startsWith(txt, .hr_constraints_prefix) || startsWith(txt, .hr_summary_prefix) ||
+  (if (first) context_constraints_form(txt) else startsWith(txt, paste0(.hr_constraints_prefix, "\n- "))) ||
+    startsWith(txt, .hr_summary_prefix) ||
     startsWith(txt, .hr_snapshot_prefix) || startsWith(txt, .hr_cleared_prefix)
 }
 
@@ -72,12 +77,15 @@ ctx_replay_pick <- function(label, labels = NULL) {
 #' @noRd
 ctx_replay_new_messages <- function(prompts) {
   seen <- list()
+  first <- TRUE
   lapply(prompts, function(prompt) {
+    at_first <- first
+    first <<- FALSE
     left <- seen
     out <- list()
     for (m in prompt) {
-      if (ctx_replay_is_artifact(m)) next
       k <- ctx_replay_key(m)
+      if (is.null(seen[[k]]) && ctx_replay_is_artifact(m, at_first)) next
       if (!is.null(left[[k]]) && left[[k]] > 0L) {
         left[[k]] <- left[[k]] - 1L
         next

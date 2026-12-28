@@ -829,6 +829,7 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
   B <- record$B %||% 2000
   seed <- record$seed %||% 1
   validation_check_settings(n_pos_min, n_neg_min, B, record$conf, seed)
+  human <- blank_label_na(human)
   positive <- if (is.logical(human)) TRUE else cfg[["pass_levels", exact = TRUE]] %||% cfg$positive
   labelled <- as.character(human[!is.na(human)])
   n_pos <- sum(labelled %in% as.character(positive))

@@ -403,7 +403,21 @@ docx_blocks <- function(dir, hidden = "off", scripts = "mark") {
     # puts them, and not those of a table nested in one of its cells.
     level <- length(xml2::xml_find_all(tbl, "ancestor-or-self::w:tbl", ns))
     rows <- xml2::xml_find_all(tbl, sprintf(".//w:tr[count(ancestor::w:tbl) = %d]", level), ns)
-    for (row in rows) {
+    # Cells over several columns, and columns a row leaves out at its start.
+    # A cell merged down (w:vMerge) needs no placing: Word writes an empty
+    # cell in each row it covers.
+    place <- if (length(xml2::xml_find_all(tbl, ".//w:gridSpan | .//w:gridBefore", ns))) {
+      num <- function(nodes) cell_span(xml2::xml_attr(nodes, "w:val", ns))
+      table_grid(lapply(rows, function(row) {
+        cells <- xml2::xml_find_all(row, sprintf(".//w:tc[count(ancestor::w:tbl) = %d]", level), ns)
+        before <- xml2::xml_find_first(row, "./w:trPr/w:gridBefore", ns)
+        list(col = num(xml2::xml_find_first(cells, "./w:tcPr/w:gridSpan", ns)),
+             row = rep(1L, length(cells)),
+             before = if (inherits(before, "xml_missing")) 0L else num(before))
+      }))
+    }
+    for (r in seq_along(rows)) {
+      row <- rows[[r]]
       cells <- xml2::xml_find_all(row, sprintf(".//w:tc[count(ancestor::w:tbl) = %d]", level), ns)
       vals <- vapply(cells, function(cell) {
         paras <- xml2::xml_find_all(cell, sprintf(
@@ -412,7 +426,12 @@ docx_blocks <- function(dir, hidden = "off", scripts = "mark") {
           p, ns, length(xml2::xml_find_all(p, "ancestor::w:txbxContent", ns)), scripts),
           character(1)), collapse = " "))
       }, character(1))
-      if (any(nzchar(vals))) emit(paste(vals, collapse = " | "), "table")
+      if (!is.null(place)) {
+        head <- r == 1L ||
+          length(xml2::xml_find_all(row, "./w:trPr/w:tblHeader[not(@w:val='0' or @w:val='false')]", ns)) > 0L
+        filled <- place(r, vals, head)
+      } else filled <- vals
+      if (any(nzchar(vals))) emit(paste(filled, collapse = " | "), "table")
       cite_notes(row)
       nested <- xml2::xml_find_all(row, sprintf(".//w:tbl[count(ancestor::w:tbl) = %d]", level), ns)
       for (inner in nested) read_table(inner, depth)

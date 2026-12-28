@@ -184,8 +184,12 @@ read_extract <- function(chunks, question, client, spec, trace) {
              notes = list(chunks = nrow(d), fields = length(fields),
                           filled = length(filled),
                           not_reported = if (unread) character(0)
-                                         else setdiff(names(fields), c(filled, rec$unreadable)),
-                          unknown = union(rec$unreadable,
+                                         else setdiff(names(fields),
+                                                      c(filled, rec$unreadable, unsupported)),
+                          # And so is one whose value `require_quote` discarded:
+                          # the document was not found to be silent on it.
+                          unknown = union(c(rec$unreadable,
+                                            if (isTRUE(spec[["require_quote"]])) unsupported),
                                           if (unread) setdiff(names(fields), filled)
                                           else character(0)),
                           unsupported = unsupported,
@@ -198,6 +202,15 @@ read_extract <- function(chunks, question, client, spec, trace) {
                           conflicts = rec$conflicts, agreement = rec$agreement,
                           failed_calls = failed,
                           record = record))
+}
+
+#' Text as names of an environment. R refuses a name over 10,000 bytes, and a
+#' long quotation then failed the document it was read from.
+#' @noRd
+env_key <- function(x) {
+  long <- nchar(x, type = "bytes") > 9000L
+  x[long] <- vapply(x[long], gr_hash, character(1))
+  x
 }
 
 #' Turn per-chunk partial records into one record.
@@ -236,7 +249,7 @@ reconcile_fields <- function(got, fields, d, client, spec, trace) {
   # cited for, and a model often quotes one sentence for several fields.
   seen <- new.env(parent = emptyenv())
   verbatim <- function(q, i) {
-    key <- paste0(i, "\r", q)
+    key <- env_key(paste0(i, "\r", q))
     if (is.null(seen[[key]])) assign(key, isTRUE(span_match(q, src[i])$verified), envir = seen)
     seen[[key]]
   }
@@ -414,6 +427,22 @@ sign_mismatch <- function(value, quote, field) {
                    signed_values(quote)))
 }
 
+#' A normalised piece of a quotation with the no-break and thin spaces its
+#' source groups digits with, which normalising made ordinary: they say that
+#' "1 200" is one number and not 1 and 200.
+#' @noRd
+as_grouped <- function(piece, src) {
+  if (!grepl("[0-9] [0-9]{3}", piece, perl = TRUE)) return(piece)
+  at <- found_at(piece, src)
+  if (is.na(at)) return(piece)
+  x <- utf8ToInt(piece)
+  own <- src$cp[at + 1L + seq_along(x)]
+  g <- own %in% c(0xa0L, 0x2007L, 0x2009L, 0x202fL)
+  if (!any(g)) return(piece)
+  x[g] <- own[g]
+  intToUtf8(x)
+}
+
 #' quote_backs_value() for one reading of the quotation: `passages`, as
 #' quote_passages() gives them (each the pieces an elision splits it into,
 #' normalised), and `src`, a match_source() of the chunk.
@@ -434,7 +463,8 @@ pieces_back_value <- function(value, passages, src, field) {
   }, logical(1)))
   if (field$type %in% c("integer", "number")) {
     lang <- quote_language(paste(pieces, collapse = " "))
-    got <- unlist(lapply(pieces, quote_numbers, lang = lang), use.names = FALSE)
+    got <- unlist(lapply(pieces, function(p) quote_numbers(as_grouped(p, src), lang = lang)),
+                  use.names = FALSE)
     if (value_among(abs(as.numeric(value)), got)) return(TRUE)
     # A passage in a script whose number words nothing here reads (Cyrillic,
     # Greek, Arabic, Hangul), which states no number that can be read, is

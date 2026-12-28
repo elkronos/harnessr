@@ -24,7 +24,7 @@ reference when \code{positive} is given. Items where either is \code{NA} are lef
 out, and the result says how many.}
 
 \item{coders}{A matrix or data frame with items in rows and coders in
-columns, \code{NA} for a missing label. Used in place of \code{x} and \code{y}.}
+columns, \code{NA} or a blank for a missing label. Used in place of \code{x} and \code{y}.}
 
 \item{level}{Level of measurement of the labels: \code{"nominal"}, \code{"ordinal"},
 \code{"interval"} or \code{"ratio"}. Anything but nominal is reported as alpha.}

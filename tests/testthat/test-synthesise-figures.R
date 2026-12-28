@@ -672,3 +672,50 @@ test_that("a revision that turns a figure's sign is refused, and rewording a fal
   expect_true(ok("COVID-19 in 45 adults.", "- 45 adults had COVID-19."))
   expect_true(ok("There were 45 adults.", "Adults - 45 of them - took part."))
 })
+
+test_that("a decimal comma or a middle dot is read as a decimal point", {
+  find <- function(x) harnessr:::figure_find(x)[c("written", "value")]
+  expect_identical(find("The ratio was 0\u00b741 and the mean 13,4 or 0,613."),
+                   list(written = c("0\u00b741", "13,4", "0,613"), value = c("0.41", "13.4", "0.613")))
+  expect_identical(find("They enrolled 1,204 adults, 3\u00b75 \u00b7 10^8 cells.")$value, c("1204", "3.5"))
+  expect_identical(find("Arms 11,12 and 13 were followed.")$value, c("11", "12", "13"))
+  hit <- function(sentence, row) {
+    f <- harnessr:::figure_find(sentence)
+    harnessr:::figure_hit(harnessr:::figure_targets(f)[[1]], harnessr:::figure_values(row))
+  }
+  for (f in c("0\u00b741", "0,41", "0.41")) for (r in c("0\u00b741", "0,41", "0.41")) {
+    expect_true(hit(paste("d =", f), paste("d =", r)), info = paste(f, r))
+  }
+  expect_false(hit("d = 0,61", "d = 0.41"))
+  expect_false(hit("d = 0\u00b761", "d = 0\u00b741"))
+  expect_false(hit("41 people", "d = 0\u00b741"))
+  g <- harnessr:::figure_guard("It was 13,4 points [study 1].", "It was 13,8 points [study 1].")
+  expect_false(g$ok)
+})
+
+test_that("the digits of a scaled figure do not back it at another scale", {
+  backed <- function(sentence, row) {
+    f <- harnessr:::figure_find(sentence)
+    harnessr:::figure_hit(harnessr:::figure_targets(f)[[1]], harnessr:::figure_values(row))
+  }
+  expect_false(backed("45.2 billion", "45.2 million"))
+  expect_false(backed("45.2 billion", "45,200,000"))
+  expect_false(backed("p = 3.2 x 10^-2", "p = 3.2 x 10^-5"))
+  expect_false(backed("p = 3.2e-02", "p = 3.2e-05"))
+  # A column in millions, a full value, a rounding, and either way of a power.
+  expect_true(backed("45.2 million", "45.2"))
+  expect_true(backed("45.2 million", "45,200,000"))
+  expect_true(backed("45,200,000", "45.2 million"))
+  expect_true(backed("45 million", "45.2 million"))
+  expect_true(backed("p = 0.000032", "p = 3.2 x 10^-5"))
+  expect_false(backed("44 million", "45.2 million"))
+  near <- function(sentence, row) {
+    f <- harnessr:::figure_find(sentence)
+    harnessr:::figure_near(harnessr:::figure_targets(f)[[1]], harnessr:::figure_values(row), "about")
+  }
+  expect_false(near("about 44 billion", "45.2 million"))
+  expect_true(near("about 44 million", "45.2 million"))
+  guard <- harnessr:::figure_guard
+  expect_false(guard("It was 45.2 million dollars.", "It was 45.2 billion dollars.")$ok)
+  expect_true(guard("It was 45.2 million dollars.", "It was 45,200,000 dollars.")$ok)
+})

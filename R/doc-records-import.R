@@ -113,12 +113,23 @@ empty_records <- function() {
 ris_tags <- function(lines) {
   std <- grepl("^[A-Z][A-Z0-9]  -", lines)
   known <- unique(c(.gr_ris_tags, unlist(.gr_ris_map, use.names = FALSE)))
-  one <- !std & grepl(sprintf("^(?:%s) -(?: |$)", paste(known, collapse = "|")), lines, perl = TRUE)
+  # Not ER: "ER - positive tumours" is a line of an abstract, and an ER that
+  # ends a record has nothing after it (`end`).
+  one <- !std & grepl(sprintf("^(?:%s) -(?: |$)", paste(setdiff(known, "ER"), collapse = "|")),
+                      lines, perl = TRUE)
   end <- !std & !one & grepl("^ER {0,2}-[[:space:]]*$", lines)
   tag <- rep(NA_character_, length(lines))
   val <- rep(NA_character_, length(lines))
+  # A start of record written otherwise: indented, in lower case, with other
+  # spacing, or after an invisible character. Only a line that holds nothing
+  # but the tag and a type, so no wrapped sentence is taken for one. Missed,
+  # it lost the record, or joined it to the one before.
+  type <- !std & !one & !end &
+    grepl("^[\\s\u200b\ufeff]*(?i:TY)\\s{0,3}-\\s*[A-Za-z]{0,12}\\s*$", lines, perl = TRUE)
   hit <- std | one | end
   tag[hit] <- substr(lines[hit], 1L, 2L)
+  tag[type] <- "TY"
+  val[type] <- trimws(sub("^[^-]*-", "", lines[type]))
   val[std] <- trimws(substring(lines[std], 6L))
   val[one] <- trimws(substring(lines[one], 5L))
   val[end] <- ""
@@ -131,25 +142,28 @@ ris_tags <- function(lines) {
 #' format and both are routinely mangled: some exporters omit the trailing `ER`
 #' on the last record, and Scholar writes `TY  - ` with no type. Splitting on
 #' `ER` and tolerating a missing final one is what survives real files.
+#'
+#' Tagged lines outside every record are one whose `TY` was lost. With a title
+#' or a DOI among them they are read as a record. Before, they were dropped
+#' without a word, and the search counted one record less. They never join the
+#' record after them, which would give one paper another's abstract. Only the
+#' lines before the first `TY` of a file, when that record has no title or DOI
+#' and they do, are its own, written out of order. The attributes `untyped` and
+#' `stray` count the records read so and the blocks that held neither a title
+#' nor a DOI.
 #' @noRd
 ris_records <- function(lines) {
   # A continuation line has no tag and belongs to the tag above. See ris_tags()
   # for what counts as a tag.
   rt <- ris_tags(lines)
+  # The header and trailer lines of a file, which are no record's.
+  rt$tag[rt$tag %in% c("FN", "VR", "EF")] <- NA_character_
   ends <- which(rt$tag %in% "ER")
   starts <- which(rt$tag %in% "TY")
   if (!length(starts)) return(list())
-  # Pair each start with the first end after it; a start with no end runs to the
-  # next start, or to the end of the file.
-  out <- vector("list", length(starts))
-  for (i in seq_along(starts)) {
-    s <- starts[i]
-    nxt <- if (i < length(starts)) starts[i + 1L] - 1L else length(lines)
-    # findInterval(), not ends[ends > s]: that scan grew with the file squared.
-    k <- findInterval(s, ends) + 1L
-    stop_at <- if (k <= length(ends)) min(ends[k] - 1L, nxt) else nxt
+  block <- function(from, to) {
     tags <- list(); last <- NULL
-    for (k in s:max(s, stop_at)) {
+    for (k in seq.int(from, length.out = to - from + 1L)) {
       if (!is.na(rt$tag[k])) {
         last <- rt$tag[k]
         tags[[last]] <- c(tags[[last]], rt$val[k])
@@ -160,9 +174,65 @@ ris_records <- function(lines) {
         tags[[last]][n] <- paste(tags[[last]][n], trimws(lines[k]))
       }
     }
-    out[[i]] <- tags
+    tags
   }
-  out
+  names_work <- function(tags) {
+    !is.na(tag_value(tags, .gr_ris_map$title)) || !is.na(tag_value(tags, "DO"))
+  }
+  # Pair each start with the first end after it; a start with no end runs to the
+  # next start, or to the end of the file.
+  out <- list()
+  untyped <- stray <- 0L
+  # The tagged lines from `from` to `to`, which no record holds: one block for
+  # each ER among them, and what is left before the next record. Returns that.
+  outside <- function(from, to) {
+    left <- NULL
+    if (from > to) return(left)
+    at <- from
+    here <- from:to
+    for (e in c(here[rt$tag[here] %in% "ER"], to + 1L)) {
+      if (e > at && any(!is.na(rt$tag[at:(e - 1L)]))) {
+        tags <- block(at, e - 1L)
+        if (e > to) left <- tags
+        else if (names_work(tags)) {
+          out[[length(out) + 1L]] <<- tags
+          untyped <<- untyped + 1L
+        } else stray <<- stray + 1L
+      }
+      at <- e + 1L
+    }
+    left
+  }
+  free <- 1L
+  for (i in seq_along(starts)) {
+    s <- starts[i]
+    nxt <- if (i < length(starts)) starts[i + 1L] - 1L else length(lines)
+    # findInterval(), not ends[ends > s]: that scan grew with the file squared.
+    k <- findInterval(s, ends) + 1L
+    stop_at <- if (k <= length(ends)) min(ends[k] - 1L, nxt) else nxt
+    tags <- block(s, max(s, stop_at))
+    left <- outside(free, s - 1L)
+    if (!is.null(left)) {
+      if (!names_work(left)) {
+        stray <- stray + 1L
+      } else if (free == 1L && !names_work(tags)) {
+        for (f in names(left)) tags[[f]] <- c(left[[f]], tags[[f]])
+      } else {
+        out[[length(out) + 1L]] <- left
+        untyped <- untyped + 1L
+      }
+    }
+    out[[length(out) + 1L]] <- tags
+    free <- stop_at + 1L
+  }
+  left <- outside(free, length(lines))
+  if (!is.null(left)) {
+    if (names_work(left)) {
+      out[[length(out) + 1L]] <- left
+      untyped <- untyped + 1L
+    } else stray <- stray + 1L
+  }
+  structure(out, untyped = untyped, stray = stray)
 }
 
 #' Pull one field out of a tag list, following the alias order.
@@ -208,10 +278,33 @@ ris_page_range <- function(first, last) {
   paste0(first, "-", last)
 }
 
+#' Say that records were read although the line that starts one was missing, or
+#' that lines belong to no record. `what` names the missing line.
+#' @noRd
+warn_records_mended <- function(source_file, untyped, what, stray = 0L) {
+  said <- c(
+    if (untyped) sprintf("%d record(s) have no %s and were read from their other fields",
+                         untyped, what),
+    if (stray) sprintf("%d group(s) of fields have no title and no DOI and were left out", stray))
+  if (length(said)) {
+    gr_warn(sprintf("In '%s', %s. Check the export.", source_file, paste(said, collapse = "; ")),
+            class = "gr_export_mended")
+  }
+}
+
 #' @noRd
 records_from_ris <- function(lines, source_file) {
   recs <- ris_records(lines)
   if (!length(recs)) return(empty_records())
+  warn_records_mended(source_file, attr(recs, "untyped"), "line 'TY  -'", attr(recs, "stray"))
+  # Two titles in one tag are two records whose TY and ER are both missing.
+  twice <- sum(vapply(recs, function(r) length(r[["TI"]]) > 1L || length(r[["T1"]]) > 1L,
+                      logical(1)))
+  if (twice) {
+    gr_warn(sprintf(paste0("%d record(s) in '%s' have more than one title, so each may be two ",
+                           "records that lost the lines between them. Check the export."),
+                    twice, source_file), class = "gr_export_mended")
+  }
   rows <- lapply(recs, function(tags) {
     vals <- lapply(names(.gr_ris_map), function(f) tag_value(tags, .gr_ris_map[[f]]))
     names(vals) <- names(.gr_ris_map)
@@ -255,8 +348,27 @@ medline_records <- function(lines) {
   val <- ifelse(tagged, trimws(substring(lines, 6L)), NA_character_)
   starts <- which(tag %in% "PMID")
   if (!length(starts)) return(list())
+  # A blank line parts two records. A block after one with a title of its own,
+  # where the record already has one, is a record whose PMID line was lost;
+  # so is a titled block before the first PMID. Read on, its fields joined the
+  # record before it.
+  first <- which(!is.na(tag) & c(TRUE, !nzchar(trimws(lines[-length(lines)]))))
+  lost <- first[!first %in% starts]
+  if (length(lost)) {
+    from <- c(0L, starts)[findInterval(lost, starts) + 1L]
+    marks <- sort(unique(c(first, starts)))
+    to <- c(marks, length(lines) + 1L)[findInterval(lost, marks) + 1L] - 1L
+    # A chapter has a title (TI) and its book's (BTI): one of each is no second
+    # record.
+    again <- lapply(c("TI", "BTI"), function(t) {
+      n <- cumsum(tag %in% t)
+      n[to] > c(0L, n)[lost] & (from == 0L | c(0L, n)[lost] > c(0L, n)[from + 1L])
+    })
+    lost <- lost[again[[1]] | again[[2]]]
+  }
+  starts <- sort(c(starts, lost))
   ends <- c(starts[-1L] - 1L, length(lines))
-  lapply(seq_along(starts), function(i) {
+  out <- lapply(seq_along(starts), function(i) {
     tg <- character(0); vl <- character(0)
     for (k in starts[i]:ends[i]) {
       if (!is.na(tag[k])) {
@@ -269,12 +381,14 @@ medline_records <- function(lines) {
     }
     list(tag = tg, val = vl)
   })
+  structure(out, untyped = length(lost))
 }
 
 #' @noRd
 records_from_medline <- function(lines, source_file) {
   recs <- medline_records(lines)
   if (!length(recs)) return(empty_records())
+  warn_records_mended(source_file, attr(recs, "untyped"), "line 'PMID- '")
   rows <- lapply(recs, function(r) {
     tags <- split(r$val, factor(r$tag, levels = unique(r$tag)))
     vals <- lapply(names(.gr_medline_map), function(f) tag_value(tags, .gr_medline_map[[f]]))
@@ -796,7 +910,7 @@ finish_records <- function(df) {
 #'   place.
 #' @param search A [gr_search()] describing how the export was produced.
 #'   Optional; supply it because a review has to report the search.
-#' @param dedupe `"doi"` matches on DOI alone; `"doi+title"` (the default) falls
+#' @param dedupe `"doi"` matches on the DOI; `"doi+title"` (the default) falls
 #'   back to normalised title and year when a DOI cannot settle it, which is
 #'   what catches the same conference paper indexed twice, or indexed once with
 #'   its DOI and once without. The title fallback also needs the first author's
@@ -813,6 +927,10 @@ finish_records <- function(df) {
 #'   at all, only when the venues do not disagree and the surname (not a given
 #'   name) or the venue confirms it. The kept row takes any field it lacks (the
 #'   DOI, the journal) from the rows merged into it. `"none"` keeps everything.
+#'   Records with one DOI whose titles and first authors are both plainly
+#'   different, as in a conference supplement exported under a single DOI, are
+#'   kept apart, and records merged on a DOI although their titles differ are
+#'   named, each with a warning of class `gr_shared_doi`.
 #' @return An object of class `gr_records`:
 #'   \describe{
 #'     \item{`records`}{One row per distinct work, with `duplicate_of` naming the
@@ -826,6 +944,11 @@ finish_records <- function(df) {
 #'     \item{`search`}{The `gr_search()`, or `NULL`.}
 #'     \item{`export_file`}{The file each row's export named, as it was written
 #'       there.}
+#'     \item{`left_records`}{Only in the part of a set that a screening of
+#'       titles and abstracts kept: the rows it did not keep. When files are
+#'       matched later, one that belongs to such a row goes to no kept one. A
+#'       file that fits such a row and a kept one as well goes to the kept
+#'       one, with a warning (class `gr_file_contested`): check it.}
 #'     \item{`unmatched_files`}{Documents on disk that no record claims, usually
 #'       a sign the export and the folder are out of step.}
 #'   }
@@ -894,6 +1017,38 @@ gr_records <- function(exports, files = NULL, search = NULL,
             class = "gr_records")
 }
 
+#' The files matched to the records a screening kept, with the records that
+#' left (`left`, see records_kept()) allowed to claim theirs.
+#'
+#' Matched alone, a kept record took the file of an excluded paper with the
+#' same surname and year, which two such records in one set are left without. A
+#' file that is an excluded record's goes to no kept one. Where the names fit
+#' both, the kept record keeps it, since the folder often holds the kept papers
+#' alone, and it is said: only the text can tell.
+#' @noRd
+contested_files <- function(recs, matched, left, files) {
+  if (is.null(left) || !nrow(left)) return(matched)
+  mine <- seq_len(nrow(recs))
+  all_recs <- rbind(recs[names(left)], left)
+  full <- match_files(all_recs, files)$file
+  theirs <- full[-mine]
+  got <- full[mine]
+  alone <- is.na(got) & !is.na(matched$file)
+  got[alone] <- matched$file[alone]
+  got[alone & (got %in% theirs | duplicated(got))] <- NA_character_
+  doubt <- which(alone & !is.na(got))
+  if (length(doubt)) {
+    gr_warn(sprintf(paste0("%d file(s) fit a record that was kept and one that was not, and went ",
+                           "to the one kept: %s. Check that each is the right paper, or put the ",
+                           "DOI or title in its name."), length(doubt),
+                    paste(sprintf("'%s' (record %d)", basename(utils::head(got[doubt], 5)),
+                                  utils::head(recs$record_id[doubt], 5)), collapse = ", ")),
+            class = "gr_file_contested")
+  }
+  list(file = got, unmatched = union(matched$unmatched, setdiff(matched$file[!is.na(matched$file)],
+                                                                got)))
+}
+
 #' Match a record set's records to files again, as gr_records() given the set
 #' does: the files are new, everything the search found is not.
 #' @noRd
@@ -906,6 +1061,7 @@ rematch_records <- function(x, files, search = NULL) {
   # best evidence there is, and it is gone from `file` once nothing matched it.
   recs$file <- x[["export_file", exact = TRUE]] %||% before
   matched <- match_files(recs, files)
+  matched <- contested_files(recs, matched, x[["left_records", exact = TRUE]], files)
   recs$file <- ifelse(is.na(matched$file), before, matched$file)
   x$records <- recs
   x$unmatched_files <- matched$unmatched
@@ -935,11 +1091,18 @@ recount_reports <- function(x) {
 #' `keep` are the `record_id`s kept. Their duplicates stay beside them, because
 #' a duplicate's path or DOI can be what finds the paper's file. The records
 #' that left are counted by their decision (`left`), so an unclear one or a
-#' failed call is never reported as an exclusion.
+#' failed call is never reported as an exclusion. They stay in `left_records`,
+#' because a file in the folder can still be one of theirs (contested_files()).
 #' @noRd
 records_kept <- function(x, keep, left) {
   r <- x$records
   at <- r$record_id %in% keep | r$duplicate_of %in% keep
+  gone <- r[!at, , drop = FALSE]
+  gone$file <- if (is.null(x$export_file)) gone$file else x$export_file[!at]
+  before <- x[["left_records", exact = TRUE]]
+  gone <- if (is.null(before)) gone else rbind(before, gone[names(before)])
+  rownames(gone) <- NULL
+  x$left_records <- if (nrow(gone)) gone
   x$records <- r[at, , drop = FALSE]
   rownames(x$records) <- NULL
   x$export_file <- x$export_file[at]

@@ -169,6 +169,7 @@ label_text <- function(label) {
     if (is.null(a)) return(character(0))
     if (is.list(a)) return(unlist(lapply(a, one), use.names = FALSE))
     if (is.factor(a)) return(as.character(a))
+    a <- plain_int64(a)
     if (is.numeric(a)) {
       return(vapply(a, function(v) {
         if (is.na(v)) NA_character_

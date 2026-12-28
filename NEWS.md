@@ -9,6 +9,246 @@
 * Quote insertions require an exact match, including case. A missing move
   destination can no longer select text inserted earlier in the round.
 
+## Statistics and evaluation
+
+* Columns of class `integer64`, which data.table, readr and database drivers
+  return, are read as their values. `hr_ppi()`, `hr_ht_estimate()`,
+  `hr_agreement()`, `hr_alt_test()`, `hr_assign_splits()` and
+  `hr_reference()` read the bits of the number instead, so a 1 counted as 0.
+* A blank human label is missing, as `NA` is. `hr_judge_validate()` and
+  `hr_judge_revalidate()` counted a blank cell of a labelling sheet as a
+  negative, which could pass the minimum number of negatives and move the
+  specificity. A validation made from such labels no longer agrees with them
+  when it is checked: run it again. `hr_agreement()` and `hr_alt_test()` took it for a category,
+  and `hr_benchmark()` scored the item as wrong.
+* `hr_judge_validate()` warns (class `hr_label_off_scale`) when a human label
+  is not one of the judge's grades, such as `"Pass"` for `"pass"`. It still
+  counts as negative.
+* Two arms, or two sessions, with the same number of right runs in every
+  cluster have a cluster variance of 0, whichever items the runs are on.
+  Rounding in the last bit could give `hr_report()` an interval of no width, a
+  passed non-inferiority test, a different rank, and `hr_drift_check()` a
+  detected change.
+* `hr_alt_test(metric = "neg_rmse")` counts tied errors as ties for both
+  whatever the unit of the labels. Labels in tenths could change the verdict.
+* The interval for the cost or tokens per correct item in `hr_report()` counts
+  the cluster resamples with nothing correct. They were left out, so the upper
+  bound of an arm that is rarely right was too low. It can now be `Inf`, with
+  a note.
+* `hr_report()` and `hr_drift_check()` refuse a `correct` column with a value
+  other than 0, 1, `TRUE`, `FALSE` or `NA`. A partial score of 0.4 counted as
+  right.
+* A blank cluster is refused, as `NA` is, by `hr_reference()`, `hr_report()`,
+  `hr_ppi()`, `hr_judge_ppi()`, `hr_judge_validate()`,
+  `hr_baseline_classifier()` and `hr_calibrate_signal()`. An unfilled cluster
+  column in a CSV file made one cluster of every such item, and most intervals
+  came out too narrow.
+* A seed gives the same draw whatever `RNGkind()` the session has. Intervals,
+  splits and samples used the session's generators, so
+  `hr_judge_validation_check()` could refuse an honest record made in another
+  session. Nothing changes under R's default generators. In a session with
+  others, `gr_reference()` draws another sample from the same seed than before.
+
+## Screening and records
+
+* `concurrent` in `gr_screen()` and `gr_read_many()` keeps `max_total_calls`,
+  `max_total_usd` and a governor's limits when a document's read fails and a
+  copy of it is read instead. The answers of its group that were not recorded
+  yet were left out of the count, so the run could pass the limit without a
+  word. A copy with no room left is now marked `"skipped"`, with a warning.
+* `gr_records()` keeps a RIS record whose `TY` line is missing or misspelled
+  and a PubMed record whose `PMID` line is missing, with a warning (class
+  `gr_export_mended`). Such a record was dropped, or joined to the one before
+  it, and "records identified" counted one less.
+* `gr_resolve()` refuses a `document_id` that two records share, as two
+  editorials with no abstract do. It settled the first of them and left the
+  other, without a word.
+* `gr_screen(unclear = "second_model")` looks for the second model's key before
+  the first request. A missing key stopped the call after every record had been
+  read and paid for, and no decision was returned.
+* A `store` used inside a benchmark arm keeps each run's answer apart. Every
+  later run restored the first run's answer, so `hr_benchmark()` counted one
+  reply as several and saw no spread between runs. Stores used outside a
+  benchmark keep their keys.
+* `gr_records(screening$forward, files =)` remembers the records the screening
+  of abstracts did not keep. The file of an excluded paper could go to a kept
+  one with the same first author and year. A file that is an excluded record's
+  now goes to none, and one that fits both goes to the kept record with a
+  warning (class `gr_file_contested`).
+* `gr_records()` keeps two records with one DOI apart when their titles and
+  first authors both differ, and warns (class `gr_shared_doi`).
+  The abstracts of a conference supplement often share its DOI. They were
+  merged into one record, which could take the abstract of another work. It
+  also warns when it merges records on a DOI although their titles differ.
+* `gr_screen(concurrent = )` goes on when a worker process is killed, under
+  `on_error = "continue"`. It ended with an error and returned none of the
+  decisions made so far. The group's documents and the rest are now screened
+  one at a time, with a warning (class `gr_group_lost`), and the requests that
+  were lost stay counted.
+* A read with the skim, refine or hierarchical reader whose every request
+  failed has the outcome `"failed"` on a trace that already held steps and
+  after `gr_step_retrieve()`. It said `"not_found"`, so an outage read as a
+  document that does not say.
+* `gr_extract(require_quote = TRUE)` lists a discarded value in
+  `unknown_fields`. It was recorded as not reported, so
+  `gr_extract_agreement()` scored it as agreement with a reviewer who had left
+  the field empty.
+* `gr_claims()`, `gr_synthesise()` and `gr_gaps()` tell a value that could not
+  be read from one the document does not report. Both were sent to the model as
+  "not reported", and `gr_gaps()` counted both as studies that do not report
+  the field. The prompt now says "unknown", the status in `$values` is
+  `"unknown"`, and a gap names how many studies are unknown. Requests without
+  such a value are unchanged.
+* A quotation of more than 10,000 bytes no longer fails the document
+  `gr_extract()` read it from, or a revision in `gr_synthesise()`.
+* `gr_calibrate()` warns when judged records have no screening decision, as
+  after an early stop, a cap or a failed request. It left them out without a
+  word, so recall could read 100% with the target met while eligible records
+  were unread. They are still not counted as exclusions; `$undecided`, the print
+  and the audit report count them. The target is no longer called met when
+  counting them as not kept would miss it, or when the sheet is a sample, which
+  cannot say how many there are. Records that nobody judged either are counted
+  in `$undecided$not_judged` and named in the print, and a target that is met
+  while there are some comes with a warning.
+* `gr_protocol_read()` refuses a key it does not know, naming it and the keys
+  it reads. A file with "exclusion" for "exclude" was read without its exclusion
+  criteria and without a word. A file with "includes" or "excludes", which worked
+  by accident, has to be corrected, and notes under a key of their own removed.
+* Sheets for people, from `gr_reference()` and `gr_label_sheet()`, put an
+  apostrophe before text a spreadsheet would run as a formula, such as a title
+  that begins with "=". Reading the sheet takes it off.
+
+## Requests, replies and cost
+
+* An escaped NUL (`\u0000`) in a reply no longer cuts the text short. The
+  JSON parser ended the string there without a word, so `"12\u000065 years"`
+  was read, and could be verified, as "12". The character is now read as
+  U+FFFD, so the text keeps its length and a quotation or value that holds one
+  fails its check. This covers the provider's reply, JSON the model wrote and
+  the arguments of a tool call.
+* A reply that gives `prompt_tokens` with Anthropic's cache counts beside it,
+  as some gateways send, no longer has its cached tokens counted twice. Its
+  recorded tokens and cost were too high.
+* A client no longer follows a redirect to another host. The request took its
+  `x-api-key` or custom key header with it and, on a 307 or 308, its text. The
+  call now fails and names the address, for model calls and embeddings alike.
+  A 307 or 308 within the same scheme, host and port, or from http to https on
+  the same host, is still followed.
+* Tokens written to a prompt cache are priced at 1.25 times `input_usd`, the
+  rate Anthropic bills a five-minute write at, when the model has no
+  `cache_write_usd`. They were priced as plain input, so the recorded cost was
+  too low and a spending limit could be passed. The first such write warns,
+  once per model (class `hr_cache_write_price`). Recorded costs of runs with
+  Anthropic's prompt cache are higher than before, and such a run may stop
+  earlier at the same limit. A registered `cache_write_usd` is used as before.
+* A reply the provider ended early (finish reason `content_filter`, `error`,
+  `pause_turn`, or a Responses API status such as `failed` or `cancelled`) is
+  no longer taken for a whole one. It keeps its text and finish reason,
+  carries `incomplete = TRUE` as a reply cut off at the output cap now does,
+  warns once for each model and reason (class `hr_reply_incomplete`), and
+  makes an answer partial. It is not written to an `hr_cache()`, and one
+  stored there by an earlier version is asked again.
+* A replay tells apart calls that differ in the fields passed in the `...` of
+  `hr_call()` (`seed`, `top_p`, `stop`). They were left out of the replay key,
+  so a call with one seed was answered with the reply to another and no miss
+  was counted. The key of a call without such fields is what it was. An older
+  recording still replays where its steps show the same fields, warns
+  (`hr_legacy_key`) where they cannot show them, and otherwise misses. A call
+  without such fields takes the replies recorded without them first, and warns
+  when it is given another. A client's own `extra_body` is still not compared,
+  and the help now says so.
+* `hr_context_apply()` keeps a user message that begins "Constraints that still
+  hold:". It was taken for the package's own restatement and dropped, with
+  `changed` false and nothing in `changes`. Only an untagged message that is
+  nothing but that line and a list is still read as one, and only when
+  `constraints` are given.
+
+* Removing the sandbox of `ag_run()` no longer changes the rights on files
+  outside it. A link the run had made, or the repository held, to a folder or a
+  file of the user's left that folder or file open to every account of the
+  machine (mode 777).
+
+## Reading, checking and writing
+
+* A quotation that starts just after a sign the document writes with a space,
+  as a word or before a currency mark no longer verifies in the wordings the
+  check knows: "0.41 points" is not a quotation of "minus 0.41 points" or of
+  "from - 0.41 points". A hyphen with a space before a whole number, after a
+  word it does not know ("remained - 12 mm Hg"), can still be missed. Some
+  quotations that verified are now refused: a decimal after a bullet ("- 2.5 mg
+  daily") or after a word and a dash, and many after a true minus sign (U+2212)
+  used as a bullet or a dash. Include the dash in the quotation, or check these
+  by eye.
+* `gr_repair()` and `gr_accept_repairs()` refuse a quotation cut inside a word
+  or a number, or just after its sign. "Enrolled 120" was inserted as the words
+  of a study that enrolled 1204.
+* The sign check excuses a sign only where the sentence says that the figure
+  itself is a fall ("fell by 0.41", "a reduction of 0.41", "0.41 points
+  lower"). Words such as "lower back pain", "less than 5% missing" and "weight
+  loss trials" had switched it off for every figure in the sentence, in
+  extraction, in revisions and in propositions.
+* A soft hyphen (U+00AD) beside a number is read as a hyphen. Some PDF fonts
+  use it for every hyphen and minus, and the default cleaning deleted it: a
+  difference of -0.41 was read as 0.41 and "12-15 years" as 1215 years. Inside a
+  word it is still removed. Requests change only for documents that have one.
+* Merged cells of a table in an HTML page or a Word file keep the cells after
+  them in their columns. They moved left, so a value of one arm was read under
+  the other. A cell merged down is repeated in each row it covers. Requests
+  change only for documents with merged cells.
+* A MathML formula in an HTML page is read with its structure: "1/2", "10^6",
+  "sqrt(16)". Its numbers were run together, so a fraction 1/2 read "12".
+  Requests change only for pages with such a formula.
+* The parts of one written number no longer verify as values: 200 from "1'200"
+  or from a number grouped by a thin space, 3.2 or 5 from "3.2 x 10^-5", 2 from
+  "2 1/2 tablets". The 5.6 of "5.6 x 10^9/L" still does, as the count in that
+  unit. In an English sentence "132,6 mmHg" is 132.6, and not 132 or 6; "arms
+  1,2 and 3" is still a list.
+* The figure check on a written review reads a decimal comma and a middle dot.
+  "0,61" was not checked at all, and "13,4" was checked as 13.
+* "45.2 billion" is no longer backed by a row, a draft or a quotation that says
+  "45.2 million", and `gr_repair()` refuses a rewrite that changes a number's
+  scale or drops its percent sign.
+* A revision pass (`coherence =`) that turns a claim round is discarded with a
+  `gr_revision_reversed` warning: a "not" taken out or put in, "higher" for
+  "lower", or the two sides of a comparison exchanged. One that gives a claim
+  to another study is discarded too. The check compares words, in English, so
+  a reversal said in quite other words can still pass.
+## Coding agent
+
+* A file whose name is not ASCII and sorts first no longer stops a coding
+  run, `ag_resume()`, `ag_diagnose()`, the `view` tool, `hr_instructions()`
+  with a pattern, the document tools or a merge of claims. R refused to sort
+  such names when they carried no encoding mark.
+* A coding run saves each reply, with its cost and its place in the call
+  count, before the reply's tools or the tests run. A run killed there, in its
+  first step too, resumes with that call counted against its caps. The model
+  is told which tool calls were cut off, and a final reply goes straight to
+  its tests without being asked for again.
+* `ag_resume()` finishes a run that was killed after it ended and before its
+  `result.json` was written. Such a run could be neither resumed nor read. No
+  model is asked to go on, and a branch or a patch delivered before the kill
+  is not delivered again.
+* `ag_resume()` says which new files it could not put back: those the patch
+  does not hold, such as a binary file a `.gitignore` covers. The model is
+  told their names, the trace has an event, and the result and the report
+  list them as `ignored_lost`. They were dropped without a word before.
+* The tests that decide a coding run no longer see the files the harness
+  leaves out of every patch: `.harnessr/`, `.RData`, `.Rhistory`, an `.Rcheck`
+  folder and what testthat leaves behind. A run could pass because of one.
+  `ignored_files` lists those a run made, as its help said.
+* A file the user may not read, such as one a command left with mode 000, no
+  longer makes `ag_run()` stop with no result. The run ends `"error"`, its
+  `stop_reason` names the file, and the rest of the change and every paid
+  call are kept.
+* Tool arguments and model replies that are not JSON are only parsed. A short
+  one that was a web address was requested, and one that named a file was
+  opened, by the R process itself, outside the sandbox and before the policy
+  saw the call. The same held for a line of an experiment's record and for the
+  text of a protocol file.
+* A run that leaves a folder it may not read ends in an error that names the
+  folder. git passes over one with a warning, so the run ended "passed" with a
+  patch that lacked it.
+
 # harnessr 0.9.0
 
 ## Corrections

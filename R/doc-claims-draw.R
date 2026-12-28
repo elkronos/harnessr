@@ -263,7 +263,8 @@
 #'     \item{`hidden`}{The columns withheld from the model as bibliographic.}
 #'     \item{`values`}{Each extracted value of the studies, one row per study
 #'       and field: `study`, `document`, `field`, `value`, `status`
-#'       (`"verified"`, `"unverified"` or `"not reported"`), `quote` (the
+#'       (`"verified"`, `"unverified"`, `"not reported"`, or `"unknown"` for a
+#'       cell in the extraction's `unknown_fields`), `quote` (the
 #'       verified quote, else the closest one given, else `NA`), and
 #'       `document_id`, `chunk_id` and `page`, where that quote is in the
 #'       document. Empty for a bare table, which carries no quotes.}
@@ -575,6 +576,10 @@ call_failure <- function(result, messages, model, cap, knob, problem = NULL) {
     return(sprintf("stopped at the %d-token reply limit (raise %s)",
                    as.integer(min(cap, info$max_output)), knob))
   }
+  if (isTRUE(result$incomplete)) {
+    return(sprintf("was ended early by the provider (finish reason '%s')",
+                   substr(as_chr1(result$finish_reason), 1L, 40L)))
+  }
   # After the cut-off test: a reply stopped at the cap is also not JSON, and
   # the remedy for it is the limit, not the schema.
   if (isTRUE(result$ok) && length(problem)) {
@@ -836,14 +841,14 @@ claims_reconcile <- function(claims, question, client, spec, trace) {
     # absorbing an opposite one ("did not improve symptoms" taking in "improved
     # symptoms") left the first claim's studies supporting the second's words,
     # with nothing anywhere to show that a merge had happened.
-    others <- sort(unique(claims$claim[v][-keep]), method = "radix")
+    others <- claim_sort(claims$claim[v][-keep])
     others <- others[norm(others) != norm(first$claim)]
     absorbed <- if (length(others)) sprintf("merged with: %s", paste(sprintf(
       "'%s'", others), collapse = "; ")) else NULL
-    mods <- sort(unique(stats::na.omit(claims$moderator[v])), method = "radix")
+    mods <- claim_sort(claims$moderator[v])
     first$moderator <- if (!is.na(claims$moderator[v[keep]])) claims$moderator[v[keep]] else
       if (length(mods)) mods[1] else NA_character_
-    sc <- sort(unique(stats::na.omit(claims$scope[v])), method = "radix")
+    sc <- claim_sort(claims$scope[v])
     first$scope <- if (length(sc)) sc[which.max(nchar(sc))] else NA_character_
     sup <- sort(unique(unlist(claims$.support[v], use.names = FALSE)))
     con <- sort(unique(unlist(claims$.contradict[v], use.names = FALSE)))
@@ -866,6 +871,16 @@ claims_reconcile <- function(claims, question, client, spec, trace) {
     first
   })
   reindex_claims(do.call(rbind, merged))
+}
+
+#' The distinct texts of a claims column, without NA, in byte order. A text
+#' read from a file may carry no encoding mark, and a radix sort refuses one
+#' that comes first and is not ASCII, so the keys are marked and the texts
+#' stay as they are.
+#' @noRd
+claim_sort <- function(x) {
+  x <- unique(x[!is.na(x)])
+  x[order(to_utf8(x), method = "radix")]
 }
 
 #' Which member of a merge group gives the merged claim its wording: the one

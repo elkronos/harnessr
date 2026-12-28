@@ -324,6 +324,21 @@ mark_utf8 <- function(x) {
   x
 }
 
+#' Text sorted by its bytes, as sort(method = "radix") does, NA left out.
+#'
+#' A radix sort stops when its first element is not ASCII and carries no
+#' encoding mark, as names from list.files() and text from read.csv() do.
+#' The keys are marked here (as bytes when they are not valid UTF-8); the
+#' text comes back as it was given, so a file name still opens its file.
+#' @noRd
+sort_radix <- function(x) {
+  x <- x[!is.na(x)]
+  key <- mark_utf8(x)
+  bad <- Encoding(key) == "unknown" & !validUTF8(key)
+  if (any(bad)) Encoding(key[bad]) <- "bytes"
+  x[order(key, method = "radix")]
+}
+
 #' enc2utf8() that leaves bytes it cannot read as they are.
 #'
 #' In a UTF-8 session an unlabelled string is UTF-8 already. When its bytes
@@ -509,18 +524,84 @@ gr_new_id <- function(prefix = "run", now = Sys.time()) {
                 1, 6))
 }
 
+#' A `bit64::integer64` vector as ordinary numbers, or as text when one is past
+#' 15 digits, which a double may round; anything else as it is.
+#'
+#' data.table, readr and database drivers return whole numbers in this class.
+#' is.numeric() is TRUE for it, but the values are stored in the bits of a
+#' double, so arithmetic that does not know the class reads 1 as 5e-324. The
+#' bits are read here, so 'bit64' need not be installed.
+#' @noRd
+plain_int64 <- function(v) {
+  if (!inherits(v, "integer64")) return(v)
+  nm <- names(v)
+  bits <- readBin(writeBin(as.double(unclass(v)), raw(), endian = "little"), "integer",
+                  n = 2L * length(v), size = 4L, endian = "little")
+  # readBin() gives the lowest 32-bit integer as NA.
+  bits <- as.double(bits)
+  bits[is.na(bits)] <- -2^31
+  odd <- seq_along(v) * 2L - 1L
+  low <- bits[odd]
+  low[low < 0] <- low[low < 0] + 2^32
+  high <- bits[odd + 1L]
+  # The lowest 64-bit value is the class's NA.
+  gone <- high == -2^31 & low == 0
+  out <- high * 2^32 + low
+  if (any(abs(out[!gone]) >= 1e15)) {
+    # Digits by halves, each exact in a double: the last six, and the rest.
+    neg <- high < 0
+    h <- ifelse(neg, -high - 1, high)
+    l <- ifelse(neg, 2^32 - low, low)
+    part <- h * 967296 + l
+    top <- h * 4294 + floor(part / 1e6)
+    last <- part - floor(part / 1e6) * 1e6
+    txt <- ifelse(top > 0, sprintf("%.0f%06.0f", top, last), sprintf("%.0f", last))
+    out <- ifelse(neg, paste0("-", txt), txt)
+  }
+  out[gone] <- NA
+  dim(out) <- dim(v)
+  if (is.null(dim(v))) names(out) <- nm else dimnames(out) <- dimnames(v)
+  out
+}
+
+#' Whether any of these cluster names is NA or blank text. An unfilled cell of a
+#' sheet names no cluster, and read as a name it made one cluster of every item
+#' whose cluster is unknown, which narrows an interval for no reason.
+#' @noRd
+unnamed_cluster <- function(v) {
+  anyNA(v) || ((is.character(v) || is.factor(v)) && any(!has_visible(as.character(v))))
+}
+
+#' Labels with a blank text one as NA. read.csv() leaves an unfilled cell of a
+#' text column as "", which is no more a label than NA is.
+#' @noRd
+blank_label_na <- function(v) {
+  if (is.factor(v)) {
+    levels(v)[!has_visible(levels(v))] <- NA
+  } else if (is.character(v)) {
+    v[!has_visible(v)] <- NA
+  }
+  v
+}
+
 #' Run an expression with a private RNG stream, restoring the caller's state.
+#'
+#' The generators are R's defaults, whatever RNGkind() the session has, so a
+#' seed gives the same draw in every session. A session with no state yet has
+#' only its kinds, and they are put back too.
 #' @noRd
 with_private_rng <- function(seed, expr) {
+  kinds <- RNGkind()
   had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE) else NULL
   on.exit({
+    suppressWarnings(RNGkind(kinds[1], kinds[2], kinds[3]))
     if (had) assign(".Random.seed", old, envir = globalenv())
     else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
       rm(".Random.seed", envir = globalenv())
     }
   }, add = TRUE)
-  set.seed(seed)
+  set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
   force(expr)
 }
 
@@ -756,7 +837,7 @@ secret_json_decoded <- function(x) {
   if (!is.character(x)) return(character(0))
   x <- x[!is.na(x) & grepl("\\", x, fixed = TRUE)]
   unlist(lapply(x, function(s) {
-    tryCatch(secret_list_texts(jsonlite::fromJSON(s, simplifyVector = FALSE)),
+    tryCatch(secret_list_texts(jsonlite::parse_json(s, simplifyVector = FALSE)),
              error = function(e) character(0))
   }), use.names = FALSE)
 }

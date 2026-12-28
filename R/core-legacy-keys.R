@@ -55,7 +55,8 @@ legacy_replay_key_v1 <- function(messages, model, effort = NULL) {
 #'
 #' Once, because a run through a warm old cache would otherwise warn on every
 #' call. The counts in hr_cache_stats() and a replay client's `$stats()` say
-#' how many replies came that way. `what` is "cache" or "replay"; `where` is
+#' how many replies came that way. `what` is "cache", "replay" or
+#' "replay_extra" (a key from before it covered the fields of `...`); `where` is
 #' the cache directory or the replay client's id.
 #' @noRd
 legacy_key_warn <- function(what, where) {
@@ -69,6 +70,12 @@ legacy_key_warn <- function(what, where) {
                    "draw index, and new entries are written under the new key. ",
                    "Shown once per cache this session; hr_cache_stats() counts these hits."),
             where)
+  } else if (identical(what, "replay_extra")) {
+    paste0("A reply in this recording was found under the key its request had before the fields ",
+           "passed in `...` were part of it, and the recording does not say which fields the ",
+           "request had, so the replay cannot show that they were these. Re-record the run to ",
+           "check them. Shown once per recording this session; the replay client's $stats() ",
+           "counts these hits.")
   } else {
     paste0("A reply in this recording was found under its old key (readgpt-replay-v1), ",
            "which covers the prompt, model and effort only, so the replay cannot show that ",

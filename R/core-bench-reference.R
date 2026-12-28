@@ -43,10 +43,10 @@
 #'   character vector (names are ids, values payloads), or an unnamed
 #'   character vector of ids, which are then their own payloads.
 #' @param labels The label of each item, one per item: an atomic vector, or a
-#'   list whose elements may hold several accepted answers. `NA` for an item
-#'   with no label, which is scored `NA`. Unnamed, the labels go to the items
-#'   in order; named, they go to the items by name, and the names must be the
-#'   item ids. The same holds for `cluster`, `split`, `inclusion_prob` and
+#'   list whose elements may hold several accepted answers. `NA` or a blank
+#'   for an item with no label, which is scored `NA`. Unnamed, the labels go
+#'   to the items in order; named, they go to the items by name, and the
+#'   names must be the item ids. The same holds for `cluster`, `split`, `inclusion_prob` and
 #'   `strata` when they give one value per item.
 #' @param cluster The cluster of each item, one per item, or one value for
 #'   all. Taken as text.
@@ -188,10 +188,12 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
     }
     x[match(ids, nm)]
   }
-  labels <- as.list(by_id(per_item(labels, "labels", recycle = FALSE), "labels"))
+  # as.list() on a 64-bit integer vector gives the raw bits of each value.
+  labels <- as.list(by_id(per_item(plain_int64(labels), "labels", recycle = FALSE), "labels"))
   names(labels) <- ids
-  if (missing(cluster) || is.null(cluster) || !is.atomic(cluster) || anyNA(cluster)) {
-    gr_abort("`cluster` must give each item a cluster, with no NA.", class = "hr_bad_reference")
+  if (missing(cluster) || is.null(cluster) || !is.atomic(cluster) ||
+      unnamed_cluster(cluster)) {
+    gr_abort("`cluster` must give each item a cluster, with no NA or blank.", class = "hr_bad_reference")
   }
   cluster <- with_plain_numbers(as.character(by_id(per_item(cluster, "cluster"), "cluster")))
   # Left as the default it is "dev": an item is only evidence when it was put

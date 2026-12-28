@@ -251,7 +251,7 @@ read_iterative <- function(chunks, question, client, spec, trace) {
       keep <- step$rows
       # The step's JSON parsed, but the provider says the reply stopped at the
       # cap, so the answer inside it may be missing its end.
-      cut <- as.integer(reply_cut_off(out$result))
+      cut <- as.integer(reply_partial(out$result))
       notes <- list(rounds = rounds, chunks_seen = length(seen),
                     chunks_dropped = length(dropped), truncated_calls = cut,
                     queries = queries, stop_reason = why,
@@ -320,7 +320,7 @@ read_iterative <- function(chunks, question, client, spec, trace) {
                  sources = reader_source_text(sub), closing = TRUE)
   }
   # Partial already, since the loop did not finish; the count says why as well.
-  cut <- as.integer(res$ok && reply_cut_off(res))
+  cut <- as.integer(res$ok && reply_partial(res))
   out <- premise_reply(if (res$ok) res$text else .NOT_FOUND, spec$premise)
   # No answer, no evidence; see stuff.
   with_structure(new_answer(out$text, "iterative", question, sub$chunk_id, trace, premise = out$premise,

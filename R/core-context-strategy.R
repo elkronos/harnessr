@@ -399,7 +399,7 @@ context_ctx <- function(budget, trigger, keep, recent, constraints, client, mode
 #' count the tokens before and after.
 #' @noRd
 context_run <- function(fn, name, messages, ctx) {
-  stale <- context_is_constraints(messages)
+  stale <- context_is_constraints(messages, ctx$constraints)
   base <- messages[!stale]
   before <- context_tokens(base, ctx$model, ctx$counts)
   out <- fn(base, ctx)
@@ -519,12 +519,29 @@ trace_last_request <- function(trace) {
   list(label = NA_character_, step = NA_integer_)
 }
 
-#' Whether each message is a restatement of the constraints.
+#' Whether each message is a restatement of the constraints, which is taken
+#' out and written again at the end.
+#'
+#' The package marks its own with a source. Messages rebuilt from a recording
+#' carry none, so one of those is known by its form, and only while there are
+#' constraints to write again: known by its opening words alone, a person's
+#' own message was dropped.
 #' @noRd
-context_is_constraints <- function(messages) {
+context_is_constraints <- function(messages, constraints = NULL) {
   vapply(messages, function(m) {
-    identical(m$role, "user") && startsWith(as_chr1(m$content, ""), .hr_constraints_prefix)
+    if (!identical(m$role, "user")) return(FALSE)
+    if (!is.null(m[["source", exact = TRUE]])) return(identical(m$source, "constraints"))
+    length(constraints) > 0L && context_constraints_form(as_chr1(m$content, ""), constraints)
   }, logical(1))
+}
+
+#' Whether a text has the form of a restatement: the opening line, then
+#' nothing but items; or exactly what these constraints are written as.
+#' @noRd
+context_constraints_form <- function(text, constraints = NULL) {
+  if (!startsWith(text, paste0(.hr_constraints_prefix, "\n- "))) return(FALSE)
+  if (length(constraints) && identical(text, context_constraints_text(constraints))) return(TRUE)
+  all(startsWith(strsplit(text, "\n", fixed = TRUE)[[1]][-1], "- "))
 }
 
 #' The text of the constraints message.
@@ -613,7 +630,7 @@ context_clear_tool_outputs <- function(messages, ctx) {
 context_call_key <- function(call, test_tools = "run_tests", write_tools = c("edit", "create")) {
   name <- as_chr1(call$name, "")
   raw <- as_chr1(call$arguments, "{}")
-  args <- tryCatch(jsonlite::fromJSON(raw, simplifyVector = FALSE), error = function(e) NULL)
+  args <- tryCatch(jsonlite::parse_json(raw, simplifyVector = FALSE), error = function(e) NULL)
   p <- if (is.list(args)) args[["path", exact = TRUE]] else NULL
   path <- if (is.character(p) && length(p) == 1L && !is.na(p) && nzchar(p)) p else NA_character_
   # Arguments that do not parse are compared as the text they came as.
@@ -856,6 +873,7 @@ context_clear_then_summary <- function(messages, ctx) {
   if (identical(as_chr1(res$finish_reason, ""), "length")) {
     return(skip("the summary was cut off at the output cap"))
   }
+  if (isTRUE(res$incomplete)) return(skip("the provider ended the summary early"))
   summary <- list(role = "user", content = paste0(.hr_summary_prefix, "\n", res$text),
                   source = "summary")
   summary_tokens <- context_tokens(list(summary), ctx$model, ctx$counts)
