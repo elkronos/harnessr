@@ -870,24 +870,15 @@ sandbox_unreadable <- function(sb) {
   files[(is.na(link) | !nzchar(link)) & file.access(full, 4L) != 0L]
 }
 
-#' The workspace's folders this user may not list or enter, that no ignore
-#' rule covers. `git add` only warns of one and leaves it out, so the change
-#' reads as whole without it.
+#' The workspace's folders this user may not list or enter. `git add` only
+#' warns of one and leaves it out, so the change reads as whole without it. One
+#' an ignore rule covers counts too: code can read a file in it by name, and
+#' nothing could say so.
 #' @noRd
 sandbox_closed_dirs <- function(sb) {
   dirs <- list.dirs(sb$root, full.names = FALSE)
   dirs <- dirs[nzchar(dirs) & !grepl("(^|/)[.]git(/|$)", dirs)]
-  dirs <- dirs[file.access(file.path(sb$root, dirs), 5L) != 0L]
-  if (!length(dirs)) return(character(0))
-  # check-ignore fails for a folder no rule covers.
-  ignored <- vapply(dirs, function(d) {
-    tryCatch({
-      ag_git(c("-C", sb$root, "check-ignore", "-q", "--", d), git_dir = sb$base_dir,
-             work_tree = sb$root)
-      TRUE
-    }, error = function(e) FALSE)
-  }, logical(1))
-  dirs[!ignored]
+  dirs[file.access(file.path(sb$root, dirs), 5L) != 0L]
 }
 
 #' Take the files this user may not read out of the workspace, so the rest of
@@ -1046,6 +1037,9 @@ sandbox_without <- function(sb, paths, code) {
   on.exit({
     for (i in which(moved)) {
       dir.create(dirname(from[i]), recursive = TRUE, showWarnings = FALSE)
+      # A file cannot be renamed over a folder left at its name.
+      ag_unlink(from[i], aside = dirname(sb$root))
+      if (dir.exists(from[i])) unlink(from[i], recursive = TRUE, force = TRUE, expand = FALSE)
       file.rename(to[i], from[i])
     }
     sb$mark(paths[moved])
