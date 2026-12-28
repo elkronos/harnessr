@@ -68,6 +68,9 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   # Where this read's run starts: a trace passed in may hold other runs, and
   # new_answer() cannot tell where this one began (answer_trace()).
   from <- if (inherits(trace, "gr_trace")) read_run_start(trace)
+  # And where the read itself starts, which is what its outcome is judged on: a
+  # segmenter's requests that went through say nothing of the reader's.
+  before <- if (inherits(trace, "gr_trace")) length(trace$steps) else 0L
   out <- withCallingHandlers({
     preflight(chunks, spec, trace, client = client, question = question, settings = settings)
     rd$fn(chunks, question, client, spec, trace)
@@ -111,8 +114,8 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   }
   # Chunks a gr_step_retrieve() left out were not read, whatever this reader's
   # signature says of the ones it was given: not_found_wording() reads the note.
-  from <- as_num1(chunks[["retrieved", exact = TRUE]]$from, 0)
-  if (from > nrow(chunks$chunks)) out$notes$retrieved_from <- as.integer(from)
+  retrieved <- as_num1(chunks[["retrieved", exact = TRUE]]$from, 0)
+  if (retrieved > nrow(chunks$chunks)) out$notes$retrieved_from <- as.integer(retrieved)
   # Pages that never became text are missing from every chunk, so nothing this
   # reader did could have seen them. The answer rests on part of the document.
   unread <- chunks[["unread_pages", exact = TRUE]] %||% integer(0)
@@ -123,10 +126,10 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   out$warnings <- c(chunks[["warnings", exact = TRUE]] %||% character(0), rec$get())
   out$signature <- rd$signature
   # What the read came to, as a value is_not_found() reads (answer_outcome()).
-  # The run's own steps: this read's part of the trace passed in, or the whole
+  # The read's own steps: its part of the trace passed in, or the whole
   # of the trace a custom reader kept for itself.
   run_steps <- if (inherits(trace, "gr_trace") && identical(out[["trace", exact = TRUE]], trace)) {
-    utils::tail(trace$steps, max(0L, length(trace$steps) - from + 1L))
+    utils::tail(trace$steps, max(0L, length(trace$steps) - before))
   } else if (inherits(out[["trace", exact = TRUE]], "gr_trace")) out$trace$steps
   out$outcome <- answer_outcome(out, run_steps)
   out

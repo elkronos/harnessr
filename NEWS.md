@@ -79,6 +79,10 @@
   decisions made so far. The group's documents and the rest are now screened
   one at a time, with a warning (class `gr_group_lost`), and the requests that
   were lost stay counted.
+* A read with the skim, refine or hierarchical reader whose every request
+  failed has the outcome `"failed"` on a trace that already held steps and
+  after `gr_step_retrieve()`. It said `"not_found"`, so an outage read as a
+  document that does not say.
 
 # harnessr 0.9.0
 
