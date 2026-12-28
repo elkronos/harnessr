@@ -361,7 +361,7 @@ hr_baseline_classifier <- function(texts, labels, folds = 5, cluster = NULL, see
   }
   note <- character()
   if (!is.null(cluster)) {
-    if (length(cluster) != n || anyNA(cluster)) {
+    if (length(cluster) != n || unnamed_cluster(cluster)) {
       gr_abort("`cluster` must have one non-missing value per text.", class = "gr_bad_setting")
     }
     n_clusters <- length(unique(cluster))

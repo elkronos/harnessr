@@ -37,6 +37,11 @@
 * `hr_report()` and `hr_drift_check()` refuse a `correct` column with a value
   other than 0, 1, `TRUE`, `FALSE` or `NA`. A partial score of 0.4 counted as
   right.
+* A blank cluster is refused, as `NA` is, by `hr_reference()`, `hr_report()`,
+  `hr_ppi()`, `hr_judge_ppi()`, `hr_judge_validate()`,
+  `hr_baseline_classifier()` and `hr_calibrate_signal()`. An unfilled cluster
+  column in a CSV file made one cluster of every such item, and most intervals
+  came out too narrow.
 
 ## Screening and records
 

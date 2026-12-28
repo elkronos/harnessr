@@ -472,7 +472,9 @@ graded_items <- function(graded, signal) {
   }
   n <- nrow(graded)
   cluster <- if (is.null(graded[["cluster"]])) seq_len(n) else graded[["cluster"]]
-  if (anyNA(cluster)) gr_abort("`graded$cluster` must not contain NA.", class = "gr_bad_setting")
+  if (unnamed_cluster(cluster)) {
+    gr_abort("`graded$cluster` must not contain NA or a blank.", class = "gr_bad_setting")
+  }
   out <- data.frame(item_id = as.character(graded[["item_id"]] %||% seq_len(n)),
                     cluster = as.character(cluster),
                     score = as.numeric(score),

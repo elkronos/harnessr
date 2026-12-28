@@ -899,8 +899,8 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                               cluster = NULL) {
   check_judge_config(judge_config)
   if (!is.null(cluster) && (!is.data.frame(labels) || length(cluster) != nrow(labels) ||
-                            anyNA(cluster))) {
-    gr_abort("`cluster` must give the cluster of every row of `labels`, with no NA.",
+                            unnamed_cluster(cluster))) {
+    gr_abort("`cluster` must give the cluster of every row of `labels`, with no NA or blank.",
              class = "gr_bad_setting")
   }
   if (!is.null(task) && (!is.character(task) || length(task) != 1L || is.na(task) ||

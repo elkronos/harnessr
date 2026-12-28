@@ -1195,8 +1195,8 @@ report_design <- function(bench) {
   item <- as.character(get("item", NA)); cluster <- as.character(get("cluster", NA))
   arm <- as.character(get("arm", NA)); run <- get("run", NA)
   correct <- bench_correct(get("correct", NA))
-  if (anyNA(item) || anyNA(cluster) || anyNA(arm) || anyNA(run)) {
-    gr_abort("`cluster`, `item`, `arm` and `run` must not be NA.", class = "hr_bad_bench")
+  if (anyNA(item) || unnamed_cluster(cluster) || anyNA(arm) || anyNA(run)) {
+    gr_abort("`cluster`, `item`, `arm` and `run` must not be NA, and `cluster` not blank.", class = "hr_bad_bench")
   }
   # Items with no label (every run NA) cannot be scored and are left out.
   labelled <- unique(item[!is.na(correct)])

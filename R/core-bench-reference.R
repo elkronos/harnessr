@@ -191,8 +191,9 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
   # as.list() on a 64-bit integer vector gives the raw bits of each value.
   labels <- as.list(by_id(per_item(plain_int64(labels), "labels", recycle = FALSE), "labels"))
   names(labels) <- ids
-  if (missing(cluster) || is.null(cluster) || !is.atomic(cluster) || anyNA(cluster)) {
-    gr_abort("`cluster` must give each item a cluster, with no NA.", class = "hr_bad_reference")
+  if (missing(cluster) || is.null(cluster) || !is.atomic(cluster) ||
+      unnamed_cluster(cluster)) {
+    gr_abort("`cluster` must give each item a cluster, with no NA or blank.", class = "hr_bad_reference")
   }
   cluster <- with_plain_numbers(as.character(by_id(per_item(cluster, "cluster"), "cluster")))
   # Left as the default it is "dev": an item is only evidence when it was put

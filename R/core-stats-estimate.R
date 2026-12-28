@@ -330,12 +330,13 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
     }
   }
   if (!is.null(cluster)) {
-    if (length(cluster) != N + n || anyNA(cluster)) {
+    cluster <- plain_int64(cluster)
+    if (length(cluster) != N + n || unnamed_cluster(cluster)) {
       gr_abort(sprintf(paste0("`cluster` must give the cluster of every unit, unlabelled first ",
-                              "then labelled (%d values), with no NA."), N + n),
+                              "then labelled (%d values), with no NA or blank."), N + n),
                class = "gr_bad_setting")
     }
-    cluster <- as.character(plain_int64(cluster))
+    cluster <- as.character(cluster)
     if (length(unique(cluster)) < 2L) {
       gr_abort("`cluster` must hold at least two clusters.", class = "gr_bad_setting")
     }

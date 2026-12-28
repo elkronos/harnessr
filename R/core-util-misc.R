@@ -548,6 +548,14 @@ plain_int64 <- function(v) {
   out
 }
 
+#' Whether any of these cluster names is NA or blank text. An unfilled cell of a
+#' sheet names no cluster, and read as a name it made one cluster of every item
+#' whose cluster is unknown, which narrows an interval for no reason.
+#' @noRd
+unnamed_cluster <- function(v) {
+  anyNA(v) || ((is.character(v) || is.factor(v)) && any(!has_visible(as.character(v))))
+}
+
 #' Labels with a blank text one as NA. read.csv() leaves an unfilled cell of a
 #' text column as "", which is no more a label than NA is.
 #' @noRd

@@ -167,3 +167,23 @@ test_that("64-bit integer columns are read as their values", {
   ref <- hr_reference(list(q1 = "a", q2 = "b"), labels = i64(c(42, 7)), cluster = c("a", "b"))
   expect_equal(unlist(ref$labels, use.names = FALSE), c(42, 7))
 })
+
+test_that("a blank cluster is refused, as NA is", {
+  items <- as.list(stats::setNames(letters[1:4], letters[1:4]))
+  for (gap in c("", " ", NA)) {
+    cl <- c("d1", "d2", gap, gap)
+    expect_error(hr_reference(items, 1:4, cluster = cl), "blank", class = "hr_bad_reference")
+    expect_error(hr_reference(items, 1:4, cluster = factor(cl)), class = "hr_bad_reference")
+    y <- rep(c(0, 1), 20)
+    expect_error(hr_ppi(y, y[1:4], y[1:4], cluster = c(rep(c("a", "b"), 20), cl)), "blank",
+                 class = "gr_bad_setting")
+    d <- tied_bench(noisy_a, noisy_b)
+    d$cluster[d$item %in% c("q1", "q2")] <- gap
+    expect_error(suppressWarnings(hr_report(d, B = 100)), class = "hr_bad_bench")
+    lab <- data.frame(judge = rep(c("pass", "fail"), 60), human = rep(c("pass", "fail"), 60))
+    expect_error(hr_judge_validate(grade_config(), lab, B = 0, cluster = rep(cl, 30)), "blank",
+                 class = "gr_bad_setting")
+  }
+  expect_no_error(hr_reference(items, 1:4, cluster = 0:3))
+  expect_no_error(hr_reference(items, 1:4, cluster = "one"))
+})
