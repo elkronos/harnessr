@@ -279,21 +279,31 @@ gr_protocol_read <- function(path) {
     check_protocol_keys(names(fields[[i]]), .gr_protocol_field_keys,
                         sprintf("Field '%s' of the protocol", as_chr1(names(fields)[i], i)))
   }
+  search <- raw[["search", exact = TRUE]]
+  if (is.list(search)) {
+    check_protocol_keys(names(search), .gr_protocol_search_keys, "The search of the protocol")
+    for (d in search[["databases", exact = TRUE]]) {
+      check_protocol_keys(names(d), .gr_protocol_database_keys, "A database of the protocol's search")
+    }
+  }
   as_protocol(raw)
 }
 
 # --- internals -------------------------------------------------------------
 
-# What gr_protocol_save() writes, for a protocol and for one of its fields.
+# What gr_protocol_save() writes, for a protocol and for the parts of one.
 .gr_protocol_keys <- c("name", "question", "description", "include", "exclude", "fields",
                        "outline", "recipe", "search")
 .gr_protocol_field_keys <- c("description", "type", "values")
+.gr_protocol_search_keys <- c("databases", "limits", "registration", "other", "notes")
+.gr_protocol_database_keys <- c("source", "query", "date")
 
 #' Stop on a key a protocol does not have. Passed over, "exclusion" for
-#' "exclude" screened a corpus without its exclusion criteria.
+#' "exclude" screened a corpus without its exclusion criteria. "$schema" is
+#' for the editor the file was written in.
 #' @noRd
 check_protocol_keys <- function(keys, known, what) {
-  bad <- setdiff(keys, known)
+  bad <- setdiff(keys, c(known, "$schema"))
   if (length(bad)) {
     gr_abort(sprintf("%s has %s, which is not read. The keys are %s.", what,
                      paste(sprintf("'%s'", bad), collapse = ", "), paste(known, collapse = ", ")),

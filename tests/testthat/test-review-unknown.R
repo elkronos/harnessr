@@ -163,6 +163,12 @@ test_that("a protocol file with a misspelt key is refused, not read without its 
   }
   expect_error(gr_protocol_read(text(fields = list(n = list(description = "Number", typ = "integer")))),
                "Field 'n'.*typ", class = "gr_bad_protocol")
+  db <- list(source = "PubMed", query = "x", date = "2026-01-01")
+  expect_error(gr_protocol_read(text(search = list(databases = list(db), limitsx = "English"))),
+               "search.*limitsx", class = "gr_bad_protocol")
+  names(db)[3] <- "datex"
+  expect_error(gr_protocol_read(text(search = list(databases = list(db)))), "datex",
+               class = "gr_bad_protocol")
   expect_identical(gr_protocol_read(text(exclude = list("no data")))$exclude, "no data")
 })
 
