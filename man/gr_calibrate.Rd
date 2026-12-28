@@ -257,8 +257,9 @@ this verdict is also \verb{$adequate}.
 A judged record the screening never decided (it stopped early, reached a
 cap, or the request failed) is not an exclusion and is in none of the
 figures. \code{gr_calibrate()} warns and counts these in \verb{$undecided}. When the
-target is met without the eligible ones and would not be with them counted
-as not kept, \verb{$verdict$met} is \code{NA}.
+target is met without the eligible ones, \verb{$verdict$met} is \code{NA} if it would
+not be with them counted as not kept, and on any sample, since each of them
+then stands for records nobody judged.
 
 Weights come from the run: N is the number of records the screening
 excluded (or kept), and n the rows of that stratum with a human decision.
