@@ -226,3 +226,27 @@ test_that("the lower bound of the cost per correct item is not raised by its inv
   }
   expect_lte(below, 12)
 })
+
+test_that("a seed gives one draw under every RNGkind(), and the session keeps its own", {
+  old <- RNGkind()
+  withr::defer(suppressWarnings(do.call(RNGkind, as.list(old))))
+  screen <- list(table = data.frame(document = sprintf("d%03d", 1:200),
+                                    decision = rep(c("include", "exclude"), 100)))
+  class(screen) <- "gr_screening"
+  x <- rep(c("i", "e", "i", "e"), c(20, 6, 5, 40))
+  y <- rep(c("i", "i", "e", "e"), c(20, 6, 5, 40))
+  draw <- function() list(hr_agreement(x, y, seed = 1)$stats,
+                          suppressWarnings(gr_reference(screen, n = 20, of = "all", seed = 3))$document)
+  suppressWarnings(RNGkind("Mersenne-Twister", "Inversion", "Rejection"))
+  want <- draw()
+  suppressWarnings(RNGkind("L'Ecuyer-CMRG", "Box-Muller", "Rounding"))
+  set.seed(9)
+  before <- .Random.seed
+  expect_identical(draw(), want)
+  expect_identical(.Random.seed, before)
+  # A session with no random state yet keeps its kinds and has none after.
+  rm(".Random.seed", envir = globalenv())
+  expect_identical(draw(), want)
+  expect_false(exists(".Random.seed", globalenv(), inherits = FALSE))
+  expect_identical(RNGkind(), c("L'Ecuyer-CMRG", "Box-Muller", "Rounding"))
+})

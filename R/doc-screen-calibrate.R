@@ -79,8 +79,8 @@
 #'   unclear), `"all"`, or `"stacked"` (every kept record and a sample of the
 #'   excluded ones).
 #' @param seed A seed for the draw, so it is reproducible: the sample is drawn
-#'   after `set.seed(seed)` and your session's random number stream is put back
-#'   afterwards. A calibration sample is part of the method and has to be
+#'   after `set.seed(seed)` with R's default generators, whatever [RNGkind()]
+#'   your session has, and its random number stream is put back afterwards. A calibration sample is part of the method and has to be
 #'   re-drawable.
 #' @param path Where to write the CSV. `NULL` returns the frame without writing.
 #' @param blind Leave the model's decision and reason out of the file. On by
@@ -164,8 +164,7 @@ gr_reference <- function(screening, n = 50, of = c("excluded", "kept", "all", "s
     if (is.infinite(size) || size >= length(idx)) return(idx)
     # with_private_rng(), not withr::with_seed(): withr is only suggested, so a
     # default install stopped here with "there is no package called 'withr'".
-    # It is the same draw (set.seed() under the session's RNG kind, the
-    # caller's stream restored afterwards), so a seed keeps its sample.
+    # The caller's stream is restored afterwards.
     # idx[sample.int()] rather than sample(idx): sample() of one number draws
     # from 1:idx instead.
     pick <- function() idx[sample.int(length(idx), size)]

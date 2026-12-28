@@ -227,7 +227,7 @@ hr_review_sample <- function(x, n, strata = NULL, allocation = c("proportional",
     }, numeric(1))
   }
   m <- floor(overlap * n + 0.5)
-  drawn <- review_rng(seed, {
+  drawn <- with_private_rng(seed, {
     picked <- integer(0)
     for (h in levels_h) {
       idx <- which(ustratum == h)
@@ -572,17 +572,6 @@ review_alloc_equal <- function(N_h, n) {
     }
   }
   as.integer(out)
-}
-
-#' Evaluate `expr` under a private random stream with fixed generator kinds,
-#' putting the caller's random state back afterwards.
-#' @noRd
-review_rng <- function(seed, expr) {
-  with_private_rng(seed, {
-    suppressWarnings(set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion",
-                              sample.kind = "Rejection"))
-    expr
-  })
 }
 
 #' What a sample's double labels support for a replacement claim.

@@ -43,6 +43,11 @@
   `hr_baseline_classifier()` and `hr_calibrate_signal()`. An unfilled cluster
   column in a CSV file made one cluster of every such item, and most intervals
   came out too narrow.
+* A seed gives the same draw whatever `RNGkind()` the session has. Intervals,
+  splits and samples used the session's generators, so
+  `hr_judge_validation_check()` could refuse an honest record made in another
+  session. Nothing changes under R's default generators. In a session with
+  others, `gr_reference()` draws another sample from the same seed than before.
 
 ## Screening and records
 

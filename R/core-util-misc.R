@@ -585,17 +585,23 @@ blank_label_na <- function(v) {
 }
 
 #' Run an expression with a private RNG stream, restoring the caller's state.
+#'
+#' The generators are R's defaults, whatever RNGkind() the session has, so a
+#' seed gives the same draw in every session. A session with no state yet has
+#' only its kinds, and they are put back too.
 #' @noRd
 with_private_rng <- function(seed, expr) {
+  kinds <- RNGkind()
   had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE) else NULL
   on.exit({
+    suppressWarnings(RNGkind(kinds[1], kinds[2], kinds[3]))
     if (had) assign(".Random.seed", old, envir = globalenv())
     else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
       rm(".Random.seed", envir = globalenv())
     }
   }, add = TRUE)
-  set.seed(seed)
+  set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
   force(expr)
 }
 

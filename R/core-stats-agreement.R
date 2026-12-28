@@ -35,8 +35,8 @@ cohen_kappa <- function(a, b) {
 #' Intervals:
 #' * kappa: a percentile bootstrap over documents, B = 2000. Each replicate
 #'   draws n documents with replacement, which for a 2x2 is one multinomial
-#'   draw of the four cells. It runs under a fixed seed (with the session's
-#'   RNG kind), so the same table prints the same interval every time, and the
+#'   draw of the four cells. It runs under a fixed seed and R's default
+#'   generators, so the same table prints the same interval every time, and the
 #'   caller's random state is left as it was. B and the seed are in `$bootstrap`.
 #' * AC1: Gwet's linearised variance with f = 0, as the irrCAC
 #'   package does (gwet.ac1.table), with a t quantile on n - 1 degrees of

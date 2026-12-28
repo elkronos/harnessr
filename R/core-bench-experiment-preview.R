@@ -221,7 +221,7 @@ hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L,
                class = "gr_bad_setting")
     }
   }
-  pick <- with_draw_seed(task_seed, sample(names(tasks), min(n_tasks, length(tasks))))
+  pick <- with_private_rng(task_seed, sample(names(tasks), min(n_tasks, length(tasks))))
   ex <- hr_experiment(arms, tasks[sort(pick, method = "radix")], runner, dir, seeds = seeds,
                       max_usd = max_usd, run_usd = run_usd, ...)
   df <- as.data.frame(unclass(ex), stringsAsFactors = FALSE)
@@ -292,16 +292,4 @@ print.hr_experiment_pilot <- function(x, ...) {
                 f(100 * x$p_disc, 0), f(100 * x$p_disc_upper, 0)))
   }
   invisible(x)
-}
-
-#' Evaluate `code` with a seed, and put the session's random state back.
-#' @noRd
-with_draw_seed <- function(seed, code) {
-  env <- globalenv()
-  old <- if (exists(".Random.seed", env, inherits = FALSE)) get(".Random.seed", env)
-  on.exit(if (is.null(old)) {
-    if (exists(".Random.seed", env, inherits = FALSE)) rm(".Random.seed", envir = env)
-  } else assign(".Random.seed", old, envir = env))
-  set.seed(seed)
-  force(code)
 }
