@@ -581,7 +581,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   # Quietly: the loop restores it again in its turn, and warns then.
   in_store <- function(j) {
     if (!is.null(store)) {
-      suppressWarnings(corpus_restore(store, corpus_key(sources[[j]], question, rec, client)))
+      suppressWarnings(corpus_restore(store, corpus_key(sources[[j]], question, rec, client,
+                                                          trace[["draw_index"]])))
     }
   }
 
@@ -593,7 +594,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # anything to stop there. Checked after the ceilings, a resumed run with a
     # new paper and max_total_calls = 1 spent the one call on the new paper and
     # marked every paper already in the store "skipped", with no values.
-    key <- if (is.null(store)) NULL else corpus_key(src, question, rec, client)
+    key <- if (is.null(store)) NULL else corpus_key(src, question, rec, client,
+                                                    trace[["draw_index"]])
     if (!is.null(key)) keys[[i]] <- key
     restored <- if (is.null(key)) NULL else corpus_restore(store, key)
     if (!is.null(restored) && !(restored$text_checked && restored$wide_text_checked) &&

@@ -55,6 +55,10 @@
 * `gr_screen(unclear = "second_model")` looks for the second model's key before
   the first request. A missing key stopped the call after every record had been
   read and paid for, and no decision was returned.
+* A `store` used inside a benchmark arm keeps each run's answer apart. Every
+  later run restored the first run's answer, so `hr_benchmark()` counted one
+  reply as several and saw no spread between runs. Stores used outside a
+  benchmark keep their keys.
 
 # harnessr 0.9.0
 

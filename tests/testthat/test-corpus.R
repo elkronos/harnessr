@@ -720,3 +720,33 @@ test_that("a screening and an extraction say when they had no total spending lim
     expect_false(any(grepl("spending limit", capture.output(print(held)))))
   }
 })
+
+test_that("a store in a benchmark arm answers each run with a request of its own", {
+  f <- withr::local_tempfile(lines = "Revenue was 45.2 million dollars.", fileext = ".txt")
+  store <- withr::local_tempdir()
+  n <- 0
+  cl <- hr_mock_client(function(m, p) {
+    n <<- n + 1
+    if (n %% 2) "45.2 million" else "99.9 million"
+  })
+  arm <- hr_arm("a", function(item, ctx) {
+    r <- gr_read_many(f, item$question, recipe = "fast", client = ctx$client, trace = ctx$trace,
+                      store = store)
+    r$summary$answer[1]
+  })
+  ref <- hr_reference(list(q1 = list(question = "Revenue?")), "45.2", "a", split = "test")
+  right <- hr_scorer("s", fn = function(item, output, label) list(correct = grepl(label, output)))
+  run <- function() {
+    suppressWarnings(suppressMessages(hr_benchmark(arm, ref, runs = 3, client = cl, scorer = right)))
+  }
+  b <- run()
+  expect_equal(n, 3)
+  expect_identical(b$correct, c(TRUE, FALSE, TRUE))
+  # The same runs again are restored, each its own.
+  expect_identical(run()$correct, c(TRUE, FALSE, TRUE))
+  expect_equal(n, 3)
+  rec <- gr_recipe("r")
+  key <- harnessr:::corpus_key(f, "Q?", rec, cl)
+  expect_identical(harnessr:::corpus_key(f, "Q?", rec, cl, NULL), key)
+  expect_identical(harnessr:::corpus_key(f, "Q?", rec, cl, 0L), key)
+})
