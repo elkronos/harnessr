@@ -376,8 +376,9 @@ figure_values <- function(text, word = "study") {
   # E notation is what the row wrote, as render_studies() shows a numeric
   # field, so rounding it is copying it: "0.00004" for "4.12e-05".
   sci <- regmatches(txt, gregexpr(.gr_figure_sci_re, txt, perl = TRUE))[[1]]
-  other <- c(as.numeric(c(figure_canon(grp), figure_canon(sub(",", ".", dec, fixed = TRUE)), sci)),
-             figure_words(txt))
+  # Not the digits of a figure read with its scale: "45,2 million" is no 45.2.
+  dec <- setdiff(as.numeric(figure_canon(sub(",", ".", dec, fixed = TRUE))), as.numeric(f$value[sc]))
+  other <- c(as.numeric(c(figure_canon(grp), sci)), dec, figure_words(txt))
   list(raw = unique(c(as.numeric(f$value), other)), derived = unique(derived),
        bare = unique(c(as.numeric(f$value[!sc]), other)), scaled = unique(scaled))
 }

@@ -215,11 +215,14 @@ digit_numbers <- function(s, lang = NULL) {
     invisible()
   }
   # a x 10^b. The figure alone is what a count per litre is given as ("5.6 x
-  # 10^9/L" in a column headed 10^9/L), so it is kept before a slash.
+  # 10^9/L" or "x 10^9 cells per litre" in a column headed 10^9/L), so it is
+  # kept before a unit that divides. Not for a rate, "3.2 x 10^-5/site".
   times <- "\\s*[x\u00d7\u22c5*]\\s*10"
   power <- function(g) figure(g[1]) * 10^num(g[2])
-  take(paste0(fig, times, "\\s*(?:\\^|\\*\\*)\\s*[({]?([-+]?[0-9]{1,3})(?![0-9])[)}]?(\\s?/\\s?[a-z\u00b5\u03bc])?"),
-       power, function(g) if (nzchar(g[3])) g[1] else "")
+  take(paste0(fig, times, "\\s*(?:\\^|\\*\\*)\\s*[({]?([-+]?[0-9]{1,3})(?![0-9])[)}]?",
+              "(?=(\\s?(?:[a-z\u00b5\u03bc]+\\s?)?(?:/\\s?[a-z\u00b5\u03bc]|\\bper [a-z\u00b5\u03bc]|",
+              "(?<=[a-z])\\^-[1-3](?![0-9])))?)"),
+       power, function(g) if (nzchar(g[3]) && !startsWith(g[2], "-")) g[1] else "")
   # As a PDF's text layer flattens it, "3.2 x 10-5". Not "3 x 10-12", which is
   # three sets of 10 to 12.
   take(paste0("(?<![0-9])(?<![0-9][.,'])([0-9]+[.,][0-9]+|[0-9]+(?=", times, "[-+](?:[0-9]|10)(?![0-9])))",
@@ -228,8 +231,8 @@ digit_numbers <- function(s, lang = NULL) {
   take(paste0("(?<![0-9.,])([0-9]*)([", signs, "])"), function(g)
     fraction_readings(if (nzchar(g[1])) num(g[1]) else 0, .gr_fraction_signs[[g[2]]]))
   # "1/2 tablet", "2 1/2 hours", "1/3 of the women". Not "7/12 patients", which
-  # is two counts.
-  take(paste0("(?<![0-9.,/])(?:([0-9]{1,2}) )?(1/2|[12]/3|[13]/4|[1357]/8)(?= ?-?(?:of|tablets?|tabs?|pills?|",
+  # is two counts, nor "phase 1/2 dose finding".
+  take(paste0("(?<![0-9.,/])(?<!phase )(?<!grade )(?<!stage )(?:([0-9]{1,2}) )?(1/2|[12]/3|[13]/4|[1357]/8)(?= ?-?(?:of|tablets?|tabs?|pills?|",
               "capsules?|doses?|hours?|hrs?|h|minutes?|days?|weeks?|months?|years?|inch(?:es)?|",
               "miles?|cups?|teaspoons?|tablespoons?|lit(?:re|er)s?|pints?)(?![a-z]))"), function(g) {
                 part <- num(strsplit(g[2], "/", fixed = TRUE)[[1L]])
@@ -335,21 +338,29 @@ digit_numbers <- function(s, lang = NULL) {
 #' Do the two figures of `x` ("1,2"), at `at` in the English text `s`, make a
 #' list? Where they rise and more items follow ("arms 1,2 and 3"), after the
 #' plural that names them ("weeks 4,8"), or where the second is too long for
-#' the decimals of a measurement ("2019,2020"). Else the comma is a decimal
+#' the decimals of a measurement ("2019,2020"); and where they count people or
+#' are the degrees of freedom of "F(1,48)". Else the comma is a decimal
 #' one ("132,6 mmHg"), and neither half is a number the text states.
 #' @noRd
 comma_listed <- function(s, at, x) {
   p <- suppressWarnings(as.numeric(strsplit(sub(",+$", "", x), ",+", perl = TRUE)[[1L]]))
   if (length(p) != 2L || anyNA(p)) return(TRUE)
   if (grepl(",[0-9]{4,},*$", x, perl = TRUE)) return(TRUE)
+  end <- at + nchar(sub(",+$", "", x))
+  rest <- substr(s, end, end + 30L)
+  # The degrees of freedom of "F(1,48)", and two counts of people or things.
+  if (startsWith(rest, ")") && grepl("(?i)(?<![\\p{L}\\p{N}])(?:F|chi2|t|df ?=?) ?[(]$",
+                                     substr(s, max(1L, at - 7L), at - 1L), perl = TRUE)) return(TRUE)
+  if (grepl(paste0("(?i)^ (?:patients|participants|people|persons|adults|children|women|men|subjects|",
+                   "individuals|studies|trials|cases|events|deaths|respectively)\\b"), rest,
+            perl = TRUE)) return(TRUE)
   if (p[1L] >= p[2L]) return(FALSE)
   if (grepl(paste0("(?i)\\b(?:arms|groups|studies|trials|phases|grades|stages|weeks|days|months|years|",
                    "visits|doses|cohorts|sites|types|tables|figures|refs|references|items|questions|",
                    "levels|classes|cycles|parts|steps|waves|chapters|sections|panels|appendices)\\s+$"),
             substr(s, max(1L, at - 24L), at - 1L), perl = TRUE)) return(TRUE)
-  more <- regmatches(s, regexec("^\\s*(?:,|;|and|or|&)?\\s*(?:and|or|&)?\\s*([0-9]+)(?![0-9]|[.,][0-9])",
-                                substr(s, at + nchar(sub(",+$", "", x)), at + nchar(x) + 24L),
-                                perl = TRUE))[[1L]]
+  more <- regmatches(rest, regexec("^(?:\\s*,\\s*|,?\\s*(?:and|or|&)\\s+)([0-9]+)(?![0-9]|[.,][0-9])",
+                                   rest, perl = TRUE))[[1L]]
   length(more) == 2L && as.numeric(more[2L]) > p[2L]
 }
 
@@ -1128,7 +1139,8 @@ comparison_decimals <- function(x, signed_only = FALSE) {
   x <- fold_decimal_digits(x)
   x <- gsub("(?<=[0-9])\u00b7(?=[0-9])", ".", x, perl = TRUE)
   # Keep scientific notation together, including its exponent sign.
-  if (grepl("[xX*\u00d7\u22c5]", x, perl = TRUE)) {
+  # quote_numbers(), which asks for `signed_only`, reads it itself.
+  if (!signed_only && grepl("[xX*\u00d7\u22c5]", x, perl = TRUE)) {
     power <- paste0("(?<=[0-9])\\h*[xX*\u00d7\u22c5]\\h*10",
                     "(?:\\h*\\^\\h*[-+\u2212]?[0-9]{1,3}|",
                     "[\u207a\u207b]?[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{1,3})(?![0-9])")
