@@ -1424,11 +1424,15 @@ client_sent_params.gr_client <- function(client, req) {
             else body[["reasoning_effort", exact = TRUE]]
   cap <- body_output_cap(body)
   extra <- utils::modifyList(client$extra_body %||% list(), req$extra %||% list())
-  sent_params(model = body[["model", exact = TRUE]], api = client$api,
-              base_url = client$base_url, max_output = cap,
-              temperature = body[["temperature", exact = TRUE]], effort = effort,
-              schema_name = if (is.list(schema)) schema[["name", exact = TRUE]],
-              schema = if (is.list(schema)) schema[["schema", exact = TRUE]], extra = extra)
+  out <- sent_params(model = body[["model", exact = TRUE]], api = client$api,
+                     base_url = client$base_url, max_output = cap,
+                     temperature = body[["temperature", exact = TRUE]], effort = effort,
+                     schema_name = if (is.list(schema)) schema[["name", exact = TRUE]],
+                     schema = if (is.list(schema)) schema[["schema", exact = TRUE]], extra = extra)
+  # The hash does not say whose the fields are, and a replay has to know: see
+  # replay_order_plain().
+  if (length(extra) && !length(req$extra)) out$extra_body_from <- "client"
+  out
 }
 
 #' @noRd

@@ -823,3 +823,40 @@ test_that("a limit counts a cache write nobody priced, for a client that may wri
   ask(between, api = "messages", prompt_cache = "none")
   expect_identical(sent, 1L)
 })
+
+test_that("a replay keeps the order of calls made with and without a client's own fields", {
+  n <- 0L
+  local_mocked_bindings(POST = function(...) {
+    n <<- n + 1L
+    structure(list(url = "https://x.invalid", status_code = 200L,
+                   headers = structure(list(`content-type` = "application/json"),
+                                       class = c("insensitive", "list")),
+                   content = charToRaw(sprintf(
+                     '{"choices":[{"message":{"content":"reply %d"},"finish_reason":"stop"}]}', n))),
+              class = "response")
+  }, .package = "httr")
+  own <- review_client(extra_body = list(seed = 1))
+  tr <- hr_trace()
+  hr_call(own, "Q?", trace = tr)
+  hr_call(review_client(), "Q?", trace = tr)
+  expect_identical(tr$steps[[1]]$params_sent$extra_body_from, "client")
+  expect_null(tr$steps[[2]]$params_sent$extra_body_from)
+  f <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, f)
+  for (src in list(tr, f)) {
+    rp <- hr_replay_client(src)
+    expect_no_warning(got <- c(hr_call(rp, "Q?")$text, hr_call(rp, "Q?")$text))
+    expect_identical(got, c("reply 1", "reply 2"))
+  }
+})
+
+test_that("a replay knows the API of each model of a recording that used several", {
+  step <- function(id, model, api) list(id = id, params_sent = list(model = model, api = api))
+  steps <- list(step(1L, "actor", "messages"), step(2L, "judge", "chat"), step(3L, "actor", "messages"))
+  expect_identical(harnessr:::replay_recorded_apis(steps), c(actor = "messages", judge = "chat"))
+  rp <- list(api = "replay", recorded_api = harnessr:::replay_recorded_api(steps),
+             recorded_apis = harnessr:::replay_recorded_apis(steps))
+  expect_identical(harnessr:::ag_thinking_body("on", rp, "actor"),
+                   list(thinking = list(type = "adaptive")))
+  expect_identical(harnessr:::ag_thinking_body("on", rp, "judge"), list())
+})

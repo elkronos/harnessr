@@ -187,7 +187,13 @@ ag_thinking_body <- function(thinking, client, model = NULL) {
   if (is.null(thinking) || identical(thinking, "auto")) return(list())
   # A replay client asks for what the recorded run asked for.
   api <- client[["api", exact = TRUE]]
-  if (identical(api, "replay")) api <- client[["recorded_api", exact = TRUE]]
+  if (identical(api, "replay")) {
+    api <- client[["recorded_api", exact = TRUE]]
+    by_model <- client[["recorded_apis", exact = TRUE]]
+    if (!api %in% "messages" && !is.null(model) && model %in% names(by_model)) {
+      api <- by_model[[model]]
+    }
+  }
   if (!identical(api, "messages")) return(list())
   if (identical(thinking, "on")) return(list(thinking = list(type = "adaptive")))
   info <- tryCatch(suppressWarnings(hr_model_info(model %ag||% "")), error = function(e) NULL)

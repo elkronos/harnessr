@@ -409,6 +409,9 @@ hr_replay_client <- function(source, strict = TRUE, on_exhausted = c("error", "f
     # caller that adds a body field for one API only has to add it again, or
     # its request is not the recorded one.
     recorded_api = replay_recorded_api(steps),
+    # And for each model, when the recording went to several: an agent and the
+    # reviewer of its commands can be on different ones.
+    recorded_apis = replay_recorded_apis(steps),
     strict = isTRUE(strict), on_exhausted = on_exhausted, .idx = idx,
     .alt_models = defaults$alts,
     # Derived from the recording, not from this object: two replays of the same
@@ -639,6 +642,7 @@ replay_sent_params <- function(x) {
                      extra = NULL)
   out$schema_hash <- as_chr1(x$schema_hash, NA_character_)
   out$extra_body_hash <- as_chr1(x$extra_body_hash, NA_character_)
+  if (identical(x$extra_body_from, "client")) out$extra_body_from <- "client"
   out
 }
 
@@ -873,6 +877,15 @@ replay_recorded_api <- function(steps) {
   if (length(api) == 1L) api else NA_character_
 }
 
+#' The HTTP API each recorded model was first asked through, named by model.
+#' @noRd
+replay_recorded_apis <- function(steps) {
+  api <- vapply(steps, replay_step_sent, character(1), nm = "api")
+  model <- vapply(steps, replay_step_sent, character(1), nm = "model")
+  use <- !is.na(model) & api %in% c("chat", "responses", "messages") & !duplicated(model)
+  stats::setNames(api[use], model[use])
+}
+
 #' One entry of what a recorded step says it sent, or NA.
 #' @noRd
 replay_step_sent <- function(s, nm) {
@@ -888,10 +901,12 @@ replay_step_sent <- function(s, nm) {
 #' ones with a hash may be another request's, so they come last, and one that
 #' is used is warned about. One hash on every step is taken for the client's
 #' own `extra_body`: a recording of nothing but one set of fields cannot be
-#' told from that.
+#' told from that. A step that says its fields were the client's
+#' (`extra_body_from`) is a call with none, and keeps its place.
 #' @noRd
 replay_order_plain <- function(steps) {
   hash <- vapply(steps, replay_step_sent, character(1), nm = "extra_body_hash")
+  hash[!is.na(vapply(steps, replay_step_sent, character(1), nm = "extra_body_from"))] <- NA
   if (length(unique(hash)) < 2L) return(list(steps = steps, odd = integer(0)))
   with <- !is.na(hash)
   list(steps = c(steps[!with], steps[with]),

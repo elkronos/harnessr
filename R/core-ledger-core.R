@@ -101,7 +101,9 @@
 #'     larger cap its request is sent with; see [hr_call()]), `temperature`
 #'     (`NA` when none was sent), `effort`, `schema_name`, and SHA-256 hashes
 #'     of the JSON schema (`schema_hash`) and of the extra body fields the
-#'     client and the call added (`extra_body_hash`). For an [hr_client()] it
+#'     client and the call added (`extra_body_hash`), with
+#'     `extra_body_from = "client"` when the call added none. For an
+#'     [hr_client()] it
 #'     is read from the request body; for a handler, from the parameters the
 #'     handler was given, which carry no extra body fields. A call answered
 #'     from an [hr_cache()] records what would have been sent, and one a replay
