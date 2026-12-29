@@ -54,6 +54,7 @@ Coding agent,Task and run,ag_run,agent,A run
 Coding agent,Task and run,ag_resume,agent,"Stopping, resuming and replaying"
 Coding agent,Task and run,ag_replay,agent,"Stopping, resuming and replaying"
 Coding agent,Task and run,ag_swarm,agent,Several tasks at once
+Coding agent,Task and run,ag_notes,agent,Notes from earlier runs
 Coding agent,Policy and sandbox,ag_policy,agent-safety,The policy
 Coding agent,Policy and sandbox,ag_sandbox,agent-safety,Sandboxes
 Coding agent,Policy and sandbox,ag_audit,agent-safety,Auditing runs

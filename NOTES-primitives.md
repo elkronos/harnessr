@@ -316,6 +316,13 @@ the test above checks only `hr_` names.
 | `ag_swarm_planner()` | a person, for the `parts` of `ag_swarm_arm()` or the `planner` of `ag_swarm()` | test-agent-swarm-planner.R |
 | `ag_swarm()` | a person | test-agent-swarm-tool.R |
 | `ag_swarm_combine()` | a person, on what `ag_swarm()` returned | test-agent-swarm-tool.R |
+| `ag_notes()` | a person, to open a folder of notes on a repository | test-agent-notes.R |
+| `ag_notes_add()` | a person | test-agent-notes.R |
+| `ag_notes_review()` | a person | test-agent-notes.R |
+| `ag_notes_accept()` | a person | test-agent-notes.R |
+| `ag_notes_remove()` | a person | test-agent-notes.R |
+| `ag_notes_propose()` | a person, on finished runs | test-agent-notes.R |
+| `ag_notes_folder()` | a person, for `knowledge.sources` of `hr_config()` | test-agent-notes.R |
 | `ag_prompt_set()` | `ag_run()`, a person | test-prompt-sets.R |
 | `ag_task_set()` | a person, `ag_mine_tasks()`, `dev/build-toy-tasks.R` | test-task-sets.R, test-fix2-agent-tool-function.R |
 | `ag_task_set_write()` | a person, `dev/build-toy-tasks.R`, `dev/mine-tasks.R` | test-task-sets.R |

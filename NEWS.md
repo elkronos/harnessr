@@ -236,6 +236,15 @@
   of a swarm as git would, runs your test on the result and, with
   `deliver = "branch"`, gives you one branch when everything merged and
   passed. It makes no model call.
+* **Notes that later runs can look up.** `ag_notes_propose()` has a model draw
+  short notes on your repository from finished runs. You review them, and
+  `ag_notes_folder()` gives those you accepted to a run through
+  `knowledge.sources`. A note is left out once a file it is about has changed.
+  Accepting without review is off unless you turn it on with
+  `ag_notes(accept = "tests_passed")`. An experiment refuses notes that may give
+  away its answers. Whether notes help is not measured yet.
+* The record of an experiment's run that had `knowledge.sources` gains
+  `knowledge_calls`, how often the agent looked something up.
 * A file whose name is not ASCII and sorts first no longer stops a coding
   run, `ag_resume()`, `ag_diagnose()`, the `view` tool, `hr_instructions()`
   with a pattern, the document tools or a merge of claims. R refused to sort

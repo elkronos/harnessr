@@ -680,6 +680,9 @@ reference:
   - ag_result
   - ag_swarm
   - ag_swarm_combine
+  - ag_notes
+  - ag_notes_propose
+  - ag_notes_folder
   - ag_report
   - ag_diagnose
   - ag_trace_mine

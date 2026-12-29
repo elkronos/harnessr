@@ -32,6 +32,34 @@
       "formals": ["repo", "name", "max_tasks = 60L", "max_r_files = 4L", "max_r_lines = 300L", "max_test_files = 3L", "prefix = \"c\"", "interface = c(\"tag\", \"state\", \"none\")"],
       "type": "function"
     },
+    "ag_notes": {
+      "formals": ["dir", "repo = NULL", "accept = NULL", "max_notes = NULL"],
+      "type": "function"
+    },
+    "ag_notes_accept": {
+      "formals": ["notes", "ids", "by"],
+      "type": "function"
+    },
+    "ag_notes_add": {
+      "formals": ["notes", "text", "files = character(0)", "by"],
+      "type": "function"
+    },
+    "ag_notes_folder": {
+      "formals": ["notes", "to", "ref = \"HEAD\""],
+      "type": "function"
+    },
+    "ag_notes_propose": {
+      "formals": ["notes", "runs", "client", "model = NULL", "max_usd = 1"],
+      "type": "function"
+    },
+    "ag_notes_remove": {
+      "formals": ["notes", "ids = NULL", "run = NULL"],
+      "type": "function"
+    },
+    "ag_notes_review": {
+      "formals": ["notes"],
+      "type": "function"
+    },
     "ag_policy": {
       "formals": ["protected = ag_protected_default()", "network = FALSE", "max_denials = 5L", "automated = TRUE", "rules = list()", "allowlist = NULL", "new_tests = FALSE"],
       "type": "function"
@@ -1578,6 +1606,11 @@
     },
     "print.ag_edits_arm": {
       "class": "ag_edits_arm",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_notes": {
+      "class": "ag_notes",
       "formals": ["x", "..."],
       "generic": "print"
     },

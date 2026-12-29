@@ -41,7 +41,9 @@
 #'   `.gitignore` covers the patch leaves out, and how many it holds; with
 #'   the first above 0 a pass may not follow from the patch alone), and
 #'   `failure_kind`, why a run that did not pass failed (`NA` for one that
-#'   passed or had no tests). [hr_experiment_bench()] uses it. The kinds:
+#'   passed or had no tests). A run with `knowledge.sources` also has
+#'   `knowledge_calls`, how often the agent looked something up there.
+#'   [hr_experiment_bench()] uses `failure_kind`. The kinds:
 #'   `"no_patch"` (no change to the code); `"tests_failed:visible"` (the
 #'   tests the model could run still failed); `"tests_failed:hidden_only"`
 #'   (the visible tests passed, the hidden ones failed);
@@ -148,7 +150,9 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
     once <- function(config, dir, work = task, args = sandbox_args) {
       res <- do.call(ag_run, c(list(work, cl, config, model = model, run_dir = dir,
                                     sandbox = sandbox), draw, args))
-      list(res = res, rec = ag_runner_record(res, cl))
+      rec <- ag_runner_record(res, cl)
+      if (length(config$values[["knowledge.sources"]])) rec$knowledge_calls <- ag_knowledge_calls(res)
+      list(res = res, rec = rec)
     }
     if (edits) return(ag_edits_run(arm, task, run_dir, once, cl, model))
     if (swarm) {
@@ -164,7 +168,10 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
   attr(runner, "details") <- c(list(kind = "coding agent", client = client, model = model,
                                     sandbox = sandbox), sandbox_args)
   if (check) attr(runner, "check_arms") <- function(arms) ag_check_arms(arms, model, sandbox)
-  attr(runner, "check_tasks") <- ag_swarm_check_tasks
+  attr(runner, "check_tasks") <- function(arms, tasks) {
+    ag_swarm_check_tasks(arms, tasks)
+    ag_notes_check_tasks(arms, tasks)
+  }
   runner
 }
 

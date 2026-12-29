@@ -290,6 +290,10 @@ what the list above keeps out of the core and the document layer:
   it, only when a person turns that on and sets the most it may use
   (`ag_swarm_planner()`). No run starts another, and no model passes messages
   between runs or merges their patches.
+- Notes kept between runs (`ag_notes()`), one short fact each, which a run
+  looks up through its read-only knowledge tools and never has added to its
+  instructions. A person turns them on and accepts them, or turns on a rule
+  that does. An experiment refuses notes made from a task it scores.
 
 These rules still bind it, as they bind every layer:
 

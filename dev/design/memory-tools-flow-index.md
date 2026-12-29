@@ -1,7 +1,8 @@
 # Plan: memory across runs, choosing tools, workflows and teams, a vector index
 
 Status: plan, checked against the code, the rules in CONTRIBUTING.md and
-the sources. Nothing here is built. It covers four things CONTRIBUTING.md keeps
+the sources. Step 1b, making notes, is built (`R/agent-notes.R`); the rest is
+not, and no benefit is measured yet. It covers four things CONTRIBUTING.md keeps
 out today, in the order to build them, with the rule change each needs. Each is
 off by default and stays off until a measured result supports it.
 
@@ -68,12 +69,13 @@ without. Look first at whether the agent reads the notes at all.
 **Step 1b, making notes.**
 
 ```r
-notes <- ag_notes("notes/myrepo")            # a folder of small text files
+notes <- ag_notes("notes/myrepo", repo = ".") # a folder of small text files
 ag_notes_propose(notes, runs, client, max_usd = 1)
+ag_notes_add(notes, "...", "R/a.R", by = "me")   # one you write yourself
 ag_notes_review(notes)                       # what waits, with its source
 ag_notes_accept(notes, ids, by = "me")
 ag_notes_remove(notes, ids)                  # one note, or all from one run
-use <- ag_notes_folder(notes, repo, to = "notes/for-this-run")
+use <- ag_notes_folder(notes, to = "for-runs")
 hr_config("automated", knowledge.sources = use)
 ```
 
@@ -84,14 +86,15 @@ as they are.
 
 A note holds one fact and where it came from: the run, the task, the commit,
 and the files it is about, with their hashes. When one of those files changes,
-the note is stale and is left out.
+the note is stale and is left out. The file as the run's own patch left it counts as
+unchanged.
 
 **Accepting without review.** `ag_notes(dir, accept = "tests_passed")` accepts a
 note when the run it came from passed its tests. It is off unless a person gives
 that argument, and is kept in the folder. Such a note names the rule as who
 accepted it (`hr_decider("tests_passed", "rule")`), so a report never says a
 person did. Passing tests show that the change worked, not that the note is true.
-So there is also a limit on how many are kept, the oldest unread going first,
+So there is also a limit on how many are kept (`max_notes`), the oldest going first,
 and `ag_notes_remove()` takes back all from a run.
 
 **Safeguards.**

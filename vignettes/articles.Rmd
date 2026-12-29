@@ -209,7 +209,8 @@ a STOP file), resuming it (`ag_resume()`), replaying it (`ag_replay()`), the
 run folder and its report (`ag_report()`), why a run did not pass, reading one
 finished run (`ag_trace_mine()`) or a folder of them (`ag_diagnose()`),
 several agents at once and whether their patches work together (`ag_swarm()`,
-`ag_swarm_combine()`), and the container a real-model run needs (`ag_sandbox_image()`).
+`ag_swarm_combine()`), notes from earlier runs (`ag_notes()`), and the
+container a real-model run needs (`ag_sandbox_image()`).
 
 **How the coding agent works**, `vignette("agent-internals")`. One run
 followed from start to end, with a diagram of each stage: making the sandbox,

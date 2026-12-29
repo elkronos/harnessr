@@ -35,7 +35,9 @@ the model that ran, \code{caps_off} the caps that were off or could not act
 \code{.gitignore} covers the patch leaves out, and how many it holds; with
 the first above 0 a pass may not follow from the patch alone), and
 \code{failure_kind}, why a run that did not pass failed (\code{NA} for one that
-passed or had no tests). \code{\link[=hr_experiment_bench]{hr_experiment_bench()}} uses it. The kinds:
+passed or had no tests). A run with \code{knowledge.sources} also has
+\code{knowledge_calls}, how often the agent looked something up there.
+\code{\link[=hr_experiment_bench]{hr_experiment_bench()}} uses \code{failure_kind}. The kinds:
 \code{"no_patch"} (no change to the code); \code{"tests_failed:visible"} (the
 tests the model could run still failed); \code{"tests_failed:hidden_only"}
 (the visible tests passed, the hidden ones failed);
@@ -87,6 +89,9 @@ Other agent:
 \code{\link{ag_diagnose}()},
 \code{\link{ag_edits_arm}()},
 \code{\link{ag_mine_tasks}()},
+\code{\link{ag_notes}()},
+\code{\link{ag_notes_folder}()},
+\code{\link{ag_notes_propose}()},
 \code{\link{ag_policy}()},
 \code{\link{ag_policy_check}()},
 \code{\link{ag_prompt_set}()},

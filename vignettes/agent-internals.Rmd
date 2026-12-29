@@ -441,6 +441,7 @@ that says what it does.
 | Caps | `core-registry-governor.R` | `hr_governor()` |
 | Settings | `core-run-config.R` | `hr_config()` |
 | The report | `agent-report.R` | `ag_report()` |
+| Notes kept between runs | `agent-notes.R` | `ag_notes()`, `ag_notes_propose()`, `ag_notes_folder()` |
 | Several agents at once | `agent-swarm-tool.R` | `ag_swarm()`, `ag_swarm_combine()` |
 | Several agents on one task, for an experiment | `agent-swarm.R`, `agent-swarm-plan.R` | `ag_swarm_arm()`, `ag_swarm_planner()` |
 

@@ -397,6 +397,20 @@ point, for a run you start and leave. A run can be stopped from outside:
 `hr_request_stop(run_dir)`, or a file named `STOP` in its folder, stops it
 before its next step, as `"stopped"`.
 
+## Notes between runs {#notes}
+
+A note from `ag_notes_propose()` comes from text a repository can influence, and
+later runs read it. So a harmful note could mislead them all. These hold it back:
+
+- You accept each note before a run can see it. `accept = "tests_passed"` gives
+  this up. Leave it off for a repository whose content you do not control.
+- A run looks notes up as reference material. They are not in its instructions,
+  and the policy, the sandbox and the caps hold whatever a note says.
+- A note is one line of at most 300 characters, and one that holds a credential
+  is refused.
+- `ag_notes_remove(run = )` takes back every note from a run, and `log.jsonl` in
+  the notes' folder says who accepted what, and when.
+
 ## Auditing runs {#audit}
 
 `ag_audit()` reads run folders, finished or not, one or a folder of many
