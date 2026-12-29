@@ -1273,6 +1273,7 @@
 "exp_setup_merge","core","function"
 "exp_spend","core","function"
 "exp_spent_so_far","core","function"
+"exp_strict_limits","core","function"
 "exp_task_hash","core","function"
 "exp_tasks","core","function"
 "exp_url_host","core","function"

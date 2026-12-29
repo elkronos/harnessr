@@ -61,10 +61,20 @@
 #' forked runs could not reach a model there. Each worker loads the
 #' installed harnessr, and `runner` and everything it refers to are sent to
 #' it; what this session set up some other way (a model registered with
-#' [hr_register_model()], [hr_options()]) is not. Give `worker_setup`, a
+#' [hr_register_model()], most [hr_options()]) is not. Give `worker_setup`, a
 #' function with no arguments, to set that up: it runs once on each worker
 #' before its first run. A worker that dies has its runs recorded as
 #' errors and is replaced.
+#'
+#' Two kinds of [hr_options()] do reach the workers. When `offline_only` is
+#' on in this session, it is on in each worker, during `worker_setup` and
+#' after it, so the setup cannot turn it off. A spending limit stricter here
+#' than its default is set before `worker_setup` runs: a lower
+#' `max_cost_usd` or `max_calls`, any `max_tokens_total`,
+#' `max_output_tokens` or `allowed_models`, and `allow_unpriced = FALSE`.
+#' `worker_setup` may still set another limit on purpose. A limit raised or
+#' removed here is not sent, so a worker keeps the default; raise it in
+#' `worker_setup`.
 #'
 #' **What a run records.** `runner(arm, task, seed, run_dir)` does one run
 #' in its own empty folder `run_dir` and returns a list. `correct` (`TRUE`,
@@ -206,6 +216,7 @@
 #' @param workers Runs at a time, 1 to 4.
 #' @param worker_setup A function with no arguments run once on each worker
 #'   before its first run, or `NULL`. Used only when `workers` is above 1.
+#'   It cannot turn off `offline_only` when this session has it on.
 #' @param reruns Names of arms meant to repeat an earlier arm with the same
 #'   hash, to measure rerun noise, or `NULL`.
 #' @param tasks_changed What to do when a task has other content than the
@@ -601,11 +612,33 @@ exp_spend <- function(x, run_usd = NULL) {
 #' @noRd
 exp_usd_text <- function(x) format(x, scientific = FALSE, trim = TRUE)
 
+#' The spending limits of this session that are stricter than the defaults a
+#' new R session starts with, as a list for hr_options(). A limit that was
+#' raised or removed is left out: only a person's own `worker_setup` loosens
+#' a worker's limits.
+#' @noRd
+exp_strict_limits <- function() {
+  opts <- hr_options()
+  ceilings <- c("max_cost_usd", "max_calls", "max_tokens_total", "max_output_tokens")
+  out <- Filter(Negate(is.null), lapply(opts[ceilings], finite_limit))
+  out <- out[vapply(names(out), function(n) {
+    out[[n]] < (finite_limit(gr_defaults[[n]]) %||% Inf)
+  }, logical(1))]
+  if (!is.null(opts$allowed_models)) out$allowed_models <- opts$allowed_models
+  if (isFALSE(opts$allow_unpriced)) out$allow_unpriced <- FALSE
+  out
+}
+
 #' The worker sessions of an experiment: a socket cluster of `n` R sessions
-#' with harnessr loaded and `setup` run on each. An error of class
-#' hr_experiment_workers when they cannot start or the setup fails.
+#' with harnessr loaded and `setup` run on each. A worker gets this session's
+#' stricter spending limits before `setup`, which may change them, and
+#' `offline_only`, when it is on here, before `setup` and again after it. An
+#' error of class hr_experiment_workers when they cannot start or the setup
+#' fails.
 #' @noRd
 exp_cluster <- function(n, setup = NULL) {
+  offline <- if (isTRUE(hr_options("offline_only"))) list(offline_only = TRUE)
+  before <- c(exp_strict_limits(), offline)
   cl <- tryCatch(parallel::makePSOCKcluster(n), error = function(e) {
     gr_abort(paste("Could not start the experiment's worker sessions:", conditionMessage(e)),
              class = "hr_experiment_workers")
@@ -615,7 +648,10 @@ exp_cluster <- function(n, setup = NULL) {
       suppressPackageStartupMessages(loadNamespace("harnessr"))
       TRUE
     })
+    set <- function(opts) harnessr::hr_options(opts)
+    if (length(before)) parallel::clusterCall(cl, set, before)
     if (is.function(setup)) parallel::clusterCall(cl, setup)
+    if (length(offline)) parallel::clusterCall(cl, set, offline)
     # Each worker's process id, to wait for its run when another worker dies.
     as.integer(unlist(parallel::clusterCall(cl, function() Sys.getpid())))
   }, error = function(e) e)

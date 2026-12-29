@@ -121,7 +121,9 @@ The rules the driver keeps:
   and the result's `spend_unknown` attribute counts such runs.
 - **Workers.** `workers` (1 to 4) runs that many at a time in new R sessions.
   `worker_setup` runs once in each to set up what a new session lacks, such as
-  a model registered with `hr_register_model()`.
+  a model registered with `hr_register_model()`. A session with
+  `hr_options(offline_only = TRUE)` keeps its workers offline too, and
+  spending limits stricter than the defaults reach them.
 
 `hr_experiment_read()` reads the folder back, and `hr_experiment_bench()`
 gives the table `hr_report()` reads, on the task and seed pairs every arm
