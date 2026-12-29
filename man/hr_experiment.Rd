@@ -60,7 +60,8 @@ unknown cost keep the figure they were made under; see above.}
 \item{workers}{Runs at a time, 1 to 4.}
 
 \item{worker_setup}{A function with no arguments run once on each worker
-before its first run, or \code{NULL}. Used only when \code{workers} is above 1.}
+before its first run, or \code{NULL}. Used only when \code{workers} is above 1.
+It cannot turn off \code{offline_only} when this session has it on.}
 
 \item{reruns}{Names of arms meant to repeat an earlier arm with the same
 hash, to measure rerun noise, or \code{NULL}.}
@@ -157,10 +158,20 @@ one: on macOS a forked R process that makes an HTTPS request aborts, so
 forked runs could not reach a model there. Each worker loads the
 installed harnessr, and \code{runner} and everything it refers to are sent to
 it; what this session set up some other way (a model registered with
-\code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_options]{hr_options()}}) is not. Give \code{worker_setup}, a
+\code{\link[=hr_register_model]{hr_register_model()}}, most \code{\link[=hr_options]{hr_options()}}) is not. Give \code{worker_setup}, a
 function with no arguments, to set that up: it runs once on each worker
 before its first run. A worker that dies has its runs recorded as
 errors and is replaced.
+
+Two kinds of \code{\link[=hr_options]{hr_options()}} do reach the workers. When \code{offline_only} is
+on in this session, it is on in each worker, during \code{worker_setup} and
+after it, so the setup cannot turn it off. A spending limit stricter here
+than its default is set before \code{worker_setup} runs: a lower
+\code{max_cost_usd} or \code{max_calls}, any \code{max_tokens_total},
+\code{max_output_tokens} or \code{allowed_models}, and \code{allow_unpriced = FALSE}.
+\code{worker_setup} may still set another limit on purpose. A limit raised or
+removed here is not sent, so a worker keeps the default; raise it in
+\code{worker_setup}.
 
 \strong{What a run records.} \code{runner(arm, task, seed, run_dir)} does one run
 in its own empty folder \code{run_dir} and returns a list. \code{correct} (\code{TRUE},
