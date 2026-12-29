@@ -51,7 +51,7 @@ parts <- list(`fix-and-doc` = list(
   doc = "Document the return value of g()."))
 
 arms <- list(one = ref, one_rerun = ref, swarm = ag_swarm_arm(ref, parts))
-runner <- ag_experiment_runner(client, model = "claude-sonnet-5-5", sandbox = "container")
+runner <- ag_experiment_runner(client, model = "your-model", sandbox = "container")
 ex <- hr_experiment(arms, tasks, runner, "runs/swarm", seeds = 1:5,
                     max_usd = 60, run_usd = 3, reruns = "one_rerun")
 hr_experiment_report(ex, "one", rerun = "one_rerun")
