@@ -10,7 +10,8 @@ hr_node(
   when = NULL,
   back_to = NULL,
   max_times = NULL,
-  at_limit = c("stop", "go_on")
+  at_limit = c("stop", "go_on"),
+  save = TRUE
 )
 }
 \arguments{
@@ -31,6 +32,10 @@ more. Required with \code{back_to}.}
 \item{at_limit}{What happens when \code{when} still says to go back after
 \code{max_times}: \code{"stop"} ends the run with an error of class
 \code{hr_flow_limit}, \code{"go_on"} leaves the loop and runs the steps after it.}
+
+\item{save}{Whether a flow with \code{save_dir} saves what the step returned. Use
+\code{FALSE} for a step that must run each time, such as one that reads the
+latest data.}
 }
 \value{
 An object of class \code{hr_node}, for \code{\link[=hr_flow]{hr_flow()}}.

@@ -118,7 +118,7 @@ quotation checks use `hr_verify()`.
 | `hr_calibrate_signal()` | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |
 | `hr_calibration_valid()` | test-core-signals.R | Says whether a calibration record is valid for a run. |
 | `hr_chain()` | test-compose.R | Runs any steps in order as one arm, and derives a chain by dropping or replacing a step. |
-| `hr_flow()` | test-flow.R | Runs any steps as a graph with branches, joins and limited loops as one arm. |
+| `hr_flow()` | test-flow.R, test-flow-save.R | Runs any steps as a graph with branches, joins and limited loops as one arm. |
 | `hr_node()` | test-flow.R | Says which steps any step follows, when it runs and how often it goes back. |
 | `hr_command_digest()` | test-command.R, test-hardening-secrets.R, test-fix2-core-verify-command.R | Turns any command step's result into masked text of a set length for a prompt. |
 | `hr_config()` | test-config.R, test-fix-run-loop.R | One validated run configuration with the evidence and permissions of every setting, for the agent layer and the experiment runner. |

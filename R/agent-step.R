@@ -124,7 +124,11 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
   kind <- if (!is.null(config)) "coding" else if (!is.null(tools)) "tools" else "answer"
   # What the step's identity covers beyond its settings.
   fixed <- list(kind = kind, config = if (!is.null(config)) hr_config_hash(config),
-                tools = lapply(tools, `[[`, "tool"))
+                tools = lapply(tools, `[[`, "tool"),
+                client = if (is.list(client)) list(client[["api"]], client[["base_url"]], client[["model"]]))
+  # In an environment, which a step's fingerprint does not look into: a new
+  # folder, or the same client made again, is the same step.
+  own <- list2env(list(client = client, run_dir = run_dir), parent = emptyenv())
   schema <- hr_schema(
     hr_param("job", "string", required = TRUE, help = "What the agent is to do."),
     hr_param("model", "string", help = "The agent's model."),
@@ -139,13 +143,13 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
         ag_abort(sprintf(paste("Agent step '%s' cannot add its requests to this trace. Run it in",
                                "hr_flow() or hr_benchmark()."), name), "gr_bad_setting")
       }
-      cl <- client %ag||% ctx$client
+      cl <- own$client %ag||% ctx$client
       if (is.null(cl)) {
         ag_abort(sprintf("Agent step '%s' has no client: give `client`, or run it with one.", name),
                  "gr_bad_setting")
       }
       agent <- list(name = ctx$step %ag||% name, p = p, client = cl)
-      if (kind == "coding") return(ag_step_coding(agent, config, task, run_dir, input, ctx))
+      if (kind == "coding") return(ag_step_coding(agent, config, task, own$run_dir, input, ctx))
       ag_step_asking(agent, tools, input, ctx)
     }
   }

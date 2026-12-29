@@ -4,7 +4,7 @@
 \alias{hr_flow}
 \title{Run steps as a graph, with branches and loops, as one arm}
 \usage{
-hr_flow(..., name, max_usd = NULL, version = "0.0.1")
+hr_flow(..., name, max_usd = NULL, save_dir = NULL, version = "0.0.1")
 }
 \arguments{
 \item{...}{Steps and nodes, named or not, or a flow or chain to derive from
@@ -14,6 +14,9 @@ followed by steps, nodes and \code{NULL}s.}
 
 \item{max_usd}{The most one run of the flow may spend, in US dollars.
 Required when the flow has a loop or an agent; \code{NULL} leaves the run's own limits.}
+
+\item{save_dir}{A folder to save each finished step in, so that a run that
+stopped can go on; \code{NULL} saves nothing.}
 
 \item{version}{The flow's version, one string.}
 }
@@ -33,8 +36,8 @@ does.
 A step that follows one other gets what that step returned. A step that
 follows several gets a named list of what those that ran returned. A step
 that follows none gets the item. \code{ctx} is as in a chain, with
-\code{ctx$results} added, the latest output of every step that has finished, by
-name, and \code{ctx$item}, the item the flow was given.
+\code{ctx$results} added, the latest output of the steps it comes after and of
+the loops they are in, by name, and \code{ctx$item}, the item the flow was given.
 
 A step that makes requests outside \code{ctx}, as \code{\link[=ag_step]{ag_step()}} does for a coding
 agent, can keep to the run's limits with two more. \code{ctx$left()} returns what
@@ -60,10 +63,36 @@ again. The steps after the loop wait until it is done: when \code{when} is
 another, whose count starts again each time round. Loops that overlap in
 any other way are refused.
 
-A flow with a loop or an agent (\code{\link[=ag_step]{ag_step()}}) needs \code{max_usd}. It holds the requests made through \code{ctx}
-and those given \code{ctx$trace} or added with \code{ctx$add_trace()}, on top of any
+A flow with a loop or an agent (\code{\link[=ag_step]{ag_step()}}) needs \code{max_usd}. It holds the
+requests made through \code{ctx} and those given \code{ctx$trace} or added with \code{ctx$add_trace()}, on top of any
 limit the run already has. It does not see a request a step sends in some
 other way.
+}
+
+\section{Going on after a stop}{
+
+With \code{save_dir}, what each step returned is saved there as it finishes. Run
+the flow on the same item again, after an error, an interrupt or a crash, and
+it goes on from there. A saved step runs again when its code, its settings,
+what it was given, or the address or model of the client changed. A change to
+anything else you put in \code{ctx} is not noticed. A step that
+did not finish, a held one and one with \code{save = FALSE} always run again. For a
+fresh run, give another folder.
+
+\code{max_usd} then holds all the attempts at one item together. An agent that was
+cut off with the whole process counts as having spent its own \code{max_usd},
+since what it did spend is not known, and any other step counts what its
+finished requests cost. To go on when nothing is left, raise \code{max_usd}.
+
+A run is known by the flow's name, the item and the draw. One process at a
+time may work on it; another is refused with an error of class
+\code{hr_flow_busy}. The files hold what the steps returned, so keep the folder as
+private as that. A result with the value of a credential in it is not saved,
+with a warning. They are R data files: use only a folder you trust. A step
+that returns something live, such as a connection, needs \code{save = FALSE}.
+
+In a benchmark, a saved step takes no time and spends nothing, so do not
+compare the cost of arms with a folder that already holds results.
 }
 
 \section{What it returns}{
@@ -74,7 +103,8 @@ output of the one that ran, or a named list when more than one ran. When
 none ran, the run is an error of class \code{hr_flow_no_result}.
 
 Each pass of a step is noted in \code{ctx$trace} under the label \code{flow_step}, with
-the step's name, which pass it was and whether it ran.
+the step's name, which pass it was and whether it ran, was skipped or was
+already saved.
 }
 
 \section{Deriving a flow}{

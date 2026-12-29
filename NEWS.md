@@ -8,6 +8,9 @@
   tools and limits: one that answers, one with read-only tools, or a coding
   agent in its own sandbox. What it spends counts toward the flow's `max_usd`,
   which a flow with an agent needs.
+* `hr_flow(save_dir = )` saves each finished step. Run the flow on the same item
+  after an error or a crash and it goes on from there, with all its attempts
+  held to one `max_usd`. A step whose code, settings or input changed runs again.
 * `dev/ci/before-push.R` looks for the kinds of mistake that have failed checks on
   GitHub, and a git hook refuses to push a commit that has not passed it.
 * `gr_repair()` flags unsupported figures and possible contradictions in the

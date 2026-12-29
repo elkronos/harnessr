@@ -881,7 +881,7 @@
       "type": "function"
     },
     "hr_flow": {
-      "formals": ["...", "name", "max_usd = NULL", "version = \"0.0.1\""],
+      "formals": ["...", "name", "max_usd = NULL", "save_dir = NULL", "version = \"0.0.1\""],
       "type": "function"
     },
     "hr_gate": {
@@ -1033,7 +1033,7 @@
       "type": "function"
     },
     "hr_node": {
-      "formals": ["step", "after = NULL", "when = NULL", "back_to = NULL", "max_times = NULL", "at_limit = c(\"stop\", \"go_on\")"],
+      "formals": ["step", "after = NULL", "when = NULL", "back_to = NULL", "max_times = NULL", "at_limit = c(\"stop\", \"go_on\")", "save = TRUE"],
       "type": "function"
     },
     "hr_observation_cap": {

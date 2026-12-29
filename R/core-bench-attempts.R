@@ -33,16 +33,16 @@ exp_release <- function(token) {
 #' Publish a nonempty directory in one rename. One coordinator supervises
 #' all of its own workers, from manifest checks to the last result append.
 #' @noRd
-exp_claim <- function(dir) {
-  path <- file.path(dir, ".experiment-writer")
+exp_claim <- function(dir, what = "experiment", class = "hr_experiment_busy") {
+  path <- file.path(dir, paste0(".", what, "-writer"))
   tmp <- tempfile(".claim-", tmpdir = dir)
   if (!dir.create(tmp, showWarnings = FALSE, mode = "0700")) {
-    gr_abort("Cannot create the experiment writer claim.", class = "hr_experiment_busy")
+    gr_abort(sprintf("Cannot create the %s writer claim.", what), class = class)
   }
   on.exit(unlink(tmp, recursive = TRUE, expand = FALSE), add = TRUE)
   name <- paste(exp_host(), Sys.getpid(), basename(tmp), sep = "_")
   if (!file.create(file.path(tmp, name), showWarnings = FALSE)) {
-    gr_abort("Cannot write the experiment owner.", class = "hr_experiment_busy")
+    gr_abort(sprintf("Cannot write the %s owner.", what), class = class)
   }
   if (dir.exists(path)) {
     prior <- list.files(path, all.files = TRUE, no.. = TRUE)
@@ -55,9 +55,9 @@ exp_claim <- function(dir) {
     }
   }
   if (!isTRUE(suppressWarnings(file.rename(tmp, path)))) {
-    gr_abort(paste("Another experiment may be writing this folder.",
-                   "Check the owner of .experiment-writer before retrying."),
-             class = "hr_experiment_busy")
+    gr_abort(sprintf(paste("Another %s may be writing this folder.",
+                           "Check the owner of .%s-writer before retrying."), what, what),
+             class = class)
   }
   file.path(path, name)
 }

@@ -197,8 +197,10 @@ if (sys.nframe() == 0L) {
   if (!identical(git("rev-parse", args[2]), git("rev-parse", "HEAD"))) {
     stop("Check out <head> first: its files are installed and tested.", call. = FALSE)
   }
-  stamp <- git("rev-parse", "--git-path", "before-push-passed")
-  unlink(stamp)
+  # In the folder all worktrees of a clone share. It holds the commits that
+  # passed lately, so one worktree's pass does not undo another's.
+  stamp <- file.path(git("rev-parse", "--git-common-dir"), "before-push-passed")
+  passed <- if (file.exists(stamp)) readLines(stamp) else character(0)
   install_here()
   bad <- c(known = check_known(args[1], args[2]), versions = check_versions(), layers = check_layers())
   for (m in c("tests", "deps", "lint", "namespace", "commits", "dashes")) {
@@ -209,7 +211,7 @@ if (sys.nframe() == 0L) {
   if (any(bad)) {
     cat("Do not push. Failed:", paste(names(bad)[bad], collapse = ", "), "\n")
   } else {
-    writeLines(git("rev-parse", "HEAD"), stamp)
+    writeLines(utils::tail(unique(c(passed, git("rev-parse", "HEAD"))), 20L), stamp)
     cat("Passed. Now the checks by eye: CONTRIBUTING.md, \"Before every push\".\n")
   }
   quit(status = as.integer(any(bad)))

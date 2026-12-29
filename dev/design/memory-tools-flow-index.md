@@ -2,8 +2,9 @@
 
 Status: plan, checked against the code, the rules in CONTRIBUTING.md and
 the sources. Step 1b, making notes, is built (`R/agent-notes.R`), and so are
-parts 1 to 3 of step 3b, `hr_flow()` with branches and loops
-(`R/core-compose-flow.R`) and agents as steps (`R/agent-step.R`). The rest is not, and no benefit is measured yet. It covers four things CONTRIBUTING.md keeps
+parts 1 to 4 of step 3b, `hr_flow()` with branches and loops
+(`R/core-compose-flow.R`) and agents as steps (`R/agent-step.R`), and
+saved progress (`R/core-compose-flow-save.R`). The rest is not, and no benefit is measured yet. It covers four things CONTRIBUTING.md keeps
 out today, in the order to build them, with the rule change each needs. Each is
 off by default and stays off until a measured result supports it.
 

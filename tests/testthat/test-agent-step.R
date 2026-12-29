@@ -146,3 +146,35 @@ test_that("a benchmark counts what an agent step used", {
   expect_true(all(b$correct))
   expect_identical(attr(b, "trace")$calls, 20L)
 })
+
+test_that("an agent step is the same step after a restart, and another when its work differs", {
+  id <- function(...) attr(hr_flow(ag_step("a", "j", ...), name = "f", max_usd = 1), "hr_config")
+  cfg <- hr_config("laptop")
+  mock <- function(says) hr_mock_client(function(m, p) says)
+  expect_identical(id(client = mock("x")), id(client = mock("x")))
+  expect_identical(id(config = cfg, run_dir = "one"), id(config = cfg, run_dir = "two"))
+  other <- mock("x")
+  other$model <- "another"
+  expect_false(id(client = mock("x")) == id(client = other))
+  expect_false(id(config = cfg, task = function(i, c) 1) == id(config = cfg, task = function(i, c) 2))
+  tool <- function(fn) hr_tool_fn(hr_tool("t", "Looks."), fn)
+  expect_false(id(tools = tool(function(args) 1)) == id(tools = tool(function(args) 2)))
+})
+
+test_that("a saved agent is not asked again", {
+  dir <- withr::local_tempdir()
+  flow <- function(ok) {
+    hr_flow(a = ag_step("a", "Say it."), end = hr_step("end", function(input, ctx) {
+      if (!ok) stop("cut")
+      input$text
+    }), name = "f", max_usd = 1, save_dir = dir)
+  }
+  asked <- 0
+  client <- function() hr_mock_client(function(m, p) {
+    asked <<- asked + 1
+    "said"
+  })
+  expect_error(flow(FALSE)$run("x", list(client = client())), "cut")
+  expect_identical(flow(TRUE)$run("x", list(client = client())), "said")
+  expect_identical(asked, 1)
+})
