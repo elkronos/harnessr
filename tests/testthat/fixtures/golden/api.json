@@ -96,8 +96,16 @@
       "formals": ["write", "deny_read = file.path(path.expand(\"~\"), .ag_seatbelt_deny_read)"],
       "type": "function"
     },
+    "ag_swarm": {
+      "formals": ["tasks", "client", "config = hr_config(\"automated\")", "dir", "max_usd", "workers = 2L", "model = NULL", "sandbox = NULL", "deliver = c(\"patch\", \"branch\")", "approve_rules = NULL", "planner = NULL", "retry = character(0)", "worker_setup = NULL", "..."],
+      "type": "function"
+    },
     "ag_swarm_arm": {
       "formals": ["config", "parts"],
+      "type": "function"
+    },
+    "ag_swarm_combine": {
+      "formals": ["swarm", "tasks = NULL", "test = NULL", "test_parse = c(\"testthat\", \"exit\")", "deliver = c(\"patch\", \"branch\")", "sandbox = NULL", "..."],
       "type": "function"
     },
     "ag_swarm_planner": {
@@ -1598,8 +1606,18 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.ag_swarm": {
+      "class": "ag_swarm",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.ag_swarm_arm": {
       "class": "ag_swarm_arm",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_swarm_combined": {
+      "class": "ag_swarm_combined",
       "formals": ["x", "..."],
       "generic": "print"
     },

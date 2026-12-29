@@ -369,6 +369,9 @@ each run gets only what is left of them. When you let a model divide a task
 (`ag_swarm_planner()`), it chooses how many agents to use up to the number you
 set, and cannot raise a cap.
 
+`ag_swarm()` holds each run to its own caps and the whole swarm to `max_usd`,
+which you must give. A run starts only when its full dollar cap still fits.
+
 Denials stop a run too: `safety.max_denials` (5) of them, counting
 policy denials and reverted changes to protected paths. The setting is
 tighten-only, so an automated run may lower it and never raise it. Near a

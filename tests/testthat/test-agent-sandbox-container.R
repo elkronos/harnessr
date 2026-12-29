@@ -131,3 +131,23 @@ test_that("patches merged in a container's workspace are what its next command r
   out <- sb$exec(c("cat", "R/a.R", "NOTES.md"))
   expect_identical(trimws(out$stdout), "f <- function(x) x + 5\nFive.")
 })
+
+test_that("the patches of a swarm are combined in the container the runs used", {
+  skip_on_cran()
+  img <- container_image()
+  repo <- ctoy()
+  client <- function(task) {
+    hr_script_client(list(
+      list(reply = "", tool_calls = list(list(id = "c1", name = "create", arguments = list(
+        path = paste0(task$id, ".txt"), content = "made\n")))), "Done."))
+  }
+  s <- ag_swarm(list(ag_task(repo, "Make a.txt.", id = "a"), ag_task(repo, "Make b.txt.", id = "b")),
+                client, hr_config("automated"), file.path(withr::local_tempdir(), "s"),
+                max_usd = 20, workers = 1, sandbox = "container", image = img)
+  expect_identical(s$files, c("a.txt", "b.txt"))
+  # No network in the merged test either: the container's own shell runs it.
+  got <- ag_swarm_combine(s, test = c("sh", "-c", "test -f a.txt && test -f b.txt && pwd | grep -q /work"),
+                          test_parse = "exit", image = img)
+  expect_identical(got$status, "passed")
+  expect_identical(got$sandbox, "container")
+})

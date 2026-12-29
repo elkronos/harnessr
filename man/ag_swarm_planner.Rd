@@ -23,12 +23,12 @@ task.}
 \item{...}{Ignored.}
 }
 \value{
-An object of class \code{ag_swarm_planner}, for \code{parts} in
-\code{\link[=ag_swarm_arm]{ag_swarm_arm()}}.
+An object of class \code{ag_swarm_planner}, for
+\code{\link[=ag_swarm]{ag_swarm()}} or \code{\link[=ag_swarm_arm]{ag_swarm_arm()}}.
 }
 \description{
-\code{ag_swarm_planner()} goes in place of the \code{parts} of \code{\link[=ag_swarm_arm]{ag_swarm_arm()}}. For
-each task, a model then decides whether to use one agent or several, how
+\code{ag_swarm_planner()} goes in the \code{planner} of \code{\link[=ag_swarm]{ag_swarm()}}, or in place of
+the \code{parts} of \code{\link[=ag_swarm_arm]{ag_swarm_arm()}}. For each task, a model then decides whether to use one agent or several, how
 many, and what each does. It is off unless you give it, and you set the
 most agents it may use.
 }
@@ -41,18 +41,18 @@ list. It cannot give a part a test, a tool, a setting or a budget.
 One agent works on the whole task, as it would without a swarm, when the
 planner asks for that and when its plan cannot be used: the request
 failed, a part is empty or too long, or there are more parts than
-\code{max_agents}. Such a plan is refused whole, not cut down, and
-\code{swarm_note} gives the reason.
+\code{max_agents}. Such a plan is refused whole, not cut down, and the reason is
+in the arm's \code{swarm_note} or in what \code{\link[=ag_swarm]{ag_swarm()}} prints.
 
-The request counts towards the caps of the arm's configuration, like
-everything else the arm does. No plan can raise them.
+The request counts toward the caps of the arm's configuration, or toward
+the \code{max_usd} of the swarm. No plan can raise them.
 }
 \examples{
 ref <- hr_config("automated")
 ag_swarm_arm(ref, parts = ag_swarm_planner(max_agents = 3))
 }
 \seealso{
-\code{\link[=ag_swarm_arm]{ag_swarm_arm()}}
+\code{\link[=ag_swarm]{ag_swarm()}}, \code{\link[=ag_swarm_arm]{ag_swarm_arm()}}
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -78,7 +78,9 @@ Other agent:
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_seatbelt_profile}()},
+\code{\link{ag_swarm}()},
 \code{\link{ag_swarm_arm}()},
+\code{\link{ag_swarm_combine}()},
 \code{\link{ag_task}()},
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},

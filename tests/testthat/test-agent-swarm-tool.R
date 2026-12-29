@@ -1,0 +1,347 @@
+# test-agent-swarm-tool.R: several agents at once on work of your own, and the
+# check that their patches work together. Every agent is scripted, and every
+# run is offline; the tests with two workers start two R sessions here.
+
+tool_repo <- function(extra = list()) {
+  harnessr:::ag_toy_repo(c(list(
+    "R/a.R" = "f <- function(x) x + 0\n",
+    "R/b.R" = "g <- function(x) x * 1\n",
+    "tests/testthat/helper-load.R" = harnessr:::ag_toy_helper(),
+    "tests/testthat/test-a.R" =
+      "test_that('both', { expect_equal(f(1), 2); expect_equal(g(2), 4) })\n"), extra))
+}
+
+# A client whose agents make the edit a word of their prompt names. It holds
+# all it needs, so a worker can use it; `log` counts the requests in a file.
+tool_client <- function(log = tempfile("log-"), usage = c(50L, 10L), hook = NULL, plan = NULL) {
+  force(log); force(usage); force(hook); force(plan)
+  call <- function(...) {
+    list(id = "c1", name = "edit", arguments = as.character(jsonlite::toJSON(list(...), auto_unbox = TRUE)))
+  }
+  fix <- list(ADDER = call(path = "R/a.R", old_text = "x + 0", new_text = "x + 1"),
+              WRONG = call(path = "R/a.R", old_text = "x + 0", new_text = "x + 5"),
+              DOUBLER = call(path = "R/b.R", old_text = "x * 1", new_text = "x * 2"))
+  environment(call) <- globalenv()
+  hr_mock_client(function(messages, params) {
+    all <- paste(unlist(lapply(messages, `[[`, "content")), collapse = "\n")
+    all <- sub("# What the others do.*", "", all)
+    use <- list(input = usage[1], output = usage[2])
+    if (startsWith(messages[[1]]$content, "You decide how many coding agents")) {
+      cat("PLAN\n", file = log, append = TRUE)
+      return(gr_result(TRUE, plan, finish_reason = "stop", usage = use))
+    }
+    word <- names(fix)[vapply(names(fix), grepl, NA, x = all, fixed = TRUE)]
+    cat(if (length(word)) word[1] else "NONE", Sys.getpid(), "\n", file = log, append = TRUE)
+    if (!is.null(hook)) hook(word)
+    if (any(vapply(messages, function(m) identical(m$role, "tool"), NA)) || !length(word)) {
+      return(gr_result(TRUE, "Finished.", finish_reason = "stop", usage = use))
+    }
+    gr_result(TRUE, "", finish_reason = "tool_calls", tool_calls = unname(fix[word]), usage = use)
+  })
+}
+lines_in <- function(f) if (file.exists(f)) length(readLines(f)) else 0L
+
+two_tasks <- function(repo, a = "Make ADDER add one.", b = "Make DOUBLER double.") {
+  list(ag_task(repo, a, id = "add"), ag_task(repo, b, id = "double"))
+}
+small <- function(...) hr_config("automated", budget.max_usd = 1, ...)
+here_dir <- function(env = parent.frame()) file.path(withr::local_tempdir(.local_envir = env), "swarm")
+
+test_that("two agents work at once, and their patches are combined and tested", {
+  skip_if_no_agent()
+  repo <- tool_repo()
+  log <- withr::local_tempfile()
+  s <- ag_swarm(two_tasks(repo), tool_client(log), small(), here_dir(), max_usd = 2,
+                model = "mock-model")
+  expect_s3_class(s, "ag_swarm")
+  expect_identical(s$task, c("add", "double"))
+  expect_identical(s$status, c("submitted", "submitted"))
+  expect_identical(s$changed, c(TRUE, TRUE))
+  expect_identical(s$files, c("R/a.R", "R/b.R"))
+  expect_identical(s$overlaps, c("", ""))
+  expect_identical(s$tries, c(1L, 1L))
+  expect_true(all(file.exists(file.path(s$run_dir, "report.html"))))
+  # In two sessions, neither of them this one.
+  pids <- unique(vapply(strsplit(readLines(log), " "), `[`, "", 2))
+  expect_length(pids, 2L)
+  expect_false(as.character(Sys.getpid()) %in% pids)
+  expect_output(print(s), "2 of 2 task(s) finished", fixed = TRUE)
+  before <- lines_in(log)
+  got <- ag_swarm_combine(s, test = "testthat")
+  expect_identical(got$status, "passed")
+  expect_identical(got$merged, c("add", "double"))
+  expect_length(got$left_out, 0L)
+  expect_null(got$delivered)
+  expect_output(print(got), "passed: 2 patch(es) merged (add, double)", fixed = TRUE)
+  expect_identical(lines_in(log), before)
+  # The folder stands for the swarm, and a second check gets its own folder.
+  again <- ag_swarm_combine(attr(s, "dir"), test = "testthat", deliver = "branch")
+  expect_false(identical(again$run_dir, got$run_dir))
+  expect_match(again$delivered$branch, "^harnessr/")
+  expect_length(harnessr:::ag_git(c("-C", repo, "status", "--porcelain")), 0L)
+})
+
+test_that("patches that touch one file are named, and a conflict makes no branch", {
+  skip_if_no_agent()
+  repo <- tool_repo()
+  tasks <- list(ag_task(repo, "Make ADDER add one.", id = "add"), ag_task(repo, "Be WRONG.", id = "wrong"),
+                ag_task(repo, "Make DOUBLER double.", id = "double"))
+  s <- ag_swarm(tasks, tool_client(), small(), here_dir(), max_usd = 3, workers = 1, model = "mock-model")
+  expect_identical(s$overlaps, c("wrong", "add", ""))
+  expect_output(print(s), "also changed by wrong")
+  got <- ag_swarm_combine(s, test = "testthat", deliver = "branch")
+  expect_identical(got$status, "passed")
+  expect_match(got$left_out$wrong, "conflicts in R/a.R")
+  expect_null(got$delivered)
+  # Naming the tasks accepts the part of the work they are.
+  got <- ag_swarm_combine(s, c("add", "double"), test = "testthat", deliver = "branch")
+  expect_match(got$delivered$branch, "^harnessr/")
+  got <- ag_swarm_combine(s, c("wrong", "double"), test = "testthat", deliver = "branch")
+  expect_identical(got$status, "failed")
+  expect_null(got$delivered)
+  expect_error(ag_swarm_combine(s, "nobody", test = "testthat"), class = "gr_bad_setting")
+  expect_error(ag_swarm_combine(s), "Give `test`", class = "gr_bad_setting")
+  expect_error(ag_swarm_combine(tempdir()), class = "gr_bad_setting")
+})
+
+test_that("the budget holds, and the same call goes on without repeating a run", {
+  skip_if_no_agent()
+  local_registries()
+  hr_register_model("mock-model", input_usd = 1, output_usd = 1)
+  repo <- tool_repo()
+  log <- withr::local_tempfile()
+  dir <- here_dir()
+  tasks <- c(two_tasks(repo), list(ag_task(repo, "Nothing.", id = "none")))
+  # 10.2 cents for a run, which makes two requests.
+  go <- function(max_usd, ...) {
+    ag_swarm(tasks, tool_client(log, usage = c(50000L, 1000L)), small(), dir, max_usd = max_usd,
+             workers = 1, model = "mock-model", ...)
+  }
+  expect_warning(s <- go(1.05), class = "hr_experiment_budget")
+  expect_identical(s$status, c("submitted", "not_started", "not_started"))
+  expect_equal(s$spent_usd, c(0.102, 0, 0))
+  expect_output(print(s), "not_started  double: raise `max_usd`", fixed = TRUE)
+  sent <- lines_in(log)
+  s <- go(3)
+  expect_identical(s$status, rep("submitted", 3))
+  expect_identical(s$changed, c(TRUE, TRUE, FALSE))
+  expect_output(print(s), "none: no change was made")
+  expect_identical(lines_in(log), sent + 4L)
+  expect_equal(attr(s, "spent_usd"), 0.306)
+  go(3)
+  expect_identical(lines_in(log), sent + 4L)
+})
+
+test_that("a task that failed is tried again only when asked, once a call", {
+  skip_if_no_agent()
+  repo <- tool_repo()
+  dir <- here_dir()
+  broken <- withr::local_tempfile()
+  file.create(broken)
+  client <- tool_client(hook = function(word) if ("ADDER" %in% word && file.exists(broken)) stop("no network"))
+  go <- function(...) ag_swarm(two_tasks(repo), client, small(), dir, max_usd = 4, workers = 1,
+                               model = "mock-model", ...)
+  s <- go(retry = "error")
+  # A failure of this call waits for the next.
+  expect_identical(s$status, c("error", "submitted"))
+  expect_identical(s$tries, c(1L, 1L))
+  expect_match(s$error[1], "no network")
+  expect_true(is.na(s$error[2]))
+  expect_output(print(s), "error        add: .*no network")
+  got <- ag_swarm_combine(s, test = c(file.path(R.home("bin"), "Rscript"), "-e", "1"), test_parse = "exit",
+                          deliver = "branch")
+  expect_identical(got$status, "passed")
+  expect_match(got$left_out$add, "ended as error")
+  expect_null(got$delivered)
+  expect_identical(go()$tries, c(1L, 1L))
+  expect_identical(go(retry = "error")$tries, c(2L, 1L))
+  unlink(broken)
+  s <- go(retry = "error")
+  expect_identical(s$status, c("submitted", "submitted"))
+  expect_identical(s$tries, c(3L, 1L))
+  expect_match(s$run_dir[1], "seed-3$")
+  expect_identical(go(retry = "error")$tries, c(3L, 1L))
+})
+
+test_that("an interrupted swarm goes on from the same commit, and its spend counts", {
+  skip_if_no_agent()
+  local_registries()
+  hr_register_model("mock-model", input_usd = 1, output_usd = 1)
+  repo <- tool_repo()
+  start <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  dir <- here_dir()
+  once <- withr::local_tempfile()
+  client <- tool_client(usage = c(50000L, 1000L), hook = function(word) {
+    if ("DOUBLER" %in% word && !file.exists(once) ) {
+      file.create(once)
+      stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+    }
+  })
+  go <- function() ag_swarm(two_tasks(repo), client, small(), dir, max_usd = 4, workers = 1, model = "mock-model")
+  expect_error(suppressMessages(go()), "interrupted", class = "ag_swarm_interrupted")
+  harnessr:::ag_git(c("-C", repo, "commit", "--quiet", "--allow-empty", "-m", "moved on"))
+  s <- suppressWarnings(go())
+  expect_identical(s$status, c("submitted", "submitted"))
+  for (d in s$run_dir) expect_identical(jsonlite::fromJSON(file.path(d, "result.json"))$base_commit, start)
+  expect_gte(attr(s, "spent_usd"), 0.204)
+})
+
+test_that("an interrupt asks every running agent to stop", {
+  dir <- withr::local_tempdir("swarm [a]*")
+  run <- function(n) {
+    d <- file.path(dir, "runs", "swarm", n, "seed-1")
+    dir.create(d, recursive = TRUE)
+    d
+  }
+  going <- run("going")
+  done <- run("done")
+  file.create(file.path(done, "result.json"))
+  expect_message(harnessr:::ag_swarm_halt(dir), "make the same call again")
+  expect_true(file.exists(file.path(going, "STOP")))
+  expect_false(file.exists(file.path(done, "STOP")))
+})
+
+test_that("a worker has this session's options, models, tools and prompt sets", {
+  skip_if_no_agent()
+  local_registries()
+  withr::defer(hr_options(old))
+  old <- hr_options(offline_only = TRUE, temperature = 0.3)
+  hr_register_model("mock-model", context_window = 50000, max_output = 3000, input_usd = 1, output_usd = 2)
+  ag_tool("house_rules", function() "Two spaces.", description = "The house rules")
+  base <- ag_prompt_set()
+  ag_prompt_set("swarm-test", list(repo = paste(base$repo, "SWARMSET")))
+  repo <- tool_repo()
+  seen <- withr::local_tempfile()
+  client <- tool_client(hook = function(word) {
+    cat(harnessr::hr_options("offline_only"), harnessr::hr_options("temperature"),
+        harnessr::hr_model_info("mock-model")$output_usd, Sys.getenv("SWARM_OWN"), "\n", file = seen, append = TRUE)
+  })
+  cfg <- small(tools.extra = "house_rules", prompts.set = "swarm-test")
+  s <- ag_swarm(two_tasks(repo), client, cfg, here_dir(), max_usd = 2, model = "mock-model",
+                worker_setup = function() {
+                  Sys.setenv(SWARM_OWN = "set")
+                  # A setup cannot turn a person's own switch off.
+                  harnessr::hr_options(offline_only = FALSE)
+                })
+  expect_identical(s$status, c("submitted", "submitted"))
+  expect_true(all(grepl("^TRUE 0.3 2 set", readLines(seen))))
+  expect_match(paste(readLines(file.path(s$run_dir[1], "run.json")), collapse = ""), "house_rules")
+  # What cannot be sent stops the swarm before a run.
+  hr_register("verifier", "mine", fn = function(candidate, ctx) hr_verdict("passed", "ok"))
+  log <- withr::local_tempfile()
+  expect_error(ag_swarm(two_tasks(repo), tool_client(log), small(verifier.kind = "mine"), here_dir(),
+                        max_usd = 2, model = "mock-model"),
+               "not registered", class = "hr_experiment_workers")
+  expect_identical(lines_in(log), 0L)
+})
+
+test_that("a model may divide one task, asked once for a folder", {
+  skip_if_no_agent()
+  local_registries()
+  hr_register_model("mock-model", input_usd = 1, output_usd = 1)
+  repo <- tool_repo()
+  log <- withr::local_tempfile()
+  dir <- here_dir()
+  plan <- paste0('{"parts": [{"name": "add", "prompt": "Make ADDER add one."},',
+                 '{"name": "double", "prompt": "Make DOUBLER double."}], "why": "Two files."}')
+  client <- tool_client(log, usage = c(50000L, 1000L), plan = plan)
+  hidden <- list("tests/testthat/test-a.R" = "test_that('h', { expect_equal(f(4), 5); expect_equal(g(5), 10) })\n")
+  task <- ag_task(repo, "Fix f and g.", test = "testthat", id = "both", hidden = hidden)
+  go <- function(max_usd = 4, ...) ag_swarm(task, client, small(), dir, max_usd = max_usd, workers = 1,
+                                             model = "mock-model", planner = ag_swarm_planner(3), ...)
+  s <- go()
+  expect_identical(s$task, c("add", "double"))
+  expect_equal(attr(s, "spent_usd"), 5 * 0.051)
+  expect_output(print(s), "planner: divided the task")
+  # The task's own tests judge the whole, and its hidden ones reached no part.
+  got <- ag_swarm_combine(s)
+  expect_identical(got$status, "passed")
+  expect_match(got$rounds[[1]]$detail, "hidden")
+  go()
+  expect_identical(sum(readLines(log) == "PLAN"), 1L)
+  # Another planner is another swarm.
+  expect_error(ag_swarm(task, client, small(), dir, max_usd = 4, model = "mock-model"), class = "ag_swarm_changed")
+  # Nothing left for the planner.
+  dir <- here_dir()
+  expect_error(go(1), "leaves nothing for the planner", class = "gr_bad_setting")
+  # One agent for the whole task, with its tests.
+  client <- tool_client(plan = '{"parts": [], "why": "Small."}')
+  dir <- here_dir()
+  s <- go()
+  expect_identical(s$task, "both")
+  expect_output(print(s), "one agent for the whole task")
+})
+
+test_that("a swarm that could not run is refused with nothing sent or written", {
+  skip_if_no_agent()
+  repo <- tool_repo()
+  log <- withr::local_tempfile()
+  dir <- here_dir()
+  no <- function(tasks = two_tasks(repo), config = small(), max_usd = 3, class = "gr_bad_setting",
+                 client = tool_client(log), ...) {
+    expect_error(ag_swarm(tasks, client, config, dir, max_usd = max_usd, ...), class = class)
+    expect_false(file.exists(dir))
+  }
+  no(list())
+  no(list("a"))
+  no(list(ag_task(repo, "a"), ag_task(repo, "b")))
+  no(list(ag_task(repo, "a", id = "x"), ag_task(tool_repo(), "b", id = "y")))
+  no(max_usd = Inf)
+  no(max_usd = 0.5)
+  no(workers = 5)
+  no(retry = "sometimes")
+  no(worker_setup = "x")
+  no(planner = ag_swarm_planner())
+  no(planner = "x")
+  no(config = list(add = small()))
+  no(config = hr_config("automated", budget.max_usd = Inf), class = "ag_unsafe")
+  no(config = hr_config("laptop", safety.apply_patch = TRUE, budget.max_usd = 1))
+  no(config = small(tools.extra = "no_such_tool"), class = "gr_error")
+  real <- hr_client(base_url = "http://127.0.0.1:9", api_key = "none", model = "no-price-model", api = "chat")
+  no(client = real, class = "ag_unsafe")
+  expect_error(ag_swarm(two_tasks(repo), tool_client(log), small(), max_usd = 3), "Give `dir`")
+  expect_error(ag_swarm(two_tasks(repo), tool_client(log), small(), dir), "Give `max_usd`")
+  # Two starting points.
+  first <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  harnessr:::ag_git(c("-C", repo, "commit", "--quiet", "--allow-empty", "-m", "next"))
+  no(list(ag_task(repo, "a", id = "x", ref = first), ag_task(repo, "b", id = "y")))
+  # A folder with something else in it is left alone.
+  other <- withr::local_tempdir()
+  writeLines("mine", file.path(other, "notes.txt"))
+  expect_error(ag_swarm(two_tasks(repo), tool_client(log), small(), other, max_usd = 3), class = "gr_bad_setting")
+  expect_identical(list.files(other), "notes.txt")
+  expect_identical(lines_in(log), 0L)
+})
+
+test_that("each task may have its own configuration, and a changed one is refused", {
+  skip_if_no_agent()
+  repo <- tool_repo()
+  dir <- here_dir()
+  go <- function(config) ag_swarm(two_tasks(repo), tool_client(), config, dir, max_usd = 4, workers = 1,
+                                  model = "mock-model")
+  s <- go(list(add = small(), double = hr_config("automated", budget.max_usd = 2)))
+  caps <- vapply(s$run_dir, function(d) readRDS(file.path(d, "config.rds"))$values[["budget.max_usd"]], 0)
+  expect_equal(unname(caps), c(1, 2))
+  expect_error(go(small()), class = "ag_swarm_changed")
+})
+
+test_that("a real model's patches are combined only in a sandbox that isolates", {
+  skip_if_no_agent()
+  s <- ag_swarm(two_tasks(tool_repo()), tool_client(), small(), here_dir(), max_usd = 3, workers = 1,
+                model = "mock-model")
+  # As the run of a real model would have recorded it.
+  f <- file.path(s$run_dir[1], "run.json")
+  writeLines(sub('"offline": true', '"offline": false', readLines(f)), f)
+  expect_error(ag_swarm_combine(s, test = "testthat"), "does not", class = "ag_unsafe")
+})
+
+test_that("the files of a patch are read with the old names of moved ones", {
+  skip_if_no_agent()
+  sb <- ag_sandbox(tool_repo())
+  withr::defer(sb$dispose())
+  text <- sb$read("R/a.R")
+  sb$remove("R/a.R")
+  sb$write("R/new name.R", text)
+  expect_identical(harnessr:::ag_swarm_files(sb$diff()), c("R/a.R", "R/new name.R"))
+  expect_identical(harnessr:::ag_swarm_files(""), character(0))
+})

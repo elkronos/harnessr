@@ -227,6 +227,15 @@
   model decides for each task whether to use one agent or several, how many,
   and what each does. A plan above your limit is refused, and one agent does
   the task. The planner's request counts toward the arm's caps.
+* **Several coding agents at once.** `ag_swarm()` runs a list of tasks, up to
+  four at a time, each in its own sandbox from the same commit, under one
+  budget you must give. It returns a table that puts failures and overlaps
+  first. The same call again runs only what did not finish, and `retry` names
+  what to try again. With a `planner`, a model divides one task among agents.
+* **Do their patches work together?** `ag_swarm_combine()` merges the patches
+  of a swarm as git would, runs your test on the result and, with
+  `deliver = "branch"`, gives you one branch when everything merged and
+  passed. It makes no model call.
 * A file whose name is not ASCII and sorts first no longer stops a coding
   run, `ag_resume()`, `ag_diagnose()`, the `view` tool, `hr_instructions()`
   with a pattern, the document tools or a merge of claims. R refused to sort

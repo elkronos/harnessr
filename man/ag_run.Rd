@@ -321,7 +321,8 @@ res
 }
 }
 \seealso{
-\code{\link[=ag_task]{ag_task()}}, \code{\link[=ag_resume]{ag_resume()}}, \code{\link[=ag_policy]{ag_policy()}}; \code{\link[=ag_result]{ag_result()}} to read
+\code{\link[=ag_task]{ag_task()}}, \code{\link[=ag_resume]{ag_resume()}}, \code{\link[=ag_policy]{ag_policy()}}; \code{\link[=ag_swarm]{ag_swarm()}} to run
+several at once; \code{\link[=ag_result]{ag_result()}} to read
 a finished run back from its folder, \code{\link[=ag_report]{ag_report()}} for its page,
 \code{\link[=ag_diagnose]{ag_diagnose()}} for what went wrong across runs, and
 \code{vignette("observe")}.
@@ -349,7 +350,9 @@ Other agent:
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_seatbelt_profile}()},
+\code{\link{ag_swarm}()},
 \code{\link{ag_swarm_arm}()},
+\code{\link{ag_swarm_combine}()},
 \code{\link{ag_swarm_planner}()},
 \code{\link{ag_task}()},
 \code{\link{ag_task_set}()},

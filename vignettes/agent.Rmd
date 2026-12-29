@@ -742,6 +742,70 @@ no `model.actor`, the window and the reply limit are those of the
 client's own model. A window of a million tokens would otherwise never
 reach its trigger, and every step would resend everything.
 
+## Several tasks at once {#swarm}
+
+`ag_swarm()` runs several agents at the same time, each on a task of its own
+in its own sandbox. They start from the same commit and do not talk to each
+other. You give the tasks, a folder and the most the whole swarm may cost:
+
+```{r}
+swarm_repo <- tempfile("swarm-repo-")
+dir.create(file.path(swarm_repo, "R"), recursive = TRUE)
+writeLines("f <- function(x) x + 0", file.path(swarm_repo, "R", "f.R"))
+writeLines("g <- function(x) x * 1", file.path(swarm_repo, "R", "g.R"))
+sgit <- function(...) invisible(system2("git", c("-C", shQuote(swarm_repo), ...), stdout = TRUE))
+sgit("init", "-q")
+sgit("add", ".")
+sgit("-c user.name=me", "-c user.email=me@localhost", "commit", "-q", "-m", "start")
+
+tasks <- list(ag_task(swarm_repo, "Make f() add one.", id = "add"),
+              ag_task(swarm_repo, "Make g() double.", id = "double"))
+
+# A stand-in for a model: a client for each task, with its replies written out.
+stand_in <- function(task) {
+  fix <- list(add = list("R/f.R", "x + 0", "x + 1"), double = list("R/g.R", "x * 1", "x * 2"))[[task$id]]
+  args <- jsonlite::toJSON(stats::setNames(fix, c("path", "old_text", "new_text")), auto_unbox = TRUE)
+  hr_script_client(list(list(reply = "", tool_calls = list(list(id = "c1", name = "edit", arguments = args))),
+                        "Done."))
+}
+swarm_dir <- tempfile("swarm-")
+s <- ag_swarm(tasks, stand_in, dir = swarm_dir, max_usd = 6, workers = 1)
+s
+```
+
+With a real model, give the client itself, `model`, `sandbox = "container"`
+and up to four `workers`. The result is a data frame with a row for each
+task. Printed, it puts first what failed or did not start, and names tasks
+that changed the same file.
+
+Patches that are right alone can break each other. `ag_swarm_combine()` merges
+them, runs one test on the result and says what was left out:
+
+```{r}
+check <- "source('R/f.R'); source('R/g.R'); stopifnot(f(1) == 2, g(2) == 4)"
+ag_swarm_combine(s, test = c(file.path(R.home("bin"), "Rscript"), "-e", check),
+                 test_parse = "exit", deliver = "branch")
+```
+
+`deliver = "branch"` makes a branch only when every task finished, every patch
+merged and the test passed. You still merge the branch.
+
+- **The budget ran out, or you interrupted it.** Make the same call again. It
+  runs only what did not finish.
+- **Some tasks failed.** Add `retry = "error"`, or another status, to try
+  those again. Each try counts toward `max_usd`.
+- **You would rather not divide the work.** Give one task and
+  `planner = ag_swarm_planner(max_agents = 4)`. A model then decides whether to
+  use one agent or several, and what each does. `ag_swarm_combine(s)` tests the
+  result with the task's own test.
+
+Whether several agents beat one on your work is worth testing before you rely
+on it: see "A swarm as an arm" in `vignette("experiments")`.
+
+```{r include = FALSE}
+unlink(c(swarm_repo, swarm_dir), recursive = TRUE)
+```
+
 ## Comparing settings
 
 One run says little: a model can pass a task on one try and fail it on the

@@ -416,7 +416,8 @@ of the configuration. A plan with more agents than you allow, or one that
 cannot be read, is refused, and one agent does the whole task. The planner
 cannot give an agent a test, a tool, a setting or a budget.
 
-To see whether the model divides tasks well, compare three arms: one agent,
+`ag_swarm()` takes the same planner for work of your own: see "Several tasks at
+once" in `vignette("agent")`. To see whether the model divides tasks well, compare three arms: one agent,
 your own parts, and the planner's.
 
 ## Task sets {#task-sets}

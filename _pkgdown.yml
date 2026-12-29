@@ -678,6 +678,8 @@ reference:
   - ag_run
   - ag_run_file
   - ag_result
+  - ag_swarm
+  - ag_swarm_combine
   - ag_report
   - ag_diagnose
   - ag_trace_mine

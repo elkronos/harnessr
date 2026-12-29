@@ -284,11 +284,12 @@ what the list above keeps out of the core and the document layer:
   default. A person may switch a limit off on purpose, with an explicit
   argument; no profile, overlay, model or default may, and a limit switched
   off is recorded in run.json, the decision log and the report.
-- Several runs on parts of one task, each in its own sandbox, under one
-  budget that no model may change. A person divides the task. A model may
-  divide it, and choose how many agents work on it, only when a person turns
-  that on and sets the most it may use (`ag_swarm_planner()`). No run starts
-  another, and no model passes messages between runs or merges their patches.
+- Several runs at once, on separate tasks or on parts of one, each in its
+  own sandbox, under one budget that no model may change. A person divides
+  the work. A model may divide a task, and choose how many agents work on
+  it, only when a person turns that on and sets the most it may use
+  (`ag_swarm_planner()`). No run starts another, and no model passes messages
+  between runs or merges their patches.
 
 These rules still bind it, as they bind every layer:
 

@@ -17,8 +17,8 @@
 
 #' Let a model divide a task among agents
 #'
-#' `ag_swarm_planner()` goes in place of the `parts` of [ag_swarm_arm()]. For
-#' each task, a model then decides whether to use one agent or several, how
+#' `ag_swarm_planner()` goes in the `planner` of [ag_swarm()], or in place of
+#' the `parts` of [ag_swarm_arm()]. For each task, a model then decides whether to use one agent or several, how
 #' many, and what each does. It is off unless you give it, and you set the
 #' most agents it may use.
 #'
@@ -30,11 +30,11 @@
 #' One agent works on the whole task, as it would without a swarm, when the
 #' planner asks for that and when its plan cannot be used: the request
 #' failed, a part is empty or too long, or there are more parts than
-#' `max_agents`. Such a plan is refused whole, not cut down, and
-#' `swarm_note` gives the reason.
+#' `max_agents`. Such a plan is refused whole, not cut down, and the reason is
+#' in the arm's `swarm_note` or in what [ag_swarm()] prints.
 #'
-#' The request counts towards the caps of the arm's configuration, like
-#' everything else the arm does. No plan can raise them.
+#' The request counts toward the caps of the arm's configuration, or toward
+#' the `max_usd` of the swarm. No plan can raise them.
 #'
 #' @param max_agents The most agents a task may be divided among: a whole
 #'   number of 2 or more.
@@ -43,9 +43,9 @@
 #' @param client The planner's client, or `NULL` for the run's own.
 #' @param x An `ag_swarm_planner`.
 #' @param ... Ignored.
-#' @return An object of class `ag_swarm_planner`, for `parts` in
-#'   [ag_swarm_arm()].
-#' @seealso [ag_swarm_arm()]
+#' @return An object of class `ag_swarm_planner`, for
+#'   [ag_swarm()] or [ag_swarm_arm()].
+#' @seealso [ag_swarm()], [ag_swarm_arm()]
 #' @family agent
 #' @export
 #' @examples

@@ -111,6 +111,7 @@ arms$swarm
 # Give `arms` to hr_experiment() with a runner from ag_experiment_runner().
 }
 \seealso{
+\code{\link[=ag_swarm]{ag_swarm()}} to run several agents on work of your own;
 \code{\link[=ag_experiment_runner]{ag_experiment_runner()}}, \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=ag_edits_arm]{ag_edits_arm()}}
 
 Other agent: 
@@ -137,6 +138,8 @@ Other agent:
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_seatbelt_profile}()},
+\code{\link{ag_swarm}()},
+\code{\link{ag_swarm_combine}()},
 \code{\link{ag_swarm_planner}()},
 \code{\link{ag_task}()},
 \code{\link{ag_task_set}()},

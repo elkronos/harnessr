@@ -488,7 +488,8 @@ ag_offline_client <- function(client) {
 #'       [hr_trace_events()] or [hr_trace_html()].}
 #'   }
 #'   The other fields are those of `result.json`.
-#' @seealso [ag_task()], [ag_resume()], [ag_policy()]; [ag_result()] to read
+#' @seealso [ag_task()], [ag_resume()], [ag_policy()]; [ag_swarm()] to run
+#'   several at once; [ag_result()] to read
 #'   a finished run back from its folder, [ag_report()] for its page,
 #'   [ag_diagnose()] for what went wrong across runs, and
 #'   `vignette("observe")`.

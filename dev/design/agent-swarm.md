@@ -1,8 +1,9 @@
 # Design: coding-agent swarms, as a tool and as a testable arm
 
-Status: the arm, `ag_swarm_arm()`, is built (`R/agent-swarm.R`), with the rule
-change below. `ag_swarm()` and `ag_swarm_combine()` are not. Where the arm as
-built differs from this draft, "The arm as built" says so.
+Status: built. The arm is in `R/agent-swarm.R`, the planner in
+`R/agent-swarm-plan.R`, and `ag_swarm()` and `ag_swarm_combine()` in
+`R/agent-swarm-tool.R`. Where they differ from this draft, "The arm as built"
+and "The tool as built" say so. The benefit is not measured.
 
 ## Summary
 
@@ -243,6 +244,23 @@ own environment.
 - Workers take tasks in batches, so a slow task leaves the others idle. Put
   tasks of similar size together. Changing this belongs in the core.
 
+### The tool as built
+
+- `planner` takes an `ag_swarm_planner()` and one task. The plan is asked for
+  once a folder and kept, and its cost counts toward `max_usd`.
+- `client` as a function takes the task, not `(arm, seed)`.
+- `tries` is a column, and `spent_usd` is the sum over them.
+- A task's hash covers its configuration, so tasks can be added to a folder
+  later and a changed configuration is refused.
+- A verifier or sandbox registered in the session is not carried to a worker:
+  the core gives no way to read its entry. The worker's check stops the swarm
+  before a run, and `worker_setup` registers it.
+- With one worker, an interrupt ends the whole swarm, not only the run in
+  hand.
+- `ag_swarm_combine()` also takes the swarm's folder. A branch needs every
+  task finished, unless `tasks` names the ones to take. After a planner, the
+  divided task's own test and hidden tests are the default.
+
 ## Checking patches together
 
 ```r
@@ -383,7 +401,7 @@ Two pull requests, the testable part first:
 1. **The arm.** Built. `R/agent-swarm.R` with the internal combine step and
    `ag_swarm_arm()`, the branch in `ag_experiment_runner()`, the shared cap
    code, the rule change, and their documentation.
-2. **The tool.** `ag_swarm()` and `ag_swarm_combine()`, and theirs.
+2. **The tool.** Built. `ag_swarm()` and `ag_swarm_combine()`, and theirs.
 
 Tests, all offline, in `tests/testthat/test-agent-swarm.R`: every row of the
 tables above, each refusal, every cap shared across parts, no hidden test

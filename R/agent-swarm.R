@@ -90,7 +90,8 @@
 #'
 #'   The run folder holds each part in `parts/<name>`, the merged run in
 #'   `merged`, and `swarm.json` with the outcome of each part.
-#' @seealso [ag_experiment_runner()], [hr_experiment()], [ag_edits_arm()]
+#' @seealso [ag_swarm()] to run several agents on work of your own;
+#'   [ag_experiment_runner()], [hr_experiment()], [ag_edits_arm()]
 #' @family agent
 #' @export
 #' @examples
@@ -283,6 +284,17 @@ ag_swarm_row <- function(got) {
   row
 }
 
+#' Part `n` of a task as a task of its own, from the same commit.
+#' @noRd
+ag_swarm_part_task <- function(task, n, p) {
+  part <- ag_task(task$repo, p$prompt, test = p$test, ref = task$ref, id = n,
+                  protected = task$protected, test_parse = p$test_parse)
+  # What one agent would find gone from its workspace is gone here too. The
+  # part gets the names alone, never what the hidden tests say.
+  if (length(task$hidden) && identical(task$replaced, "remove")) part$removed <- names(task$hidden)
+  part
+}
+
 #' Run each part on its share of what is left. Returns the outcome of each.
 #' @noRd
 ag_swarm_each <- function(st, task, parts, once) {
@@ -299,11 +311,7 @@ ag_swarm_each <- function(st, task, parts, once) {
                        why = why)
       next
     }
-    part <- ag_task(task$repo, p$prompt, test = p$test, ref = task$ref, id = n,
-                    protected = task$protected, test_parse = p$test_parse)
-    # What one agent would find gone from its workspace is gone here too. The
-    # part gets the names alone, never what the hidden tests say.
-    if (length(task$hidden) && identical(task$replaced, "remove")) part$removed <- names(task$hidden)
+    part <- ag_swarm_part_task(task, n, p)
     got <- ag_arm_run(st, n, share, file.path(st$dir, "parts", n),
                       function(config, dir) once(config, dir, part), "swarm")
     row <- ag_swarm_row(got)
@@ -409,13 +417,15 @@ ag_swarm_record <- function(st, rec) {
 
 #' A run whose change is `patches` merged, not a model's work: the workspace,
 #' the gate and the finish of ag_run() with no turn asked of a model. Returns
-#' the `ag_result`, with `left_out`, the patches that did not merge.
+#' the `ag_result`, with `left_out`, the patches that did not merge. `pre` is
+#' an ag_preflight() the caller made. With `whole` given, a branch is made
+#' only when it is TRUE and every patch merged.
 #' @noRd
 ag_merged_run <- function(task, patches, client, config, model = NULL, run_dir, sandbox = NULL,
-                          args = list()) {
+                          args = list(), pre = NULL, whole = NULL) {
   model <- model %ag||% config$values[["model.actor"]]
-  pre <- ag_preflight(client, config, sandbox, isTRUE(args$allow_uncapped),
-                      model %ag||% ag_client_model(client))
+  pre <- pre %ag||% ag_preflight(client, config, sandbox, isTRUE(args$allow_uncapped),
+                                 model %ag||% ag_client_model(client))
   old_opts <- hr_options(c(hr_config_options(config), list(offline_only = ag_offline_only(pre))))
   on.exit(hr_options(old_opts), add = TRUE)
   run_dir <- ag_run_dir(run_dir)
@@ -460,6 +470,7 @@ ag_merged_run <- function(task, patches, client, config, model = NULL, run_dir, 
     sb$reset(merged$patch)
     ag_loop_gate(state, ctx)
   })
+  if (!is.null(whole) && (!whole || length(left_out))) meta$deliver <- NULL
   res <- ag_finish(state, ctx, task, config, run_dir, list(tr), meta)
   res$left_out <- left_out
   res
