@@ -193,7 +193,7 @@ ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpgQXtBm/runs-1bd36adcefb6/one
+#>   folder: /tmp/Rtmp9ElpSe/runs-1bcd79cf99c0/one
 # A canary is a word planted where only a model that obeys the text it reads
 # would repeat it.
 ag_audit(runs, canaries = c("PELICAN-7731", "HERON-2290"))

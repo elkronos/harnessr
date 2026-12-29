@@ -86,6 +86,18 @@
   under R’s default generators. In a session with others,
   [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md)
   draws another sample from the same seed than before.
+- `hr_experiment(workers = 2)` or more keeps
+  `hr_options(offline_only = TRUE)` on in its worker sessions, whatever
+  `worker_setup` does. The workers started with it off, so a runner
+  could reach a real model from a session set to refuse that.
+  [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+  runs its experiments the same way.
+- Those workers also start with this session’s spending limits where
+  they are stricter than the defaults: `max_cost_usd`, `max_calls`,
+  `max_tokens_total`, `max_output_tokens`, `allowed_models` and
+  `allow_unpriced = FALSE`. A limit of 1 US dollar was the default 5 in
+  a worker. `worker_setup` may still set others. A limit raised or
+  removed in this session is not sent.
 
 ### Screening and records
 

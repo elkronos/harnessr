@@ -1001,7 +1001,7 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#run)
 | `max_usd` | `NULL` | The budget for the whole experiment in US dollars, or NULL for none. |
 | `run_usd` | `NULL` | The most one run may cost in US dollars, or NULL. It may change on a restart, for the runs made from then on: earlier runs of unknown cost keep the figure they were made under; see above. |
 | `workers` | `1L` | Runs at a time, 1 to 4. |
-| `worker_setup` | `NULL` | A function with no arguments run once on each worker before its first run, or NULL. Used only when workers is above 1. |
+| `worker_setup` | `NULL` | A function with no arguments run once on each worker before its first run, or NULL. Used only when workers is above 1. It cannot turn off offline_only when this session has it on. |
 | `reruns` | `NULL` | Names of arms meant to repeat an earlier arm with the same hash, to measure rerun noise, or NULL. |
 | `tasks_changed` | `c("error", "warning", "ignore")` | What to do when a task has other content than the task of the same id had when the experiment first ran it: "error" (the default) refuses with class hr_experiment_changed, "warning" warns with class hr_experiment_task_changed and goes on, "ignore" does not check. |
 | `interrupted` | `c("count", "ignore")` | What to do with the spend of a run an earlier call left unfinished: "count" (the default) counts it toward the budget, "ignore" does not. See above. |

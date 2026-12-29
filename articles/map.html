@@ -1668,7 +1668,7 @@ each guide covers.</p>
 <tr>
 <td><code>worker_setup</code></td>
 <td><code>NULL</code></td>
-<td>A function with no arguments run once on each worker before its first run, or NULL. Used only when workers is above 1.</td>
+<td>A function with no arguments run once on each worker before its first run, or NULL. Used only when workers is above 1. It cannot turn off offline_only when this session has it on.</td>
 </tr>
 <tr>
 <td><code>reruns</code></td>

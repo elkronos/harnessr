@@ -75,7 +75,7 @@ arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/Rtmp6WvynM/exp-6f377db0d09e
+#> <hr_experiment> 180 run(s) in /tmp/Rtmp4apHus/exp-6f307b3ff1bc
 #>   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars
 #>   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars
 #>   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars
@@ -133,6 +133,9 @@ The rules the driver keeps:
   sessions. `worker_setup` runs once in each to set up what a new
   session lacks, such as a model registered with
   [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
+  A session with `hr_options(offline_only = TRUE)` keeps its workers
+  offline too, and spending limits stricter than the defaults reach
+  them.
 
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md)
 reads the folder back, and
@@ -600,7 +603,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 #> comparison will be descriptive only, so this calibration can estimate but
 #> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmp6WvynM/cal-6f37605b2463
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmp4apHus/cal-6f3021ff0662
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -723,7 +726,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-28T23:53:35.776Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-29T20:27:59.424Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate

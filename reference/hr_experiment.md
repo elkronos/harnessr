@@ -90,7 +90,8 @@ print(x, ...)
 - worker_setup:
 
   A function with no arguments run once on each worker before its first
-  run, or `NULL`. Used only when `workers` is above 1.
+  run, or `NULL`. Used only when `workers` is above 1. It cannot turn
+  off `offline_only` when this session has it on.
 
 - reruns:
 
@@ -206,10 +207,22 @@ forked runs could not reach a model there. Each worker loads the
 installed harnessr, and `runner` and everything it refers to are sent to
 it; what this session set up some other way (a model registered with
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
+most
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md))
 is not. Give `worker_setup`, a function with no arguments, to set that
 up: it runs once on each worker before its first run. A worker that dies
 has its runs recorded as errors and is replaced.
+
+Two kinds of
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+do reach the workers. When `offline_only` is on in this session, it is
+on in each worker, during `worker_setup` and after it, so the setup
+cannot turn it off. A spending limit stricter here than its default is
+set before `worker_setup` runs: a lower `max_cost_usd` or `max_calls`,
+any `max_tokens_total`, `max_output_tokens` or `allowed_models`, and
+`allow_unpriced = FALSE`. `worker_setup` may still set another limit on
+purpose. A limit raised or removed here is not sent, so a worker keeps
+the default; raise it in `worker_setup`.
 
 **What a run records.** `runner(arm, task, seed, run_dir)` does one run
 in its own empty folder `run_dir` and returns a list. `correct` (`TRUE`,

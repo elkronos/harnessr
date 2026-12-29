@@ -166,7 +166,8 @@ unknown cost keep the figure they were made under; see above.</p></dd>
 
 <dt id="arg-worker-setup">worker_setup<a class="anchor" aria-label="anchor" href="#arg-worker-setup"></a></dt>
 <dd><p>A function with no arguments run once on each worker
-before its first run, or <code>NULL</code>. Used only when <code>workers</code> is above 1.</p></dd>
+before its first run, or <code>NULL</code>. Used only when <code>workers</code> is above 1.
+It cannot turn off <code>offline_only</code> when this session has it on.</p></dd>
 
 
 <dt id="arg-reruns">reruns<a class="anchor" aria-label="anchor" href="#arg-reruns"></a></dt>
@@ -271,10 +272,19 @@ one: on macOS a forked R process that makes an HTTPS request aborts, so
 forked runs could not reach a model there. Each worker loads the
 installed harnessr, and <code>runner</code> and everything it refers to are sent to
 it; what this session set up some other way (a model registered with
-<code><a href="hr_register_model.html">hr_register_model()</a></code>, <code><a href="hr_options.html">hr_options()</a></code>) is not. Give <code>worker_setup</code>, a
+<code><a href="hr_register_model.html">hr_register_model()</a></code>, most <code><a href="hr_options.html">hr_options()</a></code>) is not. Give <code>worker_setup</code>, a
 function with no arguments, to set that up: it runs once on each worker
 before its first run. A worker that dies has its runs recorded as
 errors and is replaced.</p>
+<p>Two kinds of <code><a href="hr_options.html">hr_options()</a></code> do reach the workers. When <code>offline_only</code> is
+on in this session, it is on in each worker, during <code>worker_setup</code> and
+after it, so the setup cannot turn it off. A spending limit stricter here
+than its default is set before <code>worker_setup</code> runs: a lower
+<code>max_cost_usd</code> or <code>max_calls</code>, any <code>max_tokens_total</code>,
+<code>max_output_tokens</code> or <code>allowed_models</code>, and <code>allow_unpriced = FALSE</code>.
+<code>worker_setup</code> may still set another limit on purpose. A limit raised or
+removed here is not sent, so a worker keeps the default; raise it in
+<code>worker_setup</code>.</p>
 <p><strong>What a run records.</strong> <code>runner(arm, task, seed, run_dir)</code> does one run
 in its own empty folder <code>run_dir</code> and returns a list. <code>correct</code> (<code>TRUE</code>,
 <code>FALSE</code>, or <code>NA</code> when the task cannot be scored) is required, and a
