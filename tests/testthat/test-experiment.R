@@ -174,6 +174,85 @@ test_that("workers are fresh sessions: worker_setup prepares each, and a dead wo
                class = "hr_experiment_workers")
 })
 
+test_that("workers keep offline_only on, whatever worker_setup does", {
+  old <- hr_options()
+  withr::defer(hr_options(old))
+  # The client's address is this machine's discard port: were the request not
+  # refused, it would fail there with another class.
+  client <- hr_client(model = "m", api_key = "none", base_url = "http://127.0.0.1:9/v1",
+                      max_retries = 0)
+  runner <- function(arm, task, seed, run_dir) {
+    if (isTRUE(task$die)) quit(save = "no", status = 1)
+    refused <- tryCatch({
+      suppressWarnings(harnessr::hr_call(client, "hello"))
+      FALSE
+    }, error = function(e) inherits(e, "hr_offline_only"))
+    list(correct = TRUE, off = isTRUE(harnessr::hr_options("offline_only")), refused = refused,
+         in_setup = getOption("harnessr.test.offline", NA), pid = Sys.getpid())
+  }
+  run <- function(tasks = exp_tasks(2), ...) {
+    hr_experiment(list(a = list()), tasks, runner, withr::local_tempdir(), seeds = 1, ...)
+  }
+  hr_options(offline_only = TRUE)
+  expect_identical(run(workers = 1)$off, c(TRUE, TRUE))
+  ex <- run(workers = 2)
+  expect_false(Sys.getpid() %in% ex$pid)
+  expect_identical(ex$off, c(TRUE, TRUE))
+  expect_identical(ex$refused, c(TRUE, TRUE))
+  # On while the setup runs, and on again after a setup that turns it off.
+  setup <- function() {
+    options(harnessr.test.offline = harnessr::hr_options("offline_only"))
+    harnessr::hr_options(offline_only = FALSE)
+  }
+  ex2 <- run(workers = 2, worker_setup = setup)
+  expect_identical(ex2$in_setup, c(TRUE, TRUE))
+  expect_identical(ex2$off, c(TRUE, TRUE))
+  # The workers started after one died have it too.
+  tasks <- exp_tasks(4)
+  tasks$t1$die <- TRUE
+  ex3 <- suppressWarnings(run(tasks, workers = 2, worker_setup = setup))
+  late <- ex3[ex3$task %in% c("t3", "t4"), ]
+  expect_identical(late$off, c(TRUE, TRUE))
+  expect_false(Sys.getpid() %in% late$pid)
+})
+
+test_that("workers start with the stricter spending limits, and with the defaults otherwise", {
+  old <- hr_options()
+  withr::defer(hr_options(old))
+  runner <- function(arm, task, seed, run_dir) {
+    o <- harnessr::hr_options()
+    text <- function(x) if (is.null(x)) "NULL" else paste(x, collapse = ",")
+    list(correct = TRUE, off = o$offline_only, usd = text(o$max_cost_usd),
+         n_calls = text(o$max_calls), max_tokens = text(o$max_tokens_total),
+         max_output = text(o$max_output_tokens), models = text(o$allowed_models),
+         unpriced = o$allow_unpriced, margin = o$safety_margin)
+  }
+  first <- function(...) {
+    ex <- hr_experiment(list(a = list()), exp_tasks(2), runner, withr::local_tempdir(),
+                        seeds = 1, workers = 2, ...)
+    as.list(ex[1, c("off", "usd", "n_calls", "max_tokens", "max_output", "models", "unpriced",
+                    "margin")])
+  }
+  defaults <- harnessr:::gr_defaults
+  plain <- list(off = FALSE, usd = "5", n_calls = "400", max_tokens = "NULL",
+                max_output = "NULL", models = "NULL", unpriced = TRUE,
+                margin = defaults$safety_margin)
+  hr_options(defaults)
+  expect_equal(first(), plain)
+  # A setup that turns offline_only on by itself still does.
+  expect_true(first(worker_setup = function() harnessr::hr_options(offline_only = TRUE))$off)
+  # A raised or removed limit, and an option that is no limit, stay here.
+  hr_options(max_cost_usd = 50, max_calls = NULL, max_tokens_total = Inf, safety_margin = 0.3)
+  expect_equal(first(), plain)
+  hr_options(defaults)
+  hr_options(max_cost_usd = 0.5, max_calls = 0, max_tokens_total = 1000,
+             max_output_tokens = 300, allowed_models = c("m1", "m2"), allow_unpriced = FALSE)
+  strict <- first(worker_setup = function() harnessr::hr_options(max_calls = 7))
+  expect_equal(strict, list(off = FALSE, usd = "0.5", n_calls = "7", max_tokens = "1000",
+                            max_output = "300", models = "m1,m2", unpriced = FALSE,
+                            margin = defaults$safety_margin))
+})
+
 test_that("bad arguments are refused", {
   r <- function(arm, task, seed, run_dir) list(correct = TRUE)
   d <- withr::local_tempdir()
