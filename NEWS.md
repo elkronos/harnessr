@@ -167,6 +167,9 @@
   outside it. A link the run had made, or the repository held, to a folder or a
   file of the user's left that folder or file open to every account of the
   machine (mode 777).
+* The guides say which version of `future` parallel requests need: 1.40.0 or
+  later. With an older one, Ctrl+C in a parallel batch can be taken for the
+  failure of one request, and the run goes on.
 
 ## Reading, checking and writing
 

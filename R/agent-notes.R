@@ -44,7 +44,9 @@
 #' @param notes What `ag_notes()` returned.
 #' @param text The note: one fact, at most 300 characters.
 #' @param files The files it is about, as paths in the repository. When one
-#'   changes, the note is stale. A note without files is never stale.
+#'   changes, the note is stale. A note without files is never stale. For a note
+#'   that depends on a package's version, name the file that sets it, such as
+#'   `DESCRIPTION` or `renv.lock`.
 #' @param by Who decided: a name, or an [hr_decider()].
 #' @param ids The ids of notes, from `ag_notes_review()`.
 #' @param run The id of a run. Every note from it is removed.
@@ -644,7 +646,7 @@ ag_notes_folder <- function(notes, to, ref = "HEAD") {
   use <- Filter(function(n) {
     identical(n$status, "accepted") && !ag_note_stale(n, set$repo, commit)
   }, ag_note_all(notes))
-  unlink(file.path(to, mine))
+  unlink(file.path(to, mine), expand = FALSE)
   if (!length(use)) {
     warning(structure(class = c("ag_no_notes", "warning", "condition"), list(
       message = "No accepted note holds for this commit, so the runs get none.", call = NULL)))

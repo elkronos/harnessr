@@ -20,7 +20,8 @@ bash run-tests.sh --help     # the other options
 
 The suite needs `testthat` and `withr`. Install `future` and
 `future.apply` too: without them, the tests of a parallel run's call and
-cost counts are skipped. Every test runs offline: model calls go to a mock
+cost counts are skipped. The tests of a stopped batch need `future` 1.40.0 or
+later. Every test runs offline: model calls go to a mock
 client, an R function or a local fake of the HTTP request, so no key is
 needed and no request leaves your machine. The parallel tests start worker processes, and each
 worker loads the installed harnessr, not your source tree. `run-tests.sh`

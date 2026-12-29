@@ -183,6 +183,12 @@ test_that("a note is stale once a file it is about has changed", {
   to <- file.path(withr::local_tempdir(), "n")
   use <- readLines(file.path(ag_notes_folder(notes, to), "notes.md"))
   expect_identical(use[-(1:3)], "- About nothing.")
+  # A folder's name is taken as it is: "n*" does not reach the folder "n".
+  if (.Platform$OS.type != "windows") {
+    ag_notes_folder(notes, paste0(to, "*"))
+    ag_notes_folder(notes, paste0(to, "*"))
+    expect_true(file.exists(file.path(to, "notes.md")))
+  }
   # At the old commit they hold.
   use <- readLines(file.path(ag_notes_folder(notes, to, ref = start), "notes.md"))
   expect_length(use, 6L)

@@ -319,7 +319,7 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
                     names(parts))
   }
   saveRDS(kept, file.path(dir, "swarm.rds"))
-  unlink(spent)
+  unlink(spent, expand = FALSE)
   kept
 }
 

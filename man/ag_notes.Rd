@@ -38,7 +38,9 @@ folder has, 100 at first.}
 \item{text}{The note: one fact, at most 300 characters.}
 
 \item{files}{The files it is about, as paths in the repository. When one
-changes, the note is stale. A note without files is never stale.}
+changes, the note is stale. A note without files is never stale. For a note
+that depends on a package's version, name the file that sets it, such as
+\code{DESCRIPTION} or \code{renv.lock}.}
 
 \item{by}{Who decided: a name, or an \code{\link[=hr_decider]{hr_decider()}}.}
 
