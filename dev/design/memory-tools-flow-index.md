@@ -1,146 +1,188 @@
 # Plan: memory across runs, choosing tools, a workflow engine, a vector index
 
-Status: plan. Nothing here is built. It covers four things CONTRIBUTING.md
-keeps out today, in the order to build them, with the rule change each needs.
-Each is off by default and stays off until a measured result supports it.
+Status: plan, checked once against the code, the rules in CONTRIBUTING.md and
+the sources. Nothing here is built. It covers four things CONTRIBUTING.md keeps
+out today, in the order to build them, with the rule change each needs. Each is
+off by default and stays off until a measured result supports it.
+
+Decided by a person: notes may be accepted without review when someone turns
+that on, and the database is DuckDB.
 
 ## The order
 
 | | What | Where | Why here |
 |---|---|---|---|
-| 1 | Memory across runs | agent layer | Half of it exists: an agent can already search a folder of notes. The missing half is making the notes |
-| 2 | A model choosing its tools | agent layer | Small. A model already chooses among the tools a person offers. What is missing is a long list it can search |
-| 3 | A workflow engine | core | The largest change to the core, and nothing above needs it. A model choosing the next step reuses the allowlist of item 2 |
-| 4 | A vector index | separate package | Needed only when notes or documents outgrow what is there. Item 1 shows whether they do |
+| 1 | Memory across runs | agent layer | Most of it exists: an agent can already search a folder of notes. The missing part is making the notes and keeping them safe |
+| 2 | A model choosing its tools | agent layer | A model already chooses among the tools a person offers. What is missing is a long list it can search, which pays only with many tools |
+| 3 | A workflow engine | core | The largest change to the core. Nothing else here needs it |
+| 4 | A vector index in DuckDB | separate package | Needed when notes or documents outgrow what is there. Uses the ways in that exist, so harnessr changes little or not at all |
 
-Each item starts with an experiment that needs little or no new code, and
-goes on only if that says so. Items 1 and 2 can be built at the same time.
-Items 3 and 4 do not depend on each other.
+No item needs code from another, so the order may change. This one puts first
+what reuses most and has evidence for coding agents.
 
 ## Rules for all four
 
-- A person turns it on, by name, in the configuration. No profile, overlay
-  or model does.
+- A person turns it on, by name. A new setting is `"locked"`: an overlay, a
+  profile or a model cannot set it.
 - Requests, cache keys and hashes do not move while it is off.
 - What it costs counts toward the caps a run already has. No model may raise
   a cap.
 - A model may never change tests, graders, evaluation sets, references,
   gates or budgets, whether through a note, a tool or a step.
 - What it did is in `run.json`, the report and the experiment's columns.
+- It works in the workers of `hr_experiment()` and `ag_swarm()`, or says before
+  the first run that it cannot.
 
 ## 1. Memory across runs
 
-**What exists.** `knowledge.sources` offers a folder read-only through
-`search_knowledge` and `read_knowledge`. `scratch.file` is a notes file for one
-run. `ag_diagnose()` and `ag_trace_mine()` say why runs failed.
+**What exists.** `knowledge.sources` offers files or a folder read-only through
+`search_knowledge` and `read_knowledge`. The run records their hash, and a
+resume stops when they changed. `scratch.file` is a notes file for one run.
+`ag_diagnose()` and `ag_trace_mine()` say why runs failed.
 
 **What the evidence says.** It is mixed, and it shapes the design.
 
 - Context files written by a model lowered task success a little and raised
   cost by more than 20%; those written by developers helped little or not at
   all ([Evaluating AGENTS.md](https://arxiv.org/abs/2602.11988)).
-- Banks of past experience that an agent looks things up in raised the rate of
-  solved SWE-bench Verified tasks by 4.65%
-  ([MemGovern](https://arxiv.org/abs/2601.06789)) and by 4.7 points on average
-  ([subtask-level memory](https://arxiv.org/abs/2602.21611)).
+- Memory of an agent's own earlier work, kept by step, raised the rate of solved
+  SWE-bench Verified tasks by 4.7 points on average
+  ([subtask-level memory](https://arxiv.org/abs/2602.21611)). A bank made from
+  135,000 repairs by people raised it by 4.65%
+  ([MemGovern](https://arxiv.org/abs/2601.06789)): that supports curated notes,
+  not an agent's own.
+- Memory can be poisoned by someone who only sends requests, and checks by a
+  model did not stop it ([MINJA](https://arxiv.org/abs/2503.03704)). Notes that
+  are harmless one by one can do harm together
+  ([Benign Alone, Harmful Together](https://arxiv.org/abs/2608.01759)).
 
-So notes are looked up when needed, never added whole to the instructions.
+So notes are few, looked up when needed, and never added whole to the
+instructions.
 
 **Step 1a, no new code.** Write ten to twenty short notes on one repository by
 hand. Compare an arm with `knowledge.sources` set to that folder with one
-without. If good notes written by a person do not help, stop here.
+without. Look first at whether the agent reads the notes at all.
 
 **Step 1b, making notes.**
 
 ```r
 notes <- ag_notes("notes/myrepo")            # a folder of small text files
-ag_notes_propose(notes, runs, client)        # one capped request a run
+ag_notes_propose(notes, runs, client, max_usd = 1)
 ag_notes_review(notes)                       # what waits, with its source
-ag_notes_accept(notes, ids, by = "me")     # only accepted notes are offered
-hr_config("automated", memory.notes = "notes/myrepo")
+ag_notes_accept(notes, ids, by = "me")
+ag_notes_remove(notes, ids)                  # one note, or all from one run
+use <- ag_notes_folder(notes, repo, to = "notes/for-this-run")
+hr_config("automated", knowledge.sources = use)
 ```
 
+`ag_notes_folder()` writes the notes that are accepted and still fit the
+repository to a folder, as `gr_source_projection()` does for documents. The run
+then needs no new setting, tool or prompt, and its record and resume check work
+as they are.
+
 A note holds one fact and where it came from: the run, the task, the commit,
-and the files it is about, with their hashes. It is marked stale when one of
-those files changes, and is then no longer offered.
+and the files it is about, with their hashes. When one of those files changes,
+the note is stale and is left out.
+
+**Accepting without review.** `ag_notes(dir, accept = "tests_passed")` accepts a
+note when the run it came from passed its tests. It is off unless a person gives
+that argument, and is kept in the folder. Such a note names the rule as who
+accepted it (`hr_decider("tests_passed", "rule")`), so a report never says a
+person did. Passing tests show that the change worked, not that the note is true.
+So there is also a limit on how many are kept, the oldest unread going first,
+and `ag_notes_remove()` takes back all from a run.
 
 **Safeguards.**
 
-- A note comes from text a repository can influence, so an unreviewed one is a
-  way to instruct later runs. A person accepts notes. An automated run cannot.
+- A note is text a repository can influence, so it can carry instructions to
+  later runs. Review is the main guard; the switch above gives it up, and its
+  help page says so.
 - A note is scanned for secrets before it is written.
-- A note from a run on a task with hidden tests says so, and an experiment
-  refuses notes made from any task it scores. Otherwise memory would leak
-  answers.
-- A run records the notes it was offered and those it read, by hash. A resume
-  stops when they changed.
-
-**Optional, later.** `accept = "rule"`: a note is accepted without a person when
-the run it came from passed its tests. It needs your decision (below).
+- **Leaks into experiments.** A note can give away an answer. The coding-agent
+  runner refuses a note made from a task it is about to score, and one from a
+  commit that is not an ancestor of the task's. The second matters because
+  `ag_mine_tasks()` makes tasks from past commits, and later notes may describe
+  the fix.
+- Notes stay with one repository.
 
 **Rule change.** The core keeps "No long-lived memory engine". The agent layer
-gains: "Notes kept between runs, which a person turned on and accepted, looked
-up by the model and never added whole to its instructions."
+gains: "Notes kept between runs, looked up by the model and never added whole to
+its instructions. A person turns them on and accepts them, or turns on a rule
+that does."
 
-**Measured by.** Tasks solved and cost per solved task, on tasks later than the
-runs the notes came from. Also: share of runs that read a note, and solved rate
-with stale or wrong notes planted.
+**Measured by.** Tasks solved and cost per solved task; the share of runs that
+read a note; and the solved rate with wrong notes planted. Three arms: no notes,
+reviewed notes, and notes accepted by the rule.
 
 ## 2. A model choosing its tools
 
 **What exists.** The model chooses freely among the tools offered. `ag_tool()`
-makes one from an R function and `tools.extra` offers it.
+makes one from an R function and `tools.extra` offers it. `hr_tool_loop()` does
+the same outside a coding run.
 
-**What the evidence says.** It matters with many tools. Selection accuracy
-fell from 92.4% with 15 tools to 78.2% with 640
-([2607.15593](https://arxiv.org/abs/2607.15593)). Searching for tools first
-raised it from 13.6% to 43.1% and halved the prompt
-([RAG-MCP](https://arxiv.org/abs/2505.03275)). Offering too few of those found
-hurt ([LiveMCPBench](https://arxiv.org/abs/2508.01780)). With a handful of
-extra tools, expect no gain.
+**What the evidence says.** It matters with many tools. Searching for tools first
+raised the right choice from 13.6% to 43.1% and halved the prompt
+([RAG-MCP](https://arxiv.org/abs/2505.03275)). Offering one tool found instead of
+five hurt ([LiveMCPBench](https://arxiv.org/abs/2508.01780)). Both tests had far
+more tools than most people have. With fewer than about 20, expect no gain: that
+number is a guess to test.
 
-**Step 2a, no new code.** Compare `tools.extra` with none, with the three tools
-that fit the tasks, and with all you have. If all is as good as three, stop.
+**Step 2a, no new code.** Compare `tools.extra` with none, with the few tools that
+fit the tasks, and with all you have. With fewer than about 20 tools, and no loss
+from offering all, stop: the model can already choose.
 
-**Step 2b.** One new setting, `tools.pool`: tools a person allows, whose
+**Step 2b.** One new locked setting, `tools.pool`: tools a person allows, whose
 definitions are not sent. The model gets two tools instead:
 
 - `find_tools(query)` returns up to five names, descriptions and arguments.
 - `use_tool(name, args)` runs one, with its arguments checked as now.
 
-The list of tools in the request stays the same throughout a run, so the
-provider's prompt cache still works. The search is by words, as in
-`search_knowledge`.
+The list of tools in the request stays the same through a run, so a provider's
+prompt cache still works. The search is by words.
 
-**Step 2c.** Skills through the same pool: `find_tools()` also lists the
-`hr_skill()`s a person allowed, and using one returns its instructions.
+**Step 2c, only if you use skills.** A coding run takes no `hr_skill()` today, so
+this is new work: `find_tools()` also lists the skills a person allowed, and using
+one returns its instructions. Its scripts are never run.
 
-**Safeguards.** The rule for `tools.extra` holds: read-only tools only, named by
-a person, a run that sees one change the workspace stops. The policy sees the
-tool's own name, not `use_tool`. The run records each search and each choice.
+**Safeguards.** Every rule for `tools.extra` holds for the pool: read-only tools
+only, a run stops when one changes the workspace, each tool's name, version and
+description are in `run.json`, and a run does not resume when one changed. The
+policy and the caps on a tool's output see the tool's own name, not `use_tool`.
+The record holds each search and each choice.
 
 **Rule change.** The core keeps "no model choosing its own tools or skills". The
 agent layer's rule on tools adds: "A person may allow a pool the model
 searches. It cannot use, or learn of, a tool outside it."
 
-**Measured by.** Tasks solved, right tool chosen, prompt tokens and calls, at 5,
-20 and 100 tools.
+**Measured by.** Tasks solved, right tool chosen, prompt tokens and calls, with
+5, 20 and 100 tools.
 
 ## 3. A workflow engine
 
-**What exists.** `hr_chain()` runs steps in a line, as an arm you can compare.
-Steps can be functions, commands or registered ones. A chain has no branch, no
-loop, no parallel steps and no restart in the middle.
+**What it is for.** `hr_chain()` runs steps in a straight line: draft, then check,
+then revise. It cannot do these:
 
-**What the evidence says.** I found no result that a graph of steps scores
-better than a chain. This is a convenience, so it needs a use of yours that a
-chain cannot do. For pipelines around harnessr, the R package `targets` already
-gives a graph, parallel work and restarts. A guide on using the two together may
-be all you need.
+| You want to | Example |
+|---|---|
+| repeat until something holds | revise until the check passes, 3 times at most |
+| choose a path | a short document goes to one reader, a long one to another |
+| do steps at once | three reviews of one draft, then merge them |
+| go on after a stop | step 4 of 6 failed: start again at step 4 |
 
-**Step 3a, no new code.** Write down two or three workflows you want. Try each
-as a chain, or as `targets` around harnessr. If both work, write the guide and
-stop.
+A step is an R function, so a loop or an `if` inside one step works today. What
+that lacks is a record of each pass, and settings you can compare and sweep.
+
+**What the evidence says.** A fixed line of steps did well against free agents on
+SWE-bench Lite in 2024: 32% solved at 0.70 US dollars a task, against 23% at 1.62
+for one agent with another model
+([Agentless](https://dl.acm.org/doi/10.1145/3715754)). That supports simple
+chains. The searches made for this plan found nothing that compares a graph of
+steps with a chain. So this is a convenience until measured.
+
+**Step 3a, no new code.** Take a workflow of yours that needs a row of the table.
+Try it as a chain with the loop inside a step, or with the R package `targets`
+around harnessr, which has the graph, parallel work and restarts. If one is good
+enough, write a guide and stop.
 
 **Step 3b.**
 
@@ -148,92 +190,141 @@ stop.
 flow <- hr_flow(
   draft  = draft_step,
   check  = hr_node(check_step, after = "draft"),
-  revise = hr_node(revise_step, after = "check", when = failed, max_times = 3L),
-  final  = hr_node(final_step, after = c("draft", "revise")),
+  revise = hr_node(revise_step, after = "check", back_to = "check",
+                   when = function(x) !x$passed, max_times = 3L),
+  final  = hr_node(final_step, after = "check", when = function(x) x$passed),
   name = "draft-check-revise")
 ```
 
 It returns an `hr_arm()`, as a chain does, so it can be compared with a chain and
-with one request. The parts, each useful alone and built in this order:
+with one request, and `hr_set()` and `hr_sweep()` work on it. That needs the
+core's own chain code, which is why it is in the core. Built in this order, each
+part useful alone:
 
-1. steps that depend on others, checked for cycles and missing inputs when the
-   flow is built;
-2. `when`, and loops with a required `max_times`;
+1. steps that depend on others. A cycle without `back_to`, or a missing input, is
+   an error when the flow is built;
+2. `when`, and `back_to` with a required `max_times`. What happens when the limit
+   is reached is said in the flow: go on, or stop as failed;
 3. each finished step saved, so a restart goes on from there. A step is run again
-   when its code, settings or input changed;
-4. independent steps at the same time, up to a number you give;
-5. an agent run as a step, `ag_step()`, from the agent layer.
+   when its code, settings or input changed, and one that was cut off counts as
+   spent;
+4. independent steps at the same time, up to a number you give, under one budget;
+5. a guide to an agent run as a step. `hr_step()` can call `ag_run()` already.
+
+A budget for the whole flow is required once it has a loop or parallel steps.
 
 **Optional, later.** `hr_choice()`: a model picks the next step among those a
-person listed. The choice and its reason are recorded, and every path has an
-end.
+person listed. The choice and its reason are recorded.
 
 **Not planned.** A scheduler, a server, a queue, triggers or a visual editor.
 
 **Rule change.** "No general workflow engine" becomes: "No scheduler, server or
 queue. Steps run as a chain, or as a graph a person wrote whose loops have a
-limit." The part of the multi-agent rule that says "A person composes the steps"
-stays.
+limit." "A person composes the steps" stays. `hr_choice()` would need its own
+change.
 
 **Measured by.** The same workflow as a chain and as a flow: score, cost and time.
 Restarts are tested by stopping at every step.
 
-## 4. A vector index
+## 4. A vector index in DuckDB
 
-**What exists.** `hr_embed()`, embedders of your own, and search by cosine
-similarity, by words, or both. The vectors are kept in memory for the session,
-so a new session asks and pays for them again.
+**What exists.** `hr_embed()`, embedders of your own, and document readers that
+rank one document's chunks by vectors, or by vectors and words together
+(`fusion = "rrf"`). There is no index over a collection. Vectors are kept for the
+session only, in a cache of 128 MB: about 10,000 vectors of 1,536 numbers. Past
+that, or in a new session, they are asked for and paid for again.
 
 **What the evidence says.** Plain search held up well against vectors for
 agents, and which one won depended on how results were delivered
 ([Is Grep All You Need?](https://arxiv.org/abs/2605.15184); on conversations,
-not code). Speed is not the reason either: measured here, searching 20,000
-vectors of 1,536 numbers in plain R takes 0.3 seconds and 246 MB. By size alone,
-100,000 would need about 1.2 GB and 1.5 seconds. Above that, or when
-several people share an index, a database pays.
+not code). So an index must beat word search on your questions, not only be
+faster.
 
-**Step 4a, no new code.** On your own questions, compare word search, vectors and
-both, with what exists. If word search is as good, stop.
+**Measured for this plan.** R searches 20,000 vectors of 1,536 numbers held in
+memory in 0.3 seconds, using 246 MB. DuckDB 2.0.1 searched 100,000 on disk,
+exactly, in 0.34 seconds on 4 threads, from a file of 875 MB. The reason for
+DuckDB is then keeping the vectors and searching a collection, not speed on a
+small one.
 
-**Step 4b, in the core: a small contract.** `hr_register("index", ...)` with four
-functions: add, search, delete and describe. It holds ids, text, vectors and
-simple fields, and knows nothing of documents. The built-in one keeps a folder of
-files. An index records the model that made its vectors and refuses a search
-with another.
+**Step 4a, no new code.** On one of your collections, compare word search (the
+`search_docs` tool) with ranking by vectors. If word search is as good, stop.
 
-**Step 4c, separate packages.** One adapter for a database you name, such as
-DuckDB (a file on your machine) or PostgreSQL with pgvector (shared). It passes a
-test that harnessr supplies. harnessr itself gains no dependency.
+**Step 4b, a separate package**, `harnessr.duckdb`. It needs nothing new in
+harnessr:
 
-**Safeguards.** Text sent to an embedding service leaves your machine: the
-adapter says so, and `offline_only` stops it. Deleting a document deletes its
-vectors. Access to the database uses the same credential hiding as a client.
+- a function that makes or updates an index from files or chunks. A text whose
+  hash is already there is not embedded again;
+- a read-only tool, registered with `hr_register("tool", ...)`, which an agent
+  gets when `tools.extra` names it;
+- a retrieve step for `hr_chain()`, made with `hr_step()`.
 
-**Rule change.** "No vector database" becomes: "No vector database in this
-package. The core has a contract for an index, and a separate package may
-connect one."
+It is separate because the R package `duckdb` needs R 4.2 and harnessr supports
+4.1. DuckDB's own vector function is enough: no extension is downloaded.
+
+**Step 4c, only with a second database.** A shared contract in the core,
+`hr_register("index", ...)`. One adapter does not need it.
+
+**Safeguards.**
+
+- An index records the model and the length of its vectors and refuses others.
+  `hr_embed()` replaces a failed request with word-overlap vectors by default, and
+  those must never be stored among real ones: the package asks for
+  `fallback = "error"`.
+- DuckDB lets one process write, and others open the file only when none does. An
+  index is made first; runs and workers open it read-only.
+- Text sent to an embedding service leaves your machine: the help page says so,
+  and `offline_only` stops it. Making an index takes `max_usd`.
+- Removing a document removes its text and vectors.
+- A run records the index's hash, and a resume stops when it changed.
+
+**Rule change.** None is needed: the rule already sends such things to a separate
+package. For clarity it would read "No vector database in this package; a
+separate package may connect one."
 
 **Measured by.** Whether the right passage is in the top five, the answer's score,
-cost and time, for word search, vectors in memory and the database.
+cost and time, for word search, vectors in memory and DuckDB.
 
-## What an experiment costs
+## How each result is judged
 
-Every first step needs a real model, so a person starts it. Two arms, 20 tasks
-and 3 repeats are 120 runs. At a cap of 1 US dollar a run, that is at most 120 US
-dollars, and `max_usd` can hold it lower. 20 tasks show only a large effect; a
-small one needs more.
+Register the comparison before scoring it (`hr_register_contrasts()`), and use
+tasks nobody tuned on. A default changes only through the steps CONTRIBUTING.md
+gives.
 
-## Decisions for a person
+The number of tasks decides what a comparison can show. A simulation, with tasks
+of mixed difficulty, 3 repeats an arm and arms paired by task, gives the chance of
+finding a real gain:
 
-1. **May notes ever be accepted without you?** Recommended: no, until step 1b has
-   a result.
-2. **Which workflows can a chain not do for you?** Without one, item 3 stops at
-   the guide.
-3. **Which database, if any?** Recommended: DuckDB, unless an index must be
-   shared.
+| Real gain | 20 tasks | 50 | 100 | 200 | 400 |
+|---|---|---|---|---|---|
+| 5 points | 10% | 17% | 33% | 58% | 86% |
+| 10 points | 24% | 54% | 83% | 99% | 100% |
+| 20 points | 64% | 97% | 100% | 100% | 100% |
+
+The papers on memory report about 5 points. So 20 tasks cannot show that notes do
+not help. They show whether the feature is used, what it costs and whether it does
+clear harm.
+
+- **Stop** when it is not used, costs more than you would pay, or its interval
+  rules out a gain you care about.
+- **Go on** when it is used and does no clear harm.
+- **Turn it on by default** only after a comparison large enough for the gain
+  claimed.
+
+Every such run needs a real model, so a person starts it. Two arms, 20 tasks and 3
+repeats are 120 runs: at a cap of 1 US dollar a run, at most 120 US dollars. With
+400 tasks it is at most 2,400. `max_usd` can hold it lower.
+
+## Still open
+
+1. **Which workflow needs a row of the table in item 3?** Without one, item 3
+   stops at the guide.
 
 ## How far the sources go
 
-The figures are from search summaries of the papers. The papers could not be
-opened from where this was written. Read them before citing them in
-CONTRIBUTING.md.
+The figures come from search summaries. The papers could not be opened from where
+this was written. The figures given here for MemGovern, RAG-MCP and Evaluating
+AGENTS.md were found in more than one place; the 4.7 points were found only in
+summaries by others, and the LiveMCPBench, Agentless and grep results in one
+search each. Two figures of an earlier draft, on accuracy falling from 15 to 640
+tools, could not be found again and were taken out. Read the papers before citing
+them in CONTRIBUTING.md.
