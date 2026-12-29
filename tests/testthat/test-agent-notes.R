@@ -9,7 +9,8 @@ notes_repo <- function() {
     "tests/testthat/test-a.R" = "test_that('f', expect_equal(f(1), 2))\n"))
 }
 notes_commit <- function(repo, file, text) {
-  writeLines(text, file.path(repo, file))
+  # Bytes: writeLines() on Windows ends a line with \r\n, which is another file.
+  writeBin(charToRaw(paste0(text, "\n")), file.path(repo, file))
   notes_git(repo, "add", "-A")
   notes_git(repo, "commit", "--quiet", "-m", "change")
 }
