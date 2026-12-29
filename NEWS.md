@@ -4,6 +4,10 @@
   `hr_node()` says which steps a step follows, when it runs, and whether it goes
   back to an earlier step. A loop needs `max_times`, and a flow with one needs
   `max_usd`. Chains are unchanged.
+* `ag_step()` makes an agent a step of a flow or a chain, with its own job, model,
+  tools and limits: one that answers, one with read-only tools, or a coding
+  agent in its own sandbox. What it spends counts toward the flow's `max_usd`,
+  which a flow with an agent needs.
 * `dev/ci/before-push.R` looks for the kinds of mistake that have failed checks on
   GitHub, and a git hook refuses to push a commit that has not passed it.
 * `gr_repair()` flags unsupported figures and possible contradictions in the

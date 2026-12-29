@@ -90,8 +90,15 @@ node_line <- function(name, node) {
 #' A step that follows one other gets what that step returned. A step that
 #' follows several gets a named list of what those that ran returned. A step
 #' that follows none gets the item. `ctx` is as in a chain, with
-#' `ctx$results` added: the latest output of every step that has finished, by
-#' name.
+#' `ctx$results` added, the latest output of every step that has finished, by
+#' name, and `ctx$item`, the item the flow was given.
+#'
+#' A step that makes requests outside `ctx`, as [ag_step()] does for a coding
+#' agent, can keep to the run's limits with two more. `ctx$left()` returns what
+#' the run may still use, a list of `usd`, `calls` and `tokens`, each `Inf` when
+#' it has no limit. `ctx$add_trace(trace)` adds the requests of a trace of its
+#' own to the run's. `ctx$left()$governor` is a governor with what is left, for a
+#' trace of your own.
 #'
 #' @section Branches:
 #' A step whose `when` is `FALSE` is skipped, and so is a step all of whose
@@ -106,12 +113,14 @@ node_line <- function(name, node) {
 #' another, whose count starts again each time round. Loops that overlap in
 #' any other way are refused.
 #'
-#' A flow with a loop needs `max_usd`. It holds the requests made through `ctx`
-#' and those given `ctx$trace`, on top of any limit the run already has. It
-#' does not see a request a step sends in some other way.
+#' A flow with a loop or an agent ([ag_step()]) needs `max_usd`. It holds the requests made through `ctx`
+#' and those given `ctx$trace` or added with `ctx$add_trace()`, on top of any
+#' limit the run already has. It does not see a request a step sends in some
+#' other way.
 #'
 #' @section What it returns:
-#' The output of the last step. When the flow ends in several steps, it is the
+#' The output of the last step, the one no step follows except to go back. When
+#' the flow ends in several steps, it is the
 #' output of the one that ran, or a named list when more than one ran. When
 #' none ran, the run is an error of class `hr_flow_no_result`.
 #'
@@ -129,7 +138,7 @@ node_line <- function(name, node) {
 #'   followed by steps, nodes and `NULL`s.
 #' @param name The flow's name, one string, as an arm's name.
 #' @param max_usd The most one run of the flow may spend, in US dollars.
-#'   Required when the flow has a loop; `NULL` leaves the run's own limits.
+#'   Required when the flow has a loop or an agent; `NULL` leaves the run's own limits.
 #' @param version The flow's version, one string.
 #' @return An [hr_arm()] with the attributes `hr_steps`, the named list of its
 #'   steps, and `hr_flow`, its wiring. Wiring that cannot run is an error of
@@ -173,8 +182,10 @@ hr_flow <- function(..., name, max_usd = NULL, version = "0.0.1") {
     gr_abort(sprintf("%s: `max_usd` must be one number above 0.", what),
              class = c("hr_bad_flow", "gr_bad_setting"))
   }
-  if (is.null(max_usd) && length(plan$loops)) {
-    gr_abort(sprintf("%s has a loop, so it needs `max_usd`, the most a run of it may spend.", what),
+  agents <- any(vapply(nodes, function(n) inherits(n$step, "hr_step_agent"), NA))
+  if (is.null(max_usd) && (length(plan$loops) || agents)) {
+    gr_abort(sprintf("%s has %s, so it needs `max_usd`, the most a run of it may spend.", what,
+                     if (length(plan$loops)) "a loop" else "an agent"),
              class = c("hr_bad_flow", "gr_bad_setting"))
   }
   steps <- lapply(nodes, `[[`, "step")
@@ -314,8 +325,9 @@ flow_plan <- function(nodes, what) {
     within <- Filter(function(m) all(bodies[[m]] %in% bodies[[l]]), loops)
     c(bodies[[l]], within)
   })
-  ends <- setdiff(nms, c(loops, unlist(lapply(nodes, `[[`, "after"))))
-  if (!length(ends)) bad("it has no last step: every branch goes back. Add a step after the loop.")
+  # A step only a loop follows is a last step too: it is done when the loop is.
+  forward <- nodes[setdiff(nms, loops)]
+  ends <- setdiff(names(forward), unlist(lapply(forward, `[[`, "after")))
   held <- nms[vapply(nodes, function(n) step_held(n$step), NA)]
   for (n in held) {
     later <- setdiff(nms[vapply(nms, function(m) n %in% above[[m]], NA)], held)
@@ -407,8 +419,32 @@ flow_run <- function(flow_fp, nodes, plan, max_usd, name) {
       trace[["governor"]] <- governor_tighter(trace_governor(trace), cap)
       base[["governor"]] <- trace[["governor"]]
     }
+    base["item"] <- list(item)
+    if (inherits(base[["trace"]], "gr_trace")) {
+      base[c("left", "add_trace")] <- trace_shares(base[["trace"]])
+    }
     flow_walk(item, base, nodes, plan, name)
   }
+}
+
+#' What a step that sends requests outside its context needs to keep to the
+#' run's limits: what is left of them, and a way to add what it used.
+#' @noRd
+trace_shares <- function(trace) {
+  force(trace)
+  list(
+    left = function() {
+      gov <- trace_governor(trace)
+      of <- function(limit, used) max((finite_limit(limit) %||% Inf) - used, 0)
+      list(governor = fork_governor(trace) %||% hr_governor(), usd = of(gov$max_cost_usd, budget_spent(trace)),
+           calls = of(gov$max_calls, trace$calls), tokens = of(gov$max_tokens_total, tokens_used(trace)))
+    },
+    add_trace = function(own) {
+      if (!inherits(own, "gr_trace") || identical(own, trace)) {
+        gr_abort("`trace` must be another trace, from hr_trace().", class = "gr_bad_setting")
+      }
+      trace_absorb(trace, own)
+    })
 }
 
 #' Run a flow's steps, each once its `after` steps have run or been skipped

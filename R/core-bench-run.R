@@ -516,7 +516,10 @@ bench_ctx <- function(client, trace, run, item_id, arm) {
        # reads back from the benchmark with the arm, run and item joined.
        note = function(name, value, refs = NULL) {
          hr_signal(name, value, trace = trace, item_id = item_id, refs = refs)
-       })
+       },
+       # For a step that keeps a trace of its own: what the run has left, and
+       # a way to add what the step used.
+       left = trace_shares(trace)$left, add_trace = trace_shares(trace)$add_trace)
 }
 
 #' A structured call for an arm: the parsed reply when the request succeeded

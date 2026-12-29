@@ -124,6 +124,10 @@
       "formals": ["write", "deny_read = file.path(path.expand(\"~\"), .ag_seatbelt_deny_read)"],
       "type": "function"
     },
+    "ag_step": {
+      "formals": ["name", "job", "model = NULL", "config = NULL", "tools = NULL", "max_usd = 1", "max_steps = 8L", "client = NULL", "task = NULL", "run_dir = NULL", "max_input_chars = 50000L", "version = \"0.0.1\""],
+      "type": "function"
+    },
     "ag_swarm": {
       "formals": ["tasks", "client", "config = hr_config(\"automated\")", "dir", "max_usd", "workers = 2L", "model = NULL", "sandbox = NULL", "deliver = c(\"patch\", \"branch\")", "approve_rules = NULL", "planner = NULL", "retry = character(0)", "worker_setup = NULL", "..."],
       "type": "function"
@@ -1644,6 +1648,11 @@
     },
     "print.ag_sandbox_size": {
       "class": "ag_sandbox_size",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_step_result": {
+      "class": "ag_step_result",
       "formals": ["x", "..."],
       "generic": "print"
     },

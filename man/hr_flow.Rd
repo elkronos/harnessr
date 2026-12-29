@@ -13,7 +13,7 @@ followed by steps, nodes and \code{NULL}s.}
 \item{name}{The flow's name, one string, as an arm's name.}
 
 \item{max_usd}{The most one run of the flow may spend, in US dollars.
-Required when the flow has a loop; \code{NULL} leaves the run's own limits.}
+Required when the flow has a loop or an agent; \code{NULL} leaves the run's own limits.}
 
 \item{version}{The flow's version, one string.}
 }
@@ -33,8 +33,15 @@ does.
 A step that follows one other gets what that step returned. A step that
 follows several gets a named list of what those that ran returned. A step
 that follows none gets the item. \code{ctx} is as in a chain, with
-\code{ctx$results} added: the latest output of every step that has finished, by
-name.
+\code{ctx$results} added, the latest output of every step that has finished, by
+name, and \code{ctx$item}, the item the flow was given.
+
+A step that makes requests outside \code{ctx}, as \code{\link[=ag_step]{ag_step()}} does for a coding
+agent, can keep to the run's limits with two more. \code{ctx$left()} returns what
+the run may still use, a list of \code{usd}, \code{calls} and \code{tokens}, each \code{Inf} when
+it has no limit. \code{ctx$add_trace(trace)} adds the requests of a trace of its
+own to the run's. \code{ctx$left()$governor} is a governor with what is left, for a
+trace of your own.
 }
 
 \section{Branches}{
@@ -53,14 +60,16 @@ again. The steps after the loop wait until it is done: when \code{when} is
 another, whose count starts again each time round. Loops that overlap in
 any other way are refused.
 
-A flow with a loop needs \code{max_usd}. It holds the requests made through \code{ctx}
-and those given \code{ctx$trace}, on top of any limit the run already has. It
-does not see a request a step sends in some other way.
+A flow with a loop or an agent (\code{\link[=ag_step]{ag_step()}}) needs \code{max_usd}. It holds the requests made through \code{ctx}
+and those given \code{ctx$trace} or added with \code{ctx$add_trace()}, on top of any
+limit the run already has. It does not see a request a step sends in some
+other way.
 }
 
 \section{What it returns}{
 
-The output of the last step. When the flow ends in several steps, it is the
+The output of the last step, the one no step follows except to go back. When
+the flow ends in several steps, it is the
 output of the one that ran, or a named list when more than one ran. When
 none ran, the run is an error of class \code{hr_flow_no_result}.
 

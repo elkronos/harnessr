@@ -333,7 +333,9 @@ what the list above keeps out of the core and the document layer:
   the work. A model may divide a task, and choose how many agents work on
   it, only when a person turns that on and sets the most it may use
   (`ag_swarm_planner()`). No run starts another, and no model passes messages
-  between runs or merges their patches.
+  between runs or merges their patches. In a flow a person wired
+  (`hr_flow()` with `ag_step()`), the harness gives an agent what the steps
+  before it returned, as data, within one budget.
 - Notes kept between runs (`ag_notes()`), one short fact each, which a run
   looks up through its read-only knowledge tools and never has added to its
   instructions. A person turns them on and accepts them, or turns on a rule

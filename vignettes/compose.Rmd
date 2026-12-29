@@ -204,6 +204,37 @@ once <- hr_flow(flow, revise = NULL, name = "no-revision")
 once$run("Revenue rose.", list())
 ```
 
+### Agents as steps
+
+`ag_step()` gives an agent one job in a flow. It gets what the steps before it
+returned, as text marked as data. Here one agent writes, another reviews, and a
+third corrects until the review approves, at most twice:
+
+```{r}
+cl <- hr_mock_client(function(m, p) {
+  if (grepl("Review", m[[1]]$content)) "APPROVED" else "Revenue rose to 45.2 million."
+})
+flow <- hr_flow(
+  writer = ag_step("writer", "Write one sentence about revenue."),
+  reviewer = ag_step("reviewer", "Review the sentence. Say APPROVED or what is wrong."),
+  rewrite = hr_node(ag_step("rewrite", "Correct the sentence as the review asks."),
+                    back_to = "reviewer", max_times = 2,
+                    when = function(x) !grepl("APPROVED", x$text)),
+  final = hr_step("final", function(input, ctx) {
+    corrected <- ctx$results[["rewrite"]]
+    if (is.null(corrected)) ctx$results$writer$text else corrected$text
+  }),
+  name = "write-and-review", max_usd = 1)
+flow$run("Revenue in 2024", list(client = cl, trace = hr_trace()))
+```
+
+Give an agent its own `model`, `client`, `tools` (read-only) or `max_usd`. With
+`config`, an `hr_config()`, it is a coding agent that works on an `ag_task()` in a
+sandbox of its own. Each starts from the task's commit and reads an earlier
+agent's patch, without starting from it. A flow with an agent needs `max_usd`,
+which covers all of them. No study has yet shown that several agents beat one on
+your work: compare them with a benchmark first.
+
 ## Registering a step
 
 `hr_register()` files a module in the registry under a kind. The kinds are

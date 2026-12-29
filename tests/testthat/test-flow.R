@@ -73,6 +73,10 @@ test_that("a loop goes back until it is done, or as often as it may", {
   expect_error(loop(2)$run(0, list()), "2 time\\(s\\)", class = "hr_flow_limit")
   expect_identical(loop(2, "go_on")$run(0, list()), 102)
   expect_identical(loop(2)$run(5, list()), 105)
+  # A loop may end the flow: the step it goes back to gives the result.
+  last <- hr_flow(a = plus("a", 0), more = hr_node(plus("more"), back_to = "a", when = function(x) x < 3,
+                                                   max_times = 5), name = "last", max_usd = 1)
+  expect_identical(last$run(0, list()), 3)
   # A set number of rounds.
   twice <- hr_flow(a = plus("a", 0), again = hr_node(plus("again"), back_to = "a", max_times = 2,
                                                      at_limit = "go_on"),

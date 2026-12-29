@@ -126,6 +126,7 @@ Other agent:
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_seatbelt_profile}()},
+\code{\link{ag_step}()},
 \code{\link{ag_swarm}()},
 \code{\link{ag_swarm_arm}()},
 \code{\link{ag_swarm_combine}()},
