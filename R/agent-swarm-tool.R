@@ -541,6 +541,7 @@ print.ag_swarm <- function(x, ...) {
 #' @export
 #' @examples
 #' \dontrun{
+#' # Not run: `tasks` and `client` stand for yours, and a real model costs money.
 #' s <- ag_swarm(tasks, client, dir = "runs/a", max_usd = 10)
 #' ag_swarm_combine(s, test = "testthat", deliver = "branch")
 #' }

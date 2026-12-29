@@ -61,8 +61,8 @@ before its first run, or \code{NULL}.}
 }
 \value{
 A data frame of class \code{ag_swarm} with a row for each task, those
-that did not start included: \code{task}, \code{status}, \code{failure_kind}, \code{error},
-\code{changed} (whether the patch holds a change), \code{files} (those it touches,
+that did not start included: \code{task}, \code{status}, \code{failure_kind}, \code{error} (why
+the run did not finish), \code{changed} (whether the patch holds a change), \code{files} (those it touches,
 joined with \verb{;}), \code{overlaps} (the other tasks that touch one of them),
 \code{branch}, \code{spent_usd} (over every try, \code{NA} when unknown), \code{tries} and
 \code{run_dir}, the folder of the latest try, which \code{\link[=ag_result]{ag_result()}} reads.
