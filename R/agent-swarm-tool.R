@@ -381,17 +381,16 @@ ag_swarm_setup <- function(tasks, configs, client, model, sandbox, own) {
 #' Ask every run that is going on to stop before its next step.
 #' @noRd
 ag_swarm_halt <- function(dir) {
-  runs <- Sys.glob(file.path(ag_glob_literal(dir), "runs", "swarm", "*", "seed-*"))
+  # Listed, not globbed: no pattern can escape a special character in `dir` on
+  # Windows, where a backslash separates folders.
+  tasks <- list.files(file.path(dir, "runs", "swarm"), full.names = TRUE)
+  runs <- list.files(tasks, pattern = "^seed-", full.names = TRUE)
   for (r in runs[!file.exists(file.path(runs, "result.json"))]) {
     tryCatch(hr_request_stop(r), error = function(e) NULL)
   }
   message("The swarm was interrupted. Agents still running stop before their next step. ",
           "Once they have, make the same call again to go on.")
 }
-
-#' A path with the characters Sys.glob() reads as patterns escaped.
-#' @noRd
-ag_glob_literal <- function(path) gsub("([][*?\\\\])", "\\\\\\1", path)
 
 #' Every finished try on record, in the order they were made.
 #' @noRd

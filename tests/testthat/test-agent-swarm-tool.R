@@ -187,7 +187,8 @@ test_that("an interrupted swarm goes on from the same commit, and its spend coun
 })
 
 test_that("an interrupt asks every running agent to stop", {
-  dir <- withr::local_tempdir("swarm [a]*")
+  # Characters a search pattern would read; Windows allows no * in a name.
+  dir <- withr::local_tempdir(if (.Platform$OS.type == "windows") "swarm [a]" else "swarm [a]*")
   run <- function(n) {
     d <- file.path(dir, "runs", "swarm", n, "seed-1")
     dir.create(d, recursive = TRUE)

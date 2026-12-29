@@ -160,7 +160,6 @@
 "ag_gate_verdict","agent","function"
 "ag_git","agent","function"
 "ag_git_z","agent","function"
-"ag_glob_literal","agent","function"
 "ag_governor_left","agent","function"
 "ag_guard_count","agent","function"
 "ag_guards","agent","function"
