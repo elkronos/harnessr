@@ -10,6 +10,7 @@ test-agent-sandbox-image.R
 test-agent-seatbelt.R
 test-agent-shell.R
 test-agent-size.R
+test-agent-swarm.R
 test-agent-tool-function.R
 test-agent-trace-mine.R
 test-answer-notes.R

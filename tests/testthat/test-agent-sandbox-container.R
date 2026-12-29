@@ -112,3 +112,22 @@ test_that("a measured command reports its peak, and running out of memory is mar
   expect_error(ag_sandbox(ctoy(), kind = "container", image = img, cpus = -1),
                class = "gr_bad_setting")
 })
+
+test_that("patches merged in a container's workspace are what its next command reads", {
+  skip_on_cran()
+  img <- container_image()
+  sb <- ag_sandbox(ctoy(), kind = "container", image = img)
+  withr::defer(sb$dispose())
+  part <- function(path, text) {
+    sb$write(path, text)
+    on.exit(sb$reset())
+    sb$diff()
+  }
+  patches <- list(a = part("R/a.R", "f <- function(x) x + 5\n"), b = part("NOTES.md", "Five.\n"),
+                  c = part("R/a.R", "f <- function(x) x + 6\n"))
+  got <- harnessr:::ag_merge_patches(sb, patches)
+  expect_identical(names(got$left_out), "c")
+  sb$reset(got$patch)
+  out <- sb$exec(c("cat", "R/a.R", "NOTES.md"))
+  expect_identical(trimws(out$stdout), "f <- function(x) x + 5\nFive.")
+})

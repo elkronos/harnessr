@@ -52,8 +52,8 @@ verifier that \code{verifier.kind} names turned the change down); \code{"denied"
 }
 \description{
 Makes the \code{runner} \code{\link[=hr_experiment]{hr_experiment()}} calls for coding-agent runs: each
-arm is an \code{\link[=hr_config]{hr_config()}} (or an \code{\link[=ag_edits_arm]{ag_edits_arm()}}, which makes several runs
-of a task), each task an \code{\link[=ag_task]{ag_task()}}, and each run an
+arm is an \code{\link[=hr_config]{hr_config()}} (or an \code{\link[=ag_edits_arm]{ag_edits_arm()}} or \code{\link[=ag_swarm_arm]{ag_swarm_arm()}}, which
+make several runs of a task), each task an \code{\link[=ag_task]{ag_task()}}, and each run an
 \code{\link[=ag_run]{ag_run()}} in the run folder the experiment gives it. A run counts as
 solved when it ends \code{"passed"}, as unscored (\code{NA}) when the task has no
 tests (\code{"submitted"}), and as not solved otherwise.
@@ -102,6 +102,7 @@ Other agent:
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_seatbelt_profile}()},
+\code{\link{ag_swarm_arm}()},
 \code{\link{ag_task}()},
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},

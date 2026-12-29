@@ -284,6 +284,9 @@ what the list above keeps out of the core and the document layer:
   default. A person may switch a limit off on purpose, with an explicit
   argument; no profile, overlay, model or default may, and a limit switched
   off is recorded in run.json, the decision log and the report.
+- Several runs on work a person divided, each in its own sandbox, under one
+  budget that no model may change. No run starts another, and no model
+  passes messages between runs or merges their patches.
 
 These rules still bind it, as they bind every layer:
 

@@ -363,6 +363,10 @@ what is known in `spent_known_usd`. A run with a cap
 off lists it in `run.json`, `result.json`, its decision log and its
 report. "Caps" in `vignette("configuration")` covers all of this.
 
+An experiment arm that makes several runs of a task (`ag_edits_arm()`,
+`ag_swarm_arm()`) is held to the caps of its one configuration as a whole:
+each run gets only what is left of them.
+
 Denials stop a run too: `safety.max_denials` (5) of them, counting
 policy denials and reverted changes to protected paths. The setting is
 tighten-only, so an automated run may lower it and never raise it. Near a

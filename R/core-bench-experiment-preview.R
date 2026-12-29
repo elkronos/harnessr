@@ -12,8 +12,8 @@
 #' The worst case is the runs times the most one run may cost: `run_usd`, or
 #' else the arm's own cap (`budget.max_usd`) when the arm is an
 #' [hr_config()], or is held as a whole to the configuration in its `config`
-#' field, as `ag_edits_arm()` is. It is always shown. When a run has no limit in dollars it
-#' is `Inf`, and the preview says so. `max_usd`, the budget of the whole
+#' field, as `ag_edits_arm()` and `ag_swarm_arm()` are. It is always shown.
+#' When a run has no limit in dollars it is `Inf`, and the preview says so. `max_usd`, the budget of the whole
 #' experiment, is set beside it and not mixed into it.
 #'
 #' The expected cost, the time and the detectable difference need numbers

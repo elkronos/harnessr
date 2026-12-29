@@ -96,6 +96,10 @@
       "formals": ["write", "deny_read = file.path(path.expand(\"~\"), .ag_seatbelt_deny_read)"],
       "type": "function"
     },
+    "ag_swarm_arm": {
+      "formals": ["config", "parts"],
+      "type": "function"
+    },
     "ag_task": {
       "formals": ["repo", "prompt", "test = NULL", "ref = \"HEAD\"", "id = NULL", "protected = NULL", "hidden = NULL", "cluster = NULL", "replaced = c(\"remove\", \"keep\")", "family = NULL", "size = NULL", "tags = NULL", "test_parse = c(\"testthat\", \"exit\")"],
       "type": "function"
@@ -1587,6 +1591,11 @@
     },
     "print.ag_sandbox_size": {
       "class": "ag_sandbox_size",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_swarm_arm": {
+      "class": "ag_swarm_arm",
       "formals": ["x", "..."],
       "generic": "print"
     },

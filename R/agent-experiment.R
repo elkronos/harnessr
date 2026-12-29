@@ -12,8 +12,8 @@
 #' Agent runs as experiment runs
 #'
 #' Makes the `runner` [hr_experiment()] calls for coding-agent runs: each
-#' arm is an [hr_config()] (or an [ag_edits_arm()], which makes several runs
-#' of a task), each task an [ag_task()], and each run an
+#' arm is an [hr_config()] (or an [ag_edits_arm()] or [ag_swarm_arm()], which
+#' make several runs of a task), each task an [ag_task()], and each run an
 #' [ag_run()] in the run folder the experiment gives it. A run counts as
 #' solved when it ends `"passed"`, as unscored (`NA`) when the task has no
 #' tests (`"submitted"`), and as not solved otherwise.
@@ -84,8 +84,10 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
 #' the arms differ on it.
 #' @noRd
 ag_check_arms <- function(arms, model = NULL, sandbox = NULL) {
-  # An arm that edits its harness for each task runs on its configuration.
-  arms <- lapply(arms, function(a) if (inherits(a, "ag_edits_arm")) a$config else a)
+  # An arm that makes several runs of a task makes them on its configuration.
+  arms <- lapply(arms, function(a) {
+    if (inherits(a, c("ag_edits_arm", "ag_swarm_arm"))) a$config else a
+  })
   arms <- Filter(function(a) inherits(a, "hr_config"), arms)
   own <- lapply(arms, function(a) a$values[["model.actor"]])
   off <- names(arms)[vapply(own, function(m) {
@@ -117,9 +119,10 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
   warned <- FALSE
   runner <- function(arm, task, seed, run_dir) {
     edits <- inherits(arm, "ag_edits_arm")
-    if (!edits && !inherits(arm, "hr_config")) {
-      ag_abort("Each arm of an agent experiment must be an hr_config() or an ag_edits_arm().",
-               "gr_bad_setting")
+    swarm <- inherits(arm, "ag_swarm_arm")
+    if (!edits && !swarm && !inherits(arm, "hr_config")) {
+      ag_abort(paste("Each arm of an agent experiment must be an hr_config(), an ag_edits_arm()",
+                     "or an ag_swarm_arm()."), "gr_bad_setting")
     }
     if (!inherits(task, "ag_task")) {
       ag_abort("Each task of an agent experiment must be an ag_task().", "gr_bad_setting")
@@ -142,18 +145,26 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
                          "hr_cache_client(client, NULL) to sample each run."), call = NULL)))
     }
     seen <<- union(seen, task$id)
-    once <- function(config, dir) {
-      res <- do.call(ag_run, c(list(task, cl, config, model = model, run_dir = dir,
-                                    sandbox = sandbox), draw, sandbox_args))
+    once <- function(config, dir, work = task, args = sandbox_args) {
+      res <- do.call(ag_run, c(list(work, cl, config, model = model, run_dir = dir,
+                                    sandbox = sandbox), draw, args))
       list(res = res, rec = ag_runner_record(res, cl))
     }
     if (edits) return(ag_edits_run(arm, task, run_dir, once, cl, model))
+    if (swarm) {
+      # Only the merged change is handed over, not each part's.
+      each <- sandbox_args[setdiff(names(sandbox_args), "deliver")]
+      return(ag_swarm_run(arm, task, run_dir, function(config, dir, part) {
+        once(config, dir, part, each)
+      }, cl, model, sandbox, sandbox_args))
+    }
     once(arm, run_dir)$rec
   }
   # hr_experiment() calls this with every arm before the first run.
   attr(runner, "details") <- c(list(kind = "coding agent", client = client, model = model,
                                     sandbox = sandbox), sandbox_args)
   if (check) attr(runner, "check_arms") <- function(arms) ag_check_arms(arms, model, sandbox)
+  attr(runner, "check_tasks") <- ag_swarm_check_tasks
   runner
 }
 

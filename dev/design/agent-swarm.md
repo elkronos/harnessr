@@ -1,6 +1,8 @@
 # Design: coding-agent swarms, as a tool and as a testable arm
 
-Status: draft for review, third version. Nothing here is implemented.
+Status: the arm, `ag_swarm_arm()`, is built (`R/agent-swarm.R`), with the rule
+change below. `ag_swarm()` and `ag_swarm_combine()` are not. Where the arm as
+built differs from this draft, "The arm as built" says so.
 
 ## Summary
 
@@ -104,6 +106,22 @@ where `hr_experiment_preview()` looks for the cap.
 Hidden tests are never given to a part. Files they replace are removed from
 every part's workspace, as `ag_run()` does. A task with no parts is an error
 for that run and sends nothing.
+
+### The arm as built
+
+- The fields are `swarm_parts`, `swarm_started`, `swarm_finished`,
+  `swarm_merged`, `swarm_left_out`, `swarm_longest_s` and `swarm_note`. The
+  draft had `swarm_passed`, which would also have counted parts with no test,
+  and `swarm_combined`. `swarm_started` and `swarm_note` say when a share was
+  too small.
+- A task that a list of `parts` does not name stops the experiment before its
+  first run, not only its own run.
+- The merged patch goes through the gate and the finish of `ag_run()` with no
+  model turn. It gets no repair round.
+- The tests run on the merged patch even when a cap is used up, since judging
+  makes no model call.
+- With `deliver = "branch"`, only the merged change becomes a branch.
+- A function given as `parts` gets the task without its hidden tests.
 
 ## Using it for work
 
@@ -272,8 +290,8 @@ so they say nothing about which arm is better.
 | A commit made between two tasks | They started from different commits, hence the pin |
 | Tests that already pass, and no edit | `passed` with an empty patch, hence `changed` |
 
-**Not checked:** a hosted model and its real cost, Windows and macOS, the
-arm's time cap, and `retry` and the `STOP` files on interrupt as part of a
+**Not checked:** a hosted model and its real cost, Windows and macOS, and
+`retry` and the `STOP` files on interrupt as part of a
 wrapper, since that wrapper does not exist yet.
 
 ## Known limits
@@ -342,7 +360,7 @@ NOTES-primitives tests will fail until their files are updated.
 
 Two pull requests, the testable part first:
 
-1. **The arm.** `R/agent-swarm.R` with the internal combine step and
+1. **The arm.** Built. `R/agent-swarm.R` with the internal combine step and
    `ag_swarm_arm()`, the branch in `ag_experiment_runner()`, the shared cap
    code, the rule change, and their documentation.
 2. **The tool.** `ag_swarm()` and `ag_swarm_combine()`, and theirs.
@@ -384,11 +402,12 @@ citing them elsewhere.
 
 ## Decisions needed
 
-1. **The rule change**, which is the maintainer's call.
+1. **The rule change**, which is the maintainer's call. Approved, and made with
+   the arm.
 2. **The name.** `ag_swarm` is easy to find and suggests agents that
    cooperate. This draft keeps it and says in the first sentence of each help
    page that they work independently.
-3. **The order.** This draft builds the arm first.
+3. **The order.** The arm first. Settled: it is built.
 
 ## Sources
 

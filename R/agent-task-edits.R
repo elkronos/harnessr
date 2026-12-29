@@ -257,8 +257,22 @@ ag_edits_best <- function(st, among) {
 #' @noRd
 ag_edits_try <- function(st, name, texts, once) {
   config <- ag_edits_config(ag_edits_left(st), texts, file.path(st$dir, paste0(name, "-notes")))
-  dir <- file.path(st$dir, name)
-  hr_progress(paste("edits", name), event = "start")
+  got <- ag_arm_run(st, name, config, file.path(st$dir, name), once, "edits")
+  out <- list(res = got$res, rec = got$rec, visible = ag_edit_visible(ag_edit_trace_steps(got$res)))
+  # Running out of memory may have happened in the hidden tests, so it is not
+  # read as a run that did not finish.
+  out$visible$ended <- got$res$status %in% c("passed", "failed", "submitted") ||
+    identical(got$res$stop_reason, "out_of_memory")
+  st$runs[[name]] <- out
+  out
+}
+
+#' One run of an arm that makes several: run it in `dir`, count what it used
+#' in `st$used`, and keep the arm's running spend on file. Its result and
+#' record are kept in `st$runs` and returned.
+#' @noRd
+ag_arm_run <- function(st, name, config, dir, once, what) {
+  hr_progress(paste(what, name), event = "start")
   before <- st$used$usd
   # While a run is on, what the arm has spent is not known: a process that
   # dies now must not leave a smaller number behind.
@@ -278,14 +292,9 @@ ag_edits_try <- function(st, name, texts, once) {
   st$used$calls <- st$used$calls + n(r$calls)
   st$used$tokens <- st$used$tokens + n(r$tokens_in) + n(r$tokens_out)
   ag_edits_spend_file(st, st$used$usd)
-  out <- list(res = got$res, rec = r, visible = ag_edit_visible(ag_edit_trace_steps(got$res)))
-  # Running out of memory may have happened in the hidden tests, so it is not
-  # read as a run that did not finish.
-  out$visible$ended <- got$res$status %in% c("passed", "failed", "submitted") ||
-    identical(got$res$stop_reason, "out_of_memory")
-  st$runs[[name]] <- out
-  hr_progress(paste("edits", name), event = "end")
-  out
+  st$runs[[name]] <- got
+  hr_progress(paste(what, name), event = "end")
+  got
 }
 
 #' The arm's running spend, where [hr_experiment()] looks for it.

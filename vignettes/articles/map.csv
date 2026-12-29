@@ -64,4 +64,5 @@ Coding agent,Read a run back,ag_trace_mine,agent,What a run did
 Coding agent,Compare settings,ag_task_set,experiments,Task sets
 Coding agent,Compare settings,ag_experiment_runner,experiments,Coding-agent runs as experiment runs
 Coding agent,Compare settings,ag_edits_arm,experiments,An arm that edits its harness for each task
+Coding agent,Compare settings,ag_swarm_arm,experiments,A swarm as an arm
 Coding agent,Compare settings,ag_calibrate,experiments,Calibration

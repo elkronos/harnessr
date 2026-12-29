@@ -727,4 +727,5 @@ reference:
   - ag_prompt_set
   - ag_experiment_runner
   - ag_edits_arm
+  - ag_swarm_arm
   - ag_calibrate

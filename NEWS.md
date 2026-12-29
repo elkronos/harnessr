@@ -215,6 +215,13 @@
   a reversal said in quite other words can still pass.
 ## Coding agent
 
+* **An arm in which several agents share a task.** `ag_swarm_arm()` makes an
+  arm for `hr_experiment()` that gives each part of a task, as you divide it,
+  to a separate agent. It merges their patches and lets the task's own tests
+  judge the result. The whole arm is held to one configuration's caps, so it
+  can be compared with one agent at the same limits. The agents do not talk
+  to each other, and a patch that conflicts is left out and named. Whether
+  this beats one agent has not been measured, and nothing uses it otherwise.
 * A file whose name is not ASCII and sorts first no longer stops a coding
   run, `ag_resume()`, `ag_diagnose()`, the `view` tool, `hr_instructions()`
   with a pattern, the document tools or a merge of claims. R refused to sort

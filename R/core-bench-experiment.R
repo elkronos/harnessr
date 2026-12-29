@@ -292,6 +292,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   # anything is written or spent.
   check_arms <- attr(runner, "check_arms", exact = TRUE)
   if (is.function(check_arms)) check_arms(arms)
+  # Or tasks an arm cannot run.
+  check_tasks <- attr(runner, "check_tasks", exact = TRUE)
+  if (is.function(check_tasks)) check_tasks(arms, task_list)
 
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   claim <- exp_claim(dir)

@@ -340,6 +340,62 @@ the arm's runs and the editor's requests together, so at most it spends what
 the plain arm may. `edits.json` in the run folder says what each edit was
 and why it was kept or dropped.
 
+## A swarm as an arm {#swarm-arm}
+
+`ag_swarm_arm()` makes an arm in which several agents share a task, to measure
+whether that beats one agent. You divide the task into parts. Each part goes
+to a separate agent that starts from the same commit, and the agents do not
+talk to each other. Their patches are merged, and the task's own tests judge
+the result. Whether this helps has not been measured here.
+
+Give the parts by task id. A part is a prompt, or a prompt with a test of its
+own:
+
+```{r}
+parts <- list(`fix-and-document` = list(
+  fix = list(prompt = "Fix f() for negative input.", test = c("Rscript", "check-f.R"),
+             test_parse = "exit"),
+  document = "Document the return value of g()."))
+swarm <- ag_swarm_arm(ref, parts)
+swarm
+```
+
+Every task of the experiment needs its parts in the list, or the experiment
+stops before its first run. `parts` can also be a function that takes the task
+and returns its parts. The rest is as for any arm:
+
+```{r eval = FALSE}
+ex <- hr_experiment(list(one = ref, one_rerun = ref, swarm = ag_swarm_arm(ref, parts)),
+                    tasks, runner, "runs/swarm", seeds = 1:5, max_usd = 60, run_usd = 3,
+                    reruns = "one_rerun")
+hr_experiment_report(ex, "one", rerun = "one_rerun")
+```
+
+Three rules keep the comparison fair:
+
+- The caps of the configuration hold for the whole swarm. Each part gets an
+  equal share of what is left, and what it does not use passes on.
+- A part never sees the hidden tests, and a part without a test of its own is
+  not given the task's: that can fail until the other parts are done.
+- The task's tests alone decide the score. A part that failed, or whose patch
+  conflicts with an earlier one, is left out and recorded.
+
+These columns of `as.data.frame(ex)` say what happened. `swarm.json` in the
+run folder has the outcome of each part.
+
+| Column | Meaning |
+|---|---|
+| `swarm_parts`, `swarm_started`, `swarm_finished` | How many parts there were, made a model call, and ended `"passed"` or `"submitted"` |
+| `swarm_merged`, `swarm_left_out` | How many patches went in, and the parts whose patch conflicted |
+| `swarm_longest_s` | The seconds the longest part took |
+| `swarm_note` | Why a part could not start, such as a cap whose share was too small |
+
+Read `swarm_started` before the scores. A low cap divided among several parts
+can be too small for any of them to begin, which says nothing about swarms.
+The parts run one after another, so compare `swarm_longest_s`, not `seconds`,
+with one agent's time: with a worker for each part, that is the least the
+parts could take.
+
 ## Task sets {#task-sets}
 
 A task set is a frozen list of task specifications that experiments are

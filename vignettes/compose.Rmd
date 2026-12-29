@@ -414,8 +414,9 @@ Steps do not have to read documents. This chain drafts code with a model, runs
 the tests on the draft, and asks the model once to fix a draft that failed.
 `hr_step_command()` (see `vignette("evaluate")`) runs the tests: it runs one
 program you name and reads its result as `"passed"` or `"failed"`. You write
-each step and their order: harnessr has no multi-agent orchestration, and no
-model picks the next step.
+each step and their order: no model picks the next step, and a chain does not
+start agents that work together. To test several coding agents on the parts of
+one task, see "A swarm as an arm" in `vignette("experiments")`.
 
 The chain has two checks:
 
