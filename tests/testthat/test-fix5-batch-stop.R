@@ -139,6 +139,50 @@ test_that("no caller takes an interrupted batch for the failure of one part", {
   expect_identical(again$status, c("passed", "passed"))
 })
 
+test_that("the folder of a batch's notes goes, whenever the interrupt or the last note comes", {
+  bs_skip()
+  local_registries()
+  bs_model()
+  folders <- function() list.files(tempdir(), "^hr-batch-")
+  before <- folders()
+  # An interrupt just after the first step of the clean-up on exit: the first
+  # call here is where the error is caught, the second puts the plan back, and the
+  # third starts the clean-up.
+  real <- harnessr:::hold_interrupts
+  calls <- 0L
+  local_mocked_bindings(hold_interrupts = function(expr) {
+    out <- real(expr)
+    calls <<- calls + 1L
+    if (calls == 3L) {
+      signalCondition(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+    }
+    out
+  })
+  made <- character(0)
+  local_mocked_bindings(plan = function(...) "sequential", .package = "future")
+  local_mocked_bindings(future_lapply = function(X, FUN, ...) {
+    made <<- setdiff(folders(), before)
+    stop(getExportedValue("future", "FutureInterruptError")("interrupted"))
+  }, .package = "future.apply")
+  file <- withr::local_tempfile(fileext = ".txt", lines = bs_text(4))
+  seg <- quiet(gr_segment(gr_ingest(file), list(method = "paragraph", max_tokens = 150)))
+  cl <- hr_backend_client(function(m, p) "Sales fell.", model = "bs-m")
+  end <- tryCatch(quiet(gr_read(seg, "What?", cl, bs_read, trace = hr_trace())),
+                  interrupt = function(e) "stopped")
+  expect_identical(end, "stopped")
+  expect_length(made, 1L)
+  expect_gte(calls, 4L)
+  expect_identical(folders(), before)
+  # A worker told to stop writes for a moment longer.
+  d <- withr::local_tempdir()
+  writeLines("x", file.path(d, "a"))
+  system(sprintf("i=0; while [ $i -lt 20000 ]; do i=$((i+1)); : > %s/w$i; done 2>/dev/null",
+                 shQuote(d)), wait = FALSE, ignore.stderr = TRUE)
+  harnessr:::batch_notes_drop(d)
+  expect_false(dir.exists(d))
+  expect_silent(harnessr:::batch_notes_drop(NULL))
+})
+
 test_that("an interrupt during the clean-up waits for it, and is reported", {
   int <- function() withRestarts({
     signalCondition(structure(class = c("interrupt", "condition"),

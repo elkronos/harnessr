@@ -884,6 +884,7 @@
 "baseline_tokens","core","function"
 "batch_collect","core","function"
 "batch_interrupted","core","function"
+"batch_notes_drop","core","function"
 "batch_recover","core","function"
 "batch_share","core","function"
 "batch_shortfall","core","function"
