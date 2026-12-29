@@ -31,7 +31,7 @@ tool_client <- function(log = tempfile("log-"), usage = c(50L, 10L), hook = NULL
       return(gr_result(TRUE, plan, finish_reason = "stop", usage = use))
     }
     word <- names(fix)[vapply(names(fix), grepl, NA, x = all, fixed = TRUE)]
-    cat(if (length(word)) word[1] else "NONE", Sys.getpid(), "\n", file = log, append = TRUE)
+    cat(paste(if (length(word)) word[1] else "NONE", Sys.getpid(), "\n"), file = log, append = TRUE)
     if (!is.null(hook)) hook(word)
     if (any(vapply(messages, function(m) identical(m$role, "tool"), NA)) || !length(word)) {
       return(gr_result(TRUE, "Finished.", finish_reason = "stop", usage = use))
@@ -213,8 +213,11 @@ test_that("a worker has this session's options, models, tools and prompt sets", 
   repo <- tool_repo()
   seen <- withr::local_tempfile()
   client <- tool_client(hook = function(word) {
-    cat(harnessr::hr_options("offline_only"), harnessr::hr_options("temperature"),
-        harnessr::hr_model_info("mock-model")$output_usd, Sys.getenv("SWARM_OWN"), "\n", file = seen, append = TRUE)
+    # One piece, so one write: two workers write here at once, and cat() writes
+    # several pieces one by one, which mixed their lines.
+    cat(paste0(paste(harnessr::hr_options("offline_only"), harnessr::hr_options("temperature"),
+                     harnessr::hr_model_info("mock-model")$output_usd, Sys.getenv("SWARM_OWN")), "\n"),
+        file = seen, append = TRUE)
   })
   cfg <- small(tools.extra = "house_rules", prompts.set = "swarm-test")
   s <- ag_swarm(two_tasks(repo), client, cfg, here_dir(), max_usd = 2, model = "mock-model",
