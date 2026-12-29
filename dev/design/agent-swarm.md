@@ -123,6 +123,25 @@ for that run and sends nothing.
 - With `deliver = "branch"`, only the merged change becomes a branch.
 - A function given as `parts` gets the task without its hidden tests.
 
+### A model that divides the work
+
+`ag_swarm_planner(max_agents, model, client)` goes in place of `parts`
+(`R/agent-swarm-plan.R`). It is one request before any agent starts:
+
+- The planner reads the task and the file names. It answers with parts, or
+  with none for one agent. A tool that an agent calls to start others was not
+  chosen: the harness could then not hold back a share for each, and a run
+  would start runs.
+- One part, or a plan that cannot be used, gives one agent on the whole task,
+  with the task's own test. A plan above `max_agents` is refused whole, since
+  cutting it down would leave work out.
+- A part holds a name and a prompt. It has no test, because a test a model
+  wrote for its own division would not show that the part is right.
+- The planner's request counts toward the arm's caps.
+
+Not built: a planner that reads files before it decides, that gives parts
+different models or shares, or that plans again after seeing results.
+
 ## Using it for work
 
 ```r
@@ -296,8 +315,7 @@ wrapper, since that wrapper does not exist yet.
 
 ## Known limits
 
-- Dividing the work is the person's job, and a poor division will lose to one
-  agent.
+- A poor division will lose to one agent, whoever made it.
 - A conflict is reported, not resolved.
 - Under `automated`, the default, any call the policy would ask about is
   denied. `approve_rules` is the way to allow exact commands.
@@ -308,7 +326,6 @@ wrapper, since that wrapper does not exist yet.
 
 | Idea | Why not now |
 |---|---|
-| A model that divides the work | `parts` can be a function, so an experiment can try this later without a new interface |
 | Messages between agents | Adds cost and a route for untrusted text, with little evidence of benefit for coding |
 | A model that resolves conflicts | It would write code no part's tests cover |
 | Racing several agents on one task | It needs a rule for choosing a winner without the hidden tests |
@@ -324,7 +341,10 @@ mention it. Add there:
 >   budget that no model may change. No run starts another, and no model
 >   passes messages between runs or merges their patches.
 
-If a later study lets a model divide the work, that needs its own proposal.
+The maintainer then asked for a model to be able to divide the work and choose
+how many agents do it. The rule in CONTRIBUTING.md now allows that when a
+person turns it on and sets the most agents. See "A model that divides the
+work".
 
 ## Documentation changes
 

@@ -13,8 +13,8 @@ ag_swarm_arm(config, parts)
 \item{config}{The \code{\link[=hr_config]{hr_config()}} every part runs with. One with
 \code{safety.apply_patch} on is refused.}
 
-\item{parts}{The parts of each task: a list by task id, or a function of
-the task. See Parts.}
+\item{parts}{The parts of each task: a list by task id, a function of the
+task, or an \code{\link[=ag_swarm_planner]{ag_swarm_planner()}}. See Parts.}
 
 \item{x}{An \code{ag_swarm_arm}.}
 
@@ -23,7 +23,8 @@ the task. See Parts.}
 \value{
 An object of class \code{ag_swarm_arm}, for the \code{arms} of
 \code{\link[=hr_experiment]{hr_experiment()}}. Its hash covers \code{config} and \code{parts}. A function is
-hashed as its code, without the values it captured.
+hashed as its code, without the values it captured, and a planner as its
+model and limits.
 
 The record of its runs has the fields of \code{\link[=ag_experiment_runner]{ag_experiment_runner()}} for
 the merged patch, with these totals over everything the arm did:
@@ -31,7 +32,12 @@ the merged patch, with these totals over everything the arm did:
 counts. It adds \code{swarm_parts} (how many parts), \code{swarm_started},
 \code{swarm_finished} (how many ended \code{"passed"} or \code{"submitted"}),
 \code{swarm_merged} (how many patches went in), \code{swarm_left_out} (the parts
-that conflicted, joined with \verb{;}), \code{swarm_longest_s} and \code{swarm_note}.
+that conflicted, joined with \verb{;}), \code{swarm_longest_s}, \code{swarm_note},
+\code{swarm_plan} (what an \code{\link[=ag_swarm_planner]{ag_swarm_planner()}} led to: \code{"divided"}, \code{"one"}
+agent, or a plan \code{"refused"}; \code{NA} without one) and \code{swarm_plan_usd}. A
+task left to one agent has one part, run in \code{whole}, and nothing to
+merge.
+
 The run folder holds each part in \verb{parts/<name>}, the merged run in
 \code{merged}, and \code{swarm.json} with the outcome of each part.
 }
@@ -40,7 +46,8 @@ The run folder holds each part in \verb{parts/<name>}, the merged run in
 \code{\link[=ag_experiment_runner]{ag_experiment_runner()}}, that gives each part of a task to a separate
 agent and tests their patches together. It is for a study of whether that
 beats one agent. The agents work independently: they do not talk to each
-other, and you divide the task, not a model.
+other. You divide the task, or let a model divide it within limits you set
+(\code{\link[=ag_swarm_planner]{ag_swarm_planner()}}).
 }
 \details{
 For each task and seed the arm:
@@ -55,8 +62,9 @@ before it is left out and named, never edited to fit;
 }
 \section{Parts}{
 
-\code{parts} is a list by task id, or a function of the task that returns the
-parts of that task. The parts of one task are a list or a character
+\code{parts} is a list by task id, a function of the task that returns the
+parts of that task, or an \code{\link[=ag_swarm_planner]{ag_swarm_planner()}}. The rest of this section is
+about parts you give. The parts of one task are a list or a character
 vector, named or not. Each is a prompt, or a list with \code{prompt} and
 optionally \code{test} and \code{test_parse}, as in \code{\link[=ag_task]{ag_task()}}.
 
@@ -129,6 +137,7 @@ Other agent:
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_seatbelt_profile}()},
+\code{\link{ag_swarm_planner}()},
 \code{\link{ag_task}()},
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},

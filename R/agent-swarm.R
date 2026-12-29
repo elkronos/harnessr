@@ -2,10 +2,11 @@
 #
 # A person divides the task into parts. Each part is an ordinary ag_run()
 # from the same commit; the patches are merged and the task's own tests judge
-# the result. No agent sees another's work, no model divides or merges
-# anything, and no run starts another. It exists to be measured against one
+# the result. No agent sees another's work, no model merges anything, and no
+# run starts another. It exists to be measured against one
 # agent on the same task, so the whole arm is held to one configuration's
-# caps.
+# caps. A model divides the task only when a person puts an
+# ag_swarm_planner() in place of the parts (agent-swarm-plan.R).
 #
 # The merged patch goes through the gate and the finish of ag_run() itself,
 # with no model turn, so hidden tests, protected paths, the search for
@@ -17,7 +18,8 @@
 #' [ag_experiment_runner()], that gives each part of a task to a separate
 #' agent and tests their patches together. It is for a study of whether that
 #' beats one agent. The agents work independently: they do not talk to each
-#' other, and you divide the task, not a model.
+#' other. You divide the task, or let a model divide it within limits you set
+#' ([ag_swarm_planner()]).
 #'
 #' For each task and seed the arm:
 #' \enumerate{
@@ -30,8 +32,9 @@
 #' }
 #'
 #' @section Parts:
-#' `parts` is a list by task id, or a function of the task that returns the
-#' parts of that task. The parts of one task are a list or a character
+#' `parts` is a list by task id, a function of the task that returns the
+#' parts of that task, or an [ag_swarm_planner()]. The rest of this section is
+#' about parts you give. The parts of one task are a list or a character
 #' vector, named or not. Each is a prompt, or a list with `prompt` and
 #' optionally `test` and `test_parse`, as in [ag_task()].
 #'
@@ -64,13 +67,14 @@
 #'
 #' @param config The [hr_config()] every part runs with. One with
 #'   `safety.apply_patch` on is refused.
-#' @param parts The parts of each task: a list by task id, or a function of
-#'   the task. See Parts.
+#' @param parts The parts of each task: a list by task id, a function of the
+#'   task, or an [ag_swarm_planner()]. See Parts.
 #' @param x An `ag_swarm_arm`.
 #' @param ... Ignored.
 #' @return An object of class `ag_swarm_arm`, for the `arms` of
 #'   [hr_experiment()]. Its hash covers `config` and `parts`. A function is
-#'   hashed as its code, without the values it captured.
+#'   hashed as its code, without the values it captured, and a planner as its
+#'   model and limits.
 #'
 #'   The record of its runs has the fields of [ag_experiment_runner()] for
 #'   the merged patch, with these totals over everything the arm did:
@@ -78,7 +82,12 @@
 #'   counts. It adds `swarm_parts` (how many parts), `swarm_started`,
 #'   `swarm_finished` (how many ended `"passed"` or `"submitted"`),
 #'   `swarm_merged` (how many patches went in), `swarm_left_out` (the parts
-#'   that conflicted, joined with `;`), `swarm_longest_s` and `swarm_note`.
+#'   that conflicted, joined with `;`), `swarm_longest_s`, `swarm_note`,
+#'   `swarm_plan` (what an [ag_swarm_planner()] led to: `"divided"`, `"one"`
+#'   agent, or a plan `"refused"`; `NA` without one) and `swarm_plan_usd`. A
+#'   task left to one agent has one part, run in `whole`, and nothing to
+#'   merge.
+#'
 #'   The run folder holds each part in `parts/<name>`, the merged run in
 #'   `merged`, and `swarm.json` with the outcome of each part.
 #' @seealso [ag_experiment_runner()], [hr_experiment()], [ag_edits_arm()]
@@ -102,17 +111,19 @@ ag_swarm_arm <- function(config, parts) {
                    "part would change your working tree before the parts were tested together."),
              "gr_bad_setting")
   }
-  if (!is.function(parts)) {
+  if (!is.function(parts) && !inherits(parts, "ag_swarm_planner")) {
     if (!is.list(parts) || !length(parts) || is.null(names(parts)) || anyNA(names(parts)) ||
         any(!nzchar(names(parts))) || anyDuplicated(names(parts))) {
-      ag_abort(paste("`parts` must be a function of the task, or a list named by task id, each",
-                     "id once."), "gr_bad_setting")
+      ag_abort(paste("`parts` must be a list named by task id, each id once, a function of the",
+                     "task, or an ag_swarm_planner()."), "gr_bad_setting")
     }
     parts <- stats::setNames(lapply(names(parts), function(id) ag_swarm_parts(parts[[id]], id)),
                              names(parts))
   }
   hash <- hr_hash(list(kind = "ag_swarm_arm", version = 1L, config = hr_config_hash(config),
-                       parts = parts))
+                       parts = if (inherits(parts, "ag_swarm_planner")) {
+                         ag_swarm_planner_key(parts)
+                       } else parts))
   structure(list(config = config, parts = parts, hash = hash),
             class = c("ag_swarm_arm", "hr_arm"))
 }
@@ -121,9 +132,13 @@ ag_swarm_arm <- function(config, parts) {
 #' @export
 print.ag_swarm_arm <- function(x, ...) {
   cat(sprintf("<ag_swarm_arm> %s profile, %s\n", x$config$profile,
-              if (is.function(x$parts)) "parts from a function of the task" else {
-                sprintf("%d task(s) in %d parts", length(x$parts), sum(lengths(x$parts)))
-              }))
+              if (is.function(x$parts)) "parts from a function of the task" else
+                if (inherits(x$parts, "ag_swarm_planner")) {
+                  sprintf("divided by %s among up to %d agents",
+                          x$parts$model %ag||% "the model that runs the task", x$parts$max_agents)
+                } else {
+                  sprintf("%d task(s) in %d parts", length(x$parts), sum(lengths(x$parts)))
+                }))
   cat(sprintf("  the whole arm is held to %s US dollars and %s calls a task\n",
               format(x$config$values[["budget.max_usd"]]),
               format(x$config$values[["budget.max_calls"]])))
@@ -194,33 +209,78 @@ ag_swarm_parts_of <- function(arm, task) {
 #' arm given as a list. A function is called when its task runs.
 #' @noRd
 ag_swarm_check_tasks <- function(arms, tasks) {
-  for (arm in Filter(function(a) inherits(a, "ag_swarm_arm") && is.list(a$parts), arms)) {
+  given <- function(a) {
+    inherits(a, "ag_swarm_arm") && is.list(a$parts) && !inherits(a$parts, "ag_swarm_planner")
+  }
+  for (arm in Filter(given, arms)) {
     for (task in Filter(function(t) inherits(t, "ag_task"), tasks)) ag_swarm_parts_of(arm, task)
   }
   invisible(NULL)
 }
 
-#' One run of the arm. `once(config, dir, task)` runs a task and gives the
-#' result and its record; `client` and `model` are the run's own, and `args`
-#' what the runner passes to every run.
+#' One run of the arm. `once(config, dir, task, whole)` runs a part, or the
+#' `whole` task, and gives the result and its record; `client`, `model` and
+#' `draw` are the run's own, and `args` what the runner passes to every run.
 #' @noRd
 ag_swarm_run <- function(arm, task, run_dir, once, client, model = NULL, sandbox = NULL,
-                         args = list()) {
-  parts <- ag_swarm_parts_of(arm, task)
+                         args = list(), draw = list()) {
+  planner <- if (inherits(arm$parts, "ag_swarm_planner")) arm$parts
+  parts <- if (is.null(planner)) ag_swarm_parts_of(arm, task) else {
+    asker <- list(client = planner$client %ag||% client,
+                  model = planner$model %ag||% model %ag||% arm$config$values[["model.actor"]] %ag||%
+                    ag_client_model(client))
+    ag_arm_priced(asker, arm$config, "planner")
+    NULL
+  }
   st <- new.env(parent = emptyenv())
   st$dir <- run_dir
   st$config <- arm$config
   st$started <- Sys.time()
   st$runs <- list()
   st$used <- list(usd = 0, steps = 0, calls = 0, tokens = 0)
+  st$editor <- list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0)
+  st$parts <- list()
   st$note <- NA_character_
+  st$plan <- NA_character_
   # Every part starts from this commit, whatever `ref` points at later.
   whole <- task
   whole$ref <- ag_git(c("-C", task$repo, "rev-parse", "--verify", paste0(task$ref, "^{commit}")))
   hr_watch({
-    st$parts <- ag_swarm_each(st, whole, parts, once)
+    if (!is.null(planner)) parts <- ag_swarm_plan(st, whole, planner, asker, draw)
+    if (is.null(parts)) {
+      # The task's own run, with its tests, is the answer.
+      why <- ag_edits_short(st)
+      if (is.null(why)) return(ag_swarm_whole(st, whole, once))
+      st$note <- why
+    } else {
+      st$parts <- ag_swarm_each(st, whole, parts, once)
+    }
     ag_swarm_finish(st, whole, client, model, sandbox, args)
   }, dir = run_dir)
+}
+
+#' One agent on the whole task, on what the planner left. Its run is the
+#' arm's answer.
+#' @noRd
+ag_swarm_whole <- function(st, task, once) {
+  got <- ag_arm_run(st, "whole", ag_edits_left(st), file.path(st$dir, "whole"),
+                    function(config, dir) once(config, dir, task, whole = TRUE), "swarm")
+  st$parts <- list(whole = ag_swarm_row(got))
+  ag_swarm_record(st, got$rec)
+}
+
+#' The outcome of one part.
+#' @noRd
+ag_swarm_row <- function(got) {
+  r <- got$rec
+  status <- got$res$status
+  row <- list(status = status, calls = r$calls, spent_usd = r$spent_usd,
+              seconds = r$seconds %ag||% 0, patch = got$res$patch %ag||% "",
+              files_ignored = r$ignored_files)
+  if (!status %in% c("passed", "submitted")) {
+    row$why <- as.character(got$res$stop_reason %ag||% NA)
+  }
+  row
 }
 
 #' Run each part on its share of what is left. Returns the outcome of each.
@@ -229,14 +289,14 @@ ag_swarm_each <- function(st, task, parts, once) {
   out <- list()
   for (n in names(parts)) {
     p <- parts[[n]]
-    row <- list(status = "not_started", calls = 0, spent_usd = 0, seconds = 0, patch = "")
     share <- ag_swarm_share(st, length(parts) - length(out))
     # An interrupt stops a part without a request to stop.
     halted <- any(vapply(out, function(o) identical(o$status, "stopped"), NA))
     why <- if (halted) "asked to stop" else ag_edits_short(st) %ag||% attr(share, "short")
     if (!is.null(why)) {
       if (is.na(st$note)) st$note <- why
-      out[[n]] <- c(row, list(why = why))
+      out[[n]] <- list(status = "not_started", calls = 0, spent_usd = 0, seconds = 0, patch = "",
+                       why = why)
       next
     }
     part <- ag_task(task$repo, p$prompt, test = p$test, ref = task$ref, id = n,
@@ -246,19 +306,10 @@ ag_swarm_each <- function(st, task, parts, once) {
     if (length(task$hidden) && identical(task$replaced, "remove")) part$removed <- names(task$hidden)
     got <- ag_arm_run(st, n, share, file.path(st$dir, "parts", n),
                       function(config, dir) once(config, dir, part), "swarm")
-    r <- got$rec
-    row$status <- got$res$status
-    row$calls <- r$calls
-    row$spent_usd <- r$spent_usd
-    row$seconds <- r$seconds %ag||% 0
-    row$files_ignored <- r$ignored_files
-    row$patch <- got$res$patch %ag||% ""
-    row$why <- if (!row$status %in% c("passed", "submitted")) {
-      as.character(got$res$stop_reason %ag||% NA)
-    }
-    if (is.na(st$note) && identical(row$status, "budget") && r$calls %in% 0) {
+    row <- ag_swarm_row(got)
+    if (is.na(st$note) && identical(row$status, "budget") && row$calls %in% 0) {
       st$note <- sprintf("a share of %s was too small for part '%s'",
-                         sub("^cap:", "budget.", r$failure_kind %ag||% "the budget"), n)
+                         sub("^cap:", "budget.", got$rec$failure_kind %ag||% "the budget"), n)
     }
     out[[n]] <- row
   }
@@ -330,6 +381,7 @@ ag_swarm_record <- function(st, rec) {
               "governor_refusals")) {
     if (length(st$runs)) rec[[k]] <- add(k)
   }
+  for (k in c("tokens_in", "tokens_out")) rec[[k]] <- (rec[[k]] %ag||% 0) + st$editor[[k]]
   rec$calls <- st$used$calls
   rec$spent_usd <- st$used$usd
   rec$seconds <- round(as.numeric(difftime(Sys.time(), st$started, units = "secs")), 1)
@@ -345,8 +397,9 @@ ag_swarm_record <- function(st, rec) {
     swarm_left_out = if (length(st$left_out)) paste(names(st$left_out), collapse = ";") else
       NA_character_,
     swarm_longest_s = max(0, vapply(st$parts, function(p) as.numeric(p$seconds), 0)),
-    swarm_note = st$note)
-  ag_write_json(c(extra, list(parts = lapply(st$parts, function(p) {
+    swarm_note = st$note, swarm_plan = st$plan,
+    swarm_plan_usd = if (is.na(st$plan)) NA_real_ else st$editor$usd)
+  ag_write_json(c(extra, list(plan_why = st$why, parts = lapply(st$parts, function(p) {
     p$changed <- ag_is_patch(p$patch)
     p$patch <- NULL
     p

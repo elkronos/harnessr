@@ -313,6 +313,7 @@ the test above checks only `hr_` names.
 | `ag_experiment_runner()` | `hr_experiment()`, `ag_calibrate()` | test-run-metrics.R, test-fix2-agent-tool-function.R |
 | `ag_edits_arm()` | a person, for the `arms` of `hr_experiment()` | test-harness-edits.R |
 | `ag_swarm_arm()` | a person, for the `arms` of `hr_experiment()` | test-agent-swarm.R |
+| `ag_swarm_planner()` | a person, for the `parts` of `ag_swarm_arm()` | test-agent-swarm-planner.R |
 | `ag_prompt_set()` | `ag_run()`, a person | test-prompt-sets.R |
 | `ag_task_set()` | a person, `ag_mine_tasks()`, `dev/build-toy-tasks.R` | test-task-sets.R, test-fix2-agent-tool-function.R |
 | `ag_task_set_write()` | a person, `dev/build-toy-tasks.R`, `dev/mine-tasks.R` | test-task-sets.R |

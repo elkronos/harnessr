@@ -222,6 +222,11 @@
   can be compared with one agent at the same limits. The agents do not talk
   to each other, and a patch that conflicts is left out and named. Whether
   this beats one agent has not been measured, and nothing uses it otherwise.
+* **A model may divide the task, when you allow it.** Give
+  `ag_swarm_planner(max_agents = 4)` as the `parts` of `ag_swarm_arm()`, and a
+  model decides for each task whether to use one agent or several, how many,
+  and what each does. A plan above your limit is refused, and one agent does
+  the task. The planner's request counts toward the arm's caps.
 * A file whose name is not ASCII and sorts first no longer stops a coding
   run, `ag_resume()`, `ag_diagnose()`, the `view` tool, `hr_instructions()`
   with a pattern, the document tools or a merge of claims. R refused to sort

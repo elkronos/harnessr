@@ -302,7 +302,8 @@ test_that("the arm's spend on file is unknown while a run is on, and kept when o
 test_that("parts whose cost is not known are still judged, and nothing more is spent", {
   skip_if_no_agent()
   dir <- withr::local_tempdir()
-  st <- list2env(list(dir = dir, config = hr_config("automated"), started = Sys.time(), note = NA_character_,
+  st <- list2env(list(dir = dir, config = hr_config("automated"), started = Sys.time(), note = NA_character_, plan = NA_character_,
+                      editor = list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0),
                       runs = list(add = list(rec = list(steps = 2))),
                       used = list(usd = NA_real_, steps = 2, calls = 2, tokens = 100),
                       parts = list(add = list(status = "submitted", calls = 2, seconds = 1, patch = ""))))

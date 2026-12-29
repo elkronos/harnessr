@@ -365,7 +365,9 @@ report. "Caps" in `vignette("configuration")` covers all of this.
 
 An experiment arm that makes several runs of a task (`ag_edits_arm()`,
 `ag_swarm_arm()`) is held to the caps of its one configuration as a whole:
-each run gets only what is left of them.
+each run gets only what is left of them. When you let a model divide a task
+(`ag_swarm_planner()`), it chooses how many agents to use up to the number you
+set, and cannot raise a cap.
 
 Denials stop a run too: `safety.max_denials` (5) of them, counting
 policy denials and reverted changes to protected paths. The setting is

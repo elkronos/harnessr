@@ -154,9 +154,9 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
     if (swarm) {
       # Only the merged change is handed over, not each part's.
       each <- sandbox_args[setdiff(names(sandbox_args), "deliver")]
-      return(ag_swarm_run(arm, task, run_dir, function(config, dir, part) {
-        once(config, dir, part, each)
-      }, cl, model, sandbox, sandbox_args))
+      return(ag_swarm_run(arm, task, run_dir, function(config, dir, work, whole = FALSE) {
+        once(config, dir, work, if (whole) sandbox_args else each)
+      }, cl, model, sandbox, sandbox_args, draw))
     }
     once(arm, run_dir)$rec
   }

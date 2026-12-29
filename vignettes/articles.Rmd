@@ -238,9 +238,9 @@ study would cost before you run it (`hr_experiment_preview()`), comparing
 settings over tasks and seeds and at equal spend (`hr_experiment()`,
 `hr_experiment_report()`), an arm that adjusts what the agent is told to each
 task (`ag_edits_arm()`), an arm in which several agents share a task
-(`ag_swarm_arm()`), task sets and tasks mined from a package's history
-(`ag_task_set_read()`, `ag_mine_tasks()`), calibration (`ag_calibrate()`), and
-the path from runs to a change: findings (`hr_findings()`), a proposal
+(`ag_swarm_arm()`), divided by you or by a model (`ag_swarm_planner()`), task
+sets and tasks mined from a package's history (`ag_task_set_read()`,
+`ag_mine_tasks()`), calibration (`ag_calibrate()`), and the path from runs to a change: findings (`hr_findings()`), a proposal
 registered before scoring (`hr_propose()`), a held-out gate (`hr_gate()`),
 sign-off (`hr_signoff()`), a drafted patch (`hr_draft_patch()`), monitoring
 (`hr_monitor()`) and planning a study (`hr_design_study()`).
