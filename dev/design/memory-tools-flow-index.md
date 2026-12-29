@@ -1,12 +1,14 @@
-# Plan: memory across runs, choosing tools, a workflow engine, a vector index
+# Plan: memory across runs, choosing tools, workflows and teams, a vector index
 
-Status: plan, checked once against the code, the rules in CONTRIBUTING.md and
+Status: plan, checked against the code, the rules in CONTRIBUTING.md and
 the sources. Nothing here is built. It covers four things CONTRIBUTING.md keeps
 out today, in the order to build them, with the rule change each needs. Each is
 off by default and stays off until a measured result supports it.
 
 Decided by a person: notes may be accepted without review when someone turns
-that on, and the database is DuckDB.
+that on; the database is DuckDB; people build workflows by hand, with loops and
+agents given to steps, and a model may design one when someone turns that on;
+agents can work together as peers, as a network or as subagents.
 
 ## The order
 
@@ -14,7 +16,7 @@ that on, and the database is DuckDB.
 |---|---|---|---|
 | 1 | Memory across runs | agent layer | Most of it exists: an agent can already search a folder of notes. The missing part is making the notes and keeping them safe |
 | 2 | A model choosing its tools | agent layer | A model already chooses among the tools a person offers. What is missing is a long list it can search, which pays only with many tools |
-| 3 | A workflow engine | core | The largest change to the core. Nothing else here needs it |
+| 3 | Workflows and teams | core for the graph, agent layer for agents and teams | The largest item, in parts that are each useful alone |
 | 4 | A vector index in DuckDB | separate package | Needed when notes or documents outgrow what is there. Uses the ways in that exist, so harnessr changes little or not at all |
 
 No item needs code from another, so the order may change. This one puts first
@@ -157,74 +159,176 @@ searches. It cannot use, or learn of, a tool outside it."
 **Measured by.** Tasks solved, right tool chosen, prompt tokens and calls, with
 5, 20 and 100 tools.
 
-## 3. A workflow engine
+## 3. Workflows and teams
 
-**What it is for.** `hr_chain()` runs steps in a straight line: draft, then check,
-then revise. It cannot do these:
+Two ways to make a workflow, and three ways for agents to work together in one.
 
-| You want to | Example |
-|---|---|
-| repeat until something holds | revise until the check passes, 3 times at most |
-| choose a path | a short document goes to one reader, a long one to another |
-| do steps at once | three reviews of one draft, then merge them |
-| go on after a stop | step 4 of 6 failed: start again at step 4 |
+- **By hand.** A person writes the steps, loops and branches, and gives an agent
+  to any step.
+- **By a model**, when a person turns it on: the model designs the workflow from
+  parts the person listed.
+- **Together**, as peers (all equal), a network (linked as the person says) or
+  subagents (a lead and those it directs).
 
-A step is an R function, so a loop or an `if` inside one step works today. What
-that lacks is a record of each pass, and settings you can compare and sweep.
+**What exists.** `hr_chain()` runs steps in a straight line. `ag_swarm()` runs
+several agents that do not talk, and `ag_swarm_planner()` lets a model divide one
+task among them, once. `ag_swarm_combine()` merges their patches and tests the
+result. A step is an R function, so a loop, an `if` or an `ag_run()` inside one
+works today, without a record of each pass.
 
-**What the evidence says.** A fixed line of steps did well against free agents on
-SWE-bench Lite in 2024: 32% solved at 0.70 US dollars a task, against 23% at 1.62
-for one agent with another model
-([Agentless](https://dl.acm.org/doi/10.1145/3715754)). That supports simple
-chains. The searches made for this plan found nothing that compares a graph of
-steps with a chain. So this is a convenience until measured.
+### What the evidence says
 
-**Step 3a, no new code.** Take a workflow of yours that needs a row of the table.
-Try it as a chain with the loop inside a step, or with the R package `targets`
-around harnessr, which has the graph, parallel work and restarts. If one is good
-enough, write a guide and stop.
+Marked **read** when the figures were taken from the paper itself, from the
+sections that matter here; the rest is from search summaries.
 
-**Step 3b.**
+| Finding | Source | What it means here |
+|---|---|---|
+| One agent playing every role in turn matched teams that use one model on most of 7 benchmarks, at lower cost. On HotpotQA one of the two workflows lost about 4 points | [Strong single agent](https://arxiv.org/abs/2601.12307), read | Every comparison has a one-agent arm. A team is most likely to pay with different models, tools or parallel work |
+| Teams gained up to 81% on a task that splits into parts and lost 39% to 70% on tasks done in order. Errors grew 17 times in independent agents and 4 times under a lead | [Scaling agent systems](https://arxiv.org/abs/2512.08296) | Fit the shape to the task. Subagents are built first |
+| Two coding agents that could message each other solved about 30% fewer tasks than one agent. Messages cut merge conflicts and did not raise success | [CooperBench](https://cooperbench.com/static/pdfs/main.pdf) | Peers on code are an experiment, not advice |
+| With a faulty agent, a hierarchy lost 5.5%, a flat group 10.5% and a line 23.7%. When messages were lost, flat groups did best | [Resilience](https://arxiv.org/abs/2408.00989), [Message faults](https://arxiv.org/abs/2610.15459) | No shape is best at everything, so the shape is a setting |
+| Harmful instructions copy themselves from agent to agent through messages. Marking who sent a message helped only together with other defences | [Prompt Infection](https://arxiv.org/abs/2410.07283) | A message is data from another agent, never an instruction with a person's authority |
+| Improving workflows by model fell from 55.9% to 47.4% on MATH without a fixed set of operations, and to 49.1% without checking each change | [CE-Graph](https://arxiv.org/abs/2510.10035), read | A model designs only from listed parts, and its design is checked before it runs |
+| When outputs of steps were blanked on purpose, changing the workflow as it ran finished 87% to 93%, against 0% to 67%. Five trials a task | [Flow](https://github.com/tmllab/2025_ICLR_FLOW), ICLR 2025, read | Changing a design between steps is worth trying later |
+| Workflows made from past runs, with a check around each step, raised success on repeated web tasks from 24.2% to 70.1% | [ReUseIt](https://doi.org/10.1145/3742413.3789083), read | Steps have checks, and a workflow that worked can be saved and used again |
+| With ready patterns to start from, 9 people made a first working workflow in 9.9 minutes, against 18.0 | [FlowForge](https://arxiv.org/abs/2507.15559), read | Ship named patterns, not only parts |
+
+Two surveys, read, gave the list of parts and the need for limits on every layer
+([2508.01186](https://arxiv.org/abs/2508.01186),
+[2612.03811](https://arxiv.org/abs/2612.03811)). Two papers on science workflows,
+read, show agents with narrow roles whose results a simulator or a person checks
+([MADA](https://arxiv.org/abs/2603.11515), and a chemical process design paper
+at AAAI 2026).
+
+### Step 3a, no new code
+
+Take one task of yours that splits into parts and one that must be done in order.
+Compare one agent, `ag_swarm()` and a chain with the loop inside a step. This says
+whether any of what follows can pay on your work.
+
+### Step 3b: workflows by hand
 
 ```r
 flow <- hr_flow(
   draft  = draft_step,
   check  = hr_node(check_step, after = "draft"),
-  revise = hr_node(revise_step, after = "check", back_to = "check",
+  revise = hr_node(ag_step("editor", "Fix what the check found.",
+                           config = cfg, model = "small-model"),
+                   after = "check", back_to = "check",
                    when = function(x) !x$passed, max_times = 3L),
   final  = hr_node(final_step, after = "check", when = function(x) x$passed),
-  name = "draft-check-revise")
+  name = "draft-check-revise", max_usd = 5)
 ```
 
 It returns an `hr_arm()`, as a chain does, so it can be compared with a chain and
-with one request, and `hr_set()` and `hr_sweep()` work on it. That needs the
-core's own chain code, which is why it is in the core. Built in this order, each
-part useful alone:
+with one agent, and `hr_set()` and `hr_sweep()` work on it. That needs the core's
+own chain code, so `hr_flow()` is in the core. `ag_step()`, an agent given one
+job, is in the agent layer. In this order, each part useful alone:
 
 1. steps that depend on others. A cycle without `back_to`, or a missing input, is
    an error when the flow is built;
-2. `when`, and `back_to` with a required `max_times`. What happens when the limit
-   is reached is said in the flow: go on, or stop as failed;
-3. each finished step saved, so a restart goes on from there. A step is run again
+2. `when`, and `back_to` with a required `max_times`. The flow says what happens at
+   the limit: go on, or stop as failed;
+3. `ag_step(name, job, ...)`: an agent with its own job, model, tools and caps. It
+   may be a coding agent (`ag_run()`) or one that only reads (`hr_tool_loop()`);
+4. each finished step saved, so a restart goes on from there. A step runs again
    when its code, settings or input changed, and one that was cut off counts as
    spent;
-4. independent steps at the same time, up to a number you give, under one budget;
-5. a guide to an agent run as a step. `hr_step()` can call `ag_run()` already.
+5. independent steps at the same time, up to a number you give;
+6. a step that waits for a person: `hr_node(wait_for = "person")`;
+7. patterns to start from: draft and revise, route, split and merge, vote.
 
-A budget for the whole flow is required once it has a loop or parallel steps.
+### Step 3c: agents working together
 
-**Optional, later.** `hr_choice()`: a model picks the next step among those a
-person listed. The choice and its reason are recorded.
+One function and one idea: who may send a message to whom.
+
+```r
+ag_team(lead = ag_step("lead", ...), tests = ag_step("tests", ...),
+        docs = ag_step("docs", ...),
+        shape = "subagents",          # or "peers", or "network" with `links`
+        links = NULL,                 # network: data.frame(from, to)
+        rounds = 3L, max_usd = 10)
+```
+
+| Shape | Who talks to whom | Try it for |
+|---|---|---|
+| `"subagents"` | the lead gives jobs and reads results; the others answer only the lead | work that splits into parts |
+| `"peers"` | everyone to everyone, each round | reviewing, weighing options, voting |
+| `"network"` | only along the links you give | work with a known flow of information, such as design to build to test |
+
+A team is a step, so it goes in a flow, and a flow can have several. Built in the
+order of the table: subagents have the best evidence, and a network is the general
+case of both.
+
+How it runs:
+
+- **In rounds.** Each agent works, then messages are delivered, then the next round
+  starts. That makes a run repeatable and gives a place to stop, save and restart.
+- **Coding agents** each keep their own sandbox. Patches are merged by git and
+  tested by the harness, as in `ag_swarm_combine()`. A conflict goes back to the
+  lead, or to the agents whose patches conflict, as a message. No model merges.
+- **It ends** when the lead or all peers say they are done, at `rounds`, when a
+  round changes nothing, or at a cap. The report says which.
+
+The hard part is a coding agent going on with its earlier work after a message. A
+run today starts from a commit and ends. It needs to start from a commit and a
+patch. That is the first thing to build here, and the least certain.
+
+### Step 3d: a model designs the workflow
+
+```r
+ag_flow_design(task, parts = list(read_step, tester, editor),
+               shapes = "subagents", max_agents = 4L, max_usd = 10,
+               approve = TRUE)
+```
+
+- The model gets the task and the names and descriptions of the parts. It returns
+  a flow as data, never as code. It may choose the parts, their order, the
+  branches, the loops, the shape, the number of agents and each agent's job.
+- The same checks as for a flow by hand run before anything else does. A design
+  that fails them is refused whole, and the person's own flow, or one agent, does
+  the task.
+- With `approve = TRUE`, the default, a person sees the design first. A person may
+  turn that off, to let the model design and run it.
+- The design's request counts toward `max_usd`. The design is saved, and a person
+  can edit it and use it again.
+- **Later:** the model may change the design between steps, a set number of times,
+  within the same limits. **Later:** designs made from runs that went well.
+
+`ag_swarm_planner()` stays: it is the smallest case, one division and no messages.
+
+### Limits
+
+- `max_usd` is required for a flow with a loop, parallel steps or an agent, and for
+  every team and design. It covers everything inside, and each agent keeps its own
+  caps too.
+- Agents, rounds, loops and the size of a message have limits a person sets. No
+  model may raise one.
+- An agent may start another only as a lead in a team, only from the members or
+  parts a person listed, and one level deep unless a person allows two.
+- A message is scanned for secrets, marked with who sent it, and given as data. An
+  agent keeps its own tools and permissions whatever a message says.
+- Tests, graders and protected files stay out of reach of every member.
+- Every message, choice and design is in the record.
 
 **Not planned.** A scheduler, a server, a queue, triggers or a visual editor.
 
-**Rule change.** "No general workflow engine" becomes: "No scheduler, server or
-queue. Steps run as a chain, or as a graph a person wrote whose loops have a
-limit." "A person composes the steps" stays. `hr_choice()` would need its own
-change.
+**Rule changes.** Two, each made when its step is built.
 
-**Measured by.** The same workflow as a chain and as a flow: score, cost and time.
-Restarts are tested by stopping at every step.
+- Core: "No general workflow engine" becomes "No scheduler, server or queue. Steps
+  run as a chain, or as a graph whose loops have a limit." The core keeps its rule
+  against multi-agent orchestration.
+- Agent layer: "No run starts another, and no model passes messages between runs or
+  merges their patches" becomes "Runs start others and pass messages only inside a
+  team a person set up, with a limit on agents, rounds, depth and cost that no
+  model may change. A model may design a workflow from parts a person listed, when
+  that person turns it on. No model merges patches."
+
+**Measured by.** One agent, a chain, a flow by hand, each shape and a design by a
+model, on the same tasks at the same `max_usd`: tasks solved, cost and time.
+Report tasks that split and tasks done in order apart, since the evidence says
+they differ. Also: messages sent, rounds used, and the solved rate with one
+member made to give wrong answers. Restarts are tested by stopping at every step.
 
 ## 4. A vector index in DuckDB
 
@@ -314,17 +418,13 @@ Every such run needs a real model, so a person starts it. Two arms, 20 tasks and
 repeats are 120 runs: at a cap of 1 US dollar a run, at most 120 US dollars. With
 400 tasks it is at most 2,400. `max_usd` can hold it lower.
 
-## Still open
-
-1. **Which workflow needs a row of the table in item 3?** Without one, item 3
-   stops at the guide.
-
 ## How far the sources go
 
-The figures come from search summaries. The papers could not be opened from where
-this was written. The figures given here for MemGovern, RAG-MCP and Evaluating
-AGENTS.md were found in more than one place; the 4.7 points were found only in
-summaries by others, and the LiveMCPBench, Agentless and grep results in one
-search each. Two figures of an earlier draft, on accuracy falling from 15 to 640
-tools, could not be found again and were taken out. Read the papers before citing
-them in CONTRIBUTING.md.
+Where item 3 says "read", the figures come from the paper itself. All the others
+come from search summaries, since the papers could not be opened from where this
+was written. Those for MemGovern, RAG-MCP, Evaluating AGENTS.md, CooperBench and
+Scaling agent systems were found in more than one place; the 4.7 points for
+memory were found only in summaries by others, and the rest in one search each.
+Two figures of an earlier draft, on accuracy falling from 15 to 640 tools, could
+not be found again and were taken out. Read a paper before citing it in
+CONTRIBUTING.md.
