@@ -1,0 +1,491 @@
+# core-compose-flow.R: flows, steps wired as a graph that run as one arm.
+#
+# A chain runs steps in a straight line. A flow lets a step follow any others,
+# run only when a condition holds, or send its output back to an earlier step
+# a limited number of times. A flow is an ordinary hr_arm with the same step
+# attribute as a chain, so hr_benchmark(), hr_settings(), hr_set() and
+# hr_sweep() take it. The wiring is checked when the flow is built: a cycle
+# exists only where `back_to` makes one, and always has a limit.
+
+#' Wire a step into a flow
+#'
+#' `hr_node()` says where a step stands in an [hr_flow()]: which steps it
+#' follows, when it runs, and whether it sends its output back to an earlier
+#' step. A step given to [hr_flow()] without `hr_node()` follows the step
+#' before it, passing over one that goes back.
+#'
+#' @param step A step from [hr_step()] or another function that makes one.
+#' @param after The names of the steps this one follows. `NULL`: the step before
+#'   it in the flow that does not go back. `character(0)`: none, so it takes the item.
+#' @param when `NULL`, or a function of the step's input that returns `TRUE` to
+#'   run the step and `FALSE` to skip it.
+#' @param back_to `NULL`, or the name of an earlier step this step's output is
+#'   sent back to, which makes a loop. No step may follow this one.
+#' @param max_times The most times the loop goes back, a whole number of 1 or
+#'   more. Required with `back_to`.
+#' @param at_limit What happens when `when` still says to go back after
+#'   `max_times`: `"stop"` ends the run with an error of class
+#'   `hr_flow_limit`, `"go_on"` leaves the loop and runs the steps after it.
+#' @return An object of class `hr_node`, for [hr_flow()].
+#' @seealso [hr_flow()]
+#' @family harness
+#' @export
+#' @examples
+#' fix <- hr_step("fix", function(input, ctx) input + 1)
+#' hr_node(fix, after = "check", back_to = "check", when = function(x) x < 3, max_times = 5)
+hr_node <- function(step, after = NULL, when = NULL, back_to = NULL, max_times = NULL,
+                    at_limit = c("stop", "go_on")) {
+  bad <- function(...) gr_abort(sprintf(...), class = c("hr_bad_flow", "gr_bad_setting"))
+  if (!inherits(step, "hr_step")) bad("`step` must be a step from hr_step().")
+  if (!is.null(after) && (!is.character(after) || anyNA(after) || anyDuplicated(after))) {
+    bad("`after` must be NULL or the names of steps, each once.")
+  }
+  if (!is.null(when) && !is.function(when)) {
+    bad("`when` must be NULL or a function of the step's input.")
+  }
+  at_limit <- match.arg(at_limit)
+  if (is.null(back_to)) {
+    if (!is.null(max_times)) bad("`max_times` is for a step with `back_to`.")
+  } else {
+    if (!is_bench_string(back_to)) bad("`back_to` must be NULL or the name of one step.")
+    whole <- is.numeric(max_times) && length(max_times) == 1L && is.finite(max_times) &&
+      max_times >= 1 && max_times == round(max_times) && max_times <= .Machine$integer.max
+    if (!whole) bad("A step with `back_to` needs `max_times`, a whole number of 1 or more.")
+    if (is.null(when) && at_limit == "stop") {
+      bad(paste("A step with `back_to` and no `when` always reaches `max_times`. Give `when`,",
+                "or at_limit = \"go_on\" to go round a set number of times."))
+    }
+    max_times <- as.integer(max_times)
+  }
+  structure(list(step = step, after = after, when = when, back_to = back_to,
+                 max_times = max_times, at_limit = at_limit), class = "hr_node")
+}
+
+#' @export
+print.hr_node <- function(x, ...) {
+  cat(sprintf("<hr_node> %s\n", node_line(attr(x$step, "name", exact = TRUE), x)))
+  invisible(x)
+}
+
+#' One node of a flow in words.
+#' @noRd
+node_line <- function(name, node) {
+  after <- if (is.null(node$after)) "after the step before it" else
+    if (length(node$after)) paste("after", paste(node$after, collapse = ", ")) else "takes the item"
+  paste0(name, ": ", after, if (!is.null(node$when)) ", when its condition holds",
+         if (!is.null(node$back_to)) {
+           sprintf(", back to %s at most %d time(s), then %s", node$back_to, node$max_times,
+                   if (node$at_limit == "stop") "stop" else "go on")
+         })
+}
+
+#' Run steps as a graph, with branches and loops, as one arm
+#'
+#' `hr_flow()` turns steps into an [hr_arm()], as [hr_chain()] does, and lets
+#' them branch, join and loop. Wire a step with [hr_node()]; one given as it
+#' is follows the step before it, so a flow of plain steps runs as a chain
+#' does.
+#'
+#' @section What a step gets:
+#' A step that follows one other gets what that step returned. A step that
+#' follows several gets a named list of what those that ran returned. A step
+#' that follows none gets the item. `ctx` is as in a chain, with
+#' `ctx$results` added: the latest output of every step that has finished, by
+#' name.
+#'
+#' @section Branches:
+#' A step whose `when` is `FALSE` is skipped, and so is a step all of whose
+#' `after` steps were skipped. A step that follows several runs once each of
+#' them has run or been skipped, when at least one ran.
+#'
+#' @section Loops:
+#' A step with `back_to` runs after the step it checks, and its output becomes
+#' the input of the step it goes back to. Every step between the two runs
+#' again. The steps after the loop wait until it is done: when `when` is
+#' `FALSE`, or at `max_times` with `at_limit = "go_on"`. A loop may hold
+#' another, whose count starts again each time round. Loops that overlap in
+#' any other way are refused.
+#'
+#' A flow with a loop needs `max_usd`. It holds the requests made through `ctx`
+#' and those given `ctx$trace`, on top of any limit the run already has. It
+#' does not see a request a step sends in some other way.
+#'
+#' @section What it returns:
+#' The output of the last step. When the flow ends in several steps, it is the
+#' output of the one that ran, or a named list when more than one ran. When
+#' none ran, the run is an error of class `hr_flow_no_result`.
+#'
+#' Each pass of a step is noted in `ctx$trace` under the label `flow_step`, with
+#' the step's name, which pass it was and whether it ran.
+#'
+#' @section Deriving a flow:
+#' Given a flow or a chain first, `hr_flow()` derives a new flow from it. `x =
+#' NULL` drops step `x`. A plain step replaces step `x` and keeps its wiring;
+#' an [hr_node()] replaces both. A step under a new name is added at the end.
+#' A step that named no `after` then follows the step now before it. A step that
+#' another names cannot be dropped.
+#'
+#' @param ... Steps and nodes, named or not, or a flow or chain to derive from
+#'   followed by steps, nodes and `NULL`s.
+#' @param name The flow's name, one string, as an arm's name.
+#' @param max_usd The most one run of the flow may spend, in US dollars.
+#'   Required when the flow has a loop; `NULL` leaves the run's own limits.
+#' @param version The flow's version, one string.
+#' @return An [hr_arm()] with the attributes `hr_steps`, the named list of its
+#'   steps, and `hr_flow`, its wiring. Wiring that cannot run is an error of
+#'   class `hr_bad_flow`.
+#' @seealso [hr_node()], [hr_chain()], [hr_step()], [hr_set()], [hr_sweep()],
+#'   `vignette("compose")`
+#' @family harness
+#' @export
+#' @examples
+#' draft <- hr_step("draft", function(input, ctx) list(text = input, passed = FALSE))
+#' check <- hr_step("check", function(input, ctx) {
+#'   input$passed <- nchar(input$text) >= 8
+#'   input
+#' })
+#' longer <- hr_step("longer", function(input, ctx) {
+#'   input$text <- paste0(input$text, "!")
+#'   input
+#' })
+#' final <- hr_step("final", function(input, ctx) input$text)
+#' flow <- hr_flow(draft, check,
+#'                 longer = hr_node(longer, after = "check", back_to = "check",
+#'                                  when = function(x) !x$passed, max_times = 5),
+#'                 final,
+#'                 name = "until-long-enough", max_usd = 1)
+#' flow$run("hello", list())
+hr_flow <- function(..., name, max_usd = NULL, version = "0.0.1") {
+  if (missing(name) || !is_bench_string(name)) {
+    gr_abort("A flow needs `name`, one non-blank string.", class = c("hr_bad_flow", "hr_bad_arm"))
+  }
+  what <- sprintf("Flow '%s'", name)
+  if (!is_bench_string(version)) {
+    gr_abort(sprintf("%s: `version` must be one non-blank string.", what),
+             class = c("hr_bad_flow", "hr_bad_arm"))
+  }
+  got <- flow_nodes(list(...), what)
+  if (missing(max_usd)) max_usd <- got$max_usd
+  nodes <- flow_wire(got$nodes)
+  plan <- flow_plan(nodes, what)
+  if (!is.null(max_usd) && !(is.numeric(max_usd) && length(max_usd) == 1L &&
+                             is.finite(max_usd) && max_usd > 0)) {
+    gr_abort(sprintf("%s: `max_usd` must be one number above 0.", what),
+             class = c("hr_bad_flow", "gr_bad_setting"))
+  }
+  if (is.null(max_usd) && length(plan$loops)) {
+    gr_abort(sprintf("%s has a loop, so it needs `max_usd`, the most a run of it may spend.", what),
+             class = c("hr_bad_flow", "gr_bad_setting"))
+  }
+  steps <- lapply(nodes, `[[`, "step")
+  flow_check_kinds(nodes, plan, what)
+  flow_fp <- hr_hash(list(
+    flow = lapply(names(nodes), function(n) {
+      c(step_identity(n, steps[[n]]),
+        list(after = nodes[[n]]$after, back_to = nodes[[n]]$back_to,
+             max_times = nodes[[n]]$max_times, at_limit = nodes[[n]]$at_limit,
+             when = if (!is.null(nodes[[n]]$when)) {
+               fn_fingerprint(nodes[[n]]$when, values = TRUE, follow = TRUE)
+             }))
+    }),
+    max_usd = max_usd, version = version))
+  run <- flow_run(flow_fp, lapply(nodes, function(n) {
+    list(fn = step_runner(n$step), params = attr(n$step, "resolved", exact = TRUE),
+         after = n$after, when = n$when, back_to = n$back_to, max_times = n$max_times,
+         at_limit = n$at_limit, held = step_held(n$step))
+  }), plan, max_usd, name)
+  arm <- steps_arm(name, run, steps, flow_fp, version)
+  attr(arm, "hr_flow") <- list(nodes = got$nodes, max_usd = max_usd)
+  arm_annotate(arm, rebuild = chain_rebuild(arm))
+}
+
+#' The nodes with every `after` filled in: a step that names none follows the
+#' nearest one before it that does not go back.
+#' @noRd
+flow_wire <- function(nodes) {
+  last <- character(0)
+  for (n in names(nodes)) {
+    if (is.null(nodes[[n]]$after)) nodes[[n]]$after <- last
+    if (is.null(nodes[[n]]$back_to)) last <- n
+  }
+  nodes
+}
+
+#' The nodes hr_flow() was given, by name, as they were given.
+#' @noRd
+flow_nodes <- function(args, what) {
+  bad <- function(...) gr_abort(paste0(what, sprintf(...)), class = c("hr_bad_flow", "hr_bad_arm"))
+  given <- names(args) %||% rep("", length(args))
+  given[is.na(given)] <- ""
+  nodes <- list()
+  max_usd <- NULL
+  if (length(args) && inherits(args[[1]], "hr_arm")) {
+    wired <- attr(args[[1]], "hr_flow", exact = TRUE)
+    steps <- attr(args[[1]], "hr_steps", exact = TRUE)
+    if (!length(steps)) bad(": arm '%s' has no steps to derive from.", args[[1]]$name)
+    nodes <- wired$nodes %||% flow_nodes(steps, what)$nodes
+    max_usd <- wired$max_usd
+    args <- args[-1]
+    given <- given[-1]
+  }
+  from <- names(nodes)
+  seen <- character(0)
+  for (i in seq_along(args)) {
+    x <- args[i][[1]]
+    nm <- given[[i]]
+    if (is.null(x)) {
+      if (!nm %in% from) bad(": there is no step '%s' to drop.", nm)
+      nodes[[nm]] <- NULL
+      seen <- c(seen, nm)
+      next
+    }
+    node <- if (inherits(x, "hr_node")) x else if (inherits(x, "hr_step")) hr_node(x)
+    if (is.null(node)) {
+      bad(paste(": argument %d is not a step or a node. Only the first may be a flow or a",
+                "chain to derive from."), i)
+    }
+    if (!nzchar(nm)) nm <- attr(node$step, "name", exact = TRUE)
+    chain_check_name(nm, what)
+    if (identical(nm, "max_usd")) bad(": 'max_usd' is an argument of hr_flow() and cannot name a step.")
+    if (nm %in% seen || (nm %in% names(nodes) && !nm %in% from)) {
+      bad(" names step '%s' more than once.", nm)
+    }
+    seen <- c(seen, nm)
+    attr(node$step, "name") <- nm
+    if (inherits(x, "hr_step") && nm %in% names(nodes)) {
+      nodes[[nm]]$step <- node$step
+      next
+    }
+    nodes[[nm]] <- node
+  }
+  if (!length(nodes)) bad(" has no steps.")
+  list(nodes = nodes, max_usd = max_usd)
+}
+
+#' The wiring of a flow, checked: the steps in an order that respects `after`,
+#' the steps each one comes after at any distance, the steps in each loop and
+#' the steps the flow ends in.
+#' @noRd
+flow_plan <- function(nodes, what) {
+  bad <- function(...) gr_abort(paste0(what, ": ", sprintf(...)), class = c("hr_bad_flow", "hr_bad_arm"))
+  nms <- names(nodes)
+  loops <- nms[!vapply(nodes, function(n) is.null(n$back_to), NA)]
+  for (n in nms) {
+    gone <- setdiff(c(nodes[[n]]$after, nodes[[n]]$back_to), nms)
+    if (length(gone)) bad("step '%s' names '%s', which is not one of its steps.", n, gone[1])
+    wrong <- intersect(nodes[[n]]$after, loops)
+    if (length(wrong)) {
+      bad("step '%s' follows '%s', which goes back to '%s'. Have it follow the step '%s' follows.",
+          n, wrong[1], nodes[[wrong[1]]]$back_to, wrong[1])
+    }
+  }
+  order <- character(0)
+  above <- list()
+  while (length(order) < length(nms)) {
+    ready <- Filter(function(n) all(nodes[[n]]$after %in% order), setdiff(nms, order))
+    if (!length(ready)) {
+      bad("steps %s wait for each other. A loop is made with `back_to` and `max_times`.",
+          paste0("'", setdiff(nms, order), "'", collapse = ", "))
+    }
+    n <- ready[[1]]
+    above[[n]] <- unique(c(unlist(above[nodes[[n]]$after]), nodes[[n]]$after))
+    order <- c(order, n)
+  }
+  bodies <- lapply(stats::setNames(nm = loops), function(l) {
+    to <- nodes[[l]]$back_to
+    if (!to %in% above[[l]]) bad("step '%s' goes back to '%s', which does not come before it.", l, to)
+    if (length(nodes[[to]]$after) > 1L) {
+      bad("step '%s' goes back to '%s', which follows several steps. Go back to one that takes one input.",
+          l, to)
+    }
+    Filter(function(n) to %in% c(n, above[[n]]), above[[l]])
+  })
+  for (a in loops) for (b in loops[seq_along(loops) > match(a, loops)]) {
+    both <- length(intersect(bodies[[a]], bodies[[b]]))
+    # One holds the other when the smaller is all in the larger. Two loops
+    # round the same steps would each wait for the other.
+    sizes <- lengths(bodies[c(a, b)])
+    if (both && (both < min(sizes) || sizes[[1]] == sizes[[2]])) {
+      bad("the loops of '%s' and '%s' overlap. One may hold the other, or they stay apart.", a, b)
+    }
+  }
+  # A loop holds its own last step, and the last steps of the loops within it.
+  bodies <- lapply(stats::setNames(nm = loops), function(l) {
+    within <- Filter(function(m) all(bodies[[m]] %in% bodies[[l]]), loops)
+    c(bodies[[l]], within)
+  })
+  ends <- setdiff(nms, c(loops, unlist(lapply(nodes, `[[`, "after"))))
+  if (!length(ends)) bad("it has no last step: every branch goes back. Add a step after the loop.")
+  held <- nms[vapply(nodes, function(n) step_held(n$step), NA)]
+  for (n in held) {
+    later <- setdiff(nms[vapply(nms, function(m) n %in% above[[m]], NA)], held)
+    if (length(later) || n %in% unlist(bodies) || length(ends) > 1L) {
+      gr_abort(sprintf(paste0("%s: step '%s' is held, so its result must not reach another step. ",
+                              "It must be the flow's only last step, outside any loop; only ",
+                              "other held steps may follow it."), what, n),
+               class = c("hr_held_not_last", "hr_bad_flow", "hr_bad_arm"))
+    }
+  }
+  plan <- list(order = order, above = above, loops = bodies, ends = ends)
+  # Go through once as a run does, so that no run can wait for itself.
+  waiting <- nms
+  while (length(waiting)) {
+    ready <- flow_ready(waiting, nodes, plan)
+    if (!length(ready)) {
+      bad("step '%s' must run inside a loop that another step outside it waits for. Move it into or out of the loop.",
+          Filter(function(n) all(!nodes[[n]]$after %in% waiting), plan$order[plan$order %in% waiting])[1])
+    }
+    waiting <- setdiff(waiting, ready[1])
+  }
+  plan
+}
+
+#' The waiting steps that may run now, in order: every step each follows has
+#' run or been skipped, and so has every loop before it that it is not in.
+#' @noRd
+flow_ready <- function(waiting, nodes, plan) {
+  open <- plan$loops[names(plan$loops) %in% waiting]
+  Filter(function(n) {
+    !any(nodes[[n]]$after %in% waiting) && !any(vapply(open, function(body) {
+      !n %in% body && any(plan$above[[n]] %in% body)
+    }, NA))
+  }, plan$order[plan$order %in% waiting])
+}
+
+#' Check what each step of a flow takes against what comes before it, as
+#' chain_check_order() does for a chain.
+#' @noRd
+flow_check_kinds <- function(nodes, plan, what) {
+  kind <- function(n, io) attr(nodes[[n]]$step, io, exact = TRUE)
+  for (n in plan$order) {
+    takes <- kind(n, "input")
+    if (is.null(takes) || takes == "state") next
+    if (length(nodes[[n]]$after) > 1L) {
+      gr_abort(sprintf(paste0("%s: step '%s' takes \"%s\", but it follows several steps, so it ",
+                              "gets a named list. Put a step before it that makes one of them."),
+                       what, n, takes), class = c("hr_bad_flow", "hr_bad_arm"))
+    }
+    before <- lapply(stats::setNames(nm = plan$above[[n]]), kind, io = "output")
+    answered <- names(before)[vapply(before, identical, NA, "answer")]
+    if (length(answered) && takes != "answer") {
+      gr_abort(sprintf(paste0("%s: step '%s' takes \"%s\", but it comes after step '%s', which ",
+                              "returns the answer."), what, n, takes, answered[1]),
+               class = c("hr_bad_flow", "hr_bad_arm"))
+    }
+    if (takes == "chunks" && !"chunks" %in% unlist(before)) {
+      gr_warn(sprintf(paste0("%s: step '%s' takes chunks, but no step before it returns them, so ",
+                             "it will cut the document into chunks at the default settings. Add ",
+                             "a segment step before it to choose them."), what, n),
+              class = "hr_chain_gap")
+    }
+  }
+  invisible(NULL)
+}
+
+#' The run function of a flow. `flow_fp` is named in the body for the reason
+#' given at chain_run().
+#' @noRd
+flow_run <- function(flow_fp, nodes, plan, max_usd, name) {
+  force(flow_fp)
+  force(nodes)
+  force(plan)
+  force(max_usd)
+  force(name)
+  function(item, ctx) {
+    flow_fp
+    base <- if (is.list(ctx)) ctx else list()
+    if (!is.null(max_usd)) {
+      if (!inherits(base[["trace"]], "gr_trace")) base[["trace"]] <- hr_trace()
+      trace <- base[["trace"]]
+      trace_writable(trace)
+      own <- trace[["governor"]]
+      on.exit(trace[["governor"]] <- own, add = TRUE)
+      # The trace's limits count what it had spent before the flow began.
+      cap <- hr_governor(max_calls = NULL, max_cost_usd = budget_spent(trace) + max_usd,
+                         max_tokens_total = NULL, max_output_tokens = NULL,
+                         allowed_models = NULL, allow_unpriced = TRUE)
+      trace[["governor"]] <- governor_tighter(trace_governor(trace), cap)
+      base[["governor"]] <- trace[["governor"]]
+    }
+    flow_walk(item, base, nodes, plan, name)
+  }
+}
+
+#' Run a flow's steps, each once its `after` steps have run or been skipped
+#' and any loop they are in is done, until none is left.
+#' @noRd
+flow_walk <- function(item, base, nodes, plan, name) {
+  state <- stats::setNames(rep("waiting", length(nodes)), names(nodes))
+  passes <- stats::setNames(integer(length(nodes)), names(nodes))
+  rounds <- passes
+  out <- list()
+  sent_back <- list()
+  record <- function(n, what) {
+    trace_note(base[["trace"]], "flow_step", list(flow = name, step = n, pass = passes[[n]],
+                                                  outcome = what))
+  }
+  repeat {
+    ready <- flow_ready(names(state)[state == "waiting"], nodes, plan)
+    if (!length(ready)) break
+    n <- ready[[1]]
+    node <- nodes[[n]]
+    from <- node$after[state[node$after] == "ran"]
+    if (length(node$after) && !length(from)) {
+      state[[n]] <- "skipped"
+      record(n, "skipped")
+      next
+    }
+    x <- if (!is.null(sent_back[[n]])) sent_back[[n]][[1]] else
+      if (!length(node$after)) item else
+        if (length(node$after) == 1L) out[[from]][[1]] else lapply(out[from], `[[`, 1L)
+    if (!is.null(node$when) && !flow_when(node$when, x, n, name)) {
+      state[[n]] <- "skipped"
+      record(n, "skipped")
+      next
+    }
+    if (!is.null(node$back_to) && rounds[[n]] >= node$max_times) {
+      if (node$at_limit == "stop") {
+        gr_abort(sprintf("Flow '%s' went back from '%s' to '%s' %d time(s), its limit, and was not done.",
+                         name, n, node$back_to, node$max_times), class = "hr_flow_limit")
+      }
+      state[[n]] <- "skipped"
+      record(n, "limit")
+      next
+    }
+    passes[[n]] <- passes[[n]] + 1L
+    ctx <- base
+    ctx[["step"]] <- n
+    ctx["step_params"] <- list(node$params)
+    shown <- names(out)[!vapply(nodes[names(out)], `[[`, NA, "held")]
+    ctx[["results"]] <- lapply(out[shown], `[[`, 1L)
+    # Each output is kept in a list, so a step may return NULL.
+    out[[n]] <- list(node$fn(x, ctx))
+    state[[n]] <- "ran"
+    record(n, "ran")
+    if (!is.null(node$back_to)) {
+      again <- plan$loops[[n]]
+      rounds[[n]] <- rounds[[n]] + 1L
+      rounds[setdiff(intersect(again, names(plan$loops)), n)] <- 0L
+      state[again] <- "waiting"
+      sent_back[again] <- NULL
+      sent_back[[node$back_to]] <- out[[n]]
+    }
+  }
+  ended <- plan$ends[state[plan$ends] == "ran"]
+  if (!length(ended)) {
+    gr_abort(sprintf("Flow '%s' ended with none of its last steps run (%s): each was skipped.",
+                     name, paste(plan$ends, collapse = ", ")), class = "hr_flow_no_result")
+  }
+  if (length(ended) == 1L) out[[ended]][[1]] else lapply(out[ended], `[[`, 1L)
+}
+
+#' What a step's `when` says about its input, held to TRUE or FALSE.
+#' @noRd
+flow_when <- function(when, x, n, name) {
+  yes <- when(x)
+  if (!is.logical(yes) || length(yes) != 1L || is.na(yes)) {
+    gr_abort(sprintf("Flow '%s': `when` of step '%s' must return TRUE or FALSE.", name, n),
+             class = "hr_bad_flow")
+  }
+  yes
+}

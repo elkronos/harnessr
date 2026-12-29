@@ -159,6 +159,51 @@ b <- hr_chain(segment = gr_step("segment"), retrieve = gr_step_retrieve(top_k = 
 identical(attr(a, "hr_config"), attr(b, "hr_config"))
 ```
 
+## Branches and loops
+
+`hr_flow()` runs steps as a graph and is an arm like a chain, so everything above
+works on it. A plain step follows the one before it. `hr_node()` wires a step in
+another way:
+
+- `after` names the steps it follows. A step that follows several gets a named
+  list of what they returned, and `ctx$results` holds every output so far.
+- `when` is a function of the step's input. When it returns `FALSE`, the step is
+  skipped, and so are the steps that follow only it.
+- `back_to` sends the step's output back to an earlier step, at most `max_times`
+  times.
+
+```{r}
+draft <- hr_step("draft", function(input, ctx) list(text = input, passed = FALSE))
+check <- hr_step("check", function(input, ctx) {
+  input$passed <- grepl("[0-9]", input$text)
+  input
+})
+revise <- hr_step("revise", function(input, ctx) {
+  input$text <- paste(input$text, "It was 45.2 million.")
+  input
+})
+final <- hr_step("final", function(input, ctx) input$text)
+flow <- hr_flow(draft, check,
+                revise = hr_node(revise, back_to = "check",
+                                 when = function(x) !x$passed, max_times = 3),
+                final, name = "draft-check-revise", max_usd = 1)
+flow$run("Revenue rose.", list())
+```
+
+`final` waits until the loop is done. If the check still fails after three
+revisions, the run stops with an error of class `hr_flow_limit`, which a benchmark
+counts as a failed run. With `at_limit = "go_on"` it goes on to `final`.
+
+A flow with a loop needs `max_usd`, the most one run may spend on requests sent
+through `ctx`. Wiring that cannot run, such as steps that wait for each other, is
+an error when the flow is built. Derive one flow from another as you would a
+chain:
+
+```{r}
+once <- hr_flow(flow, revise = NULL, name = "no-revision")
+once$run("Revenue rose.", list())
+```
+
 ## Registering a step
 
 `hr_register()` files a module in the registry under a kind. The kinds are

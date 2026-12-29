@@ -1,5 +1,11 @@
 # harnessr 0.9.0.9001
 
+* `hr_flow()` runs steps as a graph and returns an arm, as `hr_chain()` does.
+  `hr_node()` says which steps a step follows, when it runs, and whether it goes
+  back to an earlier step. A loop needs `max_times`, and a flow with one needs
+  `max_usd`. Chains are unchanged.
+* `dev/ci/before-push.R` looks for the kinds of mistake that have failed checks on
+  GitHub, and a git hook refuses to push a commit that has not passed it.
 * `gr_repair()` flags unsupported figures and possible contradictions in the
   current text. It records unreadable replies, request costs and reasoning
   effort. The whole-draft comparison now takes one pass without flag labels.

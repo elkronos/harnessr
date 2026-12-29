@@ -876,6 +876,10 @@
       "formals": ["x"],
       "type": "function"
     },
+    "hr_flow": {
+      "formals": ["...", "name", "max_usd = NULL", "version = \"0.0.1\""],
+      "type": "function"
+    },
     "hr_gate": {
       "formals": ["proposal", "experiment", "conf = 0.95", "min_width = c(\"exact\", \"none\")", "unscored = c(\"fail\", \"drop\", \"unmatched\")", "errors = c(\"fail\", \"drop\", \"count_wrong\")", "arms = NULL", "capped = NULL"],
       "type": "function"
@@ -1022,6 +1026,10 @@
     },
     "hr_n_needed": {
       "formals": ["delta", "m = NULL", "icc = NULL", "p_disc = NULL", "cv = 0", "power = 0.8", "alpha = 0.025", "n_contrasts = 1", "holm = TRUE", "true_diff = 0", "zero_floor = TRUE"],
+      "type": "function"
+    },
+    "hr_node": {
+      "formals": ["step", "after = NULL", "when = NULL", "back_to = NULL", "max_times = NULL", "at_limit = c(\"stop\", \"go_on\")"],
       "type": "function"
     },
     "hr_observation_cap": {
@@ -2036,6 +2044,11 @@
     },
     "print.hr_n_needed": {
       "class": "hr_n_needed",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_node": {
+      "class": "hr_node",
       "formals": ["x", "..."],
       "generic": "print"
     },

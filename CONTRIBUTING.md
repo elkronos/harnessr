@@ -70,6 +70,46 @@ should meet. `tests/testthat/test-map.R` checks every row.
 check locally; the modes are `tests`, `deps`, `lint`, `namespace`,
 `commits` and `dashes`.
 
+### Before every push
+
+Each of these has failed a check on GitHub before. Look for every one of them
+before a push, and do not push until none is left. With the change committed,
+this installs it and runs all it can:
+
+```bash
+Rscript dev/ci/before-push.R origin/main HEAD
+```
+
+A hook refuses to push a commit that has not passed. Turn it on once in each
+clone:
+
+```bash
+git config core.hooksPath dev/hooks
+```
+
+`dev/skills/before-push/SKILL.md` has the same steps for a coding agent.
+
+Look for the cause, in any form, not only for the case that failed. The cases
+are what has been seen so far.
+
+| Cause | Seen as | How it is looked for |
+|---|---|---|
+| Another system writes files differently | a test compared the git hash of a file written with `writeLines()`, which ends lines with `\r\n` on Windows | the script runs each changed test file with base R acting as on Windows, for the tests and the package; use `writeBin(charToRaw(...))` where bytes matter |
+| Another system reads paths differently | `Sys.glob()` on a folder with `[` in its name; a name with `*`, which Windows refuses | the script: the same Windows run, a run in a temporary folder with an awkward path, and a scan of the added lines; use `list.files()` |
+| Several processes share a file or a folder | two workers' lines mixed in a log written by a `cat()` of several pieces; a folder left behind because a worker still held it | the script scans for the first; by eye: `paste0()` a line before writing it, and let a deletion try again for a moment in its own `on.exit()` |
+| A test depends on speed, order, the clock or the time zone | no case yet | the script runs the files side by side, and once in another time zone; by eye: any wait or time limit |
+| Older packages here than on GitHub | nine failures with `future` 1.33 | the script, against the versions it names |
+| A record the change made out of date | `layers.csv` without a new helper; an export no list names | the script: the layer map and the tests of the repository's rules |
+| A rule for pull requests | a weakened test, lint, a lost export, an attribution line, a dash | the script runs every mode of `pr-checks.R` |
+
+For each cause, ask of the diff: does anything here do this in another way? The
+script cannot answer that.
+
+Run the whole suite as well when the change reaches past its own test files.
+Windows and macOS themselves are only tested on GitHub. When a check there
+finds something new, add it to this list, and to the script when code can
+find it, in the same change as the fix.
+
 ### Checks on GitHub
 
 A pull request runs these workflows:
@@ -255,7 +295,10 @@ the rules in "The agent layer" below, or to a separate package.
   generates or isolates commands.
 - No multi-agent orchestration or debate, and no model choosing its own
   tools or skills. A person composes the steps.
-- No general workflow engine: stages run as a chain of hand-offs.
+- No scheduler, server or queue. Steps run as a chain (`hr_chain()`), or as a
+  graph a person wires whose loops have a limit (`hr_flow()`). This was "no
+  general workflow engine" until a person asked for flows; the evidence is in
+  `dev/design/memory-tools-flow-index.md`.
 - No model may register modules, or change evaluation sets, references,
   gates, budgets or ledgers.
 - No confidence from log probabilities, and no early stopping on them.

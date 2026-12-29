@@ -26,6 +26,7 @@ Core,Read a run back,hr_module_indicators,observe,What did each module change?
 Core,Read a run back,hr_context_replay,observe,"Another context strategy, offline"
 Core,Compose and configure,hr_step,compose,Steps
 Core,Compose and configure,hr_chain,compose,Chains
+Core,Compose and configure,hr_flow,compose,Branches and loops
 Core,Compose and configure,hr_config,configuration,Building a configuration
 Core,Compose and configure,hr_register,extending,Registering any kind with hr_register()
 Core,Measure and compare,hr_benchmark,evaluate,Running a benchmark

@@ -24,6 +24,10 @@ Where they differ, CONTRIBUTING.md wins.
 - One file, against the installed package:
   `R CMD INSTALL --no-test-load .`, then
   `Rscript -e 'testthat::test_file("tests/testthat/test-x.R", package = "harnessr", load_package = "installed")'`.
+- Before every push: follow `dev/skills/before-push/SKILL.md`. It runs
+  `Rscript dev/ci/before-push.R origin/main HEAD`, and a hook
+  (`git config core.hooksPath dev/hooks`) refuses a commit that has not passed.
+  A new kind of CI failure is added to its list with the fix.
 - Help pages: roxygen2 7.3.2, the version in DESCRIPTION. A newer roxygen
   rewrites every page; use 7.3.2.
 - After an export changes: `Rscript dev/record-golden.R` (the API record)

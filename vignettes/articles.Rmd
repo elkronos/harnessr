@@ -116,7 +116,7 @@ vectors.
 
 **Composing steps into chains**, `vignette("compose")`. Steps of your own and
 the built-in ones (`hr_step()`, `gr_step()`), chains run as one arm
-(`hr_chain()`), registering a step and checking a module, and deriving a chain
+(`hr_chain()`), branches and loops (`hr_flow()`), registering a step and checking a module, and deriving a chain
 by dropping or replacing a step. It also lists and sweeps settings by path
 (`hr_settings()`, `hr_set()`, `hr_sweep()`), defines skills (`hr_skill()`) and
 builds a draft, check and revise chain for code a model writes.

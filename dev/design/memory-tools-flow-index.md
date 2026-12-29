@@ -1,8 +1,9 @@
 # Plan: memory across runs, choosing tools, workflows and teams, a vector index
 
 Status: plan, checked against the code, the rules in CONTRIBUTING.md and
-the sources. Step 1b, making notes, is built (`R/agent-notes.R`); the rest is
-not, and no benefit is measured yet. It covers four things CONTRIBUTING.md keeps
+the sources. Step 1b, making notes, is built (`R/agent-notes.R`), and so are
+parts 1 and 2 of step 3b, `hr_flow()` with branches and loops
+(`R/core-compose-flow.R`). The rest is not, and no benefit is measured yet. It covers four things CONTRIBUTING.md keeps
 out today, in the order to build them, with the rule change each needs. Each is
 off by default and stays off until a measured result supports it.
 

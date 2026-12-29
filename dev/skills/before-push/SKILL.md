@@ -1,0 +1,38 @@
+---
+name: before-push
+description: Checks a harnessr change for every mistake that has failed CI before, and blocks the push until none is left. Use before every git push or pull request in the harnessr repository, after each fix to a failing check, and when a CI check fails with something new.
+---
+
+# Before a push to harnessr
+
+Do not push until every step passes. A step you could not run has not passed:
+say which one, and why.
+
+1. Turn on the hook, once in each clone: `git config core.hooksPath dev/hooks`.
+   It refuses a commit that step 3 has not passed. Never go around it with
+   `--no-verify`.
+2. `git fetch origin main`, bring the branch up to date with it, and commit.
+3. Run `Rscript dev/ci/before-push.R origin/main HEAD`. For a pull request with
+   the label `tests-reviewed`, put `PR_LABELS=tests-reviewed` before it. Set a
+   label only when a person has given it.
+4. When it fails, fix the cause, commit, and run it again from the start. Do not
+   skip, weaken or delete a test, and do not mark a line `# checked:` unless you
+   have read it and can say why it is right.
+5. Take the causes in "Before every push" of `CONTRIBUTING.md` one at a time, and
+   read the diff for each: does anything here do this in another form? The cases
+   in the table are examples, not the limit. Look too at any line the script
+   marks `look:`. Write down what you found for each cause.
+6. When the change touches `R/`, run the whole suite: `bash run-tests.sh`.
+7. Push. Tell the person what passed, and that Windows and macOS are only tested
+   on GitHub.
+
+## When CI finds something new
+
+1. Read the log and find the cause. Make the failure happen here first, by
+   copying the condition (line endings, file names, timing, versions).
+2. Fix it, and look for the same mistake in the rest of the change.
+3. In the same commit, name its cause in the table in `CONTRIBUTING.md`: a case of
+   a cause already there, or a new one. Have `dev/ci/before-push.R` copy the
+   condition rather than look for the one line that failed, and show that it
+   finds the commit that failed.
+4. Start again at step 1 of the list above.

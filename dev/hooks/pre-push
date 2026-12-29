@@ -1,0 +1,14 @@
+#!/bin/sh
+# Refuses to push a commit that dev/ci/before-push.R has not passed.
+# Turn it on once in each clone: git config core.hooksPath dev/hooks
+passed=$(cat "$(git rev-parse --git-path before-push-passed)" 2>/dev/null)
+while read -r _ sha remote _; do
+  case "$sha" in *[!0]*) ;; *) continue ;; esac
+  case "$remote" in refs/heads/*) ;; *) continue ;; esac
+  if [ "$sha" != "$passed" ]; then
+    echo "Not pushed: $sha has not passed the checks. Run:" >&2
+    echo "  Rscript dev/ci/before-push.R origin/main HEAD" >&2
+    exit 1
+  fi
+done
+exit 0

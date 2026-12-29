@@ -310,13 +310,16 @@ reference:
 
 - subtitle: Compose steps and chains
   desc: >
-    Build a run from steps, run them in order as one arm, derive a chain by
+    Build a run from steps, run them in order or as a graph with branches and
+    loops as one arm, derive a chain by
     dropping or replacing a step, list, change and sweep its settings by path,
     give a step a skill, check a step's output by running a program, and turn
     that program's result into text for a prompt. See `vignette("compose")`.
   contents:
   - hr_step
   - hr_chain
+  - hr_flow
+  - hr_node
   - hr_settings
   - hr_set
   - hr_step_command
