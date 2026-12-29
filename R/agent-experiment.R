@@ -147,22 +147,31 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
                          "hr_cache_client(client, NULL) to sample each run."), call = NULL)))
     }
     seen <<- union(seen, task$id)
+    # An arm of several runs counts the look-ups of them all, and only when a
+    # person gave it something to look in.
+    looked <- 0
+    counted <- function(rec, config) {
+      if (length(config$values[["knowledge.sources"]])) rec$knowledge_calls <- looked
+      rec
+    }
     once <- function(config, dir, work = task, args = sandbox_args) {
       res <- do.call(ag_run, c(list(work, cl, config, model = model, run_dir = dir,
                                     sandbox = sandbox), draw, args))
       rec <- ag_runner_record(res, cl)
-      if (length(config$values[["knowledge.sources"]])) rec$knowledge_calls <- ag_knowledge_calls(res)
+      if (length(config$values[["knowledge.sources"]])) looked <<- looked + ag_knowledge_calls(res)
       list(res = res, rec = rec)
     }
-    if (edits) return(ag_edits_run(arm, task, run_dir, once, cl, model))
+    if (edits) return(counted(ag_edits_run(arm, task, run_dir, once, cl, model), arm$config))
     if (swarm) {
       # Only the merged change is handed over, not each part's.
       each <- sandbox_args[setdiff(names(sandbox_args), "deliver")]
-      return(ag_swarm_run(arm, task, run_dir, function(config, dir, work, whole = FALSE) {
+      rec <- ag_swarm_run(arm, task, run_dir, function(config, dir, work, whole = FALSE) {
         once(config, dir, work, if (whole) sandbox_args else each)
-      }, cl, model, sandbox, sandbox_args, draw))
+      }, cl, model, sandbox, sandbox_args, draw)
+      return(counted(rec, arm$config))
     }
-    once(arm, run_dir)$rec
+    rec <- once(arm, run_dir)$rec
+    counted(rec, arm)
   }
   # hr_experiment() calls this with every arm before the first run.
   attr(runner, "details") <- c(list(kind = "coding agent", client = client, model = model,

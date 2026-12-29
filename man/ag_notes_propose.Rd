@@ -29,8 +29,9 @@ output. Each note then waits for you, unless the folder's \code{accept} is
 \code{"tests_passed"} and the run passed.
 }
 \details{
-A note is refused when it is longer than 300 characters, holds a credential, or
-names no file of the repository. A run is asked about once: runs already asked
+A note is refused when it is longer than 300 characters, holds a credential or
+characters that do not show, or names no file of the repository. Of the files it
+names, the first five are kept. A run is asked about once: runs already asked
 about are skipped, and so are those that ended as \code{"error"} or \code{"stopped"} or
 whose output held a credential.
 }

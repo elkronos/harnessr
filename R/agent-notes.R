@@ -112,6 +112,8 @@ ag_notes <- function(dir, repo = NULL, accept = NULL, max_notes = NULL) {
   if (!dir.exists(file.path(dir, "notes"))) {
     ag_abort(sprintf("Could not make the folder '%s'.", dir), "gr_bad_setting")
   }
+  # Marks the folder, so that it is not given to a run as it is.
+  file.create(file.path(dir, ".ag_notes"))
   notes <- structure(list(dir = normalizePath(dir, winslash = "/")), class = "ag_notes")
   if (!identical(set, was)) {
     ag_write_json(set, f)
@@ -143,27 +145,56 @@ ag_note_settings <- function(notes) {
 ag_note_log <- function(notes, event, ...) {
   line <- jsonlite::toJSON(list(event = event, ..., time = ag_note_now()), auto_unbox = TRUE,
                            null = "null", na = "null")
-  con <- file(file.path(notes$dir, "log.jsonl"), "ab")
+  f <- file.path(notes$dir, "log.jsonl")
+  # A line cut off by a crash must not take this one with it.
+  size <- if (file.exists(f)) file.size(f) else 0
+  cut <- size > 0 && !identical(utils::tail(readBin(f, "raw", size), 1L), as.raw(10L))
+  con <- file(f, "ab")
   on.exit(close(con))
-  writeBin(c(charToRaw(enc2utf8(as.character(line))), as.raw(10L)), con)
+  writeBin(c(if (cut) as.raw(10L), charToRaw(enc2utf8(as.character(line))), as.raw(10L)), con)
 }
 
 #' @noRd
 ag_note_now <- function() format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
 
-#' The lines of the log, as lists.
+#' The lines of the log, as lists. One a crash cut off is left out.
 #' @noRd
 ag_note_events <- function(notes) {
   f <- file.path(notes$dir, "log.jsonl")
   if (!file.exists(f)) return(list())
-  lapply(readLines(f, warn = FALSE, encoding = "UTF-8"), jsonlite::parse_json)
+  Filter(is.list, lapply(readLines(f, warn = FALSE, encoding = "UTF-8"), function(x) {
+    tryCatch(jsonlite::parse_json(x), error = function(e) NULL)
+  }))
+}
+
+#' The repository, when it is still where the notes say.
+#' @noRd
+ag_note_repo <- function(set) {
+  if (dir.exists(set$repo)) return(set$repo)
+  ag_abort(sprintf("The repository is no longer at '%s'. Give its place with ag_notes(dir, repo).",
+                   set$repo), "gr_bad_setting")
+}
+
+#' Whether text has characters that do not show: a person who reads the note
+#' would accept what they cannot see.
+#' @noRd
+ag_note_unseen <- function(x) {
+  Encoding(x) <- "UTF-8"
+  hidden <- "[\\p{Cc}\\p{Cf}\\p{Co}\\p{Zl}\\p{Zp}\\x{FE00}-\\x{FE0F}\\x{E0100}-\\x{E01EF}]"
+  ascii <- !grepl("[^ -~]", x, useBytes = TRUE)
+  !ascii & grepl(paste0("(*UTF8)", hidden), x, perl = TRUE)
 }
 
 #' Every note, oldest first.
 #' @noRd
 ag_note_all <- function(notes) {
   all <- lapply(list.files(file.path(notes$dir, "notes"), "[.]json$", full.names = TRUE),
-                ag_note_json)
+                function(f) {
+                  tryCatch(ag_note_json(f), error = function(e) {
+                    ag_abort(sprintf("The note '%s' cannot be read. Mend or delete the file.", f),
+                             "gr_bad_setting")
+                  })
+                })
   all[order(vapply(all, function(n) n$added, ""), vapply(all, function(n) n$id, ""),
             method = "radix")]
 }
@@ -179,7 +210,9 @@ ag_note_text <- function(text) {
   if (ag_is_string(text)) {
     text <- trimws(gsub("[[:space:][:cntrl:]]+", " ", ag_valid_utf8(enc2utf8(text))))
   }
-  list(text = text, problem = ag_arm_text_problem(text, .ag_note_chars))
+  problem <- ag_arm_text_problem(text, .ag_note_chars)
+  if (is.null(problem) && ag_note_unseen(text)) problem <- "it holds characters that do not show"
+  list(text = text, problem = problem)
 }
 
 #' The blob of `path` at a commit, NA when it is not a file there.
@@ -198,6 +231,7 @@ ag_note_blob <- function(repo, commit, path) {
 ag_note_paths <- function(files) {
   files <- as.character(unlist(files))
   bad <- is.na(files) | !nzchar(files) | grepl("(^/|^~|^[A-Za-z]:|^:|(^|/)[.][.](/|$))", files)
+  bad <- bad | is.na(files) | ag_note_unseen(enc2utf8(files))
   if (any(bad)) ag_abort("`files` must be paths inside the repository.", "gr_bad_setting")
   # A folder is not a file: "R/" would match the only file in it.
   unique(sub("/+$", "", sub("^[.]/", "", files)))
@@ -223,6 +257,7 @@ ag_notes_add <- function(notes, text, files = character(0), by) {
   got <- ag_note_text(text)
   if (!is.null(got$problem)) ag_abort(paste("`text` is no note:", got$problem), "gr_bad_setting")
   files <- ag_note_paths(files)
+  ag_note_repo(set)
   commit <- ag_git(c("-C", set$repo, "rev-parse", "HEAD"))
   blobs <- lapply(stats::setNames(nm = files), function(p) list(ag_note_blob(set$repo, commit, p)))
   if (length(lost <- names(blobs)[is.na(unlist(blobs))])) {
@@ -282,6 +317,7 @@ ag_notes_accept <- function(notes, ids, by) {
   if (missing(by)) ag_abort("Give `by`, who accepts the notes.", "gr_bad_setting")
   by <- hr_decider(by)
   picked <- ag_note_pick(notes, ids)
+  ag_note_repo(set)
   for (n in picked) {
     if (ag_note_stale(n, set$repo, "HEAD")) {
       now <- lapply(stats::setNames(nm = names(n$blobs)), function(p) {
@@ -376,8 +412,9 @@ print.ag_notes <- function(x, ...) {
 #' output. Each note then waits for you, unless the folder's `accept` is
 #' `"tests_passed"` and the run passed.
 #'
-#' A note is refused when it is longer than 300 characters, holds a credential, or
-#' names no file of the repository. A run is asked about once: runs already asked
+#' A note is refused when it is longer than 300 characters, holds a credential or
+#' characters that do not show, or names no file of the repository. Of the files it
+#' names, the first five are kept. A run is asked about once: runs already asked
 #' about are skipped, and so are those that ended as `"error"` or `"stopped"` or
 #' whose output held a credential.
 #'
@@ -428,7 +465,9 @@ ag_notes_propose <- function(notes, runs, client, model = NULL, max_usd = 1) {
       return(row(paste("skipped: it ended as", res$status)))
     }
     if (length(res$secrets_found)) return(row("skipped: its output held a credential"))
-    meta <- ag_note_json(file.path(d, "run.json"))
+    f <- file.path(d, "run.json")
+    meta <- if (file.exists(f)) tryCatch(ag_note_json(f), error = function(e) NULL)
+    if (is.null(meta)) return(row("skipped: the run folder could not be read"))
     known <- tryCatch(any(ag_note_roots(meta$task$repo) %in% unlist(set$roots)),
                       error = function(e) FALSE)
     if (!known) return(row("skipped: it is not a run on the notes' repository"))
@@ -458,8 +497,10 @@ ag_notes_propose <- function(notes, runs, client, model = NULL, max_usd = 1) {
 ag_note_run_dirs <- function(runs) {
   if (inherits(runs, "ag_swarm")) runs <- runs$run_dir[!is.na(runs$run_dir)]
   if (inherits(runs, "ag_result")) runs <- list(runs)
-  if (is.list(runs) && length(runs) && all(vapply(runs, inherits, NA, what = "ag_result"))) {
-    runs <- vapply(runs, function(r) r$run_dir, "")
+  if (is.list(runs) && !is.data.frame(runs)) {
+    runs <- as.character(unlist(lapply(runs, function(r) {
+      if (inherits(r, "ag_result")) r$run_dir else if (ag_is_string(r)) r else NA
+    })))
   }
   if (!is.character(runs) || anyNA(runs) || !all(dir.exists(runs))) {
     ag_abort("`runs` must be ag_result()s, an ag_swarm() or paths of folders that exist.",
@@ -484,10 +525,13 @@ ag_note_ask <- function(st, asker, notes, meta, res) {
                  "\n\n# The notes already kept\n",
                  if (length(kept)) paste(kept, collapse = "\n") else "None.",
                  "\n\n# What the agent did\n", ag_edit_evidence(res))
-  v <- ag_arm_ask(st, asker, .ag_note_rules, user, schema, "notes", "notes.propose",
-                  "writing notes", "trace.json")
+  # One run's record with a credential in it does not end the others' requests.
+  v <- tryCatch({
+    ag_arm_ask(st, asker, .ag_note_rules, user, schema, "notes", "notes.propose",
+               "writing notes", "trace.json")
+  }, hr_secret_outbound = function(e) "its record holds a credential, so it was not sent")
   if (is.character(v)) return(v)
-  if (!is.list(v$notes)) return("the reply was not a list of notes")
+  if (!is.list(v$notes) || !is.null(names(v$notes))) return("the reply was not a list of notes")
   utils::head(v$notes, .ag_notes_a_run)
 }
 
@@ -502,6 +546,7 @@ ag_note_take <- function(notes, set, v, meta, res) {
   # One a person removed is not brought back by the next run that suggests it.
   if (id %in% seen) return(c(no("the same note was kept or removed before"), got["text"]))
   files <- tryCatch(ag_note_paths(v$files), gr_bad_setting = function(e) NULL)
+  files <- utils::head(files, 5L)
   blobs <- if (length(files)) ag_note_run_blobs(meta, res, files)
   blobs <- blobs[lengths(blobs) > 0L]
   if (!length(blobs)) return(c(no("it names no file of the repository"), got["text"]))
@@ -553,16 +598,21 @@ ag_note_run_blobs <- function(meta, res, files) {
 #' of [hr_config()]. A run then has the tools `search_knowledge` and
 #' `read_knowledge`, and looks notes up when it needs them.
 #'
-#' A note is left out when a file it is about is no longer as it was. The folder
+#' A note is left out when a file it is about is neither as the run found it nor as
+#' the run left it. The folder
 #' holds one text file with a line for each note. Make it again after notes or
 #' files changed. A run keeps a hash of it, and does not resume when it changed.
 #'
 #' @section In an experiment:
 #' A note can give away an answer. So [hr_experiment()] with an
 #' [ag_experiment_runner()] refuses such a folder, before the first run, when a
-#' note came from one of the tasks, or from a commit that the task's own commit
-#' does not include. Notes for tasks from past commits must be older than those
-#' commits.
+#' note came from one of the tasks (the same `id`, or one prompt within the other),
+#' or from a commit that the task's own commit does not include. So does
+#' [ag_calibrate()]. Notes for tasks from past commits must be older than those
+#' commits. A task told in other words and under another `id` is not recognised.
+#'
+#' Write a new folder for each experiment. An experiment tells its arms apart by the
+#' folder's path, so it does not see that the notes in it changed between two calls.
 #'
 #' @param notes What [ag_notes()] returned.
 #' @param to The folder to write. Its name is what the model sees.
@@ -589,6 +639,7 @@ ag_notes_folder <- function(notes, to, ref = "HEAD") {
     ag_abort(sprintf("'%s' holds files that ag_notes_folder() did not write.", to),
              "gr_bad_setting")
   }
+  ag_note_repo(set)
   commit <- ag_git(c("-C", set$repo, "rev-parse", "--verify", paste0(ref, "^{commit}")))
   use <- Filter(function(n) {
     identical(n$status, "accepted") && !ag_note_stale(n, set$repo, commit)
@@ -617,6 +668,13 @@ ag_notes_folder <- function(notes, to, ref = "HEAD") {
 #' @noRd
 ag_notes_check_tasks <- function(arms, tasks) {
   tasks <- Filter(function(t) inherits(t, "ag_task"), tasks)
+  # Notes share commits, and so do tasks: each pair is asked about once.
+  known <- new.env(parent = emptyenv())
+  before <- function(t, commit) {
+    key <- paste(t$repo, t$ref, commit)
+    if (is.null(known[[key]])) known[[key]] <- ag_note_before(t, commit)
+    known[[key]]
+  }
   flat <- function(x) tolower(gsub("[[:space:]]+", " ", trimws(x)))
   for (arm in arms) {
     config <- if (inherits(arm, c("ag_edits_arm", "ag_swarm_arm"))) arm$config else arm
@@ -629,12 +687,13 @@ ag_notes_check_tasks <- function(arms, tasks) {
     for (f in from[file.exists(from)]) {
       for (n in ag_note_json(f)) {
         for (t in tasks) {
-          same <- ag_is_string(n$prompt) &&
-            (grepl(flat(t$prompt), flat(n$prompt), fixed = TRUE) ||
-               grepl(flat(n$prompt), flat(t$prompt), fixed = TRUE))
+          # "task" is the id of every task a person gave none.
+          same <- (ag_is_string(n$task) && n$task != "task" && identical(n$task, t$id)) ||
+            ag_is_string(n$prompt) && (grepl(flat(t$prompt), flat(n$prompt), fixed = TRUE) ||
+                                         grepl(flat(n$prompt), flat(t$prompt), fixed = TRUE))
           why <- if (same) {
             "it came from a run on that task"
-          } else if (!ag_note_before(t, n$commit)) {
+          } else if (!before(t, n$commit)) {
             "it is from a commit the task's own does not include"
           }
           if (is.null(why)) next

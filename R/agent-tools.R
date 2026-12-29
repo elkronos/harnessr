@@ -288,6 +288,10 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
       ag_abort(sprintf("The knowledge source '%s' does not exist.", s), "gr_bad_setting")
     }
     s <- normalizePath(s, winslash = "/")
+    if (file.exists(file.path(s, ".ag_notes"))) {
+      ag_abort(sprintf(paste("'%s' is the folder of an ag_notes(), with notes nobody accepted.",
+                             "Give what ag_notes_folder() returns."), s), "gr_bad_setting")
+    }
     base <- basename(s)
     files <- if (dir.exists(s)) {
       rel <- list.files(s, recursive = TRUE, all.files = FALSE)

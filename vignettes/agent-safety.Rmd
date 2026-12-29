@@ -406,8 +406,8 @@ later runs read it. So a harmful note could mislead them all. These hold it back
   this up. Leave it off for a repository whose content you do not control.
 - A run looks notes up as reference material. They are not in its instructions,
   and the policy, the sandbox and the caps hold whatever a note says.
-- A note is one line of at most 300 characters, and one that holds a credential
-  is refused.
+- A note is one line of at most 300 characters. One that holds a credential, or
+  characters that do not show on the screen, is refused.
 - `ag_notes_remove(run = )` takes back every note from a run, and `log.jsonl` in
   the notes' folder says who accepted what, and when.
 

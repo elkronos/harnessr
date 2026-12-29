@@ -23,7 +23,8 @@ of \code{\link[=hr_config]{hr_config()}}. A run then has the tools \code{search_
 \code{read_knowledge}, and looks notes up when it needs them.
 }
 \details{
-A note is left out when a file it is about is no longer as it was. The folder
+A note is left out when a file it is about is neither as the run found it nor as
+the run left it. The folder
 holds one text file with a line for each note. Make it again after notes or
 files changed. A run keeps a hash of it, and does not resume when it changed.
 }
@@ -31,9 +32,13 @@ files changed. A run keeps a hash of it, and does not resume when it changed.
 
 A note can give away an answer. So \code{\link[=hr_experiment]{hr_experiment()}} with an
 \code{\link[=ag_experiment_runner]{ag_experiment_runner()}} refuses such a folder, before the first run, when a
-note came from one of the tasks, or from a commit that the task's own commit
-does not include. Notes for tasks from past commits must be older than those
-commits.
+note came from one of the tasks (the same \code{id}, or one prompt within the other),
+or from a commit that the task's own commit does not include. So does
+\code{\link[=ag_calibrate]{ag_calibrate()}}. Notes for tasks from past commits must be older than those
+commits. A task told in other words and under another \code{id} is not recognised.
+
+Write a new folder for each experiment. An experiment tells its arms apart by the
+folder's path, so it does not see that the notes in it changed between two calls.
 }
 
 \examples{
