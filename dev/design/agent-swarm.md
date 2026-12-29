@@ -1,6 +1,6 @@
 # Design: coding-agent swarms, as a tool and as a testable arm
 
-Status: draft for review, second version. Nothing here is implemented.
+Status: draft for review, third version. Nothing here is implemented.
 
 ## Summary
 
@@ -19,18 +19,24 @@ or merges anything.
 The functions reuse `hr_experiment()` for workers, budget, records and
 restarts, and `ag_run()` for everything inside a run.
 
-## What changed from the first version
+## Where the drafts disagreed
 
-The first version proposed `ag_swarm()` alone. Testing it showed these gaps:
+Each difference between the first and second drafts was tested again. This
+version follows the result.
 
-| Gap | Now |
-|---|---|
-| A swarm could not be an arm in an experiment, so it could not be compared with one agent | `ag_swarm_arm()` |
-| `hr_experiment()` runs seeds 1 to 5 by default, so each task would run, and be paid for, five times | One seed, set by the wrapper |
-| `offline_only`, registered prices and registered tools do not reach worker sessions | The wrapper carries what it can and checks the rest before spending |
-| Two compatible edits near each other were rejected as a conflict | Three-way apply |
-| One configuration for every task | One, or one per task |
-| A task that ended in an error could not be tried again in the same folder | `retry` |
+| Question | First draft | Second draft | Result |
+|---|---|---|---|
+| Can a swarm be compared with one agent? | No arm | An arm | The gap was real. The arm works |
+| Runs per task | One seed | Said the first draft would run five | **The second draft was wrong.** The first already set one seed. Five is only the default of `hr_experiment()` |
+| Starting commit | Pinned | Pinned | Both right. Without a pin, tasks did start from different commits |
+| How patches are combined | Did not say | `git apply --3way` | **Neither.** Merge commits, as below |
+| Session settings in workers | Not mentioned | Carried, except registered tools | The gap was real. **Tools can be carried too** |
+| Who decides the arm's score | No arm | The task's tests alone | Kept. The prototype had also failed any conflict, which no other arm does |
+| A part's test | No arm | Not inherited | Kept. Inheriting the whole task's test failed both parts and took 10 calls, not 4 |
+| Trying an error again | Not possible | `retry` | The gap was real |
+| Configurations | One | One, or one per task | Works |
+| Pausing with an interrupt | Not mentioned | Recommended | **Incomplete.** It depends on how the interrupt is sent, as below |
+| Build order | The tool first | The arm first | A judgement, not a fact. The arm first, so the tool's value can be measured |
 
 ## Using it as an arm
 
@@ -65,7 +71,7 @@ For each task and seed the arm:
 
 1. pins the task's `ref` to a commit;
 2. runs each part from that commit, one after another;
-3. applies the patches of the parts that ended `"passed"` or `"submitted"`,
+3. merges the patches of the parts that ended `"passed"` or `"submitted"`,
    in order;
 4. runs the task's visible and hidden tests once on the result.
 
@@ -77,6 +83,11 @@ of what is left, so an unused share passes to later parts. One agent and a
 swarm with the same configuration can therefore spend the same at most. This
 is the rule `ag_edits_arm()` follows, and its code for lowering caps should be
 shared, not copied.
+
+A cap far below the defaults can leave a share too small for a part's first
+request. With 30,000 tokens over three parts, the first two made no call and
+the third had it all. Such a part ends `"budget"`, and the record must say it
+never started, so a low cap is not read as a poor result.
 
 **Parts run one after another inside the arm.** `hr_experiment()` may already
 run four arms at once, and nesting would multiply containers. The record says
@@ -141,18 +152,33 @@ It refuses, with nothing sent:
   `max_usd` below the largest cap of any one run;
 - a configuration with `safety.apply_patch` on, since parallel runs would
   write to one working tree;
-- a name in `tools.extra` or `verifier.kind` that a worker does not have.
+- a name in `tools.extra`, `verifier.kind` or `verifier.extra` that a worker
+  does not have after the setup below.
 
 It pins every task to a commit and keeps it in `dir`, so a commit made while
 the swarm runs, or before a restart, does not move the starting point.
 
 ### What reaches the workers
 
-Workers are new R sessions. The wrapper passes on the options that differ
-from their defaults, `offline_only` above all, and the price and limits of the
-models in use. A registered tool or verifier is a function the wrapper cannot
-rebuild, so `worker_setup` must register it. The check above names what is
-missing.
+Workers are new R sessions and start with none of this session's settings.
+The wrapper sets up each worker with:
+
+- the options that differ from their defaults, read as values from
+  `hr_options()` (`hr_options_changed()` gives text for display, which
+  `hr_options()` refuses);
+- the price and limits of the models in use, or every run with a real model is
+  refused as unpriced;
+- the tools and verifiers the configurations name. The agent layer holds its
+  own tool registry, so it can send an entry and register it again. A tool
+  carried this way answered in a worker under the same version.
+
+`worker_setup` runs first, for anything else. `offline_only` is set last, so
+nothing can turn it off.
+
+Today `hr_experiment()` itself loses `offline_only`: with it on, a real client
+was refused with one worker, and with two workers both requests reached a
+local test server. That is a fault in released behaviour, to be fixed in the
+core on its own. The wrapper should not wait for it.
 
 A client function that reads a variable from the global environment also fails
 in a worker. The help page should say to pass values in through the function's
@@ -170,6 +196,13 @@ own environment.
 - `retry = "error"` runs again the tasks whose latest try ended that way, once
   per call. Each try is recorded under the next seed, so the first stays on
   record and both count toward the budget.
+- **Interrupting.** Ctrl+C in a terminal reached the workers, which stopped
+  within two seconds. An interrupt sent to the main session alone did not:
+  the workers ran on to the end of their runs, a restart was refused until
+  they had, and then those runs were made and counted again. So on an
+  interrupt `ag_swarm()` writes `STOP` in each running task's folder, which
+  ends it before its next step, and says that a restart must wait.
+- A worker that dies fails its own task only. The others finish.
 - Workers take tasks in batches, so a slow task leaves the others idle. Put
   tasks of similar size together. Changing this belongs in the core.
 
@@ -184,8 +217,13 @@ It applies the patches of passed tasks, in order, to a sandbox at the pinned
 commit, runs `test`, and returns the verdict, the combined patch and what was
 left out. It makes no model call and never edits a patch.
 
-- It applies with `git apply --3way`. A patch that conflicts is left out and
-  named, and the workspace goes back to its state before that patch.
+- Each patch becomes a commit on the pinned commit, inside the sandbox's own
+  git folder, and the commits are merged in order with hooks off. A patch that
+  conflicts is left out and named, and the merge is undone.
+- This gives the result a person gets from merging the branches. Of 14 kinds
+  of patch pair, `git merge` accepted eight, `git apply --3way` seven and plain
+  `git apply` three. Three-way apply refused a file one patch renames and
+  another edits. No method accepted a pair that `git merge` refused.
 - With `deliver = "branch"` it makes a branch only when every patch went in
   and the tests passed.
 - A real model's code runs in the container sandbox, by the rule `ag_run()`
@@ -197,20 +235,20 @@ files are treated as in any run.
 
 ## What was checked
 
-Everything ran offline on 0.9.0.9001 with stand-in clients and the `copy`
-sandbox, using `hr_experiment()` and throwaway prototypes of the arm and of
-the combine step.
+Everything ran on 0.9.0.9001 with stand-in models and throwaway prototypes of
+the arm and the combine step. The container rows used the real HTTP client,
+a registered price and Docker, against a local server.
 
 One agent against a two-part swarm, scored on the same hidden tests:
 
 | Task | One agent | Swarm |
 |---|---|---|
 | Two edits far apart in one file | passed | passed |
-| Two edits two lines apart | passed | passed with three-way apply, conflict without |
-| Two parts that edit the same line | passed | second patch left out |
-| Two parts that pass alone and break together | failed | both parts passed, the combined test failed |
+| Two edits two lines apart | passed | passed; a conflict with plain apply |
+| Two parts that edit the same line | passed | second patch left out and named; the score follows the tests |
+| Two parts that pass alone and break together | failed | both parts finished, the combined test failed |
 
-These show that the arm runs and the checks work. The clients were scripted,
+These show that the arm runs and the checks work. The models were scripted,
 so they say nothing about which arm is better.
 
 | Also checked | Result |
@@ -221,17 +259,22 @@ so they say nothing about which arm is better.
 | Runs costing 0.40 under a 1.00 cap, budget 2.00 | Three ran, 1.20 spent |
 | Runs of unknown cost, cap 1.00, budget 2.00 | Two ran |
 | Same call again | Nothing ran twice, errors included |
+| Three tasks in containers on two workers | All passed, three branches, cost counted exactly, no container left |
+| One agent and the arm in containers | Both passed |
+| Caps on calls, steps and tokens, with a model that never stops | The whole arm stayed within each |
+| Hidden test text in a part's requests | None |
 | Retry of one error under seed 2 | Only that task ran; both tries counted |
 | Interrupted, then restarted | The interrupted task ran again; its spending counted |
 | One configuration per task | Each run had its own cap |
 | A tool missing in the workers | Only the task that named it failed |
+| A worker killed during a run | Its task was recorded as an error; the other three passed |
 | Options and prices passed through `worker_setup` | Both reached the workers |
 | A commit made between two tasks | They started from different commits, hence the pin |
 | Tests that already pass, and no edit | `passed` with an empty patch, hence `changed` |
 
-**Not checked:** a real model, real spending, the container sandbox, Windows,
-Ctrl+C while workers are running, and the prototype under step, token and time
-caps (it shared only calls and dollars).
+**Not checked:** a hosted model and its real cost, Windows and macOS, the
+arm's time cap, and `retry` and the `STOP` files on interrupt as part of a
+wrapper, since that wrapper does not exist yet.
 
 ## Known limits
 
@@ -241,7 +284,7 @@ caps (it shared only calls and dollars).
 - Under `automated`, the default, any call the policy would ask about is
   denied. `approve_rules` is the way to allow exact commands.
 - A `STOP` file ends one run as `"stopped"`, and a restart does not repeat it.
-  To pause a swarm, interrupt the call instead.
+  `retry = "stopped"` does.
 
 ## Left out
 
@@ -306,7 +349,9 @@ Two pull requests, the testable part first:
 
 Tests, all offline, in `tests/testthat/test-agent-swarm.R`: every row of the
 tables above, each refusal, every cap shared across parts, no hidden test
-text in a part's requests, a worker that dies, a part whose output holds a
+text in a part's requests, an interrupt, `offline_only` in every
+worker, a tool carried to a worker, a renamed file, a worker that dies, a part
+whose output holds a
 credential, and unchanged hashes and records for existing arms. The container
 job gets one combine test. The API and layer records are then rerun.
 
@@ -343,8 +388,7 @@ citing them elsewhere.
 2. **The name.** `ag_swarm` is easy to find and suggests agents that
    cooperate. This draft keeps it and says in the first sentence of each help
    page that they work independently.
-3. **The order.** This draft builds the arm first, so the idea can be measured
-   before it is offered as a tool.
+3. **The order.** This draft builds the arm first.
 
 ## Sources
 
