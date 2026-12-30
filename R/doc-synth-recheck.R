@@ -42,11 +42,14 @@ section_studies_table <- function(rows, field = "shown") {
   out
 }
 
-#' Words that say a sentence reports a disagreement rather than a finding.
+#' Words that say a sentence reports a disagreement rather than a finding, as
+#' patterns matched as whole words. A verb takes its endings; "differ" only its
+#' own, since "different doses" and "no difference" report no disagreement.
 #' @noRd
 .gr_contrast_words <- c("however", "but", "although", "though", "whereas", "while",
-                        "contrast", "except", "mixed", "inconsistent", "conflict",
-                        "contradict", "disagree", "differ", "unlike", "despite")
+                        "contrast(?:s|ed|ing)?", "except", "mixed", "inconsisten\\w*",
+                        "conflict\\w*", "contradict\\w*", "disagree\\w*",
+                        "differ(?:s|ed|ing)?", "unlike", "despite")
 
 #' The content words of a text, cut to their first five letters so that
 #' "improves" and "improved" are one word.

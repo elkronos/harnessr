@@ -868,3 +868,20 @@ test_that("a study whose request was never sent was not shown to a section", {
                               client = hr_mock_client(function(m, p) stop("down"))))
   expect_true(all(lost$uncited$shown))
 })
+
+test_that("a sentence that says studies contradict or differ hides no contradiction", {
+  cm <- structure(list(
+    claims = data.frame(claim_id = 1L, claim = "The drug reduced deaths in patients",
+                        kind = "finding"),
+    support = data.frame(claim_id = 1L, study = 1:2, role = c("supports", "contradicts")),
+    studies = data.frame(study = 1:2)), class = "gr_claims")
+  flags <- function(end) nrow(ns$contradiction_flags(
+    paste0("The drug reduced deaths in patients", end, " [study 1] [study 2]."), cm))
+  for (end in c(", which contradicts others", ", and the trials disagreed",
+                ", with conflicting reports", ", and the results differed", ", and results differ",
+                ", contrasting with others", ", with some inconsistency",
+                ", but not elsewhere")) expect_identical(flags(end), 0L, info = end)
+  # Words that only begin alike say nothing of a disagreement.
+  for (end in c("", " at different doses", ", with no difference in cost",
+                " fed butter")) expect_identical(flags(end), 1L, info = end)
+})
