@@ -1020,3 +1020,18 @@ test_that("the budget-stop warning says when the judge's failed admission is why
   expect_match(said(c("test", "test"), c(NA, FALSE), c(TRUE, TRUE)), usual, fixed = TRUE)
   expect_match(said("test", NA, FALSE), usual, fixed = TRUE)
 })
+
+test_that("some rows of a benchmark print the cost as the whole benchmark's", {
+  ref <- bench_ref()
+  two <- list(ask_arm(), hr_arm("still", function(item, ctx) item))
+  b <- suppressWarnings(hr_benchmark(two, ref, runs = 5, client = capital_client()))
+  line <- function(x) grep("^  cost", capture.output(print(x)), value = TRUE)
+  expect_match(line(b), "^  cost: ")
+  some <- line(b[b$arm == "still", ])
+  expect_match(some, sprintf("cost of all %d runs of the benchmark, not of these rows alone: ", nrow(b)),
+               fixed = TRUE)
+  expect_identical(sub("^[^:]*", "", some), sub("^[^:]*", "", line(b)))
+  # The header counts the runs of the rows left.
+  expect_match(capture.output(print(b))[1], "x 5 run(s)", fixed = TRUE)
+  expect_match(capture.output(print(b[b$run <= 2, ]))[1], "x 2 run(s)", fixed = TRUE)
+})

@@ -690,7 +690,9 @@ print.hr_bench <- function(x, ...) {
   }
   df <- as.data.frame(unclass(x)[c("item", "arm", "correct", "failure_kind", "usd",
                                    "reportable")], stringsAsFactors = FALSE)
-  runs <- attr(x, "runs") %||% length(unique(x$run))
+  # Counted from the rows, as the arms and items are: some rows of a benchmark
+  # keep the attributes of all of it.
+  runs <- if (is.null(x$run)) attr(x, "runs") %||% 0L else length(unique(x$run))
   cat(sprintf("<hr_bench> %d arm(s) x %d item(s) in %d cluster(s) x %s run(s)",
               length(unique(df$arm)), length(unique(x$item)), length(unique(x$cluster)),
               format(runs)))
@@ -735,7 +737,14 @@ print.hr_bench <- function(x, ...) {
   print(tab, row.names = FALSE, right = FALSE)
   # The month of the prices, or which models have none, under the table.
   tr <- attr(x, "trace")
-  if (inherits(tr, "gr_trace")) cat(sprintf("  cost: %s\n", format_trace_cost(tr)))
+  if (inherits(tr, "gr_trace")) {
+    # The trace is of every run, whichever rows are left.
+    all_runs <- length(attr(x, "traces"))
+    whole <- if (all_runs && all_runs != nrow(x)) {
+      sprintf(" of all %d runs of the benchmark, not of these rows alone", all_runs)
+    } else ""
+    cat(sprintf("  cost%s: %s\n", whole, format_trace_cost(tr)))
+  }
   dev <- sum(df$is_dev)
   if (dev) {
     cat(sprintf(paste0("  %d row(s) on the dev split are not reportable; their accuracy is ",
