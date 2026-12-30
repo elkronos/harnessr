@@ -727,13 +727,13 @@ mask_valid_utf8 <- function(text) {
   text
 }
 
-#' The credential variables whose values a request must never carry: the
-#' variables command steps hide as credentials (command_hidden_env()), with
-#' values of 8 characters or more. A named character vector, name to value.
+#' The credential variables whose values a request must never carry: those
+#' command_hidden_env() takes for credentials, one a keep list shows to
+#' programs too, with values of 8 characters or more. A named character
+#' vector, name to value.
 #' @noRd
 outbound_secret_values <- function() {
-  hidden <- command_hidden_env()
-  vals <- hidden[attr(hidden, "secret")]
+  vals <- attr(command_hidden_env(), "credentials")
   vals <- vals[!is.na(vals) & nchar(vals, type = "bytes") >= 8L]
   vals
 }
@@ -743,7 +743,8 @@ outbound_secret_values <- function() {
 #' `hr_secrets_found()` says which credential variables have their values in
 #' `text`: the variables command steps hide as credentials (see
 #' [hr_step_command()]), such as `OPENAI_API_KEY`, with values of 8
-#' characters or more. It returns their names, never their values, so a
+#' characters or more. One that `hr_options(command_env_keep = )` shows to
+#' programs is still looked for. It returns their names, never their values, so a
 #' caller can refuse to deliver output that carries one. It matches exact
 #' text: a value changed on the way (base64, URL encoding, split across
 #' lines) is not found, so it is a last check, not a security boundary.

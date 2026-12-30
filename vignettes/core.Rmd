@@ -1020,9 +1020,10 @@ Output can still echo a key that a program read from a file, and an HTTP error
 body can echo the key that was sent. `hr_options(mask_secrets = TRUE)` replaces
 key-shaped strings with `<masked>` in the output a command step keeps, in the
 file `hr_trace_save()` writes and in a printed trace, and counts what it
-replaced. In a command step's output it also masks the values of the variables
-hidden as credentials; a variable hidden only because `command_env_keep` does
-not keep it, such as `HOME`, is not masked. The trace in your session, the cache and every key keep the text
+replaced. In a command step's output it also masks the values of the credential
+variables, those `command_env_keep` shows to the program included; a variable
+hidden only because `command_env_keep` does not keep it, such as `HOME`, is not
+masked. The trace in your session, the cache and every key keep the text
 as it was. A later step that reads the command's `$check` gets the masked
 output, so a prompt built from it changes with the setting:
 
@@ -1036,7 +1037,7 @@ Sys.unsetenv(c("DEMO_SERVICE_TOKEN", "DEMO_REGION"))
 ```
 
 Two copies are masked whatever the setting. An element of `argv` that equals
-the value of a variable hidden as a credential shows as `<masked>` in the
+the value of a credential variable shows as `<masked>` in the
 result's `argv`, and the trace hashes it that way; the program still gets the
 value. `hr_command_digest()` masks those values and the key shapes before it
 cuts anything, so the text a revise step sends through it carries neither,

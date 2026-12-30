@@ -614,3 +614,25 @@ test_that("a hidden variable set again by ~/.Renviron does not reach a child R",
                                     "cat(requireNamespace('testthat', quietly = TRUE))"))
   expect_identical(libs(list(), list())$check$stdout, "TRUE")
 })
+
+test_that("a credential the keep list shows to programs is still masked and guarded", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  withr::local_envvar(c(HRT_SVC_TOKEN = "made-up-token-value", HRT_DIR = "/made/up/folder/path"))
+  code <- "cat(Sys.getenv('HRT_SVC_TOKEN') == paste0('made-up-', 'token-value'), Sys.getenv('HRT_SVC_TOKEN'))"
+  hr_options(command_env_keep = c("PATH", "R_HOME", "SystemRoot", "HRT_SVC_TOKEN", "HRT_DIR"),
+             mask_secrets = TRUE, secret_guard = TRUE)
+  expect_identical(hr_secrets_found("x made-up-token-value /made/up/folder/path"), "HRT_SVC_TOKEN")
+  err <- expect_error(hr_call(hr_mock_client("ok"), "x made-up-token-value"), class = "hr_secret_outbound")
+  expect_no_match(conditionMessage(err), "made-up-token-value", fixed = TRUE)
+  # The program reads it, and what is kept of its output does not hold it.
+  out <- hr_step_command("p", c(sec_rscript, "-e", code, "made-up-token-value"))(list(), list())$check
+  expect_identical(out$stdout, "TRUE <masked>")
+  expect_identical(out$argv[length(out$argv)], "<masked>")
+  expect_false("HRT_SVC_TOKEN" %in% names(harnessr:::command_hidden_env()))
+  # The digest masks it too when the result was kept as it was.
+  hr_options(mask_secrets = FALSE)
+  out <- hr_step_command("p", c(sec_rscript, "-e", code))(list(), list())$check
+  expect_identical(out$stdout, "TRUE made-up-token-value")
+  expect_no_match(hr_command_digest(out), "made-up-token-value", fixed = TRUE)
+})
