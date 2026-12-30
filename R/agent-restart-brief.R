@@ -293,12 +293,20 @@ ag_brief_tried_state <- function(rounds, steps) {
   }, ""), ag_brief_tried(steps))
 }
 
-#' Open questions: question events with no answer.
+#' Open questions: those the run stopped with, from its guard event. An older
+#' trace's event does not hold them: they are in the reply before it.
 #' @noRd
 ag_brief_questions <- function(steps) {
-  q <- Filter(function(s) identical(as.character(s$label %ag||% ""), "event.question") &&
-                is.null(s$detail$answer), steps)
-  vapply(q, function(s) as.character(s$detail$text %ag||% ""), character(1))
+  out <- character(0)
+  reply <- ""
+  for (s in steps) {
+    if (is.null(s$kind) && ag_is_string(s$response)) reply <- s$response
+    if (!identical(as.character(s$label %ag||% ""), "event.guard") ||
+        !identical(as.character(s$detail$guard %ag||% ""), "questions")) next
+    q <- as.character(unlist(s$detail$questions))
+    out <- c(out, if (length(q)) q else ag_reply_section(reply, "Questions"))
+  }
+  out
 }
 
 #' The brief, from its parts, in its fixed order.

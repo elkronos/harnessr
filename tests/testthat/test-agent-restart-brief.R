@@ -163,3 +163,17 @@ test_that("bad arguments are refused", {
   expect_error(ag_restart_brief_from_trace(list()), class = "gr_bad_setting")
   expect_error(ag_restart_brief_from_trace(hr_trace(), constraints = 1), class = "gr_bad_setting")
 })
+
+test_that("the questions a run stopped with are its open questions", {
+  skip_if_no_agent()
+  q <- ag_toy_run(NULL, client = hr_mock_client("I need to know:\n\nQuestions:\n- which one?\n- why?"),
+                  config = hr_config("automated", oversight.on_underspecified = "stop_with_questions"))
+  expect_identical(q$stop_reason, "questions")
+  asked <- "- which one?\n- why?"
+  expect_identical(section(ag_restart_brief_from_trace(q$trace), "Open questions"), asked)
+  saved <- hr_trace_read(file.path(q$run_dir, "trace.json"))
+  expect_identical(section(ag_restart_brief_from_trace(saved), "Open questions"), asked)
+  # A trace written before the event held the questions: they are in the reply.
+  for (i in seq_along(saved$steps)) saved$steps[[i]]$detail$questions <- NULL
+  expect_identical(section(ag_restart_brief_from_trace(saved), "Open questions"), asked)
+})

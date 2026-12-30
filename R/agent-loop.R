@@ -499,10 +499,13 @@ ag_loop_react_min <- function(state, ctx) {
 #' changed nothing, and otherwise the test gate runs.
 #' @noRd
 ag_loop_finish <- function(state, ctx) {
-  if (identical(ctx$on_underspecified, "stop_with_questions") &&
-      length(ag_reply_section(state$final_text, "Questions"))) {
+  asked <- if (identical(ctx$on_underspecified, "stop_with_questions")) {
+    ag_reply_section(state$final_text, "Questions")
+  }
+  if (length(asked)) {
     hr_trace_event(ctx$trace, "guard", guard = "questions", outcome = "stopped",
-                   reason = "the model asked questions instead of guessing")
+                   reason = "the model asked questions instead of guessing",
+                   questions = as.list(asked))
     state$status <- "submitted"
     state$stop_reason <- "questions"
     return(invisible(state))
