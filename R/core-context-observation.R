@@ -77,11 +77,7 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
         spill <- tempfile("observation-", tmpdir = dir, fileext = ".txt")
       }
     }
-    if (!file.exists(spill)) {
-      con <- file(spill, open = "wb")
-      writeBin(charToRaw(keep_utf8(raw_text)), con)
-      close(con)
-    }
+    if (!spill_write(charToRaw(keep_utf8(raw_text)), spill)) spill <- NA_character_
   }
   lines <- strsplit(text, "\n", fixed = TRUE)[[1]]
   tok <- hr_count_tokens(lines, model = model) + 1L
@@ -158,4 +154,25 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
            note(max(cut_lines - nzchar(first) - nzchar(last), 0L), cut_tokens), last[nzchar(last)],
            lines[seq.int(length(lines) - t + 1L, length.out = t)])
   done(paste(out, collapse = "\n"), TRUE, spill)
+}
+
+#' Put `bytes` in the file `path`, unless it holds them already: a file of that
+#' name may be one a crash cut short. They are written beside it and renamed.
+#' Returns whether the file holds them now.
+#' @noRd
+spill_write <- function(bytes, path) {
+  holds <- function() {
+    isTRUE(file.size(path) == length(bytes)) && !dir.exists(path) &&
+      identical(tryCatch(readBin(path, "raw", length(bytes)), error = function(e) NULL), bytes)
+  }
+  if (holds()) return(TRUE)
+  tmp <- tempfile(".observation-", tmpdir = dirname(path))
+  on.exit(unlink(tmp, expand = FALSE), add = TRUE)
+  con <- file(tmp, open = "wb")
+  tryCatch(writeBin(bytes, con), finally = close(con))
+  # Another worker may have put the same output there, and be reading it.
+  if (!isTRUE(suppressWarnings(file.rename(tmp, path))) && !holds() && !dir.exists(path)) {
+    suppressWarnings(file.copy(tmp, path, overwrite = TRUE))
+  }
+  holds()
 }

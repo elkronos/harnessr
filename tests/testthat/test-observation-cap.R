@@ -70,3 +70,28 @@ test_that("bad settings are refused", {
   expect_error(hr_observation_cap("x", 10, dir = ""), class = "gr_bad_setting")
   expect_error(hr_observation_cap("x", 10, keep = "middle"))
 })
+
+test_that("a spill file cut short by a crash is written again", {
+  dir <- withr::local_tempdir()
+  bytes <- function(f) readBin(f, "raw", file.size(f))
+  spill <- attr(hr_observation_cap(test_log(), 60, dir = dir), "spill")
+  whole <- bytes(spill)
+  for (left in list(whole[1:20], raw(0), rev(whole))) {
+    writeBin(left, spill)
+    again <- hr_observation_cap(test_log(), 60, dir = dir)
+    expect_identical(attr(again, "spill"), spill)
+    expect_identical(bytes(spill), whole)
+  }
+  expect_length(list.files(dir, all.files = TRUE, no.. = TRUE), 1L)
+  # The coding agent's second copy, in the run's folder, too.
+  root <- withr::local_tempdir()
+  kept <- withr::local_tempdir()
+  ctx <- list(observation_cap = 60, sandbox = list(root = root), spill_dir = kept)
+  cap <- function() harnessr:::ag_cap_observation(harnessr:::ag_observation(test_log()), ctx)$spill
+  copy <- cap()
+  expect_identical(normalizePath(dirname(copy), "/"), normalizePath(kept, "/"))
+  writeBin(whole[1:20], copy)
+  expect_identical(cap(), copy)
+  expect_identical(bytes(copy), whole)
+  expect_length(list.files(kept, all.files = TRUE, no.. = TRUE), 1L)
+})
