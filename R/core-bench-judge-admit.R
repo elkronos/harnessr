@@ -698,7 +698,8 @@ admit_ceiling <- function(v, margin) {
                                          if (is.na(human_k)) "human" else "judge")))
   }
   diff <- judge_k - human_k
-  ok <- diff >= -margin
+  # A difference of the margin itself passes, whatever rounding did to its last bit.
+  ok <- diff >= -margin - 1e-12
   small <- if (v$n_ceiling < .hr_ceiling_design_items) {
     sprintf("; the ceiling rests on %d items, under the %d the design asks for", v$n_ceiling,
             .hr_ceiling_design_items)
