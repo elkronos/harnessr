@@ -1747,6 +1747,62 @@ ag_shell_exec_reads <- function(w, d) {
   grepl(paste0("^", one, "(;", one, ")*;?$"), rest[1], perl = TRUE)
 }
 
+#' The operands of `sed`, `perl` and `ruby`, and whether an option gave the
+#' script
+#'
+#' With no script in an option, the first operand is the script. The letters
+#' of a bundle are read in turn: one that takes a value has the rest of the
+#' word (`-es/a/b/`, `-i.bak`, and perl's `-pie`, a suffix `e`), or the next
+#' word when nothing is left (`-ne 's/a/b/'`). `-E` is a flag to sed, more
+#' code to perl and an encoding to ruby; `-f` gives a script to sed alone.
+#' @param verb The command.
+#' @param w The words after it.
+#' @return A list: `at`, the places of the operands, and `script`.
+#' @noRd
+ag_shell_script_operands <- function(verb, w) {
+  code <- switch(verb, sed = c("e", "f"), perl = c("e", "E"), "e")
+  # Letters with a value of their own, in the word or the next one, and those
+  # whose value is only ever in the word.
+  value <- switch(verb, sed = character(0), perl = "I", c("E", "I", "r", "C", "X"))
+  rest <- switch(verb, sed = c("i", "I"), perl = c("i", "M", "m", "F", "x", "C", "D", "V"),
+                 c("i", "F", "x", "K", "T", "W"))
+  at <- integer(0)
+  script <- FALSE
+  j <- 1L
+  while (j <= length(w)) {
+    a <- w[j]
+    if (a == "--") {
+      at <- c(at, seq_along(w)[seq_along(w) > j])
+      break
+    }
+    if (!startsWith(a, "-") || a == "-") {
+      # perl and ruby read no option behind the first operand.
+      if (verb != "sed") {
+        at <- seq.int(j, length(w))
+        break
+      }
+      at <- c(at, j)
+    } else if (startsWith(a, "--")) {
+      # GNU sed takes a long option cut short, too.
+      name <- sub("=.*$", "", a)
+      if (verb == "sed" && ((nchar(name) > 2L && startsWith("--expression", name)) ||
+                            (nchar(name) > 3L && startsWith("--file", name)))) {
+        script <- TRUE
+        if (name == a) j <- j + 1L
+      }
+    } else {
+      l <- strsplit(substring(a, 2L), "", fixed = TRUE)[[1]]
+      hit <- which(l %in% c(code, value, rest))[1]
+      if (!is.na(hit)) {
+        if (l[hit] %in% code) script <- TRUE
+        if (hit == length(l) && !l[hit] %in% rest) j <- j + 1L
+      }
+    }
+    j <- j + 1L
+  }
+  list(at = at, script = script)
+}
+
 #' Whether a wrapper's option takes the next word as its value
 #'
 #' True for an option in `takes`, and for a bundle of single-letter options
@@ -3411,14 +3467,12 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       inplace <- any(grepl(if (verb == "sed") "^(--in-place|-[nErsuzabl]*[iI])"
                            else "^-[acdflnpsStTuUvwWX0-9]*i", args))
       if (inplace) {
-        script_flags <- c("-e", "-f", "--expression", "--file", "-E")
-        has_e <- any(args %in% script_flags)
-        o <- operands(verb, args[!(seq_along(args) %in% (which(args %in% script_flags) + 1L))],
-                      adyn[!(seq_along(args) %in% (which(args %in% script_flags) + 1L))])
+        o <- ag_shell_script_operands(verb, args)
         # The empty suffix of BSD `sed -i ''` is no operand.
-        files <- o$w[nzchar(o$w)]
-        fdyn <- o$d[nzchar(o$w)]
-        if (!has_e && length(files)) {
+        at <- o$at[nzchar(args[o$at])]
+        files <- args[at]
+        fdyn <- adyn[at]
+        if (!o$script && length(files)) {
           files <- files[-1]
           fdyn <- fdyn[-1]
         }

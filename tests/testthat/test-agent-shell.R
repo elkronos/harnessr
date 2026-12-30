@@ -103,3 +103,29 @@ test_that("an option with a value behind the paths does not hide where a copy go
     expect_false(hit(cmd), label = cmd)
   }
 })
+
+test_that("an edit in place is seen however its script is given", {
+  hit <- function(cmd) harnessr:::ag_shell_writes_protected(cmd, "tests/")$deny
+  for (cmd in c("sed -i --expression='s/a/b/' tests/t.R", "sed -i -es/a/b/ tests/t.R",
+                "sed -i -fs.sed tests/t.R", "sed -i --file=s.sed tests/t.R",
+                "sed -i 's/a/b/' -E tests/t.R", "perl -pi -es/a/b/ tests/t.R",
+                "sed -i 's/a/b/' tests/t.R", "sed -i -E 's/a/b/' tests/t.R",
+                "sed -i -e 's/a/b/' tests/t.R", "sed -i -Ee 's/a/b/' tests/t.R",
+                "sed -i --exp 's/a/b/' tests/t.R", "sed -i.bak 's/a/b/' tests/t.R",
+                "sed -i '' 's/a/b/' tests/t.R", "sed -i tests/t.R -e 's/a/b/'",
+                "sed -i -- 's/a/b/' tests/t.R", "perl -i -pe 's/a/b/' tests/t.R",
+                "perl -pie 's/a/b/' tests/t.R", "perl -pi -E 's/a/b/' tests/t.R",
+                "perl -i -f -pe 's/a/b/' tests/t.R", "perl -pi fix.pl tests/t.R",
+                "ruby -pi -es tests/t.R", "ruby -i -E utf-8 -pe 'x' tests/t.R")) {
+    expect_true(hit(cmd), label = cmd)
+  }
+  # A script that names a protected path is no file, and one that is read is
+  # not written.
+  for (cmd in c("sed -i 's/tests/checks/' R/a.R", "sed -i -e 's|tests/|checks/|' R/a.R",
+                "sed -i -es/tests/checks/ R/a.R", "sed -i -E 's/tests/checks/' R/a.R",
+                "sed -i -f tests/s.sed R/a.R", "sed -i --file tests/s.sed R/a.R",
+                "perl -pi -e 's/tests/checks/' R/a.R", "perl -i -ne 'print if /tests/' R/a.R",
+                "sed -n -e 's/a/b/p' tests/t.R")) {
+    expect_false(hit(cmd), label = cmd)
+  }
+})
