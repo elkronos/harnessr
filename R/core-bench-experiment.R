@@ -263,7 +263,9 @@
 #' @param contrasts An [hr_contrast()] or a list of them: the comparisons the
 #'   study is run for. They are written to `experiment.json` with the time,
 #'   and [hr_experiment_report()] says which comparisons were registered, and
-#'   which only after results existed. A registered margin does not change.
+#'   which only after results existed. A registered contrast does not change:
+#'   another `margin`, `confirmatory` or `cost_test` for it is refused, with
+#'   class `hr_experiment_changed`.
 #' @param x An `hr_experiment`.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment`: the data frame

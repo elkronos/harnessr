@@ -768,3 +768,23 @@ test_that("an arm that holds a function made by another keeps its hash in anothe
   environment(top) <- globalenv()
   expect_identical(hash(list(top)), hr_hash(list(top)))
 })
+
+test_that("a registered contrast does not change its kind or its cost test", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
+  go <- function(...) {
+    hr_experiment(list(a = list(k = 1), b = list(k = 2)), exp_tasks(1), runner, d,
+                  contrasts = hr_contrast("a", "b", 0.1, ...))
+  }
+  go(confirmatory = FALSE)
+  expect_error(go(confirmatory = TRUE), "confirmatory = FALSE", class = "hr_experiment_changed")
+  expect_error(go(confirmatory = FALSE, cost_test = FALSE), "cost_test = TRUE",
+               class = "hr_experiment_changed")
+  kept <- attr(go(confirmatory = FALSE), "manifest")$contrasts
+  expect_length(kept, 1L)
+  expect_false(kept[[1]]$confirmatory)
+  # An entry that lacks the fields cannot differ in them.
+  bare <- list(kept[[1]][c("new", "reference", "margin")])
+  again <- hr_contrast("a", "b", 0.1, cost_test = FALSE)
+  expect_identical(harnessr:::exp_contrasts_merge(bare, again, c("a", "b"), TRUE), bare)
+})
