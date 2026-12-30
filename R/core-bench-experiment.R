@@ -178,6 +178,12 @@
 #' recorded at its next call and checked from then on. Adding arms, tasks or
 #' seeds is allowed.
 #'
+#' An arm that is neither an [hr_config()] nor an [hr_arm()] is hashed with its
+#' content. A function in it that another function made is hashed as its code
+#' and the values that code reads, so it is the same arm in another session.
+#' Of a function or an environment among those values only the code, or
+#' nothing, counts: use [hr_arm()], with a `version`, when that matters.
+#'
 #' **What ran.** `experiment.json` also holds what else a result rests on:
 #' the settings of each [hr_config()] arm that differ from its profile, the
 #' runner's details, the budget, the reruns, the harnessr and R versions,
@@ -1254,12 +1260,36 @@ exp_num <- function(v) {
 #' The hash an arm is recorded under: its configuration hash for an
 #' hr_config, its own hash for an hr_arm, its content hash otherwise. An
 #' hr_arm holds a closure, whose content hash differs between sessions, so
-#' a restarted experiment was refused as changed; its own hash is stable.
+#' a restarted experiment was refused as changed; its own hash is stable. So
+#' is that of any other arm, whose closures are hashed as exp_arm_value() has
+#' them.
 #' @noRd
 exp_arm_hash <- function(arm) {
   if (inherits(arm, "hr_config")) return(hr_config_hash(arm))
   if (inherits(arm, "hr_arm") && is_nonblank(arm[["hash"]])) return(arm[["hash"]])
-  hr_hash(arm)
+  hr_hash(exp_arm_value(arm))
+}
+
+#' An arm with each function in it that has an unnamed environment replaced by
+#' its code and the values it reads: hr_hash() writes the address of such an
+#' environment, which is another one in every session. A function of a package
+#' or of the workspace is left as it is, and so is the hash of an arm that
+#' holds no other.
+#' @noRd
+exp_arm_value <- function(x) {
+  if (is.function(x)) {
+    env <- environment(x)
+    if (is.null(env) || nzchar(environmentName(env))) return(x)
+    return(fn_fingerprint(x, values = TRUE, follow = TRUE))
+  }
+  if (!is.list(x)) return(x)
+  cls <- oldClass(x)
+  x <- unclass(x)
+  for (i in which(vapply(x, function(v) is.function(v) || is.list(v), logical(1)))) {
+    x[[i]] <- exp_arm_value(x[[i]])
+  }
+  class(x) <- cls
+  x
 }
 
 #' Refuses an arm that repeats an earlier one unless `reruns` names it, and

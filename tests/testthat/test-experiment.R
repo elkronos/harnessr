@@ -697,3 +697,25 @@ test_that("experiment.json holds no key or header value of the runner's details"
   expect_identical(nrow(go(runner(key), 1:2)), 2L)
   expect_false(grepl("a1a1|abc123|org-7|short4", paste(readLines(path), collapse = "\n")))
 })
+
+test_that("an arm that holds a function made by another keeps its hash in another session", {
+  hash <- harnessr:::exp_arm_hash
+  make <- function(prompt) function(x) paste(prompt, x)
+  arm <- function(prompt) list(k = 1, inner = list(build = make(prompt)))
+  # Each call of make() gives an environment with another address.
+  expect_identical(hash(arm("A")), hash(arm("A")))
+  expect_false(identical(hash(arm("A")), hash(arm("B"))))
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = nzchar(arm$inner$build("x")))
+  go <- function(seeds) {
+    hr_experiment(list(a = arm("A"), b = arm("B")), exp_tasks(1), runner, d, seeds = seeds)
+  }
+  go(1L)
+  expect_identical(nrow(go(1:2)), 4L)
+  # An arm whose hash was the same in every session keeps it.
+  plain <- list(k = 1, f = stats::median)
+  expect_identical(hash(plain), hr_hash(plain))
+  top <- function(x) x
+  environment(top) <- globalenv()
+  expect_identical(hash(list(top)), hr_hash(list(top)))
+})
