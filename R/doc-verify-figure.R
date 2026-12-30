@@ -198,8 +198,16 @@ figure_shift <- function(x, k) {
 #' study_described()), after a plural with one number ("the studies 860
 #' patients"), or where it is a percentage or goes on as a longer figure: those
 #' were taken out and never checked.
+#'
+#' `ids` are the studies there are. With them a bare number is an id only when
+#' it is one of them: which words come before "study" cannot all be listed, and
+#' "in the heart failure study 860 patients" is a figure in a review of 20
+#' studies. One that is also a study's number may still be taken for its id.
+#' NULL when they are not known: any number is one. `row = TRUE` reads a row of
+#' the table, whose "study 12" is no citation of ours and stays; a list or a
+#' range of studies in it is taken out, so that it backs no figure.
 #' @noRd
-figure_unmark <- function(txt, word = "study") {
+figure_unmark <- function(txt, word = "study", ids = NULL, row = FALSE) {
   g <- cite_grammar(word)
   txt <- gsub(g$marker, " ", txt, perl = TRUE, ignore.case = TRUE)
   txt <- gsub(sprintf("\\[%s%s[^\\]\\[]*\\]", g$word, g$space), " ", txt, perl = TRUE,
@@ -215,8 +223,9 @@ figure_unmark <- function(txt, word = "study") {
                        sep, w, plural, sp)
     # What study_described() matches is passed over whole, and no id is sought
     # in it.
-    sprintf("%s(*SKIP)(*FAIL)|(?:%s|\\b%s%s+%s)(?:%s(?:%s|%s)%s+%s)*", study_described(w, plural, sp),
-            several, w, sp, num, sep, w, plural, sp, num)
+    one <- if (row) "" else sprintf("|\\b%s%s+%s", w, sp, num)
+    sprintf("%s(*SKIP)(*FAIL)|(?:%s%s)(?:%s(?:%s|%s)%s+%s)*", study_described(w, plural, sp),
+            several, one, sep, w, plural, sp, num)
   }
   # A range in prose may be written out, and is tried first: the dash form
   # takes "12" of "12 to 15" alone and is never asked again.
@@ -224,7 +233,18 @@ figure_unmark <- function(txt, word = "study") {
   whole <- sprintf("(?![0-9]|\\.[0-9]|,[0-9]{3}(?![0-9])|%s*(?:%%|per%s?cent\\b))", sp, sp)
   num <- sprintf("(?>[0-9]+%s+(?:to|through)%s+[0-9]+|%s)%s", sp, sp, g$number, whole)
   plural <- if (identical(word, "study")) "studies" else paste0(word, "s")
-  txt <- gsub(bare(word, plural, num), " ", txt, perl = TRUE, ignore.case = TRUE)
+  m <- gregexpr(bare(word, plural, num), txt, perl = TRUE, ignore.case = TRUE)
+  regmatches(txt, m) <- lapply(regmatches(txt, m), function(hit) {
+    if (is.null(ids) || row) return(rep(" ", length(hit)))
+    # The numbers of studies there are not stay where they stood.
+    vapply(hit, function(h) {
+      n <- gregexpr("[0-9]+", h)
+      known <- as.numeric(regmatches(h, n)[[1L]]) %in% ids
+      if (all(known)) return(" ")
+      regmatches(h, n) <- list(ifelse(known, "", regmatches(h, n)[[1L]]))
+      h
+    }, character(1), USE.NAMES = FALSE)
+  })
   gsub(bare("claim", "claims", paste0("(?>[0-9]+)", whole)), " ", txt, perl = TRUE, ignore.case = TRUE)
 }
 
@@ -333,12 +353,13 @@ study_described <- function(w, plural, sp) {
 #' (canonical), `digits` (decimal places as written: the precision it was
 #' given to), `pct`, `points`, `scale` (a power of ten, 0 for none, below 0
 #' for "4 x 10^-4") and
-#' `qualifier` (one of the names of .gr_figure_qualifiers, or NA).
+#' `qualifier` (one of the names of .gr_figure_qualifiers, or NA). `ids` and
+#' `row` are figure_unmark()'s.
 #' @noRd
-figure_find <- function(text, word = "study", strict = TRUE) {
+figure_find <- function(text, word = "study", strict = TRUE, ids = NULL, row = FALSE) {
   txt <- fold_decimal_digits(fold_width(mark_utf8(as_chr1(text, ""))))
   if (!grepl("[0-9]", txt)) return(figure_none())
-  txt <- money_scales(figure_unmark(txt, word))
+  txt <- money_scales(figure_unmark(txt, word, ids, row))
   if (strict) {
     for (p in .gr_figure_conventions) txt <- gsub(p, "\\1", txt, perl = TRUE)
   }
@@ -468,10 +489,10 @@ figure_words <- function(text) {
 #' figures that had no scale: "45.2 million" is no 45.2 for "45.2 billion" to
 #' be found in, but a plain 45.2, as a column in millions gives it, is one.
 #' @noRd
-figure_values <- function(text, word = "study") {
+figure_values <- function(text, word = "study", ids = NULL, row = FALSE) {
   txt <- as_chr1(text, "")
   if (!nzchar(txt)) return(figure_pool(list()))
-  f <- figure_find(txt, word, strict = FALSE)
+  f <- figure_find(txt, word, strict = FALSE, ids = ids, row = row)
   sc <- f$scale != 0L
   scaled <- as.numeric(unlist(Map(figure_shift, f$value[sc], f$scale[sc]), use.names = FALSE))
   derived <- c(scaled, as.numeric(figure_shift(f$value[f$pct], -2L)))
@@ -736,10 +757,12 @@ figure_field_named <- function(sentence, field, written = NULL) {
 #' against every row its section was shown. Either way also against the
 #' question, the heading and brief, the register, the gaps a closing section
 #' was given, and with claims the claims given to the section that rest on a
-#' cited study. A figure found in none of those is also allowed when it is the
+#' cited study. A number after a bare "study" is a citation only when the table
+#' has that study. A figure found in none of those is also allowed when it is the
 #' total of a numeric field over the cited rows; a year a cited row carries in any
 #' column (a withheld `year` included: it is the study's, and the rendered
-#' citation says the same); the number of studies cited, shown or written
+#' citation says the same); the number of a study called by it ("Study 329") when
+#' a cited row carries it in any column; the number of studies cited, shown or written
 #' from, or how many of those rows share a field's value; worked out from two
 #' other figures of the sentence, or from a ratio in it read as a change from
 #' 1; a difference in points between two figures of one field of a cited row,
@@ -766,11 +789,17 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
   if (!n_sec || !nrow(used)) return(list(table = figure_empty_table(), n_unbacked = integer(n_sec)))
   ids <- used$study
   # Each row as the writer saw it, without its "[study N]" line: N is the id.
-  row_vals <- lapply(sub("^[^\n]*\n?", "", rendered), figure_values, word = word)
+  row_vals <- lapply(sub("^[^\n]*\n?", "", rendered), figure_values, word = word, row = TRUE)
   # Every column for a year, the withheld ones included; see above.
   row_years <- lapply(seq_len(nrow(used)), function(i) {
     figure_years(paste(vapply(used[i, , drop = FALSE], function(v) as_chr1(v, ""),
                               character(1)), collapse = "\n"))
+  })
+  # And every number, for a study called by its own: "Study 329" over a row
+  # whose document name alone says 329.
+  row_names <- lapply(seq_len(nrow(used)), function(i) {
+    all <- paste(vapply(used[i, , drop = FALSE], function(v) as_chr1(v, ""), character(1)), collapse = "\n")
+    figure_canon(regmatches(all, gregexpr("(?<![0-9.,])[0-9]+(?![0-9])", all, perl = TRUE))[[1L]])
   })
   fields <- study_fields(used, hide)
   # A field is totalled only where it is a bare number in every row cited, as
@@ -781,7 +810,7 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
     # A numeric field of 100000 is "1e+05" as a string, and is a bare number.
     if (grepl(paste0("^", .gr_figure_sci_re, "$"), v, perl = TRUE)) return(as.numeric(v))
     if (!grepl("^[0-9][0-9,.]*$", v)) return(NA_real_)
-    f <- figure_find(v, word, strict = FALSE)
+    f <- figure_find(v, word, strict = FALSE, row = TRUE)
     if (length(f$value) == 1L) as.numeric(f$value) else NA_real_
   }
   field_vals <- matrix(vapply(fields, function(fl) {
@@ -793,7 +822,9 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
   cells_seen <- new.env(parent = emptyenv())
   cell_vals <- function(fl, i) {
     key <- paste(fl, i, sep = "\r")
-    if (is.null(cells_seen[[key]])) assign(key, figure_values(cell(fl, i), word), envir = cells_seen)
+    if (is.null(cells_seen[[key]])) {
+      assign(key, figure_values(cell(fl, i), word, row = TRUE), envir = cells_seen)
+    }
     cells_seen[[key]]
   }
   # The fields of `rows` whose own value is the figure, as "field (study N)".
@@ -821,10 +852,10 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
     key <- as.character(i)
     if (!is.null(diffs_seen[[key]])) return(diffs_seen[[key]])
     pc <- unlist(lapply(fields, function(fl) {
-      f <- figure_find(cell(fl, i), word, strict = FALSE)
+      f <- figure_find(cell(fl, i), word, strict = FALSE, row = TRUE)
       as.numeric(f$value[f$pct])
     }), use.names = FALSE)
-    d <- c(unlist(lapply(fields, function(fl) figure_diffs(figure_values(cell(fl, i), word)$raw)),
+    d <- c(unlist(lapply(fields, function(fl) figure_diffs(cell_vals(fl, i)$raw)),
                   use.names = FALSE), figure_diffs(unique(pc)))
     diffs_seen[[key]] <<- d
     d
@@ -838,7 +869,8 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
       key <- as.character(cw$claim_id[k])
       txt <- c(cw$claim[k], if (!is.null(cw$moderator)) cw$moderator[k],
                if (!is.null(cw$scope)) cw$scope[k])
-      claim_vals[[key]] <- figure_values(paste(txt[!is.na(txt)], collapse = "\n"), word = word)
+      claim_vals[[key]] <- figure_values(paste(txt[!is.na(txt)], collapse = "\n"), word = word,
+                                        ids = ids)
       claim_rows[[key]] <- unique(claims$support$study[claims$support$claim_id == cw$claim_id[k]])
     }
   }
@@ -862,17 +894,17 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
       intersect(cited_ids(fixed, word), ids)
     } else ids
     list(shown = shown, claims = if (by_claims) as.character(cid) else character(0),
-         fixed = figure_values(fixed, word = word))
+         fixed = figure_values(fixed, word = word, ids = ids))
   })
   everything <- list(
     shown = sort(unique(unlist(lapply(ctx, `[[`, "shown"), use.names = FALSE))),
     claims = unique(unlist(lapply(ctx, `[[`, "claims"), use.names = FALSE)),
     fixed = figure_values(fixed_text(question, sections$section, sections$brief, style, gaps),
-                          word = word))
+                          word = word, ids = ids))
 
   check <- function(written, cx) {
     sentence <- drop_list_numbers(written)
-    f <- figure_find(sentence, word)
+    f <- figure_find(sentence, word, ids = ids)
     if (!length(f$value)) return(NULL)
     cited <- intersect(cited_ids(sentence, word), ids)
     rows <- match(if (length(cited)) cited else cx$shown, ids)
@@ -891,17 +923,20 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
         figure_hit(tg, cx$fixed)
     })
     if (!identical(joined, sentence)) {
-      f <- figure_find(joined, word)
+      f <- figure_find(joined, word, ids = ids)
       f$written <- gsub("\u00a0", " ", f$written, fixed = TRUE)
     }
     years <- unique(unlist(row_years[rows], use.names = FALSE))
+    title <- paste0("\\b", toupper(substr(word, 1L, 1L)), substring(word, 2L), "[ \u00a0]+\\K[0-9]+")
+    called <- figure_canon(regmatches(joined, gregexpr(title, joined, perl = TRUE))[[1L]])
+    called <- intersect(called, unlist(row_names[rows], use.names = FALSE))
     tally <- unlist(lapply(field_text, function(v) {
       v <- v[rows]
       as.integer(table(v[nzchar(v)]))
     }), use.names = FALSE)
     counts <- as.character(unique(c(if (length(cited)) length(cited), length(cx$shown),
                                     length(ids), tally)))
-    ops <- as.numeric(figure_find(joined, word, strict = FALSE)$value)
+    ops <- as.numeric(figure_find(joined, word, strict = FALSE, ids = ids)$value)
     tgs <- figure_targets(f)
     n_pool <- length(unique(pool$raw))
     chance <- figure_chance(f$value, lengths(lapply(tgs, `[[`, "t")), n_pool)
@@ -936,6 +971,7 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
       if (plain && f$value[k] %in% years) {
         return(if (length(cited)) "year of a cited row" else "year of a row")
       }
+      if (plain && f$value[k] %in% called) return("name of a cited study")
       if (plain && f$value[k] %in% counts) return("number of studies")
       own <- list(t = tg$t[1], tol = tg$tol[1])
       if (figure_hit(own, figure_worked(ops, tg$t[1], f$pct[k]))) {
@@ -1015,6 +1051,9 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
 #'
 #' A figure whose sign changed is refused first: figure_find() reads no signs,
 #' so "0.41" for the draft's "-0.41" passed as the same figure.
+#'
+#' The studies there are, for a number after a bare "study", are those the draft
+#' cites (figure_unmark()).
 #' @noRd
 figure_guard <- function(before, after, word = "study") {
   now <- signed_values(after)
@@ -1027,10 +1066,11 @@ figure_guard <- function(before, after, word = "study") {
   }
   before <- comparison_decimals(before)
   after <- comparison_decimals(after)
-  had <- figure_values(before, word = word)
+  ids <- cited_ids(before, word)
+  had <- figure_values(before, word = word, ids = ids)
   # "12 450" for the draft's 12,450 is a regrouping, not 12 and 450.
   after <- figure_join(after, function(v) v %in% c(had$raw, had$derived))
-  f <- figure_find(drop_list_numbers(paste(split_sentences(after), collapse = "\n")), word)
+  f <- figure_find(drop_list_numbers(paste(split_sentences(after), collapse = "\n")), word, ids = ids)
   if (!length(f$value)) return(list(ok = TRUE, reason = NA_character_))
   new <- !vapply(figure_targets(f, exact = TRUE), figure_hit, logical(1), pool = had)
   if (!any(new)) return(list(ok = TRUE, reason = NA_character_))

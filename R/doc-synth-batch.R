@@ -470,7 +470,8 @@
 #' as a change from 1 ("HR 0.78, a 22% lower hazard"). It counts as a
 #' difference in points between two figures of one field of a cited row, or
 #' between two percentages of one cited row. A year a cited row carries in
-#' any column counts, and so does the number of studies the sentence cites,
+#' any column counts, and so does the number in the name of a study ("Study
+#' 329") when a cited row carries it in any column, and the number of studies the sentence cites,
 #' its section was shown or the review was written from, or how many of those
 #' rows share a field's value ("10 were randomised trials"). After "about",
 #' "more than", "fewer than" and their like, a figure counts within a tenth
@@ -483,7 +484,10 @@
 #' "IL-6"), an ordinal, a decade ("1990s", "in their 60s"), an interval's
 #' level (`95% CI`), a significance threshold (`p < .001`, "p value below
 #' 0.05") and a significance level ("at the 5% level"). Numbers written in
-#' words are not checked.
+#' words are not checked. A number straight after "study" is a citation only
+#' where the table has a study of that number: "in the heart failure study 45
+#' people died" is not checked in a review of 60 studies, since 45 is one of
+#' them. The more studies a review has, the more such figures go unread.
 #'
 #' A figure found nowhere is reported in `$figures` and counted in
 #' `$sections$n_unbacked`, and the run warns (`gr_synth_unbacked_figures`)

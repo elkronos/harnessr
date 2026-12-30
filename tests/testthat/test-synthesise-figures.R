@@ -849,3 +849,37 @@ test_that("a money figure's B, T, M or K is its scale in a write-up", {
   expect_equal(g("Debt was 2.5tn."), 1e12)
   expect_equal(g("A 1.5 T scanner."), 1)
 })
+
+test_that("a number after 'study' is a citation only where the table has that study", {
+  f <- function(s, ids) harnessr:::figure_find(s, ids = ids)$written
+  for (s in c("In the breast cancer study 860 patients improved.", "In the heart failure study 860 fell.",
+              "In the type 2 diabetes study 860 fell.", "In the Smith et al. study 860 fell.",
+              "In the lung transplant study 860 recipients survived.", "Study 860 people.",
+              "As study 860 found, it fell.")) {
+    expect_identical(f(s, 1:20), "860", info = s)
+  }
+  for (s in c("As study 12 found, it fell.", "Studies 11, 12 and 14 agree.", "Studies 11 to 15 agree.",
+              "Study 12, study 13 and study 14 agree.", "The authors cite study 12.")) {
+    expect_length(f(s, 1:20), 0L)
+  }
+  expect_identical(f("As studies 12 and 99 found, it fell.", 1:20), "99")
+  # Without the ids of a table, as before.
+  expect_length(harnessr:::figure_find("As study 99 found, it fell.")$written, 0L)
+
+  tab <- data.frame(document = c("Merck Study 329.pdf", "b.pdf", "c.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L, 410L),
+                    note = c("In the breast cancer study 860 patients improved",
+                             "As in studies 11, 12 and 14", "none"))
+  figs <- function(txt) suppressWarnings(suppressMessages(gr_synthesise(tab, question = "How large?",
+    outline = c(F = "Sizes"), client = hr_mock_client(txt))))$figures
+  got <- figs(paste("In the heart failure study 777 patients improved [study 2].",
+                    "In one, 860 patients improved [study 1]. Study 329 was large [study 1].",
+                    "The fall was 14% [study 2]. Study 329 was small [study 2]."))
+  expect_identical(got$number, c("777", "860", "329", "14", "329"))
+  expect_identical(got$backed, c(FALSE, TRUE, TRUE, FALSE, FALSE))
+
+  guard <- function(b, a) harnessr:::figure_guard(b, a)$ok
+  expect_false(guard("In the heart failure study 120 patients improved [study 1].",
+                     "In the heart failure study 860 patients improved [study 1]."))
+  expect_true(guard("As study 1 found, 120 improved [study 1].", "120 improved, as study 1 found [study 1]."))
+})
