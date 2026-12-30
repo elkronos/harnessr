@@ -677,47 +677,85 @@ dedupe_records <- function(recs, how, say = TRUE) {
       # Nothing may contradict it, and something beyond the title must confirm it.
       !isFALSE(v) && (identical(a, "yes") || isTRUE(v))
     }
+    # Whether something says i and j are two works, which is more than nothing
+    # saying that they are one.
+    contradict <- function(i, j, strict) {
+      a <- authors_agree(i, j)
+      if (identical(a, "no")) return(TRUE)
+      if (!strict && identical(a, "yes")) return(FALSE)
+      isFALSE(record_venue_match(venue_words[[i]], venue_words[[j]], loose = !strict))
+    }
   }
   # `root` is the row that stands for each row's work. Every row is resolved to
   # such a row as it is reached, so `duplicate_of` never points at another
-  # duplicate.
+  # duplicate. The rows with a DOI join on it alone.
   root <- seq_len(n)
   has_doi <- !is.na(recs$doi)
-  group_doi <- has_doi
-  kid <- match(key, key)
-  holders <- vector("list", n)
-  # The rows with a DOI first, which join only on it, and then the rest, each
-  # against every copy of a work that has a DOI. In one pass, a row without a
-  # DOI met only the copies before it, so whether it was merged depended on
-  # the order of the exports.
-  for (i in c(which(has_doi), which(!has_doi))) {
-    if (!is.na(doi_hit[i])) {
-      root[i] <- root[doi_hit[i]]
-    } else if (by_title && !is.na(key[i])) {
-      h <- holders[[kid[i]]]
-      if (length(h)) {
-        # Every row of a work that carries this title has to agree, not just
-        # one: a group holding Smith's record and an authorless one is still
-        # Smith's paper, and Jones's letter in the same journal is not it.
-        gs <- unique(root[h])
-        fits <- vapply(gs, function(g) {
-          # A DOI of its own and one in the group are two DOIs (the same one
-          # would have matched above).
-          if (has_doi[i] && group_doi[g]) return(FALSE)
-          if (multi_doi[i] && (has_doi[i] || group_doi[g])) return(FALSE)
-          # Held to more against each row with a DOI, and against the work's
-          # other rows only as two rows without one are: a copy with no
-          # authors and a copy with no venue can both be the DOI's paper.
-          all(vapply(h[root[h] == g], function(j) {
-            same_work(i, j, strict = has_doi[i] || has_doi[j] || !latin[i])
-          }, logical(1)))
-        }, logical(1))
-        # Two different works it could equally be is no match at all.
-        if (sum(fits) == 1L) root[i] <- gs[fits]
+  for (i in which(!is.na(doi_hit))) root[i] <- root[doi_hit[i]]
+  if (by_title) {
+    kid <- match(key, key)
+    # Rows without a DOI that are not to be joined to anything.
+    alone <- rep(FALSE, n)
+    # Which rows without a DOI are copies of a work that has one. Settled for
+    # all the rows of a title at once: row by row, the first that fitted took
+    # the DOI before the next was looked at, and the order of the exports
+    # decided whose it was.
+    mixed <- !is.na(key) & !multi_doi & kid %in% kid[has_doi & !is.na(key)]
+    for (rows in split(which(mixed), kid[mixed])) {
+      d <- rows[has_doi[rows]]
+      r <- rows[!has_doi[rows]]
+      # Every row of the work that carries this title has to agree, not just
+      # one. (One DOI can be two works: see dedupe_doi().)
+      works <- split(d, root[d])
+      fits <- lapply(r, function(i) which(vapply(works, function(w) {
+        all(vapply(w, function(j) same_work(i, j, strict = TRUE), logical(1)))
+      }, logical(1))))
+      alone[r[lengths(fits) > 1L]] <- TRUE
+      fit <- vapply(fits, function(w) if (length(w) == 1L) w[[1]] else 0L, integer(1))
+      for (w in unique(fit[fit > 0L])) {
+        f <- r[fit == w]
+        # Two different works a row could equally be is no match at all, and
+        # that holds from either side. The row with the DOI could be any of
+        # several that contradict each other: Smith's letter, Jones's letter,
+        # and a DOI with the journal and no authors. None of them takes it.
+        rival <- matrix(FALSE, length(f), length(f))
+        for (a in seq_along(f)) for (b in seq_len(a - 1L)) {
+          rival[a, b] <- rival[b, a] <- contradict(f[a], f[b], strict = FALSE)
+        }
+        # And a row without one could be the DOI's paper or another, one that
+        # contradicts it. Nor is a row that fits two rivals either one's copy.
+        other <- setdiff(r, f)
+        other <- other[vapply(other, function(k) {
+          any(vapply(works[[w]], function(j) contradict(k, j, strict = TRUE), logical(1)))
+        }, logical(1))]
+        for (i in f) {
+          like <- function(j) j != i && same_work(i, j, strict = !latin[i])
+          alone[i] <- any(vapply(other, like, logical(1))) ||
+            (any(rival) && {
+              at <- vapply(f, like, logical(1))
+              any(rival[at, at])
+            })
+          if (!any(rival) && !alone[i]) root[i] <- root[works[[w]][1]]
+        }
       }
     }
-    group_doi[root[i]] <- group_doi[root[i]] || has_doi[i]
-    if (by_title && !is.na(key[i])) holders[[kid[i]]] <- c(holders[[kid[i]]], i)
+    # The rest, against each other in order. None of them is a copy of a work
+    # with a DOI.
+    holders <- vector("list", n)
+    for (i in which(!is.na(key) & !has_doi & !alone & root == seq_len(n))) {
+      h <- holders[[kid[i]]]
+      if (length(h)) {
+        # Every row of a work has to agree here too: a group holding Smith's
+        # record and an authorless one is still Smith's paper, and Jones's
+        # letter in the same journal is not it.
+        gs <- unique(root[h])
+        fits <- vapply(gs, function(g) {
+          all(vapply(h[root[h] == g], function(j) same_work(i, j, strict = !latin[i]), logical(1)))
+        }, logical(1))
+        if (sum(fits) == 1L) root[i] <- gs[fits]
+      }
+      holders[[kid[i]]] <- c(h, i)
+    }
   }
   # The row kept for a work is its first, whichever was reached first.
   root <- match(root, root)

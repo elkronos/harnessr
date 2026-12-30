@@ -582,3 +582,39 @@ test_that("reading '&' as 'and' loses no file and no duplicate that the title as
   expect_identical(id("Diet sleep: a trial", "Diet & sleep"), NA)
   expect_false(id("Another paper", "Diet and sleep"))
 })
+
+test_that("a DOI goes to no record when it could be either of two works, in any order", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "x.ris")
+  rec <- function(author = NULL, doi = NULL, venue = "Journal of Sleep") {
+    c("TY  - JOUR", if (!is.null(author)) paste0("AU  - ", author), "TI  - Letter to the editor",
+      "PY  - 2019", if (!is.null(venue)) paste0("JO  - ", venue),
+      if (!is.null(doi)) paste0("DO  - ", doi), "ER  - ")
+  }
+  # The works found, as the numbers of the records in each, for every order.
+  works <- function(recs) {
+    orders <- unique(as.matrix(expand.grid(rep(list(seq_along(recs)), length(recs)))))
+    orders <- orders[apply(orders, 1, function(o) !anyDuplicated(o)), , drop = FALSE]
+    unique(apply(orders, 1, function(o) {
+      writeLines(unlist(recs[o]), ris)
+      dup <- gr_records(ris)$records$duplicate_of
+      first <- ifelse(is.na(dup), seq_along(o), dup)
+      paste(sort(vapply(split(o, first), function(g) paste(sort(g), collapse = "+"), "")),
+            collapse = " ")
+    }))
+  }
+  doi <- "10.1000/xyz"
+  # Smith's letter and Jones's, and a DOI with no authors.
+  expect_identical(works(list(rec("Smith, J."), rec("Jones, B."), rec(doi = doi))), "1 2 3")
+  # Two people of one surname, and a DOI that gives no initial.
+  expect_identical(works(list(rec("Smith, J."), rec("Smith, K."), rec("Smith", doi))), "1 2 3")
+  # Each work's own copies are still found.
+  expect_identical(works(list(rec("Smith, J."), rec("Smith, J."), rec("Jones, B."),
+                              rec(doi = doi))), "1+2 3 4")
+  # The other way round: the record without a DOI could be the DOI's or Jones's.
+  expect_identical(works(list(rec(), rec("Jones, B."), rec("Smith, J.", doi))), "1 2 3")
+  # With nothing against it, it is the DOI's paper, and so are several copies.
+  expect_identical(works(list(rec("Smith, J."), rec("Smith, J.", venue = NULL), rec(),
+                              rec("Smith, J.", doi))), "1+2+3+4")
+  expect_identical(works(list(rec("Smith, J."), rec("Jones, B."), rec("Smith, J.", doi))), "1+3 2")
+})
