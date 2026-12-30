@@ -1747,6 +1747,48 @@ ag_shell_exec_reads <- function(w, d) {
   grepl(paste0("^", one, "(;", one, ")*;?$"), rest[1], perl = TRUE)
 }
 
+#' The names a find looks for: the values of `-name`, `-path`, `-regex` and
+#' the like. Not those it leaves out: behind a `!` or `-not`, or before a
+#' `-prune`.
+#' @param args The words after `find`.
+#' @noRd
+ag_shell_find_names <- function(args) {
+  n <- length(args)
+  at <- which(args %in% c("-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename",
+                          "-regex", "-iregex"))
+  at <- at[at < n]
+  before <- c("", args)[at]
+  after <- c(args, "", "")[at + 2L]
+  args[at[!before %in% c("!", "-not") & after != "-prune"] + 1L]
+}
+
+#' The commit `git checkout` or `git restore` takes files from, and the paths
+#' they go to
+#' @param sub `"checkout"` or `"restore"`.
+#' @param args The words after git's own options, the subcommand first.
+#' @return `NULL` when no commit is named, else a list of `commit` and `paths`.
+#' @noRd
+ag_shell_git_source <- function(sub, args) {
+  args <- args[-1]
+  dashes <- which(args == "--")[1]
+  opt <- startsWith(args, "-") & (is.na(dashes) | seq_along(args) < dashes)
+  if (sub == "restore") {
+    split <- which(opt & (args %in% c("-s", "--source") | grepl("^-[SWqp]+s$", args)))
+    split <- split[split < length(args)]
+    commit <- c(args[split + 1L],
+                sub("^(--source=|-[SWqp]*s)", "", grep("^(--source=|-[SWqp]*s.)", args[opt], value = TRUE)))
+    if (!length(commit)) return(NULL)
+    rest <- args[!opt & !seq_along(args) %in% (split + 1L)]
+    return(list(commit = commit[length(commit)], paths = rest[rest != "--"]))
+  }
+  if (sub != "checkout") return(NULL)
+  rest <- args[!opt]
+  # Before a `--` stands the commit. Without one the first word is it when
+  # more words follow, unless it can only be a path.
+  if (rest[1] %in% c(NA, "--") || length(rest) < 2L || grepl("^[./:]|/$", rest[1])) return(NULL)
+  list(commit = rest[1], paths = rest[-1][rest[-1] != "--"])
+}
+
 #' The operands of `sed`, `perl` and `ruby`, and whether an option gave the
 #' script
 #'
@@ -2953,6 +2995,16 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       }, logical(1)))
     }, logical(1)))
   }
+  # Whether a folder is the workspace's root or lies on the way to a
+  # protected path, so that what is done to all in it reaches that path. A
+  # folder that cannot be placed (a "..", a pattern) is not one.
+  holds_protected <- function(x) {
+    any(vapply(x, function(one) {
+      at <- tolower(sub("/+$", "", locate(one)))
+      !is.na(at) && !identical(at, "outside") &&
+        (at %in% c("", ".") || any(startsWith(tolower(protected), paste0(at, "/"))))
+    }, logical(1)))
+  }
   sinks <- c("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")
   relative <- function(x) !grepl("^[/~]", x) & !x %in% sinks
   p <- ag_shell_parse(cmd, shift, docs, work)
@@ -3494,6 +3546,12 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       rdyn <- o$d[-1]
       if (sub_cmd %in% c("checkout", "restore", "rm", "mv")) {
         if (hits_fed(rest, rdyn)) deny <- TRUE
+        # Files of another commit put over a whole folder (`git checkout
+        # HEAD~1 .`) reach the protected ones in it. `git checkout .` only
+        # undoes changes and is left alone.
+        from <- ag_shell_git_source(sub_cmd, args[seq_along(args) >= own])
+        if (!is.null(from) && !from$commit %in% c("HEAD", "@") &&
+            (any(from$paths %in% c(":/", ":/.")) || holds_protected(from$paths))) deny <- TRUE
       } else if (sub_cmd %in% c("apply", "am")) {
         if (names_protected(c(rest, cm$here)) || inside || suspect(rest, rdyn)) deny <- TRUE
       }
@@ -3533,8 +3591,17 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         ag_shell_base(inner[1]) %in% c(any_verbs, dest_verbs, "sed", "perl") &&
           !(ends_for_sure(tail_w, end) && ag_shell_exec_reads(inner, adyn[e + seq_along(inner)]))
       }, logical(1)))
+      # A search by name from a folder above a protected path finds it, as
+      # `find . -name DESCRIPTION` does.
+      reach <- paths[!pdyn | !vapply(paths, safe_text, NA)]
+      by_name <- (!length(paths) && !away) || any(grepl("[$`]", reach)) || holds_protected(reach)
+      if (by_name) {
+        by_name <- any(vapply(ag_shell_find_names(args), function(x) {
+          names_protected(x) || (grepl("^[^*?[/][^/]*[*?[]", x) && isTRUE(glob_protected(x)))
+        }, NA))
+      }
       found_protected <- names_protected(paths) || piped_named() || inside ||
-        suspect(paths, pdyn)
+        suspect(paths, pdyn) || by_name
       if (("-delete" %in% args || exec_writes) && found_protected) deny <- TRUE
       # The command of each `-exec` is judged as a command too, so a shell
       # or a wrapper given there is read (`-exec sh -c 'rm ...' \;`).

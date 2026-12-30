@@ -129,3 +129,31 @@ test_that("an edit in place is seen however its script is given", {
     expect_false(hit(cmd), label = cmd)
   }
 })
+
+test_that("a protected file found by name, or in a folder put back whole, is a write", {
+  protected <- c("DESCRIPTION", "tests/")
+  hit <- function(cmd, ...) harnessr:::ag_shell_writes_protected(cmd, protected, ...)$deny
+  for (cmd in c("find . -name DESCRIPTION -delete", "find -name DESCRIPTION -delete",
+                "find . -name DESCRIPTION -exec sed -i s/a/b/ {} \\;", "find . -iname description -delete",
+                "find . -name 'DESC*' -delete", "find . -path './tests/*' -delete",
+                "find . -wholename ./DESCRIPTION -exec rm {} +", "find ./ -type f -name DESCRIPTION -delete",
+                "git checkout HEAD~1 .", "git checkout HEAD~1 -- .", "git checkout main -- ./",
+                "git restore --source HEAD~1 .", "git restore --source=HEAD~1 .", "git restore -s main .",
+                "git restore -SWs main .", "git checkout HEAD~1 :/", "git checkout HEAD~1 -- DESCRIPTION")) {
+    expect_true(hit(cmd), label = cmd)
+  }
+  for (cmd in c("find . -name '*.o' -delete", "find . -name DESCRIPTION", "find src -name DESCRIPTION -delete",
+                "find . -name DESCRIPTION -exec cat {} \\;", "find . ! -name DESCRIPTION -name '*.o' -delete",
+                "find . -path ./tests -prune -o -name '*.o' -delete",
+                "find /tmp/x -name DESCRIPTION -delete",
+                "L=$(mktemp -d); find $L -name DESCRIPTION -delete",
+                "git checkout .", "git checkout -- .", "git checkout HEAD .", "git checkout HEAD -- .",
+                "git restore .", "git restore --source=HEAD .", "git restore --staged .",
+                "git checkout -b topic", "git checkout -b topic origin/main", "git checkout main",
+                "git checkout HEAD~1 R", "git checkout HEAD~1 -- R/a.R", "rm -rf *")) {
+    expect_false(hit(cmd, roots = "/work"), label = cmd)
+  }
+  expect_true(hit("find /work -name DESCRIPTION -delete", roots = "/work"))
+  expect_true(hit("git -C /work checkout HEAD~1 .", roots = "/work"))
+  expect_false(hit("cd /tmp && find . -name DESCRIPTION -delete", roots = "/work"))
+})

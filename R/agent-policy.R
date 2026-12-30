@@ -67,7 +67,10 @@ ag_protected_default <- function() {
 #'     path is denied. Each write is judged by its target: an output
 #'     redirection, or the paths given to a writing command (`rm`, `mv`,
 #'     `tee`, `touch`, `sed -i`, `git checkout`, `find -delete`; for `cp`,
-#'     `ln` and `rsync` the destination). Reading a protected file, sending
+#'     `ln` and `rsync` the destination). A `find` that deletes or changes
+#'     what it finds is judged by the names it looks for as well, and
+#'     `git checkout` or `git restore` of another commit by whether the
+#'     folder it is given holds a protected path. Reading a protected file, sending
 #'     output to `/dev/null` or `2>&1`, and here-document text are not
 #'     writes, so `cat DESCRIPTION > notes.txt` is allowed. After `cd` into
 #'     a protected path every relative write counts, `sh -c` and `eval` are
