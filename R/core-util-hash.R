@@ -193,6 +193,8 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
   if (exact) x <- hash_utc(x)
   if (is.list(x)) {
     if (exact && !.hash_state$form) return(hash_walk(x, prefix, envid, mark))
+    # What fn_fingerprint() gave this function in an earlier version.
+    if (exact) x <- attr(x, "hash_was", exact = TRUE) %||% x
     # The attribute, not dim(): that gives a data frame's size, which its
     # class and columns say already.
     shape <- if (exact && !is.null(attr(x, "dim", exact = TRUE))) hash_shape(x, tag) else ""
@@ -279,6 +281,7 @@ hash_walk <- function(x, prefix, envid, mark) {
       next
     }
     x <- one[[1L]]
+    if (!is.null(attr(x, "hash_was", exact = TRUE))) .hash_state$moved <- TRUE
     bare <- unclass(x)
     n <- length(bare)
     if (hash_other_elements(x, bare)) .hash_state$moved <- TRUE

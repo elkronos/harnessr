@@ -95,13 +95,18 @@
 #'   function that built the arm, and the same arm has the same hash in
 #'   every session and after [saveRDS()]. A function from a package is hashed
 #'   by its code and the package's name, and what it reads inside the
-#'   package is not followed. Every name in the code is looked up this way,
-#'   except the arguments of the function itself. In a call such as `score(x)`
-#'   a function is looked up as well, as R does: one of yours named `score`
-#'   counts even when the code also has a number of that name. A value left in
-#'   the workspace with the name of a local variable is counted too, so it can
-#'   give the same arm another hash: remove it, or give the variable another
-#'   name. A value the code assigns with `<<-` (a call counter, a log, a cache)
+#'   package is not followed. A name is looked up this way where the code may
+#'   read it from outside: not an argument, and not a variable the code has
+#'   given a value by then, so a value left in the workspace with the name of a
+#'   local variable is no part of the hash. Code that uses [rm()], [eval()],
+#'   [with()], [do.call()] or [globalenv()] and the like may look past its own
+#'   variables, so there every name counts. A function of yours counts
+#'   whatever the code gave its name, since R passes over what is no function
+#'   when it looks for one: `score` in `score(x)` or `sapply(x, score)` may be
+#'   yours even when the code has a number of that name. So a function left in
+#'   the workspace with the name of a local variable can give the same arm
+#'   another hash: remove it, or give the variable another name. A value the
+#'   code assigns with `<<-` (a call counter, a log, a cache)
 #'   is its state, not a setting, and is not hashed, whichever of the functions
 #'   the arm reaches assigns it, so using a helper before the arm is built
 #'   does not change the hash. Of an
@@ -265,19 +270,28 @@ fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, de
     fields <- reads$fields
     found <- fp_settings(f, reads, visited)
   }
-  used <- names(found)
   visited$fns <- c(visited$fns, list(f))
-  vals <- lapply(stats::setNames(used, used), function(v) {
-    x <- found[[v]]$value
+  value_of <- function(v, x) {
     if (follow && visited$parts && fp_plain_env(x)) {
       return(fp_env_value(x, fields[[v]], visited, depth + 1L))
     }
     # The earlier hash took a function inside a list by its code alone.
     fingerprint_value(x, locale_order, follow && (is.function(x) || !isTRUE(locale_order)),
                       visited, depth + 1L)
+  }
+  named <- function(vals) {
+    stats::setNames(vals, if (isTRUE(locale_order)) names(vals) else fp_mark_utf8(names(vals)))
+  }
+  vals <- lapply(stats::setNames(nm = names(found)), function(v) value_of(v, found[[v]]$value))
+  out <- list(code = code, env = named(vals))
+  was <- attr(found, "was", exact = TRUE)
+  if (is.null(was)) return(out)
+  # Beside the value and not in it: hr_hash() reads it for the earlier hash only.
+  before <- lapply(stats::setNames(nm = names(was)), function(v) {
+    same <- which(vapply(found, identical, NA, was[[v]]) & sub("[(][)]$", "", names(found)) == sub("[(][)]$", "", v))
+    if (length(same)) vals[[same[1L]]] else value_of(v, was[[v]]$value)
   })
-  list(code = code,
-       env = stats::setNames(vals, if (isTRUE(locale_order)) used else fp_mark_utf8(used)))
+  structure(out, hash_was = list(code = code, env = named(before)))
 }
 
 #' What one walk of fn_fingerprint() and fingerprint_value() keeps: `fns`, the
@@ -299,12 +313,20 @@ fp_visit_state <- function(visited) {
 }
 
 #' The values a function reads from outside itself that are settings, by name
-#' in byte order, each as fp_lookup() gives it. Every name in the code counts
-#' (fp_names()) but the function's own arguments, also one the code gives a
-#' value itself: whether R would look past that value cannot be told from the
-#' code in every case, and a change that is missed is worse than one too many.
-#' A name in a call is looked up as a function too, as R does; where that finds
-#' something else than the plain name, the function is under the name with `()`.
+#' in byte order, each as fp_lookup() gives it.
+#'
+#' R looks a name up in two ways. Read as a value, it is the first thing of that
+#' name, so a name the code has given a value itself is not read from outside:
+#' fp_reads() says which are. Looked for as a function (in a call, or by
+#' sapply()), it passes over what is no function, so what the code gave the name
+#' does not say that nothing outside is found. Every name is therefore looked up
+#' as a function too, but one that is read as a value and never called. Where
+#' both find something, the function is under the name with `()`. Code that can
+#' take its own variable away, or read past it (fp_looks_past()), has every name
+#' looked up as a value.
+#'
+#' The attribute `was` has what an earlier version took: every name as a value,
+#' and as a function only one in a call. It is NULL when that is the same.
 #' @noRd
 fp_settings <- function(f, reads, visited) {
   env <- environment(f)
@@ -315,22 +337,41 @@ fp_settings <- function(f, reads, visited) {
     any(vapply(state, function(s) s$name == v && identical(s$env, hit$env), logical(1)))
   }
   used <- unique(c(fp_names(body(f)), unlist(lapply(formals(f), fp_names), use.names = FALSE)))
-  found <- list()
-  # A name the function takes as an argument is not read from its
-  # environment, so a global `item` or `ctx` left over from testing is not
-  # part of the arm.
-  for (v in fp_sort(setdiff(used, c(names(formals(f)), "")))) {
-    val <- fp_lookup(v, env)
-    fun <- if (v %in% reads$calls) fp_lookup(v, env, "function")
+  past <- fp_looks_past(used)
+  take <- function(v, val, fun) {
     # `s$n <<- 1` changes an environment `s`, not which one `s` is.
     by_part <- visited$parts && !is.null(val) && v %in% part && fp_plain_env(val$value)
     # A local variable changed with `<<-` hides no function a call finds.
     if (!is.null(val) && (is_state(v, val) || (v %in% own && !by_part))) val <- NULL
     if (!is.null(fun) && (is_state(v, fun) || (!is.null(val) && identical(val$value, fun$value)))) fun <- NULL
-    if (!is.null(val)) found[[v]] <- val
-    if (!is.null(fun)) found[[if (is.null(val)) v else paste0(v, "()")]] <- fun
+    out <- list()
+    if (!is.null(val)) out[[v]] <- val
+    if (!is.null(fun)) out[[if (is.null(val)) v else paste0(v, "()")]] <- fun
+    out
   }
+  found <- was <- list()
+  # A name the function takes as an argument is not read from its
+  # environment, so a global `item` or `ctx` left over from testing is not
+  # part of the arm.
+  for (v in fp_sort(setdiff(used, c(names(formals(f)), "")))) {
+    any <- fp_lookup(v, env)
+    if (is.null(any)) next
+    called <- v %in% reads$calls
+    fun <- fp_lookup(v, env, "function")
+    val <- if (past || v %in% reads$names) any
+    found <- c(found, take(v, val, if (called || is.null(val)) fun))
+    was <- c(was, take(v, any, if (called) fun))
+  }
+  if (!identical(found, was)) attr(found, "was") <- was
   found
+}
+
+#' Whether code that has these names in it may read a variable of its own from
+#' somewhere else: once it was removed, or in another environment.
+#' @noRd
+fp_looks_past <- function(names) {
+  any(c("rm", "remove", "eval", "evalq", "eval.parent", "with", "within", "do.call", "globalenv", ".GlobalEnv",
+        "parent.frame", "parent.env", "sys.frame", "as.environment", "environment", "environment<-") %in% names)
 }
 
 #' Strings that are valid UTF-8 but carry no encoding mark (read from a
@@ -577,8 +618,8 @@ fp_names <- function(e) {
 
 #' What a function does with the names it reads from outside itself.
 #'
-#' This is for telling settings from state, not for which names are hashed
-#' (fp_settings() counts them all). An environment the code uses as a whole is
+#' This tells settings from state, and which names are read as values
+#' (fp_settings()). An environment the code uses as a whole is
 #' not hashed, and neither is what the code writes, so a variable of the code's
 #' own must not pass for an outer one of the same name here: `function(s) f(s)`
 #' inside the code says nothing about an outer `s`. A name is therefore left
@@ -892,7 +933,7 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
 fp_attributes <- function(x) {
   a <- attributes(x)
   if (is.null(a)) return(NULL)
-  own <- c("names", "class", "dim", "srcref", "srcfile", "wholeSrcref", if (is.factor(x)) "levels",
+  own <- c("names", "class", "dim", "hash_was", "srcref", "srcfile", "wholeSrcref", if (is.factor(x)) "levels",
            if (is.numeric(a[["row.names"]])) "row.names", fp_used_attributes(x))
   a <- a[!names(a) %in% own]
   if (inherits(x, "POSIXt")) {
