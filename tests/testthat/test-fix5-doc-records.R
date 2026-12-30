@@ -197,3 +197,18 @@ test_that("BibTeX authors are split at 'and' in any case, outside braces", {
                    c("{MINISTRY OF HEALTH AND WELFARE}", "Lee, K."))
   expect_identical(bib_split_names("Anderson, B. ANDREWS"), "Anderson, B. ANDREWS")
 })
+
+test_that("BibTeX ties, page dashes and wrapped lines are read as BibTeX prints them", {
+  f <- withr::local_tempfile(fileext = ".bib")
+  writeLines(c("@article{k1,", "  author = {van~der~Berg, A. and M{\\\"u}ller,~K.},",
+               "  title = {A trial of", "    spaced practice in schools},",
+               "  pages = {211--219}, year = {2019},",
+               "  abstract = {In ~50 pupils of Class~4, see http://x.org/~berg and 5\\~{}m.},",
+               "  url = {http://x.org/a~b--c}", "}"), f)
+  r <- suppressMessages(gr_records(f))$records
+  expect_identical(r$authors, "van der Berg, A.; M\u00fcller, K.")
+  expect_identical(r$title, "A trial of spaced practice in schools")
+  expect_identical(r$pages, "211-219")
+  expect_identical(r$abstract, "In ~50 pupils of Class 4, see http://x.org/~berg and 5\\~m.")
+  expect_identical(r$url, "http://x.org/a~b--c")
+})

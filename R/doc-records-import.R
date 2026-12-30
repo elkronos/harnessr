@@ -808,7 +808,15 @@ records_from_bib <- function(txt, source_file) {
   if (!length(read)) return(empty_records())
   clean <- function(v, nm) {
     # Not in a path or a link, where "\o" is a folder, not a letter.
-    if (!nm %in% c("file", "url", "doi")) v <- bib_unlatex(v)
+    if (!nm %in% c("file", "url", "doi")) {
+      v <- mark_utf8(bib_unlatex(v))
+      # A tie is a space, and so is a line break with its indentation. Only a
+      # "~" that ties two words is one: not an escaped one, one in an address
+      # ("/~smith"), or one that says "about" ("in ~50 patients").
+      v <- gsub("(?<=[\\p{L}\\p{N}.,;:)}])~+(?=[^[:space:]])", " ", v, perl = TRUE)
+      v <- gsub("[[:space:]]+", " ", v, perl = TRUE)
+      if (nm == "pages") v <- gsub("-{2,}", "-", v, perl = TRUE)
+    }
     # Capitalisation-protecting braces are not part of the value, and the
     # characters BibTeX makes you escape are not meant to keep their
     # backslash: "Memory {\\&} Cognition" is "Memory & Cognition".
