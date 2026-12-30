@@ -949,10 +949,12 @@ report_runs <- function(rps) {
     s <- hr_trace_summary(tr)
     cost <- hr_trace_cost(tr)
     ev <- hr_trace_events(tr)
+    # An error a fallback recovered from did not fail the run.
+    open <- Filter(function(e) is.list(e) && !isTRUE(e[["recovered", exact = TRUE]]), tr$errors)
     status <- if (any(ev$kind %in% c("refusal", "budget_stop")) ||
                   any(ev$label %in% "budget.preflight")) {
       "stopped by a limit"
-    } else if (any(ev$kind %in% "error") || any(ev$label %in% "bench.error")) {
+    } else if (length(open) || any(ev$label %in% "bench.error")) {
       "failed"
     } else {
       "ok"

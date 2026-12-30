@@ -1222,3 +1222,30 @@ test_that("a conversation's label is withheld in its section, and its requests a
   expect_no_match(part, key, fixed = TRUE)
   expect_match(part, "2 request(s), in the order they were sent", fixed = TRUE)
 })
+
+test_that("a run whose only error a fallback recovered from is not a failed run", {
+  one <- function(recover) {
+    tr <- hr_trace()
+    n <- 0L
+    cl <- hr_mock_client(function(messages, params) {
+      n <<- n + 1L
+      if (n == 1L) gr_result(FALSE, error = "no such endpoint") else "Here."
+    })
+    hr_call(cl, "One?", trace = tr)
+    if (recover) harnessr:::trace_mark_recovered(tr, 1L)
+    hr_call(cl, "Two?", trace = tr)
+    tr
+  }
+  status <- function(tr) {
+    page <- th_bytes(hr_trace_html(list(tr, tr)))
+    runs <- sub("<h2>Trace 1.*$", "", sub("^.*<h2>Runs</h2>", "", page))
+    c(ok = lengths(regmatches(runs, gregexpr(">ok<", runs, fixed = TRUE))),
+      failed = lengths(regmatches(runs, gregexpr(">failed<", runs, fixed = TRUE))))
+  }
+  expect_identical(status(one(TRUE)), c(ok = 2L, failed = 0L))
+  expect_identical(status(one(FALSE)), c(ok = 0L, failed = 2L))
+  # One recovered from and one not.
+  both <- one(TRUE)
+  hr_call(hr_mock_client(function(m, p) gr_result(FALSE, error = "down")), "Three?", trace = both)
+  expect_identical(status(both), c(ok = 0L, failed = 2L))
+})
