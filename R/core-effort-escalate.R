@@ -312,21 +312,47 @@ effort_state_from_json <- function(x) {
   st$calls <- as_int1(x[["calls"]], 0L)
   rep <- x[["replies"]]
   st$replies <- if (length(rep)) stats::setNames(strings(rep, "replies"), names(rep))
-  st$log <- lapply(seq_along(x[["log"]]), function(i) {
-    r <- x[["log"]][[i]]
+  st$log <- effort_rows_from_json(x[["log"]], "effort_state$log")
+  st
+}
+
+#' The raises of a saved trace, each as the policy logged it. `where` names
+#' the field for an error.
+#' @noRd
+effort_rows_from_json <- function(x, where) {
+  lapply(seq_along(x), function(i) {
+    r <- x[[i]]
     if (!json_type_ok(r, "object") || is.null(r)) {
-      gr_abort(sprintf("The trace's `effort_state$log[[%d]]` must be a set of named fields.", i),
+      gr_abort(sprintf("The trace's `%s[[%d]]` must be a set of named fields.", where, i),
                class = "gr_replay_unreadable")
     }
     check_json_types(r, c(after = "string", stage = "string", triggers = "string", to = "string",
-                          resolved = "flag", calls = "count"),
-                     sprintf("effort_state$log[[%d]]$", i))
-    list(after = as_chr1(r[["after"]], NA_character_), stage = as_chr1(r[["stage"]], NA_character_),
-         triggers = as_chr1(r[["triggers"]], ""), to = as_chr1(r[["to"]], NA_character_),
-         resolved = if (is.null(r[["resolved"]])) NA else r[["resolved"]],
-         calls = as_int1(r[["calls"]], NA_integer_))
+                          resolved = "flag", calls = "count", before = "count"),
+                     sprintf("%s[[%d]]$", where, i))
+    row <- list(after = as_chr1(r[["after"]], NA_character_),
+                stage = as_chr1(r[["stage"]], NA_character_),
+                triggers = as_chr1(r[["triggers"]], ""), to = as_chr1(r[["to"]], NA_character_),
+                resolved = if (is.null(r[["resolved"]])) NA else r[["resolved"]],
+                calls = as_int1(r[["calls"]], NA_integer_))
+    if (!is.null(r[["before"]])) row$before <- as_int1(r[["before"]], 0L)
+    row
   })
-  st
+}
+
+#' Keep the raises of a trace on the one it is folded into, settled, and
+#' apart from that trace's own state, which decides its later stages.
+#' `before` is how many raises of its own the trace had made by then.
+#' @noRd
+effort_fold <- function(parent, child) {
+  log <- hr_effort_log(child)
+  if (!nrow(log)) return(invisible(NULL))
+  st <- get0("effort_state", envir = parent, inherits = FALSE)
+  own <- if (is.environment(st)) length(st$log) else 0L
+  parent$effort_folded <- c(parent$effort_folded, lapply(seq_len(nrow(log)), function(i) {
+    c(as.list(log[i, c("after", "stage", "triggers", "to", "resolved", "calls")]),
+      list(before = own))
+  }))
+  invisible(NULL)
 }
 
 #' The triggers that fired in a stage. Requests and reported events count
@@ -474,7 +500,8 @@ hr_effort_event <- function(trace, event, ...) {
 #' `triggers`, `to` (the raised effort), `calls` (the requests the raised
 #' stage sent) and `resolved` (whether the raised stage fired none of the same
 #' triggers). `hr_effort_log()` settles a raise in the run's last stage from
-#' the trace as it stands now.
+#' the trace as it stands now. A trace that others were folded into, as a
+#' corpus run's holds the trace of each document, lists their raises too.
 #'
 #' @param trace A `gr_trace`.
 #' @return A data frame, with no rows when nothing was raised.
@@ -489,10 +516,11 @@ hr_effort_log <- function(trace) {
                       stringsAsFactors = FALSE)
   if (!inherits(trace, "gr_trace")) return(empty)
   st <- get0("effort_state", envir = trace, inherits = FALSE)
-  if (!is.environment(st) || !length(st$log)) return(empty)
-  log <- st$log
+  log <- if (is.environment(st)) st$log
+  folded <- get0("effort_folded", envir = trace, inherits = FALSE)
+  if (!length(log) && !length(folded)) return(empty)
   k <- length(log)
-  if (is.na(log[[k]]$resolved) && isTRUE(st$raised)) {
+  if (k && is.na(log[[k]]$resolved) && isTRUE(st$raised)) {
     # The run ended in the raised stage: settle it from what it recorded.
     on <- strsplit(log[[k]]$triggers, ", ", fixed = TRUE)[[1]]
     pol <- list(on = on, replies = st$replies)
@@ -500,6 +528,11 @@ hr_effort_log <- function(trace) {
                                                      st$cut_from %||% st$from)))
     log[[k]]$resolved <- !length(again)
     log[[k]]$calls <- st$calls
+  }
+  if (length(folded)) {
+    # Each folded raise after the run's own raises made before it was folded in.
+    before <- vapply(folded, function(r) as_int1(r$before, 0L), integer(1))
+    log <- c(log, folded)[order(c(seq_len(k), before + 0.5))]
   }
   data.frame(after = vapply(log, function(r) r$after, ""),
              stage = vapply(log, function(r) r$stage, ""),

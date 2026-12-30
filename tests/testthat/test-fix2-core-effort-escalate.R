@@ -162,3 +162,44 @@ test_that("a batch under no escalation policy leaves nothing of one on the run",
   expect_null(harnessr:::effort_state_list(tr))
   expect_identical(tr$calls, 3L)
 })
+
+test_that("a raise made on a trace is in the effort log of the trace it is folded into", {
+  model <- fix2_escalate_model()
+  cl <- hr_mock_client(function(m, p) gr_result(TRUE, text = "x", finish_reason = "length"))
+  pol <- hr_effort_escalate()
+  send <- function(tr, labels) for (lab in labels) {
+    hr_call(cl, "hi", model = model, trace = tr, label = lab, effort = pol)
+  }
+  child <- hr_trace()
+  send(child, c("map.answer", "reduce"))
+  parent <- hr_trace()
+  send(parent, c("plan.a", "plan.b"))
+  own <- hr_effort_log(parent)
+  state <- harnessr:::effort_state_list(parent)
+  harnessr:::trace_absorb(parent, child)
+  # The run's own state is as it was, so its next stage goes out as it would.
+  expect_identical(harnessr:::effort_state_list(parent), state)
+  log <- hr_effort_log(parent)
+  expect_identical(log, rbind(own, hr_effort_log(child)))
+  expect_identical(log$stage, c("plan.b", "reduce"))
+  expect_identical(sum(hr_decisions(parent)$point == "effort_escalate"), 2L)
+  # A run that made no request of its own, folded in twice over.
+  outer <- hr_trace()
+  harnessr:::trace_absorb(outer, child)
+  top <- hr_trace()
+  harnessr:::trace_absorb(top, outer)
+  expect_identical(hr_effort_log(top), hr_effort_log(child))
+  # In order: what was folded in before the run's own first raise comes first.
+  send(outer, c("plan.a", "plan.b"))
+  expect_identical(hr_effort_log(outer)$stage[[1]], "reduce")
+  # Saved and read back.
+  for (tr in list(parent, top)) {
+    path <- tempfile(fileext = ".json")
+    hr_trace_save(tr, path)
+    expect_identical(hr_effort_log(hr_trace_read(path)), hr_effort_log(tr))
+    unlink(path, expand = FALSE)
+  }
+  plain <- hr_trace()
+  harnessr:::trace_absorb(plain, hr_trace())
+  expect_false("effort_folded" %in% names(harnessr:::trace_save_list(plain)))
+})

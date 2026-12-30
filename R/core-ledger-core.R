@@ -700,6 +700,7 @@ trace_fold <- function(parent, child) {
     if (!is_nonblank(as_chr1(st$recipe, NA_character_)) && is_nonblank(rec)) st$recipe <- rec
     st
   }))
+  effort_fold(parent, child)
   parent$calls <- parent$calls + child$calls
   parent$cached <- (parent$cached %||% 0L) + (child$cached %||% 0L)
   parent$tokens_in <- token_count_add(parent$tokens_in, child$tokens_in)
