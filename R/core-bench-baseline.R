@@ -35,7 +35,8 @@ check_texts <- function(texts, min = 2L) {
   invisible(texts)
 }
 
-#' Stop unless `x` is one whole number of at least `min`.
+#' Stop unless `x` is one whole number of at least `min`. Returned as an
+#' integer, the largest one when `x` is past the integer range.
 #' @noRd
 check_count <- function(x, what, min = 1L) {
   if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) || x < min ||
@@ -43,7 +44,7 @@ check_count <- function(x, what, min = 1L) {
     gr_abort(sprintf("`%s` must be one whole number, at least %d.", what, min),
              class = "gr_bad_setting")
   }
-  invisible(as.integer(x))
+  invisible(as.integer(min(x, .Machine$integer.max)))
 }
 
 #' Vocabulary and inverse document frequencies from tokenised training texts.

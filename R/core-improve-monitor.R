@@ -133,11 +133,12 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
       window != round(window)) {
     gr_abort("`window` must be a whole number of at least 2.", class = "gr_bad_setting")
   }
-  window <- as.integer(window)
-  if (nrow(runs) < 2L * window) {
-    gr_abort(sprintf("The monitor needs %d runs for two windows of %d; there are %d.",
-                     2L * window, window, nrow(runs)), class = "gr_bad_setting")
+  # Compared as a double: a window past the integer range is NA as an integer.
+  if (nrow(runs) < 2 * window) {
+    gr_abort(sprintf("The monitor needs %.0f runs for two windows of %.0f; there are %d.",
+                     2 * window, window, nrow(runs)), class = "gr_bad_setting")
   }
+  window <- as.integer(window)
   if (!is.numeric(conf) || length(conf) != 1L || is.na(conf) || conf <= 0 || conf >= 1) {
     gr_abort("`conf` must be a number strictly between 0 and 1.", class = "gr_bad_setting")
   }
@@ -148,7 +149,7 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
     gr_abort("`min_known` must be a whole number of at least 1, or NULL for the floor that matches `conf`.",
              class = "gr_bad_setting")
   }
-  min_known <- as.integer(min_known)
+  min_known <- as.integer(min(min_known, .Machine$integer.max))
   n <- nrow(runs)
   recent <- seq.int(n - window + 1L, n)
   before <- seq.int(n - 2L * window + 1L, n - window)

@@ -164,10 +164,12 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
     }
     x
   }
-  max_steps <- as.integer(check_count(max_steps, "max_steps"))
+  # Past the integer range a limit is held at the largest integer: as.integer()
+  # would make it NA.
+  max_steps <- as.integer(min(check_count(max_steps, "max_steps"), .Machine$integer.max))
   max_usd <- check_count(max_usd, "max_usd", whole = FALSE)
   max_tokens <- check_count(max_tokens, "max_tokens")
-  max_result_chars <- as.integer(check_count(max_result_chars, "max_result_chars"))
+  max_result_chars <- as.integer(min(check_count(max_result_chars, "max_result_chars"), .Machine$integer.max))
   if (!is.list(messages) || !length(messages)) {
     gr_abort("`messages` must be a non-empty list of messages.", class = "gr_bad_setting")
   }

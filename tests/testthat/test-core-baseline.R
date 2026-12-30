@@ -249,3 +249,9 @@ test_that("labels in 64-bit integers are read as their values", {
   expect_identical(harnessr:::relevance_labels(as_int64(y)), y)
   expect_identical(levels(harnessr:::baseline_labels(as_int64(c(100000, 7)), 2)), c("100000", "7"))
 })
+
+test_that("a count past the integer range works as a very large one", {
+  texts <- c("Masks cut infection.", "Masks and handwashing.", "Handwashing cut infection.")
+  expect_no_warning(m <- hr_tfidf(texts, max_features = 3e9))
+  expect_identical(m, hr_tfidf(texts))
+})
