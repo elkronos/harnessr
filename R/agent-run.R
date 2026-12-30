@@ -2835,7 +2835,10 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
                                  ignored_lost = if (length(gone)) gone,
                                  traces_partial = if (length(partial)) partial),
                     segment = segment)
-  if (!is.null(approve_rules)) meta$approve_rules <- ag_approve_record(approve_rules)
+  if (!is.null(approve_rules)) {
+    meta$approve_rules <- ag_approve_record(approve_rules)
+    ag_write_json(meta, file.path(run_dir, "run.json"))
+  }
   state <- ag_state_from_checkpoint(cp, ctx)
   if (length(lost)) {
     n <- length(lost) + max(0L, (cp$left_out$n %ag||% 0L) - length(cp$left_out$files))
