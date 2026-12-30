@@ -110,6 +110,10 @@
   gr_extract.require_sign = ev_untested(paste0(
     "Off: a sign that differs from its quote is noted, not refused, until its false alarms ",
     "are measured.")),
+  gr_reference.overwrite = ev_untested(
+    "FALSE, so that a sheet a person has filled in is not lost; not measured."),
+  hr_judge.positive = ev_untested(
+    "NULL takes the grade a judge's schema puts first, as before the setting existed."),
   hr_judge.effort = ev_untested(
     "NULL sends none, as before the setting existed; no effort has been compared."),
   gr_synthesise.coherence = ev_untested(paste0(

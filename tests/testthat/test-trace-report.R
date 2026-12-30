@@ -538,12 +538,16 @@ test_that("the page marks exactly the quotations the check found", {
     ev <- harnessr:::evidence_table(1L, quote, source_text = chunk, kind = "extracted")
     list(verified = ev$verified, page = read_page(answer = answer_with(ev, text = "x")))
   }
-  # A micro sign is not a Greek mu to the check, whatever a regex engine's case
-  # folding thinks, so the quotation is flagged and not marked.
+  # A micro sign is the Greek mu to the check, so the quotation is marked, as
+  # the document writes it. Another letter is flagged and not marked.
   mu <- one("received 5 \u03bcg daily", "Patients received 5 \u00b5g daily.")
-  expect_false(mu$verified)
-  expect_false(grepl("<mark>", mu$page, fixed = TRUE))
-  expect_match(mu$page, "Quoted, but not found in this chunk", fixed = TRUE)
+  expect_true(mu$verified)
+  expect_match(mu$page, "Patients <mark>received 5 \u00b5g daily</mark>.", fixed = TRUE)
+  expect_false(grepl("Quoted, but not found in this chunk", mu$page, fixed = TRUE))
+  other <- one("received 5 \u03b3g daily", "Patients received 5 \u00b5g daily.")
+  expect_false(other$verified)
+  expect_false(grepl("<mark>", other$page, fixed = TRUE))
+  expect_match(other$page, "Quoted, but not found in this chunk", fixed = TRUE)
 
   dotted <- one("\u0130stanbul ofisi", "Yeni \u0130stanbul ofisi a\u00e7\u0131ld\u0131.")
   expect_true(dotted$verified)
