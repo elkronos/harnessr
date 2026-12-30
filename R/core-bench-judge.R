@@ -1497,7 +1497,11 @@ validation_ceiling_text <- function(x) {
 #' it failed on is an `"error"` with outcome `"judge_failed"`: counting them
 #' wrong keeps the arm's accuracy from rising on the items the judge could
 #' not settle. Outputs that report their own failure, or have no text, are
-#' sorted as [hr_scorer_exact()] sorts them, with no judge call.
+#' sorted as [hr_scorer_exact()] sorts them, with no judge call. With
+#' `hr_options(secret_guard = TRUE)`, a judge request that carries a
+#' credential is not sent: its run is `"judge_failed"` as well, and the scorer
+#' warns once (class `hr_judge_secret_outbound`), naming the variable and
+#' never its value.
 #'
 #' The judge's requests are recorded in the scorer's own trace (`$trace`),
 #' held to `governor`, and never in the runs' traces, so a benchmark's cost
@@ -1676,6 +1680,7 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
   }
   jt <- hr_trace(governor = governor, meta = meta)
   stop_warned <- FALSE
+  secret_warned <- FALSE
   fn <- function(item, output, label) {
     given <- output_failure(output)
     if (!is.na(given)) return(list(correct = FALSE, outcome = NA_character_,
@@ -1693,7 +1698,20 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
     ref <- if (length(accepted) == 1L) accepted
            else paste(c("Any of these is right:", paste("-", accepted)), collapse = "\n")
     refused <- length(jt$refusals)
-    j <- judge_run(cfg, text, ref, client, jt, draw_index = draw_index)
+    # A request the secret guard held back is not sent and not judged. It
+    # fails this run alone: the runs made before it are not lost.
+    j <- tryCatch(judge_run(cfg, text, ref, client, jt, draw_index = draw_index),
+                  hr_secret_outbound = function(e) e)
+    if (inherits(j, "hr_secret_outbound")) {
+      if (!secret_warned) {
+        secret_warned <<- TRUE
+        gr_warn(paste0("The secret guard held back a judge request. ", conditionMessage(j),
+                       " This run, and every later one whose request it holds back, is recorded ",
+                       "as `failure_kind = \"error\"` with outcome \"judge_failed\" and counted ",
+                       "wrong. Shown once per scorer."), class = "hr_judge_secret_outbound")
+      }
+      return(list(correct = FALSE, outcome = "judge_failed", failure_kind = "error"))
+    }
     # A judge request its governor refused is a budget stop, not a fault of
     # the judge or of the run: hr_benchmark() warns of those and hr_report()
     # counts them apart.

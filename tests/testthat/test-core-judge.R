@@ -603,3 +603,36 @@ test_that("the judge scorer reads a blank label as no label", {
   expect_identical(b$correct[b$item == "q1"], rep(TRUE, 5))
   expect_identical(b$correct[b$item == "q2"], rep(NA, 5))
 })
+
+test_that("a judge request held back by the secret guard is one failed row, not the end", {
+  key <- "sk-toy-0123456789abcdefghij"
+  withr::local_envvar(TOY_API_KEY = key)
+  old <- hr_options(secret_guard = TRUE)
+  on.exit(hr_options(old), add = TRUE)
+  cfg <- grade_config()
+  v <- hr_judge_validate(cfg, known_labels(), B = 0)
+  j <- judge_client(function(txt) "pass")
+  sc <- suppressWarnings(hr_scorer_judge(cfg, v, j$client))
+  ref <- hr_reference(list(q1 = "a", q2 = key, q3 = "c"), labels = c("a", "b", "c"),
+                      cluster = c("x", "y", "z"), split = "test")
+  said <- character(0)
+  b <- withCallingHandlers(
+    hr_benchmark(hr_arm("echo", function(item, ctx) item), ref, runs = 5, client = NULL,
+                 scorer = sc),
+    hr_judge_secret_outbound = function(w) {
+      said <<- c(said, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  held <- b$item == "q2"
+  expect_identical(b$correct, !held)
+  expect_identical(b$outcome[held], rep("judge_failed", 5))
+  expect_identical(b$failure_kind[held], rep("error", 5))
+  # Warned of once, by the variable's name and never its value.
+  expect_length(said, 1L)
+  expect_match(said, "TOY_API_KEY", fixed = TRUE)
+  expect_false(grepl(key, said, fixed = TRUE))
+  # The request was never sent.
+  sent <- unlist(lapply(j$log$sent, function(s) lapply(s$messages, function(m) m$content)))
+  expect_length(j$log$sent, 20L)
+  expect_false(any(grepl(key, sent, fixed = TRUE)))
+})
