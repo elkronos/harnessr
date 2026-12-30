@@ -656,9 +656,12 @@ render_citations <- function(text, used, keys, style, leave = integer(0)) {
 #' Only cited rows. A reference list carrying studies the text never mentions
 #' claims a breadth the write-up does not have, and is the easiest kind of
 #' padding to produce by accident here, where every row is at hand.
+#'
+#' A table with no bibliographic column has a list only under numeric
+#' citations: "(2)" leads nowhere without one, so its entries are the documents.
 #' @noRd
 reference_list <- function(used, keys, cited, cols, style) {
-  if (!length(cols) || !length(cited)) return(NULL)
+  if (!length(cited) || (!length(cols) && !identical(style, "numeric"))) return(NULL)
   hit <- sort(unique(match(cited, used$study)))
   hit <- hit[!is.na(hit)]
   if (!length(hit)) return(NULL)

@@ -52,8 +52,10 @@
 #' @param cite_style How citations appear in the finished prose. `"auto"` (the
 #'   default) names the studies when the table can name all of them and uses
 #'   markers when it cannot. `"author-year"` asks for names and warns if they
-#'   cannot be produced; `"numeric"` gives `(1, 2)`; `"marker"` leaves
-#'   `[study 1]` as written.
+#'   cannot be produced; `"numeric"` gives `(1, 2)`, the numbers of the
+#'   studies, and needs no bibliographic column: without one the reference
+#'   list gives each number's document. `"marker"` leaves `[study 1]` as
+#'   written.
 #'
 #'   The model always writes `[study N]`, whatever this is set to, and the
 #'   rendering happens afterwards from the table. A marker can be checked
@@ -835,7 +837,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   # looked newly added and every honest revision was thrown away.
   cols <- bib_columns(used, bib)   # already resolved above; cheap and pure
   keys <- bib_keys(used, cols)
-  resolved <- resolve_cite_style(cite_style, keys, cols)
+  resolved <- resolve_cite_style(cite_style, keys)
   if (!identical(resolved, cite_style) && !identical(cite_style, "auto")) {
     gr_warn(paste0("`cite_style = \"", cite_style, "\"` needs a citation key for every study, and ",
                    "the table does not carry one for all of them. Falling back to markers rather ",
@@ -967,7 +969,9 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   if (!is.null(chosen)) out$outline_alternative <- chosen
   # A reference list that was asked for and is empty, since the text cites
   # nobody: gr_recheck() cannot tell it from one that was not wanted.
-  if (isTRUE(references) && length(cols) && !length(refs)) out$list_if_cited <- TRUE
+  if (isTRUE(references) && !length(refs) && (length(cols) || identical(resolved, "numeric"))) {
+    out$list_if_cited <- TRUE
+  }
   # `section_studies` cannot say that a batch cited a study only another batch
   # of its section was shown, and gr_recheck() rendered that citation.
   refused <- section_studies_table(rows, "unsupplied")
@@ -1004,9 +1008,10 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
 #' outright and not getting it is worth a warning, because the caller expected
 #' something the data cannot support.
 #' @noRd
-resolve_cite_style <- function(want, keys, cols) {
+resolve_cite_style <- function(want, keys) {
   if (identical(want, "marker")) return("marker")
-  if (identical(want, "numeric")) return(if (length(cols)) "numeric" else "marker")
+  # A number names nobody, so it needs no key and no bibliographic column.
+  if (identical(want, "numeric")) return("numeric")
   if (is.null(keys)) return("marker")
   if (identical(want, "auto")) "author-year" else want
 }

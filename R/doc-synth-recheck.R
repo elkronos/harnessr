@@ -326,7 +326,7 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   keys <- bib_keys(used, cols)
   # A write-up saved when "not reported" passed for a year has no key for every
   # study now, and is rendered as a new one would be.
-  style <- resolve_cite_style(x$cite_style, keys, cols)
+  style <- resolve_cite_style(x$cite_style, keys)
   if (!identical(style, x$cite_style)) {
     gr_warn(paste0("The studies table does not carry a citation key for every study, so the ",
                    "citations are left as markers."), class = "gr_cite_unresolvable")

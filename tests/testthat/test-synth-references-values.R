@@ -76,3 +76,23 @@ test_that("value_status() does not build a table for every cell", {
   expect_identical(nrow(v), n * 15L)
   expect_lt(sum(bytes, na.rm = TRUE), 1e8)
 })
+
+test_that("numeric citations need no bibliographic column", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 2L, n_unverified = 0L,
+                    design = c("trial", "survey"), n = c(120L, 300L))
+  cl <- hr_mock_client("Trials were large [study 1] [study 2].")
+  run <- function(...) suppressMessages(gr_synthesise(tab, question = "How large?",
+                                                      outline = c(F = "Sizes"), client = cl, ...))
+  expect_no_warning(s <- run(cite_style = "numeric"))
+  expect_identical(s$cite_style, "numeric")
+  expect_match(s$text, "large (1, 2).", fixed = TRUE)
+  # The numbers are followed up in a list of the documents.
+  expect_identical(s$references, c("1. a.pdf.", "2. b.pdf."))
+  r <- gr_recheck(s)
+  expect_identical(r$text, s$text)
+  expect_identical(r$references, s$references)
+  expect_null(run(cite_style = "numeric", references = FALSE)$references)
+  # The other styles print what they did.
+  expect_null(run(cite_style = "marker")$references)
+  expect_identical(suppressWarnings(run(cite_style = "author-year"))$cite_style, "marker")
+})
