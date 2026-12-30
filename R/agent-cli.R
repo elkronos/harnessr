@@ -135,7 +135,10 @@ ag_run_file <- function(path) {
     if (!ag_is_string(spec[[f]])) ag_abort(sprintf("The run file needs `%s`.", f), "gr_bad_setting")
   }
   home <- dirname(normalizePath(path))
-  here <- function(p) if (grepl("^(/|~|[A-Za-z]:)", p)) path.expand(p) else file.path(home, p)
+  # Two backslashes start a Windows network path.
+  here <- function(p) {
+    if (grepl("^(/|~|[A-Za-z]:|\\\\\\\\)", p)) path.expand(p) else file.path(home, p)
+  }
   offline <- isTRUE(spec[["offline"]])
   if (offline && !is.null(spec[["client"]])) {
     ag_abort("A run file gives `client` or `offline`, not both.", "gr_bad_setting")

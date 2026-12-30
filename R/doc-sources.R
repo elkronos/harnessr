@@ -138,7 +138,7 @@ source_prepare_one <- function(path, id, scratch, settings, ingest, segment, pri
   ext <- tolower(tools::file_ext(path))
   if (!ext %in% c("txt", "md")) return(omit("unsupported"))
   path <- path.expand(path)
-  if (!grepl("^/|^[A-Za-z]:[/\\\\]", path)) path <- file.path(getwd(), path)
+  if (!grepl("^/|^[A-Za-z]:[/\\\\]|^\\\\\\\\", path)) path <- file.path(getwd(), path)
   if (!file.exists(path)) return(omit("missing"))
   if (!utils::file_test("-f", path)) return(omit("not_file"))
   # Preserve the supplied path for later checks, including retargeted links.
