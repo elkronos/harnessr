@@ -382,8 +382,7 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
   # So does the bullet or number of a list item, which is part of its first
   # sentence's piece: it goes to the next sentence of the item, if there is one.
   bullet_of <- function(p) {
-    m <- regexpr("^[ \t]*(?:[-*+]|[0-9]{1,3}(?:\\.[0-9]{1,3})*[.)])[ \t]+(?=[^[:space:]])", p,
-                 perl = TRUE)
+    m <- regexpr(paste0("^[ \t]*", .gr_list_mark, "[ \t]+(?=[^[:space:]])"), p, perl = TRUE)
     if (m < 0L) "" else regmatches(p, m)
   }
   starts_line <- function(v, i) i == 1L || breaks(space_of(v[i - 1L])) > 0L

@@ -356,3 +356,37 @@ test_that("words that only begin like a hedge are no hedge", {
   expect_true(guard("Tendon pain fell [study 1].", "Pain fell [study 1]."))
   expect_true(guard("In May 2019 the pain fell [study 1].", "In 2019 the pain fell [study 1]."))
 })
+
+test_that("every form of list mark starts a sentence without a full stop", {
+  split <- harnessr:::split_sentences
+  text <- c("The first trial enrolled 300 people [study 1]",
+            "The second trial enrolled 120 people [study 2]", "Most people improved greatly")
+  marks <- list(c("(1)", "(2)", "(3)"), c("(a)", "(b)", "(c)"), c("a)", "b)", "c)"),
+                c("A)", "B)", "C)"), c("i)", "ii)", "iii)"), c("(i)", "(ii)", "(iii)"),
+                c("a.", "b.", "c."), c("**1.**", "**2.**", "**3.**"), c("1.", "2.", "3."),
+                "\u25cf", "\u2023", "\u00b7", "\u25aa", "\u25e6")
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L))
+  for (m in marks) {
+    items <- paste(m, text)
+    txt <- paste(items, collapse = "\n")
+    expect_identical(split(txt), items)
+    expect_identical(split(paste0("Sizes were as follows\n", txt)), c("Sizes were as follows", items))
+    expect_identical(trimws(harnessr:::sentence_spans(txt, wrapped = TRUE)), items)
+    s <- suppressWarnings(suppressMessages(gr_synthesise(
+      tab, question = "How large?", outline = c(F = "Sizes"), client = hr_mock_client(txt))))
+    expect_identical(s$sentences$flag, c(NA, NA, "cites no study"))
+    expect_identical(s$figures$backed, c(FALSE, FALSE))
+  }
+  expect_identical(split("A. Abe enrolled 300 [study 1]\nB. Bell enrolled 120 [study 2]"),
+                   c("A. Abe enrolled 300 [study 1]", "B. Bell enrolled 120 [study 2]"))
+  # A wrapped line may start with a number, a letter, an initial or a dot.
+  for (one in c("The aims were (1) less pain,\n(2) more sleep and\n(3) better mood [study 1].",
+                "The trials were led by\nJ. Smith and\nK. Jones [study 1].",
+                "One enrolled twelve\n(12) people [study 1].", "It took vitamin\na) daily [study 1].",
+                "The count was 3\n\u00b7 10 in adults [study 1].")) {
+    expect_length(split(one), 1L)
+  }
+  # A list number is no figure.
+  expect_identical(harnessr:::drop_list_numbers("(10) Abe enrolled 48"), " Abe enrolled 48")
+})
