@@ -25,7 +25,8 @@
 #' @noRd
 .ag_brief_constraints_opening <- "Constraints that still hold:"
 
-#' Cut a text to its head and tail when it holds more than `cap` tokens.
+#' Cut a text to its head and tail when it holds more than `cap` tokens. Whole
+#' lines are kept; a first or last line too long for its half is cut itself.
 #' @noRd
 ag_brief_cap <- function(text, cap = .ag_brief_test_tokens) {
   if (!nzchar(text) || sum(hr_count_tokens(text)) <= cap) return(text)
@@ -36,10 +37,31 @@ ag_brief_cap <- function(text, cap = .ag_brief_test_tokens) {
   head_n <- max(0L, sum(cumsum(tok) <= half))
   tail_n <- max(0L, sum(cumsum(rev(tok)) <= half))
   if (head_n + tail_n >= length(lines)) return(text)
-  paste(c(lines[seq_len(head_n)],
-          sprintf("[... %d lines left out ...]", length(lines) - head_n - tail_n),
-          if (tail_n) lines[seq.int(length(lines) - tail_n + 1L, length(lines))]),
-        collapse = "\n")
+  n <- length(lines)
+  mark <- "[... line cut ...]"
+  room <- half - sum(hr_count_tokens(paste0(" ", mark, "\n")))
+  head <- if (head_n) lines[seq_len(head_n)] else paste(ag_brief_fit(lines[1L], room), mark)
+  tail <- if (tail_n) lines[seq.int(n - tail_n + 1L, n)] else ag_brief_fit(lines[n], room, end = TRUE)
+  # One line: both ends are of it, with one mark between them.
+  if (n == 1L) return(paste(head, tail))
+  if (!tail_n) tail <- paste(mark, tail)
+  left <- n - max(head_n, 1L) - max(tail_n, 1L)
+  paste(c(head, if (left > 0L) sprintf("[... %d lines left out ...]", left), tail), collapse = "\n")
+}
+
+#' The longest start of a line that counts at most `room` tokens, or with
+#' `end` its longest end, cut between characters.
+#' @noRd
+ag_brief_fit <- function(line, room, end = FALSE) {
+  total <- nchar(line)
+  part <- function(k) if (end) substr(line, total - k + 1L, total) else substr(line, 1L, k)
+  lo <- 0L
+  hi <- total
+  while (hi - lo > 1L) {
+    mid <- (lo + hi) %/% 2L
+    if (sum(hr_count_tokens(part(mid))) <= room) lo <- mid else hi <- mid
+  }
+  part(lo)
 }
 
 #' Paths a shell command plainly writes: the targets of `>`, `>>`, `>|` and
@@ -387,7 +409,8 @@ ag_restart_brief <- function(state, ctx, undone = FALSE) {
 #'     a workspace.}
 #'   \item{Last visible test result}{The last test output the model was
 #'     shown, from a `run_tests` call or the gate, cut to its head and tail
-#'     past 1,500 tokens. Hidden test output is never read; with none
+#'     past 1,500 tokens, where a line too long for its part is cut too.
+#'     Hidden test output is never read; with none
 #'     visible the section says "No test output is available."}
 #'   \item{What was tried}{One line per test round: its round, outcome and
 #'     the visible tests that failed, or that the tests passed and the

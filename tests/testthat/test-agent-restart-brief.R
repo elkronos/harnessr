@@ -202,3 +202,27 @@ test_that("a request the run made on the side is not taken for the agent's", {
   invisible(hr_call(cl, told, trace = other, label = "mine"))
   expect_identical(section(ag_restart_brief_from_trace(other), "Constraints"), "- Keep the signature.")
 })
+
+test_that("a long first or last line is cut, not dropped", {
+  cut <- harnessr:::ag_brief_cap
+  long <- function(from) paste(c(from, rep("word", 4000)), collapse = " ")
+  count <- function(x) sum(hr_count_tokens(x))
+  one <- cut(paste(long("START"), "END"))
+  expect_match(one, "^START word")
+  expect_match(one, "word END$")
+  expect_match(one, "cut", fixed = TRUE)
+  expect_lte(count(one), 1500)
+  three <- cut(paste(c(long("START"), "FAIL here", paste(long("LAST"), "END")), collapse = "\n"))
+  expect_match(three, "^START word")
+  expect_match(three, "word END$")
+  expect_match(three, "[... 1 lines left out ...]", fixed = TRUE)
+  expect_lte(count(three), 1520)
+  # Only the end that does not fit is cut.
+  tail <- cut(paste(c(long("START"), "FAIL here", "END"), collapse = "\n"))
+  expect_match(tail, "^START word")
+  expect_match(tail, "\nFAIL here\nEND$")
+  expect_no_match(tail, "left out", fixed = TRUE)
+  wide <- cut(strrep("\u00e9\u4e2d", 20000))
+  expect_true(validUTF8(wide))
+  expect_lte(count(wide), 1500)
+})
