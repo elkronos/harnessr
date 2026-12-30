@@ -615,3 +615,17 @@ test_that("a signal with an infinite value survives a saved and a stored trace",
               detail = list(signal = "a", type = "numeric", value = list(NULL, 0.5)))
   expect_identical(harnessr:::signal_rows(old, "r")$score, c(NA, 0.5))
 })
+
+test_that("calibration intervals do not depend on the session's order of text", {
+  g <- seeded(3, {
+    s <- stats::runif(400)
+    data.frame(cluster = rep(c(paste0("doc", 1:10), paste0("Doc", 1:10)), 20), score = s,
+               correct = stats::runif(400) < s,
+               answerable = rep(c(TRUE, TRUE, TRUE, TRUE, FALSE), 80))
+  })
+  got <- in_collations(function() {
+    unclass(hr_calibrate_signal("s", g, sig_key(), seed = 1, B = 50))[["metrics"]]
+  })
+  expect_false(is.null(got[[1]]))
+  for (x in got) expect_identical(x, got[[1]])
+})

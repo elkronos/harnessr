@@ -653,10 +653,11 @@ signal_metrics <- function(p, score, y, nb) {
        decomposition = dec)
 }
 
-#' Cluster bootstrap of the headline metrics on the calibration half.
+#' Cluster bootstrap of the headline metrics on the calibration half. Clusters
+#' are drawn by position, so they are put in an order every locale shares.
 #' @noRd
 signal_boot <- function(cal, nb, B) {
-  groups <- split(seq_len(nrow(cal)), cal$cluster)
+  groups <- split(seq_len(nrow(cal)), factor(cal$cluster, sort(unique(cal$cluster), method = "radix")))
   ng <- length(groups)
   out <- matrix(NA_real_, B, 4L, dimnames = list(NULL, c("brier", "auroc2", "aurc", "ece")))
   for (b in seq_len(B)) {
