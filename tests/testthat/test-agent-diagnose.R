@@ -146,3 +146,9 @@ test_that("a run's carded modules, fill and repeated results are read", {
   expect_identical(names(empty$fill), c("run_dir", "requests", "max_tokens", "fill_max",
                                         "share_over_half"))
 })
+
+test_that("a conversation's ledger proposals are not the run's own requests", {
+  steps <- lapply(c("conversation", "conversation.ledger_propose", "conversation.summarise", "context.summary"),
+                  function(l) list(label = l))
+  expect_identical(harnessr:::ag_diag_own_requests(steps), c(TRUE, FALSE, FALSE, FALSE))
+})

@@ -298,3 +298,20 @@ test_that("priced replay uses the cache assumptions supplied by the caller", {
   expect_error(hr_context_replay(tr, "none", 3000, prices = prices,
                                  cache_options = list(unknown = 1)), class = "gr_bad_setting")
 })
+
+test_that("the ledger proposals of a conversation are not history", {
+  cl <- hr_mock_client(function(m, p) {
+    if (grepl("ledger", m[[1]]$content, ignore.case = TRUE)) "{\"deltas\": []}" else "Noted."
+  })
+  conv <- hr_conversation(cl, ledger = TRUE, ledger_propose = TRUE)
+  hr_say(conv, "First question.")
+  hr_say(conv, "Second question.")
+  labels <- hr_trace_requests(conv$trace)$label
+  expect_identical(sum(endsWith(labels, ".ledger_propose")), 2L)
+  rp <- hr_context_replay(conv$trace, "none", budget = 3000)
+  expect_identical(nrow(rp), 2L)
+  expect_identical(attr(rp, "summary")$skipped, 2L)
+  # Two turns and a reply, and nothing of the proposals' own prompts.
+  expect_identical(rp$messages, c(1L, 3L))
+  expect_identical(nrow(hr_context_replay(conv$trace, "none", budget = 3000, labels = "ledger_propose$")), 2L)
+})

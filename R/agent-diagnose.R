@@ -308,7 +308,8 @@ ag_diag_unrun <- function(obs) {
 #' Which steps are the run's own model requests, the ones its prompt cache
 #' is followed through: those labelled `"agent.step.<n>"` when the trace has
 #' any, and otherwise every request but a summariser's (`"context.summary"`
-#' or `"<label>.summarise"`), the rule hr_context_replay() uses.
+#' or `"<label>.summarise"`) or the ones that ask for ledger entries
+#' (`"<label>.ledger_propose"`), the rule hr_context_replay() uses.
 #' @noRd
 ag_diag_own_requests <- function(steps) {
   model <- vapply(steps, function(s) !identical(s$kind %ag||% "model", "local"), logical(1))
@@ -318,7 +319,7 @@ ag_diag_own_requests <- function(steps) {
   }, character(1))
   agent <- model & startsWith(label, "agent.step.")
   if (any(agent)) return(agent)
-  model & label != "context.summary" & !endsWith(label, ".summarise")
+  model & label != "context.summary" & !endsWith(label, ".summarise") & !endsWith(label, ".ledger_propose")
 }
 
 #' Read one run folder: its row of `runs` and its rows of `issues`.
