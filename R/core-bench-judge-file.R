@@ -698,7 +698,13 @@ print.hr_judge_validation_check <- function(x, ...) {
 #' [hr_judge_validation_read()], and runs your judge on the shared items
 #' through your client. Then it validates the verdicts against the shared
 #' human labels with [hr_judge_validate()], using the record's `B`, `seed`,
-#' `n_pos_min`, `n_neg_min`, `conf` and `task`. The result is a new record
+#' `n_pos_min`, `n_neg_min`, `conf` and `task`. What the record says of
+#' clusters, weights and a human ceiling was worked out from data it does not
+#' hold, so give `cluster`, `inclusion_prob` or `ceiling` for a record made
+#' with one. Leaving one out is refused (`gr_bad_setting`) before any request
+#' is sent: without the clusters or the weights the new record would have only
+#' the narrower plain intervals, and [hr_judge_admit()] could accept on those
+#' a judge it refused. The result is a new record
 #' made in your session (`origin = "session"`), which [hr_scorer_judge()]
 #' accepts like any record of your own.
 #'
@@ -756,6 +762,10 @@ print.hr_judge_validation_check <- function(x, ...) {
 #' @param governor Optional [hr_governor()] for the judge's requests.
 #' @param draw_index Draw index passed to every judge request (see
 #'   [hr_call()]).
+#' @param cluster,inclusion_prob The cluster and the inclusion probability of
+#'   each row of `items`, as in [hr_judge_validate()], or `NULL`.
+#' @param ceiling An [hr_scores()] table of the double-labelled items, as in
+#'   [hr_judge_validate()], or `NULL`.
 #' @return A new `hr_judge_validation` with `origin = "session"`, as
 #'   [hr_judge_validate()] returns, with the judge's `gr_trace` in
 #'   `attr(, "trace")`. Its label table holds the new verdicts in `judge`,
@@ -785,7 +795,8 @@ print.hr_judge_validation_check <- function(x, ...) {
 #' attr(mine, "trace")$calls
 #' unlink(path)
 hr_judge_revalidate <- function(record, judge_config, items, human, client, governor = NULL,
-                                draw_index = 0L) {
+                                draw_index = 0L, cluster = NULL, inclusion_prob = NULL,
+                                ceiling = NULL) {
   validation_check_intact(record, "record")
   check_judge_config(judge_config)
   if (!identical(record$config_hash, judge_config$hash)) {
@@ -846,6 +857,8 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
                             "of the smaller class."), n_pos_min, n_neg_min, n_pos, n_neg),
              class = "hr_judge_too_few_labels")
   }
+  revalidate_check_design(record, cluster, inclusion_prob, ceiling, items, !is.na(human))
+  validation_ceiling(ceiling, positive, cfg, B = 0, conf = record$conf, seed = seed)
   jt <- hr_trace(governor = governor,
                  meta = list(judge = cfg$hash, revalidates = record$record_sha256 %||% record$hash))
   logical_human <- is.logical(human)
@@ -866,9 +879,41 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
   labels <- data.frame(judge = judge, human = human, outcome = outcome,
                        stringsAsFactors = FALSE)
   rec <- hr_judge_validate(cfg, labels, n_pos_min = n_pos_min, n_neg_min = n_neg_min, B = B,
-                           conf = record$conf, seed = seed, task = record$task)
+                           conf = record$conf, seed = seed, task = record$task,
+                           inclusion_prob = inclusion_prob, ceiling = ceiling, cluster = cluster)
   attr(rec, "trace") <- jt
   rec
+}
+
+#' Stop a revalidation, before it sends a request, that would lose the
+#' clusters, the weights or the human ceiling of the shared record, or whose
+#' own could not be used. `labelled` says which rows of `items` have a human
+#' label: weights that are equal over those rows weight nothing.
+#' @noRd
+revalidate_check_design <- function(record, cluster, inclusion_prob, ceiling, items, labelled) {
+  if (!is.null(cluster) && (length(cluster) != nrow(items) || unnamed_cluster(cluster))) {
+    gr_abort("`cluster` must give the cluster of every row of `items`, with no NA or blank.",
+             class = "gr_bad_setting")
+  }
+  if (!is.null(cluster) && length(unique(as.character(cluster)[labelled])) < 2L) {
+    gr_abort("`cluster` must hold at least two clusters among the labelled rows.",
+             class = "gr_bad_setting")
+  }
+  validation_check_pi(inclusion_prob, items)
+  has <- function(field) !is.null(record[[field, exact = TRUE]])
+  lost <- c(cluster = has("clustered") && is.null(cluster),
+            inclusion_prob = (has("sensitivity_weighted") || has("specificity_weighted")) &&
+              length(unique(inclusion_prob[labelled])) < 2L,
+            ceiling = has("ceiling_design") && is.null(ceiling))
+  if (!any(lost)) return(invisible(NULL))
+  nm <- sprintf("`%s`", names(lost)[lost])
+  if (length(nm) > 1L) {
+    nm <- paste(paste(nm[-length(nm)], collapse = ", "), "and", nm[length(nm)])
+  }
+  gr_abort(sprintf(paste0("The record was made with %s, which it does not hold, and without the ",
+                          "same here the new record would say less than the shared one. Give ",
+                          "%s for the rows of `items`. Nothing was sent."), nm, nm),
+           class = "gr_bad_setting")
 }
 
 #' Stop a revalidation when a judgement failed because a request never got a

@@ -432,3 +432,46 @@ test_that("only the merged change is handed over as a branch", {
   text <- harnessr:::ag_git(c("-C", repo, "show", paste0(made, ":R/a.R")))
   expect_true(all(c("f <- function(x) x + 1", "g <- function(x) x * 2") %in% text))
 })
+
+test_that("a parts function is hashed with the values it reads, the same in every session", {
+  cfg <- hr_config("automated")
+  make <- function(k) function(task) stats::setNames(as.list(paste("part", seq_len(k))), letters[seq_len(k)])
+  hash <- function(parts) ag_swarm_arm(cfg, parts)$hash
+  arm <- ag_swarm_arm(cfg, make(2))
+  # Each call of make() gives an environment with another address, as another
+  # session does.
+  expect_identical(hash(make(2)), arm$hash)
+  expect_false(identical(hash(make(3)), arm$hash))
+  expect_named(arm$parts(NULL), c("a", "b"))
+  # A helper the function calls is followed into what it reads.
+  through <- function(k) {
+    inner <- make(k)
+    function(task) inner(task)
+  }
+  expect_identical(hash(through(2)), hash(through(2)))
+  expect_false(identical(hash(through(3)), hash(through(2))))
+  # A copy saved and read back is the same function.
+  path <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(make(2), path)
+  expect_identical(hash(readRDS(path)), arm$hash)
+  # A function written at top level is hashed as its code, as it always was.
+  top <- make(2)
+  environment(top) <- globalenv()
+  expect_identical(hash(top), hr_hash(list(kind = "ag_swarm_arm", version = 1L,
+                                           config = hr_config_hash(cfg), parts = top)))
+})
+
+test_that("two swarm arms from one factory are compared, and a changed one is refused on a restart", {
+  cfg <- hr_config("automated")
+  make <- function(k) function(task) stats::setNames(as.list(paste("part", seq_len(k))), letters[seq_len(k)])
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, n = length(arm$parts(task)))
+  go <- function(two, seeds) {
+    hr_experiment(list(two = ag_swarm_arm(cfg, make(two)), three = ag_swarm_arm(cfg, make(3))),
+                  list(list(id = "t1")), runner, d, seeds = seeds)
+  }
+  expect_identical(as.integer(go(2, 1L)$n), 2:3)
+  # The same script run again builds the arms anew and goes on.
+  expect_identical(nrow(go(2, 1:2)), 4L)
+  expect_error(go(4, 1:2), "Arm 'two' has changed", class = "hr_experiment_changed")
+})

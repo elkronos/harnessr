@@ -596,3 +596,175 @@ test_that("in a C locale the results of an experiment keep text that has no enco
   expect_identical(charToRaw(got$b), charToRaw(enc2utf8("x\ufffd")))
   expect_identical(charToRaw(got$c), charToRaw(enc2utf8("\ufffd")))
 })
+
+test_that("every run goes to a worker when there are workers, a batch of one too", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    if (isTRUE(task$die)) {
+      writeLines("0", file.path(run_dir, "spent_usd.txt"))
+      quit(save = "no", status = 1)
+    }
+    list(correct = identical(getOption("harnessr.test.ready"), TRUE), spent_usd = 0,
+         pid = Sys.getpid())
+  }
+  setup <- function() options(harnessr.test.ready = TRUE)
+  go <- function(tasks, dir = withr::local_tempdir(.local_envir = parent.frame()), ...) {
+    hr_experiment(list(a = list()), tasks, runner, dir, seeds = 1, workers = 2,
+                  worker_setup = setup, ...)
+  }
+  # The last of an odd number of runs.
+  ex <- go(exp_tasks(3), d)
+  expect_identical(ex$correct, c(TRUE, TRUE, TRUE))
+  expect_false(Sys.getpid() %in% ex$pid)
+  expect_length(list.files(file.path(d, "runs"), pattern = "[.]rds$", recursive = TRUE), 0L)
+  expect_length(list.files(file.path(d, ".experiment-pending")), 0L)
+  # The one run left on a restart.
+  ex <- go(exp_tasks(4), d)
+  expect_identical(ex$correct, rep(TRUE, 4))
+  expect_false(Sys.getpid() %in% ex$pid)
+  # A budget with no `run_usd` holds the runs to one at a time. A worker that
+  # dies with a run of its own is replaced.
+  tasks <- exp_tasks(3)
+  ex <- go(tasks, max_usd = 5)
+  expect_identical(ex$correct, c(TRUE, TRUE, TRUE))
+  expect_false(Sys.getpid() %in% ex$pid)
+  tasks$t1$die <- TRUE
+  ex <- suppressWarnings(go(tasks, max_usd = 5, run_usd = 3))
+  expect_identical(ex$status, c("error", "passed", "passed"))
+})
+
+test_that("a run whose worker died without saying what it spent has an unknown cost", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    if (identical(task$answer, 1L)) quit(save = "no", status = 1)
+    if (identical(task$answer, 2L)) stop("caught")
+    list(correct = TRUE, spent_usd = 0.01)
+  }
+  expect_warning(ex <- hr_experiment(list(a = list()), exp_tasks(4), runner, d, seeds = 1,
+                                     workers = 2, max_usd = 5, run_usd = 1),
+                 class = "hr_experiment_unknown_spend")
+  expect_identical(ex$status, c("error", "error", "passed", "passed"))
+  # An error that was caught still counts as nothing.
+  expect_identical(ex$spent_usd[1:2], c(NA, 0))
+  expect_equal(attr(ex, "spent_usd"), 1.02)
+  expect_identical(attr(ex, "spend_unknown"), 1L)
+})
+
+test_that("workers look for packages where this session does", {
+  lib <- withr::local_tempdir("extra lib")
+  old <- .libPaths()
+  withr::defer(.libPaths(old))
+  .libPaths(c(lib, old))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = TRUE, libs = paste(.libPaths(), collapse = "\n"))
+  }
+  ex <- hr_experiment(list(a = list()), exp_tasks(2), runner, withr::local_tempdir(), seeds = 1,
+                      workers = 2)
+  expect_identical(ex$libs, rep(paste(.libPaths(), collapse = "\n"), 2))
+})
+
+test_that("a worker gets the helpers of the workspace that a runner calls", {
+  put <- function(name, value, env = parent.frame()) {
+    if (is.function(value)) environment(value) <- globalenv()
+    assign(name, value, envir = globalenv())
+    withr::defer(rm(list = name, envir = globalenv()), envir = env)
+  }
+  put("exp_test_limit", 1L)
+  put("exp_test_grade", function(task) task$answer > exp_test_limit)
+  put("exp_test_word", "sent")
+  put("exp_test_unused", "stays")
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = exp_test_grade(task), build = arm$build(), word = exp_test_word,
+         unused = exists("exp_test_unused"), own = inherits(hr_mock_client("x"), "gr_client"))
+  }
+  environment(runner) <- globalenv()
+  # The arm's function reaches a helper through one that a factory made.
+  put("exp_test_name", function() "built")
+  inner <- function() exp_test_name()
+  environment(inner) <- globalenv()
+  make <- function(f) { force(f); function() f() }
+  environment(make) <- globalenv()
+  setup <- function() assign("exp_test_word", "from setup", envir = globalenv())
+  environment(setup) <- globalenv()
+  go <- function(tasks = exp_tasks(2), ...) {
+    hr_experiment(list(a = list(build = make(inner))), tasks, runner,
+                  withr::local_tempdir(), seeds = 1, ...)
+  }
+  keep <- c("correct", "status", "build", "word", "own")
+  one <- as.list(go()[keep])
+  ex <- go(workers = 2)
+  expect_identical(as.list(ex[keep]), one)
+  expect_identical(ex$correct, c(FALSE, TRUE))
+  expect_identical(ex$unused, c(FALSE, FALSE))
+  # A setup may still put something else in its place.
+  expect_identical(go(workers = 2, worker_setup = setup)$word, rep("from setup", 2))
+})
+
+test_that("experiment.json holds no key or header value of the runner's details", {
+  d <- withr::local_tempdir()
+  withr::local_options(harnessr.api_key = "plain-option-value")
+  withr::local_envvar(MY_GATEWAY_TOKEN = "gateway-value-123")
+  key <- paste0("sk-", strrep("a1", 15))
+  runner <- function(key, bearer = "Bearer abc123def456", tokens = 900) {
+    r <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+    attr(r, "details") <- list(api_key = key, apiKey = "short1", client_secret = "short2",
+                               headers = c(Authorization = bearer, `x-org` = "org-7"),
+                               http_headers = "x-key: short3",
+                               auth = c(user = "me", password = "short4"),
+                               note = paste("with", key), url = "h?k=gateway-value-123",
+                               other = "plain-option-value",
+                               max_tokens = tokens, key_metric = "f1", token_budget = "12")
+    r
+  }
+  go <- function(r, seeds) hr_experiment(list(a = list()), exp_tasks(1), r, d, seeds = seeds)
+  go(runner(key), 1L)
+  path <- file.path(d, "experiment.json")
+  text <- paste(readLines(path), collapse = "\n")
+  expect_false(grepl("a1a1|abc123|org-7|short[1-4]|gateway-value|plain-option", text))
+  mf <- jsonlite::fromJSON(path, simplifyVector = FALSE)$runner
+  expect_identical(mf$headers, "Authorization, x-org")
+  expect_identical(mf[c("max_tokens", "key_metric", "token_budget")],
+                   list(max_tokens = "900", key_metric = "f1", token_budget = "12"))
+  expect_match(mf$auth, "^me *, <masked>$")
+  expect_error(go(runner(key, tokens = 901), 1:2), "runner max_tokens: 900, now 901",
+               class = "hr_experiment_changed")
+
+  # A folder an earlier version wrote holds the values. It goes on, and they go.
+  mf <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  mf$runner$api_key <- key
+  as_was <- function(...) paste(format(c(...)), collapse = ", ")
+  mf$runner$headers <- as_was("Bearer abc123def456", "org-7")
+  mf$runner$auth <- as_was("me", "short4")
+  mf$runner$note <- paste("with", key)
+  old <- as.character(jsonlite::toJSON(mf, auto_unbox = TRUE))
+  writeLines(old, path)
+  # Other headers are a change, told without the old values.
+  err <- tryCatch(go(runner(key, bearer = "Bearer zzz"), 1:2), error = identity)
+  expect_s3_class(err, "hr_experiment_changed")
+  expect_match(conditionMessage(err), "runner headers")
+  expect_false(grepl("a1a1|abc123|org-7|short4", conditionMessage(err)))
+  expect_identical(nrow(go(runner(key), 1:2)), 2L)
+  expect_false(grepl("a1a1|abc123|org-7|short4", paste(readLines(path), collapse = "\n")))
+})
+
+test_that("an arm that holds a function made by another keeps its hash in another session", {
+  hash <- harnessr:::exp_arm_hash
+  make <- function(prompt) function(x) paste(prompt, x)
+  arm <- function(prompt) list(k = 1, inner = list(build = make(prompt)))
+  # Each call of make() gives an environment with another address.
+  expect_identical(hash(arm("A")), hash(arm("A")))
+  expect_false(identical(hash(arm("A")), hash(arm("B"))))
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = nzchar(arm$inner$build("x")))
+  go <- function(seeds) {
+    hr_experiment(list(a = arm("A"), b = arm("B")), exp_tasks(1), runner, d, seeds = seeds)
+  }
+  go(1L)
+  expect_identical(nrow(go(1:2)), 4L)
+  # An arm whose hash was the same in every session keeps it.
+  plain <- list(k = 1, f = stats::median)
+  expect_identical(hash(plain), hr_hash(plain))
+  top <- function(x) x
+  environment(top) <- globalenv()
+  expect_identical(hash(list(top)), hr_hash(list(top)))
+})

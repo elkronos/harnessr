@@ -317,3 +317,27 @@ test_that("a winning arm does not credit a setting it left at the base value", {
   expect_identical(js$proposals$change[js$proposals$setting == "oversight.self_confidence"], FALSE)
   expect_identical(js$proposals$change[js$proposals$setting == "repair.rounds"], TRUE)
 })
+
+test_that("the calibration script gives its workers the price of the model", {
+  # dev/ is not in an installed package.
+  path <- test_path("..", "..", "dev", "experiments", "calibrate.R")
+  if (!file.exists(path)) return(succeed())
+  code <- as.list(parse(path))
+  assigned <- function(e, name) is.call(e) && identical(e[[1]], as.name("<-")) &&
+    identical(e[[2]], as.name(name))
+  env <- new.env(parent = globalenv())
+  for (e in code) if (assigned(e, "register_price")) eval(e, env)
+  call <- Filter(function(e) assigned(e, "cal"), code)[[1]][[3]]
+  expect_identical(call$worker_setup, as.name("worker_setup"))
+  setup <- env$register_price(list(id = "calibrated-model", context_window = 1000, max_output = 10L, input_usd = 2,
+                                   output_usd = 10))
+  runner <- function(arm, task, seed, run_dir) {
+    info <- suppressWarnings(harnessr::hr_model_info("calibrated-model"))
+    list(correct = TRUE, usd = as.numeric(info$output_usd),
+         unpriced = harnessr::hr_options("allow_unpriced"))
+  }
+  ex <- hr_experiment(list(a = list()), list(t1 = list(), t2 = list()), runner,
+                      withr::local_tempdir(), seeds = 1, workers = 2, worker_setup = setup)
+  expect_identical(ex$usd, c(10, 10))
+  expect_identical(ex$unpriced, c(FALSE, FALSE))
+})

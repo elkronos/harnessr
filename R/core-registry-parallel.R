@@ -160,6 +160,13 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   # the environment itself. A mock client never sends it, so it gets none.
   key <- if (inherits(client, "gr_mock_client")) "" else
     as_chr1(key %||% tryCatch(hr_api_key(), error = function(e) ""), "")
+  # The option goes as an option too: a Messages client reads it, and never
+  # the variable above.
+  key_option <- if (inherits(client, "gr_mock_client")) "" else
+    as_chr1(getOption("harnessr.api_key"), "")
+  # Without the option a Messages client reads this variable. A worker of a
+  # plan that was already running has only what was set when it started.
+  key_anthropic <- if (inherits(client, "gr_mock_client")) "" else Sys.getenv("ANTHROPIC_API_KEY")
   opts <- hr_options()
   # The registries travel too. `future.packages` names this package, so the
   # worker loads it and re-runs .onLoad(), which registers the BUILT-INS and
@@ -289,7 +296,8 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   }
   ctx <- new_hr_ctx(key = key, opts = opts, regs = regs, parent_meta = parent_meta,
                     governor = share, draw = trace_draw(trace), globals = user$globals,
-                    packages = unique(c(utils::packageName(), user$packages)), notes = notes)
+                    packages = unique(c(utils::packageName(), user$packages)), notes = notes,
+                    key_option = key_option, key_anthropic = key_anthropic)
   wrapped <- worker_item(fn, ctx, state)
   # A limit on what a future may carry (future.globals.maxSize) is checked as
   # each future is made and launched: a FutureError from the plan, or a plain
@@ -572,7 +580,8 @@ trace_draw <- function(trace) {
 #' when the item ends, so it does not stay in the worker's environment after
 #' the item. A worker started from a session with OPENAI_API_KEY set has that
 #' key from the start, and the restore puts it back. A snapshot with no key
-#' leaves the environment alone.
+#' leaves the environment alone. ANTHROPIC_API_KEY and the option
+#' harnessr.api_key are handled the same way.
 #'
 #' The snapshot's `notes` is a folder of the process that sent the batch, or
 #' NULL. In it each item keeps one small file of the requests it has made: their
@@ -595,6 +604,16 @@ worker_item <- function(fn, ctx, state) {
       on.exit(if (is.na(prior)) Sys.unsetenv("OPENAI_API_KEY") else
         Sys.setenv(OPENAI_API_KEY = prior), add = TRUE)
       Sys.setenv(OPENAI_API_KEY = ctx$key)
+    }
+    if (nzchar(ctx$key_anthropic)) {
+      prior_anthropic <- Sys.getenv("ANTHROPIC_API_KEY", unset = NA)
+      on.exit(if (is.na(prior_anthropic)) Sys.unsetenv("ANTHROPIC_API_KEY") else
+        Sys.setenv(ANTHROPIC_API_KEY = prior_anthropic), add = TRUE)
+      Sys.setenv(ANTHROPIC_API_KEY = ctx$key_anthropic)
+    }
+    if (nzchar(ctx$key_option)) {
+      was <- options(harnessr.api_key = ctx$key_option)
+      on.exit(options(was), add = TRUE)
     }
     # Empty for a batch run in this process, whose options are already these.
     if (length(ctx$opts)) hr_state$options <- ctx$opts

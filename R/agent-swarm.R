@@ -72,9 +72,14 @@
 #' @param x An `ag_swarm_arm`.
 #' @param ... Ignored.
 #' @return An object of class `ag_swarm_arm`, for the `arms` of
-#'   [hr_experiment()]. Its hash covers `config` and `parts`. A function is
-#'   hashed as its code, without the values it captured, and a planner as its
-#'   model and limits.
+#'   [hr_experiment()]. Its hash covers `config` and `parts`. A planner is
+#'   hashed as its model and limits. A function that another function made is
+#'   hashed as its code and the values that code reads (see [hr_arm()]), so
+#'   two made with different values are two arms, and one made again in
+#'   another session is the same arm. Of an environment among those values
+#'   nothing is hashed, and of a function inside a list only its code. A
+#'   function written at top level, or in a package, is hashed as its code
+#'   alone.
 #'
 #'   The record of its runs has the fields of [ag_experiment_runner()] for
 #'   the merged patch, with these totals over everything the arm did:
@@ -122,9 +127,7 @@ ag_swarm_arm <- function(config, parts) {
                              names(parts))
   }
   hash <- hr_hash(list(kind = "ag_swarm_arm", version = 1L, config = hr_config_hash(config),
-                       parts = if (inherits(parts, "ag_swarm_planner")) {
-                         ag_swarm_planner_key(parts)
-                       } else parts))
+                       parts = ag_swarm_parts_key(parts)))
   structure(list(config = config, parts = parts, hash = hash),
             class = c("ag_swarm_arm", "hr_arm"))
 }
@@ -180,6 +183,20 @@ ag_swarm_parts <- function(x, id) {
          test_parse = ag_task_test_parse(p[["test_parse"]] %ag||% "testthat"))
   })
   stats::setNames(out, nms)
+}
+
+#' What of `parts` the arm's hash covers. hr_hash() writes the address of an
+#' environment with no name, another one in every session, so a function that
+#' another function made goes in as hr_arm() hashes a function: its code and
+#' the values that code reads. Its `run` takes two arguments, so it is a
+#' function that calls `parts`, which hr_arm() follows. A function of a
+#' package or of the workspace goes in as it is.
+#' @noRd
+ag_swarm_parts_key <- function(parts) {
+  if (inherits(parts, "ag_swarm_planner")) return(ag_swarm_planner_key(parts))
+  if (!is.function(parts) || is.null(environment(parts)) ||
+      nzchar(environmentName(environment(parts)))) return(parts)
+  hr_arm("parts", function(...) parts(...))$hash
 }
 
 #' The parts an arm has for a task. A task the arm has none for is an input

@@ -41,17 +41,18 @@
 #'
 #' @section Workers:
 #' With `workers` above 1 each agent runs in a new R session. This session's
-#' [hr_options()], the models the swarm uses, with their prices, and the
-#' tools and prompt sets its configurations name are sent there. Anything
+#' [hr_options()], a key set with `options(harnessr.api_key =)`, the models
+#' the swarm uses, with their prices, and the tools and prompt sets its
+#' configurations name are sent there, and so is what your functions name in
+#' your workspace (see [hr_experiment()]). Anything
 #' else, such as a verifier or a sandbox of your own, is set up by
-#' `worker_setup`. A worker that lacks something a configuration needs stops
-#' the swarm before its first run.
+#' `worker_setup`. A worker that lacks something a configuration needs, or the
+#' key its client needs, stops the swarm before its first run.
 #'
 #' @param tasks A list of [ag_task()]s with different ids, in one repository
 #'   and from one commit. With a `planner`, one [ag_task()].
 #' @param client The client every run uses, or a function of the task that
-#'   returns one. In a worker such a function does not see the variables of
-#'   your workspace: pass values in through a function that makes it.
+#'   returns one.
 #' @param config The [hr_config()] of every run, or a list of them by task
 #'   id. Each needs a dollar cap, and `safety.apply_patch` off.
 #' @param dir The swarm's folder.
@@ -230,12 +231,31 @@ ag_swarm_ready <- function(tasks, configs, client, model, sandbox) {
     cl <- if (is.function(client)) client(tasks[[n]] %ag||% tasks[[1L]]) else client
     ag_preflight(cl, configs[[n]], sandbox, FALSE,
                  model %ag||% v[["model.actor"]] %ag||% ag_client_model(cl))
+    if (ag_client_keyless(cl)) {
+      ag_abort(paste("No API key was found for the client, so no agent could send a request. Set",
+                     "options(harnessr.api_key =) or the variable its API reads, or pass `api_key`",
+                     "to hr_client(). Nothing was sent."), c("gr_auth_error", "gr_bad_setting"))
+    }
     ag_extra_tools(v[["tools.extra"]], ag_tool_profiles()[[ag_setting(v, "tools.catalog")]],
                    v[["tools.omit"]])
     ag_run_allowlist(v)
     ag_run_prompts(v, isTRUE(configs[[n]]$automated))
   }
   invisible(NULL)
+}
+
+#' Whether `client` sends its own requests and has nothing to say who it is: no
+#' key of its own, in the option or in the variable its API reads, and no
+#' header. One with a cache may need no request, so it is let through.
+#' @noRd
+ag_client_keyless <- function(client) {
+  if (!inherits(client, "gr_client") || ag_offline_client(client) ||
+      inherits(client, "gr_backend_client") || length(client[["headers", exact = TRUE]]) ||
+      inherits(client[[".cache", exact = TRUE]], "gr_cache")) return(FALSE)
+  messages <- identical(client[["api", exact = TRUE]], "messages")
+  keys <- c(client[["api_key", exact = TRUE]] %ag||% getOption("harnessr.api_key"),
+            Sys.getenv(if (messages) "ANTHROPIC_API_KEY" else "OPENAI_API_KEY"))
+  !any(nzchar(trimws(keys[!is.na(keys)])))
 }
 
 #' What a folder keeps across calls: the repository and the commit every task
@@ -344,12 +364,14 @@ ag_swarm_runner <- function(client, model, sandbox, args) {
 }
 
 #' The function each worker runs first: this session's settings, then the
-#' person's own setup, then the check that nothing is missing.
+#' person's own setup, then the check that nothing is missing. It holds the
+#' key, so it goes to the workers and nowhere else.
 #' @noRd
 ag_swarm_setup <- function(tasks, configs, client, model, sandbox, own) {
   asked <- function(k) unique(as.character(unlist(lapply(configs, function(x) x$values[[k]]))))
   options <- hr_options()[names(hr_options_changed())]
   offline <- isTRUE(hr_options("offline_only"))
+  key <- getOption("harnessr.api_key")
   ids <- c(model, asked("model.actor"), asked("model.summarizer"),
            unlist(lapply(tasks, function(t) {
              ag_client_model(if (is.function(client)) client(t) else client)
@@ -367,6 +389,7 @@ ag_swarm_setup <- function(tasks, configs, client, model, sandbox, own) {
   prompts <- ag_state$prompt_sets[intersect(asked("prompts.set"), names(ag_state$prompt_sets))]
   function() {
     do.call(hr_options, options)
+    if (!is.null(key)) options(harnessr.api_key = key)
     for (m in models) do.call(hr_register_model, m)
     for (n in names(tools)) ag_state$tools[[n]] <- tools[[n]]
     for (n in names(prompts)) ag_state$prompt_sets[[n]] <- prompts[[n]]

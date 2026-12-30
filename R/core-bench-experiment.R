@@ -54,17 +54,27 @@
 #' sessions at a time, and this process writes each finished batch. A batch
 #' is sent only when all of it fits the budget at `run_usd` each; otherwise
 #' the runs go one at a time. Without `run_usd`, a budgeted experiment runs
-#' one at a time. On a laptop use 2; more than 4 is refused.
+#' one at a time. A run that goes alone goes to a worker too. On a laptop use
+#' 2; more than 4 is refused.
 #'
 #' The workers are new R sessions (a socket cluster), not forks of this
 #' one: on macOS a forked R process that makes an HTTPS request aborts, so
 #' forked runs could not reach a model there. Each worker loads the
 #' installed harnessr, and `runner` and everything it refers to are sent to
-#' it; what this session set up some other way (a model registered with
+#' it, and it looks for packages where this session does (`.libPaths()`);
+#' what this session set up some other way (a model registered with
 #' [hr_register_model()], most [hr_options()]) is not. Give `worker_setup`, a
 #' function with no arguments, to set that up: it runs once on each worker
 #' before its first run. A worker that dies has its runs recorded as
 #' errors and is replaced.
+#'
+#' The functions and values of your workspace that `runner`, the arms, the
+#' tasks and `worker_setup` name are sent too, with those their own code
+#' names, and the attached packages they use are attached there. They are
+#' found by name, so an object of the workspace that shares its name with a
+#' variable of theirs goes along. They are in place before `worker_setup`,
+#' which may put something else there. A helper that is only named in text, as
+#' in `get("helper")`, is not found: define it in `worker_setup`.
 #'
 #' Two kinds of [hr_options()] do reach the workers. When `offline_only` is
 #' on in this session, it is on in each worker, during `worker_setup` and
@@ -103,7 +113,8 @@
 #' worker dies, has no result to report its cost. A runner that writes its
 #' running spend in US dollars, one number, to `spent_usd.txt` in `run_dir`
 #' as it goes has that amount counted. A missing file counts as zero for
-#' a caught error. An existing file that reports `NA` or has no usable
+#' a caught error, and means unknown spend for a worker that died: nobody
+#' knows what its run did. An existing file that reports `NA` or has no usable
 #' amount means unknown spend. The same budget rules apply as when the
 #' runner returns an unknown cost.
 #'
@@ -167,11 +178,21 @@
 #' recorded at its next call and checked from then on. Adding arms, tasks or
 #' seeds is allowed.
 #'
+#' An arm that is neither an [hr_config()] nor an [hr_arm()] is hashed with its
+#' content. A function in it that another function made is hashed as its code
+#' and the values that code reads, so it is the same arm in another session.
+#' Of a function or an environment among those values only the code, or
+#' nothing, counts: use [hr_arm()], with a `version`, when that matters.
+#'
 #' **What ran.** `experiment.json` also holds what else a result rests on:
 #' the settings of each [hr_config()] arm that differ from its profile, the
 #' runner's details, the budget, the reruns, the harnessr and R versions,
 #' and the session options that are not at their defaults. No key or header
-#' value is written. A restart with other runner details, another harnessr
+#' value is written: in the runner's details an entry named as headers is
+#' recorded by their names, and `<masked>` stands for text whose name ends in
+#' key, token, secret, password, authorization or credential, and for what
+#' [hr_options()]'s `mask_secrets` would mask. A change of a masked value is
+#' therefore not seen. A restart with other runner details, another harnessr
 #' version or another such option is refused, since its runs would mix two
 #' setups under one name; `changed` relaxes this. Limits of the session and
 #' the experiment's own budget are recorded and may change. A folder with no
@@ -389,10 +410,16 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     if (is.null(run_usd)) return(n == 1L && spent < max_usd)
     spent + n * run_usd <= max_usd + 1e-12
   }
-  parallel_ok <- workers > 1L && nrow(grid) > 1L
+  # Every run goes to a worker then, a batch of one too: only the workers
+  # have what `worker_setup` set up.
+  parallel_ok <- workers > 1L && nrow(grid) > 0L
   cl <- NULL
   if (parallel_ok) {
-    cl <- exp_cluster(workers, worker_setup)
+    # Not kept here: each batch carries this frame to the workers.
+    start <- function() {
+      exp_cluster(workers, worker_setup, exp_workspace(list(runner, arms, task_list, worker_setup)))
+    }
+    cl <- start()
     on.exit(exp_cluster_stop(cl), add = TRUE, after = FALSE)
   }
   i <- 1L
@@ -407,9 +434,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     idx <- seq.int(i, length.out = n)
     # Publish the whole batch before any worker receives it. A coordinator
     # can die after sending a job but before its worker enters the runner.
-    owners <- if (n > 1L) attr(cl, "pids")[seq_len(n)] else coordinator
+    owners <- if (parallel_ok) attr(cl, "pids")[seq_len(n)] else coordinator
     for (k in seq_along(idx)) prepare(idx[k], owners[k])
-    recs <- if (n > 1L) {
+    recs <- if (parallel_ok) {
       out_n <- tryCatch(
         parallel::parLapply(cl[seq_len(n)], idx, function(j) {
           rec <- tryCatch(one(j), error = function(e) e)
@@ -430,7 +457,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
           r <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
           if (is.null(r)) failed else r
         })
-        cl <- exp_cluster(workers, worker_setup)
+        cl <- start()
       }
       out_n
     } else {
@@ -448,10 +475,10 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                                 paste("The worker failed:",
                                       if (inherits(rec, "condition")) conditionMessage(rec)
                                       else paste(format(rec), collapse = " ")),
-                                Sys.time())
+                                Sys.time(), absent = NA_real_)
       }
       exp_append(results, rec)
-      if (n > 1L) unlink(rec_file(idx[k]), expand = FALSE)
+      if (parallel_ok) unlink(rec_file(idx[k]), expand = FALSE)
       exp_pending_clear(exp_pending_file(dir, grid[idx[k], ]))
       count_spend(if (is.null(rec[["spent_usd"]])) 0 else rec[["spent_usd"]])
     }
@@ -629,27 +656,88 @@ exp_strict_limits <- function() {
   out
 }
 
+#' What the functions in `x` need from this session's workspace, which does not
+#' travel with a function: `globals`, the objects there that their code names,
+#' and `packages`, the attached packages it names something of, as search()
+#' has them, the last attached last. A function they name, or hold in a list,
+#' is followed in turn. What a function finds in an environment of its own goes
+#' to a worker with it. user_globals() does this for a parallel batch with the
+#' future package, which an experiment does without.
+#' @noRd
+exp_workspace <- function(x) {
+  globals <- list()
+  packages <- character(0)
+  seen <- list()
+  attached <- setdiff(grep("^package:", search(), value = TRUE), "package:base")
+  follow <- function(v) {
+    if (is.list(v) && !is.data.frame(v)) {
+      for (el in unclass(v)) follow(el)
+    }
+    if (!is.function(v) || is.primitive(v) ||
+        any(vapply(seen, identical, logical(1), v))) return(NULL)
+    seen <<- c(seen, list(v))
+    used <- unique(c(fp_names(body(v)), unlist(lapply(formals(v), fp_names), use.names = FALSE)))
+    for (nm in setdiff(used[nzchar(used)], names(formals(v)))) {
+      env <- environment(v)
+      # As R looks a name up, out to the workspace. A package is installed
+      # there too, so the search ends at one.
+      while (!identical(env, globalenv()) && !nzchar(environmentName(env)) &&
+             !exists(nm, envir = env, inherits = FALSE)) env <- parent.env(env)
+      global <- identical(env, globalenv())
+      if (!global && nzchar(environmentName(env))) next
+      if (!exists(nm, envir = env, inherits = FALSE)) {
+        at <- Filter(function(p) exists(nm, envir = as.environment(p), inherits = FALSE), attached)
+        packages <<- c(packages, utils::head(at, 1L))
+        next
+      }
+      # NULL for an argument that was not given.
+      value <- tryCatch(get(nm, envir = env, inherits = FALSE), error = function(e) NULL)
+      if (global) globals[nm] <<- list(value)
+      follow(value)
+    }
+    NULL
+  }
+  follow(x)
+  list(globals = globals, packages = rev(intersect(attached, packages)))
+}
+
 #' The worker sessions of an experiment: a socket cluster of `n` R sessions
-#' with harnessr loaded and `setup` run on each. A worker gets this session's
+#' with harnessr loaded, from this session's library paths, and `setup` run
+#' on each. A worker gets this session's
 #' stricter spending limits before `setup`, which may change them, and
-#' `offline_only`, when it is on here, before `setup` and again after it. An
+#' `offline_only`, when it is on here, before `setup` and again after it.
+#' `needs` is what exp_workspace() found, put in place before `setup`. An
 #' error of class hr_experiment_workers when they cannot start or the setup
 #' fails.
 #' @noRd
-exp_cluster <- function(n, setup = NULL) {
+exp_cluster <- function(n, setup = NULL, needs = NULL) {
   offline <- if (isTRUE(hr_options("offline_only"))) list(offline_only = TRUE)
   before <- c(exp_strict_limits(), offline)
   cl <- tryCatch(parallel::makePSOCKcluster(n), error = function(e) {
     gr_abort(paste("Could not start the experiment's worker sessions:", conditionMessage(e)),
              class = "hr_experiment_workers")
   })
+  # Out of this package's namespace: a function that has it would make the
+  # worker load harnessr before it knows where to look.
+  look_in <- function(paths) .libPaths(paths)
+  environment(look_in) <- baseenv()
+  place <- function(needs) {
+    for (p in setdiff(needs$packages, search())) {
+      suppressWarnings(suppressPackageStartupMessages(
+        require(sub("^package:", "", p), character.only = TRUE, quietly = TRUE)))
+    }
+    for (nm in names(needs$globals)) assign(nm, needs$globals[[nm]], envir = globalenv())
+    NULL
+  }
   ok <- tryCatch({
+    parallel::clusterCall(cl, look_in, .libPaths())
     parallel::clusterCall(cl, function() {
       suppressPackageStartupMessages(loadNamespace("harnessr"))
       TRUE
     })
     set <- function(opts) harnessr::hr_options(opts)
     if (length(before)) parallel::clusterCall(cl, set, before)
+    if (any(lengths(needs) > 0L)) parallel::clusterCall(cl, place, needs)
     if (is.function(setup)) parallel::clusterCall(cl, setup)
     if (length(offline)) parallel::clusterCall(cl, set, offline)
     # Each worker's process id, to wait for its run when another worker dies.
@@ -1174,12 +1262,37 @@ exp_num <- function(v) {
 #' The hash an arm is recorded under: its configuration hash for an
 #' hr_config, its own hash for an hr_arm, its content hash otherwise. An
 #' hr_arm holds a closure, whose content hash differs between sessions, so
-#' a restarted experiment was refused as changed; its own hash is stable.
+#' a restarted experiment was refused as changed; its own hash is stable. So
+#' is that of any other arm, whose closures are hashed as exp_arm_value() has
+#' them.
 #' @noRd
 exp_arm_hash <- function(arm) {
   if (inherits(arm, "hr_config")) return(hr_config_hash(arm))
   if (inherits(arm, "hr_arm") && is_nonblank(arm[["hash"]])) return(arm[["hash"]])
-  hr_hash(arm)
+  hr_hash(exp_arm_value(arm))
+}
+
+#' An arm with each function in it that has an unnamed environment replaced by
+#' its code and the values it reads: hr_hash() writes the address of such an
+#' environment, which is another one in every session. A function of a package
+#' or of the workspace is left as it is, and so is the hash of an arm that
+#' holds no other. What the code of the arm writes (`top`, the whole arm) is no
+#' value of it.
+#' @noRd
+exp_arm_value <- function(x, top = x) {
+  if (is.function(x)) {
+    env <- environment(x)
+    if (is.null(env) || nzchar(environmentName(env))) return(x)
+    return(fn_fingerprint(x, values = TRUE, follow = TRUE, visited = fp_visit(top)))
+  }
+  if (!is.list(x)) return(x)
+  cls <- oldClass(x)
+  x <- unclass(x)
+  for (i in which(vapply(x, function(v) is.function(v) || is.list(v), logical(1)))) {
+    x[[i]] <- exp_arm_value(x[[i]], top)
+  }
+  class(x) <- cls
+  x
 }
 
 #' Refuses an arm that repeats an earlier one unless `reruns` names it, and
@@ -1460,15 +1573,22 @@ exp_cluster_or_task <- function(cluster, task) {
 #' @noRd
 exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
   details <- attr(runner, "details", exact = TRUE)
+  if (!is.list(details)) details <- list()
   settings <- lapply(Filter(function(a) inherits(a, "hr_config"), arms), function(a) {
     d <- hr_config_diff(hr_config(a$profile), a)
     c(list(profile = a$profile), as.list(stats::setNames(d$b, d$setting)))
   })
+  shown <- exp_plain(details)
+  # What an earlier version wrote for an entry that is masked now. It is
+  # compared with the folder's and never written.
+  plain <- exp_plain(details, mask = FALSE)
+  plain <- plain[!vapply(names(plain), function(n) identical(plain[[n]], shown[[n]]), logical(1))]
   # Marked as UTF-8, to compare with what experiment.json gives back.
   label_utf8_deep(list(
     free = as.character(attr(runner, "details_free", exact = TRUE)),
+    plain = plain,
     arm_settings = settings,
-    runner = if (is.list(details)) exp_plain(details) else list(),
+    runner = shown,
     budget = exp_plain(list(max_usd = max_usd, run_usd = run_usd, workers = workers)),
     reruns = as.list(as.character(reruns)),
     harnessr = as.character(utils::packageVersion("harnessr")),
@@ -1478,9 +1598,9 @@ exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
 
 #' A named list as single strings. A client becomes three entries, its
 #' model, API and host; anything else that is not a plain value is recorded
-#' by its class.
+#' by its class. A credential in it is masked (see exp_mask()).
 #' @noRd
-exp_plain <- function(x) {
+exp_plain <- function(x, mask = TRUE) {
   out <- list()
   for (n in names(x)) {
     v <- x[[n]]
@@ -1490,12 +1610,61 @@ exp_plain <- function(x) {
       out[[paste0(n, "_api")]] <- as_chr1(v[["api", exact = TRUE]], class(v)[1])
       out[[paste0(n, "_host")]] <- exp_url_host(v[["base_url", exact = TRUE]])
     } else {
+      if (mask) v <- exp_mask(n, v)
       out[[n]] <- if (is.atomic(v)) paste(with_plain_numbers(format(v, digits = 15, trim = TRUE)),
                                               collapse = ", ")
                   else if (is.function(v)) "a function" else class(v)[1]
     }
   }
   out
+}
+
+#' Which names say that the text under them is a credential: those whose last
+#' word is one, so `api_key` and `authToken` do, and `max_tokens` and
+#' `key_metric` do not.
+#' @noRd
+exp_secret_name <- function(x) {
+  x <- tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", x))
+  grepl(paste0("(^|[^a-z])((api|access|auth)?(key|token)|api[^a-z]?keys|secrets?|passwords?|",
+               "passwd|authorization|credentials?)[^a-z]*$"), x)
+}
+
+#' The value `v` of the entry `name`, with no credential in it: headers by
+#' their names, the marker for text whose name, or whose element's name, says
+#' it is one, and any other text as mask_secrets() leaves it.
+#' @noRd
+exp_mask <- function(name, v) {
+  if (is.factor(v)) v <- stats::setNames(as.character(v), names(v))
+  if (grepl("(^|[^a-z])headers?$", tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", name)))) {
+    if (is.atomic(v) || is.list(v)) {
+      return(if (is.null(names(v))) .hr_secret_marker else paste(names(v), collapse = ", "))
+    }
+  }
+  if (!is.character(v)) return(v)
+  if (exp_secret_name(name)) return(.hr_secret_marker)
+  if (!is.null(names(v))) v[exp_secret_name(names(v))] <- .hr_secret_marker
+  exp_mask_text(v)
+}
+
+#' Text without the credentials of this session or anything shaped like one.
+#' @noRd
+exp_mask_text <- function(v) {
+  mask_secrets(v, c(outbound_secret_values(), as_chr1(getOption("harnessr.api_key"), "")))$text
+}
+
+#' The runner details of a folder as this version would have written them. An
+#' earlier version wrote a credential as it was. `now` is what is recorded
+#' now, and `plain` what that version would write for the entries masked now.
+#' @noRd
+exp_mask_old <- function(old, now, plain) {
+  for (n in names(old)) {
+    v <- old[[n]]
+    if (!is.character(v) || identical(v, now[[n]])) next
+    old[[n]] <- if (identical(v, plain[[n]])) now[[n]]
+                else if (n %in% names(plain) || exp_secret_name(n)) .hr_secret_marker
+                else exp_mask_text(v)
+  }
+  old
 }
 
 #' The host of a URL, without a user, password, path or query.
@@ -1526,6 +1695,8 @@ exp_setup_merge <- function(old, setup, changed, dir, rows = 0L) {
   # Runner details that may change, such as a cap worked out from the budget.
   free <- sprintf("runner %s", setup$free)
   setup$free <- NULL
+  old$runner <- exp_mask_old(old[["runner"]], setup$runner, setup$plain)
+  setup$plain <- NULL
   results <- file.path(dir, "results.jsonl")
   ran <- file.exists(results) && file.size(results) > 0
   now <- setup
@@ -1727,11 +1898,12 @@ exp_base_record <- function(g, hash, task, run_dir, started) {
   rec
 }
 
-#' The record of a run whose runner failed.
+#' The record of a run whose runner failed. `absent` is what it spent when it
+#' left no figure: 0 for an error that was caught, NA when a worker died.
 #' @noRd
-exp_error_record <- function(g, hash, task, run_dir, msg, started) {
+exp_error_record <- function(g, hash, task, run_dir, msg, started, absent = 0) {
   rec <- exp_base_record(g, hash, task, run_dir, started)
-  c(rec, list(correct = FALSE, status = "error", spent_usd = exp_spent_so_far(run_dir),
+  c(rec, list(correct = FALSE, status = "error", spent_usd = exp_spent_so_far(run_dir, absent),
               error = msg))
 }
 
