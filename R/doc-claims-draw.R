@@ -326,6 +326,7 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
     gr_abort("`extraction` must be a gr_extraction, or a data frame shaped like its $table.",
              class = "gr_no_studies")
   }
+  tab <- whole_columns(tab)
   if (!is.null(protocol)) {
     if (!inherits(protocol, "gr_protocol")) {
       gr_abort("`protocol` must come from gr_protocol().", class = "gr_bad_protocol")

@@ -550,4 +550,6 @@ test_that("counts of a design in 64-bit integers are read as their values", {
   expect_identical(design(as_int64), design(as.numeric))
   need <- function(m) hr_n_needed(0.05, m = m, icc = 0.1, p_disc = 0.2)
   expect_identical(need(as_int64(4)), need(4))
+  family <- function(k) hr_mdd(400, icc = 0.1, m = 4, p_disc = 0.2, n_contrasts = k)
+  expect_identical(family(as_int64(4)), family(4))
 })

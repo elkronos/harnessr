@@ -303,3 +303,10 @@ test_that("a document_id two records share names neither", {
   expect_equal(gr_resolve(s, id[3], "exclude", by = "AR")$table$decision[3], "exclude")
   expect_equal(gr_resolve(s, "record 2", "exclude", by = "AR")$table$decision[2], "exclude")
 })
+
+test_that("a document named by a 64-bit integer is looked up by its number", {
+  s <- structure(list(table = data.frame(document = "1", document_id = "h1", decision = "unclear",
+                                         duplicate_of = NA_character_)), class = "gr_screening")
+  expect_error(gr_resolve(s, as_int64(100000), "include", by = "A. Reviewer"),
+               "starting with '100000'", fixed = TRUE, class = "gr_reference_mismatch")
+})

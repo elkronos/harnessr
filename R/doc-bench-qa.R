@@ -150,7 +150,7 @@ qa_answers <- function(answers, n) {
                             "answers: a vector, or a list of alternatives, with NA for none."), n),
              class = "hr_bad_reference")
   }
-  lapply(as.list(answers), function(a) {
+  lapply(as.list(whole_numbers(answers)), function(a) {
     a <- qa_answer_text(a)
     a <- unname(a[!is.na(a)])
     to_utf8(a[nzchar(trimws(a))])
@@ -167,6 +167,7 @@ qa_answer_text <- function(a) {
     gr_abort("Each element of `answers` must be text, numbers or NA.",
              class = "hr_bad_reference")
   }
+  a <- whole_numbers(a)
   if (!is.numeric(a)) return(as.character(a))
   vapply(a, function(v) {
     if (is.na(v)) NA_character_
@@ -178,6 +179,7 @@ qa_answer_text <- function(a) {
 #' @noRd
 qa_unanswerable <- function(unanswerable, n, ids) {
   if (is.null(unanswerable)) return(rep(FALSE, n))
+  unanswerable <- whole_numbers(unanswerable)
   if (is.logical(unanswerable) && !anyNA(unanswerable) && length(unanswerable) %in% c(1L, n)) {
     return(rep_len(unanswerable, n))
   }

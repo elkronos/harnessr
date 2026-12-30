@@ -449,3 +449,18 @@ test_that("numbers in a rubric's examples are written in full, each on its own",
   # A number and its text are the same rubric.
   expect_identical(out(1234567.89)$rubric_sha256, out("1234567.89")$rubric_sha256)
 })
+
+test_that("64-bit integer grades are whole numbers", {
+  r <- function(f) {
+    hr_rubric("How well?", levels = f(5:1), scale = "ordinal", pass_levels = f(5:4),
+              examples = data.frame(input = f(1:2), output = f(c(1234567, NA)), grade = f(c(5, 1))))
+  }
+  got <- r(as_int64)
+  expect_identical(got$levels, as.character(5:1))
+  expect_identical(got$pass_levels, c("5", "4"))
+  expect_identical(got$examples$output, c("1234567", ""))
+  expect_identical(got$rubric_sha256, r(as.integer)$rubric_sha256)
+  listed <- hr_rubric("How well?", levels = list(as_int64(2), "1"))
+  expect_identical(listed$levels, c("2", "1"))
+  expect_error(hr_rubric("How well?", levels = as_int64(c(2, NA))), class = "hr_bad_rubric")
+})

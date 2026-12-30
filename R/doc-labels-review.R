@@ -378,7 +378,7 @@ label_assignment <- function(assignment) {
       a$double_labelled <- toupper(trimws(a$double_labelled)) %in% "TRUE"
     }
   } else if (is.data.frame(assignment)) {
-    a <- assignment
+    a <- whole_columns(assignment)
   } else {
     gr_abort(paste("`assignment` must be the assignment file gr_review_sheet() wrote, or its",
                    "`assignment` attribute."), class = "gr_bad_setting")

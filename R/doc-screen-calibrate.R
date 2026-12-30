@@ -274,6 +274,7 @@ as_screening_table <- function(screening) {
     gr_abort("`screening` must be a gr_screening, or a data frame shaped like its $table.",
              class = "gr_bad_screening")
   }
+  tab <- whole_columns(tab)
   if (is.null(tab$document) || is.null(tab$decision)) {
     gr_abort("`screening` needs `document` and `decision` columns.", class = "gr_bad_screening")
   }
@@ -1130,6 +1131,7 @@ read_reference <- function(reference) {
     gr_abort("`reference` must be a data frame, or a path to the CSV gr_reference() wrote.",
              class = "gr_bad_reference")
   }
+  ref <- whole_columns(ref)
   # Several reviewers' sheets have one `human_decision_<reviewer>` column each
   # in place of `human_decision`.
   if (is.null(ref$document) ||

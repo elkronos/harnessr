@@ -319,6 +319,7 @@ mdd_design <- function(m, icc, p_disc, cv, power, alpha, n_contrasts, holm) {
       alpha >= 0.5) {
     gr_abort("`alpha` must be one number in (0, 0.5).", class = "gr_bad_setting")
   }
+  n_contrasts <- int64_numbers(n_contrasts)
   if (!is.numeric(n_contrasts) || length(n_contrasts) != 1L || is.na(n_contrasts) ||
       n_contrasts < 1 || n_contrasts != round(n_contrasts)) {
     gr_abort("`n_contrasts` must be one whole number, at least 1.", class = "gr_bad_setting")

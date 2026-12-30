@@ -504,3 +504,15 @@ test_that("gr_scorer_answer finds numbers with a unit, in a range, and not in a 
   expect_false(s$fn(item, "It was 12.5.", "12")$correct)
   expect_false(s$fn(item, "Romeo", "Rome")$correct)
 })
+
+test_that("64-bit integer answers and positions of a QA reference are read as their values", {
+  ref <- function(f, answers = f(c(12400, 7, NA)), absent = f(3)) {
+    gr_qa_reference(c(a = "How many?", b = "How old?", c = "Who?"), "Some text here.", answers,
+                    split = "test", unanswerable = absent)
+  }
+  got <- ref(as_int64)
+  expect_identical(unname(got$labels), list("12400", "7", "NOT_IN_DOCUMENT"))
+  expect_identical(got$labels, ref(as.numeric)$labels)
+  expect_identical(ref(as_int64, list(as_int64(c(12400, 12401)), "7", NA))$labels$a,
+                   c("12400", "12401"))
+})

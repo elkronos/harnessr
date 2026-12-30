@@ -150,6 +150,9 @@ gr_search_recall <- function(records, known, tier = NULL, held_out = NULL, conf 
     gr_abort("`known` must be a gr_records() or a data frame of seed papers.",
              class = "gr_bad_seeds")
   }
+  seeds_raw <- whole_columns(seeds_raw)
+  tier <- whole_numbers(tier)
+  held_out <- whole_numbers(held_out)
   n <- nrow(seeds_raw)
   if (!n) {
     gr_abort(paste0("`known` holds no seed papers. Recall against an empty set is not a ",
@@ -286,6 +289,7 @@ recall_frame <- function(x, arg) {
                      arg), class = "gr_bad_seeds")
   }
   if (!nrow(df)) return(empty_records())
+  df <- whole_columns(df)
   finish_records(df[, intersect(names(df), .gr_record_cols), drop = FALSE])
 }
 

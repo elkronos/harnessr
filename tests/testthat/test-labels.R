@@ -884,3 +884,47 @@ test_that("scores from a subset of the labels name and hash only the files its r
   expect_identical(attr(gr_labels_scores(odd), "source_sha256"),
                    attr(gr_labels_scores(both), "source_sha256"))
 })
+
+test_that("a label sheet with 64-bit integer columns is read as the numbers it holds", {
+  sheet <- function(f) {
+    data.frame(item_id = f(c(1, 2, 100000)), reviewer = f(c(1, 1, 1)), verdict = f(c(1, 2, NA)),
+               note = NA_character_)
+  }
+  read <- function(f, ...) {
+    out <- suppressWarnings(gr_read_labels(sheet(f), "judge", levels = c("1", "2"), ...))
+    attr(out, "sources") <- NULL
+    out
+  }
+  got <- read(as_int64)
+  expect_identical(got$item_id[1:2], c("1", "2"))
+  expect_identical(got$verdict[1:2], c("1", "2"))
+  expect_identical(got$reviewer[1], "1")
+  expect_equal(got, read(as.integer))
+
+  # The assignment, and the items joined back.
+  given <- data.frame(item_id = as_int64(c(1, 2, 100000)), reviewer = as_int64(c(1, 1, 1)))
+  expect_equal(read(as_int64, assignment = given), got)
+  items <- function(f) {
+    data.frame(item_id = f(c(1, 2, 100000)), question = "q", reference = f(c(7, 8, 9)),
+               candidate = f(c(7, 9, NA)), model_score = f(c(1, 0, 1)))
+  }
+  expect_equal(read(as_int64, items = items(as_int64)), read(as.integer, items = items(as.integer)))
+})
+
+test_that("a label sheet written from 64-bit integer columns holds their numbers", {
+  items <- function(f, last = 4) {
+    data.frame(id = f(c(1, 2, 100000)), document = f(11:13), question = "How many?",
+               model_answer = f(c(120, 85, last)))
+  }
+  sheet <- gr_label_sheet("qa", items(as_int64), blind = FALSE)
+  expect_identical(sheet$item_id, c("1", "2", "100000"))
+  expect_equal(sheet, gr_label_sheet("qa", items(as.integer), blind = FALSE))
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(path, sub("[.]csv$", "_instructions.txt", path)), expand = FALSE))
+  quiet(gr_label_sheet("qa", items(as_int64), path = path, blind = FALSE))
+  expect_identical(utils::read.csv(path)$document, 11:13)
+  # A missing number is a blank cell, not a 0.
+  gone <- items(as_int64)
+  gone$document <- as_int64(c(11, NA, 13))
+  expect_error(gr_label_sheet("qa", gone), "Item 2 has no `document`", fixed = TRUE)
+})

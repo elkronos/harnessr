@@ -741,3 +741,27 @@ test_that("max_calls on the given trace's governor holds for the run across clai
   expect_identical(p$calls, 2L)
   expect_true(any(vapply(p$refusals, function(r) identical(r$limit, "calls"), logical(1))))
 })
+
+test_that("the model is shown the numbers of a 64-bit integer column", {
+  sent <- function(run) {
+    seen <- character(0)
+    cl <- hr_mock_client(function(messages, params) {
+      seen <<- c(seen, vapply(messages, function(m) as.character(m$content), character(1)))
+      if (grepl("turn a table of studies", messages[[1]]$content, fixed = TRUE)) return(one_claim)
+      "Something [study 1]."
+    })
+    quiet(run(cl))
+    seen
+  }
+  tab <- claims_table()
+  wide <- tab
+  wide$n <- as_int64(tab$n)
+  wide$n_filled <- as_int64(tab$n_filled)
+  claims <- function(d) sent(function(cl) gr_claims(d, question = "Does it work?", client = cl))
+  expect_match(paste(claims(wide), collapse = "\n"), "n: 400", fixed = TRUE)
+  expect_identical(claims(wide), claims(tab))
+  write_up <- function(d) {
+    sent(function(cl) gr_synthesise(d, outline = "Findings", question = "Does it work?", client = cl))
+  }
+  expect_identical(write_up(wide), write_up(tab))
+})

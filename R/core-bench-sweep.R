@@ -248,12 +248,13 @@ sweep_grid <- function(grid) {
     if (!length(grid) || is.null(names(grid))) {
       gr_abort("`grid` must be a data frame or a named list of values.", class = "hr_bad_arm")
     }
-    grid <- expand.grid(grid, stringsAsFactors = FALSE, KEEP.OUT.ATTRS = FALSE)
+    grid <- expand.grid(lapply(grid, plain_int64), stringsAsFactors = FALSE, KEEP.OUT.ATTRS = FALSE)
   }
   if (!is.data.frame(grid) || !nrow(grid) || !ncol(grid)) {
     gr_abort("`grid` must be a data frame with at least one row and one column.",
              class = "hr_bad_arm")
   }
+  grid <- int64_columns(grid)
   nms <- names(grid)
   if (anyNA(nms) || !all(nzchar(nms)) || anyDuplicated(nms)) {
     gr_abort("The columns of `grid` must have unique, non-empty names.", class = "hr_bad_arm")

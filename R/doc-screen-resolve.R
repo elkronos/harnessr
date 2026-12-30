@@ -64,7 +64,7 @@ gr_resolve <- function(screening, document, decision, by, reason = NA_character_
   by <- who$id
   # The decider's own reason stands where none was given for the record.
   if (length(reason) == 1L && is.na(reason)) reason <- who$reason
-  document <- as.character(document)
+  document <- as.character(whole_numbers(document))
   if (!length(document) || anyNA(document)) {
     gr_abort("`document` must name at least one screened record.", class = "gr_bad_setting")
   }

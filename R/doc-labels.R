@@ -239,6 +239,7 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
   if (!is.data.frame(items) || !nrow(items)) {
     gr_abort("`items` must be a data frame with one row per item.", class = "gr_bad_setting")
   }
+  items <- whole_columns(items)
   if (!is.null(path) && (!is.character(path) || length(path) != 1L || is.na(path) ||
                          !nzchar(path))) {
     gr_abort("`path` must be one file path, or NULL.", class = "gr_bad_setting")
@@ -480,6 +481,7 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
     gr_abort("`items` must be the data frame the sheet was written from, or NULL.",
              class = "gr_bad_setting")
   }
+  if (!is.null(items)) items <- whole_columns(items)
   rubric <- label_rubric(rubric, kind)
   vocab <- label_levels(rubric, levels, kind)
   assigned <- if (!is.null(assignment)) label_assignment(assignment)
@@ -1031,6 +1033,29 @@ label_column_text <- function(v) {
   if (is.numeric(v) && !is.object(v)) label_text(v) else as.character(v)
 }
 
+#' A 64-bit integer vector, the class data.table, readr and database drivers
+#' return, as ordinary numbers: integers when they fit, as read.csv() gives
+#' them, else doubles, and text when one is past the 15 digits a double keeps.
+#' Anything else is returned as it is. The class stores the bits of its numbers
+#' in a double, so with 'bit64' not loaded as.character() and as.numeric() read
+#' a tiny fraction, and `[` and `[[` drop the class. So a vector is read here
+#' before any of these touch it.
+#' @noRd
+whole_numbers <- function(v) {
+  if (!inherits(v, "integer64")) return(v)
+  txt <- label_text(v)
+  num <- as.numeric(txt)
+  most <- max(0, abs(num), na.rm = TRUE)
+  if (most >= 1e15) txt else if (most > .Machine$integer.max) num else as.integer(num)
+}
+
+#' A data frame with each 64-bit integer column as whole_numbers() gives it.
+#' @noRd
+whole_columns <- function(df) {
+  for (i in which(vapply(df, inherits, logical(1), "integer64"))) df[[i]] <- whole_numbers(df[[i]])
+  df
+}
+
 #' Read the sheets as text, every column, and stack them, with the file and
 #' spreadsheet row of each row in `.sheet` and `.row`. Sheets without a
 #' `reviewer` column are numbered in the order given when there are several.
@@ -1039,7 +1064,7 @@ label_column_text <- function(v) {
 #' @noRd
 label_read_sheets <- function(path) {
   if (is.data.frame(path)) {
-    d <- as.data.frame(lapply(path, function(v) {
+    d <- as.data.frame(lapply(whole_columns(path), function(v) {
       v <- if (is.factor(v)) as.character(v) else v
       if (is.logical(v)) ifelse(v, "yes", "no") else label_column_text(v)
     }), stringsAsFactors = FALSE, optional = TRUE)
