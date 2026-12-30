@@ -1388,9 +1388,12 @@ print.hr_bench_report <- function(x, digits = 3, ...) {
     # The simultaneous rows hold each pair once, in benchmark order. A
     # contrast written the other way round takes the negated interval of its
     # pair, [-upper, -lower], which holds for the max-t and Tango rows alike.
-    key <- paste(x$contrasts$arm1, x$contrasts$arm2)
-    sm <- match(key, paste(s$arm1, s$arm2))
-    rv <- match(key, paste(s$arm2, s$arm1))
+    # Pairs are matched by the arms' places: names joined with a space gave
+    # "a b" and "c" the key of "a" and "b c".
+    pair <- function(one, two) paste(match(one, x$arms), match(two, x$arms))
+    key <- pair(x$contrasts$arm1, x$contrasts$arm2)
+    sm <- match(key, pair(s$arm1, s$arm2))
+    rv <- match(key, pair(s$arm2, s$arm1))
     flip <- is.na(sm) & !is.na(rv)
     s_lo <- ifelse(flip, -s$upper[rv], s$lower[sm])
     s_hi <- ifelse(flip, -s$lower[rv], s$upper[sm])

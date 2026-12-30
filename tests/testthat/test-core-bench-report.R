@@ -897,3 +897,22 @@ test_that("pass^k of an arm with no spread between clusters has an interval with
   expect_match(note, "right (k = 1, 2, 5)", fixed = TRUE)
   expect_false(grepl("mixed", note, fixed = TRUE))
 })
+
+test_that("arm names with spaces keep each pair's own simultaneous interval in print", {
+  arms <- c("a b", "c", "a", "b c")
+  g <- expand.grid(run = 1:5, arm = arms, item = 1:36, stringsAsFactors = FALSE)
+  g$cluster <- paste0("doc", (g$item - 1) %/% 3 + 1)
+  rate <- c(0.3, 0.8, 0.9, 0.5)[match(g$arm, arms)]
+  g$correct <- (g$item * 7 + g$run * 3 + match(g$arm, arms) * 5) %% 20 < 20 * rate
+  g$item <- paste0("q", g$item)
+  r <- hr_report(g, B = 200)
+  s <- r$simultaneous
+  out <- capture.output(print(r))
+  for (p in list(c("a b", "c"), c("a", "b c"))) {
+    row <- s[s$arm1 == p[1] & s$arm2 == p[2], ]
+    line <- grep(paste0("^ *", p[1], " - ", p[2], " "), out, value = TRUE)
+    expect_length(line, 1L)
+    want <- sprintf("[%.3f, %.3f]", row$lower, row$upper)
+    expect_true(endsWith(trimws(line), want), info = paste(line, want))
+  }
+})
