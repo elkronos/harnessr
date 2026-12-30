@@ -106,3 +106,32 @@ test_that("another hr_mdd() error keeps its message in the notes", {
   expect_length(note, 1L)
   expect_match(note, "icc")
 })
+
+test_that("every arm that repeats the reference is left out of the family", {
+  tasks <- stats::setNames(lapply(1:20, function(i) list(i = i)), paste0("t", 1:20))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = (task$i * 7 + seed * 3 + arm$k * seed) %% 5 != 0, spent_usd = 0.01)
+  }
+  arms <- list(ref = list(k = 1), r1 = list(k = 1), new = list(k = 2), r2 = list(k = 1))
+  study <- function(arms, reruns) {
+    hr_experiment(arms, tasks, runner, withr::local_tempdir(.local_envir = parent.frame()),
+                  seeds = 1:5, reruns = reruns)
+  }
+  report <- function(ex, ...) suppressWarnings(hr_experiment_report(ex, "ref", B = 100, ...))
+  ex <- study(arms, c("r1", "r2"))
+  two <- report(ex, rerun = "r1")
+  cmp <- two$comparisons
+  expect_identical(cmp$rerun[match(c("r1", "new", "r2"), cmp$arm)], c(TRUE, FALSE, TRUE))
+  expect_true(all(cmp$family == 1L))
+  one <- report(study(arms[1:3], "r1"), rerun = "r1")$comparisons
+  expect_equal(cmp[cmp$arm == "new", ], one[one$arm == "new", ], ignore_attr = TRUE)
+  expect_true(any(grepl("r2 repeats the reference too", two$notes, fixed = TRUE)))
+  # The noise is still that of the rerun named, and the same with none named.
+  expect_length(two$rerun$estimate, 1L)
+  expect_identical(report(ex)$comparisons, cmp)
+  expect_identical(sum(grepl("(rerun)", capture.output(print(two)), fixed = TRUE)), 2L)
+  # A rerun of another arm says nothing of the reference's noise.
+  other <- report(study(list(ref = list(k = 1), new = list(k = 2), again = list(k = 2)), "again"))
+  expect_identical(other$comparisons$rerun, c(FALSE, FALSE))
+  expect_identical(other$comparisons$family, c(2L, 2L))
+})
