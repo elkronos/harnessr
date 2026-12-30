@@ -59,6 +59,7 @@ Other agent:
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_seatbelt_profile}()},
+\code{\link{ag_step}()},
 \code{\link{ag_swarm}()},
 \code{\link{ag_swarm_arm}()},
 \code{\link{ag_swarm_combine}()},
@@ -67,6 +68,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
+\code{\link{ag_team}()},
 \code{\link{ag_tool}()},
 \code{\link{ag_trace_mine}()}
 }

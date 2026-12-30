@@ -197,12 +197,24 @@ ag_task_test_parse <- function(test_parse) {
 ag_run_prepare <- function(sb, task) {
   # A part of a task (ag_swarm_arm()) holds the names alone.
   gone <- names(task$hidden) %ag||% as.character(unlist(task$removed))
-  if (!identical(task$replaced, "remove") || !length(gone)) return(character(0))
-  stale <- gone[vapply(gone, sb$exists, logical(1))]
-  if (!length(stale)) return(character(0))
-  sb$remove(stale)
-  sb$rebase("remove the files the hidden tests replace")
-  stale
+  stale <- if (identical(task$replaced, "remove")) gone[vapply(gone, sb$exists, logical(1))]
+  if (length(stale)) {
+    sb$remove(stale)
+    sb$rebase("remove the files the hidden tests replace")
+  }
+  # Work an agent goes on with (ag_step(), ag_team()). It is not made the
+  # base, so the run's patch holds it too, as a change from the commit.
+  sb$start <- ag_task_start(task)
+  if (ag_is_patch(sb$start)) sb$reset(sb$start)
+  as.character(stale)
+}
+
+#' The patch a task starts from, if any. A task holds it in base64, since a patch
+#' is bytes and run.json is text.
+#' @noRd
+ag_task_start <- function(task) {
+  s <- unlist(task$start)
+  if (ag_is_string(s)) ag_bytes_text(jsonlite::base64_dec(s))
 }
 
 #' @export

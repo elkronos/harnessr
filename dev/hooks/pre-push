@@ -1,0 +1,29 @@
+#!/bin/sh
+# Refuses to push a commit that dev/ci/before-push.R has not passed, or one that
+# does not hold main as it is on GitHub now: a pull request that conflicts with
+# main gets no checks at all.
+# Turn it on once in each clone: git config core.hooksPath dev/hooks
+passed="$(git rev-parse --git-common-dir)/before-push-passed"
+while read -r _ sha remote _; do
+  case "$sha" in *[!0]*) ;; *) continue ;; esac
+  case "$remote" in refs/heads/*) ;; *) continue ;; esac
+  if ! grep -qx "$sha" "$passed" 2>/dev/null; then
+    echo "Not pushed: $sha has not passed the checks. Run:" >&2
+    echo "  Rscript dev/ci/before-push.R origin/main HEAD" >&2
+    exit 1
+  fi
+  [ "$remote" = refs/heads/main ] && continue
+  main="$(git ls-remote "$1" refs/heads/main | cut -f1)"
+  if [ -z "$main" ]; then
+    echo "Not pushed: could not read main from $1, so the branch may be out of date." >&2
+    exit 1
+  fi
+  if ! git merge-base --is-ancestor "$main" "$sha" 2>/dev/null; then
+    echo "Not pushed: main has moved on and $sha does not hold it. Run:" >&2
+    echo "  git fetch origin main && git merge origin/main" >&2
+    echo "and then the checks again. For a pull request stacked on another, merge main" >&2
+    echo "into the lower branch first and push it, then merge the lower branch into this one." >&2
+    exit 1
+  fi
+done
+exit 0

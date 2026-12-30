@@ -268,6 +268,10 @@ hr_chain <- function(..., name, version = "0.0.1") {
       gr_abort(sprintf("%s: arm '%s' was not built by hr_chain(), so it has no steps to derive from.",
                        what, args[[1]]$name), class = "hr_bad_chain")
     }
+    if (!is.null(attr(args[[1]], "hr_flow", exact = TRUE))) {
+      gr_abort(sprintf("%s: arm '%s' is a flow, whose steps are not in a line. Derive with hr_flow().",
+                       what, args[[1]]$name), class = "hr_bad_chain")
+    }
     steps <- base
     from <- names(base)
     args <- args[-1]
@@ -310,15 +314,28 @@ hr_chain <- function(..., name, version = "0.0.1") {
   chain_check_order(steps, what)
   chain_check_held(steps, what)
   nms <- names(steps)
-  chain_fp <- hr_hash(list(
-    steps = lapply(nms, function(n) {
-      s <- steps[[n]]
-      list(name = n, version = attr(s, "version", exact = TRUE),
-           fingerprint = attr(s, "fingerprint", exact = TRUE),
-           resolved = fingerprint_value(attr(s, "resolved", exact = TRUE)),
-           extras = fingerprint_value(attr(s, "extras", exact = TRUE)))
-    }),
-    version = version))
+  chain_fp <- hr_hash(list(steps = lapply(nms, function(n) step_identity(n, steps[[n]])),
+                           version = version))
+  run <- chain_run(chain_fp, lapply(steps, step_runner), nms,
+                   lapply(steps, function(s) attr(s, "resolved", exact = TRUE)))
+  arm <- steps_arm(name, run, steps, chain_fp, version)
+  arm_annotate(arm, rebuild = chain_rebuild(arm))
+}
+
+#' What makes a step the one it is, for the configuration of a chain or a flow.
+#' @noRd
+step_identity <- function(name, s) {
+  list(name = name, version = attr(s, "version", exact = TRUE),
+       fingerprint = attr(s, "fingerprint", exact = TRUE),
+       resolved = fingerprint_value(attr(s, "resolved", exact = TRUE)),
+       extras = fingerprint_value(attr(s, "extras", exact = TRUE)))
+}
+
+#' The arm of a chain or a flow: `run`, with its steps, their settings by path
+#' and its configuration recorded.
+#' @noRd
+steps_arm <- function(name, run, steps, config, version) {
+  nms <- names(steps)
   flat <- list()
   for (n in nms) {
     p <- attr(steps[[n]], "params", exact = TRUE)
@@ -330,13 +347,10 @@ hr_chain <- function(..., name, version = "0.0.1") {
     sc <- attr(steps[[n]], "schema", exact = TRUE)
     if (inherits(sc, "hr_schema")) paste0(n, ".", names(sc)) else character(0)
   }), use.names = FALSE)
-  run <- chain_run(chain_fp, lapply(steps, step_runner), nms,
-                   lapply(steps, function(s) attr(s, "resolved", exact = TRUE)))
   arm <- hr_arm(name, run, params = flat, version = version)
-  arm <- arm_annotate(arm, settings = flat, config = chain_fp,
-                      known = as.character(known))
+  arm <- arm_annotate(arm, settings = flat, config = config, known = as.character(known))
   attr(arm, "hr_steps") <- steps
-  arm_annotate(arm, rebuild = chain_rebuild(arm))
+  arm
 }
 
 #' The function hr_sweep() calls to build a chain again with some settings
@@ -524,10 +538,11 @@ hr_set <- function(x, ...) {
     rebuilt[[n]] <- step_rebuild(steps[[n]], p)
   }
   if (single) return(rebuilt[[1]])
+  build <- if (is.null(attr(x, "hr_flow", exact = TRUE))) hr_chain else hr_flow
   # The order of the steps has not changed, so a gap hr_chain() warned
   # about when the chain was built is not warned about again.
   withCallingHandlers(
-    do.call(hr_chain, c(list(x), rebuilt, list(name = x$name, version = x$version))),
+    do.call(build, c(list(x), rebuilt, list(name = x$name, version = x$version))),
     hr_chain_gap = function(w) invokeRestart("muffleWarning"))
 }
 
@@ -721,7 +736,13 @@ hr_rules_step <- function(x) {
     nm <- names(steps)[i]
     if (is.null(nm) || !nzchar(nm)) attr(steps[[i]], "name", exact = TRUE) else nm
   }, character(1))
-  outputs <- Filter(Negate(is.null), lapply(steps, attr, which = "output", exact = TRUE))
+  flow <- attr(x, "hr_flow", exact = TRUE)
+  # A flow returns what its last step does, when it has one last step.
+  last <- if (is.null(flow)) steps else {
+    ends <- flow_plan(flow_wire(flow$nodes), sprintf("Flow '%s'", x$name))$ends
+    if (length(ends) == 1L) steps[ends]
+  }
+  outputs <- Filter(Negate(is.null), lapply(last, attr, which = "output", exact = TRUE))
   declared <- if (length(outputs)) outputs[[length(outputs)]] else NULL
   held <- names(steps)[vapply(steps, step_held, logical(1))]
   list(

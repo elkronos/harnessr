@@ -118,6 +118,14 @@ quotation checks use `hr_verify()`.
 | `hr_calibrate_signal()` | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |
 | `hr_calibration_valid()` | test-core-signals.R | Says whether a calibration record is valid for a run. |
 | `hr_chain()` | test-compose.R | Runs any steps in order as one arm, and derives a chain by dropping or replacing a step. |
+| `hr_flow()` | test-flow.R, test-flow-save.R, test-flow-workers.R | Runs any steps as a graph with branches, joins and limited loops as one arm. |
+| `hr_flow_revise()` | test-flow-patterns.R | Wires any three steps as draft, check and revise, up to a limit. |
+| `hr_flow_route()` | test-flow-patterns.R | Sends any item to the one step a choice names. |
+| `hr_flow_split()` | test-flow-patterns.R | Gives any parts of a job to steps of their own and merges what they return. |
+| `hr_flow_vote()` | test-flow-patterns.R | Puts any question to several steps and counts the answers. |
+| `hr_flow_waiting()` | test-flow-wait.R | Lists the steps of any saved flow that wait for a person. |
+| `hr_flow_answer()` | test-flow-wait.R | Records a person's answer to any waiting step, with a changed input or a refusal. |
+| `hr_node()` | test-flow.R | Says which steps any step follows, when it runs and how often it goes back. |
 | `hr_command_digest()` | test-command.R, test-hardening-secrets.R, test-fix2-core-verify-command.R | Turns any command step's result into masked text of a set length for a prompt. |
 | `hr_config()` | test-config.R, test-fix-run-loop.R | One validated run configuration with the evidence and permissions of every setting, for the agent layer and the experiment runner. |
 | `hr_config_diff()` | test-config.R | Lists the settings two run configurations differ on, for reports and experiments. |
@@ -314,6 +322,8 @@ the test above checks only `hr_` names.
 | `ag_edits_arm()` | a person, for the `arms` of `hr_experiment()` | test-harness-edits.R |
 | `ag_swarm_arm()` | a person, for the `arms` of `hr_experiment()` | test-agent-swarm.R |
 | `ag_swarm_planner()` | a person, for the `parts` of `ag_swarm_arm()` or the `planner` of `ag_swarm()` | test-agent-swarm-planner.R |
+| `ag_step()` | a person, for `hr_flow()` or `hr_chain()` | test-agent-step.R, test-agent-step-coding.R |
+| `ag_team()` | a person, for `hr_flow()`, or `hr_chain()` in a benchmark | test-agent-team.R, test-agent-team-coding.R |
 | `ag_swarm()` | a person | test-agent-swarm-tool.R |
 | `ag_swarm_combine()` | a person, on what `ag_swarm()` returned | test-agent-swarm-tool.R |
 | `ag_notes()` | a person, to open a folder of notes on a repository | test-agent-notes.R |

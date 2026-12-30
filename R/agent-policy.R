@@ -261,6 +261,18 @@ ag_policy_strings <- function(x) {
   out[!is.na(out)]
 }
 
+#' Whether `path` is one of the protected paths or beneath one.
+#' Compared without case: on macOS and Windows, TESTS/x.R is tests/x.R, and
+#' on a filesystem that tells them apart, refusing both is the safe side.
+#' @noRd
+ag_policy_under <- function(path, protected) {
+  p <- tolower(sub("^\\./", "", gsub("\\\\", "/", path %ag||% "")))
+  any(vapply(tolower(protected), function(pr) {
+    if (endsWith(pr, "/")) startsWith(p, pr) || identical(paste0(p, "/"), pr)
+    else identical(p, pr)
+  }, logical(1)))
+}
+
 #' Whether `path` names a test file the model may add with new_tests on:
 #' tests/testthat/test-<name>.R, no deeper. Helpers and setup files, which
 #' run before every test file, are not.
@@ -488,15 +500,7 @@ ag_shell_stdin_code <- function(c) {
 #' @noRd
 ag_policy_denials <- function(policy) {
   protected <- policy$protected
-  # Compared without case: on macOS and Windows, TESTS/x.R is tests/x.R, and
-  # on a filesystem that tells them apart, refusing both is the safe side.
-  under <- function(path) {
-    p <- tolower(sub("^\\./", "", gsub("\\\\", "/", path %ag||% "")))
-    any(vapply(tolower(protected), function(pr) {
-      if (endsWith(pr, "/")) startsWith(p, pr) || identical(paste0(p, "/"), pr)
-      else identical(p, pr)
-    }, logical(1)))
-  }
+  under <- function(path) ag_policy_under(path, protected)
   # A command that is not one string (a JSON array) is judged whole, each
   # element a line; the tool itself answers that the argument is bad.
   cmd_of <- function(call, args) {

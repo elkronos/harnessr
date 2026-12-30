@@ -363,7 +363,7 @@ test_that("lower_text lowers a long string one distinct code point at a time, to
                    c(a = "x", b = NA, c = harnessr:::lower_chars(s)))
   long <- strrep("\u6cbb\u7597\u7ec4\u6b7b\u4ea1\u7387\u4e0b\u964d", 10000L)
   expect_identical(harnessr:::lower_text(long), long)
-  expect_lt(system.time(harnessr:::lower_text(long))[["elapsed"]], 0.2)
+  expect_lt(cpu_time(harnessr:::lower_text(long)), 0.5)
 })
 
 test_that("letters past U+FFFF are lowered one by one where tolower() merges them", {

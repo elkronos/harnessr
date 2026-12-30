@@ -11,6 +11,8 @@ test-agent-sandbox-image.R
 test-agent-seatbelt.R
 test-agent-shell.R
 test-agent-size.R
+test-agent-step.R
+test-agent-team.R
 test-agent-swarm-planner.R
 test-agent-swarm-tool.R
 test-agent-swarm.R
@@ -119,6 +121,10 @@ test-fix3-doc-segment-text.R
 test-fix3-doc-synth-revise.R
 test-fix3-doc-verify-number.R
 test-fix3-doc-verify-quote.R
+test-flow.R
+test-flow-patterns.R
+test-flow-save.R
+test-flow-wait.R
 test-governor-loop.R
 test-guide-coverage.R
 test-guide-groups.R

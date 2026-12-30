@@ -1,0 +1,287 @@
+# test-flow-save.R: a flow that saves each finished step and goes on after a
+# stop.
+
+saving <- function(dir, log, fail = character(0), add = 1, ...) {
+  one <- function(n, extra = 1) hr_step(n, build = function(p) function(input, ctx) {
+    log$ran <- c(log$ran, ctx$step)
+    if (ctx$step %in% log$fail) stop("stopped on purpose")
+    input + p$add
+  }, params = list(add = extra), schema = hr_schema(hr_param("add", "number", default = 1)))
+  log$fail <- fail
+  hr_flow(one("a"), one("b", add), one("c"), name = "saves", save_dir = dir, ...)
+}
+new_log <- function() new.env(parent = emptyenv())
+
+test_that("a flow goes on from the last step it finished", {
+  dir <- withr::local_tempdir()
+  log <- new_log()
+  expect_error(saving(dir, log, fail = "c")$run(1, list()), "on purpose")
+  expect_identical(log$ran, c("a", "b", "c"))
+  log$ran <- NULL
+  tr <- hr_trace()
+  expect_identical(saving(dir, log)$run(1, list(trace = tr)), 4)
+  expect_identical(log$ran, "c")
+  said <- vapply(tr$steps, function(s) s$detail$outcome, "")
+  expect_identical(said, c("saved", "saved", "ran"))
+  # Finished: nothing runs. Another item or draw is another run.
+  log$ran <- NULL
+  expect_identical(saving(dir, log)$run(1, list()), 4)
+  expect_null(log$ran)
+  expect_identical(saving(dir, log)$run(2, list()), 5)
+  expect_identical(length(log$ran), 3L)
+  log$ran <- NULL
+  saving(dir, log)$run(1, list(draw_index = 2))
+  expect_identical(length(log$ran), 3L)
+  expect_length(list.files(dir), 3L)
+})
+
+test_that("a step whose settings changed runs again, with those after it", {
+  dir <- withr::local_tempdir()
+  log <- new_log()
+  saving(dir, log)$run(1, list())
+  log$ran <- NULL
+  expect_identical(saving(dir, log, add = 5)$run(1, list()), 8)
+  expect_identical(log$ran, c("b", "c"))
+  # A change that ends in the same result does not run what follows again.
+  same <- function(k) hr_flow(a = hr_step("a", function(input, ctx) k * 0),
+                              b = hr_step("b", function(input, ctx) {
+                                log$ran <- c(log$ran, "b")
+                                input
+                              }), name = "same", save_dir = dir)
+  log$ran <- NULL
+  same(1)$run(1, list())
+  same(2)$run(1, list())
+  expect_identical(log$ran, "b")
+  # So does another model.
+  log$ran <- NULL
+  client <- function(m) structure(list(api = "x", base_url = "y", model = m), class = "gr_client")
+  saving(dir, log)$run(1, list(client = client("m1")))
+  saving(dir, log)$run(1, list(client = client("m1")))
+  saving(dir, log)$run(1, list(client = client("m2")))
+  expect_identical(length(log$ran), 6L)
+})
+
+test_that("loops, branches and joins give the same after any stop", {
+  build <- function(dir, stop_at = Inf) {
+    seen <- 0
+    step <- function(n, f) {
+      force(f)
+      hr_step(n, function(input, ctx) {
+        f
+        seen <<- seen + 1
+        if (seen > stop_at) stop("cut")
+        f(input, ctx)
+      })
+    }
+    hr_flow(a = step("a", function(i, c) i),
+            left = hr_node(step("left", function(i, c) i + 1), after = "a"),
+            right = hr_node(step("right", function(i, c) NULL), after = "a"),
+            join = hr_node(step("join", function(i, c) i$left + length(i)), after = c("left", "right")),
+            work = step("work", function(i, c) i + c$results$a),
+            more = hr_node(step("more", function(i, c) i * 2), back_to = "work", max_times = 6,
+                           when = function(x) x < 60),
+            end = hr_node(step("end", function(i, c) list(i, names(c$results), c$results)), after = "work"),
+            name = "all", max_usd = 1, save_dir = dir)
+  }
+  whole <- build(NULL)$run(3, list())
+  total <- 12
+  for (k in 0:total) {
+    dir <- withr::local_tempdir()
+    if (k < total) expect_error(build(dir, k)$run(3, list()), "cut")
+    expect_identical(build(dir)$run(3, list()), whole)
+  }
+  # One step at a time, each attempt gets one further.
+  dir <- withr::local_tempdir()
+  tries <- 0
+  repeat {
+    got <- tryCatch(build(dir, 1)$run(3, list()), error = function(e) NULL)
+    tries <- tries + 1
+    if (!is.null(got) || tries > 50) break
+  }
+  expect_identical(got, whole)
+  expect_identical(tries, total)
+})
+
+test_that("save = FALSE runs each time, and a file that cannot be read is run again", {
+  dir <- withr::local_tempdir()
+  n <- 0
+  now <- hr_step("now", function(input, ctx) n <<- n + 1)
+  f <- hr_flow(now = hr_node(now, save = FALSE), name = "live", save_dir = dir)
+  f$run(1, list())
+  f$run(1, list())
+  expect_identical(n, 2)
+  log <- new_log()
+  saving(dir, log)$run(1, list())
+  file <- list.files(dir, "^c-.*rds$", recursive = TRUE, full.names = TRUE)
+  expect_length(file, 1L)
+  writeLines("not a data file", file)
+  log$ran <- NULL
+  expect_identical(saving(dir, log)$run(1, list()), 4)
+  expect_identical(log$ran, "c")
+  expect_error(hr_node(now, save = NA), "`save`", class = "hr_bad_flow")
+  expect_error(hr_flow(now, name = "f", save_dir = 1), "save_dir", class = "hr_bad_flow")
+})
+
+test_that("a result with a credential in it is not saved", {
+  dir <- withr::local_tempdir()
+  withr::local_envvar(OPENAI_API_KEY = "sk-notreal-12345678")
+  leak <- hr_step("leak", function(input, ctx) list(x = paste("key", Sys.getenv("OPENAI_API_KEY"))))
+  f <- hr_flow(leak, name = "leak", save_dir = dir)
+  expect_warning(f$run(1, list()), "credential", class = "hr_flow_unsaved")
+  expect_length(list.files(dir, "rds$", recursive = TRUE), 0L)
+})
+
+test_that("two runs of one item cannot work in the folder at once, and the lock is let go", {
+  dir <- withr::local_tempdir()
+  inner <- NULL
+  f <- NULL
+  f <- hr_flow(hr_step("a", function(input, ctx) {
+    inner <<- tryCatch(f$run(1, list()), error = identity)
+    1
+  }), name = "busy", save_dir = dir)
+  expect_identical(f$run(1, list()), 1)
+  expect_s3_class(inner, "hr_flow_busy")
+  expect_length(list.files(dir, "writer", recursive = TRUE, all.files = TRUE), 0L)
+})
+
+test_that("max_usd holds every attempt together", {
+  local_registries()
+  hr_register_model("saved-model", context_window = 50000, max_output = 100, input_usd = 0,
+                    output_usd = 10000)
+  dir <- withr::local_tempdir()
+  cl <- hr_mock_client(function(m, p) "word")
+  flow <- function(max_usd = 3) {
+    hr_flow(ask = hr_step("ask", function(input, ctx) {
+      hr_call(ctx$client, "q", model = "saved-model", trace = ctx$trace)
+      stop("after paying")
+    }), name = "paid", max_usd = max_usd, save_dir = dir)
+  }
+  spent <- 0
+  for (i in 1:400) {
+    tr <- hr_trace()
+    err <- tryCatch(flow()$run("x", list(client = cl, trace = tr)), error = identity)
+    spent <- spent + tr$spent_usd
+    if (tr$calls == 0L) break
+  }
+  expect_gt(i, 2)
+  expect_lt(i, 400)
+  expect_gt(spent, 1)
+  expect_lte(spent, 3)
+  tr <- hr_trace()
+  try(flow(9)$run("x", list(client = cl, trace = tr)), silent = TRUE)
+  expect_identical(tr$calls, 1L)
+  expect_null(tr[["on_spend"]])
+})
+
+test_that("the ledger counts a step that was cut off", {
+  read <- function(...) {
+    f <- withr::local_tempfile()
+    cat(..., sep = "\n", file = f)
+    harnessr:::flow_spent(f)
+  }
+  expect_identical(read("start 0", "spent 0.5", "spent 0.75", "end 0.75"), 0.75)
+  expect_identical(read("start 0", "spent 0.5"), 0.5)
+  # An agent's own limit, when what it spent is not known.
+  expect_identical(read("start 2", "spent 0.5"), 2)
+  expect_identical(read("start 2", "end 0.1"), 0.1)
+  expect_identical(read("start 0", "spent 0.5", "sp"), 0.5)
+  expect_identical(read(""), 0)
+})
+
+test_that("a run whose process was killed goes on in another", {
+  dir <- withr::local_tempdir()
+  script <- withr::local_tempfile(fileext = ".R")
+  code <- sprintf('
+library(harnessr)
+hr_register_model("m", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 10000)
+cl <- hr_mock_client(function(m, p) "word")
+ask <- function(n) hr_step(n, build = function(p) function(input, ctx) {
+  r <- hr_call(ctx$client, n, model = "m", trace = ctx$trace)
+  if (n == "b" && nzchar(Sys.getenv("KILL_FLOW"))) quit(save = "no", status = 9, runLast = FALSE)
+  paste(input, n)
+}, params = list(n = n), schema = hr_schema(hr_param("n", "string")))
+f <- hr_flow(ask("a"), ask("b"), ask("c"), name = "killed", max_usd = 30, save_dir = %s)
+tr <- hr_trace()
+cat("GOT", f$run("x", list(client = cl, trace = tr)), tr$calls, "\n")', deparse(normalizePath(dir, "/")))
+  writeLines(code, script)
+  run <- function(kill) {
+    withr::local_envvar(KILL_FLOW = kill, R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+    suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), shQuote(script), stdout = TRUE, stderr = TRUE))
+  }
+  first <- run("yes")
+  expect_identical(attr(first, "status"), 9L)
+  expect_length(list.files(dir, "rds$", recursive = TRUE), 1L)
+  spent <- function() {
+    files <- list.files(dir, "spending", recursive = TRUE, full.names = TRUE)
+    vapply(files, harnessr:::flow_spent, 0, USE.NAMES = FALSE)
+  }
+  paid <- spent()
+  expect_length(paid, 2L)
+  # Both requests are known, the one of the step that was cut off too.
+  expect_true(all(paid > 0))
+  # Windows cannot tell that the process is gone, so the person clears its lock.
+  if (.Platform$OS.type == "windows") {
+    lock <- list.files(dir, "^[.]flow-writer$", recursive = TRUE, include.dirs = TRUE,
+                       all.files = TRUE, full.names = TRUE)
+    unlink(lock, recursive = TRUE, expand = FALSE)
+  }
+  second <- run("")
+  expect_match(second, "^GOT x a b c 2 $", all = FALSE)
+  expect_identical(length(spent()), 4L)
+  expect_identical(spent()[1:2], paid)
+})
+
+test_that("a derived flow keeps its folder", {
+  dir <- withr::local_tempdir()
+  log <- new_log()
+  f <- saving(dir, log)
+  expect_identical(attr(hr_set(f, b.add = 3), "hr_flow")$save_dir, dir)
+  expect_identical(attr(f, "hr_config"), attr(saving(NULL, log), "hr_config"))
+})
+
+test_that("the limit holds in a session that writes decimals with a comma", {
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "spending-000001.txt")
+  withr::with_options(list(OutDec = ","), harnessr:::flow_note(f, "end", 0.75))
+  expect_identical(harnessr:::flow_spent(f), 0.75)
+})
+
+test_that("a step that did not begin counts as nothing spent", {
+  dir <- withr::local_tempdir()
+  costly <- ag_step("costly", "Work.", max_usd = 2, client = hr_mock_client(function(m, p) "done"))
+  flow <- hr_flow(a = hr_step("a", function(input, ctx) input), costly = hr_node(costly, after = "a"),
+                  other = hr_node(hr_step("other", function(input, ctx) input), after = "a",
+                                  when = function(x) stop("cannot say")),
+                  name = "f", max_usd = 3, save_dir = dir, workers = 2)
+  expect_error(flow$run("x", list()), "cannot say")
+  ledgers <- list.files(dir, "^spending", recursive = TRUE, full.names = TRUE)
+  expect_identical(sum(vapply(ledgers, harnessr:::flow_spent, 0)), 0)
+})
+
+test_that("arms of a sweep share saved steps, and each has its own limit and questions", {
+  local_registries()
+  hr_register_model("swept-model", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 10000)
+  dir <- withr::local_tempdir()
+  ask <- hr_step("ask", build = function(p) function(input, ctx) {
+    for (i in seq_len(p$k)) hr_call(ctx$client, paste("q", i), model = "swept-model", trace = ctx$trace)
+    "right"
+  }, params = list(k = 1L), schema = hr_schema(hr_param("k", "integer", default = 1L)))
+  flow <- hr_flow(ask, name = "swept", max_usd = 1.1, save_dir = dir)
+  ref <- hr_reference(items = list(q = "q?"), labels = c(q = "right"), cluster = "q", split = "dev")
+  bench <- function(flow, grid) {
+    suppressWarnings(hr_benchmark(hr_sweep(flow, grid), ref, split = "dev", runs = 1, scorer = hr_scorer_exact(),
+                                  client = hr_mock_client(function(m, p) "word")))
+  }
+  # Each request sets 1 aside and costs 0.04, so three fit only when nothing else counts.
+  b <- bench(flow, data.frame(ask.k = 1:3))
+  expect_identical(b$correct, rep(TRUE, 3))
+  wait <- hr_step("s", build = function(p) function(input, ctx) paste(input, p$k), params = list(k = 1L),
+                  schema = hr_schema(hr_param("k", "integer", default = 1L)))
+  flow <- hr_flow(wait, send = hr_node(hr_step("send", function(input, ctx) input), wait_for = "person"),
+                  name = "asks", save_dir = dir)
+  bench(flow, data.frame(s.k = 1:2))
+  asked <- hr_flow_waiting(dir)
+  expect_setequal(unlist(asked$input), c("q? 1", "q? 2"))
+  hr_flow_answer(dir, "send", run = asked$run[1])
+  expect_identical(nrow(hr_flow_waiting(dir)), 1L)
+})

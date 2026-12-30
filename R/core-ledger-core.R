@@ -384,6 +384,15 @@ usd12 <- function(x) {
   json_reads(sprintf("%.12g", x))
 }
 
+#' Tell whoever keeps count outside the trace what it has now spent. A saved
+#' flow does, so that a run that is killed still knows (core-compose-flow-save.R).
+#' @noRd
+trace_spent <- function(trace) {
+  told <- trace[["on_spend"]]
+  if (is.function(told)) told(trace$spent_usd)
+  invisible(NULL)
+}
+
 #' Record one request.
 #'
 #' `embedding = TRUE` for a request to an embeddings endpoint: it counts as a
@@ -413,6 +422,7 @@ trace_record <- function(trace, label, messages, result, params = list(), second
     if (length(usd) == 1L && !is.na(usd)) {
       usd <- usd12(usd)
       trace$spent_usd <- (trace$spent_usd %||% 0) + usd
+      trace_spent(trace)
       budget <- usd
     }
   } else {
@@ -705,6 +715,7 @@ trace_fold <- function(parent, child) {
     e
   }))
   parent$spent_usd <- (parent$spent_usd %||% 0) + (child$spent_usd %||% 0)
+  trace_spent(parent)
   parent$replayed_usd <- as_num1(parent$replayed_usd, 0) + as_num1(child$replayed_usd, 0)
   # A refusal's `calls` counts its own trace's requests, so it cannot say
   # where the refusal falls among the parent's steps. `after_step` can, once

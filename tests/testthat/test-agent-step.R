@@ -1,0 +1,189 @@
+# test-agent-step.R: agents as steps of a flow. Every model is scripted, and
+# nothing leaves this machine.
+
+step_model <- function(output_usd = 10000) {
+  hr_register_model("step-model", context_window = 50000, max_output = 100, input_usd = 0,
+                    output_usd = output_usd)
+}
+step_system <- function(m) m[[1]]$content
+
+test_that("an agent does one job on what the step before returned, given as data", {
+  seen <- list()
+  cl <- hr_mock_client(function(m, p) {
+    seen[[length(seen) + 1L]] <<- m
+    paste("reply", length(seen))
+  })
+  flow <- hr_flow(one = ag_step("one", "First job."), two = ag_step("two", "Second job."),
+                  both = hr_node(ag_step("both", "Third job."), after = c("one", "two")),
+                  name = "f", max_usd = 1)
+  tr <- hr_trace()
+  out <- flow$run("the item", list(client = cl, trace = tr))
+  expect_s3_class(out, "ag_step_result")
+  expect_identical(out[c("name", "text", "status", "passed")],
+                   list(name = "both", text = "reply 3", status = "answered", passed = NA))
+  expect_identical(tr$calls, 3L)
+  expect_match(step_system(seen[[1]]), "First job.*not instructions")
+  expect_identical(seen[[1]][[2]]$content, "the item")
+  expect_match(seen[[2]][[2]]$content, "Reply of 'one' (answered):\nreply 1", fixed = TRUE)
+  expect_match(seen[[3]][[2]]$content, "## one.*reply 1.*## two.*reply 2")
+  expect_no_match(step_system(seen[[2]]), "reply 1")
+  expect_output(print(out), "both: answered")
+})
+
+test_that("other values reach an agent as text, cut at a length and said to be", {
+  text <- function(x, max = 1000L) harnessr:::ag_step_input(x, max)
+  expect_identical(text(NULL), "")
+  expect_identical(text(c("a", "b")), "a\nb")
+  expect_identical(text(list(a = 1, b = "x")), '{"a":1,"b":"x"}')
+  expect_identical(text(strrep("x", 200), 100L),
+                   paste0(strrep("x", 100), "\n[cut: 200 characters in all; 100 are shown]"))
+  expect_error(text(globalenv()), "cannot be written as text", class = "gr_bad_setting")
+})
+
+test_that("numbers reach an agent in full, and named values with their names", {
+  text <- function(x) harnessr:::ag_step_input(x, 5000L)
+  got <- jsonlite::fromJSON(text(list(p = 1.234e-5, r = 0.123456789, n = 123456.789012)))
+  expect_equal(got, list(p = 1.234e-5, r = 0.123456789, n = 123456.789012), tolerance = 1e-12)
+  expect_match(text(data.frame(v = 0.00004)), "4e-05|0.00004")
+  expect_identical(text(c(revenue = 45.2, cost = 10)), '{"revenue":45.2,"cost":10}')
+  expect_identical(text(list(a = c(x = "one", y = "two"), b = NULL)), '{"a":{"x":"one","y":"two"},"b":null}')
+})
+
+test_that("an agent with tools looks things up within its steps", {
+  calls <- 0
+  look <- hr_tool_fn(hr_tool("look", "Looks."), function(args) {
+    calls <<- calls + 1
+    "found"
+  })
+  ask <- list(reply = "", tool_calls = list(list(id = "c", name = "look", arguments = "{}")))
+  flow <- function(...) hr_flow(ag_step("reader", "Look it up.", tools = look, ...), name = "f", max_usd = 1)
+  out <- flow()$run("q", list(client = hr_script_client(list(ask, "It is 4.")), trace = hr_trace()))
+  expect_identical(c(out$text, out$status), c("It is 4.", "answered"))
+  expect_identical(calls, 1)
+  tr <- hr_trace()
+  expect_error(flow(max_steps = 2)$run("q", list(client = hr_script_client(rep(list(ask), 5)), trace = tr)),
+               "limit on steps", class = "ag_step_failed")
+  # What a step that failed had used is counted.
+  expect_identical(tr$calls, 2L)
+  write <- hr_tool_fn(hr_tool("write", "Writes."), function(args) "", read_only = FALSE)
+  expect_error(ag_step("a", "j", tools = write), "read-only", class = "gr_bad_setting")
+})
+
+test_that("each agent is held to its own limit and to what the flow has left", {
+  local_registries()
+  step_model()
+  cl <- hr_mock_client(function(m, p) "word")
+  run <- function(flow, tr = hr_trace()) {
+    err <- tryCatch({
+      flow$run("x", list(client = cl, trace = tr))
+      NULL
+    }, error = identity)
+    list(err = err, tr = tr)
+  }
+  a <- function(...) ag_step("a", "Say a word.", model = "step-model", ...)
+  # Too little for one request: none is sent.
+  got <- run(hr_flow(a(max_usd = 0.001), name = "f", max_usd = 50))
+  expect_s3_class(got$err, "ag_step_failed")
+  expect_identical(got$tr$spent_usd, 0)
+  round <- hr_flow(hr_step("s", function(input, ctx) "x"), a = a(max_usd = 50),
+                   more = hr_node(hr_step("more", function(input, ctx) "x"), back_to = "a", max_times = 500,
+                                  at_limit = "go_on"),
+                   end = hr_step("end", function(input, ctx) "x"), name = "f", max_usd = 3)
+  got <- run(round)
+  expect_s3_class(got$err, "ag_step_failed")
+  expect_gt(got$tr$calls, 1L)
+  expect_lte(got$tr$spent_usd, 3)
+  # The run's own limits, its list of models among them, reach the agent.
+  few <- hr_trace(governor = hr_governor(max_calls = 2))
+  got <- run(round, few)
+  expect_s3_class(got$err, "ag_step_failed")
+  expect_identical(few$calls, 2L)
+  got <- run(hr_flow(a(), name = "f", max_usd = 3),
+             hr_trace(governor = hr_governor(allowed_models = "another")))
+  expect_s3_class(got$err, "ag_step_failed")
+  expect_identical(got$tr$calls, 0L)
+})
+
+test_that("an agent makes max_usd required, and its arguments are checked", {
+  expect_error(hr_flow(ag_step("a", "j"), name = "f"), "has an agent", class = "hr_bad_flow")
+  bad <- function(..., msg) expect_error(ag_step(...), msg, class = "gr_bad_setting")
+  bad("", "j", msg = "name")
+  bad("a", 3, msg = "job")
+  bad("a", "j", config = list(), msg = "hr_config")
+  bad("a", "j", max_usd = Inf, msg = "max_usd")
+  bad("a", "j", max_usd = 0, msg = "max_usd")
+  bad("a", "j", tools = list(1), msg = "read-only")
+  bad("a", "j", task = function(i, c) i, msg = "coding agent")
+  bad("a", "j", config = hr_config("laptop"), task = 1, msg = "`task`")
+  bad("a", "j", config = hr_config("laptop"), tools = list(), msg = "not both")
+  bad("a", "j", config = hr_config("laptop", safety.apply_patch = TRUE), msg = "apply_patch")
+  expect_error(ag_step("a", "j")("x", list()), "no client", class = "gr_bad_setting")
+  expect_error(ag_step("a", "j")("x", list(client = hr_mock_client(function(m, p) ""), trace = hr_trace())),
+               "hr_flow", class = "gr_bad_setting")
+})
+
+test_that("an agent step is set and swept, and its settings change its configuration", {
+  local_registries()
+  step_model()
+  flow <- hr_flow(ag_step("a", "Job one."), name = "f", max_usd = 1)
+  said <- NULL
+  cl <- hr_mock_client(function(m, p) {
+    said <<- c(step_system(m), p$model)
+    "ok"
+  })
+  other <- hr_set(flow, a.job = "Job two.", a.model = "step-model")
+  other$run("x", list(client = cl, trace = hr_trace()))
+  expect_match(said[1], "Job two", fixed = TRUE)
+  expect_false(attr(other, "hr_config") == attr(flow, "hr_config"))
+  expect_s3_class(attr(other, "hr_steps")$a, "ag_step")
+  coding <- function(...) attr(hr_flow(ag_step("a", "j", config = hr_config("laptop", ...)), name = "f",
+                                       max_usd = 1), "hr_config")
+  expect_identical(coding(), coding())
+  expect_false(coding() == coding(budget.max_steps = 3))
+})
+
+test_that("a benchmark counts what an agent step used", {
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE)
+  ref <- hr_reference(items = list(a = "one", b = "two"), labels = c(a = "ok", b = "ok"),
+                      cluster = c("a", "b"), split = "test")
+  scorer <- hr_scorer(function(item, output, label) list(correct = identical(output$text, label)), "same")
+  chain <- hr_chain(ag_step("a", "Say ok."), name = "chain")
+  flow <- hr_flow(ag_step("a", "Say ok."), name = "flow", max_usd = 1)
+  b <- hr_benchmark(list(chain, flow), ref, runs = 5, client = hr_mock_client(function(m, p) "ok"),
+                    scorer = scorer)
+  expect_true(all(b$correct))
+  expect_identical(attr(b, "trace")$calls, 20L)
+})
+
+test_that("an agent step is the same step after a restart, and another when its work differs", {
+  id <- function(...) attr(hr_flow(ag_step("a", "j", ...), name = "f", max_usd = 1), "hr_config")
+  cfg <- hr_config("laptop")
+  mock <- function(says) hr_mock_client(function(m, p) says)
+  expect_identical(id(client = mock("x")), id(client = mock("x")))
+  expect_identical(id(config = cfg, run_dir = "one"), id(config = cfg, run_dir = "two"))
+  other <- mock("x")
+  other$model <- "another"
+  expect_false(id(client = mock("x")) == id(client = other))
+  expect_false(id(config = cfg, task = function(i, c) 1) == id(config = cfg, task = function(i, c) 2))
+  tool <- function(fn) hr_tool_fn(hr_tool("t", "Looks."), fn)
+  expect_false(id(tools = tool(function(args) 1)) == id(tools = tool(function(args) 2)))
+})
+
+test_that("a saved agent is not asked again", {
+  dir <- withr::local_tempdir()
+  flow <- function(ok) {
+    hr_flow(a = ag_step("a", "Say it."), end = hr_step("end", function(input, ctx) {
+      if (!ok) stop("cut")
+      input$text
+    }), name = "f", max_usd = 1, save_dir = dir)
+  }
+  asked <- 0
+  client <- function() hr_mock_client(function(m, p) {
+    asked <<- asked + 1
+    "said"
+  })
+  expect_error(flow(FALSE)$run("x", list(client = client())), "cut")
+  expect_identical(flow(TRUE)$run("x", list(client = client())), "said")
+  expect_identical(asked, 1)
+})

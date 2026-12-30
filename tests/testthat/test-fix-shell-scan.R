@@ -1684,6 +1684,6 @@ test_that("a mention of PS4 as an argument of a command that sets nothing is not
   # The check stays quick on a long line.
   for (l in c(paste0(strrep("echo PS4;", 2200)), paste0("grep PS4 ", strrep("'a' ", 4990)),
               paste0("echo PS4 ", strrep("\\a", 9990)))) {
-    expect_lt(system.time(harnessr:::ag_shell_sets_nothing(l))[[3]], 1)
+    expect_lt(cpu_time(harnessr:::ag_shell_sets_nothing(l)), 1)
   }
 })

@@ -1,0 +1,326 @@
+# before-push.R: the mistakes CI has caught before, looked for before a push.
+#
+# Run from the repository root, with the change committed:
+#
+#   Rscript dev/ci/before-push.R origin/main HEAD
+#
+# It looks that the branch holds the newest main, which GitHub needs before it
+# starts any check of a pull request that would conflict. It then installs the
+# commit in a library of its own, reads the added lines for
+# each known mistake, runs every mode of pr-checks.R, records the layer map
+# again, and runs the tests of the repository's own rules and the changed test
+# files, those four times: as they are, with base R acting as it does on
+# Windows, in a temporary folder with an awkward path, and without the optional
+# packages, as most checks on GitHub run. It exits 1 when any of these fails.
+# When all pass it writes the commit to .git/before-push-passed, which
+# dev/hooks/pre-push looks for.
+# CONTRIBUTING.md, "Before every push", lists the mistakes and what to check by
+# eye. A line that was looked at and is right says why in a comment that starts
+# with "# checked:".
+
+source("dev/ci/pr-checks.R")
+
+# The parse of one file, kept while its calls are looked for.
+parsed <- new.env()
+
+# Calls of `fun` in a file, each with its lines and its code.
+calls_of <- function(path, fun) {
+  if (!identical(parsed$path, path)) {
+    parsed$data <- utils::getParseData(parse(path, keep.source = TRUE), includeText = TRUE)
+    parsed$path <- path
+  }
+  d <- parsed$data
+  at <- which(d$token == "SYMBOL_FUNCTION_CALL" & d$text == fun)
+  up <- function(id) d$parent[match(id, d$id)]
+  rows <- match(vapply(d$id[at], function(i) up(up(i)), 0L), d$id)
+  lapply(rows, function(r) list(lines = d$line1[r]:d$line2[r], call = str2lang(d$text[r])))
+}
+
+unnamed <- function(call) sum(!nzchar(names(as.list(call)[-1]) %||% rep("", length(call) - 1L)))
+
+# The known mistakes that can be read from the code of one file.
+found_in <- function(path, lines) {
+  src <- readLines(path, warn = FALSE)
+  test <- startsWith(path, "tests/")
+  out <- character(0)
+  note <- function(at, why) {
+    at <- intersect(at, lines)
+    if (length(at) && !any(grepl("# checked:", src[at], fixed = TRUE))) {
+      out <<- c(out, sprintf("%s:%d: %s", path, min(at), why))
+    }
+  }
+  for (k in calls_of(path, "Sys.glob")) {
+    note(k$lines, "Sys.glob(): on Windows a folder's own [ or * cannot be escaped; use list.files()")
+  }
+  for (k in calls_of(path, "cat")) {
+    if (isTRUE(as.list(k$call)$append) && unnamed(k$call) > 1L) {
+      note(k$lines, "cat() of several pieces to a file: two workers mix their lines; paste0() them first")
+    }
+  }
+  # On Windows normalizePath() gives backslashes, and dirname() and file.path() slashes.
+  plain <- function(x) {
+    if (!is.call(x)) return(FALSE)
+    if (identical(x[[1]], quote(normalizePath))) return(!identical(as.list(x)$winslash, "/") && !"/" %in% as.list(x))
+    any(vapply(as.list(x), function(y) !missing(y) && plain(y), NA))
+  }
+  direct <- function(x) is.call(x) && identical(x[[1]], quote(normalizePath))
+  for (fun in c("identical", "expect_identical", "expect_equal", "expect_setequal", "startsWith")) {
+    for (k in calls_of(path, fun)) {
+      sides <- utils::head(as.list(k$call)[-1], 2L)
+      if (any(vapply(sides, plain, NA)) && !all(vapply(sides, direct, NA))) {
+        note(k$lines, "a path from normalizePath() beside one made another way: on Windows their slashes differ")
+      }
+    }
+  }
+  if (test) {
+    for (k in calls_of(path, "hr_governor")) {
+      s <- as.list(k$call)$max_wall_clock_s
+      if (is.numeric(s) && s < 5) {
+        note(k$lines, paste(real_seconds, "a run given a few seconds may end before it begins; move tr$started"))
+      }
+    }
+    for (fun in c("expect_lt", "expect_lte")) for (k in calls_of(path, fun)) {
+      sides <- as.list(k$call)[-1]
+      if (length(sides) < 2L || !is.numeric(sides[[2L]]) || sides[[2L]] >= 5) next
+      if (any(c("took", "elapsed", "system.time", "difftime", "proc.time") %in% words_in(sides[[1L]]))) {
+        note(k$lines, paste(real_seconds, "use cpu_time(), or a limit of 5 seconds or more"))
+      }
+    }
+    for (fun in c("local_tempdir", "local_tempfile", "tempfile", "file.create", "dir.create")) {
+      for (k in calls_of(path, fun)) {
+        text <- unlist(Filter(is.character, as.list(k$call)))
+        if (any(grepl("[*?<>|\"]", text))) note(k$lines, "a file name Windows does not allow")
+      }
+    }
+  }
+  out
+}
+
+real_seconds <- "real seconds pass faster on a busy machine:"
+
+# The names and texts in a call.
+words_in <- function(x) {
+  if (is.call(x)) unlist(lapply(as.list(x), words_in)) else if (is.name(x) || is.character(x)) as.character(x)
+}
+
+# Tests that race a busy machine fail any branch, so all are read, not only
+# those a branch changes.
+check_races <- function() {
+  files <- list.files("tests/testthat", "[.]R$", full.names = TRUE)
+  files <- files[vapply(files, function(f) {
+    any(grepl("elapsed|system[.]time|difftime|proc[.]time|max_wall_clock_s", readLines(f, warn = FALSE)))
+  }, NA)]
+  out <- unlist(parallel::mclapply(files, function(f) {
+    grep(real_seconds, found_in(f, seq_along(readLines(f, warn = FALSE))), fixed = TRUE, value = TRUE)
+  }, mc.cores = 3L))
+  cat(if (length(out)) out else sprintf("%d timed test files read, none races the clock.", length(files)),
+      sep = "\n")
+  length(out) > 0L
+}
+
+check_known <- function(base, head) {
+  added <- added_lines(git("diff", "-U0", "--no-color", paste0(base, "...", head), "--", "R", "tests"))
+  files <- unique(added$file[grepl("[.][Rr]$", added$file)])
+  files <- files[file.exists(files)]
+  out <- unlist(lapply(files, function(f) found_in(f, added$line[added$file == f])))
+  cat(if (length(out)) out else sprintf("%d changed R file(s) read, no known mistake.", length(files)),
+      sep = "\n")
+  length(out) > 0L
+}
+
+check_layers <- function() {
+  at <- "tests/testthat/fixtures/boundary/layers.csv"
+  before <- readLines(at)
+  on.exit(writeLines(before, at))
+  system2("Rscript", "dev/record-layers.R", stdout = FALSE, stderr = FALSE)
+  stale <- !identical(before, readLines(at))
+  cat(if (stale) "layers.csv is out of date: run dev/record-layers.R.\n" else "The layer map is current.\n")
+  stale
+}
+
+# The tests of rules that hold for the whole repository, run on every push.
+rule_tests <- file.path("tests/testthat", c(
+  "test-boundary.R", "test-unlink-literal.R", "test-map.R", "test-cran-rules.R"))
+
+# Packages whose older versions fail tests that pass on GitHub.
+needed <- c(future = "1.40.0", testthat = "3.3.0")
+
+check_versions <- function() {
+  old <- names(needed)[!vapply(names(needed), function(p) {
+    requireNamespace(p, quietly = TRUE) && utils::packageVersion(p) >= needed[[p]]
+  }, NA)]
+  if (length(old)) {
+    cat(sprintf("%s must be %s or later, as on GitHub.\n", old, needed[old]), sep = "")
+  }
+  length(old) > 0L
+}
+
+# Install the commit, not whatever was installed before.
+install_here <- function() {
+  lib <- tempfile("before-push-lib-")
+  dir.create(lib)
+  log <- suppressWarnings(system2("R", c("CMD", "INSTALL", "--no-test-load", "--no-docs",
+                                         shQuote(paste0("--library=", lib)), "."),
+                                  stdout = TRUE, stderr = TRUE))
+  if (!is.null(attr(log, "status"))) {
+    cat(utils::tail(log, 20L), sep = "\n")
+    quit(status = 1)
+  }
+  Sys.setenv(R_LIBS = paste(c(lib, .libPaths()), collapse = .Platform$path.sep), NOT_CRAN = "true")
+}
+
+# How other machines differ, copied here so that a mistake shows whatever form
+# it takes. `windows` changes base R for the tests and the package alike: text
+# files get \r\n, a backslash in Sys.glob() separates folders, and names Windows
+# refuses are listed. `awkward` gives a temporary folder with brackets, an &
+# and an accent in its path (R refuses a space), another time zone, and a busy machine.
+# `bare` has only the packages the check on GitHub installs.
+conditions <- c("plain", "windows", "awkward", "bare")
+
+# A library of links to those packages and what they need. Their names are read
+# from the action that installs them, so the two cannot differ.
+bare_library <- function() {
+  action <- readLines(".github/actions/check-r-package/action.yaml")
+  extra <- sub("^ *any::", "", grep("^ *any::[A-Za-z0-9.]+ *$", action, value = TRUE))
+  if (!length(extra)) stop("No packages found in the check-r-package action.", call. = FALSE)
+  paths <- strsplit(Sys.getenv("R_LIBS"), .Platform$path.sep, fixed = TRUE)[[1L]]
+  have <- utils::installed.packages(lib.loc = unique(c(paths, .libPaths())))
+  have <- have[!duplicated(have[, "Package"]), ]
+  needs <- tools::package_dependencies(c("harnessr", extra), db = have, which = "strong", recursive = TRUE)
+  keep <- intersect(unique(c("harnessr", trimws(extra), unlist(needs))), rownames(have))
+  lib <- tempfile("before-push-bare-")
+  dir.create(lib)
+  file.symlink(file.path(have[keep, "LibPath"], keep), file.path(lib, keep))
+  lib
+}
+
+as_windows <- function(names_log) {
+  swap <- function(name, make) {
+    env <- baseenv()
+    old <- get(name, envir = env)
+    unlockBinding(name, env)
+    assign(name, make(old), envir = env)
+    lockBinding(name, env)
+  }
+  look <- function(paths) {
+    if (!is.character(paths)) return(invisible())
+    parts <- unlist(strsplit(paths, "/", fixed = TRUE))
+    bad <- grepl("[<>:\"|?*\\\\]|[. ]$", parts) & !parts %in% c(".", "..")
+    bad <- bad | grepl("^(con|prn|aux|nul|com[1-9]|lpt[1-9])([.]|$)", parts, ignore.case = TRUE)
+    if (any(bad)) base::cat(paste0(encodeString(unique(parts[bad])), "\n"), file = names_log,
+                            append = TRUE, sep = "")
+  }
+  crlf <- function(text) gsub("(?<!\r)\n", "\r\n", text, perl = TRUE, useBytes = TRUE)
+  swap("Sys.glob", function(old) function(paths, dirmark = FALSE) {
+    old(gsub("\\\\", "/", paths), dirmark)
+  })
+  swap("writeLines", function(old) function(text, con = stdout(), sep = "\n", useBytes = FALSE) {
+    if (is.character(con)) {
+      look(con)
+      sep <- crlf(sep)
+    }
+    old(text, con, sep, useBytes)
+  })
+  for (name in c("file.create", "dir.create")) swap(name, function(old) {
+    force(old)
+    function(...) {
+      look(..1)
+      old(...)
+    }
+  })
+}
+
+# One test file under one condition, in its own process.
+run_one <- function(path, condition, bare = NULL) {
+  names_log <- tempfile("names-")
+  code <- c(
+    "source('dev/ci/before-push.R')",
+    if (condition == "windows") sprintf("as_windows('%s')", names_log),
+    "library(testthat)",
+    sprintf(paste0("r <- as.data.frame(test_file('%s', package = 'harnessr', ",
+                   "load_package = 'installed', reporter = 'check', stop_on_failure = FALSE))"), path),
+    "quit(status = as.integer(!nrow(r) || any(r$failed > 0 | r$error)))")
+  f <- tempfile(fileext = ".R")
+  writeLines(code, f)
+  env <- character(0)
+  if (condition == "awkward") {
+    tmp <- file.path(tempfile("odd-"), "a[b]&c-\u00e9")
+    dir.create(tmp, recursive = TRUE)
+    env <- c(paste0("TMPDIR=", shQuote(tmp)), "TZ=Pacific/Kiritimati")
+  }
+  if (condition == "bare") {
+    none <- shQuote(file.path(bare, "none"))
+    env <- c(paste0("R_LIBS=", shQuote(bare)), paste0("R_LIBS_SITE=", none), paste0("R_LIBS_USER=", none))
+  }
+  log <- suppressWarnings(system2("Rscript", f, stdout = TRUE, stderr = TRUE, env = env))
+  bad <- !is.null(attr(log, "status"))
+  refused <- if (file.exists(names_log)) unique(readLines(names_log))
+  list(bad = bad, out = c(sprintf("%s %-8s %s", if (bad) "FAIL" else "ok  ", condition, path),
+                          if (length(refused)) {
+                            paste("     look: names Windows refuses:", paste(refused, collapse = "  "))
+                          },
+                          if (bad) utils::tail(log, 40L)))
+}
+
+check_changed_tests <- function(base, head) {
+  files <- git("diff", "--name-only", "--diff-filter=d", paste0(base, "...", head), "--", "tests/testthat")
+  files <- grep("/test-[^/]*[.]R$", files, value = TRUE)
+  jobs <- rbind(expand.grid(path = files, condition = conditions, stringsAsFactors = FALSE),
+                data.frame(path = setdiff(rule_tests, files), condition = "plain"))
+  bare <- if (length(files)) bare_library()
+  got <- parallel::mclapply(seq_len(nrow(jobs)), function(i) run_one(jobs$path[i], jobs$condition[i], bare),
+                            mc.cores = min(3L, nrow(jobs)), mc.preschedule = FALSE)
+  for (g in got) cat(g$out, sep = "\n")
+  any(vapply(got, function(g) !is.list(g) || g$bad, NA))
+}
+
+# A pull request that conflicts with main gets no new checks on GitHub, and one
+# that is only behind is checked against an old main. The base is fetched, so
+# what is compared with is main as it is now.
+check_current <- function(base, head) {
+  if (startsWith(base, "origin/")) {
+    branch <- sub("^origin/", "", base)
+    got <- system2("git", c("fetch", "--quiet", "origin",
+                            shQuote(sprintf("+refs/heads/%s:refs/remotes/origin/%s", branch, branch))))
+    if (got != 0L) {
+      cat("FAIL could not fetch", base, "so whether the branch is up to date is not known\n")
+      return(TRUE)
+    }
+  }
+  if (system2("git", c("merge-base", "--is-ancestor", shQuote(base), shQuote(head))) == 0L) {
+    cat("ok   the branch holds the newest", base, "\n")
+    return(FALSE)
+  }
+  cat("FAIL the branch does not hold the newest", base, "\n     run: git merge", base, "\n")
+  TRUE
+}
+
+if (sys.nframe() == 0L) {
+  args <- commandArgs(trailingOnly = TRUE)
+  if (length(args) != 2L) stop("Usage: Rscript dev/ci/before-push.R <base> <head>", call. = FALSE)
+  if (length(git("status", "--porcelain"))) stop("Commit or stash your changes first.", call. = FALSE)
+  if (!identical(git("rev-parse", args[2]), git("rev-parse", "HEAD"))) {
+    stop("Check out <head> first: its files are installed and tested.", call. = FALSE)
+  }
+  # First, and alone: every later check compares with the base.
+  if (check_current(args[1], args[2])) quit(status = 1L)
+  # In the folder all worktrees of a clone share. It holds the commits that
+  # passed lately, so one worktree's pass does not undo another's.
+  stamp <- file.path(git("rev-parse", "--git-common-dir"), "before-push-passed")
+  passed <- if (file.exists(stamp)) readLines(stamp) else character(0)
+  install_here()
+  bad <- c(known = check_known(args[1], args[2]), races = check_races(),
+           versions = check_versions(), layers = check_layers())
+  for (m in c("tests", "deps", "lint", "namespace", "commits", "dashes")) {
+    cat("--", m, "\n")
+    bad[m] <- system2("Rscript", c("dev/ci/pr-checks.R", m, args)) != 0L
+  }
+  bad["changed tests"] <- check_changed_tests(args[1], args[2])
+  if (any(bad)) {
+    cat("Do not push. Failed:", paste(names(bad)[bad], collapse = ", "), "\n")
+  } else {
+    writeLines(utils::tail(unique(c(passed, git("rev-parse", "HEAD"))), 20L), stamp)
+    cat("Passed. Now the checks by eye: CONTRIBUTING.md, \"Before every push\".\n")
+  }
+  quit(status = as.integer(any(bad)))
+}

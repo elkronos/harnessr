@@ -56,6 +56,9 @@
 #'     ctx$item_id, refs = refs)`. It sends no request. [hr_signals()] given
 #'     the benchmark reads the notes back, with the arm, run and item of
 #'     each.}
+#'   \item{`left`, `add_trace`}{For requests sent outside `ctx`: `ctx$left()`
+#'     says what the run may still use, and `ctx$add_trace(trace)` adds a trace
+#'     of your own to the run's. See [hr_flow()].}
 #'   \item{`item_id`, `arm`, `run`, `params`}{The item's id, the arm's name,
 #'     the run number and the arm's `params`.}
 #' }

@@ -124,6 +124,10 @@
       "formals": ["write", "deny_read = file.path(path.expand(\"~\"), .ag_seatbelt_deny_read)"],
       "type": "function"
     },
+    "ag_step": {
+      "formals": ["name", "job", "model = NULL", "config = NULL", "tools = NULL", "max_usd = 1", "max_steps = 8L", "client = NULL", "task = NULL", "run_dir = NULL", "max_input_chars = 50000L", "start = c(\"commit\", \"patch\")", "version = \"0.0.1\""],
+      "type": "function"
+    },
     "ag_swarm": {
       "formals": ["tasks", "client", "config = hr_config(\"automated\")", "dir", "max_usd", "workers = 2L", "model = NULL", "sandbox = NULL", "deliver = c(\"patch\", \"branch\")", "approve_rules = NULL", "planner = NULL", "retry = character(0)", "worker_setup = NULL", "..."],
       "type": "function"
@@ -166,6 +170,10 @@
     },
     "ag_task_set_write": {
       "formals": ["set", "dir"],
+      "type": "function"
+    },
+    "ag_team": {
+      "formals": ["...", "shape = c(\"subagents\", \"peers\", \"network\")", "links = NULL", "rounds = 3L", "max_usd", "task = NULL", "run_dir = NULL", "name = \"team\"", "version = \"0.0.1\""],
       "type": "function"
     },
     "ag_tool": {
@@ -876,6 +884,34 @@
       "formals": ["x"],
       "type": "function"
     },
+    "hr_flow": {
+      "formals": ["...", "name", "max_usd = NULL", "save_dir = NULL", "workers = 1L", "version = \"0.0.1\""],
+      "type": "function"
+    },
+    "hr_flow_answer": {
+      "formals": ["save_dir", "step", "approve = TRUE", "value", "note = \"\"", "run = NULL"],
+      "type": "function"
+    },
+    "hr_flow_revise": {
+      "formals": ["draft", "check", "revise", "done", "name", "...", "max_times = 3L", "at_limit = c(\"stop\", \"go_on\")"],
+      "type": "function"
+    },
+    "hr_flow_route": {
+      "formals": ["choose", "routes", "name", "..."],
+      "type": "function"
+    },
+    "hr_flow_split": {
+      "formals": ["parts", "merge", "name", "...", "split = NULL"],
+      "type": "function"
+    },
+    "hr_flow_vote": {
+      "formals": ["voters", "name", "..."],
+      "type": "function"
+    },
+    "hr_flow_waiting": {
+      "formals": ["save_dir"],
+      "type": "function"
+    },
     "hr_gate": {
       "formals": ["proposal", "experiment", "conf = 0.95", "min_width = c(\"exact\", \"none\")", "unscored = c(\"fail\", \"drop\", \"unmatched\")", "errors = c(\"fail\", \"drop\", \"count_wrong\")", "arms = NULL", "capped = NULL"],
       "type": "function"
@@ -1022,6 +1058,10 @@
     },
     "hr_n_needed": {
       "formals": ["delta", "m = NULL", "icc = NULL", "p_disc = NULL", "cv = 0", "power = 0.8", "alpha = 0.025", "n_contrasts = 1", "holm = TRUE", "true_diff = 0", "zero_floor = TRUE"],
+      "type": "function"
+    },
+    "hr_node": {
+      "formals": ["step", "after = NULL", "when = NULL", "back_to = NULL", "max_times = NULL", "at_limit = c(\"stop\", \"go_on\")", "save = TRUE", "wait_for = NULL", "input = c(\"after\", \"item\")"],
       "type": "function"
     },
     "hr_observation_cap": {
@@ -1639,6 +1679,11 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.ag_step_result": {
+      "class": "ag_step_result",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.ag_swarm": {
       "class": "ag_swarm",
       "formals": ["x", "..."],
@@ -1671,6 +1716,11 @@
     },
     "print.ag_task_set": {
       "class": "ag_task_set",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_team_result": {
+      "class": "ag_team_result",
       "formals": ["x", "..."],
       "generic": "print"
     },
@@ -2036,6 +2086,11 @@
     },
     "print.hr_n_needed": {
       "class": "hr_n_needed",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_node": {
+      "class": "hr_node",
       "formals": ["x", "..."],
       "generic": "print"
     },

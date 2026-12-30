@@ -417,7 +417,8 @@ ag_swarm_record <- function(st, rec) {
 
 #' A run whose change is `patches` merged, not a model's work: the workspace,
 #' the gate and the finish of ag_run() with no turn asked of a model. Returns
-#' the `ag_result`, with `left_out`, the patches that did not merge. `pre` is
+#' the `ag_result`, with `left_out`, the patches that did not merge, and `output`, the end of the
+#' visible test's output. `pre` is
 #' an ag_preflight() the caller made. With `whole` given, a branch is made
 #' only when it is TRUE and every patch merged.
 #' @noRd
@@ -454,6 +455,7 @@ ag_merged_run <- function(task, patches, client, config, model = NULL, run_dir, 
   # Nobody is there to repair the result, and there is one attempt to keep.
   ctx$repair_rounds <- 0L
   ctx$keep_best <- FALSE
+  ctx$keep_output <- TRUE
   state <- ag_loop_state(list(list(role = "user", content = task$prompt)))
   left_out <- list()
   ag_run_loop(state, ctx, config$values, fn = function(state, ctx) {
@@ -473,6 +475,7 @@ ag_merged_run <- function(task, patches, client, config, model = NULL, run_dir, 
   if (!is.null(whole) && (!whole || length(left_out))) meta$deliver <- NULL
   res <- ag_finish(state, ctx, task, config, run_dir, list(tr), meta)
   res$left_out <- left_out
+  res$output <- state$output
   res
 }
 

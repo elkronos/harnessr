@@ -346,7 +346,7 @@ arm_rename <- function(arm, name) {
   if (identical(arm$name, name)) return(arm)
   out <- hr_arm(name, arm$run, params = arm$params, derived_from = arm$derived_from,
                 version = arm$version)
-  for (a in c("hr_settings", "hr_config", "hr_rebuild", "hr_known", "hr_steps")) {
+  for (a in c("hr_settings", "hr_config", "hr_rebuild", "hr_known", "hr_steps", "hr_flow")) {
     attr(out, a) <- attr(arm, a, exact = TRUE)
   }
   out

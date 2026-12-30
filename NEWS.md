@@ -1,5 +1,32 @@
 # harnessr 0.9.0.9001
 
+* `hr_flow()` runs steps as a graph and returns an arm, as `hr_chain()` does.
+  `hr_node()` says which steps a step follows, when it runs, and whether it goes
+  back to an earlier step. A loop needs `max_times`, and a flow with one needs
+  `max_usd`. Chains are unchanged.
+* `ag_team()` lets agents from `ag_step()` work together by sending messages, in
+  rounds, within one budget: a lead with subagents, peers who all hear each other,
+  or a network with the links you give. Git merges the patches of its coding agents
+  and the harness tests the result. A team is a step, so it can go in a flow and be
+  compared with one agent.
+* `ag_step(start = "patch")` lets a coding agent start with the patch of the step
+  before it applied. A repair that starts over goes back to that patch too.
+* `ag_step()` makes an agent a step of a flow or a chain, with its own job, model,
+  tools and limits: one that answers, one with read-only tools, or a coding
+  agent in its own sandbox. What it spends counts toward the flow's `max_usd`,
+  which a flow with an agent needs.
+* `hr_flow(save_dir = )` saves each finished step. Run the flow on the same item
+  after an error or a crash and it goes on from there, with all its attempts
+  held to one `max_usd`. A step whose code, settings or input changed runs again.
+* `hr_flow(workers = )` runs steps that do not depend on each other at the same
+  time, each held to an equal share of what the flow has left.
+* `hr_node(wait_for = "person")` stops a flow until a person answers.
+  `hr_flow_waiting()` lists what waits and `hr_flow_answer()` approves it, changes
+  it or refuses it.
+* Ready-made flows: `hr_flow_revise()`, `hr_flow_route()`, `hr_flow_split()` and
+  `hr_flow_vote()`. `hr_node(input = "item")` gives a step the flow's item.
+* `dev/ci/before-push.R` looks for the kinds of mistake that have failed checks on
+  GitHub, and a git hook refuses to push a commit that has not passed it.
 * `gr_repair()` flags unsupported figures and possible contradictions in the
   current text. It records unreadable replies, request costs and reasoning
   effort. The whole-draft comparison now takes one pass without flag labels.
