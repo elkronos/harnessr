@@ -127,3 +127,67 @@ test_that("a quotation cut before a money figure's B or T does not back the figu
   expect_false(is.na(backs("The field was 1.5", "The field was 1.5 T throughout.")))
   expect_false(is.na(backs("It cost $1.2", "It cost $1.2 before tax.")))
 })
+
+test_that("a no-break or thin space before a number's scale, sign or unit is read as a space", {
+  read <- function(x) harnessr:::coerce_field(x, list(type = "number"))
+  said <- function(s) harnessr:::quote_numbers(s)
+  for (sp in c("\u00a0", "\u2007", "\u2009", "\u202f")) {
+    at <- function(...) paste(..., sep = sp)
+    for (s in c(at("$1.2", "B"), at("$", "1.2", "B"), at("1.2", "B", "USD"), at("1.2B", "USD"), at("$2.5", "T"),
+                at("$1.2", "million"), at("1.2", "million"), at("1.2", "bn"), at("1,200", "Mio."))) {
+      expect_null(read(s), info = s)
+    }
+    expect_true(1.2e9 %in% said(paste0("Revenue was ", at("$1.2", "B"), " in 2023.")))
+    expect_true(1.2e9 %in% said(paste0("Revenue was ", at("1.2", "B", "USD"), " in 2023.")))
+    # A unit is still a unit, and a sign or a bound before the number is kept.
+    expect_identical(read(at("1.5", "T")), 1.5)
+    expect_identical(read(at("1.2", "m")), 1.2)
+    expect_identical(read(at("minus", "5")), -5)
+    expect_identical(read(at("-\u20ac", "45")), -45)
+    expect_null(read(at("<", "5")))
+
+    f <- function(s) harnessr:::figure_find(s)
+    expect_identical(f(paste0("It made ", at("$1.2", "B"), "."))$scale, 9L)
+    expect_identical(f(paste0("It made ", at("$1.2", "million"), "."))$scale, 6L)
+    expect_true(f(paste0("It rose in ", at("45", "%"), " of them."))$pct)
+    g <- function(s) harnessr:::repair_figures(s, readings = TRUE)$mult
+    expect_equal(g(paste0("Debt was ", at("$2.5", "B"), ".")), 1e9)
+    expect_equal(g(paste0("Debt was ", at("$2.5", "million"), ".")), 1e6)
+    expect_equal(g(paste0("It rose in ", at("45", "%"), " of them.")), 0.01)
+
+    backs <- function(q, s) harnessr:::found_at(harnessr:::normalise_for_match(q),
+                                                harnessr:::match_source(s), scale = TRUE)
+    expect_true(is.na(backs("Revenue was $1.2", paste0("Revenue was ", at("$1.2", "B"), " in 2023."))))
+    expect_true(is.na(backs("Revenue was $ 1.2", paste0("Revenue was ", at("$", "1.2", "B"), " in 2023."))))
+
+    text <- paste0("Revenue was ", at("$1.2", "B"), " in 2023, up from 2022.")
+    run <- function(value) {
+      js <- jsonlite::toJSON(list(revenue = value, revenue__quote = text), auto_unbox = TRUE, digits = NA)
+      suppressMessages(suppressWarnings(gr_extract(list(text),
+        gr_fields(revenue = gr_field("Revenue in US dollars", type = "number")),
+        client = hr_mock_client(function(m, p) as.character(js)), require_quote = TRUE)))$table
+    }
+    got <- run(at("$1.2", "B"))
+    expect_true(is.na(got$revenue))
+    expect_identical(got$n_unverified, 1L)
+    got <- run(1.2e9)
+    expect_equal(got$revenue, 1.2e9)
+    expect_identical(got$n_unverified, 0L)
+  }
+})
+
+test_that("tn after a space is trillions without a currency too, and TN is not", {
+  read <- function(x) harnessr:::coerce_field(x, list(type = "number"))
+  expect_null(read("2.5 tn"))
+  expect_null(read("2.5\u00a0tn"))
+  expect_identical(read("45 TN"), 45)
+  expect_true(2.5e12 %in% harnessr:::quote_numbers("Debt was 2.5 tn."))
+  expect_true(45 %in% harnessr:::quote_numbers("There were 45 TN and 3 FN."))
+  expect_identical(harnessr:::figure_find("Debt was 2.5 tn.")$scale, 12L)
+  expect_identical(harnessr:::figure_find("There were 45 TN.")$scale, 0L)
+  expect_equal(harnessr:::repair_figures("Debt was 2.5 tn.", readings = TRUE)$mult, 1e12)
+  backs <- function(q, s) harnessr:::found_at(harnessr:::normalise_for_match(q),
+                                              harnessr:::match_source(s), scale = TRUE)
+  expect_true(is.na(backs("Debt was 2.5", "Debt was 2.5 tn in 2023.")))
+  expect_false(is.na(backs("There were 45", "There were 45 TN and 3 FN.")))
+})

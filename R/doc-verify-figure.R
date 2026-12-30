@@ -375,7 +375,8 @@ figure_find <- function(text, word = "study", strict = TRUE, ids = NULL, row = F
   en <- st + attr(m, "match.length") - 1L
   written <- substring(txt, st, en)
   before <- substring(txt, pmax(1L, st - 40L), st - 1L)
-  after <- substring(txt, en + 1L, en + 24L)
+  # One for one: a no-break or thin space before "million" or "%" is a space.
+  after <- gsub("\\h", " ", substring(txt, en + 1L, en + 24L), perl = TRUE)
   value <- figure_canon(written)
   digits <- nchar(sub("^[^.]*\\.?", "", gsub("[^0-9.]", "", written)))
   pct <- grepl(.gr_figure_pct, after, perl = TRUE, ignore.case = TRUE)

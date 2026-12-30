@@ -1223,7 +1223,8 @@ repair_figures <- function(text, source = FALSE, readings = FALSE) {
   # Bind each multiplier to its own number. A sign on 25% also applies
   # to 0.25, never to some other percentage in the sentence.
   end <- at[[1L]] + attr(at[[1L]], "match.length")
-  tail <- lower_text(substring(text, end, end + 24L))
+  # A no-break or thin space before "million" or "%" is a space.
+  tail <- gsub("\\h", " ", lower_text(substring(text, end, end + 24L)), perl = TRUE)
   pct <- grepl(.gr_figure_pct, tail, perl = TRUE)
   hit <- regexpr(scale_pattern(), tail, perl = TRUE)
   mult <- ifelse(pct, 0.01, 1)

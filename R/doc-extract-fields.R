@@ -453,6 +453,9 @@ numeric_token <- function(x, exponent = FALSE) {
     # a joined hyphen below does not take it for one once both are "-". One
     # that opens an exponent ("1.2e" U+2212 "3") stays inside its number.
     x <- gsub("(?<=[\\p{L}\\p{N}\\p{M}])(?<![\\p{N}.][eE])\u2212", " \u2212", x, perl = TRUE)
+    # A no-break or thin space, which "\\s" does not match, is a space to every
+    # test below: before a scale word, and after a sign, a bound or a currency.
+    x <- gsub("\\h", " ", x, perl = TRUE)
   }
   x <- money_scales(fold_number_marks(x))
   # Every run of digits and the marks that sit inside a number, taken whole,
@@ -550,25 +553,29 @@ numeric_token <- function(x, exponent = FALSE) {
 #'
 #' "T", and any of these letters after a space, is as often a unit (1.5 T, 1.2
 #' m, 2.5 K), so it is a scale only beside a currency mark or code. "$20
-#' T-shirts" has none. The one reading of them for every reader of figures;
-#' "1.2b" and "2.5tn" need no currency, and are read with "k" and "bn".
+#' T-shirts" has none. "2.5 tn" needs no currency, in lower case only: "45 TN"
+#' counts true negatives. The one reading of them for every reader of figures;
+#' "1.2b" and "2.5tn" need none either, and are read with "k" and "bn". A space
+#' here may be a no-break or a thin one ("\\h"), as typeset text has it.
 #' @noRd
 money_scales <- function(x) {
-  if (!any(grepl("[0-9]\\s?(?:[kKmMbBtT][nN]?)(?![\\p{L}\\p{N}])", x, perl = TRUE))) return(x)
+  if (!any(grepl("[0-9][\\s\\h]?(?:[kKmMbBtT][nN]?)(?![\\p{L}\\p{N}])", x, perl = TRUE))) return(x)
   num <- "(?:[0-9][0-9.,]*(?:[ '\u2019\u00a0\u2007\u2009\u202f][0-9]{3}(?![0-9]))*|\\.[0-9]+)"
   codes <- "(?:USD|EUR|GBP|JPY|CNY|INR|CHF|CAD|AUD|NZD|SEK|NOK|DKK)"
   mark <- paste0("(?:\\p{Sc}|(?<![\\p{L}\\p{M}])", codes, ")")
-  before <- paste0("(", mark, "\\s?(?:", num, "\\s?[-\u2013]\\s?)?", num, ")")
-  after <- paste0("(?=\\s?(?:(?:US)?\\p{Sc}(?!\\s?[0-9])|(?:", codes, "|dollars?|euros?)(?![\\p{L}\\p{N}])))")
+  sp <- "[\\s\\h]"
+  before <- paste0("(", mark, sp, "?(?:", num, sp, "?[-\u2013]", sp, "?)?", num, ")")
+  after <- paste0("(?=", sp, "?(?:(?:US)?\\p{Sc}(?!", sp, "?[0-9])|(?:", codes, "|dollars?|euros?)(?![\\p{L}\\p{N}])))")
   scale <- c(k = "thousand", m = "million", mn = "million", b = "billion", bn = "billion",
              t = "trillion", tn = "trillion")
   for (l in names(scale)) {
-    x <- gsub(paste0("(?i)", before, "(?:", l, "|\\s", l, "(?![-\u2010\u2011][\\p{L}\\p{N}]))(?![\\p{L}\\p{N}])"),
+    x <- gsub(paste0("(?i)", before, "(?:", l, "|", sp, l, "(?![-\u2010\u2011][\\p{L}\\p{N}]))(?![\\p{L}\\p{N}])"),
               paste0("\\1 ", scale[[l]]), x, perl = TRUE)
-    x <- gsub(paste0("(?i)(?<![\\p{L}\\p{N}.,])(", num, ")\\s?", l, after), paste0("\\1 ", scale[[l]]), x,
+    x <- gsub(paste0("(?i)(?<![\\p{L}\\p{N}.,])(", num, ")", sp, "?", l, after), paste0("\\1 ", scale[[l]]), x,
               perl = TRUE)
   }
-  x
+  gsub(paste0("(?<![\\p{L}\\p{N}.,])(", num, ")", sp, "tn(?![-\u2010\u2011]?[\\p{L}\\p{N}])"), "\\1 trillion", x,
+       perl = TRUE)
 }
 
 .gr_raised_after <-
@@ -580,9 +587,10 @@ money_scales <- function(x) {
 #' suffix: "million", "k", "bn", "Mio.", U+4E07 and the like?
 #'
 #' A space before a word and before "bn" and "mn", and none before "k", "m",
-#' "b" and "tn", which after a space are as often a unit ("2.5 K" of
-#' potassium, "1.2 m" of height), as digit_numbers() reads them. Beside a
-#' currency money_scales() has written them out.
+#' "b" and "tn", which after a space may be a unit ("2.5 K" of potassium, "1.2
+#' m" of height), as digit_numbers() reads them. Those that are none
+#' money_scales() has written out. The caller makes a no-break or thin space
+#' an ordinary one first.
 #' @noRd
 scaled_after <- function(tail) {
   # Every scale word read here starts with one of these letters, and the one

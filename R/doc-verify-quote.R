@@ -715,8 +715,10 @@ number_goes_on <- function(e, src, scale = FALSE) {
     tail <- fold_numerals(intToUtf8(cp[w[i]:min(src$n + 2L, w[i] + 12L)]))
     out[i] <- grepl(.gr_scale_follows, tail, perl = TRUE)
     # "$1.2 B", where only the currency before the number says what "B" is.
+    # Case is kept: "2.5 tn" is trillions, "45 TN" a count.
     if (!out[i] && grepl("^(?:[kmbt]|tn)(?![a-z])", tail, perl = TRUE)) {
       head <- intToUtf8(cp[max(1L, e[i] - 24L):e[i]])
+      tail <- intToUtf8(cp[w[i]:min(src$n + 2L, w[i] + 12L)])
       tail <- substring(money_scales(paste0(head, " ", tail)), nchar(head) + 2L)
       out[i] <- grepl(.gr_scale_follows, tail, perl = TRUE)
     }
