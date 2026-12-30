@@ -356,3 +356,14 @@ test_that("weighted agreement holds a census stratum fixed and flags a small sam
   s3 <- r$sensitivity[r$sensitivity$reviewer == "3", ]
   expect_true(all(is.na(s3$estimate)))
 })
+
+test_that("decided counts the disagreements, not every row with a consensus", {
+  sheet <- data.frame(document = paste0("d", 1:3),
+                      human_decision_1 = c("include", "include", "exclude"),
+                      human_decision_2 = c("include", "exclude", "exclude"),
+                      consensus = c("include", "exclude", "include"), stringsAsFactors = FALSE)
+  got <- gr_reference_consensus(sheet, "adjudicated")
+  expect_identical(attr(got, "conflicts"), 1L)
+  expect_identical(attr(got, "decided"), c(person = 1L, rule = 0L))
+  expect_identical(got$human_decision, sheet$consensus)
+})
