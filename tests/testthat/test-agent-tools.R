@@ -721,3 +721,29 @@ test_that("tidying after a test run removes the folders it made, and no other", 
   expect_false(dir.exists(file.path(root, "snaps")))
   expect_false(file.exists(file.path(root, "out", "r.txt")))
 })
+
+test_that("search numbers lines as view does when a line holds a carriage return", {
+  ctx <- tool_ctx()
+  put <- function(name, bytes) writeBin(bytes, file.path(ctx$sandbox$root, name))
+  put("p.txt", charToRaw("one\rtwo\rTARGET\nlast TARGET\n"))
+  o <- run_tool(ctx, "search", list(pattern = "TARGET", path = "p.txt"))
+  lines <- strsplit(o$text, "\n", fixed = TRUE)[[1]]
+  expect_identical(sub("^(p[.]txt:[0-9]+):.*$", "\\1", lines), c("p.txt:1", "p.txt:2"))
+  expect_true(run_tool(ctx, "view", list(path = "p.txt", start = 2))$ok)
+  read <- harnessr:::ag_read_lines
+  f <- withr::local_tempfile()
+  same <- function(bytes, want) {
+    writeBin(bytes, f)
+    expect_identical(read(f), want)
+    expect_identical(read(bytes), want)
+  }
+  same(charToRaw("a\r\nb\r\n"), c("a", "b"))
+  same(charToRaw("a\n\nb"), c("a", "", "b"))
+  same(charToRaw("\n"), "")
+  same(raw(0), character(0))
+  # A byte order mark is no part of the line, and a NUL byte ends one early.
+  same(c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw("a\n")), "a")
+  same(c(charToRaw("ab"), as.raw(0), charToRaw("c\nd"), as.raw(0), charToRaw("e"), as.raw(0)), c("ab", "d"))
+  same(c(charToRaw("caf"), as.raw(0xe9), charToRaw("\n")), "caf\u00e9")
+  same(charToRaw("caf\u00e9\nb"), c("caf\u00e9", "b"))
+})

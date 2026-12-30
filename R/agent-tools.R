@@ -160,13 +160,29 @@ ag_encoding_label <- function(encoding) {
   switch(encoding, CP1252 = "Windows-1252", latin1 = "Latin-1", encoding)
 }
 
-#' A text file's lines as valid UTF-8. A line that is not valid UTF-8 is
+#' A text file's lines as valid UTF-8, from its path or its bytes. A line ends
+#' at a line feed alone, as view counts them; readLines() ends one at a lone
+#' carriage return too. A carriage return before the line feed is left out, and
+#' so are a byte order mark and what follows a NUL byte in its line. A line that is not valid UTF-8 is
 #' read as ag_file_text() reads a file (Windows-1252, else Latin-1), so a
 #' search matches it and shows it; left as it was, grepl() skips it with a
 #' warning and the search says there is no match.
 #' @noRd
-ag_read_lines <- function(path) {
-  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+ag_read_lines <- function(x) {
+  if (!is.raw(x)) x <- readBin(x, "raw", n = file.size(x))
+  if (length(x) >= 3L && identical(x[1:3], as.raw(c(0xefL, 0xbbL, 0xbfL)))) x <- x[-(1:3)]
+  if (any(x == as.raw(0L))) {
+    ends <- x == as.raw(10L)
+    line <- cumsum(ends) - ends
+    nul <- which(x == as.raw(0L))
+    nul <- nul[!duplicated(line[nul])]
+    from <- rep(Inf, max(line) + 1)
+    from[line[nul] + 1] <- nul
+    x <- x[ends | seq_along(x) < from[line + 1]]
+  }
+  lines <- if (length(x)) strsplit(rawToChar(x), "\n", fixed = TRUE, useBytes = TRUE)[[1L]] else character(0)
+  lines <- sub("\r$", "", lines, useBytes = TRUE)
+  Encoding(lines) <- "UTF-8"
   bad <- !validUTF8(lines)
   if (!any(bad)) return(lines)
   for (enc in c("CP1252", "latin1")) {
@@ -416,9 +432,7 @@ ag_knowledge_lines <- function(files, name) {
       !identical(hashes[[name]], digest::digest(bytes, algo = "sha256", serialize = FALSE))) {
     ag_abort("A reference changed after the run started. Prepare a new run.", "ag_config_mismatch")
   }
-  con <- rawConnection(bytes, "rb")
-  on.exit(close(con), add = TRUE)
-  ag_read_lines(con)
+  ag_read_lines(bytes)
 }
 
 #' A small reference set for the tools' conformance check: notes/style.md,
