@@ -71,3 +71,93 @@ test_that("bm25_scores() counts each term's document frequency once", {
   expect_gt(small, 0L)
   expect_lt(large / small, 3)
 })
+
+test_that("offline_only refuses a client's own embed function", {
+  old <- hr_options(offline_only = TRUE)
+  withr::defer(hr_options(old))
+  calls <- 0L
+  embed <- function(texts, params) {
+    calls <<- calls + 1L
+    matrix(as.numeric(nchar(texts)), ncol = 1)
+  }
+  cl <- hr_backend_client(function(m, p) "x", embed = embed)
+  tr <- hr_trace()
+  expect_warning(e <- hr_embed(cl, c("some text", "more"), trace = tr), "offline_only",
+                 class = "gr_embed_fallback")
+  expect_identical(attr(e, "embedding_source"), "lexical")
+  expect_error(hr_embed(cl, "some text", fallback = "error"), "offline_only")
+  expect_identical(calls, 0L)
+  expect_identical(tr$calls, 0L)
+  # A mock sends nothing and still answers.
+  m <- hr_mock_client(embed_handler = embed)
+  expect_no_warning(e <- hr_embed(m, c("some text", "more")))
+  expect_identical(attr(e, "embedding_source"), "api")
+  expect_identical(calls, 1L)
+})
+
+test_that("a client's own embed function is called in batches and its vectors are kept", {
+  seen <- list()
+  embed <- function(k) {
+    force(k)
+    function(texts, params) {
+      seen[[length(seen) + 1L]] <<- texts
+      cbind(as.numeric(nchar(texts)), k)
+    }
+  }
+  texts <- vapply(seq_len(12), function(i) strrep("a", i), character(1))
+  cl <- hr_backend_client(function(m, p) "x", embed = embed(1), id = "embed-batch-test")
+  tr <- hr_trace()
+  e <- hr_embed(cl, texts, batch_size = 5, trace = tr)
+  expect_identical(lengths(seen), c(5L, 5L, 2L))
+  expect_identical(unlist(seen), texts)
+  expect_identical(tr$calls, 3L)
+  expect_length(cl$embeds(), 3L)
+  expect_equal(e[, 1], as.numeric(1:12))
+  # Again: nothing is sent. With two new texts, only those are.
+  expect_equal(hr_embed(cl, texts, trace = tr), e)
+  expect_identical(tr$calls, 3L)
+  mixed <- hr_embed(cl, c("new one", texts[3:4], "another new"))
+  expect_identical(seen[[4]], c("new one", "another new"))
+  expect_equal(mixed[, 1], c(7, 3, 4, 11))
+  expect_length(seen, 4L)
+  # Not with the cache off, for another model, or for another client, even
+  # one with the same id.
+  hr_embed(cl, texts[1:2], cache = FALSE)
+  hr_embed(cl, texts[1:2], model = "other")
+  twin <- hr_backend_client(function(m, p) "x", embed = embed(2), id = "embed-batch-test")
+  expect_equal(hr_embed(twin, texts[1:2])[, 2], c(2, 2))
+  expect_length(seen, 7L)
+  # Vectors hr_embed() refuses are not kept.
+  bad <- TRUE
+  shaky <- hr_backend_client(function(m, p) "x", embed = function(texts, params) {
+    matrix(if (bad) NA_real_ else 1, nrow = length(texts), ncol = 2)
+  })
+  expect_warning(hr_embed(shaky, texts), "non-finite", class = "gr_embed_fallback")
+  bad <- FALSE
+  expect_no_warning(good <- hr_embed(shaky, texts))
+  expect_identical(attr(good, "embedding_source"), "api")
+  # The call cap stops between batches.
+  capped <- hr_trace(governor = hr_governor(max_calls = 2))
+  expect_warning(hr_embed(cl, texts, batch_size = 5, cache = FALSE, trace = capped),
+                 "request 3 of 3", class = "gr_embed_fallback")
+  expect_identical(capped$calls, 2L)
+})
+
+test_that("a client whose embed function was replaced gets the new function's vectors", {
+  calls <- 0L
+  cl <- hr_backend_client(function(m, p) "x", embed = function(texts, params) {
+    matrix(1, nrow = length(texts), ncol = 2)
+  })
+  expect_equal(hr_embed(cl, "a")[1, ], c(1, 1))
+  first <- cl$embed_handler
+  cl$embed_handler <- function(texts, params) {
+    calls <<- calls + 1L
+    matrix(7, nrow = length(texts), ncol = 2)
+  }
+  expect_equal(hr_embed(cl, "a")[1, ], c(7, 7))
+  expect_equal(hr_embed(cl, c("a", "b"))[2, ], c(7, 7))
+  expect_identical(calls, 2L)
+  # Nothing of the new function was kept under the first one's name.
+  cl$embed_handler <- first
+  expect_equal(hr_embed(cl, c("a", "b"))[2, ], c(1, 1))
+})

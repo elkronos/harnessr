@@ -239,3 +239,38 @@ test_that("diff tells two values apart that would print alike", {
                       hr_config(controller.rules = list(feature = "p1")))
   expect_identical(c(d$a, d$b), c("docs = p1", "feature = p1"))
 })
+
+test_that("a setting given twice is refused, by name, in an overlay and under its old name", {
+  expect_error(hr_config("automated", budget.max_usd = 5, budget.max_usd = 0.5),
+               "budget.max_usd", class = "gr_bad_setting")
+  expect_error(hr_config("automated", overlay = list(budget.max_usd = 3, budget.max_usd = 0.5)),
+               "budget.max_usd", class = "gr_bad_setting")
+  expect_error(suppressWarnings(hr_config(safety.auto_approve = FALSE, safety.unattended = TRUE)),
+               "safety.unattended", class = "gr_bad_setting")
+  # The same setting in two layers is no repeat: yours wins.
+  cfg <- hr_config("automated", budget.max_usd = 0.5, overlay = list(budget.max_usd = 0.7))
+  expect_identical(cfg$values$budget.max_usd, 0.5)
+})
+
+test_that("a map setting that names an entry twice is refused", {
+  loose <- list(context.trigger_fraction = c(0.5, 0.9), context.trigger_fraction = c(0.5, 0.6))
+  expect_error(hr_config("automated", params.model_bounds = loose), "context.trigger_fraction",
+               class = "gr_bad_setting")
+  expect_error(hr_config("automated", controller.rules = list(a = "p1", a = "p2")), "'a'",
+               class = "gr_bad_setting")
+  expect_error(hr_config("automated", controller.rules = c(a = "p1", a = "p2")), "'a'",
+               class = "gr_bad_setting")
+  expect_error(hr_config("automated", overlay = list(controller.rules = list(a = "p", a = "p"))),
+               "'a'", class = "gr_bad_setting")
+  # One value under two names is no repeat.
+  expect_identical(hr_config(controller.rules = list(a = "p", b = "p"))$values$controller.rules,
+                   list(a = "p", b = "p"))
+})
+
+test_that("a map setting is shown with the names of its entries", {
+  a <- hr_config(controller.rules = list(bugfix = "p1"))
+  b <- hr_config(controller.rules = list(feature = "p1", "*" = "p2"))
+  d <- hr_config_diff(a, b)
+  expect_identical(c(d$setting, d$a, d$b), c("controller.rules", "bugfix=p1", "feature=p1, *=p2"))
+  expect_match(paste(format(a), collapse = "\n"), "controller.rules +bugfix=p1 ")
+})

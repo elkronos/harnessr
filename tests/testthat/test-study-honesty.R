@@ -148,3 +148,17 @@ test_that("a gate given the arms checks that they differ by the proposed change 
   wrong(list(repair.rounds = 1L), list(new = more, reference = ref), d2)
   expect_error(hr_gate(p, d, arms = list(new = new)), class = "gr_bad_setting")
 })
+
+test_that("a gate tells a proposed map from one with the same values under other names", {
+  ref <- hr_config("automated")
+  new <- hr_config("automated", controller.rules = list(feature = "p1"))
+  d <- capped_runs()
+  d$arm_hash <- ifelse(d$arm == "new", hr_config_hash(new), hr_config_hash(ref))
+  gate <- function(map) {
+    hr_gate(honest_prop(list(controller.rules = map)), d, arms = list(new = new, reference = ref))
+  }
+  expect_error(gate(list(bugfix = "p1")), class = "hr_gate_change_differs")
+  expect_true(gate(list(feature = "p1"))$change_checked)
+  # hr_config() takes a named vector for a map, and so does the proposal.
+  expect_true(gate(c(feature = "p1"))$change_checked)
+})

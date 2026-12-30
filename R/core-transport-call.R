@@ -460,7 +460,10 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   }
   # Under hr_options(secret_guard = TRUE), a request that carries the value
   # of a credential variable is refused before it is sent.
-  if (isTRUE(hr_options("secret_guard"))) outbound_secret_check(messages, tools)
+  if (isTRUE(hr_options("secret_guard"))) {
+    outbound_secret_check(messages, tools, schema, if (!is.null(schema)) schema_name,
+                          list(client$extra_body, extra))
+  }
   info <- hr_model_info(model)
 
   # Counted in the model's own encoding where the tokenizer has one (tiktoken).
@@ -942,7 +945,7 @@ governor_input_tokens <- function(client, req) {
   # Only an HTTP client puts the extra body fields on the request; a handler
   # is never given them.
   extra <- if (!inherits(client, c("gr_backend_client", "gr_mock_client", "gr_replay_client"))) {
-    utils::modifyList(client$extra_body %||% list(), req$extra %||% list())
+    merge_body(client$extra_body %||% list(), req$extra)
   }
   framing <- .gr_message_overhead * length(req$messages) + .gr_reply_overhead
   margin <- as_num1(hr_options("safety_margin"), 0.1)
@@ -1455,7 +1458,7 @@ client_sent_params.gr_client <- function(client, req) {
             }
             else body[["reasoning_effort", exact = TRUE]]
   cap <- body_output_cap(body)
-  extra <- utils::modifyList(client$extra_body %||% list(), req$extra %||% list())
+  extra <- merge_body(client$extra_body %||% list(), req$extra)
   out <- sent_params(model = body[["model", exact = TRUE]], api = client$api,
                      base_url = client$base_url, max_output = cap,
                      temperature = body[["temperature", exact = TRUE]], effort = effort,

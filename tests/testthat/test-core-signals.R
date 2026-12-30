@@ -575,3 +575,43 @@ test_that("64-bit integers are recorded and calibrated as their values", {
   graded$split <- wide$split <- rep(c("calibration", "test"), n / 2)
   expect_identical(fit(wide), fit(graded))
 })
+
+test_that("a whole-number item id is recorded in plain digits", {
+  tr <- hr_trace()
+  hr_signal("s", c(0.1, 0.2, 0.3), tr, item_id = c(99999, 100000, 100001))
+  hr_signal("s", 0.5, tr, item_id = 100000L)
+  expect_identical(hr_signals(tr)$item_id, c("99999", "100000", "100001", "100000"))
+  day <- as.Date("2024-01-02")
+  expect_identical(hr_signal("s", 0.5, item_id = day)$item_id, "2024-01-02")
+  expect_identical(hr_signal("s", 0.5)$item_id, NA_character_)
+  ref <- hr_reference(list(a = 1, b = 2), c("x", "y"), cluster = c(100000, 5), strata = c(1e5, 2))
+  expect_identical(unclass(ref)$cluster, c("100000", "5"))
+  expect_identical(unclass(ref)$strata, c("100000", "2"))
+  days <- hr_reference(list(a = 1, b = 2), c("x", "y"), cluster = c(day, day + 1))
+  expect_identical(unclass(days)$cluster, c("2024-01-02", "2024-01-03"))
+})
+
+test_that("a signal with an infinite value survives a saved and a stored trace", {
+  tr <- hr_trace()
+  hr_signal("a", c(Inf, 1 / 3), tr)
+  hr_signal("b", -Inf, tr)
+  hr_signal("c", c(1 / 3, 2), tr)
+  here <- hr_signals(tr)
+  expect_identical(here$score, c(Inf, 1 / 3, -Inf, 1 / 3, 2))
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "trace.json")
+  hr_trace_save(tr, f)
+  s <- hr_store(file.path(dir, "s"))
+  for (back in list(hr_trace_read(f), hr_store_get(s, hr_store_put(s, tr)))) {
+    got <- hr_signals(back)
+    expect_identical(got$score, here$score)
+    expect_identical(got$value, here$value)
+    expect_identical(got$type, rep("numeric", 5))
+  }
+  # The signal itself keeps its numbers.
+  expect_identical(hr_signal("a", c(Inf, 0.5), tr)$value, c(Inf, 0.5))
+  # A trace saved before holds null where the value was not finite.
+  old <- list(step = 1L, label = "signal",
+              detail = list(signal = "a", type = "numeric", value = list(NULL, 0.5)))
+  expect_identical(harnessr:::signal_rows(old, "r")$score, c(NA, 0.5))
+})

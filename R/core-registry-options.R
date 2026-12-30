@@ -679,10 +679,12 @@ check_option <- function(name, value) {
 #'     across lines, is not masked; it is not a security boundary. Untested:
 #'     a choice.}
 #'   \item{`secret_guard` (FALSE)}{Whether [hr_call()] refuses, with an
-#'     error of class `hr_secret_outbound`, a request whose messages or tools
-#'     carry the value of a credential variable: a variable
+#'     error of class `hr_secret_outbound`, a request whose messages, tools,
+#'     JSON schema or extra body fields (the call's and the client's
+#'     `extra_body`) carry the value of a credential variable: a variable
 #'     [hr_step_command()] hides as a credential, such as `OPENAI_API_KEY`,
-#'     with a value of 8 characters or more. The error names the variable,
+#'     with a value of 8 characters or more. The client's key and headers are
+#'     not checked. The error names the variable and the part of the request,
 #'     never the value. Nothing is sent and nothing is spent. The automated
 #'     run profiles turn it on (see [hr_config_options()]). Like masking, it
 #'     matches exact text and is not a security boundary. Untested: a
@@ -791,7 +793,8 @@ check_option <- function(name, value) {
 #' `gr_bad_option`, since ignoring a limit it cannot compare would leave the
 #' run's spending unbounded. `NULL` and `Inf` both mean "no limit".
 #' `allowed_models` must be `NULL` or a character
-#' vector of ids, and `allow_unpriced` `TRUE` or `FALSE`. The reserves,
+#' vector of ids, and `allow_unpriced` `TRUE` or `FALSE`. An option given
+#' twice in one call is refused with the same class. The reserves,
 #' `reserve_calls` and `reserve_usd`, must be a single finite number of 0 or
 #' more, and are refused otherwise with the same class; `reserve_calls` is
 #' rounded down. A reserve larger than its limit, as the two stand once every
@@ -844,6 +847,13 @@ hr_options <- function(...) {
   }
   if (is.null(names(args)) || any(!nzchar(names(args)))) {
     gr_abort("hr_options() setters must be named, e.g. hr_options(model = 'gpt-5.6-terra').")
+  }
+  # Set twice, one of the two would be dropped unseen, and it may be the
+  # tighter limit.
+  twice <- unique(names(args)[duplicated(names(args))])
+  if (length(twice)) {
+    gr_abort(sprintf("Option(s) given more than once: %s. Set each once.",
+                     paste(twice, collapse = ", ")), class = "gr_bad_option")
   }
   unknown <- setdiff(names(args), names(gr_defaults))
   if (length(unknown)) {

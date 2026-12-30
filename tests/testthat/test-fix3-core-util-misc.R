@@ -182,3 +182,30 @@ test_that("in a C locale a secret that is not ASCII is found in the decoded JSON
   })
   expect_true("hr_secret_outbound" %in% err)
 })
+
+test_that("the secret guard reads the schema and the extra fields of a call", {
+  withr::local_envvar(DEPLOY_TOKEN = "not-a-real-token-0123456789")
+  v <- Sys.getenv("DEPLOY_TOKEN")
+  guard_on()
+  sent <- 0L
+  cl <- hr_mock_client(function(m, p) { sent <<- sent + 1L; "{}" })
+  schema <- list(type = "object", description = v)
+  expect_error(hr_call(cl, "q", schema = schema), "DEPLOY_TOKEN.*the schema",
+               class = "hr_secret_outbound")
+  expect_error(hr_call(cl, "q", schema = list(type = "object"), schema_name = v),
+               class = "hr_secret_outbound")
+  expect_error(hr_call(cl, "q", user = v), "the extra body fields", class = "hr_secret_outbound")
+  cl$extra_body <- list(metadata = list(note = v))
+  err <- tryCatch(hr_call(cl, "q"), error = identity)
+  expect_s3_class(err, "hr_secret_outbound")
+  expect_false(grepl(v, conditionMessage(err), fixed = TRUE))
+  expect_identical(sent, 0L)
+  # The client's key and headers are where a credential belongs: not checked.
+  testthat::local_mocked_bindings(http_call = function(...) {
+    sent <<- sent + 1L
+    gr_result(TRUE, "ok", finish_reason = "stop", usage = list(input = 1L, output = 1L))
+  }, .package = "harnessr")
+  real <- hr_client(model = "gpt-4o", api = "chat", api_key = v, headers = c(`x-gateway` = v))
+  expect_true(quiet(hr_call(real, "q", seed = 1L))$ok)
+  expect_identical(sent, 1L)
+})

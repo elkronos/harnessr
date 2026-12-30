@@ -332,7 +332,10 @@ test_that("gr_compare() shares chunks between recipes whose segmenter is sent th
   expect_identical(as.vector(table(e)[c("high", "low")]), c(n, n))
 
   # A segmenter that sends no request takes no effort: the semantic one embeds
-  # the document once for both.
+  # the document once for both. Counted with the embedding cache off, which
+  # would hide a second embedding.
+  old <- hr_options(cache_embeddings = FALSE)
+  withr::defer(hr_options(old))
   embedded <- 0L
   cl <- hr_backend_client(function(m, p) "Revenue was 45.2 million dollars.", model = reasoner,
                           embed = function(texts, params) {

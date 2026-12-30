@@ -287,3 +287,32 @@ test_that("the governor names the limit a whole run cannot fit", {
   tr0 <- hr_trace(governor = hr_governor(max_cost_usd = 0))
   expect_identical(chk(tr0, calls = 1, calls_max = 1, unit_usd = c(m = 1)), "zero")
 })
+
+test_that("a parameter given twice is refused", {
+  s <- hr_schema(hr_param("n", "integer", default = 3L))
+  expect_error(hr_validate(s, list(n = 5L, n = 2L)), "n", class = "gr_bad_setting")
+})
+
+test_that("an optional number with a bound stays NULL when nobody sets it", {
+  s <- hr_schema(hr_param("n", "integer", min = 1, max = 5), hr_param("x", "number", min = 0),
+                 hr_param("d", "integer", default = 3L, min = 1))
+  expect_no_warning(v <- hr_validate(s))
+  expect_identical(v, list(n = NULL, x = NULL, d = 3L))
+  expect_no_warning(v <- hr_validate(s, list(n = NULL, x = NULL)))
+  expect_null(v$n)
+  expect_null(v$x)
+  # NULL for a parameter with a default is still the default, and a value
+  # that is no number falls back to the default, here NULL.
+  expect_identical(suppressWarnings(hr_validate(s, list(d = NULL)))$d, 3L)
+  expect_warning(v <- hr_validate(s, list(n = NA)), class = "gr_bad_setting")
+  expect_null(v$n)
+  expect_identical(suppressWarnings(hr_validate(s, list(n = 9)))$n, 5L)
+})
+
+test_that("a named_map that names an entry twice is refused", {
+  s <- hr_schema(hr_param("m", "named_map", default = list()))
+  expect_error(hr_validate(s, list(m = list(x = 1, y = 2, x = 3))), "'x'", class = "gr_bad_setting")
+  expect_error(hr_validate(s, list(m = c(x = "a", x = "b"))), "'x'", class = "gr_bad_setting")
+  # Values without names repeat none.
+  expect_identical(hr_validate(s, list(m = c("a", "a")))$m, c("a", "a"))
+})

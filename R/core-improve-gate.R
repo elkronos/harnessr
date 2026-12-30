@@ -818,14 +818,16 @@ improve_check_change <- function(proposal, arms, runs) {
   }
   if (!is.list(proposal$change)) return(FALSE)
   d <- hr_config_diff(arms[[ct$reference]], arms[[ct$new]])
-  want <- names(proposal$change)
+  # As hr_config() stores them: a named vector given for a map is a list.
+  change <- config_plain_values(proposal$change)
+  want <- names(change)
   extra <- setdiff(d$setting, want)
   if (length(extra)) {
     differs(sprintf("The arms also differ on %s, which the proposal does not name.",
                     paste(extra, collapse = ", ")))
   }
   got <- vapply(want, function(n) {
-    n %in% d$setting && improve_same_value(proposal$change[[n]], n, arms[[ct$new]])
+    n %in% d$setting && improve_same_value(change[[n]], n, arms[[ct$new]])
   }, logical(1))
   if (!all(got)) {
     differs(sprintf("Arm '%s' does not have the proposed value of %s, or '%s' has it too.", ct$new,

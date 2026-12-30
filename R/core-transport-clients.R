@@ -61,9 +61,11 @@ hr_api_key <- function(key = NULL) {
 #' error ("Server returned nothing") that never mentioned the key.
 #' @noRd
 api_key_value <- function(key = NULL) {
-  k <- key %||% getOption("harnessr.api_key", "") %||% ""
-  k <- trimws(as_chr1(k))
-  if (!nzchar(k)) k <- trimws(as_chr1(Sys.getenv("OPENAI_API_KEY")))
+  # A blank key that was given is no key, and never another account's: with
+  # `api_key = Sys.getenv("GATEWAY_KEY")` unset, the variable's key went to
+  # the gateway.
+  k <- trimws(as_chr1(key %||% getOption("harnessr.api_key", "")))
+  if (is.null(key) && !nzchar(k)) k <- trimws(as_chr1(Sys.getenv("OPENAI_API_KEY")))
   if (grepl("[[:cntrl:]]", k)) {
     # Never the value: an error message is the one place a credential is
     # guaranteed to be printed.
@@ -88,7 +90,9 @@ no_credentials_error <- function() {
     "No API key found, so no request can be sent. harnessr reads the key from the ",
     "OPENAI_API_KEY environment variable: add the line OPENAI_API_KEY=<your key> to your ",
     ".Renviron file (file.edit(\"~/.Renviron\") opens it), restart R, and check with ",
-    "hr_api_key(). To practise without a key, pass `client = hr_mock_client(...)`. A ",
+    "hr_api_key(). An empty `api_key` given to hr_client(), as Sys.getenv() returns for a ",
+    "variable that is not set, is not replaced by it. To practise without a key, pass ",
+    "`client = hr_mock_client(...)`. A ",
     "gateway that authenticates another way needs `headers` in hr_client()."),
     class = "gr_auth_error")
 }
@@ -122,12 +126,18 @@ stop_if_no_credentials <- function(client) {
 #' @param model Default chat model id.
 #' @param api `"responses"` (default), `"chat"`, or `"messages"` for
 #'   Anthropic's Messages API (see the section below).
-#' @param api_key Optional key; resolved lazily at call time if omitted.
+#' @param api_key Optional key; resolved lazily at call time if omitted. An
+#'   empty string is no key and is not replaced by the option or the
+#'   environment variable: the run stops with a `gr_auth_error`, unless
+#'   `headers` carries the credential.
 #' @param base_url API base, for proxies and compatible endpoints.
 #' @param embedding_model Default embedding model id.
 #' @param max_retries,retry_pause_base Retry policy for transient failures.
 #' @param timeout Per-request timeout in seconds.
-#' @param extra_body Named list merged into every request body. A reasoning
+#' @param extra_body Named list merged into every request body: an object is
+#'   merged field by field, the entries of an array (such as `tools`) are
+#'   added after those the request already has, and any other value replaces
+#'   the one there. A reasoning
 #'   effort set here (`list(reasoning = list(effort = "low"))`) is the client's
 #'   default; the `effort` setting of [gr_read_spec()] replaces it for the
 #'   calls it covers. Extra fields cannot replace or remove the selected

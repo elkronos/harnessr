@@ -760,7 +760,8 @@ config_caps <- function(caps) {
 #' `gr_unknown_method`, as it is when a run starts.
 #'
 #' @param profile `"laptop"`, `"automated"` or `"scale"`.
-#' @param ... Settings by name, such as `budget.max_usd = 1`.
+#' @param ... Settings by name, such as `budget.max_usd = 1`. A setting given
+#'   twice is an error, here and in `overlay`.
 #' @param overlay A named list of settings for a model, applied before `...`.
 #'   It may change a cap but not switch one off: a cap set to `Inf` or
 #'   `"off"` in it is an error of class `hr_cap_off_refused`. A cap it
@@ -816,6 +817,8 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
   if (!is.null(overlay) && (!is.list(overlay) || (length(overlay) && is.null(names(overlay))))) {
     gr_abort("`overlay` must be a named list of settings.", class = "gr_bad_setting")
   }
+  config_check_once(user, "to hr_config()")
+  config_check_once(overlay, "in `overlay`")
   cap_values <- config_caps(caps)
   both <- intersect(names(cap_values), names(user))
   if (length(both)) {
@@ -1021,14 +1024,33 @@ config_check_bounds <- function(bounds) {
   bounds[order(names(bounds))]
 }
 
-#' Settings renamed in a release, mapped to their new names with a warning.
+#' Settings renamed in a release: the old names, and the new name of each.
 #' `safety.auto_approve` (0.1) never approved anything: TRUE removed the
 #' person, so every ask was denied. It is `safety.unattended` now.
 #' @noRd
+.hr_config_renamed <- c(safety.auto_approve = "safety.unattended")
+
+#' Refuse a setting given twice in one layer, an old name and its new one
+#' included: one of the two would be dropped unseen, and it may be the
+#' tighter cap.
+#' @noRd
+config_check_once <- function(layer, where) {
+  nms <- names(layer)
+  old <- nms %in% names(.hr_config_renamed)
+  nms[old] <- .hr_config_renamed[nms[old]]
+  twice <- unique(nms[duplicated(nms) & nzchar(nms)])
+  if (length(twice)) {
+    gr_abort(sprintf("%s given more than once %s; set each once.",
+                     paste0("`", twice, "`", collapse = ", "), where), class = "gr_bad_setting")
+  }
+}
+
+#' Settings under a renamed setting's old name, mapped to the new name with
+#' a warning.
+#' @noRd
 config_renamed <- function(values) {
-  renamed <- c(safety.auto_approve = "safety.unattended")
-  for (old in intersect(names(renamed), names(values))) {
-    new <- renamed[[old]]
+  for (old in intersect(names(.hr_config_renamed), names(values))) {
+    new <- .hr_config_renamed[[old]]
     warning(structure(class = c("hr_setting_renamed", "warning", "condition"), list(
       message = sprintf("`%s` is renamed `%s`; the old name will stop working in a later release.",
                         old, new), call = NULL)))
@@ -1233,11 +1255,15 @@ config_check <- function(x, arg = "config") {
   invisible(x)
 }
 
-#' A setting's value as short text.
+#' A setting's value as short text. A map is shown as name=value: without the
+#' names, two maps with the same values under others read the same.
 #' @noRd
 config_show <- function(v) {
   if (is.null(v)) return("NULL")
   if (is.character(v)) return(paste(v, collapse = ", "))
+  if (is.list(v) && length(v) && !is.null(names(v))) {
+    return(paste0(names(v), "=", format(v, trim = TRUE), collapse = ", "))
+  }
   paste(format(v, trim = TRUE), collapse = ", ")
 }
 

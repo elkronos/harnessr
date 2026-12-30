@@ -102,7 +102,7 @@ test_that("a reference with numeric clusters and strata keeps its hash", {
                  strata = rep(c(0.5, 200000), 3))
   }
   got <- same_everywhere(function() list(ref()$cluster, ref()$strata, hr_hash(ref())))
-  expect_identical(unname(got[[1L]]), rep(c("1e+05", "0.1", "3"), each = 2))
+  expect_identical(unname(got[[1L]]), rep(c("100000", "0.1", "3"), each = 2))
   bench <- no_quiet(hr_benchmark(arm, ref(), runs = 2, client = NULL))
   for (o in number_options) {
     now <- withr::with_options(o, no_quiet(hr_benchmark(arm, ref(), runs = 2, client = NULL)))

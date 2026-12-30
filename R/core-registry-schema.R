@@ -96,7 +96,7 @@ format_settings <- function(x) {
 #'     is `NULL`.}
 #'   \item{`named_map`}{A character vector, or a list whose elements all have
 #'     non-empty names (an empty list is one), or `NULL` when the default is
-#'     `NULL`.}
+#'     `NULL`. A name given twice is an error.}
 #' }
 #' A `resolve` function replaces the type's rule for a parameter that needs
 #' its own, such as an effort map checked against declared call stems.
@@ -374,7 +374,8 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
 #'
 #' @param schema An [hr_schema()].
 #' @param values A named list of settings. A name the schema does not have is
-#'   an error of class `hr_unknown_param`.
+#'   an error of class `hr_unknown_param`, and one given twice an error of
+#'   class `gr_bad_setting`.
 #' @param loosen Whether a value may be on the loose side of the default for
 #'   a parameter declared with `tighten_only`. With `FALSE`, such a value is
 #'   an error of class `hr_loosened`, as in automated runs, where safety
@@ -398,6 +399,11 @@ hr_validate <- function(schema, values = list(), loosen = TRUE) {
                      paste0("'", unknown, "'", collapse = ", "),
                      paste(names(schema), collapse = ", ")),
              class = c("hr_unknown_param", "gr_bad_setting"))
+  }
+  twice <- unique(given[duplicated(given)])
+  if (length(twice)) {
+    gr_abort(sprintf("%s given more than once; set each once.",
+                     paste0("'", twice, "'", collapse = ", ")), class = "gr_bad_setting")
   }
   out <- list()
   for (p in schema) {
@@ -440,6 +446,9 @@ param_resolve <- function(x, p, params) {
         gr_abort(sprintf("`%s` needs a number.", name), class = "gr_bad_setting")
       }
       x <- na_default(x, p$default, name)
+      # Nothing given and no default: no value, as for the other types, and not
+      # the lower bound clamp_warn() would make of it.
+      if (is.null(x)) return(NULL)
       if (is.character(x)) x <- as.numeric(x)
       if (is.null(p$min) && is.null(p$max)) {
         if (identical(p$type, "integer")) as_int1(x, p$default) else x
@@ -481,6 +490,14 @@ param_resolve <- function(x, p, params) {
         gr_abort(sprintf("`%s` must be a character vector or a list with every element named.",
                          name), class = "gr_bad_setting")
       }
+      # `[[` finds the first entry of a name, so another would be dropped
+      # unseen, and it may be the tighter bound.
+      keys <- names(x)
+      twice <- unique(keys[duplicated(keys) & nzchar(keys)])
+      if (length(twice)) {
+        gr_abort(sprintf("`%s` names %s more than once; name each once.", name,
+                         paste0("'", twice, "'", collapse = ", ")), class = "gr_bad_setting")
+      }
       x
     })
 }
@@ -515,7 +532,8 @@ param_as_given <- function(x, p, params) x
 #'   `input_stats$out_cap`, the largest reply cap the run's model is sent. A
 #'   module whose replies can exceed that states its own bound here, and the
 #'   check uses the larger of the two.
-#' @param embed_max Requests to the embeddings endpoint.
+#' @param embed_max Requests to the embeddings endpoint, or calls of the
+#'   client's own embed function.
 #' @param sends Input every run must send, as a list of `list(tokens =,
 #'   model =)`: a reader that sends every chunk sends at least their tokens
 #'   to the model that reads them. The pre-flight check prices it to refuse,

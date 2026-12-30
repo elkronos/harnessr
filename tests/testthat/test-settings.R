@@ -692,3 +692,12 @@ test_that("gr_settings returns each module's schema, and as.data.frame shows its
   expect_true(is.na(bare$status) && is.na(bare$source))
   expect_identical(bare$default, "3")
 })
+
+test_that("layout_opts and cleaner_opts refuse an option given twice", {
+  expect_error(gr_ingest_spec(layout_opts = list(share = 0.5, share = 0.9)), "'share'",
+               class = "gr_bad_setting")
+  expect_error(gr_ingest_spec(cleaner_opts = list(references_after = 0.5, references_after = 0.9)),
+               "'references_after'", class = "gr_bad_setting")
+  once <- list(references_after = 0.5, caption_wrapped = "keep")
+  expect_identical(gr_ingest_spec(cleaner_opts = once)$cleaner_opts, once)
+})

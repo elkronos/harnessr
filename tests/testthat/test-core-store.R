@@ -1152,3 +1152,63 @@ test_that("a put looks only at the headers it has not seen, and finds a changed 
   invisible(hr_call(cl, "Third?", trace = tr))
   expect_error(hr_store_put(s, tr), class = "hr_store_corrupt")
 })
+
+test_that("a masked store masks a run's name and tags, and refuses a record's", {
+  key <- "sk-abcdefghijklmnopqrstuvwxyz0123456789"
+  s <- store_tmp(mask = TRUE)
+  has_key <- function() {
+    files <- list.files(s$path, recursive = TRUE, full.names = TRUE)
+    any(vapply(files, function(f) any(grepl(key, readLines(f, warn = FALSE), fixed = TRUE)),
+               logical(1)))
+  }
+  tr <- store_run()
+  uid <- hr_store_put(s, tr, name = paste("run", key), tags = c("a", key))
+  expect_false(has_key())
+  head <- jsonlite::read_json(store_file(s, "runs", uid))
+  expect_identical(head$masked, 2L)
+  expect_match(head$name, "^run ")
+  # Put again, and put again as read back, it is the same run.
+  expect_identical(hr_store_put(s, tr, name = paste("run", key), tags = c("a", key)), uid)
+  expect_identical(hr_store_put(s, hr_store_get(s, uid), name = paste("run", key),
+                                tags = c("a", key)), uid)
+  bench <- store_bench()
+  b <- hr_store_put(s, bench, name = key, tags = key)
+  expect_false(has_key())
+  expect_identical(hr_store_put(s, bench, name = key, tags = key), b)
+  expect_identical(hr_store_put(s, hr_store_get(s, b), name = key, tags = key), b)
+  h <- store_tmp(holds = "heldout", mask = TRUE)
+  expect_error(hr_store_put(h, store_reference(), name = key), class = "hr_store_unmaskable")
+  expect_error(hr_store_put(h, store_reference(), tags = key), class = "hr_store_unmaskable")
+  expect_type(hr_store_put(h, store_reference(), name = "plain", tags = "t"), "character")
+})
+
+test_that("a later snapshot continues the copy with its own name and tags", {
+  at <- 0
+  real <- harnessr:::store_envelope
+  # Each put a second after the one before, without waiting for it.
+  local_mocked_bindings(store_envelope = function(...) {
+    at <<- at + 1
+    env <- real(...)
+    env$stored_utc <- format(as.POSIXct("2026-01-01", tz = "UTC") + at, "%Y-%m-%dT%H:%M:%SZ")
+    env
+  }, .package = "harnessr")
+  s <- store_tmp()
+  cl <- hr_mock_client(store_answer)
+  tr <- store_run("First?", cl)
+  first <- hr_store_put(s, tr)
+  named <- hr_store_put(s, tr, name = "x")
+  tagged <- hr_store_put(s, tr, tags = "t")
+  invisible(hr_call(cl, "Second?", trace = tr))
+  second <- hr_store_put(s, tr)
+  expect_identical(jsonlite::read_json(store_file(s, "runs", second))$supersedes, first)
+  expect_setequal(hr_store_runs(s)$uid, c(second, named, tagged))
+  later <- hr_store_put(s, tr, name = "x")
+  expect_identical(jsonlite::read_json(store_file(s, "runs", later))$supersedes, named)
+  # With no copy of its own name, it continues the latest one, as before.
+  s2 <- store_tmp()
+  tr <- store_run("First?", cl)
+  first <- hr_store_put(s2, tr)
+  invisible(hr_call(cl, "Second?", trace = tr))
+  second <- hr_store_put(s2, tr, name = "y")
+  expect_identical(hr_store_runs(s2)$uid, second)
+})

@@ -87,7 +87,7 @@ hr_signal <- function(name, value, trace = NULL, item_id = NA_character_, refs =
     gr_abort("`item_id` must have one value or one per element of `value`.",
              class = "gr_bad_setting")
   }
-  item_id <- as.character(int64_text(item_id))
+  item_id <- plain_id_text(item_id)
   if (!is.null(refs)) {
     if (!is.list(refs) || is.null(names(refs)) || any(!nzchar(names(refs)))) {
       gr_abort("`refs` must be NULL or a named list.", class = "gr_bad_setting")
@@ -103,7 +103,7 @@ hr_signal <- function(name, value, trace = NULL, item_id = NA_character_, refs =
   trace_writable(tr)
   step <- NA_integer_
   if (!is.null(tr)) {
-    trace_note(tr, "signal", list(signal = name, type = type, value = value,
+    trace_note(tr, "signal", list(signal = name, type = type, value = signal_stored(value, type),
                                   item_id = item_id, refs = refs))
     step <- length(tr$steps)
   }
@@ -128,6 +128,15 @@ signal_type <- function(value) {
     gr_abort("A logical or numeric signal `value` must not contain NA.", class = "gr_bad_setting")
   }
   type
+}
+
+#' A signal's value as its step holds it. JSON has no infinite number and
+#' writes null for one, so a numeric value with one is a list in which each
+#' infinite element is its text, "Inf" or "-Inf", and the others stay numbers.
+#' @noRd
+signal_stored <- function(value, type) {
+  if (type != "numeric" || all(is.finite(value))) return(value)
+  lapply(value, function(v) if (is.finite(v)) v else as.character(v))
 }
 
 #' The trace a signal goes into: the trace itself, or the one an answer holds.
@@ -249,8 +258,15 @@ signal_rows <- function(st, run_id) {
   if (!length(value)) value <- NA_character_
   n <- length(value)
   type <- as_chr1(d$type, "character")
-  # The score comes from the values as recorded, not from their text.
+  # The score comes from the values as recorded, not from their text. In a
+  # list, an element read back as NULL has no value.
   raw <- d$value
+  if (is.list(raw)) {
+    raw <- unlist(lapply(raw, function(v) {
+      if (!length(v)) NA_real_ else if (is.logical(v)) as.numeric(v[[1L]])
+      else suppressWarnings(as.numeric(v[[1L]]))
+    }))
+  }
   score <- switch(type,
                   logical = as.numeric(as.logical(raw)),
                   numeric = as.numeric(raw),

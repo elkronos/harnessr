@@ -830,7 +830,8 @@ outbound_secret_check <- function(messages, tools = NULL, schema = NULL, schema_
                                   extra = NULL) {
   vals <- outbound_secret_values()
   if (!length(vals)) return(invisible(NULL))
-  texts <- unlist(lapply(messages, function(m) {
+  parts <- list()
+  parts[["the messages"]] <- unlist(lapply(messages, function(m) {
     c(as_chr1(m$content, ""), m[["tool_call_id", exact = TRUE]],
       unlist(lapply(m[["tool_calls", exact = TRUE]] %||% list(), function(cl) {
         c(cl$id, cl$name, secret_list_texts(cl$arguments), secret_json_decoded(cl$arguments))
@@ -838,24 +839,33 @@ outbound_secret_check <- function(messages, tools = NULL, schema = NULL, schema_
       secret_json_decoded(m[["thinking", exact = TRUE]]$json))
   }), use.names = FALSE)
   if (!is.null(tools)) {
-    texts <- c(texts, unlist(lapply(tools, function(t) {
+    parts[["the tools"]] <- unlist(lapply(tools, function(t) {
       c(as_chr1(t$name, ""), as_chr1(t$description, ""), secret_list_texts(t$parameters))
-    }), use.names = FALSE))
+    }), use.names = FALSE)
   }
-  texts <- c(texts, secret_list_texts(schema), secret_list_texts(schema_name),
-             secret_list_texts(extra))
-  texts <- as.character(texts)
-  texts <- readable_utf8(texts[!is.na(texts)])
+  parts[["the schema"]] <- c(secret_list_texts(schema), secret_list_texts(schema_name))
+  parts[["the extra body fields"]] <- secret_list_texts(extra)
+  # One row per part of the request, one column per value.
   hit <- vapply(vals, function(v) {
     forms <- unique(c(v, secret_json_escaped(v)))
-    any(vapply(forms, function(f) any(grepl(f, texts, fixed = TRUE, useBytes = TRUE)),
-               logical(1)))
-  }, logical(1))
+    vapply(parts, function(texts) {
+      texts <- as.character(texts)
+      texts <- readable_utf8(texts[!is.na(texts)])
+      any(vapply(forms, function(f) any(grepl(f, texts, fixed = TRUE, useBytes = TRUE)),
+                 logical(1)))
+    }, logical(1))
+  }, logical(length(parts)))
+  hit <- matrix(hit, nrow = length(parts))
   if (any(hit)) {
-    gr_abort(sprintf(paste0("The request carries the value of %s, so it was not sent. Remove the ",
-                            "secret from the prompt or tool output, or turn off ",
-                            "hr_options(secret_guard)."),
-                     paste(sort(unique(names(vals)[hit])), collapse = ", ")),
+    held <- names(parts)[rowSums(hit) > 0]
+    gr_abort(sprintf(paste0("The request carries the value of %s, so it was not sent. It is in ",
+                            "%s. Remove the secret from there, or turn off ",
+                            "hr_options(secret_guard).%s"),
+                     paste(sort(unique(names(vals)[colSums(hit) > 0])), collapse = ", "),
+                     paste(held, collapse = " and "),
+                     if ("the extra body fields" %in% held) {
+                       " A key a gateway asks for belongs in `api_key` or `headers` of hr_client()."
+                     } else ""),
              class = c("hr_secret_outbound", "gr_bad_setting"))
   }
   invisible(NULL)
