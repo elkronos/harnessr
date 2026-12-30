@@ -128,6 +128,7 @@
 #' unlink(path)
 gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NULL,
                                  keep_cancelled = FALSE) {
+  whole_args()
   if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) {
     ls_abort("`path` must be one file path.", "gr_bad_setting")
   }

@@ -129,6 +129,7 @@ gr_step <- function(kind = c("ingest", "segment", "read"), ..., name = NULL) {
 #' @rdname gr_step
 #' @export
 gr_step_retrieve <- function(top_k = 6L, ..., name = NULL) {
+  whole_args()
   step_refuse_skill(names(list(...)), "gr_step_retrieve()")
   given <- c(if (!missing(top_k)) list(top_k = top_k), list(...))
   params <- step_args(gr_read_spec, c(list(reader = "retrieve"), given))

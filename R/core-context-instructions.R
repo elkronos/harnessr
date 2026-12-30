@@ -61,6 +61,7 @@
 #' unlink(root, recursive = TRUE)
 hr_instructions <- function(root, files = c("AGENTS.md", "CLAUDE.md"), max_tokens = 4000L,
                             model = NULL) {
+  plain_args()
   if (!is_nonblank(root) || !dir.exists(root)) {
     gr_abort("`root` must be an existing folder.", class = "hr_bad_instructions")
   }

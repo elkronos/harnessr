@@ -234,6 +234,7 @@ hr_calibrate_signal <- function(signal, graded, key, method = c("platt", "isoton
                                 bins = 10L, split = 0.5, seed, B = 2000L,
                                 min_errors = 100L, isotonic_min_items = 1000L,
                                 min_clusters = 20L) {
+  plain_args(amounts = c("score", "value"))
   method <- match.arg(method)
   count_arg <- function(x, name, lo) {
     if (!is.numeric(x) || length(x) != 1L || is.na(x) || x < lo || !is.finite(x)) {
@@ -697,6 +698,7 @@ signal_boot <- function(cal, nb, B) {
 #' hr_calibration_valid(cal, key)
 #' hr_calibration_valid(cal, utils::modifyList(key, list(served_model = "m-2027")))
 hr_calibration_valid <- function(cal, key) {
+  plain_args()
   if (!inherits(cal, "hr_calibration")) {
     gr_abort("`cal` must come from hr_calibrate_signal().", class = "gr_bad_setting")
   }

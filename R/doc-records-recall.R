@@ -144,6 +144,7 @@
 #' r
 #' r$missed
 gr_search_recall <- function(records, known, tier = NULL, held_out = NULL, conf = 0.95) {
+  whole_args()
   check_conf(conf)
   recs <- recall_frame(records, "records")
   # recall_frame() numbers the rows. The records of a screening's `$forward`,

@@ -62,6 +62,7 @@ NULL
 #' @export
 hr_flow_revise <- function(draft, check, revise, done, name, ..., max_times = 3L,
                            at_limit = c("stop", "go_on")) {
+  plain_args()
   if (!is.function(done)) gr_abort("`done` must be a function of what `check` returned.",
                                    class = c("hr_bad_flow", "gr_bad_setting"))
   at_limit <- match.arg(at_limit)

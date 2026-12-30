@@ -134,6 +134,7 @@
 #' p
 hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0.1, 0.5, 0.9),
                             threshold = 1, register = FALSE) {
+  plain_args()
   if (!is.character(model) || length(model) != 1L || is.na(model) || !nzchar(model)) {
     gr_abort("`model` must be one model id.", class = "gr_bad_setting")
   }

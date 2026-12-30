@@ -79,6 +79,7 @@
 #' folder <- ag_notes_folder(notes, tempfile("for-runs-"))
 #' unlink(repo, recursive = TRUE)
 ag_notes <- function(dir, repo = NULL, accept = NULL, max_notes = NULL) {
+  ag_plain_args()
   if (!ag_is_string(dir)) ag_abort("`dir` must be one folder path.", "gr_bad_setting")
   if (!is.null(accept) && !(ag_is_string(accept) && accept %in% c("person", "tests_passed"))) {
     ag_abort("`accept` must be \"person\" or \"tests_passed\".", "gr_bad_setting")
@@ -466,6 +467,7 @@ print.ag_notes <- function(x, ...) {
 #' ag_notes_review(notes)
 #' }
 ag_notes_propose <- function(notes, runs, client, model = NULL, max_usd = 1) {
+  ag_plain_args()
   set <- ag_note_settings(notes)
   if (!is.numeric(max_usd) || length(max_usd) != 1L || !is.finite(max_usd) || max_usd <= 0) {
     ag_abort("`max_usd` must be one number above 0.", "gr_bad_setting")

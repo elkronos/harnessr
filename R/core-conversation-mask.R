@@ -295,6 +295,7 @@ mask_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns,
 #' cl$calls()[[2]]$messages[[1]]$content
 #' hr_turn(conv, 1)
 hr_turn <- function(conv, id) {
+  plain_args()
   check_conversation(conv)
   i <- conversation_turn_index(conv, id)
   conv$turns[[i]]$text
@@ -335,6 +336,7 @@ hr_turn <- function(conv, id) {
 #' hr_unmask(conv, 1)
 #' as.data.frame(conv)$masked
 hr_unmask <- function(conv, id) {
+  plain_args()
   check_conversation(conv)
   if (!is.numeric(id) || !length(id) || anyNA(id)) {
     gr_abort("`id` must be one or more turn ids.", class = "gr_bad_setting")

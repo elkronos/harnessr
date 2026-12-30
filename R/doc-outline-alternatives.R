@@ -401,6 +401,7 @@ outline_decided <- function(outline) {
 #' names(o2)
 #' attr(o2, "claims")
 gr_outline_pick <- function(outline, alternative, by = NULL) {
+  whole_args()
   who <- if (is.null(by)) list(decided_by = "person", id = NA_character_, reason = NA_character_)
          else unclass(hr_decider(by))
   cmp <- attr(outline, "comparison")

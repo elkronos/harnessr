@@ -53,6 +53,7 @@
 #' p
 hr_propose <- function(name, contrast, change, hypothesis, search_tasks = character(0),
                        max_usd, signoff_rule = NULL) {
+  plain_args()
   if (!is_nonblank(name)) gr_abort("`name` must be a non-empty string.", class = "gr_bad_setting")
   if (!inherits(contrast, "hr_contrast")) {
     gr_abort("`contrast` must come from hr_contrast().", class = "gr_bad_setting")
@@ -377,6 +378,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
                     unscored = c("fail", "drop", "unmatched"),
                     errors = c("fail", "drop", "count_wrong"), arms = NULL,
                     capped = NULL) {
+  plain_args()
   old <- options(.hr_number_options)
   on.exit(options(old), add = TRUE)
   if (!is.null(capped)) capped <- match.arg(capped, c("as_scored", "drop", "wrong"))
@@ -410,7 +412,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   }
   # The budget is the experiment's, so its other arms' spend counts as well.
   mine <- runs$arm %in% c(ct$new, ct$reference)
-  raw <- runs$spent_usd
+  raw <- int64_numbers(runs$spent_usd)
   runs <- runs[mine, , drop = FALSE]
   change_checked <- improve_check_change(proposal, arms, runs)
   unstamped <- improve_check_registered(runs[["started"]], proposal$registered_at, nrow(runs))
@@ -1042,6 +1044,7 @@ print.hr_gate <- function(x, ...) {
 #' @examples
 #' hr_signoff_rule("no-worse-by-5", by = "A. Person", max_margin = 0.05)
 hr_signoff_rule <- function(id, by, max_margin = 0.05, min_clusters = 30L, min_conf = 0.95) {
+  plain_args()
   if (!is_nonblank(id)) gr_abort("`id` must be a non-empty string.", class = "gr_bad_setting")
   if (missing(by) || (!inherits(by, "hr_decider") && !is_nonblank(by))) {
     gr_abort("`by` must name the person who sets the rule.", class = "gr_bad_setting")

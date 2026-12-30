@@ -53,6 +53,7 @@
 #' unlink(c(repo, drafts), recursive = TRUE)
 hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool"),
                            allow_tools = FALSE, proposal = NULL, config = NULL) {
+  plain_args()
   kind <- match.arg(kind)
   if (!is.null(config)) {
     config_check(config)

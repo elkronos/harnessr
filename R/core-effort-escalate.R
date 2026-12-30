@@ -95,6 +95,7 @@
 #' hr_effort_log(tr)
 hr_effort_escalate <- function(base = "low", to = "high", on = .hr_escalate_triggers,
                                max_escalations = 1L, replies = NULL) {
+  plain_args()
   base <- check_effort(base, "base")
   if (is.null(base)) gr_abort("`base` must be an effort.", class = "gr_bad_setting")
   if (!is.character(to) || length(to) != 1L || is.na(to) || !nzchar(trimws(to))) {

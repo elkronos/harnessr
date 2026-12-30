@@ -77,6 +77,7 @@
 #' a$notes$strategy
 new_answer <- function(text, reader, question, chunks_used, trace, evidence = NULL,
                        partial = FALSE, notes = list(), chunks_sent = NULL, premise = NULL) {
+  whole_args()
   text <- as_chr1(text)
 
   # A citation pointing at a chunk that was never sent is a fabrication, and the

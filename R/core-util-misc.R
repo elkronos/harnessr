@@ -29,6 +29,7 @@
 as_chr1 <- function(x, default = "") {
   if (is.null(x)) return(default)
   if (length(x) == 0L) return(default)
+  x <- int64_text(x)
   x <- if (is.double(x) || is.list(x)) with_plain_numbers(as.character(x)) else as.character(x)
   x <- x[!is.na(x)]
   if (length(x) == 0L) return(default)
@@ -661,6 +662,58 @@ int64_text <- function(v) {
 int64_columns <- function(df) {
   for (i in which(vapply(df, inherits, logical(1), "integer64"))) df[[i]] <- plain_int64(df[[i]])
   df
+}
+
+#' Arguments and columns that hold amounts, so a 64-bit integer there stays a
+#' number however large it is. Anything else may be an id, whose digits count.
+#' @noRd
+.int64_amounts <- c("spent_usd", "usd", "seconds", "tokens", "tokens_in", "tokens_out", "tokens_cached",
+                    "tokens_reasoning", "calls", "steps", "denials", "max_usd", "run_usd", "max_cost_usd",
+                    "max_calls", "max_tokens_total", "input_tokens", "output_tokens", "cached_input_tokens")
+
+#' `v` with every `bit64::integer64` vector in it as ordinary numbers: the
+#' vector itself, the columns of a data frame and the entries of a plain list,
+#' at any depth. One past 15 digits gives text, unless its name is among the
+#' amounts. An object the package or another one built is left as it is: a hash
+#' it carries is of its content. What holds no such vector comes back
+#' unchanged.
+#' @noRd
+plain_values <- function(v, amounts = NULL, name = "", depth = 0L) {
+  if (inherits(v, "integer64")) {
+    return(if (name %in% c(.int64_amounts, amounts)) int64_numbers(v) else plain_int64(v))
+  }
+  if (!is.list(v) || depth > 16L || (is.object(v) && !inherits(v, c("data.frame", "AsIs")))) return(v)
+  parts <- unclass(v)
+  nms <- names(parts) %||% rep("", length(parts))
+  hit <- FALSE
+  for (i in which(vapply(parts, function(e) is.list(e) || inherits(e, "integer64"), NA))) {
+    new <- plain_values(parts[[i]], amounts, nms[[i]], depth + 1L)
+    if (identical(new, parts[[i]])) next
+    parts[[i]] <- new
+    hit <- TRUE
+  }
+  if (!hit) return(v)
+  oldClass(parts) <- oldClass(v)
+  parts
+}
+
+#' The door of an export that takes data: called as its first line, it puts
+#' each argument the caller gave through plain_values(). With 'bit64' not
+#' loaded, `[`, unlist() and as.numeric() read a 64-bit integer as a tiny
+#' fraction, so it is made an ordinary number before any of them sees it. An
+#' argument that was left out, or that holds no such number, is not touched.
+#' `amounts` names the arguments and columns, besides the usual ones, that are
+#' quantities and not ids; `skip` those the function converts itself.
+#' @noRd
+plain_args <- function(amounts = NULL, skip = NULL, env = parent.frame()) {
+  for (k in setdiff(ls(env, all.names = TRUE, sorted = FALSE), c("...", skip))) {
+    if (eval(call("missing", as.name(k)), env)) next
+    old <- get(k, envir = env, inherits = FALSE)
+    if (!is.list(old) && !inherits(old, "integer64")) next
+    new <- plain_values(old, amounts, k)
+    if (!identical(new, old)) assign(k, new, envir = env)
+  }
+  invisible(NULL)
 }
 
 #' Whether any of these cluster names is NA or blank text. An unfilled cell of a

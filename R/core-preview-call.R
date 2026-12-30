@@ -39,6 +39,7 @@
 #' @export
 hr_preview_call <- function(model, max_output, effort = NULL, temperature = NULL,
                             messages = NULL) {
+  plain_args()
   # Resolve lazy arguments before inspecting any shared registry or option.
   force(model)
   force(max_output)

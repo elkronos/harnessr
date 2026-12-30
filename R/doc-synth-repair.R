@@ -149,6 +149,7 @@
 gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged", "second_pass",
                                                   "suggest"),
                       max_rounds = 2L, model = NULL, trace = NULL, effort = NULL) {
+  whole_args()
   x <- gr_validate_synthesis(synthesis)
   mode <- match.arg(mode)
   if (!is.numeric(max_rounds) || length(max_rounds) != 1L || is.na(max_rounds) ||

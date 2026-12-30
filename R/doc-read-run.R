@@ -32,6 +32,7 @@
 #' }
 #' rbind(run("retrieve", top_k = 2), run("map_reduce"))
 gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
+  whole_args()
   validate_read_chunks(chunks)
   # UTF-8, and labelled so, before anything pastes it next to the document's
   # labelled text: a question in CP1252 stopped the token count with "invalid

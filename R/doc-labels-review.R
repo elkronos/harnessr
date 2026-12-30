@@ -169,6 +169,7 @@
 #' unlink(attr(sheet, "paths"))
 gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, blind = TRUE,
                             seed = NULL, overwrite = FALSE) {
+  whole_args()
   need_q <- c("row", "item", "arm", "run", "ledger_id", "double_labelled")
   if (!inherits(queue, "hr_review_sample") || !all(need_q %in% names(queue)) ||
       !nrow(queue) || is.null(attr(queue, "purpose"))) {

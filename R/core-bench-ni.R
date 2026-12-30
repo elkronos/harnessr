@@ -152,6 +152,7 @@
 hr_mdd <- function(n_items, n_clusters = NULL, m = NULL, icc = NULL, p_disc = NULL, cv = 0,
                    power = 0.8, alpha = 0.025, n_contrasts = 1, holm = TRUE,
                    zero_floor = TRUE) {
+  plain_args(amounts = c("n_items", "n_clusters", "m", "n_contrasts"))
   check_flag(zero_floor, "zero_floor")
   n_items <- int64_numbers(n_items)
   n_clusters <- int64_numbers(n_clusters)
@@ -197,6 +198,7 @@ hr_mdd <- function(n_items, n_clusters = NULL, m = NULL, icc = NULL, p_disc = NU
 hr_n_needed <- function(delta, m = NULL, icc = NULL, p_disc = NULL, cv = 0, power = 0.8,
                         alpha = 0.025, n_contrasts = 1, holm = TRUE, true_diff = 0,
                         zero_floor = TRUE) {
+  plain_args(amounts = c("m", "n_contrasts"))
   check_flag(zero_floor, "zero_floor")
   if (!is.numeric(delta) || length(delta) != 1L || is.na(delta) || delta <= 0 || delta >= 1) {
     gr_abort("`delta` must be one number in (0, 1).", class = "gr_bad_setting")
@@ -516,6 +518,7 @@ print.hr_n_needed <- function(x, ...) {
 #' reg
 #' try(hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05), design))
 hr_contrast <- function(new, reference, margin, confirmatory = TRUE, cost_test = TRUE) {
+  plain_args()
   one_name <- function(x, what) {
     if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(trimws(x))) {
       gr_abort(sprintf("`%s` must be one arm name.", what), class = "gr_bad_setting")
@@ -544,6 +547,7 @@ hr_contrast <- function(new, reference, margin, confirmatory = TRUE, cost_test =
 #' @rdname hr_contrast
 #' @export
 hr_register_contrasts <- function(plan, contrasts, mdd) {
+  plain_args()
   check_reference(plan)
   # A reference rebuilt with the same content has a fresh lock, so the
   # session record of scored hashes is checked as well.

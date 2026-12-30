@@ -149,6 +149,7 @@ ag_protected_default <- function() {
 #' ag_policy_check(pol, list(name = "view", arguments = '{"path": "R/a.R"}'))
 ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_denials = 5L,
                       automated = TRUE, rules = list(), allowlist = NULL, new_tests = FALSE) {
+  ag_plain_args()
   if (!is.null(allowlist) && (!is.character(allowlist) || anyNA(allowlist) ||
                               !length(allowlist))) {
     ag_abort("`allowlist` must be NULL or a character vector of command names.",

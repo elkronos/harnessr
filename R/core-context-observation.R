@@ -43,6 +43,7 @@
 #' length(readLines(attr(out, "spill")))
 hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"), dir = NULL,
                                model = NULL) {
+  plain_args()
   keep <- match.arg(keep)
   if (!is.numeric(n) || length(n) != 1L || is.na(n) || n < 1) {
     gr_abort("`n` must be one number of tokens, 1 or more, or Inf.", class = "gr_bad_setting")

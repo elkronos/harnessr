@@ -85,6 +85,7 @@ flow_asked <- function(qs) {
 #' @rdname hr_flow_waiting
 #' @export
 hr_flow_answer <- function(save_dir, step, approve = TRUE, value, note = "", run = NULL) {
+  plain_args()
   if (!is.logical(approve) || length(approve) != 1L || is.na(approve)) {
     gr_abort("`approve` must be TRUE or FALSE.", class = "gr_bad_setting")
   }

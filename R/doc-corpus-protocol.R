@@ -77,6 +77,7 @@
 gr_protocol <- function(name, question = NULL, include = NULL, exclude = NULL,
                         fields = NULL, outline = NULL, recipe = "research",
                         description = "", search = NULL) {
+  whole_args()
   if (!is_nonblank(name)) gr_abort("A protocol needs a `name`.", class = "gr_bad_protocol")
   if (!is_nonblank(question)) {
     gr_abort(paste0("A protocol needs a `question`. It is what the criteria and the schema are ",

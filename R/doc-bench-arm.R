@@ -70,6 +70,7 @@
 #' bench <- hr_benchmark(arms, ref, runs = 5, client = cl, scorer = gr_scorer_answer())
 #' bench
 gr_arm <- function(recipe, settings = list(), name = NULL) {
+  whole_args()
   if (!is.list(settings) || is.data.frame(settings) ||
       (length(settings) && (is.null(names(settings)) || anyNA(names(settings)) ||
                             any(!nzchar(names(settings)))))) {
@@ -130,6 +131,7 @@ doc_arm_rebuild <- function(recipe, settings) {
 #' @rdname gr_arm
 #' @export
 gr_arms <- function(recipes, settings = list()) {
+  whole_args()
   # A single gr_recipe is itself a list, of its four fields.
   if (inherits(recipes, "gr_recipe")) recipes <- list(recipes)
   # So is one recipe given as a named list of its parts.

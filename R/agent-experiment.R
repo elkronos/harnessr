@@ -359,6 +359,7 @@ ag_client_cached <- function(client) {
 #' f <- ag_task_set_write(set, tempdir())
 #' identical(ag_task_set_read(f)$version, set$version)
 ag_task_set <- function(specs, name) {
+  ag_plain_args()
   ag_task_set_build(specs, name)
 }
 

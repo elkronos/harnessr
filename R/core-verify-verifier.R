@@ -33,6 +33,7 @@
 #' @examples
 #' hr_verdict("failed", "2 tests failed")
 hr_verdict <- function(status, detail = "", evidence = NULL) {
+  plain_args()
   if (!is.character(status) || length(status) != 1L || !status %in% .hr_verdict_status) {
     gr_abort("A verdict's `status` must be \"passed\", \"failed\" or \"error\".",
              class = "gr_bad_setting")
@@ -109,6 +110,7 @@ print.hr_verdict <- function(x, ...) {
 #'                         source = "In 2024 net   income rose by 4%."))
 #' hr_verify("quote", list(quote = "net income fell", source = "Net income rose."))
 hr_verify <- function(verifier, candidate, ctx = list()) {
+  plain_args()
   fn <- if (is.function(verifier)) verifier
         else if (is_nonblank(verifier)) registry_get("verifier", verifier)$fn
         else gr_abort("`verifier` must be a verifier's name or a function.",
@@ -226,6 +228,7 @@ check_verifier <- function(name, client = NULL, input = NULL, ...) {
 #' hr_tests_verdict(list(status = "failed", counts = c(pass = 4L, fail = 1L)))$detail
 #' hr_tests_verdict(list(status = "passed", counts = c(pass = 0L, fail = 0L)))$status
 hr_tests_verdict <- function(res) {
+  plain_args()
   if (!is.list(res)) gr_abort("`res` must be a command result (a list).", class = "gr_bad_setting")
   counts <- res$counts
   if (isTRUE(res$oom)) {

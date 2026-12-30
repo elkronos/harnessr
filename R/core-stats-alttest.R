@@ -86,6 +86,7 @@
 #' hr_alt_test(noisy(0.95), people, expertise = "skilled")
 hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q = 0.05,
                         metric = c("accuracy", "neg_rmse")) {
+  plain_args()
   metric <- match.arg(metric)
   if (missing(expertise) || !is.character(expertise) || length(expertise) != 1L ||
       !expertise %in% names(.hr_alt_epsilon)) {

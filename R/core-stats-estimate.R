@@ -78,6 +78,7 @@
 hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "ratio"),
                            den = NULL, yhat = NULL, yhat_pop = NULL, B = 2000,
                            conf = 0.95, seed = 1) {
+  plain_args(amounts = c("y", "den", "yhat", "yhat_pop"))
   estimand <- match.arg(estimand)
   check_conf(conf)
   check_boot(B, seed)
@@ -300,6 +301,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' hr_ppi(judged[-lab], judged[lab], truth[lab], cluster = c(doc[-lab], doc[lab]))
 hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
                    conf = 0.95, tune = TRUE, cluster = NULL) {
+  plain_args(amounts = c("yhat_unlabelled", "yhat_labelled", "y_labelled"))
   check_conf(conf)
   num_vec <- function(v, name) {
     v <- plain_int64(v)

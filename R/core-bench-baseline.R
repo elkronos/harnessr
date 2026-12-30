@@ -337,6 +337,7 @@ tfidf_apply <- function(tokens, idf) {
 #' round(m, 3)
 #' attr(m, "idf")
 hr_tfidf <- function(texts, min_df = 2, max_features = 5000) {
+  plain_args()
   check_texts(texts, min = 1L)
   min_df <- check_count(min_df, "min_df")
   max_features <- check_count(max_features, "max_features")
@@ -558,6 +559,7 @@ baseline_folds <- function(labels, cluster, folds, seed) {
 #' fit$predictions
 hr_baseline_classifier <- function(texts, labels, folds = 5, cluster = NULL, seed = 1,
                                    lambda = 1, min_df = 2, max_features = 5000) {
+  plain_args()
   check_texts(texts)
   n <- length(texts)
   labels <- baseline_labels(labels, n)
@@ -770,6 +772,7 @@ wss_at <- function(relevant_in_order, r = 0.95) {
 hr_baseline_ranker <- function(texts, labels, seed_n = c(1, 1), batch = 1,
                                model = c("logistic", "naive_bayes"), seed = 1,
                                lambda = 1, min_df = 2, max_features = 5000) {
+  plain_args(amounts = "labels")
   check_texts(texts)
   n <- length(texts)
   y <- relevance_labels(labels, n)

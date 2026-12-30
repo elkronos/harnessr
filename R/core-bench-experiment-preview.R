@@ -52,6 +52,7 @@
 hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_usd = NULL,
                                   workers = 1L, reruns = NULL, pilot = NULL, p_disc = NULL,
                                   icc = NULL) {
+  plain_args()
   exp_check_arms(arms)
   exp_check_design(seeds, max_usd, run_usd, workers)
   if (!is.null(pilot) && !inherits(pilot, "hr_experiment_pilot")) {
@@ -229,6 +230,8 @@ print.hr_experiment_preview <- function(x, ...) {
 #' pilot
 hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L, seeds = 1:2,
                                 run_usd = NULL, task_seed = 1L, ...) {
+  # hr_experiment() converts the tasks, and knows their earlier hashes.
+  plain_args(skip = "tasks")
   if (missing(max_usd) || is.null(max_usd)) {
     gr_abort("A pilot needs a budget: give `max_usd`.", class = "gr_bad_setting")
   }

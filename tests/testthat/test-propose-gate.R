@@ -223,3 +223,16 @@ test_that("a proposal's change and the gate's arms take each name once", {
   expect_error(harnessr:::improve_check_change(p, list(a = hr_config(), b = hr_config(), a = hr_config()),
                                                data.frame(arm = "a")), "'a'", class = "gr_bad_setting")
 })
+
+test_that("a 64-bit integer cost or start time is held against the budget and the registration as its value", {
+  p <- hr_propose("cheaper", hr_contrast("new", "reference", margin = 0.1, cost_test = FALSE),
+                  change = "shorter", hypothesis = "As good.", search_tasks = "s01", max_usd = 5)
+  runs <- gate_runs(n_tasks = 40)
+  runs$spent_usd <- as_int64(rep(1, 80))
+  expect_error(hr_gate(p, runs), "spent 80 US dollars", class = "hr_gate_over_budget")
+  runs$spent_usd <- as_int64(rep(c(1, 0), c(2, 78)))
+  g <- hr_gate(p, runs)
+  expect_equal(g$spent_usd, 2)
+  runs$started <- as_int64(rep(1e9, 80))
+  expect_error(hr_gate(p, runs), class = "hr_registration_after_scoring")
+})

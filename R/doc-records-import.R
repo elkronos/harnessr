@@ -1086,6 +1086,7 @@ finish_records <- function(df) {
 #' recs$records[, c("authors", "year", "title", "doi", "retrieved")]
 gr_records <- function(exports, files = NULL, search = NULL,
                        dedupe = c("doi+title", "doi", "none")) {
+  whole_args()
   dedupe <- match.arg(dedupe)
   if (!is.null(search) && !inherits(search, "gr_search")) {
     gr_abort("`search` must come from gr_search().", class = "gr_bad_search")
@@ -1471,6 +1472,7 @@ print.gr_records <- function(x, ...) {
 #' )
 gr_search <- function(databases, dates = NULL, limits = NULL, registration = NA_character_,
                       other = NULL, notes = NULL) {
+  whole_args()
   db <- unlist(databases, use.names = TRUE)
   if (!length(db) || is.null(names(db)) || any(!nzchar(names(db)))) {
     gr_abort(paste0("`databases` must be named: the name is the source and the value is the ",

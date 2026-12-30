@@ -832,7 +832,7 @@ check_option <- function(name, value) {
 #' hr_options("verbose")
 #' hr_options(old)
 hr_options <- function(...) {
-  args <- list(...)
+  args <- plain_values(list(...))
   merged <- function() {
     out <- gr_defaults
     cur <- as.list(hr_state$options %||% list())

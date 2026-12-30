@@ -183,6 +183,7 @@ hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0
                              trace = NULL, summary_model = NULL, summary_max_output = NULL,
                              test_tools = "run_tests", write_tools = c("edit", "create"),
                              summary_effort = NULL, summary_prompt = NULL) {
+  plain_args()
   if (!is_nonblank(strategy)) {
     gr_abort("`strategy` must be a context strategy's name.", class = "gr_bad_setting")
   }

@@ -27,6 +27,48 @@ ag_state$tools <- list()
 ag_state$sandboxes <- list()
 ag_state$loops <- list()
 
+#' Every 64-bit integer vector in `v` as ordinary numbers, or as text when one
+#' is past the 2^53 a double holds exactly: `v` itself, the columns of a data
+#' frame and the entries of a plain list. An object that is neither is left as
+#' it is. The class keeps its numbers in the bits of a double, and with 'bit64'
+#' not loaded they read as tiny fractions; 'jsonlite' writes their digits.
+#' @noRd
+ag_plain_values <- function(v, depth = 0L) {
+  if (inherits(v, "integer64")) {
+    out <- jsonlite::fromJSON(jsonlite::toJSON(structure(as.vector(unclass(v)), class = "integer64"),
+                                               digits = NA, na = "null"), bigint_as_char = TRUE)
+    if (!length(out)) out <- numeric(0)
+    if (is.logical(out) || is.list(out)) out <- rep(NA_real_, length(v))
+    return(stats::setNames(out, names(v)))
+  }
+  if (!is.list(v) || depth > 16L || (is.object(v) && !inherits(v, c("data.frame", "AsIs")))) return(v)
+  parts <- unclass(v)
+  hit <- FALSE
+  for (i in which(vapply(parts, function(e) is.list(e) || inherits(e, "integer64"), NA))) {
+    new <- ag_plain_values(parts[[i]], depth + 1L)
+    if (identical(new, parts[[i]])) next
+    parts[[i]] <- new
+    hit <- TRUE
+  }
+  if (!hit) return(v)
+  oldClass(parts) <- oldClass(v)
+  parts
+}
+
+#' The first line of every export of this layer that takes data: the arguments
+#' the caller gave, put through ag_plain_values().
+#' @noRd
+ag_plain_args <- function(env = parent.frame()) {
+  for (k in setdiff(ls(env, all.names = TRUE, sorted = FALSE), "...")) {
+    if (eval(call("missing", as.name(k)), env)) next
+    old <- get(k, envir = env, inherits = FALSE)
+    if (!is.list(old) && !inherits(old, "integer64")) next
+    new <- ag_plain_values(old)
+    if (!identical(new, old)) assign(k, new, envir = env)
+  }
+  invisible(NULL)
+}
+
 #' Raise an error of the agent layer, with classes `class`, then "gr_error".
 #' The agent layer cannot use the core's internal gr_abort(); this gives the
 #' same condition shape.

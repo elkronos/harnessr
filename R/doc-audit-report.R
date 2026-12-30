@@ -208,6 +208,7 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
                             synthesis = NULL, protocol = NULL, title = NULL,
                             claims = NULL, records = NULL, calibration = NULL,
                             answer = NULL, open = interactive(), recall = NULL) {
+  whole_args()
   # `claims` and `records` are APPENDED, not slotted in where they belong
   # thematically. Inserting `claims` fourth silently rebound the fourth
   # positional argument of every existing call: gr_audit_report(p, s, x, syn)

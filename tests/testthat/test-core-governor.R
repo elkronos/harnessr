@@ -496,3 +496,14 @@ test_that("a batch item refused by its share after its first request does not st
   expect_false(isTRUE(tr$budget_stop))
   expect_length(tr$refusals, 0L)
 })
+
+test_that("a limit given as a 64-bit integer is the number it holds", {
+  gov <- hr_governor(max_calls = as_int64(7), max_steps = as_int64(3), max_wall_clock_s = as_int64(60))
+  expect_equal(unlist(gov[c("max_calls", "max_steps", "max_wall_clock_s")]),
+               c(max_calls = 7, max_steps = 3, max_wall_clock_s = 60))
+  expect_true(hr_call(hr_mock_client(function(m, p) "ok"), "hi", trace = hr_trace(governor = gov))$ok)
+  expect_equal(hr_config("laptop", budget.max_steps = as_int64(9))$values[["budget.max_steps"]], 9)
+  old <- hr_options(max_calls = as_int64(8))
+  on.exit(hr_options(old))
+  expect_equal(hr_options("max_calls"), 8)
+})

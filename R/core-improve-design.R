@@ -126,6 +126,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
                             power = 0.8, size_by = c("gate", "formula"),
                             base = NULL, search_tasks = character(0), signoff_rule = NULL,
                             cost_test = TRUE) {
+  plain_args()
   size_by <- match.arg(size_by)
   if (!isTRUE(cost_test) && !isFALSE(cost_test)) {
     gr_abort("`cost_test` must be TRUE or FALSE.", class = "gr_bad_setting")

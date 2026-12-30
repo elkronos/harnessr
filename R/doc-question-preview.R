@@ -50,6 +50,7 @@
 #' unlink(f)
 #' @export
 gr_read_preview <- function(sources, source, question, spec) {
+  whole_args()
   force(sources)
   force(source)
   force(question)
@@ -71,6 +72,7 @@ gr_read_preview <- function(sources, source, question, spec) {
 #' @rdname gr_read_preview
 #' @export
 gr_check_preview <- function(preview, sources, source, question, spec, ..., allow_local = FALSE) {
+  whole_args()
   if (...length() || !identical(allow_local, TRUE)) {
     gr_abort("Set allow_local = TRUE to check this file locally.", class = "gr_preview_denied")
   }

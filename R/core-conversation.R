@@ -364,6 +364,7 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
                             summary_effort = NULL, summary_max_output = NULL,
                             summary_tags = "refetchable", summary_trigger = 0.85,
                             summary_keep = 0.5, summary_recent = 4L, summary_segment = NULL) {
+  plain_args()
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client(), hr_mock_client() or another client constructor.",
              class = "gr_bad_setting")

@@ -154,6 +154,7 @@ gr_condensation_check <- function(text = NULL, n_facts = 6L, n_lures = 2L, corre
                                   n_documents = 1L, paragraphs = 12L,
                                   orders = c("forward", "reversed"), seed = 1L,
                                   split = "test") {
+  whole_args()
   whole <- function(x, lo, hi, what) {
     ok <- is.numeric(x) && length(x) == 1L && !is.na(x) && x == round(x) && x >= lo && x <= hi
     if (!ok) gr_abort(sprintf("`%s` must be one whole number from %s to %s.", what, lo, hi),
@@ -340,6 +341,7 @@ print.gr_condensation_check <- function(x, ...) {
 #' @rdname gr_condensation_check
 #' @export
 gr_condensation_summary <- function(check, bench) {
+  whole_args()
   if (!inherits(check, "gr_condensation_check")) {
     gr_abort("`check` must come from gr_condensation_check().", class = "gr_bad_setting")
   }

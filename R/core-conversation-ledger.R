@@ -447,6 +447,7 @@ conv_ledger_log_frame <- function(log) {
 #' hr_ledger(conv)[, c("id", "text", "status", "by")]
 #' hr_ledger(conv, "deltas")[, c("seq", "op", "applied")]
 hr_ledger <- function(conv, what = c("items", "deltas")) {
+  plain_args()
   conv_ledger_need(conv)
   if (identical(what, c("items", "deltas"))) what <- "items"
   if (!is.character(what) || length(what) != 1L || is.na(what) ||
@@ -528,6 +529,7 @@ hr_ledger <- function(conv, what = c("items", "deltas")) {
 #' cat(cl$calls()[[4]]$messages[[7]]$content)
 hr_ledger_add <- function(conv, text, turns, status = "active", reason = NULL,
                           rejected = NULL, lock = FALSE) {
+  plain_args()
   conv_ledger_need(conv)
   if (missing(turns)) turns <- NULL
   if (!is_one_text(text)) gr_abort("`text` must be one non-empty string.", class = "gr_bad_setting")
@@ -540,6 +542,7 @@ hr_ledger_add <- function(conv, text, turns, status = "active", reason = NULL,
 #' @export
 hr_ledger_edit <- function(conv, id, text = NULL, status = NULL, turns = NULL, reason = NULL,
                            rejected = NULL, lock = NULL) {
+  plain_args()
   conv_ledger_need(conv)
   if (is.null(turns)) {
     i <- if (is.numeric(id) && length(id) == 1L && !is.na(id)) conv_ledger_index(conv, id) else NA
@@ -558,6 +561,7 @@ hr_ledger_edit <- function(conv, id, text = NULL, status = NULL, turns = NULL, r
 #' @export
 hr_ledger_supersede <- function(conv, id, text, turns, status = "active", reason = NULL,
                                 rejected = NULL, lock = FALSE) {
+  plain_args()
   conv_ledger_need(conv)
   if (missing(turns)) turns <- NULL
   if (!is_one_text(text)) gr_abort("`text` must be one non-empty string.", class = "gr_bad_setting")

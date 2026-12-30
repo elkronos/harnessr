@@ -233,6 +233,7 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
                                     "pairwise"),
                            items, path = NULL, blind = TRUE, reviewers = 1, fields = NULL,
                            rubric = NULL, overwrite = FALSE) {
+  whole_args()
   kind <- match.arg(kind)
   rubric <- label_rubric(rubric, kind)
   if (!isTRUE(blind) && !isFALSE(blind)) {
@@ -524,6 +525,7 @@ check_unfilled <- function(files, sheet, kind, own = character(0)) {
 #' unlink(path)
 gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NULL,
                            levels = NULL, assignment = NULL) {
+  whole_args()
   kinds <- names(.gr_label_kinds)
   if (missing(kind) || !is.character(kind) || length(kind) != 1L || !kind %in% kinds) {
     gr_abort(sprintf("`kind` must be one of %s.", paste(sprintf("'%s'", kinds), collapse = ", ")),
@@ -1145,6 +1147,42 @@ whole_numbers <- function(v) {
 whole_columns <- function(df) {
   for (i in which(vapply(df, inherits, logical(1), "integer64"))) df[[i]] <- whole_numbers(df[[i]])
   df
+}
+
+#' Every 64-bit integer vector in `v` as whole_numbers() gives it: `v` itself,
+#' the columns of a data frame and the entries of a plain list. An object that
+#' is neither is left as it is.
+#' @noRd
+whole_values <- function(v, depth = 0L) {
+  if (inherits(v, "integer64")) return(whole_numbers(v))
+  if (!is.list(v) || depth > 16L || (is.object(v) && !inherits(v, c("data.frame", "AsIs")))) return(v)
+  parts <- unclass(v)
+  hit <- FALSE
+  for (i in which(vapply(parts, function(e) is.list(e) || inherits(e, "integer64"), NA))) {
+    new <- whole_values(parts[[i]], depth + 1L)
+    if (identical(new, parts[[i]])) next
+    parts[[i]] <- new
+    hit <- TRUE
+  }
+  if (!hit) return(v)
+  oldClass(parts) <- oldClass(v)
+  parts
+}
+
+#' The first line of every export of this layer that takes data: the arguments
+#' the caller gave, with their 64-bit integers as ordinary numbers, before `[`
+#' or as.character() can read the bits of one as a tiny fraction. The core has
+#' plain_args() for its own.
+#' @noRd
+whole_args <- function(env = parent.frame()) {
+  for (k in setdiff(ls(env, all.names = TRUE, sorted = FALSE), "...")) {
+    if (eval(call("missing", as.name(k)), env)) next
+    old <- get(k, envir = env, inherits = FALSE)
+    if (!is.list(old) && !inherits(old, "integer64")) next
+    new <- whole_values(old)
+    if (!identical(new, old)) assign(k, new, envir = env)
+  }
+  invisible(NULL)
 }
 
 #' Read the sheets as text, every column, and stack them, with the file and

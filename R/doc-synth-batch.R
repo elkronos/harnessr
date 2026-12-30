@@ -535,6 +535,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
                           prominence = c(top = 1/3, middle = 1/3), study_weights = NULL,
                           revision_check = c("lexicon", "judge"), context_policy = NULL,
                           context_order = c("relevance", "document", "edges")) {
+  whole_args()
   cite_style <- match.arg(cite_style)
   judge <- revision_check_spec(revision_check)
   revision_check <- if (is.null(judge)) match.arg(revision_check) else "judge"

@@ -114,6 +114,7 @@
 #' hr_store_runs(s, since = "2000-01-01", tags = "example")$calls
 #' unlink(s$path, recursive = TRUE)
 hr_store_runs <- function(store, ..., since = NULL, all = FALSE) {
+  plain_args()
   store <- store_open(store)
   filters <- list(...)
   if (length(filters) && (is.null(names(filters)) || !all(nzchar(names(filters))))) {

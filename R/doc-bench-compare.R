@@ -123,6 +123,7 @@
 gr_compare <- function(source, question, recipes = c("fast", "needle", "thorough"),
                        client = NULL, allow_duplicates = FALSE,
                        on_error = c("continue", "stop"), correct = NULL, ...) {
+  whole_args()
   on_error <- match.arg(on_error)
   if (!is.null(correct) && !is.function(correct) &&
       !(is.character(correct) && length(correct) && all(vapply(correct, is_nonblank, logical(1))))) {

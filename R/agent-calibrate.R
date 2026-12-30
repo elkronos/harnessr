@@ -173,6 +173,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                          adjust = c("bonferroni", "none"),
                          tasks_changed = c("error", "warning", "ignore"),
                          sandbox_args = list()) {
+  ag_plain_args()
   if (missing(max_usd) || !is.numeric(max_usd) || length(max_usd) != 1L || is.na(max_usd) ||
       max_usd <= 0) {
     ag_abort("`max_usd` must be one positive number: calibration calls the model.",

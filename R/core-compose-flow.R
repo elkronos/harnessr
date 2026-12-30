@@ -43,6 +43,7 @@
 hr_node <- function(step, after = NULL, when = NULL, back_to = NULL, max_times = NULL,
                     at_limit = c("stop", "go_on"), save = TRUE, wait_for = NULL,
                     input = c("after", "item")) {
+  plain_args()
   bad <- function(...) gr_abort(sprintf(...), class = c("hr_bad_flow", "gr_bad_setting"))
   if (!inherits(step, "hr_step")) bad("`step` must be a step from hr_step().")
   if (!is.null(after) && (!is.character(after) || anyNA(after) || anyDuplicated(after))) {
@@ -240,6 +241,7 @@ node_line <- function(name, node) {
 #' flow$run("hello", list())
 hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, workers = 1L,
                     version = "0.0.1") {
+  plain_args()
   if (missing(name) || !is_bench_string(name)) {
     gr_abort("A flow needs `name`, one non-blank string.", class = c("hr_bad_flow", "hr_bad_arm"))
   }

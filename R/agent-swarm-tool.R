@@ -98,6 +98,7 @@ ag_swarm <- function(tasks, client, config = hr_config("automated"), dir, max_us
                      workers = 2L, model = NULL, sandbox = NULL,
                      deliver = c("patch", "branch"), approve_rules = NULL, planner = NULL,
                      retry = character(0), worker_setup = NULL, ...) {
+  ag_plain_args()
   deliver <- match.arg(deliver)
   if (missing(dir) || !ag_is_string(dir)) {
     ag_abort("Give `dir`, one folder path for the swarm. Nothing was sent.", "gr_bad_setting")
@@ -631,6 +632,7 @@ print.ag_swarm <- function(x, ...) {
 #' }
 ag_swarm_combine <- function(swarm, tasks = NULL, test = NULL, test_parse = c("testthat", "exit"),
                              deliver = c("patch", "branch"), sandbox = NULL, ...) {
+  ag_plain_args()
   deliver <- match.arg(deliver)
   test_parse <- ag_task_test_parse(test_parse)
   dir <- if (inherits(swarm, "ag_swarm")) attr(swarm, "dir") else swarm

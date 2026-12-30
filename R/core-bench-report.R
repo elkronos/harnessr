@@ -476,6 +476,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
                       auto_bootstrap_at = c(items = 300, clusters = 30), min_runs = 5L,
                       budget_stops = c("withhold", "drop_items", "count_wrong"),
                       registered_items = c("require", "note")) {
+  plain_args()
   method <- match.arg(method)
   budget_stops <- match.arg(budget_stops)
   registered_items <- match.arg(registered_items)
@@ -508,7 +509,8 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   }
   if (confirmatory || !is.null(registration)) check_no_dev(bench)
   if (!is.null(registration) &&
-      !bench_has_hash(bench, registration$reference_hash)) {
+      !bench_has_hash(bench, registration$reference_hash) &&
+      !any(registration$reference_hash %in% attr(bench, "reference_int64_hash", exact = TRUE))) {
     gr_abort(paste0("The benchmark did not score the reference the contrasts were registered ",
                     "against (its reference hash differs or is missing), so the ",
                     "registration does not apply to it."), class = "hr_registration_mismatch")

@@ -596,6 +596,7 @@ validation_from_file <- function(obj) {
 #' hr_judge_validation_check(shared, labels)$ok
 #' unlink(path)
 hr_judge_validation_check <- function(record, labels, tolerance = 0.01) {
+  plain_args()
   validation_check_intact(record, "record")
   if (!is.numeric(tolerance) || length(tolerance) != 1L || is.na(tolerance) ||
       !is.finite(tolerance) || tolerance < 0) {
@@ -803,6 +804,7 @@ print.hr_judge_validation_check <- function(x, ...) {
 hr_judge_revalidate <- function(record, judge_config, items, human, client, governor = NULL,
                                 draw_index = 0L, cluster = NULL, inclusion_prob = NULL,
                                 ceiling = NULL) {
+  plain_args()
   validation_check_intact(record, "record")
   check_judge_config(judge_config)
   if (!hash_same(judge_config$hash, record$config_hash)) {

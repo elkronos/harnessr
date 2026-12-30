@@ -161,6 +161,7 @@
 #' try(hr_judge_config("mock-model", r, mode = "select"))
 hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise"), orders = 2,
                             schema = NULL, positive = NULL) {
+  plain_args()
   mode <- match.arg(mode)
   if (!is_bench_string(model)) {
     gr_abort("`model` must be one non-blank string.", class = "gr_bad_setting")
@@ -431,6 +432,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
                      reference = NULL, model = NULL, orders = 2, rubric, schema = NULL,
                      trace = NULL, governor = NULL, draw_index = 0L, effort = NULL,
                      positive = NULL) {
+  plain_args()
   mode <- match.arg(mode)
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client() or hr_mock_client().", class = "gr_bad_setting")
@@ -928,6 +930,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                               positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL,
                               inclusion_prob = NULL, ceiling = NULL, registration = NULL,
                               cluster = NULL) {
+  plain_args()
   check_judge_config(judge_config)
   cluster <- plain_int64(cluster)
   if (!is.null(cluster) && (!is.data.frame(labels) || length(cluster) != nrow(labels) ||
@@ -1666,6 +1669,7 @@ validation_ceiling_text <- function(x) {
 hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
                             draw_index = 0L, judge_model = judge_config$model,
                             trust = FALSE, admission = NULL) {
+  plain_args()
   check_judge_config(judge_config)
   if (length(judge_model) != 1L || !(is.character(judge_model) || is.na(judge_model)) ||
       (!is.na(judge_model) && !nzchar(trimws(judge_model)))) {
@@ -1912,6 +1916,7 @@ judge_not_admitted_first <- function() {
 #' hr_judge_ppi(judge, human)
 hr_judge_ppi <- function(judge_scores, human_labels, inclusion_prob = NULL, conf = 0.95,
                          tune = TRUE, cluster = NULL) {
+  plain_args(amounts = c("judge_scores", "human_labels"))
   judge_scores <- int64_numbers(judge_scores)
   human_labels <- int64_numbers(human_labels)
   cluster <- plain_int64(cluster)

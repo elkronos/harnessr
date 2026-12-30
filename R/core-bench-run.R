@@ -220,6 +220,7 @@
 #' head(bench[, c("item", "run", "correct", "failure_kind", "draw_index")])
 hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_exact(),
                          split = "test", governor = NULL, seed = 1) {
+  plain_args()
   arms <- check_arms(arms)
   warn_same_config(arms)
   check_reference(reference)
@@ -318,7 +319,7 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
           # A refusal ends the run: it is a budget stop whatever the arm
           # would do next, and catching the signal spares the arm's later
           # requests, which would only be refused in turn.
-          out <- tryCatch(list(value = arm$run(reference$items[[i]], ctx)),
+          out <- tryCatch(list(value = plain_values(arm$run(reference$items[[i]], ctx))),
                           hr_budget_refused = function(e) list(error = e),
                           error = function(e) list(error = e))
           secs <- proc.time()[["elapsed"]] - started
@@ -417,7 +418,7 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   now <- reference_hash(reference)
   before <- c(list(reference = setdiff(c(now, hash_earlier(now)), reference$hash)),
               if (length(arms_was)) list(arms = arms_was))
-  structure(out, class = c("hr_bench", "data.frame"),
+  out <- structure(out, class = c("hr_bench", "data.frame"),
             arms = data.frame(
               arm = names(arms),
               version = vapply(arms, function(a) a$version, character(1)),
@@ -429,15 +430,19 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
             runs = runs, split = split, seed = seed,
             scorer = scorer$name, scorer_provenance = provenance, trace = parent,
             traces = traces)
+  attr(out, "reference_int64_hash") <- reference_int64_hash(reference)
+  out
 }
 
 #' Whether a benchmark scored the reference with the hash `h`, or ran the arm
 #' `arm` with it: by the hash on record, or by the others its content has, which
 #' the benchmark carries. One that carries none may be from an earlier version,
 #' so the hash that version gave the content of `h` counts too. Two earlier
-#' hashes are never compared: two values that now differ can share one.
+#' hashes are never compared: two values that now differ can share one. `given`
+#' has the hashes of what was given with 64-bit integers, before they were made
+#' ordinary numbers: only an earlier version recorded one of those.
 #' @noRd
-bench_has_hash <- function(bench, h, arm = NULL) {
+bench_has_hash <- function(bench, h, arm = NULL, given = NULL) {
   before <- attr(bench, "hashes_before", exact = TRUE)
   if (is.null(arm)) {
     own <- attr(bench, "reference_hash", exact = TRUE)
@@ -447,7 +452,7 @@ bench_has_hash <- function(bench, h, arm = NULL) {
     own <- tab$hash[match(arm, tab$arm)]
     before <- before[["arms"]][[arm]]
   }
-  any(h %in% c(own, before)) || (!length(before) && any(own %in% hash_earlier(h)))
+  any(h %in% c(own, before)) || any(own %in% given) || (!length(before) && any(own %in% hash_earlier(h)))
 }
 
 #' The limit a reader's pre-flight check named when it stopped a run before

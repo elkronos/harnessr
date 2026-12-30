@@ -208,6 +208,7 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
                                  compare_at = c("run", "usd", "tokens"), at = NULL,
                                  accept = NULL, outcome = NULL, by = NULL,
                                  capped = c("as_scored", "drop", "wrong"), acted = TRUE) {
+  plain_args(amounts = outcome)
   old <- options(.hr_number_options)
   on.exit(options(old), add = TRUE)
   margin_given <- !missing(margin)

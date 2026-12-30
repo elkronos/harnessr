@@ -169,6 +169,7 @@ hr_param <- function(name, type = c("integer", "number", "string", "boolean", "e
                      depends_on = NULL, since = NULL, kind = NULL, strict = TRUE,
                      resolve = NULL, who = c("user", "llm_within_bounds", "both", "locked"),
                      tighten_only = NULL) {
+  plain_args()
   if (!is_nonblank(name)) gr_abort("A parameter's `name` must be a non-empty string.",
                                    class = "gr_bad_setting")
   # match.arg() alone stops with a bare "'arg' should be one of", which names
@@ -400,6 +401,7 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
 #' s <- hr_schema(hr_param("order", "enum", choices = c("relevance", "document")))
 #' hr_validate(s, list(order = "doc"))$order
 hr_validate <- function(schema, values = list(), loosen = TRUE) {
+  plain_args()
   if (!inherits(schema, "hr_schema")) gr_abort("`schema` must come from hr_schema().",
                                                class = "gr_bad_setting")
   if (is.null(values)) values <- list()
@@ -570,6 +572,7 @@ param_as_given <- function(x, p, params) x
 #' hr_cost(calls = 4, calls_max = 6)
 hr_cost <- function(calls, calls_max = calls, tokens_in_max = 0, tokens_out_max = 0,
                     embed_max = 0, sends = list(), batched = TRUE) {
+  plain_args()
   num <- function(v, what) {
     v <- suppressWarnings(as.numeric(v))
     if (length(v) != 1L || is.na(v) || v < 0) {

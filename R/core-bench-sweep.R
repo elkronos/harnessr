@@ -108,6 +108,7 @@
 #' aggregate(correct ~ param.top_k + param.max_tokens, bench, mean)
 #' hr_options(old)
 hr_sweep <- function(base, grid, name = NULL) {
+  plain_args()
   grid <- sweep_grid(grid)
   n <- nrow(grid)
   if (!is.null(name) && (!is.character(name) || !(length(name) %in% c(1L, n)) ||

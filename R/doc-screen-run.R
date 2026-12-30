@@ -524,6 +524,7 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
                       second_model = NULL, stop_rule = c("advise", "act"),
                       stop_target = 0.95, stop_alpha = 0.05,
                       screen_on = c("documents", "abstracts"), concurrent = 1L, ...) {
+  whole_args()
   unclear <- match.arg(unclear)
   stop_rule <- match.arg(stop_rule)
   screen_on <- match.arg(screen_on)

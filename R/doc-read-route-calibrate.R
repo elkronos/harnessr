@@ -177,6 +177,7 @@ gr_route_calibrate <- function(set, root, client, dir,
                                tasks_changed = c("error", "warning", "ignore"),
                                reserve_run = TRUE, apply = FALSE,
                                changed = c("error", "warning", "allow")) {
+  whole_args()
   if (!isTRUE(apply) && !isFALSE(apply)) {
     gr_abort("`apply` must be TRUE or FALSE.", class = "gr_bad_setting")
   }

@@ -292,6 +292,7 @@ ctx_replay_grown <- function(prompt, key, before, reply) {
 hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraints = NULL,
                               task = NULL, plant = NULL, prices = NULL, client = NULL,
                               labels = NULL, ..., cache_options = list(), summary_output_tokens = NULL) {
+  plain_args()
   if (length(cache_options) &&
       (!is.list(cache_options) || is.null(names(cache_options)) || anyDuplicated(names(cache_options)) ||
        !all(names(cache_options) %in% c("ttl_s", "min_prefix", "breakpoints", "tool_tokens")) ||
@@ -502,6 +503,7 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
 #' hr_context_compare(tr, c("none", "clear_tool_outputs"), budget = 3000,
 #'                    plant = c(first = "result 1"))
 hr_context_compare <- function(trace, strategies, ...) {
+  plain_args()
   if (!is.character(strategies) || !length(strategies) || anyNA(strategies)) {
     gr_abort("`strategies` must name registered context strategies.", class = "gr_bad_setting")
   }

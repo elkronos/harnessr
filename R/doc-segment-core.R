@@ -73,6 +73,7 @@
 #' gr_chunk_stats(ch)
 new_chunks <- function(text, method, spec, page = NA_integer_, section = NA_character_,
                        block_id = NA_integer_, extra = list(), source_text = NULL) {
+  whole_args()
   text <- vapply(text %||% character(0), as_chr1, character(1), USE.NAMES = FALSE)
   keep <- has_content(text)
   text <- text[keep]

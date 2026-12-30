@@ -76,6 +76,7 @@
 #' answer_document(txt, "What is the answer?", "fast", client = cl, return = "text")
 answer_document <- function(source, question, recipe = "auto", client = NULL,
                             return = c("answer", "text", "json"), trace = NULL, ...) {
+  whole_args()
   return <- match.arg(return)
   # UTF-8 and labelled, before it is pasted next to the document's text; see
   # gr_read().
@@ -349,6 +350,7 @@ override_held_value <- function(ctor, held, nm) {
 #' @noRd
 apply_overrides <- function(rec, overrides) {
   if (!length(overrides)) return(rec)
+  overrides <- whole_values(overrides)
   if (is.null(names(overrides)) || any(!nzchar(names(overrides)))) {
     gr_abort("Overrides passed through `...` must be named.")
   }

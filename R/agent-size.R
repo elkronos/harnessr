@@ -55,6 +55,7 @@
 #' ag_sandbox_size(task, sandbox = "copy")$runs
 ag_sandbox_size <- function(tasks, memory = "8g", cpus = NULL, repeats = 1L,
                             sandbox = "container", timeout = 900, repo = NULL, ...) {
+  ag_plain_args()
   if (inherits(tasks, "ag_task")) tasks <- list(tasks)
   if (inherits(tasks, "ag_task_set")) tasks <- ag_task_set_tasks(tasks, repo)
   if (!is.list(tasks) || !length(tasks) || !all(vapply(tasks, inherits, logical(1), "ag_task"))) {

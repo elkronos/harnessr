@@ -105,6 +105,7 @@
 ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_usd = 1,
                     max_steps = 8L, client = NULL, task = NULL, run_dir = NULL,
                     max_input_chars = 50000L, start = c("commit", "patch"), version = "0.0.1") {
+  ag_plain_args()
   start <- tryCatch(match.arg(start), error = function(e) {
     ag_abort("`start` must be \"commit\" or \"patch\".", "gr_bad_setting")
   })

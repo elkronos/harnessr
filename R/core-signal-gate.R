@@ -169,6 +169,7 @@ hr_gate_threshold <- function(cal, action, risk = c("error_among_accepted", "mis
                               alpha, delta = 0.05, grid = NULL,
                               zero_errors = c("clusters", "items"),
                               cluster_floor = TRUE) {
+  plain_args()
   if (!inherits(cal, "hr_calibration")) {
     gr_abort("`cal` must come from hr_calibrate_signal().", class = "gr_bad_setting")
   }
@@ -360,6 +361,7 @@ gate_deff <- function(k_j, n_j, zero = "clusters") {
 #' # With no calibration record the signal stays advisory.
 #' hr_apply_signal(sig, pol)
 hr_signal_policy <- function(signal, action, on_fail = c("route_check", "route_person", "ignore")) {
+  plain_args()
   for (a in list(list("signal", signal), list("action", action))) {
     v <- a[[2]]
     if (!is.character(v) || length(v) != 1L || !is_nonblank(v)) {
@@ -386,6 +388,7 @@ hr_signal_policy <- function(signal, action, on_fail = c("route_check", "route_p
 #'   the policy's `on_fail`) and `reason`.
 #' @export
 hr_apply_signal <- function(sig, policy, cal = NULL, key = NULL) {
+  plain_args()
   if (!inherits(policy, "hr_signal_policy")) {
     gr_abort("`policy` must come from hr_signal_policy().", class = "gr_bad_setting")
   }

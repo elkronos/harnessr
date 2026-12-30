@@ -94,6 +94,7 @@
 ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), client = NULL,
                                model = NULL, max_usd = 1, name = set$name,
                                max_test_tokens = NULL, max_output = 4000L) {
+  ag_plain_args()
   if (!inherits(set, "ag_task_set")) ag_abort("`set` must come from ag_task_set().",
                                                "gr_bad_setting")
   apply <- match.arg(apply)

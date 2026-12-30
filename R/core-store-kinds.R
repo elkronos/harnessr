@@ -104,6 +104,7 @@
 #' unlink(s$path, recursive = TRUE)
 hr_register_store_kind <- function(class, to_record, from_record = NULL,
                                    side = c("runs", "heldout"), name, test = NULL) {
+  plain_args()
   if (!is.character(class) || length(class) != 1L || is.na(class) || !nzchar(class)) {
     gr_abort("`class` must be one class name.", class = "gr_bad_setting")
   }

@@ -52,6 +52,7 @@
 #' ref <- hr_config("automated")
 #' ag_swarm_arm(ref, parts = ag_swarm_planner(max_agents = 3))
 ag_swarm_planner <- function(max_agents = 4L, model = NULL, client = NULL) {
+  ag_plain_args()
   if (!is.numeric(max_agents) || length(max_agents) != 1L || !is.finite(max_agents) ||
       max_agents < 2 || max_agents != round(max_agents)) {
     ag_abort("`max_agents` must be one whole number of 2 or more.", "gr_bad_setting")

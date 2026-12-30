@@ -198,6 +198,7 @@ gr_cleaners <- function() {
 #' # Every step reports what it took out.
 #' vapply(attr(out, "gr_clean_log"), function(s) s$chars_removed, integer(1))
 gr_clean <- function(text, steps = NULL, opts = list()) {
+  whole_args()
   text <- vapply(text %||% character(0), as_chr1, character(1), USE.NAMES = FALSE)
   if (!length(text)) return(text)
   opts_once(opts, "opts")

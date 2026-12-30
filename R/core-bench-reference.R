@@ -88,10 +88,15 @@
 hr_reference <- function(items, labels, cluster,
                          split = c("dev", "exploratory", "calibration", "test", "final"),
                          inclusion_prob = 1, strata = NULL, coders = NULL) {
+  plain_args(skip = "items")
+  given <- items
+  items <- plain_values(items)
   ref <- new_reference(items, labels, cluster, split, inclusion_prob, strata, coders,
                        missing(split))
   ref$.lock <- new.env(parent = emptyenv())
   ref$.lock$locked <- FALSE
+  # Kept for reference_int64_hash(), only when there was something to convert.
+  if (!identical(given, items)) attr(ref, "int64_items") <- as.list(given)
   structure(ref, class = "hr_reference")
 }
 
@@ -100,6 +105,7 @@ hr_reference <- function(items, labels, cluster,
 hr_reference_add <- function(reference, items, labels, cluster,
                              split = c("dev", "exploratory", "calibration", "test", "final"),
                              inclusion_prob = 1, strata = NULL, coders = NULL) {
+  plain_args(skip = "items")
   check_reference(reference)
   if (isTRUE(reference$.lock$locked)) {
     gr_abort(sprintf(paste0(
@@ -108,6 +114,8 @@ hr_reference_add <- function(reference, items, labels, cluster,
       "Build a new reference with hr_reference() and score it from the start."),
       reference$.lock$locked_at), class = "hr_reference_locked")
   }
+  given <- items
+  items <- plain_values(items)
   add <- new_reference(items, labels, cluster, split, inclusion_prob, strata, coders,
                        missing(split))
   clash <- intersect(add$ids, reference$ids)
@@ -135,6 +143,11 @@ hr_reference_add <- function(reference, items, labels, cluster,
   out$hash <- reference_hash(out)
   # The same lock: a benchmark that scores either one locks both.
   out$.lock <- reference$.lock
+  before <- attr(reference, "int64_items", exact = TRUE)
+  if (!is.null(before) || !identical(given, items)) {
+    attr(out, "int64_items") <- c(before %||% reference$items,
+                                  if (identical(given, items)) add$items else as.list(given))
+  }
   structure(out, class = "hr_reference")
 }
 
@@ -257,6 +270,20 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
 reference_hash <- function(ref) {
   hr_hash(unclass(ref)[c("ids", "items", "labels", "cluster", "split", "inclusion_prob",
                          "strata", "coders")])
+}
+
+#' The hashes an earlier version gave a reference whose items held 64-bit
+#' integers, which it kept as they came. NULL for any other. A benchmark or a
+#' registration recorded under one of them is still of this reference.
+#' @noRd
+reference_int64_hash <- function(ref) {
+  items <- attr(ref, "int64_items", exact = TRUE)
+  if (is.null(items)) return(NULL)
+  ref <- unclass(ref)
+  names(items) <- ref$ids
+  ref$items <- items
+  was <- reference_hash(ref)
+  c(was, hash_earlier(was))
 }
 
 #' A reference, checked: built by hr_reference() and not changed since.

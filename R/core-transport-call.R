@@ -361,6 +361,7 @@ hr_call <- function(client, messages, model = NULL, max_output = NULL,
                     temperature = NULL, schema = NULL, schema_name = "result",
                     trace = NULL, label = "call", ..., effort = NULL, draw_index = 0L,
                     closing = FALSE, tools = NULL) {
+  plain_args()
   # Checked here too, so the error names the function the user called.
   if (!inherits(client, "gr_client")) gr_abort("`client` must come from hr_client() or hr_mock_client().")
   check_trace(trace)

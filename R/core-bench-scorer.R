@@ -320,7 +320,7 @@ score_output <- function(scorer, item, output, label, where, labelled = TRUE) {
   # the report of a fault never stops on that fault.
   name <- answer_utf8(as.character(scorer$name))
   where <- answer_utf8(as.character(where))
-  res <- tryCatch(scorer$fn(item, output, label), error = function(e) {
+  res <- tryCatch(plain_values(scorer$fn(item, output, label)), error = function(e) {
     if (inherits(e, "gr_error")) stop(e)
     msg <- sub("[.[:space:]]+$", "", answer_utf8(conditionMessage(e)))
     gr_abort(sprintf(paste0("Scorer '%s' stopped on %s: %s. A scorer must return a result for ",

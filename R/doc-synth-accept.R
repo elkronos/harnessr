@@ -53,6 +53,7 @@ repair_candidate <- function(op, pieces, flagged, x, mode, ids) {
 #' @rdname gr_repair
 #' @export
 gr_accept_repairs <- function(repair, synthesis, rows) {
+  whole_args()
   x <- gr_validate_synthesis(synthesis)
   if (!inherits(repair, "gr_repair") || !identical(repair$mode, "suggest") ||
       !is.null(repair$problem) || !identical(repair$proposal_id, repair_proposal_id(repair)) ||

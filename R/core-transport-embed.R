@@ -103,6 +103,7 @@
 hr_embed <- function(client, texts, model = NULL, batch_size = 64L, cache = NULL,
                      trace = NULL, fallback = c("lexical", "error", "none"),
                      embedder = NULL) {
+  plain_args()
   fallback <- match.arg(fallback)
   trace_writable(trace)
   texts <- vapply(texts %||% character(0), as_chr1, character(1), USE.NAMES = FALSE)

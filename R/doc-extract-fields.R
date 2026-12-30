@@ -63,6 +63,7 @@
 #' gr_field("Overall direction of the result", type = "enum",
 #'          values = c("positive", "null", "mixed", "negative"))
 gr_field <- function(description, type = "string", values = NULL) {
+  whole_args()
   type <- match.arg(as_chr1(type), .gr_field_types)
   if (identical(type, "enum") && !length(values)) {
     gr_abort("A field of type 'enum' needs `values`.", class = "gr_bad_field")

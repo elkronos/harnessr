@@ -53,6 +53,7 @@
 #' exp <- hr_experiment(arms, tasks, runner, dir = tempfile(), seeds = 1:2)
 #' hr_findings(exp)
 hr_findings <- function(x) {
+  plain_args()
   old <- options(.hr_number_options)
   on.exit(options(old), add = TRUE)
   runs <- improve_runs(x)

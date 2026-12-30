@@ -59,6 +59,7 @@
 #'         args = list(path = list(type = "string", description = "A file, relative to the root.")))
 #' # Then: hr_config("automated", tools.extra = "count_lines")
 ag_tool <- function(name, fn, description, args = NULL, version = NULL, example = NULL) {
+  ag_plain_args()
   if (!is.function(fn)) ag_abort("`fn` must be a function.", "gr_bad_setting")
   # Registered under a built-in's name it would be offered in that tool's
   # place for the rest of the session, to every run.
@@ -129,7 +130,7 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
     }
     if (wants_ctx) call_args$.ctx <- ctx
     warned <- character(0)
-    out <- tryCatch(withCallingHandlers(do.call(fn, call_args), warning = function(w) {
+    out <- tryCatch(withCallingHandlers(ag_plain_values(do.call(fn, call_args)), warning = function(w) {
       warned <<- c(warned, conditionMessage(w))
       invokeRestart("muffleWarning")
     }), error = function(e) list(text = paste("Error:", conditionMessage(e)), ok = FALSE))

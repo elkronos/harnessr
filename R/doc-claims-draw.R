@@ -380,6 +380,7 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
                       include_unclear = FALSE, trace = NULL, bib = NULL, effort = NULL,
                       unverified = c("exclude", "include"), moderators = NULL,
                       state_direction = FALSE) {
+  whole_args()
   unverified <- match.arg(unverified)
   if (!isTRUE(state_direction) && !isFALSE(state_direction)) {
     gr_abort("`state_direction` must be TRUE or FALSE.", class = "gr_bad_setting")

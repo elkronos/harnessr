@@ -84,6 +84,19 @@
 #' shout("hello", list(step_params = attr(shout, "resolved")))
 hr_step <- function(name, fn = NULL, params = list(), schema = NULL, input = NULL,
                     output = NULL, version = "0.0.1", build = NULL, skill = NULL) {
+  plain_args(skip = "params")
+  now <- plain_values(params)
+  out <- step_make(name, fn, now, schema, input, output, version, build, skill)
+  # The step as an earlier version made it, for the hash of a chain with it.
+  if (!identical(now, params)) {
+    attr(out, "int64_form") <- step_make(name, fn, params, schema, input, output, version, build, skill)
+  }
+  out
+}
+
+#' Check the parts of a step and build it, with `params` as they are.
+#' @noRd
+step_make <- function(name, fn, params, schema, input, output, version, build, skill) {
   if (missing(name) || !is_bench_string(name)) {
     gr_abort("`name` must be one non-blank string.", class = c("hr_bad_step", "gr_bad_setting"))
   }
@@ -325,6 +338,14 @@ hr_chain <- function(..., name, version = "0.0.1") {
   run <- chain_run(chain_fp, lapply(steps, step_runner), nms,
                    lapply(steps, function(s) attr(s, "resolved", exact = TRUE)))
   arm <- steps_arm(name, run, steps, chain_fp, version)
+  was <- lapply(steps, attr, "int64_form", exact = TRUE)
+  if (!all(vapply(was, is.null, NA))) {
+    was[vapply(was, is.null, NA)] <- steps[vapply(was, is.null, NA)]
+    old <- withCallingHandlers(do.call(hr_chain, c(was, list(name = name, version = version))),
+                               hr_chain_gap = function(w) invokeRestart("muffleWarning"))
+    attr(arm, "int64_hash") <- attr(old, "int64_hash", exact = TRUE) %||%
+      c(old$hash, hash_earlier(old$hash))
+  }
   arm_annotate(arm, rebuild = chain_rebuild(arm))
 }
 
@@ -494,7 +515,7 @@ hr_settings <- function(x) {
 #' # A single step takes the setting's own name.
 #' attr(hr_set(gr_step_retrieve(), top_k = 2), "resolved")$top_k
 hr_set <- function(x, ...) {
-  changes <- list(...)
+  changes <- plain_values(list(...))
   # A setting named x is matched to the argument, and the step is in `...`.
   if (!missing(x) && !inherits(x, c("hr_step", "hr_arm")) && length(changes)) {
     i <- if (is.null(names(changes))) 1L else match("", names(changes))

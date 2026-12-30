@@ -309,6 +309,7 @@ kappa_boot <- function(cells, n, conf) {
 hr_agreement <- function(x, y = NULL, coders = NULL,
                          level = c("nominal", "ordinal", "interval", "ratio"),
                          positive = NULL, B = 2000, conf = 0.95, seed = 1) {
+  plain_args()
   level <- match.arg(level)
   check_conf(conf)
   check_boot(B, seed)

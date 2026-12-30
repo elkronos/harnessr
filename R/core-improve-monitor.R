@@ -109,6 +109,7 @@
 #' hr_monitor(runs, window = 20, config = hr_config(improve.mode = "propose"))$proposals
 hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"), conf = 0.95,
                        config = NULL, pass_interval = c("wald", "newcombe"), min_known = NULL) {
+  plain_args()
   pass_interval <- match.arg(pass_interval)
   if (!is.null(config)) {
     config_check(config)

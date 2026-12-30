@@ -336,6 +336,7 @@ command_expect_pass <- function(x, p, params) {
 #' unlink(f)
 hr_step_command <- function(name, argv, parse = c("exit", "testthat"), timeout = 60,
                             held = FALSE, wd = NULL, expect_pass = NULL) {
+  plain_args()
   if (missing(name) || !is_bench_string(name)) {
     gr_abort("`name` must be one non-blank string.", class = c("hr_bad_step", "gr_bad_setting"))
   }
@@ -918,6 +919,7 @@ command_no_failures <- function() {
 #' # A small limit keeps the status and the last lines of the output.
 #' cat(hr_command_digest(res, max_chars = 100))
 hr_command_digest <- function(x, max_chars = 2000) {
+  plain_args()
   if (!inherits(x, "hr_command_result")) {
     gr_abort(paste0("`x` must be a command result, such as `$check` of a step from ",
                     "hr_step_command()."), class = "gr_bad_setting")

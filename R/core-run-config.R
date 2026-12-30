@@ -805,12 +805,13 @@ config_caps <- function(caps) {
 #' hr_config("laptop", caps = "off")$caps_off
 hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay = NULL,
                       caps = NULL) {
+  plain_args()
   profile <- tryCatch(match.arg(profile), error = function(e) {
     gr_abort(sprintf("`profile` must be one of %s.",
                      paste0("\"", names(.hr_config_profiles), "\"", collapse = ", ")),
              class = "gr_bad_setting")
   })
-  user <- list(...)
+  user <- plain_values(list(...))
   if (length(user) && (is.null(names(user)) || any(!nzchar(names(user))))) {
     gr_abort("Settings passed to hr_config() must be named, as `budget.max_usd = 1`.",
              class = "gr_bad_setting")

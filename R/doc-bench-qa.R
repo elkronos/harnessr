@@ -63,6 +63,7 @@
 #' ref$labels$ceo
 gr_qa_reference <- function(questions, documents, answers, split, cluster = documents,
                             unanswerable = NULL) {
+  whole_args()
   if (!is.character(questions) || !length(questions) || anyNA(questions) ||
       any(!nzchar(trimws(questions)))) {
     gr_abort("`questions` must be a character vector of non-blank questions.",

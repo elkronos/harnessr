@@ -317,6 +317,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                           interrupted = c("count", "ignore"),
                           changed = c("error", "warning", "allow"),
                           arm_order = c("given", "rotate"), contrasts = NULL) {
+  plain_args(skip = "tasks")
+  given_tasks <- tasks
+  tasks <- plain_values(tasks)
   arm_order <- match.arg(arm_order)
   tasks_changed <- match.arg(tasks_changed)
   changed <- match.arg(changed)
@@ -346,7 +349,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   exp_check_tags(task_list, started)
   exp_check_inputs(task_list)
   exp_check_case(names(arms), names(task_list), file.path(dir, "experiment.json"))
-  arm_hash <- vapply(arms, exp_arm_hash, character(1))
+  arm_hash <- exp_recorded_arms(dir, arms)
   exp_check_reruns(arm_hash, reruns)
   # A runner may refuse arms it would not run as they are written, before
   # anything is written or spent.
@@ -367,7 +370,8 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   done <- hr_experiment_read(dir)
   manifest <- exp_manifest(dir, arm_hash, task_list, seeds, tasks_changed,
                            setup = exp_setup(arms, runner, max_usd, run_usd, workers, reruns),
-                           changed = changed, contrasts = contrasts, done = done)
+                           changed = changed, contrasts = contrasts, done = done,
+                           given = if (!identical(given_tasks, tasks)) exp_tasks(given_tasks))
   # An arm keeps the hash the folder has for it, which its runs are recorded
   # under: an earlier version may have made another (hash_same()).
   arm_hash[] <- vapply(names(arm_hash), function(a) manifest$arms[[a]], "")
@@ -1010,6 +1014,7 @@ print.hr_experiment <- function(x, ...) {
 #'                     tempfile("exp-"), seeds = 1:2)
 #' hr_experiment_bench(ex)[, c("item", "arm", "run", "correct", "failure_kind")]
 hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
+  plain_args()
   if (!is.data.frame(x) || !all(c("arm", "task", "seed", "correct") %in% names(x))) {
     gr_abort("`x` must be an hr_experiment() result.", class = "gr_bad_setting")
   }
@@ -1206,6 +1211,7 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
 #' ex <- hr_experiment(list(a = list()), tasks, runner, tempfile("exp-"), seeds = 1:3)
 #' hr_experiment_metrics(ex)
 hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "zero")) {
+  plain_args()
   if (!is.data.frame(x) || !all(c("arm", "correct") %in% names(x))) {
     gr_abort("`x` must be an hr_experiment() result.", class = "gr_bad_setting")
   }
@@ -1360,7 +1366,7 @@ exp_given_usd <- function(usd) {
 #' @noRd
 exp_num <- function(v) {
   if (is.factor(v)) v <- as.character(v)
-  suppressWarnings(as.numeric(v))
+  suppressWarnings(as.numeric(int64_numbers(v)))
 }
 
 #' The hash an arm is recorded under: its configuration hash for an
@@ -1740,6 +1746,20 @@ exp_task_hash <- function(task) {
   hr_hash(value)
 }
 
+#' The hash of each arm: the one experiment.json in `dir` has for it when that
+#' is what an earlier version gave an arm with 64-bit integers in `params`,
+#' else the arm's own. The runs in the folder carry the recorded one.
+#' @noRd
+exp_recorded_arms <- function(dir, arms) {
+  now <- vapply(arms, exp_arm_hash, character(1))
+  old <- lapply(arms, attr, "int64_hash", exact = TRUE)
+  f <- file.path(dir, "experiment.json")
+  if (all(vapply(old, is.null, NA)) || !file.exists(f)) return(now)
+  was <- exp_manifest_read(f)[["arms"]]
+  for (a in names(arms)) if (is_nonblank(was[[a]]) && was[[a]] %in% old[[a]]) now[[a]] <- was[[a]]
+  now
+}
+
 #' Write experiment.json the first time; check the arms' and the tasks'
 #' hashes after. `tasks_changed` is what a changed task does: "error",
 #' "warning" or "ignore". The hash first recorded for a task is kept. A
@@ -1749,10 +1769,13 @@ exp_task_hash <- function(task) {
 #' a hash is recorded under it too, so that the two still read as one
 #' configuration. When the arm it repeats is not in this call, nothing says that
 #' it does: the hashes an earlier version gave it go in `arm_hashes_before`, for
-#' a report that is told which arm is the rerun.
+#' a report that is told which arm is the rerun. `given` is the tasks before their
+#' 64-bit integers were made ordinary numbers, when there were any: an earlier
+#' version recorded the hash of those.
 #' @noRd
 exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
-                         setup = NULL, changed = "error", contrasts = NULL, done) {
+                         setup = NULL, changed = "error", contrasts = NULL, done,
+                         given = NULL) {
   f <- file.path(dir, "experiment.json")
   old <- if (file.exists(f)) exp_manifest_read(f) else NULL
   if (!is.null(old)) {
@@ -1771,11 +1794,14 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   }
   task_hash <- vapply(tasks, exp_task_hash, character(1))
   old_th <- if (is.list(old[["task_hashes"]])) old[["task_hashes"]] else list()
+  # A task may carry the hash an earlier version gave the same work.
+  same_task <- function(t, h) {
+    any(h %in% c(attr(tasks[[t]], "hr_hash_was", exact = TRUE), attr(given[[t]], "hr_hash_was", exact = TRUE))) ||
+      hash_same(task_hash[[t]], h) || (!is.null(given) && hash_same(exp_task_hash(given[[t]]), h))
+  }
   if (!identical(tasks_changed, "ignore")) {
     for (t in intersect(names(old_th), names(task_hash))) {
-      # A task may carry the hash an earlier version gave the same work.
-      if (old_th[[t]] %in% attr(tasks[[t]], "hr_hash_was", exact = TRUE) ||
-          hash_same(task_hash[[t]], old_th[[t]])) next
+      if (same_task(t, old_th[[t]])) next
       msg <- sprintf(paste0("Task '%s' has changed since the experiment in '%s' first ran it ",
                             "(hash %s, now %s), so runs before and after would be paired as ",
                             "the same work. Give the changed task a new id, or use a new ",
@@ -1798,10 +1824,7 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   before <- lapply(arm_hash[setdiff(names(arm_hash), names(old[["arms"]]))], function(h) as.list(hash_earlier(h)))
   before <- c(old[["arm_hashes_before"]], Filter(length, before))
   if (length(before)) mf$arm_hashes_before <- before
-  # A task may carry the hash an earlier version gave the same work.
-  same <- vapply(names(tasks), function(t) {
-    task_hashes[[t]] %in% attr(tasks[[t]], "hr_hash_was", exact = TRUE) || hash_same(task_hash[[t]], task_hashes[[t]])
-  }, NA)
+  same <- vapply(names(tasks), function(t) same_task(t, task_hashes[[t]]), NA)
   fields <- exp_fields_given(tasks, done, same, old[["task_fields"]])
   if (length(fields)) mf$task_fields <- fields
   mf <- c(mf, exp_setup_merge(old, setup, changed, dir, nrow(done)))
@@ -2136,7 +2159,8 @@ exp_usd_at <- function(log, row, task) {
 #' @noRd
 exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   started <- Sys.time()
-  res <- tryCatch(runner(arm, task, g$seed, run_dir), error = function(e) e)
+  # A cost in a 64-bit integer read as its bits would count as nearly nothing.
+  res <- tryCatch(plain_values(runner(arm, task, g$seed, run_dir)), error = function(e) e)
   if (inherits(res, "hr_experiment_input_changed")) return(res)
   if (inherits(res, "error")) {
     return(exp_error_record(g, hash, task, run_dir, conditionMessage(res), started))

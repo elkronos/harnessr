@@ -129,6 +129,7 @@ hr_rubric <- function(criterion, levels = c("pass", "fail"), anchors = NULL,
                       scale = c("nominal", "ordinal"), pass_levels = levels[1],
                       examples = NULL, id = NULL, version = NULL, author = NULL,
                       notes = NULL, ...) {
+  plain_args()
   dots <- list(...)
   if (length(dots)) {
     nms <- names(dots) %||% rep("", length(dots))

@@ -70,6 +70,7 @@
 #' prod((500 - 0:5) / (900 - 0:5))
 #' st$steps$p_value[500]
 gr_stop_test <- function(screened_order, target = 0.95, alpha = 0.05, n_total = NULL) {
+  whole_args()
   if (inherits(screened_order, "hr_baseline_ranker")) {
     screened_order <- screened_order$relevant
   }

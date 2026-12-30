@@ -111,6 +111,7 @@ ag_task <- function(repo, prompt, test = NULL, ref = "HEAD", id = NULL, protecte
                     hidden = NULL, cluster = NULL, replaced = c("remove", "keep"),
                     family = NULL, size = NULL, tags = NULL,
                     test_parse = c("testthat", "exit")) {
+  ag_plain_args()
   replaced <- ag_task_replaced(replaced)
   test_parse <- ag_task_test_parse(test_parse)
   tags <- ag_task_tags(tags)
@@ -577,6 +578,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
                    sandbox = NULL, approve = NULL, keep_sandbox = FALSE,
                    allow_uncapped = FALSE, ..., approve_rules = NULL,
                    deliver = c("patch", "branch")) {
+  ag_plain_args()
   deliver <- ag_check_deliver(deliver)
   given <- list(client = client, sandbox_args = list(...))
   ag_check_flag(allow_uncapped, "allow_uncapped")
@@ -2685,6 +2687,7 @@ print.ag_result <- function(x, ...) {
 #' ag_resume(run_dir, scripted_model())$status
 ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ...,
                       approve = NULL, keep_sandbox = FALSE, approve_rules = NULL) {
+  ag_plain_args()
   # Held for the resumes the run makes itself as well. A folder that is no run
   # is refused below.
   if (ag_is_string(run_dir) && ag_checkpoint_there(run_dir)) {

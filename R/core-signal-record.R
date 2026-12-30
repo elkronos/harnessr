@@ -77,6 +77,7 @@
 #' bench <- hr_benchmark(arm, ref, runs = 5)
 #' hr_signals(bench)[, c("arm", "run", "item", "signal", "value")]
 hr_signal <- function(name, value, trace = NULL, item_id = NA_character_, refs = NULL) {
+  plain_args(amounts = "value")
   if (!is.character(name) || length(name) != 1L || !is_nonblank(name)) {
     gr_abort("`name` must be one non-blank string.", class = "gr_bad_setting")
   }

@@ -332,3 +332,14 @@ test_that("a second model given twice is refused", {
   expect_error(harnessr:::check_second_model(list(model = "a", model = "b"), "second_model"), "'model'",
                class = "gr_bad_setting")
 })
+
+test_that("a record named by a number is found by all its digits", {
+  s <- structure(list(table = data.frame(document = c("100000", "b"), document_id = c("d1", "9007199254740993"),
+                                         decision = "unclear", duplicate_of = NA_character_,
+                                         stringsAsFactors = FALSE)), class = "gr_screening")
+  said <- function(id) tryCatch(gr_resolve(s, id, "include", by = "A. Reviewer"), error = conditionMessage)
+  for (id in list(100000, 100000L, as_int64("100000"), as_int64("9007199254740993"))) {
+    expect_no_match(paste(unlist(said(id)), collapse = " "), "not in this screening")
+  }
+  expect_match(said(3e9), "3000000000", fixed = TRUE)
+})

@@ -129,6 +129,7 @@ ag_flow_design <- function(task, parts, about = NULL, shapes = character(0), con
                            max_agents = 4L, max_steps = 10L, max_times = 3L, max_rounds = 3L,
                            max_usd, fallback = NULL, approve = TRUE, model = NULL, client = NULL,
                            design = NULL, save_to = NULL, name = "designed") {
+  ag_plain_args()
   if (!ag_is_string(task) && !inherits(task, "ag_task")) {
     ag_abort("`task` must be one non-empty string or come from ag_task().", "gr_bad_setting")
   }
@@ -169,6 +170,7 @@ ag_flow_design <- function(task, parts, about = NULL, shapes = character(0), con
 #' @rdname ag_flow_design
 #' @export
 ag_flow_design_step <- function(parts, max_usd, ..., client = NULL, name = "designed") {
+  ag_plain_args()
   args <- list(...)
   known <- c("about", "shapes", "conditions", "max_agents", "max_steps", "max_times", "max_rounds",
              "fallback", "model")

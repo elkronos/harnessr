@@ -127,6 +127,7 @@
 gr_reference <- function(screening, n = 50, of = c("excluded", "kept", "all", "stacked"),
                          seed = NULL, path = NULL, blind = TRUE, frame = NULL,
                          reviewers = 1L, overwrite = FALSE) {
+  whole_args()
   if (!isTRUE(overwrite) && !isFALSE(overwrite)) {
     gr_abort("`overwrite` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
@@ -681,6 +682,7 @@ as_screening_table <- function(screening) {
 gr_calibrate <- function(screening, reference, positive = "include", min_positives = 10L,
                          of = NULL, recall_target = 0.95, conf = 0.95, max_lost = NULL,
                          max_width = 0.10) {
+  whole_args()
   check_recall_target(recall_target)
   check_conf(conf)
   if (!is.numeric(max_width) || length(max_width) != 1L || is.na(max_width) ||

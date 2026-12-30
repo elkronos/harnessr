@@ -26,6 +26,7 @@
 #' # A table keeps its rows.
 #' cat(hr_truncate_tokens("Arm | N | Events\nA | 482 | 31\nB | 479 | 44\nC | 470 | 50", 24))
 hr_truncate_tokens <- function(text, n, marker = " ...[truncated]") {
+  plain_args()
   text <- mark_utf8(as_chr1(text))
   force(n)   # see clamp(): forcing inside suppressWarnings() eats the caller's warnings
   n <- suppressWarnings(as.numeric(n)[1])

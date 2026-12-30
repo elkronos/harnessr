@@ -129,6 +129,7 @@
 #' }, params = list(prompt = "one word"))
 #' short
 hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0.0.1") {
+  plain_args(skip = "params")
   if (!is_bench_string(name)) {
     gr_abort("`name` must be one non-blank string.", class = "hr_bad_arm")
   }
@@ -148,6 +149,8 @@ hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0
     gr_abort(sprintf("`run` of arm '%s' must take two arguments, (item, ctx).", name),
              class = "hr_bad_arm")
   }
+  given <- params
+  params <- plain_values(params)
   if (!is.list(params) || (length(params) && (is.null(names(params)) ||
                                                any(!nzchar(names(params)))))) {
     gr_abort(sprintf("`params` of arm '%s' must be a named list.", name), class = "hr_bad_arm")
@@ -173,7 +176,16 @@ hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0
   arm <- list(name = name, run = run, params = params, derived_from = derived_from,
               version = version)
   arm$hash <- hr_hash(arm_parts(arm, values = TRUE))
-  structure(arm, class = "hr_arm", shape = arm_shape(arm), hr_hash_was = .hash_state$was[[arm$hash]])
+  out <- structure(arm, class = "hr_arm", shape = arm_shape(arm),
+                   hr_hash_was = .hash_state$was[[arm$hash]])
+  # The hashes an earlier version gave the arm, whose 64-bit integers it kept as
+  # they came: an experiment or a benchmark may be recorded under one.
+  if (!identical(given, params)) {
+    arm$params <- given
+    was <- hr_hash(arm_parts(arm, values = TRUE))
+    attr(out, "int64_hash") <- c(was, hash_earlier(was))
+  }
+  out
 }
 
 #' The hash an arm carries, with the ones an earlier version gave it known to

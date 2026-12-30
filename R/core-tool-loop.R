@@ -142,6 +142,7 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
                          max_tokens = 200000, max_output = NULL, max_result_chars = 8000L,
                          trace = NULL, label = "tool_loop", effort = NULL,
                          temperature = NULL, continue_cut = FALSE) {
+  plain_args()
   if (!is.logical(continue_cut) || length(continue_cut) != 1L || is.na(continue_cut)) {
     gr_abort("`continue_cut` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
@@ -328,7 +329,7 @@ tool_loop_run1 <- function(call, handlers, max_chars) {
   if (anyDuplicated(names(args))) {
     return(list(ok = FALSE, text = "Error: give each argument once; one was given twice."))
   }
-  out <- tryCatch(fn(args), error = function(e) structure(conditionMessage(e), class = "tool_error"))
+  out <- tryCatch(plain_values(fn(args)), error = function(e) structure(conditionMessage(e), class = "tool_error"))
   if (inherits(out, "tool_error")) {
     return(list(ok = FALSE, text = paste("Error:", tool_loop_text(unclass(out)))))
   }

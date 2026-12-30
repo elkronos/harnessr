@@ -356,3 +356,11 @@ test_that("a param column that mixes numbers and text has a number as the arm's 
   expect_identical(col(NA, 100000, 2L), c(NA, 100000, 2))
   expect_identical(col(NA, "a"), c(NA, "a"))
 })
+
+test_that("64-bit integers in a list column of a grid name and set the arms as their values", {
+  local_quiet()
+  base <- function(n) hr_arm("m", function(item, ctx) n, params = list(n = n))
+  arms <- function(k) hr_sweep(base, list(n = list(k(1), k(2))))
+  expect_identical(names(arms(as_int64)), names(arms(as.numeric)))
+  expect_identical(arms(as_int64)[[2]]$run(NULL, NULL), 2)
+})

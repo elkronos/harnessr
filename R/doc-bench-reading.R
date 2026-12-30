@@ -77,6 +77,7 @@
 #' gr_reading_set_verify(set, root)
 #' unlink(root, recursive = TRUE)
 gr_reading_set <- function(specs, name, root) {
+  whole_args()
   if (!is_nonblank(name) || !grepl("^[A-Za-z0-9_.-]+$", name)) {
     gr_abort("`name` must use only letters, digits, '.', '_' and '-'.", class = "gr_bad_setting")
   }
@@ -456,6 +457,7 @@ reading_check_input <- function(task) {
 #' ex[, c("arm", "task", "correct", "status")]
 #' unlink(root, recursive = TRUE)
 gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
+  whole_args()
   force(client)
   for (nm in c("max_usd", "max_calls")) {
     v <- get(nm)
@@ -497,7 +499,7 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
       item <- list(question = task$question, document = task$document)
       ctx <- list(client = cl, trace = tr, params = arm$params, draw_index = as.integer(seed),
                   governor = gov)
-      out <- tryCatch(arm$run(item, ctx), hr_budget_refused = function(e) {
+      out <- tryCatch(whole_values(arm$run(item, ctx)), hr_budget_refused = function(e) {
         structure(list(answer = .NOT_FOUND, partial = TRUE,
                        notes = list(limit_refused = conditionMessage(e))), class = "gr_answer")
       })

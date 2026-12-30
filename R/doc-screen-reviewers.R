@@ -271,6 +271,7 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
 #'                                               "consensus_from")]
 #' gr_reference_consensus(sheet, "any_include")$human_decision
 gr_reference_consensus <- function(reference, rule = c("majority", "any_include", "adjudicated")) {
+  whole_args()
   rule <- match.arg(rule)
   ref <- read_reference(reference)
   wide <- reviewer_sheet(ref)

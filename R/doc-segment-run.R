@@ -165,6 +165,7 @@ gr_segment_spec <- function(method = "paragraph", max_tokens = 1200L,
                             proposition_context_tokens = 0L,
                             packing = c("greedy", "balanced"),
                             runt_merge = c("backward", "both"), ...) {
+  whole_args()
   warn_near_miss(list(...), names(formals(gr_segment_spec)), "segment")
   # Out-of-range settings are clamped rather than accepted, but the clamp is
   # ANNOUNCED. Silently rewriting a user's parameter is how v1 ended up feeding
@@ -327,6 +328,7 @@ segment_settings <- function(spec) {
 #' do.call(rbind, lapply(c("fixed", "paragraph", "sentence", "structural"),
 #'   function(m) gr_chunk_stats(gr_segment(doc, list(method = m, max_tokens = 120)))))
 gr_segment <- function(doc, spec = NULL, client = NULL, trace = NULL) {
+  whole_args()
   # The run's limits are counted on a trace. With none, the limit check had
   # nothing to count against and let every request through, and nothing was
   # recorded: a proposition segmentation under max_calls = 2 made nine calls

@@ -104,6 +104,7 @@ hr_assign_splits <- function(items, cluster = NULL,
                              props = c(dev = 0.1, exploratory = 0.1, calibration = 0.3,
                                        test = 0.5),
                              seed, method = c("stable", "balanced")) {
+  plain_args()
   method <- match.arg(method)
   if (missing(seed) || is.null(seed) || length(seed) != 1L || is.na(seed) ||
       !(is.numeric(seed) || is.character(seed)) ||
