@@ -81,7 +81,8 @@ ag_approve_refusal <- function(cmd) {
 #' a no. Its calls count toward the run's caps.
 #'
 #' @param commands The command lines to approve: a character vector, or a
-#'   named one whose names are the rules' ids. An approved command runs with
+#'   named one whose names are the rules' ids. A command with no name gets the
+#'   id `command_<n>`, its position or the next number free. An approved command runs with
 #'   what the run has put in the workspace, so approve only what is safe on
 #'   files the model wrote.
 #' @param reviewer `NULL` (the default), or a client whose model is asked to
@@ -102,7 +103,17 @@ ag_approve_rules <- function(commands, reviewer = NULL, reviewer_model = NULL) {
     ag_abort("`commands` must be one or more command lines.", "gr_bad_setting")
   }
   ids <- names(commands) %ag||% rep("", length(commands))
-  ids[!nzchar(ids)] <- sprintf("command_%d", which(!nzchar(ids)))
+  # An unnamed command is command_<its position>, or, where a given name or
+  # another command has that, the next number that is free.
+  given <- nzchar(ids)
+  own <- sprintf("command_%d", seq_along(ids))
+  free <- !given & !own %in% ids[given]
+  ids[free] <- own[free]
+  for (i in which(!given & !free)) {
+    n <- i
+    while (sprintf("command_%d", n) %in% ids) n <- n + 1L
+    ids[i] <- sprintf("command_%d", n)
+  }
   commands <- trimws(unname(commands))
   if (anyDuplicated(ids) || anyDuplicated(commands)) {
     ag_abort("`commands` lists the same command or id twice.", "gr_bad_setting")
