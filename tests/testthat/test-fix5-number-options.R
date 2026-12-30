@@ -424,3 +424,82 @@ test_that("a stage records very large and very small settings the same in every 
   expect_identical(got[[1]], list(max_tokens = "1e+05", min_score = "1e-05", bands = "about=0.10, over=0.25"))
   expect_match(got[[2]], "changed the sign of 1e+05", fixed = TRUE)
 })
+
+test_that("why a moderator was cleared is the same text in every session", {
+  used <- data.frame(study = 1:4, dose = c(0.1, 0.35, 0.2, 0.4), size = c(1, 1e5, 2, 1234567.891))
+  claims <- data.frame(claim = c("a", "b"), moderator = c("dose", "size"), note = NA_character_)
+  claims$.support <- list(1:2, 1:2)
+  claims$.contradict <- list(3:4, 3:4)
+  got <- same_everywhere(function() harnessr:::claims_moderators(claims, used))
+  expect_identical(got$dropped$detail, c(
+    "dose: its values overlap (0.1 to 0.35 supporting, 0.2 to 0.4 contradicting)",
+    "size: its values overlap (1 to 1e+05 supporting, 2 to 1234567.891 contradicting)"))
+  expect_match(got$claims$note[1], "(0.1 to 0.35 supporting", fixed = TRUE)
+})
+
+test_that("the audit report and the flow table are the same in every session", {
+  saved <- function(name) readRDS(test_path("fixtures", "stages", paste0(name, ".rds")))
+  screening <- saved("screening")
+  screening$stopping <- list(target = 0.95, alpha = 0.05)
+  left <- which(is.na(screening$table$duplicate_of %||% rep(NA, nrow(screening$table))))[1]
+  screening$table$decision[left] <- NA
+  screening$table$error[left] <- "not screened: the stopping rule held"
+  synthesis <- saved("synthesis")
+  synthesis$claims$claims$sign_p <- rep(0.0625, nrow(synthesis$claims$claims))
+  flow <- same_everywhere(function() gr_flow(screening))
+  expect_match(flow$note, "(recall target 0.95, alpha 0.05)", fixed = TRUE, all = FALSE)
+  page <- same_everywhere(function() {
+    f <- withr::local_tempfile(fileext = ".html")
+    gr_audit_report(f, screening = screening, synthesis = synthesis, open = FALSE)
+    # This line has the time the report was written.
+    grep("Report written", readLines(f, encoding = "UTF-8"), value = TRUE, invert = TRUE, fixed = TRUE)
+  })
+  expect_match(page, "0.0625", fixed = TRUE, all = FALSE)
+  expect_match(page, "recall target 0.95, alpha 0.05", fixed = TRUE, all = FALSE)
+  expect_identical(same_everywhere(function() harnessr:::format_sign_p(c(0.0625, 1, NA))), c("0.0625", "1", "NA"))
+})
+
+test_that("a calibration's notes and its part of the report are the same in every session", {
+  tab <- data.frame(document = sprintf("d%02d", 1:20), document_id = NA_character_,
+                    decision = rep(c("include", "exclude"), 10), status = "ok",
+                    duplicate_of = NA_character_, error = NA_character_)
+  ref <- data.frame(document = tab$document, sampled_from = "all", human_decision = tab$decision)
+  notes <- same_everywhere(function() {
+    cal <- gr_calibrate(tab, ref, min_positives = 100000)
+    cal$projected <- list(frame_n = 100000, lost = 3, lower = 1, upper = 9)
+    old <- cal
+    old$adequacy <- NULL
+    list(cal$adequacy$note, gr_upgrade_stage(old)$adequacy$note,
+         grep("excluded record", harnessr:::doc_plain_numbers(harnessr:::audit_calibration(cal)), value = TRUE))
+  })
+  expect_match(notes[[1]], "below the 1e+05 this calibration", fixed = TRUE)
+  expect_match(notes[[2]], "below the 1e+05 this calibration", fixed = TRUE)
+  expect_match(notes[[3]], "all 1e+05 excluded record", fixed = TRUE)
+  bound <- same_everywhere(function() {
+    list(gr_screen_sample_size(prevalence = 0.0015, frame_n = 1000)$note,
+         harnessr:::screen_stop_when(0.95, 0.05)(
+           lapply(1:200, function(i) list(duplicate_of = NA_character_, status = "ok", document = paste0("d", i))),
+           stats::setNames(lapply(rep(c("include", "exclude"), c(20, 180)),
+                                  function(d) list(notes = list(decision = d))), paste0("d", 1:200)), 240L))
+  })
+  expect_match(bound[[1]], "about 1.5 eligible records", fixed = TRUE)
+  expect_match(bound[[2]], "recall below 0.95 rejected at p = 0[.][0-9]+, under 0.05")
+})
+
+test_that("the limit that stopped a read is named the same in every session", {
+  ans <- list(notes = list(cost_cap_reached = 0.35), evidence = NULL)
+  got <- same_everywhere(function() {
+    list(harnessr:::partial_reasons(ans), harnessr:::limit_note(ans)$limit, harnessr:::fmt_usd(0.0012))
+  })
+  expect_identical(got, list("stopped at the $0.35 spending limit", "$0.35 spending limit", "0.0012"))
+})
+
+test_that("a refused request names its spending limit the same in every session", {
+  got <- same_everywhere(function() {
+    tr <- hr_trace(governor = hr_governor(max_cost_usd = 0.35))
+    request <- list(model = "m", label = "x", input_tokens = 100000, max_output = 5, worst_usd = 0.5)
+    conditionMessage(harnessr:::governor_check(tr, request))
+  })
+  expect_match(got, "100000 prompt tokens", fixed = TRUE)
+  expect_match(got, "of its $0.35 limit", fixed = TRUE)
+})

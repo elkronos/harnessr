@@ -65,10 +65,11 @@ claims_unverified <- function(values, mode = "exclude") {
 }
 
 #' A sign test p as print() and the audit report give it: four significant
-#' digits, so 5 of 5 reads 0.0625 and 1 of 1 reads 1.
+#' digits, so 5 of 5 reads 0.0625 and 1 of 1 reads 1, with a point whatever
+#' `OutDec` is.
 #' @noRd
 format_sign_p <- function(p) {
-  ifelse(is.na(p), "NA", trimws(formatC(signif(p, 4), format = "g", digits = 4)))
+  ifelse(is.na(p), "NA", trimws(formatC(signif(p, 4), format = "g", digits = 4, decimal.mark = ".")))
 }
 
 #' Long form, the shape `$citations` already uses: one row per claim per study.

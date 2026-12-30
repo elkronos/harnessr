@@ -255,7 +255,8 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
     (if (identical(screening[["screen_on", exact = TRUE]], "abstracts")) extraction$records) %||%
     screening$records %||% extraction$records
   review <- !is.null(screening) || !is.null(extraction) || !is.null(synthesis)
-  body <- c(
+  # Every number in the report has a point, whatever the session's options say.
+  body <- doc_plain_numbers(c(
     audit_header(title, question, protocol, screening, extraction, synthesis, answer,
                  claims = claims %||% synthesis$claims),
     audit_answer(answer),
@@ -278,7 +279,7 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
     audit_caveats(screening = !is.null(screening), answer = !is.null(answer),
                   quotes = review || answer_has_quotes(answer),
                   values = !is.null(extraction), written = !is.null(synthesis))
-  )
+  ))
   write_utf8_lines(c(audit_head(title), body, "</body>", "</html>"), path)
   gr_msg(sprintf("Audit report written to %s", path))
   if (isTRUE(open)) audit_open(path)

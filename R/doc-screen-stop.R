@@ -191,8 +191,9 @@ screen_stop_when <- function(target, alpha) {
       p <- max(p, p_j)
     }
     sprintf(paste0("not screened: the stopping rule held after %d records (recall below %s ",
-                   "rejected at p = %s, under %s)"), length(relevant), format(target),
-            format(signif(p, 2)), format(alpha))
+                   "rejected at p = %s, under %s)"), length(relevant),
+            doc_plain_numbers(format(target)), doc_plain_numbers(format(signif(p, 2))),
+            doc_plain_numbers(format(alpha)))
   }
 }
 

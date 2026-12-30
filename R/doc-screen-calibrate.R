@@ -979,7 +979,7 @@ gr_calibrate <- function(screening, reference, positive = "include", min_positiv
     list(rule = "positives", bar = min_pos, width = NA_real_,
          note = if (n_pos >= min_pos) NA_character_ else
            sprintf("Only %d eligible stud%s in the sample, below the %s this calibration asks for.",
-                   n_pos, if (n_pos == 1L) "y" else "ies", format(min_pos)))
+                   n_pos, if (n_pos == 1L) "y" else "ies", doc_plain_numbers(format(min_pos))))
   } else {
     h <- exact[exact$metric == headline, ]
     width <- h$upper - h$lower

@@ -240,8 +240,8 @@ check_reserve <- function(reserve, limit, what, cls) {
   if (!is.null(lim) && reserve > lim) {
     gr_abort(sprintf(paste0("%s (%s) is larger than %s (%s); a reserve is held back from ",
                             "its limit, so it can be at most the limit."),
-                     what[1], format(reserve, scientific = FALSE), what[2],
-                     format(lim, scientific = FALSE)),
+                     what[1], limit_text(reserve), what[2],
+                     limit_text(lim)),
              class = c("hr_bad_reserve", cls))
   }
   invisible(reserve)
@@ -259,7 +259,7 @@ governor_hold <- function(gov, field, limit) {
 #' @export
 print.hr_governor <- function(x, ...) {
   lim <- function(v, unit = "") if (is.null(v) || !is.finite(v)) "none" else
-    paste0(unit, format(v, scientific = FALSE))
+    paste0(unit, limit_text(v))
   cat("<hr_governor>\n")
   cat(sprintf("  max_calls:         %s\n", lim(x$max_calls)))
   cat(sprintf("  max_cost_usd:      %s\n", lim(x$max_cost_usd, "$")))
@@ -278,7 +278,7 @@ print.hr_governor <- function(x, ...) {
     cat(sprintf("  max_wall_clock_s:  %s%s\n",
                 if (wall_clock_spent(x)) "0" else lim(x$max_wall_clock_s),
                 if (is.null(run)) "" else
-                  sprintf(" (what was left of the run's %s)", format(run, scientific = FALSE))))
+                  sprintf(" (what was left of the run's %s)", limit_text(run))))
   }
   invisible(x)
 }
@@ -370,7 +370,7 @@ wall_clock_spent <- function(gov) {
 #' not quote the remainder as the limit that was set.
 #' @noRd
 wall_clock_message <- function(late, gov, label, what) {
-  num <- function(v) format(v, scientific = FALSE)
+  num <- limit_text
   run <- finite_limit(attr(gov, "run_wall_clock_s", exact = TRUE))
   verb <- if (identical(what, "step")) "started" else "sent"
   tail <- sprintf("so the '%s' %s was not %s; raise max_wall_clock_s", label, what, verb)
@@ -530,7 +530,7 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
         "output ceiling reached: the '%s' request would be sent with an output cap of %s ",
         "tokens, above the %s-token ceiling of hr_options(max_output_tokens =), so it was not ",
         "sent; ask for a smaller max_output"),
-        label, format(out_tokens, scientific = FALSE), format(ceiling, scientific = FALSE))))
+        label, limit_text(out_tokens), limit_text(ceiling))))
     }
     cap <- finite_limit(gov$max_calls)
     calls <- if (inherits(trace, "gr_trace")) as_num1(trace$calls, 0) else 0
@@ -540,8 +540,8 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
         "call cap reached: the run has made %s of the %s calls it may make, with %s kept ",
         "for closing requests, so the '%s' request was not sent; raise ",
         "hr_options(max_calls =) or lower reserve_calls"),
-        format(calls, scientific = FALSE), format(cap, scientific = FALSE),
-        format(hold, scientific = FALSE), label)))
+        limit_text(calls), limit_text(cap),
+        limit_text(hold), label)))
     }
     if (!is.null(cap) && calls + 1 > cap) {
       # %s, not %d: max_calls is a whole DOUBLE, and %d refuses one beyond the
@@ -549,7 +549,7 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
       return(refuse("calls", sprintf(paste0(
         "call cap reached: the run has made %s of the %s calls it may make, so the '%s' ",
         "request was not sent; raise hr_options(max_calls =)"),
-        format(calls, scientific = FALSE), format(cap, scientific = FALSE), label)))
+        limit_text(calls), limit_text(cap), label)))
     }
   }
   if (stage %in% c("both", "send")) {
@@ -563,8 +563,8 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
         "token ceiling reached: the '%s' request could use up to %s tokens (prompt, and reply ",
         "at its cap), and the run has used %s of its %s, so it was not sent; raise ",
         "hr_options(max_tokens_total =) or ask for a smaller max_output"),
-        label, format(in_tokens + out_tokens, scientific = FALSE),
-        format(tokens_used(trace), scientific = FALSE), format(tokens, scientific = FALSE))))
+        label, limit_text(in_tokens + out_tokens),
+        limit_text(tokens_used(trace)), limit_text(tokens))))
     }
     limit <- finite_limit(gov$max_cost_usd)
     if (is.null(limit)) return(NULL)
@@ -581,7 +581,7 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
         "be held to the $%s spending limit, and it was not sent. Register its prices with ",
         "hr_register_model(input_usd =, output_usd =) or hr_load_models(), or send it ",
         "unpriced with hr_options(allow_unpriced = TRUE) or hr_governor(allow_unpriced = TRUE)"),
-        model, label, format(limit, scientific = FALSE))))
+        model, label, limit_text(limit))))
     }
     spent <- budget_spent(trace)
     hold <- if (closing) 0 else governor_hold(gov, "reserve_usd", limit)
@@ -590,8 +590,8 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
         "spending limit reached: the '%s' request could cost up to $%s, and the run has spent ",
         "$%s of its $%s limit, with $%s kept for closing requests, so it was not ",
         "sent; raise hr_options(max_cost_usd =) or lower reserve_usd"),
-        label, fmt_usd(worst), fmt_usd(spent), format(limit, scientific = FALSE),
-        format(hold, scientific = FALSE)), worst = worst))
+        label, fmt_usd(worst), fmt_usd(spent), limit_text(limit),
+        limit_text(hold)), worst = worst))
     }
     # A billionth of a dollar of slack: what a run has spent is a sum of
     # figures rounded to 12 significant digits (usd12()), so a request that
@@ -601,9 +601,9 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
         "spending limit reached: the '%s' request could cost up to $%s (up to %s prompt tokens, ",
         "and %s reply tokens at its cap), and the run has spent $%s of its $%s limit, so it ",
         "was not sent; raise hr_options(max_cost_usd =) or ask for a smaller max_output"),
-        label, fmt_usd(worst), format(as_num1(request$input_tokens, 0), scientific = FALSE),
-        format(out_tokens, scientific = FALSE), fmt_usd(spent),
-        format(limit, scientific = FALSE)), worst = worst))
+        label, fmt_usd(worst), limit_text(as_num1(request$input_tokens, 0)),
+        limit_text(out_tokens), fmt_usd(spent),
+        limit_text(limit)), worst = worst))
     }
   }
   NULL
@@ -693,7 +693,7 @@ hr_governor_tick <- function(trace, label = "step") {
     refusal("steps", sprintf(paste0(
       "step limit reached: the run has taken %s of the %s steps it may, so the '%s' step ",
       "was not started; raise max_steps"),
-      format(taken, scientific = FALSE), format(cap, scientific = FALSE), label))
+      limit_text(taken), limit_text(cap), label))
   }
   if (!is.null(cnd)) {
     governor_refuse(trace, cnd)
@@ -770,8 +770,13 @@ trace_can_call <- function(trace, n = 1L) {
 fmt_usd <- function(x) {
   x <- as_num1(x, NA_real_)
   if (is.na(x) || !is.finite(x)) return(format(x))
-  if (abs(x) >= 0.01) sprintf("%.2f", x) else format(signif(x, 2), scientific = FALSE)
+  if (abs(x) >= 0.01) sprintf("%.2f", x) else limit_text(signif(x, 2))
 }
+
+#' A limit or a count for a message, in full and with a point: a refusal is
+#' recorded as an error, so its text does not follow `options(OutDec)`.
+#' @noRd
+limit_text <- function(v) with_plain_numbers(format(v, scientific = FALSE))
 
 #' The limit that stopped a run, by name, for the messages readers leave.
 #' @noRd
@@ -791,13 +796,13 @@ warn_capped_batch <- function(trace, who, n, advice) {
   room <- governor_headroom(trace)
   if (n > room$calls) {
     gr_warn(sprintf("%s needs %d calls but the run cap is %s; %s or raise hr_options(max_calls =).",
-                    who, n, format(gov$max_calls, scientific = FALSE), advice),
+                    who, n, limit_text(gov$max_calls), advice),
             class = "gr_call_cap")
   } else if (is.finite(room$usd) && room$usd <= 0 && budget_spent(trace) > 0) {
     gr_warn(sprintf(paste0("%s needs %d calls but the run has spent $%s, which reaches the $%s ",
                            "spending limit; raise hr_options(max_cost_usd =)."),
                     who, n, fmt_usd(budget_spent(trace)),
-                    format(gov$max_cost_usd, scientific = FALSE)),
+                    limit_text(gov$max_cost_usd)),
             class = "gr_cost_cap")
   }
   invisible(NULL)

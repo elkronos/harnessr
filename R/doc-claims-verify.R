@@ -114,8 +114,9 @@ moderator_split <- function(used, col, sup, con, vals = moderator_values(used, c
   na <- suppressWarnings(as.numeric(a)); nb <- suppressWarnings(as.numeric(b))
   if (!anyNA(na) && !anyNA(nb)) {
     if (max(na) < min(nb) || max(nb) < min(na)) return(NA_character_)
+    ends <- vapply(c(range(na), range(nb)), function(v) doc_plain_numbers(format(v, digits = 15)), "")
     return(sprintf("its values overlap (%s to %s supporting, %s to %s contradicting)",
-                   format(min(na)), format(max(na)), format(min(nb)), format(max(nb))))
+                   ends[1], ends[2], ends[3], ends[4]))
   }
   both <- intersect(a, b)
   if (length(both)) {

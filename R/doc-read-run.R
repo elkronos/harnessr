@@ -334,7 +334,7 @@ preflight_refuse <- function(chk, spec, n, est_calls, embed_calls, worst_calls, 
   }
   budget <- chk$budget
   if (is.null(budget) || !is.finite(budget)) return(invisible(NULL))
-  limit_txt <- format(budget, scientific = FALSE)
+  limit_txt <- doc_plain_numbers(format(budget, scientific = FALSE))
   unpriced <- chk$unpriced
   models_txt <- function(u) if (length(u) == 1L) sprintf("Model '%s' has", u)
                             else sprintf("Models %s have", paste0("'", u, "'", collapse = ", "))

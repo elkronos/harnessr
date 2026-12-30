@@ -38,7 +38,8 @@ limit_note <- function(ans) {
   calls <- n[["call_cap_reached", exact = TRUE]]
   if (identical(n[["limit_refused", exact = TRUE]], "stopped")) return(list(stopped = TRUE))
   if (!is.null(cost)) {
-    return(list(limit = sprintf("$%s spending limit", format(cost, scientific = FALSE)),
+    return(list(limit = sprintf("$%s spending limit",
+                                doc_plain_numbers(format(cost, scientific = FALSE))),
                 fix = "raise hr_options(max_cost_usd =)"))
   }
   if (!is.null(calls)) {

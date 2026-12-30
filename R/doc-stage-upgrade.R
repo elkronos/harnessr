@@ -75,7 +75,7 @@ gr_upgrade_stage <- function(x) {
                        "calibration asks for. The intervals are too wide to conclude much."),
                 # %s and format(), not %d: min_positives is a double, and may be
                 # Inf (never adequate), which %d refuses.
-                as.integer(x$n_positives), format(x$min_positives))
+                as.integer(x$n_positives), doc_plain_numbers(format(x$min_positives)))
     }
     x$adequacy <- a
   }

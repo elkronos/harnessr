@@ -97,7 +97,8 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
     if (any(left)) {
       add("  not screened", sum(left), sprintf(
         "the stopping rule held first (recall target %s, alpha %s); studies may be among them",
-        format(screening$stopping$target), format(screening$stopping$alpha)))
+        doc_plain_numbers(format(screening$stopping$target)),
+        doc_plain_numbers(format(screening$stopping$alpha))))
       none <- none & !left
     }
     calls <- screening$summary$calls
