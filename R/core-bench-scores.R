@@ -170,8 +170,8 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
 #' must be UTF-8 text, with or without a byte order mark, and with LF or CRLF
 #' line ends. Every column is read as text, so ids such as `007` keep their
 #' zeros, and an empty cell is a blank. A row whose cells are all empty or
-#' hold only spaces is skipped, and so is a line of spaces. The file is read with
-#' `utils::read.csv(fileEncoding = "UTF-8-BOM", colClasses = "character")`.
+#' hold only spaces is skipped, and so is a line of spaces. The cells are read
+#' by [utils::read.csv()] as UTF-8 in every locale, a C locale among them.
 #'
 #' `source_sha256` is the SHA-256 of the file's bytes, so you can check later
 #' that a table came from a given file. `row` is the row a spreadsheet shows,
@@ -262,7 +262,13 @@ hr_scores_read <- function(path, ...) {
   # cell short. Both would shift scores silently, so every row must have as
   # many cells as the header. count.fields() gives NA on the first line of a
   # quoted cell that holds a line end, and the record's count on its last.
-  counts <- scores_reading(utils::count.fields(path, sep = ",", quote = "\"",
+  # Both readers get the bytes without the mark, from a file of their own:
+  # asked to convert the file, read.csv() turns it into the session's
+  # encoding, and a C locale has no accented letters.
+  text_path <- tempfile(fileext = ".csv")
+  on.exit(unlink(text_path, expand = FALSE), add = TRUE)
+  writeBin(body, text_path)
+  counts <- scores_reading(utils::count.fields(text_path, sep = ",", quote = "\"",
                                                comment.char = "", blank.lines.skip = FALSE))
   counts <- counts[!is.na(counts)]
   # count.fields() counts a line of spaces as one cell, but it is an empty
@@ -280,9 +286,11 @@ hr_scores_read <- function(path, ...) {
                     stringsAsFactors = FALSE)
     scores_abort(p, dropped = scores_counts(character(0)))
   }
-  d <- scores_reading(utils::read.csv(path, fileEncoding = "UTF-8-BOM", colClasses = "character",
+  d <- scores_reading(utils::read.csv(text_path, encoding = "UTF-8", colClasses = "character",
                                       na.strings = "", check.names = FALSE,
                                       blank.lines.skip = FALSE, strip.white = FALSE))
+  names(d) <- mark_utf8(names(d))
+  d[] <- lapply(d, mark_utf8)
   rows <- seq_len(nrow(d)) + 1L
   if (nrow(d) && ncol(d)) {
     cells <- as.matrix(d)

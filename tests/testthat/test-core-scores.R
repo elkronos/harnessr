@@ -497,3 +497,24 @@ test_that("a scale in 64-bit integers is read as its values", {
   make <- function(scale) hr_scores(d, scale = scale)
   expect_identical(make(as_int64(1:3)), make(1:3))
 })
+
+test_that("hr_scores_read() reads UTF-8 in a C locale as in any other", {
+  f <- withr::local_tempfile(fileext = ".csv")
+  txt <- enc2utf8(paste0("\"item_id\",\"rater_id\",value,\"not\u00e9, b\"\r\n",
+                         "\"caf\u00e9, \"\"x\"\"\",r1,\u00e9,\u00fc\r\n\"two\nlines\",r1,b,\r\n"))
+  read <- function() {
+    s <- hr_scores_read(f, scale = c("\u00e9", "b"), keep = "not\u00e9, b", source = "x")
+    list(names(s), s$item_id, s$value, s[["not\u00e9, b"]], s$row, attr(s, "source_sha256"),
+         attr(hr_scores_consensus(s), "scores_sha256"))
+  }
+  for (mark in list(raw(0), as.raw(c(0xEF, 0xBB, 0xBF)))) {
+    writeBin(c(mark, charToRaw(txt)), f)
+    here <- read()
+    in_c <- withr::with_locale(c(LC_CTYPE = "C"), read())
+    expect_identical(in_c, here)
+    expect_identical(lapply(in_c[[2]], charToRaw),
+                     lapply(enc2utf8(c("caf\u00e9, \"x\"", "two\nlines")), charToRaw))
+    expect_identical(in_c[[1]][9], "not\u00e9, b")
+    expect_identical(in_c[[6]], harnessr:::sha256_hex(c(mark, charToRaw(txt))))
+  }
+})
