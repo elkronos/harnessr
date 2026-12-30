@@ -235,7 +235,7 @@ conv_ledger_record <- function(conv, d, by, applied, why = NULL, new_id = NA_int
     text = d$text %||% NA_character_)
   L$log[[length(L$log) + 1L]] <- entry
   conv$ledger <- L
-  trace_note(conv$trace, "conversation.ledger", list(
+  conversation_note(conv, "conversation.ledger", list(
     op = entry$op, id = entry$id, new_id = entry$new_id, by = by, applied = applied,
     why = entry$why, turns = entry$turns))
   invisible(entry)

@@ -190,7 +190,7 @@ restart_commit <- function(conv, rec) {
   conv$restarts[[length(conv$restarts) + 1L]] <- rec
   conv$epoch <- rec$epoch
   tokens <- as.integer(hr_count_tokens(rec$text, model = conversation_model(conv)))
-  trace_note(conv$trace, "conversation.restart", c(list(
+  conversation_note(conv, "conversation.restart", c(list(
     restart = rec$n, epoch = rec$epoch, how = rec$how, through = rec$through,
     carried = rec$carried, cut = rec$cut, left_out = rec$left_out,
     ledger = !is.null(rec$ledger), tokens = tokens), rec$detail))

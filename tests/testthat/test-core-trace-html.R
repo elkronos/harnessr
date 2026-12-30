@@ -1167,3 +1167,33 @@ test_that("a saved answer keeps the original choice step on a shared trace", {
   row <- sprintf('<td class="num">%d</td><td>fast</td>', step)
   expect_match(th_bytes(hr_trace_html(part)), row, fixed = TRUE)
 })
+
+# The conversation section of a report, as one text.
+th_conversation_part <- function(...) {
+  page <- th_bytes(hr_trace_html(...))
+  sub("<h2>(Requests|Events).*$", "", sub("^.*<h[23]>Conversation</h[23]>", "", page))
+}
+
+test_that("a conversation's section holds only its own requests and changes", {
+  # Both have the default label, in one trace.
+  tr <- hr_trace()
+  a <- hr_conversation(th_echo(), trace = tr, ledger = TRUE)
+  b <- hr_conversation(th_echo(), trace = tr, system = "b", ledger = TRUE)
+  hr_say(b, "One.")
+  hr_say(a, "Only.")
+  hr_say(b, "Two.")
+  hr_say(b, "Three.")
+  hr_ledger_add(b, "Use the metric system.", turns = 1L)
+  part <- th_conversation_part(tr, conversation = a)
+  expect_match(part, "1 request(s), in the order they were sent", fixed = TRUE)
+  expect_no_match(part, "conversation.ledger", fixed = TRUE)
+  part <- th_conversation_part(tr, conversation = b)
+  expect_match(part, "3 request(s), in the order they were sent", fixed = TRUE)
+  expect_match(part, "conversation.ledger", fixed = TRUE)
+  # A conversation that has sent nothing has none, whatever the trace holds.
+  idle <- hr_conversation(th_echo(), trace = tr)
+  expect_match(th_conversation_part(tr, conversation = idle), "the conversation has sent none", fixed = TRUE)
+  # The steps of an older trace hold no number, and are matched by label.
+  for (i in seq_along(tr$steps)) tr$steps[[i]]$detail$conversation <- NULL
+  expect_match(th_conversation_part(tr, conversation = a), "4 request(s), in the order", fixed = TRUE)
+})
