@@ -67,7 +67,9 @@
 #'   of cleaners) goes in a list column, for instance with [I()].
 #' @param name `NULL` to name each arm after the base arm's name and its
 #'   settings, as `"needle:top_k=2,max_tokens=200"`; one string to use in
-#'   place of the base arm's name; or one string per row.
+#'   place of the base arm's name; or one string per row. A number is
+#'   written to 7 significant digits, or more where two arms would else
+#'   have the same name.
 #' @return A list of [hr_arm()] objects named by arm, one per distinct row,
 #'   each with its row's settings recorded.
 #' @seealso [hr_benchmark()], [hr_sweep_check()], [gr_arm()], [hr_chain()],
@@ -130,15 +132,17 @@ hr_sweep <- function(base, grid, name = NULL) {
     gr_abort("`base` must be an arm from gr_arm(), or a function that returns an hr_arm().",
              class = "hr_bad_arm")
   }
-  arms <- vector("list", n)
+  named <- length(name) == n
+  label <- function(arm, row, digits = 7L) {
+    values <- vapply(row, format_setting_value, "", digits = digits)
+    paste0(if (is.null(name)) arm$name else name, ":",
+           paste(sprintf("%s=%s", names(row), values), collapse = ","))
+  }
+  arms <- built <- rows <- vector("list", n)
   for (i in seq_len(n)) {
-    row <- sweep_row(grid, i)
-    arm <- build(row)
-    label <- paste(sprintf("%s=%s", names(row), vapply(row, format_setting_value, "")),
-                   collapse = ",")
-    nm <- if (is.null(name)) paste0(arm$name, ":", label) else
-      if (length(name) == n) name[[i]] else if (n == 1L) name else paste0(name, ":", label)
-    arms[[i]] <- arm_rename(arm, nm)
+    rows[[i]] <- sweep_row(grid, i)
+    built[[i]] <- build(rows[[i]])
+    arms[[i]] <- arm_rename(built[[i]], if (named) name[[i]] else label(built[[i]], rows[[i]]))
   }
   config <- vapply(arms, arm_config, character(1))
   dup <- duplicated(config)
@@ -150,8 +154,18 @@ hr_sweep <- function(base, grid, name = NULL) {
       "were dropped: %s."), sum(dup), n,
       paste(sprintf("'%s' (same as '%s')", nms[dup], kept), collapse = ", ")))
     arms <- arms[!dup]
+    built <- built[!dup]
+    rows <- rows[!dup]
   }
   nms <- vapply(arms, function(a) a$name, character(1))
+  # Values that agree to seven digits: only the arms whose names are alike get
+  # more, since a name is part of its arm's hash.
+  if (!named) for (digits in c(15L, 17L)) {
+    for (i in which(nms %in% nms[duplicated(nms)])) {
+      nms[i] <- label(built[[i]], rows[[i]], digits)
+      arms[[i]] <- arm_rename(built[[i]], nms[i])
+    }
+  }
   repeated <- unique(nms[duplicated(nms)])
   if (length(repeated)) {
     gr_abort(sprintf("Arm names must be unique; repeated: %s. Give `name` one string per row.",
@@ -294,17 +308,18 @@ sweep_message <- function(msg) {
 
 #' One setting's value as short text, for an arm's name and a summary. The
 #' name is part of the arm's hash, so it does not follow the session's
-#' number options.
+#' number options. `digits` above 7 tells apart two values that read alike.
 #' @noRd
-format_setting_value <- function(v) {
+format_setting_value <- function(v, digits = 7L) {
   if (is.null(v)) return("NULL")
   if (is.function(v)) return("<function>")
   if (is.atomic(v) && length(v) == 1L && is.null(names(v))) {
     return(if (is.na(v)) "NA" else {
-      with_plain_numbers(format(v, trim = TRUE, scientific = FALSE, digits = 7L))
+      with_plain_numbers(format(v, trim = TRUE, scientific = FALSE, digits = digits))
     })
   }
-  paste(with_plain_numbers(deparse(v, width.cutoff = 500L)), collapse = "")
+  control <- c("keepNA", "keepInteger", "niceNames", "showAttributes", if (digits > 15L) "digits17")
+  paste(with_plain_numbers(deparse(v, width.cutoff = 500L, control = control)), collapse = "")
 }
 
 #' The settings an arm records, a named list; empty for an arm that records
@@ -413,10 +428,18 @@ sweep_setting_diff <- function(bench, params, a, b) {
   class(d) <- "data.frame"
   va <- as.list(d[match(a, d$arm), params, drop = FALSE])
   vb <- as.list(d[match(b, d$arm), params, drop = FALSE])
-  show <- function(v) if (length(v) == 1L && is.na(v)) "unset" else format_setting_value(v)
+  show <- function(v, digits) {
+    if (length(v) == 1L && is.na(v)) "unset" else format_setting_value(v, digits)
+  }
   diff <- vapply(params, function(p) !identical(va[[p]], vb[[p]]), logical(1))
   if (!any(diff)) return("")
-  paste(sprintf("%s: %s vs %s", sub("^param\\.", "", params[diff]),
-                vapply(vb[params[diff]], show, ""), vapply(va[params[diff]], show, "")),
-        collapse = "; ")
+  one <- function(p) {
+    # More digits for two values that agree to seven.
+    for (digits in c(7L, 15L, 17L)) {
+      text <- c(show(vb[[p]], digits), show(va[[p]], digits))
+      if (text[1] != text[2]) break
+    }
+    sprintf("%s: %s vs %s", sub("^param\\.", "", p), text[1], text[2])
+  }
+  paste(vapply(params[diff], one, ""), collapse = "; ")
 }

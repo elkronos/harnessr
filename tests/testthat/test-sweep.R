@@ -201,3 +201,20 @@ test_that("a 64-bit integer column of a grid is swept as its values", {
   listed <- hr_sweep(gr_arm("needle"), list(top_k = as_int64(c(2, 8))))
   expect_identical(names(listed), names(arms(as.numeric)))
 })
+
+test_that("settings that agree to seven digits are swept under names that tell them apart", {
+  arm <- function(v, k = 1) hr_arm("x", function(item, ctx) v, params = list(k = k))
+  close <- c(0.12345671, 0.12345672, 0.5)
+  expect_identical(names(hr_sweep(arm, list(v = close))), c("x:v=0.12345671", "x:v=0.12345672", "x:v=0.5"))
+  expect_identical(names(hr_sweep(arm, list(v = close[1:2]), name = "y")), c("y:v=0.12345671", "y:v=0.12345672"))
+  # Fifteen digits are not always enough, in one value or in several.
+  near <- c(0.1, 0.1 + 2^-56)
+  expect_length(unique(names(hr_sweep(arm, list(v = near)))), 2L)
+  expect_length(unique(names(hr_sweep(arm, list(v = list(c(near[1], 1), c(near[2], 1)))))), 2L)
+  bench <- structure(data.frame(arm = c("a", "b"), param.v = close[1:2], param.k = 1:2),
+                     class = c("hr_bench", "data.frame"))
+  expect_identical(harnessr:::sweep_setting_diff(bench, c("param.v", "param.k"), "b", "a"),
+                   "v: 0.12345671 vs 0.12345672; k: 1 vs 2")
+  # Names given by hand are not changed.
+  expect_error(hr_sweep(arm, list(v = close[1:2]), name = c("a", "a")), "repeated: a", class = "hr_bad_arm")
+})
