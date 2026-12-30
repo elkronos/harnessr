@@ -66,7 +66,7 @@ gr_accept_repairs <- function(repair, synthesis, rows) {
     gr_abort("Choose each suggested row at most once.", class = "gr_bad_setting")
   }
   if (!length(rows)) return(x)
-  pieces <- sentence_spans(x$text_marked)
+  pieces <- sentence_spans(x$text_marked, wrapped = TRUE)
   ids <- seq_along(pieces)
   flagged <- repair_flagged(pieces, x)
   for (i in sort(as.integer(rows))) {

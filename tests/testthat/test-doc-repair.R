@@ -597,3 +597,57 @@ test_that("a bad citation in one section does not excuse the same one in another
   expect_identical(out$changes$check, "the edit adds a citation that cannot be verified in this section")
   expect_identical(out$synthesis$text_marked, sy$text_marked)
 })
+
+test_that("a flagged sentence that runs over a line break is offered for repair", {
+  sy <- readRDS(test_path("fixtures", "stages", "synthesis.rds"))
+  draft <- paste0("## Findings\n\nRevenue rose to 45.2 million dollars\n[study 1]. Most firms\n",
+                  "grew quickly. Costs\nwere flat [study 1].\n- One item\n- Another item\n\nLast words\n")
+  sy <- suppressWarnings(gr_recheck(sy, text_marked = draft))
+  expect_identical(harnessr:::repair_flag_count(sy), sum(!is.na(sy$sentences$flag)))
+  spans <- harnessr:::sentence_spans(draft, wrapped = TRUE)
+  expect_identical(paste(spans, collapse = ""), draft)
+  expect_identical(trimws(spans)[-1], harnessr:::split_sentences(draft))
+  at <- which(grepl("Most firms", spans, fixed = TRUE))
+  seen <- NULL
+  edit <- jsonlite::toJSON(list(edits = list(list(op = "delete", sentence = at, reason = "x"))),
+                           auto_unbox = TRUE)
+  cl <- hr_mock_client(function(messages, params) {
+    seen <<- messages[[2]]$content
+    edit
+  })
+  out <- quiet(gr_repair(sy, cl, max_rounds = 1))
+  expect_match(seen, "[FLAGGED]: Most firms grew quickly.", fixed = TRUE)
+  expect_identical(out$changes$status, "applied")
+  expect_match(out$synthesis$text_marked, "[study 1]. Costs\nwere flat", fixed = TRUE)
+  expect_identical(out$flagged_after, out$flagged_before - 1L)
+  # A suggestion is accepted on the same pieces.
+  hint <- quiet(gr_repair(sy, cl, mode = "suggest"))
+  expect_identical(quiet(gr_accept_repairs(hint, sy, 1))$text_marked, out$synthesis$text_marked)
+})
+
+test_that("an inserted quotation names no study number the reader cannot look up", {
+  f <- tempfile(fileext = ".txt")
+  on.exit(unlink(f, expand = FALSE))
+  writeLines("We ran a randomised trial. We enrolled 120 people.", f)
+  text <- "One trial enrolled 120 people [study 1]. Most people improved."
+  cl <- hr_mock_client(function(messages, params) {
+    seen <- paste(vapply(messages, function(m) as.character(m$content), character(1)), collapse = " ")
+    if (grepl("<studies>", seen, fixed = TRUE)) text else
+      '{"authors":"Smith, J.","year":2019,"n":120,"n__quote":"We enrolled 120 people."}'
+  })
+  tab <- quiet(gr_extract(f, gr_fields(authors = "Authors", year = gr_field("Year", type = "integer"),
+                                       n = gr_field("People", type = "integer")), client = cl))
+  repaired <- function(style) {
+    sy <- quiet(gr_synthesise(tab, question = "How many?", outline = c(Findings = "Size"),
+                              client = cl, cite_style = style))
+    edit <- list(op = "insert_quote", sentence = sentence_no(sy, "Most people"), study = 1,
+                 quote = "We enrolled 120 people.", reason = "x")
+    out <- quiet(gr_repair(sy, edits_client(edit), max_rounds = 1))
+    expect_identical(out$changes$status, "applied")
+    out$synthesis$text
+  }
+  expect_match(repaired("author-year"),
+               "The study reports: \"We enrolled 120 people.\" (Smith, 2019).", fixed = TRUE)
+  expect_match(repaired("numeric"), "Study 1 reports: \"We enrolled 120 people.\" (1).", fixed = TRUE)
+  expect_match(repaired("marker"), "Study 1 reports: \"We enrolled 120 people.\" [study 1].", fixed = TRUE)
+})

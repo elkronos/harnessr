@@ -719,3 +719,116 @@ test_that("the digits of a scaled figure do not back it at another scale", {
   expect_false(guard("It was 45.2 million dollars.", "It was 45.2 billion dollars.")$ok)
   expect_true(guard("It was 45.2 million dollars.", "It was 45,200,000 dollars.")$ok)
 })
+
+test_that("a bound with a no or a not before it is read the right way round", {
+  q <- function(s) harnessr:::figure_find(s)$qualifier
+  for (s in c("No more than 120 people", "Not more than 120", "no greater than 120", "Not over 120",
+              "not exceeding 120", "No\nmore than 120", "Fewer than 120", "at most 120")) {
+    expect_identical(q(s), "under", info = s)
+  }
+  for (s in c("No fewer than 120 people", "No less than 120", "not less than 120", "no lower than 120",
+              "Not under 120", "More than 120", "at least 120", "Over 120")) {
+    expect_identical(q(s), "over", info = s)
+  }
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(140L, 110L))
+  s <- suppressWarnings(suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"), client = hr_mock_client(paste(
+      "No more than 120 took part [study 1]. No more than 120 took part [study 2].",
+      "No fewer than 120 took part [study 1]. No fewer than 120 took part [study 2].")))))
+  expect_identical(s$figures$backed, c(FALSE, TRUE, TRUE, FALSE))
+})
+
+test_that("a figure after the word study is checked unless it is the study's number", {
+  f <- function(s) harnessr:::figure_find(s)$written
+  expect_identical(f("In this study 860 patients improved. In each study 45% improved."),
+                   c("860", "45"))
+  expect_identical(f("In these studies 860 patients improved."), "860")
+  expect_identical(f("Our study\n1,204 patients, and one study 12.5 mg"), c("1,204", "12.5"))
+  expect_identical(f("Change per study 45 per cent"), "45")
+  # A study's number is still none.
+  for (s in c("as study 12 found", "studies 11, 12 and 14", "the studies 12 to 15", "Study 12-15",
+              "than study 12, study 14 and study 15", "In study 12.")) {
+    expect_length(f(s), 0L)
+  }
+  expect_identical(f("In study 13, 860 patients"), "860")
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
+  expect_warning(s <- suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"), client = hr_mock_client(
+      "In this study 860 patients improved [study 1]. In each study 45% improved [study 1]."))),
+    class = "gr_synth_unbacked_figures")
+  expect_identical(s$figures$backed, c(FALSE, FALSE))
+})
+
+test_that("a figure after a study described in words is checked", {
+  f <- function(s) harnessr:::figure_find(s)$written
+  for (s in c("in the present study", "in their study", "the current study", "our own study", "its study",
+              "a large study", "the two studies", "the included studies", "two studies",
+              "the studies", "whose study", "Smith's study", "Smith\u2019s study", "a small pilot study",
+              "this large Danish study", "this multicentre study", "these randomised studies",
+              "a case control study", "the double-blind study", "the whole\nstudy", "the authors' own study")) {
+    expect_identical(f(paste(s, "860 patients improved.")), "860", info = s)
+  }
+  expect_identical(f("In their study 77 fell."), "77")
+  expect_identical(f("In 14 studies 860 improved, in a 12-week study 45."), c("14", "860", "12", "45"))
+  # The study's number is still none where the words before belong elsewhere.
+  for (s in c("each arm of study 12", "the results of study 12", "this contradicts study 12",
+              "these confirm study 12", "the authors cite study 12", "this was study 12",
+              "vitamin A in study 12", "unlike study 12", "both study 12 and study 14",
+              "that in study 12", "the trials, study 12 and study 14", "studies 12, study 14",
+              "the studies 11, 12 and 14", "the studies 12-15", "studies 12 through 15")) {
+    expect_length(f(s), 0L)
+  }
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
+  expect_warning(s <- suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"), client = hr_mock_client(
+      "In the present study 860 patients improved [study 1]. In their study 77 fell [study 1]."))),
+    class = "gr_synth_unbacked_figures")
+  expect_identical(s$figures$number, c("860", "77"))
+  expect_identical(s$figures$backed, c(FALSE, FALSE))
+})
+
+test_that("a figure after a study described in several words is checked", {
+  f <- function(s) harnessr:::figure_find(s)$written
+  for (s in c("In the randomised placebo-controlled study", "In this placebo-controlled study",
+              "In the double-blind placebo-controlled study", "In a randomised, double-blind study",
+              "In a randomised, controlled study", "In this population-based study",
+              "In a large population-based cohort study", "In the large, multicentre study",
+              "In a phase 3 study", "In a phase III study", "In this phase 2b/3 study",
+              "In a randomised, double-blind, placebo-controlled, phase 3 study",
+              "In the open-label extension study", "In a randomized, double blind, placebo controlled study",
+              "In a randomised, double-blind, and placebo-controlled study",
+              "In a large and well-designed Danish birth cohort study", "In the Framingham Heart Study",
+              "In this diabetes study", "In the first and only study", "In a large, early study",
+              "In a large, international study", "In Smith's large, open-label study",
+              "In two large, randomised studies", "In this industry-funded study",
+              "In a recently published study", "In the previously reported pilot study",
+              "In the reported randomised study", "In a 12-week,\ndouble\u2011blind study")) {
+    got <- f(paste(s, "860 patients improved."))
+    expect_identical(got[length(got)], "860", info = s)
+  }
+  # The study's number is still none.
+  for (s in c("each arm of study 12", "this contradicts study 12", "the authors cite study 12",
+              "their data suggest study 12", "this directly contradicts study 12",
+              "the large trial contradicts study 12", "the Danish authors cite study 12",
+              "the Cochrane review excluded study 12", "the authors re-analysed study 12",
+              "this re-analyses study 12", "the authors previously reported study 12",
+              "of the two, only study 12 improved", "in the first, study 12", "the two trials, study 12",
+              "the pilot, notably study 12", "in the placebo-controlled, study 12",
+              "the placebo-controlled trial and study 12", "the main analysis excluding study 12",
+              "a phase 3 trial, study 12", "a large, randomised trial like study 12",
+              "a randomised, double-blind trial (study 12)")) {
+    expect_length(f(s), 0L)
+  }
+  # Time grows with the text, not faster.
+  long <- paste("In the", strrep("large, double blind placebo controlled Danish ", 2000L), "study 860")
+  expect_lt(system.time(f(long))[["elapsed"]], 20)
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
+  expect_warning(s <- suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"), client = hr_mock_client(paste(
+      "In the randomised placebo-controlled study 860 patients improved [study 1].",
+      "In a large, phase 3 study 77 fell [study 1].")))),
+    class = "gr_synth_unbacked_figures")
+  expect_identical(s$figures$number, c("860", "77"))
+  expect_identical(s$figures$backed, c(FALSE, FALSE))
+})

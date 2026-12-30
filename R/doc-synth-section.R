@@ -176,6 +176,10 @@ synth_section <- function(heading, brief, question, rendered, used, client, spec
   # merged section is checked against below.
   batch_rows <- list()
   batch_read <- logical(0)
+  # Whether the section's one request, or each batch's, was sent. One a limit
+  # refused put no study in front of the writer; one that was sent and failed did.
+  sent <- FALSE
+  batch_sent <- logical(0)
   # A section a limit stopped before any of it was written. Synthesis once
   # kept writing sections, one call each, after a run had hit `max_calls`; the
   # governor now refuses those requests, and an empty section is marked partial
@@ -205,7 +209,8 @@ synth_section <- function(heading, brief, question, rendered, used, client, spec
     res <- hr_call(client, msgs, model = spec$model, max_output = spec$max_answer_tokens,
                    temperature = spec$temperature, trace = trace, label = "synthesise.section",
                    effort = spec$effort)
-    if (is_refused(res)) not_written() else {
+    sent <- !is_refused(res)
+    if (!sent) not_written() else {
       if (usable_text(res) && reply_partial(res)) cut_off <- cut_off + 1L
       if (usable_text(res)) res$text else ""
     }
@@ -250,6 +255,7 @@ synth_section <- function(heading, brief, question, rendered, used, client, spec
       ), model = spec$model, max_output = spec$max_answer_tokens,
          temperature = spec$temperature, trace = trace, label = "synthesise.batch",
          effort = spec$effort)
+      batch_sent <<- c(batch_sent, !is_refused(res))
       if (is_refused(res)) { capped_batches <<- capped_batches + 1L; return("") }
       # Kept for the merge, as the one-call section keeps its text: part of a
       # batch's draft beats none of it. Counted, so the section says it.
@@ -345,6 +351,11 @@ synth_section <- function(heading, brief, question, rendered, used, client, spec
   leave <- union(unsupplied, setdiff(stray, batch_honest))
   unsupplied <- union(unsupplied, stray)
   known <- cited[cited %in% shown & !cited %in% leave]
+  # What the writer had in front of it, for `$uncited` and gr_recheck(): not
+  # the studies of a request that was never sent. A study it cited by the
+  # number its brief or claims gave counts.
+  had <- if (sent) shown else
+    union(unlist(batch_rows[batch_sent], use.names = FALSE), known)
   hits <- match(known, used$study)
   # The check in the other direction, which the citation check cannot make: a
   # section handed four claims and citing none of the studies behind one of them
@@ -462,8 +473,7 @@ synth_section <- function(heading, brief, question, rendered, used, client, spec
                      stringsAsFactors = FALSE),
     # Which markers in THIS section must stay markers when the prose is rendered.
     unsupplied = leave,
-    # The studies this section was shown, for `$uncited` and gr_recheck().
-    shown = as.integer(shown),
+    shown = as.integer(had),
     citations = if (!length(known)) NULL else
       data.frame(section = heading, study = known,
                  # A table with no `document` column is one gr_synthesise()

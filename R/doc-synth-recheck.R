@@ -214,7 +214,9 @@ recheck_pieces <- function(x, text_marked, sub = synth_subheadings(x)) {
   lapply(sort(unique(group)), function(g) {
     piece <- paste(lines[group == g], collapse = "\n")
     head <- heads[g + 1L]
-    shown <- if (is.data.frame(sec_st) && !is.na(head) && head %in% sec_st$section)
+    # A section of the write-up with no row there was shown nothing.
+    shown <- if (is.data.frame(sec_st) && !is.na(head) &&
+                 head %in% c(sec_st$section, x$sections$section))
       sec_st$study[sec_st$section == head] else shown_all
     here <- intersect(cited_ids(piece, "study"), used$study)
     leave <- union(setdiff(here, shown), intersect(here, refused$study[refused$section %in% head]))
@@ -231,7 +233,8 @@ bad_citations <- function(x, text_marked) {
   # The studies `text` cites, each as often as it is cited.
   ids_of <- function(text) {
     n <- cite_counts(text)
-    rep(as.integer(names(n)), n)
+    # Numbers, since one written past the integer range is read too.
+    rep(as.numeric(names(n)), n)
   }
   left <- lapply(recheck_pieces(x, text_marked), function(p) {
     ids <- ids_of(p$text)
@@ -241,7 +244,7 @@ bad_citations <- function(x, text_marked) {
   unknown <- ids_of(text_marked)
   unknown <- unknown[!unknown %in% x$studies$study]
   unread <- unparsed_citations(text_marked, "study", all = TRUE)
-  table(as.character(c(if (length(unknown)) paste("study", unknown), unlist(left, use.names = FALSE),
+  table(as.character(c(if (length(unknown)) paste("study", id_text(unknown)), unlist(left, use.names = FALSE),
                        if (length(unread)) paste("unread", unread))))
 }
 
@@ -349,7 +352,7 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
     gr_warn(sprintf(paste0("The edited text cites %s. Those markers are left as written and kept ",
                            "out of the reference list; see `$recheck`."),
                     paste(c(if (length(unknown)) sprintf("study %s, not in the table",
-                                                         paste(unknown, collapse = ", ")),
+                                                         paste(id_text(unknown), collapse = ", ")),
                             if (length(unsupplied)) sprintf(
                               "study %s under a heading whose section was not shown %s",
                               paste(unsupplied, collapse = ", "),

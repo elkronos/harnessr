@@ -138,7 +138,7 @@ test_that("each placement of a citation goes to the right sentence", {
       "A fell.|[Study 2], a small trial, lost 41."),
     c("no marker bracket",
       "A fell. (Jones did not say.) B rose.",
-      "A fell.|(Jones did not say.) B rose."))
+      "A fell.|(Jones did not say.)|B rose."))
   expect_length(rows, 45L)
   for (r in rows) {
     got <- gsub("[[:space:]]+", " ", harnessr:::measured_sentences(r[2]))

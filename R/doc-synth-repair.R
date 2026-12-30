@@ -167,7 +167,7 @@ gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged",
   changes <- list()
   rounds <- 0L
   for (r in seq_len(max_rounds)) {
-    pieces <- sentence_spans(text)
+    pieces <- sentence_spans(text, wrapped = TRUE)
     flagged <- repair_flagged(pieces, current)
     targets <- if (mode == "second_pass") which(repair_editable(pieces)) else which(flagged)
     if (!length(targets)) break
@@ -229,7 +229,7 @@ gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged",
 
 #' @noRd
 repair_flag_count <- function(x) {
-  sum(repair_flagged(sentence_spans(x$text_marked), x))
+  sum(repair_flagged(sentence_spans(x$text_marked, wrapped = TRUE), x))
 }
 
 #' Which pieces are sentences an edit may touch: not blank, not a heading,
@@ -296,8 +296,9 @@ repair_propose <- function(client, pieces, flagged, x, mode, model, trace, round
   if (mode == "second_pass") flagged[] <- FALSE
   ops <- .gr_repair_ops[[mode]]
   shown <- which(repair_editable(pieces))
+  # One line each: a sentence may run over a line break.
   lines <- sprintf("%d%s: %s", shown, ifelse(flagged[shown], " [FLAGGED]", ""),
-                   trimws(pieces[shown]))
+                   gsub("[ \t\r]*\n[ \t]*", " ", trimws(pieces[shown])))
   q <- repair_quotes(x)
   quotes <- if (nrow(q)) sprintf("study %d: \"%s\"", q$study, q$quote) else "none"
   scope <- if (mode == "second_pass") "any sentence that needs it"
@@ -381,8 +382,7 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
   # So does the bullet or number of a list item, which is part of its first
   # sentence's piece: it goes to the next sentence of the item, if there is one.
   bullet_of <- function(p) {
-    m <- regexpr("^[ \t]*(?:[-*+]|[0-9]{1,3}(?:\\.[0-9]{1,3})*[.)])[ \t]+(?=[^[:space:]])", p,
-                 perl = TRUE)
+    m <- regexpr(paste0("^[ \t]*", .gr_list_mark, "[ \t]+(?=[^[:space:]])"), p, perl = TRUE)
     if (m < 0L) "" else regmatches(p, m)
   }
   starts_line <- function(v, i) i == 1L || breaks(space_of(v[i - 1L])) > 0L
@@ -426,7 +426,10 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
       return(fail("the quote cuts a word or a number of the evidence, or leaves out its sign",
                   trimws(target)))
     }
-    after_text <- sprintf("Study %d reports: \"%s\" [study %d].", s, quote, s)
+    # Only the marker is rendered, and a reader of an author-year text has no
+    # numbered list to look "Study 1" up in.
+    lead <- if (identical(x$cite_style, "author-year")) "The study" else sprintf("Study %d", s)
+    after_text <- sprintf("%s reports: \"%s\" [study %d].", lead, quote, s)
     new[n] <- with_space(target, " ")
     new <- append(new, paste0(after_text, tail_ws), after = n)
     new_flag <- append(flagged, FALSE, after = n)
@@ -467,7 +470,7 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
   } else if (kind == "rewrite") {
     txt <- trimws(as_chr1(op$text, ""))
     if (!nzchar(txt)) return(fail("the rewrite is empty", trimws(target)))
-    if (length(sentence_spans(txt)) != 1L || !repair_editable(txt)) {
+    if (length(sentence_spans(txt, wrapped = TRUE)) != 1L || !repair_editable(txt)) {
       return(fail("a rewrite needs one sentence of prose", trimws(target)))
     }
     cites <- cited_ids(txt, "study")

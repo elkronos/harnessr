@@ -454,7 +454,7 @@ partial_reasons <- function(x) {
               format(get("cost_cap_reached"), scientific = FALSE)),
     limit_reason(x),
     if (length(get("cited_unknown")))
-      sprintf("cites chunk(s) never sent: %s", paste(get("cited_unknown"), collapse = ", ")),
+      sprintf("cites chunk(s) never sent: %s", paste(id_text(get("cited_unknown")), collapse = ", ")),
     if (length(get("cited_unparsed")))
       sprintf("citation(s) that could not be checked: %s",
               paste(utils::head(get("cited_unparsed"), 5), collapse = ", ")),
