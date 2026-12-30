@@ -19,16 +19,145 @@ flow_left <- function(max_usd, saved) max(max_usd - (saved$spent %||% 0), 1e-9)
 #' @noRd
 flow_bytes <- function(x) serialize(x, NULL, version = 3L)
 
-#' The hash of a value. Version 3 of R's format says how R holds a vector and
-#' the session's encoding, and the first 14 bytes of any version hold that of R.
-#' None of these is part of the value, and with them the same item had another
-#' folder in another session.
+#' The hash of a value: items that are identical() have one. serialize() would
+#' also write how R holds a value (whether a vector grew, how row names are
+#' kept, the order attributes were set in, the encoding of text, R's version),
+#' so the same item made another way had another folder, and its paid steps ran
+#' again.
 #' @noRd
 flow_print <- function(x) {
   f <- tempfile("print-")
   on.exit(unlink(f, expand = FALSE))
-  writeBin(serialize(x, NULL, version = 2L)[-(1:14)], f)
+  con <- file(f, "wb")
+  tryCatch(flow_spell(x, con), finally = close(con))
   unname(tools::md5sum(f))
+}
+
+#' Write a value to a connection by what it holds. Each part opens with its
+#' type and sizes, so no two values are written alike. The parts still to write
+#' are a stack and not calls in calls, so a deep value does not run out of them.
+#' @noRd
+flow_spell <- function(x, con) {
+  # Bytes in one order, so that every machine writes the same.
+  say <- function(type, ...) {
+    writeBin(type, con)
+    writeBin(as.double(c(...)), con, endian = "little")
+  }
+  todo <- list(x)
+  top <- 1L
+  envs <- list()
+  while (top > 0L) {
+    x <- todo[[top]]
+    todo[top] <- list(NULL)
+    top <- top - 1L
+    type <- typeof(x)
+    at <- attributes(x)
+    # Where code was read from is no part of it.
+    if (length(at)) at <- at[setdiff(names(at), c("srcref", "srcfile", "wholeSrcref"))]
+    kids <- list()
+    if (type %in% c("logical", "integer", "double", "complex", "character", "raw")) {
+      say(type, length(x), length(at))
+      flow_spell_vector(x, type, con)
+    } else if (type %in% c("list", "pairlist", "language", "expression")) {
+      attributes(x) <- NULL
+      kids <- as.vector(x, "list")
+      if (type %in% c("pairlist", "language")) at$names <- names(kids)
+      # The fourth part of a call to `function` is where it was read from.
+      if (type == "language" && length(kids) == 4L && identical(kids[[1]], as.name("function"))) kids <- kids[1:3]
+      none <- which(vapply(seq_along(kids), function(i) is.symbol(kids[[i]]) && !nzchar(as.character(kids[[i]])), NA))
+      # The empty argument of x[1, ] cannot be held in a variable.
+      kids[none] <- list(NULL)
+      say(type, length(kids), length(at), length(none), none)
+    } else if (type == "closure") {
+      kids <- list(formals(x), body(x), environment(x))
+      say(type, length(at))
+    } else if (type == "environment") {
+      seen <- which(vapply(envs, identical, NA, x))
+      name <- if (!length(seen)) flow_env_name(x)
+      if (length(seen)) {
+        say("environment again", seen)
+        at <- NULL
+      } else if (is.null(name)) {
+        envs[[length(envs) + 1L]] <- x
+        kids <- flow_env_parts(x)
+        say(type, length(kids), length(at))
+      } else {
+        say(paste("environment", name))
+        at <- NULL
+      }
+    } else if (type == "symbol") {
+      say(type, length(at))
+      flow_spell_vector(as.character(x), "character", con)
+    } else {
+      # A function of R itself by its name. What is left (a pointer) has only a type.
+      say(if (type %in% c("builtin", "special")) paste(type, deparse(x)[1]) else type, length(at))
+    }
+    if (length(at)) {
+      at <- at[order(names(at), method = "radix")]
+      kids <- c(list(names(at)), unname(at), kids)
+    }
+    n <- length(kids)
+    if (n) todo[top + seq_len(n)] <- rev(kids)
+    top <- top + n
+  }
+  invisible(NULL)
+}
+
+#' The elements of an atomic vector, for flow_spell(). identical() takes every
+#' NaN for one value and 0 for -0, though their bits differ. In a 64-bit integer
+#' column the bits are the value.
+#' @noRd
+flow_spell_vector <- function(x, type, con) {
+  bits <- inherits(x, "integer64")
+  attributes(x) <- NULL
+  if (type == "complex") {
+    x <- c(Re(x), Im(x))
+    type <- "double"
+  }
+  if (type == "double" && !bits) {
+    nan <- is.nan(x)
+    x[is.na(x)] <- NA_real_
+    x[nan] <- NaN
+    x[x == 0] <- 0
+  } else if (type == "character") {
+    gone <- if (anyNA(x)) which(is.na(x))
+    raw <- NULL
+    if (any(grepl("[^\001-\177]", x, useBytes = TRUE))) {
+      raw <- which(Encoding(x) == "bytes")
+      x <- hash_text(x)
+      rest <- which(Encoding(x) == "unknown" & !validUTF8(x))
+      if (length(rest)) x[rest] <- enc2utf8(x[rest])
+    }
+    writeBin(as.double(c(length(gone), gone, length(raw), raw)), con, endian = "little")
+    return(writeBin(x, con, useBytes = TRUE))
+  }
+  writeBin(x, con, endian = "little")
+}
+
+#' The name of an environment that every session has, or NULL.
+#' @noRd
+flow_env_name <- function(env) {
+  if (identical(env, globalenv())) return("global")
+  if (identical(env, baseenv())) return("base")
+  if (identical(env, emptyenv())) return("empty")
+  if (isNamespace(env)) return(paste("namespace", getNamespaceName(env)))
+  name <- environmentName(env)
+  if (startsWith(name, "package:") && name %in% search() && identical(env, as.environment(name))) name
+}
+
+#' What an environment holds, in the order of the names: the names, the values
+#' and the environment around it. An argument not yet used is read, since its
+#' use would else change the hash; one that was not given or fails is its code.
+#' @noRd
+flow_env_parts <- function(env) {
+  nms <- sort(ls(env, all.names = TRUE, sorted = FALSE), method = "radix")
+  held <- lapply(nms, function(nm) {
+    if (nm == "...") return(tryCatch(eval(quote(list(...)), env), error = function(e) quote(...)))
+    if (bindingIsActive(nm, env)) return(activeBindingFunction(nm, env))
+    tryCatch(suppressWarnings(list(get(nm, envir = env, inherits = FALSE))),
+             error = function(e) call("list", eval(call("substitute", as.name(nm), env), baseenv())))
+  })
+  c(list(nms), held, list(parent.env(env)))
 }
 
 #' The saved run of one item. `spent` is what earlier attempts spent. `file()`

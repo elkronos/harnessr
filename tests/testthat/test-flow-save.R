@@ -362,6 +362,79 @@ test_that("a step runs again when it gets the item in place of what came before"
   expect_identical(hr_flow_waiting(dir)$input, list("abc"))
 })
 
+test_that("identical items are one item, however each was made", {
+  same <- function(a, b) {
+    expect_identical(a, b)
+    expect_identical(harnessr:::flow_print(a), harnessr:::flow_print(b))
+  }
+  # Rows taken from a table, and the same table read from a file.
+  d <- data.frame(id = 1:4, name = c("a", "b", "c", "d"), keep = c(TRUE, TRUE, TRUE, FALSE))
+  part <- d[d$keep, ]
+  csv <- withr::local_tempfile(fileext = ".csv")
+  utils::write.csv(part, csv, row.names = FALSE)
+  same(part, utils::read.csv(csv))
+  dir <- withr::local_tempdir()
+  n <- 0
+  flow <- hr_flow(hr_step("count", function(input, ctx) n <<- n + 1), name = "made", save_dir = dir)
+  flow$run(part, list())
+  flow$run(utils::read.csv(csv), list())
+  expect_identical(n, 1)
+  # A vector that grew, a table put in order, and attributes set in another order.
+  x <- numeric(0)
+  for (i in 1:40) x[i] <- i + 0.5
+  same(x, 1:40 + 0.5)
+  o <- d[order(-d$id), ]
+  rownames(o) <- NULL
+  same(o, data.frame(id = 4:1, name = c("d", "c", "b", "a"), keep = c(FALSE, TRUE, TRUE, TRUE)))
+  same(structure(1:2, a = 1, b = "x"), structure(1:2, b = "x", a = 1))
+  # Text in two encodings, numbers with two bit patterns, and a compiled function.
+  utf8 <- c(b = "caf\u00e9", a = NA)
+  same(iconv(utf8, "UTF-8", "latin1"), utf8)
+  same(c(0 / 0, NA, -0), c(NaN, NA, 0))
+  f <- function(x, ...) x[, 1] + sum(...)
+  same(f, compiler::cmpfun(f))
+  same(eval(parse(text = "function(a, b = 2) { a + b }", keep.source = TRUE)),
+       eval(parse(text = "function(a, b = 2) { a + b }", keep.source = FALSE)))
+})
+
+test_that("items that differ are different items", {
+  loop <- function(v) {
+    e <- new.env(parent = emptyenv())
+    e$self <- e
+    e$v <- v
+    e
+  }
+  # In an environment of their own, since this one changes as the test runs.
+  free <- function(f, ...) `environment<-`(f, list2env(list(...), parent = globalenv()))
+  make <- function(k) free(function(x) x + k, k = k)
+  items <- list(
+    NULL, list(), list(NULL), character(0), "", NA_character_, "NA", c("a", "b"), "ab", c("a", "", "b"), 1L, 1, TRUE,
+    "1", NA, NA_integer_, NA_real_, NaN, 1 + 1e-15, 1i, as.raw(1), c(a = 1), c(b = 1), list(1, 2), list(list(1), 2),
+    list(1, list(2)), list(a = 1), pairlist(a = 1), matrix(1:4, 2), 1:4, matrix(1:4, 1),
+    factor("a"), factor("a", c("a", "b")),
+    as.Date("2026-01-01"), as_int64(-1), as_int64(-2), as_int64(0), as_int64(NA), data.frame(a = 1),
+    data.frame(a = 1, row.names = "r"), quote(a), quote(a + b), quote(a - b), quote(f(x = a)), quote(f(y = a)),
+    quote(x[1, ]), quote(x[, 1]), expression(a), eval(quote(~a), globalenv()), sum, max, make(1), make(2),
+    free(function(x) x), free(function(x = 1) x), free(function(y) y), globalenv(), baseenv(), emptyenv(),
+    asNamespace("stats"), loop(1), loop(2), list("a", 1L), list(1L, "a")
+  )
+  prints <- vapply(items, harnessr:::flow_print, "")
+  expect_identical(anyDuplicated(prints), 0L)
+  expect_identical(vapply(items, harnessr:::flow_print, ""), prints)
+  expect_identical(harnessr:::flow_print(loop(1)), harnessr:::flow_print(loop(1)))
+  # Reading the value leaves it as it was.
+  e <- loop(1)
+  attr(e, "note") <- "kept"
+  harnessr:::flow_print(e)
+  expect_identical(attr(e, "note"), "kept")
+  # An argument that was not given, or that fails, is no error, and deep values are read.
+  late <- (function(a, b, ...) function() NULL)(stop("late"), , 1)
+  expect_identical(harnessr:::flow_print(late), harnessr:::flow_print(late))
+  deep <- list()
+  for (i in 1:20000) deep <- list(deep)
+  expect_match(harnessr:::flow_print(deep), "^[0-9a-f]{32}$")
+})
+
 test_that("a step runs again when it gets a list of one output in place of the output", {
   dir <- withr::local_tempdir()
   say <- hr_step("say", function(input, ctx) paste(if (is.list(input)) "list" else "plain", unlist(input)))
