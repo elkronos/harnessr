@@ -511,3 +511,30 @@ test_that("a rewrite may not change the scale of a number", {
   expect_identical(out$changes$status, "reverted")
   expect_match(out$changes$check, "another scale")
 })
+
+test_that("a bad citation already in the draft does not revert an edit that adds none", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L), stringsAsFactors = FALSE)
+  text <- "One trial had 120 people [study 1]. Another agreed [study 9]. Most people improved."
+  sy <- suppressWarnings(gr_synthesise(tab, question = "Q?", outline = c(Findings = "What"),
+                                       client = hr_mock_client(function(m, p) text)))
+  expect_null(sy$recheck)
+  edit <- list(op = "delete", sentence = sentence_no(sy, "Most people"), reason = "No study says it.")
+  out <- quiet(gr_repair(sy, edits_client(edit), max_rounds = 1))
+  expect_identical(out$changes$status, "applied")
+  expect_false(grepl("Most people", out$synthesis$text_marked, fixed = TRUE))
+  expect_match(out$synthesis$text_marked, "[study 9]", fixed = TRUE)
+  offer <- quiet(gr_repair(sy, edits_client(edit), mode = "suggest"))
+  expect_identical(offer$changes$status, "suggested")
+  accepted <- quiet(gr_accept_repairs(offer, sy, 1))
+  expect_identical(accepted$text_marked, out$synthesis$text_marked)
+  # One the edit itself brings in is still refused.
+  base <- suppressWarnings(harnessr:::repair_baseline(sy))
+  expect_identical(base$recheck$unknown, 9L)
+  added <- suppressWarnings(gr_recheck(sy, paste0(sy$text_marked, " More [study 8].")))
+  expect_identical(setdiff(added$recheck$unknown, base$recheck$unknown), 8L)
+  # With no edit applied the write-up comes back as it was.
+  none <- quiet(gr_repair(sy, edits_client(list(op = "delete", sentence = 999, reason = "x"))))
+  expect_identical(none$synthesis$text, sy$text)
+  expect_null(none$synthesis$recheck)
+})

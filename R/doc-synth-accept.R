@@ -21,6 +21,17 @@ repair_record <- function(x, out) {
   x
 }
 
+# The synthesis with the citations its text already has that cannot be
+# verified, for comparing an edit with. A write-up never rechecked has no
+# record of them, and each one counted as added by the edit.
+repair_baseline <- function(x) {
+  if (is.null(x[["recheck", exact = TRUE]])) {
+    x$recheck <- suppressWarnings(gr_recheck(x), classes = c("gr_synth_unbacked_figures",
+                                                             "gr_recheck_citations"))$recheck
+  }
+  x
+}
+
 # Compare a candidate to the last accepted state, never to an older draft.
 # An editor may keep a figure that is still unbacked. It stays flagged.
 repair_candidate <- function(op, pieces, flagged, x, mode, ids) {
@@ -62,6 +73,7 @@ gr_accept_repairs <- function(repair, synthesis, rows) {
     gr_abort("Choose each suggested row at most once.", class = "gr_bad_setting")
   }
   if (!length(rows)) return(x)
+  x <- repair_baseline(x)
   pieces <- sentence_spans(x$text_marked)
   ids <- seq_along(pieces)
   flagged <- repair_flagged(pieces, x)

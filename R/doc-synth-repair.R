@@ -181,6 +181,7 @@ gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged",
       break
     }
     ops <- proposal$edits
+    if (length(ops)) current <- repair_baseline(current)
     if (mode == "suggest") operations <- ops
     applied <- 0L
     # The numbers the model saw: each piece's place in this round's list,
