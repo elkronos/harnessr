@@ -314,3 +314,28 @@ test_that("a dotted abbreviation in lower case does not cut its sentence", {
   expect_identical(split("It was given at 8 p.m. [study 1] The trial closed."),
                    c("It was given at 8 p.m. [study 1]", "The trial closed."))
 })
+
+test_that("a full stop inside a quote mark, a bracket or emphasis ends its sentence", {
+  cut <- function(...) {
+    want <- c(...)
+    txt <- paste(want, collapse = " ")
+    expect_identical(harnessr:::split_sentences(txt), want)
+    spans <- harnessr:::sentence_spans(txt)
+    expect_identical(paste(spans, collapse = ""), txt)
+    expect_identical(trimws(spans), want)
+  }
+  for (end in c("\"completely.\"", "\u201ccompletely.\u201d", "(completely.)", "**completely.**",
+                "[completely.]", "(\"completely.\")")) {
+    cut(paste("Most people improved", end), "One trial enrolled 120 people [study 1].")
+  }
+  # Citations after it stay with it.
+  cut("One called it \"a relief.\" [study 1]", "Most people improved greatly.")
+  cut("Study 1 reports: \"We ran a trial.\" [study 1].", "It closed.")
+  cut("It was \"a relief.\"", "[Study 2] lost 41 people.")
+  # No new sentence opens, or the stop is an abbreviation's.
+  cut("They (e.g. in adults.) and \"Did it work?\" asked one trial [study 1].")
+  cut("The (U.S.) Army cohort and the \"U.S.\" Navy one held [study 1].")
+  # A closing mark with no space before the next sentence is not cut off.
+  expect_identical(harnessr:::split_sentences("\u4ed6\u8bf4\u300c\u597d\u3002\u300d\u4e8c\u3002"),
+                   c("\u4ed6\u8bf4\u300c\u597d\u3002\u300d", "\u4e8c\u3002"))
+})

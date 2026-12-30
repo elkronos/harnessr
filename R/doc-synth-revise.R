@@ -99,6 +99,26 @@
                      "scenario", "study", "trial", "centre", "center", "hospital", "drug",
                      "dose", "section", "annex", "box", "point", "item", "criterion")
 
+#' Marks that may close after a full stop and before the space: the quote
+#' marks, brackets and emphasis of `"completely."`, `(completely.)` and
+#' `**completely.**`. As .gr_sentence_stop allows, which reads folded text.
+#' @noRd
+.gr_closers <- "[\"')\\]\u201d\u2019\u00bb\u300d\u300f\uff09\u3011*_]"
+
+#' A place just after one of `stops` and one to `most` closing marks. A
+#' lookbehind has to know its length, so each length is written out.
+#' @noRd
+closed_stop <- function(stops, most = 4L) {
+  paste0("(?:", paste0("(?<=", stops, strrep(.gr_closers, seq_len(most)), ")", collapse = "|"), ")")
+}
+
+#' What opens a new sentence after a closing mark: a capital, a digit or a
+#' letter of a script without case, with or without an opening mark before it.
+#' '"Did it work?" asked one trial' goes on.
+#' @noRd
+.gr_new_sentence <- paste0("(?=(?:[-*+\u2013\u2014\u2022][ \t]+)?[\"'\u201c\u2018\u00ab\u00bf\u00a1*_(\\[]*",
+                           "[\\p{Lu}\\p{Lt}\\p{Lo}\\p{Nd}])")
+
 #' How many characters of each line are its list number, 0 for a line that is
 #' no numbered item: 2 for "1. Smith left", 4 for "1.2. Smith left".
 #'
@@ -201,8 +221,9 @@ mask_line_openers <- function(txt) {
 #' in `txt`; sentence_spans() relies on that. Masked: the abbreviations in
 #' `.gr_abbrev`; "c." before a figure; "No. 3", "p. 12", "pp. 4", "Figs. 2",
 #' "Eq. 1", "Vol. 2", "Sec. 3" and "Ch. 4" before a digit; a dotted acronym
-#' ("U.S.", "U.K.", and "a.m." or "b.i.d." before a lower-case word); an initial before a capitalised word ("J. Smith"); and the
-#' stops of list numbers and headings (see mask_line_openers()).
+#' ("U.S.", "U.K.", and "a.m." or "b.i.d." before a lower-case word); an
+#' initial before a capitalised word ("J. Smith"); and the stops of
+#' list numbers and headings (see mask_line_openers()).
 #'
 #' "Mortality fell in the U.S. Army cohort [study 2]." was cut after "U.S.",
 #' and "In the trial of J. Smith it rose [study 1]." after "J.": the first half
@@ -212,6 +233,9 @@ mask_line_openers <- function(txt) {
 #' An acronym or initial still ends its sentence when a sentence opener
 #' follows ("in the U.S. The trial"), and a single capital after a label noun
 #' is a label, not an initial ("vitamin C. Smith reported").
+#'
+#' A quote mark, a bracket or emphasis may close between a stop and what
+#' follows it, here and in the cuts (closed_stop()).
 #'
 #' A run of citation markers after a stop belongs to the sentence before it
 #' when a new sentence follows: in "A fell. [study 1] B rose. [study 2]" the
@@ -239,7 +263,7 @@ mask_sentence_stops <- function(txt, word = "study") {
   edge <- "(?<![\\p{L}\\p{N}])"
   txt <- gsub(paste0(edge, "(Nos?|pp?|[Ff]igs|Eqs?|[Vv]ols?|[Ss]ecs?|[Cc]hs?)\\.",
                      "(?=[ \t]*[0-9])"), "\\1\u0001", txt, perl = TRUE)
-  opener <- paste0("(?![ \t]+(?:\\[(?i:", grammar$word, ")[^\\]\n]*\\][ \t]*)*(?:",
+  opener <- paste0("(?!", .gr_closers, "*[ \t]+(?:\\[(?i:", grammar$word, ")[^\\]\n]*\\][ \t]*)*(?:",
                    paste(.gr_openers, collapse = "|"),
                    ")(?![\\p{L}\\p{N}.]))")
   # A dotted acronym: the stops inside it always, the last one unless a
@@ -248,7 +272,7 @@ mask_sentence_stops <- function(txt, word = "study") {
   regmatches(txt, acr) <- lapply(regmatches(txt, acr), function(v) {
     sub("\u0001$", "\u0002", gsub(".", "\u0001", v, fixed = TRUE))
   })
-  txt <- gsub(paste0("\u0002(?=[ \t]+[^[:space:]])", opener), "\u0001", txt, perl = TRUE)
+  txt <- gsub(paste0("\u0002(?=", .gr_closers, "*[ \t]+[^[:space:]])", opener), "\u0001", txt, perl = TRUE)
   txt <- gsub("\u0002", ".", txt, fixed = TRUE)
   # In lower case ("8 a.m.", "b.i.d.") the last stop ends the sentence unless a
   # lower-case word goes on with it, a bracket or a citation between or not. The
@@ -265,13 +289,13 @@ mask_sentence_stops <- function(txt, word = "study") {
   # masked.
   txt <- gsub(paste0(edge, "((?i:", paste(.gr_label_nouns, collapse = "|"),
                      ")[ \t]+\\p{Lu})\\."), "\\1\u0002", txt, perl = TRUE)
-  txt <- gsub(paste0(edge, "(\\p{Lu})\\.(?=[ \t]+\\p{Lu})", opener), "\\1\u0001", txt,
+  txt <- gsub(paste0(edge, "(\\p{Lu})\\.(?=", .gr_closers, "*[ \t]+\\p{Lu})", opener), "\\1\u0001", txt,
               perl = TRUE)
   txt <- gsub("\u0002", ".", txt, fixed = TRUE)
 
   # Found in the text as it was: "p. 4" inside a marker is masked by now.
-  run <- gregexpr(sprintf("(?<=[.!?\u3002\uff01\uff1f])\\s*%s(?:[ \t,;]*%s)*",
-                          grammar$marker, grammar$marker), whole, perl = TRUE,
+  run <- gregexpr(sprintf("(?:(?<=[.!?\u3002\uff01\uff1f])|%s)\\s*%s(?:[ \t,;]*%s)*",
+                          closed_stop("[.!?\u3002\uff01\uff1f]"), grammar$marker, grammar$marker), whole, perl = TRUE,
                   ignore.case = TRUE)[[1]]
   if (run[1] < 0L) return(txt)
   from <- as.integer(run)
@@ -289,7 +313,8 @@ mask_sentence_stops <- function(txt, word = "study") {
     (past != after & grepl("^[ \t]*[.!?\u3002\uff01\uff1f]", past, perl = TRUE))
   ch <- strsplit(txt, "", fixed = TRUE)[[1]]
   # A stop masked above ends no sentence, whatever follows it.
-  real <- ch[from - 1L] != "\u0001"
+  real <- !grepl(paste0("\u0001", .gr_closers, "*$"), substring(txt, pmax(1L, from - 6L), from - 1L),
+                 perl = TRUE)
   # On a later line it belongs to the sentence above only when it has the line
   # to itself: "[Study 2] Smith found" may open a paragraph.
   below <- grepl("\r", gap, fixed = TRUE)
@@ -328,10 +353,12 @@ split_sentences <- function(txt, word = "study", blocks = TRUE) {
   item <- if (blocks) line_opens(item, word) else list_number_width(item) > 0L
   lines <- strsplit(paste0(mask_sentence_stops(txt, word), "\n"), "\n", fixed = TRUE)[[1]]
   txt <- vapply(split(lines, cumsum(item)), paste, character(1), collapse = "\n")
-  txt <- gsub("([\u3002\uff01\uff1f])(?![[:space:]\u0004])", "\\1 ", txt, perl = TRUE)
+  txt <- gsub("([\u3002\uff01\uff1f][\u300d\u300f\uff09\u3011\u201d\u2019]*+)(?![[:space:]\u0004])", "\\1 ",
+              txt, perl = TRUE)
   txt <- gsub("\u0003(?![[:space:]])", "\u0003 ", txt, perl = TRUE)
   txt <- gsub("[[:space:]]*\n[[:space:]]*\u0004", " \u0004", txt, perl = TRUE)
   parts <- unlist(strsplit(txt, paste0("(?<=[.!?\u3002\uff01\uff1f])\\s++(?!\u0004)|",
+                                       closed_stop("[.!?\u3002\uff01\uff1f]"), "\\s++", .gr_new_sentence, "|",
                                        "(?<=\u0003)\\s+"), perl = TRUE),
                   use.names = FALSE)
   parts <- gsub("\u0003", "]", gsub("\u0004", "[", parts, fixed = TRUE), fixed = TRUE)
@@ -490,8 +517,9 @@ sentence_spans <- function(txt, wrapped = FALSE) {
   }
   br <- gregexpr("[\\[\u0004][^\\]\\[\u0003\u0004\n]*[\\]\u0003]", masked, perl = TRUE)
   regmatches(masked, br) <- lapply(regmatches(masked, br),
-                                   function(v) gsub("[.!?]", "\u0001", v))
+                                   function(v) gsub("[.!?](?!\\]$)", "\u0001", v, perl = TRUE))
   m <- gregexpr(paste0("(?<=[.!?])[[:space:]]++(?!\u0004)|(?<=\u0003)[[:space:]]*|",
+                       closed_stop("[.!?]"), "[[:space:]]++", .gr_new_sentence, "|",
                        "[ \t]*\n[[:space:]]*+(?!\u0004)"), masked, perl = TRUE)[[1]]
   if (m[1] < 0L) return(txt)
   ends <- as.integer(m) + attr(m, "match.length") - 1L
