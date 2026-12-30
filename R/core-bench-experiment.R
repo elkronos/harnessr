@@ -97,7 +97,9 @@
 #' `rounds`, `denials`, `patch_lines`, `compactions`, `refusals` and
 #' `cap_hit` are kept, and so is any other single value whose name is not
 #' one of the fields each line holds. A time difference is kept in seconds, and
-#' a value of a class of your own without its class. `seconds` is one of those: it is the
+#' a value of a class of your own without its class. A field given twice with
+#' different values records the run as an error, at the largest `spent_usd`
+#' given. `seconds` is one of those: it is the
 #' time the call of `runner` took by the clock, whatever the runner returns
 #' under that name. Return a time of your own under another name, such as
 #' `model_seconds`. A runner that raises an error records the run as
@@ -219,7 +221,11 @@
 #'   with its content). Names that differ only in case are refused, for arms
 #'   and for tasks, since macOS and Windows would give them one run folder; an
 #'   experiment that already has both warns instead (class
-#'   `hr_experiment_case`).
+#'   `hr_experiment_case`). An arm or a task that is a plain list may name each
+#'   of its fields once: `c(base, list(effort = "high"))` holds `effort` twice
+#'   when `base` has it, and only the first would be read. Use
+#'   [utils::modifyList()]. In a folder that already has an experiment it
+#'   warns instead (class `hr_experiment_repeats`).
 #' @param tasks A list of tasks, each passed to `runner` as it is. Their ids
 #'   are the list's names or each task's `id`; a task's `cluster`, when it
 #'   has one, groups related tasks for the report, and defaults to its id. It
@@ -331,6 +337,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   task_list <- exp_tasks(tasks)
   exp_check_run_usd(run_usd, names(task_list))
   started <- file.exists(file.path(dir, "experiment.json"))
+  exp_check_repeats(arms, task_list, started)
   exp_check_clusters(task_list, started)
   exp_check_tags(task_list, started)
   exp_check_inputs(task_list)
@@ -1561,6 +1568,29 @@ exp_task_tags <- function(task) {
   if (is.atomic(tags) && length(tags)) plain_id_text(tags)
 }
 
+#' Refuses an arm or a task that holds a field twice, as c(base, list(effort =
+#' "high")) does: `$` reads the first, so the later one changes nothing. Only
+#' the fields themselves are looked at: a list inside, such as example turns,
+#' may repeat a name. hr_config() and hr_arm() check their own. A folder that
+#' has `started` with one only warns: without the repeat its hash is another.
+#' @noRd
+exp_check_repeats <- function(arms, tasks, started = FALSE) {
+  one <- function(x, what) {
+    for (id in names(x)) {
+      v <- x[[id]]
+      if (!is.list(v) || inherits(v, c("hr_config", "hr_arm"))) next
+      tryCatch(refuse_repeats(v, sprintf("in %s '%s'", what, id)), gr_bad_setting = function(e) {
+        if (!started) stop(e)
+        gr_warn(paste(sub("; give each once.", ".", conditionMessage(e), fixed = TRUE),
+                      "The first value is the one that is used."), class = "hr_experiment_repeats")
+      })
+    }
+  }
+  one(arms, "arm")
+  one(tasks, "task")
+  invisible(NULL)
+}
+
 #' Refuses a `cluster` that is not one value: the tasks would count as
 #' unrelated. A folder that has `started` with one only warns, as below.
 #' @noRd
@@ -2040,8 +2070,8 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   # when it gives one.
   refuse <- function(msg) {
     rec <- exp_error_record(g, hash, task, run_dir, msg, started)
-    usd <- if (is.list(res)) res[["spent_usd"]]
-    if (!is.null(usd)) rec$spent_usd <- exp_given_usd(usd)
+    usd <- if (is.list(res)) exp_result_usd(res)
+    if (!is.null(usd)) rec$spent_usd <- usd
     rec
   }
   if (!is.list(res) || !"correct" %in% names(res)) {
@@ -2052,9 +2082,15 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
     return(refuse(paste0("The runner's `correct` must be one TRUE, FALSE or NA; it returned ",
                          exp_describe(res[["correct"]]), ".")))
   }
-  keep <- Filter(function(v) (is.atomic(v) && length(v) == 1L) || is.null(v), res)
-  keep <- keep[!vapply(keep, is.null, logical(1))]
+  keep <- Filter(function(v) is.atomic(v) && length(v) == 1L, res)
   rec <- exp_base_record(g, hash, task, run_dir, started)
+  # A field given twice is read by its first value, so another one is refused.
+  for (nm in setdiff(names(keep)[duplicated(names(keep))], c(names(rec), "", NA))) {
+    v <- unname(res[names(res) %in% nm])
+    if (!all(vapply(v, exp_same_value, NA, v[[1L]]))) {
+      return(refuse(sprintf("The runner returned `%s` more than once, with different values.", nm)))
+    }
+  }
   # The runner's fields are read by their exact name: `$` matches the start
   # of a name, so `status_code` would be taken for a missing `status` and
   # `spent_usd_cap` for a missing `spent_usd`.
@@ -2064,13 +2100,27 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   }
   # A cost the runner does not know (NA, or a negative number) is written as
   # NA, not as 0: exp_spend() decides what it counts toward the budget.
-  rec$spent_usd <- exp_given_usd(res[["spent_usd"]] %||% 0)
+  rec$spent_usd <- exp_result_usd(res) %||% 0
   # A value without a name has no column to go to; hr_experiment() says so.
   named <- !is.na(names(keep)) & nzchar(names(keep))
   extra <- keep[setdiff(names(keep)[named], names(rec))]
   rec <- c(rec, lapply(extra, exp_plain_value))
   if (!all(named)) attr(rec, "unnamed") <- TRUE
   rec
+}
+
+#' The cost in a runner's result, or NULL when it gives none. Given more than
+#' once it is the largest, and unknown when one of them is.
+#' @noRd
+exp_result_usd <- function(res) {
+  usd <- Filter(Negate(is.null), unname(res[names(res) %in% "spent_usd"]))
+  if (length(usd)) max(vapply(usd, exp_given_usd, 0))
+}
+
+#' Whether two values are the same one, whatever kind of number each is.
+#' @noRd
+exp_same_value <- function(a, b) {
+  identical(a, b) || (is.numeric(a) && is.numeric(b) && identical(as.numeric(a), as.numeric(b)))
 }
 
 #' One value of a runner's as toJSON() can write it: a time difference in

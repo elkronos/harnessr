@@ -59,3 +59,14 @@ test_that("the exact scorer gives the same result in a C locale", {
   skip_if(!length(line), "the subprocess could not load the package")
   expect_identical(trimws(line), "RESULT TRUE 122,195,188,114,105,99,104")
 })
+
+test_that("a scorer that gives two different values of one field breaks its contract", {
+  score <- function(res) {
+    harnessr:::score_output(hr_scorer(function(item, output, label) res, "mine"), "i", "o", "l", "item i")
+  }
+  expect_error(score(list(correct = TRUE, correct = FALSE)), "`correct` more than once",
+               class = "hr_bad_scorer")
+  expect_error(score(list(correct = FALSE, failure_kind = "wrong", failure_kind = "parse_failure")),
+               class = "hr_bad_scorer")
+  expect_true(score(list(correct = TRUE, outcome = "a", correct = TRUE))$correct)
+})

@@ -431,3 +431,50 @@ test_that("a record that cannot be written keeps its line and its cost", {
   expect_identical(out$spent_usd, 0.5)
   expect_match(out$error, "could not be written")
 })
+
+test_that("an arm or a task that gives a field twice is refused", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
+  base <- list(effort = "low")
+  twice <- list(lo = base, hi = c(base, list(effort = "high")))
+  one <- list(t = list(prompt = "a"))
+  d <- withr::local_tempdir()
+  expect_error(hr_experiment(twice, one, runner, d, seeds = 1L), "'effort'.*arm 'hi'",
+               class = "gr_bad_setting")
+  expect_error(hr_experiment_preview(twice, one, seeds = 1L), class = "gr_bad_setting")
+  expect_error(hr_experiment(list(a = base), list(t = list(prompt = "a", prompt = "b")), runner, d,
+                             seeds = 1L), "'prompt'.*task 't'", class = "gr_bad_setting")
+  # Lists inside an arm, such as example turns, may repeat a name.
+  shots <- list(a = list(fewshot = list(user = "q", assistant = "a", user = "q2", assistant = "a2")))
+  expect_equal(nrow(hr_experiment(shots, one, runner, d, seeds = 1L)), 1L)
+})
+
+test_that("a folder that started with a repeated field goes on, with a warning", {
+  d <- withr::local_tempdir()
+  arms <- list(a = list(k = 1, k = 2))
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
+  testthat::with_mocked_bindings(
+    hr_experiment(arms, list(t = list()), runner, d, seeds = 1L),
+    exp_check_repeats = function(...) NULL, .package = "harnessr")
+  expect_warning(out <- hr_experiment(arms, list(t = list()), runner, d, seeds = 1:2),
+                 "first value", class = "hr_experiment_repeats")
+  expect_equal(nrow(out), 2L)
+})
+
+test_that("a runner's field given twice counts once when equal and is an error when not", {
+  run <- function(res, ...) {
+    fix3_quiet(hr_experiment(list(a = list()), list(t = list()),
+                             function(arm, task, seed, run_dir) res, withr::local_tempdir(),
+                             seeds = 1:3, ...))$value
+  }
+  same <- run(list(correct = TRUE, model = "m", spent_usd = 1, model = "m", spent_usd = 1L))
+  expect_identical(same$status, rep("passed", 3L))
+  expect_identical(same$spent_usd, c(1, 1, 1))
+  dear <- run(list(correct = TRUE, spent_usd = 0.01, spent_usd = 5), max_usd = 1)
+  expect_identical(dear$status, "error")
+  expect_identical(dear$spent_usd, 5)
+  expect_match(dear$error, "`spent_usd` more than once")
+  expect_true(all(is.na(run(list(correct = TRUE, spent_usd = 0.01, spent_usd = NA))$spent_usd)))
+  expect_identical(run(list(correct = TRUE, correct = FALSE))$status, rep("error", 3L))
+  # A list is not recorded, so a repeat of one says nothing about the run.
+  expect_identical(run(list(correct = TRUE, log = list(1), log = list(2)))$status, rep("passed", 3L))
+})

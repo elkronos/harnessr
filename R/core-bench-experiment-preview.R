@@ -59,6 +59,7 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
   }
   tasks <- exp_tasks(tasks)
   exp_check_run_usd(run_usd, names(tasks))
+  exp_check_repeats(arms, tasks)
   exp_check_clusters(tasks)
   exp_check_tags(tasks)
   exp_check_case(names(arms), names(tasks))

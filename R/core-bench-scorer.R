@@ -334,7 +334,14 @@ score_output <- function(scorer, item, output, label, where, labelled = TRUE) {
              class = "hr_bad_scorer")
   }
   if (!is.list(res) || !"correct" %in% names(res)) bad("it must return a list with `correct`")
-  correct <- res$correct
+  # Given twice, only the first of the two would count.
+  for (nm in c("correct", "failure_kind", "outcome")) {
+    v <- unname(res[names(res) %in% nm])
+    if (length(v) > 1L && !all(vapply(v, identical, NA, v[[1L]]))) {
+      bad(sprintf("it returned `%s` more than once, with different values", nm))
+    }
+  }
+  correct <- res[["correct"]]
   if (!is.logical(correct) || length(correct) != 1L) bad("`correct` must be TRUE, FALSE or NA")
   kind <- res[["failure_kind", exact = TRUE]]
   kind <- if (is.null(kind) || (length(kind) == 1L && is.na(kind))) NA_character_ else kind
