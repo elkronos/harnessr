@@ -134,11 +134,13 @@ register_builtin_agent_modules <- function() {
 
 #' The `set` of the tool kind. `fn` is a function of (args, ctx) that returns
 #' an observation (ag_observation()); `tool` is its definition for the model,
-#' from hr_tool(); `mutates` says whether it can change the workspace.
+#' from hr_tool(); `mutates` says whether it can change the workspace. Here and
+#' in the two below `code` is the core's hash of `fn` and the values it reads,
+#' NA for a built-in module.
 #' @noRd
 register_agent_tool <- function(name, fn, ..., description = "", calls = NULL, version = NULL,
                                 contract = NA_character_, tool = NULL, mutates = FALSE,
-                                example = NULL, check_ctx = NULL) {
+                                example = NULL, check_ctx = NULL, code = NA_character_) {
   calls <- ag_check_entry("tool", name, fn, description, calls)
   if (...length()) {
     ag_abort(sprintf("A tool takes no setting named %s.", paste(names(list(...)), collapse = ", ")),
@@ -164,7 +166,8 @@ register_agent_tool <- function(name, fn, ..., description = "", calls = NULL, v
   }
   entry <- list(name = name, fn = fn, description = description, calls = calls,
                 tool = tool, mutates = mutates, example = example, check_ctx = check_ctx,
-                version = version, contract = if (is.null(contract)) NA_character_ else contract)
+                version = version, contract = if (is.null(contract)) NA_character_ else contract,
+                code = code)
   reg <- ag_state$tools
   reg[[name]] <- entry
   ag_state$tools <- reg
@@ -178,7 +181,7 @@ register_agent_tool <- function(name, fn, ..., description = "", calls = NULL, v
 #' @noRd
 register_agent_sandbox <- function(name, fn, ..., description = "", calls = NULL,
                                    version = NULL, contract = NA_character_,
-                                   isolates = FALSE) {
+                                   isolates = FALSE, code = NA_character_) {
   calls <- ag_check_entry("sandbox", name, fn, description, calls)
   if (...length()) {
     ag_abort(sprintf("A sandbox takes no setting named %s.",
@@ -190,7 +193,8 @@ register_agent_sandbox <- function(name, fn, ..., description = "", calls = NULL
   reg <- ag_state$sandboxes
   reg[[name]] <- list(name = name, fn = fn, description = description, calls = calls,
                       isolates = isolates, version = version,
-                      contract = if (is.null(contract)) NA_character_ else contract)
+                      contract = if (is.null(contract)) NA_character_ else contract,
+                      code = code)
   ag_state$sandboxes <- reg
   invisible(name)
 }
@@ -199,7 +203,7 @@ register_agent_sandbox <- function(name, fn, ..., description = "", calls = NULL
 #' the loop on a prepared run and returns its result.
 #' @noRd
 register_agent_loop <- function(name, fn, ..., description = "", calls = NULL, version = NULL,
-                                contract = NA_character_) {
+                                contract = NA_character_, code = NA_character_) {
   calls <- ag_check_entry("loop", name, fn, description, calls)
   if (...length()) {
     ag_abort(sprintf("A loop takes no setting named %s.", paste(names(list(...)), collapse = ", ")),
@@ -208,7 +212,7 @@ register_agent_loop <- function(name, fn, ..., description = "", calls = NULL, v
   reg <- ag_state$loops
   reg[[name]] <- list(name = name, fn = fn, description = description, calls = calls,
                       version = version, contract = if (is.null(contract)) NA_character_
-                                                    else contract)
+                                                    else contract, code = code)
   ag_state$loops <- reg
   invisible(name)
 }

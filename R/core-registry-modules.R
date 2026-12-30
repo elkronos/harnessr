@@ -117,8 +117,15 @@ hr_register <- function(kind, name, fn, ..., description = "", calls = NULL, ver
   if (!is.null(card) && !inherits(card, "hr_card")) {
     gr_abort("`card` must come from hr_card(), or be NULL.", class = "gr_bad_setting")
   }
-  set(name = name, fn = fn, ..., description = description, calls = calls,
-      version = version, contract = hr_contract_version())
+  contract <- hr_contract_version()
+  # Only for a kind that asks for it: another's `set` would refuse the argument.
+  file <- if ("code" %in% names(formals(set))) {
+    function(...) set(..., code = module_code(list(fn), contract))
+  } else {
+    set
+  }
+  file(name = name, fn = fn, ..., description = description, calls = calls,
+       version = version, contract = contract)
   card_set(kind, name, card)
   invisible(name)
 }
@@ -162,10 +169,10 @@ module_code <- function(fns, contract) {
 #'   the module contract it was registered under with [hr_register()], `NA`
 #'   for a module registered through its kind's own function. Just before
 #'   them comes `card`, a list column of each module's [hr_card()], `NULL`
-#'   for a module without one. A verifier and a context strategy also have
-#'   `code`, a hash of the code registered with [hr_register()] and of the
-#'   values it reads, which differs when other code is registered under the
-#'   same name; it is `NA` for a built-in one.
+#'   for a module without one. A verifier, a context strategy, an agent tool,
+#'   a sandbox and a loop also have `code`, a hash of the code registered with
+#'   [hr_register()] and of the values it reads, which differs when other code
+#'   is registered under the same name; it is `NA` for a built-in one.
 #' @seealso [hr_register()], `vignette("compose")`, `vignette("extending")`
 #' @family harness
 #' @export

@@ -292,3 +292,55 @@ test_that("hr_modules() lists a hash of the code of a registered verifier, and n
   expect_match(m$code[m$name == "mine"], "^[0-9a-f]{64}$")
   expect_identical(m$code[m$name != "mine"], rep(NA_character_, 3L))
 })
+
+test_that("the values a named tool, loop or sandbox holds are part of the work's identity", {
+  local_registries()
+  parts <- function(task) list(task)
+  ids <- function(cfg) {
+    c(step = attr(ag_step("fix", "Do it.", config = cfg), "fingerprint"),
+      arm = harnessr:::exp_arm_hash(cfg), edits = ag_edits_arm(cfg)$hash,
+      swarm = ag_swarm_arm(cfg, parts)$hash)
+  }
+  # One function text throughout, made with one value and then with another.
+  changes <- function(register, one, two, ...) {
+    register(one)
+    cfg <- hr_config("automated", ...)
+    first <- ids(cfg)
+    register(two)
+    second <- ids(cfg)
+    register(one)
+    expect_identical(ids(cfg), first)
+    expect_identical(harnessr:::exp_arm_hash(cfg), harnessr:::ag_config_key(cfg))
+    !any(first == second)
+  }
+  above <- function(limit) {
+    force(limit)
+    function(x = 1) x > limit
+  }
+  mine <- function(limit) ag_tool("mine", above(limit), "Scores.")
+  expect_true(changes(mine, 1, 9, tools.extra = "mine"))
+  # Also when a version is given and was not changed with the code.
+  mine <- function(limit) ag_tool("mine", above(limit), "Scores.", version = "1")
+  expect_true(changes(mine, 1, 9, tools.extra = "mine"))
+  bare <- function(limit) {
+    force(limit)
+    hr_register("tool", "mine", function(args, ctx) limit, tool = hr_tool("mine", "Scores."))
+  }
+  expect_true(changes(bare, 1, 9, tools.extra = "mine"))
+  loop <- function(n) {
+    force(n)
+    hr_register("loop", "mine", function(state, ctx) n)
+  }
+  expect_true(changes(loop, 1, 9, loop.kind = "mine"))
+  sandbox <- function(image) {
+    force(image)
+    hr_register("sandbox", "mine", function(repo, ...) image)
+  }
+  expect_true(changes(sandbox, "img:1", "img:2", safety.sandbox = "mine"))
+  # So is the value of a helper the function calls.
+  helped <- function(limit) {
+    helper <- above(limit)
+    ag_tool("mine", function(x = 1) helper(x), "Scores.")
+  }
+  expect_true(changes(helped, 1, 9, tools.extra = "mine"))
+})
