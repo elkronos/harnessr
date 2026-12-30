@@ -89,3 +89,24 @@ test_that("paths inside the root and patterns name instruction files from other 
                                      ".cursor/rules/b.mdc"))
   expect_match(ins$text, "Instructions from .cursor/rules/a.mdc", fixed = TRUE)
 })
+
+test_that("a comment in a fenced code block does not end the rules", {
+  rules <- function(...) {
+    root <- withr::local_tempdir()
+    writeLines(c("## Rules", "", ...), file.path(root, "AGENTS.md"))
+    as.character(unlist(hr_instructions(root)$constraints))
+  }
+  expect_identical(rules("- Use the script:", "```sh", "# install first", "- not a rule", "```",
+                         "- Never edit tests/."),
+                   c("Use the script:", "Never edit tests/."))
+  # A longer fence holds a shorter one, and the marks must be the same.
+  expect_identical(rules("- One.", "~~~~", "~~~", "```", "# x", "~~~~", "- Two.", "## Other", "- Three."),
+                   c("One.", "Two."))
+  # A fence nobody closed is plain text, so nothing after it is lost.
+  expect_identical(rules("- One.", "```", "- Two.", "## Other", "- Three."), c("One.", "Two."))
+  # An opening mark with a backtick after it is code within a line.
+  expect_identical(rules("- One.", "```x``` is code", "- Two.", "```", "# y", "```"), c("One.", "Two."))
+  # A fence inside a bullet, and the lines that wrap round it.
+  expect_identical(rules("- Run it", "  as shown:", "  ```sh", "  # first", "  ```", "  each time.", "- Two."),
+                   c("Run it as shown: ```sh # first ``` each time.", "Two."))
+})
