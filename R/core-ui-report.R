@@ -414,7 +414,7 @@ report_withhold_trace <- function(obj, rp) {
   }
   each <- function(f) function(x) if (is.list(x)) lapply(x, f) else report_withhold_walk(x, rp)
   one <- function(v) is.character(v) && length(v) == 1L && !is.na(v)
-  whole <- function(v) if (one(v) && v %in% rp$withheld) v else report_withhold_walk(v, rp)
+  whole <- function(v) report_withhold_label(v, rp)
   params <- function(p) walk(p, .report_structural$params)
   step <- function(s) {
     lab <- if (is.list(s)) s[["label", exact = TRUE]] else NULL
@@ -432,6 +432,14 @@ report_withhold_trace <- function(obj, rp) {
   entry <- function(e) walk(e, .report_structural$entry, list(label = whole))
   walk(obj, .report_structural$top,
        list(steps = each(step), errors = each(entry), refusals = each(entry)))
+}
+
+#' A label as report_withhold_trace() leaves it: as it is when the whole of it
+#' is a withheld value, and with the values in it replaced otherwise.
+#' @noRd
+report_withhold_label <- function(v, rp) {
+  if (is.character(v) && length(v) == 1L && !is.na(v) && v %in% rp$withheld) v
+  else report_withhold_walk(v, rp)
 }
 
 #' `x`, a list read from JSON, with report_withhold() applied to every string

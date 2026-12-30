@@ -1197,3 +1197,28 @@ test_that("a conversation's section holds only its own requests and changes", {
   for (i in seq_along(tr$steps)) tr$steps[[i]]$detail$conversation <- NULL
   expect_match(th_conversation_part(tr, conversation = a), "4 request(s), in the order", fixed = TRUE)
 })
+
+test_that("a conversation's label is withheld in its section, and its requests are still found", {
+  seen <- function(label, text = "none") {
+    tr <- hr_trace(owner = "Annabel")
+    conv <- hr_conversation(th_echo(), trace = tr, label = label)
+    hr_say(conv, "One.")
+    hr_say(conv, "Two.")
+    th_conversation_part(tr, conversation = conv, text = text)
+  }
+  part <- seen("draft for Annabel")
+  expect_match(part, "<dt>Label</dt><dd>draft for [withheld]</dd>", fixed = TRUE)
+  expect_no_match(part, "Annabel", fixed = TRUE)
+  expect_match(part, "2 request(s), in the order they were sent", fixed = TRUE)
+  # A label that is the name itself.
+  part <- seen("Annabel")
+  expect_no_match(part, "Annabel", fixed = TRUE)
+  expect_match(part, "2 request(s), in the order they were sent", fixed = TRUE)
+  # With the text shown, so is the name.
+  expect_match(seen("draft for Annabel", "collapsed"), "<dd>draft for Annabel</dd>", fixed = TRUE)
+  # A label that holds a key.
+  key <- paste0("sk-", strrep("Kq7", 8))
+  part <- seen(paste("for", key))
+  expect_no_match(part, key, fixed = TRUE)
+  expect_match(part, "2 request(s), in the order they were sent", fixed = TRUE)
+})

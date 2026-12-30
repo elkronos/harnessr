@@ -60,7 +60,7 @@ report_conversation <- function(conv, rp, apart = FALSE) {
   }
   run_id <- as_chr1(rp$trace$run_id, "not recorded")
   rows <- c(
-    "Label" = v$label,
+    "Label" = report_withhold(v$label, rp),
     "Recorded in" = if (apart) {
       sprintf("trace %s, which is not among the traces above", run_id)
     } else {
@@ -80,7 +80,7 @@ report_conversation <- function(conv, rp, apart = FALSE) {
     "<p>The turns and the ledger as they stand now, then what each request carried.</p>",
     "<dl>", sprintf("<dt>%s</dt><dd>%s</dd>", esc(names(rows)), esc(rows)), "</dl>",
     report_conversation_turns(turns, rp, level + 1L, cap, conv$restart),
-    report_conversation_requests(rp, turns, as_chr1(conv$label, "conversation"), level + 1L,
+    report_conversation_requests(rp, turns, report_withhold_label(v$label, rp), level + 1L,
                                  conv$restarts, conv$number),
     report_conversation_changes(rp, level + 1L, conv$number),
     if (!is.null(ledger)) report_conversation_ledger(ledger, rp, level + 1L))
