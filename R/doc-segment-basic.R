@@ -16,15 +16,29 @@ seg_fixed <- function(doc, spec, client, trace) {
   # Each window's end and each overlap are found by longest_fit(), not by
   # growing one word at a time: that re-counted the whole window at every word,
   # so a window cost O(W^2) and a 1e5-token cap took minutes on a long report.
+  # Text written without spaces is one word here, longer than the overlap or
+  # the cap, so none of it was carried over. With overlap on, such a word is
+  # cut into its characters, which are joined again with no space.
+  tight <- logical(length(w))
+  if (spec$overlap_tokens > 0L) {
+    long <- grepl(.gr_unspaced_script, w, perl = TRUE) & hr_count_tokens(w) >= spec$overlap_tokens
+    if (any(long)) {
+      parts <- as.list(w)
+      parts[long] <- lapply(w[long], unspaced_parts)
+      tight <- unlist(lapply(parts, function(p) seq_along(p) > 1L))
+      w <- unlist(parts, use.names = FALSE)
+    }
+  }
   n <- length(w)
-  count_words <- function(a, b) hr_count_tokens(paste(w[a:b], collapse = " "))
+  window <- function(a, b) join_units(w[a:b], tight[a:b], " ")
+  count_words <- function(a, b) hr_count_tokens(window(a, b))
   txt <- list()
   i <- 1L
   while (i <= n) {
     # Always consume at least one word.
     last <- i - 1L + max(longest_fit(n - i + 1L, function(k)
       count_words(i, i + k - 1L) <= spec$max_tokens), 1L)
-    txt[[length(txt) + 1L]] <- paste(w[i:last], collapse = " ")
+    txt[[length(txt) + 1L]] <- window(i, last)
     if (last >= n) break
     # Step forward by the window minus the requested overlap, measured in
     # words: the longest tail of the window under overlap_tokens, leaving at
@@ -39,6 +53,15 @@ seg_fixed <- function(doc, spec, client, trace) {
   # duplicate: every time the check fired it deleted text found in no other
   # chunk, such as a closing "Motion carried." that repeats earlier wording.
   new_chunks(unlist(txt, use.names = FALSE), "fixed", spec)
+}
+
+#' A word of text written without spaces, cut into the characters of those
+#' scripts, each with its marks. A run of anything else (a number, a Latin
+#' word, punctuation) stays whole.
+#' @noRd
+unspaced_parts <- function(word) {
+  re <- sprintf("[%s][\\p{M}\\p{Lm}]*|[^%s]+", .gr_unspaced, .gr_unspaced)
+  mark_utf8(regmatches(word, gregexpr(re, word, perl = TRUE))[[1]])
 }
 
 #' @noRd
@@ -230,10 +253,15 @@ seg_recursive <- function(doc, spec, client, trace) {
     grp <- pmax(cumsum(ok), 1L)
     vapply(split(parts, grp), paste, character(1), collapse = "", USE.NAMES = FALSE)
   }
+  # Text written without spaces is cut into characters, in pieces filled to
+  # the limit. At the cap they leave no room for the overlap, so with overlap on
+  # they are cut short by it, but never under half the cap, as in pack_units().
+  room <- max(spec$max_tokens - spec$overlap_tokens, spec$max_tokens %/% 2L)
   split_rec <- function(txt, depth) {
     if (hr_count_tokens(txt) <= spec$max_tokens) return(txt)
     if (depth > length(cuts)) {
-      return(split_by_budget(strsplit(txt, "", fixed = TRUE)[[1]], "", spec$max_tokens))
+      cap <- if (grepl(.gr_unspaced_script, txt, perl = TRUE)) room else spec$max_tokens
+      return(split_by_budget(strsplit(txt, "", fixed = TRUE)[[1]], "", cap))
     }
     parts <- glue_blank(split_at(txt, depth))
     if (length(parts) <= 1L) return(split_rec(txt, depth + 1L))

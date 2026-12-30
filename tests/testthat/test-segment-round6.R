@@ -574,3 +574,28 @@ test_that("a chunk of joined Chinese sentences names the page its overlap starts
     }
   }
 })
+
+test_that("fixed and recursive carry overlap through text written without spaces", {
+  s <- zh_sentences(60)
+  shared <- function(a, b) {
+    k <- 0L
+    for (n in seq_len(min(nchar(a), nchar(b)))) if (endsWith(trimws(a), substr(b, 1L, n))) k <- n
+    k
+  }
+  for (txt in list(paste(s, collapse = ""),
+                   paste0("Trial report. ", paste(s[1:40], collapse = ""), "\n\n",
+                          paste(s[41:60], collapse = "")))) {
+    doc <- quiet(gr_ingest(txt))
+    for (m in c("fixed", "recursive")) {
+      ch <- quiet(gr_segment(doc, list(method = m, max_tokens = 300, overlap_tokens = 60)))$chunks
+      expect_true(all(ch$tokens <= 300L), info = m)
+      got <- vapply(seq_len(nrow(ch))[-1L], function(k) shared(ch$text[k - 1L], ch$text[k]), 0)
+      expect_true(all(got >= 10), info = paste(m, paste(got, collapse = " ")))
+      # Nothing is lost, with overlap or without.
+      for (x in s) expect_true(any(grepl(x, ch$text, fixed = TRUE)), info = x)
+      none <- quiet(gr_segment(doc, list(method = m, max_tokens = 300)))$chunks$text
+      expect_identical(gsub("[[:space:]]", "", paste(none, collapse = "")),
+                       gsub("[[:space:]]", "", doc$text))
+    }
+  }
+})
