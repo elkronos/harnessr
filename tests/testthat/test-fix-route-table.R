@@ -165,3 +165,32 @@ test_that("a gap above the shortest bucket is not described as the shortest", {
                fixed = TRUE)
   expect_false(grepl("shortest bucket", out, fixed = TRUE))
 })
+
+test_that("a calibration that applied its proposal resumes in the same folder", {
+  local_registries()
+  hr_register_model("mock", context_window = 128000L, max_output = 4096L,
+                    input_usd = 0, output_usd = 0)
+  old <- hr_options()
+  on.exit(do.call(hr_options, old[c("auto_routes", "auto_threshold", "auto_max_tokens")]), add = TRUE)
+  root <- gap_root()
+  dir <- tempfile("cal-run-")
+  on.exit(unlink(c(root, dir), recursive = TRUE, expand = FALSE), add = TRUE)
+  set <- gr_reading_set(gap_specs()[1], "cal-apply", root)
+  go <- function(...) {
+    suppressMessages(gap_calibrate(set, root, gap_reader(), dir, routes = c("stuff", "retrieve"),
+                                   max_usd = 1, model = "mock", apply = TRUE, ...))$cal
+  }
+  first <- go()
+  expect_true(first$proposal$applied)
+  expect_false(is.null(hr_options("auto_routes")[["mock"]]))
+  expect_identical(go()$table, first$table)
+  expect_identical(unique(go(seeds = 1:2)$table$runs), 2L)
+  # So does one whose printed advice was followed by hand.
+  hr_options(auto_threshold = "fixed", auto_max_tokens = 1234L)
+  expect_identical(go()$table, first$table)
+  # Another session option still counts as a changed setup.
+  was <- hr_options("max_output_tokens")
+  hr_options(max_output_tokens = 777L)
+  on.exit(hr_options(max_output_tokens = was), add = TRUE)
+  expect_error(go(), "max_output_tokens", class = "hr_experiment_changed")
+})

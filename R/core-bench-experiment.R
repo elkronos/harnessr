@@ -1869,6 +1869,7 @@ exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
   # Marked as UTF-8, to compare with what experiment.json gives back.
   label_utf8_deep(list(
     free = as.character(attr(runner, "details_free", exact = TRUE)),
+    free_options = as.character(attr(runner, "options_free", exact = TRUE)),
     plain = plain,
     arm_settings = settings,
     runner = shown,
@@ -1985,8 +1986,9 @@ exp_setup_merge <- function(old, setup, changed, dir, rows = 0L) {
                                                          "reruns", "harnessr", "r", "options",
                                                          "changes"))])
   # Runner details that may change, such as a cap worked out from the budget.
-  free <- sprintf("runner %s", setup$free)
-  setup$free <- NULL
+  # And session options its runs do not use.
+  free <- c(sprintf("runner %s", setup$free), sprintf("option %s", setup$free_options))
+  setup$free <- setup$free_options <- NULL
   old$runner <- exp_mask_old(old[["runner"]], setup$runner, setup$plain)
   setup$plain <- NULL
   results <- file.path(dir, "results.jsonl")

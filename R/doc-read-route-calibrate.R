@@ -117,7 +117,9 @@
 #'   `"error"` (the default) refuses with class `hr_experiment_changed`,
 #'   `"warning"` goes on with a warning of class
 #'   `hr_experiment_setup_changed`, `"allow"` goes on. New runs then stand
-#'   beside old ones under the same routes.
+#'   beside old ones under the same routes. The options a calibration sets or
+#'   proposes (`auto_routes`, `auto_threshold`, `auto_max_tokens`) may differ:
+#'   its runs do not use them.
 #' @return An object of class `gr_route_calibration`, a list with:
 #'   \describe{
 #'     \item{`table`}{One row per bucket and route: `bucket`, `route`,
@@ -250,6 +252,9 @@ gr_route_calibrate <- function(set, root, client, dir,
   runner <- gr_experiment_runner(client, max_usd = run_usd, max_calls = max_calls)
   # Both caps follow from this call's budget and documents.
   attr(runner, "details_free") <- c("max_usd", "max_calls")
+  # What a calibration sets with `apply`, or prints for the caller to set. Each
+  # arm names its reader, so none of these runs is routed by them.
+  attr(runner, "options_free") <- c("auto_routes", "auto_threshold", "auto_max_tokens")
   res <- hr_experiment(arms, tasks, runner, dir, seeds = seeds, max_usd = max_usd,
                        run_usd = if (reserve) run_usd, tasks_changed = tasks_changed,
                        changed = changed)
