@@ -306,3 +306,38 @@ test_that("a package manager's other ways to fetch are network commands", {
     expect_true(is.na(risks(cmd)$network), label = cmd)
   }
 })
+
+test_that("a find whose pattern holds a protected name between wildcards is a write", {
+  protected <- c("DESCRIPTION", "NAMESPACE", "tests/", ".github/", "AGENTS.md")
+  hit <- function(cmd, ...) harnessr:::ag_shell_writes_protected(cmd, protected, roots = "/work", ...)$deny
+  for (cmd in c("find . -name '*DESCRIPTION*' -delete", "find . -name '*NAMESPACE*' -exec sed -i s/a/b/ {} +",
+                "find . -name '*tests*' -exec rm -r {} +", "find . -path '*DESCRIPTION*' -delete",
+                "find . -regex '.*DESCRIPTION.*' -delete", "find . -iname '*description*' -delete",
+                "find . -wholename '*DESCRIPTION*' -exec rm {} +", "find . -name '*AGENTS*' -delete",
+                "find . -name '*github*' -exec rm -r {} +", "find . -path '*tests*' -delete",
+                "find . -path '*tests*.R' -delete", "find . -name '[D]ESCRIPTION*' -delete",
+                "find . -regex '.*/\\(DESCRIPTION\\|NAMESPACE\\)' -delete", "find . -regex './DESC.*' -delete",
+                "find . -regextype posix-extended -regex '.*(DESCRIPTION|NAMESPACE).*' -delete",
+                "find . -iregex '.*description.*' -delete", "find . -regex '.*tests.*\\.R' -delete",
+                "find . -regex '.*/AGENTS[.]md' -delete", "find . -regex '^.*DESCRIPTION$' -delete",
+                "find . -path './[t]ests' -exec rm -r {} +", "find . -path './test?' -exec rm -r {} +")) {
+    expect_true(hit(cmd), label = cmd)
+  }
+  # A pattern of wildcards alone, one that matches other files, and one that
+  # leaves the protected files out.
+  for (cmd in c("find . -name '*.md' -delete", "find . -name '*' -delete", "find . -regex '.*\\.md' -delete",
+                "find . -regex '.*' -delete", "find . -regex '.*DESCRIPTION\\.bak' -delete",
+                "find . -name '*DESCRIPTION*.bak' -delete", "find . -path '*DESCRIPTION*.bak' -delete",
+                "find . -path '*tests_old*' -delete", "find . -regex '.*tests_old/.*' -delete",
+                "find . -name '*latests*' -delete", "find . -regex '.*\\.\\(o\\|so\\)' -delete",
+                "find . ! -name '*DESCRIPTION*' -name '*.o' -delete", "find . ! -regex '.*DESCRIPTION.*' -delete",
+                "find . -path '*tests*' -prune -o -name '*.o' -delete", "find . -name '*DESCRIPTION*' -print",
+                "find . -regex '.*/tests.*' -prune -o -name '*.o' -delete",
+                "find . -name '*DESCRIPTION*' -exec cat {} +", "find src -name '*DESCRIPTION*' -delete",
+                "find . -path './[a]bc' -delete", "find . -regex './abc' -delete", "find . -regex '(((' -delete")) {
+    expect_false(hit(cmd), label = cmd)
+  }
+  # A file known not to be there is matched by no pattern.
+  expect_false(hit("find . -name '*AGENTS*' -delete", absent = "AGENTS.md"))
+  expect_false(hit("find . -regex '.*AGENTS.*' -delete", absent = "AGENTS.md"))
+})

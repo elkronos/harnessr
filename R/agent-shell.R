@@ -1830,6 +1830,21 @@ ag_shell_find_takes <- c(
   "-used", "-fstype", "-context", "-maxdepth", "-mindepth", "-regextype", "-printf", "-fprint",
   "-fprint0", "-fls", "-flags")
 
+#' A `-regex` of find as patterns for grepl()
+#'
+#' find matches the whole path. By default `\\(`, `\\)` and `\\|` group and a
+#' plain `(` is itself; with some values of `-regextype` it is the other way
+#' round. Both readings are given when they differ.
+#' @noRd
+ag_shell_find_regex <- function(x) {
+  parts <- regmatches(x, gregexpr("\\[\\^?\\]?[^]]*\\]|\\\\.|.", x, perl = TRUE))[[1]]
+  bare <- parts %in% c("(", ")", "|", "{", "}")
+  escaped <- parts %in% c("\\(", "\\)", "\\|", "\\{", "\\}")
+  parts[bare] <- paste0("\\", parts[bare])
+  parts[escaped] <- substring(parts[escaped], 2L)
+  paste0("^(", unique(c(x, paste(parts, collapse = ""))), ")$")
+}
+
 #' The actions of a find that a search by name leads to a given path
 #'
 #' Reads the expression as find does: `-o` splits it, a `!` turns a test
@@ -3169,16 +3184,26 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
   }
   # How a name test of find goes for the protected path number `k`: see
   # ag_shell_find_reach(). A pattern that starts with a wildcard (`*.md`) names
-  # a path only when it holds its name.
+  # a path it matches only when it holds a name of it (`*DESCRIPTION*`,
+  # `*AGENTS*`).
   find_test <- function(k) {
     pr <- sub("/+$", "", protected[k])
     dir <- endsWith(protected[k], "/")
+    # The names a pattern is searched for: the last one, or for a test of the
+    # whole path any of its folders too. Without the dot in front and the
+    # extension, unless little is left.
+    steps <- strsplit(tolower(pr), "/", fixed = TRUE)[[1]]
+    core <- sub("^\\.", "", steps)
+    if (!dir) core[length(core)] <- sub("(.)\\.[^.]*$", "\\1", core[length(core)])
+    core <- ifelse(nchar(core) < 3L, steps, core)
     function(test, x) {
       open <- c(TRUE, TRUE, FALSE, FALSE)
-      if (grepl("[$`]", x)) return(open)
+      regex <- grepl("regex$", test)
+      # A `$` at the end of a regex is its end, not a variable.
+      if (grepl("[$`]", if (regex) sub("[$]$", "", x) else x)) return(open)
       named <- function() names_protected(x) && grepl(work$path_patterns[k], x, perl = TRUE)
-      if (grepl("regex$", test)) return(if (named()) c(TRUE, FALSE, TRUE, FALSE) else open)
-      wild <- grepl("[*?[]", x)
+      if (regex && named()) return(c(TRUE, FALSE, TRUE, FALSE))
+      wild <- regex || grepl("[*?[]", x)
       if (wild && protected[k] %in% work$absent) return(open)
       by_path <- !grepl("name$", test) || grepl("wholename$", test)
       at <- if (by_path) unique(c(paste0("./", pr), pr, paste0(roots, "/", pr))) else basename(pr)
@@ -3188,17 +3213,39 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         x <- tolower(x)
         at <- tolower(at)
       }
-      rx <- gsub("[!", "[^", utils::glob2rx(x), fixed = TRUE)
-      if (grepl("\\[[^/]+\\]", x)) rx <- gsub("\\[", "[", rx, fixed = TRUE)
-      fits <- function(y) tryCatch(any(suppressWarnings(grepl(rx, y))), error = function(e) FALSE)
-      all_in <- dir && by_path && fits(paste0(at, "/x")) && fits(paste0(at, "/x/y.z"))
-      covers <- fits(at) || all_in
+      # Whether each reading of the pattern `p` matches one of `y`.
+      fits <- function(p, y) {
+        rx <- if (regex) ag_shell_find_regex(p) else gsub("[!", "[^", utils::glob2rx(p), fixed = TRUE)
+        if (!regex && grepl("\\[[^/]+\\]", p)) rx <- gsub("\\[", "[", rx, fixed = TRUE)
+        vapply(rx, function(r) {
+          tryCatch(any(suppressWarnings(grepl(r, y))), error = function(e) FALSE)
+        }, NA)
+      }
+      holds <- function(p) {
+        if (regex) p <- gsub("\\.[*+?]", "", p)
+        p <- tolower(gsub("[][*?+^$()|\\\\]", "", p))
+        any(vapply(if (by_path) core else core[length(core)], grepl, NA, x = p, fixed = TRUE))
+      }
+      covers <- fits(x, at)
+      if (dir && by_path) covers <- covers | (fits(x, paste0(at, "/x")) & fits(x, paste0(at, "/x/y.z")))
+      # `*tests*.R` matches some files of a folder: its part up to a wildcard
+      # holds the name and matches the folder.
+      some_in <- function() {
+        cuts <- gregexpr(if (regex) ".*" else "*", x, fixed = TRUE)[[1]]
+        if (cuts[1] < 1L) return(FALSE)
+        parts <- substring(x, 1L, cuts + regex)
+        parts <- utils::head(parts[vapply(parts, holds, NA)], 50L)
+        for (p in parts) if (any(fits(p, paste0(at, "/")))) return(TRUE)
+        FALSE
+      }
       lead <- sub("[*?[].*$", "", x)
-      text <- if (by_path) sub("^([.*]*/)+", "", x) else x
-      from_wild <- grepl("^[*?[]", text) || !nzchar(text)
-      hit <- covers || (by_path && (any(startsWith(lead, paste0(at, "/"))) || (wild && named())))
+      hit <- any(covers) ||
+        (by_path && !regex && (any(startsWith(lead, paste0(at, "/"))) || (wild && named()))) ||
+        (dir && by_path && wild && some_in())
       if (!hit) return(open)
-      c(TRUE, !covers, !from_wild || named(), FALSE)
+      text <- if (regex) sub("^([.*^\\\\]*/)+", "", x) else if (by_path) sub("^([.*]*/)+", "", x) else x
+      from_wild <- !nzchar(text) || grepl(if (regex) "^([.^([]|\\\\[^.])" else "^[*?[]", text)
+      c(TRUE, !all(covers), !from_wild || named() || holds(x), FALSE)
     }
   }
   sinks <- c("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")
