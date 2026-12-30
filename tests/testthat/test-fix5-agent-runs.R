@@ -331,3 +331,28 @@ test_that("token totals above the largest integer are counted, not lost", {
   expect_identical(unname(metrics(.Machine$integer.max)), rep(list(.Machine$integer.max), 5))
   expect_identical(unname(metrics(200, complete = FALSE)), rep(list(NA_integer_), 5))
 })
+
+test_that("a patch is applied to a checkout whose line ends the user's own git settings made", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  at <- file.path(repo, "R", "a.R")
+  lines <- function(x) charToRaw(paste0(x, "\r\n", collapse = ""))
+  file_now <- function() readBin(at, "raw", 1000L)
+  # Checked out as Git for Windows does it: stored with LF, CRLF on disk.
+  settings <- withr::local_tempfile(lines = c("[core]", "\tautocrlf = true"))
+  withr::local_envvar(GIT_CONFIG_GLOBAL = settings)
+  writeBin(lines("f <- function(x) x + 0"), at)
+  patch <- paste0("diff --git a/R/a.R b/R/a.R\n--- a/R/a.R\n+++ b/R/a.R\n@@ -1 +1,2 @@\n",
+                  "-f <- function(x) x + 0\n+f <- function(x) x + 1\n+# note\n")
+  expect_no_warning(ok <- harnessr:::ag_apply_patch(repo, patch))
+  expect_true(ok)
+  expect_identical(file_now(), lines(c("f <- function(x) x + 1", "# note")))
+  expect_no_warning(there <- harnessr:::ag_patch_was_applied(repo, patch, "started"))
+  expect_true(there)
+  # Without the setting the carriage returns are part of the file, and nothing changes.
+  writeBin(lines("f <- function(x) x + 0"), at)
+  withr::local_envvar(GIT_CONFIG_GLOBAL = withr::local_tempfile(lines = "[core]"), GIT_CONFIG_NOSYSTEM = "1")
+  expect_warning(ok <- harnessr:::ag_apply_patch(repo, patch), "not applied")
+  expect_false(ok)
+  expect_identical(file_now(), lines("f <- function(x) x + 0"))
+})

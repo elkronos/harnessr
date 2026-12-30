@@ -570,7 +570,8 @@ ag_note_take <- function(notes, set, v, meta, res) {
 #' them, and as its patch left them.
 #' @noRd
 ag_note_run_blobs <- function(meta, res, files) {
-  repo <- meta$task$repo
+  # The note's paths start at the top of the repository, not at a folder in it.
+  repo <- ag_git(c("-C", meta$task$repo, "rev-parse", "--show-toplevel"))[1]
   before <- lapply(stats::setNames(nm = files), function(p) ag_note_blob(repo, meta$base_commit, p))
   after <- list()
   if (any(files %in% ag_swarm_files(res$patch))) {

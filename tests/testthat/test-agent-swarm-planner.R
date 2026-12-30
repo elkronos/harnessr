@@ -238,3 +238,19 @@ test_that("a part a model names 'prompt' is a part like any other", {
   expect_error(harnessr:::ag_swarm_parts(list(prompt = "Do it.", tests = "testthat"), "toy"),
                "not one part", class = "gr_bad_setting")
 })
+
+test_that("the planner sees the whole repository's files when the task names a folder in it", {
+  skip_if_no_agent()
+  repo <- harnessr:::ag_toy_repo(list("DESCRIPTION" = "Package: toy\n", "R/a.R" = "f <- 1\n",
+                                      "tests/testthat/test-a.R" = "1\n", "tests/testthat/test-b.R" = "1\n"))
+  listed <- function(task) {
+    text <- harnessr:::ag_swarm_plan_text(task, 2L)
+    strsplit(sub("^.*\n# The files\n", "", text), "\n", fixed = TRUE)[[1]]
+  }
+  hidden <- list("tests/testthat/test-a.R" = "2\n")
+  top <- listed(ag_task(repo, "Fix f.", hidden = hidden, test = "testthat"))
+  expect_identical(top, c("DESCRIPTION", "R/a.R", "tests/testthat/test-b.R"))
+  # The folder's own files come first, so a long list is not cut before them.
+  expect_identical(listed(ag_task(file.path(repo, "tests"), "Fix f.", hidden = hidden, test = "testthat")),
+                   c("tests/testthat/test-b.R", "DESCRIPTION", "R/a.R"))
+})

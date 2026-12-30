@@ -453,6 +453,8 @@ ag_merged_run <- function(task, patches, client, config, model = NULL, run_dir, 
   old_opts <- hr_options(c(hr_config_options(config), list(offline_only = ag_offline_only(pre))))
   on.exit(hr_options(old_opts), add = TRUE)
   run_dir <- ag_run_dir(run_dir)
+  claim <- ag_run_claim(run_dir)
+  on.exit(ag_run_release(claim), add = TRUE)
   meta <- list(run_id = sprintf("%s-%s-%s", task$id, format(Sys.time(), "%Y%m%d-%H%M%S"),
                                 basename(tempfile(pattern = ""))),
                task = unclass(task), config_hash = hr_config_hash(config),

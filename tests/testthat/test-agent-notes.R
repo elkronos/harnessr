@@ -400,3 +400,23 @@ test_that("a note is asked for when `max_usd` is below the session's reserve", {
   expect_identical(ag_notes_propose(notes, runs, writer)$outcome, c("waiting", "waiting"))
   expect_identical(asked, 2)
 })
+
+test_that("a note from a run on a folder inside the repository is kept with the files of the whole", {
+  skip_if_no_agent()
+  repo <- harnessr:::ag_toy_repo(list(
+    "pkg/R/a.R" = "f <- function(x) x + 0\n", "pkg/R/b.R" = "g <- function(x) x * 1\n"))
+  notes <- ag_notes(notes_dir(), repo)
+  edit <- list(id = "c1", name = "edit",
+               arguments = '{"path": "pkg/R/a.R", "old_text": "x + 0", "new_text": "x + 1"}')
+  run <- ag_run(ag_task(file.path(repo, "pkg"), "Make f() add one.", id = "add"),
+                hr_script_client(list(list(reply = "", tool_calls = list(edit)), "Finished.")),
+                hr_config("automated"), model = "mock-model",
+                run_dir = file.path(withr::local_tempdir(), "run"))
+  two <- as.character(jsonlite::toJSON(list(notes = list(
+    list(text = "f() takes numbers.", files = list("pkg/R/a.R")),
+    list(text = "g() keeps its input.", files = list("pkg/R/b.R")))), auto_unbox = TRUE))
+  got <- ag_notes_propose(notes, run, hr_mock_client(function(m, p) two))
+  expect_identical(got$outcome, c("waiting", "waiting"))
+  # The repository is still as the run found it, so neither note is stale.
+  expect_identical(ag_notes_review(notes)$stale, c(FALSE, FALSE))
+})

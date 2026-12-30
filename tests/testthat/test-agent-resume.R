@@ -267,3 +267,116 @@ test_that("caps count across the resumes, and only a passing failure starts one"
   expect_identical(denied$status, "denied")
   expect_null(denied$auto_resumes)
 })
+
+# A run stopped after its first step, and a copy of its folder taken in the
+# middle of its resume, as a kill then would leave it.
+killed_resume <- function(env = parent.frame()) {
+  rd <- file.path(withr::local_tempdir(.local_envir = env), "run")
+  left <- file.path(withr::local_tempdir(.local_envir = env), "left")
+  ag_run(ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy"),
+         ag_hook_client(ag_fix_script(), function(n) writeLines("stop", file.path(rd, "STOP"))),
+         hr_config("automated"), model = "mock-model", run_dir = rd)
+  done <- ag_resume(rd, ag_hook_client(ag_fix_script()[2:3], function(n) {
+    if (n != 2L) return(NULL)
+    dir.create(left)
+    file.copy(list.files(rd, full.names = TRUE, all.files = TRUE, no.. = TRUE), left, recursive = TRUE)
+  }))
+  list(done = done, left = left)
+}
+
+test_that("a run killed after a resume is not read by the result from before it", {
+  skip_if_no_agent()
+  k <- killed_resume()
+  expect_identical(ag_result(k$done$run_dir)$status, "passed")
+  expect_identical(jsonlite::fromJSON(file.path(k$left, "result.json"))$status, "stopped")
+  expect_error(ag_result(k$left), "ag_resume", class = "gr_bad_setting")
+  expect_error(ag_report(k$left), class = "gr_bad_setting")
+  audit <- as.data.frame(ag_audit(k$left))
+  expect_identical(audit$kind, "unfinished")
+  expect_true(audit$flag)
+  expect_true(is.na(audit$status))
+  expect_true(is.na(ag_diagnose(k$left)$runs$status))
+  # The folder is a copy: nobody is at work in it, and it can be finished.
+  res <- ag_resume(k$left, hr_script_client(list("Fixed f.")))
+  expect_identical(res$status, "passed")
+  expect_identical(ag_result(k$left)$status, "passed")
+  expect_identical(as.data.frame(ag_audit(k$left))$kind, "run")
+})
+
+test_that("a run that is still going is not resumed", {
+  skip_if_no_agent()
+  rd <- file.path(withr::local_tempdir(), "run")
+  asked <- 0L
+  other <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1L
+    "Done."
+  })
+  got <- NULL
+  res <- ag_run(ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy"),
+                ag_hook_client(ag_fix_script(), function(n) {
+                  if (n == 2L) got <<- tryCatch(ag_resume(rd, other), error = identity)
+                }), hr_config("automated"), model = "mock-model", run_dir = rd)
+  expect_s3_class(got, "ag_run_busy")
+  expect_identical(asked, 0L)
+  expect_identical(res$status, "passed")
+  expect_false(file.exists(file.path(rd, ".running")))
+})
+
+test_that("a claim on a run folder counts only while its process may be alive", {
+  skip_if_no_agent()
+  rd <- normalizePath(file.path(withr::local_tempdir()), winslash = "/")
+  held <- file.path(rd, ".running")
+  claim_of <- function(host, pid) {
+    unlink(held, recursive = TRUE, expand = FALSE)
+    dir.create(held)
+    writeLines(rd, file.path(held, paste(host, pid, "x", sep = "_")))
+  }
+  take <- function() {
+    claim <- harnessr:::ag_run_claim(rd)
+    harnessr:::ag_run_release(claim)
+    !file.exists(held)
+  }
+  here <- harnessr:::ag_run_host()
+  # A process that has ended, and an earlier one that had this one's number.
+  ended <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", "-e", shQuote("cat(Sys.getpid())")),
+                   stdout = TRUE)
+  claim_of(here, ended[length(ended)])
+  expect_true(take())
+  claim_of(here, Sys.getpid())
+  expect_true(take())
+  # One on another machine cannot be asked about: a person removes it.
+  claim_of("elsewhere", 1L)
+  expect_error(take(), "delete '.*[.]running'", class = "ag_run_busy")
+  expect_true(file.exists(held))
+  unlink(held, recursive = TRUE, expand = FALSE)
+  expect_true(take())
+  expect_length(list.files(rd, all.files = TRUE, no.. = TRUE), 0L)
+})
+
+test_that("giving up a claim leaves the claim that another process makes meanwhile", {
+  rd <- normalizePath(withr::local_tempdir(), winslash = "/")
+  held <- file.path(rd, ".running")
+  claim <- harnessr:::ag_run_claim(rd)
+  # The second claim comes as soon as the first one's file is gone.
+  second <- NULL
+  between <- new.env(parent = asNamespace("harnessr"))
+  between$file.remove <- function(...) {
+    ok <- base::file.remove(...)
+    if (is.null(second)) second <<- tryCatch(harnessr:::ag_run_claim(rd), ag_run_busy = identity)
+    ok
+  }
+  release <- harnessr:::ag_run_release
+  environment(release) <- between
+  release(claim)
+  # Windows gives no name that is taken, by an empty folder either: the second
+  # is refused there, and the first folder goes.
+  if (inherits(second, "ag_run_busy")) {
+    expect_identical(.Platform$OS.type, "windows")
+  } else {
+    expect_true(file.exists(second))
+    expect_error(harnessr:::ag_run_claim(rd), class = "ag_run_busy")
+    harnessr:::ag_run_release(second)
+  }
+  expect_false(file.exists(held))
+  expect_length(list.files(rd, all.files = TRUE, no.. = TRUE), 0L)
+})

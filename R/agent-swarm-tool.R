@@ -406,7 +406,12 @@ ag_swarm_halt <- function(dir) {
   # Windows, where a backslash separates folders.
   tasks <- list.files(file.path(dir, "runs", "swarm"), full.names = TRUE)
   runs <- list.files(tasks, pattern = "^seed-", full.names = TRUE)
-  for (r in runs[!file.exists(file.path(runs, "result.json"))]) {
+  # A run that resumed by itself has the result of the try before.
+  going <- vapply(runs, function(r) {
+    !file.exists(file.path(r, "result.json")) ||
+      tryCatch(ag_result_old(r, ag_read_result(r)), error = function(e) FALSE)
+  }, NA)
+  for (r in runs[going]) {
     tryCatch(hr_request_stop(r), error = function(e) NULL)
   }
   message("The swarm was interrupted. Agents still running stop before their next step. ",

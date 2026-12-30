@@ -135,8 +135,13 @@ ag_swarm_plan <- function(st, task, planner, asker, draw = list()) {
 #' @noRd
 ag_swarm_plan_text <- function(task, max_agents) {
   files <- ag_git(c("-C", task$repo, "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only",
-                    task$ref))
+                    "--full-tree", task$ref))
   Encoding(files) <- "UTF-8"
+  # The workspace is the whole repository. When the task names a folder in it,
+  # that folder's files come first, before the list is cut.
+  own <- ag_git(c("-C", task$repo, "rev-parse", "--show-prefix"))
+  Encoding(own) <- "UTF-8"
+  if (length(own)) files <- files[order(!startsWith(files, own[1]))]
   files <- files[!files %in% ag_enc2utf8(names(task$hidden) %ag||% "")]
   n <- length(files)
   if (n > .ag_plan_max_files) {

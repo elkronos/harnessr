@@ -333,3 +333,25 @@ test_that("a run that did not pass makes no branch, and the default makes none",
   expect_error(ag_toy_run(ag_fix_script(), repo = repo, deliver = "push"),
                class = "gr_bad_setting")
 })
+
+test_that("what the baseline's tests change is undone before the model starts", {
+  skip_if_no_agent()
+  repo <- harnessr:::ag_toy_repo(list(
+    "R/a.R" = "f <- function(x) x + 0\n", "R/b.R" = "g <- 1\n", "data/log.txt" = "0\n",
+    "tests/testthat/data.txt" = "0\n",
+    "tests/testthat/helper-load.R" = harnessr:::ag_toy_helper(),
+    "tests/testthat/test-a.R" = paste0(
+      "if (f(1) != 2) for (p in c('data.txt', '../../data/log.txt')) cat('changed', file = p)\n",
+      "test_that('f adds one', expect_equal(f(1), 2))\n")))
+  task <- ag_task(repo, "Make f add one.", test = "testthat", id = "toy")
+  # Work the run goes on with stays.
+  task$start <- jsonlite::base64_enc(charToRaw(paste(
+    "diff --git a/R/b.R b/R/b.R", "--- a/R/b.R", "+++ b/R/b.R", "@@ -1 +1 @@", "-g <- 1", "+g <- 2", "",
+    sep = "\n")))
+  res <- ag_run(task, hr_script_client(ag_fix_script()), hr_config("automated", verifier.baseline = TRUE),
+                model = "mock-model", run_dir = file.path(withr::local_tempdir(), "run"))
+  expect_identical(res$status, "passed")
+  expect_identical(res$baseline$status, "failed")
+  expect_identical(res$denials, 0L)
+  expect_identical(harnessr:::ag_brief_diff_files(res$patch), c("R/a.R", "R/b.R"))
+})

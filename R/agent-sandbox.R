@@ -1206,7 +1206,13 @@ sandbox_restore <- function(sb, changes) {
   if (length(added)) {
     ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--quiet", "--ignore-unmatch", "--", added),
            git_dir = sb$base_dir, work_tree = sb$root)
-    ag_unlink(file.path(sb$root, added), aside = dirname(sb$root))
+    # git names an ignored folder that is a repository of its own, with a
+    # slash at the end, and not the files in it: the folder goes whole.
+    folder <- endsWith(added, "/")
+    ag_unlink(file.path(sb$root, added[!folder]), aside = dirname(sb$root))
+    for (d in file.path(sb$root, sub("/+$", "", added[folder]))) {
+      if (!is_link(d)) sandbox_remove(d)
+    }
   }
   if (length(kept)) {
     ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
