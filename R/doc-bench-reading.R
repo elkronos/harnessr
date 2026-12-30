@@ -32,8 +32,8 @@
 #' document that hold the answer, copied verbatim. Optional: `kind` (such as
 #' `"number"`, `"name"`, `"phrase"`, `"unanswerable"`), `where` (a note on
 #' where in the document the answer is) and `cluster` (the document by
-#' default); each is one string, or a number, which is kept as text. The set records each document's MD5, read from `root` when it
-#' is built.
+#' default); each is one string, or a number, which is kept as text. The set
+#' records each document's MD5, read from `root` when it is built.
 #'
 #' The documents are not copied into the set: a set over private documents
 #' can be kept and shared without them, and is useful only where they are.
