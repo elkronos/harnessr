@@ -472,3 +472,17 @@ test_that("a link or an odd name put under a protected path is taken out again",
   expect_identical(list.files(tests), "test-add.R")
   expect_identical(readLines(file.path(outside, "b.txt")), "keep")
 })
+
+test_that("an ignored folder that is its own git repository is taken out of a protected path", {
+  skip_if_no_git()
+  sb <- ag_sandbox(harnessr:::ag_toy_repo(list("R/a.R" = "1\n", "tests/a.R" = "1\n", ".gitignore" = "scratch/\n")))
+  withr::defer(sb$dispose())
+  made <- file.path(sb$root, "tests", "scratch")
+  dir.create(made)
+  harnessr:::ag_git(c("-C", made, "init", "--quiet"))
+  writeLines("2", file.path(made, "f.R"))
+  sb$restore(sb$changed("tests/"))
+  expect_false(dir.exists(made))
+  expect_identical(NROW(sb$changed("tests/")), 0L)
+  expect_identical(sb$files(), c(".gitignore", "R/a.R", "tests/a.R"))
+})
