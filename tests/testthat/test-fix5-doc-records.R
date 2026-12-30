@@ -189,3 +189,11 @@ test_that("a search keeps the names of its limits and other sources", {
   expect_identical(plain$limits, c("English", "2010-2020"))
   expect_identical(gr_search(c(PubMed = "x"), limits = c(language = NA))$limits, NA_character_)
 })
+
+test_that("BibTeX authors are split at 'and' in any case, outside braces", {
+  expect_identical(bib_split_names("Smith, J. AND Okafor, A. and Lee, K."),
+                   c("Smith, J.", "Okafor, A.", "Lee, K."))
+  expect_identical(bib_split_names("{MINISTRY OF HEALTH AND WELFARE} And Lee, K."),
+                   c("{MINISTRY OF HEALTH AND WELFARE}", "Lee, K."))
+  expect_identical(bib_split_names("Anderson, B. ANDREWS"), "Anderson, B. ANDREWS")
+})

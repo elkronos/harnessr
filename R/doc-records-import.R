@@ -782,7 +782,8 @@ bib_unlatex <- function(v) {
 #' @noRd
 bib_split_names <- function(v) {
   if (is.na(v)) return(v)
-  m <- gregexpr("[[:space:]]+and[[:space:]]+", v, perl = TRUE)[[1]]
+  # In any case, as BibTeX reads it.
+  m <- gregexpr("[[:space:]]+and[[:space:]]+", v, perl = TRUE, ignore.case = TRUE)[[1]]
   if (m[1] == -1L) return(v)
   ch <- strsplit(v, "", fixed = TRUE)[[1]]
   depth <- cumsum((ch == "{") - (ch == "}"))
