@@ -31,8 +31,8 @@
 #'
 #' The bullets under a heading named "Rules", "Hard rules", "Constraints",
 #' "Hard constraints" or "Safety" (any level, any case, with or without a
-#' section number, emphasis or a colon at the end) are kept as the files'
-#' constraints, an [hr_constraints()] object for
+#' section number, emphasis or a colon at the end, marked with `#` or
+#' underlined with `=` or `-`) are kept as the files' constraints, an [hr_constraints()] object for
 #' [hr_context_apply()] to restate after compaction.
 #'
 #' @param root The repository's root folder.
@@ -181,11 +181,13 @@ instruction_rules <- function(txt) {
     current <<- NULL
   }
   fenced <- instruction_fenced(lines)
+  underlined <- instruction_underlined(lines, fenced)
   for (i in seq_along(lines)) {
     ln <- lines[i]
-    if (!fenced[i] && grepl("^#{1,6}[[:space:]]", ln)) {
+    marked <- !fenced[i] && grepl("^#{1,6}[[:space:]]", ln)
+    if (marked || !is.na(underlined[i])) {
       flush()
-      title <- instruction_title(ln)
+      title <- instruction_title(if (marked) ln else underlined[i])
       inside <- grepl(.hr_instruction_rule_headings, tolower(title))
       next
     }
@@ -216,6 +218,32 @@ instruction_title <- function(line) {
   title <- sub("[[:space:]]+#+[[:space:]]*$", "", title)
   title <- sub("[*_:[:space:]]+$", "", title)
   sub("^[*_[:space:]]*([0-9]+([.][0-9]+)*[.)]?[[:space:]]+)?[*_[:space:]]*", "", title)
+}
+
+#' The text of each heading written with a line of `=` or `-` under it, at the
+#' place of that line, and NA elsewhere. The text is the whole paragraph above.
+#' Under a list item, a quotation, indented text or nothing, the line is a
+#' horizontal rule.
+#' @noRd
+instruction_underlined <- function(lines, fenced) {
+  out <- rep(NA_character_, length(lines))
+  rule <- grepl("^ {0,3}(=+|-+)[ \t]*$", lines, perl = TRUE) & !fenced
+  ends <- fenced | !grepl("[^[:space:]]", lines) | grepl("^#{1,6}([[:space:]]|$)", lines) |
+    grepl("^ {0,3}([-*_])([ \t]*\\1){2,}[ \t]*$", lines, perl = TRUE)
+  other <- grepl("^([[:space:]]|[-*+]([[:space:]]|$)|[0-9]+[.)]([[:space:]]|$)|>)", lines)
+  # The first line of the paragraph each line is in, or NA outside one.
+  first <- NA_integer_
+  for (i in seq_along(lines)) {
+    if (rule[i] && !is.na(first) && !any(other[first:(i - 1L)])) {
+      out[i] <- paste(trimws(lines[first:(i - 1L)]), collapse = " ")
+      first <- NA_integer_
+    } else if (ends[i]) {
+      first <- NA_integer_
+    } else if (is.na(first)) {
+      first <- i
+    }
+  }
+  out
 }
 
 #' Which lines are in a fenced code block, its fences included: from a line of
