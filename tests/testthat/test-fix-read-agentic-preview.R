@@ -602,3 +602,21 @@ test_that("evidence from a chunk with a context header ends where the shown text
   expect_length(b$evidence$text, 1L)
   expect_true(grepl(b$evidence$text, sent(b), fixed = TRUE))
 })
+
+test_that("a document without headings has chunk ranges for labels, not a placeholder", {
+  txt <- paste(sprintf("The paragraph numbered %d says that item %d cost %d pounds in all.", 1:40, 1:40, 1:40),
+               collapse = "\n\n")
+  ch <- suppressMessages(gr_segment(gr_ingest(txt), list(method = "structural", max_tokens = 40)))
+  expect_identical(unique(ch$chunks$section), harnessr:::.gr_no_section)
+  d <- ch$chunks
+  units <- harnessr:::preview_units(d)
+  labels <- vapply(units, function(r) harnessr:::preview_label(d, r), "")
+  expect_true(all(startsWith(labels, "chunks ")))
+  expect_identical(anyDuplicated(labels), 0L)
+  expect_false(grepl("[no section]", harnessr:::preview_outline(d, units, 2000), fixed = TRUE))
+  d$section[1:3] <- "Methods"
+  expect_identical(harnessr:::preview_label(d, 1:3), "Methods")
+  # The agentic reader does not offer the placeholder as the document's one section.
+  said <- harnessr:::agentic_messages(ch$chunks, "q")[[2]]$content
+  expect_match(said, "It has no named sections.", fixed = TRUE)
+})

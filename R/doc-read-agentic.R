@@ -153,7 +153,7 @@ agentic_tools <- function(d, spec, seen, max_chars = agentic_result_chars(spec))
       sec <- lower_text(ifelse(is.na(d$section), "", d$section))
       rows <- which(grepl(want, sec, fixed = TRUE))
       if (!length(rows)) {
-        names <- unique(d$section[!is.na(d$section) & nzchar(d$section)])
+        names <- agentic_sections(d)
         stop(if (length(names)) sprintf("no section matches; the sections are: %s",
                                         paste(utils::head(names, 30), collapse = "; "))
              else "the document has no named sections; search it instead")
@@ -171,11 +171,20 @@ opening_chars <- function(x, n = 200L) {
   sum(cumsum(!(space & c(FALSE, space[-length(space)]))) <= n)
 }
 
+#' The section names read_section takes, or none when no chunk has a heading:
+#' the placeholder `structural` writes for text above the first heading is a name
+#' only beside real ones.
+#' @noRd
+agentic_sections <- function(d) {
+  if (all(is.na(chunk_headings(d$section)))) return(character(0))
+  unique(d$section[!is.na(d$section) & nzchar(d$section)])
+}
+
 #' The agentic reader's opening messages: the rules, and the question with an
 #' outline of the document, never the document itself.
 #' @noRd
 agentic_messages <- function(d, question) {
-  secs <- unique(d$section[!is.na(d$section) & nzchar(d$section)])
+  secs <- agentic_sections(d)
   outline <- if (length(secs)) {
     paste0("Its sections: ", paste(utils::head(secs, 50), collapse = "; "),
            if (length(secs) > 50) sprintf("; and %d more.", length(secs) - 50) else ".")
