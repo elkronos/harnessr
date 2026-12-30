@@ -21,7 +21,8 @@
 #' under `tests/` in the same patch: a new tool comes with its tests.
 #'
 #' @param files A named list: each name a path relative to `repo`, each value
-#'   the file's proposed content as one string, or `NULL` to delete it.
+#'   the file's proposed content as one string, or `NULL` to delete it. A path
+#'   may be given once.
 #' @param repo The repository's folder.
 #' @param dir The drafts folder to write into. Created when missing.
 #' @param name The draft's name: letters, digits, `-` and `_`.
@@ -81,6 +82,12 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
              class = "gr_bad_setting")
   }
   if (.Platform$OS.type == "windows") names(files) <- paths <- gsub("\\", "/", paths, fixed = TRUE)
+  # Only the first of two entries would be drafted.
+  twice <- paths[duplicated(patch_path_key(paths))]
+  if (length(twice)) {
+    gr_abort(sprintf("A path is given more than once: %s.", paste(unique(twice), collapse = ", ")),
+             class = "gr_bad_setting")
+  }
   if (kind == "tool") {
     if (!allow_tools) {
       gr_abort(paste("Tool drafts are off: they are written only when the run configuration's",

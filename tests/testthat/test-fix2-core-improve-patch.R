@@ -280,3 +280,14 @@ test_that("a path may not leave the repository by backslashes either", {
   }
   expect_false(dir.exists(drafts))
 })
+
+test_that("a path given twice is refused, also when it is written in two ways", {
+  repo <- fix2_patch_repo(list("R/x.R" = "f <- function() 1"))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE, expand = FALSE))
+  expect_error(hr_draft_patch(list("R/x.R" = "a\n", "R/x.R" = "b\n"), repo, drafts, "twice", "why"),
+               "more than once: R/x.R", class = "gr_bad_setting")
+  expect_error(hr_draft_patch(list("R/x.R" = "a\n", "./R//x.R" = NULL), repo, drafts, "twice", "why"),
+               "more than once", class = "gr_bad_setting")
+  expect_false(dir.exists(drafts))
+})
