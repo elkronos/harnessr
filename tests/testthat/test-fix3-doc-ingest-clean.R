@@ -225,6 +225,29 @@ test_that("captions keeps a sentence about a table or figure numbered by chapter
   expect_identical(as.character(gr_clean(captions, steps = "captions")), rep("", length(captions)))
 })
 
+test_that("urls takes the address and leaves the sentence around it", {
+  got <- function(x) f3_clean(x, "urls")
+  expect_identical(got("The registry (https://x.org/a) lists 482 patients."),
+                   "The registry () lists 482 patients.")
+  expect_identical(got("See (https://x.org/a), then go. Visit www.nasa.gov."),
+                   "See (), then go. Visit .")
+  expect_identical(got("He wrote \"https://x.org/a?b=1&c=2\" and <https://x.org/d>; no more"),
+                   "He wrote \"\" and <>; no more")
+  # Whole: brackets the address opened, accents, a query, a fragment.
+  expect_identical(got("a https://en.x.org/wiki/Speed_(film)_(1994) b"), "a  b")
+  expect_identical(got("a (https://x.org/S_(film)). b"), "a (). b")
+  expect_identical(got("a https://x.org/caf\u00e9/x.html?q[]=1,2#top b"), "a  b")
+  expect_identical(got("a HTTP://X.org/(((( b"), "a (((( b")
+  # Chinese, Japanese and Korean put no space after an address.
+  ja <- "\u60a3\u8005482\u4eba\u304c\u53c2\u52a0\u3057\u305f\u3002\u6b21\u306e\u6587\u3002"
+  expect_identical(got(paste0("\u767b\u9332\u306fhttps://x.org/a\u3002", ja)),
+                   paste0("\u767b\u9332\u306f\u3002", ja))
+  expect_identical(got(paste0("https://x.org/a", ja)), ja)
+  expect_identical(got("\uff08https://x.org/a\uff09\ub4f1\ub85d"), "\uff08\uff09\ub4f1\ub85d")
+  # A host in those letters.
+  expect_identical(got("a https://\u65e5\u672c\u8a9e.jp/b c"), "a  c")
+})
+
 test_that("references, page numbers and captions are found in text with Windows line ends", {
   crlf <- function(x) gsub("\n", "\r\n", x, fixed = TRUE)
   same <- function(x, steps, opts = list()) {

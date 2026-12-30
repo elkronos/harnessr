@@ -120,6 +120,10 @@ gr_register_cleaner <- function(name, fn, stage = c("early", "late"), descriptio
 #' one ends a sentence. `cleaner_opts$caption_wrapped = "keep"` drops the
 #' first line alone, as before.
 #'
+#' `urls` takes an address out and leaves the sentence it stands in: a closing
+#' bracket the address did not open, the punctuation after it, and Chinese,
+#' Japanese or Korean text that follows with no space.
+#'
 #' `references` cuts at a References, Bibliography or Works cited heading on
 #' its own line, indented or not, since PDF and plain text indent headings. In
 #' Markdown a line indented four or more spaces is code, not a heading, so for
@@ -408,7 +412,7 @@ register_builtin_cleaners <- function() {
 
   gr_register_cleaner("urls", stage = "early", default_on = FALSE,
     description = "Remove URLs (OFF by default: URLs are often the answer)",
-    fn = function(x, o) gsub("(?i)\\b(?:https?://|www\\.)\\S+", "", x, perl = TRUE))
+    fn = function(x, o) gsub(url_pattern(), "", x, perl = TRUE))
 
   gr_register_cleaner("emails", stage = "early", default_on = FALSE,
     description = "Remove email addresses",
@@ -586,6 +590,27 @@ line_ends_sentence <- function(lines) {
 #' keeps it, so the line ends of the text stay all of one kind.
 #' @noRd
 blank_line <- function(lines) ifelse(endsWith(lines, "\r"), "\r", "")
+
+#' What the `urls` cleaner takes for a web address.
+#'
+#' It took everything up to the next white space. In a sentence that is the
+#' closing bracket, comma or full stop after the address, and in Chinese or
+#' Japanese, which put no spaces between words, the rest of the passage. An
+#' address ends at white space, a quotation mark, "<" or ">", full-width
+#' punctuation, a Chinese, Japanese or Korean letter, or a closing bracket
+#' that it did not open; "/Speed_(film)" is whole. Stops and quotes at its end
+#' belong to the sentence. A host written in those letters is read up to its
+#' last dot.
+#' @noRd
+url_pattern <- function() {
+  cjk <- "\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Hangul}\u30fb\u30fc"
+  end <- paste0("\\s\"<>\u201c\u201d\u00ab\u00bb", .gr_uspace, "\u3001-\u303f",
+                "\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65", cjk)
+  one <- paste0("[^", end, "()\\[\\]]")
+  paste0("(?i)\\b(?:https?://|www\\.)(?:[\\p{L}\\p{N}\u30fc-]*[", cjk, "][\\p{L}\\p{N}\u30fc-]*\\.)*+",
+         "(?:", one, "|(\\((?:", one, "++|(?1)|(?2))*+\\))|(\\[(?:", one, "++|(?1)|(?2))*+\\])|[(\\[])+",
+         "(?<![.,;:!?'\u2018\u2019(\\[])")
+}
 
 #' One of `choices` from a cleaner's options, the first when it is not set.
 #' A value that is not one of them warns and uses the first, as a number that
