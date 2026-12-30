@@ -476,3 +476,13 @@ test_that("a preset is the harness's choice, and a store with no text keeps the 
   expect_match(bytes, "n_keys", fixed = TRUE)
   expect_false(grepl("safety.sandbox", bytes, fixed = TRUE))
 })
+
+test_that("a resumed run holds back no more than it has left", {
+  withr::defer(hr_options(old))
+  old <- hr_options(reserve_usd = 0.5, reserve_calls = 2)
+  cfg <- hr_config("automated", budget.max_usd = 1, budget.max_calls = 5)
+  g <- harnessr:::ag_governor_left(cfg, list(spent_usd = 0.7, calls = 4))
+  expect_equal(c(g$max_cost_usd, g$reserve_usd, g$max_calls, g$reserve_calls), c(0.3, 0.3, 1, 1))
+  g <- harnessr:::ag_governor_left(cfg, list(spent_usd = 0.2, calls = 1))
+  expect_equal(c(g$max_cost_usd, g$reserve_usd, g$max_calls, g$reserve_calls), c(0.8, 0.5, 4, 2))
+})

@@ -2702,7 +2702,9 @@ ag_close_open_calls <- function(messages) {
 #' used before it stopped, wall clock included. A cap already used up is
 #' named in the attribute `exhausted`, and the resumed run ends at once, after
 #' the tests of a final reply that waits for them. A verifier or a later
-#' opinion then sends nothing either, unless steps alone are used up.
+#' opinion then sends nothing either, unless steps alone are used up. When what
+#' is left is no more than the session's reserve, only a closing request can be
+#' sent, and the run ends on its budget.
 #' @noRd
 ag_governor_left <- function(config, cp) {
   v <- config$values
@@ -2719,8 +2721,10 @@ ag_governor_left <- function(config, cp) {
   if (length(done)) left[done] <- list(NULL)
   whole <- function(x) if (is.numeric(x) && is.finite(x)) max(1, floor(x)) else x
   calls <- if (length(setdiff(done, "budget.max_steps"))) 0 else whole(left$budget.max_calls)
+  hold <- function(k, of) min(ag_config_hold(config, k), of %ag||% Inf)
   g <- hr_governor(max_calls = calls, max_cost_usd = left$budget.max_usd,
-                   reserve_calls = if (identical(calls, 0)) 0 else hr_options("reserve_calls"),
+                   reserve_calls = hold("calls", calls),
+                   reserve_usd = hold("usd", left$budget.max_usd),
                    max_steps = whole(left$budget.max_steps),
                    max_wall_clock_s = left$budget.max_wall_clock_s,
                    max_tokens_total = whole(left$budget.max_tokens))

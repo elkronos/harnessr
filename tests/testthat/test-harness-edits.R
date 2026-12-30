@@ -371,3 +371,31 @@ test_that("a stop during any request of the editor ends the arm as stopped", {
     expect_identical(got$rec$edits_note, "asked to stop")
   }
 })
+
+test_that("an arm that has spent into the session's reserve is refused by the budget, not by an error", {
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 0.5, reserve_calls = 2)
+  arm <- function(usd, calls = 0) {
+    list2env(list(dir = withr::local_tempdir(.local_envir = parent.frame(2)), started = Sys.time(), runs = list(),
+                  config = hr_config("automated", budget.max_usd = 1, budget.max_calls = 10),
+                  used = list(usd = usd, steps = 0, calls = calls, tokens = 0),
+                  editor = list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0)))
+  }
+  st <- arm(0.6)
+  expect_match(harnessr:::ag_edits_short(st), "budget.max_usd", fixed = TRUE)
+  gov <- hr_config_governor(harnessr:::ag_edits_left(st))
+  expect_equal(c(gov$max_cost_usd, gov$reserve_usd, gov$reserve_calls), c(0.4, 0.4, 2))
+  expect_match(harnessr:::ag_edits_short(arm(0.1, 9)), "budget.max_calls", fixed = TRUE)
+  # With more than the reserve left the arm goes on.
+  st <- arm(0.4)
+  expect_null(harnessr:::ag_edits_short(st))
+  asker <- list(client = hr_mock_client(function(m, p) "{\"a\": 1}"), model = "mock-model")
+  got <- harnessr:::ag_arm_ask(st, asker, "s", "u", list(type = "object"), "n", "l", "p", "f.json")
+  expect_identical(got, list(a = 1L))
+  # The shares of a swarm divide the reserve with the money.
+  gov <- hr_config_governor(harnessr:::ag_swarm_share(st, 3))
+  expect_equal(c(gov$max_cost_usd, gov$reserve_usd), c(0.6, 0.5) / 3)
+  # A configuration nobody lowered is still told that it does not hold the reserve.
+  expect_error(hr_config_governor(hr_config("automated", budget.max_usd = 0.4)), class = "hr_bad_reserve")
+  expect_error(hr_config_governor(harnessr:::ag_edits_left(arm(0))), NA)
+})

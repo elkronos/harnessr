@@ -202,6 +202,24 @@ ag_step_result <- function(agent, text, status, spent, passed = NA, patch = NULL
                  spent_usd = spent, offline = offline), class = "ag_step_result")
 }
 
+#' What the run has left for an agent: a governor, and its dollars, calls and
+#' tokens. The run's reserve for closing requests is taken out here, once, so an
+#' agent's own limit has none to hold back.
+#' @noRd
+ag_run_left <- function(ctx) {
+  left <- if (is.function(ctx$left)) ctx$left() else {
+    list(governor = hr_governor(), usd = Inf, calls = Inf, tokens = Inf)
+  }
+  for (k in c("usd", "calls")) {
+    cap <- if (k == "usd") "max_cost_usd" else "max_calls"
+    keep <- left$governor[[paste0("reserve_", k)]] %ag||% 0
+    limit <- left$governor[[cap]]
+    if (!is.null(limit)) left$governor[[cap]] <- max(limit - keep, 0)
+    left[[k]] <- max(left[[k]] - keep, 0)
+    left$governor[paste0("reserve_", k)] <- list(NULL)
+  }
+  left
+}
 #' An agent that answers, with tools to look things up or without. It sends
 #' its requests on a trace of its own, held to the step's limit and to what the
 #' run has left, which is then added to the run's.
@@ -211,7 +229,7 @@ ag_step_asking <- function(agent, tools, input, ctx) {
   # As for a coding agent: a limit in dollars cannot hold a model with no price.
   ag_arm_priced(list(client = agent$client, model = p$model %ag||% ag_client_model(agent$client)),
                 list(values = list(budget.max_usd = p$max_usd)), paste("step", agent$name))
-  gov <- if (is.function(ctx$left)) ctx$left()$governor else hr_governor()
+  gov <- ag_run_left(ctx)$governor
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
   tr <- hr_trace(governor = gov, purpose = "agent step")
   tr$draw_index <- ctx$trace$draw_index
@@ -251,7 +269,8 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
     ag_abort(sprintf(paste("Agent step '%s' has no task: give `task`, a function that returns an",
                            "ag_task(), or give the flow one as its item."), agent$name), "gr_bad_setting")
   }
-  left <- if (is.function(ctx$left)) ctx$left() else list(usd = Inf, calls = Inf, tokens = Inf)
+  left <- ag_run_left(ctx)
+  config$reserve <- list(usd = 0, calls = 0)
   asker <- list(client = agent$client, model = p$model %ag||% ag_client_model(agent$client))
   allowed <- left$governor$allowed_models
   if (!is.null(allowed) && !isTRUE(asker$model %in% allowed)) {

@@ -452,9 +452,7 @@ ag_team_turns <- function(st, due, last = FALSE) {
 #' What the team may still use: no more than its own limit and the run's.
 #' @noRd
 ag_team_left <- function(st) {
-  left <- if (is.function(st$ctx$left)) st$ctx$left() else {
-    list(governor = hr_governor(), usd = Inf, calls = Inf, tokens = Inf)
-  }
+  left <- ag_run_left(st$ctx)
   left$usd <- min(left$usd, st$p$max_usd - st$spent)
   left
 }

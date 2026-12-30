@@ -514,10 +514,11 @@ flow_run <- function(flow_fp, nodes, plan, max_usd, save_dir, name, workers) {
       trace_writable(trace)
       own <- trace[["governor"]]
       on.exit(trace[["governor"]] <- own, add = TRUE)
-      # The trace's limits count what it had spent before the flow began.
+      # The trace's limits count what it had spent before the flow began. The
+      # run's reserve is held out of the run's own limit, not out of the flow's.
       cap <- hr_governor(max_calls = NULL, max_cost_usd = budget_spent(trace) + flow_left(max_usd, saved),
                          max_tokens_total = NULL, max_output_tokens = NULL,
-                         allowed_models = NULL, allow_unpriced = TRUE)
+                         allowed_models = NULL, allow_unpriced = TRUE, reserve_calls = 0, reserve_usd = 0)
       trace[["governor"]] <- governor_tighter(trace_governor(trace), cap)
       base[["governor"]] <- trace[["governor"]]
     }

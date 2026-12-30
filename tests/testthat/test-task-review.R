@@ -114,3 +114,14 @@ test_that("an unavailable commit leaves the task interface unchecked", {
   expect_false(r$review$interface_checked)
   expect_output(print(r), "1 without an interface check")
 })
+
+test_that("a review with a limit below the session's reserve is asked for", {
+  skip_if_not(nzchar(Sys.which("git")))
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 2)
+  x <- review_spec()
+  cl <- hr_mock_client(function(m, p) "{\"items\": []}")
+  r <- ag_task_set_review(ag_task_set(list(x$spec), "rv"), x$repo, client = cl, model = "mock-model", max_usd = 1)
+  expect_s3_class(r, "ag_task_review")
+  expect_length(cl$calls(), 1L)
+})

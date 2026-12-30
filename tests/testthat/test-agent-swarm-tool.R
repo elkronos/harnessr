@@ -349,3 +349,17 @@ test_that("the files of a patch are read with the old names of moved ones", {
   expect_identical(harnessr:::ag_swarm_files(sb$diff()), c("R/a.R", "R/new name.R"))
   expect_identical(harnessr:::ag_swarm_files(""), character(0))
 })
+
+test_that("a planner whose own limit is below the session's reserve is asked", {
+  skip_if_no_agent()
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, reserve_usd = 0.5)
+  task <- ag_task(tool_repo(), "Fix f and g.", test = "testthat", id = "both")
+  client <- tool_client(plan = '{"parts": [], "why": "Small."}')
+  dir <- here_dir()
+  dir.create(dir)
+  got <- harnessr:::ag_swarm_divide(list(plan_usd = 0), dir, task, small(), ag_swarm_planner(3), client,
+                                    "mock-model", max_usd = 1.2)
+  expect_identical(names(got$tasks), "both")
+  expect_length(client$calls(), 1L)
+})

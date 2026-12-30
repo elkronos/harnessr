@@ -187,3 +187,27 @@ test_that("a saved agent is not asked again", {
   expect_identical(flow(TRUE)$run("x", list(client = client())), "said")
   expect_identical(asked, 1)
 })
+
+test_that("the run's reserve is kept from an agent once, not held back from its own limit too", {
+  local_registries()
+  step_model(output_usd = 1000)
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 1)
+  cl <- hr_mock_client(function(m, p) "ok")
+  go <- function(flow_usd, step_usd, trace = hr_trace()) {
+    hr_flow(ag_step("a", "Say ok.", model = "step-model", max_usd = step_usd), name = "f", max_usd = flow_usd)$run(
+      "x", list(client = cl, trace = trace))
+  }
+  expect_identical(go(10, 1)$text, "ok")
+  expect_identical(go(20, 2, hr_trace(governor = hr_governor(max_cost_usd = 20, reserve_usd = 2)))$text, "ok")
+  # What the run keeps for closing requests is not the step's to spend.
+  expect_error(go(20, 2, hr_trace(governor = hr_governor(max_cost_usd = 2, reserve_usd = 1.95))),
+               class = "ag_step_budget")
+  left <- function() list(governor = hr_governor(max_calls = 5, reserve_calls = 2, max_cost_usd = 3, reserve_usd = 1),
+                          usd = 3, calls = 5, tokens = Inf)
+  got <- harnessr:::ag_run_left(list(left = left))
+  expect_equal(got[c("usd", "calls", "tokens")], list(usd = 2, calls = 3, tokens = Inf))
+  expect_equal(got$governor[c("max_calls", "max_cost_usd")], list(max_calls = 3, max_cost_usd = 2))
+  expect_null(got$governor$reserve_usd)
+  expect_null(got$governor$reserve_calls)
+})

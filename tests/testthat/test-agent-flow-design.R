@@ -330,3 +330,16 @@ test_that("a changed setting keeps an agent an agent", {
     client = hr_mock_client(function(m, p) "Yes.\nDONE"), trace = hr_trace()))
   expect_identical(got$status, "done")
 })
+
+test_that("a design with a limit below the session's reserve is asked for and runs", {
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 2)
+  design <- plan_of(one("look", "reader", "Job look"), result = "look")
+  cl <- design_client(design)
+  x <- design_it(design, client = cl)
+  expect_identical(x$used, "design")
+  expect_identical(go(x, cl)$text, "From look")
+  step <- ag_flow_design_step(parts(), max_usd = 1, about = c(shout = "Writes text in capitals."))
+  got <- hr_flow(step, name = "f", max_usd = 10)$run("q", list(client = cl, trace = hr_trace()))
+  expect_identical(got$text, "From look")
+})

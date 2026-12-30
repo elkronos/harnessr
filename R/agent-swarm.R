@@ -330,6 +330,10 @@ ag_swarm_each <- function(st, task, parts, once) {
 #' @noRd
 ag_swarm_share <- function(st, k) {
   config <- ag_edits_left(st)
+  # The reserve is divided with the caps, so that a share is never all reserve.
+  hold <- function(cap, what) min(ag_config_hold(config, what), config$values[[cap]] %ag||% Inf)
+  config$reserve <- list(usd = hold("budget.max_usd", "usd") / k,
+                         calls = floor(hold("budget.max_calls", "calls") / k))
   short <- character(0)
   for (cap in c("budget.max_usd", "budget.max_steps", "budget.max_calls", "budget.max_tokens",
                 "budget.max_wall_clock_s")) {
