@@ -624,7 +624,9 @@ as_screening_table <- function(screening) {
 #'       `note`.}
 #'     \item{`reviewers`}{Only for a sheet with several reviewers:
 #'       `reviewers` (their labels), `n_reviewers`, `rule` (how the consensus
-#'       was formed), `conflicts` (documents they disagreed on), `consensus`
+#'       was formed: a rule of [gr_reference_consensus()]; `"agreement"` for a
+#'       sheet saved before it held its rule, in which no two reviewers
+#'       differed; or `NA`, by hand), `conflicts` (documents they disagreed on), `consensus`
 #'       (how each document's consensus was reached, counted), `weighted`,
 #'       `sensitivity` (one row per reviewer and statistic: `estimate`,
 #'       `lower`, `upper`, `n`, `method`), `agreement` (one row per pair of

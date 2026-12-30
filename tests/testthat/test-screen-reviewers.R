@@ -367,3 +367,27 @@ test_that("decided counts the disagreements, not every row with a consensus", {
   expect_identical(attr(got, "decided"), c(person = 1L, rule = 0L))
   expect_identical(got$human_decision, sheet$consensus)
 })
+
+test_that("a consensus sheet read back from a file keeps the rule it was formed by", {
+  s <- rv_sheet()
+  s$ref$human_decision_2 <- s$ref$human_decision_3 <- s$ref$human_decision_1
+  shown <- function(sheet) paste(utils::capture.output(print(gr_calibrate(s$scr, sheet))), collapse = "\n")
+  back <- function(o) {
+    f <- withr::local_tempfile(fileext = ".csv")
+    utils::write.csv(o, f, row.names = FALSE)
+    utils::read.csv(f, stringsAsFactors = FALSE)
+  }
+  for (rule in c("majority", "any_include", "adjudicated")) {
+    o <- gr_reference_consensus(s$ref, rule)
+    expect_identical(gr_calibrate(s$scr, back(o))$reviewers$rule, rule)
+    expect_identical(shown(back(o)), shown(o))
+  }
+  # Saved before the file held the rule: nobody differed, so nobody ruled.
+  old <- back(gr_reference_consensus(s$ref, "majority"))
+  old$consensus_rule <- NULL
+  expect_identical(gr_calibrate(s$scr, old)$reviewers$rule, "agreement")
+  expect_match(shown(old), "consensus by agreement;", fixed = TRUE)
+  # One whose rows say something else was formed by hand.
+  old$consensus_from[1] <- "phone call"
+  expect_match(shown(old), "consensus by hand;", fixed = TRUE)
+})
