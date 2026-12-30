@@ -100,6 +100,7 @@ are what has been seen so far.
 | A test depends on speed, order, the clock or the time zone | no case yet | the script runs the files side by side, and once in another time zone; by eye: any wait or time limit |
 | Older packages here than on GitHub | nine failures with `future` 1.33 | the script, against the versions it names |
 | A record the change made out of date | `layers.csv` without a new helper; an export no list names | the script: the layer map and the tests of the repository's rules |
+| Main moved on after the branch was made | a merge put another pull request into conflict, so GitHub started no check on it, an added label did nothing, and a rerun used the old labels | the script and the hook fetch main and refuse a branch without its newest commit; after every merge, `sh dev/ci/open-prs.sh <owner/repo>` lists each open pull request in conflict or behind |
 | A rule for pull requests | a weakened test, lint, a lost export, an attribution line, a dash | the script runs every mode of `pr-checks.R` |
 
 For each cause, ask of the diff: does anything here do this in another way? The
@@ -205,7 +206,8 @@ That list may only shrink, so a row added to it fails the `tests` step until
 the pull request carries the label `tests-reviewed`.
 
 Adding or removing a label reruns `pr-checks.yaml`, so a label added after
-review turns its check green without a new push. Lint reads no label, so a
+review turns its check green without a new push, unless the pull request
+conflicts with main: GitHub starts no check then. Lint reads no label, so a
 label change does not rerun it; a push or a reopen does. A new push to a pull request cancels the older runs
 of the same workflow.
 

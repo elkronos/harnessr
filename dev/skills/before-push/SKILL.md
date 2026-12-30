@@ -26,13 +26,33 @@ say which one, and why.
 7. Push. Tell the person what passed, and that Windows and macOS are only tested
    on GitHub.
 
+The script and the hook both fetch main and refuse a branch that lacks its
+newest commit.
+
+## After every merge to main
+
+A merge can put every other open pull request into conflict, above all one
+built on the branch that was merged, because a squash merge gives main the same
+changes under a new commit. GitHub then starts no check on it and does not say
+why. So in the same sitting as the merge:
+
+1. Run `sh dev/ci/open-prs.sh <owner/repo>`.
+2. For each of your own pull requests it lists, merge main in, follow the list
+   above and push. Tell the person about anyone else's.
+3. Run it again until it lists none. The merge is not finished before that.
+
 ## When CI finds something new
 
-1. Read the log and find the cause. Make the failure happen here first, by
+1. Run `sh dev/ci/open-prs.sh <owner/repo>` first. A conflict explains a check
+   that did not start, and a label that seemed to do nothing. A rerun repeats
+   the old run with the labels it had then, so it proves nothing about a label
+   added since. Do not tell the person a cause you have not read in the log or
+   the pull request's state.
+2. Read the log and find the cause. Make the failure happen here first, by
    copying the condition (line endings, file names, timing, versions).
-2. Fix it, and look for the same mistake in the rest of the change.
-3. In the same commit, name its cause in the table in `CONTRIBUTING.md`: a case of
+3. Fix it, and look for the same mistake in the rest of the change.
+4. In the same commit, name its cause in the table in `CONTRIBUTING.md`: a case of
    a cause already there, or a new one. Have `dev/ci/before-push.R` copy the
    condition rather than look for the one line that failed, and show that it
    finds the commit that failed.
-4. Start again at step 1 of the list above.
+5. Start again at step 1 of the list above.

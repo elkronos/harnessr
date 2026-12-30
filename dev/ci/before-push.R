@@ -4,7 +4,9 @@
 #
 #   Rscript dev/ci/before-push.R origin/main HEAD
 #
-# It installs the commit in a library of its own, reads the added lines for
+# It looks that the branch holds the newest main, which GitHub needs before it
+# starts any check of a pull request that would conflict. It then installs the
+# commit in a library of its own, reads the added lines for
 # each known mistake, runs every mode of pr-checks.R, records the layer map
 # again, and runs the tests of the repository's own rules and the changed test
 # files, those three times: as they are, with base R acting as it does on
@@ -190,6 +192,27 @@ check_changed_tests <- function(base, head) {
   any(vapply(got, function(g) !is.list(g) || g$bad, NA))
 }
 
+# A pull request that conflicts with main gets no new checks on GitHub, and one
+# that is only behind is checked against an old main. The base is fetched, so
+# what is compared with is main as it is now.
+check_current <- function(base, head) {
+  if (startsWith(base, "origin/")) {
+    branch <- sub("^origin/", "", base)
+    got <- system2("git", c("fetch", "--quiet", "origin",
+                            shQuote(sprintf("+refs/heads/%s:refs/remotes/origin/%s", branch, branch))))
+    if (got != 0L) {
+      cat("FAIL could not fetch", base, "so whether the branch is up to date is not known\n")
+      return(TRUE)
+    }
+  }
+  if (system2("git", c("merge-base", "--is-ancestor", shQuote(base), shQuote(head))) == 0L) {
+    cat("ok   the branch holds the newest", base, "\n")
+    return(FALSE)
+  }
+  cat("FAIL the branch does not hold the newest", base, "\n     run: git merge", base, "\n")
+  TRUE
+}
+
 if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
   if (length(args) != 2L) stop("Usage: Rscript dev/ci/before-push.R <base> <head>", call. = FALSE)
@@ -197,6 +220,8 @@ if (sys.nframe() == 0L) {
   if (!identical(git("rev-parse", args[2]), git("rev-parse", "HEAD"))) {
     stop("Check out <head> first: its files are installed and tested.", call. = FALSE)
   }
+  # First, and alone: every later check compares with the base.
+  if (check_current(args[1], args[2])) quit(status = 1L)
   # In the folder all worktrees of a clone share. It holds the commits that
   # passed lately, so one worktree's pass does not undo another's.
   stamp <- file.path(git("rev-parse", "--git-common-dir"), "before-push-passed")

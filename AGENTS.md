@@ -28,6 +28,9 @@ Where they differ, CONTRIBUTING.md wins.
   `Rscript dev/ci/before-push.R origin/main HEAD`, and a hook
   (`git config core.hooksPath dev/hooks`) refuses a commit that has not passed.
   A new kind of CI failure is added to its list with the fix.
+- After every merge to main, and before any other guess about a check that failed
+  or did not start: `sh dev/ci/open-prs.sh <owner/repo>`, then update each pull
+  request it lists. GitHub does not check one that conflicts with main.
 - Help pages: roxygen2 7.3.2, the version in DESCRIPTION. A newer roxygen
   rewrites every page; use 7.3.2.
 - After an export changes: `Rscript dev/record-golden.R` (the API record)
