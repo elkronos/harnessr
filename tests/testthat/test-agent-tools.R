@@ -691,3 +691,16 @@ test_that("a tool with a nullable argument answers and does not end the run", {
   o <- harnessr:::ag_tool_run(list(id = "x", name = "nullable_look", arguments = '{"a": "x"}'), ctx)
   expect_identical(o$text, "got x")
 })
+
+test_that("edit refuses a text that occurs at two overlapping places", {
+  ctx <- tool_ctx(list("o.txt" = "aaa\n", "crlf.txt" = "x\r\n}\r\n}\r\n}\r\n", "one.txt" = "abab\n"))
+  o <- run_tool(ctx, "edit", list(path = "o.txt", old_text = "aa", new_text = "b"))
+  expect_identical(o$kind, "no_match")
+  expect_match(o$text, "more than once", fixed = TRUE)
+  expect_identical(ctx$sandbox$read("o.txt"), "aaa\n")
+  o <- run_tool(ctx, "edit", list(path = "crlf.txt", old_text = "}\n}\n", new_text = "}\n"))
+  expect_match(o$text, "more than once", fixed = TRUE)
+  # A text that starts and ends alike and stands once is changed.
+  o <- run_tool(ctx, "edit", list(path = "one.txt", old_text = "abab", new_text = "b"))
+  expect_identical(ctx$sandbox$read("one.txt"), "b\n")
+})

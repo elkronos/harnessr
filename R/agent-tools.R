@@ -1152,12 +1152,18 @@ tool_edit <- function(args, ctx) {
                             ag_edit_near(txt, args$old_text)),
                           FALSE, "no_match"))
   }
+  at <- hits[1]
+  # gregexpr() goes on after a match, so it does not see one that overlaps it.
+  if (n == 1L && grepl(old, substring(txt, at + 1L), fixed = TRUE)) {
+    return(ag_observation(sprintf(paste0("`old_text` occurs more than once in %s, at places that ",
+                                         "overlap. Add lines around it so it occurs once."), args$path),
+                          FALSE, "no_match"))
+  }
   if (n > 1L) {
     return(ag_observation(sprintf(paste0("`old_text` occurs %d times in %s. Add lines around ",
                                          "it so it occurs once."), n, args$path), FALSE,
                           "no_match"))
   }
-  at <- hits[1]
   new <- paste0(substr(txt, 1L, at - 1L), new_text,
                 substr(txt, at + attr(hits, "match.length")[1], nchar(txt)))
   if (identical(dec$encoding, "UTF-8")) {
