@@ -67,7 +67,9 @@ ag_protected_default <- function() {
 #'   that starts with `!`, `git bisect run`, `git difftool -x`, `git grep -O`,
 #'   `git rebase -x`, `git submodule foreach`, `sort --compress-program`,
 #'   `rg --pre` and `make SHELL=`. What a script file or a makefile runs is
-#'   not seen, nor a program that another variable given to `make` names.
+#'   not seen, nor a program that another variable given to `make` names. A
+#'   usual shell given to `make` (`/bin/bash -o pipefail`, `$SHELL`,
+#'   `$(which bash)`) is not judged; one from another folder (`./bash`) is.
 #'   \item{`protected_write`}{A shell command that writes to a protected
 #'     path is denied. Each write is judged by its target: an output
 #'     redirection, or the paths given to a writing command (`rm`, `mv`,

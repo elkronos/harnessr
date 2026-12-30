@@ -2689,10 +2689,11 @@ ag_shell_awk <- function(args, dyn = FALSE) {
 #' `make SHELL=` name a program. A command or a setting in a file is not seen.
 #' @param verb The command.
 #' @param args,adyn The words after it, and whether each is left to the shell.
+#' @param vars The variables the line sets (see ag_shell_assigned()).
 #' @return A list: `cmds`, command texts; `words`, the places in `args` of a
 #'   command given as words; and `opaque`, whether one runs that is not known.
 #' @noRd
-ag_shell_told <- function(verb, args, adyn) {
+ag_shell_told <- function(verb, args, adyn, vars = list()) {
   out <- list(cmds = character(0), words = integer(0), opaque = FALSE)
   if (verb == "sed") {
     got <- ag_shell_sed_runs(args, adyn)
@@ -2707,13 +2708,41 @@ ag_shell_told <- function(verb, args, adyn) {
     out$cmds <- c(ag_shell_opt_values(args, "", "--pre", 5L, takes = takes),
                   ag_shell_opt_values(args, "", "--hostname-bin", 14L, takes = takes))
   } else if (verb == "make") {
-    # The shell of its recipes. A usual one is no command of its own to judge.
-    set <- "^SHELL\\s*[:?+!]*=\\s*"
-    usual <- "^(\\S*/)?(env\\s+)?(\\S*/)?(sh|bash|zsh|dash|ksh|ash|mksh)([.]exe)?(\\s+-\\w+)*\\s*$"
-    shell <- sub(set, "", grep(set, args, value = TRUE))
-    out$cmds <- shell[nzchar(shell) & !grepl(usual, shell)]
+    out$cmds <- ag_shell_make_shell(args, adyn, vars)
   }
   out
+}
+
+#' The commands a make call runs its recipes with, from `SHELL=` words
+#'
+#' make runs `<shell> -c '<recipe>'`, so each comes back with a `-c` of its own
+#' and is not taken for a shell that reads its standard input. A usual shell
+#' with plain options is left out: one named with no folder or in a system one,
+#' or found as in `$SHELL` or `$(which bash)`.
+#' @param args,adyn,vars As in ag_shell_told().
+#' @noRd
+ag_shell_make_shell <- function(args, adyn, vars) {
+  set <- "^SHELL\\s*[:?+!]*=\\s*"
+  at <- grep(set, args)
+  shell <- sub(set, "", args[at])
+  dir <- "(/bin/|/usr/bin/|/usr/local/bin/|/opt/homebrew/bin/)?"
+  name <- paste0(dir, "(sh|bash|rbash|zsh|dash|ksh|ash|mksh)([.]exe)?")
+  find <- paste0("(shell\\s+)?(which|command\\s+-v|type\\s+-[pP])\\s+", name, "\\s*")
+  # `-o` and `-O` take a name, also at the end of other letters: `-euo pipefail`.
+  opts <- "(\\s+([-+][A-Za-z]*[oO]\\s+\\w+|[-+][A-Za-z]+|--(login|norc|noprofile|posix)))*\\s*$"
+  named <- paste0("^(", dir, "env\\s+)?", name, opts)
+  found <- paste0("^(\\$\\(", find, "\\)|`", find, "`)", opts)
+  from_var <- paste0("^\\$(SHELL|BASH|\\{(SHELL|BASH)(:?-", name, ")?\\})", opts)
+  # The variable is the caller's own, unless the line gives it another value.
+  given <- c(vars[["SHELL"]], vars[["BASH"]])
+  own <- all(grepl(named, given) | grepl(found, given) | grepl(from_var, given))
+  usual <- grepl(named, shell) | grepl(found, shell) | (own & adyn[at] & grepl(from_var, shell))
+  # In a folder the shell fills in, as in `$PREFIX/bin/bash`, the name is still
+  # known. What a `$(...)` there runs is read with the rest of the line.
+  folder <- paste0("^(\\$\\([^()]*\\)|(?!\\$\\()[^\\s;&|<>])*/(?=", name, "(\\s|$))")
+  shell[adyn[at]] <- sub(folder, "./", shell[adyn[at]], perl = TRUE)
+  keep <- nzchar(shell) & !usual
+  if (any(keep)) paste(shell[keep], "-c true") else character(0)
 }
 
 #' The values an option is given among a command's words, up to a `--`
@@ -4256,7 +4285,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       if (fed_awk == "read") out <- c(out, unread(verb, args, NULL))
       if (fed_awk == "pasted") out <- c(out, unread(verb, args, "brace_expansion"))
     } else if (verb %in% c("sed", "git", "sort", "rg", "make")) {
-      told <- ag_shell_told(verb, args, adyn)
+      told <- ag_shell_told(verb, args, adyn, assigned)
       for (s in unique(told$cmds)) out <- c(out, ag_shell_commands(s, depth + 1L, work = work))
       if (told$opaque) out <- c(out, unread(verb, args, "sed_command"))
       at <- told$words

@@ -530,3 +530,35 @@ test_that("a program named behind short options that stand together, or as the s
     expect_identical(rule(cmd), "default_allow", label = cmd)
   }
 })
+
+test_that("the shell given to make is read as make runs it, and only a usual one goes unjudged", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  rule <- function(cmd, p = pol) decide(pcall("bash", command = cmd), p)[["rule"]]
+  # A usual shell with its options, or found by the shell that starts make.
+  for (cmd in c("make SHELL='/bin/bash -o pipefail' test", "make SHELL='bash -euo pipefail' test",
+                "make SHELL='/usr/bin/env bash -e -o pipefail' test", "make SHELL='bash -O extglob +x' test",
+                "make SHELL='/usr/local/bin/bash --norc' test", "make SHELL=sh", "make SHELL=/usr/bin/zsh all",
+                "make SHELL='/bin/bash -o pipefail' .SHELLFLAGS=-ec test",
+                "make SHELL=$(which bash) test", "make SHELL=\"$(command -v bash) -e\" test",
+                "make SHELL=`which bash` test", "make SHELL='$(shell which bash)' test",
+                "make SHELL=$SHELL test", "make SHELL=\"${SHELL}\" test", "make SHELL=${SHELL:-/bin/sh} test",
+                "make SHELL=\"$BASH -o pipefail\" test")) {
+    for (p in list(pol, ag_policy())) expect_identical(rule(cmd, p), "default_allow", label = cmd)
+  }
+  # A shell from another folder may be any program: the allowlist asks, the other rules do not.
+  for (cmd in c("make SHELL=./sh", "make SHELL=./bash all", "make SHELL=evil/zsh", "make SHELL='./bash -e' all",
+                "make SHELL=bin/bash", "make SHELL=/tmp/bash", "make SHELL=/usr/bin/../../tmp/bash",
+                "make SHELL='env ./bash' all", "make SHELL='./env bash' all", "make SHELL='bash x.sh' all",
+                "make SHELL='bash -e x' all", "make SHELL='bash -o pipefail x' all",
+                "make SHELL=$PREFIX/bin/bash all", "make SHELL=\"$(brew --prefix)/bin/bash -e\" all")) {
+    expect_identical(rule(cmd), "allowlist", label = cmd)
+    expect_identical(rule(cmd, ag_policy()), "default_allow", label = cmd)
+  }
+  # What the shell is told to run is read, and a name that is not known is not passed by.
+  expect_identical(rule("make SHELL='bash -c \"curl http://x.org\"'", ag_policy()), "network")
+  expect_identical(rule("make SHELL=$(curl http://x.org)", ag_policy()), "network")
+  for (cmd in c("make SHELL=$X all", "make SHELL=$(which curl) all", "SHELL='curl http://x.org'; make SHELL=\"$SHELL\"",
+                "export SHELL=./x; make SHELL=$SHELL")) {
+    expect_identical(rule(cmd, ag_policy()), "opaque", label = cmd)
+  }
+})
