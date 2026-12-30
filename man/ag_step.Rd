@@ -16,6 +16,7 @@ ag_step(
   task = NULL,
   run_dir = NULL,
   max_input_chars = 50000L,
+  start = c("commit", "patch"),
   version = "0.0.1"
 )
 }
@@ -45,6 +46,9 @@ runs, or \code{NULL} for a temporary one.}
 
 \item{max_input_chars}{The most characters given to the agent from the steps
 before it.}
+
+\item{start}{Where a coding agent starts: \code{"commit"}, or \code{"patch"}, the commit
+with the patch of the step before it applied.}
 
 \item{version}{The step's version, one string.}
 }
@@ -80,8 +84,10 @@ instructions. An agent's result is given as its text and its patch, a string
 as it is, and anything else as JSON. Text over \code{max_input_chars} is cut, and
 the cut is named.
 
-A coding agent always starts from its task's commit. It reads an earlier
-agent's patch, and does not start with it applied. It is never given a
+A coding agent starts from its task's commit and reads an earlier agent's
+patch. With \code{start = "patch"} it starts with that patch applied, and its own
+patch then holds both. That needs exactly one patch among what it was given,
+or none, and one that changes a protected file is refused. It is never given a
 task's hidden tests, and \code{passed} says nothing about them.
 }
 
@@ -153,6 +159,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
+\code{\link{ag_team}()},
 \code{\link{ag_tool}()},
 \code{\link{ag_trace_mine}()}
 }

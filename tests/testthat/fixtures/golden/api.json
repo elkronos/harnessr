@@ -125,7 +125,7 @@
       "type": "function"
     },
     "ag_step": {
-      "formals": ["name", "job", "model = NULL", "config = NULL", "tools = NULL", "max_usd = 1", "max_steps = 8L", "client = NULL", "task = NULL", "run_dir = NULL", "max_input_chars = 50000L", "version = \"0.0.1\""],
+      "formals": ["name", "job", "model = NULL", "config = NULL", "tools = NULL", "max_usd = 1", "max_steps = 8L", "client = NULL", "task = NULL", "run_dir = NULL", "max_input_chars = 50000L", "start = c(\"commit\", \"patch\")", "version = \"0.0.1\""],
       "type": "function"
     },
     "ag_swarm": {
@@ -170,6 +170,10 @@
     },
     "ag_task_set_write": {
       "formals": ["set", "dir"],
+      "type": "function"
+    },
+    "ag_team": {
+      "formals": ["...", "shape = c(\"subagents\", \"peers\", \"network\")", "links = NULL", "rounds = 3L", "max_usd", "task = NULL", "run_dir = NULL", "name = \"team\"", "version = \"0.0.1\""],
       "type": "function"
     },
     "ag_tool": {
@@ -1712,6 +1716,11 @@
     },
     "print.ag_task_set": {
       "class": "ag_task_set",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_team_result": {
+      "class": "ag_team_result",
       "formals": ["x", "..."],
       "generic": "print"
     },

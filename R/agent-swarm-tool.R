@@ -594,10 +594,7 @@ ag_swarm_combine <- function(swarm, tasks = NULL, test = NULL, test_parse = c("t
   }
   task$id <- "combined"
   # Its tests and no more: nothing here may ask a model.
-  config <- readRDS(file.path(runs[[1L]]$run_dir, "config.rds"))
-  config$values[["verifier.kind"]] <- "tests"
-  config$values["verifier.extra"] <- list(NULL)
-  config$values[["verifier.baseline"]] <- FALSE
+  config <- ag_tests_only(readRDS(file.path(runs[[1L]]$run_dir, "config.rds")))
   at <- file.path(dir, "combined")
   n <- length(list.files(at)) + 1L
   patches <- stats::setNames(lapply(runs, `[[`, "patch"), chosen)
@@ -625,4 +622,13 @@ print.ag_swarm_combined <- function(x, ...) {
   if (!is.null(x$delivered)) cat(sprintf("  branch: %s\n", x$delivered$branch))
   cat(sprintf("  folder: %s\n", x$run_dir))
   invisible(x)
+}
+
+#' A configuration whose only verifier is the task's test, so no model is asked.
+#' @noRd
+ag_tests_only <- function(config) {
+  config$values[["verifier.kind"]] <- "tests"
+  config$values["verifier.extra"] <- list(NULL)
+  config$values[["verifier.baseline"]] <- FALSE
+  config
 }

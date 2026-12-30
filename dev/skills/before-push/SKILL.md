@@ -29,6 +29,16 @@ say which one, and why.
 The script and the hook both fetch main and refuse a branch that lacks its
 newest commit.
 
+## Stacking a pull request on one still being checked
+
+Do not wait for the lower one. Branch from it, use `origin/<lower branch>` in
+place of `origin/main` in step 3, and open the pull request with the lower branch
+as its base. With main as its base it would be checked on the lower one's changes
+as well, and fail with it. After any new commit on the lower branch, merge that
+branch in. When the lower one has merged, run
+`sh dev/ci/stack-update.sh <its last commit>` on the stacked branch, then the list
+above with `origin/main`, and push. Check on GitHub that its base is now main.
+
 ## After every merge to main
 
 A merge can put every other open pull request into conflict, above all one

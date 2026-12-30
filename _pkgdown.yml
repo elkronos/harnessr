@@ -689,6 +689,7 @@ reference:
   - ag_result
   - ag_swarm
   - ag_step
+  - ag_team
   - ag_swarm_combine
   - ag_notes
   - ag_notes_propose

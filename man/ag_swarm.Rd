@@ -169,6 +169,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
+\code{\link{ag_team}()},
 \code{\link{ag_tool}()},
 \code{\link{ag_trace_mine}()}
 }

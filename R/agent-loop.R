@@ -537,6 +537,11 @@ ag_loop_gate <- function(state, ctx) {
   run <- ag_gate_tests(ctx, state = state)
   if (isTRUE(run$res$oom)) return(ag_loop_oom(state, ctx, run$verdict))
   verdict <- run$verdict
+  # For a run whose maker reads the result (ag_merged_run()): what a model
+  # would be shown of the visible tests.
+  if (isTRUE(ctx$keep_output)) {
+    state$output <- hr_command_digest(run$res, max_chars = ag_feedback_chars(ctx))
+  }
   fails <- ag_gate_fails(verdict, run$res)
   decision <- if (!identical(verdict$status, "passed")) ag_repair_decision(state, ctx, run)
   state <- ag_gate_record(state, ctx, verdict, fails, verdict$detail, run$res)
@@ -968,7 +973,7 @@ ag_gate_ask_repair <- function(state, ctx, n, run) {
 }
 
 #' Start repair round `n` over (`repair.strategy = "fresh"`): the workspace
-#' goes back to its starting commit and the conversation to its opening, the
+#' goes back to where it started and the conversation to its opening, the
 #' messages up to the task, followed by the brief of what was tried. The
 #' message with the failures is the last one `state` holds, so the brief
 #' takes them from there; hidden tests are never in it, since their output
@@ -978,7 +983,7 @@ ag_gate_ask_repair <- function(state, ctx, n, run) {
 ag_repair_fresh <- function(state, ctx, n) {
   brief <- ag_restart_brief(state, ctx, undone = TRUE)
   first <- which(vapply(state$messages, function(m) identical(m$role, "user"), logical(1)))[1L]
-  ctx$sandbox$reset("")
+  ctx$sandbox$reset(ctx$sandbox$start %ag||% "")
   state$messages <- c(state$messages[seq_len(first)], list(list(role = "user", content = paste0(
     .ag_brief_gate_opening, " (repair round ", n, " of ", ctx$repair_rounds, "), so this is a ",
     "new start. The workspace is as it was before any change: what the last attempt did is ",

@@ -10,7 +10,7 @@
 # not start. It exits 1 when a pull request conflicts, is behind main, or GitHub
 # has not said. Needs the GitHub CLI, and changes nothing.
 repo="${1:?Usage: sh dev/ci/open-prs.sh <owner/repo>}"
-numbers="$(gh api "repos/$repo/pulls?state=open&base=main&per_page=100" --jq '.[].number')" || exit 1
+numbers="$(gh api "repos/$repo/pulls?state=open&per_page=100" --jq '.[].number')" || exit 1
 main="$(gh api "repos/$repo/commits/main" --jq .sha)" || exit 1
 bad=0
 for n in $numbers; do

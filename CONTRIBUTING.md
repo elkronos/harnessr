@@ -80,6 +80,14 @@ this installs it and runs all it can:
 Rscript dev/ci/before-push.R origin/main HEAD
 ```
 
+A pull request may be stacked on one that is still being checked. Give it that
+one's branch as its base, on GitHub and in the command above
+(`origin/<that branch>`), so it is judged on its own changes and takes no failure
+from the one below. Only `pull request checks`, lint and `tests` run then. When
+the lower one merges, GitHub moves the base to main. Run
+`sh dev/ci/stack-update.sh <its last commit>` on the stacked branch at once, then
+the checks, and push: the push starts every check.
+
 A hook refuses to push a commit that has not passed. Turn it on once in each
 clone:
 
@@ -334,10 +342,15 @@ what the list above keeps out of the core and the document layer:
   own sandbox, under one budget that no model may change. A person divides
   the work. A model may divide a task, and choose how many agents work on
   it, only when a person turns that on and sets the most it may use
-  (`ag_swarm_planner()`). No run starts another, and no model passes messages
-  between runs or merges their patches. In a flow a person wired
-  (`hr_flow()` with `ag_step()`), the harness gives an agent what the steps
-  before it returned, as data, within one budget.
+  (`ag_swarm_planner()`). No run starts another, and no model merges patches.
+  In a flow a person wired (`hr_flow()` with `ag_step()`), the harness gives an
+  agent what the steps before it returned, as data, within one budget.
+- Agents that send each other messages, only in a team a person made
+  (`ag_team()`). The person names the agents, who may send to whom, the most
+  rounds and the budget. The harness carries each message as data, marked with
+  its sender, and withholds one that holds a credential. This was "no model
+  passes messages between runs" until a person asked for teams; the evidence is
+  in `dev/design/memory-tools-flow-index.md`.
 - Notes kept between runs (`ag_notes()`), one short fact each, which a run
   looks up through its read-only knowledge tools and never has added to its
   instructions. A person turns them on and accepts them, or turns on a rule

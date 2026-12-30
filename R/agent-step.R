@@ -29,8 +29,10 @@
 #' as it is, and anything else as JSON. Text over `max_input_chars` is cut, and
 #' the cut is named.
 #'
-#' A coding agent always starts from its task's commit. It reads an earlier
-#' agent's patch, and does not start with it applied. It is never given a
+#' A coding agent starts from its task's commit and reads an earlier agent's
+#' patch. With `start = "patch"` it starts with that patch applied, and its own
+#' patch then holds both. That needs exactly one patch among what it was given,
+#' or none, and one that changes a protected file is refused. It is never given a
 #' task's hidden tests, and `passed` says nothing about them.
 #'
 #' @section Limits:
@@ -56,6 +58,8 @@
 #'   [ag_task()] a coding agent works on.
 #' @param run_dir A folder for a coding agent's run folders, one for each time it
 #'   runs, or `NULL` for a temporary one.
+#' @param start Where a coding agent starts: `"commit"`, or `"patch"`, the commit
+#'   with the patch of the step before it applied.
 #' @param max_input_chars The most characters given to the agent from the steps
 #'   before it.
 #' @param version The step's version, one string.
@@ -87,7 +91,10 @@
 #' flow$run("2024", list(client = cl, trace = tr))
 ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_usd = 1,
                     max_steps = 8L, client = NULL, task = NULL, run_dir = NULL,
-                    max_input_chars = 50000L, version = "0.0.1") {
+                    max_input_chars = 50000L, start = c("commit", "patch"), version = "0.0.1") {
+  start <- tryCatch(match.arg(start), error = function(e) {
+    ag_abort("`start` must be \"commit\" or \"patch\".", "gr_bad_setting")
+  })
   if (!ag_is_string(name)) ag_abort("`name` must be one non-empty string.", "gr_bad_setting")
   if (!is.null(config)) {
     if (!inherits(config, "hr_config")) ag_abort("`config` must come from hr_config().", "gr_bad_setting")
@@ -100,8 +107,8 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
                      "would change your working tree before the steps after it had looked."),
                "gr_bad_setting")
     }
-  } else if (!is.null(task) || !is.null(run_dir)) {
-    ag_abort("`task` and `run_dir` are for a coding agent: give `config` too.", "gr_bad_setting")
+  } else if (!is.null(task) || !is.null(run_dir) || start != "commit") {
+    ag_abort("`task`, `run_dir` and `start` are for a coding agent: give `config` too.", "gr_bad_setting")
   }
   if (inherits(tools, "hr_tool_fn")) tools <- list(tools)
   if (!is.null(tools)) {
@@ -123,7 +130,7 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
   given$model <- model
   kind <- if (!is.null(config)) "coding" else if (!is.null(tools)) "tools" else "answer"
   # What the step's identity covers beyond its settings.
-  fixed <- list(kind = kind, config = if (!is.null(config)) hr_config_hash(config),
+  fixed <- list(kind = kind, start = start, config = if (!is.null(config)) hr_config_hash(config),
                 tools = lapply(tools, `[[`, "tool"),
                 client = if (is.list(client)) list(client[["api"]], client[["base_url"]], client[["model"]]))
   # In an environment, which a step's fingerprint does not look into: a new
@@ -137,24 +144,32 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
              help = "The most requests an agent with tools may make."),
     hr_param("max_input_chars", "integer", default = 50000L, min = 100, max = 10000000,
              help = "The most characters given from the steps before."))
-  build <- function(p) {
-    function(input, ctx) {
-      if (inherits(ctx$trace, "gr_trace") && !is.function(ctx$add_trace)) {
-        ag_abort(sprintf(paste("Agent step '%s' cannot add its requests to this trace. Run it in",
-                               "hr_flow() or hr_benchmark()."), name), "gr_bad_setting")
-      }
-      cl <- own$client %ag||% ctx$client
-      if (is.null(cl)) {
-        ag_abort(sprintf("Agent step '%s' has no client: give `client`, or run it with one.", name),
-                 "gr_bad_setting")
-      }
-      agent <- list(name = ctx$step %ag||% name, p = p, client = cl)
-      if (kind == "coding") return(ag_step_coding(agent, config, task, own$run_dir, input, ctx))
-      ag_step_asking(agent, tools, input, ctx)
+  # `also` is for a team: a longer job, and the patch to go on from.
+  turn <- function(p, input, ctx, also = list()) {
+    if (inherits(ctx$trace, "gr_trace") && !is.function(ctx$add_trace)) {
+      ag_abort(sprintf(paste("Agent step '%s' cannot add its requests to this trace. Run it in",
+                             "hr_flow() or hr_benchmark()."), name), "gr_bad_setting")
     }
+    cl <- own$client %ag||% ctx$client
+    if (is.null(cl)) {
+      ag_abort(sprintf("Agent step '%s' has no client: give `client`, or run it with one.", name),
+               "gr_bad_setting")
+    }
+    agent <- list(name = ctx$step %ag||% name, p = p, client = cl)
+    if (!is.null(also$job)) agent$p$job <- also$job
+    if (kind == "coding") {
+      agent$start <- if (!is.null(also$job)) also$start else if (start == "patch") ag_step_patch(input, name)
+      which <- if (is.null(also$task)) task else function(input, ctx) also$task
+      return(ag_step_coding(agent, config, which, own$run_dir, input, ctx))
+    }
+    ag_step_asking(agent, tools, input, ctx)
   }
+  build <- function(p) function(input, ctx) turn(p, input, ctx)
   step <- hr_step(name, build = build, params = c(given, fixed), schema = schema, version = version)
   class(step) <- c("ag_step", "hr_step_agent", class(step))
+  attr(step, "ag_agent") <- list(kind = kind, turn = turn, config = config, start = start,
+                                own_task = !is.null(task) || !is.null(run_dir),
+                                client = function() own$client)
   step
 }
 
@@ -235,6 +250,7 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
     prompt = paste0(p$job, "\n\n# The task\n\n", found$prompt,
                     if (nzchar(text)) paste0("\n\n", hr_data_framing(), "\n\n", text)),
     test = found$test, test_parse = found$test_parse %ag||% "testthat"))
+  own$start <- ag_step_start(agent$start, found, agent$name, isTRUE(config$values[["safety.new_tests"]]))
   if (is.null(run_dir)) run_dir <- ctx$temp_dir %ag||% tempdir()
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
   dir <- tempfile(paste0(gsub("[^A-Za-z0-9_-]", "-", agent$name), "-"), tmpdir = run_dir)
@@ -245,6 +261,32 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   res <- ag_run(own, agent$client, config, model = p$model, run_dir = dir)
   ag_step_result(agent, res$final_text %ag||% "", res$status, res$spent_usd,
                  passed = identical(res$status, "passed"), patch = res$patch, run_dir = res$run_dir)
+}
+
+#' The one patch among what a step was given, or NULL when there is none.
+#' @noRd
+ag_step_patch <- function(input, name) {
+  all <- if (inherits(input, "ag_step_result")) list(input) else if (is.list(input)) input
+  had <- Filter(function(x) inherits(x, "ag_step_result") && ag_is_patch(x$patch), all)
+  if (length(had) > 1L) {
+    ag_abort(sprintf(paste("Agent step '%s' starts from a patch, and it was given %d. Have it follow one",
+                           "coding agent."), name, length(had)), "gr_bad_setting")
+  }
+  if (length(had)) had[[1L]]$patch
+}
+
+#' A patch an agent may start from, for its task's `start`: one that leaves protected files alone.
+#' What starts in the workspace would pass for the repository's own.
+#' @noRd
+ag_step_start <- function(patch, task, name, new_tests = FALSE) {
+  if (!ag_is_patch(patch)) return(NULL)
+  files <- ag_swarm_files(patch)
+  hit <- files[vapply(files, ag_policy_under, NA, unique(c(ag_protected_default(), task$protected)))]
+  if (new_tests) hit <- hit[!vapply(hit, ag_own_test_path, NA)]
+  if (length(hit)) {
+    ag_step_fail(name, sprintf("the patch it would start from changes a protected file, %s", hit[1L]))
+  }
+  jsonlite::base64_enc(ag_text_bytes(patch))
 }
 
 #' @noRd

@@ -4,6 +4,13 @@
   `hr_node()` says which steps a step follows, when it runs, and whether it goes
   back to an earlier step. A loop needs `max_times`, and a flow with one needs
   `max_usd`. Chains are unchanged.
+* `ag_team()` lets agents from `ag_step()` work together by sending messages, in
+  rounds, within one budget: a lead with subagents, peers who all hear each other,
+  or a network with the links you give. Git merges the patches of its coding agents
+  and the harness tests the result. A team is a step, so it can go in a flow and be
+  compared with one agent.
+* `ag_step(start = "patch")` lets a coding agent start with the patch of the step
+  before it applied. A repair that starts over goes back to that patch too.
 * `ag_step()` makes an agent a step of a flow or a chain, with its own job, model,
   tools and limits: one that answers, one with read-only tools, or a coding
   agent in its own sandbox. What it spends counts toward the flow's `max_usd`,

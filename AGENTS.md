@@ -28,6 +28,9 @@ Where they differ, CONTRIBUTING.md wins.
   `Rscript dev/ci/before-push.R origin/main HEAD`, and a hook
   (`git config core.hooksPath dev/hooks`) refuses a commit that has not passed.
   A new kind of CI failure is added to its list with the fix.
+- Stack the next pull request on one still being checked; do not wait. Its base is
+  the lower one's branch, and `dev/ci/stack-update.sh` brings main in once that
+  has merged. The skill has the steps.
 - After every merge to main, and before any other guess about a check that failed
   or did not start: `sh dev/ci/open-prs.sh <owner/repo>`, then update each pull
   request it lists. GitHub does not check one that conflicts with main.
@@ -61,6 +64,7 @@ Where they differ, CONTRIBUTING.md wins.
 - `ag_swarm()` requires a finite budget for the whole swarm, on top of each
   run's caps. An experiment arm that makes several runs of a task (`ag_edits_arm()`,
   `ag_swarm_arm()`) holds them all together to one configuration's caps. A
+  team of agents that send messages (`ag_team()`) needs `max_usd` for all of them. A
   model that divides a task (`ag_swarm_planner()`) cannot raise them, or go
   above the number of agents a person set.
 - Safety settings marked tighten-only may be made stricter by an automated

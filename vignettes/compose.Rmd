@@ -301,9 +301,42 @@ flow$run("Revenue in 2024", list(client = cl, trace = hr_trace()))
 Give an agent its own `model`, `client`, `tools` (read-only) or `max_usd`. With
 `config`, an `hr_config()`, it is a coding agent that works on an `ag_task()` in a
 sandbox of its own. Each starts from the task's commit and reads an earlier
-agent's patch, without starting from it. A flow with an agent needs `max_usd`,
+agent's patch; with `start = "patch"` it starts with that patch applied. A flow with an agent needs `max_usd`,
 which covers all of them. No study has yet shown that several agents beat one on
 your work: compare them with a benchmark first.
+
+### Agents that work together
+
+In a flow you decide what each agent is given. In a team, from `ag_team()`, agents
+send each other messages, in rounds. `shape` says who may write to whom:
+
+| Shape | Who sends to whom | Try it for |
+|---|---|---|
+| `"subagents"` | a lead gives jobs, the others answer it | work that splits into parts |
+| `"peers"` | everyone to everyone | reviewing, weighing options |
+| `"network"` | only along the `links` you give | a known order, such as design, build, test |
+
+```{r}
+cl <- hr_mock_client(function(m, p) {
+  if (grepl("Plan", m[[1]]$content)) {
+    if (grepl("45.2", m[[2]]$content)) return("Revenue was 45.2 million.\nDONE")
+    return("TO: reader\nFind the revenue for 2024.")
+  }
+  "It was 45.2 million."
+})
+team <- ag_team(lead = ag_step("lead", "Plan the work and answer."),
+                reader = ag_step("reader", "Look things up."),
+                shape = "subagents", rounds = 3, max_usd = 1)
+got <- hr_flow(team = team, name = "ask-a-team", max_usd = 1)$run(
+  "What was the revenue in 2024?", list(client = cl, trace = hr_trace()))
+got
+got$messages
+```
+
+A team is a step, so a flow can hold one or several. Its coding agents each keep a
+sandbox and go on from their own earlier patch; git merges the patches after a
+round and the task's test is run on the result. `got$status` says why the team
+stopped and `got$log` who worked when, and what it cost.
 
 ## Registering a step
 
