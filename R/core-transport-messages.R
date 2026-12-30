@@ -231,10 +231,46 @@ messages_own_blocks <- function(m) {
   blocks <- thinking_blocks(th$json)
   if (is.null(blocks)) return(NULL)
   own <- list(content = blocks)
-  ids <- function(calls) vapply(calls %||% list(), function(cl) as_chr1(cl$id, ""), character(1))
   same <- identical(messages_reply_text(own), trimws(as_chr1(m$content, ""))) &&
-    identical(ids(messages_reply_calls(own)), ids(m[["tool_calls", exact = TRUE]]))
+    messages_same_calls(messages_reply_calls(own), m[["tool_calls", exact = TRUE]])
   if (same) blocks else NULL
+}
+
+#' Whether two lists of tool calls ask for the same: the ids, the names and
+#' the arguments. Arguments are compared as values where both are JSON, since
+#' white space, the order of the fields and 1 for 1.0 change nothing.
+#' @noRd
+messages_same_calls <- function(a, b) {
+  field <- function(calls, nm) vapply(calls %||% list(), function(cl) as_chr1(cl[[nm, exact = TRUE]], ""),
+                                      character(1), USE.NAMES = FALSE)
+  if (!identical(field(a, "id"), field(b, "id")) || !identical(field(a, "name"), field(b, "name"))) {
+    return(FALSE)
+  }
+  same_args <- function(x, y) {
+    # No arguments at all are an empty object.
+    if (!nzchar(trimws(x))) x <- "{}"
+    if (!nzchar(trimws(y))) y <- "{}"
+    if (identical(x, y)) return(TRUE)
+    parsed <- tryCatch(lapply(list(x, y), jsonlite::parse_json, simplifyVector = FALSE),
+                       error = function(e) NULL)
+    !is.null(parsed) && same_json(parsed[[1L]], parsed[[2L]])
+  }
+  all(as.logical(mapply(same_args, field(a, "arguments"), field(b, "arguments"))))
+}
+
+#' Whether two values parse_json() gave are the same JSON value.
+#' @noRd
+same_json <- function(a, b) {
+  if (is.list(a) && is.list(b)) {
+    if (length(a) != length(b) || is.null(names(a)) != is.null(names(b))) return(FALSE)
+    if (!is.null(names(a)) && !identical(names(a), names(b))) {
+      if (anyDuplicated(names(a)) || !setequal(names(a), names(b))) return(FALSE)
+      b <- b[match(names(a), names(b))]
+    }
+    return(all(as.logical(mapply(same_json, a, b, SIMPLIFY = TRUE, USE.NAMES = FALSE))))
+  }
+  if (is.numeric(a) && is.numeric(b)) return(isTRUE(a == b))
+  identical(a, b)
 }
 
 #' Drop the thinking on messages that no longer follow what they followed
