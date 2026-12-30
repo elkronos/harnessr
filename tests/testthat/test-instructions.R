@@ -119,3 +119,15 @@ test_that("a pattern finds its files under a root with pattern characters in its
   expect_identical(ins$files$file, ".cursor/rules/a.md")
   expect_match(ins$text, "A rule.", fixed = TRUE)
 })
+
+instruction_rules_of <- function(...) harnessr:::instruction_rules(paste(c(...), collapse = "\n"))
+
+test_that("a rules heading may have a colon, closing marks, emphasis or a number", {
+  for (h in c("## Rules:", "## Rules ##", "## **Rules**", "## 2. Rules", "### 1.2 __Hard rules:__ ###",
+              "# 3) *Safety*:", "## **4. Constraints**", "## Rules")) {
+    expect_identical(instruction_rules_of(h, "- a", "## Other", "- b"), "a", info = h)
+  }
+  for (h in c("## Rules of thumb", "## Rules: a history", "## Rules#", "## Our rules")) {
+    expect_identical(instruction_rules_of(h, "- a"), character(), info = h)
+  }
+})

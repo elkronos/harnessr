@@ -30,8 +30,9 @@
 #' not valid UTF-8.
 #'
 #' The bullets under a heading named "Rules", "Hard rules", "Constraints",
-#' "Hard constraints" or "Safety" (any level, any case) are kept as the
-#' files' constraints, an [hr_constraints()] object for
+#' "Hard constraints" or "Safety" (any level, any case, with or without a
+#' section number, emphasis or a colon at the end) are kept as the files'
+#' constraints, an [hr_constraints()] object for
 #' [hr_context_apply()] to restate after compaction.
 #'
 #' @param root The repository's root folder.
@@ -181,7 +182,7 @@ instruction_rules <- function(txt) {
     ln <- lines[i]
     if (!fenced[i] && grepl("^#{1,6}[[:space:]]", ln)) {
       flush()
-      title <- trimws(sub("^#{1,6}[[:space:]]+", "", ln))
+      title <- instruction_title(ln)
       inside <- grepl(.hr_instruction_rule_headings, tolower(title))
       next
     }
@@ -197,6 +198,16 @@ instruction_rules <- function(txt) {
   }
   flush()
   out[nzchar(out)]
+}
+
+#' A heading's words: without its marks, closing ones too, a section number,
+#' emphasis around it and a colon at its end.
+#' @noRd
+instruction_title <- function(line) {
+  title <- sub("^#{1,6}[[:space:]]+", "", line)
+  title <- sub("[[:space:]]+#+[[:space:]]*$", "", title)
+  title <- sub("[*_:[:space:]]+$", "", title)
+  sub("^[*_[:space:]]*([0-9]+([.][0-9]+)*[.)]?[[:space:]]+)?[*_[:space:]]*", "", title)
 }
 
 #' Which lines are in a fenced code block, its fences included: from a line of
