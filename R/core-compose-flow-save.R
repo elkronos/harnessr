@@ -55,11 +55,8 @@ flow_saved <- function(save_dir, name, item, base) {
   who <- base[["client"]]
   who <- if (is.list(who)) list(who[["api"]], who[["base_url"]], who[["model"]])
   stem <- function(n, node, given) {
-    # The item, or one earlier output under its name, in place of that output.
-    gets <- if (identical(node$input, "item")) "item" else
-      if (isTRUE(node$named) && length(node$after) == 1L) "named"
     key <- hr_hash(c(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
-                          given$answer), gets))
+                          given$answer), given$gets))
     # Short, since Windows allows a whole path 260 characters.
     paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 20L)), "-", substr(key, 1L, 24L))
   }

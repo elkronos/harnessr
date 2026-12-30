@@ -578,9 +578,9 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     }
     from <- node$after[state[node$after] == "ran"]
     if (length(node$after) && !length(from)) return(skip("skipped"))
+    listed <- length(node$after) > 1L || isTRUE(node$named)
     x <- if (!is.null(sent_back[[n]])) sent_back[[n]]$value[[1]] else
-      if (!length(node$after)) item else
-        if (length(node$after) == 1L && !isTRUE(node$named)) out[[from]][[1]] else lapply(out[from], `[[`, 1L)
+      if (!length(node$after)) item else if (listed) lapply(out[from], `[[`, 1L) else out[[from]][[1]]
     if (!is.null(node$when) && !flow_when(node$when, x, n, name)) return(skip("skipped"))
     if (!is.null(node$back_to) && rounds[[n]] >= node$max_times) {
       if (node$at_limit == "stop") {
@@ -593,6 +593,8 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     if (node$input == "item") x <- item
     shown <- Filter(function(m) m %in% names(out) && !nodes[[m]]$held, plan$sees[[n]])
     given <- list(pass = passes[[n]] + 1L, from = from, back = sent_back[[n]]$by, seen = prints[shown])
+    # What `from` does not say: the item in place of its output, or a list of one output.
+    given$gets <- if (node$input == "item") "item" else if (listed && length(from) == 1L) "named"
     if (!is.null(node$wait_for)) {
       answer <- saved$ask(n, node, given, x)
       if (is.null(answer)) {

@@ -361,3 +361,25 @@ test_that("a step runs again when it gets the item in place of what came before"
   expect_error(asks(input = "item")$run("abc", list()), class = "hr_flow_waits")
   expect_identical(hr_flow_waiting(dir)$input, list("abc"))
 })
+
+test_that("a step runs again when it gets a list of one output in place of the output", {
+  dir <- withr::local_tempdir()
+  say <- hr_step("say", function(input, ctx) paste(if (is.list(input)) "list" else "plain", unlist(input)))
+  parts <- function(...) {
+    hr_flow(a = hr_node(hr_step("a", function(input, ctx) toupper(input)), after = character(0)),
+            b = hr_node(hr_step("b", function(input, ctx) "B"), after = character(0), when = function(x) FALSE),
+            say = hr_node(say, ...), name = "shape", save_dir = dir)
+  }
+  both <- parts(after = c("a", "b"))
+  one <- hr_flow(both, b = NULL, say = hr_node(say, after = "a"), name = "shape")
+  expect_identical(both$run("abc", list()), "list ABC")
+  expect_identical(one$run("abc", list()), "plain ABC")
+  expect_identical(both$run("abc", list()), "list ABC")
+  # A merge of one part gets a list too.
+  up <- hr_step("up", function(input, ctx) toupper(input))
+  split <- hr_step("split", function(input, ctx) input)
+  merged <- hr_flow_split(split = split, parts = list(a = up), merge = say, name = "merged", save_dir = dir)
+  plain <- hr_flow(split = split, a = up, merge = say, name = "merged", save_dir = dir)
+  expect_identical(merged$run("abc", list()), "list ABC")
+  expect_identical(plain$run("abc", list()), "plain ABC")
+})
