@@ -90,3 +90,10 @@ test_that("as_json() on a trace step's detail with such a byte parses", {
   back <- jsonlite::parse_json(as_json(tr))
   expect_identical(back$steps[[1]]$detail$output, "line <e9> ok")
 })
+
+test_that("a ledger proposal in an upper-case JSON fence is read", {
+  text <- '{"deltas":[{"op":"drop","id":"x1"}]}'
+  want <- harnessr:::conv_ledger_parse(text)
+  expect_length(want, 1L)
+  expect_identical(harnessr:::conv_ledger_parse(paste0("```JSON\n", text, "\n```")), want)
+})

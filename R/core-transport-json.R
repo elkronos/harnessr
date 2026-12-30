@@ -45,7 +45,7 @@ json_reply <- function(text, schema = NULL, allow_empty = FALSE, own_scalars = F
   val <- parse(text)
   if (is.null(val)) {
     # Some endpoints wrap JSON in a code fence even under strict mode.
-    text <- gsub("^\\s*```(?:json)?\\s*|\\s*```\\s*$", "", text, perl = TRUE)
+    text <- gsub("^\\s*```(?i:json)?\\s*|\\s*```\\s*$", "", text, perl = TRUE)
     val <- parse(text)
   }
   if (is.null(val)) return(fail("not JSON"))

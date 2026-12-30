@@ -383,7 +383,7 @@ conv_ledger_model_delta <- function(x) {
 #' The deltas of a proposal's reply, parsed with arrays kept as lists.
 #' @noRd
 conv_ledger_parse <- function(text) {
-  text <- gsub("^\\s*```(?:json)?\\s*|\\s*```\\s*$", "", as_chr1(text), perl = TRUE)
+  text <- gsub("^\\s*```(?i:json)?\\s*|\\s*```\\s*$", "", as_chr1(text), perl = TRUE)
   text <- json_nul_marked(text)
   val <- tryCatch(suppressWarnings(jsonlite::parse_json(text, simplifyVector = FALSE)),
                   error = function(e) NULL)
