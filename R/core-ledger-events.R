@@ -184,15 +184,22 @@ served_model_mismatches <- function(trace) {
 }
 
 #' Whether a served model id names another model than the one requested.
+#'
+#' A dated version of the model asked for is the same model. An id ending in
+#' "-latest" names whichever version is current, and an alias of the
+#' package's table names its target. An alias that holds a date itself asks
+#' for that version, so another version is another model.
 #' @noRd
 served_model_differs <- function(requested, served) {
-  if (identical(requested, served)) return(FALSE)
-  rest <- if (startsWith(served, paste0(requested, "-"))) {
-    substr(served, nchar(requested) + 2L, nchar(served))
-  } else {
-    return(TRUE)
-  }
   # A date, such as 2024-08-06, 2026-01 or 20250805, or a stamp such as 0613
   # or 001.
-  !grepl("^([0-9]{4}(-[0-9]{2}){0,2}|[0-9]{8}|[0-9]{3,4})$", rest)
+  dated <- "([0-9]{4}(-[0-9]{2}){0,2}|[0-9]{8}|[0-9]{3,4})$"
+  same <- c(requested, sub("(.)-latest$", "\\1", requested),
+            if (!grepl(paste0("-", dated), requested)) .gr_aliases[[requested]])
+  for (id in same) {
+    if (identical(id, served)) return(FALSE)
+    if (startsWith(served, paste0(id, "-")) &&
+        grepl(paste0("^", dated), substr(served, nchar(id) + 2L, nchar(served)))) return(FALSE)
+  }
+  TRUE
 }
