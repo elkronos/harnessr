@@ -114,3 +114,33 @@ test_that("an unavailable commit leaves the task interface unchecked", {
   expect_false(r$review$interface_checked)
   expect_output(print(r), "1 without an interface check")
 })
+
+test_that("a task whose request the secret guard holds back is an error in its row", {
+  key <- "sk-toy-0123456789abcdefghij"
+  withr::local_envvar(TOY_API_KEY = key)
+  old <- hr_options(secret_guard = TRUE)
+  on.exit(hr_options(old), add = TRUE)
+  specs <- lapply(1:3, function(i) {
+    list(id = paste0("t", i), test = "testthat", ref = "HEAD", repo = TRUE,
+         prompt = if (i == 2L) paste("Use", key) else "Make f() add one.",
+         hidden = list("tests/testthat/test-s.R" = "test_that('s', expect_equal(f(1), 2))"))
+  })
+  repo <- tempfile("repo")
+  dir.create(repo)
+  on.exit(unlink(repo, recursive = TRUE, expand = FALSE), add = TRUE)
+  sent <- character(0)
+  cl <- hr_mock_client(function(messages, params) {
+    sent <<- c(sent, paste(vapply(messages, function(m) m$content, ""), collapse = "\n"))
+    '{"items": [{"kind": "wording", "detail": "an exact warning"}]}'
+  })
+  r <- ag_task_set_review(ag_task_set(specs, "rv"), repo, client = cl, model = "mock-model")
+  expect_identical(r$review$model_findings,
+                   c("wording: an exact warning", NA, "wording: an exact warning"))
+  expect_identical(is.na(r$review$review_error), c(TRUE, FALSE, TRUE))
+  expect_match(r$review$review_error[2], "TOY_API_KEY", fixed = TRUE)
+  expect_false(grepl(key, r$review$review_error[2], fixed = TRUE))
+  expect_true(is.na(r$review$tests_chars_sent[2]))
+  expect_length(sent, 2L)
+  expect_false(any(grepl(key, sent, fixed = TRUE)))
+  expect_output(print(r), "1 review call(s) failed", fixed = TRUE)
+})
