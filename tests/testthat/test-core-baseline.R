@@ -270,3 +270,43 @@ test_that("a word with decomposed accents is one term, the same as the composed 
   in_c <- withr::with_locale(c(LC_CTYPE = "C"), tokens("E\u0301te\u0301")[[1]])
   expect_identical(charToRaw(in_c), charToRaw("\u00e9t\u00e9"))
 })
+
+test_that("the accents of a letter give one term in any order, and in Greek with breathings", {
+  codes <- function(x) lapply(harnessr:::baseline_tokens(x)[[1]], utf8ToInt)
+  same <- function(apart, whole) expect_identical(codes(apart), lapply(whole, utf8ToInt))
+  # Vietnamese as Windows-1258 text gives it: the tone mark apart, after a
+  # letter that has its first accent.
+  same("Vi\u00ea\u0323t", "vi\u1ec7t")
+  same("Vie\u0302\u0323t", "vi\u1ec7t")
+  same("\u0103\u0323 \u00f3\u031b", c("\u1eb7", "\u1edb"))
+  # Greek with a breathing, an accent and an iota below, one by one.
+  same("\u03b1\u0313 \u03b1\u0300 \u03c9\u0314\u0342\u0345", c("\u1f00", "\u1f70", "\u1fa7"))
+  # The same letter under its two codes.
+  same("\u03bb\u1f79\u03b3\u03bf\u03c2", "\u03bb\u03cc\u03b3\u03bf\u03c2")
+  same("\u1f88 \u0391\u0313\u0345", c("\u1f80", "\u1f80"))
+  # The dotted capital I is a plain i in lower case.
+  same("\u0130zmir I\u0307zmir", c("izmir", "izmir"))
+  # Accents with no composed letter are put in one order too.
+  expect_identical(codes("q\u0301\u0323"), codes("q\u0323\u0301"))
+  # Two accents on the same side of a letter are another letter the other way round.
+  expect_false(identical(codes("a\u0301\u0302"), codes("a\u0302\u0301")))
+})
+
+test_that("every letter of the accent table is one term, whole or taken apart", {
+  tab <- harnessr:::.hr_accents
+  tokens <- function(x) unlist(harnessr:::baseline_tokens(x))
+  expect_false(anyDuplicated(tab$pair) > 0L)
+  expect_false(anyDuplicated(tab$to) > 0L)
+  whole <- vapply(tab$to, intToUtf8, "")
+  apart <- vapply(seq_along(tab$to), function(i) intToUtf8(c(tab$from[[i]], tab$mark[[i]])), "")
+  both <- withr::with_locale(c(LC_CTYPE = "C"), list(tokens(whole), tokens(apart)))
+  expect_identical(lapply(both[[1]], utf8ToInt), as.list(tab$to))
+  expect_identical(lapply(both[[2]], utf8ToInt), as.list(tab$to))
+})
+
+test_that("a capital with accents is lowered in a C locale too, whole or taken apart", {
+  tokens <- function(x) lapply(harnessr:::baseline_tokens(x)[[1]], utf8ToInt)
+  got <- withr::with_locale(c(LC_CTYPE = "C"),
+                            tokens("\u01cd A\u030c \u1f09 \u0391\u0314 \u1fbc \u0391\u0345 \u212b A\u030a \u01a0 O\u031b"))
+  expect_identical(got, lapply(rep(c("\u01ce", "\u1f01", "\u1fb3", "\u00e5", "\u01a1"), each = 2L), utf8ToInt))
+})
