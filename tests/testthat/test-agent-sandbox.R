@@ -500,6 +500,27 @@ test_that("an interrupt during a sandboxed command leaves the runner and ends th
   expect_identical(r$status, "failed")
 })
 
+test_that("a sandboxed command that exits with 124 by itself is no timeout, and a real one is", {
+  root <- tempfile("ag-time-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE), add = TRUE)
+  run <- harnessr:::sandbox_run_local(root)
+  rscript <- file.path(R.home("bin"), "Rscript")
+  own <- run(c(rscript, "-e", "quit(status=124)"), timeout = 600)
+  expect_identical(own$status, "failed")
+  expect_identical(own$exit, 124L)
+  for (parse in c("exit", "testthat")) {
+    late <- run(c(rscript, "-e", "Sys.sleep(60)"), timeout = 1, parse = parse)
+    expect_identical(late$status, "timeout", info = parse)
+    expect_identical(late$degradation, "command_timeout", info = parse)
+    expect_null(late$counts, info = parse)
+    # As core's own, so a run that meets both sees one failure.
+    core <- harnessr:::command_exec("c", c(rscript, "-e", "Sys.sleep(60)"), parse, 1, root)
+    expect_identical(late$fingerprint, core$fingerprint, info = parse)
+    expect_identical(names(late), names(own))
+  }
+})
+
 test_that("the group of a command is on file before an interrupt can end the wrapper", {
   root <- tempfile("ag-early-")
   dir.create(root)

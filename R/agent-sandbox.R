@@ -1240,8 +1240,9 @@ sandbox_reset <- function(sb, patch = "") {
 #'
 #' On this machine a small perl wrapper starts the command in a process group
 #' of its own and keeps the time itself: at the limit it kills the whole
-#' group and exits 124, which the core reads as a timeout, and when the
-#' command ends it kills what the command left running in the background.
+#' group, exits 124 and leaves a file that says so, since a command may exit
+#' with 124 itself, and when the command ends it kills what the command left
+#' running in the background.
 #' R's own timeout, a few seconds later, is the backstop; the group's id is
 #' written to a file so R can kill the group then too.
 #' @noRd
@@ -1253,7 +1254,8 @@ sandbox_run_local <- function(root) {
     }
     perl <- Sys.which("perl")
     pidfile <- tempfile("ag-pgid-")
-    on.exit(unlink(pidfile, expand = FALSE), add = TRUE)
+    timefile <- paste0(pidfile, "-time")
+    on.exit(unlink(c(pidfile, timefile), expand = FALSE), add = TRUE)
     grouped <- nzchar(perl) && .Platform$OS.type == "unix"
     if (grouped) {
       argv <- c(perl, "-e", .ag_group_wrapper, pidfile, as.character(ceiling(timeout)), argv)
@@ -1266,10 +1268,23 @@ sandbox_run_local <- function(root) {
     step <- hr_step_command("exec", argv, parse = parse,
                             timeout = if (grouped) timeout + 5 else timeout, wd = root)
     # With an explicit keep list, core applies the caller's rules.
-    if (is.null(hr_options("command_env_keep"))) {
+    res <- if (is.null(hr_options("command_env_keep"))) {
       ag_without_git_context(step(list(), list())$check)
     } else step(list(), list())$check
+    if (file.exists(timefile)) sandbox_timed_out(res, parse) else res
   }
+}
+
+#' A command's result as core gives it for a program stopped at its limit: the
+#' core's own limit is later than the wrapper's, so it read an ordinary exit.
+#' @noRd
+sandbox_timed_out <- function(res, parse) {
+  res$status <- "timeout"
+  res$degradation <- "command_timeout"
+  res["counts"] <- list(NULL)
+  res$fingerprint <- hr_hash(if (identical(parse, "testthat")) list("timeout", NULL, res$failures$test)
+                             else list("timeout", res$exit))
+  res
 }
 
 #' Kill what is left of the process group whose id is in `pidfile`. By perl,
@@ -1297,7 +1312,8 @@ sandbox_kill_group <- function(pidfile, perl) {
   "if ($pid == 0) { if (open(my $f, '>', $pf)) { print $f $$; close $f; }",
   "  setpgrp(0, 0); exec @ARGV or exit 127; }",
   "setpgrp($pid, $pid);",
-  "local $SIG{ALRM} = sub { kill 'KILL', -$pid; waitpid($pid, 0); exit 124; };",
+  "local $SIG{ALRM} = sub { kill 'KILL', -$pid; waitpid($pid, 0);",
+  "  if (open(my $f, '>', \"$pf-time\")) { close $f; } exit 124; };",
   "alarm $t; waitpid($pid, 0); my $s = $?; alarm 0;",
   "kill 'KILL', -$pid;",
   "exit($s & 127 ? 128 + ($s & 127) : $s >> 8);")

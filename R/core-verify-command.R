@@ -551,7 +551,10 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
       invokeRestart("muffleWarning")
     })
   exit <- as.integer(exit)[1]
-  over <- timed_out || identical(exit, 124L)
+  # R ends a program at the limit with 124, and says so in the session's
+  # language. A program may exit with it too, before the limit.
+  over <- timed_out ||
+    (identical(exit, 124L) && proc.time()[["elapsed"]] - started >= floor(timeout))
   # At the time limit R ends the program with the same signal.
   if (file.exists(noted) && !over) command_interrupt()
   stdout <- command_read(out)
