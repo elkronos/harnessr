@@ -15,13 +15,14 @@
 #'
 #' A constraint may run over several lines, so a restatement is known by its
 #' first two, but in the `first` prompt only by its whole form: nothing was
-#' compacted yet, and such a message is more likely a person's own.
+#' compacted yet, and such a message is more likely a person's own. A
+#' snapshot is known by its whole form in every prompt.
 #' @noRd
 ctx_replay_is_artifact <- function(m, first = FALSE) {
   txt <- as_chr1(m$content, "")
   (if (first) context_constraints_form(txt) else startsWith(txt, paste0(.hr_constraints_prefix, "\n- "))) ||
     startsWith(txt, .hr_summary_prefix) ||
-    startsWith(txt, .hr_snapshot_prefix) || startsWith(txt, .hr_cleared_prefix)
+    context_snapshot_form(txt) || startsWith(txt, .hr_cleared_prefix)
 }
 
 #' A message's identity for the replay: role, call id, calls and text.
