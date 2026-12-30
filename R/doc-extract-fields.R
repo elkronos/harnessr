@@ -258,7 +258,7 @@ not_reported_cells <- function(v, values = NULL) {
   silent <- is.na(v) |
     grepl(paste0("^\\s*(?:(?:", words, ")[\\s.!]*)?$"), v, ignore.case = TRUE, perl = TRUE)
   if (length(values)) {
-    silent <- silent & !lower_text(trimws(v)) %in% lower_text(as.character(values))
+    silent <- silent & !lower_text(trimws(v)) %in% lower_text(trimws(as.character(values)))
   }
   silent
 }
