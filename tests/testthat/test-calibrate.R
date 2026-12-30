@@ -174,9 +174,7 @@ test_that("a pairing run whose tests never pass says what the tests said", {
 # `compared` names the arms the report has a row for: an arm the budget
 # never reached is in the grid and not in the comparisons.
 fake_calibration <- function(base, settings, labels, estimates, compared = names(settings)) {
-  arms <- lapply(settings, function(v) {
-    do.call(hr_config, c(list(base$profile), utils::modifyList(ag_config_overrides(base), v)))
-  })
+  arms <- lapply(settings, function(v) ag_calibrate_config(base, v))
   report <- list(comparisons = data.frame(arm = as.character(compared), label = labels,
                                           estimate = estimates, lower = estimates - 0.1,
                                           upper = estimates + 0.1, stringsAsFactors = FALSE),
@@ -340,4 +338,35 @@ test_that("an arm holds the grid's map in place of the base's", {
   expect_identical(arm(list(repair.rounds = 1))$values$controller.rules, list(bugfix = "p1"))
   expect_error(ag_calibrate_grid(list(repair.rounds = 1, repair.rounds = 2)), "repair.rounds",
                class = "gr_bad_setting")
+})
+
+test_that("a map with an entry moved to another name is proposed, and shown with its names", {
+  base <- hr_config("automated", controller.rules = list(bugfix = "p1"))
+  prop <- function(map, base_cfg = base) {
+    fake_calibration(base_cfg, list(a = list(controller.rules = map)), "detected: better", 0.8)
+  }
+  p <- prop(list(feature = "p1"))
+  expect_true(p$change)
+  expect_identical(p$label, "detected: better")
+  expect_identical(c(p$current, p$proposed), c("bugfix=p1", "feature=p1"))
+  # The rules taken away, and rules where there were none.
+  p <- prop(list())
+  expect_true(p$change)
+  expect_identical(p$proposed, "(none)")
+  p <- prop(list(bugfix = "p1", "*" = "p2"), hr_config("automated"))
+  expect_true(p$change)
+  expect_identical(c(p$current, p$proposed), c("(none)", "bugfix=p1, *=p2"))
+  # The same map is no change, in any order.
+  p <- prop(list(bugfix = "p1"))
+  expect_false(p$change)
+  expect_match(p$label, "not varied")
+  two <- hr_config("automated", controller.rules = list(bugfix = "p1", feature = "p2"))
+  expect_false(prop(list(feature = "p2", bugfix = "p1"), two)$change)
+  # The values are compared too, each with its own name.
+  tight <- list(context.trigger_fraction = c(0.5, 0.6))
+  p <- fake_calibration(hr_config("automated", params.model_bounds = tight),
+                        list(a = list(params.model_bounds = list(
+                          context.trigger_fraction = c(0.5, 0.9)))), "detected: better", 0.8)
+  expect_true(p$change)
+  expect_identical(p$current, "context.trigger_fraction=0.5, 0.6")
 })

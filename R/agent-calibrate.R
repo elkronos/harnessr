@@ -559,7 +559,13 @@ ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NUL
   noise <- suppressWarnings(abs(as.numeric(report$rerun$estimate %ag||% 0)[1L]))
   if (is.na(noise)) noise <- 0
   # Seven digits, R's default: under options(digits = 3) 0.55125 read "0.551".
-  show <- function(v) paste(ag_plain_numbers(format(v, digits = 7L)), collapse = "+")
+  # A map is shown with its names: two can hold the same values under others.
+  show <- function(v) {
+    if (!length(v)) return("(none)")
+    text <- ag_plain_numbers(format(v, digits = 7L))
+    if (is.list(v) && !is.null(names(v))) return(paste0(names(v), "=", text, collapse = ", "))
+    paste(text, collapse = "+")
+  }
   names_all <- unique(unlist(lapply(settings, names)))
   # No arm left to speak of (every grid row equalled the base): no proposals.
   if (!length(names_all)) return(empty)
@@ -570,7 +576,18 @@ ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NUL
     if (!is.null(arms[[a]])) return(arms[[a]]$values[[s]])
     if (s %in% names(settings[[a]])) settings[[a]][[s]] else base$values[[s]]
   }
-  same <- function(x, y) identical(x, y) || isTRUE(all.equal(x, y, check.attributes = FALSE))
+  # 5 and 5L are the same. A map is the same when each name has the same value,
+  # in any order: all.equal() without attributes does not look at the names.
+  same <- function(x, y) {
+    if (is.list(x) || is.list(y)) {
+      x <- as.list(x)
+      y <- as.list(y)
+      if (length(x) != length(y) || !setequal(names(x), names(y))) return(FALSE)
+      at <- names(x) %ag||% seq_along(x)
+      return(all(vapply(at, function(k) same(x[[k]], y[[k]]), logical(1))))
+    }
+    identical(x, y) || isTRUE(all.equal(x, y, check.attributes = FALSE))
+  }
   differs <- lapply(stats::setNames(names(settings), names(settings)), function(a) {
     names_all[!vapply(names_all, function(s) same(val(a, s), base$values[[s]]), logical(1))]
   })
