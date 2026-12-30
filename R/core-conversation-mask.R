@@ -57,7 +57,7 @@ check_mask_settings <- function(condense, trigger, keep, recent, tags, budget) {
   }
   list(condense = condense, trigger = as.numeric(trigger), keep = as.numeric(keep),
        recent = as.integer(recent), tags = .hr_mask_tags[.hr_mask_tags %in% tags],
-       budget = if (is.null(budget)) NULL else as.integer(floor(budget)))
+       budget = if (is.null(budget)) NULL else as.integer(min(floor(budget), .Machine$integer.max)))
 }
 
 #' The title a stub shows for a turn: the one given, or the start of the
@@ -347,7 +347,8 @@ hr_unmask <- function(conv, id) {
 #' The position in the history of the turn with id `id`, or an error.
 #' @noRd
 conversation_turn_index <- function(conv, id) {
-  ok <- is.numeric(id) && length(id) == 1L && !is.na(id) && id == round(id)
+  ok <- is.numeric(id) && length(id) == 1L && !is.na(id) && id == round(id) &&
+    abs(id) <= .Machine$integer.max
   ids <- vapply(conv$turns, function(t) t$id, integer(1))
   i <- if (ok) match(as.integer(id), ids) else NA_integer_
   if (is.na(i)) {

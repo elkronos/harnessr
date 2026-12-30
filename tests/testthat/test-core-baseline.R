@@ -310,3 +310,31 @@ test_that("a capital with accents is lowered in a C locale too, whole or taken a
                             tokens("\u01cd A\u030c \u1f09 \u0391\u0314 \u1fbc \u0391\u0345 \u212b A\u030a \u01a0 O\u031b"))
   expect_identical(got, lapply(rep(c("\u01ce", "\u1f01", "\u1fb3", "\u00e5", "\u01a1"), each = 2L), utf8ToInt))
 })
+
+test_that("a count past the integer range works as a very large one", {
+  texts <- c("Masks cut infection.", "Masks and handwashing.", "Handwashing cut infection.")
+  expect_no_warning(m <- hr_tfidf(texts, max_features = 3e9))
+  expect_identical(m, hr_tfidf(texts))
+})
+
+test_that("a seed_n past the integer range is refused with the counts there are", {
+  texts <- rep(c("Masks cut infection.", "School budgets rose."), 3)
+  labels <- rep(c(TRUE, FALSE), 3)
+  expect_error(hr_baseline_ranker(texts, labels, seed_n = c(3e9, 1)),
+               "asks for 3000000000 relevant and 1 irrelevant records, but there are 3 and 3",
+               fixed = TRUE, class = "gr_bad_setting")
+  expect_error(hr_baseline_ranker(texts, labels, seed_n = c(1, 3e9)),
+               "asks for 1 relevant and 3000000000 irrelevant", fixed = TRUE,
+               class = "gr_bad_setting")
+})
+
+test_that("a seed past the integer range is refused with a class", {
+  texts <- rep(c("Masks cut infection.", "School budgets rose."), 3)
+  labels <- rep(c(TRUE, FALSE), 3)
+  for (seed in c(3e9, -3e9, Inf)) {
+    expect_no_warning(expect_error(hr_baseline_ranker(texts, labels, seed = seed), "seed",
+                                   class = "gr_bad_setting"))
+    expect_no_warning(expect_error(hr_baseline_classifier(texts, labels, folds = 2, seed = seed),
+                                   "seed", class = "gr_bad_setting"))
+  }
+})

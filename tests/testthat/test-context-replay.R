@@ -352,3 +352,25 @@ test_that("what a conversation writes when it condenses is not counted beside wh
   hr_say(conv, "And now?")
   expect_identical(hr_context_replay(conv$trace, "none", budget = 1e6)$messages, c(1L, 3L, 5L))
 })
+
+test_that("a person's first message that opens like a summary or a stub is history", {
+  replayed <- function(task, system = TRUE) {
+    tr <- hr_trace()
+    msgs <- c(if (system) list(list(role = "system", content = "You fix bugs.")),
+              list(list(role = "user", content = task)))
+    hr_call(hr_mock_client("ok"), msgs, trace = tr, label = "agent.step.1")
+    hr_context_replay(tr, "none", budget = 3000, plant = c(key = "KEY-7"))
+  }
+  for (task in c("Summary of earlier work: parser done. Now fix the lexer KEY-7.",
+                 "[Tool output cleared too early in f(). Fix KEY-7.")) {
+    for (system in c(TRUE, FALSE)) {
+      rp <- replayed(task, system)
+      expect_identical(rp$messages, 1L + system)
+      expect_true(attr(rp, "summary")$plants$survived)
+    }
+  }
+  # In a later prompt a summary the run wrote is still left out.
+  said <- function(...) lapply(list(...), function(x) list(role = "user", content = x))
+  new <- harnessr:::ctx_replay_new_messages(list(said("Fix f."), said("Summary of earlier work:\nf fixed.", "Go on.")))
+  expect_identical(vapply(new[[2]], `[[`, "", "content"), "Go on.")
+})

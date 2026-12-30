@@ -568,3 +568,13 @@ test_that("a margin refused as below the design MDD names the power the MDD was 
   expect_match(said(0.08, power = 0.5), "MDD of 8.2 points (80% power,", fixed = TRUE)
   expect_match(said(0.08), "MDD of 8.2 points (80% power,", fixed = TRUE)
 })
+
+test_that("a number of contrasts past the integer range is held at the largest integer", {
+  family <- function(k) hr_mdd(480, n_clusters = 80, icc = 0.2, p_disc = 0.2, n_contrasts = k)
+  expect_no_warning(m <- family(3e9))
+  expect_identical(m$n_contrasts, .Machine$integer.max)
+  expect_identical(m, family(.Machine$integer.max))
+  expect_output(print(m), "2147483647 contrasts", fixed = TRUE)
+  expect_no_warning(d <- sim_power_design(60, 12, icc = 0.2, p_disc = 0.3, n_contrasts = 3e9))
+  expect_identical(d$n_contrasts, .Machine$integer.max)
+})

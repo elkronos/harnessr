@@ -217,9 +217,10 @@ trace_slice <- function(trace, idx) {
   out$steps <- steps
   out$calls <- length(req)
   out$cached <- sum(cached)
-  out$tokens_in <- sum(tin[!emb])
-  out$tokens_out <- sum(tout[!emb])
-  out$embed_tokens <- sum(tin[emb])
+  # Summed in doubles: an integer sum past 2,147,483,647 is NA.
+  out$tokens_in <- token_count(sum(as.numeric(tin[!emb])))
+  out$tokens_out <- token_count(sum(as.numeric(tout[!emb])))
+  out$embed_tokens <- token_count(sum(as.numeric(tin[emb])))
   out$spent_usd <- sum(usd)
   out$errors <- Filter(function(e) is.list(e) && as_int1(e$step, NA_integer_) %in% num,
                        trace$errors)

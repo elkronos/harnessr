@@ -733,3 +733,17 @@ test_that("an answer cannot open a section of its own in the judge's prompt", {
   plain <- "A reference: see\n  the candidate list.\nCandidates: two"
   expect_identical(harnessr:::judge_quote_headings(plain), plain)
 })
+
+test_that("judge counts past the integer range are read as very large ones", {
+  expect_no_warning(expect_error(hr_judge_config("mock-judge", "Is it right?", mode = "grade", orders = 3e9),
+                                 "two presentation orders at most", class = "gr_bad_setting"))
+  expect_no_warning(cfg <- hr_judge_config("mock-judge", "Is it right?", mode = "select", orders = 3e9))
+  expect_identical(cfg$orders, .Machine$integer.max)
+  cfg <- hr_judge_config("mock-judge", "Is it right?", mode = "grade")
+  human <- rep(c(TRUE, FALSE), 60)
+  labels <- data.frame(judge = human, human = human)
+  expect_error(hr_judge_validate(cfg, labels, n_pos_min = 3e9, B = 50), "at least 2147483647 human-positive",
+               class = "hr_judge_too_few_labels")
+  expect_error(hr_judge_validate(cfg, labels, n_neg_min = 3e9, B = 50), "and 2147483647 human-negative",
+               class = "hr_judge_too_few_labels")
+})

@@ -757,7 +757,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   }, numeric(1))
 
   # Reliability: pass^k.
-  ks <- sort(unique(as.integer(k)))
+  ks <- sort(unique(as.integer(pmin(k, .Machine$integer.max))))
   if (any(ks > R)) {
     notes <- c(notes, sprintf("pass^k for k = %s left out: there are only %d run(s).",
                               paste(ks[ks > R], collapse = ", "), R))

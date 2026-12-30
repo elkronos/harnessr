@@ -224,3 +224,15 @@ test_that("captions keeps a sentence about a table or figure numbered by chapter
                 "Table 3.2: baseline", "Table 3.2", "Figure 4-1. flow", "Table 2. baseline", "Table 2a. dose")
   expect_identical(as.character(gr_clean(captions, steps = "captions")), rep("", length(captions)))
 })
+
+test_that("running-head options past the integer range are read as very large ones", {
+  pages <- vapply(1:4, function(i) paste(c("Journal of Trials 2020", sprintf(
+    "Line %d of page %d runs on here.", 1:20, i)), collapse = "\n"), "")
+  go <- function(...) f3_clean(pages, "headers_footers", list(...))
+  expect_no_warning(got <- list(go(header_max_chars = 3e9), go(header_min_repeats = 3e9), go(header_min_gap = 3e9)))
+  expect_false(any(grepl("Journal of Trials", got[[1]], fixed = TRUE)))
+  expect_identical(got[[2]], pages)
+  expect_identical(got[[3]], pages)
+  # A number written as text is that number.
+  expect_identical(go(header_min_gap = "30", header_max_chars = "80", header_min_repeats = "3"), pages)
+})

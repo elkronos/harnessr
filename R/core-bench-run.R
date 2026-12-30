@@ -224,8 +224,9 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   warn_same_config(arms)
   check_reference(reference)
   if (!is.numeric(runs) || length(runs) != 1L || is.na(runs) || !is.finite(runs) ||
-      runs < 1 || runs != round(runs)) {
-    gr_abort("`runs` must be one whole number, at least 1.", class = "gr_bad_setting")
+      runs < 1 || runs != round(runs) || runs > .Machine$integer.max) {
+    gr_abort(sprintf("`runs` must be one whole number, from 1 to %d.", .Machine$integer.max),
+             class = "gr_bad_setting")
   }
   runs <- as.integer(runs)
   if (missing(client)) client <- NULL
@@ -376,8 +377,8 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
           col$correct[k] <- scored$correct
           col$outcome[k] <- scored$outcome
           col$failure_kind[k] <- scored$failure_kind
-          col$tokens_in[k] <- as.integer(child$tokens_in)
-          col$tokens_out[k] <- as.integer(child$tokens_out)
+          col$tokens_in[k] <- token_count(child$tokens_in)
+          col$tokens_out[k] <- token_count(child$tokens_out)
           col$tokens_reasoning[k] <- sum_step_tokens(child$steps, "reasoning")
           col$tokens_cached[k] <- sum_step_tokens(child$steps, "cached_input")
           col$usd[k] <- if (nrow(cost)) sum(cost$usd) else 0

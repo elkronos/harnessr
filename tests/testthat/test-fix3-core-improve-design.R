@@ -108,3 +108,17 @@ test_that("a study's arms keep the registered profile applied to `base`", {
                "fix3-cheap", class = "gr_bad_setting")
   expect_length(client$calls(), 0L)
 })
+
+test_that("two arms with the same settings in another order are the same arm", {
+  study <- function(reference) {
+    client <- hr_mock_client(function(messages, params) paste0(
+      '{"hypothesis":"h","new":{"name":"new","settings":{"p":"a","q":1}},',
+      '"reference":{"name":"old","settings":', reference, '},"margin":0.1,"rationale":"r"}'))
+    hr_design_study(client, "Q?", list(p = list("a", "b"), q = list(1, 2)), p_disc = 0.1,
+                    tasks_available = 1e6, run_usd = 0.1, max_usd = 1e6)
+  }
+  expect_error(study('{"q":1,"p":"a"}'), "arms are the same", class = "hr_design_failed")
+  d <- study('{"q":2,"p":"a"}')
+  expect_true(d$runnable)
+  expect_identical(names(d$reference$settings), c("q", "p"))
+})

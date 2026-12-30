@@ -15,16 +15,18 @@
 #'
 #' A constraint may run over several lines, so a restatement is known by its
 #' first two, but in the `first` prompt only by its whole form: nothing was
-#' compacted yet, and such a message is more likely a person's own. A
-#' snapshot is known by its whole form in every prompt. What
+#' compacted yet, and such a message is more likely a person's own. A summary
+#' has no form past its opening, so in the `first` prompt it is kept. A
+#' snapshot is known by its whole form in every prompt, and a cleared result's
+#' stub by its opening and the tool's role. What
 #' hr_conversation() writes is known by its fixed text, beside the functions
 #' that write it, and only after the `first` prompt.
 #' @noRd
 ctx_replay_is_artifact <- function(m, first = FALSE) {
   txt <- as_chr1(m$content, "")
   (if (first) context_constraints_form(txt) else startsWith(txt, paste0(.hr_constraints_prefix, "\n- "))) ||
-    startsWith(txt, .hr_summary_prefix) ||
-    context_snapshot_form(txt) || startsWith(txt, .hr_cleared_prefix) ||
+    (!first && startsWith(txt, .hr_summary_prefix)) || context_snapshot_form(txt) ||
+    (identical(m$role, "tool") && startsWith(txt, .hr_cleared_prefix)) ||
     # By bytes, since a tool's output may be no valid text.
     (!first && any(vapply(ctx_replay_conversation_forms(), grepl, NA, x = txt, perl = TRUE, useBytes = TRUE)))
 }
@@ -142,7 +144,8 @@ ctx_replay_new_messages <- function(prompts) {
 #' restored from the earlier prompt that held it, and the restatements,
 #' summaries and snapshots a strategy wrote are left out. So are the stubs,
 #' summaries, restart messages and ledger blocks a conversation wrote into the
-#' requests after its first. A message the
+#' requests after its first. A summary in the first request replayed is kept,
+#' since nothing recorded says it is not the run's task. A message the
 #' run's own strategy dropped before any request sent it cannot be restored,
 #' so a trace from a run that compacted is rebuilt from what its prompts
 #' held.

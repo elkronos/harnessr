@@ -233,7 +233,8 @@ check_texts <- function(texts, min = 2L) {
   invisible(texts)
 }
 
-#' Stop unless `x` is one whole number of at least `min`.
+#' Stop unless `x` is one whole number of at least `min`. Returned as an
+#' integer, the largest one when `x` is past the integer range.
 #' @noRd
 check_count <- function(x, what, min = 1L) {
   if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) || x < min ||
@@ -241,7 +242,7 @@ check_count <- function(x, what, min = 1L) {
     gr_abort(sprintf("`%s` must be one whole number, at least %d.", what, min),
              class = "gr_bad_setting")
   }
-  invisible(as.integer(x))
+  invisible(as.integer(min(x, .Machine$integer.max)))
 }
 
 #' Vocabulary and inverse document frequencies from tokenised training texts.
@@ -774,7 +775,7 @@ hr_baseline_ranker <- function(texts, labels, seed_n = c(1, 1), batch = 1,
     gr_abort("`seed_n` must be two whole numbers, each at least 1.", class = "gr_bad_setting")
   }
   if (seed_n[1] > sum(y == 1) || seed_n[2] > sum(y == 0)) {
-    gr_abort(sprintf(paste0("`seed_n` asks for %d relevant and %d irrelevant records, but ",
+    gr_abort(sprintf(paste0("`seed_n` asks for %.0f relevant and %.0f irrelevant records, but ",
                             "there are %d and %d."), seed_n[1], seed_n[2], sum(y == 1),
                      sum(y == 0)), class = "gr_bad_setting")
   }

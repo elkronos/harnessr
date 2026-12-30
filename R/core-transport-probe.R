@@ -155,7 +155,9 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
   if (!is.numeric(lengths) || !length(lengths) || anyNA(lengths) || any(lengths < 200)) {
     gr_abort("`lengths` must be token counts of 200 or more.", class = "gr_bad_setting")
   }
-  lengths <- sort(unique(as.integer(lengths)))
+  # Held at the largest integer: past it as.integer() gives NA, which sort()
+  # drops, and a probe of no length at all reported a finding.
+  lengths <- sort(unique(as.integer(pmin(lengths, .Machine$integer.max))))
   if (any(lengths > room)) {
     lengths <- lengths[lengths <= room]
     if (!length(lengths)) {

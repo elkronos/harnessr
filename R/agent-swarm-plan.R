@@ -62,7 +62,7 @@ ag_swarm_planner <- function(max_agents = 4L, model = NULL, client = NULL) {
   if (!is.null(client) && !inherits(client, "gr_client")) {
     ag_abort("`client` must be NULL or come from hr_client().", "gr_bad_setting")
   }
-  structure(list(max_agents = as.integer(max_agents),
+  structure(list(max_agents = as.integer(min(max_agents, .Machine$integer.max)),
                  model = model %ag||% if (!is.null(client)) ag_client_model(client),
                  client = client), class = "ag_swarm_planner")
 }

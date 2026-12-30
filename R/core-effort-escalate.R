@@ -61,7 +61,9 @@
 #' @param base The starting effort: one level, or a character vector named
 #'   by call stem.
 #' @param to The raised effort, one level.
-#' @param on The triggers that raise the next stage.
+#' @param on The triggers that raise the next stage. When not given, the names
+#'   in `replies` are added to the default. A name in `replies` that a given
+#'   `on` leaves out never raises a stage, and a warning says so.
 #' @param max_escalations The most raises in one run: a whole number, 0 or
 #'   more, or `Inf` for no limit.
 #' @param replies `NULL`, or a named character vector from trigger name to
@@ -112,6 +114,12 @@ hr_effort_escalate <- function(base = "low", to = "high", on = .hr_escalate_trig
         any(!nzchar(replies))) {
       gr_abort("`replies` must be a character vector of reply texts named by trigger.",
                class = "gr_bad_setting")
+    }
+    if (missing(on)) on <- c(on, rn)
+    idle <- setdiff(rn, on)
+    if (length(idle)) {
+      gr_warn(sprintf("`replies` names %s, which `on` leaves out, so such a reply never raises a stage.",
+                      paste0("'", idle, "'", collapse = ", ")), class = "hr_effort_reply_unused")
     }
   }
   # Inf means no limit, and a count above the integer range cannot be an
@@ -360,9 +368,10 @@ effort_fold <- function(parent, child) {
 #' for: it counts from `cut_from` up to the stage's last request, and a cut
 #' after that request was made while the next stage packed its first one.
 #' Returns the triggers with attribute `"cut_to"`, the last step counted for
-#' cuts. A policy with no `on` gives every trigger that fired.
+#' cuts, and `"sent"`, the requests on the trace that belong to `stage`. A
+#' policy with no `on` gives every trigger that fired.
 #' @noRd
-effort_fired <- function(trace, from, policy, cut_from = from) {
+effort_fired <- function(trace, from, policy, cut_from = from, stage = NULL) {
   steps <- trace$steps
   n <- length(steps)
   is_req <- vapply(steps, function(s) !identical(s$kind, "local") &&
@@ -399,7 +408,8 @@ effort_fired <- function(trace, from, policy, cut_from = from) {
     }
   }
   fired <- unique(fired[nzchar(fired)])
-  structure(if (is.null(policy$on)) fired else intersect(fired, policy$on), cut_to = cut_to)
+  sent <- sum(vapply(reqs, function(s) identical(effort_stage(s$label), stage), logical(1)))
+  structure(if (is.null(policy$on)) fired else intersect(fired, policy$on), cut_to = cut_to, sent = sent)
 }
 
 #' The effort one call goes out with under an escalation policy, moving the
@@ -426,16 +436,21 @@ escalate_effort <- function(policy, label, trace) {
 #' @noRd
 effort_boundary <- function(st, policy, stage, trace) {
   trace_writable(trace)
-  fired <- effort_fired(trace, st$from, policy, st$cut_from %||% st$from)
+  fired <- effort_fired(trace, st$from, policy, st$cut_from %||% st$from, st$stage)
   cut_to <- attr(fired, "cut_to")
+  # A request a cap refused was counted when its effort was chosen and is not
+  # on the trace.
+  calls <- min(st$calls, attr(fired, "sent"))
   fired <- as.character(fired)
   if (isTRUE(st$raised) && length(st$log)) {
     k <- length(st$log)
     again <- intersect(st$raised_for, fired)
-    st$log[[k]]$resolved <- !length(again)
-    st$log[[k]]$calls <- st$calls
+    # With nothing sent raised, no trigger could fire again: not known.
+    resolved <- if (calls > 0L) !length(again) else NA
+    st$log[[k]]$resolved <- resolved
+    st$log[[k]]$calls <- calls
     trace_note(trace, "effort.resolve", list(stage = st$stage, triggers = st$raised_for,
-                                             resolved = !length(again), calls = st$calls))
+                                             resolved = resolved, calls = calls))
   }
   raise <- length(fired) > 0L && st$escalations < policy$max_escalations
   if (raise) {
@@ -498,8 +513,9 @@ hr_effort_event <- function(trace, event, ...) {
 #' One row per raise an [hr_effort_escalate()] policy made on a trace: `after`
 #' (the stage the triggers fired in), `stage` (the stage sent raised),
 #' `triggers`, `to` (the raised effort), `calls` (the requests the raised
-#' stage sent) and `resolved` (whether the raised stage fired none of the same
-#' triggers). `hr_effort_log()` settles a raise in the run's last stage from
+#' stage sent; one that a cap refused is not counted) and `resolved` (whether
+#' the raised stage fired none of the same triggers, `NA` when it sent no
+#' request). `hr_effort_log()` settles a raise in the run's last stage from
 #' the trace as it stands now. A trace that others were folded into, as a
 #' corpus run's holds the trace of each document, lists their raises too.
 #'
@@ -522,12 +538,16 @@ hr_effort_log <- function(trace) {
   k <- length(log)
   if (k && is.na(log[[k]]$resolved) && isTRUE(st$raised)) {
     # The run ended in the raised stage: settle it from what it recorded.
-    on <- strsplit(log[[k]]$triggers, ", ", fixed = TRUE)[[1]]
+    # By the names the state holds, since a name may hold the ", " they are
+    # joined with. A saved state without them has the joined text alone.
+    on <- if (length(st$raised_for)) st$raised_for else {
+      strsplit(log[[k]]$triggers, ", ", fixed = TRUE)[[1]]
+    }
     pol <- list(on = on, replies = st$replies)
-    again <- intersect(on, as.character(effort_fired(trace, st$from, pol,
-                                                     st$cut_from %||% st$from)))
-    log[[k]]$resolved <- !length(again)
-    log[[k]]$calls <- st$calls
+    fired <- effort_fired(trace, st$from, pol, st$cut_from %||% st$from, st$stage)
+    calls <- min(st$calls, attr(fired, "sent"))
+    log[[k]]$resolved <- if (calls > 0L) !length(intersect(on, as.character(fired))) else NA
+    log[[k]]$calls <- calls
   }
   if (length(folded)) {
     # Each folded raise after the run's own raises made before it was folded in.

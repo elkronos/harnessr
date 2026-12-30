@@ -254,3 +254,9 @@ test_that("the planner sees the whole repository's files when the task names a f
   expect_identical(listed(ag_task(file.path(repo, "tests"), "Fix f.", hidden = hidden, test = "testthat")),
                    c("tests/testthat/test-b.R", "DESCRIPTION", "R/a.R"))
 })
+
+test_that("a planner's limit past the integer range is held at the largest integer", {
+  expect_no_warning(p <- ag_swarm_planner(max_agents = 3e9))
+  expect_identical(p$max_agents, .Machine$integer.max)
+  expect_identical(ag_swarm_planner(max_agents = 3)$max_agents, 3L)
+})

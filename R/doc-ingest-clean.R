@@ -880,19 +880,20 @@ references_after <- function(o) {
 drop_running_heads <- function(x, o) {
   lines <- strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]]
   if (length(lines) < 8L) return(x)
-  max_chars <- as.integer(o[["header_max_chars", exact = TRUE]] %||% 80L)
-  times <- max(3L, as.integer(o[["header_min_repeats", exact = TRUE]] %||% 3L))
+  # An option as an integer, the largest one when it is past the integer range.
+  whole <- function(name, default) {
+    v <- na_default(o[[name, exact = TRUE]] %||% default, default, name)
+    as.integer(min(as.numeric(v), .Machine$integer.max))
+  }
+  max_chars <- whole("header_max_chars", 80L)
+  times <- max(3L, whole("header_min_repeats", 3L))
   page <- line_pages(x, lines, o)
   drop <- if (!is.null(page)) {
     running_on_pages(lines, page, max_chars, times)
   } else {
     how <- cleaner_choice(o, "header_no_pages", c("attached", "edges", "off"))
     if (identical(how, "off")) return(x)
-    gap <- 0L
-    if (identical(how, "attached")) {
-      gap <- o[["header_min_gap", exact = TRUE]]
-      gap <- if (is.null(gap)) 15L else max(0L, as.integer(na_default(gap, 15L, "header_min_gap")))
-    }
+    gap <- if (identical(how, "attached")) max(0L, whole("header_min_gap", 15L)) else 0L
     running_at_edges(lines, max_chars, times, whole = identical(how, "edges"), min_gap = gap)
   }
   if (!any(drop)) return(x)

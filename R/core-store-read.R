@@ -28,7 +28,8 @@
 #'   \item{`system`, `owner`, `run_by`, `purpose`, `approved_by`}{character:
 #'     the run's actor.}
 #'   \item{`calls`, `cached`, `tokens_in`, `tokens_out`, `embed_tokens`,
-#'     `errors`, `n_steps`, `masked`}{integer.}
+#'     `errors`, `n_steps`, `masked`}{integer. A column of tokens with a total
+#'     past 2,147,483,647 is double.}
 #'   \item{`budget_stop`, `mask`, `replayable`}{logical.}
 #'   \item{`stop_reason`, `content`}{character.}
 #'   \item{`spent_usd`, `replayed_usd`}{double: the run's own figures.}
@@ -414,6 +415,8 @@ store_bind <- function(rows, template) {
     proto <- template[[n]]
     if (inherits(proto, "POSIXct")) return(store_time(vapply(v, as_chr1, character(1), NA_character_)))
     out <- unlist(v, use.names = FALSE)
+    # A token total past the integer range stays a double: as an integer it is NA.
+    if (is.integer(proto) && is.double(out) && any(abs(out) > .Machine$integer.max, na.rm = TRUE)) return(out)
     storage.mode(out) <- typeof(proto)
     out
   })

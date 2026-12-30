@@ -430,7 +430,7 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
   if (!is.numeric(k) || !length(k) || anyNA(k) || any(k < 1) || any(k != round(k))) {
     gr_abort("`k` must be whole numbers of at least 1.", class = "gr_bad_setting")
   }
-  k <- sort(unique(as.integer(k)))
+  k <- sort(unique(as.integer(pmin(k, .Machine$integer.max))))
   if (!is.null(client) && !inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client() or hr_mock_client(), or be NULL.",
              class = "gr_bad_setting")

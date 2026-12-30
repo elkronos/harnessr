@@ -292,7 +292,8 @@ parse_started <- function(x) {
 
 #' The counters of a saved trace: from its `summary`, which holds the values
 #' the run counted, else counted from its steps. Steps do not restate every
-#' rule the live counters follow, so they are the fallback only.
+#' rule the live counters follow, so they are the fallback only. A token total
+#' past the integer range is a whole double, as the live counter is.
 #' @noRd
 trace_counts <- function(summary, steps) {
   s <- if (is.list(summary)) summary else list()
@@ -300,14 +301,13 @@ trace_counts <- function(summary, steps) {
   req <- Filter(function(st) !identical(st$kind, "local"), steps)
   emb <- Filter(function(st) identical(st$kind, "embedding"), req)
   chat <- Filter(function(st) !identical(st$kind, "embedding"), req)
-  # A token count that is not a number counts as 0. The sum is kept in the
-  # integer range, since the live counters are integers.
+  # A token count that is not a finite number counts as 0.
   tok <- function(sts, f) {
     n <- sum(vapply(sts, function(st) {
       v <- if (is.list(st$tokens)) st$tokens[[f]] else NULL
-      if (json_type_ok(v, "number")) as_num1(v, 0) else 0
+      if (json_type_ok(v, "number") && is.finite(as_num1(v, 0))) as_num1(v, 0) else 0
     }, numeric(1)))
-    as.integer(max(min(n, .Machine$integer.max), -.Machine$integer.max))
+    token_count(trunc(n))
   }
   # Each counter is taken from the steps only when the summary has no usable
   # entry for it.
@@ -320,7 +320,11 @@ trace_counts <- function(summary, steps) {
   )
   out <- lapply(names(from_steps), function(f) {
     v <- s[[f]]
-    if (json_type_ok(v, "count") && !is.null(v)) as.integer(v) else as.integer(from_steps[[f]]())
+    # A token total may be past the integer range; a number of requests may not.
+    ok <- !is.null(v) && if (f %in% c("calls", "cached")) json_type_ok(v, "count") else {
+      json_type_ok(v, "number") && is.finite(v) && v >= 0 && v == round(v)
+    }
+    token_count(if (ok) v else from_steps[[f]]())
   })
   stats::setNames(out, names(from_steps))
 }

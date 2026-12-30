@@ -455,7 +455,16 @@ param_resolve <- function(x, p, params) {
       if (is.null(x)) return(NULL)
       if (is.character(x)) x <- as.numeric(x)
       if (is.null(p$min) && is.null(p$max)) {
-        if (identical(p$type, "integer")) as_int1(x, p$default) else x
+        if (!identical(p$type, "integer")) return(x)
+        n <- as_num1(x, NA_real_)
+        # Past the integer range it is held at the largest integer and said, as
+        # with bounds; the default in its place would come without a word.
+        most <- .Machine$integer.max
+        if (is.finite(n) && abs(n) > most) {
+          clamp_warn(n, -most, most, name, class = c("gr_clamped", "hr_param_clamped"))
+        } else {
+          as_int1(x, p$default)
+        }
       } else {
         clamp_warn(x, bound(p$min, -Inf), bound(p$max, Inf), name,
                    integer = identical(p$type, "integer"),

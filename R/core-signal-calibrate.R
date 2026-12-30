@@ -240,7 +240,7 @@ hr_calibrate_signal <- function(signal, graded, key, method = c("platt", "isoton
       gr_abort(sprintf("`%s` must be one whole number, %d or more.", name, lo),
                class = "gr_bad_setting")
     }
-    as.integer(floor(x))
+    as.integer(min(floor(x), .Machine$integer.max))
   }
   min_errors <- count_arg(min_errors, "min_errors", 0L)
   isotonic_min_items <- count_arg(isotonic_min_items, "isotonic_min_items", 2L)

@@ -234,11 +234,13 @@ test_that("with a cost test, an arm with a run of unknown cost fails the gate", 
   g <- hr_gate(fg_prop(), runs)
   expect_identical(g$reasons, c("the cost per run is not known for every run",
                                 "the new arm did not cost less per run"))
-  # A run of another arm with no cost does not touch the contrast.
+  # A run of another arm with no cost does not touch the contrast. What the
+  # experiment spent is then not known, so its budget was not checked.
   other <- rbind(fg_runs(), data.frame(arm = "third", task = "h001", spent_usd = NA, correct = TRUE))
   g <- hr_gate(fg_prop(), other)
   expect_identical(g$verdict, "pass")
-  expect_true(g$budget_checked)
+  expect_identical(g$spend_unknown, 0L)
+  expect_false(g$budget_checked)
 })
 
 test_that("a signature on a gate result with no budget_checked says the budget was not checked", {

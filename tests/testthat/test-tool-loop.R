@@ -135,3 +135,11 @@ test_that("a reply cut off at the output cap is not reported as finished", {
   expect_error(hr_tool_loop(script(list("x")), ask, add_tool(), continue_cut = NA),
                class = "gr_bad_setting")
 })
+
+test_that("limits past the integer range work as very large ones", {
+  cl <- hr_script_client(list(call_of("c1"), "The sum is 5."))
+  out <- expect_no_warning(hr_tool_loop(cl, ask, add_tool(), model = "mock-model", max_steps = 3e9,
+                                        max_result_chars = 3e9))
+  expect_identical(out$stop, "answered")
+  expect_identical(Filter(function(m) identical(m$role, "tool"), out$messages)[[1]]$content, "5")
+})

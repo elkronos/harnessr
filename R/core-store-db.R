@@ -623,6 +623,11 @@ store_db_write_run <- function(con, parts) {
   h <- parts$head$obj
   steps <- parts$steps$obj$steps %||% list()
   row <- store_run_row(h)
+  # PostgreSQL's INTEGER columns end at 2147483647 and refuse a larger total, so
+  # there these columns hold that; the file's text beside them has the total.
+  if (!inherits(con, "SQLiteConnection")) {
+    for (k in c("tokens_in", "tokens_out", "embed_tokens")) row[[k]] <- as.integer(min(row[[k]], .Machine$integer.max))
+  }
   tr <- if (is.list(h$trace)) h$trace else list()
   run <- as.data.frame(row[c("uid", "run_id", "parent_uid", "supersedes")],
                        stringsAsFactors = FALSE)

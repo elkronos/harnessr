@@ -197,7 +197,8 @@ improve_runs <- function(x) {
     ifelse(is.na(runs[["tags"]]), "", as.character(runs[["tags"]]))
   }
   runs[["arm"]] <- as.character(runs[["arm"]])
-  runs[["task"]] <- as.character(runs[["task"]])
+  # An id held as a number is written in full, as it is in `search_tasks`.
+  runs[["task"]] <- plain_id_text(runs[["task"]])
   runs
 }
 

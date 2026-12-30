@@ -968,8 +968,7 @@ report_runs <- function(rps) {
                item = as_chr1(meta[["item", exact = TRUE]], NA_character_),
                run = as_int1(meta[["run", exact = TRUE]], NA_integer_), status = status,
                calls = as_int1(s$calls, NA_integer_), errors = as_int1(s$errors, NA_integer_),
-               tokens_in = as_int1(s$tokens_in, NA_integer_),
-               tokens_out = as_int1(s$tokens_out, NA_integer_),
+               tokens_in = token_count(s$tokens_in), tokens_out = token_count(s$tokens_out),
                usd = if (is.na(usd)) NA_character_ else formatC(usd, format = "f", digits = 6),
                stringsAsFactors = FALSE)
   })
