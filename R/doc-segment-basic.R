@@ -284,16 +284,11 @@ seg_recursive <- function(doc, spec, client, trace) {
     }), use.names = FALSE)
   }
   pieces <- split_rec(mark_utf8(doc$text), 1L)
-  # The separator is already attached to each piece, so pieces join with "".
-  # But an overlap tail is rebuilt from words and carries no trailing separator,
-  # so joining it with "" welded it onto the next word ("delta" + "alpha" ->
-  # "deltaalpha"), destroying both real words. Use a space when overlap is on,
-  # but not where Chinese or Japanese text has none (see tight_units()).
-  joiner <- if (spec$overlap_tokens > 0L) " " else ""
+  # The separator is already attached to each piece, so pieces join with "",
+  # and the packer puts back the space an overlap tail lost (tail_gap()).
   packed <- pack_units(pieces, spec$max_tokens, spec$overlap_tokens, spec$min_tokens,
-                       joiner = joiner,
-                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec),
-                       tight = if (nzchar(joiner)) tight_units(doc$text, pieces))
+                       joiner = "",
+                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec))
   new_chunks(packed$text, "recursive", spec)
 }
 

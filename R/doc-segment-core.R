@@ -246,13 +246,14 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
         # Measured joined to the unit, for the same reason as above.
         joined <- join_units(buf_prev, tight_prev, joiner)
         want <- min(overlap_tokens, max(max_tokens - tks, 0L))
-        tail_txt <- if (want > 0L) tail_by_tokens(joined, want) else ""
+        tail_of <- function(n) if (n > 0L) tail_gap(tail_by_tokens(joined, n), joined, joiner) else ""
+        tail_txt <- tail_of(want)
         while (nzchar(tail_txt)) {
           excess <- hr_count_tokens(join_units(c(tail_txt, units[i]), c(FALSE, tight[i]), joiner)) -
             max_tokens
           if (excess <= 0L) break
           want <- want - excess
-          tail_txt <- if (want > 0L) tail_by_tokens(joined, want) else ""
+          tail_txt <- tail_of(want)
         }
         if (nzchar(tail_txt)) {
           buf <- tail_txt; from <- from_prev[tail_start(buf_prev, tail_txt)]; carried <- TRUE
@@ -380,10 +381,13 @@ pack_units_balanced <- function(units, max_tokens, overlap_tokens, min_tokens, j
       for (g in seq_len(k)[-1L]) {
         opened <- function(tail_txt) join_units(c(tail_txt, own[g]), c(FALSE, tight[starts[g]]), joiner)
         want <- min(overlap_tokens, max(max_tokens - hr_count_tokens(own[g]), 0L))
-        tail_txt <- if (want > 0L) tail_by_tokens(own[g - 1L], want) else ""
+        tail_of <- function(n) {
+          if (n > 0L) tail_gap(tail_by_tokens(own[g - 1L], n), own[g - 1L], joiner) else ""
+        }
+        tail_txt <- tail_of(want)
         while (nzchar(tail_txt) && hr_count_tokens(opened(tail_txt)) > max_tokens) {
           want <- want - 1L
-          tail_txt <- if (want > 0L) tail_by_tokens(own[g - 1L], want) else ""
+          tail_txt <- tail_of(want)
         }
         if (nzchar(tail_txt)) {
           text[g] <- opened(tail_txt)
@@ -478,6 +482,19 @@ join_units <- function(units, tight, joiner) {
   sep <- ifelse(tight, "", joiner)
   sep[1L] <- ""
   paste0(sep, units, collapse = "")
+}
+
+#' The overlap tail of `text` with the space it needs before the unit after it.
+#'
+#' With `joiner = ""` each unit holds its own separator, and the tail is cut
+#' without the white space `text` ended with, so its last word would run into
+#' the next one. Where `text` ended in none, as in a number cut after its
+#' decimal point, the tail gets none.
+#' @noRd
+tail_gap <- function(tail_txt, text, joiner) {
+  if (nzchar(joiner) || !nzchar(tail_txt)) return(tail_txt)
+  spaced <- function(x) grepl("[[:space:]]$", x)
+  if (spaced(text) && !spaced(tail_txt)) paste0(tail_txt, " ") else tail_txt
 }
 
 #' Which of `units`, cut from `text` in order with only white space dropped

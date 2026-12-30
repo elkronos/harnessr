@@ -105,3 +105,33 @@ test_that("overlap is cut whole from text that ends in a no-break or ideographic
     expect_false(any(grepl("^[[:space:]\u00a0]*[\"\u201d]", ch$text)))
   }
 })
+
+test_that("the recursive segmenter's overlap puts no space inside a word or number", {
+  filler <- paste(sprintf("Group %d kept a diary for the whole of the trial period", 1:12), collapse = ". ")
+  txt <- paste0(filler, ". The mean score was 45.2 points at follow-up. ", filler, ".")
+  cut <- function(txt, ...) {
+    suppressMessages(gr_segment(gr_ingest(txt, gr_ingest_spec(min_chars = 1, clean = "")),
+                                list(method = "recursive", overlap_tokens = 8, ...)))$chunks$text
+  }
+  a <- cut(txt, max_tokens = 48, separators = c("\n\n", "\n", ".", " "))
+  expect_gt(length(a), 2L)
+  expect_true(any(grepl("mean score was 45.2 points at follow-up", a, fixed = TRUE)))
+  # Every chunk is text the document holds, the overlap included.
+  held <- function(chunks, txt) vapply(chunks, function(x) grepl(trimws(x), txt, fixed = TRUE), logical(1))
+  expect_true(all(held(a, txt)))
+  url <- paste0("https://example.org/", paste(rep("abcdefghij", 60), collapse = "/"))
+  long <- paste(filler, url, filler)
+  b <- cut(long, max_tokens = 48, separators = c("\n\n", "\n", " ", ""))
+  expect_true(all(held(b, long)))
+  d <- cut(long, max_tokens = 48)
+  expect_true(all(held(d, long)))
+  # The overlap is still there, and still apart from the word after it.
+  words <- paste(rep(c("delta", "alpha", "gamma"), 60), collapse = " ")
+  w <- cut(words, max_tokens = 32)
+  expect_true(all(unlist(strsplit(trimws(w), " ", fixed = TRUE)) %in% c("delta", "alpha", "gamma")))
+  expect_gt(sum(lengths(strsplit(trimws(w), " ", fixed = TRUE))), 180L)
+  for (packing in c("greedy", "balanced")) {
+    e <- cut(txt, max_tokens = 48, packing = packing, separators = c(".", " "))
+    expect_true(all(held(e, txt)), label = packing)
+  }
+})
