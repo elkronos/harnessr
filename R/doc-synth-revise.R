@@ -27,11 +27,17 @@
 #' licensed a revision saying "proves the drug works", and a revision that added
 #' the hedge "unproven" was rejected for introducing a booster. One missing
 #' `\\b` caused both errors.
+#'
+#' A stem that also begins words that weaken nothing is closed: "few" and
+#' "small" were found in "fewer deaths" and "smaller doses", "tend" in "tendon",
+#' "appear" in "appearance" and "may" in "May 2019", so each of those hid a
+#' dropped hedge, and dropping one of them was refused.
 #' @noRd
-.gr_hedges <- c("may", "might", "could", "suggest", "appear", "seem", "indicat",
-                "tend", "possibl", "potential", "prelimin", "tentativ", "unclear",
+.gr_hedges <- c("may(?:be)?\\b(?!,?[[:space:]]+[0-9])", "might", "could", "suggest",
+                "appear(?:s|ed|ing)?\\b", "seem", "indicat", "tend(?:s|ed|ing|ency|encies)?\\b",
+                "possibl", "potential(?:ly)?\\b", "prelimin", "tentativ", "unclear",
                 "uncertain", "limited evidence", "some evidence", "mixed evidence",
-                "small", "few", "single study", "one study", "two studies",
+                "small\\b", "few\\b", "single study", "one study", "two studies",
                 "cannot", "not clear", "no firm", "caution",
                 # Weakenings the list did not recognise, so a revision that
                 # replaced an over-hedged sentence with a plainly weaker one

@@ -339,3 +339,20 @@ test_that("a full stop inside a quote mark, a bracket or emphasis ends its sente
   expect_identical(harnessr:::split_sentences("\u4ed6\u8bf4\u300c\u597d\u3002\u300d\u4e8c\u3002"),
                    c("\u4ed6\u8bf4\u300c\u597d\u3002\u300d", "\u4e8c\u3002"))
 })
+
+test_that("words that only begin like a hedge are no hedge", {
+  hedges <- function(x) sum(harnessr:::count_marks(tolower(x), harnessr:::.gr_hedges))
+  for (x in c("Fewer patients died", "The smallest dose", "Tendon and tender points fell",
+              "Evoked potentials rose", "Enrolled in May 2019", "Closed on May 3, 2019",
+              "The appearance of the wound")) expect_identical(hedges(x), 0L, info = x)
+  for (x in c("Few patients died", "A small trial", "It tends to fall", "It tended to fall",
+              "A tendency to fall", "A potential benefit", "It potentially helps", "It may help",
+              "Maybe it helps", "It appears to help", "It suggested a fall")) {
+    expect_identical(hedges(x), 1L, info = x)
+  }
+  guard <- function(b, a) harnessr:::strength_guard(b, a)$ok
+  expect_false(guard("The drug may reduce deaths [study 1].", "The drug leads to fewer deaths [study 1]."))
+  expect_false(guard("Exercise may reduce injury [study 1].", "Exercise reduces tendon injury [study 1]."))
+  expect_true(guard("Tendon pain fell [study 1].", "Pain fell [study 1]."))
+  expect_true(guard("In May 2019 the pain fell [study 1].", "In 2019 the pain fell [study 1]."))
+})
