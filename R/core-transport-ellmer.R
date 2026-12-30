@@ -98,7 +98,10 @@
 #'
 #' A JSON schema ellmer cannot express is sent as an instruction in the prompt
 #' instead of as structured output, and warned about once (`gr_ellmer_schema`).
-#' Every schema this package sends converts.
+#' Every schema this package sends converts. A limit an ellmer type has no place
+#' for (`minimum`, `maxItems`, `pattern`, an `enum` of numbers) goes into the
+#' field's description, where the model reads it and the provider does not
+#' enforce it.
 #'
 #' Each call is independent. An ellmer chat accumulates turns, and this package
 #' issues many unrelated calls per run, so every call runs against a fresh deep
@@ -729,6 +732,9 @@ ellmer_usage <- function(chat, params, txt) {
 #' (claims, outline, preview plans) and arrays of arrays (claim reconciliation)
 #' were refused the same way.
 #'
+#' Limits a type has no place for are written into its description
+#' (ellmer_limits()): dropped, the model was free to rate 9 out of 5.
+#'
 #' A field that is nullable, or that the object does not list as required,
 #' becomes `required = FALSE` in ellmer, which sends it as nullable to
 #' providers that demand every field and as optional to the rest. Descriptions
@@ -750,6 +756,7 @@ ellmer_type <- function(schema, null_in_enum = FALSE) {
     if (length(kind) != 1L) return(NULL)
     req <- required && !("null" %in% types)
     desc <- if (is.character(p$description) && length(p$description) == 1L) p$description
+    desc <- ellmer_limits(p, kind, desc)
     switch(kind,
       string = {
         if (length(p$enum)) {
@@ -778,7 +785,7 @@ ellmer_type <- function(schema, null_in_enum = FALSE) {
       object = {
         props <- p$properties
         if (!is.list(props) || !length(props) || is.null(names(props))) return(NULL)
-        need <- as.character(unlist(p$required %||% names(props), use.names = FALSE))
+        need <- as.character(unlist(p$required, use.names = FALSE))
         fields <- list()
         for (nm in names(props)) {
           ty <- convert(props[[nm]], nm %in% need)
@@ -794,4 +801,23 @@ ellmer_type <- function(schema, null_in_enum = FALSE) {
     return(NULL)
   }
   tryCatch(convert(schema), error = function(e) NULL)
+}
+
+#' The JSON Schema keywords that limit a value and that ellmer's types lack.
+#' @noRd
+.gr_ellmer_limits <- c("enum", "const", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+                       "multipleOf", "minLength", "maxLength", "pattern", "format", "minItems",
+                       "maxItems", "uniqueItems", "minProperties", "maxProperties")
+
+#' A field's description with the limits its ellmer type cannot carry added,
+#' as the schema writes them. A string's `enum` is carried by the type.
+#' @noRd
+ellmer_limits <- function(p, kind, desc) {
+  has <- setdiff(intersect(.gr_ellmer_limits, names(p)), if (kind == "string") "enum")
+  limits <- p[has]
+  limits <- limits[lengths(limits) > 0L]
+  if (!length(limits)) return(desc)
+  if (!is.null(limits$enum)) limits$enum <- as.list(limits$enum)
+  json <- jsonlite::toJSON(label_utf8_deep(limits), auto_unbox = TRUE, null = "null", digits = NA)
+  paste(c(desc, paste0("The value must meet this JSON Schema: ", as.character(json))), collapse = " ")
 }

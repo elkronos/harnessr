@@ -112,3 +112,10 @@ test_that("an object inside a list is written with the same arguments as on its 
     expect_identical(write(list(d = doc)), paste0('{"d":', write(doc), "}"))
   }
 })
+
+test_that("a ledger proposal in an upper-case JSON fence is read", {
+  text <- '{"deltas":[{"op":"drop","id":"x1"}]}'
+  want <- harnessr:::conv_ledger_parse(text)
+  expect_length(want, 1L)
+  expect_identical(harnessr:::conv_ledger_parse(paste0("```JSON\n", text, "\n```")), want)
+})

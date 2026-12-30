@@ -252,3 +252,51 @@ test_that("the machine's git attributes are read for the user's checkout, and no
   expect_length(apply, 3L)
   expect_true(all(is.na(apply)))
 })
+
+test_that("a write to a private file never holds the text in a readable one", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("private.txt" = "old\n")))
+  on.exit(sb$dispose())
+  f <- file.path(sb$root, "private.txt")
+  Sys.chmod(f, "600", use_umask = FALSE)
+  open <- NULL
+  # The text is worked out when it is written, so this sees the file it goes to.
+  sb$write("private.txt", {
+    open <- file.mode(list.files(sb$root, pattern = "^[.]ag-write-", all.files = TRUE, full.names = TRUE))
+    "new\n"
+  })
+  expect_identical(sb$read("private.txt"), "new\n")
+  expect_length(open, 1L)
+  if (.Platform$OS.type != "windows") expect_identical(format(as.octmode(open)), "600")
+})
+
+test_that("a private file put back after a test run is never held in a readable one", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("private.txt" = "old\n")))
+  on.exit(sb$dispose())
+  f <- file.path(sb$root, "private.txt")
+  sb$write("private.txt", "secret\n")
+  Sys.chmod(f, "600", use_umask = FALSE)
+  open <- character(0)
+  write <- sb$write
+  # The text is worked out when it is written, so this sees the file it goes to.
+  sb$write <- function(path, text) {
+    write(path, {
+      tmp <- list.files(sb$root, pattern = "^[.]ag-write-", all.files = TRUE, full.names = TRUE)
+      if (length(text)) open <<- c(open, format(as.octmode(file.mode(tmp))))
+      text
+    })
+  }
+  ag_exec_tidy(sb, unlink(f))
+  expect_identical(sb$read("private.txt"), "secret\n")
+  expect_length(open, 1L)
+  # Windows has no modes for a group and others.
+  if (.Platform$OS.type != "windows") {
+    expect_identical(open, "600")
+    expect_identical(format(file.mode(f)), "600")
+    # A file that cannot be written to comes back too, with its mode.
+    Sys.chmod(f, "400", use_umask = FALSE)
+    ag_exec_tidy(sb, unlink(f))
+    expect_identical(sb$read("private.txt"), "secret\n")
+    expect_identical(open, c("600", "600"))
+    expect_identical(format(file.mode(f)), "400")
+  }
+})

@@ -49,7 +49,8 @@
 #' replies. [hr_options()] lists the shapes masked.
 #'
 #' A trace read back with [hr_trace_read()] can be saved again, to mask a copy
-#' for example. The copy keeps the run's `run_id`.
+#' for example. The copy keeps the run's `run_id`, and its `masked` counts the
+#' strings masked in the file it was read from as well.
 #'
 #' @param trace A `gr_trace`.
 #' @param path Destination file.
@@ -78,6 +79,9 @@ hr_trace_save <- function(trace, path) {
     out <- m$value
     out$masked <- m$n
   }
+  # A trace read back from a masked file still holds what was masked then.
+  before <- as_int1(trace$masked_at_save, NA_integer_)
+  if (!is.na(before)) out$masked <- before + (out[["masked", exact = TRUE]] %||% 0L)
   write_text_atomic(as.character(as_json.default(out, pretty = TRUE)), path)
   invisible(path)
 }
@@ -107,7 +111,8 @@ trace_save_list <- function(trace) {
 #' a rename, so `path` holds either its old content or all of the new. The
 #' temporary name follows the cache's (`<path>.tmp-<pid>`). A `path` that is a
 #' symbolic link is followed: the link stays, and the file it points to gets
-#' the new content. A file already there keeps its permissions. A failure, an
+#' the new content. A file already there keeps its permissions, and the
+#' temporary file is the owner's alone while it is written. A failure, an
 #' interrupt included, removes the temporary file; a failure raises
 #' `hr_trace_unsaved` with the reason the system gave.
 #' @noRd
@@ -115,10 +120,21 @@ write_text_atomic <- function(text, path) {
   target <- link_target(path)
   tmp <- paste0(target, ".tmp-", Sys.getpid())
   done <- FALSE
-  on.exit(if (!done && file.exists(tmp) && !dir.exists(tmp)) unlink(tmp, expand = FALSE), add = TRUE)
+  # By force: Windows removes no read-only file without it.
+  clear <- function() {
+    if (file.exists(tmp) && !dir.exists(tmp)) unlink(tmp, force = TRUE, expand = FALSE)
+  }
+  on.exit(if (!done) clear(), add = TRUE)
   mode <- if (file.exists(target) && !dir.exists(target)) file.mode(target) else NA
   cause <- NULL
   ok <- tryCatch({
+    if (!is.na(mode)) {
+      # Closed to others while still empty: a session killed during the write
+      # would leave the text of a private file readable.
+      clear()
+      file.create(tmp)
+      Sys.chmod(tmp, "0600", use_umask = FALSE)
+    }
     write_lines_raw(text, tmp)
     if (!is.na(mode)) Sys.chmod(tmp, mode, use_umask = FALSE)
     file.rename(tmp, target)

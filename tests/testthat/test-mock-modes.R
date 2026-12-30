@@ -105,3 +105,17 @@ test_that("offline_only refuses a request that would reach a model, not a mock",
   res <- tryCatch(hr_call(b, "hi", model = "mock-model"), hr_offline_only = function(e) "refused")
   expect_true(identical(res, "refused") || isFALSE(res$ok))
 })
+
+test_that("at_cap keeps the tool calls and the model of the handler's reply", {
+  call <- list(list(id = "c1", name = "t", arguments = "{}"))
+  cl <- hr_mock_client(function(m, p) gr_result(TRUE, text = "", tool_calls = call, served_model = "served-1",
+                                                usage = list(input = 7L, output = 2L)), mode = "at_cap")
+  res <- hr_call(cl, "hi", tools = hr_tool("t", "d"), max_output = 50L)
+  expect_true(res$ok)
+  expect_identical(res$tool_calls[[1]]$name, "t")
+  expect_identical(res$served_model, "served-1")
+  expect_identical(res$finish_reason, "length")
+  expect_true(res$incomplete)
+  # Billed at the full cap, whatever the handler said it used.
+  expect_identical(res$usage$output, 50L)
+})

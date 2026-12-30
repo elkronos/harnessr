@@ -1633,10 +1633,12 @@ weaker_provenance <- function(a, b) {
 }
 
 #' What a count made here is: "counted" with tiktoken, which encodes as the
-#' OpenAI models do, and "estimated" with any other tokenizer.
+#' OpenAI models do, and "estimated" with any other tokenizer, a function
+#' registered under that name included.
 #' @noRd
 local_provenance <- function() {
-  if (identical(hr_options("tokenizer"), "tiktoken")) "counted" else "estimated"
+  own <- is.null(hr_state$tokenizers[["tiktoken", exact = TRUE]])
+  if (own && identical(hr_options("tokenizer"), "tiktoken")) "counted" else "estimated"
 }
 
 #' One usage record, its fields always in this order.
@@ -1675,6 +1677,14 @@ handler_result <- function(out, model, prompt_tokens) {
     # A reply that only asks for tools has no text; its arguments are what the
     # model wrote, and are counted as its output when the handler says nothing.
     counted <- reply_counted_text(txt, calls)
+    # A reply with neither text nor calls is no answer, whoever built it: the
+    # rule a handler's "" is held to below.
+    if (isTRUE(out$ok) && !length(calls) && !nzchar(trimws(txt))) {
+      out$ok <- FALSE
+      txt <- ""
+      if (is.null(out$error)) out$error <- "empty completion"
+      if (is.na(as_chr1(out$finish_reason, NA_character_))) out$finish_reason <- "empty"
+    }
     if (is.list(usage) && is.null(usage$provenance) && nzchar(counted) &&
         identical(as_int1(usage$input, NA_integer_), 0L) &&
         identical(as_int1(usage$output, NA_integer_), 0L)) {
