@@ -229,16 +229,21 @@ figure_unmark <- function(txt, word = "study") {
 
 #' A pattern for "study" or "studies" after words that say which one, so that a
 #' number after it is a figure: "this study", "their study", "Smith's study",
-#' "the present study", "a large Danish study", "two studies".
+#' "the present study", "a large Danish study", "a randomised, double-blind,
+#' placebo-controlled study", "two studies".
 #'
-#' A word may stand between, or two when one of them is a word a study is often
-#' described by. It is no preposition or conjunction, as in "each arm of study
-#' 12"; nor, after "this" or "these" and in a pair, a verb, as in "this
-#' contradicts study 12" and "the authors cite study 12". "The studies" alone
-#' may be followed by ids: "the studies 12 to 15".
+#' Any number of words that studies are often described by may stand between,
+#' with commas or "and" among them, and one other word. A comma or "and" right
+#' before "study" ends the description: "the two trials, study 12". The other
+#' word is no preposition or conjunction, as in "each arm of study 12"; nor,
+#' unless it comes first after "a" or "the", a verb, as in "this contradicts
+#' study 12" and "the two authors cite study 12". What may follow it is less,
+#' for "the review excluded study 12" names one. "The studies" alone may be
+#' followed by ids: "the studies 12 to 15".
 #' @noRd
 study_described <- function(w, plural, sp) {
-  any_of <- function(...) paste0("(?:", paste(c(...), collapse = "|"), ")(?![\\p{L}\\p{N}])")
+  end <- "(?![\\p{L}\\p{N}])"
+  any_of <- function(...) paste0("(?:", paste(c(...), collapse = "|"), ")", end)
   number <- c("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
   points <- c("this", "that", "these", "those")
   owner <- c("a", "an", "each", "every", "per", "any", "no", "another", "one", "other", "same",
@@ -246,42 +251,70 @@ study_described <- function(w, plural, sp) {
              "first", "second", "third")
   # These go with the plural: "both study 12 and study 14" names two.
   several <- c("some", "all", "both", "most", "many", "few", "several", "other", number)
-  usual <- c(number, "one", "first", "second", "third", "fourth", "fifth", "last", "only", "own", "same",
-             "other", "single", "present", "current", "whole", "entire", "full", "overall", "main",
-             "primary", "original", "initial", "final", "new", "newer", "old", "older", "recent",
-             "earlier", "later", "previous", "prior", "pilot", "parent", "index", "large", "larger",
-             "largest", "small", "smaller", "smallest", "big", "bigger", "biggest", "long", "longer",
-             "longest", "short", "shorter", "included", "excluded", "eligible", "combined", "pooled",
-             "completed", "extended", "published", "unpublished", "selected", "controlled",
-             "uncontrolled", "randomi[sz]ed", "non-?randomi[sz]ed", "blinded", "unblinded", "blind",
-             "nested", "matched", "clinical", "observational", "experimental", "prospective",
-             "retrospective", "longitudinal", "cross-?sectional", "sectional", "cohort", "control",
-             "case-?control", "crossover", "multicent(?:re|er)", "follow-?up", "feasibility",
-             "validation", "replication")
+  plain <- c("present", "current", "whole", "entire", "full", "overall", "main", "primary", "original",
+             "initial", "final", "new", "newer", "old", "older", "recent", "early", "earlier", "later",
+             "previous", "prior", "large", "larger", "small", "smaller", "big", "bigger", "long",
+             "longer", "short", "shorter", "randomi[sz]ed", "non-?randomi[sz]ed", "blinded",
+             "unblinded", "controlled", "uncontrolled", "clinical", "observational", "experimental",
+             "prospective", "retrospective", "longitudinal", "international", "national", "regional")
+  usual <- c(plain, number, "one", "first", "second", "third", "fourth", "fifth", "last", "only", "own",
+             "same", "other", "single", "double", "triple", "blind", "open", "label", "placebo",
+             "sham", "active", "actively", "well", "pilot", "parent", "index", "largest", "smallest",
+             "biggest", "longest", "eligible", "nested", "cross-?sectional", "sectional", "cohort",
+             "control", "case-?control", "crossover", "multi-?(?:cent(?:re|er)|national|site)",
+             "follow-?up", "extension", "feasibility", "validation", "replication", "safety",
+             "efficacy", "registry", "birth", "twin", "field", "population", "community", "hospital",
+             "diabetes", "genetics", "united", "states", "netherlands", "wales")
+  # After a noun these may be its verb: "the authors published study 12".
+  verbal <- c("included", "excluded", "combined", "pooled", "completed", "extended", "published",
+              "unpublished", "selected", "matched")
   link <- any_of("of", "in", "on", "at", "by", "to", "for", "from", "with", "within", "without", "than",
                  "as", "and", "or", "but", "nor", "vs", "versus", "via", "per", "like", "unlike", "into",
                  "over", "under", "after", "before", "since", "until", "between", "among", "across",
                  "against", "about", "while", "where", "when", "if", "that", "because", "except", "see",
+                 "including", "excluding", "citing", "using", "regarding", "concerning", "resembling",
                  "is", "are", "was", "were", "be", "has", "have", "had", "did", "do", "does", "may",
                  "can", "not", w, plural)
-  verb <- paste0("(?:[\\p{L}-]*(?:(?<!ou)s|ed)|cite|confirm|support|match|follow|contradict|exceed|agree|",
+  # "Analysis" and "illness" are none.
+  verb <- paste0("(?:[\\p{L}-]*(?:(?<![ius])s|ed)|cite|confirm|support|match|follow|contradict|exceed|agree|",
                  "include|resemble|mirror|echo|extend|repeat|replicate|reflect|call|found|led|made|ran|",
-                 "saw|gave|began|met|used|use)(?![\\p{L}\\p{N}])")
-  word <- "[\\p{L}\\p{N}][\\p{L}\\p{N}'\u2019\u2010\u2011-]*"
-  gap <- paste0(sp, "+")
-  often <- any_of(usual)
+                 "saw|gave|began|met|used|use)", end)
+  hyphen <- "[-\u2010\u2011\u2013]"
+  word <- "[\\p{L}\\p{N}][\\p{L}\\p{N}'\u2019\u2010\u2011\u2013-]*"
   free <- sprintf("(?!%s)%s", link, word)
-  noun <- sprintf("(?:%s|(?!%s)%s)", often, verb, free)
-  pair <- sprintf("(?:%s%s%s|%s%s%s)%s", often, gap, noun, noun, gap, often, gap)
-  possessor <- "\\p{L}+(?:'s|\u2019s|s'|s\u2019)"
-  start <- "(?<![\\p{L}\\p{N}'\u2019-])"
+  noun <- sprintf("(?!%s)%s", verb, free)
   study <- sprintf("(?:%s|%s)\\b", w, plural)
-  paste0(start, "(?:(?:", any_of(points), gap, "(?:", noun, gap, "|", pair, ")?",
-         "|(?:", any_of(owner), "|", possessor, ")", gap, "(?:", free, gap, "|", pair, ")?",
-         "|the", gap, "(?:", free, gap, "|", pair, ")",
-         ")", study,
-         "|(?:", any_of(several), gap, "(?:", free, gap, "|", pair, ")?|[0-9]+", gap, ")", plural, "\\b",
-         "|the", gap, w, "\\b)")
+  # Between describing words, not before "study". "Of the two, only study 12"
+  # and "the pilot, notably study 12" describe none.
+  aside <- sprintf("(?!%s|%s|(?!only\\b|early\\b)\\p{L}+ly%s+%s)", study,
+                   any_of("both", "either", "neither", "even", "perhaps", "just", "also", "then"), sp, study)
+  gap <- sprintf("(?:%s*,%s*(?:and%s+)?(?!only\\b)%s|%s+(?:and|or|but)%s+%s|%s+)",
+                 sp, sp, sp, aside, sp, sp, aside, sp)
+  # A name or an adjective made of one: "Danish", "Framingham".
+  name <- sprintf("(?!%s|%s)(?-i:\\p{Lu})%s", link, verb, sub("^\\[[^]]*\\]", "", word))
+  phase_no <- "(?:[0-9]+[abc]?|iv|i{1,3}[abc]?|one|two|three|four)"
+  phase <- sprintf("phases?%s+%s(?:%s*(?:/|%s)%s*%s)?%s", sp, phase_no, sp, hyphen, sp, phase_no, end)
+  # A verb may have a hyphen too: "the authors re-analysed study 12".
+  joined <- sprintf("[\\p{L}\\p{N}]+(?:%s[\\p{L}\\p{N}]+)+%s", hyphen, end)
+  design <- sprintf("[\\p{L}\\p{N}-]+%s(?:controlled|based|blinded|randomi[sz]ed)%s", hyphen, end)
+  based <- sprintf(paste0("(?:population|community|hospital|school|home|web|registry|practice|industry)%s+",
+                          "(?:based|funded|sponsored)%s"), sp, end)
+  adverb <- sprintf("\\p{L}+ly(?!%s+%s)%s", sp, study, end)
+  after <- c(any_of(usual), phase, design, based, adverb, sprintf("(?!%s)%s", verb, joined), name)
+  first <- c(after, any_of(verbal), sprintf("(?!re%s)%s", hyphen, joined), paste0("un\\p{L}+ed", end))
+  # Each run of words is read one way only, so that a long one takes no longer.
+  run <- function(v, n) sprintf("(?:(?:%s)%s)%s+", paste(v, collapse = "|"), gap, n)
+  told <- sprintf("(?:%s|%s)%s+\\p{L}+ed%s", any_of(plain), adverb, sp, end)
+  others <- run(after, "*")
+  pointed <- sprintf("%s(?:%s%s+%s)?", run(first, "*"), noun, sp, others)
+  owned <- sprintf("(?:%s(?:%s%s+%s)?|%s%s+%s)?", run(c(told, first), "+"), noun, sp, others,
+                   free, sp, others)
+  possessor <- "\\p{L}+(?:'s|\u2019s|s'|s\u2019)"
+  # The first group is set where only the plural may follow.
+  sprintf(paste0("(?<![\\p{L}\\p{N}'\u2019-])(?:%s%s+%s%s|",
+                 "(?:(%s|[0-9]+(?=%s+%s\\b))|%s|%s|the(?!%s+%s\\b))%s+%s(?(1)%s\\b|%s))"),
+          any_of(points), sp, pointed, study,
+          any_of(several), sp, plural, any_of(owner), possessor, sp, plural, sp, owned, plural, study)
 }
 
 #' The figures a text states.

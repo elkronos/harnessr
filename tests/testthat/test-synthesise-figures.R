@@ -787,3 +787,48 @@ test_that("a figure after a study described in words is checked", {
   expect_identical(s$figures$number, c("860", "77"))
   expect_identical(s$figures$backed, c(FALSE, FALSE))
 })
+
+test_that("a figure after a study described in several words is checked", {
+  f <- function(s) harnessr:::figure_find(s)$written
+  for (s in c("In the randomised placebo-controlled study", "In this placebo-controlled study",
+              "In the double-blind placebo-controlled study", "In a randomised, double-blind study",
+              "In a randomised, controlled study", "In this population-based study",
+              "In a large population-based cohort study", "In the large, multicentre study",
+              "In a phase 3 study", "In a phase III study", "In this phase 2b/3 study",
+              "In a randomised, double-blind, placebo-controlled, phase 3 study",
+              "In the open-label extension study", "In a randomized, double blind, placebo controlled study",
+              "In a randomised, double-blind, and placebo-controlled study",
+              "In a large and well-designed Danish birth cohort study", "In the Framingham Heart Study",
+              "In this diabetes study", "In the first and only study", "In a large, early study",
+              "In a large, international study", "In Smith's large, open-label study",
+              "In two large, randomised studies", "In this industry-funded study",
+              "In a recently published study", "In the previously reported pilot study",
+              "In the reported randomised study", "In a 12-week,\ndouble\u2011blind study")) {
+    got <- f(paste(s, "860 patients improved."))
+    expect_identical(got[length(got)], "860", info = s)
+  }
+  # The study's number is still none.
+  for (s in c("each arm of study 12", "this contradicts study 12", "the authors cite study 12",
+              "their data suggest study 12", "this directly contradicts study 12",
+              "the large trial contradicts study 12", "the Danish authors cite study 12",
+              "the Cochrane review excluded study 12", "the authors re-analysed study 12",
+              "this re-analyses study 12", "the authors previously reported study 12",
+              "of the two, only study 12 improved", "in the first, study 12", "the two trials, study 12",
+              "the pilot, notably study 12", "in the placebo-controlled, study 12",
+              "the placebo-controlled trial and study 12", "the main analysis excluding study 12",
+              "a phase 3 trial, study 12", "a large, randomised trial like study 12",
+              "a randomised, double-blind trial (study 12)")) {
+    expect_length(f(s), 0L)
+  }
+  # Time grows with the text, not faster.
+  long <- paste("In the", strrep("large, double blind placebo controlled Danish ", 2000L), "study 860")
+  expect_lt(system.time(f(long))[["elapsed"]], 20)
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
+  expect_warning(s <- suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"), client = hr_mock_client(paste(
+      "In the randomised placebo-controlled study 860 patients improved [study 1].",
+      "In a large, phase 3 study 77 fell [study 1].")))),
+    class = "gr_synth_unbacked_figures")
+  expect_identical(s$figures$number, c("860", "77"))
+  expect_identical(s$figures$backed, c(FALSE, FALSE))
+})
