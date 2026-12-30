@@ -71,7 +71,8 @@ print.hr_verdict <- function(x, ...) {
 #'     not count as differences. The quote must stand as whole words and
 #'     whole numbers: `"2.1 million"` is not found in `"12.1 million"`, nor
 #'     `"200'000"` in `"1'200'000"`, or the same grouped with no-break
-#'     spaces. A source that is missing (`NA`) is an `"error"`. Give
+#'     spaces, nor `"can"` in `"can't"`. A source that is missing (`NA`)
+#'     is an `"error"`. Give
 #'     `ctx = list(match = "exact")` for the plain test, which takes the
 #'     quote as a run of characters, case and all. An empty quote is an
 #'     `"error"`.}
@@ -397,7 +398,11 @@ find_all <- function(needle, text) {
 #' "25%" and "rose by 2" in "rose by 2.5%" are all cuts. An apostrophe or a
 #' no-break space is a thousands mark where one to three digits stand before
 #' it and three after it ("1'200'000"); a plain space may part two numbers
-#' ("in 2020 200 units"), so it is none. A cut too is a number that
+#' ("in 2020 200 units"), so it is none. A letter with a combining accent
+#' after it is one letter, so "cafe" is a cut of the same word with the accent
+#' as a character of its own. "can" is a cut of "can't", which says the
+#' opposite; a word before any other ending with an apostrophe ("the company"
+#' in "the company's") is not. A cut too is a number that
 #' lost its minus sign ("5%" from "-5%"), and one that took a joining dash
 #' for a sign ("-10%" from "5%-10%"); quote_dash() tells the two apart. An em
 #' dash is never a sign, so a quote may start with one only when it was given
@@ -426,8 +431,19 @@ quote_edges_ok <- function(q, src, i, marks = src, em = FALSE, joins = src) {
       (ch(marks, i) == "\u2014" || quote_dash(src, i) == "joins")) {
     return(FALSE)
   }
-  if (word(first) && word(before)) return(FALSE)
-  if (word(last) && word(after)) return(FALSE)
+  accent <- function(c) grepl("^\\p{M}$", c, perl = TRUE)
+  # The letter that an accent at `k` of `x` belongs to, or what stands at `k`.
+  base <- function(x, k) {
+    while (accent(ch(x, k))) k <- k - 1L
+    ch(x, k)
+  }
+  end <- word(base(src, i + n - 1L))
+  if (accent(first) || (word(first) && word(base(src, i - 1L)))) return(FALSE)
+  if (end && (word(after) || accent(after))) return(FALSE)
+  if (end && after == "'" && ch(src, i + n + 1L) == "t" &&
+      !word(ch(src, i + n + 2L)) && !accent(ch(src, i + n + 2L))) {
+    return(FALSE)
+  }
   # A number that goes on: "2" before ".5", "1" after "12.", and the same
   # with the mark on the quote's side.
   if (digit(first) && mark(before) && digit(ch(src, i - 2L))) return(FALSE)

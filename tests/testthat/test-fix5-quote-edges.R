@@ -124,3 +124,23 @@ test_that("a missing source is an error, not a passage that reads NA", {
   expect_identical(hr_verify("quote", list(quote = "One.", source = ""))$status, "failed")
   expect_identical(hr_verify("quote", list(quote = "One.", source = character(0)))$status, "failed")
 })
+
+test_that("a quote is not cut out of a contraction or an accented letter", {
+  acute <- "\u0301"
+  quote_table(list(
+    c("the supplier can", "The supplier can't deliver before May."),
+    c("the supplier can", "The supplier can\u2019t deliver before May."),
+    c("the supplier can.", "The supplier can't."),
+    c("cafe", paste0("The cafe", acute, " is open.")),
+    c("the caf", paste0("The cafe", acute, " is open.")),
+    c("s open", paste0("It i", acute, "s open."))), "failed")
+  quote_table(list(
+    c("the supplier can't", "The supplier can't deliver before May."),
+    c("the supplier can", "'The supplier can' is what it said."),
+    c("the company", "The company's costs rose."),
+    c("the company", "The company\u2019s costs rose."),
+    c("eau", "Il boit de l'eau."),
+    c(paste0("cafe", acute), paste0("The cafe", acute, " is open.")),
+    # The mark after a tick belongs to the tick.
+    c("done", "\u2714\ufe0fDone")), "passed")
+})
