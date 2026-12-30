@@ -44,10 +44,11 @@ normalise_for_match <- function(x) {
 #' as curly quotes are: a French or Japanese quotation wrapped in them failed
 #' to verify where the same quotation in English quote marks did. The spaces
 #' that group no digits (the typographic spaces and the ideographic space) are
-#' spaces, which `[[:space:]]` does not match.
+#' spaces, which `[[:space:]]` does not match. The micro sign is the Greek
+#' letter mu, as the two are one unit: a source may have either in "5 mcg".
 #'
-#' `keep = TRUE` folds only the quote marks, the full-width forms, those
-#' spaces, the hyphens and the minus sign, and keeps case, the en dash, em
+#' `keep = TRUE` folds only the quote marks, the full-width forms, the micro
+#' sign, those spaces, the hyphens and the minus sign, and keeps case, the en dash, em
 #' dash and horizontal bar, and the no-break and thin spaces as they were:
 #' what match_source() hands the boundary test.
 #' @noRd
@@ -59,7 +60,7 @@ fold_for_match <- function(x, keep = FALSE) {
   x <- gsub("[\u201c\u201d\u201e\u201f\u2033\u00ab\u00bb\u300c\u300d\u300e\u300f]", '"', x,
             perl = TRUE)
   x <- gsub("[\u2000-\u2006\u2008\u200a\u205f\u3000]", " ", x, perl = TRUE)
-  x <- fold_width(x)
+  x <- fold_width(gsub("\u00b5", "\u03bc", x, fixed = TRUE))
   if (keep) return(gsub("[\u2010\u2011\u2012\u2212]", "-", x, perl = TRUE))
   x <- gsub("[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]", "-", x, perl = TRUE)
   x <- gsub("[\u00a0\u2007\u2009\u202f]", " ", x, perl = TRUE)

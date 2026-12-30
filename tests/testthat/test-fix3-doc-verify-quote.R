@@ -140,3 +140,17 @@ test_that("a value is not certified by a quotation cut after its sign", {
   expect_false(x$evidence$verified[1])
   expect_equal(x$table$n_unverified, 1)
 })
+
+test_that("the micro sign and the Greek letter mu are the same unit in a quotation", {
+  micro <- "The dose was 5 \u00b5g daily in the treated arm."
+  mu <- "The dose was 5 \u03bcg daily in the treated arm."
+  for (x in list(c(micro, mu), c(mu, micro))) {
+    got <- harnessr:::verify_spans(x[1], x[2])
+    expect_true(got$verified)
+    expect_equal(got$match, 1)
+    expect_identical(got$quote_edits, 0L)
+    expect_identical(got$quote_status, harnessr:::verify_spans(mu, mu)$quote_status)
+  }
+  # Another unit is still another dose.
+  expect_false(harnessr:::verify_spans(sub("\u00b5g", "mg", micro), mu)$verified)
+})
