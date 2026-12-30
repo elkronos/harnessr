@@ -167,8 +167,8 @@
 #' effect, and a population outside the list is not recognised, so a merge
 #' they do not catch is still possible, and opposite findings can end up under
 #' one wording. Look for `merged with` in `note` to see what was merged. The
-#' merged claim takes the wording of the member most studies support, then the one fewest contradict, then the first in a
-#' fixed order, not the longest, so the result does not depend on
+#' merged claim takes the wording of the member most studies support, then the
+#' one fewest contradict, then the first in a fixed order, not the longest, so the result does not depend on
 #' the order of the table. Its `note` names every other wording it absorbed so
 #' that it can be seen, and a group mixing claims of different `kind` is warned
 #' about.
