@@ -287,3 +287,44 @@ test_that("a reply cap given to the loop context reaches the request and grows o
                                ctx)
   expect_identical(caps[1:2], c(1000L, 2000L))
 })
+
+test_that("a provider failure after an earlier refusal is an error, not a budget stop", {
+  skip_if_no_agent()
+  script <- list(ag_turn(ag_tc("c1", "bash", command = "seq 1 3")))
+  client <- function(retry_refused = NULL) hr_mock_client(function(messages, params) {
+    if (!any(vapply(messages, function(m) identical(m$role, "tool"), NA))) {
+      return(gr_result(TRUE, "", finish_reason = "tool_calls", tool_calls = script[[1]]$tool_calls,
+                       usage = list(input = 50L, output = 10L)))
+    }
+    gr_result(FALSE, "", error = "HTTP 503", status = 503L, retryable = TRUE)
+  })
+  local_registries()
+  hr_register_model("reviewer-model", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 0)
+  old <- hr_options(allowed_models = "mock-model")
+  on.exit(hr_options(old), add = TRUE)
+  cl <- client()
+  res <- ag_toy_run(NULL, client = cl, config = hr_config("automated", safety.command_allowlist = TRUE),
+                    approve_rules = ag_approve_rules("seq 1 3", reviewer = cl, reviewer_model = "reviewer-model"))
+  expect_true(res$trace$budget_stop)
+  expect_identical(res$status, "error")
+  expect_identical(res$failure_kind, "model_error")
+  # The agent's own request refused is a budget stop, and names what refused it.
+  no <- ag_toy_run(NULL, client = cl, config = hr_config("automated", budget.max_calls = 1))
+  expect_identical(no$status, "budget")
+  expect_identical(no$stop_reason, "calls")
+})
+
+test_that("a request whose retry a limit refused is still a budget stop", {
+  skip_if_no_agent()
+  ctx <- fix3_ctx()
+  for (limit in c("cost", "stopped")) {
+    local_mocked_bindings(hr_call = function(...) {
+      res <- gr_result(FALSE, "", error = "HTTP 503", status = 503L, retryable = TRUE)
+      res$retry_refused <- limit
+      res
+    }, .package = "harnessr")
+    state <- harnessr:::ag_loop_react_min(harnessr:::ag_loop_state(list(list(role = "user", content = "Fix f."))), ctx)
+    expect_identical(state$status, if (limit == "stopped") "stopped" else "budget")
+    expect_identical(state$stop_reason, if (limit == "stopped") "stop_requested" else "cost")
+  }
+})

@@ -352,11 +352,14 @@ ag_loop_react_min <- function(state, ctx) {
                               ag_thinking_body(ctx$thinking, ctx$client,
                                                ctx$info_model %ag||% ctx$model)))
     if (!isTRUE(res$ok)) {
-      if (isTRUE(tr$budget_stop)) {
-        hr_trace_event(tr, "cap", limit = tr$stop_reason %ag||% "budget", value = state$step)
+      # What refused this request or its retry. The trace's own mark also stays
+      # after a refusal the run went on from, such as that of a summary.
+      if (isTRUE(res$refused) || !is.null(res$retry_refused)) {
+        limit <- (if (isTRUE(res$refused)) res$refusal$limit else res$retry_refused) %ag||% "budget"
+        hr_trace_event(tr, "cap", limit = limit, value = state$step)
         # Asked to stop after the check above and before the request went out.
-        if (identical(tr$stop_reason, "stopped")) return(stop_with("stopped", "stop_requested"))
-        return(stop_with("budget", tr$stop_reason %ag||% "budget"))
+        if (identical(limit, "stopped")) return(stop_with("stopped", "stop_requested"))
+        return(stop_with("budget", limit))
       }
       if (identical(res$finish_reason, "length") && !isTRUE(ctx$continue_truncated)) {
         hr_trace_event(tr, "guard", guard = "truncated", outcome = "stopped",
