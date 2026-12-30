@@ -318,3 +318,28 @@ test_that("the query or fragment of a link is not part of its DOI", {
   r <- suppressMessages(gr_records(f))$records
   expect_identical(sum(!is.na(r$duplicate_of)), 1L)
 })
+
+test_that("a # that is the check character of an older DOI is kept when the DOI is given as a link", {
+  doi <- harnessr:::normalise_doi
+  sici <- "10.1002/(SICI)1097-0142(19960915)78:6<1199::AID-CNCR6>3.0.CO;2-#"
+  escaped <- "10.1002/(SICI)1097-0142(19960915)78:6%3C1199::AID-CNCR6%3E3.0.CO%3B2-"
+  link <- paste0("https://doi.org/", sici)
+  expect_identical(doi(c(sici, link, paste0(link, c("?a=b", "#s2", "?a=b#s2", ".")),
+                         paste0("https://doi.org/", escaped, c("#", "%23", "#?a=b")),
+                         paste0("https://example.org/article?id=", sici, "&type=printable"),
+                         paste0("See ", link, " for it"))), rep(tolower(sici), 11L))
+  # A "<" written as an entity holds a # that starts no fragment.
+  coded <- gsub(">", "&gt;", gsub("<", "&#60;", sici, fixed = TRUE), fixed = TRUE)
+  expect_identical(doi(paste0("https://doi.org/", coded, c("", "?a=b"))), rep(tolower(coded), 2L))
+  # Any other check character, or none, leaves the # to the link.
+  other <- sub("#$", "H", sici)
+  none <- sub("-#$", "", sici)
+  expect_identical(doi(paste0("https://doi.org/", c(other, none), "#s2")), tolower(c(other, none)))
+  expect_identical(doi("https://doi.org/10.1000/ab.1#"), "10.1000/ab.1")
+  f <- withr::local_tempfile(fileext = ".ris")
+  one <- function(id) c("TY  - JOUR", "TI  - Alpha effects of sleep", "PY  - 1996", paste0("DO  - ", id), "ER  - ")
+  writeLines(c(one(link), one(sici), one(paste0(link, "?utm_source=x"))), f)
+  r <- suppressMessages(gr_records(f))$records
+  expect_identical(r$doi, rep(tolower(sici), 3L))
+  expect_identical(sum(!is.na(r$duplicate_of)), 2L)
+})

@@ -896,17 +896,25 @@ records_from_bib <- function(txt, source_file) {
 #' In a web address the DOI also ends at a "?" or "#", or at an "&" when it is
 #' itself a value in the address's query. That is settled before the escapes
 #' are decoded, since a link writes those characters of a DOI as escapes. In a
-#' bare DOI they are part of it.
+#' bare DOI they are part of it. So is the "#" that some older DOIs have as
+#' their check character ("...3.0.CO;2-#"), which links often leave unescaped.
 #' @noRd
 normalise_doi <- function(x) {
   x <- as.character(x)
   link <- which(!is.na(x) & grepl("://|doi\\.org/", x, ignore.case = TRUE) & grepl("[?#]", x))
   if (length(link)) {
     lead <- "(?i)((?:://|\\bdoi\\.org/)[^[:space:]\"]*"
-    id <- "(?<![0-9.])10\\.[0-9]{4,9}(?:/|%2F)[^[:space:]\"?#"
-    # The second is a DOI that is itself a value in the query, as in "?id=10.1000/x&type=pdf".
-    x[link] <- sub(paste0(lead, "?", id, "]*)[?#][^[:space:]\"]*"), "\\1", x[link], perl = TRUE)
-    x[link] <- sub(paste0(lead, "[?&][^=&[:space:]\"/]+=", id, "&]*)&[^[:space:]\"]*"), "\\1", x[link],
+    id <- "(?<![0-9.])10\\.[0-9]{4,9}(?:/|%2F)"
+    # The DOI up to a "?", "#" or "&", and on past what belongs to it: the check character of an
+    # older DOI (";2-#"), a "<" or ">" written as an entity, and whatever `also` names. Possessive
+    # (*+), so that a "#" once taken as part of the DOI is not given back to serve as its end.
+    body <- function(also = "") {
+      paste0("[^[:space:]\"?#&]*+(?:(?:(?<=;[12]-|%3B[12]-)#|&(?:lt|gt|#0*6[02]|#x0*3[ce]);", also,
+             ")[^[:space:]\"?#&]*+)*+")
+    }
+    x[link] <- sub(paste0(lead, "?", id, body("|&"), ")[?#][^[:space:]\"]*"), "\\1", x[link], perl = TRUE)
+    # Here the DOI is itself a value in the query, as in "?id=10.1000/x&type=pdf".
+    x[link] <- sub(paste0(lead, "[?&][^=&[:space:]\"/]+=", id, body(), ")&[^[:space:]\"]*"), "\\1", x[link],
                    perl = TRUE)
   }
   esc <- which(!is.na(x) & grepl("%[0-9A-Fa-f]{2}", x))
