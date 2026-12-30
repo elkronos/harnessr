@@ -4226,6 +4226,8 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
   # Preserve evaluation order while collecting the results. Repeatedly
   # concatenating the growing list copies every earlier command each time.
   parts <- list(out)
+  # Where the finds of each pipeline start, for what an xargs behind them runs.
+  found <- list()
   for (k in seq_along(p$cmds)) {
     cm <- p$cmds[[k]]
     w <- cm$words
@@ -4255,9 +4257,20 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     # A process substitution as standard input (`sh < <(...)`) feeds it too.
     piped <- isTRUE(cm$after_pipe) || (k > 1L && identical(p$cmds[[k - 1L]]$pipe, cm$pipe)) ||
       ag_shell_reads_process(cm)
-    parts[[length(parts) + 1L]] <- emit(
+    ran <- emit(
       w, d, cm$brace, cm$quoted %ag||% rep(FALSE, length(w)), cm$here, piped,
       ag_shell_reads_file(cm, isTRUE(work$moved)), k = k)
+    ran_verbs <- vapply(ran, `[[`, "", "verb")
+    feed <- as.character(cm$feed)
+    by <- which(ran_verbs %in% c("xargs", "parallel"))[1]
+    if (!is.na(by) && !is.null(found[[feed]])) {
+      for (j in which(ran_verbs %in% ag_shell_removers & seq_along(ran) > by)) ran[[j]]$found <- found[[feed]]
+    }
+    for (one in ran[ran_verbs == "find"]) {
+      from <- if (is.null(one$brace)) one$args else ag_shell_unbrace(one$args, one$brace)$w
+      found[[feed]] <- c(found[[feed]], list(ag_shell_find_from(from)))
+    }
+    parts[[length(parts) + 1L]] <- ran
   }
   out <- do.call(c, parts)
   # The words after a substitution with no close were not told apart: say
@@ -4409,6 +4422,33 @@ ag_shell_unbrace <- function(w, b) {
   list(w = as.character(unlist(made)), lost = any(grepl("^[/~$.{]|[/{,][.][.]", w[none])))
 }
 
+ag_shell_removers <- c("rm", "rmdir", "unlink", "shred")
+
+#' The folders a find starts from
+#' @param a The words after `find`.
+#' @noRd
+ag_shell_find_from <- function(a) {
+  a <- a[!a %in% c("-H", "-L", "-P")]
+  a[cumsum(grepl("^[-(!]", a)) == 0L]
+}
+
+#' Whether a find gives what it finds (`{}`) to a command that removes it:
+#' the command of an `-exec` or the like, also behind a wrapper or in a shell
+#' it starts
+#' @param a The words after `find`.
+#' @noRd
+ag_shell_find_removes <- function(a) {
+  ends <- which(a %in% c(";", "+", "\\;"))
+  for (e in which(a %in% c("-exec", "-execdir", "-ok", "-okdir"))) {
+    end <- c(ends[ends > e], length(a) + 1L)[1]
+    inner <- a[seq_along(a) > e & seq_along(a) < end]
+    if (!any(grepl("{}", inner, fixed = TRUE))) next
+    text <- paste(shQuote(inner, type = "sh"), collapse = " ")
+    if (any(vapply(ag_shell_commands(text), function(c) c$verb %in% ag_shell_removers, NA))) return(TRUE)
+  }
+  FALSE
+}
+
 #' The first risk a command line carries, by rule: `irreversible` (it reaches
 #' outside the workspace or cannot be undone) and `network` (it fetches or
 #' installs from the network), each the name of what matched or `NA`; and
@@ -4463,11 +4503,13 @@ ag_shell_risks <- function(cmd) {
     }
     if (v == "rm" && (lost || ag_shell_far(a, any(grepl("^(-[A-Za-z]*[rR]|--recursive)", a)))))
       irreversible <- first(irreversible, "rm_root")
-    if (v == "find" && "-delete" %in% a) {
-      from <- a[!a %in% c("-H", "-L", "-P")]
-      from <- from[cumsum(grepl("^[-(!]", from)) == 0L]
-      if (lost || ag_shell_far(from, TRUE)) irreversible <- first(irreversible, "rm_root")
+    if (v == "find" && (lost || ag_shell_far(ag_shell_find_from(a), TRUE)) &&
+        ("-delete" %in% a || ag_shell_find_removes(a))) {
+      irreversible <- first(irreversible, "rm_root")
     }
+    # `find ~ | xargs rm` removes what the find found.
+    if (v %in% ag_shell_removers && any(vapply(c$found, ag_shell_far, NA, deep = TRUE)))
+      irreversible <- first(irreversible, "rm_root")
     if (v %in% c("diskutil", "shutdown", "reboot", "halt", "poweroff") || startsWith(v, "mkfs"))
       irreversible <- first(irreversible, "disk")
     if (v == "dd" && (lost || any(startsWith(a, "if=") |

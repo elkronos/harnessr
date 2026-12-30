@@ -227,3 +227,19 @@ test_that("braces do not hide the folder a removal reaches", {
     expect_true(is.na(risks(cmd)$irreversible), label = cmd)
   }
 })
+
+test_that("a find that removes files is judged by where it starts, however it removes them", {
+  for (cmd in c("find ~/Documents -delete", "find ~/Documents -exec rm -rf {} +", "find / -exec rm -rf {} +",
+                "find ~ -type f -exec rm {} +", "find ~ -type f -exec rm {} \\;", "find /etc -execdir unlink {} \\;",
+                "find ~ -exec env A=1 rm {} +", "find ~ -exec sh -c 'rm \"$1\"' _ {} \\;",
+                "find ~/Documents -type f -print0 | xargs -0 rm -f", "find ~ | grep x | xargs rm",
+                "find ~ | xargs -I{} sh -c 'rm {}'", "find ~ | parallel rm", "find /{etc,usr} | xargs rm",
+                "sudo -u joe true; find ~ | xargs timeout 5 rm")) {
+    expect_false(is.na(risks(cmd)$irreversible), label = cmd)
+  }
+  for (cmd in c("find . -name '*.o' -exec rm {} +", "find . -name '*.o' | xargs rm", "find build | parallel rm",
+                "find ~ -name x -exec cat {} +", "find ~ | xargs ls", "find ~ > list.txt; ls | xargs rm",
+                "find ~ -name x | head", "find ~ -exec ls {} \\; ; rm x", "find ~ -name x && echo y | xargs rm")) {
+    expect_true(is.na(risks(cmd)$irreversible), label = cmd)
+  }
+})

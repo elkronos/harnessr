@@ -45,9 +45,10 @@ ag_protected_default <- function() {
 #'   \item{`irreversible`}{A shell command that reaches outside the workspace
 #'     or cannot be undone is denied: `git push`, `git remote`,
 #'     `git config --global`, `sudo`, `mkfs`, `dd`, `shutdown` and the like,
-#'     and `rm`, `find -delete` or a recursive `chmod` or `chown` on the
+#'     and `rm`, a `find` that removes what it finds (`-delete`, `-exec rm`,
+#'     or through `xargs rm`) or a recursive `chmod` or `chown` on the
 #'     root, the home folder or a folder above the workspace. The recursive
-#'     ones and `find -delete` may not name a system folder (`/etc`,
+#'     ones and such a `find` may not name a system folder (`/etc`,
 #'     `/usr/local`) or a folder directly in the home folder either. A folder
 #'     elsewhere is not judged, nor what `rm` does after a `cd` out.}
 #'   \item{`network`}{A shell command that fetches or installs from the
