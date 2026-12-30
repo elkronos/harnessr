@@ -248,10 +248,30 @@ corpus_legacy_text_ok <- function(src, ingest, nul_checked = FALSE) {
 corpus_restore <- function(store, key) {
   path <- corpus_store_path(store, key)
   if (!file.exists(path)) return(NULL)
-  entry <- tryCatch(readRDS(path), error = function(e) NULL, warning = function(w) NULL)
+  entry <- corpus_read_entry(path)
   tryCatch({
     out <- corpus_entry(entry)
     if (corpus_cut_short(out)) NULL else out
+  }, error = function(e) NULL, warning = function(w) NULL)
+}
+
+#' What an entry's file holds, or NULL when the file is damaged.
+#'
+#' In two steps, because readRDS() warns of two different things. A warning
+#' while the bytes are read is damage: a file cut short, or a checksum that is
+#' wrong though the data still decompresses. A warning while the object is
+#' built from sound bytes is about text with no encoding mark, such as a file
+#' name with an accent, in a session whose locale is not the writer's. R keeps
+#' that text, as UTF-8 or as the bytes it was. Taking that for damage too, a
+#' run under cron in a C locale read and paid for every such document again.
+#' @noRd
+corpus_read_entry <- function(path) {
+  tryCatch({
+    con <- gzfile(path, "rb")
+    on.exit(close(con))
+    parts <- list()
+    while (length(b <- readBin(con, "raw", 1048576L))) parts[[length(parts) + 1L]] <- b
+    suppressWarnings(unserialize(do.call(c, parts)))
   }, error = function(e) NULL, warning = function(w) NULL)
 }
 

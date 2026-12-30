@@ -289,3 +289,53 @@ test_that("a file at a path of 1000 bytes or more is a file to the store key and
     expect_identical(ask()$answer, "99 nurses")
   }
 })
+
+test_that("an entry with a name that is not ASCII is restored in a C locale, and one written there outside it", {
+  store <- withr::local_tempdir()
+  # The label of a file with such a name, as basename() gives it: UTF-8 bytes
+  # with no mark. The file itself has a plain name, which every system opens.
+  label <- "r\xc3\xa9.txt"
+  testthat::local_mocked_bindings(corpus_label = function(...) label, .package = "harnessr")
+  docs <- file.path(fix5_docs(1L), "1.txt")
+  calls <- 0L
+  cl <- hr_mock_client(function(m, p) {
+    calls <<- calls + 1L
+    "11 nurses"
+  })
+  run <- function(question, locale) {
+    withr::local_locale(c(LC_CTYPE = locale))
+    calls <<- 0L
+    out <- suppressMessages(gr_read_many(docs, question, "fast", client = cl, store = store))$summary
+    list(status = out$status, calls = calls, answer = out$answer, label = charToRaw(out$document))
+  }
+  here <- Sys.getlocale("LC_CTYPE")
+  # A session in another encoding reads those bytes as its own characters.
+  same <- if (isTRUE(l10n_info()[["UTF-8"]])) identity else function(x) x[c("status", "calls", "answer")]
+  for (from in c(here, "C")) for (q in c("Caf\u00e9?", "Nurses?")) {
+    q <- paste(q, if (from == "C") "C" else "here")
+    want <- list(status = "ok", calls = 1L, answer = "11 nurses", label = charToRaw(label))
+    expect_identical(same(run(q, from)), same(want))
+    want[c("status", "calls")] <- list("restored", 0L)
+    expect_identical(same(run(q, if (from == "C") here else "C")), same(want))
+  }
+})
+
+test_that("a damaged store entry is read again, not restored", {
+  store <- withr::local_tempdir()
+  docs <- fix5_docs(1L)
+  cl <- fix5_nurses()
+  run <- function() fix5_run(docs, "Nurses?", "fast", client = cl, store = store)$status
+  expect_identical(run(), "ok")
+  expect_identical(run(), "restored")
+  f <- list.files(store, full.names = TRUE)
+  good <- readBin(f, "raw", file.size(f))
+  # The checksum at the end of the file, wrong: the data still decompresses.
+  bad <- good
+  at <- length(bad) - 7L
+  bad[at] <- xor(bad[at], as.raw(0xff))
+  for (b in list(bad, good[seq_len(length(good) - 20L)], raw(0))) {
+    writeBin(b, f)
+    expect_identical(run(), "ok")
+    expect_identical(run(), "restored")
+  }
+})
