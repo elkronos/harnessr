@@ -408,12 +408,14 @@ system_words <- paste0("LC_CTYPE|LC_ALL|symlink|[.]Platform|on_os|mkfifo|system2
 depends_on_system <- function(path) any(grepl(system_words, readLines(path, warn = FALSE)))
 
 library_for <- function(rscript) {
-  lib <- tempfile("before-push-newest-")
+  lib <- tempfile("before-push-other-")
   dir.create(lib)
-  code <- sprintf("install.packages('.', lib = '%s', repos = NULL, type = 'source')", lib)
-  log <- suppressWarnings(system2(rscript, c("-e", shQuote(code)), stdout = TRUE, stderr = TRUE, env = "R_LIBS="))
-  if (!dir.exists(file.path(lib, "harnessr"))) {
-    cat(utils::tail(log, 20L), sep = "\n")
+  code <- sprintf(paste0("install.packages('.', lib = '%s', repos = NULL, type = 'source', INSTALL_opts = ",
+                         "c('--no-docs', '--no-byte-compile', '--no-test-load', '--no-multiarch'))"), lib)
+  log <- file.path(lib, "install.log")
+  suppressWarnings(system2(rscript, c("-e", shQuote(code)), stdout = log, stderr = log, env = "R_LIBS="))
+  if (!file.exists(file.path(lib, "harnessr", "Meta", "package.rds"))) {
+    cat(utils::tail(readLines(log, warn = FALSE), 20L), sep = "\n")
     stop("The package could not be installed with ", rscript, ".", call. = FALSE)
   }
   lib
