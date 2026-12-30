@@ -170,8 +170,8 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
 #' must be UTF-8 text, with or without a byte order mark, and with LF or CRLF
 #' line ends. Every column is read as text, so ids such as `007` keep their
 #' zeros, and an empty cell is a blank. A row whose cells are all empty or
-#' hold only spaces is skipped, and so is a line of spaces. The file is read with
-#' `utils::read.csv(fileEncoding = "UTF-8-BOM", colClasses = "character")`.
+#' hold only spaces is skipped, and so is a line of spaces. The cells are read
+#' by [utils::read.csv()] as UTF-8 in every locale, a C locale among them.
 #'
 #' `source_sha256` is the SHA-256 of the file's bytes, so you can check later
 #' that a table came from a given file. `row` is the row a spreadsheet shows,
@@ -262,7 +262,13 @@ hr_scores_read <- function(path, ...) {
   # cell short. Both would shift scores silently, so every row must have as
   # many cells as the header. count.fields() gives NA on the first line of a
   # quoted cell that holds a line end, and the record's count on its last.
-  counts <- scores_reading(utils::count.fields(path, sep = ",", quote = "\"",
+  # Both readers get the bytes without the mark, from a file of their own:
+  # asked to convert the file, read.csv() turns it into the session's
+  # encoding, and a C locale has no accented letters.
+  text_path <- tempfile(fileext = ".csv")
+  on.exit(unlink(text_path, expand = FALSE), add = TRUE)
+  writeBin(body, text_path)
+  counts <- scores_reading(utils::count.fields(text_path, sep = ",", quote = "\"",
                                                comment.char = "", blank.lines.skip = FALSE))
   counts <- counts[!is.na(counts)]
   # count.fields() counts a line of spaces as one cell, but it is an empty
@@ -280,9 +286,11 @@ hr_scores_read <- function(path, ...) {
                     stringsAsFactors = FALSE)
     scores_abort(p, dropped = scores_counts(character(0)))
   }
-  d <- scores_reading(utils::read.csv(path, fileEncoding = "UTF-8-BOM", colClasses = "character",
+  d <- scores_reading(utils::read.csv(text_path, encoding = "UTF-8", colClasses = "character",
                                       na.strings = "", check.names = FALSE,
                                       blank.lines.skip = FALSE, strip.white = FALSE))
+  names(d) <- mark_utf8(names(d))
+  d[] <- lapply(d, mark_utf8)
   rows <- seq_len(nrow(d)) + 1L
   if (nrow(d) && ncol(d)) {
     cells <- as.matrix(d)
@@ -962,8 +970,8 @@ hr_scores_coders <- function(scores) {
 #'   `"majority"`, `"adjudicated"` or `"none"`) and `conflict` (`TRUE` where
 #'   the raters disagreed and the rule left `value` `NA`). Attributes: `rule`,
 #'   `conflicts` (the number of rows with `conflict = TRUE`), `disagreements`
-#'   (the number of items whose raters gave more than one value), the
-#'   `scale`, `rubric_sha256` and `source_sha256` of `scores`, and
+#'   (the number of items whose raters gave more than one value), `n_items`
+#'   (the number of items both counts are of), the `scale`, `rubric_sha256` and `source_sha256` of `scores`, and
 #'   `scores_sha256`, a hash of the items, raters, values and scale read.
 #' @section Errors:
 #' `adjudication` with a rule other than `"adjudicated"`, of the wrong form,
@@ -1031,6 +1039,7 @@ hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjud
   attr(out, "rule") <- rule
   attr(out, "conflicts") <- sum(conflict)
   attr(out, "disagreements") <- sum(differ)
+  attr(out, "n_items") <- length(items)
   attr(out, "scale") <- attr(scores, "scale", exact = TRUE)
   attr(out, "rubric_sha256") <- attr(scores, "rubric_sha256", exact = TRUE)
   attr(out, "source_sha256") <- attr(scores, "source_sha256", exact = TRUE)
@@ -1043,11 +1052,20 @@ hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjud
 #' @export
 print.hr_scores_consensus <- function(x, n = 6L, ...) {
   k <- nrow(x)
-  conflicts <- attr(x, "conflicts", exact = TRUE) %||% sum(x$conflict)
+  # Counted from the rows shown: some rows of a table keep the attributes of
+  # all of it. The rows do not say where the raters disagreed.
+  conflicts <- if (is.null(x$conflict)) attr(x, "conflicts", exact = TRUE) %||% NA_integer_
+               else sum(x$conflict, na.rm = TRUE)
+  differ <- attr(x, "disagreements", exact = TRUE) %||% NA_integer_
+  n_items <- attr(x, "n_items", exact = TRUE) %||% k
   cat(sprintf("<hr_scores_consensus> %d item%s, rule \"%s\"\n", k, if (k == 1L) "" else "s",
               attr(x, "rule", exact = TRUE) %||% "?"))
-  cat(sprintf("  raters disagreed on %d; %d left NA as a conflict\n",
-              attr(x, "disagreements", exact = TRUE) %||% NA_integer_, conflicts))
+  if (n_items == k) {
+    cat(sprintf("  raters disagreed on %d; %d left NA as a conflict\n", differ, conflicts))
+  } else {
+    cat(sprintf("  %d left NA as a conflict; raters disagreed on %d of the %d items of the full table\n",
+                conflicts, differ, n_items))
+  }
   if (k) {
     plain <- x
     class(plain) <- "data.frame"
@@ -1070,7 +1088,9 @@ print.hr_scores_consensus <- function(x, n = 6L, ...) {
 #' rubric's scale (`"nominal"` or `"ordinal"`) for a rubric, `"interval"` for
 #' `"numeric"`, and `"nominal"` otherwise. At the ordinal level, scores on a
 #' rubric or a list of allowed values are ranked in the order of its levels
-#' or values.
+#' or values. At the interval and ratio levels, scores on a rubric or a list
+#' of allowed values are read as numbers when every level or value is one, as
+#' with `scale = 1:5`.
 #'
 #' @param scores An [hr_scores()] table with at least two raters.
 #' @param level `NULL`, or the level of measurement: `"nominal"`,
@@ -1107,6 +1127,11 @@ hr_scores_agreement <- function(scores, level = NULL, ...) {
   if (identical(level, "ordinal") && !is.null(order_by)) {
     coders <- as.data.frame(lapply(seq_len(ncol(m)), function(j) factor(m[, j], levels = order_by)))
     names(coders) <- colnames(m)
+  }
+  # A whole-number scale and its scores are kept as text.
+  if (is.character(m) && !is.null(order_by) && level %in% c("interval", "ratio") &&
+      !anyNA(scores_numbers(order_by))) {
+    storage.mode(coders) <- "double"
   }
   hr_agreement(coders = coders, level = level, ...)
 }

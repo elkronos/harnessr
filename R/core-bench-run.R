@@ -96,7 +96,8 @@
 #' @param split The split or splits of the reference to run on.
 #' @param governor An [hr_governor()] the whole benchmark is held to, or
 #'   `NULL` to take the limits from [hr_options()].
-#' @param seed The seed of the arms' private random stream.
+#' @param seed The seed of the arms' private random stream, one number in the
+#'   range [set.seed()] takes: at most `.Machine$integer.max` either side of 0.
 #' @param x An `hr_bench`.
 #' @param ... Ignored.
 #' @return An object of class `hr_bench`, a data frame with one row per
@@ -246,8 +247,11 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   if (!inherits(governor, "hr_governor")) {
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
-  if (!is.numeric(seed) || length(seed) != 1L || is.na(seed)) {
-    gr_abort("`seed` must be one number.", class = "gr_bad_setting")
+  # What set.seed() would refuse is refused here, before the reference is locked.
+  if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) ||
+      abs(seed) > .Machine$integer.max) {
+    gr_abort(sprintf("`seed` must be one number from -%d to %d.", .Machine$integer.max,
+                     .Machine$integer.max), class = "gr_bad_setting")
   }
   sel <- which(reference$split %in% split)
   if (!length(sel)) {
@@ -433,8 +437,8 @@ preflight_limit <- function(trace) {
 
 #' Warn when the benchmark's limits stopped runs. The warning names how many
 #' runs stopped, which limits stopped them, how many of them count against
-#' an arm (not those on the dev split or on items with no label), and the
-#' first run that stopped. When the limits came from hr_options(), it gives
+#' an arm (not those on the dev split, on items with no label or under a judge
+#' that failed admission), and the first run that stopped. When the limits came from hr_options(), it gives
 #' the values of the options behind the limits that stopped runs, and, when
 #' one of them is a limit on the whole run, how to set it for the benchmark.
 #' @noRd
@@ -444,6 +448,13 @@ warn_budget_stops <- function(rows, stop_limit, governor, from_options) {
   why <- ifelse(is.na(stop_limit[hit]), "unknown", stop_limit[hit])
   limits <- table(factor(why, levels = unique(why)))
   counted <- sum(rows$reportable[hit] & !is.na(rows$correct[hit]))
+  # A row that is not reportable is on the dev split, or its judge failed
+  # admission; one with no label is not counted whatever its judge.
+  unlabelled <- is.na(rows$correct[hit])
+  dev <- rows$split[hit] %in% "dev"
+  triage <- !rows$reportable[hit] & !dev & !unlabelled
+  others <- c(if (any(dev | unlabelled)) "on the dev split or on items with no label",
+              if (any(triage)) "not reportable because the judge failed admission")
   first <- hit[1L]
   msg <- sprintf("%d of %d runs were stopped by the benchmark's limits (%s). ",
                  length(hit), nrow(rows),
@@ -452,7 +463,7 @@ warn_budget_stops <- function(rows, stop_limit, governor, from_options) {
     "All of them are counted wrong in the accuracy, intervals and comparisons."
   } else {
     sprintf(paste0("%d of them are counted wrong in the accuracy, intervals and comparisons; ",
-                   "the others are on the dev split or on items with no label."), counted)
+                   "the others are %s."), counted, paste(others, collapse = ", or "))
   })
   msg <- paste0(msg, sprintf(" The first was item '%s', arm '%s', run %d.",
                              rows$item[first], rows$arm[first], rows$run[first]))
@@ -679,7 +690,9 @@ print.hr_bench <- function(x, ...) {
   }
   df <- as.data.frame(unclass(x)[c("item", "arm", "correct", "failure_kind", "usd",
                                    "reportable")], stringsAsFactors = FALSE)
-  runs <- attr(x, "runs") %||% length(unique(x$run))
+  # Counted from the rows, as the arms and items are: some rows of a benchmark
+  # keep the attributes of all of it.
+  runs <- if (is.null(x$run)) attr(x, "runs") %||% 0L else length(unique(x$run))
   cat(sprintf("<hr_bench> %d arm(s) x %d item(s) in %d cluster(s) x %s run(s)",
               length(unique(df$arm)), length(unique(x$item)), length(unique(x$cluster)),
               format(runs)))
@@ -724,7 +737,14 @@ print.hr_bench <- function(x, ...) {
   print(tab, row.names = FALSE, right = FALSE)
   # The month of the prices, or which models have none, under the table.
   tr <- attr(x, "trace")
-  if (inherits(tr, "gr_trace")) cat(sprintf("  cost: %s\n", format_trace_cost(tr)))
+  if (inherits(tr, "gr_trace")) {
+    # The trace is of every run, whichever rows are left.
+    all_runs <- length(attr(x, "traces"))
+    whole <- if (all_runs && all_runs != nrow(x)) {
+      sprintf(" of all %d runs of the benchmark, not of these rows alone", all_runs)
+    } else ""
+    cat(sprintf("  cost%s: %s\n", whole, format_trace_cost(tr)))
+  }
   dev <- sum(df$is_dev)
   if (dev) {
     cat(sprintf(paste0("  %d row(s) on the dev split are not reportable; their accuracy is ",

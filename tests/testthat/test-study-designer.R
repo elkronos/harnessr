@@ -90,3 +90,43 @@ test_that("with a base configuration a design can be run as it is", {
                                tasks_available = 500, run_usd = 0.01, max_usd = 5, base = base),
                "hr_config", class = "gr_bad_setting")
 })
+
+test_that("what a sign-off rule cannot sign is found before the request, or is a reason not to run", {
+  asked <- 0L
+  study <- function(st, margin = 0.1, hypothesis = "Fewer kept turns pass as often.",
+                    search_tasks = "s1", rule = hr_signoff_rule("r", by = "A. Person", max_margin = 0.05)) {
+    client <- hr_mock_client(function(messages, params) {
+      asked <<- asked + 1L
+      jsonlite::toJSON(list(hypothesis = hypothesis,
+                            new = list(name = "few", settings = lapply(st, `[[`, 1L)),
+                            reference = list(name = "many", settings = lapply(st, `[[`, 2L)),
+                            margin = margin, rationale = "Cost."), auto_unbox = TRUE)
+    })
+    hr_design_study(client, "Q?", st, p_disc = 0.15, tasks_available = 5000, run_usd = 0.1,
+                    max_usd = 1000, base = hr_config(), search_tasks = search_tasks,
+                    signoff_rule = rule)
+  }
+  keep <- list(context.keep_recent = list(2, 3))
+  expect_error(study(keep, search_tasks = character(0)), "search_tasks", class = "gr_bad_setting")
+  expect_error(study(keep, search_tasks = NA_character_), "search_tasks", class = "gr_bad_setting")
+  expect_error(study(list(repair.rounds = list(2, 3))), "may not change repair.rounds",
+               class = "gr_bad_setting")
+  # A value the configuration refuses, without a rule too.
+  expect_error(study(list(budget.max_steps = list(10, 2.5)), rule = NULL), "whole number",
+               class = "gr_bad_setting")
+  expect_identical(asked, 0L)
+  # The model's margin and hypothesis are known only after it.
+  wide <- study(keep)
+  expect_identical(asked, 1L)
+  expect_false(wide$runnable)
+  expect_null(wide$spec)
+  expect_match(wide$why, "its margin of 0.1 is wider than the 0.05 the sign-off rule allows", fixed = TRUE)
+  mute <- study(keep, margin = 0.05, hypothesis = "")
+  expect_false(mute$runnable)
+  expect_identical(mute$why, "it states no hypothesis")
+  fine <- study(keep, margin = 0.05)
+  expect_true(fine$runnable)
+  expect_s3_class(fine$spec$proposal, "hr_proposal")
+  # A setting a rule may not sign can still be studied for a person to sign.
+  expect_true(study(list(repair.rounds = list(2, 3)), search_tasks = character(0), rule = NULL)$runnable)
+})

@@ -473,3 +473,37 @@ test_that("64-bit integer grades are whole numbers", {
   expect_identical(listed$levels, c("2", "1"))
   expect_error(hr_rubric("How well?", levels = as_int64(c(2, NA))), class = "hr_bad_rubric")
 })
+
+test_that("print shows every character that prints nothing or reorders text", {
+  cps <- c(0xad, 0x61c, 0x180e, 0x200b:0x200f, 0x2028:0x202e, 0x2060:0x2064, 0x2066:0x2069,
+           0xfeff, 0xe0001, 0xe0041)
+  for (cp in cps) {
+    r <- hr_rubric(paste0("Grade", intToUtf8(cp), "fairly."))
+    out <- paste(capture.output(print(r)), collapse = "\n")
+    code <- sprintf(if (cp > 0xffff) "\\U%08x" else "\\u%04x", as.integer(cp))
+    expect_match(out, paste0("Grade", code, "fairly."), fixed = TRUE)
+  }
+  # Ordinary text, accents and spaces among it, is printed as it is.
+  plain <- "na\u00efve \u4f60\u597d\u00a0x"
+  expect_identical(harnessr:::rubric_show(plain), plain)
+})
+
+test_that("print shows every code point that Unicode lets a terminal leave out", {
+  # Default_Ignorable_Code_Point, then the format controls and line ends outside it.
+  cps <- c(0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b:0x180f, 0x200b:0x200f,
+           0x202a:0x202e, 0x2060:0x206f, 0x3164, 0xfe00:0xfe0f, 0xfeff, 0xffa0, 0xfff0:0xfff8,
+           0x1bca0:0x1bca3, 0x1d173:0x1d17a, 0xe0000:0xe0fff,
+           0x2028, 0x2029, 0xfff9:0xfffb, 0x13430:0x1343f)
+  code <- sprintf(ifelse(cps > 0xffff, "\\U%08x", "\\u%04x"), as.integer(cps))
+  text <- paste0("Grade", intToUtf8(cps, multiple = TRUE), "fairly.")
+  expect_identical(harnessr:::rubric_show(text), paste0("Grade", code, "fairly."))
+  # In a printed rubric: a variation selector, an emoji's among them, and a blank letter.
+  for (cp in c(0xe0154, 0xfe0f, 0x3164)) {
+    out <- paste(capture.output(print(hr_rubric(paste0("Grade", intToUtf8(cp), "fairly.")))), collapse = "\n")
+    expect_match(out, sprintf(if (cp > 0xffff) "\\U%08x" else "\\u%04x", as.integer(cp)), fixed = TRUE)
+  }
+  # Their neighbours print, and so do letters, marks and spaces.
+  plain <- intToUtf8(c(0xac, 0xae, 0x34e, 0x350, 0x115e, 0x1161, 0x17b6, 0x180a, 0x1820, 0x2010, 0x202f,
+                       0x3163, 0x3165, 0xfe10, 0xfffc, 0xfffd, 0x1f600, 0x3000, 0x301))
+  expect_identical(harnessr:::rubric_show(plain), plain)
+})

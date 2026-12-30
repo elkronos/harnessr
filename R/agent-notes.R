@@ -178,11 +178,14 @@ ag_note_repo <- function(set) {
 }
 
 #' Whether text has characters that do not show: a person who reads the note
-#' would accept what they cannot see.
+#' would accept what they cannot see. The code points are those of Unicode's
+#' Default_Ignorable_Code_Point that the general categories leave out.
 #' @noRd
 ag_note_unseen <- function(x) {
   Encoding(x) <- "UTF-8"
-  hidden <- "[\\p{Cc}\\p{Cf}\\p{Co}\\p{Zl}\\p{Zp}\\x{FE00}-\\x{FE0F}\\x{E0100}-\\x{E01EF}]"
+  hidden <- paste0("[\\p{Cc}\\p{Cf}\\p{Co}\\p{Zl}\\p{Zp}\\x{34F}\\x{115F}\\x{1160}\\x{17B4}\\x{17B5}",
+                   "\\x{180B}-\\x{180F}\\x{2065}\\x{3164}\\x{FE00}-\\x{FE0F}\\x{FFA0}\\x{FFF0}-\\x{FFF8}",
+                   "\\x{E0000}-\\x{E0FFF}]")
   ascii <- !grepl("[^ -~]", x, useBytes = TRUE)
   !ascii & grepl(paste0("(*UTF8)", hidden), x, perl = TRUE)
 }

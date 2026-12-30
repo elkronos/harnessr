@@ -975,3 +975,63 @@ test_that("a number, a factor or a logical is an answer to the exact scorer", {
   b <- hr_benchmark(arm, ref, runs = 5, client = hr_mock_client('{"answer": 42}'))
   expect_identical(b$correct, rep(TRUE, 10))
 })
+
+test_that("one cluster, split or inclusion probability for all items may carry a name", {
+  lookup <- c(x = "A", y = "B")
+  make <- function(...) hr_reference(c("i1", "i2"), c("a", "b"), ...)
+  plain <- make(cluster = "A", split = "test", inclusion_prob = 0.5)
+  named <- make(cluster = lookup["x"], split = c(split = "test"), inclusion_prob = c(p = 0.5))
+  expect_identical(named$hash, plain$hash)
+  expect_identical(named$cluster, plain$cluster)
+  # One value per item is still matched by name.
+  expect_error(make(cluster = lookup), "not the item ids", class = "hr_bad_reference")
+})
+
+test_that("a seed set.seed() cannot take is refused before the reference is locked", {
+  ref <- hr_reference(list(q1 = "x"), "x", "a", split = "test")
+  arm <- hr_arm("same", function(item, ctx) item)
+  for (seed in list(Inf, -Inf, NaN, 3e9, -3e9, NA_real_)) {
+    expect_error(hr_benchmark(arm, ref, runs = 5, client = NULL, seed = seed), "`seed` must be",
+                 class = "gr_bad_setting")
+  }
+  expect_false(isTRUE(ref$.lock$locked))
+  # A fraction and the ends of the range still work.
+  for (seed in c(1.5, .Machine$integer.max, -.Machine$integer.max)) {
+    expect_identical(attr(hr_benchmark(arm, ref, runs = 5, client = NULL, seed = seed), "seed"), seed)
+  }
+})
+
+test_that("the budget-stop warning says when the judge's failed admission is why runs do not count", {
+  said <- function(split, correct, reportable) {
+    rows <- data.frame(item = "q1", arm = "a", run = seq_along(split), split = split,
+                       failure_kind = "budget_stop", correct = correct, reportable = reportable)
+    tryCatch(harnessr:::warn_budget_stops(rows, rep("cost", nrow(rows)), hr_governor(), FALSE),
+             hr_budget_stopped = conditionMessage)
+  }
+  usual <- "the others are on the dev split or on items with no label."
+  judge <- said(c("test", "test"), FALSE, FALSE)
+  expect_match(judge, "0 of them are counted wrong", fixed = TRUE)
+  expect_match(judge, "the others are not reportable because the judge failed admission.", fixed = TRUE)
+  expect_false(grepl("dev split", judge, fixed = TRUE))
+  both <- said(c("dev", "test"), FALSE, FALSE)
+  expect_match(both, paste0("the others are on the dev split or on items with no label, or not ",
+                            "reportable because the judge failed admission."), fixed = TRUE)
+  expect_match(said(c("dev", "test"), FALSE, c(FALSE, TRUE)), usual, fixed = TRUE)
+  expect_match(said(c("test", "test"), c(NA, FALSE), c(TRUE, TRUE)), usual, fixed = TRUE)
+  expect_match(said("test", NA, FALSE), usual, fixed = TRUE)
+})
+
+test_that("some rows of a benchmark print the cost as the whole benchmark's", {
+  ref <- bench_ref()
+  two <- list(ask_arm(), hr_arm("still", function(item, ctx) item))
+  b <- suppressWarnings(hr_benchmark(two, ref, runs = 5, client = capital_client()))
+  line <- function(x) grep("^  cost", capture.output(print(x)), value = TRUE)
+  expect_match(line(b), "^  cost: ")
+  some <- line(b[b$arm == "still", ])
+  expect_match(some, sprintf("cost of all %d runs of the benchmark, not of these rows alone: ", nrow(b)),
+               fixed = TRUE)
+  expect_identical(sub("^[^:]*", "", some), sub("^[^:]*", "", line(b)))
+  # The header counts the runs of the rows left.
+  expect_match(capture.output(print(b))[1], "x 5 run(s)", fixed = TRUE)
+  expect_match(capture.output(print(b[b$run <= 2, ]))[1], "x 2 run(s)", fixed = TRUE)
+})
