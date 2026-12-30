@@ -234,7 +234,9 @@ ag_task_interface <- function(s, repo) {
   on.exit(unlink(dir, recursive = TRUE), add = TRUE)
   tar <- file.path(dir, "r.tar")
   ok <- tryCatch({
-    ag_git(c("-C", normalizePath(repo), "archive", "--format=tar", "-o", tar, s$ref %ag||% "HEAD",
+    # From the top, where the solution's paths start.
+    top <- ag_git(c("-C", normalizePath(repo), "rev-parse", "--show-toplevel"))[1]
+    ag_git(c("-C", top, "archive", "--format=tar", "-o", tar, s$ref %ag||% "HEAD",
              "--", "R"))
     # R's own reader: a tar program on Windows takes "C:/" for a remote host.
     # It skips the archive's comment header with a warning.

@@ -114,3 +114,11 @@ test_that("an unavailable commit leaves the task interface unchecked", {
   expect_false(r$review$interface_checked)
   expect_output(print(r), "1 without an interface check")
 })
+
+test_that("a task set is reviewed the same from a folder inside its repository", {
+  skip_if_not(nzchar(Sys.which("git")))
+  x <- review_spec()
+  r <- ag_task_set_review(ag_task_set(list(x$spec), "rv"), file.path(x$repo, "R"))
+  expect_true(r$review$interface_checked)
+  expect_identical(r$review$unstated, "g(); f(scale = )")
+})
