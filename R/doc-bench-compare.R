@@ -84,7 +84,8 @@
 #'       answer was right, and `usd` divided by the number of right answers,
 #'       which is `usd` for a right answer, `Inf` for a wrong one that cost
 #'       something and `NA` for a wrong one that cost nothing or one whose
-#'       correctness is not known.}
+#'       correctness is not known. [as_json()] writes `Inf` as the string
+#'       `"Inf"` and `NA` as `null`.}
 #'     \item{`priced`, `as_of`, `certain`}{Where `usd`'s prices came from,
 #'       over the models the recipe used: `TRUE` when every one has a price,
 #'       the oldest month among their prices, and `TRUE` when every registry

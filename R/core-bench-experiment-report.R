@@ -153,7 +153,10 @@
 #'     \item{`comparisons`}{One row per arm other than the reference: `arm`,
 #'       `reference`, `rerun` (whether it is the rerun arm), `estimate`,
 #'       `lower`, `upper`, `p_disc`, `mdd`, `margin`, `margin_below_mdd`,
-#'       `label`, `usd_per_solved` of the arm and of the reference, and
+#'       `label`, `usd_per_solved` of the arm and `reference_usd_per_solved`
+#'       (`Inf` when the arm cost something and solved nothing, `NA` when its
+#'       cost is not known; [as_json()] writes these as the string `"Inf"`
+#'       and as `null`), and
 #'       `lower_family`, `upper_family` (the interval the label is read
 #'       from), `family` (the number of comparisons it allows for) and
 #'       `diff_var` (the variance the MDD rests on).}

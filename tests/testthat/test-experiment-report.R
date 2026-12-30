@@ -464,3 +464,31 @@ test_that("the MDD of a report counts clusters of unequal size", {
   even <- mdd(paste0("r", rep(1:6, each = 2)))
   expect_identical(even[1], hr_mdd(12, n_clusters = 6, icc = 0.2, p_disc = even[2])$mdd)
 })
+
+test_that("as_json() writes an infinite cost per solved task the same in both tables of a report", {
+  tasks <- stats::setNames(lapply(1:6, function(i) list(a = rep(FALSE, 2), b = rep(FALSE, 2))),
+                           paste0("t", 1:6))
+  r <- quiet_report(scripted_study(tasks), "a")
+  expect_identical(c(r$comparisons$usd_per_solved, r$comparisons$reference_usd_per_solved), c(Inf, Inf))
+  got <- jsonlite::fromJSON(as_json(r), simplifyVector = FALSE)
+  expect_identical(got$comparisons[[1]]$usd_per_solved, "Inf")
+  expect_identical(got$comparisons[[1]]$reference_usd_per_solved, "Inf")
+  expect_identical(got$report$cost[[1]]$usd_per_correct, "Inf")
+  # The same inside a list, and for the table on its own.
+  got <- jsonlite::fromJSON(as_json(list(report = r)), simplifyVector = FALSE)$report
+  expect_identical(got$comparisons[[1]]$usd_per_solved, "Inf")
+  got <- jsonlite::fromJSON(as_json(r$comparisons), simplifyVector = FALSE)
+  expect_identical(got[[1]]$usd_per_solved, "Inf")
+
+  # A finite cost stays a number, and an unknown one is null.
+  for (i in 1:3) tasks[[i]]$b <- c(TRUE, TRUE)
+  r <- quiet_report(scripted_study(tasks), "a")
+  got <- jsonlite::fromJSON(as_json(r), simplifyVector = FALSE)$comparisons[[1]]
+  expect_equal(got$usd_per_solved, 0.04)
+  expect_identical(got$reference_usd_per_solved, "Inf")
+  r <- quiet_report(scripted_study(tasks, usd = c(a = NA, b = NA)), "a")
+  expect_true(is.na(r$comparisons$usd_per_solved))
+  got <- jsonlite::fromJSON(as_json(r), simplifyVector = FALSE)$comparisons[[1]]
+  expect_true("usd_per_solved" %in% names(got))
+  expect_null(got$usd_per_solved)
+})

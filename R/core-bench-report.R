@@ -1488,15 +1488,6 @@ as_json.hr_bench_report <- function(x, pretty = TRUE, ...) {
   out <- unclass(x)
   out$arms <- I(out$arms)
   out$notes <- I(out$notes)
-  # JSON has no infinite number, and null would read as "not computed".
-  for (nm in grep("^(usd|tokens)_per_correct", names(out$cost), value = TRUE)) {
-    v <- out$cost[[nm]]
-    if (any(v %in% Inf)) {
-      cells <- as.list(v)
-      cells[v %in% Inf] <- "Inf"
-      out$cost[[nm]] <- cells
-    }
-  }
   as_json.default(out, pretty = pretty, ...)
 }
 

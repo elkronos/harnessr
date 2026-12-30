@@ -17,7 +17,10 @@
 #'   holds the API key), none of which is data, is written as `null`. A
 #'   benchmark from [hr_benchmark()] is written as its rows only, without
 #'   its column types, attributes or traces; [hr_bench_save()] writes all of
-#'   them, and [hr_bench_read()] reads them back.
+#'   them, and [hr_bench_read()] reads them back. In a table of any object, an
+#'   infinite cost per correct or solved item (dollars or tokens were spent and
+#'   nothing was right), or bound of one, is written as the string `"Inf"`,
+#'   and one that is not known as `null`.
 #' @param pretty Whether to indent.
 #' @param ... Passed to `jsonlite::toJSON()`.
 #' @return A `json`-classed character string. `NULL` fields are written as
@@ -73,7 +76,8 @@ as_json.default <- function(x, pretty = TRUE, ..., digits = NA) {
 #' a document) is written by that method, so it has the same shape wherever it
 #' sits; and any other environment, a function, or a client (which holds the
 #' API key) becomes `null`, since none of them is data. `x` itself is left to
-#' the method that was called.
+#' the method that was called. An infinite cost per right answer in a table
+#' becomes "Inf" (json_infinite_costs()).
 #'
 #' Every string is labelled UTF-8 on the way (json_utf8()), and a byte that is
 #' not UTF-8 is written as its hex code, so the JSON always parses. jsonlite reads an
@@ -112,6 +116,7 @@ json_ready <- function(x, ...) {
       # whole document be indented as one.
       return(jsonlite::parse_json(as_json(v, pretty = FALSE, ...), simplifyVector = FALSE))
     }
+    if (is.data.frame(v)) v <- json_infinite_costs(v)
     # unclass(), so no `[` or as.list() method of the object's class gets a
     # say: as.list() splits a POSIXlt into its times.
     out <- lapply(unclass(v), walk, depth = depth + 1L)
@@ -122,6 +127,26 @@ json_ready <- function(x, ...) {
     out
   }
   walk(x, 0L)
+}
+
+#' A table with each infinite cost per right answer as the string "Inf".
+#'
+#' JSON has no infinite number, so jsonlite writes null, which is also what a
+#' cost that is not known becomes. The same cost sits in several tables under
+#' several names (hr_report()'s `cost`, hr_experiment_report()'s
+#' `comparisons`, gr_compare()'s `summary`), so it is done here, by name, for
+#' all of them. A column with no infinite cost is not touched.
+#' @noRd
+json_infinite_costs <- function(x) {
+  for (i in grep("(usd|tokens)_per_(correct|solved)(_lower|_upper)?$", names(x))) {
+    v <- x[[i]]
+    if (is.numeric(v) && any(v %in% Inf)) {
+      cells <- as.list(v)
+      cells[v %in% Inf] <- "Inf"
+      x[[i]] <- cells
+    }
+  }
+  x
 }
 
 #' `x`, a character vector, as text jsonlite writes as valid JSON: labelled
