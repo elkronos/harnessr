@@ -71,8 +71,8 @@
 #'   the seeds used to write the search. An empty seed set is refused. A row
 #'   whose `duplicate_of` names another seed's `record_id` (two exports of one
 #'   paper, as [gr_records()] marks them) is a copy of that seed: the paper is
-#'   counted once, as used to build the search when any copy is, and the copy
-#'   is listed in `$copies`.
+#'   counted once, as used to build the search when any copy is, a field blank
+#'   in the seed is taken from its copy, and the copy is listed in `$copies`.
 #' @param tier `NULL`, the name of a column of `known`, or one value per seed:
 #'   a grouping set by a person (say, core papers and the rest), to report
 #'   recall for each group as well as overall. A single string is always read
@@ -180,15 +180,22 @@ gr_search_recall <- function(records, known, tier = NULL, held_out = NULL, conf 
                class = "gr_bad_seeds")
     }
   }
+  seeds <- recall_frame(seeds_raw, "known")
   if (nrow(copies)) {
+    # What only a copy says, its DOI say, is said of the paper: the kept row's
+    # blank fields are filled from it, as gr_records() fills them. The frame's
+    # ids are its row numbers, which is what `copy_of` holds.
     keep <- is.na(copy_of)
-    seeds_raw <- seeds_raw[keep, , drop = FALSE]
+    seeds$duplicate_of <- copy_of
+    seeds <- merge_duplicate_fields(seeds)[keep, , drop = FALSE]
+    seeds$duplicate_of <- NULL
+    seeds$record_id <- seq_len(nrow(seeds))
+    rownames(seeds) <- NULL
     used <- used[keep]
     if (!is.null(tiers)) tiers <- tiers[keep]
     rows <- rows[keep]
     n <- length(rows)
   }
-  seeds <- recall_frame(seeds_raw, "known")
 
   match <- seed_matches(recs, seeds)
   found <- !is.na(match$row)
