@@ -54,7 +54,7 @@ stopifnot(
                  args = 'c("--no-manual", "--no-tests", "--no-vignettes")'),
       list(name = "Keep the source package for the guides", uses = "actions/upload-artifact@v4",
            with = list(name = artifact, path = "check/harnessr_*.tar.gz",
-                       "if-no-files-found" = "error", "retention-days" = 7L)),
+                       "if-no-files-found" = "error", overwrite = TRUE, "retention-days" = 7L)),
       done))),
   identical(parts$jobs$guides, list(
     needs = "package", "runs-on" = runs_on,
@@ -176,7 +176,10 @@ stopifnot(identical(shared$runs$using, "composite"),
           any(grepl('Sys.getenv("HARNESSR_TEST_RUNNER")', readLines("tests/testthat.R"), fixed = TRUE)),
           any(grepl('Sys.getenv("HARNESSR_TEST_PART")', readLines("dev/ci/parallel-tests.R"), fixed = TRUE)))
 for (name in c("artifact-name", "snapshot-artifact-name")) {
-  stopifnot(grepl("${{ inputs.part }}", steps[[4L]]$with[[name]], fixed = TRUE))
+  # Two parts, or two attempts of one, must not upload under the same name.
+  for (key in c("runner.os", "inputs.r-version", "inputs.part", "github.run_attempt")) {
+    stopifnot(grepl(paste0("${{ ", key, " }}"), steps[[4L]]$with[[name]], fixed = TRUE))
+  }
 }
 # retry-macos.yaml reads the fourth step of the action as the check itself.
 retry <- readLines(".github/workflows/retry-macos.yaml")

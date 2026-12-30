@@ -56,10 +56,13 @@ runs:
         _R_CHECK_USE_CODETOOLS_: ${{ inputs.part == 'package' }}
       with:
         working-directory: ${{ inputs.folder }}
-        # Every part of one run needs its own names.
-        artifact-name: ${{ runner.os }}-${{ runner.arch }}-r${{ inputs.r-version }}-${{ inputs.part }}-results
+        # Every part of one run needs its own names, and so does every attempt.
+        artifact-name: >-
+          ${{ runner.os }}-${{ runner.arch }}-r${{ inputs.r-version }}-${{ inputs.part }}
+          ${{ github.run_attempt }}-results
         snapshot-artifact-name: >-
-          ${{ runner.os }}-${{ runner.arch }}-r${{ inputs.r-version }}-${{ inputs.part }}-snapshots
+          ${{ runner.os }}-${{ runner.arch }}-r${{ inputs.r-version }}-${{ inputs.part }}
+          ${{ github.run_attempt }}-snapshots
         upload-snapshots: true
         build_args: ${{ inputs.build-args }}
         args: ${{ inputs.args }}

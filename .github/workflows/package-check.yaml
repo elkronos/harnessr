@@ -92,6 +92,8 @@ jobs:
           name: package-${{ inputs.os }}-${{ inputs.r-version }}
           path: check/harnessr_*.tar.gz
           if-no-files-found: error
+          # A second attempt of this job replaces what the first one kept.
+          overwrite: true
           retention-days: 7
 
       - name: Record completion
