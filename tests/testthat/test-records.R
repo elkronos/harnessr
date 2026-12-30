@@ -617,4 +617,22 @@ test_that("a DOI goes to no record when it could be either of two works, in any 
   expect_identical(works(list(rec("Smith, J."), rec("Smith, J.", venue = NULL), rec(),
                               rec("Smith, J.", doi))), "1+2+3+4")
   expect_identical(works(list(rec("Smith, J."), rec("Jones, B."), rec("Smith, J.", doi))), "1+3 2")
+  # A preprint or a conference abstract by the same author is a worse fit than
+  # the DOI's own journal, and takes no copy from it.
+  for (other in c("European Respiratory Congress Abstracts", "medRxiv", "Journal of Sleep Medicine")) {
+    expect_identical(works(list(rec("Smith, J.", doi), rec("Smith, J."), rec("Smith, J."),
+                                rec("Smith, J.", venue = other))), "1+2+3 4")
+    expect_identical(works(list(rec("Smith, J.", doi), rec("Smith, J."),
+                                rec("Smith, J.", venue = other))), "1+2 3")
+  }
+  # Copies of each other that could be either work's are still copies.
+  expect_identical(works(list(rec("Smith, J.", doi), rec(), rec(), rec("Jones, B."))), "1 2+3 4")
+  expect_identical(works(list(rec("Smith, J."), rec("Smith, J.", venue = NULL), rec("Jones, B."),
+                              rec(doi = doi))), "1+2 3 4")
+  # One that names no journal could be the DOI's paper or the abstract.
+  expect_identical(works(list(rec("Smith, J.", doi), rec("Smith, J.", venue = NULL),
+                              rec("Smith, J.", venue = "medRxiv"))), "1 2 3")
+  # Without any DOI too.
+  expect_identical(works(list(rec("Smith, J."), rec(), rec("Jones, B."))), "1 2 3")
+  expect_identical(works(list(rec("Smith, J."), rec("Smith, J.", venue = NULL), rec())), "1+2+3")
 })
