@@ -24,8 +24,10 @@
 #' @param client A `gr_client`.
 #' @param texts Character vector.
 #' @param model Embedding model id; defaults to the client's.
-#' @param batch_size Texts per request.
-#' @param cache Use the session embedding cache.
+#' @param batch_size Texts per request, or per call of a client's own embed
+#'   function. An [hr_mock_client()]'s function gets every text in one call.
+#' @param cache Use the session embedding cache. The vectors of a client's own
+#'   embed function are kept for that client object; a mock's are not kept.
 #' @param trace Optional trace. With the built-in `"api"` embedder, each
 #'   request to the embeddings endpoint is checked against `max_calls` and
 #'   `max_cost_usd` (see [hr_options()]) before it is sent and recorded in the
@@ -236,16 +238,7 @@ hr_embed <- function(client, texts, model = NULL, batch_size = 64L, cache = NULL
   # the same way. It stops the run.
   if (inherits(m, "gr_auth_error")) stop(m)
   bad <- if (inherits(m, "condition")) conditionMessage(m)
-         else if (!is.numeric(m)) "it did not return a numeric matrix"
-         else if (NROW(m) != length(texts))
-           sprintf("it returned %d row(s) for %d text(s)", NROW(m), length(texts))
-         # Vectors with no dimensions, or with holes, rank nothing: every
-         # cosine came out 0 (or NA), and a reader took the first chunk as the
-         # best one while the matrix passed for a good one.
-         else if (length(m) == 0L || (is.matrix(m) && ncol(m) == 0L))
-           "it returned vectors with no dimensions"
-         else if (!all(is.finite(m))) "it returned missing or non-finite values"
-         else NULL
+         else embed_matrix_problem(m, length(texts))
   if (is.null(bad)) return(finish_embedding(m, emb$name, trace, length(texts)))
 
   degrade(sprintf(paste0("Embedder '%s' failed: %s. Falling back to hashed lexical vectors: ",
@@ -295,47 +288,112 @@ pick_embedder <- function(client, embedder = NULL) {
     # downstream is semantic vectors versus the lexical fallback, and a
     # client-supplied embedder is on the semantic side of it.
     return(list(name = "api", deterministic = FALSE,
-                fn = function(texts, params) {
-                  # A client's embed function is a request like any other, so
-                  # it answers to the run's limits and goes in the ledger. It
-                  # used to be called unchecked, so `max_calls = 0`
-                  # and `allowed_models` did not stop it. A mock makes no
-                  # requests and is left out.
-                  mock <- inherits(client, "gr_mock_client")
-                  # Refused under hr_options(offline_only), as a chat
-                  # request to a backend function is.
-                  offline_refuse(client, params$model)
-                  if (!mock) embed_governor_check(params$trace, params$model, texts)
-                  started <- Sys.time()
-                  flight <- list2env(list(open = !mock, owed = 0L), parent = emptyenv())
-                  m <- withCallingHandlers(
-                    tryCatch(client$embed_handler(texts, list(model = params$model)),
-                             error = function(e) e),
-                    interrupt = function(c) {
-                      embed_interrupted(params$trace, params$model, texts, flight, started)
-                    })
-                  if (!mock) {
-                    failed <- inherits(m, "condition")
-                    # A function that raised was handed the texts first.
-                    # Whether a provider billed them is not knowable from
-                    # here, so they are charged once, as hr_call() charges
-                    # the prompt of a handler that raised.
-                    embed_record(params$trace, params$model, texts, NULL,
-                                 if (!failed) list(data = list()),
-                                 problem = if (failed) conditionMessage(m),
-                                 seconds = as.numeric(difftime(Sys.time(), started,
-                                                               units = "secs")),
-                                 maybe_billed = if (failed) 1L else 0L)
-                  }
-                  if (inherits(m, "condition")) stop(m)
-                  if (!is.null(client$.log)) {
-                    client$.log$embeds <- c(client$.log$embeds,
-                                            list(list(texts = texts, model = params$model)))
-                  }
-                  m
-                }))
+                fn = embed_client))
   }
   registry_get("embedder", "api")
+}
+
+#' A client's own embed function, batched and cached as embed_api() is.
+#'
+#' It used to be handed every text in one call and its vectors were not
+#' kept, so `cache` and `batch_size` did nothing and the same texts were paid
+#' for again. Each batch is a request like any other, so it answers to
+#' hr_options(offline_only) and the run's limits and goes in the ledger. A
+#' mock makes no requests: it is given all the texts at once, and nothing of
+#' it is checked, recorded or cached.
+#' @noRd
+embed_client <- function(texts, params) {
+  client <- params$client
+  model <- params$model
+  mock <- inherits(client, "gr_mock_client")
+  # Vectors are kept per client object: two clients with one `id` can carry
+  # different embed functions, and their vectors must not mix.
+  own <- as_chr1(client[[".embed_id", exact = TRUE]], "")
+  cache <- isTRUE(params$cache) && !mock && nzchar(own)
+  out <- vector("list", length(texts))
+  todo <- seq_along(texts)
+  if (cache) {
+    keys <- vapply(texts, function(t) embed_cache_key("client", model, t, own),
+                   character(1), USE.NAMES = FALSE)
+    out <- embed_cache_get(keys)
+    todo <- which(vapply(out, is.null, logical(1)))
+  }
+  batch <- if (mock) max(length(texts), 1L) else as.integer(clamp(params$batch_size %||% 64L, 1, 2048))
+  groups <- split(todo, (seq_along(todo) - 1L) %/% batch)
+  for (b in seq_along(groups)) {
+    idx <- groups[[b]]
+    m <- embed_client_batch(client, texts[idx], model, params$trace, b, length(groups))
+    # Refused here, so that no bad vector is cached. A mock's one answer goes
+    # to hr_embed() as it is, which asks the same.
+    if (mock) return(m)
+    bad <- embed_matrix_problem(m, length(idx))
+    if (!is.null(bad)) gr_abort(bad, class = "gr_embed_error")
+    m <- unname(if (is.matrix(m)) m else matrix(m, nrow = length(idx)))
+    out[idx] <- lapply(seq_along(idx), function(j) as.numeric(m[j, ]))
+    if (cache) embed_cache_put(keys[idx], out[idx], keep = keys)
+  }
+  embed_bind(out, model)
+}
+
+#' One batch of texts through a client's own embed function.
+#' @noRd
+embed_client_batch <- function(client, texts, model, trace, i, n) {
+  mock <- inherits(client, "gr_mock_client")
+  if (!mock) {
+    offline_refuse(client, model)
+    embed_governor_check(trace, model, texts, i, n)
+  }
+  started <- Sys.time()
+  flight <- list2env(list(open = !mock, owed = 0L), parent = emptyenv())
+  m <- withCallingHandlers(
+    tryCatch(client$embed_handler(texts, list(model = model)), error = function(e) e),
+    interrupt = function(c) embed_interrupted(trace, model, texts, flight, started))
+  if (!mock) {
+    failed <- inherits(m, "condition")
+    # A function that raised was handed the texts first. Whether a provider
+    # billed them is not knowable from here, so they are charged once, as
+    # hr_call() charges the prompt of a handler that raised.
+    embed_record(trace, model, texts, NULL, if (!failed) list(data = list()),
+                 problem = if (failed) conditionMessage(m),
+                 seconds = as.numeric(difftime(Sys.time(), started, units = "secs")),
+                 maybe_billed = if (failed) 1L else 0L)
+  }
+  if (inherits(m, "condition")) stop(m)
+  if (!is.null(client$.log)) {
+    client$.log$embeds <- c(client$.log$embeds, list(list(texts = texts, model = model)))
+  }
+  m
+}
+
+#' What is wrong with the vectors an embedder returned for `n` texts, or NULL.
+#' @noRd
+embed_matrix_problem <- function(m, n) {
+  if (!is.numeric(m)) return("it did not return a numeric matrix")
+  if (NROW(m) != n) return(sprintf("it returned %d row(s) for %d text(s)", NROW(m), n))
+  # Vectors with no dimensions, or with holes, rank nothing: every cosine came
+  # out 0 (or NA), and a reader took the first chunk as the best one while the
+  # matrix passed for a good one.
+  if (length(m) == 0L || (is.matrix(m) && ncol(m) == 0L)) {
+    return("it returned vectors with no dimensions")
+  }
+  if (!all(is.finite(m))) return("it returned missing or non-finite values")
+  NULL
+}
+
+#' The vectors of one call as a matrix, one row each.
+#'
+#' One vector space. Rows of different lengths (a cached vector from before
+#' the endpoint changed its model, say) used to be padded with zeros to the
+#' longest and ranked against each other, which means nothing.
+#' @noRd
+embed_bind <- function(vectors, model) {
+  d <- unique(lengths(vectors))
+  if (length(d) != 1L) {
+    gr_abort(sprintf("the embeddings for '%s' have different lengths (%s)", model,
+                     paste(sort(d), collapse = ", ")),
+             class = "gr_embed_error")
+  }
+  matrix(unlist(vectors, use.names = FALSE), nrow = length(vectors), byrow = TRUE)
 }
 
 #' The built-in embeddings-endpoint backend.
@@ -448,16 +506,7 @@ embed_api <- function(texts, params) {
       if (cache) embed_cache_put(keys[idx], out[idx], keep = keys)
     }
   }
-  # One vector space. Rows of different lengths (a cached vector from before
-  # the endpoint changed its model, say) used to be padded with zeros to the
-  # longest and ranked against each other, which means nothing.
-  d <- unique(lengths(out))
-  if (length(d) != 1L) {
-    gr_abort(sprintf("the embeddings for '%s' have different lengths (%s)", model,
-                     paste(sort(d), collapse = ", ")),
-             class = "gr_embed_error")
-  }
-  matrix(unlist(out, use.names = FALSE), nrow = length(out), byrow = TRUE)
+  embed_bind(out, model)
 }
 
 #' POST one embeddings request, retrying a transient failure as hr_call() does.

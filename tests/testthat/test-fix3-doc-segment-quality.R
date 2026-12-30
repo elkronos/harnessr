@@ -32,11 +32,12 @@ with_warning_classes <- function(expr) {
 }
 
 test_that("gr_seg_recall marks the questions a request limit sent to the lexical fallback", {
-  old <- hr_options(verbose = FALSE)
+  old <- hr_options(verbose = FALSE, cache_embeddings = FALSE)
   on.exit(hr_options(old))
   fx <- recall_fixture(6L)
   # 12 embedding requests against a limit of 9: the last 3 questions of the
-  # second segmenter are ranked on the fallback.
+  # second segmenter are ranked on the fallback. The cache is off, or the
+  # second segmenter would find every vector of the first there.
   got <- with_warning_classes(
     gr_seg_recall(fx$ref, list(first = fx$seg, second = fx$seg), k = 1, client = fx$client,
                   governor = hr_governor(max_calls = 9, reserve_calls = 0)))
@@ -57,7 +58,8 @@ test_that("gr_seg_recall marks the questions a request limit sent to the lexical
 })
 
 test_that("gr_seg_recall's governor gives a comparison room the session limit does not", {
-  old <- hr_options(verbose = FALSE, max_calls = 9, reserve_calls = 0)
+  old <- hr_options(verbose = FALSE, max_calls = 9, reserve_calls = 0,
+                    cache_embeddings = FALSE)
   on.exit(hr_options(old))
   fx <- recall_fixture(6L)
   got <- with_warning_classes(
@@ -72,7 +74,7 @@ test_that("gr_seg_recall's governor gives a comparison room the session limit do
 })
 
 test_that("gr_seg_recall folds its requests into a given trace and keeps to its governor", {
-  old <- hr_options(verbose = FALSE)
+  old <- hr_options(verbose = FALSE, cache_embeddings = FALSE)
   on.exit(hr_options(old))
   fx <- recall_fixture(6L)
   parent <- hr_trace(governor = hr_governor(max_calls = 9, reserve_calls = 0))
