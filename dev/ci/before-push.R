@@ -66,6 +66,12 @@ found_in <- function(path, lines) {
     }
   }
   if (test) {
+    for (k in calls_of(path, "hr_governor")) {
+      s <- as.list(k$call)$max_wall_clock_s
+      if (is.numeric(s) && s < 5) {
+        note(k$lines, "a run limited to a few real seconds: a busy machine uses them up first; move tr$started instead")
+      }
+    }
     for (fun in c("local_tempdir", "local_tempfile", "tempfile", "file.create", "dir.create")) {
       for (k in calls_of(path, fun)) {
         text <- unlist(Filter(is.character, as.list(k$call)))
