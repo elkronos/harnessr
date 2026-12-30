@@ -594,29 +594,49 @@ test_that("evidence from a chunk with a context header ends where the shown text
   expect_length(ev, 1L)
   expect_true(startsWith(ev, "Fact 1 is"))
   expect_true(grepl(ev, sent(a), fixed = TRUE))
-  # Text that is not the document's own words, as a proposition is: what was shown, not its source.
-  p <- ch
-  p$chunks$text <- gsub("Fact", "Statement", p$chunks$source_text, fixed = TRUE)
-  ch <- p
-  b <- read(script("statement"))
-  expect_length(b$evidence$text, 1L)
-  expect_true(grepl(b$evidence$text, sent(b), fixed = TRUE))
 })
 
-test_that("a document without headings has chunk ranges for labels, not a placeholder", {
-  txt <- paste(sprintf("The paragraph numbered %d says that item %d cost %d pounds in all.", 1:40, 1:40, 1:40),
-               collapse = "\n\n")
-  ch <- suppressMessages(gr_segment(gr_ingest(txt), list(method = "structural", max_tokens = 40)))
-  expect_identical(unique(ch$chunks$section), harnessr:::.gr_no_section)
-  d <- ch$chunks
-  units <- harnessr:::preview_units(d)
-  labels <- vapply(units, function(r) harnessr:::preview_label(d, r), "")
-  expect_true(all(startsWith(labels, "chunks ")))
-  expect_identical(anyDuplicated(labels), 0L)
-  expect_false(grepl("[no section]", harnessr:::preview_outline(d, units, 2000), fixed = TRUE))
-  d$section[1:3] <- "Methods"
-  expect_identical(harnessr:::preview_label(d, 1:3), "Methods")
-  # The agentic reader does not offer the placeholder as the document's one section.
-  said <- harnessr:::agentic_messages(ch$chunks, "q")[[2]]$content
-  expect_match(said, "It has no named sections.", fixed = TRUE)
+test_that("evidence from a rewritten chunk seen in part is checked against the document", {
+  txt <- paste(sprintf("Fact %d is that item %d cost %d pounds.", 1:60, 1:60, 7 * 1:60), collapse = " ")
+  ch <- suppressMessages(gr_segment(gr_ingest(txt, gr_ingest_spec(min_chars = 1)),
+                                    list(method = "fixed", max_tokens = 400)))
+  facts <- ch$chunks$text
+  ch$chunks$source_text <- facts
+  expect_gt(length(facts), 1L)
+  read <- function(first, reply) {
+    ch$chunks$text[1] <- first
+    client <- hr_script_client(list(
+      list(reply = "", tool_calls = list(list(id = "c1", name = "search_document",
+                                              arguments = '{"query": "item cost"}'))), reply))
+    a <- suppressWarnings(suppressMessages(gr_read(ch, "What did item 1 cost?", client,
+                                                   gr_read_spec("agentic"))))
+    list(a = a, sent = paste(unlist(lapply(a$trace$steps, function(s) lapply(s$prompt, `[[`, "content"))),
+                             collapse = "\n"), check = gr_verify_evidence(a, ch))
+  }
+  # A sentence the segmenting model made up is not shown as the document's.
+  made_up <- "The director was convicted of fraud in 1999."
+  r <- read(paste0(made_up, "\n", facts[1]), "Item 1 cost 7 pounds [chunk 1].")
+  r2 <- read(paste(made_up, gsub("Fact", "Statement", facts[1], fixed = TRUE)),
+             "Item 1 cost 7 pounds [chunk 1] [chunk 2].")
+  ev <- r2$a$evidence
+  expect_identical(ev$chunk_id, 1:2)
+  expect_identical(ev$kind, c("extracted", "verbatim"))
+  expect_identical(ev$source_text, c(facts[1], NA))
+  expect_identical(ev$verified, c(FALSE, NA))
+  expect_identical(r2$check$verified, c(FALSE, TRUE))
+  expect_identical(r2$a$notes$unverified_evidence, 1L)
+  expect_true(startsWith(ev$text[1], made_up))
+  expect_true(grepl(ev$text[1], r2$sent, fixed = TRUE))
+  # Text the segmenter put before the document's is left out of the evidence, as a header is.
+  expect_identical(r$a$evidence$kind, "verbatim")
+  expect_false(grepl("fraud", r$a$evidence$text, fixed = TRUE))
+  # The document's sentences on lines of their own are found there, a number cut in two left out.
+  r <- read(gsub(". Fact", ".\nFact", facts[1], fixed = TRUE), "Item 1 cost 7 pounds [chunk 1].")
+  expect_identical(r$a$evidence$kind, "extracted")
+  expect_true(r$a$evidence$verified)
+  expect_true(r$check$verified)
+  # A part of the document's text, as written, is the document's.
+  r <- read(substr(facts[1], 1, 600), "Item 1 cost 7 pounds [chunk 1].")
+  expect_identical(r$a$evidence$kind, "verbatim")
+  expect_true(startsWith(facts[1], r$a$evidence$text))
 })

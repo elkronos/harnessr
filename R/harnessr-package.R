@@ -234,7 +234,9 @@
 #'     `rerank` (0-10, model-judged). Model-written evidence (`skim`) gets
 #'     three more columns: `source_text`, the chunk the span
 #'     claims to quote, plus `verified` and `match` from checking one against
-#'     the other; see [gr_verify_evidence()]. Readers whose evidence is verbatim
+#'     the other; see [gr_verify_evidence()]. So does the evidence of `agentic`
+#'     for a chunk a model rewrote while segmenting, when only part of the
+#'     chunk was shown. Readers whose evidence is verbatim
 #'     chunk text do not carry them, because the span and its source are the
 #'     same string. `kind` says what that row holds (`"verbatim"`,
 #'     `"extracted"` or `"answer"`) per row, because an `ensemble` mixes them.}

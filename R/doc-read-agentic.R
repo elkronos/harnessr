@@ -285,14 +285,34 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   brief <- !used %in% read & !used %in% part & reach < nchar(d$text[rows])
   cut_row <- used %in% part | brief
   # The count is of the chunk's text, which may open with a header that is not
-  # the document's. Where the text does not end with the document's, as when a
-  # model rewrote it, what was shown is a part of the chunk's text itself.
-  if (any(cut_row)) {
-    full <- d$text[rows]
-    own <- endsWith(full, ev_text) | !cut_row
-    head <- ifelse(own, nchar(full) - nchar(ev_text), 0)
-    ev_text[!own] <- full[!own]
-    ev_text[cut_row] <- substr(ev_text[cut_row], 1L, pmax(reach[cut_row] - head[cut_row], 0))
+  # the document's: the evidence is what was shown after it. Text that does not
+  # end with the document's was rewritten by a model, so no place in the
+  # document is known to have been shown. That row is the shown text as a
+  # passage to check against the document's, unless it is there as written.
+  source <- ev_text
+  reworded <- rep(FALSE, length(rows))
+  for (i in which(cut_row)) {
+    full <- d$text[rows[i]]
+    if (endsWith(full, source[i])) {
+      ev_text[i] <- substr(source[i], 1L, max(reach[i] - (nchar(full) - nchar(source[i])), 0))
+    } else {
+      ev_text[i] <- substr(full, 1L, reach[i])
+      reworded[i] <- !grepl(ev_text[i], source[i], fixed = TRUE)
+      # A word or number cut in two is not one the document has to hold.
+      if (reworded[i] && grepl("^\\S", substring(full, reach[i] + 1))) {
+        ev_text[i] <- sub("(?<=\\s)\\S+$", "", ev_text[i], perl = TRUE)
+      }
+    }
+  }
+  passages <- function(at, ...) {
+    evidence_table(used[at], ev_text[at], d$page[rows[at]], d$section[rows[at]], ...)
+  }
+  evidence <- passages(!reworded, kind = "verbatim")
+  if (any(reworded)) {
+    evidence <- rbind_evidence(list(evidence, passages(reworded, source_text = source[reworded],
+                                                       kind = "extracted")))
+    evidence <- evidence[order(match(evidence$chunk_id, used)), , drop = FALSE]
+    rownames(evidence) <- NULL
   }
   why <- if (cut_off) "the answer was cut off at the output limit"
          else if (answered) NULL
@@ -318,8 +338,7 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   }
   ans <- new_answer(text, "agentic", question, used, trace,
                     chunks_sent = shown,
-                    evidence = evidence_table(d$chunk_id[rows], ev_text,
-                                              d$page[rows], d$section[rows], kind = "verbatim"),
+                    evidence = evidence,
                     partial = !answered || cut_off || length(part) > 0L || any(brief) || unread,
                     notes = c(list(tool_steps = loop$steps, tool_calls = nrow(loop$calls),
                                    tool_stop = loop$stop,
