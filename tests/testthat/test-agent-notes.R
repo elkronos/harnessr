@@ -521,3 +521,24 @@ test_that("a note taken off again for max_notes is not reported as accepted", {
   expect_identical(got$outcome[!gone], "accepted")
   expect_setequal(ag_notes_review(notes)$text, c("One.", "Two.", got$text[!gone]))
 })
+
+test_that("a result.json of something else among the runs is a row, not an error", {
+  skip_if_no_agent()
+  repo <- notes_repo()
+  notes <- ag_notes(notes_dir(), repo)
+  runs <- withr::local_tempdir()
+  run <- notes_run(repo)
+  file.copy(run$run_dir, runs, recursive = TRUE)
+  odd <- c(other = '{"score": 1}', no_status = '{"run_id": "r1"}', list = "[1, 2]",
+           two = '{"run_id": ["r1", "r2"], "status": "passed"}')
+  for (n in names(odd)) {
+    dir.create(file.path(runs, n))
+    writeLines(odd[[n]], file.path(runs, n, "result.json"))
+  }
+  got <- ag_notes_propose(notes, runs, hr_mock_client(function(m, p) one_note()))
+  expect_identical(nrow(got), 5L)
+  expect_setequal(got$run, c(run$run_id, names(odd)))
+  expect_identical(got$outcome[got$run == run$run_id], "waiting")
+  expect_identical(unique(got$outcome[got$run != run$run_id]), "skipped: the run folder could not be read")
+  expect_identical(attr(got, "spent_usd"), 0)
+})

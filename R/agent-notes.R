@@ -489,7 +489,11 @@ ag_notes_propose <- function(notes, runs, client, model = NULL, max_usd = 1) {
       data.frame(run = as.character(res$run_id %ag||% basename(d)), id = id, text = text,
                  outcome = outcome, stringsAsFactors = FALSE)
     }
-    if (is.null(res)) return(row("skipped: the run folder could not be read"))
+    # Another program may name a file result.json too.
+    if (!ag_is_string(res$run_id) || !ag_is_string(res$status)) {
+      res <- NULL
+      return(row("skipped: the run folder could not be read"))
+    }
     if (res$run_id %in% asked) return(row("skipped: this run was asked about before"))
     if (res$status %in% c("error", "stopped")) {
       return(row(paste("skipped: it ended as", res$status)))
