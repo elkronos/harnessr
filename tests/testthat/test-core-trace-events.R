@@ -218,7 +218,8 @@ test_that("at_utc is NA exactly when no offset is known", {
   harnessr:::trace_note(tr, "a", list(n = 1L))
   harnessr:::trace_note(tr, "b", list(n = 2L))
   obj <- jsonlite::parse_json(as_json(tr), simplifyVector = FALSE)
-  # A file from 0.7.0: local steps only, no utc_offset.
+  # A file from 0.7.0: local steps only, with no time in UTC, and no utc_offset.
+  obj$steps <- lapply(obj$steps, function(s) s[names(s) != "ended_utc"])
   bare <- hr_trace_read(obj)
   expect_identical(bare$tz, "unknown")
   ev <- hr_trace_events(bare)
@@ -242,6 +243,7 @@ test_that("at_utc is NA exactly when no offset is known", {
   hr_call(cl, "x", trace = tr2)
   harnessr:::trace_note(tr2, "a", list())
   obj2 <- jsonlite::parse_json(as_json(tr2), simplifyVector = FALSE)
+  obj2$steps[[2]]$ended_utc <- NULL
   inferred <- hr_trace_read(obj2)
   expect_identical(inferred$tz, "inferred")
   expect_false(anyNA(hr_trace_events(inferred)$at_utc))
@@ -335,4 +337,35 @@ test_that("live and loaded traces give the same events, from a path, text, list 
 test_that("hr_trace_events() lives in a core file", {
   layers <- boundary_layers()
   expect_identical(layers$layer[layers$name == "hr_trace_events"], "core")
+})
+
+test_that("a local step is placed by its own UTC time when the clocks change during a run", {
+  tr <- hr_trace()
+  hr_call(hr_mock_client("ok"), "x", trace = tr)
+  trace_note(tr, "a", list(n = 1L))
+  hr_call(hr_mock_client("ok"), "y", trace = tr)
+  # A local step holds both stamps, of one moment.
+  st <- tr$steps[[2]]
+  expect_match(st$ended_utc, "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$")
+  expect_equal(as.numeric(hr_trace_events(tr)$at_utc[1]), parse_utc_stamp(st$ended_utc))
+  # New York, 1 November 2026: clocks go back an hour at 06:00 UTC.
+  put <- function(i, at, utc) {
+    tr$steps[[i]]$at <- paste0("2026-11-01T", at, ".000")
+    tr$steps[[i]]$ended_utc <- paste0("2026-11-01T", utc, ".000Z")
+  }
+  put(1, "01:50:00", "05:50:00")
+  put(2, "01:49:00", "05:49:00")
+  put(3, "01:10:00", "06:10:00")
+  tr$started <- as.POSIXct("2026-11-01 05:40:00", tz = "UTC")
+  utc <- function(x) format(hr_trace_events(x)$at_utc, "%H:%M:%S", tz = "UTC")
+  expect_identical(utc(tr), "05:49:00")
+  expect_identical(utc(hr_trace_read(as_json(tr))), "05:49:00")
+  # The last step a local one, before the change.
+  tr$steps <- tr$steps[c(1, 3, 2)]
+  put(2, "01:10:00", "05:41:00")
+  expect_identical(hr_trace_summary(tr)$elapsed_s, 600)
+  # A step saved without the field is placed by the one offset of the trace.
+  tr$steps <- tr$steps[c(1, 3)]
+  tr$steps[[2]]$ended_utc <- NULL
+  expect_identical(utc(tr), "05:49:00")
 })
