@@ -249,3 +249,17 @@ test_that("labels in 64-bit integers are read as their values", {
   expect_identical(harnessr:::relevance_labels(as_int64(y)), y)
   expect_identical(levels(harnessr:::baseline_labels(as_int64(c(100000, 7)), 2)), c("100000", "7"))
 })
+
+test_that("the classifier's folds and results do not depend on the session's order of text", {
+  texts <- topic_texts(12, 12)
+  labels <- rep(c("a", "B"), 12)
+  got <- in_collations(function() hr_baseline_classifier(texts, labels, folds = 3, seed = 1))
+  for (g in got) expect_identical(g, got[[1]])
+  expect_identical(got[[1]]$classes, c("B", "a"))
+  # A factor keeps the order of its levels, and an accented label with no
+  # encoding mark is a label like any other.
+  f <- factor(labels, levels = c("a", "B"))
+  expect_identical(hr_baseline_classifier(texts, f, folds = 3)$classes, c("a", "B"))
+  bare <- rawToChar(as.raw(c(0xc3, 0xa9)))
+  expect_identical(nlevels(harnessr:::baseline_labels(c(bare, "B", bare), 3)), 2L)
+})
