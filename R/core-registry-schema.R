@@ -272,6 +272,13 @@ ev_measured <- function(source) list(status = "measured", source = source)
 #' @noRd
 ev_cited <- function(source) list(status = "cited", source = source)
 
+#' The choice an enum has when none is given: its `default`, matched as
+#' hr_validate() matches it, or its first choice when it has none.
+#' @noRd
+enum_default <- function(p) {
+  tryCatch(match.arg(p$default, p$choices), error = function(e) as.character(p$default)[1L])
+}
+
 #' The defaults of a schema and where each comes from, as markdown for a help
 #' page: one item per parameter, in schema order. Called from roxygen inline
 #' code, so the help states what the schema declares.
@@ -284,7 +291,7 @@ schema_sources_md <- function(schema) {
     paste(format(v, trim = TRUE), collapse = ", ")
   }
   items <- vapply(schema, function(p) {
-    def <- if (identical(p$type, "enum")) show(p$choices[1]) else show(p$default)
+    def <- show(if (identical(p$type, "enum")) enum_default(p) else p$default)
     ev <- p$evidence
     sprintf("* `%s` (default `%s`, %s): %s %s", p$name, def, p$tier,
             if (is.null(ev)) "not declared." else paste0(ev$status, "."),
@@ -341,7 +348,7 @@ print.hr_schema <- function(x, ...) {
 #' @param row.names,optional Ignored.
 #' @rdname hr_schema
 #' @return `as.data.frame()` gives one row per parameter: `name`, `type`,
-#'   `default` (as text; an enum's is its first choice), `range` (the
+#'   `default` (as text; an enum with none has its first choice), `range` (the
 #'   bounds or choices, `f()` for a bound set by another parameter), `tier`,
 #'   `status` and `source` (from its `evidence`, `NA` when not declared) and
 #'   `help`.
@@ -362,7 +369,7 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
   data.frame(
     name = col(function(p) p$name),
     type = col(function(p) p$type),
-    default = col(function(p) if (identical(p$type, "enum")) p$choices[1] else show(p$default)),
+    default = col(function(p) if (identical(p$type, "enum")) enum_default(p) else show(p$default)),
     range = col(rng),
     tier = col(function(p) as_chr1(p$tier, NA_character_)),
     status = col(function(p) as_chr1(p$evidence$status, NA_character_)),

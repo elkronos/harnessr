@@ -342,3 +342,14 @@ test_that("a cost's sends and a parameter's evidence take each field once", {
                         evidence = list(status = "measured", source = "a", status = "untested")),
                "evidence", class = "gr_bad_setting")
 })
+
+test_that("a schema's tables show the default an enum was given", {
+  s <- hr_schema(hr_param("own", "enum", default = "b", choices = c("a", "b")),
+                 hr_param("first", "enum", choices = c("a", "b")),
+                 hr_param("all", "enum", default = c("a", "b"), choices = c("a", "b")))
+  expect_identical(as.data.frame(s)$default, unname(unlist(hr_validate(s))))
+  expect_identical(as.data.frame(s)$default, c("b", "a", "a"))
+  md <- strsplit(harnessr:::schema_sources_md(s), "\n")[[1]]
+  expect_match(md[1], '(default `"b"`', fixed = TRUE)
+  expect_match(md[2], '(default `"a"`', fixed = TRUE)
+})

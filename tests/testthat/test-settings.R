@@ -723,3 +723,15 @@ test_that("a cleaner's option and a part of a recipe given twice are refused", {
                class = "gr_bad_setting")
   expect_identical(harnessr:::as_recipe(list(read = "retrieve"))$read$reader, "retrieve")
 })
+
+test_that("a trace records an option that was set to NULL", {
+  old <- hr_options()
+  withr::defer(hr_options(old))
+  snap <- function() harnessr:::config_snapshot()$options
+  expect_false("price_max_age_days" %in% names(snap()))
+  hr_options(price_max_age_days = NULL)
+  expect_true("price_max_age_days" %in% names(snap()))
+  expect_null(snap()$price_max_age_days)
+  tr <- hr_trace()
+  expect_match(as_json(tr, pretty = FALSE), '"price_max_age_days":null', fixed = TRUE)
+})

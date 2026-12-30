@@ -933,3 +933,17 @@ test_that("hr_experiment_bench() stops on an arm the results do not have", {
   expect_identical(unique(hr_experiment_bench(ex, arms = "new")$arm), "new")
   expect_error(hr_experiment_bench(ex[0, ], arms = "new"), class = "hr_bad_bench")
 })
+
+test_that("an experiment's table and its report do not depend on the session's order of text", {
+  ids <- c(paste0("t", 1:6), paste0("T", 1:6))
+  x <- expand.grid(seed = 1:5, arm = c("a", "z"), task = ids, stringsAsFactors = FALSE)
+  k <- match(x$task, ids)
+  x$correct <- (k * 7 + x$seed * 3) %% 5 > ifelse(x$arm == "a", 1, 2)
+  x$spent_usd <- k / 100
+  got <- in_collations(function() {
+    b <- hr_experiment_bench(x)
+    list(b, hr_report(b, contrasts = c("z", "a"), method = "bootstrap", B = 200, seed = 1)$cost)
+  })
+  for (g in got) expect_identical(g, got[[1]])
+  expect_identical(unique(got[[1]][[1]]$item), sort(ids, method = "radix"))
+})

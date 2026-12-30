@@ -234,3 +234,27 @@ test_that("a corrected tokenizer moves the key, and a built-in one adds nothing 
   hr_set_tokenizer("fix5_tok", fix5_user(function(x) as.integer(ceiling(nchar(x) / 4))))
   expect_gt(calls(), 0L)
 })
+
+test_that("a store's key does not depend on the session's order of text", {
+  local_registries()
+  for (id in c("Zeta", "alpha")) hr_register_model(id, context_window = 9000, max_output = 900)
+  cl <- hr_mock_client(function(m, p) "x")
+  rec <- gr_recipe("fast")
+  rec$read$model <- "Zeta"
+  rec$read$summary_model <- "alpha"
+  got <- in_collations(function() harnessr:::corpus_key("some text", "Q?", rec, cl))
+  expect_identical(names(harnessr:::corpus_model_limits(rec, cl)), c("Zeta", "alpha"))
+  for (k in got) expect_identical(k, got[[1]])
+})
+
+test_that("a registered model id that is an unmarked accented letter does not stop the key", {
+  local_registries()
+  bare <- rawToChar(as.raw(c(0xc3, 0xa9)))
+  for (id in c(bare, "alpha")) hr_register_model(id, context_window = 9000, max_output = 900)
+  rec <- gr_recipe("fast")
+  rec$read$model <- bare
+  rec$read$summary_model <- "alpha"
+  got <- names(harnessr:::corpus_model_limits(rec, hr_mock_client(function(m, p) "x")))
+  expect_identical(got[1L], "alpha")
+  expect_length(got, 2L)
+})

@@ -506,19 +506,21 @@ ag_swarm_table <- function(dir, ids) {
     }, NA)
     paste(ids[hit], collapse = ";")
   }, "")
-  left <- tryCatch(ag_swarm_interrupted_usd(dir), error = function(e) 0)
+  left <- tryCatch(ag_swarm_interrupted_usd(dir), error = function(e) NA_real_)
   structure(out, class = c("ag_swarm", "data.frame"), dir = normalizePath(dir, winslash = "/"),
             plan = kept$division, spent_usd = sum(tries$spent_usd) + kept$plan_usd + left)
 }
 
-#' What the attempts that were cut off cost, NA when one does not say.
+#' What the attempts that were cut off cost, NA when one does not say. A line
+#' that a crash cut short is left out, as the core leaves it out of the budget.
 #' @noRd
 ag_swarm_interrupted_usd <- function(dir) {
   f <- file.path(dir, "interrupted.jsonl")
   if (!file.exists(f)) return(0)
-  sum(vapply(readLines(f, warn = FALSE), function(l) {
-    as.numeric(jsonlite::fromJSON(l)$spent_usd %ag||% NA)
-  }, 0))
+  rows <- lapply(readLines(f, warn = FALSE, encoding = "UTF-8"), function(l) {
+    tryCatch(jsonlite::parse_json(l), error = function(e) NULL)
+  })
+  sum(vapply(Filter(is.list, rows), function(r) as.numeric(r$spent_usd %ag||% NA)[1], 0))
 }
 
 #' The files a patch touches, the old names of moved ones included.

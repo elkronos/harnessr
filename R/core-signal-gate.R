@@ -339,8 +339,9 @@ gate_deff <- function(k_j, n_j, zero = "clusters") {
 #' is routed by `on_fail`, and `reason` says which condition failed. If the
 #' signal does gate, the action is taken for a value whose mapped probability
 #' is at or above the gate's threshold, and a value below it is routed by
-#' `on_fail`. No reader calls this yet, so nothing in the package gates on a
-#' signal.
+#' `on_fail`. So is a value outside 0 to 1 when the record was made with
+#' `method = "none"`, which takes the value itself as the probability. No
+#' reader calls this yet, so nothing in the package gates on a signal.
 #'
 #' @param signal The signal's name.
 #' @param action The action the signal would gate, as given to
@@ -421,11 +422,14 @@ hr_apply_signal <- function(sig, policy, cal = NULL, key = NULL) {
   act <- gated & !is.na(p) & p >= threshold
   would <- if (sig$type == "logical") as.logical(value)
            else if (!is.na(threshold)) !is.na(p) & p >= threshold else rep(NA, n)
+  # Only a map that takes the score as it is leaves a known score without one.
+  no_p <- is.na(p) & !is.na(score)
   data.frame(signal = sig$name, value = as.character(value), p = p,
              threshold = threshold, gated = rep(gated, n), act = act, would_act = would,
              route = ifelse(act, "act", policy$on_fail),
              reason = if (gated) ifelse(act, "at or above the gate threshold",
-                                        "below the gate threshold")
+                                        ifelse(no_p, "the value is not a probability from 0 to 1",
+                                               "below the gate threshold"))
                       else rep(reason, n),
              stringsAsFactors = FALSE)
 }

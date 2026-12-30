@@ -454,7 +454,9 @@ baseline_labels <- function(labels, n) {
   }
   if (anyNA(labels)) gr_abort("`labels` must not contain NA.", class = "gr_bad_setting")
   f <- if (is.factor(labels)) droplevels(labels) else {
-    factor(with_plain_numbers(as.character(labels)))
+    # Levels in an order every locale shares: the folds are dealt label by label in it.
+    text <- with_plain_numbers(as.character(labels))
+    factor(text, levels = sort_radix(unique(text)))
   }
   if (nlevels(f) < 2L) {
     gr_abort("`labels` must have at least two distinct values.", class = "gr_bad_setting")
@@ -523,7 +525,9 @@ baseline_folds <- function(labels, cluster, folds, seed) {
 #'
 #' @param texts Character vector, one text per item.
 #' @param labels The label of each item: a factor, character, logical or
-#'   numeric vector with at least two distinct values and no `NA`.
+#'   numeric vector with at least two distinct values and no `NA`. The classes
+#'   keep a factor's level order; other labels are ordered as text in C-locale
+#'   order, so the folds are the same in every locale.
 #' @param folds Number of folds, at least 2.
 #' @param cluster Optional cluster of each item; folds then keep clusters
 #'   whole.

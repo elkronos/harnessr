@@ -39,7 +39,9 @@
 #'   \item{`label`, `note`}{What it was, as in [hr_trace_events()], and a few
 #'     words about it.}
 #'   \item{`run_id`, `source`}{The run and document, when known.}
-#'   \item{`ok`}{Whether it worked, for an `"end"` and `"run_end"`.}
+#'   \item{`ok`}{Whether it worked, for an `"end"` and `"run_end"`. A
+#'     `"run_end"` has none when `expr` was left before its end and no error
+#'     or interrupt was seen, as with `return()`; its `note` says so.}
 #'   \item{`usd`, `usd_total`, `calls`}{What this request cost, what the watched
 #'     requests have cost so far and how many there were. A cached request costs
 #'     0. `usd` is missing for a model with no registered price, and
@@ -101,9 +103,12 @@ hr_watch <- function(expr, listener = NULL, dir = NULL) {
   w$stop_seen <- FALSE
   before <- hr_state$watches
   hr_state$watches <- c(before, list(w))
-  finished <- FALSE
+  finished <- NA
   problem <- NULL
   on.exit({
+    # return() leaves by the same kind of jump as a handler of the caller's
+    # takes, and nothing here can tell the two apart, so neither is claimed.
+    if (is.na(finished)) problem <- "left before its end, by return() or another jump"
     watch_send(w, list(event = "run_end", label = "run", ok = finished, note = problem))
     hr_state$watches <- before
     # An outer watch on this folder has the same request still to answer.
@@ -116,7 +121,11 @@ hr_watch <- function(expr, listener = NULL, dir = NULL) {
   })
   watch_send(w, list(event = "run_start", label = "run"))
   out <- withVisible(withCallingHandlers(expr, error = function(e) {
+    finished <<- FALSE
     problem <<- conditionMessage(e)
+  }, interrupt = function(c) {
+    finished <<- FALSE
+    problem <<- "interrupted"
   }))
   finished <- TRUE
   problem <- NULL
@@ -200,7 +209,8 @@ hr_request_stop <- function(dir) {
 hr_stop_requested <- function() {
   for (w in hr_state$watches) {
     if (!is.null(w$dir) && file.exists(watch_stop_file(w$dir))) {
-      if (!w$stop_seen) {
+      # Not while a listener runs: a busy watch would drop the event.
+      if (!w$stop_seen && !w$busy) {
         w$stop_seen <- TRUE
         watch_send(w, list(event = "stop", label = "stop", note = "asked to stop"))
       }
@@ -243,12 +253,14 @@ watch_text <- function(x) {
 #' Send one event to one watch. Nothing it does reaches the run: an error is
 #' kept for the end, a warning is dropped, and the random number stream is
 #' put back. `busy` keeps what the listener itself does from being reported,
-#' which would call it again without end.
+#' to this watch, which would call it again without end, or to another in
+#' force, which would take it for the run's.
 #' @noRd
 watch_send <- function(w, e) {
   if (w$busy) return(invisible(NULL))
-  w$busy <- TRUE
-  on.exit(w$busy <- FALSE)
+  idle <- c(list(w), Filter(function(o) !o$busy && !identical(o, w), hr_state$watches))
+  on.exit(for (o in idle) o$busy <- FALSE)
+  for (o in idle) o$busy <- TRUE
   w$seq <- w$seq + 1L
   for (k in c("label", "note", "source", "run_id")) e[[k]] <- watch_text(e[[k]])
   full <- c(list(seq = w$seq, time = utc_stamp(Sys.time())), e,
@@ -267,7 +279,10 @@ watch_send <- function(w, e) {
     attempt({
       line <- mark_utf8(as.character(jsonlite::toJSON(label_utf8_deep(x), auto_unbox = TRUE, digits = NA)))
       # As bytes: cat() writes a letter the session's locale lacks as <U+00E9>.
-      con <- file(file.path(w$dir, "progress.jsonl"), open = "ab")
+      f <- file.path(w$dir, "progress.jsonl")
+      # A line that a crash cut off must not take this one with it.
+      if (ends_mid_line(f)) line <- c("", line)
+      con <- file(f, open = "ab")
       tryCatch(writeLines(line, con, useBytes = TRUE), finally = close(con))
     })
   }

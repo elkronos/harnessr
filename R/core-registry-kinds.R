@@ -140,12 +140,18 @@ hr_register_worker_state <- function(name, snapshot, restore) {
 #' environment the registry lives in: the core's own for models, the document
 #' layer's own for its modules. It has no default, so a call that leaves it
 #' out fails instead of filing a module where no one would look for it.
+#'
+#' A card describes the module that was there, so it goes with it: hr_register()
+#' and hr_set_module_card() set the new one afterwards.
 #' @noRd
 registry_set <- function(slot, name, entry, state) {
   if (!is_nonblank(name)) gr_abort("Registry name must be a non-empty string.")
   reg <- state[[slot]]
   reg[[name]] <- entry
   state[[slot]] <- reg
+  for (k in hr_state$kinds) {
+    if (identical(k[["registry"]], slot) && !is.null(card_get(k$name, name))) card_set(k$name, name, NULL)
+  }
   invisible(name)
 }
 

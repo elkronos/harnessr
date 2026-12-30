@@ -546,11 +546,12 @@ pava <- function(y, w) {
   rep(val, len)
 }
 
-#' The probability a fitted map gives each score.
+#' The probability a fitted map gives each score. With method "none" the score
+#' is the probability, so one outside [0, 1] has none.
 #' @noRd
 apply_signal_map <- function(map, score) {
   switch(map$method,
-         none = as.numeric(score),
+         none = replace(as.numeric(score), !is.na(score) & (score < 0 | score > 1), NA_real_),
          platt = stats::plogis(map$a + map$b * score),
          isotonic = if (length(map$x) == 1L) rep(map$y, length(score))
                     else stats::approx(map$x, map$y, xout = score, rule = 2, ties = mean)$y)
@@ -654,10 +655,11 @@ signal_metrics <- function(p, score, y, nb) {
        decomposition = dec)
 }
 
-#' Cluster bootstrap of the headline metrics on the calibration half.
+#' Cluster bootstrap of the headline metrics on the calibration half. Clusters
+#' are drawn by position, so they are put in an order every locale shares.
 #' @noRd
 signal_boot <- function(cal, nb, B) {
-  groups <- split(seq_len(nrow(cal)), cal$cluster)
+  groups <- split(seq_len(nrow(cal)), factor(cal$cluster, sort_radix(unique(cal$cluster))))
   ng <- length(groups)
   out <- matrix(NA_real_, B, 4L, dimnames = list(NULL, c("brier", "auroc2", "aurc", "ece")))
   for (b in seq_len(B)) {

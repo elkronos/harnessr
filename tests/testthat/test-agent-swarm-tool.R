@@ -516,3 +516,17 @@ test_that("a task's configuration given twice to a swarm is refused", {
   two <- list(t1 = hr_config("automated"), t1 = hr_config("automated", budget.max_usd = 0.5))
   expect_error(harnessr:::ag_swarm_configs(two, "t1", 100), "more than one", class = "gr_bad_setting")
 })
+
+test_that("a line a crash cut off does not hide what interrupted attempts cost", {
+  dir <- withr::local_tempdir()
+  cost <- function(...) {
+    writeLines(c(...), file.path(dir, "interrupted.jsonl"))
+    harnessr:::ag_swarm_interrupted_usd(dir)
+  }
+  expect_identical(harnessr:::ag_swarm_interrupted_usd(dir), 0)
+  whole <- c('{"arm":"swarm","spent_usd":2}', '{"arm":"swarm","spent_usd":3}')
+  expect_identical(cost(whole), 5)
+  expect_identical(cost(whole[1], '{"arm":"swarm","spe', "", whole[2], '{"arm":"swa'), 5)
+  # One that says it does not know leaves the total unknown.
+  expect_identical(cost(whole, '{"arm":"swarm","spent_usd":null}'), NA_real_)
+})

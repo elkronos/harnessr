@@ -150,7 +150,7 @@ nondefault_options <- function(names = .gr_late_options) {
   out <- list()
   for (nm in names) {
     v <- hr_options(nm)
-    if (!isTRUE(all.equal(v, gr_defaults[[nm]], check.attributes = FALSE))) out[[nm]] <- v
+    if (!isTRUE(all.equal(v, gr_defaults[[nm]], check.attributes = FALSE))) out[nm] <- list(v)
   }
   out
 }
