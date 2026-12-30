@@ -455,7 +455,10 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   }
   # Under hr_options(secret_guard = TRUE), a request that carries the value
   # of a credential variable is refused before it is sent.
-  if (isTRUE(hr_options("secret_guard"))) outbound_secret_check(messages, tools)
+  if (isTRUE(hr_options("secret_guard"))) {
+    outbound_secret_check(messages, tools, schema, if (!is.null(schema)) schema_name,
+                          list(client$extra_body, extra))
+  }
   info <- hr_model_info(model)
 
   # Counted in the model's own encoding where the tokenizer has one (tiktoken).

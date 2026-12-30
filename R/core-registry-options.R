@@ -679,10 +679,12 @@ check_option <- function(name, value) {
 #'     across lines, is not masked; it is not a security boundary. Untested:
 #'     a choice.}
 #'   \item{`secret_guard` (FALSE)}{Whether [hr_call()] refuses, with an
-#'     error of class `hr_secret_outbound`, a request whose messages or tools
-#'     carry the value of a credential variable: a variable
+#'     error of class `hr_secret_outbound`, a request whose messages, tools,
+#'     JSON schema or extra body fields (the call's and the client's
+#'     `extra_body`) carry the value of a credential variable: a variable
 #'     [hr_step_command()] hides as a credential, such as `OPENAI_API_KEY`,
-#'     with a value of 8 characters or more. The error names the variable,
+#'     with a value of 8 characters or more. The client's key and headers are
+#'     not checked. The error names the variable and the part of the request,
 #'     never the value. Nothing is sent and nothing is spent. The automated
 #'     run profiles turn it on (see [hr_config_options()]). Like masking, it
 #'     matches exact text and is not a security boundary. Untested: a
