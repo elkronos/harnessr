@@ -1948,6 +1948,18 @@ exp_spent_so_far <- function(run_dir, absent = 0) {
   if (length(x) == 1L && is.finite(x) && x >= 0) x else NA_real_
 }
 
+#' Whether the file at `path` ends in the middle of a line, as a write that a
+#' crash cut off leaves it. FALSE for one that is empty or not there.
+#' @noRd
+ends_mid_line <- function(path) {
+  size <- file.size(path)
+  if (is.na(size) || size == 0) return(FALSE)
+  con <- file(path, open = "rb")
+  on.exit(close(con))
+  seek(con, where = size - 1, origin = "start")
+  !identical(readBin(con, what = "raw", n = 1L), as.raw(10L))
+}
+
 #' Append one record as one JSON line. A file whose last line was cut off
 #' by a crash does not end in a newline, and a record appended to it would
 #' be glued to the fragment and lost with it; the fragment is closed with a
@@ -1961,15 +1973,7 @@ exp_append <- function(path, rec) {
   line <- jsonlite::toJSON(label_utf8_deep(repair_utf8_deep(rec)), auto_unbox = TRUE, null = "null", na = "null",
                            digits = NA)
   line <- repair_utf8(keep_utf8(line))
-  size <- file.size(path)
-  if (!is.na(size) && size > 0) {
-    rc <- file(path, open = "rb")
-    last <- tryCatch({
-      seek(rc, where = size - 1, origin = "start")
-      readBin(rc, what = "raw", n = 1L)
-    }, finally = close(rc))
-    if (!identical(last, as.raw(10L))) line <- paste0("\n", line)
-  }
+  if (ends_mid_line(path)) line <- paste0("\n", line)
   con <- file(path, open = "ab")
   on.exit(close(con), add = TRUE)
   writeBin(charToRaw(paste0(line, "\n")), con)

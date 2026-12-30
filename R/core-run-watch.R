@@ -267,7 +267,10 @@ watch_send <- function(w, e) {
     attempt({
       line <- mark_utf8(as.character(jsonlite::toJSON(label_utf8_deep(x), auto_unbox = TRUE, digits = NA)))
       # As bytes: cat() writes a letter the session's locale lacks as <U+00E9>.
-      con <- file(file.path(w$dir, "progress.jsonl"), open = "ab")
+      f <- file.path(w$dir, "progress.jsonl")
+      # A line that a crash cut off must not take this one with it.
+      if (ends_mid_line(f)) line <- c("", line)
+      con <- file(f, open = "ab")
       tryCatch(writeLines(line, con, useBytes = TRUE), finally = close(con))
     })
   }

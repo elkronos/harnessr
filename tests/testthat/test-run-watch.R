@@ -162,3 +162,18 @@ test_that("the progress file is UTF-8 in a C locale", {
   expect_identical(charToRaw(enc2utf8(got)), charToRaw(enc2utf8(label)))
   expect_false(any(grepl("<U+", lines, fixed = TRUE)))
 })
+
+test_that("a run's first event is a line of its own after one a crash cut off", {
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "progress.jsonl")
+  writeBin(charToRaw('{"seq":1,"event":"run_start"}\n{"seq":2,"event":"st'), f)
+  hr_watch(hr_progress("x"), dir = dir)
+  lines <- readLines(f)
+  expect_length(lines, 5L)
+  expect_identical(jsonlite::fromJSON(lines[3])$event, "run_start")
+  # A file that ends as it should gets no blank line.
+  hr_watch(hr_progress("x"), dir = dir)
+  lines <- readLines(f)
+  expect_length(lines, 8L)
+  expect_true(all(nzchar(lines)))
+})
