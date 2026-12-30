@@ -475,3 +475,16 @@ test_that("every planner request that was cut off counts toward the budget", {
   expect_identical(asked, 3)
   expect_equal(readRDS(file.path(dir, "swarm.rds"))$plan_usd, 3)
 })
+
+test_that("each task of a swarm is held at its own dollar cap", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 1, output_usd = 1)
+  repo <- tool_repo()
+  tasks <- list(ag_task(repo, "Make DOUBLER double.", id = "b"), ag_task(repo, "Nothing.", id = "a"))
+  # Each makes two requests at 1 US dollar each, so 2 + 3 of 6 are asked for the second.
+  s <- ag_swarm(tasks, tool_client(usage = c(1000000L, 0L)),
+                list(b = hr_config("automated", budget.max_usd = 5), a = hr_config("automated", budget.max_usd = 3)), here_dir(),
+                max_usd = 6, workers = 1, model = "mock-model")
+  expect_equal(s$spent_usd, c(2, 2))
+  expect_identical(s$status, c("submitted", "submitted"))
+})

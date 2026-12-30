@@ -155,11 +155,13 @@ ag_swarm <- function(tasks, client, config = hr_config("automated"), dir, max_us
   })
   names(work) <- names(tasks)
   setup <- ag_swarm_setup(tasks, configs, client, model, sandbox, worker_setup)
-  run_usd <- max(vapply(configs, function(k) k$values[["budget.max_usd"]], 0))
+  run_usd <- vapply(configs, function(k) as.numeric(k$values[["budget.max_usd"]]), 0)
+  one_cap <- length(unique(run_usd)) == 1L
   go <- function(work, seed) {
     if (!length(work)) return(invisible(NULL))
     hr_experiment(list(swarm = list(kind = "ag_swarm", version = 1L)), work, runner, dir,
-                  seeds = seed, max_usd = max_usd - kept$plan_usd, run_usd = run_usd,
+                  seeds = seed, max_usd = max_usd - kept$plan_usd,
+                  run_usd = if (one_cap) run_usd[[1L]] else run_usd,
                   workers = workers, worker_setup = setup, changed = "warning")
   }
   # Read before anything runs: what fails in this call is not tried again in it.

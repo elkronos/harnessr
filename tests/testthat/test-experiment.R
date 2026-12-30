@@ -768,3 +768,53 @@ test_that("an arm that holds a function made by another keeps its hash in anothe
   environment(top) <- globalenv()
   expect_identical(hash(list(top)), hr_hash(list(top)))
 })
+
+test_that("run_usd may be given for each task, and each run is held at its own", {
+  arms <- list(a = list(k = 1))
+  tasks <- exp_tasks(3)
+  cost <- c(t1 = 0.5, t2 = NA, t3 = 0.5)
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = cost[[task$answer]])
+  each <- c(t3 = 1, t1 = 5, t2 = 1)
+  d <- withr::local_tempdir()
+  go <- function(max_usd = 6, run_usd = each, seeds = 1L, dir = d) {
+    suppressWarnings(hr_experiment(arms, tasks, runner, dir, seeds = seeds, max_usd = max_usd, run_usd = run_usd))
+  }
+  # 5 are held for the first run, and then 1 for each of the others.
+  ex <- go()
+  expect_identical(ex$task, c("t1", "t2", "t3"))
+  # The run of unknown cost counts as the 1 it was held at, on a restart too.
+  expect_equal(attr(ex, "spent_usd"), 2)
+  expect_equal(attr(go(), "spent_usd"), 2)
+  expect_warning(hr_experiment(arms, tasks, runner, d, seeds = 1L, max_usd = 6, run_usd = each),
+                 "1 at 1 US dollars", class = "hr_experiment_unknown_spend")
+  # And under a figure for all that is given later.
+  expect_equal(attr(go(run_usd = 3), "spent_usd"), 2)
+  expect_equal(attr(go(max_usd = 20, run_usd = 3, seeds = 1:2), "spent_usd"), 2 + 1 + 3)
+  # The most expensive run does not fit, so nothing starts.
+  expect_identical(nrow(go(max_usd = 4, dir = withr::local_tempdir())), 0L)
+  # An attempt that was cut off says what its own task was held at.
+  stops <- function(arm, task, seed, run_dir) {
+    if (task$answer == 2) {
+      signalCondition(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+    }
+    list(correct = TRUE, spent_usd = 0.5)
+  }
+  cut <- withr::local_tempdir()
+  tryCatch(hr_experiment(arms, tasks, stops, cut, seeds = 1L, max_usd = 6, run_usd = each),
+           interrupt = function(e) NULL)
+  expect_equal(attr(go(dir = cut), "spent_usd"), 3)
+  bad <- function(run_usd) {
+    expect_error(go(run_usd = run_usd, dir = withr::local_tempdir()), "run_usd", class = "gr_bad_setting")
+  }
+  bad(c(t1 = 5, t2 = 1))
+  bad(c(5, 1, 1))
+  bad(c(t1 = 5, t2 = NA, t3 = 1))
+  bad(c(t1 = 5, t2 = 1, t2 = 1, t3 = 1))
+  # The preview adds up the same figures.
+  p <- hr_experiment_preview(arms, tasks, seeds = 1:2, run_usd = each)
+  expect_equal(p$arms$worst_usd, 14)
+  expect_equal(p$arms$run_cap_usd, 5)
+  pilot <- suppressWarnings(hr_experiment_pilot(arms, tasks, runner, withr::local_tempdir(), max_usd = 50,
+                                                n_tasks = 3L, seeds = 1L, run_usd = each))
+  expect_equal(pilot$arms$usd_per_run_max, 1)
+})
