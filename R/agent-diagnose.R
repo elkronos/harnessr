@@ -454,15 +454,19 @@ ag_diag_run <- function(dir) {
         add(s$step, name, "tool_error", status, obs)
       }
       # Repeat views: the same lines of a file no call has changed since.
-      # A shell command may change anything, so it forgets every view.
+      # A shell command may change anything, so it forgets every view, unless a
+      # rule kept it from running; an edit that failed changed nothing. A path
+      # is compared with its "./" steps dropped.
+      p <- ag_policy_rel_path(args$path, list())
+      if (!ag_is_string(p)) p <- ""
       if (identical(name, "view") && identical(status, "ok")) {
-        key <- paste(args$path %ag||% "", args$start %ag||% "", args$end %ag||% "", sep = "|")
+        key <- paste(p, args$start %ag||% "", args$end %ag||% "", sep = "|")
         if (isTRUE(views[[key]])) n_views <- n_views + 1L
         views[[key]] <- TRUE
       } else if (name %in% c("edit", "create")) {
-        p <- as.character(args$path %ag||% "")
-        if (length(views)) views <- views[!startsWith(names(views), paste0(p, "|"))]
-      } else if (identical(name, "bash")) {
+        if (length(views) && identical(status, "ok")) views <- views[!startsWith(names(views), paste0(p, "|"))]
+      } else if (identical(name, "bash") &&
+                 !(identical(status, "denied") && startsWith(obs, "Denied by the policy"))) {
         views <- list()
       }
     }
