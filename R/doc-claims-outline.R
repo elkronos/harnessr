@@ -215,10 +215,11 @@ gr_outline <- function(claims, question = NULL, client = NULL, model = NULL,
 
   # Labelled, so that a claim edited by hand, unlabelled under a non-UTF-8
   # locale, is not escaped by paste() for sitting beside the model's claims.
+  # Contested by its count, not by its moderator: a claim nothing contradicts
+  # may name one, and a contested claim may have none.
+  told <- ifelse(is.na(cw$moderator), "", sprintf("; distinguished by %s", mark_utf8(cw$moderator)))
   listed <- paste(sprintf("%d. [%s] %s%s", cw$claim_id, mark_utf8(cw$kind), mark_utf8(cw$claim),
-                          ifelse(is.na(cw$moderator), "",
-                                 sprintf(" (contested; distinguished by %s)",
-                                         mark_utf8(cw$moderator)))),
+                          ifelse(cw$n_contradict > 0L, sprintf(" (contested%s)", told), "")),
                   collapse = "\n")
   msgs <- list(
     list(role = "system", content = .gr_prompts$outline_system),

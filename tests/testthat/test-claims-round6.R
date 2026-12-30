@@ -499,3 +499,36 @@ test_that("a wording of \"not reported\" is no moderator value, unless the schem
   expect_identical(harnessr:::claims_verify(got, used, fields = f)$claims$moderator, "dose")
   expect_true(is.na(harnessr:::claims_verify(got, used)$claims$moderator))
 })
+
+test_that("a claim is called contested by its contradicting studies, not by its moderator", {
+  # Claim 1 names a moderator and nothing contradicts it; claim 2 is contested
+  # with none; claim 3 is contested and explained.
+  sections <- paste0('{"sections":[{"heading":"A","brief":"b","claims":[1,2,3],',
+                     '"rationale":null}]}')
+  prompt <- NULL
+  cl <- hr_mock_client(function(m, p) {
+    if (identical(p$schema_name, "outline")) {
+      prompt <<- paste(vapply(m, function(x) x$content, ""), collapse = "\n")
+      return(sections)
+    }
+    sprintf('{"claims":[%s,%s,%s]}', r6c_claim("C one holds.", 1:3, moderator = "design"),
+            r6c_claim("C two is disputed.", 1L, 2L),
+            r6c_claim("C three is split.", 1:2, 3L, moderator = "design"))
+  })
+  cm <- quiet(gr_claims(r6c_table(c("RCT", "RCT", "cohort")), question = "Q?", client = cl))
+  expect_identical(cm$claims$moderator, c("design", NA, "design"))
+  quiet(gr_outline(cm, client = cl))
+  expect_match(prompt, "1. [finding] C one holds.\n", fixed = TRUE)
+  expect_match(prompt, "2. [finding] C two is disputed. (contested)\n", fixed = TRUE)
+  expect_match(prompt, "3. [finding] C three is split. (contested; distinguished by design)\n",
+               fixed = TRUE)
+  # The writer is told what tells the sides apart only where there are two.
+  blocks <- harnessr:::render_claims(cm$claims, cm$support, stats::setNames(rep(1, 3), 1:3),
+                                      collapse = FALSE)
+  names(blocks) <- attr(blocks, "claim_id")
+  expect_identical(grepl("distinguished by", blocks[c("1", "2", "3")], fixed = TRUE),
+                   c(FALSE, FALSE, TRUE))
+  html <- paste(unlist(harnessr:::audit_moderators(cm)), collapse = "\n")
+  expect_match(html, "1 claim(s) name a field that separates", fixed = TRUE)
+  expect_match(html, "1 more name(s) a field although no study contradicts", fixed = TRUE)
+})
