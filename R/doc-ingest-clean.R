@@ -441,7 +441,7 @@ register_builtin_cleaners <- function() {
       md <- identical(o[[".source_type", exact = TRUE]], "md")
       m <- gregexpr(paste0("(?mi)^", if (md) " {0,3}" else "[ \t]*",
                            "(?:#{1,6}[ \t]+)?(?:\\d+\\.?[ \t]*)?",
-                           "(references|bibliography|works cited)[ \t:]*(?:(?<=[ \t])#+[ \t]*)?$"),
+                           "(references|bibliography|works cited)[ \t:]*(?:(?<=[ \t])#+[ \t]*)?\r?$"),
                     x, perl = TRUE)[[1]]
       if (m[1] == -1) return(x)
       after <- references_after(o)
@@ -579,8 +579,13 @@ to_ascii <- function(x) {
 #' mark, with any closing quotes or brackets after it, at the end of the line.
 #' @noRd
 line_ends_sentence <- function(lines) {
-  grepl("[.!?\u3002\uff01\uff1f][\"'\u201d\u2019)\\]]*[ \t]*$", mark_utf8(lines), perl = TRUE)
+  grepl("[.!?\u3002\uff01\uff1f][\"'\u201d\u2019)\\]]*[ \t]*\r?$", mark_utf8(lines), perl = TRUE)
 }
+
+#' Lines emptied of their text. One that ended in "\r" (Windows line ends)
+#' keeps it, so the line ends of the text stay all of one kind.
+#' @noRd
+blank_line <- function(lines) ifelse(endsWith(lines, "\r"), "\r", "")
 
 #' One of `choices` from a cleaner's options, the first when it is not set.
 #' A value that is not one of them warns and uses the first, as a number that
@@ -637,10 +642,10 @@ cleaner_choice <- function(o, name, choices) {
 #' @noRd
 drop_numbered_lines <- function(x, o = list()) {
   form <- c(
-    page = "^[ \t]*(?i:page|p\\.)[ \t]*\\d+[ \t]*(?i:of[ \t]*\\d+)?[ \t]*$",
-    dash = "^[ \t]*[-\u2013\u2014][ \t]*\\d{1,4}[ \t]*[-\u2013\u2014][ \t]*$",
-    bracket = "^[ \t]*\\[[ \t]*\\d{1,4}[ \t]*\\][ \t]*$",
-    stop = "^[ \t]*\\d{1,4}[ \t]*\\.[ \t]*$")
+    page = "^[ \t]*(?i:page|p\\.)[ \t]*\\d+[ \t]*(?i:of[ \t]*\\d+)?[ \t]*\r?$",
+    dash = "^[ \t]*[-\u2013\u2014][ \t]*\\d{1,4}[ \t]*[-\u2013\u2014][ \t]*\r?$",
+    bracket = "^[ \t]*\\[[ \t]*\\d{1,4}[ \t]*\\][ \t]*\r?$",
+    stop = "^[ \t]*\\d{1,4}[ \t]*\\.[ \t]*\r?$")
   if (!grepl(paste0("(?m)(?:", paste(form, collapse = "|"), ")"), x, perl = TRUE)) return(x)
   # A trailing "\n" makes strsplit() keep a final empty line, so pasting the
   # lines back with "\n" gives `x` again exactly.
@@ -664,13 +669,13 @@ drop_numbered_lines <- function(x, o = list()) {
       }
     }
   }
-  lines[c(page, dash, bracket)] <- ""
+  lines[c(page, dash, bracket)] <- blank_line(lines[c(page, dash, bracket)])
   hit <- is("stop")
   if (length(hit)) {
     when <- cleaner_choice(o, "page_number_stop", c("page_edge", "always"))
     alone <- !run_on(hit)
     if (identical(when, "page_edge")) alone <- alone & hit %in% page_edge_lines(lines, o)
-    lines[hit[alone]] <- ""
+    lines[hit[alone]] <- blank_line(lines[hit[alone]])
   }
   paste(lines, collapse = "\n")
 }
@@ -739,7 +744,7 @@ drop_caption_lines <- function(x, o = list()) {
   # not the end of a label. Possessive (*+), so no match gives part of it back.
   label <- paste0("^[ \t]*(?i:figure|fig\\.|table|tbl\\.|exhibit|chart)[ \t]*",
                   "S?\\d+(?:[.\u2013-]\\d+)*+[A-Za-z]?")
-  pat <- paste0(label, "(?:[ \t]*$|[ \t]*[.:|)\u2013\u2014].*$|[ \t]+-[ \t].*$|[ \t]+\\p{Lu}.*$)")
+  pat <- paste0(label, "(?:[ \t]*\r?$|[ \t]*[.:|)\u2013\u2014].*$|[ \t]+-[ \t].*$|[ \t]+\\p{Lu}.*$)")
   if (!grepl(paste0("(?m)", pat), x, perl = TRUE)) return(x)
   lines <- mark_utf8(strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]])
   hit <- grepl(pat, lines, perl = TRUE)
@@ -762,7 +767,7 @@ drop_caption_lines <- function(x, o = list()) {
       drop[j] <- TRUE
     }
   }
-  lines[drop] <- ""
+  lines[drop] <- blank_line(lines[drop])
   paste(lines, collapse = "\n")
 }
 

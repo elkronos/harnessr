@@ -224,3 +224,20 @@ test_that("captions keeps a sentence about a table or figure numbered by chapter
                 "Table 3.2: baseline", "Table 3.2", "Figure 4-1. flow", "Table 2. baseline", "Table 2a. dose")
   expect_identical(as.character(gr_clean(captions, steps = "captions")), rep("", length(captions)))
 })
+
+test_that("references, page numbers and captions are found in text with Windows line ends", {
+  crlf <- function(x) gsub("\n", "\r\n", x, fixed = TRUE)
+  same <- function(x, steps, opts = list()) {
+    want <- f3_clean(x, steps, opts)
+    expect_false(identical(want, x))
+    expect_identical(f3_clean(crlf(x), steps, opts), crlf(want))
+  }
+  same("Body text of the paper.\nMore of it.\n\n## References ##\n1. Smith 2020.\n", "references")
+  same("Body text of the paper.\nMore of it.\n\nReferences\n1. Smith 2020.\n", "references")
+  same("It fell.\nPage 4\nNext page.\n- 5 -\nMore.\n[12]\n\nEnd.\npage 3 of 9\nLast.", "page_numbers")
+  same("It fell.\n12.\nMore.", "page_numbers", list(page_number_stop = "always"))
+  same("It fell.\nTable 2\nMore.\n\nFigure 3: Flow of the\nparticipants\nMore.", "captions")
+  # A line the sentence before runs on into is kept, whatever the line ends.
+  x <- crlf("the details are given on\npage 14\nof the supplement")
+  expect_identical(f3_clean(x, "page_numbers"), x)
+})
