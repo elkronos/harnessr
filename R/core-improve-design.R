@@ -129,6 +129,14 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
       gr_abort(sprintf("With `base`, `settings` must name settings of hr_config(); these are not: %s.",
                        paste(unknown, collapse = ", ")), class = "gr_bad_setting")
     }
+    # Asked before the request is paid for: the arms need the profile applied
+    # to `base` as it was then, and it may be gone or registered anew.
+    if (!is.null(base$applied_profile) &&
+        !identical(hr_config_hash(design_arm(base)), hr_config_hash(base))) {
+      gr_abort(sprintf(paste0("The registered profile '%s' has changed since it was applied to ",
+                              "`base`. Apply it again with hr_config_profile_apply()."),
+                       base$applied_profile), class = "gr_bad_setting")
+    }
   } else if (length(search_tasks) || !is.null(signoff_rule)) {
     gr_abort("`search_tasks` and `signoff_rule` need `base`.", class = "gr_bad_setting")
   }
@@ -236,16 +244,20 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   structure(out, class = "hr_study_design")
 }
 
+#' An arm of a design: `base` with the arm's settings given over it, and the
+#' registered profile applied to `base`, if any, laid under both again.
+#' @noRd
+design_arm <- function(base, settings = list()) {
+  mine <- base$values[base$given %||% character(0)]
+  mine[names(settings)] <- settings
+  out <- do.call(hr_config, c(list(base$profile), mine, list(overlay = base$overlay)))
+  if (is.null(base$applied_profile)) out else hr_config_profile_apply(out, base$applied_profile)
+}
+
 #' A design as the arguments of hr_experiment() and a registered proposal.
-#' Each arm is `base` with the arm's settings given over it.
 #' @noRd
 design_spec <- function(d, base, run_usd, search_tasks, signoff_rule) {
-  arm <- function(settings) {
-    mine <- base$values[base$given %||% character(0)]
-    mine[names(settings)] <- settings
-    do.call(hr_config, c(list(base$profile), mine, list(overlay = base$overlay)))
-  }
-  arms <- list(arm(d$new$settings), arm(d$reference$settings))
+  arms <- list(design_arm(base, d$new$settings), design_arm(base, d$reference$settings))
   names(arms) <- c(d$new$name, d$reference$name)
   changed <- hr_config_diff(arms[[2]], arms[[1]])$setting
   if (!length(changed)) {
