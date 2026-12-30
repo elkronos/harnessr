@@ -301,3 +301,20 @@ test_that("a seed names its record by the record's own id", {
   recs$record_id <- NULL
   expect_identical(gr_search_recall(recs[2:n, ], seed)$seeds$record_id, c(1L, 2L, NA))
 })
+
+test_that("a seed is matched by a DOI only its copy has", {
+  rec <- data.frame(title = "A long piece of work on harbour towns", year = "2019",
+                    doi = "10.1000/abc", authors = "Kern, A.", stringsAsFactors = FALSE)
+  seeds <- data.frame(record_id = c(7, 8, 9), duplicate_of = c(NA, NA, 8),
+                      title = c("Sleep and memory consolidation in students",
+                                "Eine lange Arbeit ueber Hafenstaedte", "Another title for the work"),
+                      year = c("2020", "2019", "2019"), doi = c(NA, "", "10.1000/abc"),
+                      stringsAsFactors = FALSE)
+  r <- gr_search_recall(rec, seeds)
+  expect_identical(c(r$recall$found, r$recall$n), c(1L, 2L))
+  expect_identical(r$seeds$found, c(FALSE, TRUE))
+  # Only what is blank is filled.
+  expect_match(r$seeds$label[2], "Eine lange Arbeit", fixed = TRUE)
+  seeds$doi[2] <- "10.1000/other"
+  expect_identical(gr_search_recall(rec, seeds)$recall$found, 0L)
+})

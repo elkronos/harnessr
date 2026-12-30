@@ -105,3 +105,30 @@ test_that("gr_reference() does not write over a sheet a person has filled", {
     expect_no_error(again())
   }
 })
+
+test_that("reviewer names in a sheet read from a file stay as written", {
+  path <- file.path(withr::local_tempdir(), "long.csv")
+  for (who in list(c("T", "F"), c("01", "02"))) {
+    long <- data.frame(document = rep(c("a.pdf", "b.pdf"), 2), reviewer = rep(who, each = 2),
+                       human_decision = c("include", "exclude"), stringsAsFactors = FALSE)
+    utils::write.csv(long, path, row.names = FALSE)
+    expect_identical(read_reference(path)$reviewer, long$reviewer)
+    expect_identical(names(gr_reference_consensus(path)), names(gr_reference_consensus(long)))
+  }
+})
+
+test_that("the message for a sheet names the columns it has", {
+  scr <- data.frame(document = paste0("d", 1:4), decision = "exclude", reason = "r",
+                    stringsAsFactors = FALSE)
+  dir <- withr::local_tempdir()
+  said <- function(k) {
+    path <- file.path(dir, paste0("sheet", k, ".csv"))
+    text <- paste(testthat::capture_messages(gr_reference(scr, n = 2, seed = 1, of = "excluded",
+                                                          path = path, reviewers = k)), collapse = "")
+    named <- unique(gsub("`", "", regmatches(text, gregexpr("`[^`]+`", text))[[1]]))
+    expect_true(all(named %in% names(read_reference_csv(path))), label = text)
+    named
+  }
+  expect_identical(said(1), "human_decision")
+  expect_identical(said(2), c("human_decision_1", "human_decision_2", "consensus"))
+})

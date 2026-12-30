@@ -145,10 +145,10 @@ test_that("an unchanged view retains indentation and trailing Unicode whitespace
 test_that("reformatting a carried separator cannot give it a source location", {
   doc <- interval_doc(paste0(strrep("a", 100L), " B", strrep(" c", 6L), " ", strrep("d", 150L)))
   x <- interval_run(doc, 32L, 21L)
-  # The space at byte 101 becomes a paragraph break, then a space again
-  # when the tail is copied. The latter space came from the packer.
+  # The space at byte 101 becomes a paragraph break, which the copied tail
+  # keeps. That break came from the packer.
   expect_match(x$chunks$chunks$text[3L], "a\n\nB", fixed = TRUE)
-  expect_match(x$chunks$chunks$text[4L], "a B", fixed = TRUE)
+  expect_match(x$chunks$chunks$text[4L], "a\n\nB", fixed = TRUE)
   for (j in 3:4) {
     s <- x$intervals[[j]]
     expect_false(any(s$first <= 101L & s$last >= 101L))

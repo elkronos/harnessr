@@ -97,9 +97,10 @@ paragraph_chunks <- function(b, spec, source = NULL) {
                     section = packed$meta$section %||% NA_character_,
                     block_id = packed$meta$block_id %||% NA_integer_)
   # A document with a table: each chunk says which table its rows come from
-  # and which rows, from the blocks it was packed from. Provenance only.
+  # and which rows, from the blocks it holds text of, those its overlap came
+  # from included, as its page is. Provenance only.
   if (block_has_table(b) && nrow(out$chunks) == nrow(packed$span)) {
-    tp <- chunk_table_provenance(b, packed$span$first, packed$span$last)
+    tp <- chunk_table_provenance(b, packed$span$opens, packed$span$last)
     out$chunks$table_id <- tp$table_id
     out$chunks$table_rows <- tp$table_rows
   }

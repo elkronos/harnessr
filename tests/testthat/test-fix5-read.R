@@ -440,3 +440,54 @@ test_that("hierarchical does not list a chunk whose summary failed as used", {
   expect_null(read("Paragraph 2", "It rose [chunk 2].")$notes$cited_unknown)
   expect_identical(read("no such text")$chunks_used, 1:3)
 })
+
+test_that("rerank takes a score outside 0 to 10 for no score", {
+  ch <- new_chunks(paste("Revenue was high in region", 1:4), "precomputed", gr_segment_spec())
+  read <- function(first, rest) {
+    n <- new.env(parent = emptyenv()); n$asked <- 0L
+    client <- hr_mock_client(function(messages, params) {
+      if (!grepl("Rate how useful", messages[[1]]$content, fixed = TRUE)) return("High.")
+      n$asked <- n$asked + 1L
+      sprintf('{"score": %s, "reason": "r"}', if (n$asked == 1L) first else rest)
+    })
+    quiet(gr_read(ch, "What was revenue?", client, gr_read_spec("rerank", top_k = 4)))
+  }
+  a <- read(90, 8)
+  expect_identical(a$notes$unscorable, 1L)
+  expect_true(a$partial)
+  expect_equal(a$evidence$score, rep(8, 3))
+  # The two ends of the scale are scores.
+  expect_identical(read(10, 0)$notes$unscorable, 0L)
+  # No score on the scale at all: the word-matching order, and a warning.
+  b <- read(-3, -3)
+  expect_identical(b$notes$unscorable, 4L)
+  expect_true(b$notes$degraded_to_bm25)
+})
+
+test_that("a read of no chunks reports no failed request", {
+  ch <- new_chunks(character(0), "precomputed", gr_segment_spec())
+  for (reader in c("rerank", "preview", "hierarchical")) {
+    client <- mock_echo()
+    said <- character(0)
+    a <- withCallingHandlers(suppressMessages(gr_read(ch, "What was revenue?", client, reader)),
+                             warning = function(w) {
+                               said <<- c(said, conditionMessage(w))
+                               invokeRestart("muffleWarning")
+                             })
+    expect_length(client$calls(), 0L)
+    expect_identical(said, character(0), label = reader)
+    expect_true(a$partial)
+    expect_identical(a$notes$reason, "there are no chunks to read", label = reader)
+  }
+})
+
+test_that("the signature of a default ensemble names the members it runs", {
+  expect_identical(gr_reader_signature(gr_read_spec("ensemble")),
+                   gr_reader_signature(gr_read_spec("ensemble", members = c("retrieve", "map_reduce"))))
+  expect_match(gr_reader_signature(gr_read_spec("ensemble")), "{map_reduce+retrieve}", fixed = TRUE)
+})
+
+test_that("the help of max_merge_levels counts the level past the cap", {
+  p <- as.data.frame(gr_settings("read"))
+  expect_match(p$help[p$name == "max_merge_levels"], "one more", fixed = TRUE)
+})

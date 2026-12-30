@@ -535,3 +535,14 @@ test_that("the screening print counts model calls and embeddings requests apart"
   # Was: "this run: 4 model call(s)".
   expect_output(print(s), "this run: 1 model call(s), 3 embeddings request(s)", fixed = TRUE)
 })
+
+test_that("a quoted criterion is recognised wherever its full stop stands", {
+  for (said in c("Not adults", "\"Not adults.\"", "\"Not adults\".", "\u201cNot adults\u201d. ",
+                 "- 'Not adults';", "Not adults .")) {
+    expect_identical(criterion_key(said), "not adults", label = said)
+  }
+  got <- screen_criterion("exclude", "\"Not adults\".", "Trials", "Not adults")
+  expect_identical(got$decision, "exclude")
+  expect_identical(got$criterion, "Not adults")
+  expect_identical(criterion_key("Adults (aged 18+)"), "adults (aged 18+)")
+})

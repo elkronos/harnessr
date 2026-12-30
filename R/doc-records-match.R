@@ -121,9 +121,23 @@ match_files <- function(recs, files) {
 
   cand_all <- ifelse(is.na(recs$file), NA_character_,
                      sub("^:+", "", sub(":[[:alpha:]]+$", "", recs$file)))
+  # A link writes a space in a file's name as "%20". It is decoded when that
+  # names a file here and the link as written does not; a plain path is never
+  # decoded, since "%" may stand in a name.
+  last <- function(p) sub(".*/", "", p)
+  from_link <- function(p) {
+    link <- grepl("^[[:alpha:]][[:alnum:]+.-]*://.*%[[:xdigit:]]{2}", p, useBytes = TRUE)
+    for (i in which(link & !last(p) %in% base)) {
+      plain <- tryCatch(mark_utf8(utils::URLdecode(p[i])), error = function(e) NA_character_,
+                        warning = function(w) NA_character_)
+      if (!is.na(plain) && validUTF8(plain) && last(plain) %in% base) p[i] <- plain
+    }
+    p
+  }
+  cand_all <- from_link(cand_all)
   # The same field read as a list of attachments, for when the plain reading
   # finds nothing.
-  listed <- lapply(recs$file, attached_paths)
+  listed <- lapply(lapply(recs$file, attached_paths), from_link)
   # A file name two works give identifies neither, as above, whichever way
   # each wrote it: a plain path in one export and a Zotero list in another
   # name the same file.

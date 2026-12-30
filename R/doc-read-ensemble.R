@@ -6,9 +6,13 @@
 # are distinct. That is enforced, because the old "MultiPass" was just
 # Retrieval + Chunked re-run verbatim and merged.
 # ---------------------------------------------------------------------------
+#' The readers an ensemble runs when its spec names none.
+#' @noRd
+.gr_ensemble_members <- c("retrieve", "map_reduce")
+
 #' @noRd
 read_ensemble <- function(chunks, question, client, spec, trace) {
-  members <- spec$members %||% c("retrieve", "map_reduce")
+  members <- spec$members %||% .gr_ensemble_members
   members <- unique(members[nzchar(members)])
   if ("ensemble" %in% members) {
     gr_abort("An ensemble cannot contain 'ensemble'.", class = "gr_bad_ensemble")

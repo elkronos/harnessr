@@ -109,7 +109,8 @@ new_chunks <- function(text, method, spec, page = NA_integer_, section = NA_char
 #' the chunk before is not counted), for a segmenter that has to say where a
 #' chunk came from in terms the provenance columns cannot hold. The provenance
 #' itself does count the overlap: a chunk that opens with a sentence carried
-#' from page 3 is not wholly from page 4.
+#' from page 3 is not wholly from page 4. So does `opens` in `span`, the first
+#' unit the chunk holds text of.
 #'
 #' `overlap_room` says whether a unit over the cap is cut into pieces that
 #' leave room for the overlap tail (the default) or into pieces that fill the
@@ -134,7 +135,7 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
   if (!is.null(meta)) meta <- meta[keep, , drop = FALSE]
   if (!length(units)) {
     return(list(text = character(0), meta = meta[0, , drop = FALSE],
-                span = data.frame(first = integer(0), last = integer(0))))
+                span = data.frame(first = integer(0), last = integer(0), opens = integer(0))))
   }
   max_tokens <- as.integer(clamp(max_tokens, 16, Inf))
   overlap_tokens <- as.integer(clamp(overlap_tokens, 0, max_tokens - 1L))
@@ -206,7 +207,7 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
     # unit: leaving the tail out made a chunk that opens on page 3 and runs on
     # to page 4 claim page 4, where meta_over() says NA.
     out_meta[[k]] <<- if (is.null(meta)) NA else meta_over(meta, from[1L], end)
-    out_span[[k]] <<- origin[c(buf_start, end)]
+    out_span[[k]] <<- origin[c(buf_start, end, from[1L])]
     if (!is.null(source)) {
       intervals[[k]] <<- source_chunk_intervals(
         locations, buf_start, end, out[[k]], if (carried) buf[1L] else "",
@@ -293,7 +294,8 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
         # partly comes from: the same lie, arrived at from the other side.
         mmeta[[length(merged)]] <- combine_meta(mmeta[[length(merged)]],
                                                 if (j <= length(out_meta)) out_meta[[j]] else NA)
-        mspan[[length(merged)]] <- c(mspan[[length(merged)]][1], out_span[[j]][2])
+        mspan[[length(merged)]] <- c(mspan[[length(merged)]][1], out_span[[j]][2],
+                                      mspan[[length(merged)]][3])
       } else {
         merged[[length(merged) + 1L]] <- out[[j]]
         mown[[length(merged)]] <- own[[j]]
@@ -312,7 +314,7 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
       if (hr_count_tokens(cand) <= max_tokens) {
         merged[[2]] <- cand
         mmeta[[2]] <- combine_meta(mmeta[[1]], mmeta[[2]])
-        mspan[[2]] <- c(mspan[[1]][1], mspan[[2]][2])
+        mspan[[2]] <- c(mspan[[1]][1], mspan[[2]][2], mspan[[1]][3])
         merged <- merged[-1L]; mmeta <- mmeta[-1L]; mspan <- mspan[-1L]
       }
     }
@@ -327,7 +329,8 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
   # the provenance rather than emit a plausible-looking lie.
   if (!is.null(meta_out) && nrow(meta_out) != length(out)) meta_out <- NULL
   span <- data.frame(first = vapply(out_span, `[`, integer(1), 1L),
-                     last = vapply(out_span, `[`, integer(1), 2L))
+                     last = vapply(out_span, `[`, integer(1), 2L),
+                     opens = vapply(out_span, `[`, integer(1), 3L))
   result <- list(text = out, meta = meta_out, span = span)
   if (!is.null(source)) result$intervals <- intervals
   result
@@ -395,7 +398,7 @@ pack_units_balanced <- function(units, max_tokens, overlap_tokens, min_tokens, j
     out_meta <- if (is.null(m)) NULL else
       do.call(rbind, lapply(seq_len(k), function(g) meta_over(m, from[g], ends[g])))
     list(text = text, meta = out_meta,
-         span = data.frame(first = origin[starts], last = origin[ends]))
+         span = data.frame(first = origin[starts], last = origin[ends], opens = origin[from]))
   }
   out <- build(balanced_nearest_ends(utk, k))
   if (!is.null(out)) return(out)
@@ -716,28 +719,44 @@ split_by_budget <- function(units, joiner, max_tokens) {
 #' search found no word that fitted and returned "", so overlap silently did
 #' nothing for those scripts. Latin text keeps whole words: a word longer than
 #' the whole overlap is carried as nothing rather than as a fragment.
+#'
+#' The sentences and words say only where to cut. What is returned, and
+#' measured, is the end of `text` as it is written: joined again with spaces,
+#' two table rows or list items came out as one line.
 #' @noRd
 tail_by_tokens <- function(text, n) {
   text <- as_chr1(text)
   n <- as.integer(clamp(n, 0, Inf))
   if (n <= 0L || !nzchar(text)) return("")
   if (hr_count_tokens(text) <= n) return(text)
-  s <- sentences_of(text)
+  # A piece can be only a no-break or ideographic space, which has no width: it
+  # is no place to cut.
+  solid <- function(x) x[source_width(x) > 0L]
+  w <- solid(words_of(text))
+  if (!length(w)) return("")
+  # The end of `text` that holds its last `width` bytes other than spaces,
+  # which are the same however the pieces were split.
+  bytes <- charToRaw(text)
+  runs <- source_runs(text)
+  at <- function(k) k + runs$shift[findInterval(k, runs$at)]
+  end_of <- function(width) {
+    out <- rawToChar(bytes[at(runs$size - width + 1L):at(runs$size)])
+    Encoding(out) <- Encoding(text)
+    out
+  }
+  s <- solid(sentences_of(text))
   if (length(s) > 1L) {
-    tight <- tight_units(text, s)
     acc <- ""
-    for (k in rev(seq_along(s))) {
-      ix <- k:length(s)
-      cand <- join_units(s[ix], tight[ix], " ")
+    for (width in cumsum(rev(source_width(s)))) {
+      cand <- end_of(width)
       if (hr_count_tokens(cand) > n) break
       acc <- cand
     }
     if (nzchar(acc)) return(acc)
   }
-  w <- words_of(text)
-  lo <- longest_fit(length(w), function(m)
-    hr_count_tokens(paste(utils::tail(w, m), collapse = " ")) <= n)
-  if (lo > 0L) return(paste(utils::tail(w, lo), collapse = " "))
+  widths <- cumsum(rev(source_width(w)))
+  lo <- longest_fit(length(w), function(m) hr_count_tokens(end_of(widths[m])) <= n)
+  if (lo > 0L) return(end_of(widths[lo]))
   last <- mark_utf8(w[length(w)])
   if (length(w) > 1L && !grepl(.gr_unspaced_script, last, perl = TRUE)) return("")
   ch <- strsplit(last, "", fixed = TRUE)[[1]]

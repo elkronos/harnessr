@@ -56,5 +56,8 @@ test_that("sentence chunks and boundary units do not depend on line wraps", {
   # Before: the wrapped text had one unit of 90 sentences, cut by words.
   expect_identical(seg(wrapped), seg(flat))
   expect_true(all(grepl("\\.$", seg(wrapped))))
-  expect_identical(harnessr:::tail_by_tokens(wrapped, 12L), harnessr:::tail_by_tokens(flat, 12L))
+  # The overlap is cut at the same sentence, and keeps the line wrap in it.
+  tail <- harnessr:::tail_by_tokens(wrapped, 12L)
+  expect_identical(gsub("\n", " ", tail), harnessr:::tail_by_tokens(flat, 12L))
+  expect_true(endsWith(wrapped, tail))
 })

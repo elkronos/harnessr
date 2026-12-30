@@ -178,6 +178,11 @@ preview_skim_ids <- function(ids) {
 #' @noRd
 read_preview <- function(chunks, question, client, spec, trace) {
   d <- chunks$chunks
+  # Nothing to plan: no request is made, so none can be said to have failed.
+  if (!nrow(d)) {
+    return(new_answer(.NOT_FOUND, "preview", question, integer(0), trace, partial = TRUE,
+                      notes = list(chunks = 0L, reason = "there are no chunks to read")))
+  }
   units <- preview_units(d)
   n_units <- length(units)
 

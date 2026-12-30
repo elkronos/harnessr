@@ -782,7 +782,8 @@ bib_unlatex <- function(v) {
 #' @noRd
 bib_split_names <- function(v) {
   if (is.na(v)) return(v)
-  m <- gregexpr("[[:space:]]+and[[:space:]]+", v, perl = TRUE)[[1]]
+  # In any case, as BibTeX reads it.
+  m <- gregexpr("[[:space:]]+and[[:space:]]+", v, perl = TRUE, ignore.case = TRUE)[[1]]
   if (m[1] == -1L) return(v)
   ch <- strsplit(v, "", fixed = TRUE)[[1]]
   depth <- cumsum((ch == "{") - (ch == "}"))
@@ -791,6 +792,21 @@ bib_split_names <- function(v) {
   at <- as.integer(m[top]); len <- attr(m, "match.length")[top]
   substring(v, c(1L, at + len), c(at - 1L, nchar(v)))
 }
+
+#' The "~" that BibTeX prints as a space. Each line but the last matches a "~"
+#' that is something else, with the text that shows it, and passes over it.
+#' @noRd
+.gr_bib_tie <- paste0(
+  "(?:",
+  # An escaped character, so "\\~" stays and the tie of "10\\%~of" is found.
+  "\\\\.",
+  # An address, up to a space or the brace or quote that closes it.
+  "|(?i:[a-z][a-z0-9+.-]*://|www\\.)[^\\s{}\"<>]*",
+  # A home folder in an address written without its start ("x.org/~smith").
+  "|/~+",
+  # "About", where a word opens: "~50 patients", "(~20 boys)". Not "{~}".
+  "|(?<![^\\s\\p{Z}\\p{Ps}])[\"'`\\p{Pi}]*~++(?!\\})",
+  ")(*SKIP)(*FAIL)|~+")
 
 #' @noRd
 records_from_bib <- function(txt, source_file) {
@@ -807,7 +823,13 @@ records_from_bib <- function(txt, source_file) {
   if (!length(read)) return(empty_records())
   clean <- function(v, nm) {
     # Not in a path or a link, where "\o" is a folder, not a letter.
-    if (!nm %in% c("file", "url", "doi")) v <- bib_unlatex(v)
+    if (!nm %in% c("file", "url", "doi")) {
+      v <- mark_utf8(bib_unlatex(v))
+      # A tie is a space, and so is a line break with its indentation.
+      v <- gsub(.gr_bib_tie, " ", v, perl = TRUE)
+      v <- gsub("[[:space:]]+", " ", v, perl = TRUE)
+      if (nm == "pages") v <- gsub("-{2,}", "-", v, perl = TRUE)
+    }
     # Capitalisation-protecting braces are not part of the value, and the
     # characters BibTeX makes you escape are not meant to keep their
     # backslash: "Memory {\\&} Cognition" is "Memory & Cognition".
@@ -1119,7 +1141,13 @@ rematch_records <- function(x, files, search = NULL) {
   matched <- contested_files(recs, matched, x[["left_records", exact = TRUE]], files)
   recs$file <- ifelse(is.na(matched$file), before, matched$file)
   x$records <- recs
-  x$unmatched_files <- matched$unmatched
+  # A file a record keeps from before is claimed, though the new match, which
+  # found the record two files, gave it to nobody. The folder may be given in
+  # another form than last time, so whole paths are compared.
+  whole <- function(p) tryCatch(normalizePath(p, winslash = "/", mustWork = FALSE),
+                                error = function(e) p)
+  claimed <- whole(matched$unmatched) %in% whole(recs$file[!is.na(recs$file)])
+  x$unmatched_files <- matched$unmatched[!claimed]
   recount_reports(x)
 }
 
@@ -1379,11 +1407,13 @@ print.gr_records <- function(x, ...) {
 #'   database: in order, or named by database, in any order. A database returns different records over time, so a review
 #'   reports the date.
 #' @param limits Limits applied: language, publication years, study design
-#'   filters. Free text; a review states them whatever they were.
+#'   filters. Free text; a review states them whatever they were. A named
+#'   value is kept as `"name: value"`.
 #' @param registration Registration identifier (a PROSPERO number, say), or
 #'   `NA` and say so. PRISMA item 24 asks either way.
 #' @param other Any further sources: reference lists checked, experts contacted,
-#'   registers, preprint servers, hand-searched journals.
+#'   registers, preprint servers, hand-searched journals. Names are kept as
+#'   in `limits`.
 #' @param notes Anything else the methods section has to say.
 #' @return An object of class `gr_search`.
 #' @seealso [gr_records()], [gr_protocol()], [gr_flow()]
@@ -1440,11 +1470,22 @@ gr_search <- function(databases, dates = NULL, limits = NULL, registration = NA_
   structure(list(
     databases = db,
     dates = rep(dates, length.out = length(db)),
-    limits = if (is.null(limits)) NA_character_ else as.character(limits),
+    limits = if (is.null(limits)) NA_character_ else named_text(limits),
     registration = as_chr1(registration, NA_character_),
-    other = if (is.null(other)) character(0) else as.character(other),
+    other = if (is.null(other)) character(0) else named_text(other),
     notes = if (is.null(notes)) NA_character_ else as_chr1(notes)
   ), class = "gr_search")
+}
+
+#' Values as text, each named one as "name: value", so what it is goes wherever
+#' the text does. Without names, as.character().
+#' @noRd
+named_text <- function(v) {
+  text <- as.character(v)
+  if (is.null(names(v))) return(text)
+  named <- !is.na(text) & !is.na(names(v)) & nzchar(names(v))
+  text[named] <- paste0(names(v)[named], ": ", text[named])
+  text
 }
 
 #' @export

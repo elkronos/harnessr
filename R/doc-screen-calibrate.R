@@ -268,9 +268,13 @@ gr_reference <- function(screening, n = 50, of = c("excluded", "kept", "all", "s
   if (!is.null(path)) {
     if (!overwrite) check_unfilled(path, ref, "screening")
     write_reference_csv(ref, path)
-    gr_msg(sprintf(paste0("Wrote %d row(s) to '%s'. Fill in `human_decision` with 'include' or ",
-                          "'exclude', then read it back with gr_calibrate()."),
-                   nrow(ref), path))
+    fill <- if (rv > 1) {
+      sprintf(paste0("Each reviewer fills in their own column (%s) with 'include' or 'exclude', and ",
+                     "an adjudicator fills in `consensus` where they disagree. Then"),
+              paste0("`", names(dec), "`", collapse = ", "))
+    } else "Fill in `human_decision` with 'include' or 'exclude', then"
+    gr_msg(sprintf("Wrote %d row(s) to '%s'. %s read it back with gr_calibrate().",
+                   nrow(ref), path, fill))
     return(invisible(ref))
   }
   ref
@@ -1129,9 +1133,10 @@ read_reference <- function(reference) {
     # Every column as text, then typed here. Typed by read.csv(), a name such
     # as "007" came back as 7 and a document called "NA" as missing, and
     # gr_calibrate() refused the file gr_reference() wrote. Names and ids stay
-    # as written; every other column is typed as read.csv() typed it.
+    # as written, a reviewer's too ("T" came back as TRUE); every other column
+    # is typed as read.csv() typed it.
     raw <- read_reference_csv(reference, na.strings = "", colClasses = "character")
-    as_text <- names(raw) %in% c("document", "document_id")
+    as_text <- names(raw) %in% c("document", "document_id", "reviewer")
     raw[!as_text] <- lapply(raw[!as_text], utils::type.convert, na.strings = c("", "NA"),
                             as.is = TRUE)
     raw
