@@ -93,22 +93,36 @@ ctx_replay_pick <- function(label, labels = NULL) {
 #' The messages each recorded prompt adds to the run's history, with the
 #' run's own compaction undone: a list, one element per request, of the
 #' messages new at that request.
+#'
+#' A message is new when the prompt holds more copies of it than were seen
+#' before. That alone would lose one whose words were said before, once a
+#' compaction took the earlier copies out, so what stands after the part a
+#' prompt kept of the one before is new too: see ctx_replay_grown(). `replies`
+#' is what each request was answered.
 #' @noRd
-ctx_replay_new_messages <- function(prompts) {
+ctx_replay_new_messages <- function(prompts, replies = NULL) {
   seen <- list()
-  first <- TRUE
-  lapply(prompts, function(prompt) {
-    at_first <- first
-    first <<- FALSE
+  keys <- lapply(prompts, function(prompt) vapply(prompt, ctx_replay_key, ""))
+  lapply(seq_along(prompts), function(i) {
+    prompt <- prompts[[i]]
+    # Told apart from a prompt sent before only by what is new in it.
+    before <- keys[seq_len(i - 1L)]
+    again <- any(vapply(before, identical, NA, keys[[i]]))
+    grown <- if (i > 1L && !again) ctx_replay_grown(prompt, keys[[i]], before, as_chr1(replies[i - 1L], "")) else
+      list(from = Inf, shared = Inf)
     left <- seen
     out <- list()
-    for (m in prompt) {
-      k <- ctx_replay_key(m)
-      if (is.null(seen[[k]]) && ctx_replay_is_artifact(m, at_first)) next
-      if (!is.null(left[[k]]) && left[[k]] > 0L) {
+    adds <- FALSE
+    for (j in seq_along(prompt)) {
+      m <- prompt[[j]]
+      k <- keys[[i]][[j]]
+      if (is.null(seen[[k]]) && ctx_replay_is_artifact(m, i == 1L)) next
+      if (j < grown$from && !adds && !is.null(left[[k]]) && left[[k]] > 0L) {
         left[[k]] <- left[[k]] - 1L
         next
       }
+      # New messages stand together at the end.
+      if (j > grown$shared) adds <- TRUE
       m <- m[intersect(c("role", "content", "tool_calls", "tool_call_id", "thinking"),
                        names(m))]
       out[[length(out) + 1L]] <- m
@@ -116,6 +130,35 @@ ctx_replay_new_messages <- function(prompts) {
     }
     out
   })
+}
+
+#' Where a prompt goes on from the one before it. From `from` on every message
+#' is new: what follows the whole of the prompt before, or the reply to it and
+#' what follows that, or the newest message when a compaction dropped the reply.
+#' After `shared`, the last message the two share in order,
+#' every message is new once one is. `before` holds the keys of the earlier
+#' prompts. One that goes on from an older prompt is part of another
+#' conversation in the same trace, so nothing is said of it.
+#' @noRd
+ctx_replay_grown <- function(prompt, key, before, reply) {
+  holds <- function(old) length(old) < length(key) && identical(old, key[seq_along(old)])
+  last <- before[[length(before)]]
+  if (holds(last)) return(list(from = length(last) + 1L, shared = Inf))
+  if (any(vapply(before, holds, NA))) return(list(from = Inf, shared = Inf))
+  said <- which(vapply(prompt, function(m) identical(m$role, "assistant"), NA))
+  from <- if (length(said) && has_visible(reply) &&
+              identical(as_chr1(prompt[[max(said)]]$content, ""), reply)) max(said) else Inf
+  # Where a compaction dropped the reply too, the newest message still answers it.
+  own <- vapply(prompt, ctx_replay_is_artifact, NA)
+  if (is.infinite(from) && has_visible(reply) && any(own) && !all(own)) {
+    newest <- max(which(!own))
+    if (prompt[[newest]]$role %in% c("user", "tool")) from <- newest
+  }
+  # The longest run of messages both hold in the same order, and of those that
+  # are as long the one that ends first.
+  most <- integer(length(key))
+  for (k in last) most <- cummax(pmax(most, (key == k) * (c(0L, most[-length(most)]) + 1L)))
+  list(from = from, shared = if (any(most > 0L)) match(max(most), most) else 0L)
 }
 
 #' A recorded run's history under a context strategy
@@ -148,7 +191,10 @@ ctx_replay_new_messages <- function(prompts) {
 #' since nothing recorded says it is not the run's task. A message the
 #' run's own strategy dropped before any request sent it cannot be restored,
 #' so a trace from a run that compacted is rebuilt from what its prompts
-#' held.
+#' held. A message with the words of an earlier one is told from it by its
+#' place after what the prompt kept of the one before. When what a compaction
+#' kept and what the run then added read exactly alike, nothing in the prompt
+#' tells them apart, and one of them may be missed.
 #'
 #' Nothing here calls a model. A strategy whose card says it makes extra
 #' calls (one that writes summaries) is refused unless `client` is a mock
@@ -279,6 +325,11 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
                             "(hr_mock_client()) to replay it offline."), strategy),
              class = "gr_bad_setting")
   }
+  # As hr_trace_requests() takes them.
+  is_request <- function(s) {
+    is.list(s) && is.list(s[["prompt", exact = TRUE]]) && length(s$prompt) &&
+      is.null(s[["kind", exact = TRUE]])
+  }
   req <- hr_trace_requests(trace)
   if (!nrow(req)) {
     gr_abort("The trace kept no prompts to replay.", class = "gr_bad_setting")
@@ -303,7 +354,8 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
   skipped <- sum(!pick)
   req <- req[pick, , drop = FALSE]
   rownames(req) <- NULL
-  added <- ctx_replay_new_messages(req$prompt)
+  replies <- vapply(Filter(is_request, trace$steps), function(s) as_chr1(s[["response", exact = TRUE]], ""), "")
+  added <- ctx_replay_new_messages(req$prompt, replies[pick])
   msgs <- list()
   rows <- vector("list", nrow(req))
   prompts <- vector("list", nrow(req))
@@ -311,10 +363,6 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
   # replay, so they can be counted: a strategy that makes model calls is
   # costed with them. The recorded trace is never written to.
   side <- hr_trace()
-  is_request <- function(s) {
-    is.list(s) && is.list(s[["prompt", exact = TRUE]]) && length(s$prompt) &&
-      is.null(s[["kind", exact = TRUE]])
-  }
   for (r in seq_len(nrow(req))) {
     model <- as_chr1(req$model[r], NA_character_)
     msgs <- c(msgs, added[[r]])
