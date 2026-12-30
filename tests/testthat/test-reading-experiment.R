@@ -655,3 +655,15 @@ test_that("an agentic read is estimated from what its tools can show", {
   expect_identical(cost(max_tool_steps = 5L, max_tool_result_chars = 10000L), 10000)
   expect_identical(cost(max_tool_steps = 5L, max_tool_result_chars = 1e6), 100000)
 })
+
+test_that("a reading set with no encoding mark on its text keeps the text in a C locale", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  specs <- reading_specs()
+  specs[[1]]$question <- bare
+  back <- withr::with_locale(c(LC_CTYPE = "C"), {
+    gr_reading_set_read(gr_reading_set_write(gr_reading_set(specs, "s", root), root))
+  })
+  expect_identical(charToRaw(back$specs[[1]]$question), charToRaw(bare))
+})

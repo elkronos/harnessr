@@ -187,3 +187,10 @@ test_that("a saved agent is not asked again", {
   expect_identical(flow(TRUE)$run("x", list(client = client())), "said")
   expect_identical(asked, 1)
 })
+
+test_that("an agent is sent text with no encoding mark as it is in a C locale", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::ag_valid_text(c(bare, NA)))
+  expect_identical(charToRaw(got[1]), charToRaw(bare))
+  expect_identical(got[2], NA_character_)
+})

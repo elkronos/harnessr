@@ -345,7 +345,7 @@ ag_step_fail <- function(name, why, class = NULL) {
 #' @noRd
 ag_valid_text <- function(x) {
   known <- Encoding(x) != "bytes"
-  x[known] <- enc2utf8(x[known])
+  x[known] <- vapply(x[known], ag_enc2utf8, "", USE.NAMES = FALSE)
   bad <- !validUTF8(x)
   x[bad] <- iconv(x[bad], "UTF-8", "UTF-8", sub = "byte")
   x

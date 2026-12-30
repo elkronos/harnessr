@@ -327,10 +327,30 @@ ag_task_set_write <- function(set, dir) {
                                                "gr_bad_setting")
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   path <- file.path(dir, sprintf("%s-%s.json", set$name, set$version))
-  txt <- jsonlite::toJSON(unclass(set), auto_unbox = TRUE, pretty = TRUE, null = "null",
+  txt <- jsonlite::toJSON(ag_marked(unclass(set)), auto_unbox = TRUE, pretty = TRUE, null = "null",
                           digits = NA)
   writeLines(ag_json_ascii(txt), path, useBytes = TRUE)
   path
+}
+
+#' `x` with the UTF-8 text and names in it marked as such, at any depth. Text
+#' with no mark is written to JSON by the session's encoding: in a C locale
+#' each byte that is not ASCII would become a code such as <c3>.
+#' @noRd
+ag_marked <- function(x) {
+  mark <- function(s) {
+    bare <- !is.na(s) & Encoding(s) == "unknown" & validUTF8(s)
+    if (any(bare)) Encoding(s[bare]) <- "UTF-8"
+    s
+  }
+  if (is.character(x)) x <- mark(x)
+  if (is.list(x)) {
+    at <- attributes(x)
+    x <- lapply(unclass(x), ag_marked)
+    attributes(x) <- at
+  }
+  if (!is.null(names(x))) names(x) <- mark(names(x))
+  x
 }
 
 #' JSON text as plain ASCII: every other character, and the second hyphen of
@@ -537,7 +557,7 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
 #' @noRd
 ag_json_form <- function(x) {
   if (is.null(x)) return(NULL)
-  txt <- jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA)
+  txt <- jsonlite::toJSON(ag_marked(x), auto_unbox = TRUE, null = "null", digits = NA)
   jsonlite::fromJSON(txt, simplifyVector = FALSE)
 }
 

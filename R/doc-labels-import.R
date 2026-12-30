@@ -464,7 +464,7 @@ ls_key <- function(key) {
   if (is.null(key)) return(NULL)
   if (is.raw(key) && length(key)) return(key)
   if (is.character(key) && length(key) == 1L && !is.na(key) && nzchar(key)) {
-    return(charToRaw(enc2utf8(key)))
+    return(charToRaw(enc2utf8(mark_utf8(key))))
   }
   ls_abort("`rater_key` must be one non-blank string or a raw vector, or NULL.", "gr_bad_setting")
 }
@@ -476,6 +476,6 @@ ls_hmac <- function(ids, key) {
   if (is.null(key)) return(ids)
   vapply(ids, function(id) {
     if (is.na(id)) return(NA_character_)
-    digest::hmac(key, charToRaw(enc2utf8(id)), algo = "sha256", serialize = FALSE)
+    digest::hmac(key, charToRaw(enc2utf8(mark_utf8(id))), algo = "sha256", serialize = FALSE)
   }, character(1), USE.NAMES = FALSE)
 }
