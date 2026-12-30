@@ -27,15 +27,19 @@ segmentation. Unnamed entries are named by their method and size, as
 \item{k}{The cut-offs, whole numbers of at least 1.}
 
 \item{client}{The client that embeds, or \code{NULL} for the lexical embedder
-(and for segmenters that call no model).}
+(and for segmenters that call no model). With \code{NULL} the \code{embedder} of
+\code{\link[=hr_options]{hr_options()}} is not used; name one in \code{read} to rank with it.}
 
-\item{read}{Named list of \code{\link[=gr_read_spec]{gr_read_spec()}} settings for the ranking.}
+\item{read}{Named list of \code{\link[=gr_read_spec]{gr_read_spec()}} settings for the ranking, for
+example \code{list(embedder = "lexical")}.}
 
 \item{split}{The split or splits of \code{reference} to use.}
 
 \item{governor}{The limits for the whole comparison, from \code{\link[=hr_governor]{hr_governor()}},
-for example \code{hr_governor(max_calls = 2000)}. \code{NULL} takes those of
-\code{trace} less what it has spent, or else those of \code{\link[=hr_options]{hr_options()}}.}
+for example \code{hr_governor(max_calls = 2000)}. When \code{trace} has limits of
+its own, the comparison is held to what they have left as well, whichever
+is lower. \code{NULL} takes those of \code{trace} alone, or else those of
+\code{\link[=hr_options]{hr_options()}}.}
 
 \item{trace}{A trace from \code{\link[=hr_trace]{hr_trace()}} to fold the comparison's requests
 and cost into, or \code{NULL}.}
@@ -45,8 +49,8 @@ A data frame with one row per segmenter and \code{k}: \code{segmenter},
 \code{k}, \code{hits}, \code{questions}, \code{recall}, \code{no_chunk} (questions whose answer
 is in no chunk), \code{chunks} (mean chunks per document), \code{documents} and
 \code{fallback} (questions ranked on the lexical fallback because an
-embedding request failed or was refused; always 0 with \code{client = NULL},
-where the lexical embedder is the one asked for).
+embedding request failed or was refused; 0 with \code{client = NULL}, where
+the lexical embedder is the one asked for, unless \code{read} names another).
 Attribute \code{ranks} holds one row per segmenter and question with the
 rank of the first chunk holding the answer (\code{NA} when none does) and
 \code{fallback}, whether that ranking was made on the lexical fallback (\code{NA}

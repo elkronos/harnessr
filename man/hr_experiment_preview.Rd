@@ -65,7 +65,8 @@ The expected cost, the time and the detectable difference need numbers
 only runs can give, so they are \code{NA} without a \code{pilot}. The detectable
 difference is \code{\link[=hr_mdd]{hr_mdd()}}'s, at power 0.8, for \code{length(arms)} less the
 reference and its reruns comparisons, with one run per task: more seeds
-lower it by an amount the pilot is too small to say. The expected cost
+lower it by an amount the pilot is too small to say. Clusters of unequal
+size raise it, by the sizes the tasks have. The expected cost
 rests on the pilot runs whose cost is known, and a note counts the others.
 }
 \examples{

@@ -22,9 +22,14 @@ task, or an \code{\link[=ag_swarm_planner]{ag_swarm_planner()}}. See Parts.}
 }
 \value{
 An object of class \code{ag_swarm_arm}, for the \code{arms} of
-\code{\link[=hr_experiment]{hr_experiment()}}. Its hash covers \code{config} and \code{parts}. A function is
-hashed as its code, without the values it captured, and a planner as its
-model and limits.
+\code{\link[=hr_experiment]{hr_experiment()}}. Its hash covers \code{config} and \code{parts}. A planner is
+hashed as its model and limits. A function that another function made is
+hashed as its code and the values that code reads (see \code{\link[=hr_arm]{hr_arm()}}), so
+two made with different values are two arms, and one made again in
+another session is the same arm. Of an environment among those values
+nothing is hashed, and of a function inside a list only its code. A
+function written at top level, or in a package, is hashed as its code
+alone.
 
 The record of its runs has the fields of \code{\link[=ag_experiment_runner]{ag_experiment_runner()}} for
 the merged patch, with these totals over everything the arm did:

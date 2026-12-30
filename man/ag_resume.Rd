@@ -62,9 +62,19 @@ one that ended in another state and has its result is done, and so is one whose 
 harness's own verdict on the run: \code{stop_reason} \code{"task_invalid"} (the
 baseline found the hidden tests already pass) or \code{"secret_in_output"}.
 Those are refused with an error of class \code{ag_not_resumable}. The
-configuration must be the one the run started with: its hash is checked.
+configuration must be the one the run started with: its hash is checked,
+and so are the texts of its prompt set and the tools of \code{tools.extra}
+(class \code{ag_config_mismatch}).
 }
 \details{
+A run that is still going cannot be resumed, nor can one that another
+process is resuming: two would each spend what is left of its caps. While a
+process works on a run, the run folder holds a folder \code{.running}, which
+names it. A resume finds out whether that process is alive and is refused
+with an error of class \code{ag_run_busy} if it is, or if that cannot be told,
+as when it ran on another machine. If you know that it is dead, delete
+\code{.running} and resume.
+
 Each reply is saved with its cost before its tools or the tests run, so a
 run killed there keeps the reply it paid for, and its caps count it. A
 request the run was waiting on when it was killed is not counted: there

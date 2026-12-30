@@ -48,8 +48,8 @@ which covers labels such as \code{"longest.answer"} for a reader called
 at worst. \code{params} is the \code{\link[=gr_read_spec]{gr_read_spec()}}; \code{input_stats} has \code{n_chunks},
 \code{tokens} (of all chunks), \code{texts}, \code{question}, \code{out_cap} (the largest
 reply cap a request to \code{params$model} is sent), \code{embed_api} (whether
-embeddings go to the endpoint at all), and the helpers
-\code{reply_cap(model, cap)}, \code{room(system, restate)} and
+embeddings go to the endpoint, or to the client's own embed function, at
+all), and the helpers \code{reply_cap(model, cap)}, \code{room(system, restate)} and
 \code{embed_requests(texts)}. The pre-flight check sums these to refuse a run
 that cannot fit the call cap or spending limit before it starts. \code{NULL}
 counts one request per chunk and, for a signature whose \code{select} is

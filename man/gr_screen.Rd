@@ -218,7 +218,9 @@ them it warns and screens one at a time.
 A group is only as large as the limits allow with every reply at its
 longest: the limits of the trace's \code{\link[=hr_governor]{hr_governor()}}, \code{max_total_calls} and,
 when the model has a price, \code{max_total_usd}. Near a limit it goes back to
-one document at a time and stops where it would have stopped. Two things
+one document at a time and stops where it would have stopped. Under
+\code{on_error = "stop"}, the answers of the group that failed are recorded and
+saved before the error is raised, and nothing more is sent. Two things
 differ. A request to stop (\code{\link[=hr_request_stop]{hr_request_stop()}}) takes effect after the
 group in flight, and an interrupted group's requests are counted but its
 replies are lost. So are those of a group whose worker process was killed:

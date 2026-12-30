@@ -13,7 +13,10 @@ ag_result(run_dir)
 An object of class \code{ag_result}, as \code{\link[=ag_run]{ag_run()}} returns, without
 the live trace: \code{trace} is \code{NULL}, so read \code{trace.json} in the folder
 with \code{\link[=hr_trace_read]{hr_trace_read()}}. A field that was \code{NA} in the run's result, such
-as the \code{failure_kind} of a run that passed, is \code{NULL} here.
+as the \code{failure_kind} of a run that passed, is \code{NULL} here. A run with no
+result yet is an error of class \code{gr_bad_setting}; so is one that was
+resumed and is going on or was killed, whose \code{result.json} is from before
+the resume.
 }
 \description{
 \code{ag_result()} reads the result of a run from its folder: the terminal

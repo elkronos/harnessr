@@ -47,7 +47,8 @@ regard to case.}
 when the rater started and finished the item.}
 
 \item{seconds}{\code{NULL}, or the name of the column that holds the time the
-rater spent, in seconds.}
+rater spent, in seconds. A time difference (\code{difftime}) in another unit
+is turned into seconds.}
 
 \item{source}{\code{NULL}, or one string saying where the scores came from,
 such as \code{"label-studio export 2026-12-01"}.}

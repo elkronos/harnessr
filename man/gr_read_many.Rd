@@ -50,8 +50,9 @@ when its path, size and content are, whatever its modification time or
 the session's time zone. For older entries, local text and Markdown
 are checked for embedded NULs before reuse. Affected files go through
 ingestion again, as do older entries for compressed UTF-16 or UTF-32
-files. The code of a cleaner, extractor, segmenter, reader or embedder you
-registered counts too, so documents are read again once you correct it.
+files. The code of a cleaner, extractor, segmenter, reader, embedder or
+tokenizer you registered counts too, so documents are read again once you
+correct it.
 For a web address, every extractor you registered counts, unless the
 recipe names one. Values such a function captures and helpers it calls
 are not seen: after changing one, use a new store. A result that cannot

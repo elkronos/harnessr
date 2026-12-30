@@ -46,7 +46,8 @@ tier: \code{found}, \code{n} (seeds counted), \code{estimate}, \code{lower}, \co
 \code{method} (\code{"clopper_pearson"}) and \code{conf}.}
 \item{\code{seeds}}{One row per distinct seed: \code{seed} (its row in \code{known}), \code{label},
 \code{tier}, \code{used_to_build}, \code{found} (\code{NA} for a seed left out),
-\code{record_id} (the record it matched) and \code{reason}.}
+\code{record_id} (the record it matched, by its \code{record_id} in \code{records},
+or by its row when \code{records} has no such column) and \code{reason}.}
 \item{\code{missed}}{The seeds counted and not found, with \code{reason}.}
 \item{\code{refused}}{The missed seeds the matching rules refused, as
 described above.}

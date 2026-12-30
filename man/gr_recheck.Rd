@@ -20,8 +20,9 @@ The \code{gr_synthesis}, with \code{text_marked} the edited text, \code{text}
 rendered from it, and \code{references}, \code{figures}, \code{sentences}, \code{uncited}
 and \code{contradictions} worked out again, and \code{recheck}, a list of
 \code{unknown} (studies cited that are not in the table), \code{unsupplied}
-(studies cited under a heading whose section was not shown them) and
-\code{unparsed} (citations the check cannot read).
+(studies cited under a heading whose section was not shown them),
+\code{unparsed} (citations the check cannot read) and \code{subheadings} (the
+headings the write-up had inside its sections).
 }
 \description{
 \code{\link[=gr_synthesise]{gr_synthesise()}} keeps \verb{$text_marked}, the write-up with its \verb{[study N]}
@@ -35,9 +36,14 @@ Nothing is sent to a model.
 The checks are those of \code{gr_synthesise()}. A marker naming a row that
 does not exist, or a study the section under whose heading it stands was
 not shown, is left as a marker and counted; one the check cannot read is
-counted. \code{gr_recheck()} warns about each (\code{gr_recheck_citations}). A heading the
+counted. \code{gr_recheck()} warns about each (\code{gr_recheck_citations}). So is a
+study that \code{gr_synthesise()} left as a marker in that section because the
+batch of studies being written from did not hold it (\verb{$section_refused}): a
+citation of it written into the same section by hand stays a marker too, as
+the two cannot be told apart. A heading the
 write-up did not have is checked against every study any section was
-shown. A study cited honestly under one heading keeps its rendered
+shown; a subheading it had inside a section is checked as that section is. A
+study cited honestly under one heading keeps its rendered
 citation and its reference even where another heading cites it without
 being shown it. The figures are checked against the rows their sentence
 cites, with the \code{style} and \code{figure_bands} the write-up was made with, as

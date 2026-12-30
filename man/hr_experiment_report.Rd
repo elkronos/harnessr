@@ -206,8 +206,8 @@ experiment without a rerun arm warns (class \code{hr_no_rerun}), and a rerun
 arm whose hash differs from the reference's warns (class
 \code{hr_rerun_differs}).
 
-The design MDD comes from \code{\link[=hr_mdd]{hr_mdd()}} with the tasks as items, their
-clusters, one-sided alpha \code{(1 - conf) / 2}, power 0.8 and Holm over the
+The design MDD comes from \code{\link[=hr_mdd]{hr_mdd()}} with the scored tasks as items, their
+clusters and how much those differ in size (\code{cv}), one-sided alpha \code{(1 - conf) / 2}, power 0.8 and Holm over the
 comparisons other than the rerun (one comparison with \code{adjust = "none"}).
 The variance it is given (as \code{p_disc}) is that of the quantity the
 interval is on: with \code{mdd_from = "tasks"} (the default) the mean square

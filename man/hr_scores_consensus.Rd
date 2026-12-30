@@ -40,8 +40,9 @@ scored the item), \code{consensus_from} (\code{"one rater"}, \code{"unanimous"},
 \code{"majority"}, \code{"adjudicated"} or \code{"none"}) and \code{conflict} (\code{TRUE} where
 the raters disagreed and the rule left \code{value} \code{NA}). Attributes: \code{rule},
 \code{conflicts} (the number of rows with \code{conflict = TRUE}), \code{disagreements}
-(the number of items whose raters gave more than one value), and the
-\code{scale}, \code{rubric_sha256} and \code{source_sha256} of \code{scores}.
+(the number of items whose raters gave more than one value), the
+\code{scale}, \code{rubric_sha256} and \code{source_sha256} of \code{scores}, and
+\code{scores_sha256}, a hash of the items, raters, values and scale read.
 }
 \description{
 \code{hr_scores_consensus()} turns an \code{\link[=hr_scores]{hr_scores()}} table into one value per

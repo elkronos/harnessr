@@ -352,7 +352,8 @@ test_that("an arm holds the grid's map in place of the base's", {
     e <- tryCatch(ag_calibrate(hr_mock_client("x"), "mock-model", cal_tasks(1), grid = grid,
                                dir = withr::local_tempdir(), base = base, max_usd = 5),
                   cal_arms = function(e) e)
-    e$arms[[4]]
+    # The grid's one arm, after the reference and its rerun.
+    e$arms[[length(e$arms)]]
   }
   one <- arm(list(controller.rules = list(feature = "p2")))
   expect_identical(hr_config_hash(one),

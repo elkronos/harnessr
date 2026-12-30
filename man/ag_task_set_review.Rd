@@ -48,7 +48,8 @@ and solution were available to compare, \code{unstated}, the names the interface
 unstated, joined with \code{"; "}, \code{model_findings}, the model's items as
 \code{kind: detail} joined with \code{"; "}, \code{""} when the review found nothing,
 and \code{NA} when there was no review; \code{review_error}, \code{NA} or why a review
-is missing, such as a failed call; \code{tags}, the tags given; \code{tests_cut},
+is missing, such as a failed call or a request the secret guard
+(\code{hr_options(secret_guard = TRUE)}) held back; \code{tags}, the tags given; \code{tests_cut},
 \code{TRUE} when the model read only part of the hidden tests, \code{FALSE} when
 it read them all and \code{NA} when no review was read; and \code{tests_chars}
 and \code{tests_chars_sent}, the characters of hidden tests the task has and

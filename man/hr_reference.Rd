@@ -53,7 +53,10 @@ reference, in (0, 1]: one per item or one for all.}
 \item{strata}{The sampling stratum of each item, or \code{NULL}.}
 
 \item{coders}{The labels individual coders gave, one row per item and one
-column per coder (a matrix or data frame), or \code{NULL}.}
+column per coder (a matrix or data frame), or \code{NULL}. Rows with names
+go to the items by name, and the names must be the item ids, as
+\code{\link[=hr_scores_coders]{hr_scores_coders()}} gives them; without names, or with the row numbers
+of a data frame, they go in order.}
 
 \item{reference}{An \code{hr_reference}.}
 }

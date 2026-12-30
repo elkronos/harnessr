@@ -50,9 +50,12 @@ places claims in it: then its heading is its brief.}
 
 \item{model, max_section_tokens, temperature}{Overrides for the writing calls.}
 
-\item{include_unclear}{Write from rows whose extraction was incomplete. Off by
-default: a row with nothing in it adds nothing to the write-up,
-and the count of skipped rows is reported either way.}
+\item{include_unclear}{Write also from rows with nothing extracted, and from
+rows whose extraction was incomplete (status \code{"incomplete"}: some of the
+requests failed, and the values are from the rest of the document). Off by
+default: a row with nothing in it adds nothing to the write-up, and the
+count of skipped rows is reported either way. Give \code{\link[=gr_claims]{gr_claims()}} the same
+setting, since it numbers the studies by the rows kept.}
 
 \item{cite_style}{How citations appear in the finished prose. \code{"auto"} (the
 default) names the studies when the table can name all of them and uses
@@ -357,6 +360,9 @@ counting words, with no model; a flag says where to look, and marks
 nothing partial.}
 \item{\code{section_studies}}{The studies each section was shown:
 \code{section}, \code{study}. \code{\link[=gr_recheck]{gr_recheck()}} reads it.}
+\item{\code{section_refused}}{Present when a section cited a study it was not
+given and the marker was left: \code{section}, \code{study}. \code{\link[=gr_recheck]{gr_recheck()}}
+leaves those markers too.}
 \item{\code{closing},\code{style},\code{figure_bands},\code{bib_columns}}{The closing
 section, the \code{style} and \code{figure_bands} given, and the bibliographic
 columns the run used, which \code{\link[=gr_recheck]{gr_recheck()}} reads.}

@@ -121,10 +121,16 @@ generator kinds fixed (Mersenne-Twister, Inversion, Rejection), so the
 same seed gives the same sample whatever your random state or
 \code{\link[=RNGkind]{RNGkind()}}, and your random state is left as it was.
 
-To pass the sample's probabilities to \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}, give one value
+To pass the sample's probabilities to \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}, fill one value
 per row of the benchmark, \code{NA} off the sample:
-\verb{pi <- rep(NA, nrow(x)); pi[s$row] <- s$inclusion_prob}, with the human
-labels set on the same rows.
+\verb{pi <- rep(NA_real_, nrow(x)); pi[s$row] <- s$inclusion_prob}, with the
+human labels set on the same rows. Then keep the reportable rows only, in
+every vector you pass (the judge's scores, the human labels, the
+probabilities and any clusters): \verb{keep <- x$reportable; pi <- pi[keep]}.
+Rows of the \code{dev} split are not in the population, so left in they would
+count as unlabelled items the sample could never draw, and bias the
+estimate. Fill before you subset, since \code{s$row} counts the rows of all of
+\code{x}.
 
 \code{\link[=hr_judge_validate]{hr_judge_validate()}}'s plain sensitivity and specificity hold for an
 equal-probability sample: one stratum, or proportional allocation.

@@ -600,10 +600,11 @@ test_that("the count before a read uses the embedder the recipe names", {
                class = "gr_call_cap", regexp = "1 of them for embeddings")
   expect_identical(c(seen$embed, seen$chat), c(0L, 1L))
   # An embed function the client carries is not what a recipe naming "api" uses.
+  # Its own calls are counted too, one for each batch of 64 texts.
   own <- cl
   own$embed_handler <- function(texts, params) matrix(1, length(texts), 2L)
   hr_options(embedder = NULL)
-  expect_null(harnessr:::embed_counter(own))
+  expect_identical(harnessr:::embed_counter(own)(sprintf("text %d", 1:65)), 2L)
   expect_type(harnessr:::embed_counter(own, "api"), "closure")
   expect_null(harnessr:::embed_counter(cl, function(texts, params) NULL))
 })

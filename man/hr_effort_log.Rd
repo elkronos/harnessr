@@ -18,7 +18,8 @@ One row per raise an \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} pol
 \code{triggers}, \code{to} (the raised effort), \code{calls} (the requests the raised
 stage sent) and \code{resolved} (whether the raised stage fired none of the same
 triggers). \code{hr_effort_log()} settles a raise in the run's last stage from
-the trace as it stands now.
+the trace as it stands now. A trace that others were folded into, as a
+corpus run's holds the trace of each document, lists their raises too.
 }
 \examples{
 hr_effort_log(hr_trace())

@@ -321,7 +321,7 @@
       "type": "function"
     },
     "gr_label_sheet": {
-      "formals": ["kind = c(\"qa\", \"screening\", \"extraction\", \"calibration\", \"judge\", \"pairwise\")", "items", "path = NULL", "blind = TRUE", "reviewers = 1", "fields = NULL", "rubric = NULL"],
+      "formals": ["kind = c(\"qa\", \"screening\", \"extraction\", \"calibration\", \"judge\", \"pairwise\")", "items", "path = NULL", "blind = TRUE", "reviewers = 1", "fields = NULL", "rubric = NULL", "overwrite = FALSE"],
       "type": "function"
     },
     "gr_labels_scores": {
@@ -437,7 +437,7 @@
       "type": "function"
     },
     "gr_reference": {
-      "formals": ["screening", "n = 50", "of = c(\"excluded\", \"kept\", \"all\", \"stacked\")", "seed = NULL", "path = NULL", "blind = TRUE", "frame = NULL", "reviewers = 1L"],
+      "formals": ["screening", "n = 50", "of = c(\"excluded\", \"kept\", \"all\", \"stacked\")", "seed = NULL", "path = NULL", "blind = TRUE", "frame = NULL", "reviewers = 1L", "overwrite = FALSE"],
       "type": "function"
     },
     "gr_reference_consensus": {
@@ -481,7 +481,7 @@
       "type": "function"
     },
     "gr_review_sheet": {
-      "formals": ["queue", "outputs", "path", "rubric = NULL", "reviewers = 1", "blind = TRUE", "seed = NULL"],
+      "formals": ["queue", "outputs", "path", "rubric = NULL", "reviewers = 1", "blind = TRUE", "seed = NULL", "overwrite = FALSE"],
       "type": "function"
     },
     "gr_route_calibrate": {
@@ -949,7 +949,7 @@
       "type": "function"
     },
     "hr_judge": {
-      "formals": ["candidates", "client", "mode = c(\"select\", \"grade\", \"pairwise\")", "reference = NULL", "model = NULL", "orders = 2", "rubric", "schema = NULL", "trace = NULL", "governor = NULL", "draw_index = 0L", "effort = NULL"],
+      "formals": ["candidates", "client", "mode = c(\"select\", \"grade\", \"pairwise\")", "reference = NULL", "model = NULL", "orders = 2", "rubric", "schema = NULL", "trace = NULL", "governor = NULL", "draw_index = 0L", "effort = NULL", "positive = NULL"],
       "type": "function"
     },
     "hr_judge_admit": {
@@ -977,7 +977,7 @@
       "type": "function"
     },
     "hr_judge_revalidate": {
-      "formals": ["record", "judge_config", "items", "human", "client", "governor = NULL", "draw_index = 0L"],
+      "formals": ["record", "judge_config", "items", "human", "client", "governor = NULL", "draw_index = 0L", "cluster = NULL", "inclusion_prob = NULL", "ceiling = NULL"],
       "type": "function"
     },
     "hr_judge_valid": {
@@ -1469,6 +1469,11 @@
     },
     "[.gr_reference_frame": {
       "class": "gr_reference_frame",
+      "formals": ["x", "..."],
+      "generic": "["
+    },
+    "[.hr_scores": {
+      "class": "hr_scores",
       "formals": ["x", "..."],
       "generic": "["
     },

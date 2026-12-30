@@ -491,8 +491,7 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
   parent <- as_parent_trace(trace)
   trace <- hr_trace(meta = list(stage = "seg_recall"),
                     governor = fork_governor(parent, own = governor))
-  trace_inherit_draw(trace, parent)
-  trace_follow(parent, trace)
+  trace_inherit_draw(trace, parent, follow = parent)
   # on.exit, so requests made before an error still reach the parent.
   if (!is.null(parent)) on.exit(trace_absorb(parent, trace), add = TRUE)
   docs <- list()

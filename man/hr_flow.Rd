@@ -54,7 +54,14 @@ agent, can keep to the run's limits with two more. \code{ctx$left()} returns wha
 the run may still use, a list of \code{usd}, \code{calls} and \code{tokens}, each \code{Inf} when
 it has no limit. \code{ctx$add_trace(trace)} adds the requests of a trace of its
 own to the run's. \code{ctx$left()$governor} is a governor with what is left, for a
-trace of your own.
+trace of your own. Call \code{ctx$add_trace(trace, later = TRUE)} before its first
+request as well: with several \code{workers}, what the step had sent is then counted
+even when its process dies before it adds the trace.
+
+\code{ctx$once(key, make)} settles a value for the whole run: the first step to ask
+for \code{key} gets what the function \code{make()} returns, and every later one gets that
+value, in a run that goes on from \code{save_dir} too. \code{\link[=ag_step]{ag_step()}} keeps the commit
+its coding agents start from there.
 }
 
 \section{Branches}{
@@ -92,8 +99,8 @@ when the run has too little left to share out, steps run one at a time.
 Steps that run together each get an equal share of what the run has left, so
 together they cannot pass a limit. One that its share stops part way is an
 error, though the run may have more. When a step fails, those beside it finish
-and are saved. A step cannot change a variable in your session from its own
-process.
+and are saved. When a process dies, those that had finished are saved. A step
+cannot change a variable in your session from its own process.
 }
 
 \section{Going on after a stop}{

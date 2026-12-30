@@ -732,7 +732,7 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
   # name of a hidden file, ag_with_hidden() puts the hidden one in its place.
   if (hidden) go <- local({
     run <- go
-    own <- setdiff(own, names(ctx$hidden))
+    own <- own[!ag_shown_names(own) %in% ag_shown_names(names(ctx$hidden))]
     function() ag_without_own_tests(ctx, {
       placed <- ag_gate_hold(sb, names(ctx$hidden))
       res <- run()

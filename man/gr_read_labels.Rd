@@ -47,8 +47,8 @@ A data frame with one row per sheet row: \code{item_id}, \code{reviewer}
 when there are several, the item columns, the decisions and the note,
 then any columns joined from \code{items}. An item column named like one of
 the sheet's decision or note columns (\code{answer}, \code{verdict} and so on,
-often the model's own output) is joined as \verb{model_<name>}, unless the
-sheet already has a column of that name. \code{answerable} and \code{correct} are
+often the model's own output), or named \code{reviewer}, is joined as
+\verb{model_<name>}, unless the sheet already has a column of that name. \code{answerable} and \code{correct} are
 logical; \code{human_decision} and \code{verdict} are lower case; extraction values
 are text as written. A pairwise result has \code{preferred} as \code{"A"}, \code{"B"}
 or \code{"tie"} in candidate order and \code{shown_first}, the candidate shown as
@@ -144,6 +144,7 @@ sheet$answer <- c("45.2 million dollars", NA, "March 2019")
 write.csv(sheet, path, row.names = FALSE, na = "")
 
 gr_read_labels(path, "qa", items = qa)
+unlink(path)
 }
 \seealso{
 \code{\link[=gr_label_sheet]{gr_label_sheet()}}, \code{\link[=gr_review_sheet]{gr_review_sheet()}}, \code{\link[=gr_labels_scores]{gr_labels_scores()}},

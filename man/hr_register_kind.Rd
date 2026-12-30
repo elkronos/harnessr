@@ -27,7 +27,9 @@ kinds. Registering a kind again replaces what was kept for it.
 }
 \details{
 \code{get()} returns the kind's entries as a named list. \code{set(name, fn, ..., description, calls, version, contract)} registers one module with the
-layer's own checks and keeps \code{version} and \code{contract} on its entry.
+layer's own checks and keeps \code{version} and \code{contract} on its entry. A \code{set}
+with an argument named \code{code} is also given a hash of the module's code and
+of the values it reads, to keep on the entry.
 \code{check(name, client, path, input)} runs the kind's conformance check on
 one module and returns an \code{\link[=hr_check_module]{hr_check_module()}} report. Any of the three may
 be \code{NULL}, and a kind without one cannot be used that way.

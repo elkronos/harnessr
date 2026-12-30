@@ -89,6 +89,85 @@
   `max_output_tokens`, `allowed_models` and `allow_unpriced = FALSE`. A limit
   of 1 US dollar was the default 5 in a worker. `worker_setup` may still set
   others. A limit raised or removed in this session is not sent.
+* Columns of class `integer64` are read as their values in more places:
+  `hr_scores()`, `hr_signal()`, `hr_calibrate_signal()`, `hr_prop_ci()`,
+  `hr_judge_ppi()`, `hr_judge_validate()`, `hr_review_sample()`, `hr_rubric()`,
+  `hr_sweep()`, `hr_mdd()`, `hr_n_needed()`, the text baselines and experiment
+  reports. In the document layer: `gr_extract_agreement()`, `gr_label_sheet()`,
+  `gr_read_labels()`, `gr_reference()`, `gr_reference_consensus()`,
+  `gr_calibrate()`, `gr_search_recall()`, `gr_stop_test()`,
+  `gr_screen_sample_size()`, `gr_claims()`, `gr_synthesise()`,
+  `gr_qa_reference()`, `gr_resolve()`, `gr_seg_pk()` and `gr_seg_windowdiff()`.
+  Some gave wrong numbers with no message.
+* Two arms or steps whose settings hold different functions made by one
+  function have different hashes, so an experiment no longer mixes them. An arm
+  or step that reads a setting from an environment by name (`s$prompt`) has a
+  new hash when that setting changes. An arm given as a plain list that holds a
+  function made by another function has the same hash in every session, so its
+  experiment can go on after a restart. Hashes of arms with such settings
+  change once: a folder started with one is refused as changed.
+* `hr_experiment(workers = )` sends every run to a worker, also one that goes
+  alone, so `worker_setup` applies to all. Workers of `hr_experiment()` and
+  `ag_swarm()` get the workspace functions and values that the runner, arms,
+  tasks and `worker_setup` name, and look for packages in the session's library
+  paths.
+* `hr_experiment()` no longer writes a key or a header value from the runner's
+  details to `experiment.json`. Values an earlier version wrote are replaced at
+  the next call.
+* A run of `hr_experiment()` whose worker died without saying what it spent has
+  an unknown cost, not 0. It counts as `run_usd` against `max_usd`, with a
+  warning.
+* The detectable difference in `hr_experiment_report()` counts only tasks that
+  have a score, and takes unequal cluster sizes into account, as
+  `hr_experiment_preview()` now does. It is larger for such designs, so fewer
+  experiments are called equivalent. The report says that a changed setting
+  never acted only when it could read the trace of every run of both arms.
+* `hr_judge_revalidate()` gains `cluster`, `inclusion_prob` and `ceiling`. It
+  stops before any request when the shared record was made with one of them and
+  you do not give it.
+* `hr_judge()` gains `positive`, the grade that counts as positive. Its
+  `config_hash` can then match any grading configuration, and a schema whose
+  verdict has no `enum` works.
+* `hr_scorer_judge()` scores an item with a blank label `NA`, as
+  `hr_reference()` documents, instead of stopping the benchmark.
+* `hr_scorer_exact()`, `gr_scorer_answer()` and the other scorers that read
+  text accept a single number, factor or logical in an output, as they do in a
+  label. A correct numeric answer was a `"parse_failure"`.
+* With `hr_options(secret_guard = TRUE)`, a judge request that carries a
+  credential fails its own run (outcome `"judge_failed"`, one warning of class
+  `hr_judge_secret_outbound`) and no longer ends `hr_benchmark()`.
+  `ag_task_set_review()` records it in `review_error` and keeps the other
+  reviews.
+* `hr_judge_validate(cluster = )` gives no interval for a statistic that is the
+  same in every resample of clusters, and `print()` and `hr_judge_admit()` say
+  so. A judge with no errors showed [1.000, 1.000]. `hr_report()` gives pass^k
+  a Korn-Graubard interval, with a note, for an arm with the same value in
+  every cluster.
+* `hr_reference()` and `hr_reference_add()` match the rows of `coders` to the
+  items by row name, and refuse row names that are not the item ids.
+* The help of `hr_review_sample()` and the judges vignette say to keep only the
+  reportable rows before calling `hr_judge_ppi()`. With the development rows
+  left in, the estimate was biased.
+* `hr_scores()` turns a time difference in `seconds` into seconds, where it
+  took minutes or hours as seconds. A table it returns keeps its scale after
+  `subset()` or a selection of columns, so `hr_scores_agreement()` no longer
+  falls back to the nominal level.
+* `hr_scores_judge_labels()` refuses a consensus built from another score
+  column, or from only some of the rows of `scores`.
+* `hr_assign_splits()` accepts dates and date-times as item ids and clusters.
+* `hr_signal()` and `hr_reference()` record a whole number used as an item id,
+  cluster or stratum in plain digits, not as `"1e+05"`. A reference with such a
+  cluster or stratum gets a new hash. `hr_signals()` reads a saved trace that
+  holds an infinite value.
+* `hr_design_study(base = )` keeps a registered profile applied to `base` in
+  both arms, and stops before the paid request when that profile has changed or
+  is gone. `ag_calibrate()` accepts such a base.
+* `hr_gate(arms = )` compares the proposed change with the value the arm holds.
+  A value such as `1e5` or `"window"` is accepted; a nearly equal number, or a
+  map with the same values under other names, is refused.
+* `hr_config_diff()` and a printed configuration show a map setting as
+  `name=value`, and write out all digits when two different values would print
+  alike.
 
 ## Screening and records
 
@@ -158,6 +237,47 @@
 * Sheets for people, from `gr_reference()` and `gr_label_sheet()`, put an
   apostrophe before text a spreadsheet would run as a formula, such as a title
   that begins with "=". Reading the sheet takes it off.
+* `gr_label_sheet()`, `gr_review_sheet()` and `gr_reference()` stop instead of
+  writing over a sheet that a person has begun to fill in. `overwrite = TRUE`
+  replaces it.
+* `gr_label_sheet()` refuses an extraction field whose name starts with
+  `model_`, which `gr_read_labels()` would skip. `gr_read_labels(items = )`
+  joins an item column called `reviewer` as `model_reviewer`, so it is not
+  taken for the person who filled in the sheet.
+* `gr_records()` finds duplicates and files for titles that carry HTML markup
+  or entities, and treats "&", "and" and a dropped "&" in a title as the same.
+  `gr_search_recall()` finds known papers among such titles.
+* `gr_records()` gives the same duplicates whatever the order of the exports. A
+  record without a DOI is merged with one that has a DOI only when neither
+  could as well be another work of that title.
+* A BibTeX field that uses an `@string` macro is imported as the macro's text,
+  not its name. LaTeX formatting such as `\emph{...}` is taken out of fields,
+  "and others" becomes "et al.", and text such as `@mention{user}` inside a
+  field is no longer a record of its own.
+* `gr_search_recall()` gives in `$seeds$record_id` the matched record's own id
+  when the records are a subset, and counts a seed and its copy once when the
+  other rows of `duplicate_of` are blank, as in a table read back from a CSV
+  file.
+* `gr_claims()` and `gr_synthesise()` keep the studies of an extraction table
+  whose `duplicate_of` is blank. With `include_unclear = TRUE` they admit rows
+  whose extraction was incomplete.
+* `gr_search()` matches named `dates` to the databases by name, and refuses
+  names that are not the databases'.
+* `gr_screen()` with `concurrent` above 1 counts what a failed or waiting
+  segmentation cost against `max_total_usd`, `max_total_calls` and the run's
+  governor. With `on_error = "stop"` it saves the answers already received for
+  the group before it raises the error.
+* A `store` reads a document again when the tokenizer registered under the same
+  name with `hr_set_tokenizer()` has changed.
+* `gr_extract()` reads "Not reported." and "N/A." with a full stop as not
+  reported. An author field such as "Not stated." names no author, so a review
+  no longer cites "(stated., 2019)".
+* `gr_gaps()` counts a cell that says "not stated", "N/A" or the like as
+  missing, and `gr_claims()` no longer takes one as a moderator that explains a
+  disagreement, unless the schema declares that category. `gr_claims()` keeps
+  the declared categories in `$categories`.
+* `gr_extract_agreement()` compares factor columns as their text, and a
+  declared value such as "not applicable" as a value and not as a missing one.
 
 ## Requests, replies and cost
 
@@ -213,6 +333,100 @@
 * The guides say which version of `future` parallel requests need: 1.40.0 or
   later. With an older one, Ctrl+C in a parallel batch can be taken for the
   failure of one request, and the run goes on.
+* Text that is not ASCII is kept in a C locale. Names of files in a coding
+  agent's tools, protected paths, run records, notes, commits, patches, task
+  sets, experiment results and replies were written with codes such as `<c3>`,
+  and the check for secrets could miss a credential. Rubrics, the terms of
+  `hr_tfidf()` and the hashed ids of `gr_read_label_studio()` are the same as
+  in a UTF-8 locale, and an experiment whose settings hold such text can go on.
+* A flow, an agent step, a team, a design, a task review, a reading run or a
+  share of a swarm whose dollar limit is at or below the session's
+  `reserve_usd` now runs. It stopped with a reserve error. The reserve is held
+  back once, from the run's own limit, and a run that has spent into it ends on
+  its budget.
+* What an agent step, a team, a designed workflow, a judge or a document stage
+  had sent in a parallel worker is counted even when the worker's process dies
+  first. For a step with a trace of its own,
+  `ctx$add_trace(trace, later = TRUE)` tells the run of it before its first
+  request.
+* `ctx$left()$governor` holds what is left of the session's limits when the
+  run's trace has no governor. It gave each step the full limits.
+* `hr_flow(save_dir = )` keeps the result of each step that finished when the
+  process of a step beside it dies. It knows an identical item again in another
+  locale or version of R, or read from a file. A step runs again, and a person
+  is asked again, when the `input` setting or the form of its input changed.
+  With workers, `max_usd` counts a step that was run again after its share
+  refused it. Flows saved by an earlier development version start again once,
+  with their spending counted.
+* A step can settle a value for the whole run with `ctx$once(key, make)`, also
+  when the run goes on from `save_dir`.
+* Ctrl+C stops the run. While a command step or an agent's command ran, or a
+  team's merged change was tested, it was taken for the command's failure. A
+  benchmark, an experiment, a calibration or a swarm recorded a wrong answer
+  and went on to the next paid run.
+* A command that exits with code 124 by itself is reported as failed with that
+  code. Only one that reached its time limit is a timeout.
+* A parallel batch with a client of `api = "messages"` has its key when it is
+  set with `options(harnessr.api_key = )`, or in `ANTHROPIC_API_KEY` after the
+  workers started. `ag_swarm()` sends the option to its workers too, and stops
+  before its first run when the client has no key.
+* An empty `api_key` given to `hr_client()` or `hr_api_key()` is no longer
+  replaced by the environment's key. The run stops with a `gr_auth_error`,
+  unless the client has headers of its own.
+* `hr_options(secret_guard = TRUE)` also checks the JSON schema, its name and
+  the extra body fields of a request, and the error names the part that holds
+  the credential. The automated profiles turn this option on.
+* A credential that `command_env_keep` shows to programs is still masked by
+  `mask_secrets`, refused by `secret_guard` and found by `hr_secrets_found()`.
+* A store made with `mask = TRUE` masks the name and tags of a run or benchmark
+  too, and refuses a record whose name or tags hold a key-shaped string.
+  `hr_store_put()` continues the snapshot with the same name and tags when a
+  run is put again.
+* A trace no longer stores the user name, password or query of `api_base` or of
+  a client's `base_url`, and `hr_trace_html()` hides those of a web address in
+  events and titles. Traces saved earlier are not changed.
+* `hr_options()`, `hr_config()`, `hr_validate()` and `gr_ingest_spec()` refuse
+  a setting, or an entry of a map setting, given twice. The first value won
+  without a word, limits included. `hr_validate()` leaves an optional number
+  with a bound and no default as `NULL`.
+* `hr_options(offline_only = TRUE)` also stops a client's own `embed` function,
+  and `hr_embed()` falls back to lexical vectors with a warning.
+* `hr_embed()` sends texts to a client's own `embed` function in groups of
+  `batch_size` and keeps the vectors for the session, so the same texts are not
+  paid for again.
+* The check before a read starts counts embedding requests by the embedder the
+  read or its recipe names, and those of a client's own `embed` function. A
+  `max_calls` too small for them refuses the read before anything is sent, and
+  a recipe with `embedder = "lexical"` is not refused for them.
+* An array in `extra_body` or in a call's extra fields, such as `tools`, is
+  added to the array the request already has. It was dropped without a message.
+* A tool whose schema has `properties = list()`, or another empty schema, is
+  sent with an empty object in place of an empty array.
+* Under `hr_effort_escalate()`, a parallel batch is raised, counted and logged
+  as the same requests made in turn. Such runs may send another effort than
+  before, so their cache and replay keys can change. `hr_effort_log()` and
+  `hr_decisions()` list the raises made on traces folded into a run's trace.
+* The `"state_snapshot"` strategy keeps a person's own message that opens with
+  "State of the work so far:". After `hr_restart()`, the model is told when
+  every item of the decisions ledger is dropped.
+* `hr_context_replay()` and `ag_diagnose()` leave out the requests that asked
+  for ledger entries, and no longer count stubs, summaries and restart messages
+  beside the turns they stand for.
+* A conversation, a restart or a printed agent step no longer fails on bytes
+  that are not UTF-8.
+* `hr_instructions()` keeps the rules after a fenced code block that contains a
+  `#` comment, and takes no line of such a block for a rule.
+* In `hr_trace_html()`, a conversation shows only its own requests and changes
+  when several share a trace or a label, `text = "none"` withholds the owner's
+  name in its label, and a run is ok when a fallback recovered from its only
+  errors.
+* `hr_modules()` lists `code`, a hash of the code you registered and the values
+  it reads, for agent tools, sandboxes, loops, verifiers and context
+  strategies. It is `NA` for a built-in one.
+* `hr_draft_patch()` and the hidden files of `ag_task()` refuse a path that
+  leaves the repository by backslashes.
+* `R CMD build` leaves out every file that `.gitignore` names as a secret, such
+  as `.env` and `*.pem`.
 
 ## Reading, checking and writing
 
@@ -259,6 +473,74 @@
   "lower", or the two sides of a comparison exchanged. One that gives a claim
   to another study is discarded too. The check compares words, in English, so
   a reversal said in quite other words can still pass.
+* Bullets, table rows and paragraphs without a full stop are checked as
+  sentences of their own in a write-up, so a figure given to the wrong study or
+  an uncited item in a list is flagged. List items marked (1), a) or iv) are
+  too.
+* A sentence whose full stop stands inside a quote mark or a bracket ends
+  there, so it no longer borrows the citation of the next one. Abbreviations
+  such as "a.m." and "b.i.d." no longer cut a cited sentence in two.
+* The figure check reads "no more than 120" as an upper bound and "no fewer
+  than 120" as a lower bound. It checks a figure after words such as "this
+  study" or "in the placebo-controlled study", which it took for a study
+  number.
+* Words such as "fewer", "tendon" and "appearance", and "May" before a day or a
+  year, no longer count as hedges when a revision or a contradiction is
+  checked.
+* `gr_repair()` finds and offers a flagged sentence that runs over a line
+  break. A quotation it inserts into an author-year write-up begins "The study
+  reports:" and no longer names an internal study number.
+* `gr_repair()` and `gr_accept_repairs()` no longer refuse a sound edit because
+  the draft already holds a citation that cannot be verified. They refuse one
+  that writes such a citation once more, or carries it into a section that was
+  not shown the study.
+* `gr_recheck()` checks a subheading inside a section against that section's
+  studies, and no longer reads rendered citation numbers and years as figures.
+  A citation that `gr_synthesise()` refused for a batch of studies stays a
+  marker, and the refused studies are in `$section_refused`.
+* `$uncited$shown` and `$section_studies` of a `gr_synthesise()` result no
+  longer list studies whose request was never sent.
+* A citation with a number above 2147483647 is reported as unknown and no
+  longer stops the read or the write-up.
+* The quote verifier refuses a number cut out of a longer one whose thousands
+  are grouped with apostrophes or no-break spaces. A quotation with the micro
+  sign verifies against a source that has the Greek letter mu, and the reverse.
+* The prompts and the audit report call a claim contested only when a study
+  contradicts it. `gr_outline()` keeps the closing section last, with its own
+  brief, when the model proposes a section with the same heading.
+* Chunks of Chinese, Japanese and other text written without spaces hold the
+  document's own text, with no space added between sentences, so a quotation
+  across a sentence end is found. The fixed and recursive segmenters honour
+  `overlap_tokens` for such text. Its chunks change.
+* `gr_seg_recall()` is held to what its trace has left as well as to the
+  governor it is given. With `client = NULL` it ranks with the lexical embedder
+  whatever the session's option says.
+* In a Word equation, a part of a fraction keeps its parentheses in x/((n1 - 1)
+  + (n2 - 1)), and a number beside a fraction, a superscript or a subscript is
+  kept apart from it: two and a half reads "2 1/2" and not "21/2". The same
+  holds after a MathML formula on a web page.
+* Equations, symbols, hyphens and note citations that a tracked change deleted
+  from a Word file are no longer read. `gr_ingest()` warns with class
+  `gr_ocr_unavailable` when a Word file has images that are not read because
+  tesseract is not installed.
+* One invalid byte in a web page declared as UTF-8 no longer garbles every
+  accented letter on the page.
+* The `captions` cleaner keeps a sentence about a table or figure numbered by
+  chapter, such as "Table 3.2 shows ...".
+* An agentic read stopped by its tool loop's own step, cost or token limit has
+  the outcome `"refused"`, not `"not_found"`. The reader shows the search
+  result an answer cites as its evidence, and marks the answer partial when the
+  search showed only the opening of that chunk.
+* The preview reader names the chunks of a section by their ids after a
+  retrieval step. It no longer marks a not-found answer partial when every
+  section was skimmed, and its reason says what was skipped, failed or did not
+  fit.
+* An answer of the preview reader or of an ensemble no longer reports a
+  citation of a chunk that a second read or a member did send as one never
+  sent.
+* The refine reader asks for citations in every request with `cite = TRUE`.
+  With `refine_state = "ledger"` and `premise = TRUE` it reports a
+  contradiction of the question, where it was counted as a failed call.
 ## Coding agent
 
 * **An arm in which several agents share a task.** `ag_swarm_arm()` makes an
@@ -324,6 +606,88 @@
 * A run that leaves a folder it may not read ends in an error that names the
   folder. git passes over one with a warning, so the run ended "passed" with a
   patch that lacked it.
+* All runs of a task in an `hr_experiment()` with an agent runner, in
+  `ag_calibrate()` and in `ag_edits_arm()` start from one commit, so a branch
+  that moves no longer gives arms different code. It is kept in
+  `start-commits.json`, and notes in `knowledge.sources` are checked against
+  it. The coding steps and teams of one flow or benchmarked chain start from
+  one commit too.
+* A saved coding step runs again, a swarm folder is refused as changed, and an
+  experiment arm counts as another when a tool, loop, sandbox, verifier or
+  context strategy its configuration names was registered again with other code
+  or values, or when a prompt set of your own has other texts. A folder started
+  earlier with such a setting is refused once. `ag_resume()` refuses a run
+  whose prompt set changed, with class `ag_config_mismatch`.
+* `ag_swarm_arm()` hashes a `parts` function made by another function by its
+  code and the values it reads, so an interrupted experiment can go on.
+* What a test run changes, deletes or replaces in the workspace is put back, so
+  it is no longer in a coding agent's patch and no longer ends the run in an
+  error. A protected file that cannot be put back is named in the verdict, and
+  that test result does not count. With `verifier.baseline = TRUE` this holds
+  for the tests run before the model starts.
+* A test run that replaces a hidden test file, or one the model added, with a
+  folder or a link is reported as having changed its tests. A test file the
+  model adds under the name of a hidden test is not reported as tampering, and
+  stays out of the patch.
+* The protected-path rule sees a write by a command that `env -C`, `sudo -D`,
+  `git -C`, `git --work-tree` or `parallel --wd` runs in a protected folder.
+  Putting a protected path back also removes a new ignored folder that is a git
+  repository of its own.
+* `ag_policy_check()` hears every rule: one that allows a call no longer keeps
+  a later rule from denying it or asking about it.
+* `ag_resume()` refuses a run that another process is still working on, with an
+  error of class `ag_run_busy`. Of two processes that resume one killed run at
+  the same moment, only one gets it.
+* A run that was resumed and then killed no longer gives its result from before
+  the resume. `ag_result()` and `ag_report()` stop, `ag_audit()` lists it as
+  unfinished and `ag_diagnose()` gives no status.
+* A provider failure after an earlier refused request ends a run as an error
+  and not as a budget stop, so `loop.auto_resume` can act on it.
+* A final reply that was cut off and continued is kept whole in `final_text`.
+  Its questions and assumptions are found under more headings, such as
+  "Questions (2):" and "Open questions:", and on the heading's own line. A
+  restart brief lists the questions a run stopped with.
+* A run with a dollar cap is refused, unless `allow_uncapped = TRUE`, when the
+  model that writes its summaries or the reviewer of `ag_approve_rules()` has
+  no registered price.
+* `ag_step()`, `ag_team()` and designed flows check the model a coding agent
+  will ask, `model.actor` included, against the allowed models and for a price.
+  The agent keeps to the time, the reply size and the models the flow's trace
+  allows. A run that ends in an error is a failed step (`ag_step_failed`), so a
+  saved flow tries it again.
+* A lead of an `ag_team()` may number its job lines, and may give one job to
+  several agents on one line. An agent that reaches a limit of its own is
+  reported as failed, and no longer ends the team as if its money had run out.
+* `ag_flow_design()` refuses a design whose jobs hold characters that do not
+  show, or whose result steps would all be skipped together, before anything is
+  spent on it.
+* A refused `ag_swarm()` call no longer changes the tasks that
+  `ag_swarm_combine()` uses. Every planner request that was cut off counts
+  toward `max_usd`. An interrupted swarm also asks agents that had resumed by
+  themselves to stop.
+* A swarm planner sees the whole repository's files when a task names a folder
+  in it, and not the names of files the hidden tests replace. It may name a
+  part "prompt".
+* Notes proposed from a run whose task names a folder inside a repository are
+  kept. `ag_notes_propose()` works when `max_usd` is below the session's
+  `reserve_usd`.
+* `ag_task_set_review()` checks a task set when it is given a folder inside the
+  repository, and reports a new operator, or a new function that the hidden
+  tests pass by name. It, `ag_task_set_verify()` and the checks on patches work
+  when the temporary folder is inside a git repository.
+* `ag_trace_mine()` no longer takes a context summary, an approval review or a
+  ledger proposal for the agent's reply.
+* `ag_calibrate()` uses a map setting of the grid, such as `controller.rules`,
+  in place of the base's map, where it joined the two. It proposes a map whose
+  entries moved to other names, and shows maps as `name=value` and an empty
+  value as `(none)`.
+* A function made a tool with `ag_tool()` gets a JSON object as a named list,
+  with its types. A tool whose schema gives an argument a list of types, such
+  as string or null, no longer ends the run.
+* `search_docs` and `read_document` show the accented letters of Latin-1 and
+  Windows-1252 files. Each was a question mark.
+* A passed patch is applied to a checkout whose line ends come from
+  `core.autocrlf` or `core.eol` in the user's own git settings.
 
 # harnessr 0.9.0
 

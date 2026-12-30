@@ -25,7 +25,8 @@ ag_step(
 
 \item{job}{What the agent is to do, one string.}
 
-\item{model}{The agent's model, or \code{NULL} for the client's own.}
+\item{model}{The agent's model, or \code{NULL} for the \code{model.actor} of \code{config},
+or else the client's own.}
 
 \item{config}{An \code{\link[=hr_config]{hr_config()}}, for a coding agent. One with
 \code{safety.apply_patch} on is refused.}
@@ -50,7 +51,9 @@ before it.}
 \item{start}{Where a coding agent starts: \code{"commit"}, or \code{"patch"}, the commit
 with the patch of the step before it applied.}
 
-\item{version}{The step's version, one string.}
+\item{version}{The step's version, one string. The code of the tools that
+\code{config} names in \code{tools.extra}, and the texts of a prompt set of your own,
+as registered when the step is made, are part of the step's identity.}
 }
 \value{
 A step (see \code{\link[=hr_step]{hr_step()}}). It returns an object of class
@@ -60,7 +63,9 @@ tests passed; \code{NA} for others), \code{patch} and \code{run_dir} (for a codi
 \code{spent_usd}, and \code{offline} (whether all of a coding agent's patch came
 from offline clients). A
 request that failed or was refused is an error of class \code{ag_step_failed}, and
-so is a run a person stopped.
+so is a coding agent's run that ended in an error or that a person asked to
+stop. Ctrl+C in a coding agent's run stays an interrupt: it ends the flow,
+and a benchmark or an experiment that runs it.
 }
 \description{
 \code{ag_step()} gives an agent one job and makes it a step for \code{\link[=hr_flow]{hr_flow()}} or
@@ -88,8 +93,12 @@ as it is, and anything else as JSON. Text over \code{max_input_chars} is cut, an
 the cut is named.
 
 A coding agent starts from its task's commit and reads an earlier agent's
-patch. With \code{start = "patch"} it starts with that patch applied, and its own
-patch then holds both. That needs exactly one patch among what it was given,
+patch. The commit is what the task's \code{ref} named when a step of the run first
+needed it, so a branch that moves meanwhile changes nothing. To go on from a
+newer commit, have \code{task} return a task with that commit as its \code{ref}.
+
+With \code{start = "patch"} an agent starts with the earlier patch applied, and its
+own patch then holds both. That needs exactly one patch among what it was given,
 or none, and one that changes a protected file is refused. It is never given a
 task's hidden tests, and \code{passed} says nothing about them.
 }
@@ -97,8 +106,9 @@ task's hidden tests, and \code{passed} says nothing about them.
 \section{Limits}{
 
 \code{max_usd} holds each time the step runs, and so do the caps of \code{config}. In a
-flow a coding agent also gets no more than the flow has left, and what it used
-is counted there. A flow with an agent needs \code{max_usd} of its own. In a chain,
+flow a coding agent also gets no more than the flow has left, its time among
+it, and what it used is counted there. It may ask only the models the flow's
+trace allows. A flow with an agent needs \code{max_usd} of its own. In a chain,
 the step's own limits and those of the benchmark hold it.
 
 An agent whose model has no registered price is refused, since a limit

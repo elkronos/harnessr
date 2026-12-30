@@ -16,7 +16,8 @@ The names of the variables found, sorted; \code{character(0)} when none.
 \code{hr_secrets_found()} says which credential variables have their values in
 \code{text}: the variables command steps hide as credentials (see
 \code{\link[=hr_step_command]{hr_step_command()}}), such as \code{OPENAI_API_KEY}, with values of 8
-characters or more. It returns their names, never their values, so a
+characters or more. One that \code{hr_options(command_env_keep = )} shows to
+programs is still looked for. It returns their names, never their values, so a
 caller can refuse to deliver output that carries one. It matches exact
 text: a value changed on the way (base64, URL encoding, split across
 lines) is not found, so it is a last check, not a security boundary.

@@ -12,7 +12,8 @@ gr_reference(
   path = NULL,
   blind = TRUE,
   frame = NULL,
-  reviewers = 1L
+  reviewers = 1L,
+  overwrite = FALSE
 )
 }
 \arguments{
@@ -53,6 +54,12 @@ has one decision column per reviewer, \code{human_decision_1} to
 \verb{human_decision_<reviewers>}, in place of \code{human_decision}, and a
 \code{consensus} column for an adjudicator to fill where they disagree. See
 \code{\link[=gr_reference_consensus]{gr_reference_consensus()}} for how their decisions become one.}
+
+\item{overwrite}{\code{TRUE} to replace a sheet at \code{path} that a person has
+filled in. By default, when the file at \code{path} holds text in any column a
+person fills, or cannot be read as a sheet, the call stops with an error
+of class \code{gr_bad_setting} and leaves it as it is; a sheet nobody has
+filled is replaced.}
 }
 \value{
 A data frame of class \code{gr_reference_frame}, invisibly when written.

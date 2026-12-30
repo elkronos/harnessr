@@ -210,8 +210,7 @@ gr_outline <- function(claims, question = NULL, client = NULL, model = NULL,
                                 claims = nrow(cw)),
                     governor = fork_governor(parent))
   # Each request is the draw of the run the parent is (trace_inherit_draw()).
-  trace_inherit_draw(trace, parent)
-  trace_follow(parent, trace)
+  trace_inherit_draw(trace, parent, follow = parent)
   if (!is.null(parent)) on.exit(trace_absorb(parent, trace), add = TRUE)
 
   # Labelled, so that a claim edited by hand, unlabelled under a non-UTF-8

@@ -148,7 +148,7 @@ gr_search_recall <- function(records, known, tier = NULL, held_out = NULL, conf 
   recs <- recall_frame(records, "records")
   # recall_frame() numbers the rows. The records of a screening's `$forward`,
   # or any other subset, keep the ids they had, and a seed is reported by those.
-  own_id <- (if (inherits(records, "gr_records")) records$records else records)[["record_id"]] %||%
+  own_id <- whole_numbers((if (inherits(records, "gr_records")) records$records else records)[["record_id"]]) %||%
     recs$record_id
   seeds_raw <- if (inherits(known, "gr_records")) known$records else known
   if (!is.data.frame(seeds_raw)) {

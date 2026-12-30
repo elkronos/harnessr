@@ -69,7 +69,8 @@ Krippendorff's alpha at the level of measurement the field has.
 \section{Not reported}{
 
 A cell that is empty, \code{NA}, or says "not reported", "not stated", "N/A" or
-the like is read as the document not reporting the field. In a nominal
+the like is read as the document not reporting the field, unless the
+schema declares that wording as one of the field's values. In a nominal
 field that is one more category, so one side filling a field the other
 found unreported is a disagreement like any other. An ordinal, interval or
 ratio field cannot place "not reported" on its scale, so it gets two rows:

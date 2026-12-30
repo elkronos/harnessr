@@ -24,7 +24,9 @@ thought of.}
 of two fields' sizes.}
 
 \item{min_reported}{A field missing for more than this fraction of studies is
-reported as not reported.}
+reported as not reported. A cell that says so in words ("not stated",
+"N/A") counts as missing, unless the schema declares that category: the one
+in \code{extraction}, or the one the claims were drawn with.}
 
 \item{bib}{Which columns carry bibliographic identity, as in \code{\link[=gr_claims]{gr_claims()}}
 and \code{\link[=gr_synthesise]{gr_synthesise()}}. They are not dimensions of the evidence ("every

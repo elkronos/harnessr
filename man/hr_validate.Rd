@@ -10,7 +10,8 @@ hr_validate(schema, values = list(), loosen = TRUE)
 \item{schema}{An \code{\link[=hr_schema]{hr_schema()}}.}
 
 \item{values}{A named list of settings. A name the schema does not have is
-an error of class \code{hr_unknown_param}.}
+an error of class \code{hr_unknown_param}, and one given twice an error of
+class \code{gr_bad_setting}.}
 
 \item{loosen}{Whether a value may be on the loose side of the default for
 a parameter declared with \code{tighten_only}. With \code{FALSE}, such a value is

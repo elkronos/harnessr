@@ -17,7 +17,8 @@ hr_judge(
   trace = NULL,
   governor = NULL,
   draw_index = 0L,
-  effort = NULL
+  effort = NULL,
+  positive = NULL
 )
 
 \method{print}{hr_judgement}(x, ...)
@@ -42,7 +43,8 @@ reference answer. Required for \code{"grade"}.}
 \item{rubric}{The judge's question in words, or an \code{\link[=hr_rubric]{hr_rubric()}} for
 mode \code{"grade"} (see \code{\link[=hr_judge_config]{hr_judge_config()}}).}
 
-\item{schema}{\code{NULL}, or a reply schema with a string \code{verdict} property.}
+\item{schema}{\code{NULL}, or a reply schema with a string \code{verdict} property.
+For \code{"grade"} a \code{verdict} with no \code{enum} needs \code{positive}.}
 
 \item{trace}{Optional \code{gr_trace} of the run the judge is part of. Its
 draw index, draw scope and governor apply to the judge's requests, which
@@ -56,6 +58,11 @@ are folded into it.}
 
 \item{effort}{Reasoning effort for the judge's requests, as in \code{\link[=hr_call]{hr_call()}};
 \code{NULL} (the default) sends none. One given is part of \code{config_hash}.}
+
+\item{positive}{For \code{"grade"}, the grade that counts as positive, as in
+\code{\link[=hr_judge_config]{hr_judge_config()}}: the first allowed grade by default. It is part of
+\code{config_hash} and changes no request or verdict. Needed when the
+\code{verdict} of \code{schema} has no \code{enum}.}
 
 \item{x}{An \code{hr_judgement}.}
 

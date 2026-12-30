@@ -68,7 +68,11 @@ judge left unresolved is wrong with outcome \code{"judge_unresolved"}, and one
 it failed on is an \code{"error"} with outcome \code{"judge_failed"}: counting them
 wrong keeps the arm's accuracy from rising on the items the judge could
 not settle. Outputs that report their own failure, or have no text, are
-sorted as \code{\link[=hr_scorer_exact]{hr_scorer_exact()}} sorts them, with no judge call.
+sorted as \code{\link[=hr_scorer_exact]{hr_scorer_exact()}} sorts them, with no judge call. With
+\code{hr_options(secret_guard = TRUE)}, a judge request that carries a
+credential is not sent: its run is \code{"judge_failed"} as well, and the scorer
+warns once (class \code{hr_judge_secret_outbound}), naming the variable and
+never its value.
 
 The judge's requests are recorded in the scorer's own trace (\verb{$trace}),
 held to \code{governor}, and never in the runs' traces, so a benchmark's cost

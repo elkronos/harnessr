@@ -42,8 +42,9 @@ recorded \code{NA}, with its \code{failure_kind} kept.
 }
 \details{
 \code{hr_scorer_exact()} compares the output's text with the label, and is the
-default scorer. The text is \code{output} itself when it is one string, or its
-\code{answer} or \code{text} element when it is a list (a \link{gr_result} has \code{text}).
+default scorer. The text is \code{output} itself when it is one value, or its
+\code{answer} or \code{text} element when it is a list (a \link{gr_result} has \code{text}). A
+number, a factor or a logical there is read as text, as it is in a label.
 A label may hold several accepted answers; matching any one is correct.
 A number in a label is compared as written in plain digits, so the label
 \code{100000} accepts \code{"100000"} (not \code{"1e+05"}). With \code{normalise = TRUE} both sides are folded first: lower case, white
@@ -53,8 +54,8 @@ sorts out the outputs that are not answers:
 \item an output with a \code{failure_kind} element from the list above is wrong for
 that reason, so an arm can report a refusal or a parse failure itself;
 \item a \link{gr_result} with \code{ok = FALSE} is an \code{"error"};
-\item no text at all (\code{NULL}, \code{NA}, an empty string, something with no
-\code{answer} or \code{text}) is a \code{"parse_failure"};
+\item no text at all (\code{NULL}, \code{NA}, an empty string, more than one value,
+something with no \code{answer} or \code{text}) is a \code{"parse_failure"};
 \item the text \code{NOT_IN_DOCUMENT} (in any case) is \code{"not_in_document"} unless
 the label accepts it.
 }

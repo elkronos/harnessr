@@ -22,9 +22,12 @@ hr_embed(
 
 \item{model}{Embedding model id; defaults to the client's.}
 
-\item{batch_size}{Texts per request.}
+\item{batch_size}{Texts per request, or per call of a client's own embed
+function. An \code{\link[=hr_mock_client]{hr_mock_client()}}'s function gets every text in one call.}
 
-\item{cache}{Use the session embedding cache.}
+\item{cache}{Use the session embedding cache. The vectors of a client's own
+embed function are kept for that client object, while it has the function
+it was made with; a mock's are not kept.}
 
 \item{trace}{Optional trace. With the built-in \code{"api"} embedder, each
 request to the embeddings endpoint is checked against \code{max_calls} and

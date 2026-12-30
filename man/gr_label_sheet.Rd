@@ -11,7 +11,8 @@ gr_label_sheet(
   blind = TRUE,
   reviewers = 1,
   fields = NULL,
-  rubric = NULL
+  rubric = NULL,
+  overwrite = FALSE
 )
 }
 \arguments{
@@ -35,11 +36,15 @@ least 1, or their ids as a character vector; see "Several reviewers".}
 
 \item{fields}{For \code{kind = "extraction"}, the fields: names, a \code{\link[=gr_fields]{gr_fields()}}
 schema or a \code{\link[=gr_protocol]{gr_protocol()}}. A schema's descriptions and allowed values
-go into the instructions.}
+go into the instructions. A field may not be named like one of the
+sheet's own columns, nor start with \code{model_}.}
 
 \item{rubric}{For \code{kind = "judge"}: \code{NULL} for pass or fail, or an
 \code{\link[=hr_rubric]{hr_rubric()}} whose levels and text the sheet uses; see "Judge sheets
 with a rubric".}
+
+\item{overwrite}{\code{TRUE} to replace a sheet that a person has filled in; the
+default stops instead. See "The file".}
 }
 \value{
 The sheet as a data frame (several reviewers' sheets stacked, with
@@ -190,6 +195,12 @@ The default shares of \code{\link[=hr_assign_splits]{hr_assign_splits()}} put 10
 The CSV is UTF-8 with a byte-order mark, as \code{\link[=gr_reference]{gr_reference()}} writes it, so
 a spreadsheet opens accented text correctly; save it back as "CSV UTF-8".
 Leave a decision empty only for an item not yet labelled.
+
+A sheet a person has begun to fill is never written over by chance: when a
+file about to be written exists and holds text in any column a person
+fills, or is not a sheet that can be read, the call stops with an error of
+class \code{gr_bad_setting} that names it, and writes nothing. A sheet nobody has
+filled is replaced. \code{overwrite = TRUE} replaces the file whatever it holds.
 }
 
 \examples{

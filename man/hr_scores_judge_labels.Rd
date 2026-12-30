@@ -19,7 +19,9 @@ list, \code{judge} is each result's \code{value}, \code{consistent} is \code{TRU
 
 \item{consensus}{The rule for \code{\link[=hr_scores_consensus]{hr_scores_consensus()}} (\code{"majority"},
 \code{"unanimous"} or \code{"adjudicated"}), or an \code{hr_scores_consensus} table
-built from \code{scores}, such as one with an adjudication.}
+built from \code{scores}, such as one with an adjudication. Its items,
+raters, values and scale must be those of \code{scores}, in any order: a
+table with some rows left out counts as other scores.}
 
 \item{judge_config}{The \code{\link[=hr_judge_config]{hr_judge_config()}} the verdicts were made under.
 Required: a verdict carries its configuration's \code{config_hash} but not

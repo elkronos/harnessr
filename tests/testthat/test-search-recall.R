@@ -285,6 +285,9 @@ test_that("a seed names its record by the record's own id", {
   r <- gr_search_recall(recs[2:n, ], seed)
   expect_identical(r$seeds$record_id, c(2L, 3L, NA))
   expect_identical(r$seeds$found, c(TRUE, TRUE, FALSE))
+  # A database driver's 64-bit ids are the numbers they hold.
+  recs$record_id <- as_int64(seq_len(n))
+  expect_equal(gr_search_recall(recs[2:n, ], seed)$seeds$record_id, c(2, 3, NA))
   # Ids that are text stay text.
   recs$record_id <- paste0("rec", seq_len(n))
   expect_identical(gr_search_recall(recs[2:n, ], seed)$seeds$record_id, c("rec2", "rec3", NA))

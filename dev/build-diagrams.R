@@ -897,7 +897,7 @@ must(calls_in_order(ns$model_call, c(
   "trace_record(trace", "signalCondition(", "overflow_refit(", "model_call(client, smaller")),
   "model_call() caps the reply, checks the governor, dispatches, records, then retries an overflow")
 must(calls_in_order(ns$model_call, c("request_has_tools(messages, tools)",
-                                     "outbound_secret_check(messages, tools)", "call_cap(")),
+                                     "outbound_secret_check(messages, tools", "call_cap(")),
      "model_call() refuses tools a client cannot send and a credential in the request before the cap")
 must(calls_in_order(get("client_dispatch.gr_client", envir = ns),
                     c("cache_get(", "offline_refuse(client, req$model)", "req$admit()")),

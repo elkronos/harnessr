@@ -152,8 +152,13 @@ for citations there asks the model to invent them. For \code{skim}, when its
 evidence has to be consolidated to fit and no \verb{[chunk N]} label survives
 the consolidation, citations are not asked for either
 (\code{notes$cite_dropped = TRUE}); when some survive, a citation is checked
-against those. \code{agentic} always asks for citations, whatever \code{cite} says:
-its evidence is the chunks the answer cites.}
+against those. \code{refine} with \code{refine_state = "ledger"} asks for a chunk
+id on each finding, and its last request asks for citations only when a
+finding has one (\code{notes$cite_dropped = TRUE} when none has). \code{agentic}
+always asks for citations, whatever \code{cite} says: its evidence is the
+chunks the answer cites. For a chunk that only a search result showed,
+that is the opening it showed, and the answer is marked partial when the
+chunk goes on after it.}
 
 \item{skim_model, summary_model}{Optional cheaper models for the per-chunk
 stages. The \code{skim} reader uses \code{skim_model} to extract evidence,
@@ -471,6 +476,8 @@ report the premise false. \code{notes$premise_chunks} lists the chunks that
 reported it, whatever the merge decided. \code{ensemble} does the same with its
 members (\code{notes$premise_members}). \code{refine} carries the verdict in its
 draft, so a later excerpt can add to the correction or overturn it.
+With \code{refine_state = "ledger"} a contradiction is a finding of the ledger,
+and the last request, \code{refine.answer}, gives the verdict.
 \code{iterative}'s step reports it in a \code{false_premise} field of its reply,
 which is in the schema only when the premise is checked, and stops there.
 A merge or adjudication that failed returns the findings joined, which is

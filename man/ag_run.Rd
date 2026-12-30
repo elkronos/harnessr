@@ -51,7 +51,9 @@ returns \code{TRUE} to approve. The run records each answer and who gave it:
 
 \item{allow_uncapped}{Whether a run with a real model may run with its
 dollar cap switched off (\code{budget.max_usd = Inf}), or on a model with
-no registered price, whose cost the dollar cap cannot hold. \code{FALSE},
+no registered price, whose cost the dollar cap cannot hold: the run's
+own, the one that writes its summaries (\code{model.summarizer}) or the
+reviewer's of \code{approve_rules}. \code{FALSE},
 the default, refuses such a run with an error of class \code{ag_unsafe}.
 Only a person passing \code{TRUE} here allows it: no profile, overlay or
 setting can. The run records it in run.json (\code{uncapped}, and
@@ -127,7 +129,8 @@ any: a run keeps their names and not their contents.}
 \item{\code{secrets_found}}{The names of credentials whose values turned up
 in the patch, the last reply or the trace. Such a run ends
 \code{"error"} and its patch is withheld.}
-\item{\code{final_text}}{The model's last reply.}
+\item{\code{final_text}}{The model's last reply, whole when it was cut off and
+continued.}
 \item{\code{run_dir}}{The run folder.}
 \item{\code{trace}}{The run's trace, an \code{\link[=hr_trace]{hr_trace()}}; read it with
 \code{\link[=hr_trace_events]{hr_trace_events()}} or \code{\link[=hr_trace_html]{hr_trace_html()}}.}

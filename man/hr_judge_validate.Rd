@@ -96,7 +96,9 @@ cluster are not independent, and intervals that treat them as
 independent are too narrow. With \code{cluster} the record gains
 \code{clustered}: kappa, sensitivity and specificity with percentile
 intervals from a bootstrap that resamples whole clusters (\code{B}
-resamples, \code{seed}), and the number of clusters. The other fields, and
+resamples, \code{seed}), and the number of clusters. A statistic that is the
+same in every resample, such as the sensitivity of a judge with no
+misses, has \code{NA} bounds: the bootstrap gives no interval there. The other fields, and
 \code{hash}, which covers the fields from \code{config_hash} to \code{validated_at},
 are as without it. \code{\link[=hr_judge_validation_save]{hr_judge_validation_save()}} writes \code{clustered} to
 the file, so a record made with \code{cluster} has a different

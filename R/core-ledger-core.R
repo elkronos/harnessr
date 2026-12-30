@@ -637,14 +637,17 @@ trace_draw_scope <- function(trace) {
 #' request, a cache answered every run after the first with one reply, and
 #' hr_benchmark() refused the arm for repeating a draw. A parent with no draw
 #' index leaves the child without one, so its requests are what they were.
+#' `follow` is the trace the child will be folded into, told of it before its
+#' first request (see trace_follow()), or NULL.
 #' @noRd
-trace_inherit_draw <- function(child, parent) {
+trace_inherit_draw <- function(child, parent, follow = NULL) {
   if (!inherits(child, "gr_trace")) return(invisible(child))
   trace_writable(child)
   d <- trace_draw_index(parent)
   if (d > 0L) child$draw_index <- d
   s <- trace_draw_scope(parent)
   if (!is.null(s)) child$draw_scope <- s
+  trace_follow(follow, child)
   invisible(child)
 }
 

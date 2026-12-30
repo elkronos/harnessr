@@ -120,7 +120,7 @@ means the first choice. Anything else is an error naming the choices.}
 is \code{NULL}.}
 \item{\code{named_map}}{A character vector, or a list whose elements all have
 non-empty names (an empty list is one), or \code{NULL} when the default is
-\code{NULL}.}
+\code{NULL}. A name given twice is an error.}
 }
 A \code{resolve} function replaces the type's rule for a parameter that needs
 its own, such as an effort map checked against declared call stems.

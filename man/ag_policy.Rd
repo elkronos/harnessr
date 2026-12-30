@@ -32,7 +32,8 @@ or more.}
 returns \code{NULL} for no opinion or a list with \code{decision} and \code{reason},
 named by its id, which may not be blank, used twice or the name of a
 rule above. They are checked after the default denials and before the
-default allow.}
+default allow. All of them are heard: a rule that allows a call does not
+keep a later rule from denying it or asking about it.}
 
 \item{allowlist}{\code{NULL} (the default) for no allowlist, or the command
 names a shell command may run, such as \code{\link[=ag_command_allowlist]{ag_command_allowlist()}}. With

@@ -19,7 +19,7 @@ the query string run against it. The query matters most; a review reporting
 "we searched PubMed" without it cannot be repeated.}
 
 \item{dates}{When each search was run, as \code{YYYY-MM-DD}. One value, or one per
-database. A database returns different records over time, so a review
+database: in order, or named by database, in any order. A database returns different records over time, so a review
 reports the date.}
 
 \item{limits}{Limits applied: language, publication years, study design
