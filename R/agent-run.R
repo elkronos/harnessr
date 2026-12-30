@@ -2260,7 +2260,9 @@ print.ag_result <- function(x, ...) {
 #' harness's own verdict on the run: `stop_reason` `"task_invalid"` (the
 #' baseline found the hidden tests already pass) or `"secret_in_output"`.
 #' Those are refused with an error of class `ag_not_resumable`. The
-#' configuration must be the one the run started with: its hash is checked.
+#' configuration must be the one the run started with: its hash is checked,
+#' and so are the texts of its prompt set and the tools of `tools.extra`
+#' (class `ag_config_mismatch`).
 #'
 #' Each reply is saved with its cost before its tools or the tests run, so a
 #' run killed there keeps the reply it paid for, and its caps count it. A
@@ -2365,6 +2367,13 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
                  jsonlite::toJSON(meta$extra_tools, auto_unbox = TRUE, null = "null"))) {
     ag_abort(paste("A tool offered through tools.extra changed since the run started, so the",
                    "run cannot resume. Start a new run instead."), "ag_config_mismatch")
+  }
+  # The configuration names the set, and a set registered anew under that name
+  # has other texts. A folder written before the set was recorded has none.
+  if (!is.null(meta$prompt_set) && !identical(meta$prompt_set, attr(ag_run_prompts(v), "id"))) {
+    ag_abort(sprintf(paste("The texts of the prompt set '%s' changed since the run started, so the",
+                           "run cannot resume. Start a new run instead."),
+                     ag_setting(v, "prompts.set")), "ag_config_mismatch")
   }
   cp <- readRDS(file.path(run_dir, "checkpoint.rds"))
   prior <- ag_read_result(run_dir)
