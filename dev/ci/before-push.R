@@ -50,6 +50,21 @@ found_in <- function(path, lines) {
       note(k$lines, "cat() of several pieces to a file: two workers mix their lines; paste0() them first")
     }
   }
+  # On Windows normalizePath() gives backslashes, and dirname() and file.path() slashes.
+  plain <- function(x) {
+    if (!is.call(x)) return(FALSE)
+    if (identical(x[[1]], quote(normalizePath))) return(!identical(as.list(x)$winslash, "/") && !"/" %in% as.list(x))
+    any(vapply(as.list(x), function(y) !missing(y) && plain(y), NA))
+  }
+  direct <- function(x) is.call(x) && identical(x[[1]], quote(normalizePath))
+  for (fun in c("identical", "expect_identical", "expect_equal", "expect_setequal", "startsWith")) {
+    for (k in calls_of(path, fun)) {
+      sides <- utils::head(as.list(k$call)[-1], 2L)
+      if (any(vapply(sides, plain, NA)) && !all(vapply(sides, direct, NA))) {
+        note(k$lines, "a path from normalizePath() beside one made another way: on Windows their slashes differ")
+      }
+    }
+  }
   if (test) {
     for (fun in c("local_tempdir", "local_tempfile", "tempfile", "file.create", "dir.create")) {
       for (k in calls_of(path, fun)) {

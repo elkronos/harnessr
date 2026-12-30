@@ -91,3 +91,26 @@ test_that("a wait needs a folder to go on from", {
   expect_output(print(hr_node(s, wait_for = "person")), "once a person says so")
   expect_identical(nrow(hr_flow_waiting(withr::local_tempdir())), 0L)
 })
+
+test_that("a question or an answer with a credential in it is not saved", {
+  dir <- withr::local_tempdir()
+  withr::local_envvar(OPENAI_API_KEY = "sk-notreal-12345678")
+  flow <- function(text) hr_flow(a = hr_step("a", function(input, ctx) input), save_dir = dir, name = "f",
+                                 b = hr_node(hr_step("b", function(input, ctx) input), wait_for = "person"))
+  expect_error(suppressWarnings(flow()$run("key sk-notreal-12345678", list())), "credential", class = "hr_flow_unsaved")
+  expect_identical(nrow(hr_flow_waiting(dir)), 0L)
+  expect_error(flow()$run("fine", list()), class = "hr_flow_waits")
+  expect_error(hr_flow_answer(dir, "b", value = "sk-notreal-12345678"), "credential", class = "gr_bad_setting")
+  files <- list.files(dir, "rds$", recursive = TRUE, full.names = TRUE)
+  expect_no_match(unlist(lapply(files, function(f) unlist(readRDS(f)))), "notreal", fixed = TRUE)
+})
+
+test_that("a question a crash cut short is asked again", {
+  dir <- withr::local_tempdir()
+  expect_error(letter(dir)$run("Ada", list()), class = "hr_flow_waits")
+  file <- list.files(dir, "^ask-", recursive = TRUE, full.names = TRUE)
+  writeBin(readBin(file, "raw", 20L), file)
+  expect_identical(nrow(hr_flow_waiting(dir)), 0L)
+  expect_error(letter(dir)$run("Ada", list()), class = "hr_flow_waits")
+  expect_identical(hr_flow_waiting(dir)$input[[1]], "Dear Ada")
+})

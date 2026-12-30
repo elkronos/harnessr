@@ -104,7 +104,7 @@ are what has been seen so far.
 | Cause | Seen as | How it is looked for |
 |---|---|---|
 | Another system writes files differently | a test compared the git hash of a file written with `writeLines()`, which ends lines with `\r\n` on Windows | the script runs each changed test file with base R acting as on Windows, for the tests and the package; use `writeBin(charToRaw(...))` where bytes matter |
-| Another system reads paths differently | `Sys.glob()` on a folder with `[` in its name; a name with `*`, which Windows refuses | the script: the same Windows run, a run in a temporary folder with an awkward path, and a scan of the added lines; use `list.files()` |
+| Another system reads paths differently | `Sys.glob()` on a folder with `[` in its name; a name with `*`, which Windows refuses; `dirname(normalizePath(x))` compared with `normalizePath(y)`, whose slashes differ | the script: the same Windows run, a run in a temporary folder with an awkward path, and a scan of the added lines; use `list.files()`, and `normalizePath()` round the whole of each path you compare |
 | Several processes share a file or a folder | two workers' lines mixed in a log written by a `cat()` of several pieces; a folder left behind because a worker still held it | the script scans for the first; by eye: `paste0()` a line before writing it, and let a deletion try again for a moment in its own `on.exit()` |
 | A test depends on speed, order, the clock or the time zone | no case yet | the script runs the files side by side, and once in another time zone; by eye: any wait or time limit |
 | Older packages here than on GitHub | nine failures with `future` 1.33 | the script, against the versions it names |
