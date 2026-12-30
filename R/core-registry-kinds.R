@@ -74,7 +74,10 @@ hr_state$store_kinds <- list()
 #'
 #' @param name The kind, such as `"tool"`.
 #' @param ... Anything else to keep with the kind, such as `registry`, the
-#'   name of the registry its modules are kept in.
+#'   name of the registry its modules are kept in. `workers`, a list of two
+#'   functions, says what a parallel worker needs to have the same modules:
+#'   `snapshot()` returns it in the process that sends the work, and
+#'   `restore(values)` puts it in place in the worker.
 #' @param get,set,check Functions as described above, or `NULL`.
 #' @return `name`, invisibly.
 #' @seealso [hr_register()], [hr_modules()], [hr_check_module()]

@@ -27,17 +27,20 @@
 #' worker would cost more than the work. A layer above the core keeps its own
 #' caches out of what it hands over for the same reason.
 #' @noRd
-.hr_worker_state <- c("models", "model_patterns", "tokenizers", "steps", "price_warned",
-                      "temperature_dropped_warned")
+.hr_worker_state <- c("models", "model_patterns", "tokenizers", "steps", "verifiers", "context_strategies",
+                      "profiles", "cards", "store_kinds", "price_warned", "temperature_dropped_warned")
 
 #' Everything a worker is handed so its registries match this process's: the
 #' core's own registries, and for each provider registered with
 #' hr_register_worker_state() what its snapshot returned, with the function
-#' that puts it back.
+#' that puts it back. A layer that uses only the core's exports gives its
+#' provider to hr_register_kind(), as `workers`.
 #' @noRd
 worker_state <- function() {
   core <- mget(.hr_worker_state, envir = hr_state, ifnotfound = list(NULL))
-  layers <- lapply(hr_state$worker_providers, function(p) {
+  own <- Filter(function(p) is.function(p$snapshot) && is.function(p$restore),
+                lapply(hr_state$kinds, function(k) if (is.list(k[["workers"]])) k[["workers"]]))
+  layers <- lapply(c(hr_state$worker_providers, own), function(p) {
     list(values = p$snapshot(), restore = p$restore)
   })
   list(core = core, layers = layers)
@@ -189,7 +192,7 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   # a worker runs (see worker_functions()): a registered embedder over a 320 MB
   # matrix, which no batch calls, went to every worker too, and past a
   # future.globals.maxSize of 500 MiB aborted a run that used to work.
-  user <- tryCatch(user_globals(c(worker_functions(client, opts), uses)), error = function(e) e)
+  user <- tryCatch(user_globals(c(worker_functions(client, opts, uses), uses)), error = function(e) e)
   if (inherits(user, "error")) {
     gr_warn(sprintf(paste0("parallel = TRUE could not work out what your own functions (a client ",
                            "handler, a tokenizer) need from your workspace (%s); running ",
@@ -702,13 +705,18 @@ worker_item <- function(fn, ctx, state) {
 #' the workspace stays there, as it always did. An `on_overflow` function set
 #' in hr_options() runs there too, when a provider refuses an item's prompt
 #' as too long.
+#'
+#' A batch with functions of the user's own (`uses`), such as the steps of a
+#' flow, may ask for any registered module by name, so then what the modules
+#' refer to goes too.
 #' @noRd
-worker_functions <- function(client, opts) {
+worker_functions <- function(client, opts, uses = NULL) {
   tok <- opts$tokenizer
   ov <- opts[["on_overflow", exact = TRUE]]
   list(handler = if (is.list(client)) client[["handler", exact = TRUE]],
        tokenizer = if (is_nonblank(tok)) (hr_state$tokenizers %||% list())[[tok]],
-       on_overflow = if (is.function(ov)) ov)
+       on_overflow = if (is.function(ov)) ov,
+       modules = if (length(uses)) lapply(hr_state$kind_access, function(a) if (is.function(a$get)) a$get()))
 }
 
 #' Which limit a batch of `n` items could pass, or NULL when it fits.

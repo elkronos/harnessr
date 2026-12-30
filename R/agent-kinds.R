@@ -111,7 +111,9 @@ register_agent_layer <- function() {
                    get = function() ag_state$tools, set = register_agent_tool,
                    check = check_agent_tool,
                    # Read by exp_arm_hash(), which cannot see what this layer registers.
-                   config_code = ag_config_code)
+                   config_code = ag_config_code,
+                   # Read by worker_state(), for all of this layer's registries.
+                   workers = list(snapshot = ag_worker_snapshot, restore = ag_worker_restore))
   hr_register_kind("sandbox", registry = "sandboxes",
                    get = function() ag_state$sandboxes, set = register_agent_sandbox,
                    check = check_agent_sandbox)
@@ -119,6 +121,19 @@ register_agent_layer <- function() {
                    get = function() ag_state$loops, set = register_agent_loop,
                    check = check_agent_loop)
   register_builtin_agent_modules()
+  invisible(NULL)
+}
+
+#' This layer's registries, as a parallel worker needs them, and what puts them
+#' in place there.
+#' @noRd
+ag_worker_snapshot <- function() {
+  mget(c("tools", "sandboxes", "loops", "prompt_sets"), envir = ag_state, ifnotfound = list(NULL))
+}
+
+#' @noRd
+ag_worker_restore <- function(values) {
+  for (nm in names(values)) if (!is.null(values[[nm]])) assign(nm, values[[nm]], envir = ag_state)
   invisible(NULL)
 }
 
