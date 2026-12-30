@@ -711,3 +711,55 @@ test_that("a value the code reads before it assigns the name is still in the arm
     prompt
   }))
 })
+
+test_that("functions among an arm's settings are hashed with the values they captured", {
+  mk <- function(prompt) function(x) paste(prompt, x)
+  run <- function(item, ctx) ctx$params$build(item)
+  arm <- function(name, build) hr_arm(name, run, params = list(build = build))
+  expect_false(identical(arm("a", mk("A"))$hash, arm("a", mk("B"))$hash))
+  expect_identical(arm("a", mk("A"))$hash, arm("a", mk("A"))$hash)
+  # In a nested list, and in a list the code reads from where it was made.
+  nested <- function(p) hr_arm("a", run, params = list(s = list(build = mk(p))))
+  expect_false(identical(nested("A")$hash, nested("B")$hash))
+  held <- function(p) arm_with(quote(function(item, ctx) tools$build(item)),
+                               list(tools = list(build = mk(p))))
+  expect_false(identical(held("A")$hash, held("B")$hash))
+  # A chain's step is what its settings are, too.
+  step <- function(p) hr_step("s", function(input, ctx) input, params = list(build = mk(p)))
+  expect_false(identical(attr(step("A"), "fingerprint"), attr(step("B"), "fingerprint")))
+
+  tasks <- list(t1 = list(q = "i"))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = identical(arm$run(task$q, list(params = arm$params)), "A i"))
+  }
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+  ex <- hr_experiment(list(a = arm("a", mk("A")), b = arm("b", mk("B"))), tasks, runner, dir,
+                      seeds = 1L)
+  expect_identical(ex$correct, c(TRUE, FALSE))
+  expect_error(hr_experiment(list(a = arm("a", mk("B"))), tasks, runner, dir, seeds = 1:2),
+               class = "hr_experiment_changed")
+})
+
+test_that("a setting that is a function keeps the arm's hash when only its state changes", {
+  counted <- function() {
+    n <- 0L
+    function(x) {
+      n <<- n + 1L
+      x
+    }
+  }
+  client <- hr_mock_client(function(messages, params) "x")
+  f <- counted()
+  mk <- function() hr_arm("a", function(item, ctx) ctx$params$f(item), params = list(f = f, cl = client))
+  a <- mk()
+  f("used")
+  hr_call(client, "hello")
+  expect_identical(mk()$hash, a$hash)
+  expect_silent(harnessr:::check_arms(list(a)))
+  # Settings that hold each other end the walk.
+  one <- function(x) two(x)
+  two <- function(x) one(x)
+  expect_match(hr_arm("a", function(item, ctx) item, params = list(one = one, two = two))$hash,
+               "^[0-9a-f]{64}$")
+})

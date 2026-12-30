@@ -81,7 +81,10 @@
 #'   the environment it was made in (the workspace for an arm written at top
 #'   level, or the function of yours that built it) and in the environments
 #'   around that one, out to the workspace. A helper function of yours found
-#'   that way is hashed the same way, with the values it reads in turn. An
+#'   that way is hashed the same way, with the values it reads in turn, and so
+#'   is a function in `params` or in a plain list the code reads. A function
+#'   inside an object with a class, such as a client, is hashed by its code
+#'   alone, since what it keeps changes as it is used. An
 #'   arm that reads a global prompt therefore has a new hash when that prompt
 #'   changes, whether it reads it itself, through a helper, or from inside a
 #'   function that built the arm, and the same arm has the same hash in
@@ -163,7 +166,7 @@ hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0
 arm_parts <- function(arm, values = TRUE, locale_order = FALSE) {
   arm <- unclass(arm)[c("name", "run", "params", "derived_from", "version")]
   arm$run <- fn_fingerprint(arm$run, values, follow = values, locale_order = locale_order)
-  arm$params <- fingerprint_value(arm$params, locale_order)
+  arm$params <- fingerprint_value(arm$params, locale_order, follow = values && !isTRUE(locale_order))
   arm
 }
 
@@ -237,14 +240,9 @@ fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, de
   visited$fns <- c(visited$fns, list(f))
   vals <- lapply(found, function(hit) {
     x <- hit$value
-    if (follow && is.function(x)) {
-      if (depth >= 8L || any(vapply(visited$fns, identical, logical(1), x))) {
-        return(fn_fingerprint(x, values = FALSE, locale_order = locale_order))
-      }
-      return(fn_fingerprint(x, values = TRUE, follow = TRUE, visited = visited,
-                            depth = depth + 1L, locale_order = locale_order))
-    }
-    fingerprint_value(x, locale_order)
+    # The earlier hash took a function inside a list by its code alone.
+    fingerprint_value(x, locale_order, follow && (is.function(x) || !isTRUE(locale_order)),
+                      visited, depth + 1L)
   })
   list(code = code,
        env = stats::setNames(vals, if (isTRUE(locale_order)) used else fp_mark_utf8(used)))
@@ -544,19 +542,30 @@ fp_reads <- function(f) {
   seen
 }
 
-#' A value with every function in it reduced to its code, so the hash of the
-#' value holds no address. Functions found here are not followed into their
-#' own environments, whose state (a client's counters) changes as it runs.
+#' A value with every function in it as fn_fingerprint() gives it, so the
+#' hash of the value holds no address. With `follow = TRUE` a function, also
+#' one in a plain list at any depth, is given with the values its code reads,
+#' as fn_fingerprint() follows a helper: two closures from one factory differ.
+#' `visited` and `depth` are those of that walk. A function inside a list
+#' with a class is given by its code alone: such a list is an object with a
+#' state of its own (a client's counters), which changes as it runs.
 #' Strings and the names of a list's elements go through fp_mark_utf8(), so
 #' they hash alike in every locale. `locale_order = TRUE` leaves strings and
 #' code as they were hashed before (see arm_hash_locale()).
 #' @noRd
-fingerprint_value <- function(x, locale_order = FALSE) {
-  if (is.function(x)) return(fn_fingerprint(x, values = FALSE, locale_order = locale_order))
+fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited = NULL, depth = 0L) {
+  if (follow && is.null(visited)) visited <- new.env(parent = emptyenv())
+  if (is.function(x)) {
+    follow <- follow && depth <= 8L && !any(vapply(visited$fns, identical, logical(1), x))
+    return(fn_fingerprint(x, values = follow, follow = follow, visited = visited, depth = depth,
+                          locale_order = locale_order))
+  }
   if (is.environment(x)) return("<environment>")
   if (is.list(x) && length(x)) {
     cls <- class(x)
-    x <- lapply(unclass(x), fingerprint_value, locale_order = locale_order)
+    follow <- follow && !is.object(x)
+    x <- lapply(unclass(x), fingerprint_value, locale_order = locale_order, follow = follow,
+                visited = visited, depth = depth)
     if (!isTRUE(locale_order) && !is.null(names(x))) names(x) <- fp_mark_utf8(names(x))
     class(x) <- cls
   } else if (is.character(x) && !isTRUE(locale_order)) {

@@ -152,7 +152,8 @@ hr_step <- function(name, fn = NULL, params = list(), schema = NULL, input = NUL
              class = c("hr_bad_step", "gr_bad_setting"))
   }
   fp <- hr_hash(list(fn_fingerprint(step_bare(fn), values = TRUE, follow = TRUE),
-                     fingerprint_value(resolved), fingerprint_value(extras), version))
+                     fingerprint_value(resolved, follow = TRUE),
+                     fingerprint_value(extras, follow = TRUE), version))
   cls <- unique(c(setdiff(oldClass(fn), c("hr_step", "function")), "hr_step", "function"))
   structure(fn, class = cls, name = name, params = params, resolved = resolved,
             extras = extras, schema = schema, input = input, output = output,
