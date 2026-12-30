@@ -412,7 +412,10 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
              class = c("hr_gate_not_heldout", "gr_bad_setting"))
   }
   seeded <- !is.null(runs[["seed"]])
-  key <- if (seeded) paste(runs$task, as.character(runs[["seed"]]), sep = "\r") else runs$task
+  # As text the same way whatever type holds a seed: as.character() writes the
+  # double 100000 as "1e+05" and the integer as "100000".
+  seed_text <- if (seeded) split_id_text(runs[["seed"]])
+  key <- if (seeded) paste(runs$task, seed_text, sep = "\r") else runs$task
   if (seeded) improve_check_repeats(runs, key)
   clusters <- improve_clusters(runs)
   # A cost that is missing, not finite or negative is unknown (the rule
@@ -509,7 +512,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   if ((unscored == "unmatched" || !seeded) && length(tasks)) {
     runs_of <- function(arm) {
       i <- use & runs$arm == arm & runs$task %in% tasks
-      k <- if (seeded) as.character(runs[["seed"]][i]) else rep("", sum(i))
+      k <- if (seeded) seed_text[i] else rep("", sum(i))
       split(k, factor(runs$task[i], levels = tasks))
     }
     ra <- runs_of(ct$new)
@@ -756,7 +759,7 @@ improve_check_repeats <- function(runs, key) {
 #' that is more, as in a table that records no seed.
 #' @noRd
 improve_seeds <- function(runs, meant) {
-  seeds <- c(as.character(runs[["seed"]]), meant$seed)
+  seeds <- c(if (!is.null(runs[["seed"]])) split_id_text(runs[["seed"]]), meant$seed)
   rows <- max(table(paste(runs$arm, runs$task, sep = "\r")))
   max(length(unique(seeds[!is.na(seeds)])), as.integer(rows))
 }
@@ -871,13 +874,13 @@ improve_meant <- function(x, arms, search_tasks = character(0)) {
   out <- NULL
   ns <- attr(x, "not_started")
   if (is.data.frame(ns) && nrow(ns) && all(c("arm", "task", "seed") %in% names(ns))) {
-    out <- data.frame(arm = as.character(ns$arm), task = as.character(ns$task),
-                      seed = as.character(ns$seed), stringsAsFactors = FALSE)
+    out <- data.frame(arm = as.character(ns$arm), task = plain_id_text(ns$task),
+                      seed = split_id_text(ns$seed), stringsAsFactors = FALSE)
   }
   mf <- attr(x, "manifest")
   if (is.list(mf)) {
-    tasks <- setdiff(as.character(unlist(mf[["tasks"]])), search_tasks)
-    seeds <- as.character(unlist(mf[["seeds"]]))
+    tasks <- setdiff(plain_id_text(unlist(mf[["tasks"]])), search_tasks)
+    seeds <- split_id_text(unlist(mf[["seeds"]]))
     if (length(tasks) && length(seeds)) {
       out <- rbind(out, expand.grid(arm = arms, task = tasks, seed = seeds, stringsAsFactors = FALSE,
                                     KEEP.OUT.ATTRS = FALSE))

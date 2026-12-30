@@ -288,3 +288,27 @@ test_that("the gate compares the proposed change as the arm holds it, not as it 
   expect_error(check(list(repair.rounds = 1), hr_config("laptop", repair.rounds = 1, budget.max_usd = 1)),
                "budget.max_usd", class = "hr_gate_change_differs")
 })
+
+test_that("a seed or a task id held as a double is the same as one held as an integer", {
+  p <- fix4_prop()
+  runs <- fix4_runs(rep(TRUE, 40), rep(TRUE, 40), seeds = 100000L)
+  attr(runs, "manifest") <- list(tasks = as.list(paste0("h", 1:40)), seeds = list(100000L))
+  whole <- hr_gate(p, runs)
+  expect_identical(whole$runs_not_started, 0L)
+  runs$seed <- as.numeric(runs$seed)
+  g <- hr_gate(p, runs)
+  expect_identical(g$runs_not_started, 0L)
+  expect_identical(g$verdict, "pass")
+  attr(runs, "manifest")$seeds <- list(100000)
+  expect_identical(hr_gate(p, runs)$runs_not_started, 0L)
+  # The seeds of the runs and of those not started are counted once each.
+  left <- data.frame(arm = "new", task = "h1", seed = 100000L)
+  meant <- harnessr:::improve_meant(structure(runs, manifest = NULL, not_started = left), c("new", "old"))
+  expect_identical(harnessr:::improve_seeds(runs, meant), 1L)
+  # A task id that is a number: the search task is found among the runs.
+  runs <- fix4_runs(rep(TRUE, 40), rep(TRUE, 40))
+  runs$task <- as.numeric(sub("h", "", runs$task)) * 100000
+  p <- hr_propose("p", hr_contrast("new", "old", margin = 0.1), change = "words", hypothesis = "h",
+                  search_tasks = "100000", max_usd = 1000)
+  expect_error(hr_gate(p, runs), "100000", class = "hr_gate_not_heldout")
+})
