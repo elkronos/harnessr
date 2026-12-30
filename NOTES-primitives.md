@@ -324,6 +324,8 @@ the test above checks only `hr_` names.
 | `ag_swarm_planner()` | a person, for the `parts` of `ag_swarm_arm()` or the `planner` of `ag_swarm()` | test-agent-swarm-planner.R |
 | `ag_step()` | a person, for `hr_flow()` or `hr_chain()` | test-agent-step.R, test-agent-step-coding.R |
 | `ag_team()` | a person, for `hr_flow()`, or `hr_chain()` in a benchmark | test-agent-team.R, test-agent-team-coding.R |
+| `ag_flow_design()` | a person | test-agent-flow-design.R, test-agent-flow-design-coding.R |
+| `ag_flow_design_step()` | a person, for `hr_flow()`, or `hr_chain()` in a benchmark | test-agent-flow-design.R |
 | `ag_swarm()` | a person | test-agent-swarm-tool.R |
 | `ag_swarm_combine()` | a person, on what `ag_swarm()` returned | test-agent-swarm-tool.R |
 | `ag_notes()` | a person, to open a folder of notes on a repository | test-agent-notes.R |

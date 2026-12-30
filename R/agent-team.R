@@ -134,7 +134,8 @@ ag_team <- function(..., shape = c("subagents", "peers", "network"), links = NUL
     hr_param("rounds", "integer", default = 3L, min = 1, max = 100, help = "The most rounds."),
     hr_param("max_usd", "number", required = TRUE, min = 0, help = "The most the team may spend."))
   step <- hr_step(name, build = function(p) {
-    function(input, ctx) ag_team_run(plan, own$agents, p, task, own$run_dir, input, ctx)
+    structure(function(input, ctx) ag_team_run(plan, own$agents, p, task, own$run_dir, input, ctx),
+              ag_team = list(agents = function() own$agents))
   }, params = c(list(rounds = rounds, max_usd = max_usd), fixed), schema = schema, version = version)
   class(step) <- c("ag_team", "hr_step_agent", class(step))
   step
@@ -285,7 +286,8 @@ ag_team_clients <- function(st) {
 #' they work must not give them different starting points.
 #' @noRd
 ag_team_task <- function(plan, task, input, ctx) {
-  found <- if (is.function(task)) task(input, ctx) else if (inherits(input, "ag_task")) input else ctx$item
+  found <- if (is.function(task)) task(input, ctx) else if (inherits(input, "ag_task")) input else
+    if (inherits(ctx$item, "ag_task")) ctx$item else ctx$task_item
   if (!inherits(found, "ag_task")) {
     ag_abort(sprintf(paste("Team '%s' has a coding agent and no task: give `task`, a function that",
                            "returns an ag_task(), or give the flow one as its item."), plan$name),

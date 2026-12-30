@@ -28,6 +28,14 @@
       "formals": ["client", "model = NULL", "sandbox = NULL", "..."],
       "type": "function"
     },
+    "ag_flow_design": {
+      "formals": ["task", "parts", "about = NULL", "shapes = character(0)", "conditions = list()", "max_agents = 4L", "max_steps = 10L", "max_times = 3L", "max_rounds = 3L", "max_usd", "fallback = NULL", "approve = TRUE", "model = NULL", "client = NULL", "design = NULL", "save_to = NULL", "name = \"designed\""],
+      "type": "function"
+    },
+    "ag_flow_design_step": {
+      "formals": ["parts", "max_usd", "...", "client = NULL", "name = \"designed\""],
+      "type": "function"
+    },
     "ag_mine_tasks": {
       "formals": ["repo", "name", "max_tasks = 60L", "max_r_files = 4L", "max_r_lines = 300L", "max_test_files = 3L", "prefix = \"c\"", "interface = c(\"tag\", \"state\", \"none\")"],
       "type": "function"
@@ -1646,6 +1654,11 @@
     },
     "print.ag_edits_arm": {
       "class": "ag_edits_arm",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_flow_design": {
+      "class": "ag_flow_design",
       "formals": ["x", "..."],
       "generic": "print"
     },

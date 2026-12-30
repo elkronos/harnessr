@@ -101,7 +101,7 @@ flow a coding agent also gets no more than the flow has left, and what it used
 is counted there. A flow with an agent needs \code{max_usd} of its own. In a chain,
 the step's own limits and those of the benchmark hold it.
 
-A coding agent whose model has no registered price is refused, since a limit
+An agent whose model has no registered price is refused, since a limit
 in dollars could not hold it. One that replies from a cache replays an
 earlier run whose requests were the same.
 }
@@ -135,6 +135,7 @@ Other agent:
 \code{\link{ag_diagnose}()},
 \code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
+\code{\link{ag_flow_design}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_notes}()},
 \code{\link{ag_notes_folder}()},

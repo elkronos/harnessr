@@ -17,33 +17,71 @@ concurrency:
   group: R-CMD-check-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Each R version goes through package-check.yaml in parts. The job that follows them
+# has the name branch protection requires. It runs whatever happened to the
+# parts and fails unless each one passed. retry-macos.yaml knows it by its
+# name, which is that of its parts without the last word.
 jobs:
-  R-CMD-check:
-    runs-on: ${{ matrix.config.os }}
-    name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
-    timeout-minutes: ${{ matrix.config.timeout }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # Keep the artifact IDs from the original three-platform matrix.
-        config:
-          - {os: ubuntu-latest, r: 'release',  timeout: 75, id: '1'}
-          - {os: ubuntu-latest, r: 'oldrel-1', timeout: 75, id: '2'}
+  release-parts:
+    name: ubuntu-latest (R release) parts
+    uses: ./.github/workflows/package-check.yaml
+    with:
+      os: ubuntu-latest
+      r-version: 'release'
+      tests: '["1 of 1"]'
 
-    env:
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      R_KEEP_PKG_SOURCE: yes
-      # Optional packages (pdftools, tesseract, magick, xml2, ...) are not
-      # installed here, so their tests skip. tests.yaml installs xml2; the rest
-      # need poppler, leptonica or ImageMagick on every runner.
-      _R_CHECK_FORCE_SUGGESTS_: false
-      # No key on CI: every test uses the offline mock client, so a leaked or
-      # missing key must never change the outcome.
-      OPENAI_API_KEY: ''
-
+  release:
+    name: ubuntu-latest (R release)
+    needs: release-parts
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - name: Require every part of the check
+        env:
+          RESULT: ${{ needs.release-parts.result }}
+          PACKAGE: ${{ needs.release-parts.outputs.package }}
+          GUIDES: ${{ needs.release-parts.outputs.guides }}
+          TESTS_1: ${{ needs.release-parts.outputs.tests_1 }}
+        run: |
+          failed=0
+          for part in PACKAGE GUIDES TESTS_1; do
+            if [[ "${!part:-}" != passed ]]; then
+              echo "::error::$part did not finish successfully."
+              failed=1
+            fi
+          done
+          [[ "$RESULT" == success && "$failed" == 0 ]]
+        shell: bash
 
-      - uses: ./.github/actions/check-r-package
-        with:
-          r-version: ${{ matrix.config.r }}
+  oldrel-parts:
+    name: ubuntu-latest (R oldrel-1) parts
+    uses: ./.github/workflows/package-check.yaml
+    with:
+      os: ubuntu-latest
+      r-version: 'oldrel-1'
+      tests: '["1 of 1"]'
+
+  oldrel:
+    name: ubuntu-latest (R oldrel-1)
+    needs: oldrel-parts
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every part of the check
+        env:
+          RESULT: ${{ needs.oldrel-parts.result }}
+          PACKAGE: ${{ needs.oldrel-parts.outputs.package }}
+          GUIDES: ${{ needs.oldrel-parts.outputs.guides }}
+          TESTS_1: ${{ needs.oldrel-parts.outputs.tests_1 }}
+        run: |
+          failed=0
+          for part in PACKAGE GUIDES TESTS_1; do
+            if [[ "${!part:-}" != passed ]]; then
+              echo "::error::$part did not finish successfully."
+              failed=1
+            fi
+          done
+          [[ "$RESULT" == success && "$failed" == 0 ]]
+        shell: bash

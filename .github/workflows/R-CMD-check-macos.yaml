@@ -16,40 +16,52 @@ concurrency:
   group: R-CMD-check-macos-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The Mac goes through package-check.yaml in parts. The job that follows them
+# has the name branch protection requires. It runs whatever happened to the
+# parts and fails unless each one passed. retry-macos.yaml knows it by its
+# name, which is that of its parts without the last word.
 jobs:
-  R-CMD-check:
-    # An Intel Mac. GitHub's Apple silicon Macs (macos-latest) run out at busy
-    # times, and a job that waits 15 minutes for one is ended with nothing
-    # run. If this pool is the one that runs out, retry-macos.yaml starts the
-    # run again and every second attempt asks the other. The check's name says
-    # neither, so it stays the same.
-    runs-on: ${{ contains(fromJSON('["2", "4", "6", "8", "10"]'), github.run_attempt) && 'macos-latest' || matrix.config.os }}
-    name: macOS (R ${{ matrix.config.r }})
-    timeout-minutes: ${{ matrix.config.timeout }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # The check action uses the release and ID to label its artifacts.
-        config:
-          # A full run on Intel reached the guide rebuild at 90 minutes.
-          - {os: macos-26-intel, r: 'release', timeout: 180, id: '0'}
-
-    env:
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      R_KEEP_PKG_SOURCE: yes
+  macos-parts:
+    name: macOS (R release) parts
+    uses: ./.github/workflows/package-check.yaml
+    with:
+      # An Intel Mac. GitHub's Apple silicon Macs (macos-latest) run out at busy
+      # times, and a job that waits 15 minutes for one is ended with nothing
+      # run. If this pool is the one that runs out, retry-macos.yaml starts the
+      # run again and every second attempt asks the other. The check's name says
+      # neither, so it stays the same.
+      os: macos-26-intel
+      second-os: macos-latest
+      r-version: 'release'
+      tests: '["1 of 3", "2 of 3", "3 of 3"]'
+      # GitHub runs five Macs at once for this account, and two CRAN checks run
+      # beside this one. With the package or its guides, two shares make three.
+      tests-at-once: 2
       # Leave resources for the runner agent while R starts subprocesses.
-      HARNESSR_TEST_JOBS: '2'
-      # Optional packages (pdftools, tesseract, magick, xml2, ...) are not
-      # installed here, so their tests skip. tests.yaml installs xml2; the rest
-      # need poppler, leptonica or ImageMagick on every runner.
-      _R_CHECK_FORCE_SUGGESTS_: false
-      # No key on CI: every test uses the offline mock client, so a leaked or
-      # missing key must never change the outcome.
-      OPENAI_API_KEY: ''
+      test-jobs: '2'
 
+  macos:
+    name: macOS (R release)
+    needs: macos-parts
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: ./.github/actions/check-r-package
-        with:
-          r-version: ${{ matrix.config.r }}
+      - name: Require every part of the check
+        env:
+          RESULT: ${{ needs.macos-parts.result }}
+          PACKAGE: ${{ needs.macos-parts.outputs.package }}
+          GUIDES: ${{ needs.macos-parts.outputs.guides }}
+          TESTS_1: ${{ needs.macos-parts.outputs.tests_1 }}
+          TESTS_2: ${{ needs.macos-parts.outputs.tests_2 }}
+          TESTS_3: ${{ needs.macos-parts.outputs.tests_3 }}
+        run: |
+          failed=0
+          for part in PACKAGE GUIDES TESTS_1 TESTS_2 TESTS_3; do
+            if [[ "${!part:-}" != passed ]]; then
+              echo "::error::$part did not finish successfully."
+              failed=1
+            fi
+          done
+          [[ "$RESULT" == success && "$failed" == 0 ]]
+        shell: bash
