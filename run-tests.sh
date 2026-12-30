@@ -128,11 +128,13 @@ fi
 # --- install the package ---------------------------------------------------
 echo
 echo "Installing harnessr..."
-R CMD INSTALL "$PKG" -l "$LIB" --no-byte-compile >/tmp/harnessr-install.log 2>&1 || {
-  echo "ERROR: install failed. Last 25 lines of /tmp/harnessr-install.log:" >&2
-  tail -25 /tmp/harnessr-install.log >&2
+LOG=$(mktemp)
+R CMD INSTALL "$PKG" -l "$LIB" --no-byte-compile >"$LOG" 2>&1 || {
+  echo "ERROR: install failed. Last 25 lines of $LOG:" >&2
+  tail -25 "$LOG" >&2
   exit 1
 }
+rm -f "$LOG"
 echo "Installed."
 
 # --- run ------------------------------------------------------------------

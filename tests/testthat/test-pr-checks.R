@@ -556,3 +556,32 @@ test_that("a README block with too few or too many output lines is stale", {
   expect_true(status(all[1:2], "...")$ok)
   expect_false(status("[[1]]", "[1] 9", "...")$ok)
 })
+
+test_that("run-tests.sh keeps the log of a failed install in a file of its own", {
+  pr_checks()
+  root <- normalizePath(test_path("..", ".."), winslash = "/")
+  bin <- withr::local_tempdir()
+  tmp <- withr::local_tempdir()
+  # Stand-ins for R and Rscript: the library is asked for by name, and no package is missing.
+  stand_in <- function(name, ...) {
+    writeBin(charToRaw(paste0(c("#!/bin/sh", ...), "\n", collapse = "")), file.path(bin, name))
+    Sys.chmod(file.path(bin, name), "755")
+  }
+  stand_in("Rscript", 'case "$*" in *R_LIBS_USER*) echo "$TMPDIR" ;; esac')
+  run <- function(install) {
+    stand_in("R", "echo what the install said", install)
+    withr::with_dir(root, withr::with_envvar(c(TMPDIR = tmp), withr::with_path(bin, suppressWarnings(
+      system2("bash", c("run-tests.sh", "--no-install"), stdout = TRUE, stderr = TRUE)))))
+  }
+  out <- run("exit 0")
+  expect_true("Installed." %in% out)
+  expect_null(attr(out, "status"))
+  expect_length(list.files(tmp), 0L)
+  out <- run("exit 1")
+  expect_identical(attr(out, "status"), 1L)
+  log <- list.files(tmp, full.names = TRUE)
+  expect_length(log, 1L)
+  expect_match(out, basename(log), fixed = TRUE, all = FALSE)
+  expect_identical(utils::tail(as.character(out), 1L), "what the install said")
+  expect_identical(readLines(log), "what the install said")
+})
