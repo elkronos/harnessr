@@ -471,7 +471,9 @@ check_conversation <- function(conv) {
   conv
 }
 
-#' Add one turn to a conversation's history and return its id.
+#' Add one turn to a conversation's history and return its id. The text is
+#' stored as a request sends it (sendable_utf8()): valid UTF-8 as it came,
+#' other bytes converted, so that masking, print() and the rest can read it.
 #' @noRd
 conversation_add <- function(conv, text, role, origin, tag, id = NULL, title = NULL,
                              finish = NA_character_) {

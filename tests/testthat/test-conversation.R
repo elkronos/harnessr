@@ -241,3 +241,30 @@ test_that("print() shows the counts and the latest turns", {
   expect_true(any(grepl("whole history", out, fixed = TRUE)))
   expect_true(any(grepl("^ +8 assistant verbatim +reply 8 to: Question 4$", out)))
 })
+
+test_that("a turn whose bytes are not UTF-8 is stored as it is sent", {
+  bad <- "caf\xe9 log output"
+  good <- "caf\u00e9 log output"
+  cl <- echo_client()
+  conv <- hr_conversation(cl, system = "R\xe8gles.")
+  id <- hr_add_turn(conv, bad, origin = "tool", title = "r\xe9sum\xe9")
+  expect_true(hr_say(conv, "Next\xe9?")$ok)
+  sent <- vapply(cl$calls()[[1]]$messages, `[[`, "", "content")
+  expect_identical(sent, c("R\u00e8gles.", good, "Next\u00e9?"))
+  # The history holds the text the request carried, and every view reads it.
+  expect_identical(as.data.frame(conv)$text[1:3], sent)
+  expect_identical(harnessr:::mask_title(conv$turns[[2]]), "r\u00e9sum\u00e9")
+  expect_output(print(conv), "log output")
+  # Masking reads each turn's text for a title.
+  conv <- hr_conversation(echo_client(), condense = "mask", budget = 300, mask_recent = 0)
+  for (i in 1:3) {
+    hr_add_turn(conv, paste(bad, strrep("all rows passed; ", 24)), origin = "tool")
+  }
+  suppressWarnings(hr_say(conv, "Read the logs."))
+  expect_true(hr_say(conv, "Next step?")$ok)
+  expect_true(all(as.data.frame(conv)$masked[1:3]))
+  # Valid text, its line ends included, is stored byte for byte.
+  conv <- hr_conversation(echo_client())
+  hr_add_turn(conv, "one\r\ntwo \u00e9", origin = "tool")
+  expect_identical(as.data.frame(conv)$text, "one\r\ntwo \u00e9")
+})
