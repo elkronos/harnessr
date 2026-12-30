@@ -83,7 +83,8 @@ Rscript dev/ci/before-push.R origin/main HEAD
 A pull request may be stacked on one that is still being checked. Give it that
 one's branch as its base, on GitHub and in the command above
 (`origin/<that branch>`), so it is judged on its own changes and takes no failure
-from the one below. Only `pull request checks`, lint and `tests` run then. When
+from the one below. When main moves on, merge main into the lower branch, push it,
+then merge the lower branch into the stacked one. Only `pull request checks`, lint and `tests` run then. When
 the lower one merges, GitHub moves the base to main. Run
 `sh dev/ci/stack-update.sh <its last commit>` on the stacked branch at once, then
 the checks, and push: the push starts every check.

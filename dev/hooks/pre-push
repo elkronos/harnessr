@@ -21,7 +21,8 @@ while read -r _ sha remote _; do
   if ! git merge-base --is-ancestor "$main" "$sha" 2>/dev/null; then
     echo "Not pushed: main has moved on and $sha does not hold it. Run:" >&2
     echo "  git fetch origin main && git merge origin/main" >&2
-    echo "and then the checks again." >&2
+    echo "and then the checks again. For a pull request stacked on another, merge main" >&2
+    echo "into the lower branch first and push it, then merge the lower branch into this one." >&2
     exit 1
   fi
 done

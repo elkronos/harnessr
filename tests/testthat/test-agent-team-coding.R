@@ -100,6 +100,138 @@ test_that("peers are told why the merged change fails, and go on from their own 
   expect_match(got$patch, "+f <- function(x) x + 1", fixed = TRUE)
 })
 
+# A team of a scripted lead and coders, for what happens over several rounds.
+led_team <- function(jobs, ..., rounds = 5, task, max_usd = 5, trace = hr_trace()) {
+  turns <- 0
+  told <- character(0)
+  lead <- hr_mock_client(function(m, p) {
+    turns <<- turns + 1
+    told <<- c(told, m[[2]]$content)
+    if (turns > length(jobs)) return("All done.\nDONE")
+    paste(sprintf("TO: %s\nDo your part.", jobs[[turns]]), collapse = "\n")
+  })
+  team <- ag_team(lead = ag_step("lead", "Plan.", client = lead), ..., rounds = rounds, max_usd = max_usd)
+  got <- hr_flow(team = team, name = "f", max_usd = max_usd)$run(task, list(trace = trace))
+  list(got = got, told = told)
+}
+
+test_that("no finished work is lost when another agent's patch conflicts", {
+  local_registries()
+  repo <- team_repo()
+  task <- ag_task(repo, "Change f().", id = "add")
+  one <- function() coder(submit(edit("R/a.R", "x + 0", "x + 1")))
+  # b conflicts with a in round 1 and is not asked again: a's change stays in.
+  run <- led_team(list(c("a", "b"), "c"), task = task, a = one(),
+                  b = coder(submit(edit("R/a.R", "x + 0", "x + 2"))),
+                  c = coder(submit(edit("R/b.R", "x + 0", "x + 3"))))
+  expect_match(run$got$patch, "+f <- function(x) x + 1", fixed = TRUE)
+  expect_match(run$got$patch, "+g <- function(x) x + 3", fixed = TRUE)
+  expect_no_match(run$got$patch, "x + 2", fixed = TRUE)
+  expect_identical(names(run$got$left_out), "b")
+  # b builds on a's, then conflicts with c, whose work comes before it: a's
+  # change goes in without it.
+  run <- led_team(list(c("a", "b"), "b", "c"), task = task, a = one(),
+                  c = coder(submit(edit("R/b.R", "x + 0", "x + 3"))),
+                  b = coder(list(edit("R/a.R", "x + 0", "x + 2"), "Mine.", edit("R/a.R", "x + 1", "x + 1 + 2"),
+                                 edit("R/b.R", "x + 0", "x + 9"), "On top.")))
+  expect_identical(names(run$got$left_out), "b")
+  expect_match(run$got$patch, "+f <- function(x) x + 1\n", fixed = TRUE)
+  expect_match(run$got$patch, "+g <- function(x) x + 3", fixed = TRUE)
+})
+
+test_that("a change an agent took back does not come back", {
+  local_registries()
+  repo <- team_repo()
+  a <- coder(list(edit("R/a.R", "x + 0", "x + 1"), "Mine.", edit("R/a.R", "x + 1", "x + 0"), "Taken back.",
+                  "Nothing more.", "Nothing more."))
+  run <- led_team(list("a", "a", "a"), task = ag_task(repo, "Change f().", id = "add"), a = a)
+  expect_identical(sum(run$got$log$agent == "a"), 3L)
+  expect_false(nzchar(run$got$patch %||% ""))
+})
+
+test_that("work finished before the money ran out is merged and tested", {
+  local_registries()
+  repo <- team_repo("test_that('f', expect_equal(f(1), 2))\n")
+  task <- ag_task(repo, "Change f().", test = "testthat", id = "add")
+  one <- coder(submit(edit("R/a.R", "x + 0", "x + 1")))
+  two <- coder(submit(edit("R/b.R", "x + 0", "x + 2")))
+  got <- hr_flow(team = ag_team(one = one, two = two, shape = "peers", max_usd = 5), name = "f", max_usd = 5)$run(
+    task, list(trace = hr_trace(governor = hr_governor(max_calls = 2))))
+  expect_identical(got$status, "budget")
+  expect_true(got$passed)
+  expect_match(got$patch, "x + 1", fixed = TRUE)
+})
+
+test_that("a patch with bytes that are not UTF-8 does not stop a team", {
+  local_registries()
+  repo <- team_repo()
+  a <- file.path(repo, "R/a.R")
+  writeBin(c(charToRaw("# caf"), as.raw(0xe9), charToRaw("\nf <- function(x) x + 0\n")), a)
+  harnessr:::ag_git(c("-C", repo, "add", "-A"))
+  harnessr:::ag_git(c("-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "bytes"))
+  run <- led_team(list("a", "a"), task = ag_task(repo, "Change f().", id = "add"),
+                  a = coder(list(edit("R/a.R", "x + 0", "x + 1"), "Mine.", edit("R/a.R", "x + 1", "x + 2"), "More.")))
+  expect_identical(run$got$status, "done")
+  expect_match(run$got$patch, "x + 2", fixed = TRUE, useBytes = TRUE)
+  expect_true(all(validUTF8(run$got$messages$text)))
+})
+
+test_that("stopping one agent stops the team", {
+  local_registries()
+  repo <- team_repo()
+  stops <- hr_mock_client(function(m, p) {
+    stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+  })
+  asked <- 0
+  other <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1
+    "Here."
+  })
+  one <- ag_step("one", "Do it.", config = hr_config("automated"), model = "team-model", client = stops)
+  team <- ag_team(one = one, two = ag_step("two", "Talk.", client = other), shape = "peers", max_usd = 5)
+  expect_error(hr_flow(team = team, name = "f", max_usd = 5)$run(ag_task(repo, "Do it.", id = "add"),
+                                                               list(trace = hr_trace())),
+               "asked to stop", class = "ag_step_stopped")
+  expect_identical(asked, 0)
+})
+
+test_that("a real model's code does not reach a sandbox that does not isolate it", {
+  local_registries()
+  repo <- team_repo()
+  task <- ag_task(repo, "Do it.", id = "add")
+  real <- hr_backend_client(function(m, p) stop("not asked"), model = "team-model")
+  mixed <- ag_team(one = coder(submit()), shape = "peers", max_usd = 5,
+                   two = ag_step("two", "Do it.", config = hr_config("automated"), model = "team-model", client = real))
+  expect_error(hr_flow(team = mixed, name = "f", max_usd = 5)$run(task, list(trace = hr_trace())),
+               "give them all a real client", class = "ag_unsafe")
+  # Nor through a flow, where an offline agent goes on from such a patch.
+  written <- hr_step("written", function(input, ctx) {
+    structure(list(name = "written", text = "", status = "passed", passed = TRUE, run_dir = NULL, spent_usd = 0,
+                   offline = FALSE, patch = "diff --git a/R/a.R b/R/a.R\n"), class = "ag_step_result")
+  })
+  next_one <- ag_step("next", "Go on.", config = hr_config("automated"), model = "team-model", start = "patch",
+                      client = hr_script_client(submit()))
+  expect_error(hr_flow(written = written, go = next_one, name = "f", max_usd = 5)$run(task, list(trace = hr_trace())),
+               "does not isolate", class = "ag_unsafe")
+})
+
+test_that("a repair that starts over keeps the patch it was given and says so", {
+  local_registries()
+  repo <- team_repo()
+  task <- ag_task(repo, "Make f() add one and g() add two.", test = "testthat", id = "add")
+  one <- coder(submit(edit("R/a.R", "x + 0", "x + 1")))
+  two <- ag_step("two", "Finish it.", model = "team-model", start = "patch",
+                 config = hr_config("automated", repair.rounds = 1, repair.strategy = "fresh"),
+                 client = hr_script_client(list(edit("R/b.R", "x + 0", "x + 7"), "Done.",
+                                                edit("R/b.R", "x + 0", "x + 2"), "Done now.")))
+  got <- hr_flow(one = one, two = two, name = "f", max_usd = 5)$run(task, list(trace = hr_trace()))
+  expect_identical(got$status, "passed")
+  saved <- paste(readLines(file.path(got$run_dir, "trace.json"), warn = FALSE), collapse = "\n")
+  expect_match(saved, "back where you started, with the earlier work you were given still in it", fixed = TRUE)
+  expect_match(saved, "Files the last attempt changed[^#]*R/b.R")
+  expect_no_match(saved, "Files the last attempt changed[^#]*R/a.R")
+})
+
 test_that("an agent whose patch conflicts goes on from the merged change", {
   local_registries()
   repo <- team_repo()

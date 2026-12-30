@@ -986,8 +986,9 @@ ag_repair_fresh <- function(state, ctx, n) {
   ctx$sandbox$reset(ctx$sandbox$start %ag||% "")
   state$messages <- c(state$messages[seq_len(first)], list(list(role = "user", content = paste0(
     .ag_brief_gate_opening, " (repair round ", n, " of ", ctx$repair_rounds, "), so this is a ",
-    "new start. The workspace is as it was before any change: what the last attempt did is ",
-    "undone. Its record is below. Do not assume its approach was right.\n\n",
+    "new start. ", if (ag_is_patch(ctx$sandbox$start)) {
+      "The workspace is back where you started, with the earlier work you were given still in it: "
+    } else "The workspace is as it was before any change: ", "what the last attempt did is undone. Its record is below. Do not assume its approach was right.\n\n",
     unclass(brief), "\n\n", ctx$prompts$repair), source = "gate")))
   # What the model saw is gone with the conversation, so a file it viewed is
   # shown again (tools.view_unchanged), and the counters start over.

@@ -340,6 +340,11 @@ ag_restart_brief <- function(state, ctx, undone = FALSE) {
   # The workspace's own diff when there is one: a shell command can write
   # files the trace does not name.
   diff <- if (is.function(ctx$sandbox$diff)) tryCatch(ctx$sandbox$diff(), error = function(e) NULL)
+  # Work the run was given to start from is not what an attempt changed.
+  if (undone && ag_is_patch(diff) && ag_is_patch(ctx$sandbox$start)) {
+    parts <- function(d) strsplit(d, "\n(?=diff --git )", perl = TRUE, useBytes = TRUE)[[1L]]
+    diff <- paste(setdiff(trimws(parts(diff), "right"), trimws(parts(ctx$sandbox$start), "right")), collapse = "\n")
+  }
   files <- if (!is.null(diff)) ag_brief_diff_files(diff) else ag_brief_trace_files(steps)
   constraints <- as.character(unclass(ctx$constraints %ag||% character(0)))
   # The run restates the task among its constraints; once is enough here.

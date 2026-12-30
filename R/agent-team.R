@@ -9,8 +9,9 @@
 #' Agents that work together
 #'
 #' `ag_team()` lets agents from [ag_step()] send each other messages, in rounds,
-#' within one budget. The team is a step, so it runs in [hr_flow()], [hr_chain()]
-#' or a benchmark, and can be compared there with one agent.
+#' within one budget. The team is a step, so it runs in [hr_flow()] or in an
+#' [hr_chain()] of a benchmark, and can be compared there with one agent. A chain
+#' run by hand takes a team only without a trace of its own.
 #'
 #' @section Shapes:
 #' \describe{
@@ -35,7 +36,14 @@
 #' `DONE` when they have nothing to add.
 #'
 #' The team stops when the lead is done or all peers are, when nobody has
-#' anything new to read, after `rounds`, or when `max_usd` is used up.
+#' anything new to read, after `rounds`, or when what is left of `max_usd`, or of
+#' the run's limits, does not cover the next request. Finished work is still
+#' merged and tested then.
+#'
+#' An agent that fails is reported to those it writes to, and in a team without a
+#' lead it is tried once more. A lead that fails ends the team with an error of
+#' class `ag_step_failed`. A lead with `tools` needs enough `max_steps`, which
+#' holds for each turn.
 #'
 #' @section Coding agents:
 #' Each has its own sandbox and goes on from its own earlier patch. After a round
@@ -46,13 +54,17 @@
 #' model merges. A conflict or
 #' a failed test goes back as a message, and an agent whose patch did not merge
 #' starts next from the merged one. The task's hidden tests are not run or shown.
+#' Give all coding agents a real client, or all an offline one: a mix is refused,
+#' since an offline agent's sandbox does not isolate what a real model wrote.
 #'
 #' @param ... The agents, each from [ag_step()] and named. At least two.
 #' @param shape Who sends to whom: see Shapes.
 #' @param links For a network, a data frame with columns `from` and `to`.
 #' @param rounds The most rounds.
 #' @param max_usd The most the whole team may spend in one run, in US dollars.
-#'   What is left is divided among the agents still to work in a round.
+#'   What is left is divided among the agents still to work in a round. An agent
+#'   whose model has no registered price (see [hr_register_model()]) is refused,
+#'   since a limit in dollars could not hold it.
 #' @param task `NULL`, or a function of `(input, ctx)` that returns the
 #'   [ag_task()] the coding agents work on. Without it, the step's input or the
 #'   flow's item is used.
@@ -114,7 +126,8 @@ ag_team <- function(..., shape = c("subagents", "peers", "network"), links = NUL
   plan <- list(name = name, shape = shape, lead = lead, kinds = kinds,
                links = ag_team_links(shape, links, names(agents), lead))
   fixed <- list(shape = shape, links = plan$links, agents = lapply(agents, function(a) {
-    list(version = attr(a, "version", exact = TRUE), params = attr(a, "params", exact = TRUE))
+    list(version = attr(a, "version", exact = TRUE), params = attr(a, "params", exact = TRUE),
+         fingerprint = attr(a, "fingerprint", exact = TRUE))
   }))
   own <- list2env(list(agents = agents, run_dir = run_dir), parent = emptyenv())
   schema <- hr_schema(
@@ -220,6 +233,7 @@ ag_team_run <- function(plan, agents, p, task, run_dir, input, ctx) {
   st$spent <- 0
   st$given <- input
   if (!is.null(run_dir)) st$ctx$temp_dir <- run_dir
+  ag_team_clients(st)
   if ("coding" %in% plan$kinds) st$task <- ag_team_task(plan, task, input, ctx)
   st$inbox <- list()
   st$replies <- list()
@@ -228,12 +242,43 @@ ag_team_run <- function(plan, agents, p, task, run_dir, input, ctx) {
   st$from <- list()
   # The patches an agent's own was built on, by agent: they are in it already.
   st$holds <- list()
+  st$pending <- list()
+  st$unread <- list()
+  st$fails <- list()
+  st$refused <- list()
+  st$again <- list()
+  st$told <- list()
   st$messages <- list()
   st$log <- list()
   st$left_out <- list()
   st$merged <- list(patch = NULL, passed = NA, run_dir = NULL)
   if (plan$shape == "subagents") ag_team_led(st) else ag_team_linked(st)
   ag_team_result(st)
+}
+
+#' The agents' clients, checked before anything is spent. `max_usd` holds only what
+#' can be priced. And coding agents work on each other's code: one with an
+#' offline client may run without isolation, so it may not be given code that a
+#' real model wrote.
+#' @noRd
+ag_team_clients <- function(st) {
+  offline <- vapply(names(st$agents), function(n) {
+    client <- attr(st$agents[[n]], "ag_agent", exact = TRUE)$client() %ag||% st$ctx$client
+    if (is.null(client)) {
+      ag_abort(sprintf("Agent '%s' of the team has no client: give `client`, or run it with one.", n),
+               "gr_bad_setting")
+    }
+    model <- attr(st$agents[[n]], "resolved", exact = TRUE)$model %ag||% ag_client_model(client)
+    ag_arm_priced(list(client = client, model = model), list(values = list(budget.max_usd = st$p$max_usd)),
+                  paste("team agent", n))
+    ag_offline_client(client)
+  }, NA)
+  coders <- offline[st$plan$kinds == "coding"]
+  if (any(coders) && !all(coders)) {
+    ag_abort(paste("The coding agents of a team work on each other's code, so give them all a real client,",
+                   "or all an offline one (hr_mock_client(), a script or a replay)."), "ag_unsafe")
+  }
+  st$offline <- all(coders)
 }
 
 #' The task the coding agents share, at one commit: a branch that moves while
@@ -259,20 +304,27 @@ ag_team_linked <- function(st) {
   for (r in seq_len(st$p$rounds)) {
     st$round <- r
     got <- ag_team_turns(st, due)
-    if (identical(st$stop, "budget")) break
     for (n in names(got)) {
       done[[n]] <- got[[n]]$done
       if (!got[[n]]$new) next
       for (to in st$plan$links$to[st$plan$links$from == n]) ag_team_send(st, n, to, got[[n]]$text)
     }
+    # Merging asks no model, so work that finished before the money ran out is
+    # merged and tested too.
     fine <- ag_team_merge(st)
+    # One refusal may be of an agent's own share. When all are refused, no more
+    # work can be done.
+    if (length(got) && all(vapply(got, function(g) g$refused, NA))) st$stop <- "budget"
+    if (identical(st$stop, "budget")) break
     if (fine && st$plan$shape == "peers" && all(done)) {
       st$stop <- "done"
       break
     }
-    due <- all[all %in% names(st$inbox)]
+    due <- all[all %in% c(names(st$inbox), names(st$again))]
+    st$again <- list()
     if (!length(due)) {
-      st$stop <- if (all(done)) "done" else "settled"
+      # One the money did not allow still has something to read.
+      st$stop <- if (length(st$refused)) "budget" else if (all(done)) "done" else "settled"
       break
     }
   }
@@ -283,50 +335,85 @@ ag_team_linked <- function(st) {
 #' @noRd
 ag_team_led <- function(st) {
   lead <- st$plan$lead
+  others <- setdiff(names(st$agents), lead)
+  # One turn of the lead, or NULL when the money does not allow it.
+  ask <- function(last) {
+    said <- ag_team_turns(st, lead, last = last)[[lead]]
+    if (isTRUE(said$refused)) st$stop <- "budget"
+    if (identical(st$stop, "budget")) return(NULL)
+    if (said$failed) ag_step_fail(st$plan$name, paste0("its lead failed: ", said$text))
+    said
+  }
   for (r in seq_len(st$p$rounds + 1L)) {
     st$round <- min(r, st$p$rounds)
     last <- r > st$p$rounds
-    said <- ag_team_turns(st, lead, last = last)[[lead]]
-    if (identical(st$stop, "budget")) return(invisible())
-    if (isTRUE(said$failed)) ag_step_fail(st$plan$name, paste0("its lead failed: ", said$text))
-    jobs <- ag_team_jobs(said$text)
-    if (last || said$done || !length(jobs)) {
-      st$stop <- if (last && length(jobs)) "rounds" else "done"
+    if (is.null(said <- ask(last))) return(invisible())
+    read <- ag_team_jobs(said$text, others)
+    jobs <- read$jobs
+    # A line that was meant as a job and cannot be read is not the end.
+    slip <- length(read$bad) > 0L && !said$done
+    if (last || said$done || !(length(jobs) || slip)) {
+      st$stop <- if (last && (length(jobs) || slip)) "rounds" else "done"
+      # Only DONE: its last words were jobs, so it is asked for the answer.
+      if (!last && !nzchar(said$text) && r > 1L) ask(TRUE)
       return(invisible())
     }
-    known <- intersect(names(jobs), setdiff(names(st$agents), lead))
+    known <- intersect(names(jobs), others)
     for (n in known) ag_team_send(st, lead, n, jobs[[n]])
-    if (length(lost <- setdiff(names(jobs), known))) {
-      ag_team_send(st, "harness", lead, sprintf("There is no agent named %s. The agents are: %s.",
-                                                paste(lost, collapse = ", "),
-                                                paste(setdiff(names(st$agents), lead), collapse = ", ")))
+    if (length(lost <- c(setdiff(names(jobs), known), read$bad))) {
+      ag_team_send(st, "harness", lead, sprintf(paste(
+        "No agent was given the job under: %s. Write a line `TO: name` with nothing else on it, and",
+        "the job below it. The agents are: %s."), paste(lost, collapse = "; "), paste(others, collapse = ", ")))
     }
     # Only those with a job: a word from the harness alone waits for one.
     got <- ag_team_turns(st, known)
-    if (identical(st$stop, "budget")) return(invisible())
     for (n in names(got)) ag_team_send(st, n, lead, got[[n]]$text)
     ag_team_merge(st)
+    if (identical(st$stop, "budget")) return(invisible())
   }
 }
 
-#' The jobs in a lead's reply: a list of texts, by agent.
+#' The jobs in a lead's reply: `jobs`, a list of texts by agent, and `bad`, the
+#' lines that began as a job and name no one that can be told apart. A name may
+#' be in any case, several may share a line, and the job may begin on it.
 #' @noRd
-ag_team_jobs <- function(text) {
-  lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
-  mark <- "^[ \t*#]*TO:[ \t*]*([A-Za-z][A-Za-z0-9_-]*)[ \t*:]*$"
-  at <- grep(mark, lines)
-  jobs <- list()
-  for (i in seq_along(at)) {
-    to <- sub(mark, "\\1", lines[at[i]])
-    end <- if (i < length(at)) at[i + 1L] - 1L else length(lines)
-    body <- trimws(paste(lines[seq_len(end) > at[i]], collapse = "\n"))
-    jobs[[to]] <- paste(c(jobs[[to]], body), collapse = "\n\n")
+ag_team_jobs <- function(text, agents) {
+  lines <- strsplit(text, "\r?\n")[[1L]]
+  mark <- "^[ \t*_#`>-]*TO:"
+  tidy <- function(x) gsub("^[ \t*`:,]+|[ \t*`:,]+$", "", x)
+  who <- function(x) {
+    x <- sub("[.]+$", "", tidy(x))
+    hit <- match(tolower(c(x, gsub("^_+|_+$", "", x))), tolower(agents))
+    agents[hit[!is.na(hit)][1L]]
   }
-  jobs
+  at <- grep(mark, lines)
+  starts <- list()
+  bad <- character(0)
+  for (i in at) {
+    rest <- tidy(sub(mark, "", lines[i]))
+    several <- vapply(strsplit(rest, "[ \t]*,[ \t]*|[ \t]+and[ \t]+")[[1L]], who, "")
+    first <- sub("[ \t].*$", "", rest)
+    if (length(several) && !anyNA(several)) {
+      starts[[length(starts) + 1L]] <- list(at = i, to = unname(several), begin = "")
+    } else if (!is.na(who(first))) {
+      starts[[length(starts) + 1L]] <- list(at = i, to = who(first), begin = trimws(substring(rest, nchar(first) + 1L)))
+    } else if (nzchar(rest) && first == rest) {
+      starts[[length(starts) + 1L]] <- list(at = i, to = rest, begin = "")
+    } else bad <- c(bad, trimws(lines[i]))
+  }
+  jobs <- list()
+  for (k in seq_along(starts)) {
+    s <- starts[[k]]
+    end <- if (k < length(starts)) starts[[k + 1L]]$at - 1L else length(lines)
+    body <- trimws(paste(c(s$begin, lines[seq_along(lines) > s$at & seq_along(lines) <= end]), collapse = "\n"))
+    for (n in s$to) jobs[[n]] <- paste(c(jobs[[n]], body), collapse = "\n\n")
+  }
+  list(jobs = jobs, bad = bad)
 }
 
 #' Let each of `due` work once, on what it had before the round. Returns what
-#' each wrote: `text`, whether it is `new`, `done` and `failed`.
+#' each wrote: `text`, whether it is `new`, `done`, `failed` and `refused` for want
+#' of money.
 #' @noRd
 ag_team_turns <- function(st, due, last = FALSE) {
   inbox <- st$inbox[due]
@@ -339,9 +426,19 @@ ag_team_turns <- function(st, due, last = FALSE) {
       st$stop <- "budget"
       break
     }
-    if (hr_stop_requested()) ag_step_fail(st$plan$name, "it was asked to stop")
+    if (hr_stop_requested()) ag_step_fail(st$plan$name, "it was asked to stop", "ag_step_stopped")
     share <- left$usd / (length(due) - i + 1L)
-    out[[n]] <- ag_team_turn(st, n, inbox[[n]], share, last)
+    mail <- rbind(st$unread[[n]], inbox[[n]])
+    st$unread[[n]] <- NULL
+    out[[n]] <- ag_team_turn(st, n, mail, share, last)
+    st$refused[[n]] <- if (out[[n]]$refused) TRUE
+    if (out[[n]]$failed) {
+      # What it was sent is kept for its next turn. In a team without a lead it
+      # is tried once more; with one, the lead decides.
+      st$unread[[n]] <- mail
+      if (!out[[n]]$refused && !isTRUE(st$fails[[n]])) st$again[[n]] <- TRUE
+      st$fails[[n]] <- TRUE
+    } else st$fails[[n]] <- NULL
   }
   out
 }
@@ -383,13 +480,19 @@ ag_team_turn <- function(st, n, inbox, share, last) {
   was <- st$replies[[n]]
   text <- ag_team_text(st, n, inbox, p$max_input_chars, coding)
   res <- tryCatch(attr(agent, "ag_agent", exact = TRUE)$turn(p, text, ctx, also = list(
-    job = paste0(p$job, "\n\n", ag_team_rules(st$plan, n, last)), task = st$task, start = st$from[[n]])),
+    job = paste0(p$job, "\n\n", ag_team_rules(st$plan, n, last)), task = st$task, start = st$from[[n]],
+    start_offline = st$offline)),
     ag_step_failed = function(e) e)
+  if (inherits(res, "ag_step_stopped")) ag_step_fail(st$plan$name, "it was asked to stop", "ag_step_stopped")
   failed <- inherits(res, "ag_step_failed")
   if (failed) {
-    said <- list(text = conditionMessage(res), new = TRUE, done = FALSE, failed = TRUE)
+    why <- conditionMessage(res)
+    said <- list(text = why, new = !identical(why, st$told[[n]]), done = FALSE, failed = TRUE,
+                 refused = inherits(res, "ag_step_budget"))
+    if (said$refused) said$new <- FALSE
+    st$told[[n]] <- why
   } else {
-    said <- ag_team_said(res$text)
+    said <- c(ag_team_said(res$text), failed = FALSE, refused = FALSE)
     # The lead's words are read for jobs, which the last line may follow.
     said$new <- nzchar(said$text) && !identical(said$text, was$text)
     if (coding) {
@@ -401,18 +504,24 @@ ag_team_turn <- function(st, n, inbox, share, last) {
         if (!identical(res$patch, st$patches[[n]])) st$changed <- TRUE
         st$patches[n] <- list(res$patch)
         st$ended[[n]] <- res$status
-        if (ag_is_patch(res$patch)) st$from[[n]] <- res$patch
+        # A patch that is empty again was withdrawn, and does not come back.
+        if (usable || ag_is_patch(res$patch)) st$from[n] <- list(if (ag_is_patch(res$patch)) res$patch)
+        # Only now does its patch hold those it was given to build on.
+        if (!ag_is_patch(res$patch)) st$holds[[n]] <- NULL else if (!is.null(st$pending[[n]])) {
+          st$holds[[n]] <- st$pending[[n]]
+        }
+        st$pending[[n]] <- NULL
       }
       said$text <- paste0(said$text, sprintf("\n\n(Its run ended as: %s.)", res$status),
                           if (ag_is_patch(res$patch)) paste0("\n\nIts patch:\n", res$patch))
     }
-    # A bare DONE leaves the agent's last words standing.
+    # A bare DONE leaves the agent's last words standing, but a lead's were jobs.
     words <- ag_team_said(res$text)$text
-    res$text <- if (nzchar(words)) words else was$text %ag||% ""
+    res$text <- if (nzchar(words) || identical(n, st$plan$lead)) words else was$text %ag||% ""
     st$replies[[n]] <- res
   }
   st$log[[length(st$log) + 1L]] <- data.frame(
-    round = st$round, agent = n, status = if (failed) "failed" else res$status,
+    round = st$round, agent = n, status = if (said$refused) "budget" else if (failed) "failed" else res$status,
     done = said$done, spent_usd = st$spent - before)
   said
 }
@@ -429,6 +538,7 @@ ag_team_said <- function(text) {
 #' Deliver a message. One that holds a credential is not passed on.
 #' @noRd
 ag_team_send <- function(st, from, to, text) {
+  text <- ag_valid_text(text)
   if (length(hr_secrets_found(text))) text <- "[withheld by the harness: the message held a credential]"
   m <- data.frame(round = st$round, from = from, to = to, text = text)
   st$messages[[length(st$messages) + 1L]] <- m
@@ -482,9 +592,9 @@ ag_team_text <- function(st, n, inbox, max, coding) {
                                                                     inbox$round[i])))
   }
   mine <- st$replies[[n]]$text
-  if (length(mine) && nzchar(mine) && !length(hr_secrets_found(mine))) parts <- c(parts, mine = mine)
+  if (length(mine) && nzchar(mine) && !length(hr_secrets_found(mine))) parts <- c(parts, mine = plain(ag_valid_text(mine)))
   # A coding agent has the task in its prompt when the task is all there is.
-  if (!(coding && inherits(st$given, "ag_task"))) parts <- c(task = ag_step_input(st$given, max), parts)
+  if (!(coding && inherits(st$given, "ag_task"))) parts <- c(task = plain(ag_step_input(st$given, max)), parts)
   if (!length(parts)) return("")
   each <- if (sum(nchar(parts)) > max) max %/% length(parts) else .Machine$integer.max
   long <- nchar(parts) > each
@@ -519,11 +629,21 @@ ag_team_merge <- function(st) {
     return(!length(st$left_out))
   }
   # One that another was built on, and that has not changed since, is left to it.
-  ready <- ready[!vapply(ready, function(a) {
-    any(vapply(setdiff(ready, a), function(m) identical(st$holds[[m]][[a]], st$patches[[a]]), NA))
-  }, NA)]
-  res <- ag_team_merged(st, ready)
-  clash <- res$left_out
+  holds <- function(m, a) m != a && identical(st$holds[[m]][[a]], st$patches[[a]])
+  held <- function(a, by) any(vapply(by, holds, NA, a = a))
+  every <- ready
+  clash <- list()
+  repeat {
+    able <- setdiff(every, names(clash))
+    ready <- able[!vapply(able, held, NA, by = able)]
+    res <- ag_team_merged(st, ready)
+    new <- res$left_out
+    clash <- c(clash, new)
+    # When the one that held others' work did not merge, theirs goes in alone.
+    lost <- setdiff(able, c(ready, names(new)))
+    lost <- lost[!vapply(lost, held, NA, by = setdiff(ready, names(new)))]
+    if (!length(lost)) break
+  }
   st$left_out <- c(st$left_out, clash)
   st$merged <- list(patch = res$patch, passed = if (is.null(st$task$test)) NA else identical(res$status, "passed"),
                     run_dir = res$run_dir)
@@ -531,7 +651,7 @@ ag_team_merge <- function(st) {
     inside <- setdiff(ready, names(clash))
     for (n in names(clash)) {
       st$from[[n]] <- res$patch
-      st$holds[[n]] <- c(st$patches[inside], unlist(unname(st$holds[inside]), recursive = FALSE))
+      st$pending[[n]] <- c(st$patches[inside], unlist(unname(st$holds[inside]), recursive = FALSE))
     }
   }
   tell <- if (is.null(st$plan$lead)) ready else st$plan$lead
@@ -571,6 +691,11 @@ ag_team_merged <- function(st, ready) {
   client <- set$client() %ag||% st$ctx$client
   pre <- ag_preflight(client, config, NULL, model = attr(first, "resolved", exact = TRUE)$model %ag||%
                         ag_client_model(client))
+  # What the merged code may reach is what the strictest of the agents allows.
+  strict <- vapply(st$agents[st$plan$kinds == "coding"], function(a) {
+    isTRUE(attr(a, "ag_agent", exact = TRUE)$config$values[["safety.network"]])
+  }, NA)
+  if (!all(strict)) config$values[["safety.network"]] <- FALSE
   task <- ag_swarm_part_task(st$task, "merged", list(prompt = st$task$prompt, test = st$task$test,
                                                      test_parse = st$task$test_parse %ag||% "testthat"))
   at <- st$ctx$temp_dir %ag||% tempdir()
@@ -598,7 +723,8 @@ ag_team_result <- function(st) {
   text <- if (is.null(lead)) paste(sprintf("## %s\n\n%s", names(said), said), collapse = "\n\n") else said[[lead]]
   empty <- data.frame(round = integer(0), from = character(0), to = character(0), text = character(0))
   out <- ag_step_result(list(name = st$ctx$step %ag||% st$plan$name), text, st$stop, st$spent,
-                        passed = st$merged$passed, patch = st$merged$patch, run_dir = st$merged$run_dir)
+                        passed = st$merged$passed, patch = st$merged$patch, run_dir = st$merged$run_dir,
+                        offline = st$offline)
   more <- list(shape = st$plan$shape, rounds = st$round, replies = st$replies,
                messages = if (length(st$messages)) do.call(rbind, st$messages) else empty,
                log = do.call(rbind, st$log), left_out = st$left_out)

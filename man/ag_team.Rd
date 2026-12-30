@@ -26,7 +26,9 @@ ag_team(
 \item{rounds}{The most rounds.}
 
 \item{max_usd}{The most the whole team may spend in one run, in US dollars.
-What is left is divided among the agents still to work in a round.}
+What is left is divided among the agents still to work in a round. An agent
+whose model has no registered price (see \code{\link[=hr_register_model]{hr_register_model()}}) is refused,
+since a limit in dollars could not hold it.}
 
 \item{task}{\code{NULL}, or a function of \verb{(input, ctx)} that returns the
 \code{\link[=ag_task]{ag_task()}} the coding agents work on. Without it, the step's input or the
@@ -51,8 +53,9 @@ was sent; \code{log}, a data frame of each time an agent worked; \code{rounds}; 
 }
 \description{
 \code{ag_team()} lets agents from \code{\link[=ag_step]{ag_step()}} send each other messages, in rounds,
-within one budget. The team is a step, so it runs in \code{\link[=hr_flow]{hr_flow()}}, \code{\link[=hr_chain]{hr_chain()}}
-or a benchmark, and can be compared there with one agent.
+within one budget. The team is a step, so it runs in \code{\link[=hr_flow]{hr_flow()}} or in an
+\code{\link[=hr_chain]{hr_chain()}} of a benchmark, and can be compared there with one agent. A chain
+run by hand takes a team only without a trace of its own.
 }
 \section{Shapes}{
 
@@ -80,7 +83,14 @@ the last round it is asked once more, for its answer. Other agents write
 \code{DONE} when they have nothing to add.
 
 The team stops when the lead is done or all peers are, when nobody has
-anything new to read, after \code{rounds}, or when \code{max_usd} is used up.
+anything new to read, after \code{rounds}, or when what is left of \code{max_usd}, or of
+the run's limits, does not cover the next request. Finished work is still
+merged and tested then.
+
+An agent that fails is reported to those it writes to, and in a team without a
+lead it is tried once more. A lead that fails ends the team with an error of
+class \code{ag_step_failed}. A lead with \code{tools} needs enough \code{max_steps}, which
+holds for each turn.
 }
 
 \section{Coding agents}{
@@ -93,6 +103,8 @@ and the agent's last finished one stands. No
 model merges. A conflict or
 a failed test goes back as a message, and an agent whose patch did not merge
 starts next from the merged one. The task's hidden tests are not run or shown.
+Give all coding agents a real client, or all an offline one: a mix is refused,
+since an offline agent's sandbox does not isolate what a real model wrote.
 }
 
 \examples{

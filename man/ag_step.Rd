@@ -56,13 +56,15 @@ with the patch of the step before it applied.}
 A step (see \code{\link[=hr_step]{hr_step()}}). It returns an object of class
 \code{ag_step_result}, a list of \code{name}, \code{text} (the agent's reply), \code{status} (as
 \code{\link[=ag_run]{ag_run()}} and \code{\link[=hr_tool_loop]{hr_tool_loop()}} name it), \code{passed} (whether a coding agent's
-tests passed; \code{NA} for others), \code{patch} and \code{run_dir} (for a coding agent)
-and \code{spent_usd}. A request that failed or was refused is an error of class
-\code{ag_step_failed}.
+tests passed; \code{NA} for others), \code{patch} and \code{run_dir} (for a coding agent),
+\code{spent_usd}, and \code{offline} (whether a coding agent's client was offline). A
+request that failed or was refused is an error of class \code{ag_step_failed}, and
+so is a run a person stopped.
 }
 \description{
 \code{ag_step()} gives an agent one job and makes it a step for \code{\link[=hr_flow]{hr_flow()}} or
-\code{\link[=hr_chain]{hr_chain()}}. Each agent can have its own model, tools and limits.
+for an \code{\link[=hr_chain]{hr_chain()}} in a benchmark. Each agent can have its own model, tools
+and limits. A chain run by hand takes one only without a trace of its own.
 }
 \section{Kinds of agent}{
 

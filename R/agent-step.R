@@ -10,7 +10,8 @@
 #' An agent as a step
 #'
 #' `ag_step()` gives an agent one job and makes it a step for [hr_flow()] or
-#' [hr_chain()]. Each agent can have its own model, tools and limits.
+#' for an [hr_chain()] in a benchmark. Each agent can have its own model, tools
+#' and limits. A chain run by hand takes one only without a trace of its own.
 #'
 #' @section Kinds of agent:
 #' \describe{
@@ -66,9 +67,10 @@
 #' @return A step (see [hr_step()]). It returns an object of class
 #'   `ag_step_result`, a list of `name`, `text` (the agent's reply), `status` (as
 #'   [ag_run()] and [hr_tool_loop()] name it), `passed` (whether a coding agent's
-#'   tests passed; `NA` for others), `patch` and `run_dir` (for a coding agent)
-#'   and `spent_usd`. A request that failed or was refused is an error of class
-#'   `ag_step_failed`.
+#'   tests passed; `NA` for others), `patch` and `run_dir` (for a coding agent),
+#'   `spent_usd`, and `offline` (whether a coding agent's client was offline). A
+#'   request that failed or was refused is an error of class `ag_step_failed`, and
+#'   so is a run a person stopped.
 #' @seealso [hr_flow()], [hr_node()], [ag_run()], [hr_tool_loop()]
 #' @family agent
 #' @export
@@ -158,7 +160,14 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
     agent <- list(name = ctx$step %ag||% name, p = p, client = cl)
     if (!is.null(also$job)) agent$p$job <- also$job
     if (kind == "coding") {
-      agent$start <- if (!is.null(also$job)) also$start else if (start == "patch") ag_step_patch(input, name)
+      if (!is.null(also$job)) {
+        agent$start <- also$start
+        agent$start_offline <- also$start_offline
+      } else if (start == "patch") {
+        from <- ag_step_patch(input, name)
+        agent$start <- from$patch
+        agent$start_offline <- from$offline
+      }
       which <- if (is.null(also$task)) task else function(input, ctx) also$task
       return(ag_step_coding(agent, config, which, own$run_dir, input, ctx))
     }
@@ -184,10 +193,11 @@ print.ag_step_result <- function(x, ...) {
 
 #' What an agent step returns.
 #' @noRd
-ag_step_result <- function(agent, text, status, spent, passed = NA, patch = NULL, run_dir = NULL) {
+ag_step_result <- function(agent, text, status, spent, passed = NA, patch = NULL, run_dir = NULL,
+                           offline = NA) {
   structure(list(name = agent$name, text = paste(as.character(text), collapse = "\n"),
                  status = status, passed = passed, patch = patch, run_dir = run_dir,
-                 spent_usd = spent), class = "ag_step_result")
+                 spent_usd = spent, offline = offline), class = "ag_step_result")
 }
 
 #' An agent that answers, with tools to look things up or without. It sends
@@ -214,7 +224,10 @@ ag_step_asking <- function(agent, tools, input, ctx) {
   }
   if (!status %in% c("answered", "cut_off")) {
     why <- res$error %ag||% NA_character_
-    ag_step_fail(agent$name, if (is.na(why)) paste("it stopped at its limit on", status) else why)
+    # A limit in money, calls or tokens refused it, rather than its own steps.
+    refused <- isTRUE(res$refused) || !status %in% c("failed", "error", "steps")
+    ag_step_fail(agent$name, if (is.na(why)) paste("it stopped at its limit on", status) else why,
+                 if (refused) "ag_step_budget")
   }
   ag_step_result(agent, res$text, status, tr$spent_usd %ag||% 0)
 }
@@ -240,7 +253,9 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
             budget.max_tokens = left$tokens)
   for (k in names(most)) {
     config$values[[k]] <- min(config$values[[k]] %ag||% Inf, most[[k]])
-    if (config$values[[k]] <= 0) ag_step_fail(agent$name, "the run has nothing left to spend")
+    if (config$values[[k]] <= 0) {
+      ag_step_fail(agent$name, "the run has nothing left to spend", "ag_step_budget")
+    }
   }
   # Named as given, so a profile chosen for the task cannot put them back.
   config$given <- union(config$given, names(most))
@@ -250,6 +265,15 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
     prompt = paste0(p$job, "\n\n# The task\n\n", found$prompt,
                     if (nzchar(text)) paste0("\n\n", hr_data_framing(), "\n\n", text)),
     test = found$test, test_parse = found$test_parse %ag||% "testthat"))
+  # A real model's code runs only where it is isolated, whoever goes on with it.
+  if (ag_is_patch(agent$start) && !isTRUE(agent$start_offline) && ag_offline_client(agent$client)) {
+    kind <- ag_preflight(agent$client, config, NULL, model = asker$model)$sandbox
+    if (!isTRUE(ag_entry("sandboxes", kind, "sandbox")$isolates)) {
+      ag_abort(sprintf(paste("Agent step '%s' has an offline client and would start from a patch a real model",
+                             "wrote, which the '%s' sandbox does not isolate. Set safety.sandbox to",
+                             "\"container\", or leave `start`."), agent$name, kind), "ag_unsafe")
+    }
+  }
   own$start <- ag_step_start(agent$start, found, agent$name, isTRUE(config$values[["safety.new_tests"]]))
   if (is.null(run_dir)) run_dir <- ctx$temp_dir %ag||% tempdir()
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
@@ -259,11 +283,17 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
     for (f in list.files(dir, "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)) ctx$add_trace(hr_trace_read(f))
   })
   res <- ag_run(own, agent$client, config, model = p$model, run_dir = dir)
+  # A person who stops one agent stops what comes after it too.
+  if (identical(res$status, "stopped")) ag_step_fail(agent$name, "it was asked to stop", "ag_step_stopped")
+  if (identical(res$status, "budget") && !isTRUE(res$steps > 0) && !ag_is_patch(res$patch)) {
+    ag_step_fail(agent$name, "what is left does not cover its first request", "ag_step_budget")
+  }
   ag_step_result(agent, res$final_text %ag||% "", res$status, res$spent_usd,
-                 passed = identical(res$status, "passed"), patch = res$patch, run_dir = res$run_dir)
+                 passed = identical(res$status, "passed"), patch = res$patch, run_dir = res$run_dir,
+                 offline = ag_offline_client(agent$client))
 }
 
-#' The one patch among what a step was given, or NULL when there is none.
+#' The one result with a patch among what a step was given, or NULL.
 #' @noRd
 ag_step_patch <- function(input, name) {
   all <- if (inherits(input, "ag_step_result")) list(input) else if (is.list(input)) input
@@ -272,7 +302,7 @@ ag_step_patch <- function(input, name) {
     ag_abort(sprintf(paste("Agent step '%s' starts from a patch, and it was given %d. Have it follow one",
                            "coding agent."), name, length(had)), "gr_bad_setting")
   }
-  if (length(had)) had[[1L]]$patch
+  if (length(had)) had[[1L]]
 }
 
 #' A patch an agent may start from, for its task's `start`: one that leaves protected files alone.
@@ -290,8 +320,18 @@ ag_step_start <- function(patch, task, name, new_tests = FALSE) {
 }
 
 #' @noRd
-ag_step_fail <- function(name, why) {
-  ag_abort(sprintf("Agent step '%s' did not finish: %s.", name, sub("[.]$", "", why)), "ag_step_failed")
+ag_step_fail <- function(name, why, class = NULL) {
+  ag_abort(sprintf("Agent step '%s' did not finish: %s.", name, sub("[.]$", "", why)),
+           c(class, "ag_step_failed"))
+}
+
+#' Text a model can be sent: bytes that are not UTF-8, which a patch may hold,
+#' are written as their codes.
+#' @noRd
+ag_valid_text <- function(x) {
+  bad <- !validUTF8(x)
+  x[bad] <- iconv(x[bad], "UTF-8", "UTF-8", sub = "byte")
+  x
 }
 
 #' What the steps before an agent returned, as one text of at most `max`
@@ -317,7 +357,7 @@ ag_step_input <- function(input, max) {
                         "gr_bad_setting")
              })
   }
-  text <- one(input)
+  text <- ag_valid_text(one(input))
   if (nchar(text) <= max) return(text)
   paste0(substr(text, 1L, max), sprintf("\n[cut: %d characters in all; %d are shown]", nchar(text), max))
 }
