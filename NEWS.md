@@ -535,6 +535,12 @@
 * The guides say which version of `future` parallel requests need: 1.40.0 or
   later. With an older one, Ctrl+C in a parallel batch can be taken for the
   failure of one request, and the run goes on.
+* On R 4.5 and later a command, a git call or a sandbox works again in a C locale when a file
+  name or an argument has a letter that is not ASCII. That R refuses such a command.
+* On Windows in a C locale, files whose names are not ASCII are listed, written, unpacked and
+  given to commands under their own names. R garbled or refused such a name there.
+* A link in a knowledge folder that leads to a file of the same folder is read on Windows.
+* `gr_search()` stores `dates` without names on R before 4.3 too.
 * Text that is not ASCII is kept in a C locale. Names of files in a coding
   agent's tools, protected paths, run records, notes, commits, patches, task
   sets, experiment results and replies were written with codes such as `<c3>`,

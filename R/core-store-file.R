@@ -370,7 +370,7 @@ store_rel <- function(path) {
 #' @noRd
 store_uid_files <- function(dir) {
   if (!dir.exists(dir)) return(character(0))
-  files <- list.files(dir, pattern = "^[0-9a-f]{64}\\.json$", full.names = TRUE)
+  files <- list_files(dir, pattern = "^[0-9a-f]{64}\\.json$", full.names = TRUE)
   sort(files)
 }
 

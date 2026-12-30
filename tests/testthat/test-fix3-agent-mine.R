@@ -205,7 +205,7 @@ test_that("a patch is applied and read where the temporary folder is inside a re
     "                '-f <- function(x) x + 0\\n+f <- function(x) x + 1\\n+g <- function(x) x\\n')",
     "test <- 'test_that(\"f\", expect_equal(g(f(1)), 2))\\n'",
     "s <- list(ref = 'HEAD', hidden = list('tests/testthat/test-b.R' = test), source = list(solution = patch),",
-    "          test = c('Rscript', '-e', 'testthat::test_dir(\"tests/testthat\")'))",
+    "          test = c(file.path(R.home('bin'), 'Rscript'), '-e', 'testthat::test_dir(\"tests/testthat\")'))",
     "cat('FILES', ns$ag_swarm_files(patch), '\\n')",
     "mode <- 'diff --git a/x.sh b/x.sh\\nold mode 100644\\nnew mode 100755\\n'",
     "cat('MODE', ns$ag_swarm_files(mode), '\\n')",

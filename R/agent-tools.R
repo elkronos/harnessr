@@ -64,15 +64,125 @@ ag_shown_names <- function(x) {
 
 #' File names from text as the file functions take them: in a C locale the
 #' bytes without their mark, since R refuses a marked name there. Windows
-#' reads the mark in every locale.
+#' reads the mark in every locale, so there each name gets one: R refuses a
+#' vector of names with a mark and names without.
 #' @noRd
 ag_native_names <- function(x) {
   if (!is.character(x)) return(x)
+  if (.Platform$OS.type == "windows") return(ag_shown_names(x))
   latin <- Encoding(x) == "latin1"
   if (any(latin) && ag_c_locale()) x[latin] <- enc2utf8(x[latin])
   marked <- Encoding(x) == "UTF-8"
-  if (any(marked) && ag_c_locale() && .Platform$OS.type != "windows") Encoding(x[marked]) <- "unknown"
+  if (any(marked) && ag_c_locale()) Encoding(x[marked]) <- "unknown"
   x
+}
+
+#' `code` with file names as UTF-8. R on Windows writes every name in the
+#' session's encoding when it lists a folder, makes a temporary name or starts a
+#' program: in a C locale that garbles a name that is not ASCII, or refuses it,
+#' and a listing stops at a letter Latin-1 lacks. So there, and only there, the
+#' locale is UTF-8 while `code` runs.
+#' @noRd
+ag_utf8_names <- function(code) {
+  old <- Sys.getlocale("LC_CTYPE")
+  if (.Platform$OS.type != "windows" || !old %in% c("C", "POSIX")) return(code)
+  on.exit(Sys.setlocale("LC_CTYPE", old), add = TRUE)
+  suppressWarnings(Sys.setlocale("LC_CTYPE", ".UTF-8"))
+  code
+}
+
+#' list.files() and list.dirs() for names of any script, see ag_utf8_names().
+#' @noRd
+ag_list_files <- function(..., list = list.files) { # checked: the one place
+  names <- ag_utf8_names(list(...))
+  if (.Platform$OS.type == "windows" && ag_c_locale()) Encoding(names) <- "UTF-8"
+  names
+}
+
+#' `x` quoted for the shell, for system2(). In a C locale each byte that is not
+#' ASCII is written as a code that `printf` in the shell turns back into the byte:
+#' R refuses a command that holds the byte itself, with a mark or, from R 4.5 on,
+#' without one. Everywhere else this is shQuote().
+#' @noRd
+ag_shell_arg <- function(x) {
+  if (.Platform$OS.type == "windows" || !ag_c_locale()) return(shQuote(x))
+  latin <- Encoding(x) == "latin1"
+  if (any(latin)) x[latin] <- enc2utf8(x[latin])
+  Encoding(x) <- "unknown"
+  plain <- shQuote(x)
+  # Not shQuote() for the others: it puts all in double quotes once one has a single one.
+  vapply(seq_along(x), function(k) {
+    b <- charToRaw(paste0("'", gsub("'", "'\\''", x[k], fixed = TRUE, useBytes = TRUE), "'"))
+    high <- b > as.raw(0x7fL)
+    if (!any(high)) return(plain[k])
+    run <- rle(high)
+    end <- cumsum(run$lengths)
+    paste(vapply(seq_along(end), function(i) {
+      at <- b[(end[i] - run$lengths[i] + 1L):end[i]]
+      if (!run$values[i]) return(rawToChar(at))
+      paste0("'\"$(printf '", paste(sprintf("\\%03o", as.integer(at)), collapse = ""), "')\"'")
+    }, ""), collapse = "")
+  }, "", USE.NAMES = FALSE)
+}
+
+#' system2() with `args` quoted already, for every program this layer starts. In a
+#' C locale R refuses a letter that is not ASCII in the program's own path, in a
+#' file its output goes to and in the file system2() writes `input` to as well, so
+#' those go into the command as ag_shell_arg() writes them.
+#' @noRd
+ag_run_program <- function(command, args = character(), stdout = "", stderr = "", input = NULL, ...) {
+  plain <- function(x) !is.character(x) || !any(charToRaw(x) > as.raw(0x7fL))
+  if (.Platform$OS.type == "windows" || !ag_c_locale()) {
+    return(ag_utf8_names(
+      system2(command, args, stdout = stdout, stderr = stderr, input = input, ...) # checked: the one place
+    ))
+  }
+  if (!plain(command)) {
+    args <- c(ag_shell_arg(command), args)
+    command <- "env"
+  }
+  if (!is.null(input)) {
+    from <- tempfile("hr-input-")
+    on.exit(unlink(from, expand = FALSE), add = TRUE)
+    writeLines(input, from)
+    args <- c(args, "<", ag_shell_arg(from))
+  }
+  if (!plain(stderr)) {
+    args <- c(args, if (identical(stdout, stderr)) "2>&1" else c("2>", ag_shell_arg(stderr)))
+    stderr <- ""
+  }
+  if (!plain(stdout)) {
+    # Before "2>&1", which sends messages to where the output goes by then.
+    args <- c(">", ag_shell_arg(stdout), args)
+    stdout <- ""
+  }
+  system2(command, args, stdout = stdout, stderr = stderr, ...) # checked: the one place
+}
+
+#' The path of a program, "" where there is none. Sys.which() starts a program
+#' itself, so in a C locale it cannot look for a name that is not ASCII.
+#' @noRd
+ag_find_program <- function(name) {
+  if (.Platform$OS.type == "windows" || !ag_c_locale() || !any(charToRaw(name) > as.raw(0x7fL))) {
+    return(ag_utf8_names(unname(Sys.which(name)))) # checked: the one place
+  }
+  if (Encoding(name) == "latin1") name <- enc2utf8(name)
+  Encoding(name) <- "unknown"
+  dirs <- strsplit(Sys.getenv("PATH"), ":", fixed = TRUE)[[1L]]
+  at <- if (grepl("/", name, fixed = TRUE, useBytes = TRUE)) name else file.path(dirs, name)
+  at <- at[file.access(at, 1L) == 0L & !dir.exists(at)]
+  if (length(at)) at[1L] else ""
+}
+
+#' A new name in `dir`, as tempfile(tmpdir = ) gives it. In a C locale that one
+#' refuses a folder whose name is not ASCII, so only the last part of the name
+#' comes from tempfile().
+#' @noRd
+ag_temp_path <- function(pattern, dir, fileext = "") {
+  repeat {
+    path <- file.path(dir, basename(tempfile(pattern, fileext = fileext)))
+    if (!file.exists(path)) return(path)
+  }
 }
 
 #' Text as valid UTF-8. A tool may hand back bytes that are not (the
@@ -359,7 +469,7 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
     }
     base <- basename(s)
     files <- if (dir.exists(s)) {
-      rel <- list.files(s, recursive = TRUE, all.files = FALSE)
+      rel <- ag_list_files(s, recursive = TRUE, all.files = FALSE)
       left <- ag_knowledge_outside(s, rel)
       outside <- c(outside, file.path(base, unique(left[!is.na(left)])))
       rel <- rel[is.na(left)]
@@ -424,6 +534,8 @@ ag_knowledge_outside <- function(root, rel) {
 #' @noRd
 ag_knowledge_bytes <- function(path) {
   tryCatch({
+    # The file a link leads to: Windows may give the link's own size, 0.
+    path <- normalizePath(path, winslash = "/", mustWork = TRUE)
     size <- file.size(path)
     if (is.na(size) || !utils::file_test("-f", path)) return("unread")
     if (size > 1e6) return("large")
@@ -770,7 +882,7 @@ ag_cap_observation <- function(obs, ctx) {
       kept <- file.path(ctx$spill_dir, basename(spill))
       # A copy a crash cut short is made again.
       if (!identical(unname(tools::md5sum(kept)), unname(tools::md5sum(spill)))) {
-        tmp <- tempfile(".observation-", tmpdir = ctx$spill_dir)
+        tmp <- ag_temp_path(".observation-", dir = ctx$spill_dir)
         if (!file.copy(spill, tmp) || !isTRUE(suppressWarnings(file.rename(tmp, kept)))) {
           file.copy(spill, kept, overwrite = TRUE)
         }
@@ -900,7 +1012,7 @@ ag_guard_count <- function(g, call, obs) {
 #' bash: run a shell command in the workspace.
 #' @noRd
 tool_bash <- function(args, ctx) {
-  sh <- if (isTRUE(ctx$sandbox$isolates)) "sh" else Sys.which("sh")
+  sh <- if (isTRUE(ctx$sandbox$isolates)) "sh" else ag_find_program("sh")
   res <- ctx$sandbox$exec(c(sh, "-c", args$command), timeout = ctx$timeout %ag||% 300)
   out <- ag_stream_kept(res$stdout, "stdout", res$stdout_cut)
   err <- ag_stream_kept(res$stderr, "stderr", res$stderr_cut)
@@ -999,10 +1111,12 @@ ag_text_files <- function(sb, path = "") {
   # distinct step is resolved once.
   seen <- new.env(parent = emptyenv())
   step_in <- function(rel) {
-    v <- seen[[rel]]
+    # The bytes: a C locale cannot name a variable by other letters.
+    key <- paste(charToRaw(rel), collapse = "")
+    v <- seen[[key]]
     if (is.null(v)) {
       v <- is_in(real_of(file.path(sb$root, rel)))
-      assign(rel, v, envir = seen)
+      assign(key, v, envir = seen)
     }
     v
   }
@@ -1103,7 +1217,7 @@ tool_view <- function(args, ctx) {
   if (is.null(args$path) || identical(args$path, "")) args$path <- "."
   p <- sb$path(args$path)
   if (dir.exists(p)) {
-    entries <- list.files(p, all.files = TRUE, no.. = TRUE)
+    entries <- ag_list_files(p, all.files = TRUE, no.. = TRUE)
     entries <- entries[entries != ".git"]
     marks <- ifelse(dir.exists(file.path(p, entries)), paste0(ag_shown_names(entries), "/"),
                     ag_shown_names(entries))
@@ -1375,7 +1489,7 @@ ag_exec_tidy <- function(sb, code, leave = character(0)) {
     # Folders the run made and left empty go too, whether or not a file was in
     # them. A folder is listed before those in it, so the deepest go first.
     for (p in file.path(sb$root, rev(setdiff(sandbox_dirs(sb), had)))) {
-      if (!length(list.files(p, all.files = TRUE, no.. = TRUE))) unlink(p, recursive = TRUE, expand = FALSE)
+      if (!length(ag_list_files(p, all.files = TRUE, no.. = TRUE))) unlink(p, recursive = TRUE, expand = FALSE)
     }
     ag_tidy_undo(sb, held, leave)
   }, add = TRUE)
@@ -1510,7 +1624,7 @@ ag_tidy_place <- function(sb, path, was) {
 #' one of its folders should be. What a link leads to is not touched.
 #' @noRd
 ag_clear_way <- function(sb, path) {
-  hold <- tempfile("ag-left-", tmpdir = sb$dir %ag||% dirname(sb$root))
+  hold <- ag_temp_path("ag-left-", dir = sb$dir %ag||% dirname(sb$root))
   dir.create(hold)
   on.exit(sandbox_remove(hold), add = TRUE)
   if (!sandbox_clear_way(sb$root, ag_native_names(path), hold)) {
@@ -1604,9 +1718,14 @@ ag_filtered_test_argv <- function(sb, filter) {
   }
   code <- paste0(
     "lib <- file.path(tempdir(), 'ag-lib'); dir.create(lib, showWarnings = FALSE); ",
-    "out <- suppressWarnings(system2(file.path(R.home('bin'), 'R'), c('CMD', 'INSTALL', ",
-    "'--no-test-load', '--no-docs', '--no-html', '--no-help', '--no-byte-compile', ",
-    "paste0('--library=', lib), '.'), stdout = TRUE, stderr = TRUE)); ",
+    # The library goes in a variable: in the command, a & in its path or a letter
+    # that is not ASCII would break it.
+    "libs <- Sys.getenv('R_LIBS', NA); ",
+    "Sys.setenv(R_LIBS = paste(c(lib, .libPaths()), collapse = .Platform$path.sep)); ",
+    "out <- suppressWarnings(system2(file.path(R.home('bin'), 'R'), c('CMD', 'INSTALL', ", # checked: no path
+    "'--no-test-load', '--no-docs', '--no-html', '--no-help', '--no-byte-compile', '.'), ",
+    "stdout = TRUE, stderr = TRUE)); ",
+    "if (is.na(libs)) Sys.unsetenv('R_LIBS') else Sys.setenv(R_LIBS = libs); ",
     "if (!is.null(attr(out, 'status'))) { writeLines(utils::tail(out, 30)); ",
     "writeLines('[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'); quit(status = 1) }; ",
     ".libPaths(c(lib, .libPaths())); ",

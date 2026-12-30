@@ -149,12 +149,17 @@ test_that("a link in a knowledge folder gives no file from outside it", {
   expect_match(s, "docs/more, docs/notes.md", fixed = TRUE)
   # A link within the folder, a source that is a link and a linked file a
   # person names are all read.
-  unlink(file.path(docs, c("more", "notes.md")))
+  # Another folder: R on Windows removes no link to a folder.
+  docs <- file.path(withr::local_tempdir(), "docs")
+  dir.create(file.path(docs, "sub"), recursive = TRUE)
+  writeLines("Public.", file.path(docs, "a.md"))
+  writeLines("Deeper.", file.path(docs, "sub", "b.md"))
   link(file.path(docs, "a.md"), file.path(docs, "c.md"))
   link(docs, file.path(dir, "way"))
   files <- harnessr:::ag_knowledge_files(file.path(dir, "way"))
   expect_identical(names(files), c("docs/a.md", "docs/c.md", "docs/sub/b.md"))
   expect_null(attr(files, "outside"))
+  expect_null(attr(files, "binary"))
   link(file.path(dir, "private", "creds"), file.path(docs, "named.md"))
   expect_length(harnessr:::ag_knowledge_files(file.path(docs, "named.md")), 1L)
 })

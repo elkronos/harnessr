@@ -430,7 +430,7 @@ batch_notes_drop <- function(notes) {
 #' @noRd
 batch_recover <- function(notes, trace) {
   if (is.null(notes)) return(invisible(NULL))
-  sent <- unlist(lapply(list.files(notes, pattern = "[.]rds$", full.names = TRUE), function(f) {
+  sent <- unlist(lapply(list_files(notes, pattern = "[.]rds$", full.names = TRUE), function(f) {
     tryCatch(readRDS(f), error = function(e) NULL)
   }), recursive = FALSE)
   if (!length(sent)) return(invisible(NULL))
@@ -651,7 +651,7 @@ worker_item <- function(fn, ctx, state) {
     keep <- NULL
     if (!is.null(ctx$notes) && dir.exists(ctx$notes)) {
       open_traces <- new.env(parent = emptyenv())
-      file <- tempfile("item-", tmpdir = ctx$notes, fileext = ".rds")
+      file <- temp_path("item-", dir = ctx$notes, fileext = ".rds")
       keep <- function(open = NULL) tryCatch(suppressWarnings({
         steps <- c(list(sub$steps), lapply(open_traces$traces, function(t) t$steps))
         steps <- unlist(lapply(steps, unname), recursive = FALSE)

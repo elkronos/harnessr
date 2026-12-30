@@ -580,7 +580,7 @@ run_once <- function(dir = tempfile("once-"), outer = NULL) {
     dir.create(dir, recursive = TRUE, showWarnings = FALSE, mode = "0700")
     # A link fails when the file is there, so of two steps that ask at the same
     # moment the first one's value stands.
-    tmp <- tempfile("once-new-", tmpdir = dir)
+    tmp <- temp_path("once-new-", dir = dir)
     on.exit(unlink(tmp, expand = FALSE))
     if (!flow_put(list(value = value), tmp)) return(value)
     suppressWarnings(file.link(tmp, file))

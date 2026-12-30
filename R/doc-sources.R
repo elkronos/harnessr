@@ -75,7 +75,7 @@ gr_prepare_sources <- function(files, work_dir = tempdir(), max_tokens = 256L,
     gr_abort("Give each file a distinct, nonblank name.", class = "gr_bad_setting")
   }
   source_directory(work_dir)
-  scratch <- tempfile("sources-", tmpdir = work_dir)
+  scratch <- file.path(work_dir, basename(tempfile("sources-")))
   if (!dir.create(scratch, mode = "0700", showWarnings = FALSE)) {
     gr_abort("Could not create a private folder in `work_dir`.", class = "gr_bad_setting")
   }

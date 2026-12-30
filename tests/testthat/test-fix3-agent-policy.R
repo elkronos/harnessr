@@ -246,12 +246,13 @@ test_that("in a C locale a run leaves a protected file whose name is not ASCII a
   ask <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
   script <- c(list(ag_turn(ag_tc("e1", "edit", path = name, old_text = "x <- 1", new_text = "x <- 2"))),
               ag_fix_script())
-  res <- withr::with_locale(c(LC_CTYPE = "C"), {
+  # The workspace has the file under its name, so nothing is said to be left out.
+  expect_no_warning(res <- withr::with_locale(c(LC_CTYPE = "C"), {
     task <- ag_task(repo, ask, test = "testthat", id = "toy", protected = name)
     ag_run(task, hr_script_client(script, fallback = function(m, p) "Done."), hr_config("automated"),
            model = "mock-model", run_dir = tempfile("ag-run-"), deliver = "branch")
-  })
-  expect_identical(res$status, "passed")
+  }))
+  expect_identical(res$status, "passed", info = paste(res$status, res$error))
   expect_false(grepl("x <- 2", res$patch, fixed = TRUE))
   expect_match(res$patch, "x + 1", fixed = TRUE)
   meta <- jsonlite::read_json(file.path(res$run_dir, "run.json"))

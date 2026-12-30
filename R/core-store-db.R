@@ -400,7 +400,7 @@ store_db_check_version <- function(found) {
 #' @noRd
 store_db_migrations <- function() {
   dir <- system.file("store", "sql", package = "harnessr")
-  files <- list.files(dir, pattern = "^[0-9]{3}\\.sql$", full.names = TRUE)
+  files <- list_files(dir, pattern = "^[0-9]{3}\\.sql$", full.names = TRUE)
   names(files) <- as.integer(sub("\\.sql$", "", basename(files)))
   files[order(as.integer(names(files)))]
 }

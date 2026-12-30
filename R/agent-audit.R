@@ -98,9 +98,9 @@ audit_missing_traces <- function(result, files) {
 #' @noRd
 audit_folders <- function(dir) {
   entries <- function(with) {
-    list.files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE, include.dirs = with)
+    ag_list_files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE, include.dirs = with)
   }
-  found <- setdiff(list.dirs(dir, recursive = TRUE, full.names = FALSE), "")
+  found <- setdiff(ag_list_files(list = list.dirs, dir, recursive = TRUE, full.names = FALSE), "")
   c(found, setdiff(entries(TRUE), c(entries(FALSE), found)))
 }
 
@@ -137,7 +137,7 @@ audit_run_texts <- function(dir, nested = character(0)) {
   old <- is.list(result) && ag_result_old(dir, result)
   result_ok <- is.list(result) && (!length(result) || !is.null(names(result))) && !old
   if (!result_ok) result <- list()
-  files <- audit_sort(list.files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE))
+  files <- audit_sort(ag_list_files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE))
   for (n in nested) files <- files[!startsWith(files, paste0(n, "/"))]
   files <- files[!grepl("\\.rds$", files, ignore.case = TRUE)]
   folders <- audit_folders(dir)
@@ -391,7 +391,7 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
   base <- sub("/+$", "", path)
   if (!nzchar(base)) base <- path
   under <- function(rel) ifelse(rel == ".", base, file.path(base, rel))
-  files <- list.files(base, recursive = TRUE, all.files = TRUE, no.. = TRUE)
+  files <- ag_list_files(base, recursive = TRUE, all.files = TRUE, no.. = TRUE)
   run_rel <- audit_sort(audit_run_dirs(files))
   dirs <- under(run_rel)
   # A file belongs to a run when it lies in or under its folder.

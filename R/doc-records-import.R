@@ -1227,7 +1227,7 @@ abstract_sources <- function(x, rows = which(is.na(x$records$duplicate_of))) {
 export_paths <- function(exports) {
   ext <- c("ris", "bib", "bibtex", "txt", "nbib")
   in_dir <- function(d) {
-    f <- list.files(d, full.names = TRUE, no.. = TRUE)
+    f <- doc_list_files(d, full.names = TRUE, no.. = TRUE)
     f <- f[!dir.exists(f)]
     f <- f[tolower(tools::file_ext(f)) %in% ext]
     # Byte order, not sort(): sort() follows LC_COLLATE, so "adams" came before
@@ -1444,7 +1444,7 @@ gr_search <- function(databases, dates = NULL, limits = NULL, registration = NA_
              class = "gr_bad_search")
   }
   named <- names(dates)
-  dates <- if (is.null(dates)) NA_character_ else as.character(dates)
+  dates <- if (is.null(dates)) NA_character_ else unname(as.character(dates)) # R before 4.3 keeps names on dates
   if (length(dates) > 1L && length(dates) != length(db)) {
     gr_abort("`dates` must be one value, or one per database.", class = "gr_bad_search")
   }

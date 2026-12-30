@@ -401,7 +401,7 @@ ag_edits_config <- function(config, texts, notes_dir) {
 #' The steps of every trace of a run, its resumes' too.
 #' @noRd
 ag_edit_trace_steps <- function(res) {
-  f <- list.files(res$run_dir, pattern = "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)
+  f <- ag_list_files(res$run_dir, pattern = "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)
   n <- suppressWarnings(as.integer(sub("^.*-([0-9]+)[.]json$", "\\1", f)))
   f <- f[order(ifelse(is.na(n), 0L, n))]
   traces <- lapply(f, function(x) tryCatch(hr_trace_read(x), error = function(e) NULL))

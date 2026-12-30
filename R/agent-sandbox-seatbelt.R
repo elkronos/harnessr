@@ -66,7 +66,7 @@ ag_seatbelt_profile <- function(write, deny_read = file.path(path.expand("~"),
 #' Whether sandbox-exec can run here.
 #' @noRd
 seatbelt_available <- function() {
-  identical(unname(Sys.info()[["sysname"]]), "Darwin") && nzchar(Sys.which("sandbox-exec"))
+  identical(unname(Sys.info()[["sysname"]]), "Darwin") && nzchar(ag_find_program("sandbox-exec"))
 }
 
 #' The "seatbelt" sandbox.
@@ -88,7 +88,7 @@ sandbox_seatbelt <- function(repo, ref = "HEAD", dir = NULL, deny_read = NULL) {
     if (!is.character(argv) || !length(argv) || anyNA(argv)) {
       ag_abort("A command must be a character vector.", "gr_bad_setting")
     }
-    local(c(Sys.which("sandbox-exec"), "-p", profile, "/usr/bin/env",
+    local(c(ag_find_program("sandbox-exec"), "-p", profile, "/usr/bin/env",
             paste0("HOME=", normalizePath(home)), paste0("TMPDIR=", normalizePath(tmp)),
             paste0("R_USER=", normalizePath(home)), argv), timeout, parse)
   }

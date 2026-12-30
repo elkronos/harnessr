@@ -763,7 +763,7 @@ ag_team_merged <- function(st, ready) {
   at <- st$ctx$temp_dir %ag||% tempdir()
   dir.create(at, recursive = TRUE, showWarnings = FALSE)
   ag_merged_run(task, st$patches[ready], hr_mock_client(function(m, p) stop("no model is asked here")),
-                config, NULL, tempfile("merged-", tmpdir = at), pre$sandbox,
+                config, NULL, ag_temp_path("merged-", dir = at), pre$sandbox,
                 pre = list(sandbox = pre$sandbox, offline = pre$offline, unpriced = FALSE))
 }
 

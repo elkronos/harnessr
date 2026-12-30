@@ -2,7 +2,7 @@
 # A tool never throws at the loop: bad arguments, a path outside the
 # workspace or a failure come back as an observation that says what to fix,
 # and the guards stop a run that keeps making bad calls or repeats itself.
-# awkward folder: no [ or &, since R loads no package from a folder with "[" and one path is not quoted
+# awkward folder: no [, since R loads no package from a folder with one
 
 skip_if_no_git <- function() {
   if (!nzchar(Sys.which("git"))) skip("git is not installed")

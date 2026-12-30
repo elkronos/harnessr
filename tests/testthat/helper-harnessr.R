@@ -256,6 +256,10 @@ ag_container_ready <- function() {
 # integer's bits in a double. Takes whole numbers, given as text when they do
 # not fit an integer, and NA.
 as_int64 <- function(x) {
+  # What bit64 gives data.frame(). Before R 4.3 a table takes no such column without it.
+  if (is.null(utils::getS3method("as.data.frame", "integer64", optional = TRUE))) {
+    registerS3method("as.data.frame", "integer64", as.data.frame.vector, envir = baseenv())
+  }
   one <- function(v) {
     if (is.na(v)) return(as.raw(c(0, 0, 0, 0, 0, 0, 0, 0x80)))
     v <- as.character(v)

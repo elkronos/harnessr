@@ -292,7 +292,7 @@ ag_swarm_folder <- function(dir, tasks, planner) {
     return(kept)
   }
   # What a crash in ag_swarm_save() left is no file of another's.
-  held <- list.files(dir, all.files = TRUE, no.. = TRUE)
+  held <- ag_list_files(dir, all.files = TRUE, no.. = TRUE)
   if (length(held[!grepl("^[.]swarm-[0-9a-z]+[.]rds$", held)])) {
     ag_abort(sprintf("'%s' holds files that are not a swarm's. Give an empty or a new folder.", dir),
              "gr_bad_setting")
@@ -315,7 +315,7 @@ ag_swarm_folder <- function(dir, tasks, planner) {
 #' @noRd
 ag_swarm_save <- function(kept, dir) {
   f <- file.path(dir, "swarm.rds")
-  tmp <- tempfile(".swarm-", tmpdir = dir, fileext = ".rds")
+  tmp <- ag_temp_path(".swarm-", dir = dir, fileext = ".rds")
   on.exit(unlink(tmp, expand = FALSE), add = TRUE)
   saveRDS(kept, tmp)
   if (!isTRUE(suppressWarnings(file.rename(tmp, f))) && !file.copy(tmp, f, overwrite = TRUE)) {
@@ -450,8 +450,8 @@ ag_swarm_setup <- function(tasks, configs, client, model, sandbox, own) {
 ag_swarm_halt <- function(dir) {
   # Listed, not globbed: no pattern can escape a special character in `dir` on
   # Windows, where a backslash separates folders.
-  tasks <- list.files(file.path(dir, "runs", "swarm"), full.names = TRUE)
-  runs <- list.files(tasks, pattern = "^seed-", full.names = TRUE)
+  tasks <- ag_list_files(file.path(dir, "runs", "swarm"), full.names = TRUE)
+  runs <- ag_list_files(tasks, pattern = "^seed-", full.names = TRUE)
   # A run that resumed by itself has the result of the try before.
   going <- vapply(runs, function(r) {
     !file.exists(file.path(r, "result.json")) ||
@@ -678,7 +678,7 @@ ag_swarm_combine <- function(swarm, tasks = NULL, test = NULL, test_parse = c("t
   configs <- lapply(runs, function(r) readRDS(file.path(r$run_dir, "config.rds")))
   config <- ag_merged_limits(ag_tests_only(configs[[1L]]), configs)
   at <- file.path(dir, "combined")
-  n <- length(list.files(at)) + 1L
+  n <- length(ag_list_files(at)) + 1L
   patches <- stats::setNames(lapply(runs, `[[`, "patch"), chosen)
   res <- ag_merged_run(task, patches, hr_mock_client(function(m, p) stop("no model is asked here")),
                        config, NULL, file.path(at, paste0("try-", n)), kind,

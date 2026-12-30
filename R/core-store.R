@@ -231,12 +231,12 @@ hr_store <- function(path, content = c("full", "none"), mask = hr_options("mask_
 #' @noRd
 store_other_files <- function(path) {
   if (!dir.exists(path)) return(FALSE)
-  top <- list.files(path, all.files = TRUE, no.. = TRUE)
+  top <- list_files(path, all.files = TRUE, no.. = TRUE)
   top <- top[!grepl("^([.]tmp-)+store[.]json-[0-9a-z-]+$", top)]
   own <- c("runs", "steps", "benches", "objects")
   own <- own[dir.exists(file.path(path, own))]
   length(setdiff(top, own)) > 0L ||
-    length(list.files(file.path(path, intersect(top, own)), all.files = TRUE, no.. = TRUE)) > 0L
+    length(list_files(file.path(path, intersect(top, own)), all.files = TRUE, no.. = TRUE)) > 0L
 }
 
 #' Write store.json unless it is there. A link to a finished file fails when
@@ -309,7 +309,7 @@ print.hr_store <- function(x, ...) {
   cat(sprintf("  %s\n", x$path))
   n <- vapply(c("runs", "benches"), function(d) length(store_uid_files(file.path(x$path, d))),
               integer(1))
-  objs <- length(list.files(file.path(x$path, "objects"), pattern = "^[0-9a-f]{64}\\.json$",
+  objs <- length(list_files(file.path(x$path, "objects"), pattern = "^[0-9a-f]{64}\\.json$",
                             recursive = TRUE))
   cat(sprintf("  %d run(s), %d benchmark(s), %d other object(s)\n", n[["runs"]], n[["benches"]],
               objs))

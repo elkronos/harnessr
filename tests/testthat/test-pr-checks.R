@@ -364,7 +364,10 @@ test_that("a branch that changes every rule test has them all run", {
   none <- withr::local_tempfile()
   bp$passed_store <- function() none
   bp$`::` <- function(pkg, name) function(X, FUN, ...) lapply(X, FUN)
-  bp$run_one <- function(path, condition, bare) {
+  withr::local_envvar(HARNESSR_R_NEWEST = "", HARNESSR_R_OLDEST = "", HARNESSR_R_WINDOWS = "")
+  bp$cran_files <- function() "tests/testthat/test-cran.R"
+  bp$depends_on_system <- function(path) path == "tests/testthat/test-cran.R"
+  bp$run_one <- function(path, condition, bare, libs) {
     jobs <<- c(jobs, paste(condition, path))
     list(bad = FALSE, out = "ok")
   }
@@ -380,6 +383,55 @@ test_that("a branch that changes every rule test has them all run", {
   expect_setequal(run(c(others, bp$rule_tests[-1L])),
                   c(four(c(others, bp$rule_tests[-1L])), paste("plain", bp$rule_tests[1L])))
   expect_setequal(run(character(0)), paste("plain", bp$rule_tests))
+  # A file CRAN runs is run as CRAN does as well, and all with the newest R named.
+  mine <- "tests/testthat/test-cran.R"
+  expect_true(paste("cran", mine) %in% run(mine))
+  expect_false(paste("cran", others) %in% run(others))
+  withr::local_envvar(HARNESSR_R_NEWEST = "Rscript-new")
+  bp$library_for <- function(rscript) "newest"
+  expect_true(all(paste("newest", c(mine, others)) %in% run(c(mine, others))))
+  # The same with the oldest, and on Windows those whose result can depend on it.
+  withr::local_envvar(HARNESSR_R_OLDEST = "Rscript-old", HARNESSR_R_WINDOWS = "Rscript-win")
+  got <- run(c(mine, others))
+  expect_true(all(paste("oldest", c(mine, others)) %in% got))
+  expect_true(paste("winr", mine) %in% got)
+  expect_false(paste("winr", others) %in% got)
+})
+
+test_that("nothing is pushed without a run on the oldest R allowed and on R for Windows", {
+  bp <- before_push()
+  bad <- function(call) {
+    out <- capture.output(bad <- call)
+    expect_identical(bad, any(grepl("^FAIL", out)))
+    bad
+  }
+  for (v in list(c("4.1.3", FALSE), c("4.10.0", TRUE), c("4.3.3", TRUE), c(NA, TRUE))) {
+    bp$r_version_of <- function(rscript) v[1]
+    expect_identical(bad(bp$check_oldest("Rscript-old", "4.1")), v[2] == "TRUE")
+  }
+  expect_match(withr::with_dir(test_path("..", ".."), bp$oldest_allowed()), "^[0-9]+[.][0-9]+$")
+  rscript <- file.path(R.home("bin"), "Rscript")
+  expect_identical(bad(bp$check_windows_r(rscript)), .Platform$OS.type != "windows")
+  expect_true(bad(bp$check_windows_r(file.path(tempdir(), "none"))))
+  f <- withr::local_tempfile()
+  writeLines("test_that('sums', expect_equal(1 + 1, 2))", f)
+  expect_false(bp$depends_on_system(f))
+  for (line in c("withr::local_locale(LC_CTYPE = 'C')", "file.symlink(a, b)", "hr_experiment(workers = 2)")) {
+    writeLines(line, f)
+    expect_true(bp$depends_on_system(f))
+  }
+})
+
+test_that("as CRAN, an R named without a path is refused", {
+  skip_on_os("windows")
+  bp <- before_push()
+  withr::with_envvar(c(PATH = bp$cran_path()), {
+    for (name in c("R", "Rscript")) {
+      out <- suppressWarnings(system2(name, "--version", stdout = TRUE, stderr = TRUE))
+      expect_identical(attr(out, "status"), 1L)
+      expect_match(out, "without a path", fixed = TRUE)
+    }
+  })
 })
 
 test_that("a test run that passed is made again only when its files changed", {
@@ -405,6 +457,28 @@ test_that("a test run that passed is made again only when its files changed", {
   }
 })
 
+test_that("nothing is pushed without a run on the newest R", {
+  bp <- before_push()
+  said <- function(newest, have) {
+    bp$newest_release <- function() newest
+    bp$r_version_of <- function(rscript) have
+    out <- capture.output(bad <- bp$check_newest("Rscript-new"))
+    expect_identical(bad, any(grepl("^FAIL", out)))
+    bad
+  }
+  expect_false(said("4.6.2", "4.6.2"))
+  expect_false(said("4.6.2", "4.6.0"))
+  expect_false(said("4.6.2", "4.7.0"))
+  expect_true(said("4.6.2", "4.3.3"))
+  expect_true(said("4.10.0", "4.9.1"))
+  expect_true(said("4.6.2", NA_character_))
+  expect_true(said(NA_character_, "4.6.2"))
+  # The R in use counts only where no other is named.
+  bp$newest_release <- function() "99.0.0"
+  capture.output(bad <- bp$check_newest(""))
+  expect_true(bad)
+})
+
 test_that("the quick checks find what failed only after a long run before", {
   bp <- before_push()
   root <- normalizePath(test_path("..", ".."), winslash = "/")
@@ -424,6 +498,22 @@ test_that("the quick checks find what failed only after a long run before", {
   expect_length(in_test("  p <- gsub(\"([[*?])\", \"[\\\\1]\", x)", "  Sys.glob(p)"), 0L)
   expect_match(in_test("  y <- \"caf\u00e9\"; hr_governor(max_wall_clock_s = 1)"), "real seconds", fixed = TRUE)
   expect_match(in_test("  system2(\"git\", c(\"-C\", repo, \"status\"))"), "shQuote", fixed = TRUE)
+  f <- file.path(root, "R", "zz-quick-check.R")
+  withr::defer(unlink(f, expand = FALSE))
+  in_package <- function(line) {
+    writeLines(line, f)
+    withr::with_dir(root, bp$found_in("R/zz-quick-check.R", 1L))
+  }
+  for (call in c("system2(\"git\", \"status\")", "system(x)", "pipe(x)", "utils::browseURL(x)", "Sys.which(x)")) {
+    expect_match(in_package(call), "called directly", fixed = TRUE, info = call)
+  }
+  expect_match(in_package("tempfile('x', tmpdir = dir)"), "temp_path", fixed = TRUE)
+  expect_length(in_package("tempfile('x', tmpdir = tempdir(check = TRUE))"), 0L)
+  for (call in c("list.files(dir)", "list.dirs(dir)", "utils::untar(f, exdir = d)")) {
+    expect_match(in_package(call), "garbles a name", fixed = TRUE)
+    expect_length(in_package(paste0("ag_utf8_names(", call, ")")), 0L)
+  }
+  expect_length(in_package("ag_run_program(git, c(\"-C\", ag_shell_arg(top)))"), 0L)
   expect_length(in_test("  system2(\"git\", c(\"-C\", shQuote(repo), \"status\"))"), 0L)
   expect_match(in_test("  writeLines(c(\"#!/bin/sh\", \"true\"), f)"), "CRLF") # checked: only text
   expect_length(in_test("  skip_on_os(\"windows\")", "  writeLines(c(\"#!/bin/sh\", \"true\"), f)"), 0L)

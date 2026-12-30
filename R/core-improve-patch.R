@@ -142,7 +142,7 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
                             "delete its files: %s."), name,
                      paste(held[file.exists(held)], collapse = ", ")), class = "gr_bad_setting")
   }
-  git <- Sys.which("git")
+  git <- find_program("git")
   if (!nzchar(git)) gr_abort("Drafting a patch needs git on the PATH.", class = "gr_bad_setting")
   work <- tempfile("draft-")
   # `force`: the copy of a read-only file is read-only, and Windows keeps it.
@@ -196,7 +196,7 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   # Windows drops the carriage returns of a line and adds others.
   diff <- tempfile("draft-diff-")
   on.exit(unlink(diff), add = TRUE)
-  status <- suppressWarnings(system2(git, c("-C", shQuote(work), "-c", "core.quotePath=false",
+  status <- suppressWarnings(run_program(git, c("-C", shell_arg(work), "-c", "core.quotePath=false",
                                             "-c", "diff.noprefix=false",
                                             "-c", "diff.mnemonicPrefix=false",
                                             "-c", "diff.relative=false",
@@ -204,7 +204,7 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
                                             "-c", "core.safecrlf=false",
                                             "-c", "core.abbrev=auto",
                                             "-c", "diff.suppressBlankEmpty=false",
-                                            "-c", shQuote(paste0("core.attributesFile=", attributes_file)),
+                                            "-c", shell_arg(paste0("core.attributesFile=", attributes_file)),
                                             "diff", "--no-index", "--no-color", "--no-renames",
                                             "--no-ext-diff", "--no-textconv", "--binary",
                                             "-U3", "--inter-hunk-context=0",
@@ -285,7 +285,7 @@ patch_folder_kept <- function(repo, path, deleted = character()) {
   at <- file.path(repo, path)
   if (!dir.exists(at) || patch_is_link(at)) return(FALSE)
   key <- patch_path_key(path)
-  inside <- list.files(at, recursive = TRUE, all.files = TRUE, no.. = TRUE)
+  inside <- list_files(at, recursive = TRUE, all.files = TRUE, no.. = TRUE)
   if (!length(inside)) return(FALSE)
   inside <- patch_path_key(if (nzchar(key)) paste0(key, "/", inside) else inside)
   !all(inside %in% deleted)

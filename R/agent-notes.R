@@ -90,7 +90,7 @@ ag_notes <- function(dir, repo = NULL, accept = NULL, max_notes = NULL) {
   dir <- path.expand(dir)
   f <- file.path(dir, "settings.json")
   new <- !file.exists(f)
-  if (new && length(list.files(dir, all.files = TRUE, no.. = TRUE))) {
+  if (new && length(ag_list_files(dir, all.files = TRUE, no.. = TRUE))) {
     ag_abort(sprintf("'%s' holds files that are not notes. Give an empty or a new folder.", dir),
              "gr_bad_setting")
   }
@@ -208,7 +208,7 @@ ag_note_unseen <- function(x) {
 #' Every note, oldest first.
 #' @noRd
 ag_note_all <- function(notes) {
-  all <- lapply(list.files(file.path(notes$dir, "notes"), "[.]json$", full.names = TRUE), ag_note_read)
+  all <- lapply(ag_list_files(file.path(notes$dir, "notes"), "[.]json$", full.names = TRUE), ag_note_read)
   all[order(vapply(all, function(n) n$added, ""), vapply(all, function(n) n$id, ""),
             method = "radix")]
 }
@@ -538,7 +538,7 @@ ag_note_run_dirs <- function(runs) {
              "gr_bad_setting")
   }
   unique(unlist(lapply(runs, function(d) {
-    found <- list.files(d, "^result[.]json$", recursive = TRUE, full.names = TRUE)
+    found <- ag_list_files(d, "^result[.]json$", recursive = TRUE, full.names = TRUE)
     audit_sort(dirname(normalizePath(found, winslash = "/")))
   })))
 }
@@ -667,7 +667,7 @@ ag_notes_folder <- function(notes, to, ref = "HEAD") {
   if (!ag_is_string(ref)) ag_abort("`ref` must be one commit, branch or tag.", "gr_bad_setting")
   to <- path.expand(to)
   mine <- c("notes.md", ".notes.json")
-  has <- list.files(to, all.files = TRUE, no.. = TRUE)
+  has <- ag_list_files(to, all.files = TRUE, no.. = TRUE)
   if (length(setdiff(has, mine)) || (length(has) && !".notes.json" %in% has)) {
     ag_abort(sprintf("'%s' holds files that ag_notes_folder() did not write.", to),
              "gr_bad_setting")
@@ -714,7 +714,7 @@ ag_notes_check_tasks <- function(arms, tasks) {
     if (!inherits(config, "hr_config")) next
     from <- as.character(unique(unlist(lapply(config$values[["knowledge.sources"]], function(s) {
       if (dir.exists(s)) {
-        list.files(s, "^[.]notes[.]json$", all.files = TRUE, recursive = TRUE, full.names = TRUE)
+        ag_list_files(s, "^[.]notes[.]json$", all.files = TRUE, recursive = TRUE, full.names = TRUE)
       } else file.path(dirname(s), ".notes.json")
     }))))
     for (f in from[file.exists(from)]) {

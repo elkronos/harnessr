@@ -24,8 +24,8 @@ say which one, and why.
    in the table are examples, not the limit. Look too at any line the script
    marks `look:`. Write down what you found for each cause.
 6. When the change touches `R/`, run the whole suite: `bash run-tests.sh`.
-7. Push. Tell the person what passed, and that Windows and macOS are only tested
-   on GitHub.
+7. Push. Tell the person what passed, and that macOS, and links on Windows, are
+   only tested on GitHub.
 
 The script fetches the base it is given, and the hook reads main. Each refuses a
 branch that lacks the newest commit there.
@@ -36,6 +36,10 @@ The runs of the changed tests take a minute for every three files, so find what
 can be found without them. Step 3 stops before them when a quick check fails.
 
 - Did the last whole suite pass on this very `R/`? A failure in it comes back here.
+- Is the R here the one GitHub has? If not, unpack the newest release beside it, install
+  the packages the tests need, and name its `Rscript` in `HARNESSR_R_NEWEST`. Do the same
+  for the oldest R in `DESCRIPTION` (`HARNESSR_R_OLDEST`; conda-forge has it built) and for
+  R for Windows under Wine (`HARNESSR_R_WINDOWS`, a command that runs its `Rscript.exe`).
 - A change to `dev/ci/` or a workflow: run `test-pr-checks.R` and try the script on
   one case that should pass and one that should fail, before any long run.
 - For each new or changed test, ask what happens to it without the optional

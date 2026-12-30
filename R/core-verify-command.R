@@ -485,7 +485,7 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
     old <- setwd(wd)
     on.exit(setwd(old), add = TRUE)
   }
-  if (!nzchar(Sys.which(argv[[1]]))) {
+  if (!nzchar(find_program(argv[[1]]))) {
     return(result("error", NA_integer_,
                   stderr = sprintf("The program '%s' was not found.", argv[[1]])))
   }
@@ -545,7 +545,7 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
   # system2() quotes the program itself; the arguments are quoted here, as
   # it passes them to the shell as they are.
   exit <- withCallingHandlers(
-    tryCatch(system2(run[[1]], shQuote(run[-1]), stdout = out, stderr = err,
+    tryCatch(run_program(run[[1]], shell_arg(run[-1]), stdout = out, stderr = err,
                      timeout = timeout),
              error = function(e) NA_integer_),
     warning = function(w) {

@@ -20,7 +20,7 @@ exp_release <- function(token) {
   if (identical(.Platform$OS.type, "windows")) {
     # Windows cannot remove a directory with file.remove(). Only the
     # owner can release its claim here. Move it aside before cleanup.
-    retired <- tempfile(".retired-", tmpdir = dirname(dirname(token)))
+    retired <- temp_path(".retired-", dir = dirname(dirname(token)))
     if (file.exists(token) && isTRUE(suppressWarnings(file.rename(dirname(token), retired)))) {
       unlink(retired, recursive = TRUE, expand = FALSE)
     }
@@ -35,7 +35,7 @@ exp_release <- function(token) {
 #' @noRd
 exp_claim <- function(dir, what = "experiment", class = "hr_experiment_busy") {
   path <- file.path(dir, paste0(".", what, "-writer"))
-  tmp <- tempfile(".claim-", tmpdir = dir)
+  tmp <- temp_path(".claim-", dir = dir)
   if (!dir.create(tmp, showWarnings = FALSE, mode = "0700")) {
     gr_abort(sprintf("Cannot create the %s writer claim.", what), class = class)
   }
@@ -45,7 +45,7 @@ exp_claim <- function(dir, what = "experiment", class = "hr_experiment_busy") {
     gr_abort(sprintf("Cannot write the %s owner.", what), class = class)
   }
   if (dir.exists(path)) {
-    prior <- list.files(path, all.files = TRUE, no.. = TRUE)
+    prior <- list_files(path, all.files = TRUE, no.. = TRUE)
     if (length(prior) == 1L) {
       parts <- strsplit(prior, "_", fixed = TRUE)[[1L]]
       if (length(parts) == 3L && startsWith(parts[3L], ".claim-") &&
@@ -136,7 +136,7 @@ exp_pending_recover <- function(dir, manifest, done, count) {
   if (file.access(root, 4L) != 0L) {
     gr_abort("Cannot read the unfinished attempts.", class = "hr_experiment_busy")
   }
-  paths <- list.files(root, pattern = "^[[:xdigit:]]{64}[.]json$", full.names = TRUE)
+  paths <- list_files(root, pattern = "^[[:xdigit:]]{64}[.]json$", full.names = TRUE)
   if (!length(paths)) return(invisible(NULL))
   recorded <- exp_interrupted_read(dir, ids = TRUE)
   for (path in paths) {

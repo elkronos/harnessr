@@ -142,7 +142,7 @@ gr_inventory <- function(sources, recursive = TRUE, model = NULL,
     dir.exists(sources)
   root <- if (is_dir) sources else NA_character_
   walk <- function(d) {
-    f <- list.files(d, full.names = TRUE, recursive = recursive, no.. = TRUE)
+    f <- doc_list_files(d, full.names = TRUE, recursive = recursive, no.. = TRUE)
     f[!dir.exists(f)]
   }
   if (is_dir) {
@@ -554,4 +554,26 @@ print.gr_inventory <- function(x, ...) {
                 nrow(none), paste(sprintf(".%s (%d)", nm, as.integer(e)), collapse = ", ")))
   }
   invisible(x)
+}
+
+#' `code` with file names as UTF-8. R on Windows writes every name in the
+#' session's encoding when it lists a folder, makes a temporary name or starts a
+#' program: in a C locale that garbles a name that is not ASCII, or refuses it,
+#' and a listing stops at a letter Latin-1 lacks. So there, and only there, the
+#' locale is UTF-8 while `code` runs.
+#' @noRd
+doc_utf8_names <- function(code) {
+  old <- Sys.getlocale("LC_CTYPE")
+  if (.Platform$OS.type != "windows" || !old %in% c("C", "POSIX")) return(code)
+  on.exit(Sys.setlocale("LC_CTYPE", old), add = TRUE)
+  suppressWarnings(Sys.setlocale("LC_CTYPE", ".UTF-8"))
+  code
+}
+
+#' list.files() and list.dirs() for names of any script, see doc_utf8_names().
+#' @noRd
+doc_list_files <- function(..., list = list.files) { # checked: the one place
+  names <- doc_utf8_names(list(...))
+  if (.Platform$OS.type == "windows" && Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) Encoding(names) <- "UTF-8"
+  names
 }

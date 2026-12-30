@@ -390,10 +390,10 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   own$start <- ag_step_start(agent$start, found, agent$name, isTRUE(config$values[["safety.new_tests"]]))
   if (is.null(run_dir)) run_dir <- ctx$temp_dir %ag||% tempdir()
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
-  dir <- tempfile(paste0(gsub("[^A-Za-z0-9_-]", "-", agent$name), "-"), tmpdir = run_dir)
+  dir <- ag_temp_path(paste0(gsub("[^A-Za-z0-9_-]", "-", agent$name), "-"), dir = run_dir)
   # Added whether the run ends or fails, from what it saved.
   on.exit(if (is.function(ctx$add_trace)) {
-    for (f in list.files(dir, "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)) ctx$add_trace(hr_trace_read(f))
+    for (f in ag_list_files(dir, "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)) ctx$add_trace(hr_trace_read(f))
   })
   # ag_run() makes the traces, so it is told who asks.
   was <- ag_state$run_begun

@@ -881,7 +881,7 @@ ag_restore_harness_files <- function(sb, cp, run_dir, name) {
     if (is.null(notes) && file.exists(kept)) notes <- readBin(kept, "raw", file.size(kept))
     if (length(notes)) sb$write(ag_scratch_rel(name), notes)
   }
-  spilled <- list.files(file.path(run_dir, "spill"), full.names = TRUE)
+  spilled <- ag_list_files(file.path(run_dir, "spill"), full.names = TRUE)
   for (f in spilled[!dir.exists(spilled)]) {
     sb$write(paste0(ag_spill_rel, "/", basename(f)), readBin(f, "raw", file.size(f)))
   }
@@ -1317,7 +1317,7 @@ ag_run_dir <- function(run_dir) {
     ag_abort(paste0("Give `run_dir`, one folder path for the run's record, such as ",
                     "run_dir = \"runs/first\". Nothing was sent or written."), "gr_bad_setting")
   }
-  if (dir.exists(run_dir) && length(list.files(run_dir, all.files = TRUE, no.. = TRUE))) {
+  if (dir.exists(run_dir) && length(ag_list_files(run_dir, all.files = TRUE, no.. = TRUE))) {
     ag_abort(sprintf("The run folder '%s' is not empty.", run_dir), "gr_bad_setting")
   }
   dir.create(file.path(run_dir, "spill"), recursive = TRUE, showWarnings = FALSE)
@@ -1334,11 +1334,11 @@ ag_run_dir <- function(run_dir) {
 ag_run_claim <- function(run_dir) {
   run_dir <- normalizePath(run_dir, winslash = "/")
   path <- file.path(run_dir, ".running")
-  held <- list.files(path, all.files = TRUE, no.. = TRUE)
+  held <- ag_list_files(path, all.files = TRUE, no.. = TRUE)
   if (length(held) == 1L && ag_run_owner_gone(file.path(path, held), run_dir)) {
     ag_run_release(file.path(path, held))
   }
-  tmp <- tempfile(".running-", tmpdir = run_dir)
+  tmp <- ag_temp_path(".running-", dir = run_dir)
   on.exit(unlink(tmp, recursive = TRUE, expand = FALSE), add = TRUE)
   own <- paste(ag_run_host(), Sys.getpid(), basename(tmp), sep = "_")
   if (!dir.create(tmp, showWarnings = FALSE)) {
@@ -1393,7 +1393,7 @@ ag_run_owner_gone <- function(file, run_dir) {
   if (pid == Sys.getpid()) return(!basename(file) %in% ag_state$claims)
   if (!identical(.Platform$OS.type, "windows")) return(identical(tools::pskill(pid, 0L), FALSE))
   # On Windows pskill() ends the process whatever the signal.
-  said <- tryCatch(suppressWarnings(system2(
+  said <- tryCatch(suppressWarnings(ag_run_program(
     "tasklist", c("/NH", "/FO", "CSV", "/FI", shQuote(paste("PID eq", pid), type = "cmd")),
     stdout = TRUE, stderr = FALSE)), error = function(e) NULL)
   length(said) > 0L && is.null(attr(said, "status")) &&
@@ -2435,7 +2435,7 @@ ag_read_result <- function(run_dir) {
 ag_line_ends <- function(top) {
   get <- function(...) {
     ag_without_git_context(suppressWarnings(
-      system2(Sys.which("git"), shQuote(c("-C", top, "config", ...)), stdout = TRUE,
+      ag_run_program(ag_find_program("git"), ag_shell_arg(c("-C", top, "config", ...)), stdout = TRUE,
               stderr = FALSE)))
   }
   ends <- unlist(lapply(c("core.autocrlf", "core.eol"), function(key) {
@@ -2944,7 +2944,7 @@ ag_log_base_commit <- function(tr, meta, sb, task) {
 #' there is none.
 #' @noRd
 ag_resume_segments <- function(run_dir) {
-  f <- list.files(run_dir, pattern = "^trace-resume-[0-9]+\\.json$")
+  f <- ag_list_files(run_dir, pattern = "^trace-resume-[0-9]+\\.json$")
   if (!length(f)) return(0L)
   max(as.integer(sub("^trace-resume-([0-9]+)\\.json$", "\\1", f)))
 }

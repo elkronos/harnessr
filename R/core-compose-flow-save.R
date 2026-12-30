@@ -258,7 +258,7 @@ flow_secret_marks <- function() {
 #' The ledgers of a run's steps, one file for each time a step ran for `arm`.
 #' @noRd
 flow_ledgers <- function(dir, arm = "") {
-  list.files(dir, paste0("^spending-", if (nzchar(arm)) paste0(arm, "-"), "[0-9]{6,}[.]txt$"), full.names = TRUE)
+  list_files(dir, paste0("^spending-", if (nzchar(arm)) paste0(arm, "-"), "[0-9]{6,}[.]txt$"), full.names = TRUE)
 }
 
 #' Add a line to a step's ledger. The line is ended before it is written, so

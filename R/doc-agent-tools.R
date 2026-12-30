@@ -48,7 +48,7 @@ doc_tool_walk <- function(root, max_dirs = 5000L) {
     d <- todo[1]
     todo <- todo[-1]
     seen <- seen + 1L
-    here <- list.files(if (nzchar(d)) file.path(root, d) else root, all.files = FALSE, no.. = TRUE)
+    here <- doc_list_files(if (nzchar(d)) file.path(root, d) else root, all.files = FALSE, no.. = TRUE)
     if (!length(here)) next
     rel <- if (nzchar(d)) paste0(d, "/", here) else here
     full <- file.path(root, rel)

@@ -1291,14 +1291,14 @@ corpus_sources <- function(sources, recursive = FALSE, quiet = FALSE) {
   if (is.character(sources) && length(sources) == 1L && !is.na(sources) &&
       dir.exists(sources)) {
     ext <- known_extensions()
-    files <- list.files(sources, full.names = TRUE, recursive = recursive, no.. = TRUE)
+    files <- doc_list_files(sources, full.names = TRUE, recursive = recursive, no.. = TRUE)
     files <- files[!dir.exists(files)]
     keep <- tolower(tools::file_ext(files)) %in% ext
     skipped <- corpus_sort_paths(files[!keep])
     # Files sitting further down that a non-recursive scan never looked at. The
     # single most likely reason a directory looks empty.
     below <- if (recursive) character(0) else {
-      deep <- list.files(sources, full.names = TRUE, recursive = TRUE, no.. = TRUE)
+      deep <- doc_list_files(sources, full.names = TRUE, recursive = TRUE, no.. = TRUE)
       deep <- deep[!dir.exists(deep)]
       deep <- setdiff(deep, files)
       corpus_sort_paths(deep[tolower(tools::file_ext(deep)) %in% ext])

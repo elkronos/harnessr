@@ -475,8 +475,7 @@ test_that("a file a test run replaced with a folder is put back, the model's and
 test_that("a link a test run left or changed is undone, and what it leads to is not touched", {
   outside <- withr::local_tempdir()
   # Windows may not allow this user to make one.
-  if (!isTRUE(suppressWarnings(file.symlink(outside, file.path(outside, "try"))))) return(expect_true(TRUE))
-  unlink(file.path(outside, "try"), expand = FALSE)
+  if (!isTRUE(suppressWarnings(file.symlink(outside, withr::local_tempfile())))) return(expect_true(TRUE))
   sb <- ag_sandbox(ag_toy_fix_repo(list("b.txt" = "b\n", "d/c.txt" = "c\n", "d/e.txt" = "e\n",
                                         "gone.txt" = "g\n")))
   withr::defer(sb$dispose())
@@ -546,7 +545,8 @@ test_that("a pipe a test run left in the place of a file does not stop the readi
     f <- file.path(sb$root, p)
     unlink(f, expand = FALSE)
     # Where no pipe can be made the file is only gone, and comes back the same.
-    if (nzchar(Sys.which("mkfifo"))) system2("mkfifo", shQuote(f))
+    # The mkfifo of Rtools on Windows makes a file of another name.
+    if (.Platform$OS.type != "windows" && nzchar(Sys.which("mkfifo"))) system2("mkfifo", shQuote(f))
   }
   harnessr:::ag_exec_tidy(sb, for (p in c("R/a.R", "b.txt")) pipe_at(p))
   expect_identical(sb$diff(), before)

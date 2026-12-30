@@ -610,5 +610,5 @@ store_fetch_all <- function(store, type, kind = NULL) {
 #' @noRd
 store_object_kinds <- function(store) {
   if (inherits(store, "hr_store_db")) return(store_db_kinds(store))
-  sort(basename(list.dirs(file.path(store$path, "objects"), recursive = FALSE)))
+  sort(basename(list_files(list = list.dirs, file.path(store$path, "objects"), recursive = FALSE)))
 }

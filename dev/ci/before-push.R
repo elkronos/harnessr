@@ -9,9 +9,11 @@
 # commit in a library of its own, reads the added lines for
 # each known mistake, runs every mode of pr-checks.R, records the layer map
 # again, and runs the tests of the repository's own rules and the changed test
-# files, those four times: as they are, with base R acting as it does on
-# Windows, in a temporary folder with an awkward path, and without the optional
-# packages, as most checks on GitHub run. It exits 1 when any of these fails.
+# files: as they are, with base R acting as it does on Windows, in a temporary
+# folder with an awkward path, without the optional packages, as most checks on
+# GitHub run, and on the newest R, the oldest one DESCRIPTION allows and R for
+# Windows. Those CRAN runs are run as CRAN runs them too. It exits 1 when any of
+# these fails, or when one of those versions of R is not there to run them.
 # When all pass it writes the commit to .git/before-push-passed, which
 # dev/hooks/pre-push looks for.
 # CONTRIBUTING.md, "Before every push", lists the mistakes and what to check by
@@ -110,6 +112,30 @@ found_in <- function(path, lines) {
       if (any(vapply(sides, plain, NA)) && !all(vapply(sides, direct, NA))) {
         note(k$lines, "a path from normalizePath() beside one made another way: on Windows their slashes differ")
       }
+    }
+  }
+  # In a C locale the newest R refuses a command with a letter that is not ASCII.
+  if (startsWith(path, "R/")) {
+    for (fun in c("system", "system2", "pipe", "shell", "browseURL", "Sys.which")) {
+      for (k in calls_of(path, fun)) {
+        if (fun == "Sys.which" && is.character(k$call[[2L]])) next
+        note(k$lines, sprintf(paste("%s() called directly: a letter that is not ASCII stops it in a C locale;",
+                                    "use run_program() or find_program(), ag_ ones in the agent layer"), fun))
+      }
+    }
+  }
+  if (startsWith(path, "R/")) {
+    for (k in calls_of(path, "tempfile")) {
+      dir <- as.list(k$call)$tmpdir
+      if (!is.null(dir) && !(is.call(dir) && identical(dir[[1L]], quote(tempdir)))) {
+        note(k$lines, paste("tempfile(tmpdir = ) refuses an accented folder on Windows in a C locale;",
+                            "use temp_path() or ag_temp_path()"))
+      }
+    }
+    for (fun in c("list.files", "list.dirs", "untar")) for (k in calls_of(path, fun)) {
+      if (any(grepl("utf8_names(", src[k$lines], fixed = TRUE))) next
+      note(k$lines, sprintf(paste("%s() garbles a name that is not ASCII on Windows in a C locale;",
+                                  "use list_files() or utf8_names(), ag_ or doc_ ones in those layers"), fun))
     }
   }
   # A path that is a name of its own in a git command: a space, & or [ in it splits it.
@@ -290,6 +316,109 @@ install_here <- function() {
 # `bare` has only the packages the check on GitHub installs.
 conditions <- c("plain", "windows", "awkward", "bare")
 
+# The files CRAN runs, as `R CMD check --as-cran` runs them: with the tests for
+# CRAN's time limit left out, the required packages only, and an R and an Rscript
+# first on the path that do nothing but refuse, since that check has them.
+cran_files <- function() file.path("tests/testthat", grep("^test-", readLines("tests/cran-tests.txt"), value = TRUE))
+
+cran_path <- function() {
+  dir <- tempfile("before-push-cran-")
+  dir.create(dir)
+  for (name in c("R", "Rscript")) {
+    writeLines(c("#!/bin/sh", sprintf("echo \"'%s' should not be used without a path\" >&2", name), "exit 1"),
+               file.path(dir, name))
+  }
+  Sys.chmod(file.path(dir, c("R", "Rscript")), "755")
+  paste(dir, Sys.getenv("PATH"), sep = .Platform$path.sep)
+}
+
+# GitHub runs the newest R. The environment variable HARNESSR_R_NEWEST names its
+# Rscript where the R here is older, and each changed test file runs with it too.
+# check_newest() refuses to go on without one, so no push skips it.
+newest_release <- function() {
+  at <- "https://cran.r-project.org/src/base/VERSION-INFO.dcf"
+  got <- tryCatch(suppressWarnings(readLines(at)), error = function(e) character(0))
+  sub("^Release: *", "", grep("^Release:", got, value = TRUE))[1L]
+}
+
+r_version_of <- function(rscript) {
+  got <- tryCatch(suppressWarnings(system2(rscript, c("-e", shQuote("cat(format(getRversion()))")),
+                                           stdout = TRUE, stderr = FALSE)), error = function(e) character(0))
+  got <- grep("^[0-9.]+$", got, value = TRUE)
+  if (length(got)) got[1L] else NA_character_
+}
+
+check_newest <- function(rscript = Sys.getenv("HARNESSR_R_NEWEST")) {
+  want <- newest_release()
+  if (is.na(want)) {
+    cat("FAIL the newest release of R could not be read from CRAN\n")
+    return(TRUE)
+  }
+  series <- function(v) numeric_version(sub("^([0-9]+[.][0-9]+).*", "\\1", v))
+  have <- if (nzchar(rscript)) r_version_of(rscript) else format(getRversion())
+  if (!is.na(have) && series(have) >= series(want)) {
+    cat("ok   the tests run on R", have, "and the newest release is", want, "\n")
+    return(FALSE)
+  }
+  cat(sprintf("FAIL GitHub tests on R %s and the newest one here is %s.\n", want, have),
+      "     Set HARNESSR_R_NEWEST to the Rscript of R ", want, " (CONTRIBUTING.md, \"Before every push\").\n", sep = "")
+  TRUE
+}
+
+# The other versions of R the tests run with, and the environment variable that
+# names the Rscript of each. HARNESSR_R_WINDOWS is a command that runs the
+# Rscript.exe of R for Windows, under Wine where this is not Windows.
+other_r <- c(newest = "HARNESSR_R_NEWEST", oldest = "HARNESSR_R_OLDEST", winr = "HARNESSR_R_WINDOWS")
+
+oldest_allowed <- function() {
+  sub(".*R [(]>= *([0-9]+[.][0-9]+).*", "\\1", read.dcf("DESCRIPTION", "Depends")[1L])
+}
+
+check_oldest <- function(rscript = Sys.getenv("HARNESSR_R_OLDEST"), want = oldest_allowed()) {
+  have <- if (nzchar(rscript)) r_version_of(rscript) else format(getRversion())
+  if (!is.na(have) && identical(sub("^([0-9]+[.][0-9]+).*", "\\1", have), want)) {
+    cat("ok   the tests run on R", have, "and the oldest one allowed is", want, "\n")
+    return(FALSE)
+  }
+  cat(sprintf("FAIL GitHub tests on R %s and no such R is named here.\n", want),
+      "     Set HARNESSR_R_OLDEST to its Rscript (CONTRIBUTING.md, \"Before every push\").\n", sep = "")
+  TRUE
+}
+
+check_windows_r <- function(rscript = Sys.getenv("HARNESSR_R_WINDOWS")) {
+  code <- shQuote("cat(.Platform$OS.type)")
+  got <- if (nzchar(rscript)) {
+    tryCatch(suppressWarnings(system2(rscript, c("-e", code), stdout = TRUE, stderr = FALSE)),
+             error = function(e) character(0))
+  } else .Platform$OS.type
+  if ("windows" %in% trimws(got)) {
+    cat("ok   the tests that depend on the system run on R for Windows\n")
+    return(FALSE)
+  }
+  cat("FAIL GitHub tests on Windows and no R for Windows is named here.\n",
+      "     Set HARNESSR_R_WINDOWS to a command that runs its Rscript.exe",
+      " (CONTRIBUTING.md, \"Before every push\").\n", sep = "")
+  TRUE
+}
+
+# The test files whose result can depend on the system: they name it, or work
+# with locales, links, programs, processes or folders a program works in.
+system_words <- paste0("LC_CTYPE|LC_ALL|symlink|[.]Platform|on_os|mkfifo|system2|workers|hr_parallel|",
+                       "Sys[.]glob|sandbox|ag_run|list[.]files|encoding|Encoding|\\\\r\\\\n")
+depends_on_system <- function(path) any(grepl(system_words, readLines(path, warn = FALSE)))
+
+library_for <- function(rscript) {
+  lib <- tempfile("before-push-newest-")
+  dir.create(lib)
+  code <- sprintf("install.packages('.', lib = '%s', repos = NULL, type = 'source')", lib)
+  log <- suppressWarnings(system2(rscript, c("-e", shQuote(code)), stdout = TRUE, stderr = TRUE, env = "R_LIBS="))
+  if (!dir.exists(file.path(lib, "harnessr"))) {
+    cat(utils::tail(log, 20L), sep = "\n")
+    stop("The package could not be installed with ", rscript, ".", call. = FALSE)
+  }
+  lib
+}
+
 # A library of links to those packages and what they need. Their names are read
 # from the action that installs them, so the two cannot differ.
 bare_library <- function() {
@@ -344,10 +473,15 @@ as_windows <- function(names_log) {
 }
 
 # One test file under one condition, in its own process.
-run_one <- function(path, condition, bare = NULL) {
+run_one <- function(path, condition, bare = NULL, libs = NULL) {
   names_log <- tempfile("names-")
   code <- c(
-    "source('dev/ci/before-push.R')",
+    if (condition != "winr") "source('dev/ci/before-push.R')",
+    # Wine says it made a link and makes none, as if the user may not make one.
+    if (condition == "winr") c(
+      "suppressMessages(library(harnessr))",
+      "local({ old <- base::file.symlink; e <- baseenv(); unlockBinding('file.symlink', e)",
+      "assign('file.symlink', function(from, to) old(from, to) & file.exists(to), envir = e) })"),
     if (condition == "windows") sprintf("as_windows('%s')", names_log),
     "library(testthat)",
     # A test that GitHub skips on Windows is skipped here too.
@@ -364,17 +498,22 @@ run_one <- function(path, condition, bare = NULL) {
     says <- grep("^# awkward folder: no ", readLines(path, warn = FALSE), value = TRUE)
     name <- "a[b]&c-\u00e9"
     if (any(grepl("no [[]", says))) name <- "a&c-\u00e9"
-    if (any(grepl("no [[] or &", says))) name <- "c-\u00e9"
     if (any(grepl("no accent", says))) name <- "a[b]&c"
     tmp <- file.path(tempfile("odd-"), name)
     dir.create(tmp, recursive = TRUE)
     env <- c(paste0("TMPDIR=", shQuote(tmp)), "TZ=Pacific/Kiritimati")
   }
-  if (condition == "bare") {
+  if (condition %in% c("bare", "cran")) {
     none <- shQuote(file.path(bare, "none"))
     env <- c(paste0("R_LIBS=", shQuote(bare)), paste0("R_LIBS_SITE=", none), paste0("R_LIBS_USER=", none))
   }
-  log <- suppressWarnings(system2("Rscript", f, stdout = TRUE, stderr = TRUE, env = env))
+  rscript <- file.path(R.home("bin"), "Rscript")
+  if (condition == "cran") env <- c(env, "NOT_CRAN=false", paste0("PATH=", shQuote(cran_path())))
+  if (condition %in% names(other_r)) {
+    rscript <- Sys.getenv(other_r[[condition]])
+    env <- paste0("R_LIBS=", shQuote(libs[[condition]]))
+  }
+  log <- suppressWarnings(system2(rscript, f, stdout = TRUE, stderr = TRUE, env = env))
   bad <- !is.null(attr(log, "status"))
   refused <- if (file.exists(names_log)) unique(readLines(names_log))
   list(bad = bad, out = c(sprintf("%s %-8s %s", if (bad) "FAIL" else "ok  ", condition, path),
@@ -404,7 +543,12 @@ passed_key <- function(path, condition, tree) {
   on.exit(unlink(f))
   writeLines(c(tree[!other & !grepl("^(dev|[.]github)/|^[^/]*[.]md$|^tests/cran-tests", file)], condition,
                code(run_one), if (condition == "windows") code(as_windows),
-               if (condition == "bare") code(bare_library), R.version.string), f)
+               if (condition %in% c("bare", "cran")) code(bare_library),
+               if (condition == "cran") code(cran_path), R.version.string,
+               if (condition %in% names(other_r)) {
+                 suppressWarnings(system2(Sys.getenv(other_r[[condition]]), c("-e", shQuote("cat(R.version.string)")),
+                                          stdout = TRUE, stderr = FALSE))
+               }), f)
   unname(tools::md5sum(f))
 }
 
@@ -422,6 +566,17 @@ check_changed_tests <- function(base, head) {
   jobs <- rbind(expand.grid(path = files, condition = conditions, stringsAsFactors = FALSE),
                 data.frame(path = rest, condition = rep("plain", length(rest))))
   bare <- if (length(files)) bare_library()
+  cran <- intersect(files, cran_files())
+  jobs <- rbind(jobs, data.frame(path = cran, condition = rep("cran", length(cran))))
+  libs <- list()
+  for (which in names(other_r)) {
+    rscript <- Sys.getenv(other_r[[which]])
+    if (!nzchar(rscript)) next
+    mine <- if (which == "winr") Filter(depends_on_system, files) else files
+    if (!length(mine)) next
+    libs[[which]] <- library_for(rscript)
+    jobs <- rbind(jobs, data.frame(path = mine, condition = which))
+  }
   # A run that passed on the very same files is not made again.
   store <- passed_store()
   tree <- git("ls-tree", "-r", head)
@@ -432,12 +587,12 @@ check_changed_tests <- function(base, head) {
   keys <- keys[!done]
   if (!nrow(jobs)) return(FALSE)
   got <- parallel::mclapply(seq_len(nrow(jobs)), function(i) {
-    out <- run_one(jobs$path[i], jobs$condition[i], bare)
+    out <- run_one(jobs$path[i], jobs$condition[i], bare, libs)
     if (!out$bad && nzchar(keys[i])) cat(paste0(keys[i], "\n"), file = store, append = TRUE)
     # Said at once, so that the first failure can be looked at while the rest run.
     if (out$bad) message(out$out[1])
     out
-  }, mc.cores = min(3L, nrow(jobs)), mc.preschedule = FALSE)
+  }, mc.cores = min(max(3L, parallel::detectCores() - 2L), nrow(jobs)), mc.preschedule = FALSE)
   for (g in got) cat(g$out, sep = "\n")
   any(vapply(got, function(g) !is.list(g) || g$bad, NA))
 }
@@ -479,7 +634,8 @@ if (sys.nframe() == 0L) {
   install_here()
   bad <- c(known = check_known(args[1], args[2]), races = check_races(),
            cleanups = check_cleanups(),
-           versions = check_versions(), layers = check_layers())
+           versions = check_versions(), `newest R` = check_newest(), `oldest R` = check_oldest(),
+           `R for Windows` = check_windows_r(), layers = check_layers())
   for (m in c("tests", "deps", "lint", "namespace", "commits", "dashes")) {
     cat("--", m, "\n")
     bad[m] <- system2("Rscript", c("dev/ci/pr-checks.R", m, args)) != 0L

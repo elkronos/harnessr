@@ -116,7 +116,7 @@ ag_diagnose <- function(path) {
   if (!ag_is_string(path) || !dir.exists(path)) {
     ag_abort("`path` must be a run folder or a folder of runs.", "gr_bad_setting")
   }
-  found <- list.files(path, pattern = "^result\\.json$", recursive = TRUE, full.names = TRUE)
+  found <- ag_list_files(path, pattern = "^result\\.json$", recursive = TRUE, full.names = TRUE)
   dirs <- audit_sort(unique(dirname(found)))
   parts <- lapply(dirs, ag_diag_run)
   runs <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "run")) else ag_diag_run_row()
@@ -268,7 +268,7 @@ ag_diag_line <- function(text) {
 #' give). Named by segment: "0" is the first, "<k>" is resume k.
 #' @noRd
 ag_diag_trace_files <- function(dir) {
-  more <- list.files(dir, pattern = "^trace-resume-[0-9]+\\.json$")
+  more <- ag_list_files(dir, pattern = "^trace-resume-[0-9]+\\.json$")
   k <- suppressWarnings(as.numeric(sub("^trace-resume-([0-9]+)\\.json$", "\\1", more)))
   keep <- order(k, more)
   files <- c(file.path(dir, "trace.json"), file.path(dir, more[keep]))

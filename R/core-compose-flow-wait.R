@@ -50,7 +50,7 @@ hr_flow_waiting <- function(save_dir) {
 #' The questions in a folder, each with its file and its answer, if any.
 #' @noRd
 flow_questions <- function(dir) {
-  files <- list.files(dir, "^ask-.*[.]rds$", recursive = TRUE, full.names = TRUE)
+  files <- list_files(dir, "^ask-.*[.]rds$", recursive = TRUE, full.names = TRUE)
   got <- lapply(files, function(f) {
     q <- flow_question_read(f)
     if (is.null(q)) return(NULL)

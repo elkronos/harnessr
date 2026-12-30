@@ -392,7 +392,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
 #' largest of `run_usd` and those the folder records.
 #' @noRd
 ag_pairing_failed_spend <- function(dir, run_usd = NULL) {
-  old <- list.files(dir, pattern = "^pairing-failed-[0-9]+$", full.names = TRUE)
+  old <- ag_list_files(dir, pattern = "^pairing-failed-[0-9]+$", full.names = TRUE)
   number <- function(x) {
     x <- suppressWarnings(as.numeric(unlist(x)))
     if (length(x) == 1L && is.finite(x) && x >= 0) x else NA_real_

@@ -74,7 +74,7 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
       suppressWarnings(file.remove(spill))
       # One that cannot be removed is left, and the copy gets another name.
       if (path_link(spill) != "none") {
-        spill <- tempfile("observation-", tmpdir = dir, fileext = ".txt")
+        spill <- temp_path("observation-", dir = dir, fileext = ".txt")
       }
     }
     if (!spill_write(charToRaw(keep_utf8(raw_text)), spill)) spill <- NA_character_
@@ -166,7 +166,7 @@ spill_write <- function(bytes, path) {
       identical(tryCatch(readBin(path, "raw", length(bytes)), error = function(e) NULL), bytes)
   }
   if (holds()) return(TRUE)
-  tmp <- tempfile(".observation-", tmpdir = dirname(path))
+  tmp <- temp_path(".observation-", dir = dirname(path))
   on.exit(unlink(tmp, expand = FALSE), add = TRUE)
   con <- file(tmp, open = "wb")
   tryCatch(writeBin(bytes, con), finally = close(con))

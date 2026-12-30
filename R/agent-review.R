@@ -267,7 +267,7 @@ ag_task_interface <- function(s, repo) {
              "--", "R"))
     # R's own reader: a tar program on Windows takes "C:/" for a remote host.
     # It skips the archive's comment header with a warning.
-    suppressWarnings(utils::untar(tar, exdir = file.path(dir, "w"), tar = "internal"))
+    suppressWarnings(ag_utf8_names(utils::untar(tar, exdir = file.path(dir, "w"), tar = "internal")))
     TRUE
   }, error = function(e) FALSE)
   if (!ok) return(NULL)
@@ -300,7 +300,7 @@ ag_task_interface <- function(s, repo) {
 #' @noRd
 ag_interface_defs <- function(dir) {
   out <- list()
-  for (f in list.files(file.path(dir, "R"), "[.][Rr]$", full.names = TRUE)) {
+  for (f in ag_list_files(file.path(dir, "R"), "[.][Rr]$", full.names = TRUE)) {
     ex <- tryCatch(parse(f, keep.source = FALSE, encoding = "UTF-8"), error = function(e) NULL)
     for (e in ex) {
       if (is.call(e) && as.character(e[[1]])[1] %in% c("<-", "=") && is.name(e[[2]]) &&

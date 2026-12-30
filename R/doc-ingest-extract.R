@@ -1477,7 +1477,7 @@ extract_docx <- function(path, opts) {
 
   media <- file.path(dir, "word", "media")
   if (ocr_media && dir.exists(media)) {
-    imgs <- list.files(media, full.names = TRUE,
+    imgs <- doc_list_files(media, full.names = TRUE,
                        pattern = "\\.(png|jpe?g|tiff?|bmp)$", ignore.case = TRUE)
     if (length(imgs)) {
       gr_msg(sprintf("OCR-ing %d embedded image(s) in DOCX.", length(imgs)))

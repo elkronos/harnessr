@@ -1072,11 +1072,11 @@ path_link <- function(path, windows = .Platform$OS.type == "windows") {
     if (is.na(to) || !nzchar(to)) return("none")
     return(if (file.exists(path)) "link" else "broken")
   }
-  names <- tolower(list.files(dirname(path), all.files = TRUE, no.. = TRUE))
+  names <- tolower(list_files(dirname(path), all.files = TRUE, no.. = TRUE))
   if (!tolower(basename(path)) %in% names) return("none")
   if (!file.exists(path)) return("broken")
   if (dir.exists(path)) {
-    if (!length(list.files(path, all.files = TRUE))) return("broken")
+    if (!length(list_files(path, all.files = TRUE))) return("broken")
   } else if (!isTRUE(file.size(path) > 0)) {
     opens <- tryCatch({
       readBin(path, "raw", 1L)
@@ -1107,4 +1107,113 @@ lower_plain <- function(x, windows = .Platform$OS.type == "windows") {
     out[i] <- intToUtf8(cp)
   }
   out
+}
+
+#' `code` with file names as UTF-8. R on Windows writes every name in the
+#' session's encoding when it lists a folder, makes a temporary name or starts a
+#' program: in a C locale that garbles a name that is not ASCII, or refuses it,
+#' and a listing stops at a letter Latin-1 lacks. So there, and only there, the
+#' locale is UTF-8 while `code` runs.
+#' @noRd
+utf8_names <- function(code) {
+  old <- Sys.getlocale("LC_CTYPE")
+  if (.Platform$OS.type != "windows" || !old %in% c("C", "POSIX")) return(code)
+  on.exit(Sys.setlocale("LC_CTYPE", old), add = TRUE)
+  suppressWarnings(Sys.setlocale("LC_CTYPE", ".UTF-8"))
+  code
+}
+
+#' list.files() and list.dirs() for names of any script, see utf8_names().
+#' @noRd
+list_files <- function(..., list = list.files) { # checked: the one place
+  names <- utf8_names(list(...))
+  if (.Platform$OS.type == "windows" && Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) Encoding(names) <- "UTF-8"
+  names
+}
+
+#' `x` quoted for the shell, for system2(). In a C locale each byte that is not
+#' ASCII is written as a code that `printf` in the shell turns back into the byte:
+#' R refuses a command that holds the byte itself, with a mark or, from R 4.5 on,
+#' without one. Everywhere else this is shQuote().
+#' @noRd
+shell_arg <- function(x) {
+  if (.Platform$OS.type == "windows" || !Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) return(shQuote(x))
+  latin <- Encoding(x) == "latin1"
+  if (any(latin)) x[latin] <- enc2utf8(x[latin])
+  Encoding(x) <- "unknown"
+  plain <- shQuote(x)
+  # Not shQuote() for the others: it puts all in double quotes once one has a single one.
+  vapply(seq_along(x), function(k) {
+    b <- charToRaw(paste0("'", gsub("'", "'\\''", x[k], fixed = TRUE, useBytes = TRUE), "'"))
+    high <- b > as.raw(0x7fL)
+    if (!any(high)) return(plain[k])
+    run <- rle(high)
+    end <- cumsum(run$lengths)
+    paste(vapply(seq_along(end), function(i) {
+      at <- b[(end[i] - run$lengths[i] + 1L):end[i]]
+      if (!run$values[i]) return(rawToChar(at))
+      paste0("'\"$(printf '", paste(sprintf("\\%03o", as.integer(at)), collapse = ""), "')\"'")
+    }, ""), collapse = "")
+  }, "", USE.NAMES = FALSE)
+}
+
+#' system2() with `args` quoted already, for every program this layer starts. In a
+#' C locale R refuses a letter that is not ASCII in the program's own path, in a
+#' file its output goes to and in the file system2() writes `input` to as well, so
+#' those go into the command as shell_arg() writes them.
+#' @noRd
+run_program <- function(command, args = character(), stdout = "", stderr = "", input = NULL, ...) {
+  plain <- function(x) !is.character(x) || !any(charToRaw(x) > as.raw(0x7fL))
+  if (.Platform$OS.type == "windows" || !Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) {
+    return(utf8_names(
+      system2(command, args, stdout = stdout, stderr = stderr, input = input, ...) # checked: the one place
+    ))
+  }
+  if (!plain(command)) {
+    args <- c(shell_arg(command), args)
+    command <- "env"
+  }
+  if (!is.null(input)) {
+    from <- tempfile("hr-input-")
+    on.exit(unlink(from, expand = FALSE), add = TRUE)
+    writeLines(input, from)
+    args <- c(args, "<", shell_arg(from))
+  }
+  if (!plain(stderr)) {
+    args <- c(args, if (identical(stdout, stderr)) "2>&1" else c("2>", shell_arg(stderr)))
+    stderr <- ""
+  }
+  if (!plain(stdout)) {
+    # Before "2>&1", which sends messages to where the output goes by then.
+    args <- c(">", shell_arg(stdout), args)
+    stdout <- ""
+  }
+  system2(command, args, stdout = stdout, stderr = stderr, ...) # checked: the one place
+}
+
+#' The path of a program, "" where there is none. Sys.which() starts a program
+#' itself, so in a C locale it cannot look for a name that is not ASCII.
+#' @noRd
+find_program <- function(name) {
+  if (.Platform$OS.type == "windows" || !Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX") ||
+      !any(charToRaw(name) > as.raw(0x7fL))) {
+    return(utf8_names(unname(Sys.which(name)))) # checked: the one place
+  }
+  if (Encoding(name) == "latin1") name <- enc2utf8(name)
+  Encoding(name) <- "unknown"
+  dirs <- strsplit(Sys.getenv("PATH"), ":", fixed = TRUE)[[1L]]
+  at <- if (grepl("/", name, fixed = TRUE, useBytes = TRUE)) name else file.path(dirs, name)
+  at <- at[file.access(at, 1L) == 0L & !dir.exists(at)]
+  if (length(at)) at[1L] else ""
+}
+
+#' A new name in `dir`, as tempfile(tmpdir = ) gives it. In a C locale that one
+#' refuses a folder whose name is not ASCII, so only the last part of the name
+#' comes from tempfile().
+#' @noRd
+temp_path <- function(pattern, dir, fileext = "") {
+  repeat {
+    path <- file.path(dir, basename(tempfile(pattern, fileext = fileext)))
+    if (!file.exists(path)) return(path)
+  }
 }

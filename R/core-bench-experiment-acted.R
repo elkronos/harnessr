@@ -78,7 +78,7 @@ exp_acted_run <- function(traces, keys, values = list()) {
 #' @noRd
 exp_run_traces <- function(run_dir) {
   if (length(run_dir) != 1L || is.na(run_dir) || !dir.exists(run_dir)) return(NULL)
-  f <- list.files(run_dir, pattern = "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)
+  f <- list_files(run_dir, pattern = "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)
   if (!length(f)) return(NULL)
   tryCatch(lapply(f, function(x) suppressWarnings(hr_trace_read(x))), error = function(e) NULL)
 }
