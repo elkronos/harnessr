@@ -212,3 +212,16 @@ test_that("BibTeX ties, page dashes and wrapped lines are read as BibTeX prints 
   expect_identical(r$abstract, "In ~50 pupils of Class 4, see http://x.org/~berg and 5\\~m.")
   expect_identical(r$url, "http://x.org/a~b--c")
 })
+
+test_that("a link with percent escapes finds the file it names", {
+  disk <- c("My Paper.pdf", "other.pdf")
+  link <- "file:///home/z/My%20Paper.pdf"
+  expect_identical(fix5_match(disk, fix5_ris("A", link)), "A=My Paper.pdf")
+  expect_identical(fix5_match(disk, fix5_bib("A", fix5_zot(link))), "A=My Paper.pdf")
+  # A name with "%" in it is that name, in a link and in a plain path.
+  expect_identical(fix5_match(c("My%20Paper.pdf", "My Paper.pdf"), fix5_ris("A", link)),
+                   "A=My%20Paper.pdf")
+  expect_identical(fix5_match(disk, fix5_ris("A", "z/My%20Paper.pdf")), "A=-")
+  # An escape that is none stops nothing.
+  expect_identical(fix5_match(disk, fix5_ris("A", "file:///z/%00%zz%41.pdf")), "A=-")
+})
