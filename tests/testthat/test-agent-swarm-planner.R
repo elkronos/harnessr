@@ -226,3 +226,15 @@ test_that("an experiment takes a planned swarm beside one agent", {
   expect_identical(d$swarm_plan[d$arm == "swarm"], c("divided", "divided"))
   expect_s3_class(suppressWarnings(hr_experiment_report(ex, "one")), "hr_experiment_report")
 })
+
+test_that("a part a model names 'prompt' is a part like any other", {
+  plan <- list(why = "two", parts = list(list(name = "prompt", prompt = "Improve the prompt text."),
+                                         list(name = "docs", prompt = "Write docs.")))
+  got <- harnessr:::ag_swarm_plan_read(plan, 4L)
+  expect_null(got$problem)
+  expect_identical(lapply(got$parts, `[[`, "prompt"),
+                   list(prompt = "Improve the prompt text.", docs = "Write docs."))
+  # One part given in place of a list is still refused.
+  expect_error(harnessr:::ag_swarm_parts(list(prompt = "Do it.", tests = "testthat"), "toy"),
+               "not one part", class = "gr_bad_setting")
+})

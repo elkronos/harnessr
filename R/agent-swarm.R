@@ -154,7 +154,8 @@ ag_swarm_parts <- function(x, id) {
     ag_abort(paste0(sprintf("The parts of task '%s': ", id), sprintf(...)), "gr_bad_setting")
   }
   if (is.list(x) && is.character(x[["prompt"]])) {
-    bad("give a list of parts, not one part.")
+    bad(paste("give a list of parts, not one part. A part that is named 'prompt' is written as",
+              "prompt = list(prompt = \"...\")."))
   }
   if (!(is.list(x) || is.character(x)) || !length(x)) bad("give at least one.")
   nms <- names(x) %ag||% rep("", length(x))

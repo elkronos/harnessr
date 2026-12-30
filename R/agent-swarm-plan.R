@@ -173,6 +173,8 @@ ag_swarm_plan_read <- function(v, max_agents) {
   nms <- gsub("^[-.]+|[-.]+$", "", gsub("[^A-Za-z0-9_-]+", "-", substr(nms, 1L, 40L)))
   nms[!nzchar(nms) | length(hr_secrets_found(nms)) > 0L] <- "part"
   nms <- make.unique(tolower(nms), sep = "-")
-  list(parts = ag_swarm_parts(stats::setNames(lapply(parts, function(p) p[["prompt"]]), nms),
-                              "planned"), why = why)
+  # Each as a list, not as text alone: a part named "prompt" would otherwise
+  # look like one part given in place of a list of them.
+  parts <- lapply(parts, function(p) list(prompt = p[["prompt"]]))
+  list(parts = ag_swarm_parts(stats::setNames(parts, nms), "planned"), why = why)
 }
