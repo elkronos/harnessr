@@ -1302,7 +1302,8 @@ exp_arm_hash <- function(arm) {
 #' environment, which is another one in every session. A function of a package
 #' or of the workspace is left as it is, and so is the hash of an arm that
 #' holds no other. What the code of the arm writes (`top`, the whole arm) is no
-#' value of it.
+#' value of it. A value whose attributes hr_hash() does not look at is given with
+#' them (fp_attributes()).
 #' @noRd
 exp_arm_value <- function(x, top = x) {
   force(top)
@@ -1311,14 +1312,16 @@ exp_arm_value <- function(x, top = x) {
     if (is.null(env) || nzchar(environmentName(env))) return(x)
     return(fn_fingerprint(x, values = TRUE, follow = TRUE, visited = fp_visit(top)))
   }
-  if (!is.list(x)) return(x)
+  more <- fp_attributes(x)
+  if (!is.list(x)) return(fp_with_attributes(x, more))
   cls <- oldClass(x)
   x <- unclass(x)
-  for (i in which(vapply(x, function(v) is.function(v) || is.list(v), logical(1)))) {
+  for (i in which(vapply(x, function(v) is.function(v) || is.list(v) || !is.null(attributes(v)),
+                         logical(1)))) {
     x[[i]] <- exp_arm_value(x[[i]], top)
   }
   class(x) <- cls
-  x
+  fp_with_attributes(x, more)
 }
 
 #' Refuses an arm that repeats an earlier one unless `reruns` names it, and

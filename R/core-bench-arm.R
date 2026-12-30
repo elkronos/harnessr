@@ -85,7 +85,9 @@
 #'   that way is hashed the same way, with the values it reads in turn, and so
 #'   is a function in `params` or in a plain list the code reads. A function
 #'   inside an object with a class, such as a client, is hashed by its code
-#'   alone, since what it keeps changes as it is used. An
+#'   alone, since what it keeps changes as it is used. The row names and
+#'   other attributes of a value count too, except row names that are numbers
+#'   and attributes that hold an environment. An
 #'   arm that reads a global prompt therefore has a new hash when that prompt
 #'   changes, whether it reads it itself, through a helper, or from inside a
 #'   function that built the arm, and the same arm has the same hash in
@@ -830,7 +832,8 @@ fp_state <- function(top) {
 #' state of its own (a client's counters), which changes as it runs.
 #' Strings and the names of a list's elements go through fp_mark_utf8(), so
 #' they hash alike in every locale. `locale_order = TRUE` leaves strings and
-#' code as they were hashed before (see arm_hash_locale()).
+#' code as they were hashed before (see arm_hash_locale()), and leaves out
+#' the attributes that fp_attributes() adds.
 #' @noRd
 fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited = NULL, depth = 0L) {
   if (follow && is.null(visited)) visited <- fp_visit(x)
@@ -840,6 +843,7 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
                           locale_order = locale_order))
   }
   if (is.environment(x)) return("<environment>")
+  more <- if (!isTRUE(locale_order)) fp_attributes(x)
   if (is.list(x) && length(x)) {
     cls <- class(x)
     shape <- attr(x, "dim", exact = TRUE)
@@ -853,7 +857,35 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
   } else if (is.character(x) && !isTRUE(locale_order)) {
     x <- fp_mark_utf8(x)
   }
-  x
+  fp_with_attributes(x, more)
+}
+
+#' The attributes of a value that are part of what it is and that hr_hash()
+#' does not look at, each as fingerprint_value() gives it, or NULL. Left out
+#' are those hr_hash() writes itself, the place of code in its file, row names
+#' that are numbers (where a row stands, or stood in the table it was taken
+#' from), and an environment or a pointer, which has no content to compare. A
+#' function in one is given by its code alone. In the order of their names,
+#' since the order they were set in means nothing.
+#' @noRd
+fp_attributes <- function(x) {
+  a <- attributes(x)
+  if (is.null(a)) return(NULL)
+  own <- c("names", "class", "dim", "srcref", "srcfile", "wholeSrcref", if (is.factor(x)) "levels",
+           if (is.numeric(a[["row.names"]])) "row.names")
+  a <- a[!names(a) %in% own]
+  a <- a[!vapply(a, typeof, "") %in% c("environment", "externalptr", "weakref")]
+  if (!length(a)) return(NULL)
+  a <- lapply(a[fp_sort(names(a))], fingerprint_value)
+  names(a) <- fp_mark_utf8(names(a))
+  a
+}
+
+#' A value beside its fp_attributes(), for hr_hash(); without any, as it is.
+#' @noRd
+fp_with_attributes <- function(x, more) {
+  if (is.null(more)) return(x)
+  structure(list(value = x, attributes = more), class = "fp_with_attributes")
 }
 
 #' The hash check_arms() compares: the arm's fields and its recorded hash,

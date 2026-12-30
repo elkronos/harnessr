@@ -153,3 +153,46 @@ test_that("a list with dimensions can be a param, and its shape is in the hash",
   classed <- structure(square, class = "grid")
   expect_false(identical(param_hash(classed), param_hash(square)))
 })
+
+test_that("row names and other attributes of a param are in the hash", {
+  apart <- function(a, b) expect_false(identical(param_hash(a), param_hash(b)))
+  apart(data.frame(x = 1:2, row.names = c("yes", "no")), data.frame(x = 1:2, row.names = c("no", "yes")))
+  apart(structure(list(1), strict = TRUE), structure(list(1), strict = FALSE))
+  apart(structure(1, strict = TRUE), structure(1, strict = FALSE))
+  apart(as.difftime(5, units = "mins"), as.difftime(5, units = "hours"))
+  apart(matrix(1:2, 1, dimnames = list(NULL, c("a", "b"))),
+        matrix(1:2, 1, dimnames = list(NULL, c("b", "a"))))
+  # Deeper, and in a value the code reads.
+  apart(list(list(structure("x", k = 1))), list(list(structure("x", k = 2))))
+  reads <- function(v) hr_arm("a", function(item, ctx) v)$hash
+  expect_false(identical(reads(structure(1, k = 1)), reads(structure(1, k = 2))))
+  # The order they were set in does not count.
+  expect_identical(param_hash(structure(1, k = 1, j = 2)), param_hash(structure(1, j = 2, k = 1)))
+})
+
+test_that("attributes that are no setting leave the hash of an arm as it was", {
+  as_was <- function(x) expect_null(harnessr:::fp_attributes(x))
+  d <- data.frame(x = c(5, 6, 7))
+  as_was(d)
+  # Where a row was in another table, not a name someone gave it.
+  as_was(d[d$x > 5, , drop = FALSE])
+  as_was(factor(c("u", "v")))
+  as_was(c(a = 1))
+  as_was(y ~ x)
+  # An environment has no content that can be hashed the same twice.
+  own <- function() structure(list(1), state = new.env())
+  expect_identical(param_hash(own()), param_hash(own()))
+  arm <- hr_arm("a", function(item, ctx) item, params = list(p = structure(1, k = "x")))
+  f <- withr::local_tempfile()
+  saveRDS(arm, f)
+  expect_silent(harnessr:::check_arms(readRDS(f)))
+})
+
+test_that("arms given as plain lists that differ in an attribute are two arms", {
+  hash <- harnessr:::exp_arm_hash
+  expect_false(identical(hash(list(p = structure(1, k = 1))), hash(list(p = structure(1, k = 2)))))
+  expect_false(identical(hash(list(p = structure(list(1), k = 1))),
+                         hash(list(p = structure(list(1), k = 2)))))
+  plain <- list(k = 1, n = NULL, d = data.frame(x = 1:2), s = list("a", factor("b")))
+  expect_identical(hash(plain), hr_hash(plain))
+})
