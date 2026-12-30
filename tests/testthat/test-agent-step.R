@@ -40,6 +40,15 @@ test_that("other values reach an agent as text, cut at a length and said to be",
   expect_error(text(globalenv()), "cannot be written as text", class = "gr_bad_setting")
 })
 
+test_that("numbers reach an agent in full, and named values with their names", {
+  text <- function(x) harnessr:::ag_step_input(x, 5000L)
+  got <- jsonlite::fromJSON(text(list(p = 1.234e-5, r = 0.123456789, n = 123456.789012)))
+  expect_equal(got, list(p = 1.234e-5, r = 0.123456789, n = 123456.789012), tolerance = 1e-12)
+  expect_match(text(data.frame(v = 0.00004)), "4e-05|0.00004")
+  expect_identical(text(c(revenue = 45.2, cost = 10)), '{"revenue":45.2,"cost":10}')
+  expect_identical(text(list(a = c(x = "one", y = "two"), b = NULL)), '{"a":{"x":"one","y":"two"},"b":null}')
+})
+
 test_that("an agent with tools looks things up within its steps", {
   calls <- 0
   look <- hr_tool_fn(hr_tool("look", "Looks."), function(args) {

@@ -98,10 +98,12 @@ hr_flow_route <- function(choose, routes, name, ...) {
 #' @noRd
 flow_route_name <- function(x, known) {
   got <- trimws(flow_text(x))
-  hit <- match(tolower(got), tolower(known))
-  if (is.na(hit)) {
-    gr_abort(sprintf("`choose` returned '%s', which is not a route. The routes are: %s.",
-                     substr(got, 1L, 80L), paste(known, collapse = ", ")), class = "hr_flow_no_route")
+  # As it is written first, so routes that differ only in case stay apart.
+  hit <- which(known == got)
+  if (!length(hit)) hit <- which(tolower(known) == tolower(got))
+  if (length(hit) != 1L) {
+    gr_abort(sprintf("`choose` returned '%s', which is %s. The routes are: %s.",
+                     substr(got, 1L, 80L), if (length(hit)) "more than one route" else "not a route", paste(known, collapse = ", ")), class = "hr_flow_no_route")
   }
   known[hit]
 }
@@ -112,8 +114,11 @@ hr_flow_split <- function(parts, merge, name, ..., split = NULL) {
   flow_named(parts, "parts", c("split", "merge"))
   first <- if (is.null(split)) character(0) else "split"
   nodes <- lapply(parts, function(s) hr_node(s, after = first))
+  joined <- hr_node(merge, after = names(parts))
+  # A list by name for one part too.
+  joined$named <- TRUE
   do.call(hr_flow, c(if (!is.null(split)) list(split = split), nodes,
-                     list(merge = hr_node(merge, after = names(parts)), name = name, ...)))
+                     list(merge = joined, name = name, ...)))
 }
 
 #' @rdname hr_flow_patterns

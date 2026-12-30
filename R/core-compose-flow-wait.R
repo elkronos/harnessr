@@ -52,18 +52,28 @@ hr_flow_waiting <- function(save_dir) {
 flow_questions <- function(dir) {
   files <- list.files(dir, "^ask-.*[.]rds$", recursive = TRUE, full.names = TRUE)
   got <- lapply(files, function(f) {
-    q <- tryCatch(suppressWarnings(readRDS(f)), error = function(e) NULL)
-    if (!is.list(q) || !identical(names(q), c("flow", "step", "asked", "input"))) return(NULL)
-    c(q, list(file = f, answer = flow_answer_read(f)))
+    q <- flow_question_read(f)
+    if (is.null(q)) return(NULL)
+    # Arms of a benchmark may ask from one folder.
+    run <- paste0(basename(dirname(f)), if (nzchar(q$arm)) paste0("/", q$arm))
+    c(q, list(file = f, run = run, answer = flow_answer_read(f)))
   })
   Filter(Negate(is.null), got)
+}
+
+#' One question, or NULL when it is not there or cannot be read.
+#' @noRd
+flow_question_read <- function(file) {
+  if (!file.exists(file)) return(NULL)
+  q <- tryCatch(suppressWarnings(readRDS(file)), error = function(e) NULL)
+  if (is.list(q) && identical(names(q), c("flow", "step", "asked", "input", "arm"))) q
 }
 
 #' Questions as the rows of a data frame.
 #' @noRd
 flow_asked <- function(qs) {
   text <- function(f) vapply(qs, function(q) f(q), "")
-  out <- data.frame(flow = text(function(q) q$flow), run = text(function(q) basename(dirname(q$file))),
+  out <- data.frame(flow = text(function(q) q$flow), run = text(function(q) q$run),
                     step = text(function(q) q$step),
                     asked = as.POSIXct(vapply(qs, function(q) as.numeric(q$asked), 0),
                                        origin = "1970-01-01"),
@@ -83,7 +93,7 @@ hr_flow_answer <- function(save_dir, step, approve = TRUE, value, note = "", run
   }
   if (!is_bench_string(save_dir)) gr_abort("`save_dir` must be one folder.", class = "gr_bad_setting")
   all <- Filter(function(q) {
-    q$step %in% step && (is.null(run) || basename(dirname(q$file)) %in% run)
+    q$step %in% step && (is.null(run) || q$run %in% run)
   }, flow_questions(save_dir))
   # What has no answer comes first. Without any, a refusal can be changed.
   hit <- Filter(function(q) is.null(q$answer), all)
@@ -97,10 +107,10 @@ hr_flow_answer <- function(save_dir, step, approve = TRUE, value, note = "", run
   }
   answer <- list(approve = approve, note = note, value = if (missing(value)) list() else list(value),
                  at = Sys.time())
-  file <- flow_answer_file(hit[[1]]$file)
-  tmp <- paste0(file, ".tmp-", Sys.getpid())
-  saveRDS(answer, tmp)
-  if (!file.rename(tmp, file)) gr_abort("The answer could not be saved.", class = "gr_bad_setting")
+  if (flow_has_secret(flow_bytes(answer))) {
+    gr_abort("The answer holds the value of a credential, so it was not saved.", class = "gr_bad_setting")
+  }
+  if (!flow_put(answer, flow_answer_file(hit[[1]]$file))) gr_abort("The answer could not be saved.", class = "gr_bad_setting")
   invisible(flow_asked(hit))
 }
 

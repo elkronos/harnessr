@@ -47,7 +47,7 @@ test_that("a coding agent works on the task in a sandbox, and the next agent rea
   expect_identical(readLines(file.path(repo, "R/a.R")), "f <- function(x) x + 0")
   files <- list.files(got$fix$run_dir, recursive = TRUE, full.names = TRUE)
   expect_false(any(grepl("SECRETCHECK", unlist(lapply(files, readLines, warn = FALSE)), useBytes = TRUE)))
-  expect_identical(dirname(normalizePath(got$fix$run_dir)), normalizePath(dir))
+  expect_identical(normalizePath(dirname(got$fix$run_dir)), normalizePath(dir))
   # What it spent is in the flow's trace, once.
   expect_gt(got$fix$spent_usd, 0)
   expect_equal(tr$spent_usd, got$fix$spent_usd + got$review$spent_usd)

@@ -346,6 +346,13 @@ ag_valid_text <- function(x) {
 #' characters. Results of several steps are named by their step.
 #' @noRd
 ag_step_input <- function(input, max) {
+  # JSON has no names for a vector's values, so one with names is written as a list.
+  named <- function(x) {
+    if (is.object(x)) return(x)
+    if (is.atomic(x) && !is.null(names(x))) x <- as.list(x)
+    if (is.list(x)) x[] <- lapply(x, named)
+    x
+  }
   one <- function(x) {
     if (is.null(x)) return("")
     if (inherits(x, "ag_task")) return(x$prompt)
@@ -358,7 +365,8 @@ ag_step_input <- function(input, max) {
       return(paste(sprintf("## %s\n\n%s", names(x) %ag||% seq_along(x), vapply(x, one, "")),
                    collapse = "\n\n"))
     }
-    tryCatch(as.character(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", force = FALSE)),
+    tryCatch(as.character(jsonlite::toJSON(named(x), auto_unbox = TRUE, digits = NA, null = "null",
+                                           force = FALSE)),
              error = function(e) {
                ag_abort(sprintf(paste("What the step before returned (%s) cannot be written as text for an",
                                       "agent. Put a step before it that returns text."), class(x)[1]),

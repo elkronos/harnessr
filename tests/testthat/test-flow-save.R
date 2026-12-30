@@ -238,3 +238,50 @@ test_that("a derived flow keeps its folder", {
   expect_identical(attr(hr_set(f, b.add = 3), "hr_flow")$save_dir, dir)
   expect_identical(attr(f, "hr_config"), attr(saving(NULL, log), "hr_config"))
 })
+
+test_that("the limit holds in a session that writes decimals with a comma", {
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "spending-000001.txt")
+  withr::with_options(list(OutDec = ","), harnessr:::flow_note(f, "end", 0.75))
+  expect_identical(harnessr:::flow_spent(f), 0.75)
+})
+
+test_that("a step that did not begin counts as nothing spent", {
+  dir <- withr::local_tempdir()
+  costly <- ag_step("costly", "Work.", max_usd = 2, client = hr_mock_client(function(m, p) "done"))
+  flow <- hr_flow(a = hr_step("a", function(input, ctx) input), costly = hr_node(costly, after = "a"),
+                  other = hr_node(hr_step("other", function(input, ctx) input), after = "a",
+                                  when = function(x) stop("cannot say")),
+                  name = "f", max_usd = 3, save_dir = dir, workers = 2)
+  expect_error(flow$run("x", list()), "cannot say")
+  ledgers <- list.files(dir, "^spending", recursive = TRUE, full.names = TRUE)
+  expect_identical(sum(vapply(ledgers, harnessr:::flow_spent, 0)), 0)
+})
+
+test_that("arms of a sweep share saved steps, and each has its own limit and questions", {
+  local_registries()
+  hr_register_model("swept-model", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 10000)
+  dir <- withr::local_tempdir()
+  ask <- hr_step("ask", build = function(p) function(input, ctx) {
+    for (i in seq_len(p$k)) hr_call(ctx$client, paste("q", i), model = "swept-model", trace = ctx$trace)
+    "right"
+  }, params = list(k = 1L), schema = hr_schema(hr_param("k", "integer", default = 1L)))
+  flow <- hr_flow(ask, name = "swept", max_usd = 1.1, save_dir = dir)
+  ref <- hr_reference(items = list(q = "q?"), labels = c(q = "right"), cluster = "q", split = "dev")
+  bench <- function(flow, grid) {
+    suppressWarnings(hr_benchmark(hr_sweep(flow, grid), ref, split = "dev", runs = 1, scorer = hr_scorer_exact(),
+                                  client = hr_mock_client(function(m, p) "word")))
+  }
+  # Each request sets 1 aside and costs 0.04, so three fit only when nothing else counts.
+  b <- bench(flow, data.frame(ask.k = 1:3))
+  expect_identical(b$correct, rep(TRUE, 3))
+  wait <- hr_step("s", build = function(p) function(input, ctx) paste(input, p$k), params = list(k = 1L),
+                  schema = hr_schema(hr_param("k", "integer", default = 1L)))
+  flow <- hr_flow(wait, send = hr_node(hr_step("send", function(input, ctx) input), wait_for = "person"),
+                  name = "asks", save_dir = dir)
+  bench(flow, data.frame(s.k = 1:2))
+  asked <- hr_flow_waiting(dir)
+  expect_setequal(unlist(asked$input), c("q? 1", "q? 2"))
+  hr_flow_answer(dir, "send", run = asked$run[1])
+  expect_identical(nrow(hr_flow_waiting(dir)), 1L)
+})

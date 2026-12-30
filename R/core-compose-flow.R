@@ -157,7 +157,8 @@ node_line <- function(name, node) {
 #' did not finish, a held one and one with `save = FALSE` always run again. For a
 #' fresh run, give another folder.
 #'
-#' `max_usd` then holds all the attempts at one item together. An agent that was
+#' `max_usd` then holds all the attempts at one item together, in a benchmark
+#' those of each arm by themselves. An agent that was
 #' cut off with the whole process counts as having spent its own `max_usd`,
 #' since what it did spend is not known, and any other step counts what its
 #' finished requests cost. To go on when nothing is left, raise `max_usd`.
@@ -166,7 +167,7 @@ node_line <- function(name, node) {
 #' time may work on it; another is refused with an error of class
 #' `hr_flow_busy`. The files hold what the steps returned, so keep the folder as
 #' private as that. A result with the value of a credential in it is not saved,
-#' with a warning. They are R data files: use only a folder you trust. A step
+#' with a warning, and a question or an answer with one is refused. They are R data files: use only a folder you trust. A step
 #' that returns something live, such as a connection, needs `save = FALSE`.
 #'
 #' In a benchmark, a saved step takes no time and spends nothing, so do not
@@ -275,14 +276,14 @@ hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, workers = 1L,
              wait_for = nodes[[n]]$wait_for, input = nodes[[n]]$input,
              when = if (!is.null(nodes[[n]]$when)) {
                fn_fingerprint(nodes[[n]]$when, values = TRUE, follow = TRUE)
-             }))
+             }), if (isTRUE(nodes[[n]]$named)) list(named = TRUE))
     }),
     max_usd = max_usd, version = version))
   run <- flow_run(flow_fp, lapply(nodes, function(n) {
     list(fn = step_runner(n$step), params = attr(n$step, "resolved", exact = TRUE),
          after = n$after, when = n$when, back_to = n$back_to, max_times = n$max_times,
          at_limit = n$at_limit, held = step_held(n$step), save = n$save,
-         wait_for = n$wait_for, input = n$input,
+         wait_for = n$wait_for, input = n$input, named = n$named,
          id = hr_hash(step_identity(attr(n$step, "name", exact = TRUE), n$step)),
          most = if (inherits(n$step, "hr_step_agent")) attr(n$step, "resolved", exact = TRUE)$max_usd)
   }), plan, max_usd, save_dir, name, as.integer(workers))
@@ -579,7 +580,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     if (length(node$after) && !length(from)) return(skip("skipped"))
     x <- if (!is.null(sent_back[[n]])) sent_back[[n]]$value[[1]] else
       if (!length(node$after)) item else
-        if (length(node$after) == 1L) out[[from]][[1]] else lapply(out[from], `[[`, 1L)
+        if (length(node$after) == 1L && !isTRUE(node$named)) out[[from]][[1]] else lapply(out[from], `[[`, 1L)
     if (!is.null(node$when) && !flow_when(node$when, x, n, name)) return(skip("skipped"))
     if (!is.null(node$back_to) && rounds[[n]] >= node$max_times) {
       if (node$at_limit == "stop") {
@@ -643,10 +644,11 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
           finish(job, got$value, "saved")
           next
         }
-        job$ledger <- saved$start(nodes[[n]])
       }
       jobs[[n]] <- job
     }
+    # Once all are ready: an error in one leaves the others not begun.
+    if (!is.null(saved)) for (n in names(jobs)) jobs[[n]]$ledger <- saved$start(nodes[[n]])
     done <- if (length(jobs) > 1L) flow_together(jobs, base, workers) else
       lapply(jobs, function(job) list(value = flow_do(job, base)))
     for (n in names(done)) {
