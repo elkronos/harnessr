@@ -135,3 +135,25 @@ test_that("the recursive segmenter's overlap puts no space inside a word or numb
     expect_true(all(held(e, txt)), label = packing)
   }
 })
+
+test_that("a heading too long for the cap is shortened in each chunk and kept whole once", {
+  heading <- paste("Results of the second stage of the long running trial of the new treatment in the",
+                   "northern and southern regions during the winter and the following spring season")
+  body <- paste(sprintf("Site %d enrolled %d people.", 1:20, 30 + 1:20), collapse = " ")
+  f <- tempfile(fileext = ".md")
+  on.exit(unlink(f, expand = FALSE))
+  writeLines(c(paste("#", heading), "", body), f)
+  d <- suppressMessages(gr_segment(f, list(method = "structural", max_tokens = 48)))
+  tx <- d$chunks$text
+  expect_null(d$extra$cap_enforced)
+  expect_true(all(d$chunks$tokens <= 48))
+  has_body <- grepl("enrolled", tx)
+  expect_true(all(startsWith(tx[has_body], "## Results of")))
+  expect_identical(sum(!has_body), 1L)
+  expect_identical(sum(grepl(heading, tx, fixed = TRUE)), 1L)
+  for (i in 1:20) expect_true(any(grepl(sprintf("Site %d enrolled %d people.", i, 30 + i), tx, fixed = TRUE)))
+  expect_identical(unique(d$chunks$section), heading)
+  # A heading that leaves room is repeated whole, as before.
+  wide <- suppressMessages(gr_segment(f, list(method = "structural", max_tokens = 100)))$chunks$text
+  expect_true(all(startsWith(wide, paste0("## ", heading, "\n\n"))))
+})

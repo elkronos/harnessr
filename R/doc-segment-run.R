@@ -42,6 +42,8 @@
 #'   cut at sentence ends, then whitespace, then characters, the same way. With
 #'   no overlap, the chunks joined end to end are the document text exactly.
 #' @param prefix_section For `method = "structural"`: prepend the heading.
+#'   A heading that leaves too little of `max_tokens` for the text is shortened
+#'   where it is repeated, and kept whole in a chunk of its own.
 #'   When the extractor supplies no sections, headings are found inline: a
 #'   markdown `#` line, or a short line that is numbered and starts with a
 #'   capital of any script (or a letter of a script without case), or is in

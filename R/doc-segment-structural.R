@@ -92,15 +92,33 @@ seg_structural <- function(doc, spec, client, trace) {
     # Section title is prepended so a chunk retains its heading even when the
     # section is long enough to need several chunks.
     prefix <- if (labelled) paste0("## ", nm, "\n\n") else ""
+    # A heading that leaves too little of the cap keeps at least half of it for
+    # the text, up to 32 tokens and never under the 16 the packer needs.
     packed <- pack_units(b$text[body_idx],
-                         max(spec$max_tokens - hr_count_tokens(prefix), 32L),
+                         max(spec$max_tokens - hr_count_tokens(prefix),
+                             min(32L, max((spec$max_tokens + 1L) %/% 2L, 16L))),
                          spec$overlap_tokens, spec$min_tokens,
                          meta = b[body_idx, c("page", "section", "block_id"), drop = FALSE],
                          balanced = pack_balanced(spec),
                          runt_forward = pack_runt_forward(spec))
     if (!length(packed$text)) next
     m <- packed$meta
-    out <- c(out, paste0(prefix, packed$text))
+    text <- paste0(prefix, packed$text)
+    # Over the cap with the heading, a chunk would be cut again from its start,
+    # which left pieces with only the heading and text with none. The heading
+    # is shortened there instead, and kept whole once in a chunk of its own when
+    # no chunk of the section has room for it.
+    long <- if (labelled) which(hr_count_tokens(text) > spec$max_tokens)
+    if (length(long)) {
+      text[long] <- vapply(packed$text[long], short_heading, character(1), nm = nm,
+                           cap = spec$max_tokens, USE.NAMES = FALSE)
+      trace_note(trace, "segment.structural.heading", list(section = nm, shortened = length(long)))
+      if (length(long) == length(text)) {
+        out <- c(out, trimws(prefix)); sc <- c(sc, nm)
+        pg <- c(pg, b$page[idx[1]]); bid <- c(bid, b$block_id[idx[1]])
+      }
+    }
+    out <- c(out, text)
     # Each chunk reports the block it STARTS at, not the section's first block:
     # a five-chunk section used to claim every chunk came from block 1.
     pg  <- c(pg,  if (is.null(m)) rep(b$page[body_idx[1]], length(packed$text)) else m$page)
@@ -108,6 +126,17 @@ seg_structural <- function(doc, spec, client, trace) {
     bid <- c(bid, if (is.null(m)) rep(b$block_id[body_idx[1]], length(packed$text)) else m$block_id)
   }
   new_chunks(out, "structural", spec, page = pg, section = sc, block_id = bid)
+}
+
+#' `body` under as much of the heading `nm` as fits the cap, or alone.
+#' @noRd
+short_heading <- function(body, nm, cap) {
+  repeat {
+    text <- if (nzchar(nm)) paste0("## ", nm, "\n\n", body) else body
+    excess <- hr_count_tokens(text) - cap
+    if (excess <= 0L || !nzchar(nm)) return(text)
+    nm <- trimws(hr_truncate_tokens(nm, max(hr_count_tokens(nm) - excess, 0L), marker = ""))
+  }
 }
 
 #' Normalise a heading line into a bare label.
