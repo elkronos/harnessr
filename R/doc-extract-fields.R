@@ -89,6 +89,7 @@ gr_field <- function(description, type = "string", values = NULL) {
 #' method.
 #' @noRd
 number_cells <- function(v) {
+  v <- whole_numbers(v)
   if (!is.double(v) || is.object(v)) return(as.character(v))
   vapply(v, as_chr1, "", default = NA_character_, USE.NAMES = FALSE)
 }

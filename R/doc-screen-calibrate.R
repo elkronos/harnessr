@@ -1325,6 +1325,7 @@ frame_pad <- function(nonce, n) {
 #' @noRd
 write_reference_csv <- function(df, path) {
   cell <- function(v) {
+    v <- whole_numbers(v)
     if (is.factor(v)) v <- as.character(v)
     if (is.character(v)) {
       out <- paste0("\"", gsub("\"", "\"\"", sheet_text(to_utf8(v)), fixed = TRUE), "\"")

@@ -65,3 +65,12 @@ test_that("gr_extract() reports a field given as an array instead of taking elem
   expect_true(is.na(x$table$n))
   expect_identical(x$table$unknown_fields, "n")
 })
+
+test_that("the categories of an enum given as 64-bit integers are their values", {
+  dose <- gr_field("Dose arm", type = "enum", values = as_int64(c("10", "100000", "9007199254740993")))
+  expect_identical(dose$values, c("10", "100000", "9007199254740993"))
+  expect_identical(harnessr:::number_cells(as_int64(c(10, NA))), c("10", NA))
+  cl <- hr_mock_client(function(m, p) '{"dose": "10", "dose__quote": "The dose was 10 mg daily."}')
+  out <- quiet(gr_extract("The dose was 10 mg daily.", gr_fields(dose = dose), client = cl))
+  expect_identical(out$table$dose, "10")
+})
