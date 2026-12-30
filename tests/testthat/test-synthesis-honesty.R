@@ -817,3 +817,50 @@ test_that("a negated word of direction is a null finding, as a negated effect is
   expect_identical(null("Patients no longer smoked.", "People did not fall asleep.",
                         "Sessions are not limited to longer ones."), rep(FALSE, 3L))
 })
+
+test_that("\"with no difference\" after a change over time is the finding, not something that came with it", {
+  null <- function(...) ns$claim_polarity(c(...))$null
+  nulls <- c("Pain was reduced with no difference between treatments.",
+             "Pain was reduced in both groups with no difference between treatments.",
+             "Sleep improved in both arms with no significant difference.",
+             "The drug improved sleep with no significant effect compared with placebo.",
+             "Sleep improved over time with no significant benefit over placebo.",
+             "The drug lowered pain scores with no statistically significant effect.",
+             "Pain fell in both arms, with no difference in pain between arms.",
+             "The drug improved sleep with no additional benefit.",
+             "Sleep improved with no change in sleep quality versus usual care.",
+             "Pain was reduced with no evidence of a treatment effect.",
+             "Pain was reduced with no benefit of surgery.",
+             "Scores were lower with no evidence of an advantage for the app.",
+             "Pain was reduced with no difference in the intention-to-treat analysis.",
+             "Pain fell in all participants, who did not differ from controls.")
+  expect_identical(null(nulls), rep(TRUE, length(nulls)))
+  for (x in nulls) expect_identical(finding_parts("The drug reduced pain and improved sleep.", x), 2L)
+  # Another outcome or a trait of the people is what came with the effect.
+  effects <- c("The drug lowered HbA1c with no change in body weight.",
+               "Therapy improved mood with no difference in adverse events between groups.",
+               "Therapy improved mood with no evidence of harm.",
+               "The drug reduced pain despite no change in sleep.",
+               "The drug improved survival with no increase in bleeding compared with placebo.",
+               "Therapy improved mood with no difference by sex.")
+  expect_identical(null(effects), rep(FALSE, length(effects)))
+})
+
+test_that("an effect word in the name of what was given states no effect", {
+  null <- function(...) ns$claim_polarity(c(...))$null
+  given <- c("Dose reduction", "Supplements to boost immunity", "Enhanced feedback",
+             "Protective equipment", "Increased screen time", "The improved app", "Help lines",
+             "Benefit advice", "A dose increase")
+  for (what in given) {
+    expect_identical(null(paste(what, c("gave no additional benefit.", "gave no mood benefit.",
+                                        "had no clinically relevant effect on sleep.",
+                                        "did not make sleep better.",
+                                        "was tried with no change in weight."))),
+                     rep(TRUE, 5L), info = what)
+  }
+  # After a stated effect, what else was not seen is no null finding.
+  expect_identical(null("Exercise improved mood and caused no sleep changes.",
+                        "Supplements improve sleep with no change in weight.",
+                        "The drug led to a reduction in pain with no change in weight.",
+                        "Pain was reduced and sleep was not longer."), rep(FALSE, 4L))
+})
