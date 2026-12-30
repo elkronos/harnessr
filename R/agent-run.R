@@ -438,7 +438,9 @@ ag_offline_client <- function(client) {
 #' @param keep_sandbox Whether to keep the sandbox's folder after the run.
 #' @param allow_uncapped Whether a run with a real model may run with its
 #'   dollar cap switched off (`budget.max_usd = Inf`), or on a model with
-#'   no registered price, whose cost the dollar cap cannot hold. `FALSE`,
+#'   no registered price, whose cost the dollar cap cannot hold: the run's
+#'   own, the one that writes its summaries (`model.summarizer`) or the
+#'   reviewer's of `approve_rules`. `FALSE`,
 #'   the default, refuses such a run with an error of class `ag_unsafe`.
 #'   Only a person passing `TRUE` here allows it: no profile, overlay or
 #'   setting can. The run records it in run.json (`uncapped`, and
@@ -586,7 +588,8 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   model <- model %ag||% config$values[["model.actor"]]
   info_model <- model %ag||% client_model
   client <- ag_client_transport(client, config$values)
-  pre <- ag_preflight(client, config, sandbox, allow_uncapped, model = info_model)
+  pre <- ag_preflight(client, config, sandbox, allow_uncapped, model = info_model,
+                      approve_rules = approve_rules)
   # The configuration's options hold for the whole run: secret_guard refuses
   # a request that carries a credential's value, and mask_secrets masks keys
   # in the saved trace. offline_only is turned on for an offline client and
@@ -1119,9 +1122,11 @@ ag_run_baseline <- function(ctx) {
 
 #' Check, before anything starts, that a run is safe to start: the sandbox
 #' kind for this client, and a dollar cap when the client is a real model.
-#' Returns the sandbox kind and whether the client is offline.
+#' Returns the sandbox kind, whether the client is offline, and the models
+#' the run may ask whose cost the cap cannot hold.
 #' @noRd
-ag_preflight <- function(client, config, sandbox = NULL, allow_uncapped = FALSE, model = NULL) {
+ag_preflight <- function(client, config, sandbox = NULL, allow_uncapped = FALSE, model = NULL,
+                         approve_rules = NULL) {
   values <- config$values
   if (!is.null(values[["scratch.file"]])) ag_scratch_rel(values[["scratch.file"]])
   # A configuration read from a file may name a verifier this session lacks.
@@ -1156,6 +1161,7 @@ ag_preflight <- function(client, config, sandbox = NULL, allow_uncapped = FALSE,
                             "workspace, so it runs offline clients only. A real model needs ",
                             "sandbox = \"container\"."), kind), "ag_unsafe")
   }
+  no_price <- character(0)
   if (!offline) {
     usd <- values[["budget.max_usd"]]
     if ((is.null(usd) || !is.finite(usd)) && !isTRUE(allow_uncapped)) {
@@ -1166,15 +1172,30 @@ ag_preflight <- function(client, config, sandbox = NULL, allow_uncapped = FALSE,
     # A dollar cap holds only what can be priced: a model with no registered
     # price is sent every request whatever the cap says, so the cap is off
     # in effect, and only a person may run that way.
-    unpriced <- is.numeric(usd) && length(usd) == 1L && is.finite(usd) && ag_model_unpriced(model)
-    if (unpriced && !isTRUE(allow_uncapped)) {
-      ag_abort(sprintf(paste0("Model '%s' has no registered price, so budget.max_usd cannot hold ",
+    if (is.numeric(usd) && length(usd) == 1L && is.finite(usd)) {
+      no_price <- Filter(ag_model_unpriced, ag_run_models(values, model, approve_rules))
+    }
+    if (length(no_price) && !isTRUE(allow_uncapped)) {
+      ag_abort(sprintf(paste0("Model %s has no registered price, so budget.max_usd cannot hold ",
                               "what the run costs. Register its prices with hr_register_model(",
                               "input_usd =, output_usd =), or pass allow_uncapped = TRUE to run ",
-                              "with a dollar cap that does not act."), model), "ag_unsafe")
+                              "with a dollar cap that does not act."),
+                       paste0("'", no_price, "'", collapse = " and ")), "ag_unsafe")
     }
   }
-  list(sandbox = kind, offline = offline, unpriced = !offline && isTRUE(unpriced))
+  list(sandbox = kind, offline = offline, unpriced = length(no_price) > 0L, no_price = no_price)
+}
+
+#' The models a run may ask: the actor's; model.summarizer's, unless the
+#' context strategy is one that writes no summary; and the reviewer's of the
+#' approval list, when its client asks a real model.
+#' @noRd
+ag_run_models <- function(values, model, approve_rules = NULL) {
+  no_summary <- c("none", "clear_tool_outputs", "state_snapshot")
+  reviewer <- approve_rules$reviewer
+  unique(c(model,
+           if (!ag_setting(values, "context.strategy") %in% no_summary) values[["model.summarizer"]],
+           if (!is.null(reviewer) && !ag_offline_client(reviewer)) approve_rules$reviewer_model))
 }
 
 #' The value of offline_only for a run: on for an offline client, and on
@@ -1203,8 +1224,10 @@ ag_model_unpriced <- function(model) {
 ag_log_unpriced <- function(tr, pre, model) {
   if (!isTRUE(pre$unpriced)) return(invisible(tr))
   hr_trace_event(tr, "cap", limit = "budget.max_usd", value = "not enforced", actor = "user",
-                 reason = sprintf(paste("model '%s' has no registered price, and the run was",
-                                        "allowed with allow_uncapped = TRUE"), model %ag||% ""),
+                 reason = sprintf(paste("model %s has no registered price, and the run was",
+                                        "allowed with allow_uncapped = TRUE"),
+                                  paste0("'", pre$no_price %ag||% model %ag||% "", "'",
+                                         collapse = " and ")),
                  config_key = "budget.max_usd")
   invisible(tr)
 }
@@ -2395,7 +2418,8 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   task <- ag_task_from_meta(meta)
   run_model <- meta[["model"]] %ag||% config$values[["model.actor"]] %ag||% ag_client_model(client)
   client <- ag_client_transport(client, config$values)
-  pre <- ag_preflight(client, config, meta$sandbox, allow_uncapped, model = run_model)
+  pre <- ag_preflight(client, config, meta$sandbox, allow_uncapped, model = run_model,
+                      approve_rules = approve_rules)
   # Checked before anything in the run folder changes: a misspelt argument
   # must not cost the run its STOP file.
   ag_check_sandbox_args(pre$sandbox, list(...))

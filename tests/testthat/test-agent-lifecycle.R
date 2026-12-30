@@ -476,3 +476,28 @@ test_that("a preset is the harness's choice, and a store with no text keeps the 
   expect_match(bytes, "n_keys", fixed = TRUE)
   expect_false(grepl("safety.sandbox", bytes, fixed = TRUE))
 })
+
+test_that("every model a run may ask needs a price for the dollar cap to act", {
+  local_registries()
+  hr_register_model("priced-model", context_window = 128000, max_output = 4096, input_usd = 1, output_usd = 2)
+  real <- hr_client(base_url = "http://127.0.0.1:9", api_key = "none", model = "priced-model", api = "chat")
+  check <- function(..., strategy = "clear_then_summary", summarizer = "no-such-model", rules = NULL) {
+    cfg <- hr_config("automated", model.summarizer = summarizer, context.strategy = strategy)
+    harnessr:::ag_preflight(real, cfg, model = "priced-model", approve_rules = rules, ...)
+  }
+  expect_error(check(), "no-such-model", class = "ag_unsafe")
+  # Not refused where no summary is written, or the summarizer has a price.
+  for (s in c("none", "clear_tool_outputs", "state_snapshot")) expect_false(check(strategy = s)$unpriced)
+  expect_false(check(summarizer = "priced-model")$unpriced)
+  expect_false(check(summarizer = NULL)$unpriced)
+  # The reviewer of an approval list is asked by the run too, unless it is offline.
+  rules <- function(client) ag_approve_rules("seq 1 3", reviewer = client, reviewer_model = "no-reviewer-price")
+  expect_error(check(summarizer = NULL, rules = rules(real)), "no-reviewer-price", class = "ag_unsafe")
+  expect_false(check(summarizer = NULL, rules = rules(hr_mock_client("x")))$unpriced)
+  # A person may allow it, and the record names the model.
+  pre <- check(allow_uncapped = TRUE)
+  expect_true(pre$unpriced)
+  tr <- hr_trace()
+  harnessr:::ag_log_unpriced(tr, pre, "priced-model")
+  expect_match(tr$steps[[1]]$detail$reason, "'no-such-model'", fixed = TRUE)
+})
