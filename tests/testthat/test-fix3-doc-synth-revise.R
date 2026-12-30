@@ -390,3 +390,35 @@ test_that("every form of list mark starts a sentence without a full stop", {
   # A list number is no figure.
   expect_identical(harnessr:::drop_list_numbers("(10) Abe enrolled 48"), " Abe enrolled 48")
 })
+
+test_that("a heading in bold at the start of a line goes with the sentence after it", {
+  split <- harnessr:::split_sentences
+  spans <- function(x) trimws(harnessr:::sentence_spans(x, wrapped = TRUE))
+  whole <- c("**Size.** One trial enrolled 120 people [study 1].",
+             "**How large?** Another enrolled 300 [study 2].",
+             "- __Growth!__ It rose [study 1].", "1. *Size.* It fell [study 2].",
+             "**Size**\n\nOne trial enrolled 120 [study 1].",
+             "**Size.**\nOne trial enrolled 120 [study 1].")
+  for (one in whole) {
+    expect_identical(split(one), one)
+    expect_identical(spans(one), one)
+  }
+  expect_identical(harnessr:::sentence_spans(whole[1]), whole[1])
+  # Not a heading: inside a line, or with a citation of its own.
+  for (two in list(c("Most people improved **completely.**", "One trial enrolled 120 [study 1]."),
+                   c("**Most people improved [study 2].**", "One trial enrolled 120 [study 1]."),
+                   c("**Size.** Most people improved.", "One trial enrolled 120 [study 1]."))) {
+    expect_identical(split(paste(two, collapse = " ")), two)
+    expect_identical(spans(paste(two, collapse = " ")), two)
+  }
+  # Two items in bold are two items.
+  expect_identical(split("- **Most improved**\n- One enrolled 120 [study 1]"),
+                   c("- **Most improved**", "- One enrolled 120 [study 1]"))
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L))
+  s <- suppressWarnings(suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"),
+    client = hr_mock_client(paste(whole[1:2], collapse = "\n\n")))))
+  expect_identical(s$sentences$flag, c(NA_character_, NA_character_))
+  expect_identical(harnessr:::repair_flag_count(s), 0L)
+})
