@@ -287,6 +287,17 @@ test_that("rows that differ only in a unit or a time zone are both kept", {
   expect_identical(harnessr:::arm_config(plain), hr_hash(parts))
 })
 
+test_that("one clock time in two zones that share an abbreviation needs names given by hand", {
+  local_quiet()
+  arm <- function(d) hr_arm("m", function(item, ctx) format(d), params = list(d = d))
+  noon <- list(as.POSIXct("2026-01-01 12:00:00", tz = "Asia/Shanghai"),
+               as.POSIXct("2026-01-01 12:00:00", tz = "America/Chicago"))
+  expect_error(hr_sweep(arm, list(d = noon)), "Give `name` one string per row", class = "hr_bad_arm")
+  expect_no_message(got <- hr_sweep(arm, list(d = noon), name = c("china", "chicago")),
+                    class = "hr_sweep_collapsed")
+  expect_named(got, c("china", "chicago"))
+})
+
 test_that("a printed arm gives a setting with its unit", {
   arm <- hr_arm("m", function(item, ctx) "a",
                 params = list(d = as.difftime(5, units = "mins"), on = as.Date("2026-01-01"),

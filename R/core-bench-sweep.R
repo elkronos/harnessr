@@ -47,10 +47,13 @@
 #' including the values their code reads and the values read by any helper
 #' function it calls by name: a function that ignores one of its arguments
 #' builds the same arm for every value of it. The unit of a time difference
-#' and the time zone of a date-time count as part of the value. A value held in an
-#' environment rather than read by name is not compared, and neither is a
-#' helper reached through a list or another object (`h$ask()`), whose code is
-#' compared but not the values it reads. Two such arms can look like one
+#' counts as part of the value, and so do the offset from UTC and the zone
+#' abbreviation (such as `CST`) of a `POSIXct` date-time. Two zones that
+#' share both are one zone here, and a `POSIXlt` date-time is compared
+#' without its zone. A value held in an environment rather than read by
+#' name is not compared, and neither is a helper reached through a list or
+#' another object (`h$ask()`), whose code is compared but not the values it
+#' reads. Two such arms can look like one
 #' configuration here and still send different requests, and a sweep would
 #' keep only one of them: call such helpers by name, or check with
 #' [hr_sweep_check()], which compares what was sent.
@@ -70,7 +73,12 @@
 #'   settings, as `"needle:top_k=2,max_tokens=200"`; one string to use in
 #'   place of the base arm's name; or one string per row. A number is
 #'   written to 7 significant digits, or more where two arms would else
-#'   have the same name, and a date-time then gets its time zone.
+#'   have the same name. Where the names are still the same, a `POSIXct`
+#'   date-time gets its zone's abbreviation. Two date-times with one clock
+#'   time in two zones that share an abbreviation but not an offset (`CST`
+#'   is used in China and in Chicago) are two arms with one name, which is
+#'   an error: give one string per row for them. Their `param.<name>`
+#'   column still reads the same for both, so compare them by arm.
 #' @return A list of [hr_arm()] objects named by arm, one per distinct row,
 #'   each with its row's settings recorded.
 #' @seealso [hr_benchmark()], [hr_sweep_check()], [gr_arm()], [hr_chain()],
@@ -167,7 +175,9 @@ hr_sweep <- function(base, grid, name = NULL) {
       arms[[i]] <- arm_rename(built[[i]], nms[i])
     }
   }
-  # Still alike: the same clock time in two time zones.
+  # Still alike: the same clock time in two time zones, told apart by the
+  # zone's abbreviation. Two zones that share one (CST in China and in Chicago)
+  # stay alike, and need names given by hand.
   if (!named) for (i in which(nms %in% nms[duplicated(nms)])) {
     nms[i] <- label(built[[i]], rows[[i]], 17L, param_text)
     arms[[i]] <- arm_rename(built[[i]], nms[i])
@@ -343,8 +353,8 @@ arm_settings <- function(arm) {
 #' hashed with the values its code reads and, for a helper function among
 #' them, the values the helper reads, so two arms whose helpers hold
 #' different prompts are different configurations. A hash leaves out the unit
-#' of a time difference and the zone of a date-time, so an arm that holds
-#' either has them beside it (setting_units()).
+#' of a time difference and the zone of a date-time, so an arm that holds a
+#' time difference or a POSIXct has them beside it (setting_units()).
 #' @noRd
 arm_config <- function(arm) {
   cfg <- attr(arm, "hr_config", exact = TRUE)
@@ -361,8 +371,9 @@ arm_config <- function(arm) {
 
 #' The numbers with a class in `x`, a list at any depth, as text that has what
 #' hr_hash() leaves out: "1 mins" and "1 hours" are both the number 1 to it.
-#' NULL when there is none. A date-time gives its offset and zone only, since
-#' the hash has its clock time.
+#' NULL when there is none. A POSIXct gives its offset and its zone's
+#' abbreviation only, since the hash has its clock time. A POSIXlt is a list
+#' of plain values and gives nothing.
 #' @noRd
 setting_units <- function(x) {
   if (is.list(x)) return(unlist(lapply(unclass(x), setting_units), use.names = FALSE))
@@ -421,8 +432,9 @@ bench_param_columns <- function(out, arms) {
 }
 
 #' One setting's value as the text of a param.<name> column: a number to 15
-#' digits, where an arm's name has 7, and a date-time with its time zone,
-#' which an arm's name leaves out.
+#' digits, where an arm's name has 7, and a POSIXct with its zone's
+#' abbreviation, which an arm's name has only where names would else be alike.
+#' Two zones can share an abbreviation, and then read the same here.
 #' @noRd
 param_text <- function(v, digits = 15L) {
   if (is.null(v)) return(NA_character_)
