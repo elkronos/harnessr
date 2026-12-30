@@ -90,3 +90,25 @@ test_that("as_json() on a trace step's detail with such a byte parses", {
   back <- jsonlite::parse_json(as_json(tr))
   expect_identical(back$steps[[1]]$detail$output, "line <e9> ok")
 })
+
+test_that("as_json() takes the arguments of toJSON() it has values of its own for", {
+  txt <- function(...) as.character(as_json(..., pretty = FALSE))
+  expect_identical(txt(list(a = NA), na = "string"), '{"a":"NA"}')
+  expect_identical(txt(list(a = 1), auto_unbox = FALSE), '{"a":[1]}')
+  expect_identical(txt(list(a = NULL), null = "null"), '{"a":null}')
+  expect_identical(txt(list(a = NULL), null = "list"), '{"a":{}}')
+  expect_identical(txt(list(a = 1), force = TRUE), '{"a":1}')
+  # A number that needs a second pass gets the same arguments in it.
+  expect_identical(txt(list(a = 1234567890123456), auto_unbox = FALSE), '{"a":[1234567890123456]}')
+  # The defaults are what they were.
+  expect_identical(txt(list(a = NA, b = NULL, c = 1)), '{"a":null,"b":null,"c":1}')
+})
+
+test_that("an object inside a list is written with the same arguments as on its own", {
+  for (args in list(list(), list(auto_unbox = FALSE), list(na = "string"), list(null = "list"),
+                    list(auto_unbox = FALSE, null = "list"), list(auto_unbox = FALSE, na = "string"))) {
+    doc <- gr_ingest(gr_example())
+    write <- function(x) as.character(do.call(as_json, c(list(x, pretty = FALSE), args)))
+    expect_identical(write(list(d = doc)), paste0('{"d":', write(doc), "}"))
+  }
+})
