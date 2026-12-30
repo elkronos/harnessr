@@ -1163,10 +1163,11 @@ sentence_marks <- function(src) {
 #' (.gr_stop_inside: "vs.", "Dr.") ends none before anything. Any other stop
 #' before a capital is a sentence end, as in "in the U.S. The rest".
 #'
-#' A single capital is an initial before a lower-case letter ("S. aureus"),
-#' and before a capitalised name where what stands before it leads up to a
-#' name ("the trial of J. Smith"). After a label noun it is a label, whose stop
-#' may end the sentence: "vitamin C.", "group A.".
+#' A single capital is an initial before a lower-case word ("S. aureus"), and
+#' before a capitalised name where a title says whose it is ("Dr. J. Smith").
+#' Any other may be what an arm or a drug is called, and end its sentence:
+#' "exceeded that of B. Mortality rose". So may one after a label noun:
+#' "vitamin C.", "group A.".
 #' @noRd
 abbreviation_stop <- function(at, src) {
   lc <- src$memo$lc %||% utf8ToInt(src$text)
@@ -1217,9 +1218,11 @@ initial_stop <- function(at, cp) {
     after <- intToUtf8(cp[(p + 1L):min(length(cp), p + 24L)])
     before <- intToUtf8(cp[max(1L, p - 40L):p])
     if (!grepl("\\p{Lu}\\.$", before, perl = TRUE) || grepl(.gr_label_before, before, perl = TRUE)) next
-    out[i] <- grepl("^\\s[\"'(\\[\u2018\u201c]?\\p{Ll}", after, perl = TRUE) ||
+    # A whole word in lower case: "pH", "mRNA" and "(data not shown)" may
+    # follow a sentence end.
+    out[i] <- grepl("^\\s\\p{Ll}{2,}(?![\\p{L}\\p{N}])", after, perl = TRUE) ||
       (grepl("^\\s\\p{Lu}[\\p{Ll}.]", after, perl = TRUE) &&
-         !grepl(.gr_opener_after, after, perl = TRUE) && grepl(.gr_name_before, before, perl = TRUE))
+         !grepl(.gr_opener_after, after, perl = TRUE) && grepl(.gr_title_before, before, perl = TRUE))
   }
   out
 }
@@ -1228,8 +1231,8 @@ initial_stop <- function(at, cp) {
 
 .gr_opener_after <- paste0("^\\s(?:", paste(.gr_openers, collapse = "|"), ")(?![\\p{L}\\p{N}.])")
 
-.gr_name_before <- paste0("(?:(?<![\\p{L}\\p{N}])(?i:by|of|from|dr\\.?|prof\\.?|mr\\.?|mrs\\.?|ms\\.?)|",
-                          "\\p{Lu}\\p{Ll}+,? (?:and|&)|(?<!\\p{L})\\p{Lu}\\.)\\s\\p{Lu}\\.$")
+.gr_title_before <- paste0("(?<![\\p{L}\\p{N}])(?:Dr|Prof|Professor|Mr|Mrs|Ms)\\.?\\s",
+                           "(?:\\p{Lu}\\.\\s)*\\p{Lu}\\.$")
 
 #' The innermost bracket pairs of code points `lc`, opening with `open` and
 #' closing with `close`, that .gr_aside reads as an aside: 1 to 201

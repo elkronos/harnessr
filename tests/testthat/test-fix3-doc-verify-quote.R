@@ -161,13 +161,38 @@ test_that("words with an initial or a species name in them may be left out of a 
                  "Treatment of adults with S. aureus reduced mortality."))
   expect_true(ok("Treatment ... reduced mortality.", "Treatment of E. coli infection reduced mortality."))
   expect_true(ok("Treatment ... reduced mortality.",
-                 "Treatment in the trial of J. Smith reduced mortality."))
+                 "Treatment in the trial of Dr. J. Smith reduced mortality."))
   expect_true(ok("Treatment ... reduced mortality.",
-                 "Treatment in the trial of J. R. Smith and K. Jones reduced mortality."))
+                 "Treatment in the trial of Prof. J. R. Smith reduced mortality."))
   expect_true(ok("Treatment ... reduced mortality.", "Treatment for 5 min. on average reduced mortality."))
   # The words left out are still read, and a label's stop still ends a sentence.
   expect_false(ok("Treatment ... reduced mortality.", "Treatment of E. coli infection never reduced mortality."))
   expect_false(ok("Revenue ... rose by a third.", "Revenue fell in group A. Costs rose by a third."))
   expect_false(ok("Treatment ... rose by a third.", "Treatment lowered protein C. Mortality rose by a third."))
   expect_false(ok("Revenue ... rose by a third.", "Revenue fell in the U.S. Costs rose by a third."))
+})
+
+test_that("no elision crosses the end of a sentence that closes with an arm or a drug called by one letter", {
+  ok <- function(q, s) harnessr:::verify_spans(q, s)$verified
+  expect_false(ok("Response ... rose by a third.",
+                  "Response to A exceeded that of B. Mortality rose by a third."))
+  expect_false(ok("Revenue ... rose by a third.", "Revenue fell at the plant run by A. Costs rose by a third."))
+  expect_false(ok("The score ... improved survival.",
+                  "The score of A was below that of B. Early surgery improved survival."))
+  expect_false(ok("Weight ... fell in adults.", "Weight rose with Aspirin and B. Pain fell in adults."))
+  expect_false(ok("Pain ... fell in adults.", "Pain rose after a deficiency of D. Weight fell in adults."))
+  expect_false(ok("Response ... rose by a third.",
+                  "Response to A exceeded that of B. K. Jones said that it rose by a third."))
+  # Nor where the next sentence opens with an aside or a term in mixed case.
+  expect_false(ok("Response ... rose by a third.",
+                  "Response to A exceeded that of B. (data not shown) Mortality rose by a third."))
+  expect_false(ok("Response ... rose by a third.", "Response to A exceeded that of B. mRNA rose by a third."))
+  # The same through an extraction: the value is not kept as verified.
+  js <- paste0('{"change": "rose", "change__quote": "Response ... rose by a third."}')
+  got <- suppressMessages(suppressWarnings(gr_extract(
+    list("Response to A exceeded that of B. Mortality rose by a third."),
+    gr_fields(change = gr_field("How response changed", type = "string")),
+    client = hr_mock_client(function(m, p) js), require_quote = TRUE)))$table
+  expect_true(is.na(got$change))
+  expect_identical(got$n_unverified, 1L)
 })
