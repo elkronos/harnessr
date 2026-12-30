@@ -2334,7 +2334,10 @@ gr_verify_evidence <- function(answer, chunks = NULL, entailment = FALSE, client
                       quote_coverage = numeric(0), quote_edits = integer(0),
                       quote_critical_ok = logical(0), span = character(0),
                       stringsAsFactors = FALSE)
-  if (is.null(ev) || !nrow(ev)) return(empty)
+  if (is.null(ev) || !nrow(ev)) {
+    if (entailment) empty$entailment <- character(0)
+    return(empty)
+  }
 
   # Per row, falling back to the reader only for an answer built before evidence
   # tables carried a kind. An `ensemble` has no single kind (its members

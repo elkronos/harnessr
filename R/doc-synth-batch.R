@@ -320,8 +320,10 @@
 #'       carried its evidence, also `document_ids`, `chunk_ids` and `pages`:
 #'       where the verified records it cites hold their verified values,
 #'       chunks and pages written `study:chunk` and `study:page`. A flag
-#'       marks nothing partial; it says where to look. With a bare table, a study is a
-#'       verified record when `n_filled` is above `n_unverified`.}
+#'       marks nothing partial; it says where to look. Every field of the
+#'       extraction counts, the bibliographic ones too. With a bare table,
+#'       which has no evidence, a study is a verified record when `n_filled`
+#'       is above `n_unverified`.}
 #'     \item{`uncited`}{The studies the text as published cites nowhere,
 #'       from the final cited set (the one the reference list follows):
 #'       `study`, `document`, `document_id` and `shown`, whether any section's
@@ -348,6 +350,9 @@
 #'     \item{`values`}{Each extracted value of the studies with its check and
 #'       quote, as `$values` of [gr_claims()]. The writing prompts show each
 #'       value with these, the unverified ones marked as such.}
+#'     \item{`verified_records`}{Present when the extraction carried its
+#'       evidence: the numbers of the studies with at least one value, of any
+#'       field, whose quote verified. [gr_recheck()] and [gr_repair()] read it.}
 #'     \item{`studies`}{The rows that were written from, with the `study` number
 #'       each was cited by.}
 #'     \item{`claims`}{The [gr_claims()] result written from, or `NULL`. When
@@ -908,7 +913,8 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   refs <- if (isTRUE(references)) reference_list(used, keys, cited, cols, resolved) else NULL
   # Every sentence of the text as published, linked to a verified record it
   # cites, or flagged. It sends nothing.
-  sentences <- sentence_links(final_marked, used, study_verified(used, values),
+  records <- verified_records(extraction, used)
+  sentences <- sentence_links(final_marked, used, study_verified(used, values, records),
                               pointers = study_pointers(values))
   # The studies the published text cites nowhere, from the final cited set,
   # and whether any section was shown each. A count, not a quota.
@@ -966,6 +972,8 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   # of its section was shown, and gr_recheck() rendered that citation.
   refused <- section_studies_table(rows, "unsupplied")
   if (nrow(refused)) out$section_refused <- refused
+  # For gr_recheck() and gr_repair(), which have no evidence to read it from.
+  if (!is.null(records)) out$verified_records <- records
   # Only under revision_check = "judge".
   if (!is.null(revised$flags)) out$revision_flags <- revised$flags
   if (inherits(outline_trace, "gr_trace")) out$outline_trace <- outline_trace

@@ -187,3 +187,41 @@ test_that("an older calibration's report keeps the count sentence", {
   html <- paste(report_lines(screening = hand_screening(), calibration = cal), collapse = "\n")
   expect_match(html, cal$adequacy$note, fixed = TRUE)
 })
+
+test_that("a claims table with only the columns the check asks for goes through the stages", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", duplicate_of = NA_character_,
+                    n_filled = 1L, n_unverified = 0L, conflicts = NA_character_,
+                    design = c("cohort", "trial"), stringsAsFactors = FALSE)
+  reply <- paste0('{"claims":[{"claim":"It rose.","kind":"finding","supported_by":[1],',
+                  '"contradicted_by":[2],"moderator":null,"scope":null}]}')
+  full <- quiet(gr_claims(tab, question = "Q?", client = hr_mock_client(reply)))
+  bare <- full
+  bare$claims <- full$claims[, c("claim_id", "claim", "kind")]
+  filled <- gr_validate_claims(bare)$claims
+  expect_identical(filled$n_support, 1L)
+  expect_identical(filled$n_contradict, 1L)
+  expect_identical(filled$moderator, NA_character_)
+  expect_identical(filled$scope, NA_character_)
+  expect_identical(gr_validate_claims(full)$claims, full$claims)
+  # A count the table holds is kept, whatever `support` says.
+  own <- bare
+  own$claims$n_support <- 7L
+  expect_identical(gr_validate_claims(own)$claims$n_support, 7L)
+  # Each stage does with it what it does with the full table.
+  outline <- c(Findings = "What was found")
+  attr(outline, "claims") <- data.frame(section = "Findings", claim_id = 1L)
+  sent <- function(cm) {
+    cl <- hr_mock_client(function(m, p) "It rose [study 1], but not everywhere [study 2].")
+    quiet(gr_synthesise(tab, question = "Q?", outline = outline, claims = cm, client = cl))
+    lapply(cl$calls(), `[[`, "messages")
+  }
+  expect_identical(sent(bare), sent(full))
+  expect_identical(as.data.frame(gr_gaps(bare)), as.data.frame(gr_gaps(full)))
+  expect_true("disagreement unexplained" %in% gr_gaps(bare)$kind)
+  asked <- function(cm) {
+    cl <- hr_mock_client('{"sections":[{"heading":"F","brief":"b","claims":[1]}]}')
+    quiet(gr_outline(cm, client = cl))
+    lapply(cl$calls(), `[[`, "messages")
+  }
+  expect_identical(asked(bare), asked(full))
+})

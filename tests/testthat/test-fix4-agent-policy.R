@@ -157,3 +157,26 @@ test_that("R code with `[[` in it does not make its backticks commands", {
            "x='a[$(git push)]'; [[ $x -eq 0 ]]", "Rscript -e 'system(\"[[ `git push` ]]\")'"),
          "irreversible")
 })
+
+test_that("an unnamed command's id does not clash with a name that was given", {
+  ids <- function(x) names(ag_approve_rules(x)$commands)
+  expect_identical(ids(c("make", command_1 = "ls")), c("command_2", "command_1"))
+  # Only the command whose id is taken gets another.
+  expect_identical(ids(c("make", "pwd", command_1 = "ls")), c("command_3", "command_2", "command_1"))
+  expect_identical(ids(c("make", "pwd")), c("command_1", "command_2"))
+  expect_identical(ids(c(a = "make", "pwd")), c("a", "command_2"))
+  expect_error(ag_approve_rules(c(a = "make", a = "ls")), "twice", class = "gr_bad_setting")
+  expect_error(ag_approve_rules(c("make", command_1 = "make")), "twice", class = "gr_bad_setting")
+})
+
+test_that("a command that names a credential file cannot be approved in advance", {
+  for (f in c("~/.Renviron", ".Renviron", "~/.Renviron.site", "~/.npmrc", "~/.pypirc", "~/.pgpass",
+              "~/.docker/config.json", "~/.config/gh/hosts.yml", "~/.git-credentials", "~/.netrc",
+              "~/.ssh/config", "~/.ssh/id_ecdsa", "id_rsa.pub", ".env.local", "'.npmrc'",
+              "~/.renviron", "Library/Keychains/login.keychain-db")) {
+    expect_error(ag_approve_rules(paste("cat", f)), "names a credential", class = "ag_unsafe")
+  }
+  for (f in c(".dockerignore", "R/npmrc.R", ".config/ghostty", ".Rprofile", "docs/my.env.md")) {
+    expect_s3_class(ag_approve_rules(paste("cat", f)), "ag_approve_rules")
+  }
+})

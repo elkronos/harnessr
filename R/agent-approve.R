@@ -21,6 +21,20 @@
                       "php", "lua", "osascript", "R", "Rscript", "eval", "source", ".", "awk",
                       "gawk", "mawk", "nawk", "tclsh", "julia", "expect")
 
+#' Matches a file or folder that holds credentials: what the seatbelt sandbox
+#' keeps from being read (.ag_seatbelt_deny_read), `.pgpass`, `.env` files and
+#' private keys. `.Rprofile` is left out: it is code, and a project's own is
+#' worth reading. A function, because that list is in a file loaded later.
+#' @noRd
+ag_credential_files <- function() {
+  whole <- c(setdiff(.ag_seatbelt_deny_read, ".Rprofile"), ".pgpass")
+  # A name that starts so counts too (.env.local, id_rsa.pub).
+  start <- c(".env", ".netrc", ".ssh", ".aws", ".gnupg", "id_rsa", "id_dsa", "id_ecdsa",
+             "id_ed25519")
+  alt <- function(x) paste(gsub(".", "\\.", x, fixed = TRUE), collapse = "|")
+  sprintf("(?<![A-Za-z0-9_.-])(?:(?:%s)(?![A-Za-z0-9_-])|(?:%s))", alt(whole), alt(start))
+}
+
 #' Why a command line may not be approved in advance, or NA when it may be.
 #' Read again at every use, not only when the list is made.
 #' @noRd
@@ -47,8 +61,7 @@ ag_approve_refusal <- function(cmd) {
     }
   }
   # Names of files and variables that hold credentials.
-  if (grepl("(^|[/[:space:]\"'=])(\\.env|\\.netrc|\\.ssh|\\.aws|\\.gnupg|id_rsa|id_ed25519)",
-            cmd) ||
+  if (grepl(ag_credential_files(), cmd, perl = TRUE, ignore.case = TRUE) ||
       grepl("(api[_-]?key|secret|token|password|credential)", cmd, ignore.case = TRUE)) {
     return("it names a credential")
   }
@@ -81,7 +94,8 @@ ag_approve_refusal <- function(cmd) {
 #' a no. Its calls count toward the run's caps.
 #'
 #' @param commands The command lines to approve: a character vector, or a
-#'   named one whose names are the rules' ids. An approved command runs with
+#'   named one whose names are the rules' ids. A command with no name gets the
+#'   id `command_<n>`, its position or the next number free. An approved command runs with
 #'   what the run has put in the workspace, so approve only what is safe on
 #'   files the model wrote.
 #' @param reviewer `NULL` (the default), or a client whose model is asked to
@@ -102,7 +116,17 @@ ag_approve_rules <- function(commands, reviewer = NULL, reviewer_model = NULL) {
     ag_abort("`commands` must be one or more command lines.", "gr_bad_setting")
   }
   ids <- names(commands) %ag||% rep("", length(commands))
-  ids[!nzchar(ids)] <- sprintf("command_%d", which(!nzchar(ids)))
+  # An unnamed command is command_<its position>, or, where a given name or
+  # another command has that, the next number that is free.
+  given <- nzchar(ids)
+  own <- sprintf("command_%d", seq_along(ids))
+  free <- !given & !own %in% ids[given]
+  ids[free] <- own[free]
+  for (i in which(!given & !free)) {
+    n <- i
+    while (sprintf("command_%d", n) %in% ids) n <- n + 1L
+    ids[i] <- sprintf("command_%d", n)
+  }
   commands <- trimws(unname(commands))
   if (anyDuplicated(ids) || anyDuplicated(commands)) {
     ag_abort("`commands` lists the same command or id twice.", "gr_bad_setting")

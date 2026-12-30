@@ -284,6 +284,7 @@ nothing the run did not record.
 | `cap:<limit>` | A cap stopped the run, such as `cap:max_usd` or `cap:max_steps`. |
 | `guard:<name>` | A guard stopped the run, such as `guard:repeat`. |
 | `verifier` | The tests passed, and the verifier that `verifier.kind` names turned the change down. |
+| `ignored_files` | The tests passed with a new file that a `.gitignore` keeps out of the patch, and `safety.ignored_files` is `"fail"`. |
 | `denied` | Too many tool calls were denied by the policy. |
 | `stopped` | The `STOP` file, or an interrupt, stopped the run. |
 | `model_error` | A model call failed. |

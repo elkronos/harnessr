@@ -60,7 +60,9 @@
 #'   through bash); `"tests_failed"` (none of
 #'   those); `"cap:<limit>"`, such as `"cap:max_usd"`; `"guard:<name>"`,
 #'   such as `"guard:repeat"`; `"verifier"` (the tests passed, and the
-#'   verifier that `verifier.kind` names turned the change down); `"denied"`;
+#'   verifier that `verifier.kind` names turned the change down);
+#'   `"ignored_files"` (the tests passed with a file the patch leaves out, under
+#'   `safety.ignored_files = "fail"`); `"denied"`;
 #'   `"stopped"`; `"model_error"`; `"oom"` (the test run ran out of memory);
 #'   `"secret"` (the output carried a credential and was withheld);
 #'   `"task_invalid"`; and `"other"`.
@@ -258,7 +260,7 @@ ag_pin_tasks <- function(tasks, dir, keep = TRUE) {
 #' @noRd
 ag_runner_record <- function(res, cl) {
   m <- res$metrics %ag||% list()
-  cap <- if (identical(res$status, "budget")) as.character(res$stop_reason %ag||% NA) else NA
+  cap <- if (identical(res$status, "budget")) ag_cap_hit(res$stop_reason) else NA
   rec <- c(list(correct = switch(res$status, passed = TRUE, submitted = NA, FALSE),
          status = res$status, stop_reason = res$stop_reason %ag||% NA,
          # NA, a cost that is not known, is passed on as it is.
@@ -540,6 +542,21 @@ ag_reference_config <- function(...) {
   cfg
 }
 
+#' `x` with the strings and names in it that are marked Latin-1 as UTF-8, at
+#' any depth. All others stay as they are, bytes with no mark included.
+#' @noRd
+ag_latin1_to_utf8 <- function(x) {
+  convert <- function(s) {
+    at <- which(Encoding(s) == "latin1")
+    if (length(at)) s[at] <- enc2utf8(s[at])
+    s
+  }
+  if (is.character(x)) x <- convert(x)
+  if (is.list(x)) x[] <- lapply(x, ag_latin1_to_utf8)
+  if (!is.null(names(x)) && (is.list(x) || is.character(x))) names(x) <- convert(names(x))
+  x
+}
+
 #' Check one task specification and return it in a fixed form, so the same
 #' content always hashes the same.
 #' @noRd
@@ -553,6 +570,7 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
     ag_abort(sprintf("A task specification gives %s more than once.", paste(twice, collapse = ", ")),
              "gr_bad_setting")
   }
+  s <- ag_latin1_to_utf8(s)
   if (!ag_is_string(s$id) || !grepl("^[A-Za-z0-9_.-]+$", s$id)) {
     ag_abort("Each task needs an `id` of letters, digits, '.', '_' and '-'.", "gr_bad_setting")
   }
@@ -562,8 +580,8 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
     ag_abort(sprintf("Task '%s' needs either `files` or `repo = TRUE`.", s$id), "gr_bad_setting")
   }
   # A task set is JSON, which holds only UTF-8 text: a file in another
-  # encoding (a Latin-1 test fixture, say) would be written as bytes no
-  # reader accepts.
+  # encoding (a Latin-1 test fixture, say), read with no mark that says so,
+  # would be written as bytes no reader accepts.
   strs <- unlist(s, use.names = FALSE)
   strs <- strs[is.character(strs)]
   if (length(strs) && !all(validUTF8(strs[!is.na(strs)]))) {

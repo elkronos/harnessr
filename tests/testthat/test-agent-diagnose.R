@@ -152,3 +152,58 @@ test_that("a conversation's ledger proposals are not the run's own requests", {
                   function(l) list(label = l))
   expect_identical(harnessr:::ag_diag_own_requests(steps), c(TRUE, FALSE, FALSE, FALSE))
 })
+
+test_that("the status line counts a run with no readable result", {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  diag_run(root, "a", list(model_step(1L, 0, 0)))
+  b <- diag_run(root, "b", list(model_step(1L, 0, 0)))
+  writeLines("{\"status\": \"fai", file.path(b, "result.json"))
+  out <- capture.output(print(ag_diagnose(root)))
+  expect_match(out[1], "2 run(s)", fixed = TRUE)
+  expect_true("  status: failed 1, no result 1" %in% out)
+})
+
+# The repeat_views of a run that made these calls, each list(name, status, ...).
+diag_views <- function(...) {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  steps <- list()
+  for (cl in list(...)) {
+    n <- length(steps) + 1L
+    id <- paste0("c", n)
+    args <- cl[setdiff(names(cl), c("name", "status", "observation"))]
+    steps[[n]] <- model_step(n, 0, 0, list(do.call(call, c(list(id, cl$name), args))))
+    steps[[n + 1L]] <- local_step(n, event = "tool", name = cl$name, call_id = id,
+                                  status = cl$status, observation = cl$observation, seconds = 1)
+  }
+  ag_diagnose(diag_run(root, "a", steps))$runs$repeat_views
+}
+
+test_that("a view after an edit of the file under another spelling is no repeat", {
+  view <- function(path) list(name = "view", status = "ok", observation = "x", path = path)
+  edit <- function(path) list(name = "edit", status = "ok", observation = "Edited.", path = path)
+  expect_identical(diag_views(view("R/a.R"), edit("./R/a.R"), view("R/a.R")), 0L)
+  expect_identical(diag_views(view("./R/a.R"), edit("R//a.R"), view("./R/a.R")), 0L)
+  expect_identical(diag_views(view("R/a.R"), edit("R/b.R"), view("./R/a.R")), 1L)
+  # A path that is not one string stops nothing.
+  expect_identical(diag_views(view(list("a", "b")), view("R/a.R")), 0L)
+})
+
+test_that("a call that failed or was refused does not hide a repeated view", {
+  view <- list(name = "view", status = "ok", observation = "x", path = "R/a.R")
+  expect_identical(diag_views(view, list(name = "edit", status = "no_match", observation = "None.",
+                                         path = "R/a.R"), view), 1L)
+  expect_identical(diag_views(view, list(name = "create", status = "denied", path = "R/a.R",
+                                         observation = "Denied by the policy (rule protected): no."),
+                              view), 1L)
+  bash <- function(status, observation) {
+    list(name = "bash", status = status, observation = observation, command = "make")
+  }
+  expect_identical(diag_views(view, bash("denied", "Denied by the policy (rule network): no."), view), 1L)
+  # A command that ran may have changed the file, whatever came of it.
+  expect_identical(diag_views(view, bash("ok", "x"), view), 0L)
+  expect_identical(diag_views(view, bash("error", "x"), view), 0L)
+  expect_identical(diag_views(view, bash("denied", "x\n\nThe call changed protected paths, which "),
+                              view), 0L)
+})

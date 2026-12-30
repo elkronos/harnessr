@@ -399,7 +399,8 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   x$unrendered <- integer(0)
   x$list_if_cited <- if (wanted && !length(refs)) TRUE
   x$figures <- ft
-  x$sentences <- sentence_links(text_marked, used, study_verified(used, x$values),
+  records <- x[["verified_records", exact = TRUE]]
+  x$sentences <- sentence_links(text_marked, used, study_verified(used, x$values, records),
                                 pointers = study_pointers(x$values))
   x$uncited <- synth_uncited(used, ok, sec_st)
   x$contradictions <- contradiction_flags(text_marked, x$claims, x$claim_sections,

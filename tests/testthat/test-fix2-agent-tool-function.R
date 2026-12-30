@@ -71,7 +71,7 @@ test_that("a credential with a character JSON escapes is found in the saved trac
       writeLines(as.character(jsonlite::toJSON(list(steps = list(list(observation = paste("P =", value)))),
                                                auto_unbox = TRUE, pretty = TRUE)), f)
       # The file's own lines do not hold the value as it is.
-      expect_identical(hr_secrets_found(readLines(f, warn = FALSE)), character(0))
+      expect_false(any(grepl(value, readLines(f, warn = FALSE), fixed = TRUE)))
       expect_identical(harnessr:::ag_trace_secrets(f), "DB_PASSWORD")
     })
   }

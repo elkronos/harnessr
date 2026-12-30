@@ -335,3 +335,56 @@ test_that("verify = TRUE checks a skim answer's quotations and records the shado
   expect_length(st, 1L)
   expect_identical(st[[1]]$detail$failed, nrow(a$evidence))
 })
+
+test_that("text beside a quotation in a script with no spaces does not count against it", {
+  # "lowered blood pressure"
+  q <- "\u964d\u4f4e\u4e86\u8840\u538b"
+  none <- "\u6ca1\u6709"
+  # "the drug had no side effects but <q>"
+  r <- ms(q, paste0("\u8be5\u836f\u7269", none, "\u526f\u4f5c\u7528\u4f46", q))
+  expect_identical(r$status, "verbatim")
+  expect_true(r$critical_ok)
+  expect_identical(r$end - r$start + 1L, nchar(q))
+  # "2024 study shows <q>"; and "<q> 120" before "no side effects"
+  expect_identical(ms(q, paste0("2024\u5e74\u7814\u7a76\u663e\u793a", q))$status, "verbatim")
+  expect_identical(ms("\u964d\u4f4e\u81f3120", "\u964d\u4f4e\u81f3120\u65e0\u526f\u4f5c\u7528")$status,
+                   "verbatim")
+  expect_identical(ms("\u4eba\u964d\u4f4e", "3\u4eba\u964d\u4f4e")$status, "verbatim")
+  # A number cut short still differs.
+  expect_identical(ms("\u964d\u4f4e\u81f3 12", "\u964d\u4f4e\u81f3 120\u4eba")$status, "unverified")
+  # Spaced scripts are read to whole words, as before.
+  expect_identical(ms("inferior in the trial", "it was noninferior in the trial")$start, 8L)
+})
+
+test_that("a quotation that drops the negation written beside it is not verbatim", {
+  q <- "\u964d\u4f4e\u4e86\u8840\u538b"
+  # "not", "not significantly"
+  for (no in c("\u6ca1\u6709", "\u672a", "\u672a\u663e\u8457", "\u4e0d\u4f1a")) {
+    r <- ms(q, paste0("\u8be5\u836f\u7269", no, q))
+    expect_identical(r$status, "unverified")
+    expect_false(r$critical_ok)
+    # Quoted with the negation, it is.
+    expect_identical(ms(paste0(no, q), paste0("\u8be5\u836f\u7269", no, q))$status, "verbatim")
+  }
+  # Japanese writes it after the verb: "lower" + "did not", "did not" (polite).
+  jq <- "\u8840\u5727\u3092\u4e0b\u3052"
+  expect_identical(ms(jq, paste0(jq, "\u306a\u304b\u3063\u305f"))$status, "unverified")
+  expect_identical(ms(jq, paste0(jq, "\u307e\u305b\u3093\u3067\u3057\u305f"))$status, "unverified")
+  expect_identical(ms(jq, paste0(jq, "\u305f"))$status, "verbatim")
+  # Thai: "not" + "lowered".
+  tq <- "\u0e25\u0e14\u0e04\u0e27\u0e32\u0e21\u0e14\u0e31\u0e19"
+  expect_identical(ms(tq, paste0("\u0e22\u0e32\u0e44\u0e21\u0e48", tq))$status, "unverified")
+  expect_identical(ms(tq, paste0("\u0e22\u0e32", tq))$status, "verbatim")
+})
+
+test_that("an escaped surrogate pair in a quotation is one character", {
+  un <- harnessr:::json_unescape
+  expect_identical(un("Mood \\ud83d\\ude00 improved"), "Mood \U0001F600 improved")
+  expect_identical(un("\\uD83D\\uDE00\\uD83D\\uDE01"), "\U0001F600\U0001F601")
+  expect_identical(un("caf\\u00e9 \\ud83d\\ude00"), "caf\u00e9 \U0001F600")
+  # Half a pair is no character: left as it was written.
+  expect_identical(un("a \\ud83d b"), "a \\ud83d b")
+  expect_identical(un("a \\ude00\\u00e9"), "a \\ude00\u00e9")
+  r <- ms("Mood \\ud83d\\ude00 improved in adults", "Mood \U0001F600 improved in adults")
+  expect_identical(r$status, "verbatim")
+})
