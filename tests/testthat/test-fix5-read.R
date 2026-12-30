@@ -341,3 +341,39 @@ test_that("the document tools list files in byte order and take any whole number
   search <- Filter(function(t) identical(t$tool$name, "search_document"), tools)[[1]]$fn
   expect_identical(search(list(query = "trees", k = 1e11)), search(list(query = "trees", k = 10)))
 })
+
+test_that("an ensemble judges citations by the chunks its members sent", {
+  local_registries()
+  # Both send every chunk; only chunk 1 gives them anything.
+  for (nm in c("left", "right")) local({
+    who <- nm
+    gr_register_reader(who, function(chunks, question, client, spec, trace) {
+      new_answer(paste(who, "says revenue rose [chunk 1, 2]."), who, question, 1L, trace,
+                 chunks_sent = 1:3)
+    }, signature = paste0(who, "|1|none"), cost_calls = "0", description = who)
+  })
+  gr_register_reader("silent", function(chunks, question, client, spec, trace) {
+    new_answer("NOT_IN_DOCUMENT", "silent", question, integer(0), trace)
+  }, signature = "silent|1|none", cost_calls = "0", description = "finds nothing")
+  # A reader that does not say what it sent: what it used stands for that.
+  gr_register_reader("terse", function(chunks, question, client, spec, trace) {
+    new_answer("Terse says revenue rose [chunk 4].", "terse", question, 4L, trace)
+  }, signature = "terse|1|none", cost_calls = "0", description = "names no chunks sent")
+  ch <- new_chunks(paste("Paragraph", 1:5, "says something of its own."), "precomputed",
+                   gr_segment_spec(max_tokens = 32L))
+  read <- function(members, reply = "unused") {
+    quiet(gr_read(ch, "Did revenue rise?", hr_mock_client(function(m, p) reply),
+                  gr_read_spec("ensemble", members = members, cite = TRUE)))
+  }
+  a <- read(c("left", "right"), "Revenue rose [chunk 1]; chunk 2 is silent [chunk 2].")
+  expect_null(a$notes$cited_unknown)
+  expect_false(a$partial)
+  # The one member that answered cites a chunk it was sent.
+  one <- read(c("left", "silent"))
+  expect_identical(one$notes$answered_by, "left")
+  expect_null(one$notes$cited_unknown)
+  # A chunk no member was sent is still caught, and one `terse` used is not.
+  b <- read(c("left", "terse"), "Revenue rose [chunk 3, 4, 5].")
+  expect_identical(b$notes$cited_unknown, 5L)
+  expect_true(b$partial)
+})
