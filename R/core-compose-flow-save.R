@@ -7,7 +7,8 @@
 # it. What a step returned is printed (hashed) once, when it is saved, and the
 # print is saved with it, so a key does not depend on writing the value the
 # same way twice. Each time a step runs it has a small file that says what it
-# spent, written as it is spent, for the limit that all attempts share. Steps
+# spent, written as it is spent, for the limit that all attempts share. Arms of
+# a benchmark may share the folder: each counts and asks for itself. Steps
 # that run at the same time write to files of their own.
 
 #' What a flow may still spend. A governor's limit cannot be 0.
@@ -44,8 +45,9 @@ flow_saved <- function(save_dir, name, item, base) {
   }
   dir <- normalizePath(dir, "/")
   claim <- exp_claim(dir, "flow", "hr_flow_busy")
-  ledgers <- flow_ledgers(dir)
-  count <- max(0L, as.integer(gsub("[^0-9]", "", basename(ledgers))))
+  arm <- if (is.null(base[["arm"]])) "" else substr(hr_hash(list(base[["arm"]], base[["params"]])), 1L, 8L)
+  ledgers <- flow_ledgers(dir, arm)
+  count <- max(0L, as.integer(sub("^.*-([0-9]+)[.]txt$", "\\1", basename(ledgers))))
   who <- base[["client"]]
   who <- if (is.list(who)) list(who[["api"]], who[["base_url"]], who[["model"]])
   stem <- function(n, node, given) {
@@ -67,18 +69,26 @@ flow_saved <- function(save_dir, name, item, base) {
     ask = function(n, node, given, x) {
       question <- file.path(dir, paste0("ask-", stem(n, node, given), ".rds"))
       answer <- flow_answer_read(question)
-      if (is.null(answer) && !file.exists(question)) {
+      if (is.null(answer) && is.null(flow_question_read(question))) {
+        if (flow_has_secret(flow_bytes(x))) {
+          gr_abort(sprintf(paste("Flow '%s': step '%s' waits for a person, and what it would be given holds",
+                                 "the value of a credential, so the question was not saved."), name, n),
+                   class = c("hr_flow_unsaved", "gr_bad_setting"))
+        }
         # What the step was asked about before is not what it would get now.
-        for (old in flow_questions(dir)) if (old$step == n && is.null(old$answer)) {
+        for (old in flow_questions(dir)) if (old$step == n && old$arm == arm && is.null(old$answer)) {
           unlink(old$file, expand = FALSE)
         }
-        saveRDS(list(flow = name, step = n, asked = Sys.time(), input = x), question)
+        if (!flow_put(list(flow = name, step = n, asked = Sys.time(), input = x, arm = arm), question)) {
+          gr_abort(sprintf("Flow '%s': the question of step '%s' could not be saved.", name, n),
+                   class = c("hr_flow_unsaved", "gr_bad_setting"))
+        }
       }
       answer
     },
     start = function(node) {
       count <<- count + 1L
-      ledger <- file.path(dir, sprintf("spending-%06d.txt", count))
+      ledger <- file.path(dir, sprintf("spending-%s%06d.txt", if (nzchar(arm)) paste0(arm, "-") else "", count))
       flow_note(ledger, "start", min(node$most %||% 0, flow_room(trace)))
       ledger
     },
@@ -90,15 +100,17 @@ flow_saved <- function(save_dir, name, item, base) {
     })
 }
 
-#' The ledgers of a run's steps, one file for each time a step ran.
+#' The ledgers of a run's steps, one file for each time a step ran for `arm`.
 #' @noRd
-flow_ledgers <- function(dir) list.files(dir, "^spending-[0-9]+[.]txt$", full.names = TRUE)
+flow_ledgers <- function(dir, arm = "") {
+  list.files(dir, paste0("^spending-", if (nzchar(arm)) paste0(arm, "-"), "[0-9]{6,}[.]txt$"), full.names = TRUE)
+}
 
 #' Add a line to a step's ledger. The line is ended before it is written, so
 #' one that a crash cut short stays apart from the next.
 #' @noRd
 flow_note <- function(ledger, event, usd) {
-  cat(sprintf("\n%s %s", event, format(usd, digits = 15, scientific = FALSE)), file = ledger,
+  cat(sprintf("\n%s %s", event, with_plain_numbers(format(usd, digits = 15, scientific = FALSE))), file = ledger,
       append = TRUE)
 }
 
@@ -132,23 +144,32 @@ flow_read <- function(file) {
 #' is paid for and the run goes on with it.
 #' @noRd
 flow_write <- function(got, bytes, file, n) {
-  secret <- vapply(outbound_secret_values(), function(v) {
-    length(grepRaw(charToRaw(v), bytes, fixed = TRUE)) > 0L
-  }, NA)
-  if (any(secret)) {
+  if (flow_has_secret(bytes)) {
     gr_warn(sprintf("Step '%s' returned the value of a credential, so its result was not saved.", n),
             class = "hr_flow_unsaved")
     return(invisible(NULL))
   }
-  tmp <- paste0(file, ".tmp-", Sys.getpid())
-  on.exit(if (file.exists(tmp)) unlink(tmp, expand = FALSE))
-  ok <- tryCatch(suppressWarnings({
-    saveRDS(got, tmp)
-    file.rename(tmp, file)
-  }), error = function(e) FALSE)
-  if (!isTRUE(ok)) {
+  if (!flow_put(got, file)) {
     gr_warn(sprintf("The result of step '%s' could not be saved, so a restart runs it again.", n),
             class = "hr_flow_unsaved")
   }
   invisible(NULL)
+}
+
+#' Whether bytes hold the value of a credential.
+#' @noRd
+flow_has_secret <- function(bytes) {
+  any(vapply(outbound_secret_values(), function(v) length(grepRaw(charToRaw(v), bytes, fixed = TRUE)) > 0L, NA))
+}
+
+#' Put a value in a file in one move, so that no reader finds half of it.
+#' `TRUE` when it is there.
+#' @noRd
+flow_put <- function(got, file) {
+  tmp <- paste0(file, ".tmp-", Sys.getpid())
+  on.exit(if (file.exists(tmp)) unlink(tmp, expand = FALSE))
+  isTRUE(tryCatch(suppressWarnings({
+    saveRDS(got, tmp)
+    file.rename(tmp, file)
+  }), error = function(e) FALSE))
 }

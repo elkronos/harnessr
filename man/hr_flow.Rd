@@ -106,7 +106,8 @@ anything else you put in \code{ctx} is not noticed. A step that
 did not finish, a held one and one with \code{save = FALSE} always run again. For a
 fresh run, give another folder.
 
-\code{max_usd} then holds all the attempts at one item together. An agent that was
+\code{max_usd} then holds all the attempts at one item together, in a benchmark
+those of each arm by themselves. An agent that was
 cut off with the whole process counts as having spent its own \code{max_usd},
 since what it did spend is not known, and any other step counts what its
 finished requests cost. To go on when nothing is left, raise \code{max_usd}.
@@ -115,7 +116,7 @@ A run is known by the flow's name, the item and the draw. One process at a
 time may work on it; another is refused with an error of class
 \code{hr_flow_busy}. The files hold what the steps returned, so keep the folder as
 private as that. A result with the value of a credential in it is not saved,
-with a warning. They are R data files: use only a folder you trust. A step
+with a warning, and a question or an answer with one is refused. They are R data files: use only a folder you trust. A step
 that returns something live, such as a connection, needs \code{save = FALSE}.
 
 In a benchmark, a saved step takes no time and spends nothing, so do not

@@ -66,3 +66,15 @@ test_that("patterns take agents", {
   expect_identical(flow$run("q", list(client = cl, trace = tr))$votes, c(yes = 2L, no = 1L))
   expect_identical(tr$calls, 3L)
 })
+
+test_that("routes that differ only in case stay apart, and one part is still a list", {
+  say <- function(text) echo(function(i, c) text)
+  pick <- function(said) hr_flow_route(say(said), list(US = say("country"), us = say("pronoun")), name = "r")$run("x", list())
+  expect_identical(pick("us"), "pronoun")
+  expect_identical(pick("US"), "country")
+  expect_error(pick("Us"), "more than one route", class = "hr_flow_no_route")
+  one <- hr_flow_split(list(a = say("r")), echo(function(i, c) i), name = "s")
+  expect_identical(one$run("x", list()), list(a = "r"))
+  # Kept by a flow derived from it.
+  expect_identical(hr_flow(one, name = "again")$run("x", list()), list(a = "r"))
+})
