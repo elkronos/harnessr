@@ -92,14 +92,16 @@
 .gr_figure_tens <- c(twenty = 20L, thirty = 30L, forty = 40L, fifty = 50L, sixty = 60L,
                      seventy = 70L, eighty = 80L, ninety = 90L)
 
-#' A figure: digits grouped in threes by commas or the no-break and thin
-#' spaces, an optional decimal part, or a decimal with no leading zero (".61",
+#' A figure: digits grouped in threes by commas, apostrophes ("3'500") or the
+#' no-break and thin spaces, or in the Indian style ("1,20,000"), an optional
+#' decimal part, or a decimal with no leading zero (".61",
 #' as APA style writes a correlation). Not a sign: "-0.4" and "a fall of 0.4"
 #' state the same figure, and which way it went is a word matter this does not
 #' read. A range "0.32-0.90", with a hyphen or a dash, is two figures.
 #' @noRd
 .gr_figure_re <- paste0(
-  "(?<![0-9.,])(?:[0-9]{1,3}(?:[,\u00a0\u2009\u202f][0-9]{3})+(?![0-9])|[0-9]+)(?:\\.[0-9]+)?",
+  "(?<![0-9.,])(?:[0-9]{1,3}(?:[,'\u2019\u00a0\u2009\u202f][0-9]{3})+(?![0-9])|",
+  "[1-9][0-9]?(?:,[0-9]{2})+,[0-9]{3}(?![0-9])|[0-9]+)(?:\\.[0-9]+)?",
   "|(?<![0-9.])\\.[0-9]+")
 
 #' Numbers that are conventions rather than findings, taken out before a
@@ -230,7 +232,7 @@ figure_unmark <- function(txt, word = "study", ids = NULL, row = FALSE) {
   # A range in prose may be written out, and is tried first: the dash form
   # takes "12" of "12 to 15" alone and is never asked again.
   # Atomic, so that no part of a figure is taken for an id.
-  whole <- sprintf("(?![0-9]|\\.[0-9]|,[0-9]{3}(?![0-9])|%s*(?:%%|per%s?cent\\b))", sp, sp)
+  whole <- sprintf("(?![0-9]|\\.[0-9]|(?:,[0-9]{2})*[,'\u2019][0-9]{3}(?![0-9])|%s*(?:%%|per%s?cent\\b))", sp, sp)
   num <- sprintf("(?>[0-9]+%s+(?:to|through)%s+[0-9]+|%s)%s", sp, sp, g$number, whole)
   plural <- if (identical(word, "study")) "studies" else paste0(word, "s")
   m <- gregexpr(bare(word, plural, num), txt, perl = TRUE, ignore.case = TRUE)
@@ -501,7 +503,7 @@ figure_values <- function(text, word = "study", ids = NULL, row = FALSE) {
   # what backs it, reading them both ways can only find more.
   grp <- regmatches(txt, gregexpr("(?<![0-9.,])[0-9]{1,3}(?: [0-9]{3})+(?![0-9])", txt,
                                   perl = TRUE))[[1]]
-  dec <- regmatches(txt, gregexpr("(?<![0-9.,])[0-9]+,[0-9]{1,2}(?![0-9])", txt,
+  dec <- regmatches(txt, gregexpr("(?<![0-9.,])[0-9]+,[0-9]{1,2}(?![0-9]|,[0-9])", txt,
                                   perl = TRUE))[[1]]
   # E notation is what the row wrote, as render_studies() shows a numeric
   # field, so rounding it is copying it: "0.00004" for "4.12e-05".
@@ -809,7 +811,7 @@ synth_figures <- function(sections, final, used, rendered, question, claims = NU
     v <- trimws(as_chr1(v, ""))
     # A numeric field of 100000 is "1e+05" as a string, and is a bare number.
     if (grepl(paste0("^", .gr_figure_sci_re, "$"), v, perl = TRUE)) return(as.numeric(v))
-    if (!grepl("^[0-9][0-9,.]*$", v)) return(NA_real_)
+    if (!grepl("^[0-9][0-9,.'\u2019]*$", v, perl = TRUE)) return(NA_real_)
     f <- figure_find(v, word, strict = FALSE, row = TRUE)
     if (length(f$value) == 1L) as.numeric(f$value) else NA_real_
   }

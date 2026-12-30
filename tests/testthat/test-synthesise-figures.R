@@ -883,3 +883,27 @@ test_that("a number after 'study' is a citation only where the table has that st
                      "In the heart failure study 860 patients improved [study 1]."))
   expect_true(guard("As study 1 found, 120 improved [study 1].", "120 improved, as study 1 found [study 1]."))
 })
+
+test_that("a figure grouped by an apostrophe or in the Indian style is read whole", {
+  f <- function(s) harnessr:::figure_find(s)
+  for (x in c("3'500", "3\u2019500")) {
+    expect_identical(f(sprintf("It enrolled %s people.", x))$written, x)
+    expect_identical(f(sprintf("It enrolled %s people.", x))$value, "3500")
+  }
+  expect_identical(f("It enrolled 9,99,999 people.")$value, "999999")
+  expect_identical(f("It cost 1,20,00,000 rupees.")$value, "12000000")
+  # Lists, decades and decimal commas are read as before.
+  expect_identical(f("Arms 11, 12 and 120 left.")$value, c("11", "12", "120"))
+  expect_identical(f("It fell by 1,25 points.")$value, "1.25")
+  expect_length(f("In the 1990's it fell.")$value, 0L)
+  expect_false(1.2 %in% harnessr:::figure_values("1,20,000 people")$raw)
+  expect_false(harnessr:::figure_guard("It enrolled 9,99,999 people.", "It enrolled 8,88,888 people.")$ok)
+
+  tab <- data.frame(document = c("a.pdf", "b.pdf", "c.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c("3'500", "1,20,000", "3500"))
+  s <- suppressWarnings(suppressMessages(gr_synthesise(tab, question = "How large?", outline = c(F = "Sizes"),
+    client = hr_mock_client(paste("It enrolled 3,500 people [study 1]. It enrolled 120,000 people [study 2].",
+                                  "It enrolled 3'500 people [study 3]. It enrolled 9,99,999 people [study 3].")))))
+  expect_identical(s$figures$number, c("3,500", "120,000", "3'500", "9,99,999"))
+  expect_identical(s$figures$backed, c(TRUE, TRUE, TRUE, FALSE))
+})
