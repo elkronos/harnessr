@@ -451,3 +451,23 @@ test_that("a simulation refuses an option it does not have", {
     expect_error(run(), "the simulation starts", label = script)
   }
 })
+
+test_that("a package main dropped after the branch was cut is not one the branch added", {
+  pc <- pr_checks()
+  pc$base <- "main"
+  pc$head <- "branch"
+  pc$labels <- character(0)
+  suggests <- list(cut = "tools, stats", main = "stats", branch = "tools, stats")
+  pc$git <- function(...) {
+    a <- c(...)
+    if (a[1L] == "merge-base") return("cut")
+    c("Package: x", paste("Suggests:", suggests[[sub(":.*", "", a[2L])]]))
+  }
+  out <- capture.output(status <- pc$check_deps())
+  expect_identical(status, 0L)
+  expect_match(out, "No packages added", fixed = TRUE)
+  suggests$branch <- "tools, stats, utils"
+  out <- capture.output(status <- pc$check_deps())
+  expect_identical(status, 1L)
+  expect_identical(out[1L], "Added to Suggests: utils")
+})

@@ -203,9 +203,11 @@ crandb_status <- function(pkg) {
 }
 
 check_deps <- function() {
+  # From the merge base: what the base branch dropped since is not an addition.
+  mb <- git("merge-base", base, head)[1]
   added <- list()
   for (field in c("Depends", "Imports", "LinkingTo", "Suggests")) {
-    new <- setdiff(dep_names(head, field), dep_names(base, field))
+    new <- setdiff(dep_names(head, field), dep_names(mb, field))
     if (length(new)) added[[field]] <- new
   }
   if (!length(added)) {
