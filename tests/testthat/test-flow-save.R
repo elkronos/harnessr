@@ -312,3 +312,34 @@ test_that("the ledger counts every time its step was run", {
   expect_identical(seen, c(2, 2.5))
   expect_identical(harnessr:::flow_spent(f), 1)
 })
+
+test_that("an item is the same however R holds it, and in another locale", {
+  dir <- withr::local_tempdir()
+  n <- 0
+  count <- hr_step("count", function(input, ctx) {
+    n <<- n + 1
+    n
+  })
+  flow <- hr_flow(count, name = "held", save_dir = dir)
+  same <- list(list(1:3, c(1L, 2L, 3L)), list(as.character(1:3 + 0), c("1", "2", "3")))
+  for (pair in same) {
+    expect_identical(pair[[1]], pair[[2]])
+    expect_identical(flow$run(pair[[1]], list()), flow$run(pair[[2]], list()))
+  }
+  expect_identical(n, 2)
+  # What a step returned, too: the step after it is not run again.
+  second <- 0
+  chain <- function(value) {
+    hr_flow(a = hr_node(hr_step("a", function(input, ctx) if (value) 1:3 else c(1L, 2L, 3L)), save = FALSE),
+            b = hr_step("b", function(input, ctx) second <<- second + 1), name = "chain", save_dir = dir)
+  }
+  chain(TRUE)$run("x", list())
+  chain(FALSE)$run("x", list())
+  expect_identical(second, 1)
+  # Another process, in the C locale: the same print.
+  script <- withr::local_tempfile(fileext = ".R")
+  writeLines("cat('GOT', harnessr:::flow_print(list(a = 'hello', b = 1:3)), '\\n')", script)
+  withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep), LC_ALL = "C")
+  out <- system2(file.path(R.home("bin"), "Rscript"), shQuote(script), stdout = TRUE, stderr = TRUE)
+  expect_match(out, paste("GOT", harnessr:::flow_print(list(a = "hello", b = 1:3))), all = FALSE, fixed = TRUE)
+})

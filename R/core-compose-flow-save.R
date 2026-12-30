@@ -15,15 +15,19 @@
 #' @noRd
 flow_left <- function(max_usd, saved) max(max_usd - (saved$spent %||% 0), 1e-9)
 
-#' A value as bytes, and their hash.
+#' A value as bytes, to look for a credential in.
 #' @noRd
 flow_bytes <- function(x) serialize(x, NULL, version = 3L)
 
+#' The hash of a value. Version 3 of R's format says how R holds a vector and
+#' the session's encoding, and the first 14 bytes of any version hold that of R.
+#' None of these is part of the value, and with them the same item had another
+#' folder in another session.
 #' @noRd
-flow_print <- function(bytes) {
+flow_print <- function(x) {
   f <- tempfile("print-")
   on.exit(unlink(f, expand = FALSE))
-  writeBin(bytes, f)
+  writeBin(serialize(x, NULL, version = 2L)[-(1:14)], f)
   unname(tools::md5sum(f))
 }
 
@@ -35,7 +39,7 @@ flow_print <- function(bytes) {
 flow_saved <- function(save_dir, name, item, base) {
   trace <- base[["trace"]]
   draw <- base[["draw_index"]] %||% trace[["draw_index"]] %||% 0L
-  key <- hr_hash(list("flow-save-1", name, flow_print(flow_bytes(item)), as.integer(draw)))
+  key <- hr_hash(list("flow-save-1", name, flow_print(item), as.integer(draw)))
   dir <- file.path(save_dir, paste0(gsub("[^A-Za-z0-9_-]", "-", substr(name, 1L, 20L)), "-",
                                     substr(key, 1L, 16L)))
   dir.create(dir, recursive = TRUE, showWarnings = FALSE, mode = "0700")
@@ -93,9 +97,8 @@ flow_saved <- function(save_dir, name, item, base) {
       ledger
     },
     keep = function(job, value) {
-      bytes <- flow_bytes(value)
-      print <- flow_print(bytes)
-      if (!is.null(job$file)) flow_write(list(value = value, print = print), bytes, job$file, job$name)
+      print <- flow_print(value)
+      if (!is.null(job$file)) flow_write(list(value = value, print = print), flow_bytes(value), job$file, job$name)
       print
     })
 }
