@@ -250,3 +250,48 @@ test_that("a watch a listener starts reports to its own listener", {
   })
   expect_identical(seen, 3L)
 })
+
+test_that("an embeddings request is reported as it is sent and as it ends", {
+  ev <- list()
+  keep <- function(e) ev[[length(ev) + 1L]] <<- e
+  said <- function() vapply(ev, function(e) paste(e$event, e$label), "")
+  cl <- hr_backend_client(function(m, p) "x", embed = function(texts, params) {
+    hr_progress("sending")
+    matrix(1, nrow = length(texts), ncol = 2)
+  })
+  tr <- hr_trace()
+  hr_watch(hr_embed(cl, c("watch a", "watch b"), trace = tr, batch_size = 1, cache = TRUE), listener = keep)
+  one <- c("start embed.request", "note sending", "end embed.request")
+  expect_identical(said()[2:7], c(one, one))
+  expect_identical(ev[[2]]$run_id, tr$run_id)
+  # Vectors from the cache are no request.
+  ev <- list()
+  hr_watch(hr_embed(cl, "watch a", trace = tr, cache = TRUE), listener = keep)
+  expect_false(any(grepl("embed.request", said(), fixed = TRUE)))
+  # One a limit refuses is not sent.
+  ev <- list()
+  capped <- hr_trace(governor = hr_governor(max_calls = 0))
+  hr_watch(suppressWarnings(hr_embed(cl, "watch c", trace = capped)), listener = keep)
+  expect_false(any(grepl("^(start|end) embed.request", said())))
+  # One that fails has its end.
+  ev <- list()
+  bad <- hr_backend_client(function(m, p) "x", embed = function(texts, params) stop("down"))
+  hr_watch(suppressWarnings(hr_embed(bad, "watch d", trace = tr)), listener = keep)
+  expect_identical(grep("embed.request", said(), value = TRUE), c("start embed.request", "end embed.request"))
+})
+
+test_that("an embeddings request of the built-in embedder is reported as it is sent too", {
+  ev <- list()
+  testthat::local_mocked_bindings(client_post = function(...) {
+    hr_progress("sending")
+    stop("Could not resolve host")
+  }, .package = "harnessr")
+  cl <- hr_client("gpt-4o-mini", api_key = "not-a-key", max_retries = 1)
+  cl$retry_pause_base <- 0
+  hr_watch(suppressWarnings(hr_embed(cl, "watch api", trace = hr_trace(), embedder = "api")),
+           listener = function(e) ev[[length(ev) + 1L]] <<- e)
+  # One start and one end, whatever was tried again in between.
+  said <- vapply(ev, function(e) paste(e$event, e$label), "")
+  expect_identical(grep("embed.request|sending", said, value = TRUE),
+                   c("start embed.request", "note sending", "note sending", "end embed.request"))
+})

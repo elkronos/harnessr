@@ -343,6 +343,7 @@ embed_client_batch <- function(client, texts, model, trace, i, n) {
   if (!mock) {
     offline_refuse(client, model)
     embed_governor_check(trace, model, texts, i, n)
+    watch_request(trace, "embed.request")
   }
   started <- Sys.time()
   flight <- list2env(list(open = !mock, owed = 0L), parent = emptyenv())
@@ -475,6 +476,7 @@ embed_api <- function(texts, params) {
       client[[".time_left"]] <- function() run_time_left(trace)
       flight <- new.env(parent = emptyenv())
       client[[".flight"]] <- flight
+      watch_request(trace, "embed.request")
       started <- Sys.time()
       resp <- withCallingHandlers(
         embed_post(client, paste0(client$base_url, "/embeddings"), headers, body, admit),
