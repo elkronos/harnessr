@@ -166,7 +166,8 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
   names(payload) <- ids
   per_item <- function(x, what, recycle = TRUE) {
     if (length(x) == n) return(x)
-    if (recycle && length(x) == 1L) return(rep(x, n))
+    # The name of one value for all, as `lookup["x"]` has, is not an item id.
+    if (recycle && length(x) == 1L) return(rep(unname(x), n))
     gr_abort(sprintf("`%s` must have one value per item (%d)%s, not %d.", what, n,
                      if (recycle) " or one for all" else "", length(x)),
              class = "hr_bad_reference")

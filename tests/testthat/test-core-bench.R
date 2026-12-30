@@ -975,3 +975,14 @@ test_that("a number, a factor or a logical is an answer to the exact scorer", {
   b <- hr_benchmark(arm, ref, runs = 5, client = hr_mock_client('{"answer": 42}'))
   expect_identical(b$correct, rep(TRUE, 10))
 })
+
+test_that("one cluster, split or inclusion probability for all items may carry a name", {
+  lookup <- c(x = "A", y = "B")
+  make <- function(...) hr_reference(c("i1", "i2"), c("a", "b"), ...)
+  plain <- make(cluster = "A", split = "test", inclusion_prob = 0.5)
+  named <- make(cluster = lookup["x"], split = c(split = "test"), inclusion_prob = c(p = 0.5))
+  expect_identical(named$hash, plain$hash)
+  expect_identical(named$cluster, plain$cluster)
+  # One value per item is still matched by name.
+  expect_error(make(cluster = lookup), "not the item ids", class = "hr_bad_reference")
+})
