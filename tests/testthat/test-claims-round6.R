@@ -457,3 +457,25 @@ test_that("an unreadable draft skips every pass through gr_synthesise", {
   expect_false(any(r$value$coherence$ran))
   expect_identical(r$value$text_marked, r$value$draft)
 })
+
+test_that("gr_gaps() counts a cell that says the value is not reported as not reporting it", {
+  cl <- hr_mock_client(function(m, p) sprintf('{"claims":[%s]}', r6c_claim("It works.", 1:2)))
+  gaps <- function(age, fields = NULL) {
+    tab <- data.frame(document = sprintf("%d.pdf", 1:4), document_id = sprintf("id%d", 1:4),
+                      status = "ok", duplicate_of = NA_character_, n_filled = 1L,
+                      n_unverified = 0L, conflicts = NA_character_, age = age,
+                      stringsAsFactors = FALSE)
+    cm <- quiet(gr_claims(tab, question = "Q?", client = cl))
+    g <- gr_gaps(cm, extraction = fields)
+    g[g$dimension == "age", ]
+  }
+  none <- gaps(c("not reported", "Not stated.", "N/A", "not specified"))
+  expect_identical(none$kind, "mostly not reported")
+  expect_identical(none$n, 4L)
+  # One wording throughout is no value every study reports.
+  expect_identical(gaps(rep("not reported", 4L))$kind, "mostly not reported")
+  # A category the schema declares is a value, whatever it spells.
+  f <- gr_fields(age = gr_field("Age group", type = "enum", values = c("adult", "not applicable")))
+  kept <- gaps(c("not applicable", "not applicable", "not applicable", "adult"), f)
+  expect_identical(nrow(kept), 0L)
+})

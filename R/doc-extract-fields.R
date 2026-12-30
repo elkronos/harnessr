@@ -244,6 +244,24 @@ empty_record <- function(fields) {
 .gr_unreported_words <- c("not reported", "not stated", "not specified", "not mentioned",
                           "not given", "not provided", "not available", "not applicable")
 
+#' Which cells of a finished table say the study does not report the field: an
+#' empty one, "NA", "n/a", or a wording of `.gr_unreported_words`, whatever its
+#' case and with or without a full stop. A string field keeps such a wording as
+#' its text, and a table made elsewhere may hold any of them. A category the
+#' field declares (`values`) is a value, whatever it spells, as it is for
+#' coerce_field().
+#' @noRd
+not_reported_cells <- function(v, values = NULL) {
+  words <- paste(c("na", "n/a", .gr_unreported_words), collapse = "|")
+  v <- as.character(v)
+  silent <- is.na(v) |
+    grepl(paste0("^\\s*(?:(?:", words, ")\\s*\\.?\\s*)?$"), v, ignore.case = TRUE, perl = TRUE)
+  if (length(values)) {
+    silent <- silent & !lower_text(trimws(v)) %in% lower_text(as.character(values))
+  }
+  silent
+}
+
 #' The words a boolean field reads as TRUE and as FALSE. Anything else is not
 #' an answer to a yes-or-no question.
 #' @noRd

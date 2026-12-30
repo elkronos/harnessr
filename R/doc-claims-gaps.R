@@ -25,7 +25,8 @@
 #' @param max_cells Cap on reported empty combinations, which grow as the product
 #'   of two fields' sizes.
 #' @param min_reported A field missing for more than this fraction of studies is
-#'   reported as not reported.
+#'   reported as not reported. A cell that says so in words ("not stated",
+#'   "N/A") counts as missing, unless the schema declares that category.
 #' @param bib Which columns carry bibliographic identity, as in [gr_claims()]
 #'   and [gr_synthesise()]. They are not dimensions of the evidence ("every
 #'   study reports 'Lancet'" is not a gap in a literature), and a gap line goes
@@ -75,7 +76,8 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
   txt <- function(v) trimws(mark_utf8(number_cells(v)))
   vals <- function(col) {
     v <- txt(st[[col]])
-    v[!is.na(v) & nzchar(v) & v != "NA"]
+    # A cell that says "not stated" is a study that does not report the field.
+    v[!not_reported_cells(v, fields[[col]]$values)]
   }
 
   # A value that could not be read is no gap in the literature, and may be the
