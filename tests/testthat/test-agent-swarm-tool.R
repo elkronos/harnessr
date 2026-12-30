@@ -483,8 +483,8 @@ test_that("each task of a swarm is held at its own dollar cap", {
   tasks <- list(ag_task(repo, "Make DOUBLER double.", id = "b"), ag_task(repo, "Nothing.", id = "a"))
   # Each makes two requests at 1 US dollar each, so 2 + 3 of 6 are asked for the second.
   s <- ag_swarm(tasks, tool_client(usage = c(1000000L, 0L)),
-                list(b = hr_config("automated", budget.max_usd = 5), a = hr_config("automated", budget.max_usd = 3)), here_dir(),
-                max_usd = 6, workers = 1, model = "mock-model")
+                list(b = hr_config("automated", budget.max_usd = 5), a = hr_config("automated", budget.max_usd = 3)),
+                here_dir(), max_usd = 6, workers = 1, model = "mock-model")
   expect_equal(s$spent_usd, c(2, 2))
   expect_identical(s$status, c("submitted", "submitted"))
 })
