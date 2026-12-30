@@ -291,3 +291,19 @@ test_that("a factor column is compared as its text is", {
   tab <- made$table
   expect_identical(c(tab$n, tab$not_reported_x, tab$not_reported_y, tab$unknown), c(4L, 2L, 1L, 0L))
 })
+
+test_that("a declared value that reads like a missing one is compared as a value", {
+  fields <- gr_fields(outcome = gr_field("Outcome", type = "enum",
+                                         values = c("yes", "not applicable", "not stated")))
+  x <- data.frame(document = letters[1:4],
+                  outcome = c("yes", "Not applicable", "not applicable", "not stated"))
+  y <- data.frame(document = letters[1:4],
+                  outcome = c("yes", "not applicable", "", "not reported"))
+  ag <- gr_extract_agreement(x, y, fields = fields, B = 0)
+  expect_identical(ag$pairs$x_state, rep("value", 4))
+  # A wording the field does not declare is still a silent cell.
+  expect_identical(ag$pairs$y_state, c("value", "value", "not reported", "not reported"))
+  expect_identical(ag$pairs$x, c("yes", "not applicable", "not applicable", "not stated"))
+  expect_identical(c(ag$table$not_reported_x, ag$table$not_reported_y), c(0L, 2L))
+  expect_equal(sum(ag$pairs$x == ag$pairs$y), 2)
+})
