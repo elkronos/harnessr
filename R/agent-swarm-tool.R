@@ -510,7 +510,8 @@ ag_swarm_table <- function(dir, ids) {
   }, "")
   left <- tryCatch(ag_swarm_interrupted_usd(dir), error = function(e) NA_real_)
   structure(out, class = c("ag_swarm", "data.frame"), dir = normalizePath(dir, winslash = "/"),
-            plan = kept$division, spent_usd = sum(tries$spent_usd) + kept$plan_usd + left)
+            plan = kept$division, spent_usd = sum(tries$spent_usd) + kept$plan_usd + left,
+            tasks = length(ids))
 }
 
 #' What the attempts that were cut off cost, NA when one does not say. A line
@@ -555,8 +556,11 @@ print.ag_swarm <- function(x, ...) {
   }
   done <- x$status %in% c("passed", "submitted")
   usd <- attr(x, "spent_usd")
+  # Some rows of a swarm keep the cost of all of it, the planner's included.
+  whole <- if (nrow(x) != attr(x, "tasks") %ag||% nrow(x)) " on the whole swarm" else ""
   cat(sprintf("<ag_swarm> %d of %d task(s) finished, %s\n", sum(done), nrow(x),
-              if (is.na(usd)) "cost unknown" else paste(format(round(usd, 4)), "US dollars spent")))
+              if (is.na(usd)) "cost unknown" else
+                paste0(format(round(usd, 4)), " US dollars spent", whole)))
   plan <- attr(x, "plan")
   if (!is.null(plan)) {
     cat(sprintf("  planner: %s%s\n",

@@ -586,3 +586,14 @@ test_that("the merged test of a swarm has the longest time limit of its parts an
     expect_false(used[["safety.network"]])
   }
 })
+
+test_that("some rows of a swarm say that the cost is of the whole swarm", {
+  s <- ag_swarm(two_tasks(tool_repo()), tool_client(), small(), here_dir(), max_usd = 3, workers = 1,
+                model = "mock-model")
+  attr(s, "spent_usd") <- 3
+  first <- function(x) utils::capture.output(print(x))[1]
+  expect_match(first(s), "2 of 2 task[(]s[)] finished, 3 US dollars spent$")
+  expect_match(first(s[2:1, ]), "3 US dollars spent$")
+  expect_match(first(s[1, ]), "1 of 1 task(s) finished, 3 US dollars spent on the whole swarm", fixed = TRUE)
+  expect_match(first(s[0, ]), "0 of 0 task(s) finished, 3 US dollars spent on the whole swarm", fixed = TRUE)
+})
