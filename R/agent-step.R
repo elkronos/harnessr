@@ -42,8 +42,9 @@
 #'
 #' @section Limits:
 #' `max_usd` holds each time the step runs, and so do the caps of `config`. In a
-#' flow a coding agent also gets no more than the flow has left, and what it used
-#' is counted there. A flow with an agent needs `max_usd` of its own. In a chain,
+#' flow a coding agent also gets no more than the flow has left, its time among
+#' it, and what it used is counted there. It may ask only the models the flow's
+#' trace allows. A flow with an agent needs `max_usd` of its own. In a chain,
 #' the step's own limits and those of the benchmark hold it.
 #'
 #' An agent whose model has no registered price is refused, since a limit
@@ -52,7 +53,8 @@
 #'
 #' @param name The step's name.
 #' @param job What the agent is to do, one string.
-#' @param model The agent's model, or `NULL` for the client's own.
+#' @param model The agent's model, or `NULL` for the `model.actor` of `config`,
+#'   or else the client's own.
 #' @param config An [hr_config()], for a coding agent. One with
 #'   `safety.apply_patch` on is refused.
 #' @param tools A list of [hr_tool_fn()] tools, for an agent that looks things up.
@@ -77,8 +79,9 @@
 #'   `spent_usd`, and `offline` (whether all of a coding agent's patch came
 #'   from offline clients). A
 #'   request that failed or was refused is an error of class `ag_step_failed`, and
-#'   so is a run a person asked to stop. Ctrl+C in a coding agent's run stays an
-#'   interrupt: it ends the flow, and a benchmark or an experiment that runs it.
+#'   so is a coding agent's run that ended in an error or that a person asked to
+#'   stop. Ctrl+C in a coding agent's run stays an interrupt: it ends the flow,
+#'   and a benchmark or an experiment that runs it.
 #' @seealso [hr_flow()], [hr_node()], [ag_run()], [hr_tool_loop()]
 #' @family agent
 #' @export
@@ -254,6 +257,10 @@ ag_step_asking <- function(agent, tools, input, ctx) {
   ag_arm_priced(list(client = agent$client, model = p$model %ag||% ag_client_model(agent$client)),
                 list(values = list(budget.max_usd = p$max_usd)), paste("step", agent$name))
   gov <- ag_run_left(ctx)$governor
+  # The agent's own limits, those a looser one of the run would not lift.
+  loop_tokens <- if (is.null(tools)) Inf else formals(hr_tool_loop)$max_tokens
+  own_cap <- c(cost = p$max_usd <= (gov$max_cost_usd %ag||% Inf),
+               tokens = is.finite(loop_tokens) && loop_tokens <= (gov$max_tokens_total %ag||% Inf))
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
   tr <- hr_trace(governor = gov, purpose = "agent step")
   tr$draw_index <- ctx$trace$draw_index
@@ -278,9 +285,31 @@ ag_step_asking <- function(agent, tools, input, ctx) {
     if (identical(limit, "stopped")) ag_step_fail(agent$name, "it was asked to stop", "ag_step_stopped")
     refused <- isTRUE(limit %in% c("cost", "calls", "tokens", "wall_clock", "budget"))
     ag_step_fail(agent$name, if (is.na(why)) paste("it stopped at its limit on", status) else why,
-                 if (refused) "ag_step_budget")
+                 if (refused) ag_step_short(own_cap, limit))
   }
   ag_step_result(agent, res$text, status, tr$spent_usd %ag||% 0)
+}
+
+#' The model an agent asks: its own, or else that of its configuration, or else
+#' the client's. As ag_run() works it out.
+#' @noRd
+ag_step_model <- function(own, config, client) {
+  own %ag||% config$values[["model.actor"]] %ag||% ag_client_model(client)
+}
+
+#' The limits of `gov`, the governor of the run around a coding agent, that ag_run() reads from
+#' the options: those that are stricter than the session's, as options to set.
+#' @noRd
+ag_step_options <- function(gov) {
+  out <- list()
+  allowed <- hr_options("allowed_models")
+  if (!is.null(gov$allowed_models)) {
+    out$allowed_models <- if (is.null(allowed)) gov$allowed_models else intersect(gov$allowed_models, allowed)
+  }
+  most <- gov$max_output_tokens %ag||% Inf
+  if (is.finite(most)) out$max_output_tokens <- min(most, hr_options("max_output_tokens") %ag||% Inf)
+  if (isFALSE(gov$allow_unpriced)) out$allow_unpriced <- FALSE
+  out
 }
 
 #' A coding agent: one ag_run() of the task, from its commit, with no more than
@@ -298,13 +327,29 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   found$ref <- tryCatch(ag_step_ref(found, ctx), ag_sandbox_error = function(e) found$ref)
   left <- ag_run_left(ctx)
   config$reserve <- list(usd = 0, calls = 0)
-  asker <- list(client = agent$client, model = p$model %ag||% ag_client_model(agent$client))
-  allowed <- left$governor$allowed_models
-  if (!is.null(allowed) && !isTRUE(asker$model %in% allowed)) {
+  asker <- list(client = agent$client, model = ag_step_model(p$model, config, agent$client))
+  limits <- ag_step_options(left$governor)
+  allowed <- limits$allowed_models
+  if (!is.null(allowed) && !(isTRUE(asker$model %in% allowed) &&
+                               all(config$values[["model.summarizer"]] %in% allowed))) {
     ag_step_fail(agent$name, "its model is not one the run allows")
   }
   most <- c(budget.max_usd = min(p$max_usd, left$usd), budget.max_calls = left$calls,
             budget.max_tokens = left$tokens)
+  seconds <- left$governor$max_wall_clock_s
+  if (!is.null(seconds)) {
+    # The smallest number there is stands for no time (fork_governor()).
+    if (seconds <= .Machine$double.eps) ag_step_fail(agent$name, "the run had no time left", "ag_step_budget")
+    most[["budget.max_wall_clock_s"]] <- seconds
+  }
+  # The agent's own limits, those a looser one of the run would not lift.
+  own_cap <- vapply(names(most), function(k) {
+    mine <- min(config$values[[k]] %ag||% Inf, if (k == "budget.max_usd") p$max_usd)
+    offered <- if (k == "budget.max_usd") left$usd else most[[k]]
+    is.finite(mine) && mine <= offered
+  }, NA)
+  names(own_cap) <- c(budget.max_usd = "cost", budget.max_calls = "calls", budget.max_tokens = "tokens",
+                      budget.max_wall_clock_s = "wall_clock")[names(most)]
   for (k in names(most)) {
     config$values[[k]] <- min(config$values[[k]] %ag||% Inf, most[[k]])
     if (config$values[[k]] <= 0) {
@@ -340,12 +385,25 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   was <- ag_state$run_begun
   on.exit(ag_state$run_begun <- was, add = TRUE)
   ag_state$run_begun <- list(dir = dir, tell = function(tr) ag_trace_begun(ctx, tr))
+  # A model a profile brings in, and a reply's size, are held to by the run itself.
+  if (length(limits)) {
+    before <- hr_options(limits)
+    on.exit(hr_options(before), add = TRUE)
+  }
   res <- ag_run(own, agent$client, config, model = p$model, run_dir = dir)
   ag_step_not_stopped(res, agent$name)
   # No request was sent, so any patch is the one it started from.
   if (identical(res$status, "budget") && !isTRUE(res$calls > 0)) {
-    ag_step_fail(agent$name, "what is left does not cover its first request", "ag_step_budget")
+    # What more money would not change.
+    if (identical(res$stop_reason, "model")) ag_step_fail(agent$name, "its model is not one the run allows")
+    if (identical(res$stop_reason, "unpriced")) ag_step_fail(agent$name, "its model has no registered price")
+    if (identical(res$stop_reason, "output")) {
+      ag_step_fail(agent$name, "its reply could be longer than the run allows")
+    }
+    ag_step_fail(agent$name, "what is left does not cover its first request",
+                 ag_step_short(own_cap, res$stop_reason))
   }
+  if (identical(res$status, "error")) ag_step_fail(agent$name, res$stop_reason %ag||% "its run ended in an error")
   ag_step_result(agent, res$final_text %ag||% "", res$status, res$spent_usd,
                  passed = identical(res$status, "passed"), patch = res$patch, run_dir = res$run_dir,
                  offline = ag_offline_client(agent$client) &&
@@ -386,6 +444,13 @@ ag_step_start <- function(patch, task, name, new_tests = FALSE) {
     ag_step_fail(name, sprintf("the patch it would start from changes a protected file, %s", hit[1L]))
   }
   jsonlite::base64_enc(ag_text_bytes(patch))
+}
+
+#' The class of a step refused on a limit: `own_cap` says, by limit, whether it was the agent's
+#' own, which a team tells apart from its money running out.
+#' @noRd
+ag_step_short <- function(own_cap, limit) {
+  c(if (isTRUE(own_cap[as.character(limit)][[1L]])) "ag_step_own_limit", "ag_step_budget")
 }
 
 #' @noRd

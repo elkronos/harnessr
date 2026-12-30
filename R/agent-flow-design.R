@@ -431,8 +431,9 @@ ag_design_priced <- function(step, client, max_usd, name) {
     for (a in attr(step, "ag_team", exact = TRUE)$agents()) ag_design_priced(a, client, max_usd, name)
   }
   if (!inherits(step, "ag_step")) return(invisible())
-  client <- attr(step, "ag_agent", exact = TRUE)$client() %ag||% client
-  model <- attr(step, "resolved", exact = TRUE)$model %ag||% ag_client_model(client)
+  about <- attr(step, "ag_agent", exact = TRUE)
+  client <- about$client() %ag||% client
+  model <- ag_step_model(attr(step, "resolved", exact = TRUE)$model, about$config, client)
   if (!is.null(client)) {
     ag_arm_priced(list(client = client, model = model), list(values = list(budget.max_usd = max_usd)),
                   paste("part", name))

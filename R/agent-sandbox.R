@@ -1074,6 +1074,37 @@ open_folder <- function(path) {
   file.access(path, 7L) == 0L
 }
 
+#' Open the workspace's folders that code closed to this user, each before
+#' what is in it. A link is not followed, and a folder named in `except`
+#' stays as it is, with all beneath it.
+#' @noRd
+sandbox_open_dirs <- function(root, except = character(0)) {
+  todo <- ""
+  while (length(todo)) {
+    rel <- todo[[1L]]
+    todo <- todo[-1L]
+    here <- if (nzchar(rel)) file.path(root, rel) else root
+    if (rel %in% except || !open_folder(here)) next
+    names <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
+    names <- names[names != ".git"]
+    names <- names[dir.exists(file.path(here, names))]
+    if (length(names)) todo <- c(if (nzchar(rel)) paste0(rel, "/", names) else names, todo)
+  }
+  invisible(NULL)
+}
+
+#' Open the folders on the way to `path` (relative to `root`), as far as they
+#' are real folders.
+#' @noRd
+sandbox_open_way <- function(root, path) {
+  here <- root
+  for (step in strsplit(path, "/", fixed = TRUE)[[1L]]) {
+    if (!open_folder(here)) break
+    here <- file.path(here, step)
+  }
+  invisible(NULL)
+}
+
 #' Remove the folder `dir` and all in it, closed folders included. Not
 #' unlink(force = TRUE), which gives everybody full rights on what a link in
 #' the folder leads to, anywhere on the machine. Folders are opened one by one,

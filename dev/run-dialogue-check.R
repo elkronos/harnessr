@@ -53,11 +53,19 @@
 suppressPackageStartupMessages(library(harnessr))
 
 args <- commandArgs(trailingOnly = TRUE)
+known <- c("model", "out", "api", "summary-model", "summary-tags", "modes", "facts", "lures",
+           "dialogues", "runs", "max-calls", "max-usd")
 opt <- list()
 for (a in args) {
   if (!grepl("^--[a-z-]+=", a)) stop(sprintf("Options look like --name=value, not '%s'.", a),
                                      call. = FALSE)
-  opt[[sub("^--([a-z-]+)=.*$", "\\1", a)]] <- sub("^--[a-z-]+=", "", a)
+  name <- sub("^--([a-z-]+)=.*$", "\\1", a)
+  # A cap whose name is mistyped must not leave the default in its place.
+  if (!name %in% known) {
+    stop(sprintf("There is no option --%s. The options are: %s.", name,
+                 paste0("--", known, collapse = ", ")), call. = FALSE)
+  }
+  opt[[name]] <- sub("^--[a-z-]+=", "", a)
 }
 get_opt <- function(name, default = NULL) if (is.null(opt[[name]])) default else opt[[name]]
 as_whole <- function(name, default) {

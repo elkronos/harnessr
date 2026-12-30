@@ -9,8 +9,13 @@
 ^legacy$
 ^.*\.Rcheck$
 ^cran-comments\.md$
-^\.Renviron$
-^\.Rprofile$
+(^|/)\.Renviron$
+(^|/)\.Rprofile$
+(^|/)\.Rprofile\.local$
+(^|/)\.env$
+(^|/)\.httr-oauth$
+(^|/)\.secrets$
+\.pem$
 ^_pkgdown\.yml$
 ^docs$
 ^pkgdown$

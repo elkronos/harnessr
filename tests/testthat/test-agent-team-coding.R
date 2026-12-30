@@ -273,7 +273,9 @@ test_that("a real model's code does not reach a sandbox that does not isolate it
   agent$start <- first$patch
   agent$start_offline <- FALSE
   agent$client <- hr_script_client(submit())
-  testthat::local_mocked_bindings(ag_entry = function(...) list(isolates = TRUE), .package = "harnessr")
+  entry <- harnessr:::ag_entry
+  testthat::local_mocked_bindings(ag_entry = function(...) utils::modifyList(entry(...), list(isolates = TRUE)),
+                                  .package = "harnessr")
   expect_false(harnessr:::ag_step_coding(agent, config, NULL, NULL, "", ctx)$offline)
 })
 
@@ -322,4 +324,20 @@ test_that("Ctrl+C while the merged change is tested stops the team", {
   }
   expect_identical(tryCatch(go("interrupt"), interrupt = function(e) "interrupted"), "interrupted")
   expect_error(go("stop_requested"), "asked to stop", class = "ag_step_stopped")
+})
+
+test_that("a coding agent at its own limit has failed, whatever the team has left", {
+  local_registries()
+  repo <- team_repo()
+  task <- ag_task(repo, "Change f().", id = "add")
+  poor <- function(...) {
+    ag_step("poor", "Do it.", config = hr_config("automated", repair.rounds = 0, ...), model = "team-model",
+            client = hr_script_client(submit()))
+  }
+  for (one in list(poor(budget.max_usd = 1e-6), poor(budget.max_tokens = 50))) {
+    run <- led_team(list("one", "one"), task = task, one = one)
+    expect_identical(run$got$status, "done")
+    expect_identical(run$got$log$status[run$got$log$agent == "one"], c("failed", "failed"))
+    expect_match(run$told[2], "does not cover its first request", fixed = TRUE)
+  }
 })

@@ -245,3 +245,92 @@ test_that("the coding steps of a chain in a benchmark start from one commit", {
   suppressWarnings(suppressMessages(hr_benchmark(chain, ref, runs = 1, client = hr_mock_client("x"))))
   expect_identical(ag_base_commits(dir), rep(first, 2))
 })
+
+test_that("a coding agent's run that ended in an error is a failed step, and a saved flow tries it again", {
+  local_registries()
+  step_model(output_usd = 100)
+  task <- ag_task(step_repo(), "Make f() add one.", test = "testthat", id = "add")
+  dir <- withr::local_tempdir()
+  flow <- hr_flow(fix = ag_step("fix", "Do it.", config = hr_config("automated", repair.rounds = 0),
+                                model = "step-model"), name = "f", max_usd = 2, save_dir = dir)
+  # It makes its change, and then the provider is gone.
+  asked <- 0
+  down <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1
+    if (asked > 1) stop("connection reset")
+    step_fix()[[1L]]
+  })
+  tr <- hr_trace()
+  expect_error(flow$run(task, list(client = down, trace = tr)), "connection reset", class = "ag_step_failed")
+  expect_gte(tr$calls, 1L)
+  got <- flow$run(task, list(client = hr_script_client(step_fix()), trace = hr_trace()))
+  expect_identical(got$status, "passed")
+})
+
+test_that("the model checked for a coding agent is the one its run asks", {
+  local_registries()
+  step_model(output_usd = 100)
+  task <- ag_task(step_repo(), "Make f() add one.", test = "testthat", id = "add")
+  mock <- hr_script_client(step_fix())
+  mock$model <- "client-model"
+  flow <- function(..., model = NULL) {
+    hr_flow(fix = ag_step("fix", "Do it.", model = model, config = hr_config("automated", repair.rounds = 0, ...)),
+            name = "f", max_usd = 2)
+  }
+  only <- function(models) hr_trace(governor = hr_governor(allowed_models = models))
+  tr <- only("client-model")
+  expect_error(flow(model.actor = "step-model")$run(task, list(client = mock, trace = tr)),
+               "not one the run allows", class = "ag_step_failed")
+  expect_identical(tr$calls, 0L)
+  expect_error(flow(model.actor = "step-model", model.summarizer = "other-model")$run(
+    task, list(client = mock, trace = only("step-model"))), "not one the run allows", class = "ag_step_failed")
+  expect_true(flow(model.actor = "step-model")$run(task, list(client = mock, trace = only("step-model")))$passed)
+  # A profile chosen inside the run cannot bring in another model.
+  hr_register_model("other-model", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 1)
+  hr_register_profile("step-other", list(model.actor = "other-model"))
+  tr <- only("client-model")
+  chosen <- flow(controller.mode = "rules", controller.rules = list("*" = "step-other"))
+  expect_error(chosen$run(task, list(client = mock, trace = tr)), "model", class = "ag_step_failed")
+  expect_identical(tr$calls, 0L)
+  # The price asked for is that model's: in a step, a team and a designed flow.
+  real <- hr_backend_client(function(m, p) stop("not asked"), model = "no-such-price")
+  cfg <- hr_config("automated", model.actor = "step-model")
+  one <- ag_step("one", "Do it.", config = cfg, client = real)
+  st <- list(agents = list(one = one, two = one), ctx = list(), p = list(max_usd = 1),
+             plan = list(kinds = c(one = "coding", two = "coding")))
+  st <- list2env(st)
+  attr(st$agents$one, "resolved") <- attr(st$agents$two, "resolved") <- list()
+  expect_no_error(harnessr:::ag_team_clients(st))
+  expect_no_error(harnessr:::ag_design_priced(one, NULL, 1, "one"))
+  bad <- ag_step("bad", "Do it.", config = hr_config("automated", model.actor = "no-such-price"),
+                 client = hr_backend_client(function(m, p) stop("not asked"), model = "step-model"))
+  expect_error(harnessr:::ag_design_priced(bad, NULL, 1, "bad"), "no registered price", class = "ag_unsafe")
+})
+
+test_that("a coding agent keeps to the time and the reply size the run has left", {
+  local_registries()
+  step_model(output_usd = 100)
+  task <- ag_task(step_repo(), "Make f() add one.", test = "testthat", id = "add")
+  flow <- hr_flow(fix = ag_step("fix", "Do it.", config = hr_config("automated", repair.rounds = 0),
+                                model = "step-model"), name = "f", max_usd = 2)
+  run <- function(tr) flow$run(task, list(client = hr_script_client(step_fix()), trace = tr))
+  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 1000))
+  tr$started <- Sys.time() - 1100
+  expect_error(run(tr), "no time left", class = "ag_step_budget")
+  expect_identical(tr$calls, 0L)
+  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 1000))
+  tr$started <- Sys.time() - 300
+  got <- run(tr)
+  expect_true(got$passed)
+  cap <- readRDS(file.path(got$run_dir, "config.rds"))$values$budget.max_wall_clock_s
+  expect_lte(cap, 700)
+  expect_gt(cap, 0)
+  # Too small a reply is not a lack of money.
+  before <- hr_options()
+  tr <- hr_trace(governor = hr_governor(max_output_tokens = 10))
+  e <- tryCatch(run(tr), ag_step_failed = identity)
+  expect_s3_class(e, "ag_step_failed")
+  expect_false(inherits(e, "ag_step_budget"))
+  expect_identical(tr$calls, 0L)
+  expect_identical(hr_options(), before)
+})

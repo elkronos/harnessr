@@ -97,7 +97,8 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
     for (a in names(call_args)) {
       v <- call_args[[a]]
       # A JSON array of scalars arrives as a list; the function gets a vector.
-      if (is.list(v) && length(v) && all(vapply(v, function(x) is.atomic(x) && length(x) == 1L,
+      # An object is a list with names, and stays one.
+      if (is.list(v) && length(v) && is.null(names(v)) && all(vapply(v, function(x) is.atomic(x) && length(x) == 1L,
                                                   logical(1)))) {
         call_args[[a]] <- unlist(v, use.names = FALSE)
       }

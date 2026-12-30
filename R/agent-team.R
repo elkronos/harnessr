@@ -269,7 +269,8 @@ ag_team_clients <- function(st) {
       ag_abort(sprintf("Agent '%s' of the team has no client: give `client`, or run it with one.", n),
                "gr_bad_setting")
     }
-    model <- attr(st$agents[[n]], "resolved", exact = TRUE)$model %ag||% ag_client_model(client)
+    model <- ag_step_model(attr(st$agents[[n]], "resolved", exact = TRUE)$model,
+                           attr(st$agents[[n]], "ag_agent", exact = TRUE)$config, client)
     ag_arm_priced(list(client = client, model = model), list(values = list(budget.max_usd = st$p$max_usd)),
                   paste("team agent", n))
     ag_offline_client(client)
@@ -379,11 +380,12 @@ ag_team_led <- function(st) {
 
 #' The jobs in a lead's reply: `jobs`, a list of texts by agent, and `bad`, the
 #' lines that began as a job and name no one that can be told apart. A name may
-#' be in any case, several may share a line, and the job may begin on it.
+#' be in any case, several may share a line, and the job may begin on it. The
+#' line may be an item of a list.
 #' @noRd
 ag_team_jobs <- function(text, agents) {
   lines <- strsplit(text, "\r?\n")[[1L]]
-  mark <- "^[ \t*_#`>-]*TO:"
+  mark <- "^[ \t*_#`>-]*([0-9]+[.)][ \t*_`]*)?TO:"
   tidy <- function(x) gsub("^[ \t*`:,]+|[ \t*`:,]+$", "", x)
   who <- function(x) {
     x <- sub("[.]+$", "", tidy(x))
@@ -395,12 +397,13 @@ ag_team_jobs <- function(text, agents) {
   bad <- character(0)
   for (i in at) {
     rest <- tidy(sub(mark, "", lines[i]))
-    several <- vapply(strsplit(rest, "[ \t]*,[ \t]*|[ \t]+and[ \t]+")[[1L]], who, "")
+    several <- vapply(strsplit(rest, "[ \t]*[,&][ \t]*|[ \t]+and[ \t]+")[[1L]], who, "")
+    some <- ag_team_named(rest, who)
     first <- sub("[ \t].*$", "", rest)
     if (length(several) && !anyNA(several)) {
       starts[[length(starts) + 1L]] <- list(at = i, to = unname(several), begin = "")
-    } else if (!is.na(who(first))) {
-      starts[[length(starts) + 1L]] <- list(at = i, to = who(first), begin = trimws(substring(rest, nchar(first) + 1L)))
+    } else if (length(some$to)) {
+      starts[[length(starts) + 1L]] <- list(at = i, to = some$to, begin = some$job)
     } else if (nzchar(rest) && first == rest) {
       starts[[length(starts) + 1L]] <- list(at = i, to = rest, begin = "")
     } else bad <- c(bad, trimws(lines[i]))
@@ -413,6 +416,26 @@ ag_team_jobs <- function(text, agents) {
     for (n in s$to) jobs[[n]] <- paste(c(jobs[[n]], body), collapse = "\n\n")
   }
   list(jobs = jobs, bad = bad)
+}
+
+#' The names a job line starts with, `to`, and what follows them, `job`. Another
+#' name counts only after a comma, "and" or "&": in "alice bob needs X" the job
+#' is alice's. `who` gives the agent a word names, or NA.
+#' @noRd
+ag_team_named <- function(line, who) {
+  to <- character(0)
+  job <- line
+  repeat {
+    word <- sub("^([^ \t,&]+).*$", "\\1", line)
+    if (is.na(who(word))) break
+    to <- c(to, who(word))
+    rest <- substring(line, nchar(word) + 1L)
+    job <- gsub("^[ \t,:]+|[ \t]+$", "", rest)
+    line <- sub("^([ \t]*,[ \t]*(and[ \t]+|&[ \t]*)?|[ \t]+and[ \t]+|[ \t]*&[ \t]*)", "", rest)
+    # A colon ends the names.
+    if (grepl(":", word, fixed = TRUE) || identical(line, rest)) break
+  }
+  list(to = unique(to), job = job)
 }
 
 #' Let each of `due` work once, on what it had before the round. Returns what
@@ -497,7 +520,8 @@ ag_team_turn <- function(st, n, inbox, share, last) {
   if (failed) {
     why <- conditionMessage(res)
     said <- list(text = why, new = !identical(why, st$told[[n]]), done = FALSE, failed = TRUE,
-                 refused = inherits(res, "ag_step_budget"))
+                 # At a limit of its own an agent has failed, whatever the team has left.
+                 refused = inherits(res, "ag_step_budget") && !inherits(res, "ag_step_own_limit"))
     if (said$refused) said$new <- FALSE
     st$told[[n]] <- why
   } else {
@@ -506,7 +530,7 @@ ag_team_turn <- function(st, n, inbox, share, last) {
     said$new <- nzchar(said$text) && !identical(said$text, was$text)
     if (coding) {
       said$new <- said$new || !identical(res$patch, was$patch)
-      # A run that stopped at a limit or on an error does not undo the work of
+      # A run that stopped at a limit does not undo the work of
       # one that finished: the agent's last finished patch stands.
       usable <- res$status %in% .ag_team_usable
       if (usable || !isTRUE(st$ended[[n]] %in% .ag_team_usable)) {
@@ -719,8 +743,8 @@ ag_team_merged <- function(st, ready) {
   set <- attr(first, "ag_agent", exact = TRUE)
   config <- ag_tests_only(set$config)
   client <- set$client() %ag||% st$ctx$client
-  pre <- ag_preflight(client, config, NULL, model = attr(first, "resolved", exact = TRUE)$model %ag||%
-                        ag_client_model(client))
+  pre <- ag_preflight(client, config, NULL,
+                      model = ag_step_model(attr(first, "resolved", exact = TRUE)$model, set$config, client))
   # What the merged code may reach is what the strictest of the agents allows.
   strict <- vapply(st$agents[st$plan$kinds == "coding"], function(a) {
     isTRUE(attr(a, "ag_agent", exact = TRUE)$config$values[["safety.network"]])

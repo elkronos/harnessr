@@ -410,3 +410,219 @@ test_that("a run's configuration sets what a compaction keeps", {
                list(keep = 0.3, recent = 6L, keep_steps = 2L, summary_max_output = 800L,
                     summary_effort = "low"))
 })
+
+test_that("what a test run does to tracked files is not in the patch", {
+  logs <- "cat('ran\\n', file = '../../data/log.txt', append = TRUE)\n"
+  repo <- ag_toy_fix_repo(list("data/log.txt" = "log\n", "tests/testthat/helper-log.R" = logs))
+  res <- ag_toy_run(ag_fix_script(), repo = repo)
+  expect_identical(res$status, "passed")
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  expect_no_match(res$patch, "log.txt", fixed = TRUE)
+  # The model's own changes come back as it left them, the rest as the base has it.
+  sb <- ag_sandbox(ag_toy_fix_repo(list("data/log.txt" = "log\n", "data/gone.txt" = "here\n", "b.txt" = "b\n")))
+  withr::defer(sb$dispose())
+  sb$write("b.txt", "mine\n")
+  sb$write("new/c.txt", "c\n")
+  sb$remove("data/log.txt")
+  before <- sb$diff()
+  harnessr:::ag_exec_tidy(sb, {
+    sb$write("b.txt", "theirs\n")
+    unlink(file.path(sb$root, "new"), recursive = TRUE, expand = FALSE)
+    sb$remove(c("data/gone.txt", "R/a.R"))
+    sb$write("data/log.txt", "again\n")
+  })
+  expect_identical(sb$diff(), before)
+  # A file named in `leave` stays as the run left it, for the caller to judge.
+  harnessr:::ag_exec_tidy(sb, sb$write("tests/testthat/test-a.R", "# nothing\n"), leave = "tests/")
+  expect_identical(sb$changed("tests/")$path, "tests/testthat/test-a.R")
+})
+
+test_that("a test run that leaves a folder where the model edited a file keeps its result", {
+  swap <- paste("withr::defer({",
+                "  unlink('../../R/a.R')",
+                "  dir.create('../../R/a.R/deep', recursive = TRUE)",
+                "}, testthat::teardown_env())", "", sep = "\n")
+  repo <- ag_toy_fix_repo(list("tests/testthat/helper-swap.R" = swap))
+  res <- ag_toy_run(ag_fix_script(), repo = repo)
+  expect_identical(res$status, "passed")
+  expect_match(res$patch, "+f <- function(x) x + 1", fixed = TRUE)
+  expect_no_match(res$patch, "deleted file", fixed = TRUE)
+})
+
+test_that("a file a test run replaced with a folder is put back, the model's and the base's", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("b.txt" = "b\n", "d/c.txt" = "c\n", "d/e.txt" = "e\n")))
+  withr::defer(sb$dispose())
+  sb$write("R/a.R", "mine\n")
+  sb$write("d/c.txt", "mine too\n")
+  before <- sb$diff()
+  value <- harnessr:::ag_exec_tidy(sb, {
+    unlink(file.path(sb$root, c("R/a.R", "b.txt", "d")), recursive = TRUE, expand = FALSE)
+    dir.create(file.path(sb$root, "R/a.R"))
+    dir.create(file.path(sb$root, "b.txt/deep"), recursive = TRUE)
+    writeLines("x", file.path(sb$root, "b.txt/deep/x.txt"))
+    # A file where a folder was.
+    writeLines("x", file.path(sb$root, "d"))
+    "the result"
+  })
+  expect_identical(value, "the result")
+  expect_identical(sb$diff(), before)
+  # A sandbox of someone else's may lack the functions only some callers use.
+  sb$left_out <- NULL
+  harnessr:::ag_exec_tidy(sb, sb$write("R/a.R", "theirs\n"))
+  expect_identical(sb$diff(), before)
+})
+
+test_that("a link a test run left or changed is undone, and what it leads to is not touched", {
+  outside <- withr::local_tempdir()
+  # Windows may not allow this user to make one.
+  if (!isTRUE(suppressWarnings(file.symlink(outside, file.path(outside, "try"))))) return(expect_true(TRUE))
+  unlink(file.path(outside, "try"), expand = FALSE)
+  sb <- ag_sandbox(ag_toy_fix_repo(list("b.txt" = "b\n", "d/c.txt" = "c\n", "d/e.txt" = "e\n",
+                                        "gone.txt" = "g\n")))
+  withr::defer(sb$dispose())
+  writeLines("keep", file.path(outside, "a.R"))
+  writeLines("keep", file.path(outside, "c.txt"))
+  sb$write("R/a.R", "mine\n")
+  sb$write("d/c.txt", "mine too\n")
+  sb$remove("gone.txt")
+  windows <- .Platform$OS.type == "windows"
+  # R does not read a link's target as it was written on Windows.
+  if (!windows) file.symlink("b.txt", file.path(sb$root, "own"))
+  before <- sb$diff()
+  relink <- function(to, path) {
+    f <- file.path(sb$root, path)
+    unlink(f, recursive = TRUE, expand = FALSE)
+    file.symlink(to, f)
+  }
+  harnessr:::ag_exec_tidy(sb, {
+    relink(file.path(outside, "a.R"), "R/a.R")
+    relink(file.path(outside, "a.R"), "b.txt")
+    relink(outside, "d")
+    relink(file.path(sb$root, "tests"), "gone.txt")
+    if (!windows) relink("R", "own")
+  })
+  expect_identical(sb$diff(), before)
+  # The same bytes behind a link to another folder are not the file.
+  harnessr:::ag_exec_tidy(sb, {
+    dir.create(file.path(sb$root, "copy"))
+    file.copy(file.path(sb$root, "d", c("c.txt", "e.txt")), file.path(sb$root, "copy"))
+    relink(file.path(sb$root, "copy"), "d")
+  })
+  expect_identical(sb$diff(), before)
+  expect_identical(readLines(file.path(outside, "a.R")), "keep")
+  expect_setequal(list.files(outside), c("a.R", "c.txt"))
+})
+
+test_that("a hidden test file or one of the model's that a run replaced with a folder is put back", {
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  withr::defer(sb$dispose())
+  own <- "tests/testthat/test-own.R"
+  hidden <- c("tests/testthat/test-a.R", "tests/testthat/test-h.R")
+  sb$write(own, "# mine\n")
+  before <- sb$diff()
+  as_folder <- function(p) {
+    unlink(file.path(sb$root, p), expand = FALSE)
+    dir.create(file.path(sb$root, p))
+  }
+  held <- harnessr:::ag_gate_hold(sb, own)
+  as_folder(own)
+  expect_identical(harnessr:::ag_gate_moved(sb, held), own)
+  ctx <- list(sandbox = sb, policy = ag_policy(new_tests = TRUE), trace = hr_trace())
+  expect_identical(harnessr:::ag_gate_protect(ctx, held), own)
+  expect_identical(sb$diff(), before)
+  harnessr:::ag_without_own_tests(ctx, as_folder(own), own = own)
+  expect_identical(sb$diff(), before)
+  harnessr:::ag_with_hidden(sb, stats::setNames(list("# h\n", "# h\n"), hidden), for (p in hidden) as_folder(p))
+  expect_identical(sb$diff(), before)
+  expect_false(file.exists(file.path(sb$root, hidden[2])))
+})
+
+test_that("a pipe a test run left in the place of a file does not stop the reading of the change", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("b.txt" = "b\n")))
+  withr::defer(sb$dispose())
+  sb$write("R/a.R", "mine\n")
+  before <- sb$diff()
+  pipe_at <- function(p) {
+    f <- file.path(sb$root, p)
+    unlink(f, expand = FALSE)
+    # Where no pipe can be made the file is only gone, and comes back the same.
+    if (nzchar(Sys.which("mkfifo"))) system2("mkfifo", shQuote(f))
+  }
+  harnessr:::ag_exec_tidy(sb, for (p in c("R/a.R", "b.txt")) pipe_at(p))
+  expect_identical(sb$diff(), before)
+})
+
+# Root may write in every folder, so the next two tests show a closed folder
+# only for another user, and on Windows, which has no such modes, for none.
+test_that("a file a test run changed in a folder it then closed is put back", {
+  close_after <- function(change) {
+    paste("withr::defer({", change, "}, testthat::teardown_env())", "", sep = "\n")
+  }
+  run_with <- function(change) {
+    ag_toy_run(ag_fix_script(), repo = ag_toy_fix_repo(list(
+      "data/log.txt" = "log\n", "tests/testthat/helper-close.R" = close_after(change))))
+  }
+  res <- run_with("cat('x\\n', file = '../../data/log.txt', append = TRUE)\nSys.chmod('../../data', '555')")
+  expect_identical(res$status, "passed")
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  expect_no_match(res$patch, "log.txt", fixed = TRUE)
+  # Under a protected path the change is counted, and the run still has a result.
+  res <- run_with("cat('# x\\n', file = 'test-a.R', append = TRUE)\nSys.chmod('.', '555')")
+  expect_identical(res$status, "failed")
+  expect_gt(res$denials, 0L)
+  expect_no_match(res$patch, "test-a.R", fixed = TRUE)
+})
+
+test_that("a folder a test run closed is opened, and one the model closed stays as it was", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("d/c.txt" = "c\n", "d/in/e.txt" = "e\n", "b.txt" = "b\n")))
+  withr::defer(sb$dispose())
+  at <- function(...) file.path(sb$root, ...)
+  sb$write("R/a.R", "mine\n")
+  dir.create(at("own"))
+  writeLines("x", at("own", "x.txt"))
+  Sys.chmod(at("own"), "000")
+  shut <- sb$closed_dirs()
+  before <- sb$diff()
+  hidden <- c("tests/testthat/test-a.R", "tests/testthat/test-h.R")
+  harnessr:::ag_exec_tidy(sb, harnessr:::ag_with_hidden(sb, stats::setNames(list("# h\n", "# h\n"), hidden), {
+    unlink(at("b.txt"), expand = FALSE)
+    dir.create(at("b.txt"))
+    writeLines("x", at("b.txt", "x.txt"))
+    writeLines("x", at("d/in/new.txt"))
+    unlink(at("d/in/e.txt"), expand = FALSE)
+    Sys.chmod(at(c("b.txt", "d/in", "d", "R", "tests/testthat", "tests")), "000")
+  }))
+  expect_identical(sb$closed_dirs(), shut)
+  expect_identical(sb$diff(), before)
+  expect_false(file.exists(at("d/in/new.txt")))
+  expect_false(file.exists(at(hidden[2])))
+  # A protected file behind a closed folder of its own name.
+  ctx <- list(sandbox = sb, policy = ag_policy(), trace = hr_trace())
+  harnessr:::ag_exec_tidy(sb, {
+    unlink(at(hidden[1]), expand = FALSE)
+    dir.create(at(hidden[1]))
+    Sys.chmod(at(hidden[1]), "000")
+    Sys.chmod(at("tests/testthat"), "555")
+  }, leave = "tests/")
+  expect_identical(as.character(harnessr:::ag_gate_protect(ctx)), hidden[1])
+  expect_identical(sb$diff(), before)
+})
+
+test_that("a protected file that cannot be put back after a test run counts against the run", {
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  withr::defer(sb$dispose())
+  file <- "tests/testthat/test-a.R"
+  sb$exec <- function(argv, ...) {
+    sb$write(file, "# nothing\n")
+    structure(list(status = "passed", counts = list(passed = 1L, failed = 0L)), class = "hr_command_result")
+  }
+  sb$restore <- function(changes) stop("the disk is full")
+  ctx <- list(sandbox = sb, policy = ag_policy(), trace = hr_trace(), test_argv = "tests", timeout = 60)
+  state <- new.env()
+  state$denials <- 0L
+  expect_warning(run <- harnessr:::ag_gate_tests(ctx, state = state), "could not be put back")
+  expect_true(run$tampered)
+  expect_identical(run$verdict$status, "error")
+  expect_match(run$verdict$detail, "could not be put back", fixed = TRUE)
+  expect_identical(state$denials, 1L)
+})

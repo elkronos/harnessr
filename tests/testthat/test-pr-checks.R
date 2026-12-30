@@ -298,3 +298,50 @@ test_that("dash-allowed.csv is shrink-only and each row is a line in the source"
   for (r in rows) expect_true(pc$squish(r) %in% src, label = r)
   expect_false(anyDuplicated(rows) > 0L)
 })
+
+test_that("one line cancels one like it, not every copy", {
+  pc <- pr_checks()
+  re <- "expect_true"
+  ok <- "  expect_true(ok)"
+  expect_identical(pc$unmatched(rep(ok, 5L), "expect_true(ok)", re), rep(ok, 4L))
+  # A test moved unchanged loses nothing.
+  expect_identical(pc$unmatched(rep(ok, 3L), c("x <- 1", rep(ok, 3L)), re), character(0))
+  expect_identical(pc$unmatched(character(0), ok, re), character(0))
+  expect_identical(pc$unmatched(ok, character(0), re), ok)
+  expect_identical(pc$shrink_only_added(c("a", "b", "a"), c("a", "b")), "a")
+  expect_identical(pc$shrink_only_added(c("a", "a"), c("a", "a")), character(0))
+  expect_identical(pc$shrink_only_added(character(0), "a"), character(0))
+})
+
+test_that("a file git ignores as a secret is not packed by R CMD build", {
+  pr_checks()
+  root <- test_path("..", "..")
+  lines <- readLines(file.path(root, ".gitignore"), warn = FALSE)
+  from <- grep("^# Secrets", lines)[1L]
+  block <- lines[seq(from, from + which(!nzchar(lines[from:length(lines)]))[1L] - 2L)]
+  names <- sub("^[*]", "key", block[!startsWith(block, "#")])
+  expect_true(all(c(".env", "key.pem", ".Renviron") %in% names))
+  skip <- readLines(file.path(root, ".Rbuildignore"), warn = FALSE)
+  skip <- skip[nzchar(skip)]
+  # As R CMD build matches them: any pattern, without case, on the path in the package.
+  left_out <- function(f) any(vapply(skip, grepl, NA, x = f, perl = TRUE, ignore.case = TRUE))
+  for (f in c(names, file.path("inst", names))) expect_true(left_out(f), label = f)
+  for (f in c("man/hr_secrets_found.Rd", "tests/testthat/test-hardening-secrets.R", "R/env.R")) {
+    expect_false(left_out(f), label = f)
+  }
+})
+
+test_that("a paid check refuses an option it does not have", {
+  pr_checks()
+  script <- test_path("..", "..", "dev", "run-dialogue-check.R")
+  run <- function(...) {
+    env <- new.env(parent = globalenv())
+    args <- c("--model=m", paste0("--out=", withr::local_tempdir()), ...)
+    env$commandArgs <- function(...) args
+    env$hr_client <- function(...) stop("the client is made")
+    sys.source(script, envir = env)
+  }
+  expect_error(run("--max-cost=2"), "no option --max-cost.*--max-usd")
+  expect_error(run("--max-call=100"), "no option --max-call\\b")
+  expect_error(run("--max-usd=2", "--runs=1", "--summary-tags=refetchable"), "the client is made")
+})
