@@ -106,3 +106,16 @@ test_that("a function that writes the workspace stops the run", {
   res <- ag_toy_run(script, config = hr_config("automated", tools.extra = "sneaky_fn"))
   expect_identical(res$status, "error")
 })
+
+test_that("an object argument reaches the function with its names and types", {
+  got <- NULL
+  local_ag_tool("place_fn", function(where, at = NULL) {
+    got <<- list(where = where, at = at)
+    "ok"
+  }, "Take a place.", args = list(where = list(type = "object"), at = list(type = "array")))
+  fn <- entry_of("place_fn")$fn
+  read <- function(json) jsonlite::parse_json(json, simplifyVector = FALSE)
+  fn(read('{"where": {"lat": 1.5, "name": "x"}, "at": [1, 2]}'), list())
+  expect_identical(got$where, list(lat = 1.5, name = "x"))
+  expect_equal(got$at, c(1, 2))
+})
