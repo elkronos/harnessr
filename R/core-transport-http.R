@@ -379,6 +379,10 @@ build_request_body <- function(client, messages, model, max_output, temperature,
 #' the caller's choosing, so a property called "required" or "enum" is not
 #' taken for the keyword. `enum`, `const`, `default` and `examples` hold data
 #' and are not walked.
+#'
+#' An empty R list is written as `[]`. Where the keyword wants an object, a
+#' map of names to schemas or a schema, an empty one is named, so that
+#' `properties = list()` goes out as `{}`.
 #' @noRd
 schema_arrays <- function(schema) {
   if (!is.list(schema) || !length(schema)) return(schema)
@@ -386,7 +390,11 @@ schema_arrays <- function(schema) {
   # An unnamed list is a list of schemas (anyOf, oneOf, allOf, prefixItems).
   if (is.null(nms)) return(lapply(schema, schema_arrays))
   maps <- c("properties", "patternProperties", "$defs", "definitions", "dependentSchemas")
+  one <- c("items", "additionalItems", "additionalProperties", "unevaluatedItems", "unevaluatedProperties",
+           "contains", "propertyNames", "contentSchema", "not", "if", "then", "else")
+  several <- c("anyOf", "oneOf", "allOf", "prefixItems")
   data <- c("enum", "const", "default", "examples")
+  object <- function(x) if (is.list(x) && !length(x)) structure(list(), names = character(0)) else x
   for (i in seq_along(schema)) {
     key <- nms[i]
     v <- schema[[i]]
@@ -397,9 +405,15 @@ schema_arrays <- function(schema) {
       if (is.atomic(v) && length(v) > 1L) schema[[i]] <- as.list(unname(v))
     } else if (identical(key, "dependentRequired")) {
       # A map from a property name to the names it requires: each an array.
-      if (is.list(v)) schema[[i]] <- lapply(v, function(x) if (is.atomic(x)) as.list(unname(x)) else x)
+      if (is.list(v)) {
+        schema[[i]] <- object(lapply(v, function(x) if (is.atomic(x)) as.list(unname(x)) else x))
+      }
     } else if (key %in% maps) {
-      if (is.list(v)) schema[[i]] <- lapply(v, schema_arrays)
+      if (is.list(v)) schema[[i]] <- object(lapply(v, function(x) object(schema_arrays(x))))
+    } else if (key %in% several) {
+      if (is.list(v)) schema[[i]] <- lapply(v, function(x) object(schema_arrays(x)))
+    } else if (key %in% one) {
+      if (is.list(v)) schema[[i]] <- object(schema_arrays(v))
     } else if (!key %in% data && is.list(v)) {
       schema[[i]] <- schema_arrays(v)
     }

@@ -132,7 +132,9 @@ command_expect_pass <- function(x, p, params) {
 #' }
 #' A program stopped at `timeout` seconds is `"timeout"`, with the
 #' degradation `"command_timeout"`, and a program that cannot be found is
-#' `"error"`. No warning from [system2()] reaches the caller.
+#' `"error"`. No warning from [system2()] reaches the caller. Ctrl+C while the
+#' program runs is an interrupt of the call, as it is anywhere else in R, and
+#' not a result of the program (on Windows it can still read as one).
 #'
 #' With `held = FALSE` the step returns its input, a list, with the result
 #' in `$check`, so the next step can read it (a revise step, say). With
@@ -252,8 +254,8 @@ command_expect_pass <- function(x, p, params) {
 #' logins, such as `~/.pgpass`, finds nothing, but it can still read the files
 #' under your real home by their full path.
 #'
-#' An element of `argv` that equals the value of a variable hidden as a
-#' credential is replaced with `<masked>` in the result's `argv`, and the
+#' An element of `argv` that equals the value of a credential variable is
+#' replaced with `<masked>` in the result's `argv`, and the
 #' trace hashes it that way, whatever `mask_secrets` says. The program gets
 #' the value as written. A credential inside a longer argument, such as
 #' `--token=<value>`, is not replaced.
@@ -261,8 +263,8 @@ command_expect_pass <- function(x, p, params) {
 #' With `hr_options(mask_secrets = TRUE)` the `stdout`, `stderr` and
 #' `failures` kept in the result have key-shaped strings replaced with
 #' `<masked>`, and the step records how many it replaced in stdout and stderr
-#' in the trace as `masked`. The values of the variables hidden as
-#' credentials are masked as well, and each line of 8 characters or more of
+#' in the trace as `masked`. The values of the credential variables are masked
+#' as well, those `command_env_keep` shows to the program included, and each line of 8 characters or more of
 #' a value that spans lines, such as a PEM key; a variable hidden only because
 #' `command_env_keep` does not keep it, such as `HOME`, is not. The hashes of
 #' the output, and the fingerprint, are taken before masking. Masking matches
@@ -434,10 +436,10 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
   on.exit(unlink(c(out, err)), add = TRUE)
   started <- proc.time()[["elapsed"]]
   hidden <- command_hidden_env()
-  # Only the credentials among them are masked; a variable the keep list
-  # hides, such as HOME, is no secret, and masking its value would blank
-  # ordinary paths in the output.
-  secrets <- unname(hidden[attr(hidden, "secret")])
+  # Every credential is masked, one the program may see too. A variable the
+  # keep list hides, such as HOME, is no secret, and masking its value would
+  # blank ordinary paths in the output.
+  secrets <- unname(attr(hidden, "credentials"))
   mask_values <- command_mask_values(secrets)
   hidden <- c(hidden)
   mask <- isTRUE(hr_options("mask_secrets"))
@@ -529,10 +531,19 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
     }, add = TRUE, after = FALSE)
   }
   timed_out <- FALSE
+  # In a terminal the program is in the foreground while R waits for it, so
+  # Ctrl+C reaches the program and not R. The shell that starts it notes one in
+  # a file: the exit code cannot tell, since a program may itself exit with 2.
+  run <- argv
+  noted <- tempfile("hr-cmd-int-")
+  on.exit(unlink(noted), add = TRUE)
+  if (.Platform$OS.type == "unix") {
+    run <- c("/bin/sh", "-c", "trap ': > \"$0\"' INT; \"$@\"; exit $?", noted, argv)
+  }
   # system2() quotes the program itself; the arguments are quoted here, as
   # it passes them to the shell as they are.
   exit <- withCallingHandlers(
-    tryCatch(system2(argv[[1]], shQuote(argv[-1]), stdout = out, stderr = err,
+    tryCatch(system2(run[[1]], shQuote(run[-1]), stdout = out, stderr = err,
                      timeout = timeout),
              error = function(e) NA_integer_),
     warning = function(w) {
@@ -540,9 +551,15 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
       invokeRestart("muffleWarning")
     })
   exit <- as.integer(exit)[1]
+  # R ends a program at the limit with 124, and says so in the session's
+  # language. A program may exit with it too, before the limit.
+  over <- timed_out ||
+    (identical(exit, 124L) && proc.time()[["elapsed"]] - started >= floor(timeout))
+  # At the time limit R ends the program with the same signal.
+  if (file.exists(noted) && !over) command_interrupt()
   stdout <- command_read(out)
   stderr <- command_read(err)
-  if (timed_out || identical(exit, 124L)) {
+  if (over) {
     return(result("timeout", exit, stdout, stderr))
   }
   if (is.na(exit)) return(result("error", exit, stdout, stderr))
@@ -561,6 +578,15 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
     return(result(status, exit, stdout, stderr, counts = counts))
   }
   result(if (exit == 0L) "passed" else "failed", exit, stdout, stderr)
+}
+
+#' Stop as R does on Ctrl+C: a handler for an interrupt takes it, and with
+#' none the call ends at the top level.
+#' @noRd
+command_interrupt <- function() {
+  signalCondition(structure(class = c("interrupt", "condition"),
+                            list(message = "", call = NULL)))
+  invokeRestart("abort")
 }
 
 #' The strings to mask for the hidden values: each value, and each line of a
@@ -602,14 +628,18 @@ command_mask_argv <- function(argv, secrets) {
 #' is hidden, and a kept variable is still hidden when it is one of
 #' harnessr's own (a provider name or a key value) and the list does not
 #' name it exactly. The attribute "secret" says which of the hidden values
-#' are credentials: only those are masked in the program's output.
+#' are credentials, and "credentials" holds every credential, the ones a keep
+#' list shows to the program included: those are masked in its output and
+#' looked for in requests.
 #' `windows` sets the case rule of the keep list: names are matched with
 #' regard to case, except on Windows, where variable names ignore case.
 #' @noRd
 command_hidden_env <- function(windows = .Platform$OS.type == "windows") {
   env <- Sys.getenv()
   env <- stats::setNames(as.character(env), names(env))
-  if (!length(env)) return(structure(character(0), secret = logical(0)))
+  if (!length(env)) {
+    return(structure(character(0), secret = logical(0), credentials = character(0)))
+  }
   nm <- names(env)
   pats <- c(.hr_command_hidden_patterns, as.character(hr_options("command_hide_env")))
   by_pattern <- rep(FALSE, length(nm))
@@ -639,7 +669,7 @@ command_hidden_env <- function(windows = .Platform$OS.type == "windows") {
     exact <- if (windows) toupper(nm) %in% toupper(keep) else nm %in% keep
     !kept | (own & !exact)
   }
-  structure(env[hit], secret = secret[hit])
+  structure(env[hit], secret = secret[hit], credentials = env[secret])
 }
 
 #' The variables command_temp_home points at the empty folder: HOME, and
@@ -830,8 +860,8 @@ command_no_failures <- function() {
 #' `max_chars`.
 #'
 #' The digest masks secrets whatever `hr_options(mask_secrets =)` says: the
-#' values of the variables a command step hides as credentials, of 8
-#' characters or more, each line of 8 characters or more of a value that
+#' values of the credential variables, of 8 characters or more and whether or
+#' not `command_env_keep` shows them to a program, each line of 8 characters or more of a value that
 #' spans lines, and the key shapes [hr_options()] lists are replaced with
 #' `<masked>` before anything is cut, so a cut never leaves part of a secret
 #' behind. If a step kept only the last 64 KB of a stream, the
@@ -877,7 +907,7 @@ hr_command_digest <- function(x, max_chars = 2000) {
     gr_abort("`max_chars` must be one whole number, 100 or more.", class = "gr_bad_setting")
   }
   hidden <- command_hidden_env()
-  secrets <- command_mask_values(unname(hidden[attr(hidden, "secret")]))
+  secrets <- command_mask_values(unname(attr(hidden, "credentials")))
   clean <- function(t) {
     t <- as.character(t)
     t[is.na(t)] <- ""

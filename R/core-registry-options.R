@@ -632,7 +632,9 @@ check_option <- function(name, value) {
 #'     case, except on Windows, where variable names ignore case. A kept
 #'     variable that a name pattern, `command_hide_env` or
 #'     `command_hide_url_credentials` would hide is shown, so naming
-#'     `STRIPE_SECRET_KEY` here lets a program read it. A provider variable,
+#'     `STRIPE_SECRET_KEY` here lets a program read it. It is a credential
+#'     still: `mask_secrets` masks its value and `secret_guard` refuses a
+#'     request that carries it. A provider variable,
 #'     such as `OPENAI_API_KEY`, and a variable that holds one of the
 #'     `api_headers` values or the `harnessr.api_key` key stay hidden unless
 #'     an entry is the name itself: `".*"` does not show them, and
@@ -664,8 +666,8 @@ check_option <- function(name, value) {
 #'     (`ghp_...`, `github_pat_...`), AWS access key ids (`AKIA...`), Google
 #'     API keys (`AIza...`), Slack tokens (`xox...`), Hugging Face tokens
 #'     (`hf_...`), JSON web tokens and the token after `Bearer `. In a
-#'     command step's output the values of the variables hidden as
-#'     credentials are masked too; a variable hidden only because
+#'     command step's output the values of the credential variables are
+#'     masked too, those `command_env_keep` shows to the program included; a variable hidden only because
 #'     `command_env_keep` does not keep it, such as `HOME`, is not. In a
 #'     saved or printed trace only the shapes are masked. The trace
 #'     records how many were masked: `masked` in a command step's note and at
@@ -683,8 +685,9 @@ check_option <- function(name, value) {
 #'     JSON schema or extra body fields (the call's and the client's
 #'     `extra_body`) carry the value of a credential variable: a variable
 #'     [hr_step_command()] hides as a credential, such as `OPENAI_API_KEY`,
-#'     with a value of 8 characters or more. The client's key and headers are
-#'     not checked. The error names the variable and the part of the request,
+#'     with a value of 8 characters or more, also when `command_env_keep`
+#'     shows it to programs. The client's key and headers are not checked.
+#'     The error names the variable and the part of the request,
 #'     never the value. Nothing is sent and nothing is spent. The automated
 #'     run profiles turn it on (see [hr_config_options()]). Like masking, it
 #'     matches exact text and is not a security boundary. Untested: a

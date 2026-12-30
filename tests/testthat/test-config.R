@@ -237,7 +237,7 @@ test_that("diff tells two values apart that would print alike", {
   expect_identical(c(d$a, d$b), c("1", "1.00000001"))
   d <- hr_config_diff(hr_config(controller.rules = list(docs = "p1")),
                       hr_config(controller.rules = list(feature = "p1")))
-  expect_identical(c(d$a, d$b), c("docs = p1", "feature = p1"))
+  expect_identical(c(d$a, d$b), c("docs=p1", "feature=p1"))
 })
 
 test_that("a setting given twice is refused, by name, in an overlay and under its old name", {

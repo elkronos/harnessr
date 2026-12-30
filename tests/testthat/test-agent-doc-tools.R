@@ -84,3 +84,23 @@ test_that("both tools pass their conformance checks", {
     expect_true(all(res$ok %in% c(TRUE, NA)), label = n)
   }
 })
+
+test_that("a Latin-1 file is searched and shown with its accented letters", {
+  repo <- doc_repo()
+  write <- function(path, ...) writeBin(c(..., as.raw(0x0a)), file.path(repo, path))
+  write("README.md", charToRaw("The caf"), as.raw(0xe9), charToRaw(" menu \nlists "), as.raw(0x80),
+        charToRaw("5 prices"))
+  # A UTF-8 file with one damaged byte stays UTF-8.
+  write("vignettes/conventions.Rmd", charToRaw("The na\u00efve r"), as.raw(0xe9), charToRaw("sum"))
+  harnessr:::ag_git(c("-C", repo, "add", "-A"))
+  harnessr:::ag_git(c("-C", repo, "commit", "--quiet", "-m", "bytes"))
+  sb <- harnessr:::ag_sandbox(repo)
+  on.exit(sb$dispose())
+  found <- run_tool(sb, "search_docs", list(query = "caf\u00e9"))$text
+  expect_match(found, "README.md:1: The caf\u00e9 menu", fixed = TRUE)
+  shown <- run_tool(sb, "read_document", list(path = "README.md"))$text
+  expect_match(shown, "The caf\u00e9 menu", fixed = TRUE)
+  expect_match(shown, "lists \u20ac5 prices", fixed = TRUE)
+  expect_match(run_tool(sb, "read_document", list(path = "vignettes/conventions.Rmd"))$text,
+               "The na\u00efve r?sum", fixed = TRUE)
+})

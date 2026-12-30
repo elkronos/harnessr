@@ -209,7 +209,7 @@ summary_lift <- function(conv, ids, how) {
   conv$turns <- st$turns
   conv$folds <- st$folds
   conv$epoch <- st$epoch
-  trace_note(conv$trace, st$note$label, st$note$detail)
+  conversation_note(conv, st$note$label, st$note$detail)
   st$lifted
 }
 
@@ -299,7 +299,7 @@ summary_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns
       if (sum(view) + extra <= goal) break
       got <- summary_fetch(conv, turns[g])
       if (!isTRUE(got$ok)) {
-        trace_note(conv$trace, "conversation.summary_failed", list(
+        conversation_note(conv, "conversation.summary_failed", list(
           turns = ids[g], model = got$model, reason = got$why))
         break
       }

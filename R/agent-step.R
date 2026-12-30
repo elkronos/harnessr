@@ -71,7 +71,8 @@
 #'   `spent_usd`, and `offline` (whether all of a coding agent's patch came
 #'   from offline clients). A
 #'   request that failed or was refused is an error of class `ag_step_failed`, and
-#'   so is a run a person stopped.
+#'   so is a run a person asked to stop. Ctrl+C in a coding agent's run stays an
+#'   interrupt: it ends the flow, and a benchmark or an experiment that runs it.
 #' @seealso [hr_flow()], [hr_node()], [ag_run()], [hr_tool_loop()]
 #' @family agent
 #' @export
@@ -332,8 +333,7 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   on.exit(ag_state$run_begun <- was, add = TRUE)
   ag_state$run_begun <- list(dir = dir, tell = function(tr) ag_trace_begun(ctx, tr))
   res <- ag_run(own, agent$client, config, model = p$model, run_dir = dir)
-  # A person who stops one agent stops what comes after it too.
-  if (identical(res$status, "stopped")) ag_step_fail(agent$name, "it was asked to stop", "ag_step_stopped")
+  ag_step_not_stopped(res, agent$name)
   # No request was sent, so any patch is the one it started from.
   if (identical(res$status, "budget") && !isTRUE(res$calls > 0)) {
     ag_step_fail(agent$name, "what is left does not cover its first request", "ag_step_budget")
@@ -374,6 +374,19 @@ ag_step_start <- function(patch, task, name, new_tests = FALSE) {
 ag_step_fail <- function(name, why, class = NULL) {
   ag_abort(sprintf("Agent step '%s' did not finish: %s.", name, sub("[.]$", "", why)),
            c(class, "ag_step_failed"))
+}
+
+#' End a step whose run a person stopped: that stops what comes after it too.
+#' ag_run() returns a run that Ctrl+C ended as a result. Here it is an interrupt
+#' again, since a caller such as hr_benchmark() records an error and goes on.
+#' @noRd
+ag_step_not_stopped <- function(res, name) {
+  if (identical(res$stop_reason, "interrupt")) {
+    signalCondition(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+    invokeRestart("abort")
+  }
+  if (identical(res$status, "stopped")) ag_step_fail(name, "it was asked to stop", "ag_step_stopped")
+  invisible(res)
 }
 
 #' Text a model can be sent: bytes that are not UTF-8, which a patch may hold,

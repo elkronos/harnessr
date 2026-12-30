@@ -3,9 +3,10 @@
 
 #' The canonical JSON text of a plain R value.
 #'
-#' One rule for every portable hash (`rubric_sha256`, `record_sha256`, the
-#' store's uids), so another language can rebuild the same bytes with a
-#' standard JSON writer and a standard sort. The rules:
+#' One rule for every portable hash (`rubric_sha256`, `record_sha256`; the
+#' store's uids differ in one point, see store_canonical()), so another
+#' language can rebuild the same bytes with a standard JSON writer and a
+#' standard sort. The rules:
 #'
 #' - A list with names is an object; its keys are sorted by their UTF-8 bytes
 #'   (the C locale order) at every level. A list without names is an array.
@@ -26,9 +27,12 @@
 #' - Strings converted to UTF-8 with enc2utf8(), CRLF changed to LF, and
 #'   escaped as jsonlite writes them: `"` as `\"`, `\` as `\\`, backspace,
 #'   form feed, LF, CR and tab as `\b`, `\f`, `\n`, `\r` and `\t`, and the other
-#'   control characters below U+0020 as `\u00XX` with lowercase hex. Every
-#'   other character, `/`, DEL and non-ASCII included, is written as its UTF-8
-#'   bytes.
+#'   control characters below U+0020 as `\u00XX` with lowercase hex. A `/`
+#'   straight after a `<` is `\/`, as jsonlite writes it so that JSON inside a
+#'   page cannot end a script. Hashes already on file, and the judge
+#'   configurations whose hash holds a rubric's, rest on it, so it stays. Every
+#'   other character, any other `/`, DEL and non-ASCII included, is written as
+#'   its UTF-8 bytes.
 #' - `NA` of any type and `NULL` are `null`. A format that writes a missing
 #'   string as `""` replaces it in its own normaliser first, which is also
 #'   where format-specific trimming belongs.

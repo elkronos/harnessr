@@ -732,8 +732,12 @@ trace_fold <- function(parent, child) {
   # Exact names: `$recipe` would match the `recipes` a comparison's trace keeps.
   src <- child$meta[["source", exact = TRUE]]
   rec <- as_chr1(child$meta[["recipe", exact = TRUE]], NA_character_)
+  # Each trace numbers its conversations from 1, so the child's move past the
+  # parent's: with one number for two, a report took them for one conversation.
+  talks <- if (conversation_highest(child$steps) > 0L) conversation_highest(parent$steps) else 0L
   trace_push_steps(parent, lapply(child$steps, function(st) {
     st$step <- st$step + off
+    if (talks > 0L && !is.na(talk <- conversation_step_number(st))) st$detail$conversation <- talk + talks
     # Which document and recipe a folded-in step was about, so a corpus trace
     # can still be read request by request. A step folded in twice keeps its
     # first document and its first recipe: a stage whose own meta names no

@@ -88,3 +88,26 @@ test_that("every place is found, overlapping ones too", {
   expect_length(ns$find_all(chars("a"), character(0)), 0L)
   expect_identical(ns$find_all(chars("\u00e9b"), chars("a\u00e9b\u00e9")), 2L)
 })
+
+test_that("a number is not cut at an apostrophe or a no-break space between its thousands", {
+  nn <- "\u202f"; nb <- "\u00a0"
+  quote_table(list(
+    c("200 000 units", paste0("We sold 1", nn, "200", nn, "000 units.")),
+    c("200 000 units", paste0("We sold 1", nb, "200", nb, "000 units.")),
+    c("sold 1 200", paste0("We sold 1", nn, "200", nn, "000 units.")),
+    c("200'000 units", "We sold 1'200'000 units."),
+    c("200'000 units", "We sold 1\u2019200\u2019000 units."),
+    c("'000 units", "We sold 200'000 units."),
+    c("sold 1'200", "We sold 1'200'000 units.")), "failed")
+  quote_table(list(
+    c("1 200 000 units", paste0("We sold  1", nn, "200", nn, "000 units.")),
+    c("1'200'000 units", "We sold 1'200'000 units."),
+    # Two spaces, one of them plain, part two numbers.
+    c("200 units", paste0("In class 1", nb, " 200 units.")),
+    c("200 units", paste0(nb, " In class 1", nb, nb, "200 units.")),
+    # A plain space, a year and a height are no groups of digits.
+    c("200 000 units", "in 2020 200 000 units"),
+    c("200 units", paste0("in 2020", nb, "200 units")),
+    c("10 tall", "He is 5'10 tall."),
+    c("5 000", paste0("a", nb, "5", nb, "000 b"))), "passed")
+})

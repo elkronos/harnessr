@@ -73,6 +73,10 @@ store_bend <- function(path, after) {
 # ---- canonical text -------------------------------------------------------------
 
 test_that("the store's canonical writer gives canonical_json()'s text", {
+  # But for a slash after a <, as vignette("sharing") says.
+  tag <- list(a = "<b>x</b> 1/2")
+  expect_identical(harnessr:::store_canonical(tag), '{"a":"<b>x</b> 1/2"}')
+  expect_identical(harnessr:::canonical_json(tag), '{"a":"<b>x<\\/b> 1/2"}')
   same <- function(x) {
     expect_identical(harnessr:::store_canonical(x), harnessr:::canonical_json(x))
   }

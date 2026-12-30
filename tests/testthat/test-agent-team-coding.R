@@ -233,9 +233,15 @@ test_that("stopping one agent stops the team", {
   })
   one <- ag_step("one", "Do it.", config = hr_config("automated"), model = "team-model", client = stops)
   team <- ag_team(one = one, two = ag_step("two", "Talk.", client = other), shape = "peers", max_usd = 5)
-  expect_error(hr_flow(team = team, name = "f", max_usd = 5)$run(ag_task(repo, "Do it.", id = "add"),
-                                                               list(trace = hr_trace())),
-               "asked to stop", class = "ag_step_stopped")
+  go <- function() {
+    hr_flow(team = team, name = "f", max_usd = 5)$run(ag_task(repo, "Do it.", id = "add"), list(trace = hr_trace()))
+  }
+  # Ctrl+C stays an interrupt, so that nothing that runs the team goes on.
+  expect_identical(tryCatch(go(), interrupt = function(e) "interrupted"), "interrupted")
+  expect_identical(asked, 0)
+  local_mocked_bindings(ag_run = function(...) list(status = "stopped", stop_reason = "stop_requested"),
+                        .package = "harnessr")
+  expect_error(go(), "asked to stop", class = "ag_step_stopped")
   expect_identical(asked, 0)
 })
 
@@ -303,4 +309,17 @@ test_that("an agent whose patch conflicts goes on from the merged change", {
   expect_match(told, "Your patch did not merge with the others: it conflicts in R/a.R.", fixed = TRUE)
   expect_match(got$patch, "+f <- function(x) x + 1 + 2", fixed = TRUE)
   expect_identical(length(got$left_out), 0L)
+})
+
+test_that("Ctrl+C while the merged change is tested stops the team", {
+  local_registries()
+  repo <- team_repo()
+  go <- function(reason) {
+    local_mocked_bindings(ag_merged_run = function(...) list(status = "stopped", stop_reason = reason),
+                          .package = "harnessr")
+    led_team(list("a", "a"), task = ag_task(repo, "Change f().", test = "testthat", id = "add"),
+             a = coder(list(edit("R/a.R", "x + 0", "x + 1"), "Mine.", "More.")))
+  }
+  expect_identical(tryCatch(go("interrupt"), interrupt = function(e) "interrupted"), "interrupted")
+  expect_error(go("stop_requested"), "asked to stop", class = "ag_step_stopped")
 })

@@ -1281,7 +1281,7 @@ config_show_full <- function(v) {
       if (is.finite(d) && as.numeric(s) != d) format(d, digits = 17, trim = TRUE) else s
     }, character(1)), collapse = ", ")
   }, character(1))
-  if (!is.null(names(v))) parts <- paste(names(v), "=", parts)
+  if (!is.null(names(v))) parts <- paste0(names(v), "=", parts)
   paste(parts, collapse = ", ")
 }
 

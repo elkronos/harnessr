@@ -69,7 +69,9 @@ print.hr_verdict <- function(x, ...) {
 #'     counted as one space. Letter case, typographic quote marks and dashes,
 #'     no-break spaces and one sentence mark added at the end of the quote do
 #'     not count as differences. The quote must stand as whole words and
-#'     whole numbers: `"2.1 million"` is not found in `"12.1 million"`. Give
+#'     whole numbers: `"2.1 million"` is not found in `"12.1 million"`, nor
+#'     `"200'000"` in `"1'200'000"`, or the same grouped with no-break
+#'     spaces. Give
 #'     `ctx = list(match = "exact")` for the plain test, which takes the
 #'     quote as a run of characters, case and all. An empty quote is an
 #'     `"error"`.}
@@ -323,10 +325,19 @@ verifier_quote <- function(candidate, ctx) {
     # The same text with its em dashes kept: one is never a minus sign.
     marks <- squash(quote_fold(source, em = "\u2014"))
     chars <- function(x) strsplit(x, "", fixed = TRUE)[[1L]]
+    # And with the spaces that can stand inside a number kept apart from the
+    # plain one. A run of spaces is one plain space, as it is in `src`.
+    nb <- .hr_quote_joiner
+    joins <- quote_fold(source, nb = nb)
+    joins <- gsub(sprintf("[[:space:]%s]*[[:space:]][[:space:]%s]*|%s{2,}", nb, nb, nb), " ", joins)
+    joins <- gsub(sprintf("^[ %s]+|[ %s]+$", nb, nb), "", joins)
     src <- chars(src)
     marks <- chars(marks)
+    joins <- chars(joins)
     em <- grepl("^[\u2014\u2015]", squash(candidate[["quote", exact = TRUE]]))
-    any(vapply(tries[nzchar(tries)], function(one) quote_in_words(one, src, marks, em), logical(1)))
+    any(vapply(tries[nzchar(tries)], function(one) {
+      quote_in_words(one, src, marks, em, joins)
+    }, logical(1)))
   }
   if (found) hr_verdict("passed", "The quote appears in the source.")
   else hr_verdict("failed", "The quote does not appear in the source.")
@@ -335,27 +346,34 @@ verifier_quote <- function(candidate, ctx) {
 #' Fold what a faithful quote may differ in: letter case, typographic quote
 #' marks and dashes, and spaces that are not the plain one. Core keeps its
 #' own small fold because it cannot call the document layer's matcher. `em` is
-#' what an em dash or a horizontal bar becomes.
+#' what an em dash or a horizontal bar becomes, and `nb` what a no-break,
+#' figure or thin space does.
 #' @noRd
-quote_fold <- function(x, em = "-") {
+quote_fold <- function(x, em = "-", nb = " ") {
   x <- to_utf8(as_chr1(x, ""))
   x <- gsub("[\u2018\u2019\u201a\u201b\u2032]", "'", x)
   x <- gsub("[\u201c\u201d\u201e\u201f\u2033]", "\"", x)
   x <- gsub("[\u2010\u2011\u2012\u2013\u2212]", "-", x)
   x <- gsub("[\u2014\u2015]", em, x)
-  x <- gsub("[\u00a0\u2007\u2009\u202f]", " ", x)
+  x <- gsub("[\u00a0\u2007\u2009\u202f]", nb, x)
   fold_answer_case(x)
 }
+
+#' What stands for a no-break, figure or thin space in the copy of a source
+#' that keeps them: a character for private use, so no text holds it.
+#' @noRd
+.hr_quote_joiner <- "\ue000"
 
 #' Whether `q` appears in `src` at a place where it stands as whole words
 #' and whole numbers. Both are already folded and squashed. `src`, and
 #' `marks`, which is `src` with its em dashes kept, are vectors of single
 #' characters: substr() walks a non-ASCII text from its start for each place.
-#' `em` says that the quote itself was given with an em dash first.
+#' `em` says that the quote itself was given with an em dash first. `joins`
+#' is `src` with .hr_quote_joiner for each space that can stand in a number.
 #' @noRd
-quote_in_words <- function(q, src, marks = src, em = FALSE) {
+quote_in_words <- function(q, src, marks = src, em = FALSE, joins = src) {
   q <- strsplit(q, "", fixed = TRUE)[[1L]]
-  for (i in find_all(q, src)) if (quote_edges_ok(q, src, i, marks, em)) return(TRUE)
+  for (i in find_all(q, src)) if (quote_edges_ok(q, src, i, marks, em, joins)) return(TRUE)
   FALSE
 }
 
@@ -372,13 +390,16 @@ find_all <- function(needle, text) {
 #' word or number there. A quote that starts or ends in a letter or digit
 #' must not touch another letter or digit, and a number must not go on past
 #' a decimal or thousands mark: "2.1 million" in "12.1 million", "5%" in
-#' "25%" and "rose by 2" in "rose by 2.5%" are all cuts. So is a number that
+#' "25%" and "rose by 2" in "rose by 2.5%" are all cuts. An apostrophe or a
+#' no-break space is a thousands mark where one to three digits stand before
+#' it and three after it ("1'200'000"); a plain space may part two numbers
+#' ("in 2020 200 units"), so it is none. A cut too is a number that
 #' lost its minus sign ("5%" from "-5%"), and one that took a joining dash
 #' for a sign ("-10%" from "5%-10%"); quote_dash() tells the two apart. An em
 #' dash is never a sign, so a quote may start with one only when it was given
 #' with one. All but `i` and `em` are vectors of single characters.
 #' @noRd
-quote_edges_ok <- function(q, src, i, marks = src, em = FALSE) {
+quote_edges_ok <- function(q, src, i, marks = src, em = FALSE, joins = src) {
   ch <- function(x, k) if (k < 1L || k > length(x)) "" else x[[k]]
   word <- function(c) grepl("^[\\p{L}\\p{N}]$", c, perl = TRUE)
   digit <- function(c) grepl("^[0-9]$", c)
@@ -409,6 +430,18 @@ quote_edges_ok <- function(q, src, i, marks = src, em = FALSE) {
   if (digit(last) && mark(after) && digit(ch(src, i + n + 1L))) return(FALSE)
   if (mark(first) && digit(ch(q, 2L)) && digit(before)) return(FALSE)
   if (mark(last) && n > 1L && digit(q[n - 1L]) && digit(after)) return(FALSE)
+  # The same for a mark that is one only between groups of digits.
+  groups <- function(k) {
+    if (!ch(joins, k) %in% c("'", .hr_quote_joiner)) return(FALSE)
+    run <- function(step) {
+      m <- 0L
+      while (m < 4L && digit(ch(src, k + step * (m + 1L)))) m <- m + 1L
+      m
+    }
+    run(-1L) %in% 1:3 && run(1L) == 3L
+  }
+  if ((digit(first) && groups(i - 1L)) || (digit(last) && groups(i + n))) return(FALSE)
+  if ((first == "'" && groups(i)) || (last == "'" && groups(i + n - 1L))) return(FALSE)
   TRUE
 }
 

@@ -1167,3 +1167,118 @@ test_that("a saved answer keeps the original choice step on a shared trace", {
   row <- sprintf('<td class="num">%d</td><td>fast</td>', step)
   expect_match(th_bytes(hr_trace_html(part)), row, fixed = TRUE)
 })
+
+# The conversation section of a report, as one text.
+th_conversation_part <- function(...) {
+  page <- th_bytes(hr_trace_html(...))
+  sub("<h2>(Requests|Events).*$", "", sub("^.*<h[23]>Conversation</h[23]>", "", page))
+}
+
+test_that("a conversation's section holds only its own requests and changes", {
+  # Both have the default label, in one trace.
+  tr <- hr_trace()
+  a <- hr_conversation(th_echo(), trace = tr, ledger = TRUE)
+  b <- hr_conversation(th_echo(), trace = tr, system = "b", ledger = TRUE)
+  hr_say(b, "One.")
+  hr_say(a, "Only.")
+  hr_say(b, "Two.")
+  hr_say(b, "Three.")
+  hr_ledger_add(b, "Use the metric system.", turns = 1L)
+  part <- th_conversation_part(tr, conversation = a)
+  expect_match(part, "1 request(s), in the order they were sent", fixed = TRUE)
+  expect_no_match(part, "conversation.ledger", fixed = TRUE)
+  part <- th_conversation_part(tr, conversation = b)
+  expect_match(part, "3 request(s), in the order they were sent", fixed = TRUE)
+  expect_match(part, "conversation.ledger", fixed = TRUE)
+  # A conversation that has sent nothing has none, whatever the trace holds.
+  idle <- hr_conversation(th_echo(), trace = tr)
+  expect_match(th_conversation_part(tr, conversation = idle), "the conversation has sent none", fixed = TRUE)
+  # The steps of an older trace hold no number, and are matched by label.
+  for (i in seq_along(tr$steps)) tr$steps[[i]]$detail$conversation <- NULL
+  expect_match(th_conversation_part(tr, conversation = a), "4 request(s), in the order", fixed = TRUE)
+})
+
+test_that("a conversation's label is withheld in its section, and its requests are still found", {
+  seen <- function(label, text = "none") {
+    tr <- hr_trace(owner = "Annabel")
+    conv <- hr_conversation(th_echo(), trace = tr, label = label)
+    hr_say(conv, "One.")
+    hr_say(conv, "Two.")
+    th_conversation_part(tr, conversation = conv, text = text)
+  }
+  part <- seen("draft for Annabel")
+  expect_match(part, "<dt>Label</dt><dd>draft for [withheld]</dd>", fixed = TRUE)
+  expect_no_match(part, "Annabel", fixed = TRUE)
+  expect_match(part, "2 request(s), in the order they were sent", fixed = TRUE)
+  # A label that is the name itself.
+  part <- seen("Annabel")
+  expect_no_match(part, "Annabel", fixed = TRUE)
+  expect_match(part, "2 request(s), in the order they were sent", fixed = TRUE)
+  # With the text shown, so is the name.
+  expect_match(seen("draft for Annabel", "collapsed"), "<dd>draft for Annabel</dd>", fixed = TRUE)
+  # A label that holds a key.
+  key <- paste0("sk-", strrep("Kq7", 8))
+  part <- seen(paste("for", key))
+  expect_no_match(part, key, fixed = TRUE)
+  expect_match(part, "2 request(s), in the order they were sent", fixed = TRUE)
+})
+
+test_that("a run whose only error a fallback recovered from is not a failed run", {
+  one <- function(recover) {
+    tr <- hr_trace()
+    n <- 0L
+    cl <- hr_mock_client(function(messages, params) {
+      n <<- n + 1L
+      if (n == 1L) gr_result(FALSE, error = "no such endpoint") else "Here."
+    })
+    hr_call(cl, "One?", trace = tr)
+    if (recover) harnessr:::trace_mark_recovered(tr, 1L)
+    hr_call(cl, "Two?", trace = tr)
+    tr
+  }
+  status <- function(tr) {
+    page <- th_bytes(hr_trace_html(list(tr, tr)))
+    runs <- sub("<h2>Trace 1.*$", "", sub("^.*<h2>Runs</h2>", "", page))
+    c(ok = lengths(regmatches(runs, gregexpr(">ok<", runs, fixed = TRUE))),
+      failed = lengths(regmatches(runs, gregexpr(">failed<", runs, fixed = TRUE))))
+  }
+  expect_identical(status(one(TRUE)), c(ok = 2L, failed = 0L))
+  expect_identical(status(one(FALSE)), c(ok = 0L, failed = 2L))
+  # One recovered from and one not.
+  both <- one(TRUE)
+  hr_call(hr_mock_client(function(m, p) gr_result(FALSE, error = "down")), "Three?", trace = both)
+  expect_identical(status(both), c(ok = 0L, failed = 2L))
+})
+
+test_that("conversations of another trace stay apart from a trace's own when it is added", {
+  tr <- hr_trace()
+  a <- hr_conversation(th_echo(), trace = tr, ledger = TRUE)
+  hr_say(a, "One.")
+  talk <- function(name) hr_step(name, function(input, ctx) {
+    own <- hr_trace()
+    talked <- hr_conversation(th_echo(), trace = own, ledger = TRUE)
+    hr_say(talked, "Hello.")
+    hr_ledger_add(talked, "Use the metric system.", turns = 1L)
+    hr_say(talked, "Again.")
+    own_note(own)
+    ctx$add_trace(own)
+    input
+  })
+  # A step of the caller's own, whose detail is not harnessr's to change.
+  own_note <- function(own) harnessr:::trace_note(own, "mine", list(conversation = 1L))
+  hr_flow(p = talk("p"), q = talk("q"), name = "f")$run("x", list(trace = tr))
+  hr_say(a, "Two.")
+  part <- th_conversation_part(tr, conversation = a)
+  expect_match(part, "2 request(s), in the order they were sent", fixed = TRUE)
+  expect_no_match(part, "conversation.ledger", fixed = TRUE)
+  # Each keeps one number for all its steps, and the next takes a new one.
+  of <- function(label) {
+    unlist(lapply(Filter(function(s) identical(s$label, label), tr$steps), function(s) s$detail$conversation))
+  }
+  expect_identical(of("conversation"), c(1L, 2L, 2L, 3L, 3L, 1L))
+  expect_identical(of("conversation.ledger"), c(2L, 3L))
+  expect_identical(of("mine"), c(1L, 1L))
+  b <- hr_conversation(th_echo(), trace = tr)
+  hr_say(b, "Last.")
+  expect_match(th_conversation_part(tr, conversation = b), "1 request(s), in the order", fixed = TRUE)
+})

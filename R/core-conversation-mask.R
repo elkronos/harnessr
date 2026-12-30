@@ -155,7 +155,7 @@ mask_lift <- function(conv, ids, how) {
   if (!length(st$lifted)) return(integer(0))
   conv$turns <- st$turns
   conv$epoch <- st$epoch
-  trace_note(conv$trace, st$note$label, st$note$detail)
+  conversation_note(conv, st$note$label, st$note$detail)
   st$lifted
 }
 
@@ -187,7 +187,7 @@ mask_commit <- function(conv, packed) {
   }
   for (i in seq_along(conv$turns)) conv$turns[[i]]$hold <- NULL
   conv$epoch <- ch$epoch
-  for (n in ch$notes) trace_note(conv$trace, n$label, n$detail)
+  for (n in ch$notes) conversation_note(conv, n$label, n$detail)
   invisible(conv)
 }
 

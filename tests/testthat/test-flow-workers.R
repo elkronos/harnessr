@@ -159,3 +159,16 @@ test_that("max_usd holds every attempt when a worker's share refuses a step", {
   ledgers <- list.files(dir, "^spending", recursive = TRUE, full.names = TRUE)
   expect_equal(sum(vapply(ledgers, harnessr:::flow_spent, 0)), paid)
 })
+
+test_that("an interrupt in a step that runs beside others is an interrupt of the flow, and its spend counts", {
+  cut <- hr_step("cut", function(input, ctx) {
+    hr_call(ctx$client, "One?", trace = ctx$trace)
+    stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+  })
+  flow <- fan(list(cut = cut, other = hr_step("other", function(input, ctx) "ok")), 2)
+  tr <- hr_trace()
+  got <- with_workers(tryCatch(flow$run("x", list(client = hr_mock_client(function(m, p) "Yes."), trace = tr)),
+                               interrupt = function(e) "interrupted"))
+  expect_identical(got, "interrupted")
+  expect_identical(tr$calls, 1L)
+})

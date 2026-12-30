@@ -1248,8 +1248,9 @@ sandbox_reset <- function(sb, patch = "") {
 #'
 #' On this machine a small perl wrapper starts the command in a process group
 #' of its own and keeps the time itself: at the limit it kills the whole
-#' group and exits 124, which the core reads as a timeout, and when the
-#' command ends it kills what the command left running in the background.
+#' group, exits 124 and leaves a file that says so, since a command may exit
+#' with 124 itself, and when the command ends it kills what the command left
+#' running in the background.
 #' R's own timeout, a few seconds later, is the backstop; the group's id is
 #' written to a file so R can kill the group then too.
 #' @noRd
@@ -1261,10 +1262,14 @@ sandbox_run_local <- function(root) {
     }
     perl <- Sys.which("perl")
     pidfile <- tempfile("ag-pgid-")
-    on.exit(unlink(pidfile, expand = FALSE), add = TRUE)
+    timefile <- paste0(pidfile, "-time")
+    on.exit(unlink(c(pidfile, timefile), expand = FALSE), add = TRUE)
     grouped <- nzchar(perl) && .Platform$OS.type == "unix"
     if (grouped) {
       argv <- c(perl, "-e", .ag_group_wrapper, pidfile, as.character(ceiling(timeout)), argv)
+      # On the way out, so it is done after an interrupt too, and before the
+      # file with the group's id goes.
+      on.exit(sandbox_kill_group(pidfile, perl), add = TRUE, after = FALSE)
     }
     old <- hr_options(list(command_temp_home = TRUE))
     on.exit(hr_options(old), add = TRUE)
@@ -1274,16 +1279,34 @@ sandbox_run_local <- function(root) {
     res <- if (is.null(hr_options("command_env_keep"))) {
       ag_without_git_context(step(list(), list())$check)
     } else step(list(), list())$check
-    if (grouped && file.exists(pidfile)) {
-      pgid <- suppressWarnings(as.integer(readLines(pidfile, warn = FALSE)[1]))
-      # tools::pskill() takes no group; the kill program does, as -pgid.
-      if (!is.na(pgid) && pgid > 1L && nzchar(Sys.which("kill"))) {
-        suppressWarnings(system2("kill", c("-KILL", "--", paste0("-", pgid)),
-                                 stdout = FALSE, stderr = FALSE))
-      }
-    }
-    res
+    if (file.exists(timefile)) sandbox_timed_out(res, parse) else res
   }
+}
+
+#' A command's result as core gives it for a program stopped at its limit: the
+#' core's own limit is later than the wrapper's, so it read an ordinary exit.
+#' @noRd
+sandbox_timed_out <- function(res, parse) {
+  res$status <- "timeout"
+  res$degradation <- "command_timeout"
+  res["counts"] <- list(NULL)
+  res$fingerprint <- hr_hash(if (identical(parse, "testthat")) list("timeout", NULL, res$failures$test)
+                             else list("timeout", res$exit))
+  res
+}
+
+#' Kill what is left of the process group whose id is in `pidfile`. By perl,
+#' as tools::pskill() takes no group, and the shell's own `kill`, which runs
+#' in place of the program of that name, does not take `--` in every shell.
+#' @noRd
+sandbox_kill_group <- function(pidfile, perl) {
+  if (!file.exists(pidfile)) return(invisible(NULL))
+  pgid <- suppressWarnings(as.integer(readLines(pidfile, warn = FALSE)[1]))
+  if (!is.na(pgid) && pgid > 1L) {
+    suppressWarnings(system2(perl, c("-e", shQuote("kill 'KILL', -$ARGV[0]"), pgid),
+                             stdout = FALSE, stderr = FALSE))
+  }
+  invisible(NULL)
 }
 
 #' The perl wrapper of sandbox_run_local(): arguments are the pid file, the
@@ -1292,10 +1315,13 @@ sandbox_run_local <- function(root) {
 .ag_group_wrapper <- paste(
   "my $pf = shift; my $t = shift;",
   "my $pid = fork(); die 'fork failed' unless defined $pid;",
-  "if ($pid == 0) { setpgrp(0, 0); exec @ARGV or exit 127; }",
+  # The id is on file before the group is: Ctrl+C can end this wrapper at any
+  # moment, and reaches the command itself as long as it has no group.
+  "if ($pid == 0) { if (open(my $f, '>', $pf)) { print $f $$; close $f; }",
+  "  setpgrp(0, 0); exec @ARGV or exit 127; }",
   "setpgrp($pid, $pid);",
-  "if (open(my $f, '>', $pf)) { print $f $pid; close $f; }",
-  "local $SIG{ALRM} = sub { kill 'KILL', -$pid; waitpid($pid, 0); exit 124; };",
+  "local $SIG{ALRM} = sub { kill 'KILL', -$pid; waitpid($pid, 0);",
+  "  if (open(my $f, '>', \"$pf-time\")) { close $f; } exit 124; };",
   "alarm $t; waitpid($pid, 0); my $s = $?; alarm 0;",
   "kill 'KILL', -$pid;",
   "exit($s & 127 ? 128 + ($s & 127) : $s >> 8);")

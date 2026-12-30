@@ -692,3 +692,32 @@ test_that("output with Windows line endings reads as lines, and a lone carriage 
   # The program itself, on whatever system runs this.
   expect_identical(command_r("cat('a\\nb\\n')")(list(), list())$check$stdout, "a\nb\n")
 })
+
+test_that("Ctrl+C while a program runs is an interrupt, and the program's own exit code is not", {
+  # In a terminal the signal goes to the program's group, which the program
+  # sends it to itself here; 0 names its own group.
+  runs <- function(script) {
+    tryCatch(harnessr:::command_exec("c", c("sh", "-c", script), "exit", 60, NULL),
+             interrupt = function(e) "interrupted")
+  }
+  if (.Platform$OS.type == "unix") {
+    expect_identical(runs("kill -INT 0; sleep 1"), "interrupted")
+    # Also when the program catches the signal and ends well.
+    expect_identical(runs("trap : INT; kill -INT 0; exit 0"), "interrupted")
+  }
+  own <- command_r("quit(status = 2)")(list(), list())$check
+  expect_identical(own$status, "failed")
+  expect_identical(own$exit, 2L)
+})
+
+test_that("a program that exits with 124 by itself did not reach the time limit", {
+  own <- hr_step_command("c", c(file.path(R.home("bin"), "Rscript"), "-e", "quit(status=124)"),
+                         timeout = 600)(list(), list())$check
+  expect_identical(own$status, "failed")
+  expect_identical(own$exit, 124L)
+  expect_identical(own$degradation, NA_character_)
+  late <- hr_step_command("c", c(file.path(R.home("bin"), "Rscript"), "-e", "Sys.sleep(60)"),
+                          timeout = 1)(list(), list())$check
+  expect_identical(late$status, "timeout")
+  expect_identical(late$degradation, "command_timeout")
+})

@@ -60,7 +60,7 @@ report_conversation <- function(conv, rp, apart = FALSE) {
   }
   run_id <- as_chr1(rp$trace$run_id, "not recorded")
   rows <- c(
-    "Label" = v$label,
+    "Label" = report_withhold(v$label, rp),
     "Recorded in" = if (apart) {
       sprintf("trace %s, which is not among the traces above", run_id)
     } else {
@@ -80,9 +80,9 @@ report_conversation <- function(conv, rp, apart = FALSE) {
     "<p>The turns and the ledger as they stand now, then what each request carried.</p>",
     "<dl>", sprintf("<dt>%s</dt><dd>%s</dd>", esc(names(rows)), esc(rows)), "</dl>",
     report_conversation_turns(turns, rp, level + 1L, cap, conv$restart),
-    report_conversation_requests(rp, turns, as_chr1(conv$label, "conversation"), level + 1L,
-                                 conv$restarts),
-    report_conversation_changes(rp, level + 1L),
+    report_conversation_requests(rp, turns, report_withhold_label(v$label, rp), level + 1L,
+                                 conv$restarts, conv$number),
+    report_conversation_changes(rp, level + 1L, conv$number),
     if (!is.null(ledger)) report_conversation_ledger(ledger, rp, level + 1L))
 }
 
@@ -124,15 +124,17 @@ report_conversation_turns <- function(turns, rp, level, cap, restart = NULL) {
 #' What each request carried, from the turns its trace step recorded. A turn
 #' a restart covers and quotes is carried inside the restart's message;
 #' `restarts` are the conversation's restarts, which say which turns those
-#' are.
+#' are. `label` is the conversation's label as the steps of `rp$trace` hold
+#' it, which is not one to print. `number` is conversation_number(), NULL for
+#' a conversation that has none yet.
 #' @noRd
-report_conversation_requests <- function(rp, turns, label, level, restarts = list()) {
+report_conversation_requests <- function(rp, turns, label, level, restarts = list(), number = NA) {
   h <- sprintf("<h%d>What each request carried</h%d>", level, level)
   steps <- rp$trace$steps
   at <- which(vapply(steps, function(s) {
     is.list(s) && !identical(s$kind, "local") &&
       identical(as_chr1(s$label, NA_character_), label) &&
-      is.list(s$detail) && !is.null(s$detail$turns)
+      is.list(s$detail) && !is.null(s$detail$turns) && report_conversation_own(s, number)
   }, logical(1)))
   if (!length(at)) {
     return(c(h, paste0("<p class=\"sub\">No request in this trace records the turns it ",
@@ -181,15 +183,25 @@ report_conversation_requests <- function(rp, turns, label, level, restarts = lis
     unlist(out))
 }
 
+#' Whether a step is that of the conversation with this number, NA for any
+#' conversation. A step written before harnessr numbered them can be any
+#' conversation's.
+#' @noRd
+report_conversation_own <- function(step, number) {
+  if (identical(number, NA)) return(TRUE)
+  of <- if (is.list(step$detail)) step$detail[["conversation", exact = TRUE]]
+  is.null(of) || identical(as_int1(of, NA_integer_), number)
+}
+
 #' The conversation.* steps of the trace: the changes to the history. Under
 #' text = "none" the detail is left out, as in the events table; the turn ids
 #' each change touched are numbers and stay.
 #' @noRd
-report_conversation_changes <- function(rp, level) {
+report_conversation_changes <- function(rp, level, number = NA) {
   steps <- rp$trace$steps
   at <- which(vapply(steps, function(s) {
     is.list(s) && identical(s$kind, "local") &&
-      startsWith(as_chr1(s$label, ""), "conversation.")
+      startsWith(as_chr1(s$label, ""), "conversation.") && report_conversation_own(s, number)
   }, logical(1)))
   h <- sprintf("<h%d>Changes to the history</h%d>", level, level)
   if (!length(at)) {
