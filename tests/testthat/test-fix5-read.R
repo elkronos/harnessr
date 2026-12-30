@@ -442,3 +442,20 @@ test_that("rerank takes a score outside 0 to 10 for no score", {
   expect_identical(b$notes$unscorable, 4L)
   expect_true(b$notes$degraded_to_bm25)
 })
+
+test_that("a read of no chunks reports no failed request", {
+  ch <- new_chunks(character(0), "precomputed", gr_segment_spec())
+  for (reader in c("rerank", "preview", "hierarchical")) {
+    client <- mock_echo()
+    said <- character(0)
+    a <- withCallingHandlers(suppressMessages(gr_read(ch, "What was revenue?", client, reader)),
+                             warning = function(w) {
+                               said <<- c(said, conditionMessage(w))
+                               invokeRestart("muffleWarning")
+                             })
+    expect_length(client$calls(), 0L)
+    expect_identical(said, character(0), label = reader)
+    expect_true(a$partial)
+    expect_identical(a$notes$reason, "there are no chunks to read", label = reader)
+  }
+})

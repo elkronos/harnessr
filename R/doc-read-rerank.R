@@ -59,6 +59,11 @@ rerank_prefilter <- function(d, question, client, trace, pre, m, embedder = NULL
 #' @noRd
 read_rerank <- function(chunks, question, client, spec, trace) {
   d <- chunks$chunks
+  # Nothing to score: no request is made, so none can be said to have failed.
+  if (!nrow(d)) {
+    return(new_answer(.NOT_FOUND, "rerank", question, integer(0), trace, partial = TRUE,
+                      notes = list(chunks = 0L, reason = "there are no chunks to read")))
+  }
   pre <- bm25_scores(d$text, question, k1 = as_num1(spec$bm25_k1, 1.5),
                      b = as_num1(spec$bm25_b, 0.75))
   m <- as.integer(clamp(spec$rerank_candidates, 1, nrow(d)))

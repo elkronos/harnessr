@@ -10,6 +10,11 @@
 #' @noRd
 read_hierarchical <- function(chunks, question, client, spec, trace) {
   d <- chunks$chunks
+  # Nothing to summarise: no request is made, so none can be said to have failed.
+  if (!nrow(d)) {
+    return(new_answer(.NOT_FOUND, "hierarchical", question, integer(0), trace, partial = TRUE,
+                      notes = list(chunks = 0L, reason = "there are no chunks to read")))
+  }
   summary_failures <- 0L
   cut <- 0L
   summary_model <- spec$summary_model %||% spec$model
