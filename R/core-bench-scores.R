@@ -1080,7 +1080,9 @@ print.hr_scores_consensus <- function(x, n = 6L, ...) {
 #' rubric's scale (`"nominal"` or `"ordinal"`) for a rubric, `"interval"` for
 #' `"numeric"`, and `"nominal"` otherwise. At the ordinal level, scores on a
 #' rubric or a list of allowed values are ranked in the order of its levels
-#' or values.
+#' or values. At the interval and ratio levels, scores on a rubric or a list
+#' of allowed values are read as numbers when every level or value is one, as
+#' with `scale = 1:5`.
 #'
 #' @param scores An [hr_scores()] table with at least two raters.
 #' @param level `NULL`, or the level of measurement: `"nominal"`,
@@ -1117,6 +1119,11 @@ hr_scores_agreement <- function(scores, level = NULL, ...) {
   if (identical(level, "ordinal") && !is.null(order_by)) {
     coders <- as.data.frame(lapply(seq_len(ncol(m)), function(j) factor(m[, j], levels = order_by)))
     names(coders) <- colnames(m)
+  }
+  # A whole-number scale and its scores are kept as text.
+  if (is.character(m) && !is.null(order_by) && level %in% c("interval", "ratio") &&
+      !anyNA(scores_numbers(order_by))) {
+    storage.mode(coders) <- "double"
   }
   hr_agreement(coders = coders, level = level, ...)
 }

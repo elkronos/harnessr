@@ -453,3 +453,23 @@ test_that("some rows of a consensus table print the counts of those rows", {
                                                           "disagreed on 2 of the 3 items of the full table"))
   expect_match(second(cons[cons$conflict, ]), "^  1 left NA as a conflict; ")
 })
+
+test_that("agreement at the interval and ratio levels reads a whole-number scale as numbers", {
+  truth <- rep(1:5, 8)
+  long <- data.frame(item_id = rep(sprintf("q%02d", 1:40), 2), rater_id = rep(c("ana", "ben"), each = 40),
+                     value = c(truth, pmin(5, truth + rep(c(0, 0, 1), length.out = 40))))
+  whole <- hr_scores(long, scale = 1:5)
+  number <- hr_scores(long, scale = "numeric")
+  grades <- hr_scores(long, scale = hr_rubric("How well?", levels = 5:1, scale = "ordinal",
+                                              pass_levels = 5:4))
+  for (level in c("interval", "ratio")) {
+    want <- hr_scores_agreement(number, level, B = 100)
+    expect_equal(hr_scores_agreement(whole, level, B = 100), want)
+    expect_equal(hr_scores_agreement(grades, level, B = 100), want)
+  }
+  # A scale with a value that is no number is still refused.
+  long$value <- ifelse(long$value > 3, "high", "1")
+  expect_error(hr_scores_agreement(hr_scores(long, scale = c("1", "high")), "interval"),
+               "needs numeric labels", class = "gr_bad_setting")
+  expect_error(hr_scores_agreement(whole, "cardinal"))
+})
