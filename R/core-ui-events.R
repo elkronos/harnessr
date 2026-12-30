@@ -41,9 +41,9 @@
 #'   \item{`at_utc`}{POSIXct in UTC. A local step's own UTC time. For an
 #'     error, and a local step saved by an earlier version, `at` placed with
 #'     the offset from UTC of the session that recorded it: the offset the
-#'     trace's requests show, else the `utc_offset` the trace holds. `NA` when neither is known, as
-#'     for a file saved by harnessr 0.7.0 with no request, and when `at` is
-#'     `NA`.}
+#'     trace's requests show, else the `utc_offset` the trace holds. `NA`
+#'     when neither is known, as for a file saved by harnessr 0.7.0 with no
+#'     request, and when `at` is `NA`.}
 #'   \item{`kind`}{Character. `"local"`, `"error"`, `"refusal"` or
 #'     `"budget_stop"`.}
 #'   \item{`label`}{Character. The step's label; for a refusal, the label of

@@ -75,8 +75,8 @@
 #'     step holds only what the call asked for.}
 #'   \item{`tz`}{How local step times are placed: `"saved"` when the file
 #'     holds `utc_offset`, `"inferred"` when the offset is read from the
-#'     timed requests, and `"unknown"` when neither is there. Then local steps
-#'     cannot be placed in time, and `elapsed_s` in [hr_trace_summary()] is the
+#'     steps that hold their time in UTC, and `"unknown"` when neither is
+#'     there. Then local steps cannot be placed in time, and `elapsed_s` in [hr_trace_summary()] is the
 #'     measured parts, which can differ from what the live trace showed.}
 #' }
 #'

@@ -940,11 +940,11 @@ hr_trace_summary <- function(trace) {
   )
 }
 
-#' When a step ended: its `ended_utc`, or for a step without one (one written
-#' before the field existed, for local steps later than for requests) its `at`. `at` is the
-#' recording session's local time with no offset; `offset` is that session's
-#' offset from UTC in seconds, read by at_offset(), or NA to read `at` in this
-#' session's time zone. NA when neither field can be read.
+#' When a step ended: its `ended_utc`, or its `at` for a step written before
+#' its kind had that field (local steps got it later than requests). `at` is
+#' the recording session's local time with no offset; `offset` is that
+#' session's offset from UTC in seconds, read by at_offset(), or NA to read
+#' `at` in this session's time zone. NA when neither field can be read.
 #' @noRd
 step_end_time <- function(st, offset = NA_real_) {
   if (!is.list(st)) return(NA_real_)
@@ -967,8 +967,8 @@ parse_utc_stamp <- function(x) {
 }
 
 #' The offset from UTC, in seconds, of the session that recorded a trace's
-#' steps. A step holds both `at`, local time taken as it was
-#' recorded, and `ended_utc`, taken just before; their smallest difference,
+#' steps. A step holds both `at`, local time taken as it was recorded, and
+#' `ended_utc`, taken just before or with it; their smallest difference,
 #' rounded to a quarter hour, is the offset. NA when no step holds both;
 #' trace_time_parts() then uses the offset hr_trace() recorded.
 #' @noRd
@@ -1012,10 +1012,10 @@ step_seconds <- function(st) {
 #' figures. An empty trace has taken no time: every part is 0.
 #'
 #' A local step without `ended_utc` has only `at`, which has no offset. It is
-#' placed by the offset the trace's requests show, else by the one hr_trace() recorded. A trace with neither
-#' (one made before the field existed) cannot place it: read in another time
-#' zone it would land hours early or late, so `elapsed` is then the measured
-#' parts, as when no end can be read.
+#' placed by the offset the trace's requests show, else by the one hr_trace()
+#' recorded. A trace with neither (one made before the field existed) cannot
+#' place it: read in another time zone it would land hours early or late, so
+#' `elapsed` is then the measured parts, as when no end can be read.
 #' @noRd
 trace_time_parts <- function(trace) {
   steps <- Filter(is.list, trace$steps)
