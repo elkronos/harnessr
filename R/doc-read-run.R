@@ -417,7 +417,7 @@ preflight_refuse <- function(chk, spec, n, est_calls, embed_calls, worst_calls, 
 #' @noRd
 read_input_stats <- function(chunks, spec, client, question) {
   quiet_model <- function(expr) suppressWarnings(expr, classes = "gr_unknown_model")
-  counter <- embed_counter(client)
+  counter <- embed_counter(client, spec[["embedder", exact = TRUE]])
   reply_cap <- function(m, cap) {
     mo <- tryCatch(as.numeric(quiet_model(hr_model_info(m))$max_output),
                    error = function(e) NA_real_)
@@ -485,10 +485,15 @@ default_reader_cost <- function(signature) {
 #' then no counter (NULL). A text in the session's embedding cache is not
 #' sent again, and with the cache on a reader finds what an earlier ensemble
 #' member embedded there. 64 texts to a request, hr_embed()'s default.
+#' `embedder` is the recipe's own, which hr_embed() uses before the session's
+#' or the client's.
 #' @noRd
-embed_counter <- function(client) {
+embed_counter <- function(client, embedder = NULL) {
   if (!inherits(client, "gr_client")) return(NULL)
-  emb <- tryCatch(resolve_embedder(client), error = function(e) NULL)
+  # A function given as the embedder sends nothing to the endpoint.
+  if (is.function(embedder)) return(NULL)
+  emb <- tryCatch(if (is.null(embedder)) resolve_embedder(client)
+                  else registry_get("embedder", as_chr1(embedder)), error = function(e) NULL)
   if (is.null(emb) || !identical(emb$fn, embed_api) || inherits(client, "gr_replay_client") ||
       as_chr1(client[["api", exact = TRUE]], "") %in% c("backend", "replay")) {
     return(NULL)
