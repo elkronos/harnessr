@@ -783,3 +783,27 @@ test_that("with view_unchanged, a view that failed is not taken for one that was
   expect_match(first, "x + 1", fixed = TRUE)
   expect_match(second, "has not changed", fixed = TRUE)
 })
+
+test_that("tidying after a test run removes the empty folders it made, with or without a file", {
+  ctx <- tool_ctx()
+  root <- ctx$sandbox$root
+  dir.create(file.path(root, "keep", "deep"), recursive = TRUE)
+  make <- function(...) dir.create(file.path(root, ...), recursive = TRUE)
+  # No file is left anywhere, as by a test that deletes its own.
+  harnessr:::ag_exec_tidy(ctx$sandbox, {
+    make("empty", "a", "b")
+    make("keep", "deep", "new")
+    make("wrote")
+    writeLines("x", file.path(root, "wrote", "f"))
+    unlink(file.path(root, "wrote", "f"), expand = FALSE)
+  })
+  expect_false(any(dir.exists(file.path(root, c("empty", "wrote", "keep/deep/new")))))
+  # A file is left beside empty folders.
+  harnessr:::ag_exec_tidy(ctx$sandbox, {
+    make("mix", "e", "f")
+    make("mix", "g", "f")
+    writeLines("x", file.path(root, "mix", "g", "f", "r.txt"))
+  })
+  expect_false(dir.exists(file.path(root, "mix")))
+  expect_true(dir.exists(file.path(root, "keep", "deep")))
+})

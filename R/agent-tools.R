@@ -1294,9 +1294,9 @@ tool_run_tests <- function(args, ctx) {
                  ok = TRUE, data = list(verdict = verdict$status))
 }
 
-#' Run `code` (a test run) and remove the files it left in the workspace,
-#' such as the `_problems/` folder and `testthat-problems.rds` that testthat
-#' writes when a test fails: they are the harness's, not the model's, and
+#' Run `code` (a test run) and remove the files and the empty folders
+#' it left in the workspace, such as the `_problems/` folder and
+#' `testthat-problems.rds` that testthat writes when a test fails: they are the harness's, not the model's, and
 #' would otherwise end up in the patch, under the protected tests. A file it
 #' changed or deleted is put back for the same reason. What it did under the
 #' paths `leave` stays, for a caller that judges changes to protected paths.
@@ -1317,17 +1317,11 @@ ag_exec_tidy <- function(sb, code, leave = character(0)) {
       # out of the workspace, and a test may leave one.
       ag_unlink(file.path(sb$root, new), aside = dirname(sb$root))
       if (is.function(sb$mark)) sb$mark(new)
-      # Folders the run made and left empty go too, deepest first.
-      dirs <- up <- unique(dirname(new))
-      while (length(up <- setdiff(dirname(up), dirs))) dirs <- c(dirs, up)
-      dirs <- setdiff(dirs, c(had, "."))
-      dirs <- dirs[order(-nchar(dirs))]
-      for (d in dirs) {
-        p <- file.path(sb$root, d)
-        if (dir.exists(p) && !length(list.files(p, all.files = TRUE, no.. = TRUE))) {
-          unlink(p, recursive = TRUE, expand = FALSE)
-        }
-      }
+    }
+    # Folders the run made and left empty go too, whether or not a file was in
+    # them. A folder is listed before those in it, so the deepest go first.
+    for (p in file.path(sb$root, rev(setdiff(sandbox_dirs(sb), had)))) {
+      if (!length(list.files(p, all.files = TRUE, no.. = TRUE))) unlink(p, recursive = TRUE, expand = FALSE)
     }
     ag_tidy_undo(sb, held, leave)
   }, add = TRUE)
