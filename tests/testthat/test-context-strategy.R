@@ -87,12 +87,19 @@ test_that("clear_then_summary folds the oldest messages and keeps calls with the
   roles <- vapply(out$messages, function(m) m$role, "")
   expect_identical(roles[1], "system")
   expect_match(out$messages[[2]]$content, "^Summary of earlier work:")
+  expect_true("summary" %in% vapply(out$events, function(e) e$choice, ""))
+  # The newest message is a result, kept whole, so its call is not folded away.
+  hist <- append(coding_history()[1:6], after = 4L,
+                 list(list(role = "assistant", content = strrep("I read the file. ", 40))))
+  out <- hr_context_apply("clear_then_summary", hist, budget = 400, recent = 1, client = cl)
+  expect_identical(asked, 2L)
+  expect_true("summary" %in% vapply(out$events, function(e) e$choice, ""))
   results <- unlist(lapply(out$messages, function(m) m$tool_call_id))
   calls <- unlist(lapply(out$messages, function(m) {
     vapply(m$tool_calls %||% list(), function(cl) cl$id, "")
   }))
-  expect_true(all(results %in% calls))
-  expect_true("summary" %in% vapply(out$events, function(e) e$choice, ""))
+  expect_identical(results, "c2")
+  expect_identical(calls, "c2")
 })
 
 test_that("clear_then_summary without a client stops after clearing and says so", {
