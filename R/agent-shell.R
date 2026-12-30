@@ -1644,6 +1644,37 @@ ag_shell_run_option <- function(verb, w) {
   none
 }
 
+#' The folder an option of `env`, `sudo` or `git` runs the command in
+#'
+#' `env -C dir`, `sudo -D dir`, `git -C dir` and the long forms, with the value
+#' attached or in the next word, and last in a bundle (`-iC dir`). git changes
+#' to its `--work-tree` as well before it writes files. The `-C` of sudo and
+#' doas is something else.
+#' @param verb The command.
+#' @param w Words, the option first.
+#' @param dyn Whether the shell expands each word.
+#' @return `NULL` when the option names no folder, else a list: `dir`, and
+#'   `dyn`, whether the shell expands it.
+#' @noRd
+ag_shell_run_folder <- function(verb, w, dyn) {
+  letter <- switch(verb, env = , git = "C", sudo = "D", return(NULL))
+  long <- if (verb == "git") "--work-tree" else "--chdir"
+  a <- w[1]
+  value <- NA_character_
+  if (startsWith(a, paste0(long, "="))) {
+    value <- substring(a, nchar(long) + 2L)
+  } else if (grepl("^-[^-]", a)) {
+    l <- strsplit(substring(a, 2L), "", fixed = TRUE)[[1]]
+    at <- which(paste0("-", l) %in% ag_shell_opts_with_arg[[verb]])[1]
+    if (is.na(at) || l[at] != letter) return(NULL)
+    if (at < length(l)) value <- substring(a, at + 2L)
+  } else if (a != long) {
+    return(NULL)
+  }
+  if (!is.na(value)) return(list(dir = value, dyn = dyn[1]))
+  if (length(w) > 1L) list(dir = w[2], dyn = dyn[2])
+}
+
 #' The command line a `parallel` call runs, and the words it is filled with
 #'
 #' GNU parallel joins the words before `:::` (or `--`, in the moreutils
@@ -1651,17 +1682,21 @@ ag_shell_run_option <- function(verb, w) {
 #' after them when they hold none.
 #' @param args The words after `parallel`.
 #' @return A list: `text`, the command line, `""` when the commands
-#'   themselves are the items; and `items`, the words after the `:::`.
+#'   themselves are the items; `items`, the words after the `:::`; and
+#'   `folder`, the folder `--wd` runs them in, if given.
 #' @noRd
 ag_shell_parallel <- function(args) {
   takes <- ag_shell_opts_with_arg$parallel
+  folder <- NULL
   while (length(args) && startsWith(args[1], "-") && args[1] != "--") {
+    if (args[1] %in% c("--wd", "--workdir") && length(args) > 1L) folder <- args[2]
+    if (grepl("^--(wd|workdir)=", args[1])) folder <- sub("^[^=]*=", "", args[1])
     args <- args[-seq_len(min(length(args), if (ag_shell_opt_takes(args[1], takes)) 2L else 1L))]
   }
   end <- which(args == "--" | grepl("^::::?\\+?$", args))[1]
   text <- paste(if (is.na(end)) args else args[seq_len(end - 1L)], collapse = " ")
   if (nzchar(text) && !grepl("{", text, fixed = TRUE)) text <- paste(text, "{}")
-  list(text = text, items = if (is.na(end)) character(0) else args[-seq_len(end)])
+  list(text = text, items = if (is.na(end)) character(0) else args[-seq_len(end)], folder = folder)
 }
 
 #' Whether a command that a find runs on each file only reads it
@@ -3038,7 +3073,24 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
                                            inside = inside, start = away, held = FALSE)
     }
   }
+  # A command that an option runs in another folder (`env -C tests rm a.R`)
+  # is judged as after a `cd` there, and the next one is not. A folder outside
+  # the workspace excuses nothing here.
+  shell_at <- NULL
+  run_in <- function(dir, dyn) {
+    if (is.null(shell_at)) shell_at <<- list(inside = inside, away = away)
+    if (names_protected(dir) || (dyn && known_protected(dir))) inside <<- TRUE
+    at <- if (dyn) NA_character_ else locate(dir)
+    if (is.na(at) || (grepl("^/", dir) && !identical(at, "outside"))) away <<- FALSE
+  }
+  leave <- function() {
+    if (is.null(shell_at)) return(NULL)
+    inside <<- shell_at$inside
+    away <<- shell_at$away
+    shell_at <<- NULL
+  }
   for (k in seq_along(p$cmds)) {
+    leave()
     cm <- p$cmds[[k]]
     if (tracks) enter(cm)
     w <- cm$words
@@ -3137,6 +3189,8 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         while (length(w) && ((startsWith(w[1], "-") && nchar(w[1]) > 1L) ||
                              (verb == "env" && (w[1] == "-" ||
                                                 grepl("^[A-Za-z_][A-Za-z0-9_]*=", w[1]))))) {
+          at <- ag_shell_run_folder(verb, w, d)
+          if (!is.null(at)) run_in(at$dir, at$dyn)
           # `env -S 'cmd args'` and `script -c 'cmd'` run the string as a
           # command.
           sp <- ag_shell_run_option(verb, w)
@@ -3350,6 +3404,13 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
     } else if (verb == "patch") {
       if (names_protected(c(args, cm$here)) || inside || suspect(args, adyn)) deny <- TRUE
     } else if (verb == "git") {
+      own <- 1L
+      while (own <= length(args) && startsWith(args[own], "-")) {
+        rest <- seq.int(own, length(args))
+        at <- ag_shell_run_folder("git", args[rest], adyn[rest])
+        if (!is.null(at)) run_in(at$dir, at$dyn)
+        own <- own + if (ag_shell_opt_takes(args[own], opts_with_arg$git)) 2L else 1L
+      }
       o <- operands("git", args, adyn)
       sub_cmd <- if (length(o$w)) o$w[1] else ""
       rest <- o$w[-1]
@@ -3455,6 +3516,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       if (fed && ag_shell_awk_fed(args, token) != "none" && named_line()) deny <- TRUE
     } else if (verb == "parallel") {
       pl <- ag_shell_parallel(args)
+      if (!is.null(pl$folder)) run_in(pl$folder, grepl("[$`]", pl$folder))
       if (nzchar(pl$text)) {
         if (nested(pl$text)) deny <- TRUE
         # The items may come from the pipeline, as they do for xargs.
@@ -3511,6 +3573,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       }
     }
   }
+  leave()
   # A `<<` read as a shift opens a here-document in a shell without that
   # arithmetic form: a write in that reading counts too.
   again <- function(shift, docs) {

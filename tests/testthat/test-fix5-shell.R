@@ -234,3 +234,25 @@ test_that("a command that cannot be undone, or a shell, is not approved in advan
   }
   expect_s3_class(ag_approve_rules("shellcheck run-tests.sh"), "ag_approve_rules")
 })
+
+test_that("a folder option of a wrapper or git counts as a `cd` for its own command", {
+  f5_table(deny = c(
+    "env -C tests rm a.R", "env --chdir=tests rm a.R", "env --chdir tests rm a.R", "env -iC tests rm a.R",
+    "env -Ctests rm a.R", "env -u X -C tests sh -c 'rm a.R'", "sudo -D tests rm a.R",
+    "sudo --chdir=tests rm a.R", "git -C tests rm a.R", "git -c a.b=1 -C ./tests checkout -- a.R",
+    "git --work-tree=tests checkout -- a.R", "git --work-tree tests checkout -- a.R",
+    "env -C tests git rm a.R", "ls R | xargs env -C tests rm", "d=tests; env -C $d rm a.R",
+    "parallel --wd tests rm ::: a.R", "parallel --workdir=tests rm ::: a.R",
+    # Back in the workspace for one command.
+    "cd /tmp && env -C /work rm tests/a.R", "cd /tmp && git -C /work rm tests/a.R"),
+  allow = c(
+    "env -C R rm x.o", "env -C tests ls", "env -C tests cat a.R > out.txt", "env -C tests ls; rm R/x.o",
+    "env -C tests ls && touch R/b.R", "git -C tests log", "git -C tests status; rm x.o", "git -C R rm b.R",
+    "git -C tests log | tee log.txt", "cd /tmp && env -C /work ls; rm -f tests/a.R",
+    "parallel --wd R rm ::: x.o"))
+  # The number of sudo's -C is no folder, and neither is the file of doas's.
+  w <- function(cmd) harnessr:::ag_shell_writes_protected(cmd, protected = "tests")$deny
+  expect_true(w("sudo -D tests rm a.R"))
+  expect_false(w("sudo -C 3 rm a.R"))
+  expect_false(w("doas -C tests rm a.R"))
+})
