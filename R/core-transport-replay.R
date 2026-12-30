@@ -120,14 +120,18 @@ write_text_atomic <- function(text, path) {
   target <- link_target(path)
   tmp <- paste0(target, ".tmp-", Sys.getpid())
   done <- FALSE
-  on.exit(if (!done && file.exists(tmp) && !dir.exists(tmp)) unlink(tmp, expand = FALSE), add = TRUE)
+  # By force: Windows removes no read-only file without it.
+  clear <- function() {
+    if (file.exists(tmp) && !dir.exists(tmp)) unlink(tmp, force = TRUE, expand = FALSE)
+  }
+  on.exit(if (!done) clear(), add = TRUE)
   mode <- if (file.exists(target) && !dir.exists(target)) file.mode(target) else NA
   cause <- NULL
   ok <- tryCatch({
     if (!is.na(mode)) {
       # Closed to others while still empty: a session killed during the write
       # would leave the text of a private file readable.
-      if (file.exists(tmp) && !dir.exists(tmp)) unlink(tmp, expand = FALSE)
+      clear()
       file.create(tmp)
       Sys.chmod(tmp, "0600", use_umask = FALSE)
     }

@@ -389,7 +389,8 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     writeBin(if (is.raw(text)) text else charToRaw(ag_enc2utf8(text)), con)
     close(con)
     if (!file.rename(tmp, p)) {
-      unlink(tmp, expand = FALSE)
+      # By force: Windows removes no read-only file without it.
+      unlink(tmp, force = TRUE, expand = FALSE)
       ag_abort(sprintf("Could not write '%s'.", path), "ag_sandbox_error")
     }
     sb$mark(sb$rel(p))

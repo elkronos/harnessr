@@ -568,12 +568,16 @@ test_that("a save over a private file never holds the text in a readable one", {
     expect_identical(format(file.mode(f)), "600")
   }
   expect_identical(hr_trace_read(f)$run_id, run$tr$run_id)
-  # A file that cannot be written to is still replaced, and keeps its mode.
-  Sys.chmod(f, "444", use_umask = FALSE)
-  hr_trace_save(run$tr, f)
-  expect_identical(format(file.mode(f)), "444")
   expect_identical(list.files(d), "t.json")
-  Sys.chmod(f, "644", use_umask = FALSE)
+  # A file that cannot be written to is still replaced, and keeps its mode.
+  # Windows replaces no read-only file.
+  if (.Platform$OS.type != "windows") {
+    Sys.chmod(f, "444", use_umask = FALSE)
+    hr_trace_save(run$tr, f)
+    expect_identical(format(file.mode(f)), "444")
+    expect_identical(list.files(d), "t.json")
+    Sys.chmod(f, "644", use_umask = FALSE)
+  }
 })
 
 test_that("a masked trace saved again keeps the count of what was masked", {

@@ -1417,6 +1417,11 @@ ag_restore_base <- function(sb, changes) {
 ag_tidy_place <- function(sb, path, was) {
   f <- file.path(sb$root, path)
   if (is.null(was$link)) {
+    # Closed to others while still empty: sb$write() keeps the mode of the file
+    # it replaces, so the text is never in one with a wider mode. The owner may
+    # write to it until the end, since Windows replaces no read-only file.
+    sb$write(path, raw(0))
+    Sys.chmod(f, was$mode | as.octmode("200"), use_umask = FALSE)
     sb$write(path, was$bytes)
     Sys.chmod(f, was$mode, use_umask = FALSE)
   } else {
