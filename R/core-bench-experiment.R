@@ -33,7 +33,8 @@
 #' caps by the runner.
 #'
 #' **A run that does not say what it cost.** A run whose `spent_usd` is `NA`
-#' or negative (an unpriced model, say) has an unknown cost. It is written
+#' or negative (an unpriced model, say), or more than one value, has an
+#' unknown cost. It is written
 #' with `spent_usd` `NA`, and the budget counts it as `run_usd`, the most it
 #' can have cost. With `max_usd` set and no `run_usd` there is no such bound,
 #' so the experiment stops there, as it does when the budget runs out, and
@@ -1293,6 +1294,14 @@ exp_known_usd <- function(d) {
   list(usd = usd, known = is.finite(usd) & usd >= 0)
 }
 
+#' The cost a runner gave, as one number, or as text that is one. Anything
+#' else, two figures too, is a cost nobody knows: NA.
+#' @noRd
+exp_given_usd <- function(usd) {
+  usd <- if (is.atomic(usd) && length(usd) == 1L) exp_num(usd) else NA_real_
+  if (is.finite(usd) && usd >= 0) usd else NA_real_
+}
+
 #' A column as numbers. A factor is read by its labels, not its level codes,
 #' and text that is no number is NA.
 #' @noRd
@@ -1894,10 +1903,7 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   refuse <- function(msg) {
     rec <- exp_error_record(g, hash, task, run_dir, msg, started)
     usd <- if (is.list(res)) res[["spent_usd"]]
-    if (!is.null(usd)) {
-      known <- is.numeric(usd) && length(usd) == 1L && is.finite(usd) && usd >= 0
-      rec$spent_usd <- if (known) usd else NA_real_
-    }
+    if (!is.null(usd)) rec$spent_usd <- exp_given_usd(usd)
     rec
   }
   if (!is.list(res) || !"correct" %in% names(res)) {
@@ -1920,9 +1926,7 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   }
   # A cost the runner does not know (NA, or a negative number) is written as
   # NA, not as 0: exp_spend() decides what it counts toward the budget.
-  usd <- res[["spent_usd"]] %||% 0
-  usd <- if (is.atomic(usd)) exp_num(usd)[1] else NA_real_
-  rec$spent_usd <- if (is.finite(usd) && usd >= 0) usd else NA_real_
+  rec$spent_usd <- exp_given_usd(res[["spent_usd"]] %||% 0)
   extra <- keep[setdiff(names(keep), names(rec))]
   c(rec, extra)
 }

@@ -826,3 +826,18 @@ test_that("arms or tasks that differ only in case do not share a run folder", {
   expect_warning(ex <- go(c("A", "a"), "t"), class = "hr_experiment_case")
   expect_setequal(ex$arm, c("A", "a"))
 })
+
+test_that("a cost given as text is read alike for a good run and a refused one", {
+  cost <- function(correct, usd) {
+    runner <- function(arm, task, seed, run_dir) list(correct = correct, spent_usd = usd)
+    suppressWarnings(hr_experiment(list(a = list()), exp_tasks(1), runner, withr::local_tempdir(),
+                                   seeds = 1))$spent_usd
+  }
+  expect_equal(cost(TRUE, "0.5"), 0.5)
+  expect_equal(cost(c(TRUE, TRUE), "0.5"), 0.5)
+  # Two figures are no known cost, whatever `correct` is.
+  for (usd in list(c(0.5, 0.7), "much", -1, list(1))) {
+    expect_true(is.na(cost(TRUE, usd)))
+    expect_true(is.na(cost(c(TRUE, TRUE), usd)))
+  }
+})
