@@ -994,6 +994,11 @@ mathml_text <- function(node) {
     if (!nzchar(s) || grepl("^[\\p{L}\\p{N}.]+$", s, perl = TRUE) || grepl("^\\([^()]*\\)$", s)) s
     else paste0("(", s, ")")
   }
+  # A number and a name under the bar are a product: "1/2n" reads as (1/2)n.
+  under <- function(s) {
+    s <- wrap(s)
+    if (grepl(.gr_math_product, s)) paste0("(", s, ")") else s
+  }
   script <- function(mark, s) {
     s <- trimws(s)
     # A signed number needs no brackets: "10^-5".
@@ -1020,7 +1025,7 @@ mathml_text <- function(node) {
     switch(nm,
       annotation = , `annotation-xml` = , mphantom = , mprescripts = , none = "",
       mspace = " ",
-      mfrac = paste0(wrap(part(1L)), "/", wrap(part(2L))),
+      mfrac = paste0(wrap(part(1L)), "/", under(part(2L))),
       msup = , mover = paste0(part(1L), if (nm == "msup" || grepl("[\\p{L}\\p{N}]", part(2L), perl = TRUE))
         script("^", part(2L)) else part(2L)),
       msub = { b <- part(1L); paste0(b, below(b, part(2L))) },

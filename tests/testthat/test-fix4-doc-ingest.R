@@ -164,3 +164,33 @@ test_that("an extractor registered again is the last registration for its extens
   expect_identical(harnessr:::extractor_for("MD")$name, "md")
   expect_null(harnessr:::extractor_for("zznone"))
 })
+
+test_that("a product under a fraction bar is in brackets, in MathML and in Word", {
+  html <- function(...) {
+    x <- xml2::read_html(paste0("<html><body><math>", ..., "</math></body></html>"))
+    harnessr:::mathml_text(xml2::xml_find_first(x, "//math"))
+  }
+  two_n <- "<mrow><mn>2</mn><mi>n</mi></mrow>"
+  expect_identical(html("<mfrac><mn>1</mn>", two_n, "</mfrac>"), "1/(2n)")
+  expect_identical(html("<mfrac>", two_n, "<mn>3</mn></mfrac>"), "2n/3")
+  expect_identical(html("<mfrac><mn>1</mn><mn>2.5</mn></mfrac>"), "1/2.5")
+  expect_identical(html("<mfrac><mi>x</mi><mi>n1</mi></mfrac>"), "x/n1")
+  expect_identical(html("<msup><mn>10</mn>", two_n, "</msup>"), "10^2n")
+
+  ns <- c(m = harnessr:::.gr_math_ns)
+  word <- function(...) {
+    x <- xml2::read_xml(paste0("<m:oMath xmlns:m=\"", ns, "\">", ..., "</m:oMath>"))
+    harnessr:::keep_numbers_apart(harnessr:::docx_math_text(x, ns))
+  }
+  r <- function(s) paste0("<m:r><m:t>", s, "</m:t></m:r>")
+  frac <- function(num, den, type = "bar") {
+    paste0("<m:f><m:fPr><m:type m:val=\"", type, "\"/></m:fPr><m:num>", r(num), "</m:num><m:den>",
+           r(den), "</m:den></m:f>")
+  }
+  expect_identical(word(frac("1", "2n")), "1/(2n)")
+  expect_identical(word(frac("2n", "3")), "2n/3")
+  expect_identical(word(frac("1", "2.5")), "1/2.5")
+  expect_identical(word(frac("x", "n1")), "x/n1")
+  # With no bar there is no division to misread.
+  expect_identical(word(frac("n", "2k", "noBar")), "n, 2k")
+})
