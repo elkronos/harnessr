@@ -211,9 +211,10 @@
 #' one.
 #'
 #' @param arms A named list of arm configurations, each passed to `runner`
-#'   as it is: an [hr_config()] (hashed with [hr_config_hash()]), an
-#'   [hr_arm()] (by its own `hash`) or any other value (hashed with its
-#'   content).
+#'   as it is: an [hr_config()] (hashed with [hr_config_hash()], and with the
+#'   code of any tool its `tools.extra` names and the texts of a prompt set of
+#'   your own), an [hr_arm()] (by its own `hash`) or any other value (hashed
+#'   with its content).
 #' @param tasks A list of tasks, each passed to `runner` as it is. Their ids
 #'   are the list's names or each task's `id`; a task's `cluster`, when it
 #'   has one, groups related tasks for the report, and defaults to its id;
@@ -1260,14 +1261,20 @@ exp_num <- function(v) {
 }
 
 #' The hash an arm is recorded under: its configuration hash for an
-#' hr_config, its own hash for an hr_arm, its content hash otherwise. An
-#' hr_arm holds a closure, whose content hash differs between sessions, so
-#' a restarted experiment was refused as changed; its own hash is stable. So
-#' is that of any other arm, whose closures are hashed as exp_arm_value() has
-#' them.
+#' hr_config, with the code the configuration only names when it names any (the
+#' tool kind says what that is), its own hash for an hr_arm, its content hash
+#' otherwise. An hr_arm holds a closure, whose content hash differs between
+#' sessions, so a restarted experiment was refused as changed; its own hash is
+#' stable. So is that of any other arm, whose closures are hashed as
+#' exp_arm_value() has them.
 #' @noRd
 exp_arm_hash <- function(arm) {
-  if (inherits(arm, "hr_config")) return(hr_config_hash(arm))
+  if (inherits(arm, "hr_config")) {
+    code_of <- hr_kinds()[["tool"]][["config_code"]]
+    code <- if (is.function(code_of)) code_of(arm$values)
+    hash <- hr_config_hash(arm)
+    return(if (is.null(code)) hash else hr_hash(list(config = hash, code = code)))
+  }
   if (inherits(arm, "hr_arm") && is_nonblank(arm[["hash"]])) return(arm[["hash"]])
   hr_hash(exp_arm_value(arm))
 }

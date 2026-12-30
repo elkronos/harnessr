@@ -176,8 +176,9 @@ corpus_models_have <- function(models) {
 #'   the session's time zone. For older entries, local text and Markdown
 #'   are checked for embedded NULs before reuse. Affected files go through
 #'   ingestion again, as do older entries for compressed UTF-16 or UTF-32
-#'   files. The code of a cleaner, extractor, segmenter, reader or embedder you
-#'   registered counts too, so documents are read again once you correct it.
+#'   files. The code of a cleaner, extractor, segmenter, reader, embedder or
+#'   tokenizer you registered counts too, so documents are read again once you
+#'   correct it.
 #'   For a web address, every extractor you registered counts, unless the
 #'   recipe names one. Values such a function captures and helpers it calls
 #'   are not seen: after changing one, use a new store. A result that cannot
@@ -575,7 +576,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   # that ends before it takes them has paid for them all the same.
   ahead <- list()
   ahead_from <- 1L
-  after_loss <- FALSE
+  uncounted <- FALSE
   if (concurrent > 1L) {
     on.exit(for (a in ahead) if (a$trace$calls > 0L) trace_absorb(trace, a$trace),
             add = TRUE, after = FALSE)
@@ -744,9 +745,15 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       if (!is.null(got$lost)) {
         # A worker that was killed may be killed again, for the same reason.
         concurrent <- 1L
-        after_loss <- TRUE
-        spent <- spent + got$lost$usd
-        spent_priced <- spent_priced + got$lost$priced
+      }
+      # Paid for with no document's row to carry it.
+      for (cost in c(got$failed, if (!is.null(got$lost)) list(got$lost))) {
+        uncounted <- TRUE
+        spent <- spent + cost$usd
+        spent_priced <- spent_priced + cost$priced
+        replayed <- replayed + cost$replayed
+        unpriced_chat <- union(unpriced_chat, cost$unpriced)
+        unpriced_embed <- setdiff(union(unpriced_embed, cost$unpriced_embed), unpriced_chat)
       }
       ahead_from <- got$upto + 1L
       pre <- ahead[[as.character(i)]]
@@ -773,14 +780,16 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # Prepared with a group and left out of it, this document is still held to
     # what the group has since spent.
     if (!is.null(pre) && !answered) sub$governor <- fork_governor(trace)
-    # Answers of a group still wait, so this document was passed over as a copy
-    # of one whose read then failed, or failed to ingest. What they cost is not
-    # on the run's trace yet, and it counts against every limit all the same.
+    # Others of a group still wait: this document was passed over as a copy of
+    # one whose read then failed, could not be prepared, or is in a group that
+    # was not sent. What they cost is not on the run's trace yet, and it counts
+    # against every limit all the same.
     waiting <- if (answered) c(calls = 0, usd = 0) else ahead_cost(ahead)
     if (waiting[["calls"]] > 0) sub$governor <- ahead_governor(trace, ahead)
-    # Nor were the ceilings above checked with a group's lost requests counted.
-    recheck <- waiting[["calls"]] > 0 || after_loss
-    after_loss <- FALSE
+    # Nor were the ceilings above checked with what a group just lost, or paid
+    # for documents it could not prepare, counted.
+    recheck <- waiting[["calls"]] > 0 || (uncounted && !answered)
+    uncounted <- FALSE
     # What the run spent before this document, so the progress line gives the
     # run's total and not this document's. NA when that is unknown.
     sub$spent_before <- spent

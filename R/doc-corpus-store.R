@@ -83,7 +83,7 @@ corpus_key <- function(src, question, rec, client, draw = 0L) {
 }
 
 #' The code of the cleaners, extractor, segmenter, readers and embedders a
-#' recipe uses that are not the package's own.
+#' recipe uses, and of the tokenizer in use, that are not the package's own.
 #'
 #' The specs hold names. A cleaner corrected and registered again under its
 #' name is another cleaner, and with the name alone the store gave back the
@@ -113,8 +113,11 @@ corpus_custom_code <- function(src, rec) {
   used <- lapply(c(used$cleaners, extractors), function(e) e[-length(e)])
   embedders <- c(as_chr1(hr_options("embedder"), ""),
                  as_chr1(rec$read[["embedder", exact = TRUE]], ""))
+  # A name with no function registered under it is a built-in tokenizer's.
+  tokenizer <- hr_state$tokenizers[[as_chr1(hr_options("tokenizer"), "?")]]
   code <- c(used, module("segmenter", as_chr1(rec$segment$method, "")),
-            module("reader", readers), module("embedder", unique(embedders)))
+            module("reader", readers), module("embedder", unique(embedders)),
+            list(list(tokenizer)))
   own <- topenv(environment(corpus_custom_code))
   # A name that is not registered is an error for the run to raise, not the key.
   code <- Filter(function(e) {

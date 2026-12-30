@@ -65,7 +65,9 @@ hr_state$store_kinds <- list()
 #'
 #' `get()` returns the kind's entries as a named list. `set(name, fn, ...,
 #' description, calls, version, contract)` registers one module with the
-#' layer's own checks and keeps `version` and `contract` on its entry.
+#' layer's own checks and keeps `version` and `contract` on its entry. A `set`
+#' with an argument named `code` is also given a hash of the module's code and
+#' of the values it reads, to keep on the entry.
 #' `check(name, client, path, input)` runs the kind's conformance check on
 #' one module and returns an [hr_check_module()] report. Any of the three may
 #' be `NULL`, and a kind without one cannot be used that way.

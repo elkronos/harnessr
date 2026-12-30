@@ -216,10 +216,11 @@ gr_outline <- function(claims, question = NULL, client = NULL, model = NULL,
 
   # Labelled, so that a claim edited by hand, unlabelled under a non-UTF-8
   # locale, is not escaped by paste() for sitting beside the model's claims.
+  # Contested by its count, not by its moderator: a claim nothing contradicts
+  # may name one, and a contested claim may have none.
+  told <- ifelse(is.na(cw$moderator), "", sprintf("; distinguished by %s", mark_utf8(cw$moderator)))
   listed <- paste(sprintf("%d. [%s] %s%s", cw$claim_id, mark_utf8(cw$kind), mark_utf8(cw$claim),
-                          ifelse(is.na(cw$moderator), "",
-                                 sprintf(" (contested; distinguished by %s)",
-                                         mark_utf8(cw$moderator)))),
+                          ifelse(cw$n_contradict > 0L, sprintf(" (contested%s)", told), "")),
                   collapse = "\n")
   msgs <- list(
     list(role = "system", content = .gr_prompts$outline_system),
@@ -373,7 +374,12 @@ finish_outline <- function(secs, cw, closing, max_sections) {
   if (is_nonblank(closing)) {
     # Gap claims belong here whatever the reply said: a gap is what the
     # literature does not cover, and reading it under "What it finds" inverts it.
-    move <- unique(c(unplaced, gaps_kind))
+    # And so do the claims of a section the reply gave this very heading. Left
+    # to the merge below, that section kept its own place and brief, and the
+    # closing row was dropped.
+    same <- secs$heading == as_chr1(closing)
+    move <- unique(c(unplaced, gaps_kind, unlist(secs$.claims[same], use.names = FALSE)))
+    secs <- secs[!same, , drop = FALSE]
     for (i in seq_len(nrow(secs))) secs$.claims[[i]] <- setdiff(secs$.claims[[i]], gaps_kind)
     tail_row <- data.frame(heading = as_chr1(closing),
                            brief = "The questions this body of work cannot answer, and why",

@@ -457,3 +457,102 @@ test_that("an unreadable draft skips every pass through gr_synthesise", {
   expect_false(any(r$value$coherence$ran))
   expect_identical(r$value$text_marked, r$value$draft)
 })
+
+test_that("gr_gaps() counts a cell that says the value is not reported as not reporting it", {
+  cl <- hr_mock_client(function(m, p) sprintf('{"claims":[%s]}', r6c_claim("It works.", 1:2)))
+  gaps <- function(age, fields = NULL) {
+    tab <- data.frame(document = sprintf("%d.pdf", 1:4), document_id = sprintf("id%d", 1:4),
+                      status = "ok", duplicate_of = NA_character_, n_filled = 1L,
+                      n_unverified = 0L, conflicts = NA_character_, age = age,
+                      stringsAsFactors = FALSE)
+    cm <- quiet(gr_claims(tab, question = "Q?", client = cl))
+    g <- gr_gaps(cm, extraction = fields)
+    g[g$dimension == "age", ]
+  }
+  none <- gaps(c("not reported", "Not stated.", "N/A", "not specified"))
+  expect_identical(none$kind, "mostly not reported")
+  expect_identical(none$n, 4L)
+  # One wording throughout is no value every study reports.
+  expect_identical(gaps(rep("not reported", 4L))$kind, "mostly not reported")
+  # A category the schema declares is a value, whatever it spells.
+  f <- gr_fields(age = gr_field("Age group", type = "enum", values = c("adult", "not applicable")))
+  kept <- gaps(c("not applicable", "not applicable", "not applicable", "adult"), f)
+  expect_identical(nrow(kept), 0L)
+})
+
+test_that("a wording of \"not reported\" is no moderator value, unless the schema declares it", {
+  claim <- r6c_claim("It works.", 1:2, 3:4, moderator = "dose")
+  cl <- hr_mock_client(function(m, p) sprintf('{"claims":[%s]}', claim))
+  tab <- data.frame(document = sprintf("%d.pdf", 1:4), document_id = sprintf("id%d", 1:4),
+                    status = "ok", duplicate_of = NA_character_, n_filled = 1L,
+                    n_unverified = 0L, conflicts = NA_character_,
+                    dose = c("high", "high", "not stated", "Not stated."), stringsAsFactors = FALSE)
+  cm <- quiet(gr_claims(tab, question = "Q?", client = cl))
+  expect_true(is.na(cm$claims$moderator))
+  expect_match(cm$dropped$detail, "does not report it", fixed = TRUE)
+  expect_true("disagreement unexplained" %in% gr_gaps(cm)$kind)
+  # A declared category tells the sides apart.
+  used <- data.frame(study = 1:4, dose = c("high", "high", "Not applicable", "not applicable"),
+                     stringsAsFactors = FALSE)
+  f <- gr_fields(dose = gr_field("Dose", type = "enum", values = c("high", "not applicable")))
+  got <- harnessr:::claim_rows(jsonlite::fromJSON(sprintf('{"claims":[%s]}', claim))$claims)
+  expect_identical(harnessr:::claims_verify(got, used, fields = f)$claims$moderator, "dose")
+  expect_true(is.na(harnessr:::claims_verify(got, used)$claims$moderator))
+})
+
+test_that("a claim is called contested by its contradicting studies, not by its moderator", {
+  # Claim 1 names a moderator and nothing contradicts it; claim 2 is contested
+  # with none; claim 3 is contested and explained.
+  sections <- paste0('{"sections":[{"heading":"A","brief":"b","claims":[1,2,3],',
+                     '"rationale":null}]}')
+  prompt <- NULL
+  cl <- hr_mock_client(function(m, p) {
+    if (identical(p$schema_name, "outline")) {
+      prompt <<- paste(vapply(m, function(x) x$content, ""), collapse = "\n")
+      return(sections)
+    }
+    sprintf('{"claims":[%s,%s,%s]}', r6c_claim("C one holds.", 1:3, moderator = "design"),
+            r6c_claim("C two is disputed.", 1L, 2L),
+            r6c_claim("C three is split.", 1:2, 3L, moderator = "design"))
+  })
+  cm <- quiet(gr_claims(r6c_table(c("RCT", "RCT", "cohort")), question = "Q?", client = cl))
+  expect_identical(cm$claims$moderator, c("design", NA, "design"))
+  quiet(gr_outline(cm, client = cl))
+  expect_match(prompt, "1. [finding] C one holds.\n", fixed = TRUE)
+  expect_match(prompt, "2. [finding] C two is disputed. (contested)\n", fixed = TRUE)
+  expect_match(prompt, "3. [finding] C three is split. (contested; distinguished by design)\n",
+               fixed = TRUE)
+  # The writer is told what tells the sides apart only where there are two.
+  blocks <- harnessr:::render_claims(cm$claims, cm$support, stats::setNames(rep(1, 3), 1:3),
+                                      collapse = FALSE)
+  names(blocks) <- attr(blocks, "claim_id")
+  expect_identical(grepl("distinguished by", blocks[c("1", "2", "3")], fixed = TRUE),
+                   c(FALSE, FALSE, TRUE))
+  html <- paste(unlist(harnessr:::audit_moderators(cm)), collapse = "\n")
+  expect_match(html, "1 claim(s) name a field that separates", fixed = TRUE)
+  expect_match(html, "1 more name(s) a field although no study contradicts", fixed = TRUE)
+})
+
+test_that("gr_gaps() takes a declared \"not applicable\" as a value without being given the extraction", {
+  dir <- withr::local_tempdir()
+  docs <- file.path(dir, sprintf("%d.txt", 1:4))
+  for (i in 1:4) writeLines(sprintf("Trial %d. Blinding was not applicable.", i), docs[i])
+  reply <- function(blinding) hr_mock_client(function(m, p) sprintf(
+    '{"blinding":"%s","blinding__quote":"Blinding was not applicable."}', blinding))
+  gaps <- function(field, says) {
+    ex <- quiet(gr_extract(docs, gr_fields(blinding = field), client = reply(says)))
+    cl <- hr_mock_client(function(m, p) sprintf('{"claims":[%s]}', r6c_claim("It works.", 1:2)))
+    cm <- quiet(gr_claims(ex, question = "Q?", client = cl, unverified = "include"))
+    list(cm = cm, bare = gr_gaps(cm), given = gr_gaps(cm, ex))
+  }
+  got <- gaps(gr_field("Blinding", type = "enum", values = c("blinded", "open", "not applicable")),
+              "not applicable")
+  expect_identical(got$cm$studies$blinding, rep("not applicable", 4L))
+  expect_identical(got$bare$detail[got$bare$dimension == "blinding"],
+                   "every study reports 'not applicable'")
+  expect_true("every study reports 'not applicable'" %in% got$given$detail)
+  # In a field that declares no such category it is still no value.
+  got <- gaps(gr_field("Blinding"), "not stated")
+  expect_identical(got$cm$studies$blinding, rep("not stated", 4L))
+  expect_identical(got$bare$kind[got$bare$dimension == "blinding"], "mostly not reported")
+})

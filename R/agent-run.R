@@ -1272,6 +1272,54 @@ ag_extra_tool_record <- function(extra) {
   })
 }
 
+#' What a configuration names and does not hold: the tools of `tools.extra`,
+#' each with its definition, and the id of a prompt set, the verifiers, context
+#' strategy, loop and sandbox you registered. A module is known by the hash of
+#' its code and the values it reads, taken when it was registered, and by its
+#' version. The name is all that hr_config_hash() covers. NULL when it names
+#' none; one not registered yet is left out. What ships with the package is
+#' left out too: it never changes in a session.
+#' @noRd
+ag_config_code <- function(values) {
+  # Both, as a step's fingerprint has: a version left as it was while the code
+  # changed does not make it the same work.
+  code_id <- function(e) list(version = e$version %ag||% NA_character_, code = e$code)
+  tools <- ag_state$tools[intersect(as.character(values[["tools.extra"]]), names(ag_state$tools))]
+  tools <- lapply(unname(tools), function(e) list(tool = unclass(e$tool), id = code_id(e)))
+  set <- values[["prompts.set"]]
+  own <- if (ag_is_string(set)) ag_state$prompt_sets[[set]]
+  # The core's modules, as hr_modules() lists them. A built-in one has no
+  # code. The gate's own "tests" is no registered verifier.
+  core <- function(kind, names) {
+    m <- hr_modules(kind)
+    m <- m[m$name %in% names & !is.na(m$code), , drop = FALSE]
+    stats::setNames(lapply(seq_len(nrow(m)), function(i) code_id(m[i, ])), m$name)
+  }
+  # The agent layer's. Only a module registered by a person has a contract.
+  agent <- function(slot, name) {
+    e <- if (ag_is_string(name)) ag_state[[slot]][[name]]
+    if (ag_is_string(e$contract)) stats::setNames(list(code_id(e)), name)
+  }
+  found <- list(
+    tools = tools, prompt_set = if (!is.null(own)) ag_prompt_id(set, own),
+    verifiers = core("verifier", setdiff(c(values[["verifier.kind"]], values[["verifier.extra"]]),
+                                         "tests")),
+    context_strategy = core("context_strategy", values[["context.strategy"]]),
+    loop = agent("loops", values[["loop.kind"]]),
+    sandbox = agent("sandboxes", values[["safety.sandbox"]]))
+  found <- found[lengths(found) > 0L]
+  if (length(found)) found
+}
+
+#' The identity of a configuration's work: its hash, and with it what it names
+#' (ag_config_code()). The core's exp_arm_hash() makes the same for an arm.
+#' @noRd
+ag_config_key <- function(config) {
+  code <- ag_config_code(config$values)
+  hash <- hr_config_hash(config)
+  if (is.null(code)) hash else hr_hash(list(config = hash, code = code))
+}
+
 #' The first messages of a run: the system prompt (the repository's
 #' instruction files, how to work, and the data framing when on) and the task.
 #' @noRd
@@ -2272,7 +2320,9 @@ print.ag_result <- function(x, ...) {
 #' harness's own verdict on the run: `stop_reason` `"task_invalid"` (the
 #' baseline found the hidden tests already pass) or `"secret_in_output"`.
 #' Those are refused with an error of class `ag_not_resumable`. The
-#' configuration must be the one the run started with: its hash is checked.
+#' configuration must be the one the run started with: its hash is checked,
+#' and so are the texts of its prompt set and the tools of `tools.extra`
+#' (class `ag_config_mismatch`).
 #'
 #' Each reply is saved with its cost before its tools or the tests run, so a
 #' run killed there keeps the reply it paid for, and its caps count it. A
@@ -2377,6 +2427,13 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
                  jsonlite::toJSON(ag_marked(meta$extra_tools), auto_unbox = TRUE, null = "null"))) {
     ag_abort(paste("A tool offered through tools.extra changed since the run started, so the",
                    "run cannot resume. Start a new run instead."), "ag_config_mismatch")
+  }
+  # The configuration names the set, and a set registered anew under that name
+  # has other texts. A folder written before the set was recorded has none.
+  if (!is.null(meta$prompt_set) && !identical(meta$prompt_set, attr(ag_run_prompts(v), "id"))) {
+    ag_abort(sprintf(paste("The texts of the prompt set '%s' changed since the run started, so the",
+                           "run cannot resume. Start a new run instead."),
+                     ag_setting(v, "prompts.set")), "ag_config_mismatch")
   }
   cp <- readRDS(file.path(run_dir, "checkpoint.rds"))
   prior <- ag_read_result(run_dir)

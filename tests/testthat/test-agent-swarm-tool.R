@@ -398,3 +398,22 @@ test_that("a planner whose own limit is below the session's reserve is asked", {
   expect_identical(names(got$tasks), "both")
   expect_length(client$calls(), 1L)
 })
+
+test_that("a folder made with another version of a tool is refused, not taken as done", {
+  local_registries()
+  repo <- tool_repo()
+  dir <- here_dir()
+  log <- withr::local_tempfile()
+  run <- function(fn) {
+    ag_tool("score_it", fn, "Scores.")
+    ag_swarm(two_tasks(repo), tool_client(log), small(tools.extra = "score_it"), dir, max_usd = 2,
+             model = "mock-model")
+  }
+  run(function(x = 1) "one")
+  n <- lines_in(log)
+  expect_gt(n, 0L)
+  run(function(x = 1) "one")
+  expect_identical(lines_in(log), n)
+  expect_error(run(function(x = 1) "two"), class = "ag_swarm_changed")
+  expect_identical(lines_in(log), n)
+})

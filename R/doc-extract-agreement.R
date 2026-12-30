@@ -81,7 +81,8 @@ agreement_pair_columns <- function(nms) {
 #'
 #' @section Not reported:
 #' A cell that is empty, `NA`, or says "not reported", "not stated", "N/A" or
-#' the like is read as the document not reporting the field. In a nominal
+#' the like is read as the document not reporting the field, unless the
+#' schema declares that wording as one of the field's values. In a nominal
 #' field that is one more category, so one side filling a field the other
 #' found unreported is a disagreement like any other. An ordinal, interval or
 #' ratio field cannot place "not reported" on its scale, so it gets two rows:
@@ -405,6 +406,9 @@ agreement_field <- function(nm, schema, a, b) {
 #' or ratio comparison uses.
 #' @noRd
 agreement_cells <- function(col, field, level, unknown_row, partial_row, nm, unknown_fields) {
+  # A factor holds the same text; read as it is, its empty and "not reported"
+  # cells passed for values that could not be read.
+  if (is.factor(col)) col <- as.character(col)
   n <- length(col)
   state <- character(n); label <- character(n); value <- vector("list", n)
   # Interval and ratio need numbers whatever the schema says the field holds.
@@ -438,6 +442,13 @@ agreement_cells <- function(col, field, level, unknown_row, partial_row, nm, unk
 agreement_read <- function(v, field) {
   if (is.null(v) || length(v) != 1L || is.na(v)) return(NULL)
   if (is.factor(v)) v <- as.character(v)
+  # A declared value is a value, whatever it spells, as in coerce_field(): "not
+  # applicable" in a schema that lists it is an answer.
+  if (identical(field$type, "enum")) {
+    s <- trimws(as_chr1(v))
+    hit <- field$values[lower_text(field$values) == lower_text(s)]
+    return(if (length(hit)) hit[1] else NULL)
+  }
   if (is.character(v)) {
     if (!nzchar(trimws(v)) || is_one_of_words(v, .gr_unreported_words)) return(NULL)
     # "None" can be a string field's answer (no conflicts of interest), so only
@@ -445,11 +456,6 @@ agreement_read <- function(v, field) {
     if (identical(field$type, "string") && is_one_of_words(v, c("null", "na", "n/a"))) {
       return(NULL)
     }
-  }
-  if (identical(field$type, "enum")) {
-    s <- trimws(as_chr1(v))
-    hit <- field$values[lower_text(field$values) == lower_text(s)]
-    return(if (length(hit)) hit[1] else NULL)
   }
   coerce_field(v, field)
 }

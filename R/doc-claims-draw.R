@@ -274,6 +274,9 @@
 #'       `fisher_p`, `min_p` and `holm_p`. See "Moderators" below.}
 #'     \item{`declared`}{The `moderators` named in advance that the model
 #'       was shown.}
+#'     \item{`categories`}{The categories the extraction's schema declares, a
+#'       list by field. [gr_gaps()] reads a cell that holds one, such as
+#'       `"not applicable"`, as a value. Empty for a bare table.}
 #'     \item{`unverified`}{The unverified values, listed apart: `study`,
 #'       `document`, `field`, `value`, `quote` and `shown`, whether the
 #'       prompt showed them (`unverified = "include"`).}
@@ -436,6 +439,7 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   groups <- synth_batches(rendered[sendable], bud$input, max_n = claims_per_batch(bud$output))
   index <- lapply(attr(groups, "index"), function(ix) sendable[ix])
 
+  fields <- if (inherits(extraction, "gr_extraction")) extraction$fields
   raw <- list()
   not_sent <- 0L
   unsent <- integer(0)
@@ -492,7 +496,7 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
             class = "gr_no_claims")
     return(ran(new_claims(empty_claim_rows(), used, question, empty_dropped(), trace, lost_studies,
                       hidden = hidden, values = values, unverified = unverified,
-                      declared = declared)))
+                      declared = declared, fields = fields)))
   }
   if (length(lost)) {
     gr_warn(lost_msg, class = if (length(cut_off)) c("gr_claims_truncated", "gr_claims_batch_failed")
@@ -505,14 +509,14 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   # accepted, and carry an explanation drawn from a column render_studies()
   # withheld precisely so it could not be used. An invented explanation for a
   # real disagreement is the most convincing error this layer can make.
-  checked <- claims_verify(got, shown, cols = study_fields(used, hide = hidden))
+  checked <- claims_verify(got, shown, cols = study_fields(used, hide = hidden), fields = fields)
   if (!nrow(checked$claims)) {
     gr_warn(paste0("Every claim was dropped in verification; see `$dropped`. The usual cause is ",
                    "a model citing study numbers that are not in the table."),
             class = "gr_no_claims")
     return(ran(new_claims(empty_claim_rows(), used, question, checked$dropped, trace, lost_studies,
                       hidden = hidden, values = values, unverified = unverified,
-                      declared = declared)))
+                      declared = declared, fields = fields)))
   }
   # Claims can repeat only across batches that returned some.
   final <- if (sum(vapply(raw, function(r) NROW(r) > 0L, logical(1))) > 1L) {
@@ -521,14 +525,15 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   # A merge changes which studies sit on each side of a claim, so a moderator
   # that told a member's two sides apart may not tell the merged claim's apart.
   # Checked again on what is actually returned.
-  again <- claims_moderators(final, shown)
+  again <- claims_moderators(final, shown, fields)
   # Each moderator kept, tested: declared in advance or exploratory, with the
   # Fisher p of its split and the smallest p its margins allow.
-  tests <- moderator_tests(again$claims, shown, declared)
+  tests <- moderator_tests(again$claims, shown, declared, fields)
   again$claims$moderator_status <- moderator_status(again$claims, tests)
   ran(new_claims(again$claims, used, question, rbind(checked$dropped, again$dropped), trace,
              lost_studies, hidden = hidden, unmerged = isTRUE(attr(final, "unmerged")),
-             values = values, unverified = unverified, declared = declared, moderators = tests))
+             values = values, unverified = unverified, declared = declared, moderators = tests,
+             fields = fields))
 }
 
 #' What a claims reply costs, for sizing batches by it.
@@ -914,8 +919,8 @@ wording_pick <- function(claims, v) {
 #' a word for an effect ("no effect", "no significant difference"), so "with
 #' no adverse events" or "no side effects" is not a null finding.
 #' @noRd
-.gr_claim_negation <- paste0("(?:\\bnot\\b(?!\\s+only\\b)|\\bnever\\b|n't\\b|\\bfail(?:s|ed|ing)? to\\b|",
-                             "\\bneither\\b|\\bnor\\b)")
+.gr_claim_negation <- paste0("(?:(?:\\bnot\\b|\\bcannot\\b|n't\\b)(?!\\s+only\\b)|\\bnever\\b|",
+                             "\\bfail(?:s|ed|ing)? to\\b|\\bneither\\b|\\bnor\\b)")
 .gr_claim_effect_verb <- paste0("(?:improv|benefit|help|reduc|decreas|lower|increas|rais|affect|",
                                 "alter|chang|differ|work|enhanc|harm|wors|impair|boost|predict|",
                                 "associat|relat|link|influenc|impact|effective|significant|",
@@ -944,6 +949,8 @@ wording_pick <- function(claims, v) {
 claim_polarity <- function(text) {
   low <- lower_text(as.character(text))
   low[is.na(low)] <- ""
+  # "doesn\u2019t", as typeset text and many replies write it.
+  low <- gsub("\u2019", "'", low, fixed = TRUE)
   count <- function(re) vapply(gregexpr(re, low, perl = TRUE),
                                function(m) sum(m > 0L), integer(1))
   null <- Reduce(`|`, lapply(.gr_claim_null, function(re) grepl(re, low, perl = TRUE)))

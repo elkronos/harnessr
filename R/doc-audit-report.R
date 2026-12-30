@@ -841,6 +841,8 @@ audit_moderators <- function(cm) {
   if (!NROW(mt)) return(NULL)
   show <- mt
   for (col in c("fisher_p", "min_p", "holm_p")) show[[col]] <- format_sign_p(show[[col]])
+  # A claim nothing contradicts may name a field too, which separates nothing.
+  split <- isTRUE_vec(mt$n_contradict > 0L)
   c("<h3>Moderators</h3>",
     sprintf(paste0("<p class='sub'>%d claim(s) name a field that separates the supporting from ",
                    "the contradicting studies; %d of those fields were declared in advance. ",
@@ -848,8 +850,11 @@ audit_moderators <- function(cm) {
                    "smallest p a split with those numbers of studies can give; holm_p adjusts ",
                    "the declared ones for their number. A moderator not declared, or splitting ",
                    "one study from one, is exploratory. These compare directions between ",
-                   "studies; they are not tests of an interaction on effect sizes.</p>"),
-            nrow(mt), sum(isTRUE_vec(mt$declared))),
+                   "studies; they are not tests of an interaction on effect sizes.%s</p>"),
+            sum(split), sum(isTRUE_vec(mt$declared) & split),
+            if (all(split)) "" else
+              sprintf(paste0(" %d more name(s) a field although no study contradicts the claim, ",
+                             "so there is nothing for it to separate."), sum(!split))),
     html_table(show, numeric_cols = c("claim_id", "n_support", "n_contradict"),
                flag = list(exploratory = function(v) v %in% c("TRUE", TRUE)),
                caption = "The moderators the claims name", scope = TRUE),

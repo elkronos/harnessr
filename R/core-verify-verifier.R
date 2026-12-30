@@ -157,7 +157,8 @@ register_verifier <- function(name, fn, ..., description = "", calls = NULL, ver
   entry <- list(name = name, fn = fn, description = description,
                 calls = unique(calls %||% character(0)),
                 has_controls = !is.null(controls), controls = controls,
-                version = version, contract = as_chr1(contract, NA_character_))
+                version = version, contract = as_chr1(contract, NA_character_),
+                code = module_code(list(fn), contract))
   registry_set("verifiers", name, entry, state = hr_state)
 }
 

@@ -780,3 +780,23 @@ test_that("the model is shown the numbers of a 64-bit integer column", {
   }
   expect_identical(write_up(wide), write_up(tab))
 })
+
+test_that("a section the reply names like the closing one joins it, last and with its own brief", {
+  closing <- "The questions this body of work cannot answer, and why"
+  f <- outline_fixture(paste0(
+    '{"sections":[{"heading":"What is missing","brief":"Evidence on B","claims":[2],"rationale":null},',
+    '{"heading":"Efficacy","brief":"b","claims":[1],"rationale":null}]}'))
+  o <- quiet(gr_outline(f$claims, client = f$client))
+  expect_identical(names(o), c("Efficacy", "What is missing"))
+  expect_identical(o[["What is missing"]], closing)
+  map <- attr(o, "claims")
+  expect_identical(map$claim_id[map$section == "What is missing"], 2:3)
+  expect_identical(map$claim_id[map$section == "Efficacy"], 1L)
+  # The only section proposed.
+  f <- outline_fixture(
+    '{"sections":[{"heading":"What is missing","brief":"all","claims":[1,2,3],"rationale":null}]}')
+  o <- quiet(gr_outline(f$claims, client = f$client))
+  expect_identical(names(o), "What is missing")
+  expect_identical(o[["What is missing"]], closing)
+  expect_identical(attr(o, "claims")$claim_id, 1:3)
+})

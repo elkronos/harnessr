@@ -98,3 +98,40 @@ test_that("the summary text of a set is the one the core sends by default", {
   }
   expect_identical(asked, list(ag_prompt_set("2026-12")$summary, "Say it short."))
 })
+
+test_that("a run does not resume with other texts under its prompt set's name", {
+  st <- harnessr:::ag_state
+  old <- st$prompt_sets
+  withr::defer(st$prompt_sets <- old)
+  ag_prompt_set("mine", list(empty_patch = "No file has changed yet."))
+  run_dir <- file.path(withr::local_tempdir(), "run")
+  stopping <- hr_mock_client(function(m, p) {
+    writeLines("stop", file.path(run_dir, "STOP"))
+    "Let me look first."
+  })
+  res <- ag_run(prompt_task(), stopping, hr_config("laptop", prompts.set = "mine"), run_dir = run_dir)
+  expect_identical(res$status, "stopped")
+  # As a new session that gives the name other texts has it.
+  st$prompt_sets <- old
+  ag_prompt_set("mine", list(empty_patch = "Other words."))
+  asked <- 0L
+  cl <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1L
+    "Done."
+  })
+  expect_error(ag_resume(run_dir, cl), "prompt set 'mine' changed", class = "ag_config_mismatch")
+  expect_identical(asked, 0L)
+  # With the run's own texts again it goes on, and so does a folder that
+  # does not record a set.
+  copy <- file.path(withr::local_tempdir(), "run")
+  dir.create(copy)
+  file.copy(list.files(run_dir, full.names = TRUE, all.files = TRUE, no.. = TRUE), copy, recursive = TRUE)
+  meta <- jsonlite::fromJSON(file.path(copy, "run.json"), simplifyVector = FALSE)
+  meta$prompt_set <- NULL
+  harnessr:::ag_write_json(meta, file.path(copy, "run.json"))
+  expect_no_error(ag_resume(copy, cl))
+  st$prompt_sets <- old
+  ag_prompt_set("mine", list(empty_patch = "No file has changed yet."))
+  expect_no_error(ag_resume(run_dir, cl))
+  expect_gt(asked, 0L)
+})

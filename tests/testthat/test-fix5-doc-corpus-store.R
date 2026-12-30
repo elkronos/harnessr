@@ -203,3 +203,34 @@ test_that("a custom module's key ignores number options and registration order",
   }
   expect_identical(in_order(c("fix5a", "fix5b")), in_order(c("fix5b", "fix5a")))
 })
+
+test_that("a corrected tokenizer moves the key, and a built-in one adds nothing to it", {
+  local_registries()
+  state <- harnessr:::hr_state
+  had <- state$tokenizers
+  withr::defer(state$tokenizers <- had)
+  rec <- gr_recipe("fast")
+  cl <- hr_mock_client(function(m, p) "x")
+  key <- function() harnessr:::corpus_key("some text", "Q?", rec, cl)
+  hr_set_tokenizer("words")
+  expect_length(harnessr:::corpus_custom_code("some text", rec), 0L)
+  low <- fix5_user(function(x) as.integer(ceiling(nchar(x) / 50)))
+  hr_set_tokenizer("fix5_tok", low)
+  first <- key()
+  hr_set_tokenizer("fix5_tok", fix5_user(function(x) as.integer(ceiling(nchar(x) / 4))))
+  expect_false(identical(key(), first))
+  hr_set_tokenizer("fix5_tok", low)
+  expect_identical(key(), first)
+
+  # The run after the correction reads the document again.
+  store <- withr::local_tempdir()
+  f <- withr::local_tempfile(fileext = ".txt")
+  writeLines("The trial enrolled 482 adults.", f)
+  calls <- function() {
+    quiet(gr_read_many(f, "How many adults?", "fast", client = cl, store = store))$trace$calls
+  }
+  expect_gt(calls(), 0L)
+  expect_identical(calls(), 0L)
+  hr_set_tokenizer("fix5_tok", fix5_user(function(x) as.integer(ceiling(nchar(x) / 4))))
+  expect_gt(calls(), 0L)
+})

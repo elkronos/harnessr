@@ -547,7 +547,8 @@ render_claims <- function(cw, support, weights, collapse = TRUE, prominence = NU
             cw$claim[i],
             sprintf("supported by: %s", ids(id, "supports")),
             if (cw$n_contradict[i]) sprintf("contradicted by: %s", ids(id, "contradicts")),
-            if (!is.na(cw$moderator[i]))
+            # A claim nothing contradicts may name one; it has no sides to tell apart.
+            if (cw$n_contradict[i] && !is.na(cw$moderator[i]))
               sprintf("distinguished by: %s%s", cw$moderator[i],
                       if (identical(status[i], "exploratory")) " (exploratory)" else ""),
             if (cw$n_contradict[i] && is.na(cw$moderator[i]))

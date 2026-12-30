@@ -268,3 +268,47 @@ test_that("a document that stops the run leaves the answers of its group saved",
   expect_identical(length(first$calls()), before)
   expect_true(all(got$table$status %in% c("ok", "restored")))
 })
+
+test_that("what a failed segmentation cost counts against the run's ceilings", {
+  # Every segmentation fails, so no group is sent and no worker is needed.
+  local_mocked_bindings(can_read_ahead = function(concurrent) concurrent, .package = "harnessr")
+  hr_register_model("priced-segmenter", context_window = 1e5, max_output = 200, input_usd = 1,
+                    output_usd = 10)
+  state <- harnessr:::gr_state
+  old <- state$segmenters
+  hr_register("segmenter", "pays-then-fails", function(doc, spec, client, trace) {
+    hr_call(client, list(list(role = "user", content = "Where to cut?")),
+            model = "priced-segmenter", trace = trace, label = "segment.cut")
+    stop("the segmenter failed")
+  }, cost = "llm")
+  withr::defer(state$segmenters <- old)
+  f <- vapply(1:12, function(i) {
+    p <- tempfile(fileext = ".txt")
+    writeLines(sprintf("Study %d randomised adults to two groups.", i), p)
+    p
+  }, "")
+  cl <- hr_mock_client(function(m, p) {
+    harnessr:::gr_result(TRUE, "here", usage = list(input = 100L, output = 100L))
+  })
+  cl$model <- "priced-segmenter"
+  rec <- gr_recipe("pays", segment = gr_segment_spec("pays-then-fails"))
+  run <- function(...) {
+    suppressWarnings(quiet(gr_screen(f, question = "Q?", include = "A trial", client = cl,
+                                     recipe = rec, ...)))
+  }
+  # 0.0011 US dollars a request: the second one passes the ceiling.
+  one <- run(max_total_usd = 0.0015)
+  expect_identical(one$trace$calls, 2L)
+  many <- run(max_total_usd = 0.0015, concurrent = 2)
+  expect_identical(many$trace$calls, 2L)
+  expect_true(all(many$table$status == "skipped"))
+  # The group shares what is left of a call ceiling, too.
+  expect_identical(run(max_total_calls = 3, concurrent = 2)$trace$calls, 3L)
+  tr <- hr_trace(governor = hr_governor(max_cost_usd = 0.0045))
+  run(max_total_usd = Inf, concurrent = 2, trace = tr)
+  expect_lte(tr$spent_usd, 0.0045)
+  # With room for all of it, the cost of both tries is counted and no more.
+  all <- run(max_total_usd = 1, concurrent = 2)
+  expect_identical(all$trace$calls, 24L)
+  expect_true(all(all$table$status == "failed"))
+})

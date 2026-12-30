@@ -280,3 +280,160 @@ test_that("a result whose patch holds bytes that are not UTF-8 prints", {
                                    patch = "+ # caf\xe9\n+x <- 1")
   expect_output(print(res), "patch: 2 line(s)", fixed = TRUE)
 })
+
+test_that("the code a configuration only names is part of the work's identity", {
+  local_registries()
+  st <- harnessr:::ag_state
+  sets <- st$prompt_sets
+  withr::defer(st$prompt_sets <- sets)
+  tool <- function(fn) ag_tool("score_it", fn, "Scores.")
+  parts <- function(task) list(task)
+  ids <- function(cfg) {
+    c(step = attr(ag_step("fix", "Do it.", config = cfg), "fingerprint"),
+      arm = harnessr:::exp_arm_hash(cfg), edits = ag_edits_arm(cfg)$hash,
+      swarm = ag_swarm_arm(cfg, parts)$hash)
+  }
+  # A configuration that names nothing is known by its hash, as it was.
+  plain <- hr_config("automated")
+  expect_identical(harnessr:::exp_arm_hash(plain), hr_config_hash(plain))
+  expect_identical(harnessr:::ag_config_key(plain), hr_config_hash(plain))
+
+  one <- function(x = 1) "one"
+  tool(one)
+  cfg <- hr_config("automated", tools.extra = "score_it")
+  first <- ids(cfg)
+  expect_length(first, 4L)
+  expect_identical(ids(cfg), first)
+  tool(function(x = 1) "two")
+  expect_false(any(ids(cfg) == first))
+  tool(one)
+  expect_identical(ids(cfg), first)
+  expect_identical(harnessr:::exp_arm_hash(cfg), harnessr:::ag_config_key(cfg))
+
+  # A tool registered without a version is known by its code.
+  bare <- function(fn) hr_register("tool", "bare_it", fn, tool = hr_tool("bare_it", "Bare."))
+  bare(function(args, ctx) "one")
+  cfg <- hr_config("automated", tools.extra = "bare_it")
+  first <- ids(cfg)
+  bare(function(args, ctx) "two")
+  expect_false(any(ids(cfg) == first))
+  # One that is gone does not stop a step from being made.
+  st$tools[["bare_it"]] <- NULL
+  expect_no_error(ids(cfg))
+
+  # So is a prompt set of one's own, registered in a new session.
+  cfg <- hr_config("automated", prompts.set = "mine")
+  ag_prompt_set("mine", list(empty_patch = "One."))
+  first <- ids(cfg)
+  st$prompt_sets <- sets
+  ag_prompt_set("mine", list(empty_patch = "Two."))
+  expect_false(any(ids(cfg) == first))
+})
+
+test_that("the code of a named verifier, strategy, loop or sandbox is part of the work's identity", {
+  local_registries()
+  parts <- function(task) list(task)
+  ids <- function(cfg) {
+    c(step = attr(ag_step("fix", "Do it.", config = cfg), "fingerprint"),
+      arm = harnessr:::exp_arm_hash(cfg), edits = ag_edits_arm(cfg)$hash,
+      swarm = ag_swarm_arm(cfg, parts)$hash)
+  }
+  changes <- function(kind, one, two, ...) {
+    hr_register(kind, "mine", one)
+    cfg <- hr_config("automated", ...)
+    first <- ids(cfg)
+    hr_register(kind, "mine", two)
+    second <- ids(cfg)
+    hr_register(kind, "mine", one)
+    # The same code again is the same work.
+    expect_identical(ids(cfg), first)
+    hr_register(kind, "mine", one, version = "2")
+    expect_false(any(ids(cfg) == first))
+    expect_identical(harnessr:::exp_arm_hash(cfg), harnessr:::ag_config_key(cfg))
+    !any(first == second)
+  }
+  passes <- function(candidate, ctx) hr_verdict("passed")
+  fails <- function(candidate, ctx) hr_verdict("failed")
+  expect_true(changes("verifier", passes, fails, verifier.kind = "mine"))
+  expect_true(changes("verifier", passes, fails, verifier.extra = "mine"))
+  # The same code with another value in it is another verifier.
+  says <- function(status) {
+    force(status)
+    function(candidate, ctx) hr_verdict(status)
+  }
+  expect_true(changes("verifier", says("passed"), says("failed"), verifier.kind = "mine"))
+  expect_true(changes("context_strategy", function(messages, ctx) list(messages = messages, events = list()),
+                      function(messages, ctx) list(messages = rev(messages), events = list()),
+                      context.strategy = "mine"))
+  expect_true(changes("loop", function(state, ctx) state, function(state, ctx) NULL, loop.kind = "mine"))
+  expect_true(changes("sandbox", function(repo, ...) repo, function(repo, ...) NULL,
+                      safety.sandbox = "mine"))
+  # One that is gone does not stop a step from being made, and a configuration
+  # that names none is known by its hash, whatever is registered.
+  cfg <- hr_config("automated", verifier.kind = "mine")
+  st <- harnessr:::hr_state
+  st$verifiers[["mine"]] <- NULL
+  expect_no_error(ids(cfg))
+  plain <- hr_config("automated")
+  expect_identical(harnessr:::ag_config_key(plain), hr_config_hash(plain))
+})
+
+test_that("hr_modules() lists a hash of the code of a registered verifier, and none for a built-in", {
+  local_registries()
+  hr_register("verifier", "mine", function(candidate, ctx) hr_verdict("passed"))
+  m <- hr_modules("verifier")
+  expect_match(m$code[m$name == "mine"], "^[0-9a-f]{64}$")
+  expect_identical(m$code[m$name != "mine"], rep(NA_character_, 3L))
+})
+
+test_that("the values a named tool, loop or sandbox holds are part of the work's identity", {
+  local_registries()
+  parts <- function(task) list(task)
+  ids <- function(cfg) {
+    c(step = attr(ag_step("fix", "Do it.", config = cfg), "fingerprint"),
+      arm = harnessr:::exp_arm_hash(cfg), edits = ag_edits_arm(cfg)$hash,
+      swarm = ag_swarm_arm(cfg, parts)$hash)
+  }
+  # One function text throughout, made with one value and then with another.
+  changes <- function(register, one, two, ...) {
+    register(one)
+    cfg <- hr_config("automated", ...)
+    first <- ids(cfg)
+    register(two)
+    second <- ids(cfg)
+    register(one)
+    expect_identical(ids(cfg), first)
+    expect_identical(harnessr:::exp_arm_hash(cfg), harnessr:::ag_config_key(cfg))
+    !any(first == second)
+  }
+  above <- function(limit) {
+    force(limit)
+    function(x = 1) x > limit
+  }
+  mine <- function(limit) ag_tool("mine", above(limit), "Scores.")
+  expect_true(changes(mine, 1, 9, tools.extra = "mine"))
+  # Also when a version is given and was not changed with the code.
+  mine <- function(limit) ag_tool("mine", above(limit), "Scores.", version = "1")
+  expect_true(changes(mine, 1, 9, tools.extra = "mine"))
+  bare <- function(limit) {
+    force(limit)
+    hr_register("tool", "mine", function(args, ctx) limit, tool = hr_tool("mine", "Scores."))
+  }
+  expect_true(changes(bare, 1, 9, tools.extra = "mine"))
+  loop <- function(n) {
+    force(n)
+    hr_register("loop", "mine", function(state, ctx) n)
+  }
+  expect_true(changes(loop, 1, 9, loop.kind = "mine"))
+  sandbox <- function(image) {
+    force(image)
+    hr_register("sandbox", "mine", function(repo, ...) image)
+  }
+  expect_true(changes(sandbox, "img:1", "img:2", safety.sandbox = "mine"))
+  # So is the value of a helper the function calls.
+  helped <- function(limit) {
+    helper <- above(limit)
+    ag_tool("mine", function(x = 1) helper(x), "Scores.")
+  }
+  expect_true(changes(helped, 1, 9, tools.extra = "mine"))
+})

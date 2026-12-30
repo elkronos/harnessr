@@ -122,7 +122,7 @@ ag_edits_arm <- function(config, model = NULL, client = NULL) {
     ag_abort("`client` must be NULL or come from hr_client().", "gr_bad_setting")
   }
   editor <- model %ag||% if (!is.null(client)) ag_client_model(client)
-  hash <- hr_hash(list(kind = "ag_edits_arm", version = 1L, config = hr_config_hash(config),
+  hash <- hr_hash(list(kind = "ag_edits_arm", version = 1L, config = ag_config_key(config),
                        editor = editor %ag||% "", scopes = .ag_edit_scopes,
                        max_chars = .ag_edit_max_chars))
   structure(list(config = config, model = editor, client = client, hash = hash),
