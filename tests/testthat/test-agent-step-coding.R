@@ -99,3 +99,23 @@ test_that("what a coding agent had sent is counted when its process ends before 
   expect_equal(got$after[["calls"]], 2)
   expect_identical(got$trace$calls, 2L)
 })
+
+test_that("a coding agent with a chosen profile works when its limit is below the run's reserve", {
+  local_registries()
+  step_model(output_usd = 100)
+  hr_register_profile("slim", list(tools.output_tokens = 900L), objective = "cost",
+                      evidence = list(quality_loss = 0))
+  withr::defer(hr_unregister_profile("slim"))
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 2)
+  task <- ag_task(step_repo(), "Make f() add one.", test = "testthat", id = "add")
+  config <- hr_config("automated", repair.rounds = 0, controller.mode = "rules",
+                      controller.rules = list("*" = "slim"))
+  flow <- hr_flow(ag_step("fix", "Do it.", config = config, model = "step-model", max_usd = 1,
+                          run_dir = withr::local_tempdir()), name = "f", max_usd = 10)
+  got <- flow$run(task, list(client = hr_script_client(step_fix()), trace = hr_trace()))
+  expect_identical(got$status, "passed")
+  used <- readRDS(file.path(got$run_dir, "config.rds"))
+  expect_identical(used$applied_profile, "slim")
+  expect_equal(used$values$budget.max_usd, 1)
+})
