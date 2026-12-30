@@ -231,7 +231,7 @@ arm_hash_locale <- function(arm) {
 #' @noRd
 fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, depth = 0L,
                            locale_order = FALSE) {
-  code <- deparse(if (isTRUE(locale_order)) f else fp_ascii_fn(f))
+  code <- if (isTRUE(locale_order)) deparse(f) else hash_code(fp_ascii_fn(f))
   env <- environment(f)
   if (is.null(env)) return(list(code = code, env = "<primitive>"))
   nm <- environmentName(env)

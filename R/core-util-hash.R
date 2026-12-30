@@ -63,8 +63,9 @@ with_plain_numbers <- function(expr) {
 #' external pointer goes in as its class alone. Numbers are written the same whatever `options(OutDec)` and
 #' `options(scipen)` are, and text with no declared encoding whose bytes are
 #' valid UTF-8 is read as UTF-8. The code of a function goes in as
-#' `deparse()` writes it, which depends on the locale when the code holds
-#' text that is not ASCII.
+#' `deparse()` writes it, with its numbers in full, which depends on the
+#' locale when the code holds text that is not ASCII. A call or a formula
+#' goes in as its code too.
 #'
 #' @param x Any R value.
 #' @param exact `TRUE`, the default, tells apart the values described above.
@@ -141,9 +142,13 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
     # it runs: the same code in two closures can hold different values. A
     # named environment (the global one, a package) goes in by name, so a key
     # built from one is the same in every session; any other by identity.
-    return(paste0(prefix, "=function:", paste(deparse(x), collapse = "\n"),
+    return(paste0(prefix, "=function:", paste(if (exact) hash_code(x) else deparse(x), collapse = "\n"),
                   "@", if (is.na(at <- hash_seen(environment(x), seen))) envid(environment(x))
                        else paste0("\u0003v", at)))
+  }
+  if (exact && is.language(x) && !is.name(x)) {
+    # as.character() writes f(x) and f("x") alike.
+    return(paste0(prefix, "=", class(x)[1], ":\u0003q", paste(tag(hash_code(x)), collapse = "\n")))
   }
   v <- hash_escape(tryCatch(as.character(x), error = function(e) class(x)[1]))
   nms <- hash_escape(names(x))
@@ -258,6 +263,38 @@ hash_slots <- function(x) {
   plain <- asS4(x, FALSE)
   attributes(plain) <- NULL
   c(slots, list(plain))
+}
+
+#' Code as deparse() writes it, and once more in full when that text rounds a
+#' number: deparse() keeps 15 digits, so two functions that differ in the last
+#' digits of a constant had one text. Code with no such number keeps the plain
+#' text, and so its old key.
+#' @noRd
+hash_code <- function(x) {
+  text <- deparse(x)
+  if (!code_rounds(x)) return(text)
+  c(text, "\u0003n", deparse(x, control = c("keepNA", "keepInteger", "niceNames", "showAttributes",
+                                           "digits17")))
+}
+
+#' Whether code holds a number that 15 digits do not give back.
+#' @noRd
+code_rounds <- function(x) {
+  if (is.primitive(x)) return(FALSE)
+  if (is.function(x)) return(code_rounds(formals(x)) || code_rounds(body(x)))
+  if (is.complex(x)) return(code_rounds(c(Re(x), Im(x))))
+  if (is.double(x)) {
+    x <- as.numeric(x)
+    x <- x[is.finite(x)]
+    return(any(as.numeric(sprintf("%.15g", x)) != x))
+  }
+  if (!is.call(x) && !is.pairlist(x) && !is.expression(x) && !is.list(x)) return(FALSE)
+  x <- as.list(unclass(x))
+  # An empty argument, as in x[1, ], cannot be put in a variable.
+  for (i in seq_along(x)) {
+    if (!identical(x[[i]], quote(expr = )) && code_rounds(x[[i]])) return(TRUE)
+  }
+  FALSE
 }
 
 #' Text as UTF-8, labelled, whatever locale the session is in.

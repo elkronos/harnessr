@@ -135,3 +135,23 @@ test_that("hr_hash() tells apart S4 objects and environments", {
   delayedAssign("late", stop("no value"), assign.env = b)
   expect_match(hr_hash(b), "^[0-9a-f]{64}$")
 })
+
+test_that("hr_hash() tells apart code that differs in a number's last digits or in quotes", {
+  one <- eval(quote(function() 0.1234567890123456), globalenv())
+  two <- eval(quote(function() 0.1234567890123457), globalenv())
+  differ(one, two)
+  differ(eval(quote(function(a = 0.1234567890123456) a), globalenv()),
+         eval(quote(function(a = 0.1234567890123457) a), globalenv()))
+  differ(quote(f(x)), quote(f("x")))
+  differ(quote(f(0.1234567890123456)), quote(f(0.1234567890123457)))
+  differ(y ~ x, y ~ "x")
+  differ(expression(x), expression("x"))
+  # Ordinary code keeps its hash, an empty argument and a call to a function included.
+  plain <- eval(quote(function(x, n = 0.1) x[1, ] * n + 1e6), globalenv())
+  expect_identical(hr_hash(plain), hr_hash(plain, exact = FALSE))
+  expect_identical(hr_hash(sum), hr_hash(sum, exact = FALSE))
+  # An arm takes its code the same way.
+  arm <- function(f) hr_arm("a", f)$hash
+  expect_false(identical(arm(eval(quote(function(item, client, trace, seed) 0.1234567890123456), globalenv())),
+                         arm(eval(quote(function(item, client, trace, seed) 0.1234567890123457), globalenv()))))
+})
