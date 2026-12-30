@@ -811,10 +811,10 @@ ag_settings_changed <- function(config) {
     if (is.null(x)) return("none")
     if (is.list(x)) {
       if (!length(x)) return("none")
-      return(paste(sprintf("%s=%s", names(x), vapply(x, function(e) paste(format(e), collapse = " "),
+      return(paste(sprintf("%s=%s", names(x), vapply(x, function(e) paste(ag_value_text(e), collapse = " "),
                                                      "")), collapse = ", "))
     }
-    if (!length(x)) "none" else paste(format(x), collapse = ", ")
+    if (!length(x)) "none" else paste(ag_value_text(x), collapse = ", ")
   }
   keys <- sort(union(names(v), names(ref)), method = "radix")
   keys <- keys[!vapply(keys, function(k) identical(v[[k]], ref[[k]]), logical(1))]
@@ -1007,8 +1007,17 @@ ag_log_thinking_dropped <- function(tr, client, values) {
 ag_setup_text <- function(v) {
   if (is.null(v) || !length(v)) return("none")
   if (is.numeric(v) && length(v) == 1L && is.infinite(v)) return("off")
-  if (is.list(v)) v <- unlist(v, use.names = FALSE)
-  paste(format(v, trim = TRUE), collapse = ",")
+  if (is.list(v)) v <- ag_plain_numbers(unlist(v, use.names = FALSE))
+  paste(ag_value_text(v, trim = TRUE), collapse = ",")
+}
+
+#' Values as text for the record: a number to 15 digits, by itself so that it
+#' is not padded, and the same whatever the session's number options are.
+#' `...` goes to format() for anything else.
+#' @noRd
+ag_value_text <- function(v, ...) {
+  if (is.numeric(v) && !is.object(v)) return(ag_plain_numbers(vapply(v, format, "", digits = 15)))
+  ag_plain_numbers(format(v, ...))
 }
 
 #' Record the settings a run starts with as setup events, before its first

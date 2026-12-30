@@ -287,7 +287,7 @@ gr_route_calibrate <- function(set, root, client, dir,
         "It is the shortest bucket, so nothing below it was measured: the cut-off is 0"
       } else {
         sprintf("The proposal stops below it (cut-off %s tokens)",
-                format(proposal$cutoff, big.mark = ","))
+                format(proposal$cutoff, big.mark = ",", decimal.mark = "."))
       }),
       class = "gr_route_bucket_gap")
   }
@@ -467,7 +467,7 @@ route_apply <- function(proposal) {
   routes[[proposal$model]] <- list(max_tokens = proposal$cutoff, above = above)
   hr_options(auto_routes = routes)
   gr_msg(sprintf("Auto routing for %s in this session: whole up to %s tokens, then %s.",
-                 proposal$model, format(proposal$cutoff, big.mark = ","), above))
+                 proposal$model, format(proposal$cutoff, big.mark = ",", decimal.mark = "."), above))
   TRUE
 }
 
@@ -485,7 +485,7 @@ print.gr_route_calibration <- function(x, ...) {
     cat(sprintf("No recommendation for the cut-off. %s\n", reason))
   } else {
     cat(sprintf("Proposed cut-off: %s tokens%s. %s\n  %s\n",
-                format(p$cutoff, big.mark = ","),
+                format(p$cutoff, big.mark = ",", decimal.mark = "."),
                 if (!is.na(p$above)) sprintf(", %s above it", p$above) else "",
                 if (isTRUE(p$applied)) "Applied to this session for this model. For every model:"
                 else "Nothing is applied; to apply it:", p$apply))

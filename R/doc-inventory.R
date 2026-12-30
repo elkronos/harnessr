@@ -515,7 +515,7 @@ print.gr_inventory <- function(x, ...) {
                                 collapse = ", ")))
   }
   cat(sprintf("  tokens: %s%s   cost floor: %s\n",
-              format(round(t$tokens), big.mark = ","),
+              format(round(t$tokens), big.mark = ",", decimal.mark = "."),
               if (isTRUE(t$tokens_unknown > 0L))
                 sprintf(" + %d file(s) not yet countable", t$tokens_unknown) else "",
               inventory_cost_text(t, x$model)))

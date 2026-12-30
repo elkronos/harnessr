@@ -15,7 +15,7 @@ stage_settings <- function(..., client = NULL, prompts = character(0)) {
     if (is.null(v) || !length(v)) return(NULL)
     if (is.factor(v)) v <- as.character(v)
     if (!is.atomic(v)) return(sprintf("<%s>", class(v)[1L]))
-    if (is.numeric(v)) v <- format(v, trim = TRUE, digits = 15)
+    if (is.numeric(v)) v <- format(v, trim = TRUE, digits = 15, decimal.mark = ".")
     if (!is.null(names(v))) v <- paste0(names(v), "=", v)
     mark_utf8(paste(as.character(v), collapse = ", "))
   }

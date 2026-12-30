@@ -197,7 +197,8 @@ hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), convers
   if (!nzchar(path)) gr_abort("`path` must be a file name.", class = "gr_bad_setting")
   items <- report_inputs(x)
   single <- length(items) == 1L && identical(items[[1]]$role, "trace")
-  page <- if (single) {
+  # Every number on the page has a point, whatever the session's options say.
+  page <- with_plain_numbers(if (single) {
     rp <- report_prepare(items[[1]], text, title)
     rp$timeline <- timeline
     apart <- !is.null(conversation) && !report_conversation_here(conversation, rp)
@@ -207,7 +208,7 @@ hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), convers
                 report_footer())
   } else {
     report_multi_page(items, text, title, conversation, timeline)
-  }
+  })
   dir <- dirname(path)
   if (!dir.exists(dir)) dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   write_utf8_lines(page, path)

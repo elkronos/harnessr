@@ -210,7 +210,7 @@ event_parts <- function(x, prefix = "") {
       event_parts(x[[i]], paste0(prefix, nm[i], "."))
     }), use.names = FALSE))
   }
-  vals <- event_values(if (is.list(x)) unlist(x, use.names = FALSE) else x)
+  vals <- if (is.list(x)) unlist(lapply(x, event_values), use.names = FALSE) else event_values(x)
   if (!length(vals)) return(character(0))
   v <- paste(vals, collapse = ",")
   if (nzchar(prefix)) paste0(sub("\\.$", "", prefix), "=", v) else v
@@ -225,14 +225,20 @@ event_flat <- function(x) {
   }, logical(1)))
 }
 
-#' Atomic values as text, numbers to 7 significant digits. Missing values
-#' are left out: a saved trace holds them as null, which reads back as
-#' nothing, so the text of a trace and of its file agree.
+#' Atomic values as text, numbers to 7 significant digits and whole numbers
+#' in full, whatever the session's number options are. Missing values are left
+#' out: a saved trace holds them as null, which reads back as nothing, and a
+#' whole double as an integer, so the text of a trace and of its file agree.
 #' @noRd
 event_values <- function(v) {
   if (is.factor(v)) v <- as.character(v)
   v <- v[!is.na(v)]
   if (!length(v)) return(character(0))
-  if (is.numeric(v)) return(vapply(v, function(e) format(e, digits = 7), character(1)))
-  as.character(v)
+  if (!is.numeric(v)) return(with_plain_numbers(as.character(v)))
+  one <- function(e) {
+    # + 0 turns -0 into 0.
+    if (!is.object(e) && abs(e) < 1e15 && e == round(e)) return(sprintf("%.0f", e + 0))
+    format(e, digits = 7)
+  }
+  with_plain_numbers(vapply(v, one, character(1)))
 }

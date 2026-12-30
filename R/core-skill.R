@@ -125,7 +125,7 @@ hr_skill <- function(path) {
     used <<- used + n
     if (used > .hr_skill_max_bytes) {
       gr_abort(sprintf("%s holds more than %s bytes; a skill is read whole into the prompt.",
-                       what, format(.hr_skill_max_bytes, big.mark = ",", scientific = FALSE)),
+                       what, format(.hr_skill_max_bytes, big.mark = ",", decimal.mark = ".", scientific = FALSE)),
                class = "hr_bad_skill")
     }
     readBin(f, "raw", n)

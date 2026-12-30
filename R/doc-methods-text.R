@@ -95,9 +95,19 @@ methods_settings <- function(set) {
   paste(sprintf("%s = %s", names(set), vapply(set, function(v) {
     if (is.character(v) && !is.null(names(v)) && any(nzchar(names(v)))) {
       paste(ifelse(nzchar(names(v)), paste0(names(v), ": ", v), v), collapse = ", ")
-    } else if (is.atomic(v)) paste(format(v, trim = TRUE), collapse = ", ")
+    } else if (is.atomic(v)) methods_value(v)
     else class(v)[1]
   }, character(1))), collapse = "; ")
+}
+
+#' One setting's value as text: a number in full, with a point for the decimal
+#' mark whatever `OutDec` is, and each by itself so that none is padded.
+#' @noRd
+methods_value <- function(v) {
+  text <- if (is.numeric(v) && !is.object(v)) {
+    vapply(v, format, "", digits = 15, decimal.mark = ".")
+  } else format(v, trim = TRUE)
+  paste(text, collapse = ", ")
 }
 
 #' "a", "a and b", "a, b and c".
@@ -122,7 +132,8 @@ methods_requests <- function(trace) {
     sum(vapply(req[which], function(s) as_int1(s$tokens[[f]], 0L), integer(1)))
   }
   tokens <- function(which) {
-    c(format(tok("input", which), big.mark = ","), format(tok("output", which), big.mark = ","))
+    c(format(tok("input", which), big.mark = ",", decimal.mark = "."),
+      format(tok("output", which), big.mark = ",", decimal.mark = "."))
   }
   named <- function(m) {
     m <- unique(m[!is.na(m) & nzchar(m)])
@@ -206,7 +217,7 @@ methods_bench <- function(x) {
       v <- row[[p]]
       if (is.list(v)) v <- v[[1]]
       if (is.null(v) || (length(v) == 1L && is.na(v))) NA_character_
-      else paste(format(v, trim = TRUE), collapse = ", ")
+      else methods_value(v)
     }, character(1))
     vals <- vals[!is.na(vals)]
     if (!length(vals)) return(sprintf("'%s'", a))

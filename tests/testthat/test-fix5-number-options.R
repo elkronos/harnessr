@@ -284,3 +284,116 @@ test_that("the error about a changed margin names the registered margin in full"
                                         class = "hr_experiment_changed"))
   }
 })
+
+# The value of `f()` in a session with a decimal comma, and the warnings it gave.
+no_comma <- function(f) {
+  said <- character()
+  value <- withr::with_options(list(OutDec = ","), withCallingHandlers(f(), warning = function(w) {
+    said <<- c(said, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  }))
+  list(value = value, warnings = said)
+}
+
+test_that("a count with a comma for thousands gives no warning under a decimal comma", {
+  probe <- structure(list(
+    model = "m", context_window = 200000L, effective_window = 7500L,
+    results = data.frame(length = c(8000L, 16000L), correct = c(TRUE, FALSE)),
+    estimate_usd = 0.125, spent_usd = 0.024, stopped_at = 16000L, stop_reason = "recall",
+    refused_at = NA_integer_, registered_as = NA_character_), class = "hr_window_probe")
+  short <- probe
+  short$effective_window <- NA_integer_
+  short$stop_reason <- "budget"
+  short$refused_at <- 32000L
+  works <- list(
+    function() hr_dialogue_check(n_facts = 5)$items,
+    function() gr_condensation_check(n_facts = 5, n_documents = 1, paragraphs = 10)$items,
+    function() capture.output(print(probe)),
+    function() capture.output(print(short)),
+    function() harnessr:::ag_report_tokens(list(tokens_in = 12000, tokens_cached = 1, tokens_cache_write = 2,
+                                                tokens_out = 3000)))
+  for (i in seq_along(works)) {
+    got <- no_comma(works[[i]])
+    expect_identical(got$warnings, character(), info = i)
+    expect_identical(got$value, works[[i]](), info = i)
+  }
+  expect_match(capture.output(print(probe)), "Spent 0.024 US dollars (estimate 0.125)", fixed = TRUE, all = FALSE)
+})
+
+test_that("an event's detail is the same for a trace and its file, in every session", {
+  tr <- hr_trace()
+  hr_trace_event(tr, "compaction", strategy = "x", tokens_before = 100000, tokens_after = 5)
+  hr_trace_event(tr, "setup", key = "k", value = c(1, 0.25, 10, 1e15, -0), source = "default")
+  hr_trace_event(tr, "setup", key = "k", value = list(100000, "a"), source = "default")
+  f <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, f)
+  got <- same_everywhere(function() list(hr_trace_events(tr)$detail, hr_trace_events(f)$detail))
+  expect_identical(got[[1]], got[[2]])
+  expect_match(got[[1]][1], "tokens_before=100000;", fixed = TRUE)
+  expect_match(got[[1]][2], "value=1,0.25,10,1e+15,0;", fixed = TRUE)
+  expect_match(got[[1]][3], "100000", fixed = TRUE)
+})
+
+test_that("the reports write every number with a point", {
+  tr <- hr_trace()
+  harnessr:::trace_record(tr, "x", list(list(role = "user", content = "Q")),
+                          list(ok = TRUE, text = "a", model = "gpt-4o-mini", elapsed_s = 1.25,
+                               usage = list(input = 300L, output = 10L)))
+  tr$steps[[1]]$elapsed_s <- 1.25
+  hr_trace_event(tr, "setup", key = "k", value = c(1, 0.25, 100000), source = "default")
+  page <- function() {
+    f <- withr::local_tempfile(fileext = ".html")
+    hr_trace_html(tr, f)
+    readLines(f, encoding = "UTF-8")
+  }
+  got <- same_everywhere(page)
+  expect_match(got, "0.25", fixed = TRUE, all = FALSE)
+  expect_match(got, "$0.0000", fixed = TRUE, all = FALSE)
+  expect_identical(no_comma(function() harnessr:::request_table(tr))$value, harnessr:::request_table(tr))
+  chance <- data.frame(chance = c(0.25, NA))
+  expect_identical(no_comma(function() harnessr:::figure_rows_shown(chance))$value$chance, c("0.25", NA))
+})
+
+test_that("the methods paragraph gives settings in full, with a point", {
+  tr <- hr_trace()
+  tr$steps <- list(list(kind = "local", label = "preflight", detail = list(
+    reader = "retrieve", settings = list(min_score = 0.123456789, mmr = 0.5, cuts = c(0.1, 12.25), top_k = 8L))))
+  harnessr:::trace_record(tr, "x", list(list(role = "user", content = "Q")),
+                          list(ok = TRUE, text = "a", model = "m", usage = list(input = 3000L, output = 1000L)))
+  text <- as.character(gr_methods_text(tr))
+  expect_match(text, "min_score = 0.123456789; mmr = 0.5; cuts = 0.1, 12.25; top_k = 8", fixed = TRUE)
+  expect_match(text, "3,000 prompt token(s)", fixed = TRUE)
+  expect_identical(no_comma(function() as.character(gr_methods_text(tr))), list(value = text, warnings = character()))
+  arm <- function(cut) hr_arm("m", function(item, ctx) "a", params = list(cut = cut))
+  bench <- no_quiet(hr_benchmark(hr_sweep(arm, list(cut = c(0.123456789, 0.5)), name = c("a", "b")),
+                                 hr_reference(c("i", "j"), labels = c("a", "b"), cluster = c("i", "j"),
+                                              split = "test"),
+                                 runs = 1, client = NULL))
+  text <- as.character(gr_methods_text(bench))
+  expect_match(text, "'a' (cut = 0.123456789)", fixed = TRUE)
+  expect_identical(no_comma(function() as.character(gr_methods_text(bench)))$value, text)
+})
+
+test_that("a stage's settings and a refused revision's reason have a point", {
+  work <- function() {
+    list(harnessr:::stage_settings(list(bands = c(about = 0.1, over = 0.25)))$bands,
+         harnessr:::figure_guard("The effect was -0.41 in one study.", "The effect was 0.41 in one study.")$reason)
+  }
+  got <- no_comma(work)$value
+  expect_identical(got[[1]], "about=0.10, over=0.25")
+  expect_match(got[[2]], "changed the sign of 0.41", fixed = TRUE)
+})
+
+test_that("a run records its settings in full, with a point", {
+  cfg <- hr_config("automated", budget.max_usd = 2.123456789)
+  got <- same_everywhere(function() {
+    changed <- harnessr:::ag_settings_changed(cfg)
+    list(harnessr:::ag_setup_text(c(0.25, 1234567.8)), harnessr:::ag_setup_text(list(0.25, "a")),
+         changed$value[changed$setting == "budget.max_usd"],
+         harnessr:::format_settings(list(a = 0.123456789, b = c(0.5, 12.25), c = TRUE)))
+  })
+  expect_identical(got[[1]], "0.25,1234567.8")
+  expect_match(got[[2]], "^0.25,a *$")
+  expect_identical(got[[3]], "2.123456789")
+  expect_identical(got[[4]], "a=0.123456789, b=0.5+12.25, c=TRUE")
+})

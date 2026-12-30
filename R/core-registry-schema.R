@@ -52,7 +52,11 @@ format_settings <- function(x) {
     val <- if (is.character(v) && !is.null(names(v)) && any(nzchar(names(v))))
              paste(ifelse(nzchar(names(v)), paste0(names(v), ":", v), v), collapse = "+")
            else if (is.character(v)) paste(v, collapse = "+")
-           else if (is.logical(v) || is.numeric(v)) paste(format(v, trim = TRUE), collapse = "+")
+           else if (is.logical(v)) paste(format(v, trim = TRUE), collapse = "+")
+           else if (is.numeric(v)) {
+             # In full and by itself, whatever the session's number options are.
+             paste(with_plain_numbers(vapply(v, format, "", digits = 15)), collapse = "+")
+           }
            else class(v)[1]
     paste0(nm, "=", val)
   }, character(1)), collapse = ", ")
