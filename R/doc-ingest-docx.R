@@ -130,14 +130,10 @@ docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
   }
   for (i in which(kind == "oMath")) {
     eq <- docx_math_text(bits[[i]], ns)
-    # Two equations of one display block, one after the other, are kept apart,
-    # and so is a fraction from a whole number in the text before it.
-    apart <- (i > 1L && kind[i - 1L] == "oMath") ||
-      (opens_with_fraction(bits[[i]]) && grepl("^[0-9.]", eq) &&
-         grepl("[0-9]$", paste(txt[seq_len(i - 1L)], collapse = "")))
-    txt[i] <- paste0(if (apart) " ", eq)
+    # Two equations of one display block, one after the other, are kept apart.
+    txt[i] <- paste0(if (i > 1L && kind[i - 1L] == "oMath") " ", eq)
   }
-  out <- gsub("[ \t]+", " ", paste(txt, collapse = ""))
+  out <- gsub("[ \t]+", " ", keep_numbers_apart(paste(txt, collapse = "")))
   if (marked) resolve_scripts(out) else out
 }
 
@@ -208,21 +204,6 @@ docx_math_kids <- function(x) {
   k[!grepl("Pr$", nm) & !nm %in% c("del", "moveFrom")]
 }
 
-#' Does the text of an equation's node start with a fraction, itself or in
-#' what wraps it (a box, an insertion, the base of a power)?
-#' @noRd
-opens_with_fraction <- function(x) {
-  repeat {
-    nm <- xml2::xml_name(x)
-    if (identical(nm, "f")) return(TRUE)
-    # These write something of their own before their first part.
-    if (nm %in% c("d", "rad", "nary", "m", "sPre")) return(FALSE)
-    k <- docx_math_kids(x)
-    if (!length(k)) return(FALSE)
-    x <- k[[1L]]
-  }
-}
-
 #' An equation as one line of text.
 #'
 #' Its text is read in order, with the structure that decides what the
@@ -232,16 +213,23 @@ opens_with_fraction <- function(x) {
 #' as "12" and a squared term "I2", a number the document never gave. Text a
 #' tracked change deleted, or moved away, is not read. Parts in parentheses are
 #' wrapped when they are more than one number or name, so "(a + b)/2" keeps
-#' its meaning. A number beside a fraction is kept apart from it: "2" and 1/2
-#' is "2 1/2".
+#' its meaning.
+#'
+#' A number beside a fraction, or after a superscript or subscript, is kept
+#' apart from it: "2" and 1/2 is "2 1/2". The number may be in the text around
+#' the equation, so the marks that say where those end are left in, and the
+#' caller takes them out with `keep_numbers_apart()`. Two parts that are both
+#' plain text are joined as they are: Word may split one number over several
+#' runs.
 #' @noRd
 docx_math_text <- function(node, ns) {
   part <- function(x, name) {
     k <- xml2::xml_find_first(x, paste0("./m:", name), ns)
     if (inherits(k, "xml_missing")) "" else rd(k)
   }
+  edge <- .gr_number_edge
   wrap <- function(s) {
-    s <- trimws(s)
+    s <- trimws(keep_numbers_apart(s))
     if (!nzchar(s) || grepl("^[[:alnum:].]+$", s) || in_one_bracket(s)) s
     else paste0("(", s, ")")
   }
@@ -250,21 +238,7 @@ docx_math_text <- function(node, ns) {
     if (inherits(k, "xml_missing")) return(default)
     as_chr1(xml2::xml_attr(k, "m:val", ns), default)
   }
-  script <- function(mark, s) if (nzchar(trimws(s))) paste0(mark, wrap(s)) else ""
-  # Only beside a fraction: Word may split one number over several runs.
-  row <- function(k) {
-    out <- ""
-    after <- FALSE
-    for (x in k) {
-      s <- rd(x)
-      if (grepl("[0-9]$", out) && grepl("^[0-9.]", s) && (after || opens_with_fraction(x))) {
-        s <- paste0(" ", s)
-      }
-      if (nzchar(s)) after <- identical(xml2::xml_name(x), "f")
-      out <- paste0(out, s)
-    }
-    out
-  }
+  script <- function(mark, s) if (nzchar(trimws(s))) paste0(mark, wrap(s), edge) else ""
   rd <- function(x) {
     nm <- xml2::xml_name(x)
     switch(nm,
@@ -272,8 +246,8 @@ docx_math_text <- function(node, ns) {
       tab = , br = , cr = " ",
       f = {
         num <- part(x, "num"); den <- part(x, "den")
-        if (identical(prop(x, "./m:fPr/m:type", ""), "noBar")) paste0(wrap(num), ", ", wrap(den))
-        else paste0(wrap(num), "/", wrap(den))
+        bar <- if (identical(prop(x, "./m:fPr/m:type", ""), "noBar")) ", " else "/"
+        paste0(edge, wrap(num), bar, wrap(den), edge)
       },
       sSup = paste0(part(x, "e"), script("^", part(x, "sup"))),
       sSub = paste0(part(x, "e"), script("_", part(x, "sub"))),
@@ -294,7 +268,7 @@ docx_math_text <- function(node, ns) {
                     script("^", part(x, "sup")), " ", part(x, "e")),
       func = {
         arg <- part(x, "e")
-        paste0(part(x, "fName"), if (!grepl("^[([]", arg)) " ", arg)
+        paste0(part(x, "fName"), if (!grepl("^[([]", keep_numbers_apart(arg))) " ", arg)
       },
       # A mean's bar and a hat are combining marks, so "x-bar" is not read as x.
       bar = paste0(part(x, "e"),
@@ -306,7 +280,7 @@ docx_math_text <- function(node, ns) {
       m = paste0("[", paste(vapply(xml2::xml_find_all(x, "./m:mr", ns), function(r) {
         paste(vapply(xml2::xml_find_all(r, "./m:e", ns), rd, character(1)), collapse = ", ")
       }, character(1)), collapse = "; "), "]"),
-      row(docx_math_kids(x)))
+      paste(vapply(docx_math_kids(x), rd, character(1)), collapse = ""))
   }
   trimws(gsub("[ \t]+", " ", rd(node)))
 }

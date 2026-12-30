@@ -408,3 +408,51 @@ test_that("images of a Word file that cannot be read by OCR are counted in a war
     expect_no_warning(read(f, "never"))
   }
 })
+
+test_that("a number after a Word fraction or script is kept apart from it, whatever wraps it", {
+  half <- f2_frac(f2_mrun("1"), f2_mrun("2"))
+  three <- f2_mrun("3")
+  box <- function(...) paste0("<m:box><m:boxPr/><m:e>", ..., "</m:e></m:box>")
+  ins <- function(...) paste0("<w:ins>", ..., "</w:ins>")
+  sup <- paste0("<m:sSup><m:e>", f2_mrun("10"), "</m:e><m:sup>", f2_mrun("2"), "</m:sup></m:sSup>")
+  mark <- "<w:bookmarkStart w:id=\"1\" w:name=\"b\"/><w:bookmarkEnd w:id=\"1\"/>"
+  if (f2_has_xml2()) {
+    expect_identical(f2_word_text(f2_math(ins(half), three)), "1/2 3")
+    expect_identical(f2_word_text(f2_math(box(half), three)), "1/2 3")
+    expect_identical(f2_word_text(f2_math(ins(box(half)), ins(three))), "1/2 3")
+    expect_identical(f2_word_text(f2_run("Take "), f2_math(half), f2_run("3 mg")), "Take 1/2 3 mg")
+    expect_identical(f2_word_text(f2_run("Take "), f2_math(ins(half)), f2_run("3"), f2_run("0 mg")),
+                     "Take 1/2 30 mg")
+    # A bookmark, which has no text, hides neither side of the fraction.
+    expect_identical(f2_word_text(f2_run("2"), f2_math(mark, half, mark), f2_run("3")), "2 1/2 3")
+    expect_identical(f2_word_text(f2_math(box("", f2_mrun("2")), box(half))), "2 1/2")
+    # The figures of an exponent end with it.
+    expect_identical(f2_word_text(f2_math(sup, three)), "10^2 3")
+    expect_identical(f2_word_text(f2_math(sup), f2_run("3 mg")), "10^2 3 mg")
+    # No space where no number follows, and none inside one number.
+    expect_identical(f2_word_text(f2_math(half, f2_mrun("."))), "1/2.")
+    expect_identical(f2_word_text(f2_math(half, f2_mrun("x"))), "1/2x")
+    expect_identical(f2_word_text(f2_math(half), f2_run(" mg")), "1/2 mg")
+    expect_identical(f2_word_text(f2_math(ins(f2_mrun("1")), f2_mrun("2"))), "12")
+    expect_identical(f2_word_text(f2_math(f2_frac(half, three))), "(1/2)/3")
+    expect_identical(f2_word_text(f2_math(f2_frac(paste0(f2_mrun("2"), half), three))), "(2 1/2)/3")
+  } else {
+    expect_type(half, "character")
+  }
+})
+
+test_that("a number after a formula on a web page is kept apart from it", {
+  half <- "<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>"
+  if (f2_has_xml2()) {
+    page <- function(...) {
+      harnessr:::html_blocks(xml2::read_html(paste0("<html><body>", ..., "</body></html>")))$text
+    }
+    expect_identical(page("<p>Take ", half, "3 mg</p>"), "Take 1/2 3 mg")
+    expect_identical(page("<p>Take 2", half, "<b>3</b> mg</p>"), "Take 2 1/2 3 mg")
+    expect_identical(page("<h2>Take ", half, "3 mg</h2>"), "Take 1/2 3 mg")
+    expect_identical(page("<p>Take ", half, ". Then rest.</p>"), "Take 1/2. Then rest.")
+    expect_identical(page("<p>Take ", half, " mg</p>"), "Take 1/2 mg")
+  } else {
+    expect_type(half, "character")
+  }
+})

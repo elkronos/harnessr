@@ -438,6 +438,23 @@ tab_table_blocks <- function(lines, indent = FALSE) {
 .gr_script_marks <- c(sup_open = "\uf8f0", sup_close = "\uf8f1",
                       sub_open = "\uf8f2", sub_close = "\uf8f3")
 
+#' The mark put where a number written as a fraction, a script or a formula
+#' starts or ends, while a paragraph is put together. A number on the other
+#' side of it is another number. Private use, as the script marks are.
+#' @noRd
+.gr_number_edge <- "\uf8f4"
+
+#' Takes out the marks of `.gr_number_edge`, leaving a space where one stands
+#' between two numbers: "2" and the fraction 1/2 is "2 1/2", not "21/2", and
+#' 1/2 and "3 mg" is "1/2 3 mg", not "1/23 mg". Done on the joined text, so it
+#' does not matter what wraps the fraction or which side of it the number is.
+#' @noRd
+keep_numbers_apart <- function(s) {
+  if (!grepl(.gr_number_edge, s, fixed = TRUE)) return(s)
+  s <- gsub(paste0("(?<=[0-9])", .gr_number_edge, "+(?=\\.?[0-9])"), " ", s, perl = TRUE)
+  gsub(.gr_number_edge, "", s, fixed = TRUE)
+}
+
 #' Superscripts and subscripts as text that still says what they are.
 #'
 #' Word and HTML set a superscript by markup, and the text alone loses it:
@@ -682,11 +699,11 @@ html_blocks <- function(doc, scripts = "mark") {
     in_script <<- FALSE
   }
   is_math <- function(nm) identical(nm, "math") || endsWith(nm, ":math")
-  # Never run on to a number before it: "2" and the formula 1/2 are "2 1/2".
+  # Never run on to a number before or after it: "2" and the formula 1/2 are
+  # "2 1/2". squish() takes the marks out.
   add_math <- function(run, node) {
     s <- mathml_text(node)
-    if (grepl("^[0-9]", s) && grepl("[0-9]$", run$last())) s <- paste0(" ", s)
-    run$add(s)
+    if (nzchar(s)) run$add(paste0(.gr_number_edge, s, .gr_number_edge))
   }
   # Looked up once: xml_find_all() otherwise collects the namespaces by walking
   # the whole page on every call, once per table row.
@@ -713,6 +730,7 @@ html_blocks <- function(doc, scripts = "mark") {
     kind[n] <<- k
   }
   squish <- function(s) {
+    s <- keep_numbers_apart(s)
     s <- gsub(" *\n *", "\n", gsub(" {2,}", " ", s, perl = TRUE), perl = TRUE)
     trimws(s)
   }
@@ -1121,7 +1139,6 @@ text_pieces <- function() {
       buf[len] <<- s
       invisible(NULL)
     },
-    last = function() if (len) buf[len] else "",
     take = function(collapse = "") {
       if (!len) return("")
       s <- paste(buf[seq_len(len)], collapse = collapse)
