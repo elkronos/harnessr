@@ -87,3 +87,19 @@ test_that("a file another command only takes its times or mode from is not writt
     expect_true(hit(cmd), label = cmd)
   }
 })
+
+test_that("an option with a value behind the paths does not hide where a copy goes", {
+  hit <- function(cmd) harnessr:::ag_shell_writes_protected(cmd, "tests/")$deny
+  for (cmd in c("cp a tests/ -S .bak", "cp a tests/ --suffix .bak", "install a tests/ -m 644 -S .bak",
+                "ln a tests/b -S .bak", "cp -S a tests/b", "rsync -a a tests/ --exclude x",
+                "rsync -a a tests/ -e ssh", "rsync a tests/ -ave ssh", "rsync a tests/ --files-from list",
+                "scp host:a tests/ -P 22", "rsync --exclude x a tests/", "cp a tests/ -r",
+                "cp --target-directory tests a")) {
+    expect_true(hit(cmd), label = cmd)
+  }
+  for (cmd in c("cp a b -S .bak", "cp tests/a b -S .bak", "rsync -a a b --exclude tests/",
+                "rsync -a tests/ b --exclude x", "rsync -a --exclude tests/ a b",
+                "scp -P 22 tests/a host:b")) {
+    expect_false(hit(cmd), label = cmd)
+  }
+})

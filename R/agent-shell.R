@@ -1604,7 +1604,23 @@ ag_shell_opts_with_arg <- list(
   # `-r file` gives touch its times: that file is only read.
   touch = c("-r", "-t", "-d", "-A", "--reference", "--date", "--time"),
   chmod = "--reference", chown = c("--reference", "--from"),
-  install = c("-m", "-o", "-g", "-t"), cp = c("-t"), mv = c("-t"), ln = c("-t"))
+  install = c("-m", "-o", "-g", "-t", "-S", "--mode", "--owner", "--group", "--target-directory",
+              "--suffix", "--strip-program"),
+  cp = c("-t", "-S", "--target-directory", "--suffix", "--no-preserve", "--sparse"),
+  mv = c("-t", "-S", "--target-directory", "--suffix"),
+  ln = c("-t", "-S", "--target-directory", "--suffix"),
+  scp = c("-c", "-D", "-F", "-i", "-J", "-l", "-o", "-P", "-S", "-X"),
+  rsync = c("-e", "-f", "-B", "-M", "-T", "-@", "--rsh", "--filter", "--exclude", "--exclude-from",
+            "--include", "--include-from", "--files-from", "--rsync-path", "--remote-option",
+            "--temp-dir", "--backup-dir", "--suffix", "--partial-dir", "--compare-dest",
+            "--copy-dest", "--link-dest", "--chmod", "--chown", "--usermap", "--groupmap",
+            "--max-size", "--min-size", "--max-delete", "--max-alloc", "--block-size",
+            "--modify-window", "--timeout", "--contimeout", "--bwlimit", "--port", "--address",
+            "--sockopts", "--log-file", "--log-file-format", "--out-format", "--outbuf", "--info",
+            "--debug", "--password-file", "--compress-level", "--zl", "--compress-choice", "--zc",
+            "--skip-compress", "--checksum-choice", "--cc", "--checksum-seed", "--protocol",
+            "--iconv", "--stop-after", "--stop-at", "--write-batch", "--only-write-batch",
+            "--read-batch"))
 
 # Commands that run the command given after their options, and how many
 # words of their own some of them take first (the lock file of flock, the
@@ -3379,6 +3395,10 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       dest <- if (length(tdir)) tdir
               else if (length(o$w)) o$w[length(o$w)]
               else character(0)
+      # `-S` takes no value on a Mac: the word behind it may be the last path.
+      if (verb %in% c("cp", "install", "ln") && any(args == "-S")) {
+        dest <- unique(c(dest, args[length(args)]))
+      }
       ddyn <- if (length(dest)) grepl("[$`]", dest) else logical(0)
       if (length(dest) && hits(dest, ddyn)) deny <- TRUE
       if (fed && (inside || piped_named())) deny <- TRUE
