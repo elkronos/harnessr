@@ -439,3 +439,17 @@ test_that("a consensus of another column of the same file is refused", {
   attr(old, "source_sha256") <- "other"
   expect_error(pair(acc, old), "other scores", class = "gr_bad_setting")
 })
+
+test_that("some rows of a consensus table print the counts of those rows", {
+  s <- hr_scores(data.frame(item_id = rep(c("q1", "q2", "q3"), each = 3),
+                            rater_id = rep(c("ana", "ben", "cy"), 3),
+                            value = c("pass", "pass", "fail", "pass", "fail", "unsure",
+                                      "fail", "fail", "fail")),
+                 scale = c("pass", "fail", "unsure"))
+  cons <- hr_scores_consensus(s)
+  second <- function(x) capture.output(print(x))[2]
+  expect_identical(second(cons), "  raters disagreed on 2; 1 left NA as a conflict")
+  expect_identical(second(cons[!cons$conflict, ]), paste0("  0 left NA as a conflict; raters ",
+                                                          "disagreed on 2 of the 3 items of the full table"))
+  expect_match(second(cons[cons$conflict, ]), "^  1 left NA as a conflict; ")
+})

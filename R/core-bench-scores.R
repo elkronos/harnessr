@@ -962,8 +962,8 @@ hr_scores_coders <- function(scores) {
 #'   `"majority"`, `"adjudicated"` or `"none"`) and `conflict` (`TRUE` where
 #'   the raters disagreed and the rule left `value` `NA`). Attributes: `rule`,
 #'   `conflicts` (the number of rows with `conflict = TRUE`), `disagreements`
-#'   (the number of items whose raters gave more than one value), the
-#'   `scale`, `rubric_sha256` and `source_sha256` of `scores`, and
+#'   (the number of items whose raters gave more than one value), `n_items`
+#'   (the number of items both counts are of), the `scale`, `rubric_sha256` and `source_sha256` of `scores`, and
 #'   `scores_sha256`, a hash of the items, raters, values and scale read.
 #' @section Errors:
 #' `adjudication` with a rule other than `"adjudicated"`, of the wrong form,
@@ -1031,6 +1031,7 @@ hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjud
   attr(out, "rule") <- rule
   attr(out, "conflicts") <- sum(conflict)
   attr(out, "disagreements") <- sum(differ)
+  attr(out, "n_items") <- length(items)
   attr(out, "scale") <- attr(scores, "scale", exact = TRUE)
   attr(out, "rubric_sha256") <- attr(scores, "rubric_sha256", exact = TRUE)
   attr(out, "source_sha256") <- attr(scores, "source_sha256", exact = TRUE)
@@ -1043,11 +1044,20 @@ hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjud
 #' @export
 print.hr_scores_consensus <- function(x, n = 6L, ...) {
   k <- nrow(x)
-  conflicts <- attr(x, "conflicts", exact = TRUE) %||% sum(x$conflict)
+  # Counted from the rows shown: some rows of a table keep the attributes of
+  # all of it. The rows do not say where the raters disagreed.
+  conflicts <- if (is.null(x$conflict)) attr(x, "conflicts", exact = TRUE) %||% NA_integer_
+               else sum(x$conflict, na.rm = TRUE)
+  differ <- attr(x, "disagreements", exact = TRUE) %||% NA_integer_
+  n_items <- attr(x, "n_items", exact = TRUE) %||% k
   cat(sprintf("<hr_scores_consensus> %d item%s, rule \"%s\"\n", k, if (k == 1L) "" else "s",
               attr(x, "rule", exact = TRUE) %||% "?"))
-  cat(sprintf("  raters disagreed on %d; %d left NA as a conflict\n",
-              attr(x, "disagreements", exact = TRUE) %||% NA_integer_, conflicts))
+  if (n_items == k) {
+    cat(sprintf("  raters disagreed on %d; %d left NA as a conflict\n", differ, conflicts))
+  } else {
+    cat(sprintf("  %d left NA as a conflict; raters disagreed on %d of the %d items of the full table\n",
+                conflicts, differ, n_items))
+  }
   if (k) {
     plain <- x
     class(plain) <- "data.frame"
