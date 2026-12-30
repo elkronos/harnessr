@@ -78,3 +78,13 @@ test_that("routes that differ only in case stay apart, and one part is still a l
   # Kept by a flow derived from it.
   expect_identical(hr_flow(one, name = "again")$run("x", list()), list(a = "r"))
 })
+
+test_that("votes and routes that differ in the case of an accented letter agree in a C locale", {
+  count <- function() {
+    votes <- unname(harnessr:::flow_count(list("Z\u00dcRICH", "z\u00fcrich", "Bern"))$votes)
+    list(votes = votes, route = harnessr:::flow_route_name("\u00c9T\u00c9", c("\u00e9t\u00e9", "hiver")))
+  }
+  want <- list(votes = c(2L, 1L), route = "\u00e9t\u00e9")
+  expect_identical(count(), want)
+  expect_identical(withr::with_locale(c(LC_CTYPE = "C"), count()), want)
+})

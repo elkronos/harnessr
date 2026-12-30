@@ -227,7 +227,7 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
     if (anyNA(st)) gr_abort("`strata` gives no stratum for some items.", class = "gr_bad_setting")
     strata_of <- function(p) st
   }
-  norm <- function(x) tolower(trimws(x))
+  norm <- function(x) fold_answer_case(trimws(x))
   pairs <- utils::combn(arms, 2L, simplify = FALSE)
   phi_rows <- list(); pair_rows <- list(); unrated <- integer(length(pairs))
   pair_strata <- matrix(NA_character_, length(items), length(pairs),
