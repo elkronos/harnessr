@@ -689,3 +689,20 @@ test_that("a pairwise candidate cannot be named as the tie verdict", {
   expect_identical(n, 0)
   expect_identical(judge(c(a = "x", b = "y"))$outcome, "unresolved")
 })
+
+test_that("a two-order judge with no swap result is not said to be asked in one order", {
+  human <- rep(c(TRUE, FALSE), each = 60)
+  labels <- data.frame(judge = human, human = human, consistent = NA)
+  reason <- function(orders) {
+    cfg <- hr_judge_config("mock-judge", "Is it right?", mode = "grade", orders = orders)
+    reg <- hr_judge_registration(sens_min = 0.7, spec_min = 0.7, claim = "scoring")
+    v <- hr_judge_validate(cfg, labels, B = 0, registration = reg)
+    a <- hr_judge_admit(v, reg)
+    swap <- a$conditions[a$conditions$condition == "swap", ]
+    expect_identical(swap$result, "not tested")
+    c(grep("swap inconsistency", utils::capture.output(print(v)), value = TRUE), swap$reason)
+  }
+  expect_match(reason(1), "one order", all = TRUE)
+  expect_no_match(reason(2), "one order")
+  expect_match(reason(2), "whether the orders agreed", all = TRUE)
+})

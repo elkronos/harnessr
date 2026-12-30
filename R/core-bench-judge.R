@@ -1455,7 +1455,9 @@ print.hr_judge_validation <- function(x, ...) {
   }
   if (!is.null(x$n_ceiling)) cat(validation_ceiling_text(x), sep = "\n")
   if (is.na(x$swap_inconsistency$n)) {
-    cat("  swap inconsistency: not measured (one order)\n")
+    cat(sprintf("  swap inconsistency: not measured (%s)\n",
+                if (isTRUE(x$config$orders >= 2)) "no labelled row says whether the orders agreed"
+                else "one order"))
   } else {
     cat(sprintf("  swap inconsistency: %s, %d of %d\n", f(x$swap_inconsistency),
                 x$swap_inconsistency$x, x$swap_inconsistency$n))
