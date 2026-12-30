@@ -390,3 +390,14 @@ test_that("every form of list mark starts a sentence without a full stop", {
   # A list number is no figure.
   expect_identical(harnessr:::drop_list_numbers("(10) Abe enrolled 48"), " Abe enrolled 48")
 })
+
+test_that("the name of an outcome, all-cause mortality, is no universal claim", {
+  guard <- function(b, a) harnessr:::strength_guard(b, a)
+  for (dash in c("-", "\u2010", "\u2011", "\u2013")) {
+    expect_true(guard("Death from any cause fell [study 1].",
+                      paste0("All", dash, "cause mortality fell [study 1]."))$ok)
+  }
+  g <- guard("Mortality fell in trials [study 1].", "Mortality fell in all trials [study 1].")
+  expect_identical(g$reason, "the revision introduced all into a claim")
+  expect_false(guard("Mortality fell [study 1].", "An all-trial fall in mortality [study 1].")$ok)
+})

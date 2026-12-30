@@ -53,9 +53,10 @@
                   "definitiv", "robustly", "unequivocal", "clearly show", "clear evidence",
                   "strong evidence", "shows that", "show that", "well established")
 
-#' Universal quantifiers, which are escalation on their own.
+#' Universal quantifiers, which are escalation on their own. "All-cause
+#' mortality" is the name of an outcome, with whichever hyphen it is written.
 #' @noRd
-.gr_universals <- c("\\ball\\b", "\\bevery\\b", "\\balways\\b", "\\bnever\\b",
+.gr_universals <- c("\\ball\\b(?![-\u2010\u2011\u2013]cause)", "\\bevery\\b", "\\balways\\b", "\\bnever\\b",
                     "\\bnone\\b", "\\bno studies\\b", "\\bconsistently\\b",
                     "\\binvariably\\b", "\\buniversally\\b", "\\bwithout exception\\b")
 
@@ -713,7 +714,7 @@ strength_guard <- function(before, after, word = "study") {
   new_u <- names(a$universals)[a$universals > b$universals]
   if (length(new_u)) {
     return(list(ok = FALSE, reason = sprintf(
-      "the revision introduced %s into a claim", paste(gsub("\\\\b", "", new_u), collapse = ", "))))
+      "the revision introduced %s into a claim", paste(gsub("\\\\b|\\(\\?!.*", "", new_u), collapse = ", "))))
   }
   new_b <- names(a$boosters)[a$boosters > b$boosters]
   if (length(new_b)) {

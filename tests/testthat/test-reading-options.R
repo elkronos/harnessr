@@ -760,3 +760,33 @@ test_that("an ensemble one member answered keeps that member's structured verdic
   expect_null(b$premise_verdict)
   expect_false("structured" %in% names(b$notes))
 })
+
+test_that("a second retrieve step keeps what the first said of its retrieval", {
+  cl <- hr_mock_client(function(m, p) "x")
+  ctx <- list(client = cl, trace = hr_trace())
+  item <- list(question = "What was revenue?", chunks = ro_rank_doc())
+  first <- gr_step_retrieve(top_k = 4, min_score = 0.99)(item, ctx)
+  expect_true(first$chunks$retrieved$below_min_score)
+  second <- gr_step_retrieve(top_k = 2)(first, ctx)$chunks$retrieved
+  expect_true(second$below_min_score)
+  expect_identical(second$from, 6L)
+  first$chunks$retrieved$embedding_fallback <- TRUE
+  expect_true(gr_step_retrieve(top_k = 2)(first, ctx)$chunks$retrieved$embedding_fallback)
+  # One retrieval that passed says nothing of either.
+  only <- gr_step_retrieve(top_k = 2)(item, ctx)$chunks$retrieved
+  expect_null(only$below_min_score)
+  expect_false(only$embedding_fallback)
+})
+
+test_that("print() of an ingest, segment or read step shows what was set", {
+  shown <- function(...) capture.output(print(gr_step(...)))
+  expect_identical(shown("segment"), "<gr_step> segment (segment)")
+  expect_identical(shown("ingest"), "<gr_step> ingest (ingest)")
+  expect_identical(shown("read"), "<gr_step> read (read)")
+  expect_identical(shown("segment", method = "fixed", max_tokens = 50),
+                   "<gr_step> segment (segment): method=fixed, max_tokens=50")
+  expect_identical(shown("ingest", clean = "none", layout_opts = list(depth = 3)),
+                   "<gr_step> ingest (ingest): clean=none, layout_opts.depth=3")
+  expect_identical(shown("read", reader = "stuff", max_answer_tokens = 50),
+                   "<gr_step> read (read): reader=stuff, max_answer_tokens=50")
+})

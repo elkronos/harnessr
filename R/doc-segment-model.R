@@ -477,6 +477,9 @@ segmenter_cost <- function(method, spec, n) {
 chunk_section_paths <- function(blocks, section) {
   path_of <- character(0)
   stack <- character(0)
+  # Each stacked heading's level: a skipped level makes the stack shorter than
+  # the level of its last heading.
+  depth <- integer(0)
   is_head <- !is.na(blocks$kind) & blocks$kind == "heading"
   for (i in which(is_head)) {
     t <- trimws(blocks$text[i])
@@ -486,7 +489,8 @@ chunk_section_paths <- function(blocks, section) {
       if (length(num)) length(strsplit(num, ".", fixed = TRUE)[[1]]) else 1L
     }
     label <- trimws(sub("[ \t]+#+$", "", sub("^#{1,6}[ \t]*", "", t)))
-    stack <- c(utils::head(stack, lvl - 1L), label)
+    stack <- c(stack[depth < lvl], label)
+    depth <- c(depth[depth < lvl], lvl)
     path <- paste(stack, collapse = " > ")
     path_of[[label]] <- if (!label %in% names(path_of) || path_of[[label]] == path) path else label
   }

@@ -580,3 +580,65 @@ test_that("print counts a synthesis's model calls apart from embeddings requests
   line <- grep("this run:", capture.output(print(s)), value = TRUE, fixed = TRUE)
   expect_match(line, "this run: 1 model call(s), 1 embeddings request(s), ", fixed = TRUE)
 })
+
+test_that("a year or a citation that says it is not reported is no part of a citation", {
+  key <- function(year = "2019", ...) harnessr:::bib_key(
+    data.frame(authors = "Smith, J.", year = year, ...),
+    c(list(authors = "authors", year = "year"), if (...length()) list(citation = "citation")))
+  for (y in c("not reported", "NR", "Not stated.", "unknown", "n/a", "NA", "")) {
+    expect_identical(key(y), NA_character_, info = y)
+  }
+  # What a reference says in place of a year is kept.
+  for (y in c("n.d.", "nd", "in press", "2019a")) expect_identical(key(y), paste0("Smith, ", y))
+  for (v in c("NR", "not reported")) expect_identical(key(citation = v), "Smith, 2019", info = v)
+  expect_identical(key(citation = "Smith 2019"), "Smith 2019")
+  # The reference list goes by the same test.
+  used <- data.frame(study = 1:2, document = c("a.pdf", "b.pdf"), citation = c("NR", "Lee 2020"),
+                     authors = c("Smith, J.", "Lee, K."), year = c("2019", "not reported"),
+                     title = c("First", "Second"))
+  cols <- harnessr:::bib_columns(used)
+  keys <- harnessr:::bib_keys(used, cols)
+  expect_identical(keys, c("Smith, 2019", "Lee 2020"))
+  expect_identical(harnessr:::reference_list(used, keys, 1:2, cols, "author-year"),
+                   c("- Lee 2020. Lee, K. Second.", "- Smith, J. (2019). First."))
+  # A write-up saved with such a key goes back to markers when it is rechecked.
+  tab <- cbind(r6s_table(), authors = c("Smith, J.", "Lee, K.", "Cho, M.", "Diaz, R."),
+               year = as.character(2019:2022))
+  s <- quiet(gr_synthesise(tab, outline = c(F = "f"), question = "Q?", cite_style = "author-year",
+                           client = hr_mock_client(function(m, p) "A benefit [study 1].")))
+  s$studies$year[2] <- "not reported"
+  expect_warning(r <- gr_recheck(s), class = "gr_cite_unresolvable")
+  expect_match(r$text, "A benefit [study 1].", fixed = TRUE)
+  expect_identical(r$cite_style, "marker")
+})
+
+test_that("a role that `bib` misspells is an error before any call", {
+  tab <- cbind(r6s_table(), lead = c("Smith, J.", "Lee, K.", "Cho, M.", "Diaz, R."))
+  cl <- r6s_client()
+  for (bib in list(list(author = "lead"), list(authors = "lead", yeer = "nope"), list("lead"),
+                   c(author = "lead"))) {
+    expect_error(quiet(gr_synthesise(tab, outline = c(F = "f"), question = "Q?", client = cl,
+                                     bib = bib)), "citation, authors, year", class = "gr_bad_bib")
+    expect_error(quiet(gr_claims(tab, question = "Q?", client = cl, bib = bib)),
+                 class = "gr_bad_bib")
+  }
+  expect_length(cl$calls(), 0L)
+  expect_identical(harnessr:::bib_columns(tab, list()), list())
+  expect_identical(harnessr:::bib_columns(tab, list(authors = "lead")), list(authors = "lead"))
+})
+
+test_that("a citation beside one the check refused is still rendered", {
+  used <- data.frame(study = 1:3, authors = c("Smith, J.", "Garcia, M.", "Lee, K."),
+                     year = c("2019", "2020", "2021"), document = paste0(1:3, ".pdf"))
+  keys <- harnessr:::bib_keys(used, harnessr:::bib_columns(used))
+  rc <- function(x, style = "author-year", ...) harnessr:::render_citations(x, used, keys, style, ...)
+  expect_identical(rc("It rose [study 2] [study 9]."), "It rose (Garcia, 2020) [study 9].")
+  expect_identical(rc("It rose [study 9], [study 1] [study 2]; [study 3]."),
+                   "It rose [study 9], (Garcia, 2020; Lee, 2021; Smith, 2019).")
+  expect_identical(rc("It rose [study 1] [study 9] [study 2] [study 3].", "numeric"),
+                   "It rose (1) [study 9] (2, 3).")
+  expect_identical(rc("It rose [study 1] [study 3].", leave = 3L), "It rose (Smith, 2019) [study 3].")
+  # One marker is one citation, and stays whole.
+  expect_identical(rc("It rose [studies 2, 9]."), "It rose [studies 2, 9].")
+  expect_identical(rc("It rose [study 9] [study 8]."), "It rose [study 9] [study 8].")
+})

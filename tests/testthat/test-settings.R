@@ -735,3 +735,13 @@ test_that("a trace records an option that was set to NULL", {
   tr <- hr_trace()
   expect_match(as_json(tr, pretty = FALSE), '"price_max_age_days":null', fixed = TRUE)
 })
+
+test_that("a misnamed prominence share is refused, not read by its place", {
+  check <- harnessr:::check_prominence
+  for (x in list(c(mid = 0.6, top = 0.3), c(top = 0.3, 0.6), c(top = 0.3, top = 0.6),
+                 c(a = 0.3, b = 0.6))) {
+    expect_error(check(x), "top and middle", class = "gr_bad_setting")
+  }
+  expect_identical(check(c(middle = 0.6, top = 0.3)), c(top = 0.3, middle = 0.6))
+  expect_identical(check(c(0.3, 0.6)), c(top = 0.3, middle = 0.6))
+})

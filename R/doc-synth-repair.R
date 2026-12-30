@@ -39,7 +39,8 @@
 #'   \item{`insert_quote`}{Insert, after a flagged sentence, a quotation from
 #'     a study's verified evidence, word for word, with its citation. Refused
 #'     unless the quote is found in that study's verified values and starts
-#'     and ends on whole words and whole numbers, with their signs.}
+#'     and ends on whole words and whole numbers, with their signs. One
+#'     sentence at a time: a longer quotation is refused.}
 #'   \item{`copy`, `move`}{Copy or move one exact sentence to after another.}
 #'   \item{`rewrite`}{Replace a flagged sentence with new words: the last
 #'     resort. Refused unless the new sentence cites only verified records,
@@ -233,11 +234,11 @@ repair_flag_count <- function(x) {
 }
 
 #' Which pieces are sentences an edit may touch: not blank, not a heading,
-#' not a table or figure line.
+#' not a table or figure line, not markup ("<5% of people" is a sentence).
 #' @noRd
 repair_editable <- function(pieces) {
   t <- trimws(pieces)
-  nzchar(t) & !grepl("^(#|\\||!\\[|<)", t)
+  nzchar(t) & !grepl("^(#|\\||!\\[|</?[A-Za-z!])", t)
 }
 
 #' Which pieces are flagged sentences of the synthesis. Compared with white
@@ -306,7 +307,8 @@ repair_propose <- function(client, pieces, flagged, x, mode, model, trace, round
   rules <- c(
     delete = "delete: remove sentence N; give the reason.",
     insert_quote = paste("insert_quote: after sentence N, insert a quotation from one study's",
-                         "verified quotes, word for word; give `study` and `quote`."),
+                         "verified quotes, word for word, one sentence at a time; give `study` and",
+                         "`quote`."),
     copy = "copy: copy sentence N, unchanged, to after sentence `after`.",
     move = "move: move sentence N, unchanged, to after sentence `after`.",
     rewrite = paste("rewrite: replace sentence N with `text`, citing only studies with verified",
@@ -430,6 +432,11 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
     # numbered list to look "Study 1" up in.
     lead <- if (identical(x$cite_style, "author-year")) "The study" else sprintf("Study %d", s)
     after_text <- sprintf("%s reports: \"%s\" [study %d].", lead, quote, s)
+    # The marker stands after the quotation, so a first sentence inside it would
+    # be one more that cites no study.
+    if (length(sentence_spans(after_text, wrapped = TRUE)) != 1L) {
+      return(fail("quote one sentence at a time", trimws(target)))
+    }
     new[n] <- with_space(target, " ")
     new <- append(new, paste0(after_text, tail_ws), after = n)
     new_flag <- append(flagged, FALSE, after = n)

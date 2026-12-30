@@ -42,11 +42,14 @@ section_studies_table <- function(rows, field = "shown") {
   out
 }
 
-#' Words that say a sentence reports a disagreement rather than a finding.
+#' Words that say a sentence reports a disagreement rather than a finding, as
+#' patterns matched as whole words. A verb takes its endings; "differ" only its
+#' own, since "different doses" and "no difference" report no disagreement.
 #' @noRd
 .gr_contrast_words <- c("however", "but", "although", "though", "whereas", "while",
-                        "contrast", "except", "mixed", "inconsistent", "conflict",
-                        "contradict", "disagree", "differ", "unlike", "despite")
+                        "contrast(?:s|ed|ing)?", "except", "mixed", "inconsisten\\w*",
+                        "conflict\\w*", "contradict\\w*", "disagree\\w*",
+                        "differ(?:s|ed|ing)?", "unlike", "despite")
 
 #' The content words of a text, cut to their first five letters so that
 #' "improves" and "improved" are one word.
@@ -273,7 +276,8 @@ bad_citations <- function(x, text_marked) {
 #' cites, with the `style` and `figure_bands` the write-up was made with, as
 #' the revised text of a write-up is (`stage` `"edited"` in `$figures`); the
 #' sentences are linked to verified records again; and `$uncited` and
-#' `$contradictions` are worked out again. The sections, their counts and
+#' `$contradictions` are worked out again, and `$unrendered` is emptied, since
+#' every citation that passes is rendered. The sections, their counts and
 #' `$draft` are left as written: they describe the draft, not the edit.
 #' For a synthesis saved before `$section_studies` was kept, `shown` in
 #' `$uncited` is `NA`, since what each section was shown is not known. A
@@ -320,7 +324,14 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   word <- "study"
   cols <- x$bib_columns
   keys <- bib_keys(used, cols)
-  style <- x$cite_style
+  # A write-up saved when "not reported" passed for a year has no key for every
+  # study now, and is rendered as a new one would be.
+  style <- resolve_cite_style(x$cite_style, keys, cols)
+  if (!identical(style, x$cite_style)) {
+    gr_warn(paste0("The studies table does not carry a citation key for every study, so the ",
+                   "citations are left as markers."), class = "gr_cite_unresolvable")
+    x$cite_style <- style
+  }
   sec_st <- x$section_studies
 
   cited <- cited_ids(text_marked, word)
@@ -383,6 +394,9 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   x$text_marked <- text_marked
   x$text <- append_references(published, refs)
   x$references <- refs
+  # It names studies the earlier text left as markers. Every honest citation of
+  # this one was rendered above, and the rest are in `$recheck`.
+  x$unrendered <- integer(0)
   x$list_if_cited <- if (wanted && !length(refs)) TRUE
   x$figures <- ft
   x$sentences <- sentence_links(text_marked, used, study_verified(used, x$values),

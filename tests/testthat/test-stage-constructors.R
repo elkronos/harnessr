@@ -189,3 +189,56 @@ test_that("a screening and an extraction record what they ran with", {
   gr_audit_report(html, screening = s)
   expect_match(paste(readLines(html), collapse = "\n"), "not recorded: the object was made")
 })
+
+test_that("a support row with no claim or no study is refused before any call", {
+  cl <- stage_fixture("claims")
+  for (col in c("claim_id", "study")) {
+    bad <- cl
+    bad$support[[col]][1] <- NA
+    e <- expect_field(gr_validate_claims(bad), paste0("support$", col))
+    expect_match(conditionMessage(e), "must not be NA", fixed = TRUE)
+  }
+  client <- hr_mock_client(function(m, p) "A benefit [study 1].")
+  bad <- cl
+  bad$support$study[] <- NA
+  expect_error(quiet(gr_synthesise(bad$studies, outline = c(Findings = "f"), question = "Q?",
+                                   client = client, claims = bad)), class = "gr_invalid_stage")
+  expect_length(client$calls(), 0L)
+})
+
+test_that("a write-up and its claims record the style, the references and the bibliographic columns", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L, n_unverified = 0L,
+                    n = c(120L, 300L), lead = c("Smith, J.", "Lee, K."), year = c(2019L, 2020L))
+  cl <- hr_mock_client(function(m, p) {
+    if (grepl("turn a table of studies", m[[1]]$content, fixed = TRUE)) {
+      '{"claims":[{"claim":"First.","kind":"finding","supported_by":[1],"contradicted_by":[],
+        "moderator":null,"scope":null}]}'
+    } else "A benefit [study 1]."
+  })
+  s <- quiet(gr_synthesise(tab, outline = c(F = "f"), question = "Q?", client = cl,
+                           style = "Plain words", references = FALSE, bib = list(authors = "lead")))
+  set <- attr(s, "settings")
+  expect_identical(set$style, "Plain words")
+  expect_identical(set$references, "FALSE")
+  expect_identical(set$bib, "authors=lead, year=year")
+  cm <- quiet(gr_claims(tab, question = "Q?", client = cl, bib = list(authors = "lead")))
+  expect_identical(attr(cm, "settings")$bib, "authors=lead, year=year")
+})
+
+test_that("each revision pass is recorded by an id of the prompt it sent", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L, n_unverified = 0L,
+                    n = c(120L, 300L))
+  sent <- character(0)
+  cl <- hr_mock_client(function(m, p) {
+    sent <<- c(sent, m[[1]]$content)
+    "A benefit [study 1]."
+  })
+  s <- quiet(gr_synthesise(tab, outline = c(F = "f"), question = "Q?", client = cl,
+                           coherence = c("cut", "register")))
+  set <- attr(s, "settings")
+  id <- function(text) substr(harnessr:::hr_hash(text), 1L, 12L)
+  expect_identical(set[["prompt cut"]], id(sent[2]))
+  expect_identical(set[["prompt register"]], id(sent[3]))
+  expect_identical(grep("^prompt ", names(set), value = TRUE),
+                   c("prompt synthesise", "prompt cut", "prompt register"))
+})

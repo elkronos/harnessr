@@ -430,3 +430,25 @@ test_that("a draft does not replace an earlier one of its name", {
   unlink(record)
   expect_true("+c" %in% readLines(hr_draft_patch(list("f.R" = "c\n"), repo, drafts, "fix", "two")))
 })
+
+test_that("the copies of a read-only file are removed where unlink() needs force", {
+  # unlink() as it is on Windows: a read-only file stays unless `force`.
+  work <- NULL
+  fn <- hr_draft_patch
+  environment(fn) <- list2env(list(unlink = function(x, recursive = FALSE, force = FALSE, ...) {
+    if (recursive) work <<- c(work, x)
+    files <- list.files(x, recursive = TRUE, all.files = TRUE, full.names = TRUE)
+    closed <- bitwAnd(as.integer(file.mode(files)), strtoi("200", 8L)) == 0L
+    if (!force && any(closed)) return(1L)
+    base::unlink(x, recursive = recursive, force = force, ...)
+  }), parent = asNamespace("harnessr"))
+  repo <- fix2_patch_repo(list("R/x.R" = "f <- function() 1"))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE, force = TRUE, expand = FALSE))
+  Sys.chmod(file.path(repo, "R", "x.R"), "0444", use_umask = FALSE)
+  fn(list("R/x.R" = "f <- function() 2\n"), repo, drafts, "a", "why")
+  expect_length(work, 1L)
+  left <- dir.exists(work)
+  unlink(work, recursive = TRUE, force = TRUE, expand = FALSE)
+  expect_false(left)
+})

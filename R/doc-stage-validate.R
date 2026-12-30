@@ -133,8 +133,8 @@ gr_validate_claims <- function(x) {
   v$whole_col("studies", "study", unique = TRUE, allow_na = FALSE)
   v$frame("support", cols = c("claim_id", "study", "role"))
   v$values_col("support", "role", c("supports", "contradicts"), allow_na = FALSE)
-  v$links("support", "claim_id", "claims", "claim_id")
-  v$links("support", "study", "studies", "study")
+  v$links("support", "claim_id", "claims", "claim_id", allow_na = FALSE)
+  v$links("support", "study", "studies", "study", allow_na = FALSE)
   invisible(x)
 }
 
@@ -238,8 +238,9 @@ stage_checker <- function(x, class, stage) {
                                               paste(allowed, collapse = ", ")))
       }
     },
-    links = function(field, col, to, to_col) {
+    links = function(field, col, to, to_col, allow_na = TRUE) {
       v <- get(field)[[col]]
+      if (!allow_na && anyNA(v)) fail(paste0(field, "$", col), "must not be NA")
       known <- get(to)[[to_col]]
       bad <- unique(v[!is.na(v) & !(v %in% known)])
       if (length(bad)) {
