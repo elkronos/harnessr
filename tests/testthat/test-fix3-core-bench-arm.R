@@ -139,3 +139,13 @@ test_that("a changed accented literal still changes the hash", {
   arm <- hr_arm("a", mk("R\u00e9sume"))
   expect_silent(check_arms(list(arm)))
 })
+
+test_that("an arm refuses a parameter given twice", {
+  run <- function(item, ctx) ctx$params$k
+  expect_error(hr_arm("x", run, params = list(k = 1, k = 2)), "'k'", class = "hr_bad_arm")
+  expect_identical(hr_arm("x", run, params = list(k = 1, j = 2))$params, list(k = 1, j = 2))
+  # So does a recipe's arm, and any reading that takes the same overrides.
+  expect_error(gr_arm("fast", list(top_k = 3L, top_k = 9L)), "'top_k'", class = "gr_bad_setting")
+  expect_error(answer_document(gr_example(), "What was revenue?", "fast", top_k = 3L, top_k = 9L,
+                               client = hr_mock_client("45.2")), "'top_k'", class = "gr_bad_setting")
+})

@@ -701,3 +701,9 @@ test_that("layout_opts and cleaner_opts refuse an option given twice", {
   once <- list(references_after = 0.5, caption_wrapped = "keep")
   expect_identical(gr_ingest_spec(cleaner_opts = once)$cleaner_opts, once)
 })
+
+test_that("figure_bands refuses a band given twice", {
+  expect_error(harnessr:::check_figure_bands(c(about = 0.1, about = 0.2)), "'about'",
+               class = "gr_bad_setting")
+  expect_identical(harnessr:::check_figure_bands(c(about = 0.2))[["about"]], 0.2)
+})

@@ -1630,6 +1630,10 @@ check_figure_bands <- function(x) {
     gr_abort(sprintf("`figure_bands` has unknown name(s) %s; it takes about, over and under.",
                      paste0("'", bad, "'", collapse = ", ")), class = "gr_bad_setting")
   }
+  if (anyDuplicated(names(x))) {
+    gr_abort(sprintf("`figure_bands` gives '%s' more than once; set each once.",
+                     names(x)[anyDuplicated(names(x))]), class = "gr_bad_setting")
+  }
   out <- .gr_figure_bands
   for (nm in names(x)) {
     out[[nm]] <- clamp_warn(na_default(x[[nm]], .gr_figure_bands[[nm]],
