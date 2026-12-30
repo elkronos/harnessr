@@ -652,11 +652,16 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     done <- if (length(jobs) > 1L) flow_together(jobs, base, workers) else
       lapply(jobs, function(job) list(value = flow_do(job, base)))
     for (n in names(done)) {
-      if (!is.null(done[[n]]$error)) next
+      if (!is.null(done[[n]]$error) || isTRUE(done[[n]]$interrupted)) next
       if (!is.null(saved)) prints[[n]] <- saved$keep(jobs[[n]], done[[n]]$value)
       finish(jobs[[n]], done[[n]]$value)
     }
-    # Raised once the steps beside it are recorded and saved.
+    # Raised once the steps beside it are recorded and saved. An interrupt goes
+    # on as one, so that no caller takes it for the failure of this item.
+    if (any(vapply(done, function(d) isTRUE(d$interrupted), NA))) {
+      signalCondition(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+      invokeRestart("abort")
+    }
     for (n in names(done)) if (!is.null(done[[n]]$error)) stop(done[[n]]$error)
   }
   asked <- names(state)[state == "asked"]
@@ -718,6 +723,7 @@ flow_worker <- function(base) {
     c("call", "call_json", "judge", "note")
   })
   base <- base[setdiff(names(base), tied)]
+  me <- Sys.getpid()
   function(job, trace) {
     ctx <- base
     if (bench) {
@@ -728,7 +734,11 @@ flow_worker <- function(base) {
     ctx[["trace"]] <- trace
     ctx[["governor"]] <- trace[["governor"]]
     ctx[c("left", "add_trace")] <- trace_shares(trace)
-    tryCatch(list(value = flow_do(job, ctx)), error = function(e) list(error = e))
+    run <- function() tryCatch(list(value = flow_do(job, ctx)), error = function(e) list(error = e))
+    if (identical(Sys.getpid(), me)) return(run())
+    # Left to end the worker, an interrupt would come back as the error of a
+    # worker that died, without what the step had spent.
+    tryCatch(run(), interrupt = function(e) list(interrupted = TRUE))
   }
 }
 

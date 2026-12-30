@@ -81,3 +81,35 @@ test_that("a coding agent gets no more than the flow has left, and needs a task 
   expect_error(run(flow(0.5), tr = hr_trace(governor = hr_governor(allowed_models = "another"))),
                "not one the run allows", class = "ag_step_failed")
 })
+
+test_that("Ctrl+C in a coding agent stops a benchmark, and a request to stop is a run's failure", {
+  local_registries()
+  step_model(output_usd = 100)
+  repo <- step_repo()
+  asked <- 0L
+  cl <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1L
+    if (asked == 1L) stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+    "Done."
+  })
+  items <- lapply(c(t1 = "t1", t2 = "t2", t3 = "t3"), function(id) ag_task(repo, "Look around.", id = id))
+  reference <- hr_reference(items, labels = list("a", "a", "a"), cluster = c("t1", "t2", "t3"), split = rep("test", 3))
+  arm <- hr_flow(ag_step("fix", "Do it.", config = hr_config("automated"), model = "step-model", client = cl),
+                 name = "f", max_usd = 5)
+  right <- hr_scorer(function(item, output, label) list(correct = TRUE), "any")
+  bench <- function() {
+    suppressWarnings(hr_benchmark(list(arm), reference, scorer = right, runs = 1L,
+                                  governor = hr_governor(max_cost_usd = 50)))
+  }
+  expect_identical(tryCatch(bench(), interrupt = function(e) "interrupted"), "interrupted")
+  expect_identical(asked, 1L)
+  # What the run sent is in the trace of the flow it was a step of.
+  asked <- 0L
+  tr <- hr_trace()
+  got <- tryCatch(arm$run(items[[1]], list(trace = tr)), interrupt = function(e) "interrupted")
+  expect_identical(got, "interrupted")
+  expect_identical(tr$calls, 1L)
+  local_mocked_bindings(ag_run = function(...) list(status = "stopped", stop_reason = "stop_requested"),
+                        .package = "harnessr")
+  expect_identical(bench()$failure_kind, rep("error", 3))
+})

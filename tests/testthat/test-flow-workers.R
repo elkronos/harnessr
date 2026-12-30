@@ -137,3 +137,16 @@ test_that("`workers` is checked and kept", {
   expect_error(hr_flow(s, name = "f", workers = 2), "max_usd", class = "hr_bad_flow")
   expect_identical(attr(hr_flow(hr_flow(s, name = "f", workers = 3, max_usd = 1), name = "g"), "hr_flow")$workers, 3)
 })
+
+test_that("an interrupt in a step that runs beside others is an interrupt of the flow, and its spend counts", {
+  cut <- hr_step("cut", function(input, ctx) {
+    hr_call(ctx$client, "One?", trace = ctx$trace)
+    stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+  })
+  flow <- fan(list(cut = cut, other = hr_step("other", function(input, ctx) "ok")), 2)
+  tr <- hr_trace()
+  got <- with_workers(tryCatch(flow$run("x", list(client = hr_mock_client(function(m, p) "Yes."), trace = tr)),
+                               interrupt = function(e) "interrupted"))
+  expect_identical(got, "interrupted")
+  expect_identical(tr$calls, 1L)
+})
