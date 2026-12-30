@@ -1822,19 +1822,104 @@ ag_shell_exec_reads <- function(w, d) {
   grepl(paste0("^", one, "(;", one, ")*;?$"), rest[1], perl = TRUE)
 }
 
-#' The names a find looks for: the values of `-name`, `-path`, `-regex` and
-#' the like. Not those it leaves out: behind a `!` or `-not`, or before a
-#' `-prune`.
+# The tests and options of find that take the word behind them.
+ag_shell_find_takes <- c(
+  "-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex", "-lname",
+  "-ilname", "-type", "-xtype", "-newer", "-anewer", "-cnewer", "-samefile", "-inum", "-links", "-size",
+  "-perm", "-user", "-group", "-uid", "-gid", "-mtime", "-mmin", "-atime", "-amin", "-ctime", "-cmin",
+  "-used", "-fstype", "-context", "-maxdepth", "-mindepth", "-regextype", "-printf", "-fprint",
+  "-fprint0", "-fls", "-flags")
+
+#' The actions of a find that a search by name leads to a given path
+#'
+#' Reads the expression as find does: `-o` splits it, a `!` turns a test
+#' round, and a group is a test of its own. So a name counts for the actions
+#' behind it that need it, and not where it is what the find leaves out
+#' (`! \\( -name a -o -name b \\)`, `-path ./a -prune -o`).
 #' @param args The words after `find`.
+#' @param test A function of a name test and its value that says how it goes
+#'   for the path, as four logicals: it may be true, it may be false, it
+#'   names the path when true, and it names it when false.
+#' @return Indices into `args` of `-delete` and of the `-exec` kinds.
 #' @noRd
-ag_shell_find_names <- function(args) {
+ag_shell_find_reach <- function(args, test) {
   n <- length(args)
-  at <- which(args %in% c("-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename",
-                          "-regex", "-iregex"))
-  at <- at[at < n]
-  before <- c("", args)[at]
-  after <- c(args, "", "")[at + 2L]
-  args[at[!before %in% c("!", "-not") & after != "-prune"] + 1L]
+  names8 <- ag_shell_find_takes[1:8]
+  acts <- c("-delete", "-exec", "-execdir", "-ok", "-okdir")
+  if (!any(args %in% names8) || !any(args %in% acts)) return(integer(0))
+  got <- integer(0)
+  i <- 1L
+  yes <- c(TRUE, FALSE, FALSE, FALSE)
+  open <- c(TRUE, TRUE, FALSE, FALSE)
+  turn <- function(a) a[c(2L, 1L, 4L, 3L)]
+  both <- function(a, b) c(a[1] && b[1], a[2] || b[2], a[3] || b[3], (a[2] && a[4]) || (b[2] && b[4]))
+  either <- function(a, b) turn(both(turn(a), turn(b)))
+  ors <- c("-o", "-or")
+  expr <- function(so_far) {
+    force(so_far)
+    out <- NULL
+    repeat {
+      one <- chain(if (is.null(out)) so_far else both(so_far, turn(out)))
+      out <- if (is.null(out)) one else either(out, one)
+      if (i > n || !args[i] %in% c(ors, ",")) return(out)
+      if (args[i] == ",") out <- NULL
+      i <<- i + 1L
+    }
+  }
+  chain <- function(so_far) {
+    force(so_far)
+    out <- yes
+    while (i <= n && !args[i] %in% c(")", ors, ",")) {
+      if (args[i] %in% c("-a", "-and")) i <<- i + 1L
+      else {
+        # Read before both(), which may not look at its second argument.
+        one <- primary(both(so_far, out))
+        out <- both(out, one)
+      }
+    }
+    out
+  }
+  primary <- function(so_far) {
+    force(so_far)
+    turned <- FALSE
+    while (i <= n && args[i] %in% c("!", "-not")) {
+      turned <- !turned
+      i <<- i + 1L
+    }
+    if (i > n) return(open)
+    w <- args[i]
+    at <- i
+    i <<- i + 1L
+    out <- open
+    if (w == "(") {
+      out <- expr(so_far)
+      if (i <= n && args[i] == ")") i <<- i + 1L
+    } else if (w %in% acts) {
+      if (so_far[1] && so_far[3]) got <<- c(got, at)
+      if (w == "-delete") return(if (turned) turn(yes) else yes)
+      end <- which(args %in% c(";", "+", "\\;") & seq_len(n) > at)[1]
+      i <<- if (is.na(end)) n + 1L else end + 1L
+    } else if (w %in% c("-prune", "-print", "-print0", "-true")) {
+      out <- yes
+    } else if (w == "-false") {
+      out <- turn(yes)
+    } else if (w %in% ag_shell_find_takes) {
+      if (w %in% names8 && at < n) out <- test(w, args[at + 1L])
+      i <<- i + 1L
+    }
+    if (turned) turn(out) else out
+  }
+  # Groups too deep to follow: any name may lead to any action.
+  if (sum(args == "(") > 100L) {
+    named <- any(vapply(which(args %in% names8 & seq_len(n) < n),
+                        function(k) test(args[k], args[k + 1L])[3], NA))
+    return(if (named) which(args %in% acts) else integer(0))
+  }
+  while (i <= n) {
+    expr(yes)
+    i <- i + 1L
+  }
+  got
 }
 
 #' The commit `git checkout` or `git restore` takes files from, and the paths
@@ -3070,15 +3155,51 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       }, logical(1)))
     }, logical(1)))
   }
-  # Whether a folder is the workspace's root or lies on the way to a
-  # protected path, so that what is done to all in it reaches that path. A
-  # folder that cannot be placed (a "..", a pattern) is not one.
-  holds_protected <- function(x) {
-    any(vapply(x, function(one) {
+  # Which protected paths lie in one of the folders `x`, so that what is done
+  # to all in it reaches them. A folder that cannot be placed (a "..", a
+  # pattern) holds none.
+  held_in <- function(x) {
+    held <- logical(length(protected))
+    for (one in x) {
       at <- tolower(sub("/+$", "", locate(one)))
-      !is.na(at) && !identical(at, "outside") &&
-        (at %in% c("", ".") || any(startsWith(tolower(protected), paste0(at, "/"))))
-    }, logical(1)))
+      if (is.na(at) || identical(at, "outside")) next
+      held <- held | at %in% c("", ".") | startsWith(tolower(protected), paste0(at, "/"))
+    }
+    held
+  }
+  # How a name test of find goes for the protected path number `k`: see
+  # ag_shell_find_reach(). A pattern that starts with a wildcard (`*.md`) names
+  # a path only when it holds its name.
+  find_test <- function(k) {
+    pr <- sub("/+$", "", protected[k])
+    dir <- endsWith(protected[k], "/")
+    function(test, x) {
+      open <- c(TRUE, TRUE, FALSE, FALSE)
+      if (grepl("[$`]", x)) return(open)
+      named <- function() names_protected(x) && grepl(work$path_patterns[k], x, perl = TRUE)
+      if (grepl("regex$", test)) return(if (named()) c(TRUE, FALSE, TRUE, FALSE) else open)
+      wild <- grepl("[*?[]", x)
+      if (wild && protected[k] %in% work$absent) return(open)
+      by_path <- !grepl("name$", test) || grepl("wholename$", test)
+      at <- if (by_path) unique(c(paste0("./", pr), pr, paste0(roots, "/", pr))) else basename(pr)
+      # Case counts in a pattern only.
+      same <- !wild || grepl("^-i", test)
+      if (same) {
+        x <- tolower(x)
+        at <- tolower(at)
+      }
+      rx <- gsub("[!", "[^", utils::glob2rx(x), fixed = TRUE)
+      if (grepl("\\[[^/]+\\]", x)) rx <- gsub("\\[", "[", rx, fixed = TRUE)
+      fits <- function(y) tryCatch(any(suppressWarnings(grepl(rx, y))), error = function(e) FALSE)
+      all_in <- dir && by_path && fits(paste0(at, "/x")) && fits(paste0(at, "/x/y.z"))
+      covers <- fits(at) || all_in
+      lead <- sub("[*?[].*$", "", x)
+      text <- if (by_path) sub("^([.*]*/)+", "", x) else x
+      from_wild <- grepl("^[*?[]", text) || !nzchar(text)
+      hit <- covers || (by_path && (any(startsWith(lead, paste0(at, "/"))) || (wild && named())))
+      if (!hit) return(open)
+      c(TRUE, !covers, !from_wild || named(), FALSE)
+    }
   }
   sinks <- c("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")
   relative <- function(x) !grepl("^[/~]", x) & !x %in% sinks
@@ -3637,7 +3758,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         # undoes changes and is left alone.
         from <- ag_shell_git_source(sub_cmd, args[seq_along(args) >= own])
         if (!is.null(from) && !from$commit %in% c("HEAD", "@") &&
-            (any(from$paths %in% c(":/", ":/.")) || holds_protected(from$paths))) deny <- TRUE
+            (any(from$paths %in% c(":/", ":/.")) || any(held_in(from$paths)))) deny <- TRUE
       } else if (sub_cmd %in% c("apply", "am")) {
         if (names_protected(c(rest, cm$here)) || inside || suspect(rest, rdyn)) deny <- TRUE
       }
@@ -3677,21 +3798,28 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         ag_shell_base(inner[1]) %in% c(any_verbs, dest_verbs, "sed", "perl") &&
           !(ends_for_sure(tail_w, end) && ag_shell_exec_reads(inner, adyn[e + seq_along(inner)]))
       }, logical(1)))
-      # A search by name from a folder above a protected path finds it, as
-      # `find . -name DESCRIPTION` does.
-      reach <- paths[!pdyn | !vapply(paths, safe_text, NA)]
-      by_name <- (!length(paths) && !away) || any(grepl("[$`]", reach)) || holds_protected(reach)
-      if (by_name) {
-        by_name <- any(vapply(ag_shell_find_names(args), function(x) {
-          names_protected(x) || (grepl("^[^*?[/][^/]*[*?[]", x) && isTRUE(glob_protected(x)))
-        }, NA))
-      }
-      found_protected <- names_protected(paths) || piped_named() || inside ||
-        suspect(paths, pdyn) || by_name
+      found_protected <- names_protected(paths) || piped_named() || inside || suspect(paths, pdyn)
       if (("-delete" %in% args || exec_writes) && found_protected) deny <- TRUE
+      # A search by name from a folder above a protected path finds it, as
+      # `find . -name DESCRIPTION` does. A command run on it is judged below as
+      # if it was typed with that path.
+      by_name <- list()
+      if (!found_protected) {
+        reach <- paths[!pdyn | !vapply(paths, safe_text, NA)]
+        held <- if ((!length(paths) && !away) || any(grepl("[$`]", reach))) seq_along(protected)
+                else which(held_in(reach))
+        for (pk in held) {
+          for (e in ag_shell_find_reach(args, find_test(pk))) {
+            if (args[e] == "-delete") deny <- TRUE
+            else by_name[[length(by_name) + 1L]] <- list(at = e, path = protected[pk])
+          }
+        }
+      }
       # The command of each `-exec` is judged as a command too, so a shell
       # or a wrapper given there is read (`-exec sh -c 'rm ...' \;`).
-      for (e in exec_at) {
+      for (run in c(lapply(exec_at, function(e) list(at = e)), by_name)) {
+        if (deny) break
+        e <- run$at
         tail_w <- args[-seq_len(e)]
         tail_d <- adyn[-seq_len(e)]
         end <- which(tail_w %in% c(";", "+", "\\;"))[1]
@@ -3702,8 +3830,13 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         if (!length(tail_w) || ag_shell_base(tail_w[1]) == "find") next
         # `{}` stands for a path found: unknown when the search may reach a
         # protected path.
-        if (found_protected) {
-          at <- grepl("{}", tail_w, fixed = TRUE)
+        at <- grepl("{}", tail_w, fixed = TRUE)
+        if (!is.null(run$path)) {
+          if (!any(at)) next
+          path <- sub("/+$", "", run$path)
+          if (away && length(roots)) path <- paste0(roots[1], "/", path)
+          tail_w[at] <- gsub("{}", path, tail_w[at], fixed = TRUE)
+        } else if (found_protected) {
           tail_w[at] <- gsub("{}", "${found}", tail_w[at], fixed = TRUE)
           tail_d <- tail_d | at
         }

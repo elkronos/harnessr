@@ -243,3 +243,43 @@ test_that("a find that removes files is judged by where it starts, however it re
     expect_true(is.na(risks(cmd)$irreversible), label = cmd)
   }
 })
+
+test_that("a find by name is judged by the files its actions reach", {
+  protected <- c("DESCRIPTION", "NAMESPACE", "tests/", "AGENTS.md")
+  hit <- function(cmd, ...) harnessr:::ag_shell_writes_protected(cmd, protected, roots = "/work", ...)$deny
+  # These leave the protected files out, or only read them.
+  for (cmd in c("find . \\( -path ./tests -o -path ./.git \\) -prune -o -name '*.o' -delete",
+                "find . -type f ! \\( -name DESCRIPTION -o -name NAMESPACE \\) -name '*.bak' -delete",
+                "find . -path ./tests -a -prune -o -name '*.o' -exec rm {} +",
+                "find . -name DESCRIPTION -exec cp {} /tmp/backup/ \\;",
+                "find . -name DESCRIPTION -exec cp -t /tmp/backup {} +",
+                "find . -name DESCRIPTION -execdir cp {} DESCRIPTION.bak \\;",
+                "find . -name DESCRIPTION -exec rsync -a {} /tmp/backup/ \\;",
+                "find . -name DESCRIPTION -exec perl -ne print {} \\;",
+                "find . -name DESCRIPTION -exec sh -c 'cat \"$1\"' _ {} \\;",
+                "find . -name DESCRIPTION -exec rm build.log \\;",
+                "find . -name DESCRIPTION -print -o -name '*.o' -delete",
+                "find . -name '*.o' -delete -o -name DESCRIPTION -print",
+                "find . -name 'DESC*' ! -name DESCRIPTION -delete",
+                "find . -not -path './tests/*' -not -name DESCRIPTION -type f -name 'x*' -delete",
+                "find . -path ./old/DESCRIPTION -delete", "find . -name DESCRIPTION.bak -delete",
+                "find . -newer DESCRIPTION -name '*.o' -delete", "find . -name 'a*' -delete",
+                "find . -name '*.md' -delete", "find . -name \"$n\" -delete")) {
+    expect_false(hit(cmd), label = cmd)
+  }
+  for (cmd in c("find . \\( -name DESCRIPTION -o -name '*.o' \\) -delete",
+                "find . -name '*.o' -o -name DESCRIPTION -delete",
+                "find . ! -name '*.o' -name DESCRIPTION -exec rm {} \\;",
+                "find . ! -name DESCRIPTION -o -delete", "find . ! ! -name DESCRIPTION -delete",
+                "find . ! \\( ! -name DESCRIPTION \\) -delete",
+                "find . -path ./tests -prune -exec rm -rf {} +", "find . -type d -name tests -exec rm -rf {} +",
+                "find . -path './tests/*' ! -name 'helper*' -delete", "find . -path '*/tests/*' -delete",
+                "find . -path ./tests/testthat/a.R -delete", "find . -regex '.*/DESCRIPTION' -delete",
+                "find . -name NAMESPACE -print -exec cp /tmp/n {} \\;", "find . -name DESCRIPTION -exec mv {} /tmp \\;",
+                "find . -name DESCRIPTION -exec env sed -i s/a/b/ {} +",
+                "find . -name DESCRIPTION -exec sh -c 'rm \"$1\"' _ {} \\;",
+                "find . -name DESCRIPTION -exec sh -c 'echo x > {}' \\;", "find . -ipath ./description -delete",
+                "find . -name '*.o' -delete , -name DESCRIPTION -delete")) {
+    expect_true(hit(cmd), label = cmd)
+  }
+})
