@@ -789,12 +789,24 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
   if (kind == "extraction") attr(out, "fields") <- spec$fields
   msg <- sprintf("Read %d row(s): %d labelled, %d not yet labelled.", nrow(out),
                  nrow(out) - n_empty, n_empty)
+  # Advice on numbers of labels is about items, and several reviewers give an
+  # item several rows. One they disagree on counts on both sides.
+  n_items <- function(rows) length(unique(out[["item_id"]][rows]))
+  by_item <- function(is_pos, is_neg, words) {
+    n <- c(n_items(is_pos), n_items(is_neg))
+    list(few = min(n) < 50L,
+         text = if (n[1] == sum(is_pos) && n[2] == sum(is_neg)) ""
+                else sprintf(" By item: %d with %s, %d with %s.", n[1], words[1], n[2], words[2]))
+  }
   if (kind == "pairwise") {
     n_a <- sum(out[["preferred"]] %in% "A")
     n_b <- sum(out[["preferred"]] %in% "B")
     n_tie <- sum(out[["preferred"]] %in% "tie")
     msg <- paste0(msg, sprintf(" %d prefer A, %d B, %d tie.", n_a, n_b, n_tie))
-    if (min(n_a, n_b + n_tie) < 50L) {
+    each <- by_item(out[["preferred"]] %in% "A", out[["preferred"]] %in% c("B", "tie"),
+                    c("A", "B or tie"))
+    msg <- paste0(msg, each$text)
+    if (each$few) {
       msg <- paste0(msg, " Validating a judge with positive = \"A\" needs at least 50 A and ",
                     "50 B or tie.")
     }
@@ -803,9 +815,9 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
     n_pass <- sum(out[["verdict"]] %in% "pass")
     n_fail <- sum(out[["verdict"]] %in% "fail")
     msg <- paste0(msg, sprintf(" %d pass, %d fail.", n_pass, n_fail))
-    if (min(n_pass, n_fail) < 50L) {
-      msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
-    }
+    each <- by_item(out[["verdict"]] %in% "pass", out[["verdict"]] %in% "fail", c("pass", "fail"))
+    msg <- paste0(msg, each$text)
+    if (each$few) msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
   } else if (kind == "judge") {
     n_each <- vapply(vocab, function(l) sum(out[["verdict"]] %in% l), integer(1))
     msg <- paste0(msg, " ", paste(sprintf("'%s' %d", vocab, n_each), collapse = ", "), ".")
@@ -813,9 +825,11 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
       n_pass <- sum(out[["verdict"]] %in% rubric$pass_levels)
       n_fail <- sum(!is.na(out[["verdict"]])) - n_pass
       msg <- paste0(msg, sprintf(" %d in a pass level, %d not.", n_pass, n_fail))
-      if (min(n_pass, n_fail) < 50L) {
-        msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
-      }
+      in_pass <- out[["verdict"]] %in% rubric$pass_levels
+      each <- by_item(in_pass, !is.na(out[["verdict"]]) & !in_pass,
+                      c("a pass level", "another level"))
+      msg <- paste0(msg, each$text)
+      if (each$few) msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
     }
   }
   gr_msg(msg)
