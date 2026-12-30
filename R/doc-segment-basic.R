@@ -182,18 +182,20 @@ seg_paragraph_grouped <- function(doc, spec) {
 #' @noRd
 seg_sentence <- function(doc, spec, client, trace) {
   b <- doc$blocks
-  sents <- list(); meta <- list()
+  sents <- list(); meta <- list(); tight <- list()
   for (i in seq_len(nrow(b))) {
     s <- sentences_of(b$text[i])
     if (!length(s)) next
     sents[[length(sents) + 1L]] <- s
+    tight[[length(tight) + 1L]] <- tight_units(b$text[i], s)
     meta[[length(meta) + 1L]] <- b[rep(i, length(s)), c("page", "section", "block_id")]
   }
   if (!length(sents)) return(new_chunks(character(0), "sentence", spec))
   packed <- pack_units(unlist(sents, use.names = FALSE), spec$max_tokens,
                        spec$overlap_tokens, spec$min_tokens, joiner = " ",
                        meta = do.call(rbind, meta),
-                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec))
+                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec),
+                       tight = unlist(tight, use.names = FALSE))
   new_chunks(packed$text, "sentence", spec,
              page = packed$meta$page %||% NA_integer_,
              section = packed$meta$section %||% NA_character_,
@@ -243,11 +245,13 @@ seg_recursive <- function(doc, spec, client, trace) {
   # The separator is already attached to each piece, so pieces join with "".
   # But an overlap tail is rebuilt from words and carries no trailing separator,
   # so joining it with "" welded it onto the next word ("delta" + "alpha" ->
-  # "deltaalpha"), destroying both real words. Use a space when overlap is on.
+  # "deltaalpha"), destroying both real words. Use a space when overlap is on,
+  # but not where Chinese or Japanese text has none (see tight_units()).
   joiner <- if (spec$overlap_tokens > 0L) " " else ""
   packed <- pack_units(pieces, spec$max_tokens, spec$overlap_tokens, spec$min_tokens,
                        joiner = joiner,
-                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec))
+                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec),
+                       tight = if (nzchar(joiner)) tight_units(doc$text, pieces))
   new_chunks(packed$text, "recursive", spec)
 }
 

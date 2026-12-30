@@ -14,18 +14,23 @@ seg_semantic <- function(doc, spec, client, trace) {
     s <- sentences_of(doc$blocks$text[i]); if (length(s)) s else doc$blocks$text[i]
   })
   units <- unlist(unit_list, use.names = FALSE)
+  # Which sentences the document puts no space before (Chinese, Japanese).
+  tight <- unlist(lapply(seq_along(unit_list), function(i) {
+    tight_units(doc$blocks$text[i], unit_list[[i]])
+  }), use.names = FALSE)
   # Keep each unit's source block so page/section survive into the chunks.
   umeta <- doc$blocks[rep(seq_len(nrow(doc$blocks)), vapply(unit_list, length, integer(1))),
                       c("page", "section", "block_id"), drop = FALSE]
   keep_u <- has_content(units)
-  units <- units[keep_u]; umeta <- umeta[keep_u, , drop = FALSE]
+  units <- units[keep_u]; tight <- tight[keep_u]; umeta <- umeta[keep_u, , drop = FALSE]
   if (length(units) < 3L) {
     out <- seg_paragraph(doc, spec, client, trace); out$method <- "semantic->paragraph"
     return(out)
   }
   win <- as.integer(spec$semantic_window %||% 2L)
   ctx <- vapply(seq_along(units), function(i) {
-    paste(units[max(1L, i - win + 1L):i], collapse = " ")
+    ix <- max(1L, i - win + 1L):i
+    join_units(units[ix], tight[ix], " ")
   }, character(1))
   emb <- hr_embed(client, ctx, trace = trace, embedder = spec[["embedder", exact = TRUE]])
   src <- attr(emb, "embedding_source") %||% "api"
@@ -48,7 +53,7 @@ seg_semantic <- function(doc, spec, client, trace) {
   starts <- c(1L, cut_after + 1L)
   ends <- c(cut_after, length(units))
   pieces <- vapply(seq_along(starts), function(i)
-    paste(units[starts[i]:ends[i]], collapse = " "), character(1))
+    join_units(units[starts[i]:ends[i]], tight[starts[i]:ends[i]], " "), character(1))
   # Each piece takes the provenance its WHOLE span agrees on, by meta_over()'s
   # rule, not its first sentence's. Semantic boundaries ignore pages, so a
   # piece often runs from one page onto the next, and naming the first page
@@ -68,7 +73,8 @@ seg_semantic <- function(doc, spec, client, trace) {
   # the packer decides *how much*.
   packed <- pack_units(pieces, spec$max_tokens, spec$overlap_tokens, spec$min_tokens,
                        joiner = " ", meta = pmeta,
-                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec))
+                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec),
+                       tight = tight[starts])
   trace_note(trace, "segment.semantic",
              c(list(units = length(units), boundaries = length(cut_after),
                     threshold = round(thresh, 4), embedding_source = src),
