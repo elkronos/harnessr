@@ -43,9 +43,12 @@
 #' @param question The review question, for framing.
 #' @param client A `gr_client`.
 #' @param model,max_section_tokens,temperature Overrides for the writing calls.
-#' @param include_unclear Write from rows whose extraction was incomplete. Off by
-#'   default: a row with nothing in it adds nothing to the write-up,
-#'   and the count of skipped rows is reported either way.
+#' @param include_unclear Write also from rows with nothing extracted, and from
+#'   rows whose extraction was incomplete (status `"incomplete"`: some of the
+#'   requests failed, and the values are from the rest of the document). Off by
+#'   default: a row with nothing in it adds nothing to the write-up, and the
+#'   count of skipped rows is reported either way. Give [gr_claims()] the same
+#'   setting, since it numbers the studies by the rows kept.
 #' @param cite_style How citations appear in the finished prose. `"auto"` (the
 #'   default) names the studies when the table can name all of them and uses
 #'   markers when it cannot. `"author-year"` asks for names and warns if they
@@ -1282,10 +1285,12 @@ synth_studies <- function(tab, include_unclear = FALSE) {
 #' A duplicate is excluded even though it has perfectly good values, because it
 #' is the same study: counting it twice is the error the whole pipeline exists to
 #' avoid, and it is the easiest one to make here, where the rows all look alike.
+#' An `"incomplete"` row has real values from the part that was read, and is kept
+#' only when `include_unclear` asks for it.
 #' @noRd
 synth_usable <- function(tab, include_unclear) {
   ok <- if (is.null(tab[["status"]])) rep(TRUE, nrow(tab)) else
-    tab[["status"]] %in% c("ok", "restored", "duplicate")
+    tab[["status"]] %in% c("ok", "restored", "duplicate", if (isTRUE(include_unclear)) "incomplete")
   distinct <- if (is.null(tab[["duplicate_of"]])) rep(TRUE, nrow(tab)) else
     is.na(tab[["duplicate_of"]])
   filled <- if (isTRUE(include_unclear) || is.null(tab[["n_filled"]])) rep(TRUE, nrow(tab)) else
