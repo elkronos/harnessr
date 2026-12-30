@@ -908,14 +908,13 @@ wording_pick <- function(claims, v) {
 #' "lowers", "fewer"). A word of either side cancels one of the other, so a
 #' text with as many of each is unknown on that axis (NA).
 #'
-#' A negation makes a null finding only when an effect word follows it
-#' within two words ("did not significantly improve") or a comparative within
-#' three ("did not make sleep better"), and "no" only before a word for an
-#' effect, with any two words between them ("no effect", "no additional
-#' benefit", "no significant between-group difference"). The words of
-#' `.gr_claim_no_null` may not stand between, so "with no adverse events" or
-#' "no side effects" is not a null finding, nor is "no study without a
-#' benefit".
+#' A negation makes a null finding when an effect word follows it within two
+#' words ("did not significantly improve"), and "no" before a word for an
+#' effect ("no effect", "no significant difference"): `.gr_claim_null`, read
+#' anywhere in the text. Other wordings of a null finding also describe what
+#' came with an effect ("no mood changes"), so claim_null_open() reads them
+#' only where no effect is stated before them. Neither reads the absence of a
+#' harm ("no side effects") as a null finding.
 #' @noRd
 .gr_claim_negation <- paste0("(?:(?:\\bnot\\b|\\bcannot\\b|n't\\b)(?!\\s+only\\b)|\\bnever\\b|",
                              "\\bfail(?:s|ed|ing)? to\\b|\\bneither\\b|\\bnor\\b)")
@@ -923,23 +922,58 @@ wording_pick <- function(claims, v) {
                                 "alter|chang|differ|work|enhanc|harm|wors|impair|boost|predict|",
                                 "associat|relat|link|influenc|impact|effective|significant|",
                                 "protect|declin|diminish|elevat|prevent|shorten|lengthen)")
-# What a negation does not reach past: a harm, whose absence is no null
-# finding, a second negation, and a word that starts another phrase.
-.gr_claim_no_null <- paste0("(?!(?:side|adverse\\w*|harm\\w*|unwanted|undesir\\w*|untoward|unintended|",
-                            "negative|toxic\\w*|deleterious|detriment\\w*|ill|carry-?over|",
-                            "without|lack\\w*|fail\\w*|loss|doubt|longer|less|fewer|than|and|but|with|",
-                            "about|that|which|who|while|whereas)\\b)")
 .gr_claim_null <- c(
   paste0(.gr_claim_negation, "(?:\\s+[\\w-]+){0,2}?\\s+", .gr_claim_effect_verb),
-  paste0(.gr_claim_negation, "(?:\\s+", .gr_claim_no_null, "[\\w-]+){0,3}?\\s+",
-         "(?:better|worse|higher|lower|greater)\\b"),
-  paste0("\\bno\\s+(?:(?:statistically|clinically|or|significant|clear|measurable|meaningful|",
-         "detectable|reliable|overall|net|consistent|real|discernible|appreciable)\\s+)*",
-         "(?:", .gr_claim_no_null, "[\\w-]+\\s+){0,2}?",
+  paste0("\\bno\\s+(?:(?:statistically\\s+)?(?:significant|clear|measurable|meaningful|",
+         "detectable|reliable|overall|net|consistent|real|discernible|appreciable)\\s+)?",
          "(?:effects?|differences?|changes?|benefits?|improvements?|associations?|impacts?|",
          "relationships?|reductions?|increases?|gains?|advantages?|influence|evidence)\\b"),
   paste0("\\b(?:ineffective|unchanged|unaffected|unrelated|null|non-?significant|",
          "insignificant|no better|no worse)\\b"))
+
+# The other wordings (claim_null_open()). Words that only qualify an effect,
+# which may stand in any number between "no" and the effect.
+.gr_claim_qualifier <- paste0(
+  "(?:statistically|clinically|or|and|significant|clear|measurable|meaningful|detectable|",
+  "reliable|overall|net|consistent|real|discernible|appreciable|additional|added|extra|further|",
+  "between-group|clinical|statistical|important|relevant|substantial|marked|major|notable|",
+  "noticeable|apparent|lasting|long-term|short-term|such)")
+# What may not stand there or between a negation and a comparative: a harm,
+# whose absence is no null finding, a trait of the people studied, a second
+# negation, and a word that starts another phrase.
+.gr_claim_no_null <- paste0(
+  "(?!(?:side|adverse\\w*|harm\\w*|unwanted|undesir\\w*|untoward|unintended|negative|toxic\\w*|",
+  "deleterious|detriment\\w*|ill|carry-?over|withdrawal|rebound|hangover|bleeding|weight|",
+  "sex|gender|age|racial|ethnic|baseline|without|lack\\w*|fail\\w*|loss|doubt|longer|less|fewer|",
+  "than|and|but|with|about|that|which|who|while|whereas|despite|to|by|of|for|in|from|at|on|as|",
+  "because|due|when|if|until|after|before)\\b)")
+.gr_claim_comparative <- "(?:better|worse|higher|lower|greater|longer|shorter|larger|smaller|fewer|less)"
+.gr_claim_null_no <- c(
+  paste0("\\bno\\s+(?:", .gr_claim_qualifier, "\\s+)*",
+         "(?:effects?|differences?|changes?|benefits?|improvements?|associations?|impacts?|",
+         "relationships?|reductions?|increases?|gains?|advantages?|influence|evidence)\\b"),
+  # With a word of any kind between, "gain" and "increase" say too little:
+  # "no weight gain" is good news.
+  paste0("\\bno\\s+(?:", .gr_claim_qualifier, "\\s+)*(?:", .gr_claim_no_null, "[\\w-]+\\s+){1,2}?",
+         "(?:effects?|differences?|changes?|benefits?|improvements?|associations?|impacts?|",
+         "relationships?|reductions?|advantages?|influence)\\b"))
+.gr_claim_null_not <- c(
+  # The comparative ends its phrase, so "not restricted to higher-risk
+  # patients" and "could not tolerate higher doses" are not among these.
+  paste0(.gr_claim_negation, "(?:\\s+", .gr_claim_no_null, "[\\w-]+){0,3}?\\s+",
+         .gr_claim_comparative, "\\b(?=\\s*(?:$|[^\\w\\s-]|(?:than|with|in|for|after|at|among|",
+         "under|when|over|by|on|during|between|following|from|if|or|and|nor|overall|either|across|",
+         "compared|relative|versus|vs|within|without|per|but|while)\\b))"),
+  paste0(.gr_claim_negation, "(?:\\s+[\\w-]+ly)?\\s+(?:produce|give|yield|show|provide|have|achieve|",
+         "deliver|offer|cause|bring|lead to|result in)\\s+(?:", .gr_claim_no_null,
+         "[\\w-]+\\s+){0,2}?(?:", .gr_claim_comparative, "|rise|fall|drop)\\b"),
+  paste0(.gr_claim_negation, "(?:\\s+", .gr_claim_no_null, "[\\w-]+){0,2}?\\s+",
+         "(?:rise|fall|drop|grow|deteriorate)\\b",
+         "(?!\\s*-?(?:asleep|outs?|ill|pregnant|short|over|behind)\\b)"))
+# What a result is compared with: "no difference from placebo" is a null
+# finding wherever it stands.
+.gr_claim_comparator <- paste0("\\b(?:placebo|controls?|comparators?|comparison|groups|arms|sham|",
+                               "(?:usual|standard) care|wait(?:ing)?[ -]?list)\\b")
 .gr_claim_benefit <- paste0("\\b(?:improv\\w*|benefit\\w*|better|enhanc\\w*|help(?:s|ed|ful)?|",
                             "effective(?:ly|ness)?|protect\\w*|beneficial)\\b")
 .gr_claim_harm <- paste0("\\b(?:harm\\w*|wors\\w*|impair\\w*|detriment\\w*|damag\\w*|adversely|",
@@ -948,6 +982,86 @@ wording_pick <- function(claims, v) {
                        "boost\\w*|elevat\\w*|grow(?:s|n|ing)?|grew|greater|longer|larger)\\b")
 .gr_claim_down <- paste0("\\b(?:decreas\\w*|reduc\\w*|lower(?:s|ed|ing)?|less|fewer|declin\\w*|",
                          "diminish\\w*|drop(?:s|ped|ping)?|fell|falling|shorter|smaller)\\b")
+
+#' Whether a text, the part of a lower-case claim before some point, states an
+#' effect. A word of change that only describes what was given ("higher
+#' doses", "the reduced dose") does not, nor does an aim ("aimed to improve").
+#' @noRd
+claim_states_effect <- function(x) {
+  x <- gsub("\\b(?:aim|intend|design|attempt|tried|try|meant|expect)\\w*\\s+(?:to|at)\\s+[\\w-]+", " ",
+            x, perl = TRUE)
+  x <- gsub(paste0("(?:^|\\b(?:and|or|with|of)\\b)\\s*(?:the\\s+|an?\\s+)?(?:increas|reduc|decreas|",
+                   "rais|elevat|lower|higher|greater|longer|shorter|larger|smaller|fewer|less)",
+                   "(?:ed|ing)?\\s+(?=[a-z])"), " ", x, perl = TRUE)
+  x <- gsub("\\b(?:the|an?)\\s+(?:increas|reduc|decreas|rais|elevat|lower|improv|enhanc)ed\\s+", " ",
+            x, perl = TRUE)
+  any(vapply(c(.gr_claim_benefit, .gr_claim_harm, .gr_claim_up, .gr_claim_down), grepl,
+             logical(1), x = x, perl = TRUE))
+}
+
+#' A lower-case claim without the negations that are not about its effect: in
+#' "with no ..." and in a clause about the people studied ("who could not
+#' ..."), once an effect is stated before them. "Lowered HbA1c with no change
+#' in weight" states an effect. Only the negation is taken out, so one that
+#' follows it still counts. "Associated with no change" and "with no
+#' difference from placebo" are the finding itself, and stay.
+#' @noRd
+claim_own_negations <- function(x) {
+  people <- paste0("(?:patients|participants|people|persons|individuals|adults|children|women|men|",
+                   "those|trials|studies)\\s+(?:that|which)")
+  re <- paste0("\\b(?:with|at|despite)\\s+(?:little or\\s+)?no\\b|",
+               "\\b(?:who|whom|whose(?:\\s+[\\w-]+){1,3}?|", people, ")\\s+",
+               "(?:(?:could|did|do|does|had|have|has|were|was|are|is|can|would|will|may|might|",
+               "should|also|still|previously)\\s+)*(?:not|cannot|never|no|\\w+n't|failed to)\\b")
+  at <- gregexpr(re, x, perl = TRUE)[[1]]
+  if (at[1] < 0L) return(x)
+  # From the last, so the places before it stay as they were found.
+  for (k in rev(seq_along(at))) {
+    end <- at[k] + attr(at, "match.length")[k]
+    before <- substr(x, 1L, at[k] - 1L)
+    after <- substr(x, end, nchar(x))
+    prep <- grepl("^(?:with|at|despite)\\b", substr(x, at[k], end), perl = TRUE)
+    if (prep && (grepl("\\b(?:associat\\w*|link\\w*|correlat\\w*|relat\\w*|met|c[ao]me|left)\\s+$",
+                       before, perl = TRUE) ||
+                 grepl(paste0("^[^,;.]*\\bdifferen\\w*[^,;.]*", .gr_claim_comparator), after,
+                       perl = TRUE))) next
+    if (claim_states_effect(before)) x <- paste0(before, "...", after)
+  }
+  x
+}
+
+#' Whether a lower-case claim states no effect in a wording beyond
+#' `.gr_claim_null`: "no additional benefit", "did not make sleep better",
+#' "was not shorter", "did not rise". Such words count only where no effect is
+#' stated before them. The subject of a negated verb may hold a word of change
+#' ("higher doses were not better"), so there only the clauses before its own
+#' are looked at; and when the subject is the effect itself ("the benefit was
+#' not smaller in women"), it is there, unless a comparator is named.
+#' @noRd
+claim_null_open <- function(x) {
+  # A clause cut from its sentence: what stood before it is not known.
+  if (grepl("^\\s*with\\s+no\\b", x, perl = TRUE)) return(FALSE)
+  places <- function(re) {
+    at <- gregexpr(re, x, perl = TRUE)[[1]]
+    if (at[1] < 0L) integer(0) else at
+  }
+  for (re in .gr_claim_null_no) {
+    for (i in places(re)) if (!claim_states_effect(substr(x, 1L, i - 1L))) return(TRUE)
+  }
+  cut <- paste0("(?s)^.*(?:[,;:.()]|\\b(?:and|but|while|whereas|although|though|because|when|if|where|",
+                "unless|until)\\b)")
+  for (re in .gr_claim_null_not) {
+    for (i in places(re)) {
+      before <- substr(x, 1L, i - 1L)
+      own <- sub(cut, "", before, perl = TRUE)
+      if (claim_states_effect(substr(before, 1L, nchar(before) - nchar(own)))) next
+      if (grepl("\\b(?:benefit|effect|advantage|improvement)s?\\b", own, perl = TRUE) &&
+          !grepl(.gr_claim_comparator, substr(x, i, nchar(x)), perl = TRUE)) next
+      return(TRUE)
+    }
+  }
+  FALSE
+}
 
 #' How a claim's text points, read from its words (see `.gr_claim_null`): a
 #' data frame of `null` (logical), `valence` and `change` (1, -1 or NA), one
@@ -960,7 +1074,9 @@ claim_polarity <- function(text) {
   low <- gsub("\u2019", "'", low, fixed = TRUE)
   count <- function(re) vapply(gregexpr(re, low, perl = TRUE),
                                function(m) sum(m > 0L), integer(1))
-  null <- Reduce(`|`, lapply(.gr_claim_null, function(re) grepl(re, low, perl = TRUE)))
+  main <- vapply(low, claim_own_negations, character(1), USE.NAMES = FALSE)
+  null <- Reduce(`|`, lapply(.gr_claim_null, function(re) grepl(re, main, perl = TRUE))) |
+    vapply(main, claim_null_open, logical(1), USE.NAMES = FALSE)
   axis <- function(up, down) {
     d <- sign(count(up) - count(down))
     out <- as.integer(d)

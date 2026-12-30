@@ -774,3 +774,46 @@ test_that("a null finding is read as one whatever words stand before the effect"
          "No study without a benefit was found.", "There is no doubt about benefits.",
          "There were no dropouts and improvements were large."), rep(FALSE, 9L))
 })
+
+test_that("what came with a stated effect, or whom it was found in, makes no null finding", {
+  null <- function(...) ns$claim_polarity(c(...))$null
+  effects <- c("The drug lowered HbA1c with no weight gain.",
+               "The drug lowered HbA1c with no change in weight.",
+               "The drug improved survival with no bleeding increase.",
+               "Improved sleep with no rebound effects.", "Improved sleep with no withdrawal effects.",
+               "Therapy improved mood with no sex differences.",
+               "Exercise improved mood and no mood changes were seen later.",
+               "Reduced pain in adults who could not tolerate higher doses.",
+               "The drug improved sleep in women whose pain did not rise.",
+               "The benefit was not restricted to higher-risk patients.",
+               "The benefit is not explained by higher adherence.",
+               "The benefit was not smaller in older adults.")
+  expect_identical(null(effects), rep(FALSE, length(effects)))
+  expect_identical(finding_parts("The drug lowered HbA1c.",
+                                 "The drug lowered HbA1c with no weight gain."), 1L)
+  expect_identical(finding_parts("Therapy improved mood.",
+                                 "Therapy improved mood with no sex differences."), 1L)
+  # The finding itself, though a word of change or "with no" stands in it.
+  nulls <- c("Higher doses were not better than lower doses.",
+             "Increased screen time gave no additional benefit.",
+             "Higher doses were associated with no improvement.",
+             "The drug lowered pain with no significant difference from placebo.",
+             "The app aimed to improve sleep, with no effect.",
+             "Reduced salt in adults who did not exercise had no effect.",
+             "Reduced salt in adults who smoke did not lower pressure.",
+             "The benefit was not greater than with placebo.")
+  expect_identical(null(nulls), rep(TRUE, length(nulls)))
+})
+
+test_that("a negated word of direction is a null finding, as a negated effect is", {
+  null <- function(...) ns$claim_polarity(c(...))$null
+  expect_identical(null("Hospital stay was not shorter.", "Survival was not longer.",
+                        "Infarct size was not smaller.", "The scar was not larger.",
+                        "Blood pressure did not rise.", "Blood pressure did not fall.",
+                        "Weight did not drop.", "The tumour did not grow."), rep(TRUE, 8L))
+  expect_identical(finding_parts("Hospital stay was shorter.", "Hospital stay was not shorter."), 2L)
+  expect_identical(finding_parts("Survival was longer.", "Survival was not longer."), 2L)
+  expect_identical(finding_parts("Blood pressure rose.", "Blood pressure did not rise."), 2L)
+  expect_identical(null("Patients no longer smoked.", "People did not fall asleep.",
+                        "Sessions are not limited to longer ones."), rep(FALSE, 3L))
+})
