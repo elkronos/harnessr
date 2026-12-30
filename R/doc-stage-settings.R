@@ -9,8 +9,10 @@
 #' class, and nothing in a client but its model is kept. `prompts` names the
 #' system prompts of `.gr_prompts` the stage sends: each is recorded by an id
 #' made from its text, so two runs with the same id sent the same words.
+#' `texts` are prompts kept elsewhere, as a named vector of their texts.
 #' @noRd
-stage_settings <- function(..., client = NULL, prompts = character(0)) {
+stage_settings <- function(..., client = NULL, prompts = character(0),
+                           texts = character(0)) {
   text <- function(v) {
     if (is.null(v) || !length(v)) return(NULL)
     if (is.factor(v)) v <- as.character(v)
@@ -23,8 +25,9 @@ stage_settings <- function(..., client = NULL, prompts = character(0)) {
   given <- given[nzchar(names(given) %||% character(0)) & !duplicated(names(given), fromLast = TRUE)]
   out <- lapply(given, text)
   if (is.null(out$model)) out$model <- text(if (inherits(client, "gr_client")) client$model)
-  ids <- lapply(stats::setNames(prompts, sprintf("prompt %s", sub("_system$", "", prompts))),
-                function(p) substr(hr_hash(.gr_prompts[[p]]), 1L, 12L))
+  sent <- c(stats::setNames(.gr_prompts[prompts], sub("_system$", "", prompts)), as.list(texts))
+  ids <- lapply(sent, function(p) substr(hr_hash(p), 1L, 12L))
+  if (length(ids)) names(ids) <- paste("prompt", names(ids))
   Filter(Negate(is.null), c(out, ids))
 }
 

@@ -224,3 +224,21 @@ test_that("a write-up and its claims record the style, the references and the bi
   cm <- quiet(gr_claims(tab, question = "Q?", client = cl, bib = list(authors = "lead")))
   expect_identical(attr(cm, "settings")$bib, "authors=lead, year=year")
 })
+
+test_that("each revision pass is recorded by an id of the prompt it sent", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L, n_unverified = 0L,
+                    n = c(120L, 300L))
+  sent <- character(0)
+  cl <- hr_mock_client(function(m, p) {
+    sent <<- c(sent, m[[1]]$content)
+    "A benefit [study 1]."
+  })
+  s <- quiet(gr_synthesise(tab, outline = c(F = "f"), question = "Q?", client = cl,
+                           coherence = c("cut", "register")))
+  set <- attr(s, "settings")
+  id <- function(text) substr(harnessr:::hr_hash(text), 1L, 12L)
+  expect_identical(set[["prompt cut"]], id(sent[2]))
+  expect_identical(set[["prompt register"]], id(sent[3]))
+  expect_identical(grep("^prompt ", names(set), value = TRUE),
+                   c("prompt synthesise", "prompt cut", "prompt register"))
+})

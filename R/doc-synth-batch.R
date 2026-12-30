@@ -984,8 +984,8 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
          },
          revision_judge_effort = judge$effort),
     client = client,
-    prompts = c(if (is.null(claims)) "synthesise_system" else "claims_section_system",
-                if (length(passes)) "coherence_system"))
+    prompts = if (is.null(claims)) "synthesise_system" else "claims_section_system",
+    texts = .gr_revise_prompts[passes])
   out
 }
 
