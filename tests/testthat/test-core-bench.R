@@ -947,3 +947,93 @@ test_that("an environment changed with <<- keeps its settings in the arm's hash"
   s$prompt <- "q"
   expect_false(hr_arm("a", run)$hash == one)
 })
+
+test_that("a leftover function stays out of the hash when the code got its own from elsewhere", {
+  junk <- function(...) "leftover"
+  same <- function(code, name = "f", args = list("a", list(params = list(ask = toupper))), gives = "A") {
+    alone <- arm_with(code)
+    beside <- arm_with(code, stats::setNames(list(junk), name))
+    expect_identical(beside$hash, alone$hash, info = paste(deparse(code), collapse = " "))
+    # The leftover is indeed not what the call finds.
+    expect_identical(do.call(beside$run, args), gives, info = paste(deparse(code), collapse = " "))
+  }
+  same(quote(function(item, ctx) { f <- ctx$params$ask; f(item) }))
+  same(quote(function(item, ctx) { f <- ctx$params[["ask"]]; f(item) }))
+  same(quote(function(item, ctx) { f <- match.fun("toupper"); f(item) }))
+  same(quote(function(item, ctx) { f <- toupper; f(item) }))
+  same(quote(function(item, ctx) { f <- base::toupper; g <- f; g(item) }), "g")
+  same(quote(function(item, ctx) { f <- if (TRUE) toupper else tolower; f(item) }))
+  same(quote(function(item, ctx) { f <- switch("up", up = , big = toupper, tolower); f(item) }))
+  same(quote(function(item, ctx) { f <- Vectorize(function(z) toupper(z), USE.NAMES = FALSE); f(item) }))
+  same(quote(function(item, ctx) {
+    f <- NULL
+    for (k in 1) f <- ctx$params$ask
+    if (is.null(f)) item else f(item)
+  }))
+  same(quote(function(item, ctx) {
+    use <- function(x, f = NULL) if (is.null(f)) x else f(x)
+    use(item, ctx$params$ask)
+  }))
+  same(quote(function(item, ctx) {
+    use <- function(x, f) {
+      stopifnot(is.function(f))
+      vapply(x, f, "", USE.NAMES = FALSE)
+      f(x)
+    }
+    use(item, toupper)
+  }))
+  same(quote(function(item, ctx) {
+    tools <- list(tolower, toupper)
+    for (f in rev(tools)[1]) out <- f(item)
+    out
+  }))
+  # Text or a function that makes it.
+  same(quote(function(item, ctx) {
+    f <- ctx$params$ask
+    if (is.function(f)) f(item) else paste(f, item)
+  }))
+})
+
+test_that("a helper is in the hash when the local variable of its name is used as data", {
+  differs <- function(code) {
+    made <- lapply(1:2, function(by) {
+      arm_with(code, list(score = eval(bquote(function(...) .(by)), globalenv()), rate = function(x) 10))
+    })
+    expect_false(identical(made[[1]]$hash, made[[2]]$hash), info = paste(deparse(code), collapse = " "))
+    expect_false(identical(made[[1]]$run(1, list(n = 5)), made[[2]]$run(1, list(n = 5))))
+  }
+  differs(quote(function(item, ctx) { score <- if (item > 5) 1 else NULL; score(item) }))
+  differs(quote(function(item, ctx) { zero <- 0; score <- zero; score(item) }))
+  differs(quote(function(item, ctx) { score <- ctx$n; score + score(item) }))
+  differs(quote(function(item, ctx) { score <- rate(item); score(score) }))
+  differs(quote(function(item, ctx) { score <- score(item); paste(item, score(2)) }))
+  differs(quote(function(item, ctx) { score <- NULL; score(item) }))
+  differs(quote(function(item, ctx) { for (score in 1:2) out <- score(item); out }))
+  differs(quote(function(item, ctx) { use <- function(x, score = 0) score(x); use(item) }))
+  differs(quote(function(item, ctx) { score <- list(); score$a <- 1; score(item) }))
+  differs(quote(function(item, ctx) { score <- item[, drop = TRUE]; score(item) }))
+})
+
+test_that("an experiment goes on after a leftover function gets the name of a local one", {
+  g <- globalenv()
+  if (exists("ask", envir = g, inherits = FALSE)) stop("the workspace has an `ask`")
+  dir <- tempfile("exp-")
+  on.exit({
+    unlink(dir, recursive = TRUE, expand = FALSE)
+    suppressWarnings(rm("ask", envir = g))
+  }, add = TRUE)
+  run <- eval(quote(function(item, ctx) {
+    ask <- ctx$params$ask
+    ask(item)
+  }), g)
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = identical(arm$run(task$q, list(params = arm$params)), "I"))
+  }
+  go <- function(seeds) {
+    hr_experiment(list(a = hr_arm("a", run, params = list(ask = toupper))), list(t1 = list(q = "i")), runner, dir,
+                  seeds = seeds)
+  }
+  go(1L)
+  assign("ask", function(x) "leftover", envir = g)
+  expect_identical(go(1:2)$correct, c(TRUE, TRUE))
+})

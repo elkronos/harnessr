@@ -94,10 +94,16 @@
 #'   its own (an argument, a loop variable, a local variable) is not looked
 #'   up; one it may read before that is. In a call such as `score(x)` only a
 #'   function is looked up, as R does: one of yours named `score` counts even
-#'   when the code also has a number of that name. A value the code assigns
-#'   with `<<-` (a call counter, a log, a cache) is its state, not a setting,
-#'   and is not hashed, whichever of the functions the arm reaches assigns it,
-#'   so using a helper before the arm is built does not change the hash. Of an
+#'   when the code also has a number of that name. That is told from the code:
+#'   a local `score` that is given a number, text or a vector, or is used as
+#'   one (`score + 1`), is passed over, and any other (`ctx$params$score`, or
+#'   what a helper returns) is taken for the function the code calls. So when
+#'   a helper returns a number and the code does not show that it is one,
+#'   your function of that name is not seen: give the variable another name.
+#'   A value the code assigns with `<<-` (a call counter, a log, a cache) is
+#'   its state, not a setting, and is not hashed, whichever of the functions
+#'   the arm reaches assigns it, so using a helper before the arm is built
+#'   does not change the hash. Of an
 #'   environment `s` that the code finds by name, the parts it reads as
 #'   `s$prompt` or `s[["prompt"]]` are hashed, except those the arm's code
 #'   also assigns, which are state too. A part that only other code changes,
@@ -562,8 +568,8 @@ fp_names <- function(e) {
 #'
 #' The name in a call is another matter: R passes over a variable that is not
 #' a function, so `score(w)` finds the outer score() while `score` holds a
-#' number. It counts as read unless the variable is surely a function
-#' (fp_callable()).
+#' number. It counts as read when the variable may hold something other than a
+#' function (fp_callable()).
 #'
 #' Returns the `names` read as values and those `called`, and for each of the
 #' first in `fields` the parts of it the code reads (`s$prompt`, `s[["prompt"]]`), in `written` those it assigns
@@ -721,15 +727,38 @@ fp_reads <- function(f) {
   list(names = seen, called = called[nzchar(called)], fields = fields, written = written)
 }
 
-#' The variables of a function, or of one inside it, that hold a function
-#' wherever it calls them: those only ever given one that is written out
-#' there, and an argument or a loop variable that the code does nothing with
-#' but call.
+#' The variables of a function, or of one inside it, that a call by their name
+#' is taken to find: every one but those that hold something else at some
+#' point. R passes over such a variable, so that call may find a function
+#' outside.
+#'
+#' A variable holds something else when it is given a value that is surely no
+#' function (fp_gives_data()), or is used as only data can be: in arithmetic,
+#' with `[` or `$`, as a condition, in the arguments of its own call. NULL on
+#' its own says nothing: it is what a variable holds until it is given its
+#' function, and what an argument is when there is none. A value the code does
+#' not tell the kind of (`ctx$params$ask`, what a helper returns) is taken for
+#' a function, and so is one the code asks about with is.function(). Names are
+#' not told apart by the function they are in.
 #' @noRd
 fp_callable <- function(f) {
-  given <- other <- fun <- used <- character()
+  vars <- data <- tested <- character()
+  # Each value given to a variable: its name, and the code of the value.
+  given <- list()
+  give <- function(to, value) {
+    vars <<- c(vars, to)
+    given <<- c(given, list(list(to = to, value = value)))
+  }
+  empty <- function(e) identical(e, quote(expr = ))
+  is_data <- function(e) {
+    # A name standing on its own is used as data here.
+    if (is.name(e)) data <<- c(data, as.character(e))
+  }
+  arguments <- function(a) {
+    for (v in names(a)) if (empty(a[[v]])) vars <<- c(vars, v) else give(v, a[[v]])
+    scan(a)
+  }
   scan <- function(e) {
-    if (is.name(e)) used <<- c(used, as.character(e))
     if (is.pairlist(e) || is.expression(e)) for (i in seq_along(e)) scan_at(e, i)
     if (!is.call(e)) return(NULL)
     op <- if (is.name(e[[1L]])) as.character(e[[1L]]) else ""
@@ -737,34 +766,109 @@ fp_callable <- function(f) {
     if (op %in% c("::", ":::")) return(NULL)
     if (op == "") scan(e[[1L]])
     if (op == "function") {
-      given <<- c(given, names(e[[2L]]))
-      scan(e[[2L]])
+      arguments(e[[2L]])
       return(scan(e[[3L]]))
     }
-    if (op %in% c("$", "@") && n == 3L) return(scan(e[[2L]]))
-    from <- 2L
-    if (op %in% c("<-", "=", "<<-", "for") && n > 2L && !is.call(e[[2L]])) {
-      to <- as.character(e[[2L]])
-      made <- is.call(e[[3L]]) && identical(e[[3L]][[1L]], as.name("function"))
-      if (op == "for") {
-        given <<- c(given, to)
-      } else if (made) {
-        fun <<- c(fun, to)
-      } else {
-        other <<- c(other, to)
+    if (op %in% c("<-", "=", "<<-") && n == 3L) {
+      to <- e[[2L]]
+      if (!is.call(to)) {
+        give(as.character(to), e[[3L]])
+        return(scan(e[[3L]]))
       }
-      from <- 3L
     }
-    for (i in seq_len(n)) if (i >= from) scan_at(e, i)
+    if (op == "for" && n == 4L) {
+      over <- e[[3L]]
+      # What is in a list, or in a part of one, may be functions.
+      held <- fp_op(over) %in% c(.hr_fp_holders, "[", "rev", "unique", "rep")
+      if (!held && fp_gives_data(over)) data <<- c(data, as.character(e[[2L]]))
+      vars <<- c(vars, as.character(e[[2L]]))
+      is_data(over)
+      scan(over)
+      return(scan(e[[4L]]))
+    }
+    if (n > 1L && op %in% c("if", "while", "$", "[[") && !empty(e[[2L]])) is_data(e[[2L]])
+    if (op == "[[" || op %in% .hr_fp_takes_data) {
+      for (i in seq_len(n)[-1L]) if (!empty(e[[i]])) is_data(e[[i]])
+    }
+    if (op == "is.function" && n == 2L && is.name(e[[2L]])) tested <<- c(tested, as.character(e[[2L]]))
+    for (i in seq_len(n)[-1L]) if (identical(e[[i]], e[[1L]])) is_data(e[[i]])
+    for (i in seq_len(n)[-1L]) if (!(op == "$" && i == 3L)) scan_at(e, i)
     NULL
   }
   # An empty argument is nothing to look at.
-  scan_at <- function(e, i) if (!identical(e[[i]], quote(expr = ))) scan(e[[i]])
-  given <- names(formals(f))
-  scan(formals(f))
+  scan_at <- function(e, i) if (!empty(e[[i]])) scan(e[[i]])
+  arguments(formals(f))
   scan(body(f))
-  setdiff(c(given, fun), c(other, intersect(given, used)))
+  # One variable given another has what that one has.
+  repeat {
+    more <- vapply(given, function(g) !g$to %in% data && fp_gives_data(g$value, data), logical(1))
+    if (!any(more)) break
+    data <- c(data, vapply(given[more], `[[`, "", "to"))
+  }
+  # One that is only ever NULL, or what its own call returned, had its
+  # function from outside.
+  to <- vapply(given, `[[`, "", "to")
+  blank <- vapply(given, function(g) is.null(g$value) || identical(fp_op(g$value), g$to), logical(1))
+  assigned <- setdiff(to[blank], c(to[!blank], names(formals(f)), fp_arguments(body(f))))
+  setdiff(vars, setdiff(c(data, assigned), tested))
 }
+
+#' The names of the arguments of the functions written inside some code.
+#' @noRd
+fp_arguments <- function(e) {
+  if (!is.call(e) && !is.pairlist(e)) return(character())
+  own <- if (identical(fp_op(e), "function")) names(e[[2L]])
+  c(own, unlist(lapply(as.list(e), fp_arguments), use.names = FALSE))
+}
+
+#' The name of what a call calls, or "" when it is not a call by a name.
+#' @noRd
+fp_op <- function(e) if (is.call(e) && is.name(e[[1L]])) as.character(e[[1L]]) else ""
+
+#' Is what this code gives something other than a function, at least in one of
+#' its branches? NULL, and code that does not show it, count as no. `data`
+#' are the variables known to hold something else.
+#' @noRd
+fp_gives_data <- function(e, data = character()) {
+  if (is.null(e)) return(FALSE)
+  if (is.name(e)) return(as.character(e) %in% data)
+  if (!is.call(e)) return(!is.function(e))
+  op <- fp_op(e)
+  if (op %in% c(.hr_fp_takes_data, .hr_fp_gives_data, .hr_fp_holders)) return(TRUE)
+  n <- length(e)
+  if (n < 2L) return(FALSE)
+  at <- switch(op,
+    "{" = n,
+    "<-" = , "=" = , "<<-" = 3L,
+    "if" = , "switch" = seq_len(n)[-(1:2)],
+    "%||%" = 2:3,
+    "(" = , invisible = , identity = , force = , suppressWarnings = , suppressMessages = , try = ,
+    tryCatch = 2L)
+  for (i in at) {
+    # An empty branch of a switch() goes on to the next one.
+    if (i <= n && !identical(e[[i]], quote(expr = )) && fp_gives_data(e[[i]], data)) return(TRUE)
+  }
+  FALSE
+}
+
+# Functions of base R that are of no use on a function, and give none.
+.hr_fp_takes_data <- c(
+  "+", "-", "*", "/", "^", "%%", "%/%", "%in%", ":", "!", "&", "|", "&&", "||",
+  "==", "!=", "<", ">", "<=", ">=", "[",
+  "sum", "prod", "mean", "max", "min", "range", "abs", "sqrt", "exp", "log", "round", "floor", "ceiling",
+  "cumsum", "any", "all", "seq_len", "rep", "rev", "sort", "order", "unique",
+  "paste", "paste0", "nchar", "toupper", "tolower", "trimws", "substr", "substring", "strsplit", "startsWith",
+  "endsWith", "cat", "as.numeric", "as.double", "as.integer", "as.logical", "nzchar")
+
+# Those that take anything and give no function.
+.hr_fp_gives_data <- c(
+  "numeric", "double", "integer", "character", "logical", "vector", "matrix", "data.frame", "seq", "seq_along",
+  "length", "nrow", "ncol", "names", "class", "is.na", "isTRUE", "isFALSE", "is.null", "is.function", "is.character",
+  "is.numeric", "identical", "inherits", "sprintf", "format", "sub", "gsub", "grepl", "vapply", "nlevels", "Sys.time",
+  "new.env", "~")
+
+# Those that give no function but may hold some.
+.hr_fp_holders <- c("list", "c", "lapply", "sapply", "Map", "Filter", "unlist", "as.list")
 
 #' Is `x` an environment that may hold settings: one with no class (a client,
 #' a trace and a governor have one) and no name?
