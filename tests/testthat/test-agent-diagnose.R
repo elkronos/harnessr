@@ -152,3 +152,19 @@ test_that("a conversation's ledger proposals are not the run's own requests", {
                   function(l) list(label = l))
   expect_identical(harnessr:::ag_diag_own_requests(steps), c(TRUE, FALSE, FALSE, FALSE))
 })
+
+test_that("views whose request is not on the trace are not repeat views", {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  view <- function(step, id) {
+    local_step(step, event = "tool", name = "view", call_id = id, status = "ok", seconds = 0.1,
+               observation = paste("file", id))
+  }
+  diag_run(root, "unknown/seed-1", list(view(1, "c1"), view(2, "c2")))
+  diag_run(root, "known/seed-1", list(
+    model_step(1, 0, 100, list(call("c1", "view", path = "R/a.R"), call("c2", "view", path = "R/a.R"))),
+    view(2, "c1"), view(3, "c2")))
+  r <- ag_diagnose(root)$runs
+  expect_identical(r$repeat_views[r$task == "unknown"], 0L)
+  expect_identical(r$repeat_views[r$task == "known"], 1L)
+})

@@ -454,7 +454,9 @@ ag_diag_run <- function(dir) {
       }
       # Repeat views: the same lines of a file no call has changed since.
       # A shell command may change anything, so it forgets every view.
+      # A view whose request is not on the trace names no file, so it repeats none.
       if (identical(name, "view") && identical(status, "ok")) {
+        if (is.null(cl)) next
         key <- paste(args$path %ag||% "", args$start %ag||% "", args$end %ag||% "", sep = "|")
         if (isTRUE(views[[key]])) n_views <- n_views + 1L
         views[[key]] <- TRUE
