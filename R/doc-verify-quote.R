@@ -1162,6 +1162,11 @@ sentence_marks <- function(src) {
 #' may the passage after one start there. One that always has a word after it
 #' (.gr_stop_inside: "vs.", "Dr.") ends none before anything. Any other stop
 #' before a capital is a sentence end, as in "in the U.S. The rest".
+#'
+#' A single capital is an initial before a lower-case letter ("S. aureus"),
+#' and before a capitalised name where what stands before it leads up to a
+#' name ("the trial of J. Smith"). After a label noun it is a label, whose stop
+#' may end the sentence: "vitamin C.", "group A.".
 #' @noRd
 abbreviation_stop <- function(at, src) {
   lc <- src$memo$lc %||% utf8ToInt(src$text)
@@ -1170,6 +1175,9 @@ abbreviation_stop <- function(at, src) {
   out <- integer(length(at))
   k <- which(lc[at] == 46L & at < length(lc))
   k <- k[lc[at[k] + 1L] == 32L]
+  if (!length(k)) return(out)
+  out[k[initial_stop(at[k], cp)]] <- 1L
+  k <- k[out[k] == 0L]
   if (!length(k)) return(out)
   before <- vapply(at[k], function(i) intToUtf8(lc[max(1L, i - 11L):i]), "")
   inside <- grepl(.gr_stop_inside, before, perl = TRUE)
@@ -1191,10 +1199,37 @@ abbreviation_stop <- function(at, src) {
   out
 }
 
-.gr_stop_abbrev <- paste0("(?<![\\p{L}\\p{N}.])(?:(?:\\p{L}\\.){2,}|",
-                          "(?:cf|al|ca|mr|ms|st|inc|ltd|etc|resp|bzw)\\.)$")
+.gr_stop_abbrev <- paste0("(?<![\\p{L}\\p{N}.])(?:(?:\\p{L}\\.){2,}|ph\\.d\\.|",
+                          "(?:cf|al|ca|mr|ms|st|inc|ltd|bzw|", .gr_abbrev_lower, ")\\.)$")
 
 .gr_stop_inside <- "(?<![\\p{L}\\p{N}.])(?:e\\.g|i\\.e|vs|approx|figs?|dr|prof|mrs)\\.$"
+
+#' Which of the full stops at `at` follow an initial (abbreviation_stop()).
+#' `cp` keeps case, and has two places before the text.
+#' @noRd
+initial_stop <- function(at, cp) {
+  out <- logical(length(at))
+  c1 <- cp[at + 1L]
+  c0 <- cp[at]
+  k <- which((c1 >= 65L & c1 <= 90L | c1 > 127L) & (c0 <= 41L | c0 == 91L | c0 > 127L))
+  for (i in k) {
+    p <- at[i] + 2L
+    after <- intToUtf8(cp[(p + 1L):min(length(cp), p + 24L)])
+    before <- intToUtf8(cp[max(1L, p - 40L):p])
+    if (!grepl("\\p{Lu}\\.$", before, perl = TRUE) || grepl(.gr_label_before, before, perl = TRUE)) next
+    out[i] <- grepl("^\\s[\"'(\\[\u2018\u201c]?\\p{Ll}", after, perl = TRUE) ||
+      (grepl("^\\s\\p{Lu}[\\p{Ll}.]", after, perl = TRUE) &&
+         !grepl(.gr_opener_after, after, perl = TRUE) && grepl(.gr_name_before, before, perl = TRUE))
+  }
+  out
+}
+
+.gr_label_before <- paste0("(?<![\\p{L}\\p{N}])(?i:", paste(.gr_label_nouns, collapse = "|"), ")\\s\\p{Lu}\\.$")
+
+.gr_opener_after <- paste0("^\\s(?:", paste(.gr_openers, collapse = "|"), ")(?![\\p{L}\\p{N}.])")
+
+.gr_name_before <- paste0("(?:(?<![\\p{L}\\p{N}])(?i:by|of|from|dr\\.?|prof\\.?|mr\\.?|mrs\\.?|ms\\.?)|",
+                          "\\p{Lu}\\p{Ll}+,? (?:and|&)|(?<!\\p{L})\\p{Lu}\\.)\\s\\p{Lu}\\.$")
 
 #' The innermost bracket pairs of code points `lc`, opening with `open` and
 #' closing with `close`, that .gr_aside reads as an aside: 1 to 201

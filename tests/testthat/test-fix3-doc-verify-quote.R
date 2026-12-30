@@ -154,3 +154,20 @@ test_that("the micro sign and the Greek letter mu are the same unit in a quotati
   # Another unit is still another dose.
   expect_false(harnessr:::verify_spans(sub("\u00b5g", "mg", micro), mu)$verified)
 })
+
+test_that("words with an initial or a species name in them may be left out of a quotation", {
+  ok <- function(q, s) harnessr:::verify_spans(q, s)$verified
+  expect_true(ok("Treatment of adults ... reduced mortality.",
+                 "Treatment of adults with S. aureus reduced mortality."))
+  expect_true(ok("Treatment ... reduced mortality.", "Treatment of E. coli infection reduced mortality."))
+  expect_true(ok("Treatment ... reduced mortality.",
+                 "Treatment in the trial of J. Smith reduced mortality."))
+  expect_true(ok("Treatment ... reduced mortality.",
+                 "Treatment in the trial of J. R. Smith and K. Jones reduced mortality."))
+  expect_true(ok("Treatment ... reduced mortality.", "Treatment for 5 min. on average reduced mortality."))
+  # The words left out are still read, and a label's stop still ends a sentence.
+  expect_false(ok("Treatment ... reduced mortality.", "Treatment of E. coli infection never reduced mortality."))
+  expect_false(ok("Revenue ... rose by a third.", "Revenue fell in group A. Costs rose by a third."))
+  expect_false(ok("Treatment ... rose by a third.", "Treatment lowered protein C. Mortality rose by a third."))
+  expect_false(ok("Revenue ... rose by a third.", "Revenue fell in the U.S. Costs rose by a third."))
+})
