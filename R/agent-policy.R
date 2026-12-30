@@ -61,7 +61,8 @@ ag_protected_default <- function() {
 #'     `eval` more than three deep. The rules fail closed, not open.}
 #'   These judge the commands a line runs, not its text: a word inside code
 #'   being written to a file, or a variable named `nc`, is not a command.
-#'   Wrappers (`env`, `timeout`, `xargs`), `sh -c`, `eval` and command
+#'   Wrappers (`env`, `timeout`, `xargs`, `xvfb-run`, `strace`, `su -c` and
+#'   the like), `sh -c`, `eval` and command
 #'   substitutions are read inside.
 #'   \item{`protected_write`}{A shell command that writes to a protected
 #'     path is denied. Each write is judged by its target: an output

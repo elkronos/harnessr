@@ -157,3 +157,32 @@ test_that("a protected file found by name, or in a folder put back whole, is a w
   expect_true(hit("git -C /work checkout HEAD~1 .", roots = "/work"))
   expect_false(hit("cd /tmp && find . -name DESCRIPTION -delete", roots = "/work"))
 })
+
+test_that("the command behind a less common wrapper is judged", {
+  inside <- c("xvfb-run -a %s", "xvfb-run -s '-screen 0 1024x768x24' %s", "xvfb-run %s",
+              "xvfb-run --server-args='-screen 0' %s", "strace %s", "strace -f -o log %s",
+              "strace -e trace=file %s", "ltrace -o log %s", "fakeroot %s", "fakeroot -- %s",
+              "setarch x86_64 -R %s", "setarch -R %s", "setarch x86_64 %s", "unshare -rn %s",
+              "unshare --map-user 0 %s", "numactl --cpunodebind=0 %s", "numactl -N 0 -m 0 %s",
+              "prlimit --nofile=10 %s", "systemd-run --user --pipe %s", "systemd-run -p A=b %s",
+              "pkexec %s", "pkexec --user joe %s", "runuser -u joe %s", "runuser -u joe -- %s",
+              "su -c '%s'", "su joe -c '%s'", "su - joe -c '%s'", "su -l joe --command='%s'",
+              "su -lc '%s' joe", "runuser joe -c '%s'", "runuser -l joe --session-command '%s'",
+              "env A=1 xvfb-run -a %s", "xvfb-run -a timeout 5 %s")
+  for (form in inside) {
+    line <- function(cmd) sub("%s", cmd, form, fixed = TRUE)
+    expect_identical(risks(line("git push"))$irreversible, "git_push", label = form)
+    expect_identical(risks(line("curl x.org"))$network, "fetch", label = form)
+    expect_identical(risks(line("rm -rf ~"))$irreversible, "rm_root", label = form)
+    expect_true(writes(line("rm tests/a.R")), label = form)
+    expect_false(writes(line("cat tests/a.R")), label = form)
+    expect_identical(risks(line("ls R")), list(irreversible = NA_character_, network = NA_character_,
+                                               opaque = NA_character_), label = form)
+  }
+  # With no command they start a shell, which runs what it is sent.
+  expect_identical(risks("echo 'git push' | su joe")$opaque, "shell_reads_pipe")
+  expect_identical(risks("echo 'git push' | unshare -r")$opaque, "shell_reads_pipe")
+  expect_true(is.na(risks("su joe run.sh")$opaque))
+  # A name that is only mentioned runs nothing.
+  expect_true(is.na(risks("grep -r su R/ && echo strace git push")$irreversible))
+})

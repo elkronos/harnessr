@@ -1599,6 +1599,32 @@ ag_shell_opts_with_arg <- list(
                "--delimiter", "--delay", "--timeout", "--retries", "--joblog", "--results",
                "--tmpdir", "--wd", "--workdir", "--sshlogin", "--colsep", "--memfree", "--load",
                "--nice", "--halt", "--tagstring", "--env"),
+  `xvfb-run` = c("-e", "-f", "-n", "-p", "-s", "-w", "--error-file", "--auth-file",
+                 "--server-num", "--xauth-protocol", "--server-args", "--wait"),
+  strace = c("-a", "-b", "-e", "-E", "-I", "-o", "-O", "-p", "-P", "-s", "-S", "-u", "-U", "-X",
+             "--attach", "--argv0", "--columns", "--detach-on", "--env", "--interruptible",
+             "--output", "--string-limit", "--summary-columns", "--summary-sort-by",
+             "--summary-syscall-overhead", "--trace", "--trace-path", "--user"),
+  ltrace = c("-a", "-A", "-D", "-e", "-F", "-l", "-n", "-o", "-p", "-s", "-u", "-w", "-x",
+             "--align", "--config", "--debug", "--indent", "--library", "--output", "--where"),
+  fakeroot = c("-l", "-f", "-s", "-i", "-b", "--lib", "--faked"),
+  unshare = c("-S", "-G", "-R", "-w", "-l", "--setuid", "--setgid", "--root", "--wd",
+              "--propagation", "--setgroups", "--map-user", "--map-users", "--map-group",
+              "--map-groups", "--monotonic", "--boottime", "--load-interp"),
+  numactl = c("-C", "-i", "-m", "-N", "-p", "-P", "-w", "--physcpubind", "--interleave",
+              "--membind", "--cpunodebind", "--preferred", "--preferred-many",
+              "--weighted-interleave"),
+  prlimit = c("-p", "-o", "--pid", "--output"),
+  `systemd-run` = c("-E", "-H", "-M", "-p", "-u", "--description", "--gid", "--host", "--machine",
+                    "--nice", "--on-active", "--on-boot", "--on-calendar", "--on-startup",
+                    "--on-unit-active", "--on-unit-inactive", "--path-property", "--property",
+                    "--service-type", "--setenv", "--slice", "--socket-property",
+                    "--timer-property", "--uid", "--unit", "--working-directory"),
+  pkexec = c("-u", "--user"),
+  su = c("-c", "-g", "-G", "-s", "-w", "--command", "--session-command", "--group",
+         "--supp-group", "--shell", "--whitelist-environment"),
+  runuser = c("-c", "-g", "-G", "-s", "-u", "-w", "--command", "--session-command", "--group",
+              "--supp-group", "--shell", "--user", "--whitelist-environment"),
   git = c("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix",
           "--config-env", "--attr-source"), truncate = c("-s", "-r", "--size", "--reference"),
   # `-r file` gives touch its times: that file is only read.
@@ -1629,7 +1655,11 @@ ag_shell_opts_with_arg <- list(
 ag_shell_wrappers <- c("env", "nohup", "nice", "timeout", "stdbuf", "command", "builtin", "exec",
                        "xargs", "sudo", "doas", "time", "setsid", "ionice", "flock", "taskset",
                        "chrt", "busybox", "unbuffer", "chroot", "script", "caffeinate",
-                       "watch", "arch")
+                       "watch", "arch", "xvfb-run", "strace", "ltrace", "fakeroot", "setarch",
+                       "unshare", "numactl", "prlimit", "systemd-run", "pkexec", "runuser", "su",
+                       "linux32", "linux64")
+# Those that start a shell when they are given no command.
+ag_shell_wrapper_shells <- c("script", "chroot", "su", "runuser", "unshare", "fakeroot", "setarch")
 ag_shell_wrapper_operands <- c(timeout = 1L, flock = 1L, taskset = 1L, chrt = 1L, chroot = 1L,
                                script = 1L)
 
@@ -1642,8 +1672,55 @@ ag_shell_coproc <- function(w) {
   else 1L
 }
 
+#' The words of a wrapper in the order the readers take them
+#'
+#' `setarch x86_64 -R cmd` names the machine before its options: that word is
+#' left out. `su` and `runuser` take options behind the user's name too
+#' (`su user -c 'cmd'`): they come first here, and the user, the lone `-` and
+#' the `--` are left out. What is left goes to the user's shell, as `sh file`,
+#' or with `runuser -u user cmd` is the command itself.
+#' @param verb The wrapper.
+#' @param w The words after it.
+#' @return A list: `at`, the places of the words to read, in order, and `sh`,
+#'   how many of them come before the arguments of a shell, `NA` for none.
+#' @noRd
+ag_shell_wrapper_order <- function(verb, w) {
+  at <- seq_along(w)
+  if (verb == "setarch" && length(w) && !startsWith(w[1], "-")) at <- at[-1]
+  if (!verb %in% c("su", "runuser")) return(list(at = at, sh = NA_integer_))
+  takes <- ag_shell_opts_with_arg[[verb]]
+  opts <- integer(0)
+  rest <- integer(0)
+  named <- FALSE
+  j <- 1L
+  while (j <= length(w)) {
+    if (w[j] == "--") {
+      rest <- c(rest, at[at > j])
+      break
+    }
+    if (startsWith(w[j], "-") && nchar(w[j]) > 1L) {
+      n <- if (ag_shell_opt_takes(w[j], takes)) 2L else 1L
+      if (verb == "runuser" && grepl("^(-[flmpP]*u|--user)", w[j])) named <- TRUE
+      opts <- c(opts, at[at >= j & at < j + n])
+      j <- j + n
+      # Behind `runuser -u user` the command starts at the first word that is
+      # no option, and its own options follow.
+      next
+    }
+    if (named) {
+      rest <- at[at >= j]
+      break
+    }
+    if (w[j] != "-") rest <- c(rest, j)
+    j <- j + 1L
+  }
+  if (named) return(list(at = c(opts, rest), sh = NA_integer_))
+  rest <- rest[-1]
+  list(at = c(opts, rest), sh = if (length(rest)) length(opts) else NA_integer_)
+}
+
 #' The command string a wrapper's option carries, when a word is one:
-#' `env -S` and `script -c`
+#' `env -S`, `script -c`, `su -c` and `runuser -c`
 #' @param verb The wrapper.
 #' @param w Words, the option first.
 #' @return As ag_shell_env_split().
@@ -1651,15 +1728,13 @@ ag_shell_coproc <- function(w) {
 ag_shell_run_option <- function(verb, w) {
   if (verb == "env") return(ag_shell_env_split(w))
   none <- list(text = NA_character_, separate = FALSE)
-  if (verb != "script") return(none)
+  flags <- switch(verb, script = "^-[aefqr]*c", su = , runuser = "^-[flmpP]*c", return(none))
   a <- w[1]
-  if (a == "--command" || grepl("^-[aefqr]*c$", a)) {
+  if (a %in% c("--command", "--session-command") || grepl(paste0(flags, "$"), a)) {
     return(list(text = if (length(w) > 1L) w[2] else "", separate = TRUE))
   }
-  if (grepl("^--command=", a)) return(list(text = sub("^[^=]*=", "", a), separate = FALSE))
-  if (grepl("^-[aefqr]*c.", a)) {
-    return(list(text = sub("^-[aefqr]*c", "", a), separate = FALSE))
-  }
+  if (grepl("^--(session-)?command=", a)) return(list(text = sub("^[^=]*=", "", a), separate = FALSE))
+  if (grepl(paste0(flags, "."), a)) return(list(text = sub(flags, "", a), separate = FALSE))
   none
 }
 
@@ -3276,6 +3351,16 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       if (any(b[drop])) built <<- TRUE
       w <<- w[-drop]; d <<- d[-drop]; b <<- b[-drop]; q <<- q[-drop]
     }
+    # The words as ag_shell_wrapper_order() gives them, with the shell that
+    # takes the last ones put before them.
+    reorder <- function(o) {
+      put <- function(x, sh) {
+        x <- x[o$at]
+        if (is.na(o$sh)) x else append(x, sh, after = o$sh)
+      }
+      if (any(b[!seq_along(b) %in% o$at])) built <<- TRUE
+      w <<- put(w, "sh"); d <<- put(d, FALSE); b <<- put(b, FALSE); q <<- put(q, FALSE)
+    }
     note_env <- function(x, dyn) {
       env_script <<- ag_shell_env_worse(env_script,
                                         ag_shell_env_script(x, dyn, !isFALSE(work$shell),
@@ -3311,6 +3396,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         if (verb == "xargs") fed <- TRUE
         last <- verb
         cut(1L)
+        reorder(ag_shell_wrapper_order(verb, w))
         takes <- opts_with_arg[[verb]]
         # A wrapper's options, and for env its assignments and a lone `-`.
         while (length(w) && ((startsWith(w[1], "-") && nchar(w[1]) > 1L) ||
@@ -3371,7 +3457,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       # command from what xargs reads.
       if (fed && last != "xargs" && named_line()) deny <- TRUE
       # With no command these start a shell, which reads the standard input.
-      if (last %in% c("script", "chroot") && !ran && named_line()) deny <- TRUE
+      if (last %in% ag_shell_wrapper_shells && !ran && named_line()) deny <- TRUE
       next
     }
     verb <- ag_shell_base(w[1])
@@ -3884,6 +3970,16 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       if (any(b[drop])) built <<- TRUE
       w <<- w[-drop]; d <<- d[-drop]; b <<- b[-drop]; q <<- q[-drop]
     }
+    # The words as ag_shell_wrapper_order() gives them, with the shell that
+    # takes the last ones put before them.
+    reorder <- function(o) {
+      put <- function(x, sh) {
+        x <- x[o$at]
+        if (is.na(o$sh)) x else append(x, sh, after = o$sh)
+      }
+      if (any(b[!seq_along(b) %in% o$at])) built <<- TRUE
+      w <<- put(w, "sh"); d <<- put(d, FALSE); b <<- put(b, FALSE); q <<- put(q, FALSE)
+    }
     note_env <- function(x, dyn) {
       env_script <<- ag_shell_env_worse(env_script,
                                         ag_shell_env_script(x, dyn, !isFALSE(work$shell),
@@ -3908,6 +4004,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
         out[[length(out) + 1L]] <- list(verb = verb, args = w[-1], dyn = FALSE,
                                          here = character(0))
         cut(1L)
+        reorder(ag_shell_wrapper_order(verb, w))
         last <- verb
         if (verb == "xargs") by_xargs <- TRUE
         takes <- ag_shell_opts_with_arg[[verb]]
@@ -3969,7 +4066,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       # command from what xargs reads: `... | xargs env`.
       if (by_xargs && last != "xargs") out <- c(out, unread(last, character(0), NULL))
       # With no command these start a shell, which reads the standard input.
-      if (last %in% c("script", "chroot") && !ran) {
+      if (last %in% ag_shell_wrapper_shells && !ran) {
         out <- c(out, unread(last, character(0), "shell_reads_pipe"))
       }
       return(out)
