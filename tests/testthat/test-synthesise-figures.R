@@ -759,3 +759,31 @@ test_that("a figure after the word study is checked unless it is the study's num
     class = "gr_synth_unbacked_figures")
   expect_identical(s$figures$backed, c(FALSE, FALSE))
 })
+
+test_that("a figure after a study described in words is checked", {
+  f <- function(s) harnessr:::figure_find(s)$written
+  for (s in c("in the present study", "in their study", "the current study", "our own study", "its study",
+              "a large study", "the two studies", "the included studies", "two studies",
+              "the studies", "whose study", "Smith's study", "Smith\u2019s study", "a small pilot study",
+              "this large Danish study", "this multicentre study", "these randomised studies",
+              "a case control study", "the double-blind study", "the whole\nstudy", "the authors' own study")) {
+    expect_identical(f(paste(s, "860 patients improved.")), "860", info = s)
+  }
+  expect_identical(f("In their study 77 fell."), "77")
+  expect_identical(f("In 14 studies 860 improved, in a 12-week study 45."), c("14", "860", "12", "45"))
+  # The study's number is still none where the words before belong elsewhere.
+  for (s in c("each arm of study 12", "the results of study 12", "this contradicts study 12",
+              "these confirm study 12", "the authors cite study 12", "this was study 12",
+              "vitamin A in study 12", "unlike study 12", "both study 12 and study 14",
+              "that in study 12", "the trials, study 12 and study 14", "studies 12, study 14",
+              "the studies 11, 12 and 14", "the studies 12-15", "studies 12 through 15")) {
+    expect_length(f(s), 0L)
+  }
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
+  expect_warning(s <- suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"), client = hr_mock_client(
+      "In the present study 860 patients improved [study 1]. In their study 77 fell [study 1]."))),
+    class = "gr_synth_unbacked_figures")
+  expect_identical(s$figures$number, c("860", "77"))
+  expect_identical(s$figures$backed, c(FALSE, FALSE))
+})

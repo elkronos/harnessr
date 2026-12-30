@@ -192,9 +192,11 @@ figure_shift <- function(x, k) {
 #' a list that closes with "and" ("studies 11, 12 and 14"), once: "in study 3,
 #' 120 and 900 adults" and "studies 3 and 12, 120 and 900 adults" give 120.
 #'
-#' Nor is it an id after a word that says which study without its number ("in
-#' this study 860 patients", "in each study 45%"), or where it is a percentage
-#' or goes on as a longer figure: those were taken out and never checked.
+#' Nor is it an id where the words before say which study without its number
+#' ("in this study 860 patients", "in the present study 45%"; see
+#' study_described()), after a plural with one number ("the studies 860
+#' patients"), or where it is a percentage or goes on as a longer figure: those
+#' were taken out and never checked.
 #' @noRd
 figure_unmark <- function(txt, word = "study") {
   g <- cite_grammar(word)
@@ -206,15 +208,14 @@ figure_unmark <- function(txt, word = "study") {
   bare <- function(w, plural, num) {
     sep <- sprintf("%s*(?:[,;&]|and)(?:%s*(?:and|&))?%s*", sp, sp, sp)
     closed <- sprintf("(?:%s*[,;]%s*%s)*%s*,?%s*(?:and|&)%s*%s", sp, sp, num, sp, sp, sp, num)
-    # One lookbehind a word: each has to know its length.
-    not_after <- function(v) paste0(sprintf("(?<!\\b%s%s)", v, sp), collapse = "")
-    several <- paste0(not_after(c("these", "those", "our", "all", "both", "most", "some", "other")),
-                      "\\b", plural)
-    single <- paste0(not_after(c("this", "that", "the", "each", "every", "our", "per", "a", "one",
-                                 "any", "another", "no", "single", "first", "second", "third",
-                                 "same", "other")), "\\b", w)
-    sprintf("(?:%s%s+%s%s|(?:%s|%s)%s+%s)(?:%s(?:%s|%s)%s+%s)*", several, sp, num, closed,
-            several, single, sp, num, sep, w, plural, sp, num)
+    # A plural takes a range, or a list; with one number it names no study.
+    range <- sprintf("(?=[0-9]+%s*(?:[-\u2010-\u2015\u2212]|to\\b|through\\b)%s*[0-9])%s", sp, sp, num)
+    several <- sprintf("\\b%s%s+(?:%s%s|%s|%s(?=%s(?:%s|%s)%s+[0-9]))", plural, sp, num, closed, range, num,
+                       sep, w, plural, sp)
+    # What study_described() matches is passed over whole, and no id is sought
+    # in it.
+    sprintf("%s(*SKIP)(*FAIL)|(?:%s|\\b%s%s+%s)(?:%s(?:%s|%s)%s+%s)*", study_described(w, plural, sp),
+            several, w, sp, num, sep, w, plural, sp, num)
   }
   # A range in prose may be written out, and is tried first: the dash form
   # takes "12" of "12 to 15" alone and is never asked again.
@@ -224,6 +225,63 @@ figure_unmark <- function(txt, word = "study") {
   plural <- if (identical(word, "study")) "studies" else paste0(word, "s")
   txt <- gsub(bare(word, plural, num), " ", txt, perl = TRUE, ignore.case = TRUE)
   gsub(bare("claim", "claims", paste0("(?>[0-9]+)", whole)), " ", txt, perl = TRUE, ignore.case = TRUE)
+}
+
+#' A pattern for "study" or "studies" after words that say which one, so that a
+#' number after it is a figure: "this study", "their study", "Smith's study",
+#' "the present study", "a large Danish study", "two studies".
+#'
+#' A word may stand between, or two when one of them is a word a study is often
+#' described by. It is no preposition or conjunction, as in "each arm of study
+#' 12"; nor, after "this" or "these" and in a pair, a verb, as in "this
+#' contradicts study 12" and "the authors cite study 12". "The studies" alone
+#' may be followed by ids: "the studies 12 to 15".
+#' @noRd
+study_described <- function(w, plural, sp) {
+  any_of <- function(...) paste0("(?:", paste(c(...), collapse = "|"), ")(?![\\p{L}\\p{N}])")
+  number <- c("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
+  points <- c("this", "that", "these", "those")
+  owner <- c("a", "an", "each", "every", "per", "any", "no", "another", "one", "other", "same",
+             "single", "which", "what", "our", "my", "your", "their", "its", "his", "her", "whose",
+             "first", "second", "third")
+  # These go with the plural: "both study 12 and study 14" names two.
+  several <- c("some", "all", "both", "most", "many", "few", "several", "other", number)
+  usual <- c(number, "one", "first", "second", "third", "fourth", "fifth", "last", "only", "own", "same",
+             "other", "single", "present", "current", "whole", "entire", "full", "overall", "main",
+             "primary", "original", "initial", "final", "new", "newer", "old", "older", "recent",
+             "earlier", "later", "previous", "prior", "pilot", "parent", "index", "large", "larger",
+             "largest", "small", "smaller", "smallest", "big", "bigger", "biggest", "long", "longer",
+             "longest", "short", "shorter", "included", "excluded", "eligible", "combined", "pooled",
+             "completed", "extended", "published", "unpublished", "selected", "controlled",
+             "uncontrolled", "randomi[sz]ed", "non-?randomi[sz]ed", "blinded", "unblinded", "blind",
+             "nested", "matched", "clinical", "observational", "experimental", "prospective",
+             "retrospective", "longitudinal", "cross-?sectional", "sectional", "cohort", "control",
+             "case-?control", "crossover", "multicent(?:re|er)", "follow-?up", "feasibility",
+             "validation", "replication")
+  link <- any_of("of", "in", "on", "at", "by", "to", "for", "from", "with", "within", "without", "than",
+                 "as", "and", "or", "but", "nor", "vs", "versus", "via", "per", "like", "unlike", "into",
+                 "over", "under", "after", "before", "since", "until", "between", "among", "across",
+                 "against", "about", "while", "where", "when", "if", "that", "because", "except", "see",
+                 "is", "are", "was", "were", "be", "has", "have", "had", "did", "do", "does", "may",
+                 "can", "not", w, plural)
+  verb <- paste0("(?:[\\p{L}-]*(?:(?<!ou)s|ed)|cite|confirm|support|match|follow|contradict|exceed|agree|",
+                 "include|resemble|mirror|echo|extend|repeat|replicate|reflect|call|found|led|made|ran|",
+                 "saw|gave|began|met|used|use)(?![\\p{L}\\p{N}])")
+  word <- "[\\p{L}\\p{N}][\\p{L}\\p{N}'\u2019\u2010\u2011-]*"
+  gap <- paste0(sp, "+")
+  often <- any_of(usual)
+  free <- sprintf("(?!%s)%s", link, word)
+  noun <- sprintf("(?:%s|(?!%s)%s)", often, verb, free)
+  pair <- sprintf("(?:%s%s%s|%s%s%s)%s", often, gap, noun, noun, gap, often, gap)
+  possessor <- "\\p{L}+(?:'s|\u2019s|s'|s\u2019)"
+  start <- "(?<![\\p{L}\\p{N}'\u2019-])"
+  study <- sprintf("(?:%s|%s)\\b", w, plural)
+  paste0(start, "(?:(?:", any_of(points), gap, "(?:", noun, gap, "|", pair, ")?",
+         "|(?:", any_of(owner), "|", possessor, ")", gap, "(?:", free, gap, "|", pair, ")?",
+         "|the", gap, "(?:", free, gap, "|", pair, ")",
+         ")", study,
+         "|(?:", any_of(several), gap, "(?:", free, gap, "|", pair, ")?|[0-9]+", gap, ")", plural, "\\b",
+         "|the", gap, w, "\\b)")
 }
 
 #' The figures a text states.
