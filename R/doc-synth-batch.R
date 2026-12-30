@@ -1286,8 +1286,10 @@ synth_studies <- function(tab, include_unclear = FALSE) {
 synth_usable <- function(tab, include_unclear) {
   ok <- if (is.null(tab[["status"]])) rep(TRUE, nrow(tab)) else
     tab[["status"]] %in% c("ok", "restored", "duplicate")
-  distinct <- if (is.null(tab[["duplicate_of"]])) rep(TRUE, nrow(tab)) else
-    is.na(tab[["duplicate_of"]])
+  # A blank duplicate_of, as a table saved with write.csv(na = "") reads back,
+  # is not a duplicate, as in as_screening_table().
+  dup <- as.character(tab[["duplicate_of"]] %||% rep(NA_character_, nrow(tab)))
+  distinct <- is.na(dup) | !nzchar(trimws(dup))
   filled <- if (isTRUE(include_unclear) || is.null(tab[["n_filled"]])) rep(TRUE, nrow(tab)) else
     !is.na(tab[["n_filled"]]) & tab[["n_filled"]] > 0L
   ok & distinct & filled

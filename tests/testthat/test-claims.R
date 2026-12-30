@@ -741,3 +741,18 @@ test_that("max_calls on the given trace's governor holds for the run across clai
   expect_identical(p$calls, 2L)
   expect_true(any(vapply(p$refusals, function(r) identical(r$limit, "calls"), logical(1))))
 })
+
+test_that("a table read back from a CSV keeps its studies when duplicate_of is blank", {
+  tab <- claims_table(3L)
+  tab$duplicate_of[3] <- "b.pdf"
+  f <- tempfile(fileext = ".csv")
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
+  utils::write.csv(tab, f, row.names = FALSE, na = "")
+  back <- utils::read.csv(f, stringsAsFactors = FALSE)
+  expect_identical(back$duplicate_of, c("", "", "b.pdf"))
+  expect_identical(harnessr:::synth_studies(back)$document,
+                   harnessr:::synth_studies(tab)$document)
+  # A saved table bound to a fresh one holds both forms.
+  back$duplicate_of <- c(NA, "  ", "b.pdf")
+  expect_identical(harnessr:::synth_studies(back)$document, c("a.pdf", "b.pdf"))
+})
