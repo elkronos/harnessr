@@ -328,6 +328,7 @@ ag_design_key <- function(set, client) {
   "was said of it, and the steps after it get the last version. For work done once, leave `until`,",
   "`check_part` and `check_job` empty and `max_times` 0.",
   "`result` names the steps whose output is the answer, best first. The first of them that ran is used.",
+  "At least one must run whatever the conditions say, so name an earlier step last when others can be skipped.",
   "In `why`, give the reason for the design in one sentence.")
 
 #' @noRd
@@ -381,7 +382,9 @@ ag_design_text <- function(set, task, before = NULL) {
   if (length(set$shapes)) limits <- paste(limits, sprintf("Teams: %s, with at most %d rounds.",
                                                           paste(set$shapes, collapse = ", "), set$max_rounds))
   paste0("# The task\n", ag_design_task_text(task),
-         if (!is.null(before)) paste0("\n\n# What the step before the workflow gave\n", ag_design_task_text(before)),
+         if (!is.null(before)) paste0("\n\n# What the step before the workflow gave\n", ag_design_task_text(before),
+                                        "\n\nHere a step with an empty `after` gets this text and not the task, though ",
+                                        "a coding agent always has the task. Write in its `job` what it needs of the task."),
          "\n\n# The parts\n",
          paste(vapply(names(set$parts), line, ""), collapse = "\n"), "\n\n# The conditions\n",
          paste0("- ", c(names(conds), names(set$conditions)), c(paste0(": ", conds), rep("", length(set$conditions))),
@@ -403,7 +406,8 @@ ag_design_ask <- function(set, task, client, trace, before = NULL) {
   ag_arm_priced(list(client = client, model = model), list(values = list(budget.max_usd = set$max_usd)),
                 "workflow designer")
   # And of every agent, before the request is paid for.
-  for (n in names(set$parts)[set$agent]) ag_design_priced(set$parts[[n]], client, set$max_usd, n)
+  asked <- c(set$parts, if (!inherits(set$fallback, "hr_arm")) list(fallback = set$fallback))
+  for (n in names(asked)) ag_design_priced(asked[[n]], client, set$max_usd, n)
   rules <- if (length(set$shapes)) paste(.ag_design_rules, .ag_design_team_rules) else .ag_design_rules
   res <- hr_call(client, list(list(role = "system", content = rules),
                               list(role = "user", content = ag_design_text(set, task, before))),
@@ -422,6 +426,10 @@ ag_design_ask <- function(set, task, client, trace, before = NULL) {
 #' Refuse an agent whose model has no price: a design decides how often it is asked.
 #' @noRd
 ag_design_priced <- function(step, client, max_usd, name) {
+  if (inherits(step, "ag_team")) {
+    for (a in attr(step, "ag_team", exact = TRUE)$agents()) ag_design_priced(a, client, max_usd, name)
+  }
+  if (!inherits(step, "ag_step")) return(invisible())
   client <- attr(step, "ag_agent", exact = TRUE)$client() %ag||% client
   model <- attr(step, "resolved", exact = TRUE)$model %ag||% ag_client_model(client)
   if (!is.null(client)) {
@@ -582,6 +590,17 @@ ag_design_check <- function(v, set) {
   result <- unique(texts(v$result, "`result`"))
   if (!length(result)) no("`result` names no step")
   if (length(gone <- setdiff(result, nms))) no("`result` names '%s', which is not a step", substr(gone[1L], 1L, 40L))
+  # A step can be skipped when it has a condition, or follows only such steps.
+  skips <- character(0)
+  repeat {
+    more <- nms[vapply(steps, function(s) nzchar(s$only_if) || (length(s$after) && all(s$after %in% skips)), NA)]
+    if (setequal(more, skips)) break
+    skips <- more
+  }
+  # Two that can be skipped may be the branches of one choice.
+  if (length(result) == 1L && result %in% skips) {
+    no("`result` names only '%s', which can be skipped: name a step to use then", result)
+  }
   list(version = 1L, why = "", steps = steps, result = result)
 }
 
@@ -667,21 +686,29 @@ ag_design_loop <- function(s, step, after, until, build) {
 ag_design_again <- function(step, first, check, after, checked) {
   turn <- attr(step, "ag_agent", exact = TRUE)$turn
   coding <- attr(step, "ag_agent", exact = TRUE)$kind == "coding"
+  own_task <- attr(step, "ag_agent", exact = TRUE)$task
   for (v in list(first, check, after, checked)) force(v)
   make <- function(p) {
     force(p)
     function(input, ctx) {
       had <- ctx$results
       mine <- if (ctx$step %in% names(had)) had[[ctx$step]] else had[[first]]
-      given <- if (length(after)) had[intersect(after, names(had))] else
-        if (!inherits(ctx$item, "ag_task")) list(task = ctx$item) else list()
+      # What the flow gave it the first time.
+      at_first <- if (!length(after)) ctx$item else if (length(after) == 1L) had[[after]] else
+        had[intersect(after, names(had))]
+      given <- if (length(after)) had[intersect(after, names(had))] else list(task = at_first)
       also <- list()
       if (coding) {
         also <- list(job = p$job, start = mine$patch, start_offline = mine$offline)
+        also$task <- if (is.function(own_task)) own_task(at_first, ctx) else
+          if (inherits(at_first, "ag_task")) at_first
+        # Its prompt has the task, and its workspace the patch.
+        if (inherits(at_first, "ag_task")) given <- list()
+        mine["patch"] <- list(NULL)
       }
-      given[["Your last version"]] <- mine
-      if (checked) given[["What the check of it said"]] <- had[[check]]
-      turn(p, given, ctx, also)
+      # A long input is cut at its end, so what is new comes first.
+      turn(p, c(if (checked) list("What the check of it said" = had[[check]]), list("Your last version" = mine), given),
+           ctx, also)
     }
   }
   out <- make(attr(step, "resolved", exact = TRUE))

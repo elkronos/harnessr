@@ -178,7 +178,7 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
   step <- hr_step(name, build = build, params = c(given, fixed), schema = schema, version = version)
   class(step) <- c("ag_step", "hr_step_agent", class(step))
   attr(step, "ag_agent") <- list(kind = kind, turn = turn, config = config, start = start,
-                                own_task = !is.null(task) || !is.null(run_dir),
+                                own_task = !is.null(task) || !is.null(run_dir), task = task,
                                 client = function() own$client)
   step
 }

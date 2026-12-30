@@ -137,6 +137,7 @@ ag_team <- function(..., shape = c("subagents", "peers", "network"), links = NUL
     function(input, ctx) ag_team_run(plan, own$agents, p, task, own$run_dir, input, ctx)
   }, params = c(list(rounds = rounds, max_usd = max_usd), fixed), schema = schema, version = version)
   class(step) <- c("ag_team", "hr_step_agent", class(step))
+  attr(step, "ag_team") <- list(agents = function() own$agents)
   step
 }
 

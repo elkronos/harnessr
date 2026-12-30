@@ -54,4 +54,19 @@ test_that("a designed loop of coding agents goes on from its own patch", {
   expect_identical(got$status, "passed")
   expect_match(asked, "Make f, g and h add one, two and three.", fixed = TRUE)
   expect_match(asked, "# What the step before the workflow gave\nStart with f.", fixed = TRUE)
+  expect_match(asked, "gets this text and not the task", fixed = TRUE)
+  # A task made from the input is made from the same input each time.
+  design$steps[[1]][c("check_part", "check_job", "until")] <- list("", "", "passed")
+  asked <- character(0)
+  from <- list()
+  made <- list(write = coder("write", list(edit("R/a.R", "x + 1"), "One.", edit("R/b.R", "x + 2"), "Two.",
+                                           edit("R/c.R", "x + 3"), "Three."),
+                             task = function(input, ctx) {
+                               from[[length(from) + 1L]] <<- input
+                               ag_task(repo, input, test = "testthat", id = "add")
+                             }))
+  got <- ag_flow_design("Make all three add.", made, max_usd = 5, client = cl, approve = FALSE)
+  expect_identical(got$result$status, "passed")
+  expect_identical(from, rep(list("Make all three add."), 3))
+  expect_no_match(asked, "gets this text and not the task", fixed = TRUE)
 })

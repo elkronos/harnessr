@@ -101,6 +101,23 @@ test_that("a design can loop, branch and hold a team", {
                    seen = seen, approve = FALSE)
   expect_identical(got$result$text, "worse")
   expect_match(seen$draft[2], "The question.", fixed = TRUE)
+  # A task is given again, and a long input does not push out what is new.
+  seen <- new.env()
+  cl <- design_client(alone, list(draft = "worse not"), seen)
+  given <- ag_task(tempdir(), "Say UNIQUE things.")
+  ag_flow_design(given, parts()["writer"], conditions = list(good = function(x) FALSE), max_usd = 1, client = cl,
+                 approve = FALSE)
+  expect_length(seen$draft, 4L)
+  for (text in seen$draft) expect_match(text, "Say UNIQUE things.", fixed = TRUE)
+  seen <- new.env()
+  cl <- design_client(design, list(facts = strrep("long ", 200), draft = strrep("mine ", 100), check = "FIX THE TITLE"), seen)
+  short <- list(reader = ag_step("reader", "Look."), writer = ag_step("writer", "Write.", max_input_chars = 700),
+                shout = parts()$shout)
+  ag_flow_design("Q", short, about = c(shout = "Capitals."), max_usd = 1, client = cl, approve = FALSE)
+  for (text in seen$draft[-1]) {
+    expect_match(text, "FIX THE TITLE", fixed = TRUE)
+    expect_match(text, "mine mine", fixed = TRUE)
+  }
   # A last step that is skipped leaves the answer to the one before it.
   skip <- plan_of(one("draft", "writer", "Job draft"),
                   one("polish", "writer", "Job polish", "draft", only_if = "not_approved"), result = c("polish", "draft"))
@@ -135,6 +152,7 @@ test_that("a design that breaks a rule is refused whole, and the fallback does t
     "not the JSON" = "Here is my plan.",
     "no list of steps" = plan_of(result = "w"),
     "not one of them" = plan_of(one("w", "hacker", "Job w"), result = "w"),
+    "names only 'x', which can be skipped" = plan_of(w(), one("x", "writer", "Job x", "w", only_if = "approved"), result = "x"),
     "above the 2 allowed" = plan_of(w(), one("x", "writer", "Job x", "w"), one("y", "writer", "Job y", "x"), result = "y"),
     "uses 3 agents" = plan_of(w(), one("x", "writer", "Job x", "w", check_part = "reader", check_job = "Job c",
                                        until = "approved", max_times = 1), result = "x"),
@@ -232,6 +250,12 @@ test_that("the request and the flow share one budget", {
   })
   own <- list(reader = ag_step("reader", "Look.", client = priceless))
   expect_error(ag_flow_design("Q", own, max_usd = 1, client = cl), "part reader.*no registered price", class = "ag_unsafe")
+  # So are the agents of a team, and the fallback.
+  duo <- ag_team(a = own$reader, b = own$reader, shape = "peers", max_usd = 1)
+  expect_error(ag_flow_design("Q", list(reader = ag_step("reader", "Look."), duo = duo), about = c(duo = "Two."), max_usd = 1,
+                              client = cl), "part duo.*no registered price", class = "ag_unsafe")
+  expect_error(ag_flow_design("Q", parts()["reader"], max_usd = 1, client = cl, fallback = own$reader),
+               "part fallback.*no registered price", class = "ag_unsafe")
   expect_identical(asked, 0)
 })
 
