@@ -1358,9 +1358,21 @@ extract_docx <- function(path, opts) {
   # The old code never removed its unzip directory; temp files leaked for the
   # life of the session.
   on.exit(unlink(dir, recursive = TRUE, force = TRUE, expand = FALSE), add = TRUE)
-  ocr_media <- !identical(as_chr1(opts$ocr %||% "auto"), "never") &&
-    requireNamespace("tesseract", quietly = TRUE)
+  want_ocr <- !identical(as_chr1(opts$ocr %||% "auto"), "never")
+  ocr_media <- want_ocr && requireNamespace("tesseract", quietly = TRUE)
   docx_unzip(path, dir, media = ocr_media)
+  if (want_ocr && !ocr_media) {
+    listing <- tryCatch(utils::unzip(path, list = TRUE), error = function(e) NULL)
+    n_img <- sum(docx_image_parts(listing$Name))
+    if (n_img) {
+      gr_warn(sprintf(paste0("%d image%s in '%s' %s not read: reading text in images needs ",
+                             "'tesseract', which is not installed. Any text in %s is missing from ",
+                             "the document."),
+                      n_img, if (n_img == 1L) "" else "s", basename(path),
+                      if (n_img == 1L) "was" else "were", if (n_img == 1L) "it" else "them"),
+              class = "gr_ocr_unavailable")
+    }
+  }
 
   doc_xml <- file.path(dir, "word", "document.xml")
   blocks <- data.frame(text = character(0), section = character(0), kind = character(0),
@@ -1409,6 +1421,12 @@ ocr_images <- function(imgs, eng, ocr = function(f, eng) tesseract::ocr(f, engin
   }), character(1), USE.NAMES = FALSE)
 }
 
+#' Which names in a Word file's listing are images OCR can read, each once.
+#' @noRd
+docx_image_parts <- function(name) {
+  grepl("^word/media/[^/]+\\.(png|jpe?g|tiff?|bmp)$", name, ignore.case = TRUE) & !duplicated(name)
+}
+
 #' Unpack the parts of a Word file that are read: the text, styles, footnotes
 #' and endnotes, and the images in word/media when they will be OCR-ed.
 #'
@@ -1439,8 +1457,7 @@ docx_unzip <- function(path, dir, media = FALSE, max_bytes = .gr_max_docx_bytes)
   }
   take <- unique(name[text])
   if (media) {
-    img <- which(grepl("^word/media/[^/]+\\.(png|jpe?g|tiff?|bmp)$", name, ignore.case = TRUE) &
-                   !duplicated(name))
+    img <- which(docx_image_parts(name))
     fits <- cumsum(size[img]) <= max_bytes
     if (!all(fits)) {
       gr_warn(sprintf(paste0("%d of %d images in '%s' are not OCR-ed: together they unpack to more ",

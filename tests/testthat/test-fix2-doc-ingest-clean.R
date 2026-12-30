@@ -381,3 +381,30 @@ test_that("what a tracked change deleted from a Word file is not read, whatever 
     expect_type(gone, "character")
   }
 })
+
+test_that("images of a Word file that cannot be read by OCR are counted in a warning", {
+  local_missing_package("tesseract")
+  media <- c("word/document.xml", "word/media/image1.png", "word/media/image2.JPG",
+             "word/media/drawing.emf", "docProps/thumbnail.jpeg")
+  expect_identical(which(docx_image_parts(media)), 2:3)
+  if (f2_has_xml2() && nzchar(Sys.which("zip"))) {
+    dir <- f2_docx_dir(paste0("<w:p>", f2_run("A typed cover, with the scanned report after it."), "</w:p>"))
+    pack <- function() {
+      out <- withr::local_tempfile(fileext = ".docx", .local_envir = parent.frame())
+      withr::with_dir(dir, utils::zip(out, files = list.files(".", recursive = TRUE), flags = "-q"))
+      out
+    }
+    read <- function(f, ocr) suppressMessages(gr_ingest(f, gr_ingest_spec(ocr = ocr), cache = FALSE))
+    plain <- pack()
+    expect_no_warning(read(plain, "auto"))
+    dir.create(file.path(dir, "word", "media"))
+    writeLines("not really a picture", file.path(dir, "word", "media", "image1.png"))
+    f <- pack()
+    for (ocr in c("auto", "always")) {
+      expect_warning(doc <- read(f, ocr), "1 image", class = "gr_ocr_unavailable")
+      expect_identical(names(doc$warnings), "gr_ocr_unavailable")
+      expect_match(doc$text, "A typed cover", fixed = TRUE)
+    }
+    expect_no_warning(read(f, "never"))
+  }
+})
