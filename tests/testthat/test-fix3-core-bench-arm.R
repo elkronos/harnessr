@@ -139,3 +139,82 @@ test_that("a changed accented literal still changes the hash", {
   arm <- hr_arm("a", mk("R\u00e9sume"))
   expect_silent(check_arms(list(arm)))
 })
+
+# The hash of an arm with `x` among its params.
+param_hash <- function(x) hr_arm("a", function(item, ctx) item, params = list(p = x))$hash
+
+test_that("a list with dimensions can be a param, and its shape is in the hash", {
+  square <- matrix(list(1, 2, 3, 4), 2)
+  expect_false(identical(param_hash(square), param_hash(matrix(list(1, 2, 3, 4), 1))))
+  # A function in it is still given by its code, so the hash is one in every session.
+  held <- function() matrix(list(1, local(function(x) x + 1)), 1)
+  expect_identical(param_hash(held()), param_hash(held()))
+  # One with a class of its own keeps it.
+  classed <- structure(square, class = "grid")
+  expect_false(identical(param_hash(classed), param_hash(square)))
+})
+
+test_that("row names and other attributes of a param are in the hash", {
+  apart <- function(a, b) expect_false(identical(param_hash(a), param_hash(b)))
+  apart(data.frame(x = 1:2, row.names = c("yes", "no")), data.frame(x = 1:2, row.names = c("no", "yes")))
+  apart(structure(list(1), strict = TRUE), structure(list(1), strict = FALSE))
+  apart(structure(1, strict = TRUE), structure(1, strict = FALSE))
+  apart(as.difftime(5, units = "mins"), as.difftime(5, units = "hours"))
+  apart(matrix(1:2, 1, dimnames = list(NULL, c("a", "b"))),
+        matrix(1:2, 1, dimnames = list(NULL, c("b", "a"))))
+  # Deeper, and in a value the code reads.
+  apart(list(list(structure("x", k = 1))), list(list(structure("x", k = 2))))
+  reads <- function(v) hr_arm("a", function(item, ctx) v)$hash
+  expect_false(identical(reads(structure(1, k = 1)), reads(structure(1, k = 2))))
+  # The order they were set in does not count.
+  expect_identical(param_hash(structure(1, k = 1, j = 2)), param_hash(structure(1, j = 2, k = 1)))
+})
+
+test_that("attributes that are no setting leave the hash of an arm as it was", {
+  as_was <- function(x) expect_null(harnessr:::fp_attributes(x))
+  d <- data.frame(x = c(5, 6, 7))
+  as_was(d)
+  # Where a row was in another table, not a name someone gave it.
+  as_was(d[d$x > 5, , drop = FALSE])
+  as_was(factor(c("u", "v")))
+  as_was(c(a = 1))
+  as_was(y ~ x)
+  # An environment has no content that can be hashed the same twice.
+  own <- function() structure(list(1), state = new.env())
+  expect_identical(param_hash(own()), param_hash(own()))
+  arm <- hr_arm("a", function(item, ctx) item, params = list(p = structure(1, k = "x")))
+  f <- withr::local_tempfile()
+  saveRDS(arm, f)
+  expect_silent(harnessr:::check_arms(readRDS(f)))
+})
+
+test_that("arms given as plain lists that differ in an attribute are two arms", {
+  hash <- harnessr:::exp_arm_hash
+  expect_false(identical(hash(list(p = structure(1, k = 1))), hash(list(p = structure(1, k = 2)))))
+  expect_false(identical(hash(list(p = structure(list(1), k = 1))),
+                         hash(list(p = structure(list(1), k = 2)))))
+  plain <- list(k = 1, n = NULL, d = data.frame(x = 1:2), s = list("a", factor("b")))
+  expect_identical(hash(plain), hr_hash(plain))
+})
+
+test_that("what a value stores when it is only used leaves the hash of an arm as it was", {
+  # data.table writes an index on the table at the first lookup[id == 1], by
+  # reference, so into the arm as well. Written here on the arm by hand.
+  table <- structure(list(id = 1:2, v = c("x", "y")), row.names = 1:2, class = c("data.table", "data.frame"))
+  used <- function(x) structure(x, index = structure(integer(0), "__id" = integer(0)))
+  arm <- hr_arm("a", function(item, ctx) item, params = list(lookup = table, deep = list(table)))
+  later <- arm
+  later$params$lookup <- used(table)
+  later$params$deep[[1]] <- used(table)
+  expect_silent(harnessr:::check_arms(list(later)))
+  expect_identical(param_hash(used(table)), param_hash(table))
+  expect_identical(harnessr:::exp_arm_hash(list(p = used(table))), harnessr:::exp_arm_hash(list(p = table)))
+  # The key is set by a person, and an index of another class is its content.
+  expect_false(identical(param_hash(structure(table, sorted = "id")), param_hash(table)))
+  series <- function(at) structure(1:2, index = at, class = "zoo")
+  expect_false(identical(param_hash(series(1:2)), param_hash(series(3:4))))
+  # A matrix of the Matrix package keeps the factorisation that solve() made.
+  sparse <- function(...) structure(1, ..., class = structure("dsCMatrix", package = "Matrix"))
+  expect_identical(param_hash(sparse(factors = list(chol = 1))), param_hash(sparse(factors = list())))
+  expect_false(identical(param_hash(sparse(uplo = "U")), param_hash(sparse(uplo = "L"))))
+})

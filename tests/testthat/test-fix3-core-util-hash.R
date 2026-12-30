@@ -82,3 +82,18 @@ test_that("hr_hash() is the same hash in every session for marked values", {
   expect_identical(hr_hash(list(a = NA_character_, b = 0.1 + 0.2, c = character(0))), "b764d4158ff16d7036f3a57e855fc2b7032e8662d6ef059ddd99e66c501888d9")
   expect_identical(hr_hash(list(a = 1, b = "x")), "b3fd7dc6a2430b1c04ea9130b7b95fada01f741dd5d6ba376a3c1dc2ce784eef")
 })
+
+test_that("hr_hash() counts the dimensions of a list", {
+  shaped <- function(...) {
+    x <- list(1, 2, 3, 4)
+    dim(x) <- c(...)
+    x
+  }
+  differ(shaped(2, 2), shaped(1, 4))
+  differ(shaped(2, 2), shaped(4, 1))
+  differ(matrix(list(), 0, 2), matrix(list(), 2, 0))
+  expect_identical(hr_hash(shaped(2, 2)), hr_hash(shaped(2, 2)))
+  # The earlier serialisation is as it was, and so is a data frame's.
+  expect_identical(hr_hash(shaped(2, 2), exact = FALSE), hr_hash(shaped(1, 4), exact = FALSE))
+  expect_identical(harnessr:::hash_parts(data.frame(x = 1:2))[1], "=<data.frame:1>")
+})

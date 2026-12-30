@@ -11,6 +11,9 @@
 
 #' Lower-cased runs of letters and digits, one character vector per text.
 #'
+#' A combining mark (an accent, a vowel sign) belongs to the letter before it,
+#' and an accent is joined to its letter first (compose_accents()), so a word
+#' in Latin, Greek or Cyrillic script is one term however its accents are stored.
 #' Bytes that are not valid UTF-8 become spaces rather than stopping the
 #' regex; missing texts become empty documents. The encoding and the case
 #' are read the same way in every locale, so the terms are too.
@@ -21,9 +24,204 @@ baseline_tokens <- function(texts) {
   bad <- !validUTF8(x)
   if (any(bad)) x[bad] <- iconv(x[bad], "UTF-8", "UTF-8", sub = " ")
   x[is.na(x)] <- ""
-  x <- fold_answer_case(x)
-  regmatches(x, gregexpr("[\\p{L}\\p{N}]+", x, perl = TRUE))
+  x <- compose_accents(fold_answer_case(x))
+  regmatches(x, gregexpr("[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}]*", x, perl = TRUE))
 }
+
+#' Lower-case letters and the accents after them as the one accented letter.
+#'
+#' Text from a PDF or from macOS can hold an accented letter as the letter and
+#' a combining accent, or as a letter with one accent and a second accent
+#' apart, in either order (Vietnamese from Windows-1258). Base R has no Unicode
+#' normalisation, so this is that of the Latin, Greek and Cyrillic letters, by
+#' the table .hr_accents: every letter is taken apart, its accents are put in
+#' the order Unicode gives them, and what has a composed form is joined. Two
+#' spellings of one letter so end alike whether they have one or not. Text of
+#' other scripts stays as it is. `x` is valid UTF-8 and marked so.
+#' @noRd
+compose_accents <- function(x) {
+  tab <- .hr_accents
+  # Text with no accent apart and no second code for a letter is composed.
+  odd <- paste0("[\\p{M}", intToUtf8(tab$twin), "]")
+  for (i in which(grepl(odd, x, perl = TRUE))) {
+    cp <- utf8ToInt(x[[i]])
+    k <- match(cp, tab$twin)
+    cp[!is.na(k)] <- tab$twin_of[k[!is.na(k)]]
+    # A letter with two or three accents comes apart one accent at a time.
+    repeat {
+      k <- match(cp, tab$to)
+      hit <- !is.na(k)
+      if (!any(hit)) break
+      end <- cumsum(1L + hit)
+      cp <- rep(cp, 1L + hit)
+      cp[end[hit] - 1L] <- tab$from[k[hit]]
+      cp[end[hit]] <- tab$mark[k[hit]]
+    }
+    # Accents that do not touch (one above, one below) can be stored in any
+    # order. Those of one class sit on each other: their order counts, and stays.
+    class <- tab$class[match(cp, tab$marks)]
+    class[is.na(class)] <- 0L
+    cp <- cp[order(cumsum(class == 0L), class)]
+    # The lower case of the Turkish dotted capital I is a plain i, which has its dot.
+    cp <- cp[!(cp == 0x0307L & c(0L, cp[-length(cp)]) == 0x0069L)]
+    # From the letter out: what a letter and its first accent make can take
+    # the next accent.
+    repeat {
+      k <- match(paste(cp[-length(cp)], cp[-1L]), tab$pair)
+      at <- which(!is.na(k))
+      if (!length(at)) break
+      cp[at] <- tab$to[k[at]]
+      cp <- cp[-(at + 1L)]
+    }
+    x[[i]] <- intToUtf8(cp)
+  }
+  x
+}
+
+#' What compose_accents() knows of Unicode, lower case only. `from`, `mark`
+#' and `to` are the code points of a letter, an accent and the letter they
+#' make, for every Latin, Greek and Cyrillic letter that has a canonical
+#' decomposition, and `pair` is the first two pasted. `twin` are second codes
+#' for a letter, `twin_of`: the Greek letters with an oxia, the Greek numeral
+#' sign, the iota written beside a capital, and the ohm, kelvin and angstrom
+#' signs and the dotted capital I, which a C locale does not lower. `class` is the canonical
+#' combining class of the accents `marks`.
+#' @noRd
+.hr_accents <- local({
+  tab <- list(
+    list(mark = 0x0300L,
+         from = paste0("aeinouwy\u00e2\u00ea\u00f4\u00fc\u0103\u0113\u014d\u01a1\u01b0\u03b1\u03b5\u03b7\u03b9",
+                       "\u03bf\u03c5\u03c9\u03ca\u03cb\u0435\u0438\u1f00\u1f01\u1f10\u1f11\u1f20\u1f21\u1f30",
+                       "\u1f31\u1f40\u1f41\u1f50\u1f51\u1f60\u1f61"),
+         to = paste0("\u00e0\u00e8\u00ec\u01f9\u00f2\u00f9\u1e81\u1ef3\u1ea7\u1ec1\u1ed3\u01dc\u1eb1\u1e15",
+                     "\u1e51\u1edd\u1eeb\u1f70\u1f72\u1f74\u1f76\u1f78\u1f7a\u1f7c\u1fd2\u1fe2\u0450\u045d",
+                     "\u1f02\u1f03\u1f12\u1f13\u1f22\u1f23\u1f32\u1f33\u1f42\u1f43\u1f52\u1f53\u1f62\u1f63")),
+    list(mark = 0x0301L,
+         from = paste0("acegiklmnoprsuwyz\u00e2\u00e5\u00e6\u00e7\u00ea\u00ef\u00f4\u00f5\u00f8\u00fc\u0103",
+                       "\u0113\u014d\u0169\u01a1\u01b0\u03b1\u03b5\u03b7\u03b9\u03bf\u03c5\u03c9\u03ca\u03cb",
+                       "\u03d2\u0433\u043a\u1f00\u1f01\u1f10\u1f11\u1f20\u1f21\u1f30\u1f31\u1f40\u1f41\u1f50",
+                       "\u1f51\u1f60\u1f61"),
+         to = paste0("\u00e1\u0107\u00e9\u01f5\u00ed\u1e31\u013a\u1e3f\u0144\u00f3\u1e55\u0155\u015b\u00fa",
+                     "\u1e83\u00fd\u017a\u1ea5\u01fb\u01fd\u1e09\u1ebf\u1e2f\u1ed1\u1e4d\u01ff\u01d8\u1eaf",
+                     "\u1e17\u1e53\u1e79\u1edb\u1ee9\u03ac\u03ad\u03ae\u03af\u03cc\u03cd\u03ce\u0390\u03b0",
+                     "\u03d3\u0453\u045c\u1f04\u1f05\u1f14\u1f15\u1f24\u1f25\u1f34\u1f35\u1f44\u1f45\u1f54",
+                     "\u1f55\u1f64\u1f65")),
+    list(mark = 0x0302L,
+         from = "aceghijosuwyz\u1ea1\u1eb9\u1ecd",
+         to = "\u00e2\u0109\u00ea\u011d\u0125\u00ee\u0135\u00f4\u015d\u00fb\u0175\u0177\u1e91\u1ead\u1ec7\u1ed9"),
+    list(mark = 0x0303L,
+         from = "aeinouvy\u00e2\u00ea\u00f4\u0103\u01a1\u01b0",
+         to = "\u00e3\u1ebd\u0129\u00f1\u00f5\u0169\u1e7d\u1ef9\u1eab\u1ec5\u1ed7\u1eb5\u1ee1\u1eef"),
+    list(mark = 0x0304L,
+         from = paste0("aegiouy\u00e4\u00e6\u00f5\u00f6\u00fc\u01eb\u0227\u022f\u03b1\u03b9\u03c5\u0438\u0443",
+                       "\u1e37\u1e5b"),
+         to = paste0("\u0101\u0113\u1e21\u012b\u014d\u016b\u0233\u01df\u01e3\u022d\u022b\u01d6\u01ed\u01e1",
+                     "\u0231\u1fb1\u1fd1\u1fe1\u04e3\u04ef\u1e39\u1e5d")),
+    list(mark = 0x0306L,
+         from = "aegiou\u0229\u03b1\u03b9\u03c5\u0430\u0435\u0436\u0438\u0443\u1ea1",
+         to = "\u0103\u0115\u011f\u012d\u014f\u016d\u1e1d\u1fb0\u1fd0\u1fe0\u04d1\u04d7\u04c2\u0439\u045e\u1eb7"),
+    list(mark = 0x0307L,
+         from = "abcdefghmnoprstwxyz\u015b\u0161\u017f\u1e63",
+         to = paste0("\u0227\u1e03\u010b\u1e0b\u0117\u1e1f\u0121\u1e23\u1e41\u1e45\u022f\u1e57\u1e59\u1e61",
+                     "\u1e6b\u1e87\u1e8b\u1e8f\u017c\u1e65\u1e67\u1e9b\u1e69")),
+    list(mark = 0x0308L,
+         from = paste0("aehiotuwxy\u00f5\u016b\u03b9\u03c5\u03d2\u0430\u0435\u0436\u0437\u0438\u043e\u0443\u0447",
+                       "\u044b\u044d\u0456\u04d9\u04e9"),
+         to = paste0("\u00e4\u00eb\u1e27\u00ef\u00f6\u1e97\u00fc\u1e85\u1e8d\u00ff\u1e4f\u1e7b\u03ca\u03cb",
+                     "\u03d4\u04d3\u0451\u04dd\u04df\u04e5\u04e7\u04f1\u04f5\u04f9\u04ed\u0457\u04db\u04eb")),
+    list(mark = 0x0309L,
+         from = "aeiouy\u00e2\u00ea\u00f4\u0103\u01a1\u01b0",
+         to = "\u1ea3\u1ebb\u1ec9\u1ecf\u1ee7\u1ef7\u1ea9\u1ec3\u1ed5\u1eb3\u1edf\u1eed"),
+    list(mark = 0x030aL,
+         from = "auwy",
+         to = "\u00e5\u016f\u1e98\u1e99"),
+    list(mark = 0x030bL,
+         from = "ou\u0443",
+         to = "\u0151\u0171\u04f3"),
+    list(mark = 0x030cL,
+         from = "acdeghijklnorstuz\u00fc\u0292",
+         to = paste0("\u01ce\u010d\u010f\u011b\u01e7\u021f\u01d0\u01f0\u01e9\u013e\u0148\u01d2\u0159\u0161",
+                     "\u0165\u01d4\u017e\u01da\u01ef")),
+    list(mark = 0x030fL,
+         from = "aeioru\u0475",
+         to = "\u0201\u0205\u0209\u020d\u0211\u0215\u0477"),
+    list(mark = 0x0311L,
+         from = "aeioru",
+         to = "\u0203\u0207\u020b\u020f\u0213\u0217"),
+    list(mark = 0x0313L,
+         from = "\u03b1\u03b5\u03b7\u03b9\u03bf\u03c1\u03c5\u03c9",
+         to = "\u1f00\u1f10\u1f20\u1f30\u1f40\u1fe4\u1f50\u1f60"),
+    list(mark = 0x0314L,
+         from = "\u03b1\u03b5\u03b7\u03b9\u03bf\u03c1\u03c5\u03c9",
+         to = "\u1f01\u1f11\u1f21\u1f31\u1f41\u1fe5\u1f51\u1f61"),
+    list(mark = 0x031bL,
+         from = "ou",
+         to = "\u01a1\u01b0"),
+    list(mark = 0x0323L,
+         from = "abdehiklmnorstuvwyz\u01a1\u01b0",
+         to = paste0("\u1ea1\u1e05\u1e0d\u1eb9\u1e25\u1ecb\u1e33\u1e37\u1e43\u1e47\u1ecd\u1e5b\u1e63\u1e6d",
+                     "\u1ee5\u1e7f\u1e89\u1ef5\u1e93\u1ee3\u1ef1")),
+    list(mark = 0x0324L,
+         from = "u",
+         to = "\u1e73"),
+    list(mark = 0x0325L,
+         from = "a",
+         to = "\u1e01"),
+    list(mark = 0x0326L,
+         from = "st",
+         to = "\u0219\u021b"),
+    list(mark = 0x0327L,
+         from = "cdeghklnrst",
+         to = "\u00e7\u1e11\u0229\u0123\u1e29\u0137\u013c\u0146\u0157\u015f\u0163"),
+    list(mark = 0x0328L,
+         from = "aeiou",
+         to = "\u0105\u0119\u012f\u01eb\u0173"),
+    list(mark = 0x032dL,
+         from = "delntu",
+         to = "\u1e13\u1e19\u1e3d\u1e4b\u1e71\u1e77"),
+    list(mark = 0x032eL,
+         from = "h",
+         to = "\u1e2b"),
+    list(mark = 0x0330L,
+         from = "eiu",
+         to = "\u1e1b\u1e2d\u1e75"),
+    list(mark = 0x0331L,
+         from = "bdhklnrtz",
+         to = "\u1e07\u1e0f\u1e96\u1e35\u1e3b\u1e49\u1e5f\u1e6f\u1e95"),
+    list(mark = 0x0342L,
+         from = paste0("\u03b1\u03b7\u03b9\u03c5\u03c9\u03ca\u03cb\u1f00\u1f01\u1f20\u1f21\u1f30\u1f31\u1f50",
+                       "\u1f51\u1f60\u1f61"),
+         to = paste0("\u1fb6\u1fc6\u1fd6\u1fe6\u1ff6\u1fd7\u1fe7\u1f06\u1f07\u1f26\u1f27\u1f36\u1f37\u1f56",
+                     "\u1f57\u1f66\u1f67")),
+    list(mark = 0x0345L,
+         from = paste0("\u03ac\u03ae\u03b1\u03b7\u03c9\u03ce\u1f00\u1f01\u1f02\u1f03\u1f04\u1f05\u1f06\u1f07",
+                       "\u1f20\u1f21\u1f22\u1f23\u1f24\u1f25\u1f26\u1f27\u1f60\u1f61\u1f62\u1f63\u1f64\u1f65",
+                       "\u1f66\u1f67\u1f70\u1f74\u1f7c\u1fb6\u1fc6\u1ff6"),
+         to = paste0("\u1fb4\u1fc4\u1fb3\u1fc3\u1ff3\u1ff4\u1f80\u1f81\u1f82\u1f83\u1f84\u1f85\u1f86\u1f87",
+                     "\u1f90\u1f91\u1f92\u1f93\u1f94\u1f95\u1f96\u1f97\u1fa0\u1fa1\u1fa2\u1fa3\u1fa4\u1fa5",
+                     "\u1fa6\u1fa7\u1fb2\u1fc2\u1ff2\u1fb7\u1fc7\u1ff7"))
+  )
+  from <- unlist(lapply(tab, function(a) utf8ToInt(a$from)))
+  mark <- unlist(lapply(tab, function(a) rep(a$mark, nchar(a$from, "chars"))))
+  marks <- 0x0300:0x036f
+  class <- rep(230L, length(marks))
+  put <- function(at, to) class[match(at, marks)] <<- to
+  put(0x034f, 0L)
+  put(0x0334:0x0338, 1L)
+  put(c(0x0321:0x0322, 0x0327:0x0328), 202L)
+  put(0x031b, 216L)
+  put(c(0x0316:0x0319, 0x031c:0x0320, 0x0323:0x0326, 0x0329:0x0333, 0x0339:0x033c, 0x0347:0x0349,
+        0x034d:0x034e, 0x0353:0x0356, 0x0359:0x035a), 220L)
+  put(c(0x0315, 0x031a, 0x0358), 232L)
+  put(c(0x035c, 0x035f, 0x0362), 233L)
+  put(c(0x035d:0x035e, 0x0360:0x0361), 234L)
+  put(0x0345, 240L)
+  list(from = from, mark = mark, pair = paste(from, mark),
+       to = unlist(lapply(tab, function(a) utf8ToInt(a$to))),
+       twin = utf8ToInt("\u0130\u0374\u1f71\u1f73\u1f75\u1f77\u1f79\u1f7b\u1f7d\u1fbe\u1fd3\u1fe3\u2126\u212a\u212b"),
+       twin_of = utf8ToInt("i\u02b9\u03ac\u03ad\u03ae\u03af\u03cc\u03cd\u03ce\u03b9\u0390\u03b0\u03c9k\u00e5"),
+       marks = marks, class = class)
+})
 
 #' Stop unless `texts` is a character vector of at least `min` texts.
 #' @noRd
@@ -105,7 +303,11 @@ tfidf_apply <- function(tokens, idf) {
 #' baselines [hr_baseline_classifier()] and [hr_baseline_ranker()] use.
 #'
 #' * Tokens are runs of letters and digits after lower-casing (`"COVID-19"`
-#'   gives `"covid"` and `"19"`). There is no stemming and no stop word list.
+#'   gives `"covid"` and `"19"`), with the accents and vowel signs of a letter
+#'   kept in its word. A Latin, Greek or Cyrillic letter with accents gives the
+#'   same term whether the text stores it as one character or as several, in
+#'   any order that Unicode counts as the same. Other scripts are read as they
+#'   are stored. There is no stemming and no stop word list.
 #' * A term is kept when it appears in at least `min_df` texts. If more than
 #'   `max_features` terms pass, the most frequent across all texts are kept.
 #' * The weight of term j in text i is tf(i, j) * idf(j), where tf is the raw

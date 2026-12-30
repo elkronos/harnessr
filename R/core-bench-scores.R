@@ -386,7 +386,7 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
 
   if (!is.null(status)) {
     status_v <- scores_cells(data[[status]])
-    kept <- !is.na(status_v) & tolower(status_v) %in% tolower(trimws(keep_status))
+    kept <- !is.na(status_v) & fold_answer_case(status_v) %in% fold_answer_case(trimws(keep_status))
     dropped <- scores_counts(ifelse(is.na(status_v), "(empty)", status_v)[!kept])
   } else {
     status_v <- rep(NA_character_, n)

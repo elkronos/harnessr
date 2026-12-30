@@ -263,7 +263,9 @@
 #' @param contrasts An [hr_contrast()] or a list of them: the comparisons the
 #'   study is run for. They are written to `experiment.json` with the time,
 #'   and [hr_experiment_report()] says which comparisons were registered, and
-#'   which only after results existed. A registered margin does not change.
+#'   which only after results existed. A registered contrast does not change:
+#'   another `margin`, `confirmatory` or `cost_test` for it is refused, with
+#'   class `hr_experiment_changed`.
 #' @param x An `hr_experiment`.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment`: the data frame
@@ -447,6 +449,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       break
     }
     idx <- seq.int(i, length.out = n)
+    if (parallel_ok && is.null(cl)) cl <- start()
     # Publish the whole batch before any worker receives it. A coordinator
     # can die after sending a job but before its worker enters the runner.
     owners <- if (parallel_ok) attr(cl, "pids")[seq_len(n)] else coordinator
@@ -462,17 +465,18 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       if (inherits(out_n, "error")) {
         # A worker died. The other runs of the batch go on to their end and
         # keep their own results; a run with no record is the failed one.
-        # The workers are started again for the rest.
+        # The workers are started again for the next batch, once the records
+        # of this one are written: a start that fails must not lose them.
         files <- vapply(idx, rec_file, "")
         pids <- attr(cl, "pids")[seq_len(n)]
         exp_cluster_stop(cl)
+        cl <- NULL
         exp_workers_wait(pids, files)
         failed <- out_n
         out_n <- lapply(files, function(f) {
           r <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
           if (is.null(r)) failed else r
         })
-        cl <- start()
       }
       out_n
     } else {
@@ -1298,7 +1302,8 @@ exp_arm_hash <- function(arm) {
 #' environment, which is another one in every session. A function of a package
 #' or of the workspace is left as it is, and so is the hash of an arm that
 #' holds no other. What the code of the arm writes (`top`, the whole arm) is no
-#' value of it.
+#' value of it. A value whose attributes hr_hash() does not look at is given with
+#' them (fp_attributes()).
 #' @noRd
 exp_arm_value <- function(x, top = x) {
   force(top)
@@ -1307,14 +1312,16 @@ exp_arm_value <- function(x, top = x) {
     if (is.null(env) || nzchar(environmentName(env))) return(x)
     return(fn_fingerprint(x, values = TRUE, follow = TRUE, visited = fp_visit(top)))
   }
-  if (!is.list(x)) return(x)
+  more <- fp_attributes(x)
+  if (!is.list(x)) return(fp_with_attributes(x, more))
   cls <- oldClass(x)
   x <- unclass(x)
-  for (i in which(vapply(x, function(v) is.function(v) || is.list(v), logical(1)))) {
+  for (i in which(vapply(x, function(v) is.function(v) || is.list(v) || !is.null(attributes(v)),
+                         logical(1)))) {
     x[[i]] <- exp_arm_value(x[[i]], top)
   }
   class(x) <- cls
-  x
+  fp_with_attributes(x, more)
 }
 
 #' Refuses an arm that repeats an earlier one unless `reruns` names it, and

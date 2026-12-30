@@ -234,10 +234,10 @@ case_map_lower <- function(x) {
 }
 
 #' Upper- and lower-case letters for fold_answer_case(), as two strings of the same
-#' length: ASCII, Latin-1, Latin Extended-A and Additional (Vietnamese),
-#' Greek, Cyrillic, Armenian and the scripts past U+FFFF that have case. Pairs
-#' whose lower case is not one code point (the Turkish dotted capital I) are
-#' left to tolower().
+#' length: ASCII, Latin-1, Latin Extended-A and Additional (Vietnamese), the
+#' accented letters of Latin Extended-B, Greek (with breathings too), Cyrillic,
+#' Armenian and the scripts past U+FFFF that have case. Pairs whose lower case
+#' is not one code point (the Turkish dotted capital I) are left to tolower().
 #' @noRd
 .hr_case_map <- local({
   plus <- function(from, by) list(up = from, low = from + by)
@@ -254,6 +254,15 @@ case_map_lower <- function(x) {
     plus(0x400:0x40F, 80L), plus(0x410:0x42F, 32L),                       # Cyrillic
     plus(c(seq(0x460L, 0x480L, 2L), seq(0x48AL, 0x4BEL, 2L), seq(0x4D0L, 0x52EL, 2L)), 1L),
     plus(seq(0x4C1L, 0x4CDL, 2L), 1L),
+    plus(c(0x1A0L, 0x1AFL, seq(0x1CDL, 0x1DBL, 2L), seq(0x1DEL, 0x1EEL, 2L), 0x1F4L,
+           seq(0x1F8L, 0x21EL, 2L), seq(0x226L, 0x232L, 2L)), 1L),                                 # Latin Extended-B, accented
+    list(up = 0x1B7L, low = 0x292L),                                      # Ezh
+    plus(c(0x1F08:0x1F0F, 0x1F18:0x1F1D, 0x1F28:0x1F2F, 0x1F38:0x1F3F, 0x1F48:0x1F4D,
+           seq(0x1F59L, 0x1F5FL, 2L), 0x1F68:0x1F6F, 0x1F88:0x1F8F, 0x1F98:0x1F9F, 0x1FA8:0x1FAF,
+           0x1FB8:0x1FB9, 0x1FD8:0x1FD9, 0x1FE8:0x1FE9), -8L),            # Greek with breathings
+    list(up = c(0x1FBA:0x1FBC, 0x1FC8:0x1FCC, 0x1FDA:0x1FDB, 0x1FEA:0x1FEC, 0x1FF8:0x1FFC),
+         low = c(0x1F70:0x1F71, 0x1FB3L, 0x1F72:0x1F75, 0x1FC3L, 0x1F76:0x1F77, 0x1F7A:0x1F7B, 0x1FE5L,
+                 0x1F78:0x1F79, 0x1F7C:0x1F7D, 0x1FF3L)),
     plus(0x531:0x556, 48L),                                               # Armenian
     plus(c(0x10400:0x10427, 0x104B0:0x104D3), 40L),                       # Deseret, Osage
     plus(0x10C80:0x10CB2, 64L),                                           # Old Hungarian

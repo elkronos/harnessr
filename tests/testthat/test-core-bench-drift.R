@@ -247,3 +247,20 @@ test_that("one cluster leaves drift untested", {
   expect_true(is.na(d$drift))
   expect_output(print(d), "Drift: not run")
 })
+
+test_that("budget stops and errors in the frozen runs are noted, as live ones are", {
+  ref <- drift_ref(6, 4)
+  arm <- drift_arm()
+  frozen <- hr_benchmark(arm, ref, runs = 5, client = drift_client(), governor = roomy())
+  check <- function() {
+    hr_drift_check(frozen, arm, client = drift_client(), reference = ref, B = 200, governor = roomy())
+  }
+  expect_false(any(grepl("budget stop", check()$notes)))
+  hit <- which(frozen$item %in% ref$ids[1:8] & frozen$run <= 3)
+  frozen$failure_kind[hit] <- rep(c("budget_stop", "error"), length.out = length(hit))
+  frozen$correct[hit] <- FALSE
+  frozen$outcome[hit] <- NA
+  notes <- grep("budget stop", check()$notes, value = TRUE)
+  expect_length(notes, 1L)
+  expect_match(notes, "24 frozen run(s)", fixed = TRUE)
+})

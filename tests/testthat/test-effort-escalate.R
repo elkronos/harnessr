@@ -358,3 +358,44 @@ test_that("hr_effort_check() says a comparison was not tested, and why, on budge
   expect_false(anyNA(clean$contrasts$verdict))
   expect_false(any(grepl("not tested", capture.output(print(clean)), fixed = TRUE)))
 })
+
+# A scored benchmark of `arms`, each right on 90% of 60 items.
+ee_scored <- function(arms, ref) {
+  g <- expand.grid(run = 1:5, i = seq_along(ref$ids), arm = arms, stringsAsFactors = FALSE)
+  d <- data.frame(cluster = ref$cluster[g$i], item = ref$ids[g$i], arm = g$arm, run = g$run,
+                  split = "test", reportable = TRUE,
+                  correct = (g$i + g$run + match(g$arm, arms)) %% 10 != 0, usd = 0.001,
+                  stringsAsFactors = FALSE)
+  attr(d, "reference_hash") <- ref$hash
+  d
+}
+ee_ref <- function() {
+  ids <- sprintf("q%02d", 1:60)
+  hr_reference(ids, labels = rep("yes", 60), cluster = ids, split = "test")
+}
+
+test_that("a comparator named twice is tested once", {
+  b <- ee_scored(c("e", "l"), ee_ref())
+  check <- function(k) hr_effort_check(b, "e", k, margin = 0.2, cost_test = FALSE, B = 100)
+  expect_identical(check(c("l", "l"))$contrasts, check("l")$contrasts)
+  expect_identical(check(c("l", "l"))$contrasts$level, 0.025)
+})
+
+test_that("an effort check with no registered contrast names its candidate and says so", {
+  ref <- ee_ref()
+  reg <- hr_register_contrasts(ref, hr_contrast("l", "h", margin = 0.3, cost_test = FALSE),
+                               hr_mdd(60, p_disc = 0.2))
+  b <- ee_scored(c("e", "l", "h"), ref)
+  chk <- hr_effort_check(b, "e", registration = reg, B = 100)
+  expect_identical(nrow(chk$contrasts), 0L)
+  expect_identical(chk$candidate, "e")
+  out <- capture.output(print(chk))
+  expect_match(out[1], "^<hr_effort_check> e$")
+  expect_match(out[2], "no registered contrast compares it with a comparator", fixed = TRUE)
+  # One saved before the candidate was kept has it only in its contrasts.
+  chk$candidate <- NULL
+  expect_match(capture.output(print(chk))[1], "^<hr_effort_check> -$")
+  old <- hr_effort_check(b, "e", "l", margin = 0.2, B = 100)
+  old$candidate <- NULL
+  expect_match(capture.output(print(old))[1], "^<hr_effort_check> e against l")
+})

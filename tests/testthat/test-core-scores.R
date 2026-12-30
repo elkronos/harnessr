@@ -497,3 +497,11 @@ test_that("a scale in 64-bit integers is read as its values", {
   make <- function(scale) hr_scores(d, scale = scale)
   expect_identical(make(as_int64(1:3)), make(1:3))
 })
+
+test_that("a status that differs in the case of an accented letter is kept in a C locale", {
+  d <- data.frame(item_id = c("a", "b"), rater_id = "r", value = c("1", "2"),
+                  state = c("VALID\u00c9", "brouillon"), stringsAsFactors = FALSE)
+  got <- function() hr_scores(d, status = "state", keep_status = "valid\u00e9")$item_id
+  expect_identical(got(), "a")
+  expect_identical(withr::with_locale(c(LC_CTYPE = "C"), got()), "a")
+})

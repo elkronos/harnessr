@@ -156,3 +156,29 @@ test_that("notes that start like an entry in parentheses are reported", {
   expect_identical(read("@article(k1, title={Harbour towns of old}"),
                    list(n = 0L, seen = "gr_bib_unterminated"))
 })
+
+test_that("an export or a file named twice is read as one", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "one.ris")
+  writeLines(fix5_ris("A")$text, ris)
+  again <- file.path(dir, ".", "one.ris")
+  for (twice in list(c(ris, ris), c(ris, again))) {
+    r <- gr_records(twice, dedupe = "none")
+    expect_identical(r$counts$n[r$counts$stage == "records identified"], 1L)
+    expect_identical(r$exports, ris)
+  }
+  pdf <- file.path(dir, "adams2018.pdf")
+  writeLines("x", pdf)
+  for (twice in list(c(pdf, pdf), c(pdf, file.path(dir, ".", "adams2018.pdf")))) {
+    r <- gr_records(ris, files = twice)
+    expect_identical(r$records$file, pdf)
+    expect_length(r$unmatched_files, 0L)
+  }
+  # Two files of one name in two folders are still two.
+  other <- file.path(dir, "other", "adams2018.pdf")
+  dir.create(dirname(other))
+  writeLines("y", other)
+  r <- gr_records(ris, files = c(pdf, other))
+  expect_identical(r$records$file, NA_character_)
+  expect_length(r$unmatched_files, 2L)
+})

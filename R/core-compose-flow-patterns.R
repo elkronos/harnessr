@@ -100,7 +100,7 @@ flow_route_name <- function(x, known) {
   got <- trimws(flow_text(x))
   # As it is written first, so routes that differ only in case stay apart.
   hit <- which(known == got)
-  if (!length(hit)) hit <- which(tolower(known) == tolower(got))
+  if (!length(hit)) hit <- which(fold_answer_case(known) == fold_answer_case(got))
   if (length(hit) != 1L) {
     gr_abort(sprintf("`choose` returned '%s', which is %s. The routes are: %s.",
                      substr(got, 1L, 80L), if (length(hit)) "more than one route" else "not a route", paste(known, collapse = ", ")), class = "hr_flow_no_route")
@@ -135,7 +135,8 @@ hr_flow_vote <- function(voters, name, ...) {
 #' @noRd
 flow_count <- function(input) {
   said <- trimws(vapply(input, flow_text, ""))
-  key <- tolower(said)
+  # Not tolower(), which in a C locale lowers A to Z alone.
+  key <- fold_answer_case(said)
   votes <- vapply(split(key, factor(key, unique(key))), length, 0L)
   names(votes) <- said[!duplicated(key)]
   top <- votes == max(votes)

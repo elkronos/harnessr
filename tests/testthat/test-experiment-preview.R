@@ -185,3 +185,12 @@ test_that("the detectable difference counts clusters of unequal size", {
   expect_identical(mdd(paste0("r", rep(1:6, each = 2))),
                    hr_mdd(12, n_clusters = 6, icc = 0.2, p_disc = 0.3)$mdd)
 })
+
+test_that("a rerun named twice is one rerun", {
+  arms <- list(a = list(x = 1), b = list(x = 1), c = list(x = 2), d = list(x = 3))
+  look <- function(reruns) {
+    hr_experiment_preview(arms, preview_tasks(40), reruns = reruns, p_disc = 0.2)[c("comparisons", "mdd")]
+  }
+  expect_identical(look("b")$comparisons, 2L)
+  expect_identical(look(c("b", "b")), look("b"))
+})

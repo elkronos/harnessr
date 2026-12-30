@@ -1237,13 +1237,13 @@ export_paths <- function(exports) {
       }
       f
     }), use.names = FALSE)
-    # A file named on its own and found again in a folder is one export, not
-    # two: reading it twice would count its records twice as "identified".
-    real <- vapply(p, function(x) tryCatch(normalizePath(x, winslash = "/", mustWork = FALSE),
-                                           error = function(e) x), character(1), USE.NAMES = FALSE)
-    p <- p[!duplicated(real)]
   }
-  p
+  # A file named twice, or on its own and found again in a folder, is one
+  # export, not two: reading it twice would count its records twice as
+  # "identified".
+  real <- vapply(p, function(x) tryCatch(normalizePath(x, winslash = "/", mustWork = FALSE),
+                                         error = function(e) x), character(1), USE.NAMES = FALSE)
+  p[!duplicated(real)]
 }
 
 #' Read a reference export or protocol without losing the end of a line.
