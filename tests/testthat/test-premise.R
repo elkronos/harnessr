@@ -671,3 +671,51 @@ test_that("gr_read_many() adds a premise column to every row, restored rows incl
   html <- paste(readLines(page, warn = FALSE), collapse = "\n")
   expect_true(grepl("premise contradicted, per the model: Revenue rose 12%", html, fixed = TRUE))
 })
+
+test_that("refine's ledger keeps a contradiction of the premise, however it is replied", {
+  ch <- new_chunks(c("The Oslo plant was never closed. It ran all year.",
+                     "The canteen was repainted in green."), "precomputed",
+                   gr_segment_spec(max_tokens = 64L))
+  q <- "When in 2023 did the Oslo plant close?"
+  model <- function(edit, final = "FALSE_PREMISE: The Oslo plant was never closed.") {
+    hr_mock_client(function(messages, params) {
+      if (grepl("numbered ledger", messages[[1]]$content, fixed = TRUE)) {
+        excerpt <- messages[[4]]$content
+        return(if (grepl("never closed", excerpt, fixed = TRUE)) edit else "NONE")
+      }
+      if (is.null(final)) stop("outage")
+      final
+    })
+  }
+  spec <- gr_read_spec("refine", refine_state = "ledger", premise = TRUE)
+  for (edit in c("FALSE_PREMISE: The Oslo plant was never closed.",
+                 "**FALSE_PREMISE:** The Oslo plant was never closed.",
+                 "ADD: FALSE_PREMISE: The Oslo plant was never closed.")) {
+    cl <- model(edit)
+    a <- quiet(gr_read(ch, q, cl, spec))
+    expect_identical(a$premise, "The Oslo plant was never closed.", label = edit)
+    expect_identical(a$answer, "The Oslo plant was never closed.")
+    expect_false(a$partial)
+    expect_identical(c(a$notes$failed_calls, a$notes$ledger_unparsed_lines), c(0L, 0L))
+    last <- cl$calls()[[3]]
+    expect_match(last$messages[[2]]$content, "1. FALSE_PREMISE: The Oslo plant was never closed.",
+                 fixed = TRUE)
+  }
+  # The ledger prompt asks for an edit, not for a reply it cannot read.
+  sys <- cl$calls()[[1]]$messages[[1]]$content
+  expect_match(sys, "ADD: FALSE_PREMISE:", fixed = TRUE)
+  expect_false(grepl("draft", sys, fixed = TRUE))
+  # The findings joined because the last request failed are no verdict.
+  b <- quiet(gr_read(ch, q, model("ADD: FALSE_PREMISE: It never closed.", final = NULL), spec))
+  expect_true(b$partial)
+  expect_true(is.na(b$premise))
+  expect_match(b$answer, "FALSE_PREMISE: It never closed.", fixed = TRUE)
+  # Both exits at once is a model that found nothing.
+  n <- quiet(gr_read(ch, q, model("FALSE_PREMISE: NOT_IN_DOCUMENT"), spec))
+  expect_true(is_not_found(n$answer))
+  expect_identical(n$notes$ledger_items, 0L)
+  # Without the check the sentinel is a line like any other.
+  p <- quiet(gr_read(ch, q, model("FALSE_PREMISE: It never closed."),
+                     gr_read_spec("refine", refine_state = "ledger")))
+  expect_identical(p$notes$ledger_unparsed_lines, 1L)
+})

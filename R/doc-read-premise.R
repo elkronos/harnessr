@@ -63,6 +63,14 @@
     "excerpt adds, unless the excerpt shows the assumption holds after all. If this excerpt ",
     "contradicts an assumption in the question, reply with FALSE_PREMISE: followed by one ",
     "sentence saying what the excerpts actually state."),
+  # ledger_system_prompt(): the ledger's replies are edits, so the verdict is a
+  # finding like any other, which a later excerpt can replace or drop. The
+  # request that answers from the ledger carries `answer` above.
+  ledger = paste0(
+    " If the excerpt contradicts an assumption in the question, add a finding for it: ADD: ",
+    "FALSE_PREMISE: followed by one sentence saying what the excerpt actually states. Keep a ",
+    "finding that begins with FALSE_PREMISE: unless this excerpt corrects its sentence, and ",
+    "then replace it, or shows the assumption holds after all, and then drop it."),
   # read_iterative()'s step, whose reply is JSON: the verdict has a field of
   # its own in the schema, which only a spec that checks the premise asks for.
   iterative = paste0(

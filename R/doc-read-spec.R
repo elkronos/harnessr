@@ -560,6 +560,8 @@ gr_reader_signature <- function(reader) {
 #' reported it, whatever the merge decided. `ensemble` does the same with its
 #' members (`notes$premise_members`). `refine` carries the verdict in its
 #' draft, so a later excerpt can add to the correction or overturn it.
+#' With `refine_state = "ledger"` a contradiction is a finding of the ledger,
+#' and the last request, `refine.answer`, gives the verdict.
 #' `iterative`'s step reports it in a `false_premise` field of its reply,
 #' which is in the schema only when the premise is checked, and stops there.
 #' A merge or adjudication that failed returns the findings joined, which is
