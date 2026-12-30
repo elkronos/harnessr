@@ -375,11 +375,12 @@ gr_reader_signature <- function(reader) {
 #'   nothing has measured whether accepting near-verbatim quotations gives
 #'   better answers, and on the package's labelled quotation set 25 of 46
 #'   quotations with one content word swapped scored `near_verbatim`.
-#' @param max_merge_levels The most merge levels `map_reduce`, `skim` and the
-#'   other readers that merge findings run before they give up and return the
-#'   findings unmerged and cut, with the answer partial. \[1, 12\], default
-#'   6, the cap the code had before it was a setting. Separate from
-#'   `max_levels`, which only `hierarchical` reads. Untested.
+#' @param max_merge_levels The merge levels after which `map_reduce`, `skim`
+#'   and the other readers that merge findings may run one more, and then give
+#'   up and return the findings unmerged and cut, with the answer partial. So
+#'   up to `max_merge_levels + 1` levels make requests. \[1, 12\], default 6,
+#'   the cap the code had before it was a setting. Separate from `max_levels`,
+#'   which only `hierarchical` reads. Untested.
 #' @param restate_tokens Under `restate = "auto"`, the length of the excerpts,
 #'   in tokens, above which the question is repeated before them. \[0, 1e6\],
 #'   default 1200, the value the code had before it was a setting. Untested:
@@ -996,7 +997,8 @@ as_read_spec <- function(spec) {
                                          "word swapped score near_verbatim (NEWS, 0.7.0)."))),
   hr_param("max_merge_levels", "integer", default = 6L, min = 1, max = 12, tier = "advanced",
            cost_class = "per_round",
-           help = "Most merge levels a reader runs before it returns its findings unmerged.",
+           help = paste0("Merge levels after which a reader runs at most one more, then returns ",
+                         "its findings unmerged."),
            evidence = ev_untested("The cap the merge code had as a constant; not tuned.")),
   hr_param("restate_tokens", "integer", default = 1200L, min = 0, max = 1e6,
            tier = "advanced", depends_on = "restate = \"auto\"",

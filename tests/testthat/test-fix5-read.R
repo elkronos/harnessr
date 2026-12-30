@@ -465,3 +465,8 @@ test_that("the signature of a default ensemble names the members it runs", {
                    gr_reader_signature(gr_read_spec("ensemble", members = c("retrieve", "map_reduce"))))
   expect_match(gr_reader_signature(gr_read_spec("ensemble")), "{map_reduce+retrieve}", fixed = TRUE)
 })
+
+test_that("the help of max_merge_levels counts the level past the cap", {
+  p <- as.data.frame(gr_settings("read"))
+  expect_match(p$help[p$name == "max_merge_levels"], "one more", fixed = TRUE)
+})
