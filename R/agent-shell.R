@@ -2679,14 +2679,14 @@ ag_shell_awk <- function(args, dyn = FALSE) {
          count("(?<!\\|)\\|&?\\s*getline") > length(in_lit) || out_built)
 }
 
-#' The commands a `sed`, `git`, `sort` or `rg` call is told to run
+#' The commands a `sed`, `git`, `sort`, `rg` or `make` call is told to run
 #'
 #' GNU sed runs the text of its `e` command, and with the `e` flag of `s` or
 #' an `e` alone the line it has made, which is not known here. git runs an
 #' alias that starts with `!`, the program some settings name, and the
 #' commands given to `bisect run`, `difftool -x`, `grep -O`, `rebase -x` and
-#' `submodule foreach`. `sort --compress-program` and `rg --pre` name a
-#' program. A command or a setting in a file is not seen.
+#' `submodule foreach`. `sort --compress-program`, `rg --pre` and
+#' `make SHELL=` name a program. A command or a setting in a file is not seen.
 #' @param verb The command.
 #' @param args,adyn The words after it, and whether each is left to the shell.
 #' @return A list: `cmds`, command texts; `words`, the places in `args` of a
@@ -2701,40 +2701,60 @@ ag_shell_told <- function(verb, args, adyn) {
     got <- ag_shell_git_runs(args)
     out[names(got)] <- got
   } else if (verb == "sort") {
-    out$cmds <- ag_shell_opt_values(args, "", "--compress-program", 4L, skip = c("-k", "-t", "-o", "-S", "-T"))
+    out$cmds <- ag_shell_opt_values(args, "", "--compress-program", 4L, takes = "ktoST")
   } else if (verb == "rg") {
-    skip <- c("-e", "-f", "-g", "-t", "-T", "-A", "-B", "-C", "-m", "-r")
-    out$cmds <- c(ag_shell_opt_values(args, "", "--pre", 5L, skip = skip),
-                  ag_shell_opt_values(args, "", "--hostname-bin", 14L, skip = skip))
+    takes <- "efgtTABCmrjMEd"
+    out$cmds <- c(ag_shell_opt_values(args, "", "--pre", 5L, takes = takes),
+                  ag_shell_opt_values(args, "", "--hostname-bin", 14L, takes = takes))
+  } else if (verb == "make") {
+    # The shell of its recipes. A usual one is no command of its own to judge.
+    set <- "^SHELL\\s*[:?+!]*=\\s*"
+    usual <- "^(\\S*/)?(env\\s+)?(\\S*/)?(sh|bash|zsh|dash|ksh|ash|mksh)([.]exe)?(\\s+-\\w+)*\\s*$"
+    shell <- sub(set, "", grep(set, args, value = TRUE))
+    out$cmds <- shell[nzchar(shell) & !grepl(usual, shell)]
   }
   out
 }
 
 #' The values an option is given among a command's words, up to a `--`
+#'
+#' Short options may stand together in one word (`-ix cmd`): its letters are read
+#' up to the first that takes a value, which is the rest of the word.
 #' @param args The words.
-#' @param short,long The option's two forms; `short` may be `""`.
+#' @param letter,long The option's two forms; `letter` may be `""`.
 #' @param min The characters of `long` that are enough to name it.
 #' @param attached Whether the value is taken only when it is in the same word.
-#' @param skip Other options that take the next word.
+#' @param takes The letters of other options that take a value, which is the
+#'   next word when nothing follows the letter.
+#' @param ends The letters of those that take one only from the same word.
 #' @noRd
-ag_shell_opt_values <- function(args, short, long, min, attached = FALSE, skip = character(0)) {
+ag_shell_opt_values <- function(args, letter, long, min, attached = FALSE, takes = "", ends = "") {
   out <- character(0)
+  valued <- strsplit(paste0(letter, takes, ends), "")[[1]]
   i <- 1L
   while (i <= length(args) && args[i] != "--") {
     a <- args[i]
-    name <- sub("=.*$", "", a)
-    is_long <- nchar(name) >= min && startsWith(long, name)
-    is_short <- nzchar(short) && startsWith(a, short)
-    if (is_long && name != a) {
-      out <- c(out, substring(a, nchar(name) + 2L))
-    } else if (is_short && a != short) {
-      out <- c(out, substring(a, nchar(short) + 1L))
-    } else if ((is_long || is_short) && !attached) {
-      if (i < length(args)) out <- c(out, args[i + 1L])
-      i <- i + 1L
-    } else if (a %in% skip) {
-      i <- i + 1L
+    wants <- mine <- FALSE
+    value <- ""
+    if (startsWith(a, "--")) {
+      name <- sub("=.*$", "", a)
+      mine <- nchar(name) >= min && startsWith(long, name)
+      wants <- mine && name == a && !attached
+      value <- substring(a, nchar(name) + 2L)
+    } else if (startsWith(a, "-")) {
+      ch <- strsplit(substring(a, 2L), "")[[1]]
+      at <- which(ch %in% valued)[1]
+      if (!is.na(at)) {
+        mine <- ch[at] == letter
+        value <- substring(a, at + 2L)
+        wants <- !nzchar(value) && (if (mine) !attached else grepl(ch[at], takes, fixed = TRUE))
+      }
     }
+    if (wants) {
+      i <- i + 1L
+      if (i <= length(args)) value <- args[i]
+    }
+    if (mine) out <- c(out, value)
     i <- i + 1L
   }
   out[nzchar(out)]
@@ -2778,12 +2798,12 @@ ag_shell_git_runs <- function(args) {
       if (length(rest) == 1L) cmds <- c(cmds, a[rest]) else words <- i + rest
     }
   } else if (args[i] == "difftool") {
-    cmds <- c(cmds, ag_shell_opt_values(a, "-x", "--extcmd", 5L, skip = "-t"))
+    cmds <- c(cmds, ag_shell_opt_values(a, "x", "--extcmd", 5L, takes = "t", ends = "BCDGIMOSUXl"))
   } else if (args[i] == "rebase") {
-    cmds <- c(cmds, ag_shell_opt_values(a, "-x", "--exec", 4L, skip = c("-s", "-X", "-C")))
+    cmds <- c(cmds, ag_shell_opt_values(a, "x", "--exec", 4L, takes = "sXC", ends = "Sr"))
   } else if (args[i] == "grep") {
-    cmds <- c(cmds, ag_shell_opt_values(a, "-O", "--open-files-in-pager", 4L, attached = TRUE,
-                                        skip = c("-e", "-f", "-A", "-B", "-C", "-m")))
+    cmds <- c(cmds, ag_shell_opt_values(a, "O", "--open-files-in-pager", 4L, attached = TRUE,
+                                        takes = "efABCm"))
   }
   list(cmds = cmds, words = words)
 }
@@ -4235,7 +4255,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       fed_awk <- if (by_xargs) ag_shell_awk_fed(args, token) else "none"
       if (fed_awk == "read") out <- c(out, unread(verb, args, NULL))
       if (fed_awk == "pasted") out <- c(out, unread(verb, args, "brace_expansion"))
-    } else if (verb %in% c("sed", "git", "sort", "rg")) {
+    } else if (verb %in% c("sed", "git", "sort", "rg", "make")) {
       told <- ag_shell_told(verb, args, adyn)
       for (s in unique(told$cmds)) out <- c(out, ag_shell_commands(s, depth + 1L, work = work))
       if (told$opaque) out <- c(out, unread(verb, args, "sed_command"))

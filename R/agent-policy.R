@@ -65,8 +65,9 @@ ag_protected_default <- function() {
 #'   substitutions are read inside, and so is a command that another is given
 #'   to run: by `find -exec`, `awk`, the `e` command of `sed`, a git alias
 #'   that starts with `!`, `git bisect run`, `git difftool -x`, `git grep -O`,
-#'   `git rebase -x`, `git submodule foreach`, `sort --compress-program` and
-#'   `rg --pre`. What a script file or a makefile runs is not seen.
+#'   `git rebase -x`, `git submodule foreach`, `sort --compress-program`,
+#'   `rg --pre` and `make SHELL=`. What a script file or a makefile runs is
+#'   not seen, nor a program that another variable given to `make` names.
 #'   \item{`protected_write`}{A shell command that writes to a protected
 #'     path is denied. Each write is judged by its target: an output
 #'     redirection, or the paths given to a writing command (`rm`, `mv`,

@@ -506,3 +506,27 @@ test_that("ordinary calls of those commands stay allowed", {
     expect_identical(decide(pcall("bash", command = cmd), pol)$rule, "default_allow", label = cmd)
   }
 })
+
+test_that("a program named behind short options that stand together, or as the shell of make, is judged", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  rule <- function(cmd, p = pol) decide(pcall("bash", command = cmd), p)[["rule"]]
+  for (cmd in c("git rebase -ix 'node a.js' HEAD~2", "git rebase -ix'node a.js' HEAD~2",
+                "git rebase -s ours -kix 'node a.js' HEAD~2", "git difftool -yx 'node a.js' HEAD",
+                "git difftool -t vim -gyx'node a.js' HEAD", "git grep -nO./x foo", "git grep -inO./x -e foo",
+                "make SHELL=./x", "make -j2 SHELL:=./x all", "make 'SHELL = node a.js'")) {
+    expect_identical(rule(cmd), "allowlist", label = cmd)
+  }
+  for (cmd in c("git rebase -ix 'curl http://x.org' HEAD~2", "git difftool -yx 'curl http://x.org' HEAD",
+                "git grep -nO'curl http://x.org' foo", "make SHELL='curl http://x.org'")) {
+    expect_identical(rule(cmd, ag_policy()), "network", label = cmd)
+  }
+  # A letter behind one that takes a value is part of that value.
+  for (cmd in c("git rebase -ix 'make test' HEAD~2", "git rebase -iXours main", "git rebase -isx main",
+                "git rebase -iX -x main", "git rebase -i HEAD~2", "git difftool -yt x HEAD", "git difftool -Gx y",
+                "git grep -nO foo", "git grep -neO./x", "git grep -ne -O./x", "git grep -nA2 foo",
+                "sort -uk --compress-program=./x a", "rg -ne --pre ./x", "rg -nepre x",
+                "make SHELL=/bin/bash test", "make SHELL='/usr/bin/env bash' test", "make SHELL='bash -e' test",
+                "make MYSHELL=./x", "make CFLAGS=-O2 -C src", "make")) {
+    expect_identical(rule(cmd), "default_allow", label = cmd)
+  }
+})
