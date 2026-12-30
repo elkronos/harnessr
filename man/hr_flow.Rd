@@ -4,7 +4,14 @@
 \alias{hr_flow}
 \title{Run steps as a graph, with branches and loops, as one arm}
 \usage{
-hr_flow(..., name, max_usd = NULL, save_dir = NULL, version = "0.0.1")
+hr_flow(
+  ...,
+  name,
+  max_usd = NULL,
+  save_dir = NULL,
+  workers = 1L,
+  version = "0.0.1"
+)
 }
 \arguments{
 \item{...}{Steps and nodes, named or not, or a flow or chain to derive from
@@ -13,10 +20,13 @@ followed by steps, nodes and \code{NULL}s.}
 \item{name}{The flow's name, one string, as an arm's name.}
 
 \item{max_usd}{The most one run of the flow may spend, in US dollars.
-Required when the flow has a loop or an agent; \code{NULL} leaves the run's own limits.}
+Required when the flow has a loop, an agent or several workers; \code{NULL}
+leaves the run's own limits.}
 
 \item{save_dir}{A folder to save each finished step in, so that a run that
 stopped can go on; \code{NULL} saves nothing.}
+
+\item{workers}{The most steps to run at the same time, 1 to 32.}
 
 \item{version}{The flow's version, one string.}
 }
@@ -63,10 +73,27 @@ again. The steps after the loop wait until it is done: when \code{when} is
 another, whose count starts again each time round. Loops that overlap in
 any other way are refused.
 
-A flow with a loop or an agent (\code{\link[=ag_step]{ag_step()}}) needs \code{max_usd}. It holds the
+A flow with a loop, several \code{workers} or an agent (\code{\link[=ag_step]{ag_step()}}) needs
+\code{max_usd}. It holds the
 requests made through \code{ctx} and those given \code{ctx$trace} or added with \code{ctx$add_trace()}, on top of any
 limit the run already has. It does not see a request a step sends in some
 other way.
+}
+
+\section{Steps at the same time}{
+
+With \code{workers} above 1, steps that do not depend on each other run together,
+each in an R process of its own, at most that many at once. All that can run
+at one moment start together, and the next start when they are done. The
+result is the same as with one worker, for steps that depend only on what they
+are given. It needs the 'future' and 'future.apply' packages; without them, or
+when the run has too little left to share out, steps run one at a time.
+
+Steps that run together each get an equal share of what the run has left, so
+together they cannot pass a limit. One that its share stops part way is an
+error, though the run may have more. When a step fails, those beside it finish
+and are saved. A step cannot change a variable in your session from its own
+process.
 }
 
 \section{Going on after a stop}{
@@ -134,7 +161,8 @@ flow <- hr_flow(draft, check,
 flow$run("hello", list())
 }
 \seealso{
-\code{\link[=hr_node]{hr_node()}}, \code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_step]{hr_step()}}, \code{\link[=hr_set]{hr_set()}}, \code{\link[=hr_sweep]{hr_sweep()}},
+\code{\link[=hr_node]{hr_node()}}, \link{hr_flow_patterns} for ready-made flows,
+\code{\link[=hr_flow_waiting]{hr_flow_waiting()}}, \code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_step]{hr_step()}}, \code{\link[=hr_set]{hr_set()}}, \code{\link[=hr_sweep]{hr_sweep()}},
 \code{vignette("compose")}
 
 Other harness: 
@@ -186,6 +214,8 @@ Other harness:
 \code{\link{hr_experiment_read}()},
 \code{\link{hr_experiment_report}()},
 \code{\link{hr_findings}()},
+\code{\link{hr_flow_patterns}},
+\code{\link{hr_flow_waiting}()},
 \code{\link{hr_gate}()},
 \code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},

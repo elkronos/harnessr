@@ -6,8 +6,9 @@
 # see: its code and settings, the client, and the prints of what was given to
 # it. What a step returned is printed (hashed) once, when it is saved, and the
 # print is saved with it, so a key does not depend on writing the value the
-# same way twice. `spending.txt` holds what each step spent, written as it is
-# spent, for the limit that all attempts share.
+# same way twice. Each time a step runs it has a small file that says what it
+# spent, written as it is spent, for the limit that all attempts share. Steps
+# that run at the same time write to files of their own.
 
 #' What a flow may still spend. A governor's limit cannot be 0.
 #' @noRd
@@ -25,61 +26,80 @@ flow_print <- function(bytes) {
   unname(tools::md5sum(f))
 }
 
-#' The saved run of one item: `run()` runs a step or returns what it saved,
-#' `spent` is what earlier attempts spent, and `close()` lets another process
-#' in.
+#' The saved run of one item. `spent` is what earlier attempts spent. `file()`
+#' is where a step's result belongs, `start()` opens a ledger for a step about
+#' to run, `keep()` saves what it returned and gives its print, and `close()`
+#' lets another process in.
 #' @noRd
 flow_saved <- function(save_dir, name, item, base) {
   trace <- base[["trace"]]
   draw <- base[["draw_index"]] %||% trace[["draw_index"]] %||% 0L
   key <- hr_hash(list("flow-save-1", name, flow_print(flow_bytes(item)), as.integer(draw)))
-  dir <- file.path(save_dir, paste0(gsub("[^A-Za-z0-9_-]", "-", substr(name, 1L, 40L)), "-",
+  dir <- file.path(save_dir, paste0(gsub("[^A-Za-z0-9_-]", "-", substr(name, 1L, 20L)), "-",
                                     substr(key, 1L, 16L)))
   dir.create(dir, recursive = TRUE, showWarnings = FALSE, mode = "0700")
   if (!dir.exists(dir)) {
     gr_abort(sprintf("Flow '%s' could not make its folder in '%s'.", name, save_dir),
              class = "gr_bad_setting")
   }
+  dir <- normalizePath(dir, "/")
   claim <- exp_claim(dir, "flow", "hr_flow_busy")
-  ledger <- file.path(dir, "spending.txt")
-  before <- flow_ledger(ledger)
-  told <- trace[["on_spend"]]
-  count <- before$last
+  ledgers <- flow_ledgers(dir)
+  count <- max(0L, as.integer(gsub("[^0-9]", "", basename(ledgers))))
   who <- base[["client"]]
   who <- if (is.list(who)) list(who[["api"]], who[["base_url"]], who[["model"]])
-  # A new line first: a line that was cut off stays apart from this one.
-  write <- function(event, usd) {
-    cat(sprintf("\n%d %s %s", count, event, format(usd, digits = 15, scientific = FALSE)),
-        file = ledger, append = TRUE)
+  stem <- function(n, node, given) {
+    key <- hr_hash(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
+                        given$answer))
+    # Short, since Windows allows a whole path 260 characters.
+    paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 20L)), "-", substr(key, 1L, 24L))
   }
   list(
-    spent = before$spent,
-    close = function() {
-      trace[["on_spend"]] <- told
-      exp_release(claim)
+    dir = dir,
+    spent = sum(vapply(ledgers, flow_spent, numeric(1))),
+    close = function() exp_release(claim),
+    file = function(n, node, given) {
+      if (!node$save || node$held) return(NULL)
+      file.path(dir, paste0(stem(n, node, given), ".rds"))
     },
-    run = function(n, node, x, ctx, given) {
-      keep <- node$save && !node$held
-      file <- file.path(dir, paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 40L)), "-", hr_hash(
-        list(node$id, who, given$pass, given$from, given$back, as.list(given$seen))), ".rds"))
-      if (keep && !is.null(got <- flow_read(file))) return(c(got, kept = TRUE))
-      count <<- count + 1L
-      start <- trace$spent_usd %||% 0
-      write("start", min(node$most %||% 0, flow_room(trace)))
-      trace[["on_spend"]] <- function(usd) {
-        write("spent", usd - start)
-        if (is.function(told)) told(usd)
+    # The answer to one question, or NULL when there is none yet. The question
+    # is known by all the step would be given, so no answer serves another.
+    ask = function(n, node, given, x) {
+      question <- file.path(dir, paste0("ask-", stem(n, node, given), ".rds"))
+      answer <- flow_answer_read(question)
+      if (is.null(answer) && !file.exists(question)) {
+        # What the step was asked about before is not what it would get now.
+        for (old in flow_questions(dir)) if (old$step == n && is.null(old$answer)) {
+          unlink(old$file, expand = FALSE)
+        }
+        saveRDS(list(flow = name, step = n, asked = Sys.time(), input = x), question)
       }
-      on.exit({
-        trace[["on_spend"]] <- told
-        write("end", (trace$spent_usd %||% 0) - start)
-      })
-      value <- node$fn(x, ctx)
+      answer
+    },
+    start = function(node) {
+      count <<- count + 1L
+      ledger <- file.path(dir, sprintf("spending-%06d.txt", count))
+      flow_note(ledger, "start", min(node$most %||% 0, flow_room(trace)))
+      ledger
+    },
+    keep = function(job, value) {
       bytes <- flow_bytes(value)
-      got <- list(value = value, print = flow_print(bytes))
-      if (keep) flow_write(got, bytes, file, n)
-      c(got, kept = FALSE)
+      print <- flow_print(bytes)
+      if (!is.null(job$file)) flow_write(list(value = value, print = print), bytes, job$file, job$name)
+      print
     })
+}
+
+#' The ledgers of a run's steps, one file for each time a step ran.
+#' @noRd
+flow_ledgers <- function(dir) list.files(dir, "^spending-[0-9]+[.]txt$", full.names = TRUE)
+
+#' Add a line to a step's ledger. The line is ended before it is written, so
+#' one that a crash cut short stays apart from the next.
+#' @noRd
+flow_note <- function(ledger, event, usd) {
+  cat(sprintf("\n%s %s", event, format(usd, digits = 15, scientific = FALSE)), file = ledger,
+      append = TRUE)
 }
 
 #' What a trace may still spend, or Inf.
@@ -88,23 +108,16 @@ flow_room <- function(trace) {
   max((finite_limit(trace_governor(trace)$max_cost_usd) %||% Inf) - budget_spent(trace), 0)
 }
 
-#' What a run's ledger says was spent: for a step that ended, what it said
-#' then. For one that did not, the most it could have spent, when that was
-#' known, or what it had said so far.
+#' What a step's ledger says it spent: what it said when it ended. For one that
+#' did not end, the most it could have spent, when that was known, or what it
+#' had said so far.
 #' @noRd
-flow_ledger <- function(path) {
-  lines <- if (file.exists(path)) readLines(path, warn = FALSE) else character(0)
-  parts <- strsplit(lines[nzchar(lines)], " ", fixed = TRUE)
-  parts <- Filter(function(p) length(p) == 3L && p[[2]] %in% c("start", "spent", "end"), parts)
-  id <- suppressWarnings(as.integer(vapply(parts, `[[`, "", 1L)))
-  usd <- suppressWarnings(as.numeric(vapply(parts, `[[`, "", 3L)))
-  ok <- !is.na(id) & is.finite(usd)
-  event <- vapply(parts, `[[`, "", 2L)[ok]
-  each <- vapply(split(seq_along(event), id[ok]), function(i) {
-    ended <- i[event[i] == "end"]
-    if (length(ended)) usd[ok][ended[1]] else max(usd[ok][i])
-  }, numeric(1))
-  list(spent = sum(each), last = max(0L, id[ok]))
+flow_spent <- function(ledger) {
+  parts <- strsplit(readLines(ledger, warn = FALSE), " ", fixed = TRUE)
+  parts <- Filter(function(p) length(p) == 2L && p[[1]] %in% c("start", "spent", "end"), parts)
+  usd <- suppressWarnings(as.numeric(vapply(parts, `[[`, "", 2L)))
+  ended <- vapply(parts, `[[`, "", 1L) == "end" & is.finite(usd)
+  if (any(ended)) usd[ended][1] else max(0, usd[is.finite(usd)])
 }
 
 #' A saved step, or NULL when there is none that can be read.

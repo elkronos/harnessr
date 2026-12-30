@@ -229,6 +229,51 @@ The second run did not repeat the costly step. A step runs again when its code,
 settings or input changed. `max_usd` holds all the attempts at one item together.
 Use `hr_node(save = FALSE)` for a step that must run each time.
 
+### Steps at the same time
+
+`workers = 3` runs up to three steps at once, each in a process of its own, when
+they do not depend on each other. Each gets an equal share of what the flow has
+left, so together they stay within `max_usd`. The result is the same as with one
+worker. It needs the future and future.apply packages.
+
+### A step that waits for a person
+
+A step wired with `wait_for = "person"` stops the flow until someone answers:
+
+```{r}
+folder <- tempfile("letters-")
+letter <- hr_flow(
+  draft = hr_step("draft", function(input, ctx) paste("Dear", input)),
+  send = hr_node(hr_step("send", function(input, ctx) paste("sent:", input)),
+                 wait_for = "person"),
+  name = "letter", save_dir = folder)
+try(letter$run("Ada", list()))
+hr_flow_waiting(folder)[, c("flow", "step", "input")]
+hr_flow_answer(folder, "send", value = "Dear Ada,")
+letter$run("Ada", list())
+```
+
+`value` replaces what the step would have been given. `approve = FALSE` ends the
+run. An answer holds only for what was asked: another draft is asked about again.
+
+### Ready-made flows
+
+| Function | Shape |
+|---|---|
+| `hr_flow_revise()` | draft, check, revise until it is good enough |
+| `hr_flow_route()` | one step chooses which step does the work |
+| `hr_flow_split()` | parts of a job, then a merge |
+| `hr_flow_vote()` | several answers, the most frequent wins |
+
+```{r}
+cl <- hr_mock_client(function(m, p) if (grepl("lawyer", m[[1]]$content)) "No" else "Yes")
+vote <- hr_flow_vote(list(engineer = ag_step("engineer", "Answer as an engineer."),
+                          tester = ag_step("tester", "Answer as a tester."),
+                          lawyer = ag_step("lawyer", "Answer as a lawyer.")),
+                     name = "vote", max_usd = 1)
+vote$run("Can we ship it?", list(client = cl, trace = hr_trace()))
+```
+
 ### Agents as steps
 
 `ag_step()` gives an agent one job in a flow. It gets what the steps before it

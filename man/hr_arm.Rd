@@ -92,6 +92,9 @@ run's \code{usd} once. It returns the \code{hr_judge} result.}
 \item{\code{note}}{A signal about this run, \code{ctx$note(name, value, refs = NULL)}, for \code{hr_signal(name, value, trace = ctx$trace, item_id = ctx$item_id, refs = refs)}. It sends no request. \code{\link[=hr_signals]{hr_signals()}} given
 the benchmark reads the notes back, with the arm, run and item of
 each.}
+\item{\code{left}, \code{add_trace}}{For requests sent outside \code{ctx}: \code{ctx$left()}
+says what the run may still use, and \code{ctx$add_trace(trace)} adds a trace
+of your own to the run's. See \code{\link[=hr_flow]{hr_flow()}}.}
 \item{\code{item_id}, \code{arm}, \code{run}, \code{params}}{The item's id, the arm's name,
 the run number and the arm's \code{params}.}
 }
@@ -154,6 +157,8 @@ Other harness:
 \code{\link{hr_experiment_report}()},
 \code{\link{hr_findings}()},
 \code{\link{hr_flow}()},
+\code{\link{hr_flow_patterns}},
+\code{\link{hr_flow_waiting}()},
 \code{\link{hr_gate}()},
 \code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},

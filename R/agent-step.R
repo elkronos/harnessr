@@ -235,7 +235,7 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
     prompt = paste0(p$job, "\n\n# The task\n\n", found$prompt,
                     if (nzchar(text)) paste0("\n\n", hr_data_framing(), "\n\n", text)),
     test = found$test, test_parse = found$test_parse %ag||% "testthat"))
-  if (is.null(run_dir)) run_dir <- tempdir()
+  if (is.null(run_dir)) run_dir <- ctx$temp_dir %ag||% tempdir()
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
   dir <- tempfile(paste0(gsub("[^A-Za-z0-9_-]", "-", agent$name), "-"), tmpdir = run_dir)
   # Added whether the run ends or fails, from what it saved.

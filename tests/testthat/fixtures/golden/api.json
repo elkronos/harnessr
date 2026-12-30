@@ -881,7 +881,31 @@
       "type": "function"
     },
     "hr_flow": {
-      "formals": ["...", "name", "max_usd = NULL", "save_dir = NULL", "version = \"0.0.1\""],
+      "formals": ["...", "name", "max_usd = NULL", "save_dir = NULL", "workers = 1L", "version = \"0.0.1\""],
+      "type": "function"
+    },
+    "hr_flow_answer": {
+      "formals": ["save_dir", "step", "approve = TRUE", "value", "note = \"\"", "run = NULL"],
+      "type": "function"
+    },
+    "hr_flow_revise": {
+      "formals": ["draft", "check", "revise", "done", "name", "...", "max_times = 3L", "at_limit = c(\"stop\", \"go_on\")"],
+      "type": "function"
+    },
+    "hr_flow_route": {
+      "formals": ["choose", "routes", "name", "..."],
+      "type": "function"
+    },
+    "hr_flow_split": {
+      "formals": ["parts", "merge", "name", "...", "split = NULL"],
+      "type": "function"
+    },
+    "hr_flow_vote": {
+      "formals": ["voters", "name", "..."],
+      "type": "function"
+    },
+    "hr_flow_waiting": {
+      "formals": ["save_dir"],
       "type": "function"
     },
     "hr_gate": {
@@ -1033,7 +1057,7 @@
       "type": "function"
     },
     "hr_node": {
-      "formals": ["step", "after = NULL", "when = NULL", "back_to = NULL", "max_times = NULL", "at_limit = c(\"stop\", \"go_on\")", "save = TRUE"],
+      "formals": ["step", "after = NULL", "when = NULL", "back_to = NULL", "max_times = NULL", "at_limit = c(\"stop\", \"go_on\")", "save = TRUE", "wait_for = NULL", "input = c(\"after\", \"item\")"],
       "type": "function"
     },
     "hr_observation_cap": {

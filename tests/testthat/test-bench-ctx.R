@@ -41,8 +41,9 @@ test_that("ctx carries judge and note next to the shortcuts it had", {
   quiet(hr_benchmark(arm, ref, runs = 1, client = hr_mock_client(function(m, p) "x")))
   expect_identical(names(got), c("client", "trace", "governor", "draw_index", "item_id",
                                  "arm", "run", "params", "call", "call_json", "judge",
-                                 "note"))
+                                 "note", "left", "add_trace"))
   expect_true(is.function(got$judge))
+  expect_true(all(c("usd", "calls", "tokens") %in% names(got$left())))
   expect_identical(names(formals(got$note)), c("name", "value", "refs"))
 })
 

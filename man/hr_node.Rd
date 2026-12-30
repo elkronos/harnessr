@@ -11,7 +11,9 @@ hr_node(
   back_to = NULL,
   max_times = NULL,
   at_limit = c("stop", "go_on"),
-  save = TRUE
+  save = TRUE,
+  wait_for = NULL,
+  input = c("after", "item")
 )
 }
 \arguments{
@@ -36,6 +38,12 @@ more. Required with \code{back_to}.}
 \item{save}{Whether a flow with \code{save_dir} saves what the step returned. Use
 \code{FALSE} for a step that must run each time, such as one that reads the
 latest data.}
+
+\item{wait_for}{\code{"person"} stops the flow before this step until a person
+answers (see \code{\link[=hr_flow_answer]{hr_flow_answer()}}). The flow needs \code{save_dir}.}
+
+\item{input}{What the step gets: \code{"after"}, what the steps it follows returned,
+or \code{"item"}, the item the flow was given. \code{when} gets the first either way.}
 }
 \value{
 An object of class \code{hr_node}, for \code{\link[=hr_flow]{hr_flow()}}.
@@ -103,6 +111,8 @@ Other harness:
 \code{\link{hr_experiment_report}()},
 \code{\link{hr_findings}()},
 \code{\link{hr_flow}()},
+\code{\link{hr_flow_patterns}},
+\code{\link{hr_flow_waiting}()},
 \code{\link{hr_gate}()},
 \code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},

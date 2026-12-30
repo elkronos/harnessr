@@ -333,6 +333,8 @@ Other harness:
 \code{\link{hr_experiment_report}()},
 \code{\link{hr_findings}()},
 \code{\link{hr_flow}()},
+\code{\link{hr_flow_patterns}},
+\code{\link{hr_flow_waiting}()},
 \code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
 \code{\link{hr_module_card}()},

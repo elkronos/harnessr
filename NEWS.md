@@ -11,6 +11,13 @@
 * `hr_flow(save_dir = )` saves each finished step. Run the flow on the same item
   after an error or a crash and it goes on from there, with all its attempts
   held to one `max_usd`. A step whose code, settings or input changed runs again.
+* `hr_flow(workers = )` runs steps that do not depend on each other at the same
+  time, each held to an equal share of what the flow has left.
+* `hr_node(wait_for = "person")` stops a flow until a person answers.
+  `hr_flow_waiting()` lists what waits and `hr_flow_answer()` approves it, changes
+  it or refuses it.
+* Ready-made flows: `hr_flow_revise()`, `hr_flow_route()`, `hr_flow_split()` and
+  `hr_flow_vote()`. `hr_node(input = "item")` gives a step the flow's item.
 * `dev/ci/before-push.R` looks for the kinds of mistake that have failed checks on
   GitHub, and a git hook refuses to push a commit that has not passed it.
 * `gr_repair()` flags unsupported figures and possible contradictions in the

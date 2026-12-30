@@ -319,6 +319,12 @@ reference:
   - hr_step
   - hr_chain
   - hr_flow
+  - hr_flow_revise
+  - hr_flow_route
+  - hr_flow_split
+  - hr_flow_vote
+  - hr_flow_waiting
+  - hr_flow_answer
   - hr_node
   - hr_settings
   - hr_set

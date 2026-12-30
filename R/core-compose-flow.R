@@ -26,6 +26,10 @@
 #' @param at_limit What happens when `when` still says to go back after
 #'   `max_times`: `"stop"` ends the run with an error of class
 #'   `hr_flow_limit`, `"go_on"` leaves the loop and runs the steps after it.
+#' @param wait_for `"person"` stops the flow before this step until a person
+#'   answers (see [hr_flow_answer()]). The flow needs `save_dir`.
+#' @param input What the step gets: `"after"`, what the steps it follows returned,
+#'   or `"item"`, the item the flow was given. `when` gets the first either way.
 #' @param save Whether a flow with `save_dir` saves what the step returned. Use
 #'   `FALSE` for a step that must run each time, such as one that reads the
 #'   latest data.
@@ -37,7 +41,8 @@
 #' fix <- hr_step("fix", function(input, ctx) input + 1)
 #' hr_node(fix, after = "check", back_to = "check", when = function(x) x < 3, max_times = 5)
 hr_node <- function(step, after = NULL, when = NULL, back_to = NULL, max_times = NULL,
-                    at_limit = c("stop", "go_on"), save = TRUE) {
+                    at_limit = c("stop", "go_on"), save = TRUE, wait_for = NULL,
+                    input = c("after", "item")) {
   bad <- function(...) gr_abort(sprintf(...), class = c("hr_bad_flow", "gr_bad_setting"))
   if (!inherits(step, "hr_step")) bad("`step` must be a step from hr_step().")
   if (!is.null(after) && (!is.character(after) || anyNA(after) || anyDuplicated(after))) {
@@ -45,6 +50,10 @@ hr_node <- function(step, after = NULL, when = NULL, back_to = NULL, max_times =
   }
   if (!is.null(when) && !is.function(when)) {
     bad("`when` must be NULL or a function of the step's input.")
+  }
+  input <- match.arg(input)
+  if (!is.null(wait_for) && !identical(wait_for, "person")) {
+    bad("`wait_for` must be NULL or \"person\".")
   }
   if (!is.logical(save) || length(save) != 1L || is.na(save)) bad("`save` must be TRUE or FALSE.")
   at_limit <- match.arg(at_limit)
@@ -62,7 +71,8 @@ hr_node <- function(step, after = NULL, when = NULL, back_to = NULL, max_times =
     max_times <- as.integer(max_times)
   }
   structure(list(step = step, after = after, when = when, back_to = back_to,
-                 max_times = max_times, at_limit = at_limit, save = save), class = "hr_node")
+                 max_times = max_times, at_limit = at_limit, save = save,
+                 wait_for = wait_for, input = input), class = "hr_node")
 }
 
 #' @export
@@ -76,7 +86,8 @@ print.hr_node <- function(x, ...) {
 node_line <- function(name, node) {
   after <- if (is.null(node$after)) "after the step before it" else
     if (length(node$after)) paste("after", paste(node$after, collapse = ", ")) else "takes the item"
-  paste0(name, ": ", after, if (!is.null(node$when)) ", when its condition holds",
+  paste0(name, ": ", after, if (identical(node$input, "item")) ", given the item",
+         if (!is.null(node$wait_for)) ", once a person says so", if (!is.null(node$when)) ", when its condition holds",
          if (!is.null(node$back_to)) {
            sprintf(", back to %s at most %d time(s), then %s", node$back_to, node$max_times,
                    if (node$at_limit == "stop") "stop" else "go on")
@@ -117,10 +128,25 @@ node_line <- function(name, node) {
 #' another, whose count starts again each time round. Loops that overlap in
 #' any other way are refused.
 #'
-#' A flow with a loop or an agent ([ag_step()]) needs `max_usd`. It holds the
+#' A flow with a loop, several `workers` or an agent ([ag_step()]) needs
+#' `max_usd`. It holds the
 #' requests made through `ctx` and those given `ctx$trace` or added with `ctx$add_trace()`, on top of any
 #' limit the run already has. It does not see a request a step sends in some
 #' other way.
+#'
+#' @section Steps at the same time:
+#' With `workers` above 1, steps that do not depend on each other run together,
+#' each in an R process of its own, at most that many at once. All that can run
+#' at one moment start together, and the next start when they are done. The
+#' result is the same as with one worker, for steps that depend only on what they
+#' are given. It needs the 'future' and 'future.apply' packages; without them, or
+#' when the run has too little left to share out, steps run one at a time.
+#'
+#' Steps that run together each get an equal share of what the run has left, so
+#' together they cannot pass a limit. One that its share stops part way is an
+#' error, though the run may have more. When a step fails, those beside it finish
+#' and are saved. A step cannot change a variable in your session from its own
+#' process.
 #'
 #' @section Going on after a stop:
 #' With `save_dir`, what each step returned is saved there as it finishes. Run
@@ -167,14 +193,17 @@ node_line <- function(name, node) {
 #'   followed by steps, nodes and `NULL`s.
 #' @param name The flow's name, one string, as an arm's name.
 #' @param max_usd The most one run of the flow may spend, in US dollars.
-#'   Required when the flow has a loop or an agent; `NULL` leaves the run's own limits.
+#'   Required when the flow has a loop, an agent or several workers; `NULL`
+#'   leaves the run's own limits.
 #' @param save_dir A folder to save each finished step in, so that a run that
 #'   stopped can go on; `NULL` saves nothing.
+#' @param workers The most steps to run at the same time, 1 to 32.
 #' @param version The flow's version, one string.
 #' @return An [hr_arm()] with the attributes `hr_steps`, the named list of its
 #'   steps, and `hr_flow`, its wiring. Wiring that cannot run is an error of
 #'   class `hr_bad_flow`.
-#' @seealso [hr_node()], [hr_chain()], [hr_step()], [hr_set()], [hr_sweep()],
+#' @seealso [hr_node()], [hr_flow_patterns] for ready-made flows,
+#'   [hr_flow_waiting()], [hr_chain()], [hr_step()], [hr_set()], [hr_sweep()],
 #'   `vignette("compose")`
 #' @family harness
 #' @export
@@ -195,7 +224,8 @@ node_line <- function(name, node) {
 #'                 final,
 #'                 name = "until-long-enough", max_usd = 1)
 #' flow$run("hello", list())
-hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, version = "0.0.1") {
+hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, workers = 1L,
+                    version = "0.0.1") {
   if (missing(name) || !is_bench_string(name)) {
     gr_abort("A flow needs `name`, one non-blank string.", class = c("hr_bad_flow", "hr_bad_arm"))
   }
@@ -207,6 +237,12 @@ hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, version = "0.0.1
   got <- flow_nodes(list(...), what)
   if (missing(max_usd)) max_usd <- got$max_usd
   if (missing(save_dir)) save_dir <- got$save_dir
+  if (missing(workers)) workers <- got$workers
+  whole <- is.numeric(workers) && length(workers) == 1L && workers %in% 1:32
+  if (!whole) {
+    gr_abort(sprintf("%s: `workers` must be a whole number from 1 to 32.", what),
+             class = c("hr_bad_flow", "gr_bad_setting"))
+  }
   if (!is.null(save_dir) && !is_bench_string(save_dir)) {
     gr_abort(sprintf("%s: `save_dir` must be NULL or one folder.", what),
              class = c("hr_bad_flow", "gr_bad_setting"))
@@ -219,9 +255,14 @@ hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, version = "0.0.1
              class = c("hr_bad_flow", "gr_bad_setting"))
   }
   agents <- any(vapply(nodes, function(n) inherits(n$step, "hr_step_agent"), NA))
-  if (is.null(max_usd) && (length(plan$loops) || agents)) {
+  waits <- names(nodes)[!vapply(nodes, function(n) is.null(n$wait_for), NA)]
+  if (length(waits) && is.null(save_dir)) {
+    gr_abort(sprintf("%s: step '%s' waits for a person, so the flow needs `save_dir` to go on from.",
+                     what, waits[1]), class = c("hr_bad_flow", "gr_bad_setting"))
+  }
+  if (is.null(max_usd) && (length(plan$loops) || agents || workers > 1)) {
     gr_abort(sprintf("%s has %s, so it needs `max_usd`, the most a run of it may spend.", what,
-                     if (length(plan$loops)) "a loop" else "an agent"),
+                     if (length(plan$loops)) "a loop" else if (agents) "an agent" else "several workers"),
              class = c("hr_bad_flow", "gr_bad_setting"))
   }
   steps <- lapply(nodes, `[[`, "step")
@@ -231,6 +272,7 @@ hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, version = "0.0.1
       c(step_identity(n, steps[[n]]),
         list(after = nodes[[n]]$after, back_to = nodes[[n]]$back_to,
              max_times = nodes[[n]]$max_times, at_limit = nodes[[n]]$at_limit,
+             wait_for = nodes[[n]]$wait_for, input = nodes[[n]]$input,
              when = if (!is.null(nodes[[n]]$when)) {
                fn_fingerprint(nodes[[n]]$when, values = TRUE, follow = TRUE)
              }))
@@ -240,11 +282,13 @@ hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, version = "0.0.1
     list(fn = step_runner(n$step), params = attr(n$step, "resolved", exact = TRUE),
          after = n$after, when = n$when, back_to = n$back_to, max_times = n$max_times,
          at_limit = n$at_limit, held = step_held(n$step), save = n$save,
+         wait_for = n$wait_for, input = n$input,
          id = hr_hash(step_identity(attr(n$step, "name", exact = TRUE), n$step)),
          most = if (inherits(n$step, "hr_step_agent")) attr(n$step, "resolved", exact = TRUE)$max_usd)
-  }), plan, max_usd, save_dir, name)
+  }), plan, max_usd, save_dir, name, as.integer(workers))
   arm <- steps_arm(name, run, steps, flow_fp, version)
-  attr(arm, "hr_flow") <- list(nodes = got$nodes, max_usd = max_usd, save_dir = save_dir)
+  attr(arm, "hr_flow") <- list(nodes = got$nodes, max_usd = max_usd, save_dir = save_dir,
+                               workers = workers)
   arm_annotate(arm, rebuild = chain_rebuild(arm))
 }
 
@@ -268,6 +312,7 @@ flow_nodes <- function(args, what) {
   given[is.na(given)] <- ""
   nodes <- list()
   max_usd <- save_dir <- NULL
+  workers <- 1L
   if (length(args) && inherits(args[[1]], "hr_arm")) {
     wired <- attr(args[[1]], "hr_flow", exact = TRUE)
     steps <- attr(args[[1]], "hr_steps", exact = TRUE)
@@ -275,6 +320,7 @@ flow_nodes <- function(args, what) {
     nodes <- wired$nodes %||% flow_nodes(steps, what)$nodes
     max_usd <- wired$max_usd
     save_dir <- wired$save_dir
+    workers <- wired$workers %||% 1L
     args <- args[-1]
     given <- given[-1]
   }
@@ -296,7 +342,7 @@ flow_nodes <- function(args, what) {
     }
     if (!nzchar(nm)) nm <- attr(node$step, "name", exact = TRUE)
     chain_check_name(nm, what)
-    if (nm %in% c("max_usd", "save_dir")) {
+    if (nm %in% c("max_usd", "save_dir", "workers")) {
       bad(": '%s' is an argument of hr_flow() and cannot name a step.", nm)
     }
     if (nm %in% seen || (nm %in% names(nodes) && !nm %in% from)) {
@@ -311,7 +357,7 @@ flow_nodes <- function(args, what) {
     nodes[[nm]] <- node
   }
   if (!length(nodes)) bad(" has no steps.")
-  list(nodes = nodes, max_usd = max_usd, save_dir = save_dir)
+  list(nodes = nodes, max_usd = max_usd, save_dir = save_dir, workers = workers)
 }
 
 #' The wiring of a flow, checked: the steps in an order that respects `after`,
@@ -420,7 +466,7 @@ flow_check_kinds <- function(nodes, plan, what) {
   kind <- function(n, io) attr(nodes[[n]]$step, io, exact = TRUE)
   for (n in plan$order) {
     takes <- kind(n, "input")
-    if (is.null(takes) || takes == "state") next
+    if (is.null(takes) || takes == "state" || nodes[[n]]$input == "item") next
     if (length(nodes[[n]]$after) > 1L) {
       gr_abort(sprintf(paste0("%s: step '%s' takes \"%s\", but it follows several steps, so it ",
                               "gets a named list. Put a step before it that makes one of them."),
@@ -446,17 +492,18 @@ flow_check_kinds <- function(nodes, plan, what) {
 #' The run function of a flow. `flow_fp` is named in the body for the reason
 #' given at chain_run().
 #' @noRd
-flow_run <- function(flow_fp, nodes, plan, max_usd, save_dir, name) {
+flow_run <- function(flow_fp, nodes, plan, max_usd, save_dir, name, workers) {
   force(flow_fp)
   force(nodes)
   force(plan)
   force(max_usd)
   force(save_dir)
   force(name)
+  force(workers)
   function(item, ctx) {
     flow_fp
     base <- if (is.list(ctx)) ctx else list()
-    if (!inherits(base[["trace"]], "gr_trace") && !(is.null(max_usd) && is.null(save_dir))) {
+    if (!inherits(base[["trace"]], "gr_trace") && !(is.null(max_usd) && is.null(save_dir) && workers == 1L)) {
       base[["trace"]] <- hr_trace()
     }
     saved <- if (!is.null(save_dir)) flow_saved(save_dir, name, item, base)
@@ -474,10 +521,12 @@ flow_run <- function(flow_fp, nodes, plan, max_usd, save_dir, name) {
       base[["governor"]] <- trace[["governor"]]
     }
     base["item"] <- list(item)
+    # A worker process has a temporary folder of its own, gone when it ends.
+    base[["temp_dir"]] <- tempdir()
     if (inherits(base[["trace"]], "gr_trace")) {
       base[c("left", "add_trace")] <- trace_shares(base[["trace"]])
     }
-    flow_walk(item, base, nodes, plan, name, saved)
+    flow_walk(item, base, nodes, plan, name, saved, workers)
   }
 }
 
@@ -502,76 +551,118 @@ trace_shares <- function(trace) {
 }
 
 #' Run a flow's steps, each once its `after` steps have run or been skipped
-#' and any loop they are in is done, until none is left.
+#' and any loop they are in is done, until none is left. With `workers` above
+#' 1, all that may run at one moment run together, and the next are looked for
+#' when they are done.
 #' @noRd
-flow_walk <- function(item, base, nodes, plan, name, saved = NULL) {
+flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L) {
   state <- stats::setNames(rep("waiting", length(nodes)), names(nodes))
   passes <- stats::setNames(integer(length(nodes)), names(nodes))
   rounds <- passes
   out <- list()
+  # For the step a loop went back to: what it was sent, and by which step.
   sent_back <- list()
   prints <- character(0)
-  sender <- list()
   record <- function(n, what) {
     trace_note(base[["trace"]], "flow_step", list(flow = name, step = n, pass = passes[[n]],
                                                   outcome = what))
   }
-  repeat {
-    ready <- flow_ready(names(state)[state == "waiting"], nodes, plan)
-    if (!length(ready)) break
-    n <- ready[[1]]
+  # A step that is to run, with its input, or NULL once it was skipped.
+  prepare <- function(n) {
     node <- nodes[[n]]
-    from <- node$after[state[node$after] == "ran"]
-    if (length(node$after) && !length(from)) {
-      state[[n]] <- "skipped"
-      record(n, "skipped")
-      next
+    skip <- function(what) {
+      state[[n]] <<- "skipped"
+      record(n, what)
+      NULL
     }
-    x <- if (!is.null(sent_back[[n]])) sent_back[[n]][[1]] else
+    from <- node$after[state[node$after] == "ran"]
+    if (length(node$after) && !length(from)) return(skip("skipped"))
+    x <- if (!is.null(sent_back[[n]])) sent_back[[n]]$value[[1]] else
       if (!length(node$after)) item else
         if (length(node$after) == 1L) out[[from]][[1]] else lapply(out[from], `[[`, 1L)
-    if (!is.null(node$when) && !flow_when(node$when, x, n, name)) {
-      state[[n]] <- "skipped"
-      record(n, "skipped")
-      next
-    }
+    if (!is.null(node$when) && !flow_when(node$when, x, n, name)) return(skip("skipped"))
     if (!is.null(node$back_to) && rounds[[n]] >= node$max_times) {
       if (node$at_limit == "stop") {
         gr_abort(sprintf("Flow '%s' went back from '%s' to '%s' %d time(s), its limit, and was not done.",
                          name, n, node$back_to, node$max_times), class = "hr_flow_limit")
       }
-      state[[n]] <- "skipped"
-      record(n, "limit")
-      next
+      return(skip("limit"))
     }
-    passes[[n]] <- passes[[n]] + 1L
-    ctx <- base
-    ctx[["step"]] <- n
-    ctx["step_params"] <- list(node$params)
+    # `when` saw what the step follows. The step itself may take the item.
+    if (node$input == "item") x <- item
     shown <- Filter(function(m) m %in% names(out) && !nodes[[m]]$held, plan$sees[[n]])
-    ctx[["results"]] <- lapply(out[shown], `[[`, 1L)
+    given <- list(pass = passes[[n]] + 1L, from = from, back = sent_back[[n]]$by, seen = prints[shown])
+    if (!is.null(node$wait_for)) {
+      answer <- saved$ask(n, node, given, x)
+      if (is.null(answer)) {
+        state[[n]] <<- "asked"
+        record(n, "asked")
+        return(NULL)
+      }
+      if (!answer$approve) {
+        gr_abort(sprintf("Flow '%s': a person said no to step '%s'%s.", name, n,
+                         if (nzchar(answer$note)) paste0(" (", answer$note, ")") else ""),
+                 class = "hr_flow_refused")
+      }
+      if (length(answer$value)) x <- answer$value[[1]]
+      given$answer <- answer$print
+    }
+    passes[[n]] <<- passes[[n]] + 1L
+    list(name = n, fn = node$fn, x = x, params = node$params, results = lapply(out[shown], `[[`, 1L),
+         given = given)
+  }
+  finish <- function(job, value, was = "ran") {
+    n <- job$name
     # Each output is kept in a list, so a step may return NULL.
-    if (is.null(saved)) {
-      out[[n]] <- list(node$fn(x, ctx))
-      record(n, "ran")
-    } else {
-      got <- saved$run(n, node, x, ctx, list(pass = passes[[n]], from = from, back = sender[[n]],
-                                             seen = prints[shown]))
-      out[[n]] <- list(got$value)
-      prints[[n]] <- got$print
-      record(n, if (got$kept) "saved" else "ran")
+    out[[n]] <<- list(value)
+    state[[n]] <<- "ran"
+    record(n, was)
+    back <- nodes[[n]]$back_to
+    if (is.null(back)) return(invisible(NULL))
+    again <- plan$loops[[n]]
+    rounds[[n]] <<- rounds[[n]] + 1L
+    rounds[setdiff(intersect(again, names(plan$loops)), n)] <<- 0L
+    state[again] <<- "waiting"
+    sent_back[again] <<- NULL
+    sent_back[[back]] <<- list(value = out[[n]], by = n)
+  }
+  repeat {
+    # Steps that wait for a person hold back only what depends on them.
+    ready <- flow_ready(names(state)[state %in% c("waiting", "asked")], nodes, plan)
+    ready <- ready[state[ready] == "waiting"]
+    if (!length(ready)) break
+    jobs <- list()
+    for (n in if (workers > 1L) ready else ready[[1]]) {
+      job <- prepare(n)
+      if (is.null(job)) next
+      if (!is.null(saved)) {
+        job$file <- saved$file(n, nodes[[n]], job$given)
+        got <- if (!is.null(job$file)) flow_read(job$file)
+        if (!is.null(got)) {
+          prints[[n]] <- got$print
+          finish(job, got$value, "saved")
+          next
+        }
+        job$ledger <- saved$start(nodes[[n]])
+      }
+      jobs[[n]] <- job
     }
-    state[[n]] <- "ran"
-    if (!is.null(node$back_to)) {
-      again <- plan$loops[[n]]
-      rounds[[n]] <- rounds[[n]] + 1L
-      rounds[setdiff(intersect(again, names(plan$loops)), n)] <- 0L
-      state[again] <- "waiting"
-      sent_back[again] <- NULL
-      sent_back[[node$back_to]] <- out[[n]]
-      sender[again] <- NULL
-      sender[[node$back_to]] <- n
+    done <- if (length(jobs) > 1L) flow_together(jobs, base, workers) else
+      lapply(jobs, function(job) list(value = flow_do(job, base)))
+    for (n in names(done)) {
+      if (!is.null(done[[n]]$error)) next
+      if (!is.null(saved)) prints[[n]] <- saved$keep(jobs[[n]], done[[n]]$value)
+      finish(jobs[[n]], done[[n]]$value)
     }
+    # Raised once the steps beside it are recorded and saved.
+    for (n in names(done)) if (!is.null(done[[n]]$error)) stop(done[[n]]$error)
+  }
+  asked <- names(state)[state == "asked"]
+  if (length(asked)) {
+    gr_abort(sprintf(paste("Flow '%s' waits for a person at step %s. See hr_flow_waiting(), answer with",
+                           "hr_flow_answer(), then run the flow on the same item again."), name,
+                     paste0("'", asked, "'", collapse = ", ")),
+             class = "hr_flow_waits", steps = asked, folder = saved$dir)
   }
   ended <- plan$ends[state[plan$ends] == "ran"]
   if (!length(ended)) {
@@ -579,6 +670,64 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL) {
                      name, paste(plan$ends, collapse = ", ")), class = "hr_flow_no_result")
   }
   if (length(ended) == 1L) out[[ended]][[1]] else lapply(out[ended], `[[`, 1L)
+}
+
+#' Run one step. What it spends is written to its ledger, when it has one.
+#' @noRd
+flow_do <- function(job, ctx) {
+  ctx[["step"]] <- job$name
+  ctx["step_params"] <- list(job$params)
+  ctx[["results"]] <- job$results
+  trace <- ctx[["trace"]]
+  if (!is.null(job$ledger)) {
+    start <- trace$spent_usd %||% 0
+    told <- trace[["on_spend"]]
+    trace[["on_spend"]] <- function(usd) {
+      flow_note(job$ledger, "spent", usd - start)
+      if (is.function(told)) told(usd)
+    }
+    on.exit({
+      trace[["on_spend"]] <- told
+      flow_note(job$ledger, "end", (trace$spent_usd %||% 0) - start)
+    })
+  }
+  job$fn(job$x, ctx)
+}
+
+#' Run steps at the same time, each in a process of its own and with an equal
+#' share of what the run has left (see gr_lapply()). An error comes back as a
+#' value, so that what the steps beside it returned is not lost.
+#' @noRd
+flow_together <- function(jobs, base, workers) {
+  one <- flow_worker(base)
+  done <- gr_lapply(unname(jobs), one, parallel = TRUE, workers = min(workers, length(jobs)),
+                    label = "step", trace = base[["trace"]], client = base[["client"]],
+                    uses = lapply(jobs, `[[`, "fn"))
+  stats::setNames(done, names(jobs))
+}
+
+#' The function a worker runs for one step. Made here, so that it carries the
+#' context alone. What in a context is tied to the run's trace is made again
+#' for the trace the step is given.
+#' @noRd
+flow_worker <- function(base) {
+  bench <- is.function(base[["note"]]) && is.function(base[["judge"]])
+  tied <- c("trace", "governor", "left", "add_trace", if (bench) {
+    c("call", "call_json", "judge", "note")
+  })
+  base <- base[setdiff(names(base), tied)]
+  function(job, trace) {
+    ctx <- base
+    if (bench) {
+      arm <- list(name = base[["arm"]], params = base[["params"]])
+      ctx <- c(ctx, bench_ctx(base[["client"]], trace, base[["run"]], base[["item_id"]], arm)[
+        c("call", "call_json", "judge", "note")])
+    }
+    ctx[["trace"]] <- trace
+    ctx[["governor"]] <- trace[["governor"]]
+    ctx[c("left", "add_trace")] <- trace_shares(trace)
+    tryCatch(list(value = flow_do(job, ctx)), error = function(e) list(error = e))
+  }
 }
 
 #' What a step's `when` says about its input, held to TRUE or FALSE.

@@ -1,0 +1,68 @@
+# test-flow-patterns.R: flows that are wired already.
+
+echo <- function(f) hr_step("echo", function(input, ctx) f(input, ctx))
+
+test_that("a draft is revised until it is done", {
+  log <- NULL
+  flow <- function(...) {
+    hr_flow_revise(draft = echo(function(i, c) i), check = echo(function(i, c) list(n = nchar(i), text = i)),
+                   revise = echo(function(i, c) {
+                     log <<- c(log, i$text)
+                     paste0(i$text, "!")
+                   }), done = function(x) x$n >= 4, name = "r", max_usd = 1, ...)
+  }
+  expect_identical(flow()$run("ab", list()), "ab!!")
+  expect_identical(log, c("ab", "ab!"))
+  expect_identical(flow()$run("abcd", list()), "abcd")
+  expect_error(flow(max_times = 1)$run("a", list()), class = "hr_flow_limit")
+  expect_identical(flow(max_times = 1, at_limit = "go_on")$run("a", list()), "a!")
+  expect_error(hr_flow_revise(echo(I), echo(I), echo(I), done = TRUE, name = "r"), "done", class = "hr_bad_flow")
+})
+
+test_that("a route gets the item, and only the one chosen runs", {
+  ran <- NULL
+  route <- function(tag) echo(function(i, c) {
+    ran <<- c(ran, c$step)
+    paste(tag, i)
+  })
+  flow <- hr_flow_route(echo(function(i, c) if (nchar(i) > 3) " Long " else list(text = "short")),
+                        routes = list(short = route("S"), long = route("L")), name = "r")
+  expect_identical(flow$run("abcdef", list()), "L abcdef")
+  expect_identical(flow$run("ab", list()), "S ab")
+  expect_identical(ran, c("long", "short"))
+  lost <- hr_flow_route(echo(function(i, c) "elsewhere"), routes = list(a = route("A")), name = "r")
+  expect_error(lost$run("x", list()), "not a route", class = "hr_flow_no_route")
+  expect_error(hr_flow_route(echo(I), list(choose = echo(I)), name = "r"), "named 'choose'", class = "hr_bad_flow")
+  expect_error(hr_flow_route(echo(I), list(echo(I)), name = "r"), "routes", class = "hr_bad_flow")
+})
+
+test_that("parts are merged by name, with a split before them or none", {
+  parts <- list(a = echo(function(i, c) paste("a", i)), b = echo(function(i, c) paste("b", i)))
+  merge <- echo(function(i, c) i)
+  expect_identical(hr_flow_split(parts, merge, name = "s")$run("x", list()), list(a = "a x", b = "b x"))
+  first <- echo(function(i, c) toupper(i))
+  expect_identical(hr_flow_split(parts, merge, name = "s", split = first)$run("x", list()),
+                   list(a = "a X", b = "b X"))
+})
+
+test_that("votes are counted, and a tie has no answer", {
+  vote <- function(...) {
+    said <- list(...)
+    names(said) <- paste0("v", seq_along(said))
+    hr_flow_vote(lapply(said, function(s) echo(function(i, c) s)), name = "v")$run("q", list())
+  }
+  expect_identical(vote("Yes", " yes", "no"), list(answer = "Yes", votes = c(Yes = 2L, no = 1L), share = 2 / 3))
+  expect_identical(vote("a", "b")$answer, NA_character_)
+  expect_identical(vote(4, list(text = "4"), 5)$answer, "4")
+  expect_error(vote("a", c("a", "b")), "one value", class = "hr_bad_flow")
+  expect_error(hr_flow_vote(list(a = echo(I)), name = "v"), "two voters", class = "hr_bad_flow")
+})
+
+test_that("patterns take agents", {
+  cl <- hr_mock_client(function(m, p) if (grepl("Say no.", m[[1]]$content, fixed = TRUE)) "no" else "yes")
+  flow <- hr_flow_vote(list(a = ag_step("a", "Say yes."), b = ag_step("b", "Say yes, please."),
+                            c = ag_step("c", "Say no.")), name = "v", max_usd = 1)
+  tr <- hr_trace()
+  expect_identical(flow$run("q", list(client = cl, trace = tr))$votes, c(yes = 2L, no = 1L))
+  expect_identical(tr$calls, 3L)
+})

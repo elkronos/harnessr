@@ -59,6 +59,8 @@ worker_state <- function() {
 #' are checked by a governor holding that worker's share of what the run has
 #' left (see batch_share()), so a batch cannot pass a limit, and an item its
 #' share refused before it sent anything is run again here, against the run.
+#' `uses` is a list of the user's functions that `fn` calls, whose helpers in
+#' the workspace then go to the workers too.
 #'
 #' An item that raises an error in a worker stops that worker's share of the
 #' batch, and the error is raised once every item's trace is in the run's, so
@@ -72,7 +74,7 @@ worker_state <- function() {
 #' @noRd
 
 gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label = "task",
-                      trace = NULL, client = NULL, item_usd = NULL) {
+                      trace = NULL, client = NULL, item_usd = NULL, uses = NULL) {
   trace_writable(trace)
   # In this process, one item after another, with a progress line when someone
   # is watching (see core-progress.R).
@@ -180,7 +182,7 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   # a worker runs (see worker_functions()): a registered embedder over a 320 MB
   # matrix, which no batch calls, went to every worker too, and past a
   # future.globals.maxSize of 500 MiB aborted a run that used to work.
-  user <- tryCatch(user_globals(worker_functions(client, opts)), error = function(e) e)
+  user <- tryCatch(user_globals(c(worker_functions(client, opts), uses)), error = function(e) e)
   if (inherits(user, "error")) {
     gr_warn(sprintf(paste0("parallel = TRUE could not work out what your own functions (a client ",
                            "handler, a tokenizer) need from your workspace (%s); running ",

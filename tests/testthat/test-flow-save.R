@@ -177,14 +177,15 @@ test_that("the ledger counts a step that was cut off", {
   read <- function(...) {
     f <- withr::local_tempfile()
     cat(..., sep = "\n", file = f)
-    harnessr:::flow_ledger(f)$spent
+    harnessr:::flow_spent(f)
   }
-  expect_identical(read("1 start 0", "1 spent 0.5", "1 end 0.5", "2 start 0", "2 spent 0.25"), 0.75)
+  expect_identical(read("start 0", "spent 0.5", "spent 0.75", "end 0.75"), 0.75)
+  expect_identical(read("start 0", "spent 0.5"), 0.5)
   # An agent's own limit, when what it spent is not known.
-  expect_identical(read("1 start 2", "1 spent 0.5"), 2)
-  expect_identical(read("1 start 2", "1 end 0.1"), 0.1)
-  expect_identical(read("1 start 0", "1 spent 0.5", "1 sp"), 0.5)
-  expect_identical(harnessr:::flow_ledger(tempfile())$spent, 0)
+  expect_identical(read("start 2", "spent 0.5"), 2)
+  expect_identical(read("start 2", "end 0.1"), 0.1)
+  expect_identical(read("start 0", "spent 0.5", "sp"), 0.5)
+  expect_identical(read(""), 0)
 })
 
 test_that("a run whose process was killed goes on in another", {
@@ -210,10 +211,14 @@ cat("GOT", f$run("x", list(client = cl, trace = tr)), tr$calls, "\n")', deparse(
   first <- run("yes")
   expect_identical(attr(first, "status"), 9L)
   expect_length(list.files(dir, "rds$", recursive = TRUE), 1L)
-  ledger <- list.files(dir, "spending", recursive = TRUE, full.names = TRUE)
-  paid <- harnessr:::flow_ledger(ledger)$spent
+  spent <- function() {
+    files <- list.files(dir, "spending", recursive = TRUE, full.names = TRUE)
+    vapply(files, harnessr:::flow_spent, 0, USE.NAMES = FALSE)
+  }
+  paid <- spent()
+  expect_length(paid, 2L)
   # Both requests are known, the one of the step that was cut off too.
-  expect_gt(paid, 0)
+  expect_true(all(paid > 0))
   # Windows cannot tell that the process is gone, so the person clears its lock.
   if (.Platform$OS.type == "windows") {
     lock <- list.files(dir, "^[.]flow-writer$", recursive = TRUE, include.dirs = TRUE,
@@ -222,7 +227,8 @@ cat("GOT", f$run("x", list(client = cl, trace = tr)), tr$calls, "\n")', deparse(
   }
   second <- run("")
   expect_match(second, "^GOT x a b c 2 $", all = FALSE)
-  expect_gt(harnessr:::flow_ledger(ledger)$spent, paid)
+  expect_identical(length(spent()), 4L)
+  expect_identical(spent()[1:2], paid)
 })
 
 test_that("a derived flow keeps its folder", {
