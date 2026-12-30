@@ -868,3 +868,33 @@ test_that("a study whose request was never sent was not shown to a section", {
                               client = hr_mock_client(function(m, p) stop("down"))))
   expect_true(all(lost$uncited$shown))
 })
+
+test_that("a study whose only verified values are bibliographic is a verified record", {
+  # Two values of study 1 verified, authors and year; its design and n did not.
+  used <- data.frame(study = 1:3, n_filled = c(4L, 2L, NA), n_unverified = c(2L, 2L, NA))
+  values <- data.frame(study = rep(1:3, each = 2L), field = c("design", "n"),
+                       status = c(rep("unverified", 4L), "verified", "unverified"))
+  expect_identical(ns$study_verified(used, values), c(`1` = TRUE, `2` = FALSE, `3` = TRUE))
+  # With no counts the values alone say it.
+  expect_identical(ns$study_verified(used["study"], values), c(`1` = FALSE, `2` = FALSE, `3` = TRUE))
+
+  d <- withr::local_tempdir()
+  writeLines("Smith and Jones, 2020. This was a study of 250 adults.", file.path(d, "a.txt"))
+  cl <- hr_mock_client(paste0(
+    '{"authors":"Smith and Jones","year":2020,"design":"cohort","n":300,',
+    '"authors__quote":"Smith and Jones, 2020.","year__quote":"Smith and Jones, 2020.",',
+    '"design__quote":"Made up.","n__quote":"Three hundred adults took part maybe."}'))
+  x <- suppressWarnings(gr_extract(d, gr_fields(
+    authors = "The authors", year = gr_field("The year", type = "integer"),
+    design = "The study design", n = gr_field("Participants", type = "integer")), client = cl))
+  expect_identical(c(x$table$n_filled, x$table$n_unverified), c(4L, 2L))
+  write <- function(extraction) {
+    suppressWarnings(gr_synthesise(extraction, question = "Q?", outline = c(Findings = "What"),
+                                   client = hr_mock_client("A cohort was followed [study 1].")))
+  }
+  s <- write(x)
+  expect_identical(s$sentences$linked, TRUE)
+  expect_identical(s$sentences$flag, NA_character_)
+  expect_identical(s$sentences$linked, write(x$table)$sentences$linked)
+  expect_identical(suppressWarnings(gr_recheck(s))$sentences$linked, TRUE)
+})

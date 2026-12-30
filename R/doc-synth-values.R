@@ -118,20 +118,22 @@ blank_withheld <- function(used, withheld) {
 }
 
 #' Whether each study is a verified record: one with at least one value whose
-#' quote verified. From `values` when the extraction carried its evidence;
-#' else from the table's counts, `n_filled - n_unverified > 0`; else NA.
-#' Named by study number.
+#' quote verified. From `values` when the extraction carried its evidence, and
+#' from the table's counts, `n_filled - n_unverified > 0`, which also cover the
+#' fields a prompt does not show (authors, year, title), so `values` has no row
+#' for them; NA with neither. Named by study number.
 #' @noRd
 study_verified <- function(used, values = NULL) {
-  if (NROW(values)) {
-    v <- vapply(used$study, function(s) any(values$status[values$study == s] == "verified"),
-                logical(1))
-  } else if (!is.null(used[["n_filled"]]) && !is.null(used[["n_unverified"]])) {
+  v <- rep(NA, nrow(used))
+  if (!is.null(used[["n_filled"]]) && !is.null(used[["n_unverified"]])) {
     filled <- suppressWarnings(as.numeric(used[["n_filled"]]))
     unver <- suppressWarnings(as.numeric(used[["n_unverified"]]))
     v <- filled - unver > 0
-  } else {
-    v <- rep(NA, nrow(used))
+  }
+  if (NROW(values)) {
+    v <- isTRUE_vec(v) |
+      vapply(used$study, function(s) any(values$status[values$study == s] == "verified"),
+             logical(1))
   }
   stats::setNames(as.logical(v), as.character(used$study))
 }
