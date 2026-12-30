@@ -95,7 +95,8 @@
 #'       `method` (`"clopper_pearson"`) and `conf`.}
 #'     \item{`seeds`}{One row per distinct seed: `seed` (its row in `known`), `label`,
 #'       `tier`, `used_to_build`, `found` (`NA` for a seed left out),
-#'       `record_id` (the record it matched) and `reason`.}
+#'       `record_id` (the record it matched, by its `record_id` in `records`,
+#'       or by its row when `records` has no such column) and `reason`.}
 #'     \item{`missed`}{The seeds counted and not found, with `reason`.}
 #'     \item{`refused`}{The missed seeds the matching rules refused, as
 #'       described above.}
@@ -145,6 +146,10 @@
 gr_search_recall <- function(records, known, tier = NULL, held_out = NULL, conf = 0.95) {
   check_conf(conf)
   recs <- recall_frame(records, "records")
+  # recall_frame() numbers the rows. The records of a screening's `$forward`,
+  # or any other subset, keep the ids they had, and a seed is reported by those.
+  own_id <- (if (inherits(records, "gr_records")) records$records else records)[["record_id"]] %||%
+    recs$record_id
   seeds_raw <- if (inherits(known, "gr_records")) known$records else known
   if (!is.data.frame(seeds_raw)) {
     gr_abort("`known` must be a gr_records() or a data frame of seed papers.",
@@ -183,12 +188,12 @@ gr_search_recall <- function(records, known, tier = NULL, held_out = NULL, conf 
   seeds <- recall_frame(seeds_raw, "known")
 
   match <- seed_matches(recs, seeds)
-  found <- !is.na(match$record_id)
+  found <- !is.na(match$row)
   label <- seed_label(seeds)
   tab <- data.frame(seed = rows, label = label,
                     tier = if (is.null(tiers)) NA_character_ else tiers,
                     used_to_build = used, found = ifelse(used, NA, found),
-                    record_id = match$record_id, reason = match$reason,
+                    record_id = own_id[match$row], reason = match$reason,
                     stringsAsFactors = FALSE)
   tab$reason[found] <- NA_character_
   counted <- !used
@@ -401,7 +406,7 @@ recall_keys <- function(recs) {
   list(key = key, raw = raw)
 }
 
-#' The record each seed is the same work as, and why a seed has none.
+#' The row of the record each seed is the same work as, and why a seed has none.
 #'
 #' dedupe_records() is run on the seed after the records that share its DOI
 #' or title key, and the records those share a DOI or key with, until no more
@@ -412,7 +417,7 @@ recall_keys <- function(recs) {
 #' @noRd
 seed_matches <- function(recs, seeds) {
   n <- nrow(seeds)
-  out <- list(record_id = rep(NA_integer_, n), reason = rep(NA_character_, n))
+  out <- list(row = rep(NA_integer_, n), reason = rep(NA_character_, n))
   rk <- recall_keys(recs)
   sk <- recall_keys(seeds)
   cols <- intersect(c("record_id", "authors", "year", "title", "venue", "doi"), .gr_record_cols)
@@ -434,7 +439,7 @@ seed_matches <- function(recs, seeds) {
       rownames(sub) <- NULL
       hit <- dedupe_records(sub, "doi+title", say = FALSE)[nrow(sub)]
       if (!is.na(hit)) {
-        out$record_id[s] <- as.integer(hit)
+        out$row[s] <- as.integer(hit)
         next
       }
     }
