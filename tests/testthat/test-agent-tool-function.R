@@ -119,3 +119,25 @@ test_that("an object argument reaches the function with its names and types", {
   expect_identical(got$where, list(lat = 1.5, name = "x"))
   expect_equal(got$at, c(1, 2))
 })
+
+test_that("an empty JSON array reaches the function as an empty vector of the item type", {
+  got <- NULL
+  local_ag_tool("empty_fn", function(xs, n, b, o, u) {
+    got <<- list(xs = xs, n = n, b = b, o = o, u = u)
+    "ok"
+  }, "Takes arrays.", args = list(
+    xs = "array", n = list(type = "array", items = list(type = "integer")),
+    b = list(type = "array", items = list(type = "boolean")),
+    o = list(type = "array", items = list(type = "object")), u = list(type = "object")))
+  fn <- entry_of("empty_fn")$fn
+  read <- function(json) jsonlite::parse_json(json, simplifyVector = FALSE)
+  fn(read('{"xs": [], "n": [], "b": [], "o": [], "u": {}}'), list())
+  expect_identical(got$xs, character(0))
+  expect_identical(got$n, integer(0))
+  expect_identical(got$b, logical(0))
+  # An array of objects and an object stay lists.
+  expect_identical(got$o, list())
+  expect_identical(got$u, read("{}"))
+  fn(read('{"xs": ["q"], "n": [2], "b": [true], "o": [], "u": {}}'), list())
+  expect_identical(got$xs, "q")
+})

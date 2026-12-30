@@ -102,6 +102,10 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
                                                   logical(1)))) {
         call_args[[a]] <- unlist(v, use.names = FALSE)
       }
+      # An empty one says nothing of its type, so the schema does.
+      if (is.list(v) && !length(v) && is.null(names(v)) && identical(props[[a]]$type, "array")) {
+        call_args[[a]] <- ag_tool_empty(props[[a]]$items$type)
+      }
     }
     # Only optional choices have a default to supply. Check it by the
     # same rule as an explicit argument, including for a custom schema.
@@ -139,6 +143,14 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
   hr_register("tool", name, wrapped, tool = tool, mutates = FALSE, description = description,
               version = version, example = example)
   invisible(name)
+}
+
+#' What an empty JSON array is to the function: an empty vector of the type its
+#' items have, or a list where they are no single values or no type is given.
+#' @noRd
+ag_tool_empty <- function(type) {
+  switch(if (ag_is_string(type)) type else "", string = character(0), number = numeric(0),
+         integer = integer(0), boolean = logical(0), list())
 }
 
 #' The JSON schema of one argument: from `given` (a type or a schema) when
