@@ -268,9 +268,13 @@ gr_reference <- function(screening, n = 50, of = c("excluded", "kept", "all", "s
   if (!is.null(path)) {
     if (!overwrite) check_unfilled(path, ref, "screening")
     write_reference_csv(ref, path)
-    gr_msg(sprintf(paste0("Wrote %d row(s) to '%s'. Fill in `human_decision` with 'include' or ",
-                          "'exclude', then read it back with gr_calibrate()."),
-                   nrow(ref), path))
+    fill <- if (rv > 1) {
+      sprintf(paste0("Each reviewer fills in their own column (%s) with 'include' or 'exclude', and ",
+                     "an adjudicator fills in `consensus` where they disagree. Then"),
+              paste0("`", names(dec), "`", collapse = ", "))
+    } else "Fill in `human_decision` with 'include' or 'exclude', then"
+    gr_msg(sprintf("Wrote %d row(s) to '%s'. %s read it back with gr_calibrate().",
+                   nrow(ref), path, fill))
     return(invisible(ref))
   }
   ref
