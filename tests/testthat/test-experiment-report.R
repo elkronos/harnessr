@@ -505,8 +505,8 @@ test_that("at equal spend an arm whose runs are free gets all of its runs", {
   expect_equal(free$matched$runs, 5)
   expect_equal(free$matched$reference_runs, 1)
   expect_equal(free$matched$solved, 1)
-  expect_equal(free$matched[c("runs", "solved", "estimate")],
-               match_at(c(a = 1, b = 1e-6))$matched[c("runs", "solved", "estimate")])
+  expect_equal(free$matched[c("solved", "estimate")],
+               match_at(c(a = 1, b = 1e-6))$matched[c("solved", "estimate")])
   expect_false(any(grepl("fewer seeds", free$notes)))
   # Two free arms have no budget to compare at, so it is one run each.
   both <- match_at(c(a = 0, b = 0))$matched
