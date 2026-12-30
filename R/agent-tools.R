@@ -34,11 +34,42 @@ ag_observation <- function(text, ok = TRUE, kind = if (ok) "ok" else "error", da
 
 #' enc2utf8() for one string, leaving bytes it cannot read as they are. In a
 #' UTF-8 session an unlabelled string is UTF-8 already; when its bytes are
-#' not valid, R 4.1 would write each bad one as the text "<e9>".
+#' not valid, R 4.1 would write each bad one as the text "<e9>". In a C
+#' locale every R writes all bytes that are not ASCII that way, so there an
+#' unlabelled string is labelled when it is valid UTF-8, and never converted.
 #' @noRd
 ag_enc2utf8 <- function(text) {
-  if (identical(Encoding(text), "unknown") && isTRUE(l10n_info()[["UTF-8"]])) return(text)
+  if (identical(Encoding(text), "unknown")) {
+    if (isTRUE(l10n_info()[["UTF-8"]])) return(text)
+    if (validUTF8(text)) Encoding(text) <- "UTF-8"
+    if (ag_c_locale()) return(text)
+  }
   enc2utf8(text)
+}
+
+#' Whether the session's text has no encoding of its own (LC_ALL=C, as in
+#' cron or a small container).
+#' @noRd
+ag_c_locale <- function() Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
+
+#' File names from the file system as text to show or join to other text. In
+#' a C locale they carry no mark, and R would write each byte that is not
+#' ASCII as a code such as <c3>: a name no file has.
+#' @noRd
+ag_shown_names <- function(x) {
+  bare <- ag_c_locale() & Encoding(x) == "unknown" & validUTF8(x)
+  if (any(bare)) Encoding(x[bare]) <- "UTF-8"
+  x
+}
+
+#' File names from text as the file functions take them: in a C locale the
+#' bytes without their mark, since R refuses a marked name there. Windows
+#' reads the mark in every locale.
+#' @noRd
+ag_native_names <- function(x) {
+  marked <- Encoding(x) == "UTF-8"
+  if (any(marked) && ag_c_locale() && .Platform$OS.type != "windows") Encoding(x[marked]) <- "unknown"
+  x
 }
 
 #' Text as valid UTF-8. A tool may hand back bytes that are not (the
@@ -302,6 +333,9 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
     }
     out <- c(out, files)
   }
+  # The names are what the model sees; the paths stay as the file system has them.
+  if (length(out)) names(out) <- ag_shown_names(names(out))
+  direct <- ag_shown_names(direct)
   if (anyDuplicated(names(out))) {
     ag_abort("Two knowledge files have the same visible name. Give each a distinct name.",
              "gr_bad_setting")
@@ -944,6 +978,11 @@ tool_search <- function(args, ctx) {
   limit <- ctx$search_max_hits %ag||% 100L
   files <- ag_text_files(sb, args$path %ag||% "")
   real <- attr(files, "real")
+  # From here on the names are only shown.
+  for (a in c("outside", "large", "binary", "unlisted")) {
+    if (length(attr(files, a))) attr(files, a) <- ag_shown_names(attr(files, a))
+  }
+  files <- ag_shown_names(files)
   outside <- attr(files, "outside")
   skipped <- if (length(outside)) {
     sprintf("[Not searched, because %s not stay in the workspace: %s%s.]",
@@ -988,7 +1027,8 @@ tool_view <- function(args, ctx) {
   if (dir.exists(p)) {
     entries <- list.files(p, all.files = TRUE, no.. = TRUE)
     entries <- entries[entries != ".git"]
-    marks <- ifelse(dir.exists(file.path(p, entries)), paste0(entries, "/"), entries)
+    marks <- ifelse(dir.exists(file.path(p, entries)), paste0(ag_shown_names(entries), "/"),
+                    ag_shown_names(entries))
     return(ag_observation(if (length(marks)) audit_sort(marks) else "(empty folder)"))
   }
   txt <- ag_tool_read(sb, args$path)

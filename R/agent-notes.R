@@ -210,7 +210,7 @@ ag_note_save <- function(notes, note) {
 #' @noRd
 ag_note_text <- function(text) {
   if (ag_is_string(text)) {
-    text <- trimws(gsub("[[:space:][:cntrl:]]+", " ", ag_valid_utf8(enc2utf8(text))))
+    text <- trimws(gsub("[[:space:][:cntrl:]]+", " ", ag_valid_utf8(text)))
   }
   problem <- ag_arm_text_problem(text, .ag_note_chars)
   if (is.null(problem) && ag_note_unseen(text)) problem <- "it holds characters that do not show"

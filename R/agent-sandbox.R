@@ -542,7 +542,7 @@ sandbox_special <- function(root) {
   hits <- vapply(seq_along(ends), function(i) {
     if (ends[i] <= starts[i]) "" else rawToChar(raw[starts[i]:(ends[i] - 1L)])
   }, character(1))
-  Encoding(hits) <- "UTF-8"
+  if (!ag_c_locale()) Encoding(hits) <- "UTF-8"
   pre <- paste0(sub("/+$", "", root), "/")
   hits <- hits[startsWith(hits, pre)]
   substring(hits, nchar(pre) + 1L)
@@ -671,7 +671,9 @@ ag_sandbox_path <- function(root, path, aliases = character(0)) {
   # Each existing step must resolve inside the root, so a link cannot lead out.
   # A link that leads nowhere is refused too: a write through it would make
   # its target, wherever that is.
+  # The file system knows a name by its bytes; the messages show it as text.
   cur <- root
+  parts <- ag_native_names(parts)
   for (p in parts) {
     cur <- file.path(cur, p)
     link <- ag_readlink(cur)
@@ -1603,7 +1605,7 @@ ag_toy_repo <- function(files, dir = tempfile("ag-toy-")) {
   for (f in names(files)) {
     p <- file.path(dir, f)
     dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
-    writeBin(charToRaw(enc2utf8(files[[f]])), p)
+    writeBin(charToRaw(ag_enc2utf8(files[[f]])), p)
   }
   ag_git(c("-C", dir, "init", "--quiet"))
   # Forced: a file the repository's own .gitignore covers is still one of

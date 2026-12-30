@@ -310,3 +310,56 @@ test_that("search shows the match even when it starts past column 200", {
   expect_match(ag_search_excerpt(line, "target[0-9]+", TRUE), "target42")
   expect_lte(nchar(ag_search_excerpt(line, "target42")), 200L)
 })
+
+test_that("in a C locale the tools show and open a file whose name is not ASCII", {
+  skip_if_no_agent()
+  name <- "caf\u00e9.R"
+  made <- name
+  # The bytes alone where the session cannot write the name.
+  if (!isTRUE(l10n_info()[["UTF-8"]]) && .Platform$OS.type != "windows") Encoding(made) <- "unknown"
+  ctx <- fix3_tool_ctx(list("R/a.R" = "f <- function(x) x + 1\n"))
+  writeBin(charToRaw("x <- 1\n"), file.path(ctx$sandbox$root, "R", made))
+  writeBin(as.raw(c(0x61, 0x00, 0x62)), file.path(ctx$sandbox$root, "R", sub("[.]R", ".bin", made)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), {
+    run <- function(tool, args) get(tool, envir = asNamespace("harnessr"))(args, ctx)$text
+    list(view = run("tool_view", list(path = "R")),
+         search = run("tool_search", list(pattern = "x <-")),
+         under = run("tool_search", list(pattern = "x <-", path = paste0("R/", name))),
+         open = run("tool_view", list(path = paste0("R/", name))),
+         missing = tryCatch(run("tool_view", list(path = "R/\u00e9\u00e9.R")),
+                            error = function(e) conditionMessage(e)),
+         write = ctx$sandbox$write(paste0("R/", name), "x <- 3\n"),
+         again = run("tool_view", list(path = paste0("R/", name))))
+  })
+  expect_true(name %in% strsplit(got$view, "\n", fixed = TRUE)[[1]])
+  expect_identical(got$search, paste0("R/", name, ":1: x <- 1\n[Not searched: 1 binary file. ",
+                                       "Search those with a shell command, such as grep.]"))
+  expect_match(got$under, paste0("R/", name, ":1: x <- 1"), fixed = TRUE)
+  expect_match(got$open, "x <- 1", fixed = TRUE)
+  expect_match(got$missing, "\u00e9\u00e9.R", fixed = TRUE)
+  expect_match(got$again, "x <- 3", fixed = TRUE)
+  expect_identical(sort(harnessr:::sandbox_files(ctx$sandbox$root)),
+                   sort(list.files(ctx$sandbox$root, recursive = TRUE)))
+})
+
+test_that("in a C locale a reference file is found and read under its own name", {
+  name <- "caf\u00e9.md"
+  made <- name
+  if (!isTRUE(l10n_info()[["UTF-8"]]) && .Platform$OS.type != "windows") Encoding(made) <- "unknown"
+  kb <- file.path(withr::local_tempdir(), "docs")
+  dir.create(kb)
+  writeBin(charToRaw("pin the rule\n"), file.path(kb, made))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), {
+    ctx <- list(knowledge = harnessr:::ag_knowledge_files(kb))
+    list(search = harnessr:::tool_search_knowledge(list(pattern = "pin"), ctx)$text,
+         read = harnessr:::tool_read_knowledge(list(path = paste0("docs/", name)), ctx)$text)
+  })
+  expect_identical(got$search, paste0("docs/", name, ":1: pin the rule"))
+  expect_identical(got$read, "1: pin the rule")
+})
+
+test_that("in a C locale a tool keeps text that carries no encoding mark", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::ag_observation(bare)$text)
+  expect_identical(charToRaw(got), charToRaw(bare))
+})

@@ -1806,7 +1806,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # The model's notes are kept with the run, out of the patch, unless they
   # carry a credential's value.
   if (!is.null(scratch) && !length(leaked)) {
-    writeBin(charToRaw(enc2utf8(scratch)), file.path(run_dir, "scratch.md"))
+    writeBin(charToRaw(ag_enc2utf8(scratch)), file.path(run_dir, "scratch.md"))
   }
   if (length(leaked)) {
     state$status <- "error"
