@@ -67,6 +67,8 @@
 #'   \item{`best_fixed`}{The most accurate comparator.}
 #'   \item{`post_hoc`}{`TRUE` when no registration was given.}
 #'   \item{`report`}{The [hr_report()] the contrasts come from.}
+#'   \item{`candidate`}{The arm under test, also when `registration` has no
+#'     contrast of it with a comparator and `contrasts` is empty.}
 #' }
 #' @seealso [hr_effort_escalate()], [hr_report()], [hr_register_contrasts()]
 #' @family harness
@@ -136,7 +138,8 @@ hr_effort_check <- function(bench, candidate, comparators = NULL, margin = 0.05,
   cost <- effort_costs(bench)
   acc <- cost$accuracy[match(comparators, cost$arm)]
   structure(list(contrasts = ni, cost = cost,
-                 best_fixed = comparators[which.max(acc)], post_hoc = post_hoc, report = rep),
+                 best_fixed = comparators[which.max(acc)], post_hoc = post_hoc, report = rep,
+                 candidate = candidate),
             class = "hr_effort_check")
 }
 
@@ -204,10 +207,13 @@ effort_costs <- function(bench) {
 #' @rdname hr_effort_check
 #' @export
 print.hr_effort_check <- function(x, ...) {
-  cat(sprintf("<hr_effort_check> %s against %s%s\n", x$contrasts$new[1] %||% "-",
-              paste(x$contrasts$reference, collapse = ", "),
-              if (isTRUE(x$post_hoc)) " (post hoc: no registration)" else ""))
   ct <- x$contrasts
+  # A check saved by an earlier version names its candidate only in the rows.
+  candidate <- x[["candidate"]] %||% (if (nrow(ct)) ct$new[1] else "-")
+  cat(sprintf("<hr_effort_check> %s%s%s\n", candidate,
+              if (nrow(ct)) paste(" against", paste(ct$reference, collapse = ", ")) else "",
+              if (isTRUE(x$post_hoc)) " (post hoc: no registration)" else ""))
+  if (!nrow(ct)) cat("  no registered contrast compares it with a comparator\n")
   if (nrow(ct)) {
     for (i in seq_len(nrow(ct))) {
       # No verdict is not a failed test: say "not tested", and why below.

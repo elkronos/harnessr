@@ -380,3 +380,22 @@ test_that("a comparator named twice is tested once", {
   expect_identical(check(c("l", "l"))$contrasts, check("l")$contrasts)
   expect_identical(check(c("l", "l"))$contrasts$level, 0.025)
 })
+
+test_that("an effort check with no registered contrast names its candidate and says so", {
+  ref <- ee_ref()
+  reg <- hr_register_contrasts(ref, hr_contrast("l", "h", margin = 0.3, cost_test = FALSE),
+                               hr_mdd(60, p_disc = 0.2))
+  b <- ee_scored(c("e", "l", "h"), ref)
+  chk <- hr_effort_check(b, "e", registration = reg, B = 100)
+  expect_identical(nrow(chk$contrasts), 0L)
+  expect_identical(chk$candidate, "e")
+  out <- capture.output(print(chk))
+  expect_match(out[1], "^<hr_effort_check> e$")
+  expect_match(out[2], "no registered contrast compares it with a comparator", fixed = TRUE)
+  # One saved before the candidate was kept has it only in its contrasts.
+  chk$candidate <- NULL
+  expect_match(capture.output(print(chk))[1], "^<hr_effort_check> -$")
+  old <- hr_effort_check(b, "e", "l", margin = 0.2, B = 100)
+  old$candidate <- NULL
+  expect_match(capture.output(print(old))[1], "^<hr_effort_check> e against l")
+})
