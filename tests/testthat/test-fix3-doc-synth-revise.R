@@ -422,3 +422,44 @@ test_that("a heading in bold at the start of a line goes with the sentence after
   expect_identical(s$sentences$flag, c(NA_character_, NA_character_))
   expect_identical(harnessr:::repair_flag_count(s), 0L)
 })
+
+test_that("a claim in bold at the start of a line is a sentence of its own", {
+  split <- harnessr:::split_sentences
+  spans <- function(x) trimws(harnessr:::sentence_spans(x, wrapped = TRUE))
+  cited <- "One trial enrolled 120 people [study 1]."
+  claims <- c("**Most people improved completely.**", "*The drug cured nearly everyone.*",
+              "**Pain fell in 120 patients within a week.**", "**Pain fell 45%.**", "**Pain fell.**",
+              "**Most improved.**", "__Nobody died.__", "**No deaths.**", "**Two deaths.**",
+              "**It works.**", "**Most people improved. Why?**", "- **Most people improved.**",
+              "1. **Most people improved.**", "**1. Most people improved.**")
+  for (one in claims) {
+    got <- split(paste(one, cited))
+    expect_gt(length(got), 1L)
+    expect_identical(got[length(got)], cited, info = one)
+    expect_identical(spans(paste(one, cited)), got, info = one)
+  }
+  expect_length(split(paste("**\u60a3\u8005\u5168\u90e8\u5eb7\u590d\u3002**", cited)), 2L)
+  # On a line of its own, with and without a stop.
+  for (one in c(claims[1:9], "**Most people improved completely**", "**Pain in 120 patients**")) {
+    for (gap in c("\n\n", if (grepl(".", one, fixed = TRUE)) "\n")) {
+      expect_identical(split(paste0(one, gap, cited)), c(one, cited), info = one)
+      expect_identical(spans(paste0(one, gap, cited)), c(one, cited), info = one)
+    }
+  }
+  # A short name of a topic, or a question, still goes with what follows.
+  for (one in c("**Size.**", "**Main results.**", "**Risk of bias.**", "**1. Size.**", "2. **Size.**",
+                "**Did most people improve completely?**", "**\u89c4\u6a21\u3002**")) {
+    expect_identical(split(paste(one, cited)), paste(one, cited), info = one)
+    expect_identical(spans(paste(one, cited)), paste(one, cited), info = one)
+  }
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
+  for (one in c(claims[c(1, 3)], "**Most people improved completely**\n\n")) {
+    s <- suppressWarnings(suppressMessages(gr_synthesise(
+      tab, question = "How large?", outline = c(F = "Sizes"),
+      client = hr_mock_client(paste(one, cited)))))
+    expect_identical(is.na(s$sentences$flag), c(FALSE, TRUE), info = one)
+    expect_identical(harnessr:::repair_flag_count(s), 1L)
+    # A figure of the uncited claim is not put down to the study the next one cites.
+    expect_identical(s$figures$studies, if (grepl("120", one)) c(NA, "1") else "1")
+  }
+})

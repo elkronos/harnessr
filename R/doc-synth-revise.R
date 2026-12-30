@@ -209,18 +209,41 @@ list_mark_width <- function(lines) {
 #' is a list `item`.
 #'
 #' It states nothing alone, as a "#" heading does not, so it goes with the
-#' sentence after it. A heading is short and cites nothing.
+#' sentence after it. A claim may be in bold too ("**Most people improved.** One
+#' trial"), and would take the citation of the next sentence. So a heading is a
+#' question, or up to three words with no figure, no number or amount in words
+#' and no verb that .gr_claim_words knows. A longer one is a sentence, which may
+#' be flagged for no reason but hides nothing.
 #' @noRd
 emphasis_heading <- function(lines) {
   mark <- .gr_list_mark
-  m <- regexpr(paste0("^[ \t>]*(?:", mark, "[ \t]+)?([*_]{1,3})(?![ \t*_])",
-                      "[^*_\\[\r]+(?<![ \t])\\1(?=[ \t\r]|$)"), lines, perl = TRUE)
+  m <- regexpr(paste0("^[ \t>]*(?:", mark, "[ \t]+)?([*_]{1,3})(?![ \t*_])(?:", mark, "[ \t]+)?",
+                      "([^*_\\[\r]+)(?<![ \t])\\1(?=[ \t\r]|$)"), lines, perl = TRUE)
   end <- pmax(0L, attr(m, "match.length"))
-  words <- lengths(strsplit(trimws(substr(lines, 1L, end)), "[ \t]+", perl = TRUE))
-  end[words > 9L] <- 0L
+  from <- attr(m, "capture.start")[, 2L]
+  body <- ifelse(end > 0L, substring(lines, from, from + attr(m, "capture.length")[, 2L] - 1L), "")
+  # A script without spaces between words: each character counts as one.
+  words <- lengths(strsplit(trimws(gsub("([\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Thai}])", " \\1 ", body,
+                                        perl = TRUE)), "[ \t]+", perl = TRUE))
+  asks <- grepl("[?\uff1f][\"'\u201d\u2019)]*$", body, perl = TRUE)
+  several <- grepl(paste0("[", .gr_stops, "][^", .gr_stops, "]*[\\p{L}\\p{N}]"), body, perl = TRUE)
+  claims <- grepl(.gr_claim_words, body, perl = TRUE, ignore.case = TRUE)
+  end[several | grepl("\\p{N}", body, perl = TRUE) | words > ifelse(asks, 9L, 3L) | (claims & !asks)] <- 0L
   list(end = end, alone = end > 0L & !nzchar(trimws(substring(lines, end + 1L))),
        item = grepl(paste0("^[ \t>]*", mark, "[ \t]"), lines, perl = TRUE))
 }
+
+#' Words that make a short run in bold a claim ("Pain fell.", "No deaths.") and
+#' not the name of a topic ("Main results.").
+#' @noRd
+.gr_claim_words <- paste0(
+  "(?<![\\p{L}\\p{N}])(?:\\p{L}+(?:ed|n['\u2019]t)|no|none|nobody|nothing|not|never|all|most|many|few|fewer|",
+  "some|every|everyone|everybody|everything|each|both|half|nearly|almost|one|two|three|four|five|six|seven|",
+  "eight|nine|ten|eleven|twelve|twice|dozens?|hundreds?|thousands?|millions?|it|they|we|he|she|",
+  "is|are|was|were|be|been|has|have|had|do|does|did|can|may|might|will|would|could|should|must|",
+  "fell|falls?|rose|rises?|grew|grows?|got|went|came|became|felt|slept|lost|won|left|quit|kept|held|",
+  "works?|helps?|fails?|cures?|heals?|harms?|hurts?|kills?|causes?|prevents?|reduces?|improves?|lowers?|raises?|",
+  "increases?|decreases?|better|worse|safe|safer|effective|ineffective)(?![\\p{L}\\p{N}])")
 
 #' A bullet, number or letter that opens a list item, for a reader that has the
 #' item alone.
