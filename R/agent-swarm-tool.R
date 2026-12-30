@@ -241,7 +241,8 @@ ag_swarm_ready <- function(tasks, configs, client, model, sandbox) {
     if (ag_client_keyless(cl)) {
       ag_abort(paste("No API key was found for the client, so no agent could send a request. Set",
                      "options(harnessr.api_key =) or the variable its API reads, or pass `api_key`",
-                     "to hr_client(). Nothing was sent."), c("gr_auth_error", "gr_bad_setting"))
+                     "to hr_client(). An empty `api_key` is not replaced by either.",
+                     "Nothing was sent."), c("gr_auth_error", "gr_bad_setting"))
     }
     ag_extra_tools(v[["tools.extra"]], ag_tool_profiles()[[ag_setting(v, "tools.catalog")]],
                    v[["tools.omit"]])
@@ -252,16 +253,18 @@ ag_swarm_ready <- function(tasks, configs, client, model, sandbox) {
 }
 
 #' Whether `client` sends its own requests and has nothing to say who it is: no
-#' key of its own, in the option or in the variable its API reads, and no
-#' header. One with a cache may need no request, so it is let through.
+#' key of its own and no header. When it was given no key, one in the option or
+#' in the variable its API reads will do. One with a cache may need no request,
+#' so it is let through.
 #' @noRd
 ag_client_keyless <- function(client) {
   if (!inherits(client, "gr_client") || ag_offline_client(client) ||
       inherits(client, "gr_backend_client") || length(client[["headers", exact = TRUE]]) ||
       inherits(client[[".cache", exact = TRUE]], "gr_cache")) return(FALSE)
   messages <- identical(client[["api", exact = TRUE]], "messages")
-  keys <- c(client[["api_key", exact = TRUE]] %ag||% getOption("harnessr.api_key"),
-            Sys.getenv(if (messages) "ANTHROPIC_API_KEY" else "OPENAI_API_KEY"))
+  # A blank key that was given is no key: a request never sends another one.
+  keys <- client[["api_key", exact = TRUE]] %ag||%
+    c(getOption("harnessr.api_key"), Sys.getenv(if (messages) "ANTHROPIC_API_KEY" else "OPENAI_API_KEY"))
   !any(nzchar(trimws(keys[!is.na(keys)])))
 }
 

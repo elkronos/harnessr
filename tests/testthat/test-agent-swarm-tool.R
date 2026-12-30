@@ -390,6 +390,14 @@ test_that("a key set as an option reaches the workers, and a missing key stops t
   Sys.setenv(ANTHROPIC_API_KEY = "sk-ant")
   expect_no_error(ready(api = "messages"))
   expect_error(ready(), class = "gr_auth_error")
+  # A blank key that was given is no key, and nothing takes its place.
+  Sys.setenv(OPENAI_API_KEY = "sk-other")
+  options(harnessr.api_key = "sk-FAKE123")
+  for (api in c("responses", "messages")) {
+    expect_error(ready(api = api, api_key = ""), "empty `api_key`", class = "gr_auth_error")
+    expect_error(ready(api = api, api_key = " "), "No API key", class = "gr_auth_error")
+    expect_no_error(ready(api = api, api_key = "", headers = c(`x-gateway` = "abc")))
+  }
 })
 
 test_that("a planner whose own limit is below the session's reserve is asked", {
