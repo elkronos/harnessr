@@ -373,7 +373,12 @@ finish_outline <- function(secs, cw, closing, max_sections) {
   if (is_nonblank(closing)) {
     # Gap claims belong here whatever the reply said: a gap is what the
     # literature does not cover, and reading it under "What it finds" inverts it.
-    move <- unique(c(unplaced, gaps_kind))
+    # And so do the claims of a section the reply gave this very heading. Left
+    # to the merge below, that section kept its own place and brief, and the
+    # closing row was dropped.
+    same <- secs$heading == as_chr1(closing)
+    move <- unique(c(unplaced, gaps_kind, unlist(secs$.claims[same], use.names = FALSE)))
+    secs <- secs[!same, , drop = FALSE]
     for (i in seq_len(nrow(secs))) secs$.claims[[i]] <- setdiff(secs$.claims[[i]], gaps_kind)
     tail_row <- data.frame(heading = as_chr1(closing),
                            brief = "The questions this body of work cannot answer, and why",
