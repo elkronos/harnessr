@@ -177,3 +177,28 @@ test_that("the questions a run stopped with are its open questions", {
   for (i in seq_along(saved$steps)) saved$steps[[i]]$detail$questions <- NULL
   expect_identical(section(ag_restart_brief_from_trace(saved), "Open questions"), asked)
 })
+
+test_that("a request the run made on the side is not taken for the agent's", {
+  tr <- brief_run(list(brief_call("c1", "run_tests", "{}")), obs = list("Tests: failed. 1 failed, 0 passed."))
+  cl <- hr_mock_client("ok")
+  told <- list(list(role = "user", content = brief_task),
+               list(role = "tool", tool_call_id = "c1", content = "Tests: failed. 1 failed, 0 passed."),
+               list(role = "user", content = "Constraints that still hold:\n- Keep the signature."))
+  invisible(hr_call(cl, told, trace = tr, label = "agent.step.2"))
+  hr_trace_event(tr, "tool", name = "view", call_id = "c2", status = "ok", observation = "x")
+  invisible(hr_call(cl, list(list(role = "user", content = "May it run?")), trace = tr, label = "approve.review"))
+  b <- ag_restart_brief_from_trace(tr)
+  expect_identical(section(b, "Last visible test result"), "Tests: failed. 1 failed, 0 passed.")
+  expect_identical(section(b, "Constraints"), "- Keep the signature.")
+  expect_identical(section(b, "Task"), brief_task)
+  # What an editor of the harness is told of the run is read the same way.
+  dir <- withr::local_tempdir()
+  hr_trace_save(tr, file.path(dir, "trace.json"))
+  res <- structure(list(run_id = "r", run_dir = dir, status = "failed", resumes = 0L, patch = "", final_text = ""),
+                   class = "ag_result")
+  expect_match(harnessr:::ag_edit_evidence(res), "Tests: failed. 1 failed, 0 passed.", fixed = TRUE)
+  # A trace of another loop has labels of its own.
+  other <- hr_trace()
+  invisible(hr_call(cl, told, trace = other, label = "mine"))
+  expect_identical(section(ag_restart_brief_from_trace(other), "Constraints"), "- Keep the signature.")
+})

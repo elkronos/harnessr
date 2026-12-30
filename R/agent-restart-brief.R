@@ -427,7 +427,8 @@ ag_restart_brief_from_trace <- function(trace, workspace = NULL, constraints = N
     ag_abort("`constraints` must be a character vector, or NULL.", "gr_bad_setting")
   }
   steps <- Filter(is.list, trace$steps %ag||% list())
-  reqs <- Filter(function(s) is.list(s$prompt) && length(s$prompt) && is.null(s$kind), steps)
+  # The agent's own: a reviewer's or a summariser's request is on the trace too.
+  reqs <- steps[ag_diag_own_requests(steps) & vapply(steps, ag_mine_is_request, NA)]
   first <- if (length(reqs)) reqs[[1]]$prompt else list()
   users <- Filter(function(m) identical(m$role, "user"), first)
   task <- if (length(users)) as.character(users[[1]]$content) else ""
