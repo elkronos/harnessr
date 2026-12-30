@@ -446,6 +446,9 @@ param_resolve <- function(x, p, params) {
         gr_abort(sprintf("`%s` needs a number.", name), class = "gr_bad_setting")
       }
       x <- na_default(x, p$default, name)
+      # Nothing given and no default: no value, as for the other types, and not
+      # the lower bound clamp_warn() would make of it.
+      if (is.null(x)) return(NULL)
       if (is.character(x)) x <- as.numeric(x)
       if (is.null(p$min) && is.null(p$max)) {
         if (identical(p$type, "integer")) as_int1(x, p$default) else x
