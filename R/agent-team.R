@@ -615,8 +615,9 @@ ag_team_rules <- function(plan, n, last) {
 }
 
 #' What an agent is given: the messages, its own last reply and the team's
-#' task, within `max` characters. Over it, each part is cut to an equal share,
-#' so no long message pushes out another.
+#' task, within `max` characters. Over it, each part is cut to an equal share
+#' of what the headings and the notes on what was cut leave, so no long message
+#' pushes out another.
 #' @noRd
 ag_team_text <- function(st, n, inbox, max, coding) {
   # A sender's text cannot end its own message and begin one from another.
@@ -629,15 +630,25 @@ ag_team_text <- function(st, n, inbox, max, coding) {
   mine <- st$replies[[n]]$text
   if (length(mine) && nzchar(mine) && !length(hr_secrets_found(mine))) parts <- c(parts, mine = plain(ag_valid_text(mine)))
   # A coding agent has the task in its prompt when the task is all there is.
-  if (!(coding && inherits(st$given, "ag_task"))) parts <- c(task = plain(ag_step_input(st$given, max)), parts)
+  if (!(coding && inherits(st$given, "ag_task"))) parts <- c(task = plain(ag_step_input(st$given, Inf)), parts)
   if (!length(parts)) return("")
-  each <- if (sum(nchar(parts)) > max) max %/% length(parts) else .Machine$integer.max
-  long <- nchar(parts) > each
-  parts[long] <- paste0(substr(parts[long], 1L, each), sprintf("\n[cut: %d characters in all]", nchar(parts[long])))
   head <- names(parts)
   open <- ifelse(head == "task", "# What the team was given\n\n",
                  ifelse(head == "mine", "# Your last reply\n\n", sprintf("<message %s>\n", head)))
   close <- ifelse(head %in% c("task", "mine"), "", "\n</message>")
+  size <- nchar(parts)
+  room <- max - sum(nchar(open), nchar(close)) - 2L * (length(parts) - 1L)
+  if (sum(size) > room) {
+    note <- sprintf("\n[cut: %d characters in all]", size)
+    long <- rep(FALSE, length(parts))
+    # Each note takes from the shares, and a smaller share may cut one more.
+    repeat {
+      each <- base::max(0, (room - sum(nchar(note[long]))) %/% length(parts))
+      if (!any(size > each & !long)) break
+      long <- long | size > each
+    }
+    parts[long] <- paste0(substr(parts[long], 1L, each), note[long])
+  }
   paste0(open, parts, close, collapse = "\n\n")
 }
 
