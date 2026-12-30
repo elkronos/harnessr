@@ -1091,7 +1091,9 @@ extract_text <- function(parsed, api) {
 
   ot <- fld(parsed, "output_text")
   if (is.list(ot)) ot <- unlist(ot, use.names = FALSE)
-  if (is.character(ot) && length(ot)) return(clean(paste(ot, collapse = "")))
+  # An empty one says nothing about `output`, which is then read.
+  ot <- if (is.character(ot)) clean(paste(ot[!is.na(ot)], collapse = "")) else ""
+  if (nzchar(ot)) return(ot)
 
   out <- fld(parsed, "output")
   if (is.list(out) && length(out)) {

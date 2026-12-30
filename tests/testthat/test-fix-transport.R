@@ -861,3 +861,14 @@ test_that("an empty list where a schema wants an object is sent as an object", {
   # What is an array stays one, and so does data.
   expect_identical(wire(required = list(), default = list()), '{"type":"object","required":[],"default":[]}')
 })
+
+test_that("an empty output_text does not hide the text of the output", {
+  body <- function(ot) sprintf(paste0(
+    '{"output_text":%s,"output":[{"type":"message","content":[{"type":"output_text","text":"hey"}]}]}'), ot)
+  for (ot in c('""', '" "', "[]", '[""]', "null")) {
+    r <- harnessr:::parse_response(fix_resp(body(ot)), "responses")
+    expect_true(r$ok, info = ot)
+    expect_identical(r$text, "hey", info = ot)
+  }
+  expect_identical(harnessr:::parse_response(fix_resp(body('"first"')), "responses")$text, "first")
+})
