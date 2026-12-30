@@ -174,3 +174,18 @@ test_that("a file a record keeps when files are matched again is not unmatched",
     expect_identical(basename(again$unmatched_files), "smith2019b.pdf")
   }
 })
+
+test_that("a search keeps the names of its limits and other sources", {
+  s <- gr_search(databases = c(PubMed = "x"), limits = c(language = "English", "2010-2020"),
+                 other = c(register = "ClinicalTrials.gov"))
+  expect_identical(s$limits, c("language: English", "2010-2020"))
+  expect_identical(s$other, "register: ClinicalTrials.gov")
+  expect_output(print(s), "limits : language: English; 2010-2020", fixed = TRUE)
+  # Saved and read back, the text is the same.
+  p <- gr_protocol("p", question = "Does it work?", include = "Adults", search = s)
+  back <- search_from_list(protocol_as_list(p)$search)
+  expect_identical(back[c("limits", "other")], s[c("limits", "other")])
+  plain <- gr_search(databases = c(PubMed = "x"), limits = c("English", "2010-2020"))
+  expect_identical(plain$limits, c("English", "2010-2020"))
+  expect_identical(gr_search(c(PubMed = "x"), limits = c(language = NA))$limits, NA_character_)
+})

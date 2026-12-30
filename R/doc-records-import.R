@@ -1385,11 +1385,13 @@ print.gr_records <- function(x, ...) {
 #'   database: in order, or named by database, in any order. A database returns different records over time, so a review
 #'   reports the date.
 #' @param limits Limits applied: language, publication years, study design
-#'   filters. Free text; a review states them whatever they were.
+#'   filters. Free text; a review states them whatever they were. A named
+#'   value is kept as `"name: value"`.
 #' @param registration Registration identifier (a PROSPERO number, say), or
 #'   `NA` and say so. PRISMA item 24 asks either way.
 #' @param other Any further sources: reference lists checked, experts contacted,
-#'   registers, preprint servers, hand-searched journals.
+#'   registers, preprint servers, hand-searched journals. Names are kept as
+#'   in `limits`.
 #' @param notes Anything else the methods section has to say.
 #' @return An object of class `gr_search`.
 #' @seealso [gr_records()], [gr_protocol()], [gr_flow()]
@@ -1446,11 +1448,22 @@ gr_search <- function(databases, dates = NULL, limits = NULL, registration = NA_
   structure(list(
     databases = db,
     dates = rep(dates, length.out = length(db)),
-    limits = if (is.null(limits)) NA_character_ else as.character(limits),
+    limits = if (is.null(limits)) NA_character_ else named_text(limits),
     registration = as_chr1(registration, NA_character_),
-    other = if (is.null(other)) character(0) else as.character(other),
+    other = if (is.null(other)) character(0) else named_text(other),
     notes = if (is.null(notes)) NA_character_ else as_chr1(notes)
   ), class = "gr_search")
+}
+
+#' Values as text, each named one as "name: value", so what it is goes wherever
+#' the text does. Without names, as.character().
+#' @noRd
+named_text <- function(v) {
+  text <- as.character(v)
+  if (is.null(names(v))) return(text)
+  named <- !is.na(text) & !is.na(names(v)) & nzchar(names(v))
+  text[named] <- paste0(names(v)[named], ": ", text[named])
+  text
 }
 
 #' @export
