@@ -248,6 +248,9 @@ when it does not agree with a pass of this shape, treat the pass as weak.</p>
 <code><a href="hr_experiment_read.html">hr_experiment_read()</a></code>,
 <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>,
 <code><a href="hr_findings.html">hr_findings()</a></code>,
+<code><a href="hr_flow.html">hr_flow()</a></code>,
+<code><a href="hr_flow_patterns.html">hr_flow_patterns</a></code>,
+<code><a href="hr_flow_waiting.html">hr_flow_waiting()</a></code>,
 <code><a href="hr_gate.html">hr_gate()</a></code>,
 <code><a href="hr_instructions.html">hr_instructions()</a></code>,
 <code><a href="hr_mdd.html">hr_mdd()</a></code>,
@@ -255,6 +258,7 @@ when it does not agree with a pass of this shape, treat the pass as weak.</p>
 <code><a href="hr_module_indicators.html">hr_module_indicators()</a></code>,
 <code><a href="hr_modules.html">hr_modules()</a></code>,
 <code><a href="hr_monitor.html">hr_monitor()</a></code>,
+<code><a href="hr_node.html">hr_node()</a></code>,
 <code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,
 <code><a href="hr_options_changed.html">hr_options_changed()</a></code>,
 <code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,
@@ -303,11 +307,11 @@ when it does not agree with a pass of this shape, treat the pass as weak.</p>
 <span class="r-in"><span>  <span class="fu">hr_contrast</span><span class="op">(</span><span class="st">"short"</span>, <span class="st">"long"</span>, margin <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="fu">hr_contrast</span><span class="op">(</span><span class="st">"skim"</span>, <span class="st">"long"</span>, margin <span class="op">=</span> <span class="fl">0.05</span>, confirmatory <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">reg</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_contrast_registration&gt; 2 contrast(s), 1 confirmatory; registered 2026-12-30T00:14:43.894Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_contrast_registration&gt; 2 contrast(s), 1 confirmatory; registered 2026-12-30T07:17:43.382Z</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  contrast      label        margin mdd cost_test</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  short vs long confirmatory 10.0   8.2 yes      </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  skim vs long  exploratory  5.0    8.2 yes      </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Margins and MDD in points; reference db69600f91ae; hash 55f30faaa0f9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Margins and MDD in points; reference db69600f91ae; hash c8c72ded3470</span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu">hr_register_contrasts</span><span class="op">(</span><span class="va">ref</span>, <span class="fu">hr_contrast</span><span class="op">(</span><span class="st">"skim"</span>, <span class="st">"long"</span>, margin <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Error in hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05),  : </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   The margin of skim vs long (5.0 points) is below the design MDD of 8.2 points (80% power, one-sided alpha 0.025 after Holm over 1 contrast(s)), so the design cannot support a non-inferiority claim at it. Widen the margin, enlarge the design, or register the contrast with confirmatory = FALSE as exploratory.</span>

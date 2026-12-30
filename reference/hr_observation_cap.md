@@ -110,6 +110,9 @@ Other harness:
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
+[`hr_flow_patterns`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md),
+[`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
@@ -117,6 +120,7 @@ Other harness:
 [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
+[`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md),
 [`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
 [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
@@ -156,10 +160,10 @@ Other harness:
 log <- paste(sprintf("test %d ... ok", 1:400), collapse = "\n")
 out <- hr_observation_cap(log, 60, dir = tempdir())
 cat(out)
-#> [... about 2621 tokens, cut here. The full output is in /tmp/Rtmpcp5Afb/observation-a054f688e558fec6.txt.]
+#> [... about 2621 tokens, cut here. The full output is in /tmp/RtmpoockoP/observation-a054f688e558fec6.txt.]
 attr(out, "truncated")
 #> [1] TRUE
 length(readLines(attr(out, "spill")))
-#> Warning: incomplete final line found on '/tmp/Rtmpcp5Afb/observation-a054f688e558fec6.txt'
+#> Warning: incomplete final line found on '/tmp/RtmpoockoP/observation-a054f688e558fec6.txt'
 #> [1] 400
 ```

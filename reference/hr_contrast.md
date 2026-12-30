@@ -182,6 +182,9 @@ Other harness:
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
+[`hr_flow_patterns`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md),
+[`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
@@ -189,6 +192,7 @@ Other harness:
 [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
+[`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
 [`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
@@ -237,11 +241,11 @@ reg <- hr_register_contrasts(ref, list(
   hr_contrast("short", "long", margin = 0.10),
   hr_contrast("skim", "long", margin = 0.05, confirmatory = FALSE)), design)
 reg
-#> <hr_contrast_registration> 2 contrast(s), 1 confirmatory; registered 2026-12-30T00:14:43.894Z
+#> <hr_contrast_registration> 2 contrast(s), 1 confirmatory; registered 2026-12-30T07:17:43.382Z
 #>  contrast      label        margin mdd cost_test
 #>  short vs long confirmatory 10.0   8.2 yes      
 #>  skim vs long  exploratory  5.0    8.2 yes      
-#>   Margins and MDD in points; reference db69600f91ae; hash 55f30faaa0f9
+#>   Margins and MDD in points; reference db69600f91ae; hash c8c72ded3470
 try(hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05), design))
 #> Error in hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05),  : 
 #>   The margin of skim vs long (5.0 points) is below the design MDD of 8.2 points (80% power, one-sided alpha 0.025 after Holm over 1 contrast(s)), so the design cannot support a non-inferiority claim at it. Widen the margin, enlarge the design, or register the contrast with confirmatory = FALSE as exploratory.

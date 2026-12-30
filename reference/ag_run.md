@@ -432,6 +432,7 @@ Other agent:
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
 [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md),
 [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md),
 [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md),
 [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md),
@@ -440,6 +441,7 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md),
 [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
 [`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
@@ -491,7 +493,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmpcp5Afb/run-1bc01409b769
+#>   folder: /tmp/RtmpoockoP/run-1cd4854eca3
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

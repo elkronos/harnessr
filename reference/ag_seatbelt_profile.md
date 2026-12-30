@@ -60,6 +60,7 @@ Other agent:
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
+[`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md),
 [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md),
 [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md),
 [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md),
@@ -68,6 +69,7 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md),
 [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
 [`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
@@ -80,7 +82,7 @@ cat(ag_seatbelt_profile(tempdir()))
 #> (deny network*)
 #> (deny file-write*)
 #> (allow file-write*
-#>   (subpath "/tmp/Rtmpcp5Afb")
+#>   (subpath "/tmp/RtmpoockoP")
 #>   (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper")
 #>   (regex #"^/dev/fd/"))
 #> (deny file-read*

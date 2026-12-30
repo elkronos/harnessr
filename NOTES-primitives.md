@@ -135,6 +135,14 @@ and quotation checks use
 | [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md) | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |
 | [`hr_calibration_valid()`](https://elkronos.github.io/harnessr/reference/hr_calibration_valid.md) | test-core-signals.R | Says whether a calibration record is valid for a run. |
 | [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md) | test-compose.R | Runs any steps in order as one arm, and derives a chain by dropping or replacing a step. |
+| [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md) | test-flow.R, test-flow-save.R, test-flow-workers.R | Runs any steps as a graph with branches, joins and limited loops as one arm. |
+| [`hr_flow_revise()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | test-flow-patterns.R | Wires any three steps as draft, check and revise, up to a limit. |
+| [`hr_flow_route()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | test-flow-patterns.R | Sends any item to the one step a choice names. |
+| [`hr_flow_split()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | test-flow-patterns.R | Gives any parts of a job to steps of their own and merges what they return. |
+| [`hr_flow_vote()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | test-flow-patterns.R | Puts any question to several steps and counts the answers. |
+| [`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md) | test-flow-wait.R | Lists the steps of any saved flow that wait for a person. |
+| [`hr_flow_answer()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md) | test-flow-wait.R | Records a person’s answer to any waiting step, with a changed input or a refusal. |
+| [`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md) | test-flow.R | Says which steps any step follows, when it runs and how often it goes back. |
 | [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md) | test-command.R, test-hardening-secrets.R, test-fix2-core-verify-command.R | Turns any command step’s result into masked text of a set length for a prompt. |
 | [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) | test-config.R, test-fix-run-loop.R | One validated run configuration with the evidence and permissions of every setting, for the agent layer and the experiment runner. |
 | [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md) | test-config.R | Lists the settings two run configurations differ on, for reports and experiments. |
@@ -333,6 +341,8 @@ record; the test above checks only `hr_` names.
 | [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md) | a person, for the `arms` of [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md) | test-harness-edits.R |
 | [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md) | a person, for the `arms` of [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md) | test-agent-swarm.R |
 | [`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md) | a person, for the `parts` of [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md) or the `planner` of [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md) | test-agent-swarm-planner.R |
+| [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md) | a person, for [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md) or [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md) | test-agent-step.R, test-agent-step-coding.R |
+| [`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md) | a person, for [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md), or [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md) in a benchmark | test-agent-team.R, test-agent-team-coding.R |
 | [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md) | a person | test-agent-swarm-tool.R |
 | [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md) | a person, on what [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md) returned | test-agent-swarm-tool.R |
 | [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md) | a person, to open a folder of notes on a repository | test-agent-notes.R |

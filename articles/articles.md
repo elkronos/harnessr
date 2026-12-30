@@ -182,6 +182,8 @@ Steps of your own and the built-in ones
 [`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md)),
 chains run as one arm
 ([`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)),
+branches and loops
+([`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md)),
 registering a step and checking a module, and deriving a chain by
 dropping or replacing a step. It also lists and sweeps settings by path
 ([`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),

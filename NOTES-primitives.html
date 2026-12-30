@@ -363,6 +363,30 @@
 </tr><tr><td><code><a href="reference/hr_chain.html">hr_chain()</a></code></td>
 <td>test-compose.R</td>
 <td>Runs any steps in order as one arm, and derives a chain by dropping or replacing a step.</td>
+</tr><tr><td><code><a href="reference/hr_flow.html">hr_flow()</a></code></td>
+<td>test-flow.R, test-flow-save.R, test-flow-workers.R</td>
+<td>Runs any steps as a graph with branches, joins and limited loops as one arm.</td>
+</tr><tr><td><code><a href="reference/hr_flow_patterns.html">hr_flow_revise()</a></code></td>
+<td>test-flow-patterns.R</td>
+<td>Wires any three steps as draft, check and revise, up to a limit.</td>
+</tr><tr><td><code><a href="reference/hr_flow_patterns.html">hr_flow_route()</a></code></td>
+<td>test-flow-patterns.R</td>
+<td>Sends any item to the one step a choice names.</td>
+</tr><tr><td><code><a href="reference/hr_flow_patterns.html">hr_flow_split()</a></code></td>
+<td>test-flow-patterns.R</td>
+<td>Gives any parts of a job to steps of their own and merges what they return.</td>
+</tr><tr><td><code><a href="reference/hr_flow_patterns.html">hr_flow_vote()</a></code></td>
+<td>test-flow-patterns.R</td>
+<td>Puts any question to several steps and counts the answers.</td>
+</tr><tr><td><code><a href="reference/hr_flow_waiting.html">hr_flow_waiting()</a></code></td>
+<td>test-flow-wait.R</td>
+<td>Lists the steps of any saved flow that wait for a person.</td>
+</tr><tr><td><code><a href="reference/hr_flow_waiting.html">hr_flow_answer()</a></code></td>
+<td>test-flow-wait.R</td>
+<td>Records a person’s answer to any waiting step, with a changed input or a refusal.</td>
+</tr><tr><td><code><a href="reference/hr_node.html">hr_node()</a></code></td>
+<td>test-flow.R</td>
+<td>Says which steps any step follows, when it runs and how often it goes back.</td>
 </tr><tr><td><code><a href="reference/hr_command_digest.html">hr_command_digest()</a></code></td>
 <td>test-command.R, test-hardening-secrets.R, test-fix2-core-verify-command.R</td>
 <td>Turns any command step’s result into masked text of a set length for a prompt.</td>
@@ -882,6 +906,13 @@
 <td>a person, for the <code>parts</code> of <code><a href="reference/ag_swarm_arm.html">ag_swarm_arm()</a></code> or the <code>planner</code> of <code><a href="reference/ag_swarm.html">ag_swarm()</a></code>
 </td>
 <td>test-agent-swarm-planner.R</td>
+</tr><tr><td><code><a href="reference/ag_step.html">ag_step()</a></code></td>
+<td>a person, for <code><a href="reference/hr_flow.html">hr_flow()</a></code> or <code><a href="reference/hr_chain.html">hr_chain()</a></code>
+</td>
+<td>test-agent-step.R, test-agent-step-coding.R</td>
+</tr><tr><td><code><a href="reference/ag_team.html">ag_team()</a></code></td>
+<td>a person, for <code><a href="reference/hr_flow.html">hr_flow()</a></code>, or <code><a href="reference/hr_chain.html">hr_chain()</a></code> in a benchmark</td>
+<td>test-agent-team.R, test-agent-team-coding.R</td>
 </tr><tr><td><code><a href="reference/ag_swarm.html">ag_swarm()</a></code></td>
 <td>a person</td>
 <td>test-agent-swarm-tool.R</td>

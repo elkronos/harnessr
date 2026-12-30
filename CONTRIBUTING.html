@@ -119,6 +119,52 @@
 <p><code>Rscript dev/ci/pr-checks.R &lt;mode&gt; origin/main HEAD</code> runs a pull request check locally; the modes are <code>tests</code>, <code>deps</code>, <code>lint</code>, <code>namespace</code>, <code>commits</code> and <code>dashes</code>.</p>
 </div>
 <div class="section level3">
+<h3 id="before-every-push">Before every push<a class="anchor" aria-label="anchor" href="#before-every-push"></a></h3>
+<p>Each of these has failed a check on GitHub before. Look for every one of them before a push, and do not push until none is left. With the change committed, this installs it and runs all it can:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="ex">Rscript</span> dev/ci/before-push.R origin/main HEAD</span></code></pre></div>
+<p>A pull request may be stacked on one that is still being checked. Give it that one’s branch as its base, on GitHub and in the command above (<code>origin/&lt;that branch&gt;</code>), so it is judged on its own changes and takes no failure from the one below. When main moves on, merge main into the lower branch, push it, then merge the lower branch into the stacked one. Only <code>pull request checks</code>, lint and <code>tests</code> run then. When the lower one merges, GitHub moves the base to main. Run <code>sh dev/ci/stack-update.sh &lt;its last commit&gt;</code> on the stacked branch at once, then the checks, and push: the push starts every check.</p>
+<p>A hook refuses to push a commit that has not passed. Turn it on once in each clone:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">git</span> config core.hooksPath dev/hooks</span></code></pre></div>
+<p><code>dev/skills/before-push/SKILL.md</code> has the same steps for a coding agent.</p>
+<p>Look for the cause, in any form, not only for the case that failed. The cases are what has been seen so far.</p>
+<table class="table"><colgroup><col width="33%"><col width="33%"><col width="33%"></colgroup><thead><tr><th>Cause</th>
+<th>Seen as</th>
+<th>How it is looked for</th>
+</tr></thead><tbody><tr><td>Another system writes files differently</td>
+<td>a test compared the git hash of a file written with <code><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines()</a></code>, which ends lines with <code>\r\n</code> on Windows</td>
+<td>the script runs each changed test file with base R acting as on Windows, for the tests and the package; use <code>writeBin(charToRaw(...))</code> where bytes matter</td>
+</tr><tr><td>Another system reads paths differently</td>
+<td>
+<code><a href="https://rdrr.io/r/base/Sys.glob.html" class="external-link">Sys.glob()</a></code> on a folder with <code>[</code> in its name; a name with <code>*</code>, which Windows refuses; <code>dirname(normalizePath(x))</code> compared with <code>normalizePath(y)</code>, whose slashes differ</td>
+<td>the script: the same Windows run, a run in a temporary folder with an awkward path, and a scan of the added lines; use <code><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files()</a></code>, and <code><a href="https://rdrr.io/r/base/normalizePath.html" class="external-link">normalizePath()</a></code> round the whole of each path you compare</td>
+</tr><tr><td>Several processes share a file or a folder</td>
+<td>two workers’ lines mixed in a log written by a <code><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat()</a></code> of several pieces; a folder left behind because a worker still held it</td>
+<td>the script scans for the first; by eye: <code><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0()</a></code> a line before writing it, and let a deletion try again for a moment in its own <code><a href="https://rdrr.io/r/base/on.exit.html" class="external-link">on.exit()</a></code>
+</td>
+</tr><tr><td>A test depends on speed, order, the clock or the time zone</td>
+<td>a run given 0.2 seconds, which a busy machine used up before the first request</td>
+<td>the script runs the files side by side, once in another time zone, and reads every test for a limit of under 5 real seconds; move <code>tr$started</code> in place of waiting, and hold speed to <code>cpu_time()</code>; by eye: any other wait or time limit</td>
+</tr><tr><td>Older packages here than on GitHub</td>
+<td>nine failures with <code>future</code> 1.33</td>
+<td>the script, against the versions it names</td>
+</tr><tr><td>Fewer packages on GitHub than here</td>
+<td>tests that needed <code>future</code> failed on every machine that leaves optional packages out</td>
+<td>the script runs each changed test file with only the packages <code>check-r-package</code> installs; test what the package does without one, beside what it does with it</td>
+</tr><tr><td>A record the change made out of date</td>
+<td>
+<code>layers.csv</code> without a new helper; an export no list names</td>
+<td>the script: the layer map and the tests of the repository’s rules</td>
+</tr><tr><td>Main moved on after the branch was made</td>
+<td>a merge put another pull request into conflict, so GitHub started no check on it, an added label did nothing, and a rerun used the old labels</td>
+<td>the script and the hook fetch main and refuse a branch without its newest commit; after every merge, <code>sh dev/ci/open-prs.sh &lt;owner/repo&gt;</code> lists each open pull request in conflict or behind</td>
+</tr><tr><td>A rule for pull requests</td>
+<td>a weakened test, lint, a lost export, an attribution line, a dash</td>
+<td>the script runs every mode of <code>pr-checks.R</code>
+</td>
+</tr></tbody></table><p>For each cause, ask of the diff: does anything here do this in another way? The script cannot answer that.</p>
+<p>Run the whole suite as well when the change reaches past its own test files. Windows and macOS themselves are only tested on GitHub. When a check there finds something new, add it to this list, and to the script when code can find it, in the same change as the fix.</p>
+</div>
+<div class="section level3">
 <h3 id="checks-on-github">Checks on GitHub<a class="anchor" aria-label="anchor" href="#checks-on-github"></a></h3>
 <p>A pull request runs these workflows:</p>
 <table class="table"><colgroup><col width="33%"><col width="33%"><col width="33%"></colgroup><thead><tr><th>Workflow</th>
@@ -171,7 +217,7 @@
 <p>Two more workflows never run on pull requests. <code>ellmer-devel.yaml</code> runs weekly and by hand: it installs ellmer from its GitHub repository and runs every test file that exercises <code><a href="reference/hr_ellmer_client.html">hr_ellmer_client()</a></code>. <code>validation.yaml</code> runs nightly and by hand: it simulates clustered benchmarks to check the coverage of <code><a href="reference/hr_report.html">hr_report()</a></code>’s intervals (<code>dev/sim-coverage.R</code>) and checks <code><a href="reference/hr_mdd.html">hr_mdd()</a></code> against a power simulation (<code>dev/sim-power.R</code>), 2000 replicates each, and keeps the tables as an artifact.</p>
 <p>No workflow needs a repository secret. <code>OPENAI_API_KEY</code> is empty, or a dummy value for the README blocks, so a real key cannot change a result.</p>
 <p>The <code>dashes</code> step fails when a pull request adds a line with an em dash, an en dash or a double hyphen between spaces. It reads <code>R/</code>, <code>man/</code>, <code>vignettes/</code>, <code>inst/</code> (not <code>inst/extdata/</code>), <code>dev/</code>, <code>.github/</code>, the top-level Markdown files, <code>DESCRIPTION</code> and <code>_pkgdown.yml</code>, and leaves <code>tests/</code> alone. It prints each line with its file and line number. Rewrite the sentence: split it, use a colon before an explanation or a list, or put a short aside in commas or parentheses. Prompt text sent to a model keeps its double hyphens, since changing it would change requests and cache keys; those lines are listed in <code>tests/testthat/fixtures/boundary/dash-allowed.csv</code>. The list also holds the name of the <code>dashes</code> step in <code>.github/workflows/pr-checks.yaml</code>, which quotes the mark it checks for. That list may only shrink, so a row added to it fails the <code>tests</code> step until the pull request carries the label <code>tests-reviewed</code>.</p>
-<p>Adding or removing a label reruns <code>pr-checks.yaml</code>, so a label added after review turns its check green without a new push. Lint reads no label, so a label change does not rerun it; a push or a reopen does. A new push to a pull request cancels the older runs of the same workflow.</p>
+<p>Adding or removing a label reruns <code>pr-checks.yaml</code>, so a label added after review turns its check green without a new push, unless the pull request conflicts with main: GitHub starts no check then. Lint reads no label, so a label change does not rerun it; a push or a reopen does. A new push to a pull request cancels the older runs of the same workflow.</p>
 <p>On every push to <code>main</code>, <code>verify-main.yaml</code> checks the previous tip, merged pull request and Git tree. Each required result must come from the expected GitHub Actions workflow for that pull request, base and head, and must have passed before merge. The run summary links to the evidence. If any proof is missing, including when the API is unavailable, all seven source and package workflows run on the pushed commit. The Monday CRAN runs always use fresh workers. Run <code>python3 dev/ci/check-merge.py</code> to test the decision.</p>
 <p>The <code>pkgdown.yaml</code> workflow builds and publishes the site from the newest push to <code>main</code>. Only a run on <code>main</code> publishes: a release does not start <code>pkgdown.yaml</code>, and a run by hand on another branch builds the site without publishing it. Each publish replaces everything on <code>gh-pages</code>.</p>
 <p><code>pr-checks.yaml</code> used to run five checks: <code>no weakened tests</code>, <code>no unreviewed dependencies</code>, <code>lint changed R files</code>, <code>no unreviewed export removals</code> and <code>no attribution in commit messages</code>. Four of them are now steps of <code>pull request checks</code>, and <code>lint changed R files</code> comes from <code>pr-lint.yaml</code>. A branch rule or ruleset that requires the old names needs updating. Do not require <code>pkgdown</code> or <code>image</code>: a pull request that changes none of their files never starts them, and a required check that never starts stays pending.</p>
@@ -196,7 +242,7 @@
 <ul><li>No domain types in the core: documents, chunks and pages belong to the document layer.</li>
 <li>No sandboxing, file editing, patch application, git or process isolation. A user-written command step is allowed; the package never chooses, generates or isolates commands.</li>
 <li>No multi-agent orchestration or debate, and no model choosing its own tools or skills. A person composes the steps.</li>
-<li>No general workflow engine: stages run as a chain of hand-offs.</li>
+<li>No scheduler, server or queue. Steps run as a chain (<code><a href="reference/hr_chain.html">hr_chain()</a></code>), or as a graph a person wires whose loops have a limit (<code><a href="reference/hr_flow.html">hr_flow()</a></code>). This was “no general workflow engine” until a person asked for flows; the evidence is in <code>dev/design/memory-tools-flow-index.md</code>.</li>
 <li>No model may register modules, or change evaluation sets, references, gates, budgets or ledgers.</li>
 <li>No confidence from log probabilities, and no early stopping on them.</li>
 <li>No model-controlled condensing or token-level prompt compression in the defaults.</li>
@@ -212,7 +258,8 @@
 <ul><li>Sandboxing, file editing, patch application and process isolation, inside a workspace that is a copy of the repository, never the user’s own tree.</li>
 <li>A model choosing among the tools and settings the configuration allows, each choice logged with its reason.</li>
 <li>An agent loop with limits on calls, cost, tokens, steps and time, on by default. A person may switch a limit off on purpose, with an explicit argument; no profile, overlay, model or default may, and a limit switched off is recorded in run.json, the decision log and the report.</li>
-<li>Several runs at once, on separate tasks or on parts of one, each in its own sandbox, under one budget that no model may change. A person divides the work. A model may divide a task, and choose how many agents work on it, only when a person turns that on and sets the most it may use (<code><a href="reference/ag_swarm_planner.html">ag_swarm_planner()</a></code>). No run starts another, and no model passes messages between runs or merges their patches.</li>
+<li>Several runs at once, on separate tasks or on parts of one, each in its own sandbox, under one budget that no model may change. A person divides the work. A model may divide a task, and choose how many agents work on it, only when a person turns that on and sets the most it may use (<code><a href="reference/ag_swarm_planner.html">ag_swarm_planner()</a></code>). No run starts another, and no model merges patches. In a flow a person wired (<code><a href="reference/hr_flow.html">hr_flow()</a></code> with <code><a href="reference/ag_step.html">ag_step()</a></code>), the harness gives an agent what the steps before it returned, as data, within one budget.</li>
+<li>Agents that send each other messages, only in a team a person made (<code><a href="reference/ag_team.html">ag_team()</a></code>). The person names the agents, who may send to whom, the most rounds and the budget. The harness carries each message as data, marked with its sender, and withholds one that holds a credential. This was “no model passes messages between runs” until a person asked for teams; the evidence is in <code>dev/design/memory-tools-flow-index.md</code>.</li>
 <li>Notes kept between runs (<code><a href="reference/ag_notes.html">ag_notes()</a></code>), one short fact each, which a run looks up through its read-only knowledge tools and never has added to its instructions. A person turns them on and accepts them, or turns on a rule that does. An experiment refuses notes made from a task it scores.</li>
 </ul><p>These rules still bind it, as they bind every layer:</p>
 <ul><li>No model may register modules, or change evaluation sets, references, gates, budgets, ledgers, tests or graders.</li>

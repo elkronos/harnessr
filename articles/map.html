@@ -146,6 +146,7 @@ each guide covers.</p>
 <ul>
 <li><a class="map-box" href="#fn-hr_step"><code>hr_step()</code></a></li>
 <li><a class="map-box" href="#fn-hr_chain"><code>hr_chain()</code></a></li>
+<li><a class="map-box" href="#fn-hr_flow"><code>hr_flow()</code></a></li>
 <li><a class="map-box" href="#fn-hr_config"><code>hr_config()</code></a></li>
 <li><a class="map-box" href="#fn-hr_register"><code>hr_register()</code></a></li>
 </ul></section><section class="map-group"><h3 data-toc-skip>Measure and compare</h3>
@@ -155,7 +156,7 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-hr_experiment"><code>hr_experiment()</code></a></li>
 <li><a class="map-box" href="#fn-hr_judge"><code>hr_judge()</code></a></li>
 <li><a class="map-box" href="#fn-hr_gate"><code>hr_gate()</code></a></li>
-</ul></section><p class="map-all"><a href="../reference/index.html#core">See all 204 <code>hr_</code> functions, by what they do</a></p>
+</ul></section><p class="map-all"><a href="../reference/index.html#core">See all 212 <code>hr_</code> functions, by what they do</a></p>
 </section><section class="map-layer"><h2>Documents</h2>
 <section class="map-group"><h3 data-toc-skip>Ask a question</h3>
 <ul>
@@ -213,7 +214,7 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-ag_swarm_arm"><code>ag_swarm_arm()</code></a></li>
 <li><a class="map-box" href="#fn-ag_swarm_planner"><code>ag_swarm_planner()</code></a></li>
 <li><a class="map-box" href="#fn-ag_calibrate"><code>ag_calibrate()</code></a></li>
-</ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 44 <code>ag_</code> functions, by what they do</a></p>
+</ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 46 <code>ag_</code> functions, by what they do</a></p>
 </section></nav><aside class="map-panels" aria-label="The chosen function"><article class="map-panel" id="fn-hr_call" aria-label="hr_call()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_call()</code></h3>
 <p class="map-title">Call a model</p>
@@ -1393,6 +1394,50 @@ each guide covers.</p>
 <td><code>version</code></td>
 <td><code>"0.0.1"</code></td>
 <td>The chain's version, one string.</td>
+</tr>
+</tbody>
+</table></article><article class="map-panel" id="fn-hr_flow" aria-label="hr_flow()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>hr_flow()</code></h3>
+<p class="map-title">Run steps as a graph, with branches and loops, as one arm</p>
+<p>hr_flow() turns steps into an hr_arm(), as hr_chain() does, and lets them branch, join and loop. Wire a step with hr_node(); one given as it is follows the step before it, so a flow of plain steps runs as a chain does.</p>
+<p class="map-links"><a href="../reference/hr_flow.html">Help page</a> <a href="compose.html#branches-and-loops">“Branches and loops” in Composing steps into chains</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>...</code></td>
+<td></td>
+<td>Steps and nodes, named or not, or a flow or chain to derive from followed by steps, nodes and NULLs.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td></td>
+<td>The flow's name, one string, as an arm's name.</td>
+</tr>
+<tr>
+<td><code>max_usd</code></td>
+<td><code>NULL</code></td>
+<td>The most one run of the flow may spend, in US dollars. Required when the flow has a loop, an agent or several workers; NULL leaves the run's own limits.</td>
+</tr>
+<tr>
+<td><code>save_dir</code></td>
+<td><code>NULL</code></td>
+<td>A folder to save each finished step in, so that a run that stopped can go on; NULL saves nothing.</td>
+</tr>
+<tr>
+<td><code>workers</code></td>
+<td><code>1L</code></td>
+<td>The most steps to run at the same time, 1 to 32.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td><code>"0.0.1"</code></td>
+<td>The flow's version, one string.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-hr_config" aria-label="hr_config()"><a class="map-close" href="#map" aria-label="Close">Close</a>

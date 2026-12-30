@@ -63,6 +63,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_sandbox_image.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_sandbox_size.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_step.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_swarm.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_swarm_arm.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_swarm_combine.html</loc></url>
@@ -71,6 +72,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_task_set.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_task_set_review.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_task_set_verify.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_team.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_tool.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_trace_mine.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/answer_document.html</loc></url>
@@ -230,6 +232,9 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_experiment_read.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_experiment_report.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_findings.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_flow.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_flow_patterns.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_flow_waiting.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_gate.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_gate_threshold.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_governor.html</loc></url>
@@ -260,6 +265,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_module_indicators.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_modules.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_monitor.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_node.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_observation_cap.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_options.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_options_changed.html</loc></url>

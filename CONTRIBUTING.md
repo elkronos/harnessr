@@ -75,6 +75,58 @@ should meet. `tests/testthat/test-map.R` checks every row.
 check locally; the modes are `tests`, `deps`, `lint`, `namespace`,
 `commits` and `dashes`.
 
+### Before every push
+
+Each of these has failed a check on GitHub before. Look for every one of
+them before a push, and do not push until none is left. With the change
+committed, this installs it and runs all it can:
+
+``` bash
+Rscript dev/ci/before-push.R origin/main HEAD
+```
+
+A pull request may be stacked on one that is still being checked. Give
+it that one’s branch as its base, on GitHub and in the command above
+(`origin/<that branch>`), so it is judged on its own changes and takes
+no failure from the one below. When main moves on, merge main into the
+lower branch, push it, then merge the lower branch into the stacked one.
+Only `pull request checks`, lint and `tests` run then. When the lower
+one merges, GitHub moves the base to main. Run
+`sh dev/ci/stack-update.sh <its last commit>` on the stacked branch at
+once, then the checks, and push: the push starts every check.
+
+A hook refuses to push a commit that has not passed. Turn it on once in
+each clone:
+
+``` bash
+git config core.hooksPath dev/hooks
+```
+
+`dev/skills/before-push/SKILL.md` has the same steps for a coding agent.
+
+Look for the cause, in any form, not only for the case that failed. The
+cases are what has been seen so far.
+
+| Cause | Seen as | How it is looked for |
+|----|----|----|
+| Another system writes files differently | a test compared the git hash of a file written with [`writeLines()`](https://rdrr.io/r/base/writeLines.html), which ends lines with `\r\n` on Windows | the script runs each changed test file with base R acting as on Windows, for the tests and the package; use `writeBin(charToRaw(...))` where bytes matter |
+| Another system reads paths differently | [`Sys.glob()`](https://rdrr.io/r/base/Sys.glob.html) on a folder with `[` in its name; a name with `*`, which Windows refuses; `dirname(normalizePath(x))` compared with `normalizePath(y)`, whose slashes differ | the script: the same Windows run, a run in a temporary folder with an awkward path, and a scan of the added lines; use [`list.files()`](https://rdrr.io/r/base/list.files.html), and [`normalizePath()`](https://rdrr.io/r/base/normalizePath.html) round the whole of each path you compare |
+| Several processes share a file or a folder | two workers’ lines mixed in a log written by a [`cat()`](https://rdrr.io/r/base/cat.html) of several pieces; a folder left behind because a worker still held it | the script scans for the first; by eye: [`paste0()`](https://rdrr.io/r/base/paste.html) a line before writing it, and let a deletion try again for a moment in its own [`on.exit()`](https://rdrr.io/r/base/on.exit.html) |
+| A test depends on speed, order, the clock or the time zone | a run given 0.2 seconds, which a busy machine used up before the first request | the script runs the files side by side, once in another time zone, and reads every test for a limit of under 5 real seconds; move `tr$started` in place of waiting, and hold speed to `cpu_time()`; by eye: any other wait or time limit |
+| Older packages here than on GitHub | nine failures with `future` 1.33 | the script, against the versions it names |
+| Fewer packages on GitHub than here | tests that needed `future` failed on every machine that leaves optional packages out | the script runs each changed test file with only the packages `check-r-package` installs; test what the package does without one, beside what it does with it |
+| A record the change made out of date | `layers.csv` without a new helper; an export no list names | the script: the layer map and the tests of the repository’s rules |
+| Main moved on after the branch was made | a merge put another pull request into conflict, so GitHub started no check on it, an added label did nothing, and a rerun used the old labels | the script and the hook fetch main and refuse a branch without its newest commit; after every merge, `sh dev/ci/open-prs.sh <owner/repo>` lists each open pull request in conflict or behind |
+| A rule for pull requests | a weakened test, lint, a lost export, an attribution line, a dash | the script runs every mode of `pr-checks.R` |
+
+For each cause, ask of the diff: does anything here do this in another
+way? The script cannot answer that.
+
+Run the whole suite as well when the change reaches past its own test
+files. Windows and macOS themselves are only tested on GitHub. When a
+check there finds something new, add it to this list, and to the script
+when code can find it, in the same change as the fix.
+
 ### Checks on GitHub
 
 A pull request runs these workflows:
@@ -182,7 +234,8 @@ added to it fails the `tests` step until the pull request carries the
 label `tests-reviewed`.
 
 Adding or removing a label reruns `pr-checks.yaml`, so a label added
-after review turns its check green without a new push. Lint reads no
+after review turns its check green without a new push, unless the pull
+request conflicts with main: GitHub starts no check then. Lint reads no
 label, so a label change does not rerun it; a push or a reopen does. A
 new push to a pull request cancels the older runs of the same workflow.
 
@@ -275,7 +328,12 @@ it fits the rules in “The agent layer” below, or to a separate package.
   chooses, generates or isolates commands.
 - No multi-agent orchestration or debate, and no model choosing its own
   tools or skills. A person composes the steps.
-- No general workflow engine: stages run as a chain of hand-offs.
+- No scheduler, server or queue. Steps run as a chain
+  ([`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)),
+  or as a graph a person wires whose loops have a limit
+  ([`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md)).
+  This was “no general workflow engine” until a person asked for flows;
+  the evidence is in `dev/design/memory-tools-flow-index.md`.
 - No model may register modules, or change evaluation sets, references,
   gates, budgets or ledgers.
 - No confidence from log probabilities, and no early stopping on them.
@@ -313,8 +371,20 @@ what the list above keeps out of the core and the document layer:
   agents work on it, only when a person turns that on and sets the most
   it may use
   ([`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md)).
-  No run starts another, and no model passes messages between runs or
-  merges their patches.
+  No run starts another, and no model merges patches. In a flow a person
+  wired
+  ([`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md)
+  with
+  [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md)),
+  the harness gives an agent what the steps before it returned, as data,
+  within one budget.
+- Agents that send each other messages, only in a team a person made
+  ([`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md)).
+  The person names the agents, who may send to whom, the most rounds and
+  the budget. The harness carries each message as data, marked with its
+  sender, and withholds one that holds a credential. This was “no model
+  passes messages between runs” until a person asked for teams; the
+  evidence is in `dev/design/memory-tools-flow-index.md`.
 - Notes kept between runs
   ([`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md)),
   one short fact each, which a run looks up through its read-only

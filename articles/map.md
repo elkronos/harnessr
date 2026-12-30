@@ -55,6 +55,7 @@ what each guide covers.
 
 - [`hr_step()`](#fn-hr_step)
 - [`hr_chain()`](#fn-hr_chain)
+- [`hr_flow()`](#fn-hr_flow)
 - [`hr_config()`](#fn-hr_config)
 - [`hr_register()`](#fn-hr_register)
 
@@ -66,7 +67,7 @@ what each guide covers.
 - [`hr_judge()`](#fn-hr_judge)
 - [`hr_gate()`](#fn-hr_gate)
 
-[See all 204 `hr_` functions, by what they
+[See all 212 `hr_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#core)
 
 ## Documents
@@ -139,7 +140,7 @@ do](https://elkronos.github.io/harnessr/reference/index.html#documents)
 - [`ag_swarm_planner()`](#fn-ag_swarm_planner)
 - [`ag_calibrate()`](#fn-ag_calibrate)
 
-[See all 44 `ag_` functions, by what they
+[See all 46 `ag_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#coding-agent)
 
 [Close](#map)
@@ -859,6 +860,32 @@ chains](https://elkronos.github.io/harnessr/articles/compose.html#chains)
 | `...` |  | Steps, or a chain to derive from followed by steps and NULLs. |
 | `name` |  | The chain's name, one string, as an arm's name. |
 | `version` | `"0.0.1"` | The chain's version, one string. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_flow()`
+
+Run steps as a graph, with branches and loops, as one arm
+
+hr_flow() turns steps into an hr_arm(), as hr_chain() does, and lets
+them branch, join and loop. Wire a step with hr_node(); one given as it
+is follows the step before it, so a flow of plain steps runs as a chain
+does.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_flow.md)
+[“Branches and loops” in Composing steps into
+chains](https://elkronos.github.io/harnessr/articles/compose.html#branches-and-loops)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `...` |  | Steps and nodes, named or not, or a flow or chain to derive from followed by steps, nodes and NULLs. |
+| `name` |  | The flow's name, one string, as an arm's name. |
+| `max_usd` | `NULL` | The most one run of the flow may spend, in US dollars. Required when the flow has a loop, an agent or several workers; NULL leaves the run's own limits. |
+| `save_dir` | `NULL` | A folder to save each finished step in, so that a run that stopped can go on; NULL saves nothing. |
+| `workers` | `1L` | The most steps to run at the same time, 1 to 32. |
+| `version` | `"0.0.1"` | The flow's version, one string. |
 
 Arguments {.table .map-args}
 

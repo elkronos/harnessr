@@ -198,6 +198,11 @@ run's <code>usd</code> once. It returns the <code>hr_judge</code> result.</p></d
 the benchmark reads the notes back, with the arm, run and item of
 each.</p></dd>
 
+<dt><code>left</code>, <code>add_trace</code></dt>
+<dd><p>For requests sent outside <code>ctx</code>: <code>ctx$left()</code>
+says what the run may still use, and <code>ctx$add_trace(trace)</code> adds a trace
+of your own to the run's. See <code><a href="hr_flow.html">hr_flow()</a></code>.</p></dd>
+
 <dt><code>item_id</code>, <code>arm</code>, <code>run</code>, <code>params</code></dt>
 <dd><p>The item's id, the arm's name,
 the run number and the arm's <code>params</code>.</p></dd>
@@ -255,6 +260,9 @@ the run number and the arm's <code>params</code>.</p></dd>
 <code><a href="hr_experiment_read.html">hr_experiment_read()</a></code>,
 <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>,
 <code><a href="hr_findings.html">hr_findings()</a></code>,
+<code><a href="hr_flow.html">hr_flow()</a></code>,
+<code><a href="hr_flow_patterns.html">hr_flow_patterns</a></code>,
+<code><a href="hr_flow_waiting.html">hr_flow_waiting()</a></code>,
 <code><a href="hr_gate.html">hr_gate()</a></code>,
 <code><a href="hr_instructions.html">hr_instructions()</a></code>,
 <code><a href="hr_mdd.html">hr_mdd()</a></code>,
@@ -262,6 +270,7 @@ the run number and the arm's <code>params</code>.</p></dd>
 <code><a href="hr_module_indicators.html">hr_module_indicators()</a></code>,
 <code><a href="hr_modules.html">hr_modules()</a></code>,
 <code><a href="hr_monitor.html">hr_monitor()</a></code>,
+<code><a href="hr_node.html">hr_node()</a></code>,
 <code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,
 <code><a href="hr_options_changed.html">hr_options_changed()</a></code>,
 <code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,

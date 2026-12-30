@@ -27,6 +27,17 @@ version. Where they differ, CONTRIBUTING.md wins.
 - One file, against the installed package:
   `R CMD INSTALL --no-test-load .`, then
   `Rscript -e 'testthat::test_file("tests/testthat/test-x.R", package = "harnessr", load_package = "installed")'`.
+- Before every push: follow `dev/skills/before-push/SKILL.md`. It runs
+  `Rscript dev/ci/before-push.R origin/main HEAD`, and a hook
+  (`git config core.hooksPath dev/hooks`) refuses a commit that has not
+  passed. A new kind of CI failure is added to its list with the fix.
+- Stack the next pull request on one still being checked; do not wait.
+  Its base is the lower one’s branch, and `dev/ci/stack-update.sh`
+  brings main in once that has merged. The skill has the steps.
+- After every merge to main, and before any other guess about a check
+  that failed or did not start: `sh dev/ci/open-prs.sh <owner/repo>`,
+  then update each pull request it lists. GitHub does not check one that
+  conflicts with main.
 - Help pages: roxygen2 7.3.2, the version in DESCRIPTION. A newer
   roxygen rewrites every page; use 7.3.2.
 - After an export changes: `Rscript dev/record-golden.R` (the API
@@ -63,8 +74,10 @@ version. Where they differ, CONTRIBUTING.md wins.
   caps. An experiment arm that makes several runs of a task
   ([`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
   [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md))
-  holds them all together to one configuration’s caps. A model that
-  divides a task
+  holds them all together to one configuration’s caps. A team of agents
+  that send messages
+  ([`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md))
+  needs `max_usd` for all of them. A model that divides a task
   ([`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md))
   cannot raise them, or go above the number of agents a person set.
 - Safety settings marked tighten-only may be made stricter by an

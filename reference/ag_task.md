@@ -158,6 +158,7 @@ Other agent:
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
 [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md),
 [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md),
 [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md),
 [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md),
@@ -165,6 +166,7 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md),
 [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
 [`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
@@ -175,7 +177,7 @@ Other agent:
 source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
 # The script made its task with this call, on a repository in tempdir().
 ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
-#> <ag_task> add-one at /tmp/Rtmpcp5Afb/repo-1bc0100a3eb6 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpoockoP/repo-1cd43f33e94d (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```

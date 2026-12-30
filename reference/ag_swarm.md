@@ -188,6 +188,7 @@ Other agent:
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
 [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md),
 [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md),
 [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md),
 [`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md),
@@ -195,6 +196,7 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md),
 [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
 [`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
@@ -219,6 +221,6 @@ ag_swarm(tasks, client, dir = tempfile("swarm-"), max_usd = 6)
 #> <ag_swarm> 2 of 2 task(s) finished, 0 US dollars spent
 #>   submitted    comment: no change was made
 #>   submitted    readme: no change was made
-#>   folder: /tmp/Rtmpcp5Afb/swarm-1bc013945bb0
+#>   folder: /tmp/RtmpoockoP/swarm-1cd473fde432
 unlink(repo, recursive = TRUE)
 ```

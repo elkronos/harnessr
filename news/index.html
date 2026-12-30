@@ -73,6 +73,23 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.9.0.9001" id="harnessr-0909001">harnessr 0.9.0.9001<a class="anchor" aria-label="anchor" href="#harnessr-0909001"></a></h2>
 <ul><li>
+<code><a href="../reference/hr_flow.html">hr_flow()</a></code> runs steps as a graph and returns an arm, as <code><a href="../reference/hr_chain.html">hr_chain()</a></code> does. <code><a href="../reference/hr_node.html">hr_node()</a></code> says which steps a step follows, when it runs, and whether it goes back to an earlier step. A loop needs <code>max_times</code>, and a flow with one needs <code>max_usd</code>. Chains are unchanged.</li>
+<li>
+<code><a href="../reference/ag_team.html">ag_team()</a></code> lets agents from <code><a href="../reference/ag_step.html">ag_step()</a></code> work together by sending messages, in rounds, within one budget: a lead with subagents, peers who all hear each other, or a network with the links you give. Git merges the patches of its coding agents and the harness tests the result. A team is a step, so it can go in a flow and be compared with one agent.</li>
+<li>
+<code>ag_step(start = "patch")</code> lets a coding agent start with the patch of the step before it applied. A repair that starts over goes back to that patch too.</li>
+<li>
+<code><a href="../reference/ag_step.html">ag_step()</a></code> makes an agent a step of a flow or a chain, with its own job, model, tools and limits: one that answers, one with read-only tools, or a coding agent in its own sandbox. What it spends counts toward the flow’s <code>max_usd</code>, which a flow with an agent needs.</li>
+<li>
+<code>hr_flow(save_dir = )</code> saves each finished step. Run the flow on the same item after an error or a crash and it goes on from there, with all its attempts held to one <code>max_usd</code>. A step whose code, settings or input changed runs again.</li>
+<li>
+<code>hr_flow(workers = )</code> runs steps that do not depend on each other at the same time, each held to an equal share of what the flow has left.</li>
+<li>
+<code>hr_node(wait_for = "person")</code> stops a flow until a person answers. <code><a href="../reference/hr_flow_waiting.html">hr_flow_waiting()</a></code> lists what waits and <code><a href="../reference/hr_flow_waiting.html">hr_flow_answer()</a></code> approves it, changes it or refuses it.</li>
+<li>Ready-made flows: <code><a href="../reference/hr_flow_patterns.html">hr_flow_revise()</a></code>, <code><a href="../reference/hr_flow_patterns.html">hr_flow_route()</a></code>, <code><a href="../reference/hr_flow_patterns.html">hr_flow_split()</a></code> and <code><a href="../reference/hr_flow_patterns.html">hr_flow_vote()</a></code>. <code>hr_node(input = "item")</code> gives a step the flow’s item.</li>
+<li>
+<code>dev/ci/before-push.R</code> looks for the kinds of mistake that have failed checks on GitHub, and a git hook refuses to push a commit that has not passed it.</li>
+<li>
 <code><a href="../reference/gr_repair.html">gr_repair()</a></code> flags unsupported figures and possible contradictions in the current text. It records unreadable replies, request costs and reasoning effort. The whole-draft comparison now takes one pass without flag labels.</li>
 <li>
 <code><a href="../reference/gr_repair.html">gr_accept_repairs()</a></code> checks selected suggestions against the current draft and evidence before applying them together. <code><a href="../reference/gr_audit_report.html">gr_audit_report()</a></code> shows the edits, the current text and the cost of each repair.</li>

@@ -147,6 +147,13 @@ is not seen: change `version` when such a value changes.
   given the benchmark reads the notes back, with the arm, run and item
   of each.
 
+- `left`, `add_trace`:
+
+  For requests sent outside `ctx`: `ctx$left()` says what the run may
+  still use, and `ctx$add_trace(trace)` adds a trace of your own to the
+  run's. See
+  [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md).
+
 - `item_id`, `arm`, `run`, `params`:
 
   The item's id, the arm's name, the run number and the arm's `params`.
@@ -205,6 +212,9 @@ Other harness:
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
+[`hr_flow_patterns`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md),
+[`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
@@ -212,6 +222,7 @@ Other harness:
 [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
+[`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
 [`hr_options_changed()`](https://elkronos.github.io/harnessr/reference/hr_options_changed.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),

@@ -200,6 +200,233 @@ identical(attr(a, "hr_config"), attr(b, "hr_config"))
 #> [1] TRUE
 ```
 
+## Branches and loops
+
+[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md)
+runs steps as a graph and is an arm like a chain, so everything above
+works on it. A plain step follows the one before it.
+[`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md)
+wires a step in another way:
+
+- `after` names the steps it follows. A step that follows several gets a
+  named list of what they returned, and `ctx$results` holds every output
+  so far.
+- `when` is a function of the step’s input. When it returns `FALSE`, the
+  step is skipped, and so are the steps that follow only it.
+- `back_to` sends the step’s output back to an earlier step, at most
+  `max_times` times.
+
+``` r
+
+draft <- hr_step("draft", function(input, ctx) list(text = input, passed = FALSE))
+check <- hr_step("check", function(input, ctx) {
+  input$passed <- grepl("[0-9]", input$text)
+  input
+})
+revise <- hr_step("revise", function(input, ctx) {
+  input$text <- paste(input$text, "It was 45.2 million.")
+  input
+})
+final <- hr_step("final", function(input, ctx) input$text)
+flow <- hr_flow(draft, check,
+                revise = hr_node(revise, back_to = "check",
+                                 when = function(x) !x$passed, max_times = 3),
+                final, name = "draft-check-revise", max_usd = 1)
+flow$run("Revenue rose.", list())
+#> [1] "Revenue rose. It was 45.2 million."
+```
+
+`final` waits until the loop is done. If the check still fails after
+three revisions, the run stops with an error of class `hr_flow_limit`,
+which a benchmark counts as a failed run. With `at_limit = "go_on"` it
+goes on to `final`.
+
+A flow with a loop needs `max_usd`, the most one run may spend on
+requests sent through `ctx`. Wiring that cannot run, such as steps that
+wait for each other, is an error when the flow is built. Derive one flow
+from another as you would a chain:
+
+``` r
+
+once <- hr_flow(flow, revise = NULL, name = "no-revision")
+once$run("Revenue rose.", list())
+#> [1] "Revenue rose."
+```
+
+### Going on after a stop
+
+With `save_dir`, a flow saves what each step returned. After an error,
+an interrupt or a crash, run it on the same item again and it goes on
+from the last step it finished:
+
+``` r
+
+folder <- tempfile("saved-")
+costly <- hr_step("costly", function(input, ctx) {
+  message("working")
+  input * 2
+})
+last <- hr_step("last", function(input, ctx) {
+  if (!ctx$ready) stop("not ready")
+  input + 1
+})
+flow <- hr_flow(costly, last, name = "saved", save_dir = folder)
+try(flow$run(5, list(ready = FALSE)))
+#> working
+#> Error in job$fn(job$x, ctx) : not ready
+flow$run(5, list(ready = TRUE))
+#> [1] 11
+```
+
+The second run did not repeat the costly step. A step runs again when
+its code, settings or input changed. `max_usd` holds all the attempts at
+one item together. Use `hr_node(save = FALSE)` for a step that must run
+each time.
+
+### Steps at the same time
+
+`workers = 3` runs up to three steps at once, each in a process of its
+own, when they do not depend on each other. Each gets an equal share of
+what the flow has left, so together they stay within `max_usd`. The
+result is the same as with one worker. It needs the future and
+future.apply packages.
+
+### A step that waits for a person
+
+A step wired with `wait_for = "person"` stops the flow until someone
+answers:
+
+``` r
+
+folder <- tempfile("letters-")
+letter <- hr_flow(
+  draft = hr_step("draft", function(input, ctx) paste("Dear", input)),
+  send = hr_node(hr_step("send", function(input, ctx) paste("sent:", input)),
+                 wait_for = "person"),
+  name = "letter", save_dir = folder)
+try(letter$run("Ada", list()))
+#> Error : Flow 'letter' waits for a person at step 'send'. See hr_flow_waiting(), answer with hr_flow_answer(), then run the flow on the same item again.
+hr_flow_waiting(folder)[, c("flow", "step", "input")]
+#>     flow step    input
+#> 1 letter send Dear Ada
+hr_flow_answer(folder, "send", value = "Dear Ada,")
+letter$run("Ada", list())
+#> [1] "sent: Dear Ada,"
+```
+
+`value` replaces what the step would have been given. `approve = FALSE`
+ends the run. An answer holds only for what was asked: another draft is
+asked about again.
+
+### Ready-made flows
+
+| Function | Shape |
+|----|----|
+| [`hr_flow_revise()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | draft, check, revise until it is good enough |
+| [`hr_flow_route()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | one step chooses which step does the work |
+| [`hr_flow_split()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | parts of a job, then a merge |
+| [`hr_flow_vote()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | several answers, the most frequent wins |
+
+``` r
+
+cl <- hr_mock_client(function(m, p) if (grepl("lawyer", m[[1]]$content)) "No" else "Yes")
+vote <- hr_flow_vote(list(engineer = ag_step("engineer", "Answer as an engineer."),
+                          tester = ag_step("tester", "Answer as a tester."),
+                          lawyer = ag_step("lawyer", "Answer as a lawyer.")),
+                     name = "vote", max_usd = 1)
+vote$run("Can we ship it?", list(client = cl, trace = hr_trace()))
+#> $answer
+#> [1] "Yes"
+#> 
+#> $votes
+#> Yes  No 
+#>   2   1 
+#> 
+#> $share
+#> [1] 0.6666667
+```
+
+### Agents as steps
+
+[`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md)
+gives an agent one job in a flow. It gets what the steps before it
+returned, as text marked as data. Here one agent writes, another
+reviews, and a third corrects until the review approves, at most twice:
+
+``` r
+
+cl <- hr_mock_client(function(m, p) {
+  if (grepl("Review", m[[1]]$content)) "APPROVED" else "Revenue rose to 45.2 million."
+})
+flow <- hr_flow(
+  writer = ag_step("writer", "Write one sentence about revenue."),
+  reviewer = ag_step("reviewer", "Review the sentence. Say APPROVED or what is wrong."),
+  rewrite = hr_node(ag_step("rewrite", "Correct the sentence as the review asks."),
+                    back_to = "reviewer", max_times = 2,
+                    when = function(x) !grepl("APPROVED", x$text)),
+  final = hr_step("final", function(input, ctx) {
+    corrected <- ctx$results[["rewrite"]]
+    if (is.null(corrected)) ctx$results$writer$text else corrected$text
+  }),
+  name = "write-and-review", max_usd = 1)
+flow$run("Revenue in 2024", list(client = cl, trace = hr_trace()))
+#> [1] "Revenue rose to 45.2 million."
+```
+
+Give an agent its own `model`, `client`, `tools` (read-only) or
+`max_usd`. With `config`, an
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+it is a coding agent that works on an
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+in a sandbox of its own. Each starts from the task’s commit and reads an
+earlier agent’s patch; with `start = "patch"` it starts with that patch
+applied. A flow with an agent needs `max_usd`, which covers all of them.
+No study has yet shown that several agents beat one on your work:
+compare them with a benchmark first.
+
+### Agents that work together
+
+In a flow you decide what each agent is given. In a team, from
+[`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md),
+agents send each other messages, in rounds. `shape` says who may write
+to whom:
+
+| Shape | Who sends to whom | Try it for |
+|----|----|----|
+| `"subagents"` | a lead gives jobs, the others answer it | work that splits into parts |
+| `"peers"` | everyone to everyone | reviewing, weighing options |
+| `"network"` | only along the `links` you give | a known order, such as design, build, test |
+
+``` r
+
+cl <- hr_mock_client(function(m, p) {
+  if (grepl("Plan", m[[1]]$content)) {
+    if (grepl("45.2", m[[2]]$content)) return("Revenue was 45.2 million.\nDONE")
+    return("TO: reader\nFind the revenue for 2024.")
+  }
+  "It was 45.2 million."
+})
+team <- ag_team(lead = ag_step("lead", "Plan the work and answer."),
+                reader = ag_step("reader", "Look things up."),
+                shape = "subagents", rounds = 3, max_usd = 1)
+got <- hr_flow(team = team, name = "ask-a-team", max_usd = 1)$run(
+  "What was the revenue in 2024?", list(client = cl, trace = hr_trace()))
+got
+#> <ag_step_result> team: done, 0 US dollars
+#> Revenue was 45.2 million.
+#>   subagents, 2 round(s), 2 message(s); worked: lead 2, reader 1
+got$messages
+#>   round   from     to                       text
+#> 1     1   lead reader Find the revenue for 2024.
+#> 2     1 reader   lead       It was 45.2 million.
+```
+
+A team is a step, so a flow can hold one or several. Its coding agents
+each keep a sandbox and go on from their own earlier patch; git merges
+the patches after a round and the task’s test is run on the result.
+`got$status` says why the team stopped and `got$log` who worked when,
+and what it cost.
+
 ## Registering a step
 
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)

@@ -802,16 +802,29 @@ See
 
 ### Compose steps and chains
 
-Build a run from steps, run them in order as one arm, derive a chain by
-dropping or replacing a step, list, change and sweep its settings by
-path, give a step a skill, check a step’s output by running a program,
-and turn that program’s result into text for a prompt. See
+Build a run from steps, run them in order or as a graph with branches
+and loops as one arm, derive a chain by dropping or replacing a step,
+list, change and sweep its settings by path, give a step a skill, check
+a step’s output by running a program, and turn that program’s result
+into text for a prompt. See
 [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md).
 
 - [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md)
   : A step of a run, with the settings it was built with
 - [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)
   : Run steps in order as one arm
+- [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md)
+  : Run steps as a graph, with branches and loops, as one arm
+- [`hr_flow_revise()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md)
+  [`hr_flow_route()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md)
+  [`hr_flow_split()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md)
+  [`hr_flow_vote()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md)
+  : Ready-made flows
+- [`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md)
+  [`hr_flow_answer()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md)
+  : Steps of flows that wait for a person
+- [`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md)
+  : Wire a step into a flow
 - [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md)
   : List the settings of a step or a chain
 - [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md)
@@ -1459,6 +1472,10 @@ a task from a file or a script. See
 - [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
   [`print(`*`<ag_swarm>`*`)`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
   : Run several coding agents at once
+- [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md)
+  : An agent as a step
+- [`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md)
+  : Agents that work together
 - [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md)
   [`print(`*`<ag_swarm_combined>`*`)`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md)
   : Check that the patches of a swarm work together
