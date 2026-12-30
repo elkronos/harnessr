@@ -128,8 +128,13 @@ docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
                           xml2::xml_attr(bits[[i]], "w:char", ns))
   }
   for (i in which(kind == "oMath")) {
-    # Two equations of one display block, one after the other, are kept apart.
-    txt[i] <- paste0(if (i > 1L && kind[i - 1L] == "oMath") " ", docx_math_text(bits[[i]], ns))
+    eq <- docx_math_text(bits[[i]], ns)
+    # Two equations of one display block, one after the other, are kept apart,
+    # and so is a fraction from a whole number in the text before it.
+    apart <- (i > 1L && kind[i - 1L] == "oMath") ||
+      (opens_with_fraction(bits[[i]]) && grepl("^[0-9.]", eq) &&
+         grepl("[0-9]$", paste(txt[seq_len(i - 1L)], collapse = "")))
+    txt[i] <- paste0(if (apart) " ", eq)
   }
   out <- gsub("[ \t]+", " ", paste(txt, collapse = ""))
   if (marked) resolve_scripts(out) else out
@@ -193,6 +198,30 @@ in_one_bracket <- function(s) {
   open[n] == 0L && all(open[-n] > 0L)
 }
 
+#' The parts of an equation's node that are read: not its properties, and not
+#' what a tracked change deleted or moved away.
+#' @noRd
+docx_math_kids <- function(x) {
+  k <- xml2::xml_children(x)
+  nm <- xml2::xml_name(k)
+  k[!grepl("Pr$", nm) & !nm %in% c("del", "moveFrom")]
+}
+
+#' Does the text of an equation's node start with a fraction, itself or in
+#' what wraps it (a box, an insertion, the base of a power)?
+#' @noRd
+opens_with_fraction <- function(x) {
+  repeat {
+    nm <- xml2::xml_name(x)
+    if (identical(nm, "f")) return(TRUE)
+    # These write something of their own before their first part.
+    if (nm %in% c("d", "rad", "nary", "m", "sPre")) return(FALSE)
+    k <- docx_math_kids(x)
+    if (!length(k)) return(FALSE)
+    x <- k[[1L]]
+  }
+}
+
 #' An equation as one line of text.
 #'
 #' Its text is read in order, with the structure that decides what the
@@ -202,14 +231,10 @@ in_one_bracket <- function(s) {
 #' as "12" and a squared term "I2", a number the document never gave. Text a
 #' tracked change deleted, or moved away, is not read. Parts in parentheses are
 #' wrapped when they are more than one number or name, so "(a + b)/2" keeps
-#' its meaning.
+#' its meaning. A number beside a fraction is kept apart from it: "2" and 1/2
+#' is "2 1/2".
 #' @noRd
 docx_math_text <- function(node, ns) {
-  kids <- function(x) {
-    k <- xml2::xml_children(x)
-    nm <- xml2::xml_name(k)
-    k[!grepl("Pr$", nm) & !nm %in% c("del", "moveFrom")]
-  }
   part <- function(x, name) {
     k <- xml2::xml_find_first(x, paste0("./m:", name), ns)
     if (inherits(k, "xml_missing")) "" else rd(k)
@@ -225,6 +250,20 @@ docx_math_text <- function(node, ns) {
     as_chr1(xml2::xml_attr(k, "m:val", ns), default)
   }
   script <- function(mark, s) if (nzchar(trimws(s))) paste0(mark, wrap(s)) else ""
+  # Only beside a fraction: Word may split one number over several runs.
+  row <- function(k) {
+    out <- ""
+    after <- FALSE
+    for (x in k) {
+      s <- rd(x)
+      if (grepl("[0-9]$", out) && grepl("^[0-9.]", s) && (after || opens_with_fraction(x))) {
+        s <- paste0(" ", s)
+      }
+      if (nzchar(s)) after <- identical(xml2::xml_name(x), "f")
+      out <- paste0(out, s)
+    }
+    out
+  }
   rd <- function(x) {
     nm <- xml2::xml_name(x)
     switch(nm,
@@ -266,7 +305,7 @@ docx_math_text <- function(node, ns) {
       m = paste0("[", paste(vapply(xml2::xml_find_all(x, "./m:mr", ns), function(r) {
         paste(vapply(xml2::xml_find_all(r, "./m:e", ns), rd, character(1)), collapse = ", ")
       }, character(1)), collapse = "; "), "]"),
-      paste(vapply(kids(x), rd, character(1)), collapse = ""))
+      row(docx_math_kids(x)))
   }
   trimws(gsub("[ \t]+", " ", rd(node)))
 }

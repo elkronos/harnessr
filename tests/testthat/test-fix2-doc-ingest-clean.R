@@ -343,3 +343,22 @@ test_that("a part of a Word fraction keeps its brackets when its first and last 
     expect_identical(frac("a + b"), "x/(a + b)")
   }
 })
+
+test_that("a whole number before a Word fraction is not run into its numerator", {
+  half <- f2_frac(f2_mrun("1"), f2_mrun("2"))
+  if (f2_has_xml2()) {
+    expect_identical(f2_word_text(f2_run("Dose "), f2_math(f2_mrun("2"), half), f2_run(" mg")),
+                     "Dose 2 1/2 mg")
+    expect_identical(f2_word_text(f2_run("Dose 2"), f2_math(half), f2_run(" mg")), "Dose 2 1/2 mg")
+    expect_identical(f2_word_text(f2_math(f2_mrun("2"), "<w:ins>", half, "</w:ins>")), "2 1/2")
+    expect_identical(f2_word_text(f2_math(half, f2_mrun("3"))), "1/2 3")
+    # One number that Word split over several runs stays one, and a name or a
+    # sign before a fraction gets no space.
+    expect_identical(f2_word_text(f2_math(f2_mrun("1"), f2_mrun("2"), half)), "12 1/2")
+    expect_identical(f2_word_text(f2_run("1"), f2_math(f2_mrun("2"))), "12")
+    expect_identical(f2_word_text(f2_math(f2_mrun("x="), half)), "x=1/2")
+    expect_identical(f2_word_text(f2_math(f2_mrun("2"), f2_frac(f2_mrun("x"), f2_mrun("3")))), "2x/3")
+  } else {
+    expect_type(half, "character")
+  }
+})
