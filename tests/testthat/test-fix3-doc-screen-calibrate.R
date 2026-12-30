@@ -87,3 +87,21 @@ test_that("an id shared by two rows is not used to match a reference row", {
                      human_decision = "exclude", stringsAsFactors = FALSE)
   expect_equal(reference_rows(ref2, tab), 3L)
 })
+
+test_that("gr_reference() does not write over a sheet a person has filled", {
+  scr <- fix3_screening(paste0("d", 1:6, ".pdf"))
+  path <- file.path(withr::local_tempdir(), "reference.csv")
+  for (k in 1:2) for (blind in c(TRUE, FALSE)) {
+    again <- function(...) {
+      quiet(gr_reference(scr, n = 3, seed = 1, path = path, reviewers = k, blind = blind, ...))
+    }
+    again()
+    expect_no_error(again())
+    s <- read_reference_csv(path, colClasses = "character")
+    s[[if (k == 1L) "human_decision" else "human_decision_2"]][1] <- "include"
+    utils::write.csv(s, path, row.names = FALSE, na = "")
+    expect_error(again(), "reference.csv", class = "gr_bad_setting")
+    again(overwrite = TRUE)
+    expect_no_error(again())
+  }
+})

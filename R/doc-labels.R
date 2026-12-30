@@ -183,6 +183,12 @@
 #' a spreadsheet opens accented text correctly; save it back as "CSV UTF-8".
 #' Leave a decision empty only for an item not yet labelled.
 #'
+#' A sheet a person has begun to fill is never written over by chance: when a
+#' file about to be written exists and holds text in any column a person
+#' fills, or is not a sheet that can be read, the call stops with an error of
+#' class `gr_bad_setting` that names it, and writes nothing. A sheet nobody has
+#' filled is replaced. `overwrite = TRUE` replaces the file whatever it holds.
+#'
 #' @param kind `"qa"`, `"screening"`, `"extraction"`, `"calibration"`,
 #'   `"judge"` or `"pairwise"`; see "Kinds of sheet".
 #' @param items A data frame with one row per item. Its ids come from an
@@ -202,6 +208,8 @@
 #' @param rubric For `kind = "judge"`: `NULL` for pass or fail, or an
 #'   [hr_rubric()] whose levels and text the sheet uses; see "Judge sheets
 #'   with a rubric".
+#' @param overwrite `TRUE` to replace a sheet that a person has filled in; the
+#'   default stops instead. See "The file".
 #' @return The sheet as a data frame (several reviewers' sheets stacked, with
 #'   their `reviewer` column), invisibly when written; then its `paths`
 #'   attribute holds the files written.
@@ -221,7 +229,7 @@
 gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibration", "judge",
                                     "pairwise"),
                            items, path = NULL, blind = TRUE, reviewers = 1, fields = NULL,
-                           rubric = NULL) {
+                           rubric = NULL, overwrite = FALSE) {
   kind <- match.arg(kind)
   rubric <- label_rubric(rubric, kind)
   if (!isTRUE(blind) && !isFALSE(blind)) {
@@ -242,6 +250,9 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
   if (!is.null(path) && (!is.character(path) || length(path) != 1L || is.na(path) ||
                          !nzchar(path))) {
     gr_abort("`path` must be one file path, or NULL.", class = "gr_bad_setting")
+  }
+  if (!isTRUE(overwrite) && !isFALSE(overwrite)) {
+    gr_abort("`overwrite` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
   spec <- label_spec(kind, fields, blind)
   miss <- setdiff(spec$need, names(items))
@@ -334,6 +345,7 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
   stem <- sub("[.]csv$", "", path, ignore.case = TRUE)
   files <- if (!is.null(rater_ids)) sprintf("%s_%s.csv", stem, rater_ids)
            else if (rv == 1) paste0(stem, ".csv") else sprintf("%s_r%d.csv", stem, seq_len(rv))
+  if (!overwrite) check_unfilled(files, sheet, kind)
   for (k in seq_len(rv)) write_reference_csv(sheets[[k]], files[k])
   guide <- paste0(stem, "_instructions.txt")
   writeLines(enc2utf8(label_instructions(kind, spec, blind, rv, files, rubric,
@@ -345,6 +357,42 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
                  if (length(files) == 1L) "sheet" else "sheets"))
   attr(out, "paths") <- c(files, guide)
   invisible(out)
+}
+
+#' Stop when writing a sheet over any of `files` would erase what a person
+#' typed there. `sheet` is the sheet to be written, whose empty columns are the
+#' ones a person fills.
+#'
+#' The sheet on disk may have been written with other settings: other fields,
+#' or several reviewers' decision columns. So any text counts that is not in a
+#' column the package fills itself: the kind's item columns, the design
+#' columns, a `model_` column, one of `own`, or one that `sheet` has filled. A
+#' file that is not a sheet is not replaced either, unless it is empty.
+#' @noRd
+check_unfilled <- function(files, sheet, kind, own = character(0)) {
+  has_text <- function(v) any(!is.na(v) & nzchar(trimws(as.character(v))))
+  filled <- vapply(sheet, has_text, NA)
+  ours <- c("item_id", "reviewer", .gr_label_kinds[[kind]]$context, .gr_label_design,
+            .gr_pairwise_cols, "candidate", "reference", "rubric_id", "rubric_sha256", own)
+  ours <- c(setdiff(ours, names(sheet)[!filled]), names(sheet)[filled])
+  for (f in files[file.exists(files)]) {
+    if (file.size(f) %in% 0) next
+    advice <- "Give another `path`, or set `overwrite = TRUE` to replace the file."
+    old <- tryCatch(suppressWarnings(read_reference_csv(
+      f, na.strings = "", colClasses = "character", check.names = FALSE)), error = function(e) NULL)
+    if (!any(c("item_id", "document") %in% names(old))) {
+      gr_abort(sprintf("'%s' exists and cannot be read as a sheet. %s", f, advice),
+               class = "gr_bad_setting")
+    }
+    typed <- which(vapply(old, has_text, NA) & !names(old) %in% ours &
+                     !(startsWith(names(old), "model_") & !names(old) %in% names(sheet)[!filled]))
+    if (length(typed)) {
+      gr_abort(sprintf(paste("'%s' has been filled in (column `%s`), and writing the sheet again",
+                             "would erase that. %s"), f, names(old)[typed[1]], advice),
+               class = "gr_bad_setting")
+    }
+  }
+  invisible(NULL)
 }
 
 #' Read a filled label sheet
@@ -469,6 +517,7 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' write.csv(sheet, path, row.names = FALSE, na = "")
 #'
 #' gr_read_labels(path, "qa", items = qa)
+#' unlink(path)
 gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NULL,
                            levels = NULL, assignment = NULL) {
   kinds <- names(.gr_label_kinds)

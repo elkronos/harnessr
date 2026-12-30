@@ -265,7 +265,7 @@ test_that("rows are numbered as the spreadsheet numbers them, empty rows skipped
   path <- labels_tmp("gaps.csv")
   # An empty line after the second item, and an all-empty row at the end.
   fill_with_gaps <- function(answerable) {
-    gr_label_sheet("qa", items, path = path)
+    gr_label_sheet("qa", items, path = path, overwrite = TRUE)
     labels_fill(path, answerable = answerable, answer = c("45.2 million", "", "", ""))
     lines <- readLines(path, encoding = "UTF-8")
     writeLines(c(lines[1:3], "", lines[4:5], ",,,,,,"), path, useBytes = TRUE)
@@ -883,4 +883,52 @@ test_that("scores from a subset of the labels name and hash only the files its r
   odd$item_id[1] <- "added"
   expect_identical(attr(gr_labels_scores(odd), "source_sha256"),
                    attr(gr_labels_scores(both), "source_sha256"))
+})
+
+test_that("a filled sheet is not written over, and an unfilled one is", {
+  items <- labels_qa_items()
+  path <- labels_tmp("again.csv")
+  write_qa <- function(...) quiet(gr_label_sheet("qa", items, path = path, ...))
+  write_qa()
+  expect_no_error(write_qa())
+  labels_fill(path, answerable = c("yes", "", "", ""), answer = c("45", "", "", ""))
+  before <- readLines(path)
+  expect_error(write_qa(), "again.csv", class = "gr_bad_setting")
+  expect_identical(readLines(path), before)
+  expect_error(write_qa(overwrite = NA), class = "gr_bad_setting")
+  write_qa(overwrite = TRUE)
+  expect_identical(attr(quiet(gr_read_labels(path, "qa")), "unlabelled"), 4L)
+  # A note is a person's work too.
+  labels_fill(path, note = c("", "ask Ana", "", ""))
+  expect_error(write_qa(), class = "gr_bad_setting")
+  # So is a file that is no sheet at all. An empty one holds nothing to lose.
+  writeLines(c("a;b", "1;2"), path)
+  expect_error(write_qa(), class = "gr_bad_setting")
+  file.create(path)
+  expect_no_error(write_qa())
+})
+
+test_that("no sheet is written when one of several reviewers' sheets is filled", {
+  items <- labels_qa_items()
+  path <- labels_tmp("two.csv")
+  files <- sub("[.]csv$", "_r2.csv", path)
+  s <- quiet(gr_label_sheet("qa", items, path = path, reviewers = 2))
+  labels_fill(files, answerable = c("no", "", "", ""))
+  first <- attr(s, "paths")[1]
+  unlink(first, expand = FALSE)
+  expect_error(quiet(gr_label_sheet("qa", items, path = path, reviewers = 2)), "two_r2.csv",
+               class = "gr_bad_setting")
+  expect_false(file.exists(first))
+})
+
+test_that("a filled extraction sheet is kept when the fields have changed, model columns or not", {
+  items <- data.frame(document = c("a.pdf", "b.pdf"), n = c(10, 20))
+  path <- labels_tmp("fields.csv")
+  write_x <- function(fields) {
+    quiet(gr_label_sheet("extraction", items, path = path, fields = fields, blind = FALSE))
+  }
+  write_x("arm")
+  expect_no_error(write_x(c("arm", "size")))
+  labels_fill(path, size = c("12", ""))
+  expect_error(write_x("arm"), class = "gr_bad_setting")
 })

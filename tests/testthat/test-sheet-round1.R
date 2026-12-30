@@ -284,3 +284,20 @@ test_that("settings and outputs are checked", {
   row1 <- s$candidate[s$item_id == a$item_id[a$ledger_id == out$ledger_id[1]]]
   expect_match(row1, "^\\(no reply")
 })
+
+test_that("gr_review_sheet() does not write over a sheet a person has filled", {
+  b <- rsheet_bench()
+  q <- hr_review_sample(b$bench, 8, unit = "run", seed = 5, purpose = "triage")
+  out <- rsheet_outputs(b, q)
+  path <- rsheet_path()
+  for (blind in c(FALSE, TRUE)) {
+    again <- function(...) {
+      suppressMessages(gr_review_sheet(q, out, path, reviewers = 2, blind = blind, ...))
+    }
+    s <- again()
+    expect_no_error(again())
+    rsheet_fill(attr(s, "paths")[2])
+    expect_error(again(), "review_r2.csv", class = "gr_bad_setting")
+    expect_no_error(again(overwrite = TRUE))
+  }
+})
