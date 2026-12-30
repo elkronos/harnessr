@@ -916,3 +916,27 @@ test_that("arm names with spaces keep each pair's own simultaneous interval in p
     expect_true(endsWith(trimws(line), want), info = paste(line, want))
   }
 })
+
+test_that("as_json() tells an infinite cost per correct item from one not computed", {
+  g <- expand.grid(run = 1:5, arm = c("a", "b", "none"), item = 1:12, stringsAsFactors = FALSE)
+  g$correct <- (g$arm == "a" & g$item == 1) | (g$arm == "b" & g$item %% 4 != 0)
+  g$cluster <- g$item <- paste0("q", g$item)
+  g$usd <- 0.01
+  r <- hr_report(g, B = 200)
+  cost <- r$cost
+  expect_identical(cost$usd_per_correct_upper[1], Inf)
+  expect_identical(cost$usd_per_correct[3], Inf)
+  expect_true(is.na(cost$usd_per_correct_upper[3]))
+  rows <- jsonlite::fromJSON(as_json(r), simplifyVector = FALSE)$cost
+  expect_identical(rows[[1]]$usd_per_correct_upper, "Inf")
+  expect_equal(rows[[1]]$usd_per_correct, cost$usd_per_correct[1])
+  expect_equal(rows[[1]]$usd_per_correct_lower, cost$usd_per_correct_lower[1])
+  expect_equal(rows[[2]]$usd_per_correct_upper, cost$usd_per_correct_upper[2])
+  expect_identical(rows[[3]]$usd_per_correct, "Inf")
+  expect_true("usd_per_correct_upper" %in% names(rows[[3]]))
+  expect_null(rows[[3]]$usd_per_correct_upper)
+  # Without intervals the bounds are null.
+  few <- suppressWarnings(hr_report(g[g$run <= 3, ]))
+  rows <- jsonlite::fromJSON(as_json(few), simplifyVector = FALSE)$cost
+  expect_null(rows[[1]]$usd_per_correct_upper)
+})

@@ -385,7 +385,9 @@
 #'     names in an [hr_benchmark()] result, `NA` for a table without them.
 #'     When some cluster resamples have nothing correct, their cost per
 #'     correct item has no limit: they count as above any cost, so the upper
-#'     bound can be `Inf`, and a note says so.}
+#'     bound can be `Inf`, and a note says so. `as_json()` writes an infinite
+#'     cost per correct item, or bound of one, as the string `"Inf"`, and one
+#'     that was not computed as `null`.}
 #'   \item{`frontier`}{Per arm: `usd_per_item`, `accuracy`, `on_frontier`,
 #'     `frontier_share`.}
 #'   \item{`failures`}{Per arm: counts by failure kind, `accuracy` and
@@ -1486,6 +1488,15 @@ as_json.hr_bench_report <- function(x, pretty = TRUE, ...) {
   out <- unclass(x)
   out$arms <- I(out$arms)
   out$notes <- I(out$notes)
+  # JSON has no infinite number, and null would read as "not computed".
+  for (nm in grep("^(usd|tokens)_per_correct", names(out$cost), value = TRUE)) {
+    v <- out$cost[[nm]]
+    if (any(v %in% Inf)) {
+      cells <- as.list(v)
+      cells[v %in% Inf] <- "Inf"
+      out$cost[[nm]] <- cells
+    }
+  }
   as_json.default(out, pretty = pretty, ...)
 }
 
