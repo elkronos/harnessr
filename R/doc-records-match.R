@@ -146,29 +146,44 @@ match_files <- function(recs, files) {
     sfx <- title_key(sub("^10\\.[0-9]{4,9}/", "", recs$doi[i]))
     if (is.na(sfx) || nchar(sfx) < 6L) NA_character_ else sfx
   }, character(1)))
-  tk_all <- title_key(recs$title)
-  ttl_key <- settle(ifelse(is.na(tk_all) | nchar(tk_all) < 12L, NA_character_,
-                           substr(tk_all, 1, 24)))
-  # Route 3's other direction, a filename that is the start of a title, needs
-  # a stem as long as the title floor: "2.pdf" in a folder of numbered
-  # downloads was the start of "2019 novel coronavirus ..." and went to it as
-  # retrieved. And a stem that begins the titles of two works identifies
-  # neither, even where settle() above blanked one of their keys (it compares
-  # the first 24 letters of the titles, not the stem's shorter prefix of them).
-  stem_24 <- substr(stem, 1, 24)
-  stem_ok <- !is.na(stem) & nchar(stem) >= 12L
-  live <- !is.na(owner) & !is.na(tk_all) & nchar(tk_all) >= 12L
-  for (len in unique(nchar(stem_24[stem_ok]))) {
-    has <- live & nchar(tk_all) >= len
-    pre <- substr(tk_all[has], 1, len)
-    pre <- pre[!duplicated(paste(pre, owner[has], sep = "\r"))]  # one per work
-    shared <- unique(pre[duplicated(pre)])
-    j <- stem_ok & nchar(stem_24) == len
-    stem_ok[j] <- !stem_24[j] %in% shared
+  # Route 3, for one spelling of the titles and the filenames: each row's
+  # `key`, NA when its title identifies no single work, the filenames as
+  # `stem`, and `hits`, a function of the row.
+  title_route <- function(tk_all, stem) {
+    ttl_key <- settle(ifelse(is.na(tk_all) | nchar(tk_all) < 12L, NA_character_,
+                             substr(tk_all, 1, 24)))
+    # The other direction, a filename that is the start of a title, needs a
+    # stem as long as the title floor: "2.pdf" in a folder of numbered
+    # downloads was the start of "2019 novel coronavirus ..." and went to it as
+    # retrieved. And a stem that begins the titles of two works identifies
+    # neither, even where settle() above blanked one of their keys (it compares
+    # the first 24 letters of the titles, not the stem's shorter prefix of them).
+    stem_24 <- substr(stem, 1, 24)
+    stem_ok <- !is.na(stem) & nchar(stem) >= 12L
+    live <- !is.na(owner) & !is.na(tk_all) & nchar(tk_all) >= 12L
+    for (len in unique(nchar(stem_24[stem_ok]))) {
+      has <- live & nchar(tk_all) >= len
+      pre <- substr(tk_all[has], 1, len)
+      pre <- pre[!duplicated(paste(pre, owner[has], sep = "\r"))]  # one per work
+      shared <- unique(pre[duplicated(pre)])
+      j <- stem_ok & nchar(stem_24) == len
+      stem_ok[j] <- !stem_24[j] %in% shared
+    }
+    list(key = ttl_key, stem = stem, hits = function(i) {
+      if (is.na(ttl_key[i])) return(NULL)
+      which(!taken & !is.na(stem) &
+              (startsWith(stem, ttl_key[i]) | (stem_ok & startsWith(tk_all[i], stem_24))))
+    })
   }
+  # As written, and then as record_title_key() has them, for a filename that
+  # writes "and" for the title's "&", or the reverse, or lost either.
+  by_title <- title_route(title_key(plain_title(recs$title)), stem)
+  by_title_key <- title_route(record_title_key(recs$title),
+                              record_title_key(tools::file_path_sans_ext(base)))
 
   # Each route gives, for one row, the untaken files it points to, or NULL when
-  # the row has nothing to offer that route.
+  # the row has nothing to offer that route. The names are the numbers the
+  # comments here call them by.
   hits <- list(
     # 1. The export said where the file is. Mendeley writes ":path:pdf";
     # EndNote writes "internal-pdf://..."; Zotero writes "title:path:type" for
@@ -177,7 +192,7 @@ match_files <- function(recs, files) {
     # paper's attachments are tried in turn, and the first that is on disk is
     # the paper. One whose name is on disk but shared may be that paper, so the
     # search stops there: the next attachment would be its supplement.
-    function(i) {
+    "1" = function(i) {
       if (is.na(cand_all[i])) return(NULL)
       j <- which(!taken & paths == cand_all[i])
       if (!length(j)) j <- under(cand_all[i])
@@ -193,17 +208,17 @@ match_files <- function(recs, files) {
       j
     },
     # 2. The DOI suffix appears in the filename, as most managers name files.
-    function(i) {
+    "2" = function(i) {
       if (is.na(doi_key[i])) return(NULL)
       which(!taken & grepl(doi_key[i], stem, fixed = TRUE))
     },
     # 3. The title, reduced to letters, is a prefix of the filename or contains
     # it. Requires a long enough overlap that a coincidence is implausible.
-    function(i) {
-      if (is.na(ttl_key[i])) return(NULL)
-      which(!taken & !is.na(stem) &
-              (startsWith(stem, ttl_key[i]) | (stem_ok & startsWith(tk_all[i], stem_24))))
-    },
+    "3" = by_title$hits,
+    # The same without "&" and "and", once every title has been tried as it is
+    # written: a file that spells one work's title is not contested by another
+    # work that only comes near it.
+    "3b" = by_title_key$hits,
     # 4. First author's surname and the year both appear in the filename. This
     # is how people actually name downloaded PDFs ("smith2019.pdf",
     # "Smith 2019 - Cognitive Load.pdf"), and without it the routes above match
@@ -214,7 +229,7 @@ match_files <- function(recs, files) {
     # the author list says whose file "Kim and Lee 2020" is (running(), below).
     # They do not change while the route is run again, so they are found once
     # per row, in `r4`.
-    function(i) {
+    "4" = function(i) {
       if (is.na(sur_re[i])) return(NULL)
       if (is.null(r4[[i]])) {
         at <- regexpr(sur_re[i], fstem, perl = TRUE)
@@ -270,11 +285,15 @@ match_files <- function(recs, files) {
     front <- rep(TRUE, length(what))
     for (f in unique(what[duplicated(what)])) {
       k <- which(what == f)
-      titled <- vapply(k, function(x) {
-        t <- work_of(g[x], ttl_key)
-        t <- t[!is.na(t)]
-        !is.na(stem[f]) && length(t) > 0L && any(vapply(t, grepl, logical(1), x = stem[f], fixed = TRUE))
-      }, logical(1))
+      for (r in list(by_title, by_title_key)) {
+        titled <- vapply(k, function(x) {
+          t <- work_of(g[x], r$key)
+          t <- t[!is.na(t)]
+          !is.na(r$stem[f]) && length(t) > 0L &&
+            any(vapply(t, grepl, logical(1), x = r$stem[f], fixed = TRUE))
+        }, logical(1))
+        if (sum(titled) == 1L) break
+      }
       if (sum(titled) == 1L) {
         front[k] <- titled
         next
@@ -305,14 +324,14 @@ match_files <- function(recs, files) {
   # name shows is its first author (running() above): "Kim and Lee 2020" is
   # Kim's, and it no longer stops Lee's record taking "Lee 2020".
   pending <- which(kept & !is.na(owner))
-  for (route in seq_along(hits)) {
+  for (route in names(hits)) {
     repeat {
       if (!length(pending) || all(taken)) break
       offers <- lapply(pending, offer, route = route)
       who <- rep(seq_along(offers), vapply(offers, function(o) length(o$want), integer(1)))
       what <- unlist(lapply(offers, `[[`, "want"))
       if (!length(what)) break
-      front <- if (route == 4L) {
+      front <- if (route == "4") {
         running(pending[who], what, unlist(lapply(offers, `[[`, "pos")),
                 unlist(lapply(offers, `[[`, "len")))
       } else rep(TRUE, length(what))
@@ -327,7 +346,7 @@ match_files <- function(recs, files) {
         f <- offers[[w]]$pick
         out[g] <- paths[f]
         taken[f] <- TRUE
-        if (route == 1L) {
+        if (route == "1") {
           # The other rows' own recorded files are that work's other copies
           # (one library holding the item twice, each with its PDF attached),
           # and each is reported on the row that recorded it, as it was before

@@ -273,3 +273,27 @@ test_that("64-bit integer columns of records and seeds are read as their values"
   expect_identical(got$recall$n, c(3L, 2L, 1L))
   expect_equal(got, recall(as.integer))
 })
+
+test_that("a seed names its record by the record's own id", {
+  recs <- recall_records()
+  n <- nrow(recs)
+  seed <- data.frame(title = recs$title[2:3], year = recs$year[2:3], doi = recs$doi[2:3],
+                     authors = recs$authors[2:3], stringsAsFactors = FALSE)
+  seed <- rbind(seed, data.frame(title = "A paper that no search has ever returned", year = "2011",
+                                 doi = "10.1000/none", authors = "Nobody, N."))
+  recs$record_id <- seq_len(n)
+  r <- gr_search_recall(recs[2:n, ], seed)
+  expect_identical(r$seeds$record_id, c(2L, 3L, NA))
+  expect_identical(r$seeds$found, c(TRUE, TRUE, FALSE))
+  # Ids that are text stay text.
+  recs$record_id <- paste0("rec", seq_len(n))
+  expect_identical(gr_search_recall(recs[2:n, ], seed)$seeds$record_id, c("rec2", "rec3", NA))
+  # An id that is missing does not make a seed that was found a miss.
+  recs$record_id[2] <- NA
+  m <- gr_search_recall(recs[2:n, ], seed)
+  expect_identical(m$seeds$found, c(TRUE, TRUE, FALSE))
+  expect_identical(m$recall$found, 2L)
+  # Records without ids are named by row, as before.
+  recs$record_id <- NULL
+  expect_identical(gr_search_recall(recs[2:n, ], seed)$seeds$record_id, c(1L, 2L, NA))
+})

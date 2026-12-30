@@ -925,7 +925,9 @@ finish_records <- function(df) {
 #'   carrying two different DOIs. A record without a DOI is merged with one that
 #'   has a DOI, and a title with fewer than 12 Latin letters or digits is merged
 #'   at all, only when the venues do not disagree and the surname (not a given
-#'   name) or the venue confirms it. The kept row takes any field it lacks (the
+#'   name) or the venue confirms it. The records that fit best are
+#'   merged first, and one that fits two different works equally well is merged
+#'   with neither, whatever the order of the records. The kept row takes any field it lacks (the
 #'   DOI, the journal) from the rows merged into it. `"none"` keeps everything.
 #'   Records with one DOI whose titles and first authors are both plainly
 #'   different, as in a conference supplement exported under a single DOI, are

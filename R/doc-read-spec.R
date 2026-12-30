@@ -276,10 +276,13 @@ gr_reader_signature <- function(reader) {
 #'   evidence has to be consolidated to fit and no `[chunk N]` label survives
 #'   the consolidation, citations are not asked for either
 #'   (`notes$cite_dropped = TRUE`); when some survive, a citation is checked
-#'   against those. `agentic` always asks for citations, whatever `cite` says:
-#'   its evidence is the chunks the answer cites. For a chunk that only a
-#'   search result showed, that is the opening it showed, and the answer is
-#'   marked partial when the chunk goes on after it.
+#'   against those. `refine` with `refine_state = "ledger"` asks for a chunk
+#'   id on each finding, and its last request asks for citations only when a
+#'   finding has one (`notes$cite_dropped = TRUE` when none has). `agentic`
+#'   always asks for citations, whatever `cite` says: its evidence is the
+#'   chunks the answer cites. For a chunk that only a search result showed,
+#'   that is the opening it showed, and the answer is marked partial when the
+#'   chunk goes on after it.
 #' @param skim_model,summary_model Optional cheaper models for the per-chunk
 #'   stages. The `skim` reader uses `skim_model` to extract evidence,
 #'   `rerank` uses it to score relevance and `preview` uses it to skim.
@@ -562,6 +565,8 @@ gr_reader_signature <- function(reader) {
 #' reported it, whatever the merge decided. `ensemble` does the same with its
 #' members (`notes$premise_members`). `refine` carries the verdict in its
 #' draft, so a later excerpt can add to the correction or overturn it.
+#' With `refine_state = "ledger"` a contradiction is a finding of the ledger,
+#' and the last request, `refine.answer`, gives the verdict.
 #' `iterative`'s step reports it in a `false_premise` field of its reply,
 #' which is in the schema only when the premise is checked, and stops there.
 #' A merge or adjudication that failed returns the findings joined, which is

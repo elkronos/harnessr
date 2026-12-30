@@ -134,6 +134,12 @@ new_answer <- function(text, reader, question, chunks_used, trace, evidence = NU
     trace_steps = if (inherits(trace, "gr_trace"))
       c(first = 1L, last = length(trace$steps)) else NULL
   ), class = "gr_answer")
+  # What the citations were checked against, for an ensemble that quotes this
+  # answer and checks them again. An attribute, and only when it says more
+  # than `chunks_used` does, so the answer prints and serialises as it did.
+  if (!is.null(chunks_sent) && !setequal(chunks_sent, chunks_used)) {
+    attr(out, "chunks_sent") <- as.integer(chunks_sent)
+  }
   # Only when the reader checked the premise (read-premise.R): an answer from a
   # run that did not ask has no such field, as it never had, so it prints,
   # serialises and compares exactly as it did. NA is "checked, nothing

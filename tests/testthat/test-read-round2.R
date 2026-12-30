@@ -579,3 +579,31 @@ test_that("a read that names its embedder is counted by that one", {
   expect_identical(preflight_detail(tr)$embed_calls, 0L)
   expect_identical(c(seen$embed, seen$chat), c(0L, 1L))
 })
+
+test_that("the count before a read uses the embedder the recipe names", {
+  local_registries()
+  local_clean_cache()
+  hr_options(cache_embeddings = FALSE, max_calls = 1)
+  seen <- fake_openai()
+  cl <- api_embed_client()
+  ch <- many_chunks(20)
+  q <- "What was revenue in region 7?"
+  # Word matching sends no request for embeddings, so one request is enough.
+  tr <- hr_trace()
+  a <- quiet(gr_read(ch, q, cl, gr_read_spec("retrieve", embedder = "lexical"), trace = tr))
+  expect_identical(a$answer, "45.2 million")
+  expect_identical(preflight_detail(tr)$embed_calls, 0L)
+  expect_identical(c(seen$embed, seen$chat), c(0L, 1L))
+  # The recipe's endpoint, where the session's embedder is word matching.
+  hr_options(embedder = "lexical")
+  expect_error(quiet(gr_read(ch, q, cl, gr_read_spec("retrieve", embedder = "api"))),
+               class = "gr_call_cap", regexp = "1 of them for embeddings")
+  expect_identical(c(seen$embed, seen$chat), c(0L, 1L))
+  # An embed function the client carries is not what a recipe naming "api" uses.
+  own <- cl
+  own$embed_handler <- function(texts, params) matrix(1, length(texts), 2L)
+  hr_options(embedder = NULL)
+  expect_null(harnessr:::embed_counter(own))
+  expect_type(harnessr:::embed_counter(own, "api"), "closure")
+  expect_null(harnessr:::embed_counter(cl, function(texts, params) NULL))
+})

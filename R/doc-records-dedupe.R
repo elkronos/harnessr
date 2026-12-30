@@ -174,6 +174,36 @@ title_key <- function(x) {
   v
 }
 
+#' The key of a record's title: title_key() of the title without the HTML
+#' markup some exports carry, whose letters are none of the title's, and
+#' without "&" and the word "and", which one database writes as the other and
+#' some leave out. Every comparison of record titles uses this one, or two of
+#' them disagree on which records are one work.
+#'
+#' A title that falls under the 12 letters or digits every reader of this key
+#' asks for keeps the word, for "&" too: "Diet and sleep" is long enough, and
+#' "Diet & sleep" is the same title.
+#' @noRd
+record_title_key <- function(x) {
+  key <- title_key(drop_and(plain_title(mark_utf8(as.character(x)))))
+  full <- full_title_key(x)
+  short <- is.na(key) | nchar(key) < 12L
+  key[short] <- full[short]
+  key
+}
+
+#' The same key with "and" in it, and "&" spelled so: every letter the title
+#' has, for a rule that counts them.
+#' @noRd
+full_title_key <- function(x) title_key(spell_amp(plain_title(mark_utf8(as.character(x)))))
+
+#' "&" written as the word, and "&" and the word both left out.
+#' @noRd
+spell_amp <- function(x) gsub("&", " and ", x, fixed = TRUE)
+drop_and <- function(x) {
+  gsub("(?i)(?<![\\p{L}\\p{N}])and(?![\\p{L}\\p{N}])|&", " ", x, perl = TRUE)
+}
+
 #' Words that make an author an organisation rather than a person.
 #'
 #' This file's own list, not the citation code's: which records are one work
@@ -414,13 +444,13 @@ dedupe_doi <- function(recs) {
   out <- list(hit = hit, apart = integer(0), doubt = integer(0))
   rows <- which(doi %in% doi[!is.na(hit)] & !is.na(doi))
   if (!length(rows)) return(out)
-  tk <- title_key(recs$title[rows])
+  tk <- record_title_key(recs$title[rows])
   # A DOI whose rows all have one title needs no look, and is nearly every one.
   varied <- unique(doi[rows][(tk != tk[match(doi[rows], doi[rows])]) %in% TRUE | is.na(tk)])
   look <- doi[rows] %in% varied
   if (!any(look)) return(out)
   rows <- rows[look]; tk <- tk[look]
-  words <- lapply(lower_text(fold_latin(recs$title[rows])), function(v) {
+  words <- lapply(lower_text(fold_latin(plain_title(recs$title[rows]))), function(v) {
     if (is.na(v)) return(character(0))
     w <- strsplit(v, "[^\\p{L}\\p{N}]+", perl = TRUE)[[1]]
     unique(w[nchar(w) >= 4L])
@@ -428,7 +458,7 @@ dedupe_doi <- function(recs) {
   # "Behavior" and "behaviour", "effect" and "effects": the same word.
   # Words that say what kind of study it is come and go between two exports.
   stems <- lapply(words, function(w) setdiff(substr(w, 1L, 5L), .gr_design_stems))
-  latin <- !is.na(tk) & nchar(gsub("[^a-z]", "", tk)) >= 12L
+  latin <- !is.na(tk) & nchar(gsub("[^a-z]", "", full_title_key(recs$title[rows]))) >= 12L
   fa <- record_first_author(recs$authors[rows])
   first <- record_name_words(fa$surname)
   all_names <- record_name_words(recs$authors[rows])
@@ -509,6 +539,52 @@ warn_shared_doi <- function(recs, by_doi) {
   }
 }
 
+#' Which records of one title and year are one work, whatever their order.
+#'
+#' `links` says how well each two records fit (see `link()` in
+#' dedupe_records()), `work` which are one work already, by their DOI. The
+#' best fits are joined first: a record with the author and the journal of one
+#' work is that work's, and another by the same author in another journal does
+#' not put it in doubt. Among equally good fits, records are joined only when
+#' the same others contradict them. So a record without authors is neither
+#' Smith's letter nor Jones's in that journal, but two such records are copies
+#' of each other.
+#' @return One number for each record, the same for the records of one work.
+#' @noRd
+title_works <- function(links, work, has_doi) {
+  # The connected parts of a graph.
+  parts <- function(near) {
+    part <- integer(nrow(near))
+    for (s in seq_along(part)) {
+      if (part[s]) next
+      new <- s
+      while (length(new)) {
+        part[new] <- s
+        new <- which(!part & colSums(near[new, , drop = FALSE]) > 0)
+      }
+    }
+    part
+  }
+  for (level in 3:1) {
+    work <- match(work, unique(work))
+    if (max(work) < 2L) break
+    # Whether any record of one work and any of another have a link like this.
+    any_pair <- function(x) rowsum(t(rowsum(x + 0L, work)), work) > 0
+    against <- any_pair(links < 0L)
+    near <- any_pair(links >= level)
+    # A weak fit with a copy is not enough to be given the work's DOI.
+    doi <- seq_len(max(work)) %in% work[has_doi]
+    if (level < 2L) near <- near & (any_pair(links >= 2L) | !outer(doi, doi, "|"))
+    near <- near & !against
+    part <- parts(near)
+    rivals <- vapply(seq_along(part), function(a) {
+      paste(which(against[a, ] & part == part[a]), collapse = " ")
+    }, "")
+    work <- parts(near & outer(rivals, rivals, "=="))[work]
+  }
+  work
+}
+
 #' Which rows repeat an earlier one.
 #'
 #' Returns the `record_id` of the first row a duplicate repeats, or NA. A DOI is
@@ -526,6 +602,7 @@ dedupe_records <- function(recs, how, say = TRUE) {
   doi_hit <- by_doi$hit
   if (say) warn_shared_doi(recs, by_doi)
   by_title <- identical(how, "doi+title")
+  has_doi <- !is.na(recs$doi)
   key <- rep(NA_character_, n)
   if (by_title) {
     # A title key is built for EVERY row, DOI or not. Blanking it on rows with a
@@ -533,7 +610,7 @@ dedupe_records <- function(recs, how, say = TRUE) {
     # record (Scholar, a conference index, grey literature) could never match
     # the same paper exported from Scopus with its DOI, which is the commonest
     # duplicate there is. What keeps two DOIs apart is the check below.
-    tk <- title_key(recs$title)
+    tk <- record_title_key(recs$title)
     # Short titles are not identities: "Reply", "Editorial", "Erratum" recur in
     # every journal every year. The same floor match_files() uses for a title.
     tk[!is.na(tk) & nchar(tk) < 12L] <- NA_character_
@@ -570,7 +647,7 @@ dedupe_records <- function(recs, how, say = TRUE) {
     # Identical generic titles are common in both, and there a surname alone is
     # thin: "Wang, L." and "Wang, H." wrote different papers, and so did two
     # authors of one name in two journals.
-    latin <- !is.na(tk) & nchar(gsub("[^a-z0-9]", "", tk)) >= 12L
+    latin <- !is.na(tk) & nchar(gsub("[^a-z0-9]", "", full_title_key(recs$title))) >= 12L
     # "Organisation" and "Organization", "Centre" and "Center": one name.
     corp_key <- vapply(forms, function(f) if (length(f)) f[1] else NA_character_, character(1))
     corp_key <- gsub("tre", "ter", gsub("z", "s", corp_key, fixed = TRUE), fixed = TRUE)
@@ -635,51 +712,55 @@ dedupe_records <- function(recs, how, say = TRUE) {
       "no"
     }
     venue_words <- record_venue_words(recs$venue)
-    same_work <- function(i, j, strict) {
+    # What records i and j say about being one work: 3, 2 or 1 when they can be,
+    # the more the better they fit; 0 when they say nothing; -1 when they cannot.
+    link <- function(i, j) {
       a <- authors_agree(i, j)
-      if (identical(a, "no")) return(FALSE)
+      if (identical(a, "no")) return(-1L)
+      strict <- has_doi[i] || has_doi[j] || !latin[i] || !latin[j]
       # Name order is a reading, not a match: it never joins a record to one
       # with a DOI (the DOI, and its file, would go to the other paper), and
       # it needs the venues not to disagree.
-      if (strict && identical(a, "order")) return(FALSE)
-      v <- record_venue_match(venue_words[[i]], venue_words[[j]], loose = !strict)
-      if (!strict) return(identical(a, "yes") || !isFALSE(v))
-      # Nothing may contradict it, and something beyond the title must confirm it.
-      !isFALSE(v) && (identical(a, "yes") || isTRUE(v))
+      if (strict && identical(a, "order")) return(-1L)
+      v <- record_venue_match(venue_words[[i]], venue_words[[j]], loose = FALSE)
+      yes <- identical(a, "yes")
+      if (yes && isTRUE(v)) return(3L)
+      if (yes && is.na(v) || isTRUE(v)) return(2L)
+      # Nothing may contradict a strict match, and something beyond the title
+      # must confirm it.
+      if (strict) return(if (is.na(v)) 0L else -1L)
+      # "Sleep" in "Sleep Medicine" is a match, but a weak one.
+      if (yes || !isFALSE(record_venue_match(venue_words[[i]], venue_words[[j]]))) 1L else -1L
     }
   }
-  # `root` is the kept row each row belongs to. Every row is resolved to a KEPT
-  # row as it is reached, so `duplicate_of` never points at another duplicate.
+  # `root` is the row that stands for each row's work, so `duplicate_of` never
+  # points at another duplicate. The rows with a DOI join on it alone.
   root <- seq_len(n)
-  has_doi <- !is.na(recs$doi)
-  group_doi <- has_doi
-  kid <- match(key, key)
-  holders <- vector("list", n)
-  for (i in seq_len(n)) {
-    if (!is.na(doi_hit[i])) {
-      root[i] <- root[doi_hit[i]]
-    } else if (by_title && !is.na(key[i])) {
-      h <- holders[[kid[i]]]
-      if (length(h)) {
-        # Every row of a work that carries this title has to agree, not just
-        # one: a group holding Smith's record and an authorless one is still
-        # Smith's paper, and Jones's letter in the same journal is not it.
-        gs <- unique(root[h])
-        fits <- vapply(gs, function(g) {
-          # A DOI of its own and one in the group are two DOIs (the same one
-          # would have matched above).
-          if (has_doi[i] && group_doi[g]) return(FALSE)
-          if (multi_doi[i] && (has_doi[i] || group_doi[g])) return(FALSE)
-          strict <- has_doi[i] || group_doi[g] || !latin[i]
-          all(vapply(h[root[h] == g], function(j) same_work(i, j, strict), logical(1)))
-        }, logical(1))
-        # Two different works it could equally be is no match at all.
-        if (sum(fits) == 1L) root[i] <- gs[fits]
+  for (i in which(!is.na(doi_hit))) root[i] <- root[doi_hit[i]]
+  if (by_title) {
+    # All the records of a title are looked at together. Taken one by one, a
+    # record met only those before it, and the order of the exports decided
+    # what was merged.
+    pool <- which(!is.na(key) & !(has_doi & multi_doi))
+    for (rows in split(pool, kid[pool])) {
+      m <- length(rows)
+      if (m < 2L || all(has_doi[rows])) next
+      links <- matrix(0L, m, m)
+      for (a in seq_len(m)[-1L]) for (b in seq_len(a - 1L)) {
+        i <- rows[a]; j <- rows[b]
+        links[a, b] <- links[b, a] <- if (!has_doi[i] || !has_doi[j]) {
+          link(i, j)
+        } else if (root[i] == root[j]) 0L else -1L   # one DOI can be two works: see dedupe_doi()
+      }
+      work <- title_works(links, root[rows], has_doi[rows])
+      for (g in split(rows, work)) {
+        # The work's DOI row, when it has one, may stand for rows of another year.
+        root[g] <- root[c(g[has_doi[g]], g)[1]]
       }
     }
-    group_doi[root[i]] <- group_doi[root[i]] || has_doi[i]
-    if (by_title && !is.na(key[i])) holders[[kid[i]]] <- c(holders[[kid[i]]], i)
   }
+  # The row kept for a work is its first, whichever was reached first.
+  root <- match(root, root)
   dup <- root != seq_len(n)
   out[dup] <- recs$record_id[root[dup]]
   out

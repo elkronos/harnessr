@@ -445,3 +445,66 @@ test_that("agentic shows the opening of a chunk an answer cites from a search re
   # An answer that cites nothing keeps every chunk read as its evidence.
   expect_identical(ask(fx_tc("a", "read_chunk", '{"chunk_id": 1}'), look, "45 million.")$chunks_used, 1L)
 })
+
+test_that("preview names the chunks of a subset by their ids, not their rows", {
+  ch <- fx_chunks(vapply(1:14, function(i) sprintf("Text of paragraph %d.", i), character(1)))
+  ch$chunks$section <- c(rep("A", 7), rep(NA, 7))
+  sub <- ch
+  sub$chunks <- ch$chunks[c(2, 4, 10, 11, 12, 14), ]
+  rownames(sub$chunks) <- NULL
+  asked <- NULL
+  cl <- hr_mock_client(function(messages, params) {
+    if (grepl("You plan how to read a document", messages[[1]]$content, fixed = TRUE)) {
+      asked <<- messages[[3]]$content
+      return(preview_plan_json(c("read", "skip")))
+    }
+    "Nothing much."
+  })
+  tr <- hr_trace()
+  ans <- quiet(gr_read(sub, "What is said?", cl, "preview", trace = tr))
+  expect_match(asked, "[1] A | chunks 2, 4 |", fixed = TRUE)
+  expect_match(asked, "[2] chunks 10-12, 14 | chunks 10-12, 14 |", fixed = TRUE)
+  expect_identical(ans$notes$plan$label, c("A", "chunks 10-12, 14"))
+  skip <- Filter(function(s) identical(s$label, "preview.skip"), tr$steps)
+  expect_identical(skip[[1]]$detail$label, "chunks 10-12, 14")
+  # A run of ids is written as it always was, one chunk included.
+  expect_identical(harnessr:::preview_label(fx_chunks(letters[1:5])$chunks, 2:4), "chunks 2-4")
+  expect_identical(harnessr:::preview_label(fx_chunks(letters[1:5])$chunks, 3L), "chunks 3-3")
+  # Many scattered ids do not fill the outline.
+  many <- fx_chunks(rep("a", 60)); many$chunks$chunk_id <- seq(1L, 119L, by = 2L)
+  expect_identical(harnessr:::preview_label(many$chunks, 1:60), "chunks 1-119 (60 of them)")
+})
+
+test_that("preview that skimmed every section and found nothing is a whole not-found", {
+  ch <- fx_skim_doc()
+  read <- function(treatments, reply, ...) {
+    quiet(gr_read(ch, "What is the secret figure?",
+                  fx_skim_client(treatments, reply, "NOT_IN_DOCUMENT")$client,
+                  gr_read_spec("preview", ...)))
+  }
+  a <- read(rep("skim", 3), "NONE")
+  expect_identical(a$outcome, "not_found")
+  expect_identical(c(a$notes$skipped, a$notes$failed_calls), c(0L, 0L))
+  expect_false(a$partial)
+  expect_identical(a$notes$reason, "no section skimmed held evidence")
+  # The same with a re-read that found nothing either.
+  expect_false(read(rep("skim", 3), "NONE", reread_on = "not_found")$partial)
+  # A section nobody looked at still makes it partial, and the reason says so.
+  b <- read(c("skim", "skip", "skim"), "NONE")
+  expect_true(b$partial)
+  expect_match(b$notes$reason, "skipped 1 of 3 sections", fixed = TRUE)
+  # So does a skim that failed.
+  cl <- hr_mock_client(function(messages, params) {
+    if (grepl("You plan how to read a document", messages[[1]]$content, fixed = TRUE)) {
+      return(preview_plan_json(rep("skim", 3)))
+    }
+    if (any(grepl("appendix", vapply(messages, function(m) m$content, ""), fixed = TRUE))) {
+      stop("outage")
+    }
+    "NONE"
+  })
+  f <- quiet(gr_read(ch, "What is the secret figure?", cl, "preview"))
+  expect_true(f$partial)
+  expect_identical(f$notes$failed_calls, 1L)
+  expect_match(f$notes$reason, "1 skim(s) failed", fixed = TRUE)
+})

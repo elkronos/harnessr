@@ -97,6 +97,11 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
   # and so in what is adjudicated here.
   member_cut <- function(r) as_num1(as.list(r$notes %||% list())[["truncated_calls"]], 0)
   cut <- as.integer(sum(vapply(results[usable], member_cut, numeric(1))))
+  # The chunks a member put in front of the model, which is what a citation in
+  # its answer, or in the adjudication of it, is checked against. A reader that
+  # did not say (new_answer(chunks_sent =)), or left some out, sent at least
+  # what it used.
+  member_sent <- function(r) union(attr(r, "chunks_sent", exact = TRUE), r$chunks_used)
   # Members whose reply was a premise verdict: their answer is the correction,
   # and only the field says it is one.
   flagged <- isTRUE(spec$premise) & vapply(results, premise_flagged, logical(1)) & usable
@@ -106,7 +111,7 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
               refs = list(members = length(members), answered = 1L))
     only <- results[[which(usable)]]
     return(new_answer(only$answer, "ensemble", question, only$chunks_used, trace,
-                      evidence = only$evidence, partial = TRUE,
+                      chunks_sent = member_sent(only), evidence = only$evidence, partial = TRUE,
                       notes = c(list(members = members, adjudication = "single member answered",
                                      answered_by = members[usable], truncated_calls = cut,
                                      failed_calls = failed), premise_notes),
@@ -185,7 +190,7 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
   new_answer(out$text,
              "ensemble", question,
              unique(unlist(lapply(results[usable], function(r) r$chunks_used))), trace,
-             evidence = ev,
+             chunks_sent = unique(unlist(lapply(results, member_sent))), evidence = ev,
              partial = !res$ok || any(!usable) || cut > 0L || length(member_partial) > 0L,
              notes = c(list(members = members, signatures = unname(sigs), truncated_calls = cut,
                             answered = members[usable],

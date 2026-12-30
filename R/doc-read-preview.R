@@ -60,12 +60,24 @@ preview_units <- function(d, target = 8L) {
   unname(split(seq_len(n), ceiling(seq_len(n) / size)))
 }
 
+#' The ids of the chunks in a unit, as text. The ids and not the rows: after a
+#' retrieval step the chunks are a subset that keeps the ids it had. Ids with
+#' gaps are listed as runs, up to six runs; more would crowd the outline.
+#' @noRd
+preview_unit_ids <- function(d, rows) {
+  ids <- sort(unique(as.integer(d$chunk_id[rows])))
+  n <- length(ids)
+  gaps <- sum(diff(ids) != 1L)
+  if (gaps == 0L) return(sprintf("%d-%d", ids[1], ids[n]))
+  if (gaps < 6L) agentic_id_text(ids) else sprintf("%d-%d (%d of them)", ids[1], ids[n], n)
+}
+
 #' The label a unit is known by, in the plan and in the outline.
 #' @noRd
 preview_label <- function(d, rows) {
   nm <- unique(as.character(d$section[rows]))
   nm <- nm[!is.na(nm) & nzchar(nm)]
-  if (length(nm)) nm[1] else sprintf("chunks %d-%d", min(rows), max(rows))
+  if (length(nm)) nm[1] else paste("chunks", preview_unit_ids(d, rows))
 }
 
 #' One line per unit: what it is, how big, and enough text to judge it by.
@@ -89,8 +101,8 @@ preview_outline <- function(d, units, budget, trace = NULL, spec = list()) {
       pages <- if (!length(pg)) "" else if (is.numeric(pg))
         sprintf("pp. %s-%s | ", page_text(min(pg)), page_text(max(pg)))
       else sprintf("pp. %s-%s | ", page_text(pg[1]), page_text(pg[length(pg)]))
-      sprintf("[%d] %s | chunks %d-%d | %stokens %d\n    opens: %s\n    ends: %s",
-              i, preview_label(d, rows), min(rows), max(rows), pages,
+      sprintf("[%d] %s | chunks %s | %stokens %d\n    opens: %s\n    ends: %s",
+              i, preview_label(d, rows), preview_unit_ids(d, rows), pages,
               sum(d$tokens[rows]),
               first_words(d$text[rows[1]], w),
               first_words(d$text[rows[length(rows)]], w))
@@ -464,6 +476,10 @@ read_preview <- function(chunks, question, client, spec, trace) {
              # Skimmed passages no single chunk holds, shown under their
              # section's chunks. Present only when there are some.
              if (unlocated > 0L) list(skim_unlocated = unlocated))
+  # Whether some of the document did not reach a model whole, or its evidence
+  # did not reach the answer request: what makes either return partial.
+  gaps <- failed > 0L || not_sent > 0L || any(treat == "skip") || degraded || truncated > 0L ||
+    cut > 0L || ev_dropped > 0L
   if (!nzchar(trimws(body))) {
     # Nothing was read, so with reread_on = "not_found" the sections that were
     # not read in full are read now, in one answer request.
@@ -477,7 +493,10 @@ read_preview <- function(chunks, question, client, spec, trace) {
     # The same counts the ordinary return carries. Omitting them left
     # `notes$skipped` NULL on exactly the run where everything was skipped,
     # which is the run somebody inspecting that field is looking at.
-    return(new_answer(.NOT_FOUND, "preview", question, integer(0), trace, partial = TRUE,
+    return(new_answer(.NOT_FOUND, "preview", question, integer(0), trace,
+                      # Every section skimmed and none with evidence is a
+                      # not-found like any other, as for `skim`.
+                      partial = gaps || (!is.null(rr$res) && !usable_text(rr$res)),
                       chunks_sent = unique(c(sent, rr$sent)),
                       notes = c(list(sections = n_units, plan = plan_tab,
                                      read = sum(treat == "read"), skimmed = sum(treat == "skim"),
@@ -486,7 +505,7 @@ read_preview <- function(chunks, question, client, spec, trace) {
                                      degraded = degraded,
                                      tokens_skipped = sum(d$tokens[skipped_rows]),
                                      tokens_truncated = truncated, dropped_chunks = ev_dropped,
-                                     reason = "the plan skipped every section, or every skim failed"),
+                                     reason = preview_empty_reason(treat, failed, not_sent, ev_dropped)),
                                 # With no skim answered and no re-read that was,
                                 # there was no reply to read: a failed read.
                                 if (is.null(rr$res)) skim_error else unanswered_note(rr$res),
@@ -523,7 +542,7 @@ read_preview <- function(chunks, question, client, spec, trace) {
       return(preview_reread_answer(rr, d, question, trace, spec, n_units, plan_tab, treat,
                                    demoted, failed, degraded, skipped_rows, truncated,
                                    ev_dropped, extra[setdiff(names(extra), "reread")],
-                                   unique(c(sent, rr$sent))))
+                                   sent))
     }
     if (!is.null(rr)) sent <- unique(c(sent, rr$sent))
     if (!is.null(rr$res)) {
@@ -540,8 +559,7 @@ read_preview <- function(chunks, question, client, spec, trace) {
              # A truncated skim is the same kind of gap as a skipped section:
              # part of the document did not reach any model. It counts here for
              # the same reason `skip` does.
-             partial = !res2$ok || failed > 0L || not_sent > 0L || any(treat == "skip") ||
-               degraded || truncated > 0L || cut > 0L || ev_dropped > 0L || reread_failed,
+             partial = !res2$ok || gaps || cut > 0L || reread_failed,
              notes = c(list(sections = n_units, plan = plan_tab,
                             read = sum(treat == "read"), skimmed = sum(treat == "skim"),
                             skipped = sum(treat == "skip"), demoted_to_skim = length(demoted),
@@ -549,6 +567,24 @@ read_preview <- function(chunks, question, client, spec, trace) {
                             tokens_skipped = sum(d$tokens[skipped_rows]),
                             tokens_truncated = truncated, dropped_chunks = ev_dropped),
                        reread_error %||% unanswered_note(res2), extra)), res2)
+}
+
+#' Why the answer request had nothing to be asked about: what the plan skipped,
+#' the skims that failed or that a limit refused, and the evidence that did
+#' not fit; or, with none of these, that the skims found nothing.
+#' @noRd
+preview_empty_reason <- function(treat, failed, not_sent, ev_dropped) {
+  n <- length(treat)
+  skipped <- sum(treat == "skip")
+  if (skipped == n) return("the plan skipped every section")
+  if (failed == n) return("every skim failed")
+  why <- c(if (skipped) sprintf("the plan skipped %d of %d sections", skipped, n),
+           if (failed) sprintf("%d skim(s) failed", failed),
+           if (not_sent) sprintf("a limit refused %d skim(s)", not_sent),
+           if (ev_dropped) sprintf("evidence from %d chunk(s) did not fit the answer request",
+                                   ev_dropped))
+  if (!length(why)) return("no section skimmed held evidence")
+  paste0("there was no evidence to answer from: ", paste(why, collapse = "; "))
 }
 
 #' Under reread_on = "not_found": the sections the plan did not have read in
@@ -593,7 +629,8 @@ preview_reread_answer <- function(rr, d, question, trace, spec, n_units, plan_ta
   sub <- d[rr$rows, , drop = FALSE]
   cut <- as.integer(reply_partial(rr$res))
   ans <- new_answer(rr$text, "preview", question, sub$chunk_id, trace, premise = rr$premise,
-             chunks_sent = sent,
+             # `sent` is what was shown before the re-read, which showed more.
+             chunks_sent = unique(c(sent, rr$sent)),
              evidence = evidence_table(sub$chunk_id, reader_source_text(sub), sub$page,
                                        sub$section, kind = "verbatim"),
              partial = rr$dropped > 0L || failed > 0L || degraded || truncated > 0L ||
