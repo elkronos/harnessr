@@ -370,6 +370,13 @@ check_whole <- function(x, what) {
   invisible(x)
 }
 
+#' A size of a design for print: four digits, and every digit before the
+#' decimal point of a larger one.
+#' @noRd
+design_count <- function(x) {
+  format(x, digits = min(15L, max(4L, nchar(sprintf("%.0f", x)))), scientific = FALSE)
+}
+
 #' @rdname hr_mdd
 #' @export
 print.hr_mdd <- function(x, ...) {
@@ -379,9 +386,9 @@ print.hr_mdd <- function(x, ...) {
                 sprintf(" (%s / %d contrasts, Holm worst case)", format(x$alpha), x$n_contrasts)
               } else ""))
   cat(sprintf("  %s items in %s clusters (m = %s, %s after cv %s), ICC_D %s: DE %s, n_eff %s\n",
-              format(x$n_items), format(signif(x$n_clusters, 4)), format(signif(x$m, 4)),
-              format(signif(x$m_adj, 4)), format(x$cv), format(x$icc),
-              format(signif(x$de, 4)), format(signif(x$n_eff, 4))))
+              design_count(x$n_items), design_count(x$n_clusters), design_count(x$m),
+              design_count(x$m_adj), format(x$cv), format(x$icc),
+              format(signif(x$de, 4)), design_count(x$n_eff)))
   cat(sprintf("  p_disc %s\n", format(x$p_disc)))
   if (identical(x$set_by, "floor")) {
     cat(sprintf(paste0("  Set by the bound for no discordant item (chance %.0f%%), not the closed ",
@@ -410,7 +417,7 @@ print.hr_n_needed <- function(x, ...) {
   } else {
     cl <- ceiling(x$n_clusters)
     items <- ceiling(cl * x$m - 1e-9)
-    where <- sprintf(" in %.0f clusters of %s", cl, format(x$m))
+    where <- sprintf(" in %.0f clusters of %s", cl, format(x$m, scientific = FALSE))
   }
   cat(sprintf("  n_eff %.0f effective items; DE %s, so %.0f items%s\n", ceiling(x$n_eff),
               format(signif(x$de, 4)), items, where))
@@ -568,7 +575,7 @@ hr_register_contrasts <- function(plan, contrasts, mdd) {
     gr_abort(sprintf(paste0(
       "The design has %s items in %s clusters, but the reference holds %d test or final ",
       "item(s) in %d cluster(s). Give hr_mdd() the design the benchmark will score."),
-      format(mdd$n_items), format(signif(mdd$n_clusters, 4)), n_ref, c_ref),
+      design_count(mdd$n_items), design_count(mdd$n_clusters), n_ref, c_ref),
       class = "gr_bad_setting")
   }
   tab <- data.frame(

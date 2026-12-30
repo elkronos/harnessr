@@ -1537,7 +1537,7 @@ report_registered_items <- function(bench, d, registration, mode) {
   if (!is.na(n_design) && n_scored < n_design) {
     problems <- c(problems, sprintf(paste0(
       "the report scores %d item(s) and the registered design has %s, so the design MDD ",
-      "the margin was checked against does not hold for it"), n_scored, format(n_design)))
+      "the margin was checked against does not hold for it"), n_scored, design_count(n_design)))
   }
   if (!length(problems)) return(character(0))
   what <- paste(problems, collapse = "; and ")
