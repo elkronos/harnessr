@@ -49,7 +49,7 @@ report_timeline <- function(rp) {
   }
   mark <- function(i, y, h, fill, title) {
     sprintf("<rect x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" fill=\"%s\"><title>%s</title></rect>",
-            num(x(i) - w / 2), num(y), num(w), num(h), fill, esc(mask_secrets(title)$text))
+            num(x(i) - w / 2), num(y), num(w), num(h), fill, esc(mask_secrets(report_url_text(title))$text))
   }
   out <- character(0)
   y <- 8

@@ -667,7 +667,8 @@ report_problems <- function(rp) {
   if (!nrow(ev)) return(NULL)
   status <- c(error = "failed", refusal = "refused, not sent", budget_stop = "stopped by a limit")
   df <- data.frame(status = unname(status[ev$kind]), step = ev$step, label = ev$label,
-                   reason = report_url_text(report_withhold(ev$detail, rp)), note = ev$note,
+                   reason = report_url_text(report_withhold(ev$detail, rp)),
+                   note = report_url_text(ev$note),
                    stringsAsFactors = FALSE)
   df$note[ev$kind == "error" & is.na(ev$note)] <- "not recovered"
   c(report_h(rp, "Refusals, budget stop and errors"), "<div class=\"problems\">",
@@ -794,7 +795,7 @@ report_events <- function(rp) {
                                    format(ev$at_utc, "%Y-%m-%d %H:%M:%S UTC", tz = "UTC")),
                    kind = ev$kind, label = ev$label, stringsAsFactors = FALSE)
   if (identical(rp$text, "collapsed")) df$detail <- report_url_text(ev$detail)
-  df$note <- ev$note
+  df$note <- report_url_text(ev$note)
   c(head,
     "<p>Local steps, errors, refusals and the budget stop, in the order they happened.</p>",
     report_table(df, paste0(rp$cap, "Events of the run"), numeric_cols = "step"))
@@ -845,7 +846,7 @@ report_typed_events <- function(rp) {
       }, character(1))
     }
     for (cl in setdiff(names(df), "step")) {
-      df[[cl]] <- mask_secrets(df[[cl]])$text
+      df[[cl]] <- mask_secrets(report_url_text(df[[cl]]))$text
     }
     out <- c(out, report_h(rp, titles[[type]]),
              report_table(df, paste0(rp$cap, titles[[type]]), numeric_cols = "step"))
