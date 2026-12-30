@@ -449,6 +449,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       break
     }
     idx <- seq.int(i, length.out = n)
+    if (parallel_ok && is.null(cl)) cl <- start()
     # Publish the whole batch before any worker receives it. A coordinator
     # can die after sending a job but before its worker enters the runner.
     owners <- if (parallel_ok) attr(cl, "pids")[seq_len(n)] else coordinator
@@ -464,17 +465,18 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       if (inherits(out_n, "error")) {
         # A worker died. The other runs of the batch go on to their end and
         # keep their own results; a run with no record is the failed one.
-        # The workers are started again for the rest.
+        # The workers are started again for the next batch, once the records
+        # of this one are written: a start that fails must not lose them.
         files <- vapply(idx, rec_file, "")
         pids <- attr(cl, "pids")[seq_len(n)]
         exp_cluster_stop(cl)
+        cl <- NULL
         exp_workers_wait(pids, files)
         failed <- out_n
         out_n <- lapply(files, function(f) {
           r <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
           if (is.null(r)) failed else r
         })
-        cl <- start()
       }
       out_n
     } else {

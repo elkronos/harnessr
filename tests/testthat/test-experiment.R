@@ -788,3 +788,44 @@ test_that("a registered contrast does not change its kind or its cost test", {
   again <- hr_contrast("a", "b", 0.1, cost_test = FALSE)
   expect_identical(harnessr:::exp_contrasts_merge(bare, again, c("a", "b"), TRUE), bare)
 })
+
+test_that("finished runs are kept when the workers cannot be started again", {
+  d <- withr::local_tempdir()
+  notes <- withr::local_tempdir()
+  # The first run dies once the other's record is on disk; after that no
+  # worker can be set up until the flag is gone.
+  flag <- file.path(notes, "died")
+  record <- file.path(d, "runs", "a", "t2", "seed-1", "record.rds")
+  runner <- function(arm, task, seed, run_dir) {
+    if (identical(task$answer, 1L)) {
+      tries <- 0L
+      while (is.null(tryCatch(suppressWarnings(readRDS(record)), error = function(e) NULL)) &&
+             tries < 1200L) {
+        Sys.sleep(0.05)
+        tries <- tries + 1L
+      }
+      file.create(flag)
+      quit(save = "no", status = 1)
+    }
+    cat("x\n", file = file.path(notes, paste0("ran-", task$answer)), append = TRUE)
+    list(correct = TRUE, spent_usd = 0.5)
+  }
+  setup <- function() if (file.exists(flag)) stop("no setup")
+  go <- function(n) {
+    suppressWarnings(hr_experiment(list(a = list()), exp_tasks(n), runner, d, seeds = 1, workers = 2,
+                                   worker_setup = setup))
+  }
+  expect_error(go(3), class = "hr_experiment_workers")
+  kept <- hr_experiment_read(d)
+  expect_identical(kept$task, c("t1", "t2"))
+  expect_identical(kept$status, c("error", "passed"))
+  unlink(flag)
+  ex <- go(3)
+  expect_identical(ex$task, c("t1", "t2", "t3"))
+  expect_identical(readLines(file.path(notes, "ran-2")), "x")
+  expect_identical(nrow(attr(ex, "interrupted")), 0L)
+  # With no run left, no new workers are needed.
+  unlink(file.path(d, list.files(d, all.files = TRUE, no.. = TRUE)), recursive = TRUE, expand = FALSE)
+  unlink(flag)
+  expect_identical(go(2)$status, c("error", "passed"))
+})
