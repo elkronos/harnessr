@@ -620,7 +620,8 @@ judge_steps_cost <- function(jt, from) {
   tmp <- hr_trace()
   tmp$steps <- steps
   cost <- hr_trace_cost(tmp)
-  tok <- function(f) sum(vapply(steps, function(s) as_int1(s$tokens[[f]], 0L), integer(1)))
+  # Summed in doubles: an integer sum past 2,147,483,647 is NA.
+  tok <- function(f) token_count(sum(vapply(steps, function(s) as_num1(s$tokens[[f]], 0), numeric(1))))
   # A request that failed before it sent a token costs nothing whatever
   # its model (hr_trace_cost()), so a missing price on its model leaves
   # the cost known and is not counted as unpriced.

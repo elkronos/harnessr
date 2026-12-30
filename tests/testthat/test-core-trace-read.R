@@ -350,7 +350,7 @@ test_that("malformed steps, errors and refusals fail with gr_replay_unreadable",
   bad(k, "steps\\[\\[1\\]\\]\\$tokens")
 })
 
-test_that("token counts summed from the steps stay in the integer range", {
+test_that("token counts summed from the steps are whole past the integer range", {
   run <- tr_run()
   j <- jsonlite::read_json(tr_saved(run$tr))
   j$summary <- NULL
@@ -360,7 +360,7 @@ test_that("token counts summed from the steps stay in the integer range", {
   expect_gte(length(chat), 2L)
   for (i in chat) j$steps[[i]]$tokens$input <- 2e9
   expect_no_warning(y <- hr_trace_read(j))
-  expect_identical(y$tokens_in, .Machine$integer.max)
+  expect_identical(y$tokens_in, 2e9 * length(chat))
 })
 
 test_that("a summary count above the integer range falls back to the steps", {
@@ -543,4 +543,56 @@ test_that("an escalation policy's state is saved and read back, so the effort lo
   j$effort_state$log[[1]]$calls <- "two"
   expect_error(hr_trace_read(as.character(jsonlite::toJSON(j, auto_unbox = TRUE, null = "null"))),
                "effort_state\\$log\\[\\[1\\]\\]\\$calls", class = "gr_replay_unreadable")
+})
+
+test_that("a token total past the integer range is read back, listed and reported whole", {
+  usage <- list(input = 2e9, output = 1L)
+  cl <- hr_mock_client(function(m, p) gr_result(TRUE, "ok", usage = usage))
+  tr <- hr_trace()
+  for (i in 1:2) suppressWarnings(hr_call(cl, "x", trace = tr))
+  expect_identical(tr$tokens_in, 4e9)
+  y <- expect_no_warning(hr_trace_read(tr_saved(tr)))
+  expect_identical(y$tokens_in, 4e9)
+  expect_identical(y$tokens_out, 2L)
+  expect_identical(hr_trace_summary(y)$tokens_in, 4e9)
+  # A total that is no whole number, or below 0, is counted from the steps.
+  for (bad in list(1.5, -1, "many")) {
+    j <- jsonlite::read_json(tr_saved(tr))
+    j$summary$tokens_in <- bad
+    expect_identical(hr_trace_read(j)$tokens_in, 4e9)
+  }
+  # In a store's table of runs, beside a run of ordinary size.
+  dir <- withr::local_tempdir()
+  st <- hr_store(file.path(dir, "s"))
+  hr_store_put(st, tr)
+  small <- hr_trace()
+  hr_call(hr_mock_client("ok"), "x", trace = small)
+  hr_store_put(st, small)
+  runs <- expect_no_warning(hr_store_runs(st))
+  expect_setequal(runs$tokens_in, c(4e9, small$tokens_in))
+  expect_true(is.integer(runs$tokens_out))
+  # In the tables of a report and of a corpus.
+  page <- withr::local_tempfile(fileext = ".html")
+  suppressWarnings(hr_trace_html(list(tr, small), page))
+  html <- paste(readLines(page, warn = FALSE), collapse = "\n")
+  runs_table <- sub("<h2.*", "", sub(".*<h2>Runs</h2>", "", html))
+  expect_match(runs_table, "4000000000", fixed = TRUE)
+  row <- expect_no_warning(harnessr:::corpus_row("d", "ok", trace = tr))
+  expect_identical(row$tokens_in, 4e9)
+  expect_identical(harnessr:::corpus_row("d", "ok", trace = small)$tokens_in, small$tokens_in)
+  cost <- suppressMessages(expect_no_warning(harnessr:::audit_cost(screening = list(trace = tr))))
+  expect_match(paste(cost, collapse = "\n"), "4000000000", fixed = TRUE)
+})
+
+test_that("a benchmark run's token total past the integer range is kept", {
+  usage <- list(input = 2e9, output = 1L)
+  cl <- hr_mock_client(function(m, p) gr_result(TRUE, "yes", usage = usage))
+  arm <- hr_arm("two", function(item, ctx) {
+    ctx$call("first")
+    ctx$call("second")$text
+  })
+  ref <- hr_reference(items = list(a = "x"), labels = "yes", cluster = "c", split = "test")
+  b <- suppressWarnings(hr_benchmark(list(arm), ref, runs = 1, client = cl,
+                                     governor = hr_governor(max_tokens_total = Inf, max_cost_usd = Inf)))
+  expect_equal(as.data.frame(b)$tokens_in, 4e9)
 })
