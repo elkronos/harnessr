@@ -328,6 +328,12 @@ conv_ledger_block <- function(conv, locked = FALSE) {
   mark_utf8(paste(lines, collapse = "\n"))
 }
 
+#' What a request carries in place of the ledger when a restart message
+#' holds one and every item of it has been dropped since.
+#' @noRd
+.hr_ledger_emptied <- paste("Decisions ledger: the ledger is now empty. The items the message",
+                            "at the restart of this conversation lists no longer hold.")
+
 #' The ledger block put into a packed request, as one user message just
 #' before the newest turn. Earlier requests' blocks are not kept, so a
 #' prompt cache matches only up to where the previous request put its block.

@@ -483,7 +483,8 @@ conversation_add <- function(conv, text, role, origin, tag, id = NULL, title = N
   }
   conv$turns[[length(conv$turns) + 1L]] <- list(
     id = as.integer(id), role = role, origin = origin, tag = tag,
-    text = mark_utf8(text), batch = conv$replies, title = title, masked = FALSE,
+    text = sendable_utf8(text), batch = conv$replies,
+    title = if (!is.null(title)) sendable_utf8(title), masked = FALSE,
     unmasked = 0L, finish = finish)
   id
 }
@@ -518,7 +519,10 @@ conversation_pack <- function(conv, max_output = NULL, restart = conv$restart) {
   if (!is.null(restart)) {
     # The restart message carries the ledger of its time; the request
     # repeats it only once it has changed.
+    # An emptied ledger has no block, so the request says that the restart
+    # message's items no longer hold.
     if (identical(block, restart$ledger)) block <- NULL
+    else if (is.null(block)) block <- .hr_ledger_emptied
     turns <- Filter(function(t) !t$id %in% restart$covered, turns)
     head <- restart$text
   }
