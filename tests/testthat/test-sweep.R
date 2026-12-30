@@ -291,20 +291,68 @@ test_that("rows that differ only in a unit or a time zone are both kept", {
   expect_identical(harnessr:::arm_config(plain), hr_hash(parts))
 })
 
-test_that("one clock time in two zones that share an abbreviation needs names given by hand", {
-  local_quiet()
-  arm <- function(d) hr_arm("m", function(item, ctx) format(d), params = list(d = d))
-  noon <- list(as.POSIXct("2026-01-01 12:00:00", tz = "Asia/Shanghai"),
-               as.POSIXct("2026-01-01 12:00:00", tz = "America/Chicago"))
-  expect_error(hr_sweep(arm, list(d = noon)), "Give `name` one string per row", class = "hr_bad_arm")
-  expect_no_message(got <- hr_sweep(arm, list(d = noon), name = c("china", "chicago")),
-                    class = "hr_sweep_collapsed")
-  expect_named(got, c("china", "chicago"))
-})
-
 test_that("a printed arm gives a setting with its unit", {
   arm <- hr_arm("m", function(item, ctx) "a",
                 params = list(d = as.difftime(5, units = "mins"), on = as.Date("2026-01-01"),
                               at = as.POSIXct("2026-01-01 12:00:00", tz = "UTC"), f = factor("x"), k = 0.5))
   expect_output(print(arm), "d = 5 mins, on = 2026-01-01, at = 2026-01-01 12:00:00 UTC, f = x, k = 0.5", fixed = TRUE)
+})
+
+test_that("settings that differ in what their text leaves out are arms with names and param values of their own", {
+  local_quiet()
+  arm <- function(d) hr_arm("m", function(item, ctx) format(d), params = list(d = d))
+  noon <- function(tz) as.POSIXct("2026-01-01 12:00:00", tz = tz)
+  got <- hr_sweep(arm, list(d = list(noon("Asia/Shanghai"), noon("America/Chicago"))))
+  want <- c("2026-01-01 12:00:00 +0800 Asia/Shanghai", "2026-01-01 12:00:00 -0600 America/Chicago")
+  expect_named(got, paste0("m:d=", want))
+  expect_identical(unique(bench_quiet(got)$param.d), want)
+  factory <- function(p) function(x) paste(p, x)
+  pairs <- list(units = list(structure(1, unit = "mg"), structure(1, unit = "g")),
+                zones = list(noon("UTC"), noon("Etc/UTC")), types = list(1L, 1), text = list("1", 1),
+                closures = list(factory("a"), factory("b")))
+  for (nm in names(pairs)) {
+    run <- function(d) hr_arm("m", function(item, ctx) "a", params = list(d = d))
+    got <- hr_sweep(run, list(d = pairs[[nm]]))
+    expect_length(got, 2L)
+    col <- unique(bench_quiet(got)$param.d)
+    expect_identical(names(got), paste0("m:d=", col), info = nm)
+    # Named by hand, the column still tells them apart.
+    byhand <- hr_sweep(run, list(d = pairs[[nm]]), name = c("one", "two"))
+    expect_identical(unique(bench_quiet(byhand)$param.d), col, info = nm)
+  }
+  # The mark is of the value, so it does not move with the rest of the arm.
+  mark <- function(add) names(hr_sweep(function(d) hr_arm("m", function(item, ctx) add, params = list(d = d)),
+                                       list(d = pairs$units)))
+  expect_identical(mark(1), mark(2))
+  expect_match(mark(1), "^m:d=1 #[0-9a-f]{6}$")
+  # Names and values that were apart stay as they were.
+  got <- hr_sweep(function(d, k) hr_arm("m", function(item, ctx) "a", params = list(d = d, k = k)),
+                  data.frame(d = c(1, 1, 2), k = c("a", "b", "a")))
+  expect_named(got, c("m:d=1,k=a", "m:d=1,k=b", "m:d=2,k=a"))
+  expect_identical(unique(bench_quiet(got)$param.d), c(1, 2))
+  # Alike in every value, and still two configurations.
+  n <- 0
+  got <- hr_sweep(function(d) {
+    n <<- n + 1
+    hr_arm("m", function(item, ctx) "a", params = list(n = n))
+  }, data.frame(d = c(1, 1)))
+  expect_match(names(got), "^m:d=1 #[0-9a-f]{6}$")
+  expect_identical(paste0("m:d=", unique(bench_quiet(got)$param.d)), names(got))
+})
+
+test_that("a param column that mixes numbers and text has a number as the arm's name has it", {
+  local_quiet()
+  arm <- function(k) hr_arm("a", function(item, ctx) "a", params = list(k = k))
+  got <- hr_sweep(arm, list(k = list(100000, "all", 0.35)))
+  expect_named(got, c("a:k=100000", "a:k=all", "a:k=0.35"))
+  expect_identical(unique(bench_quiet(got)$param.k), c("100000", "all", "0.35"))
+  col <- function(...) {
+    arms <- lapply(list(...), function(v) harnessr:::arm_annotate(hr_arm("m", function(item, ctx) 1), settings = list(k = v)))
+    names(arms) <- letters[seq_along(arms)]
+    harnessr:::bench_param_columns(data.frame(arm = names(arms)), arms)$param.k
+  }
+  expect_identical(col(TRUE, 100000, NA), c("TRUE", "100000", NA))
+  # One kind of value keeps its type, whatever is missing.
+  expect_identical(col(NA, 100000, 2L), c(NA, 100000, 2))
+  expect_identical(col(NA, "a"), c(NA, "a"))
 })

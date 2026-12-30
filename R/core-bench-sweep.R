@@ -1,13 +1,15 @@
 # core-bench-sweep.R: one arm per row of a grid of settings, the settings each
 # arm records, and the check that a swept setting changed what was sent.
 #
-# An arm may carry three attributes besides its fields, which this file reads
+# An arm may carry these attributes besides its fields, which this file reads
 # and hr_arm()'s hash leaves out: `hr_settings`, the named settings it was
 # built with, which hr_benchmark() turns into param.<name> columns;
+# `hr_setting_text`, set by hr_sweep(), the text of those settings that would
+# read as another arm's does (sweep_texts());
 # `hr_config`, a hash of what the arm will do whatever it is called, which two
 # arms share only when they run the same configuration; and `hr_rebuild` with
 # `hr_known`, a function that builds the arm again with some settings changed
-# and the names it accepts. gr_arm() and hr_chain() set all four; an arm made
+# and the names it accepts. gr_arm() and hr_chain() set all but the text; an arm made
 # by hr_arm() alone has none, and its configuration is its fields other than
 # its name.
 
@@ -72,11 +74,12 @@
 #'   place of the base arm's name; or one string per row. A number is
 #'   written to 7 significant digits, or more where two arms would else
 #'   have the same name. Where the names are still the same, a `POSIXct`
-#'   date-time gets its zone's abbreviation. Two date-times with one clock
-#'   time in two zones that share an abbreviation (`CST` is used in China,
-#'   in Taiwan and in Chicago) are two arms with one name, which is
-#'   an error: give one string per row for them. Their `param.<name>`
-#'   column still reads the same for both, so compare them by arm.
+#'   date-time gets its offset and the time zone it was declared in, as in
+#'   `2026-01-01 12:00:00 +0800 Asia/Shanghai`, or the abbreviation of the
+#'   session's zone when none was declared. Values that differ in something
+#'   their text does not show (two functions, `1L` and `1`, 1 mg and 1 g) get
+#'   the first six characters of the value's hash, as in `<function> #af2649`,
+#'   in the name and in the `param.<name>` column.
 #' @return A list of [hr_arm()] objects named by arm, one per distinct row,
 #'   each with its row's settings recorded.
 #' @seealso [hr_benchmark()], [hr_sweep_check()], [gr_arm()], [hr_chain()],
@@ -140,8 +143,9 @@ hr_sweep <- function(base, grid, name = NULL) {
              class = "hr_bad_arm")
   }
   named <- length(name) == n
-  label <- function(arm, row, digits = 7L, text = format_setting_value) {
+  label <- function(arm, row, digits = 7L, text = format_setting_value, marked = NULL) {
     values <- vapply(row, text, "", digits = digits)
+    values[names(marked)] <- marked
     paste0(if (is.null(name)) arm$name else name, ":",
            paste(sprintf("%s=%s", names(row), values), collapse = ","))
   }
@@ -173,13 +177,27 @@ hr_sweep <- function(base, grid, name = NULL) {
       arms[[i]] <- arm_rename(built[[i]], nms[i])
     }
   }
-  # Still alike: the same clock time in two time zones, told apart by the
-  # zone's abbreviation. Two zones that share one (CST in China and in Chicago)
-  # stay alike, and need names given by hand.
+  # Still alike: the same clock time in two time zones, told apart by the zone.
   if (!named) for (i in which(nms %in% nms[duplicated(nms)])) {
     nms[i] <- label(built[[i]], rows[[i]], 17L, param_text)
     arms[[i]] <- arm_rename(built[[i]], nms[i])
   }
+  # And then what no text of the value shows. What tells two arms apart goes in
+  # their param columns as well, or those would pool the two.
+  texts <- sweep_texts(rows)
+  if (!named) for (i in which(nms %in% nms[duplicated(nms)])) {
+    nms[i] <- label(built[[i]], rows[[i]], 17L, param_text, texts[[i]])
+    arms[[i]] <- arm_rename(built[[i]], nms[i])
+  }
+  # Alike in every value: only the configurations differ.
+  if (!named) for (i in which(nms %in% nms[duplicated(nms)])) {
+    k <- names(rows[[i]])[length(rows[[i]])]
+    text <- if (k %in% names(texts[[i]])) texts[[i]][[k]] else param_text(rows[[i]][[k]])
+    texts[[i]][k] <- paste0(text, " #", substr(config[!dup][i], 1L, 6L))
+    nms[i] <- label(built[[i]], rows[[i]], 17L, param_text, texts[[i]])
+    arms[[i]] <- arm_rename(built[[i]], nms[i])
+  }
+  for (i in which(lengths(texts) > 0L)) attr(arms[[i]], "hr_setting_text") <- texts[[i]]
   repeated <- unique(nms[duplicated(nms)])
   if (length(repeated)) {
     gr_abort(sprintf("Arm names must be unique; repeated: %s. Give `name` one string per row.",
@@ -301,6 +319,35 @@ sweep_row <- function(grid, i) {
   lapply(row, function(v) { if (inherits(v, "AsIs")) class(v) <- setdiff(class(v), "AsIs"); v })
 }
 
+#' For each row of a sweep, the settings that its param.<name> column would give
+#' the same value as another row's though they differ, each as its text with the
+#' first characters of a hash of the value: a named character vector.
+#' @noRd
+sweep_texts <- function(rows) {
+  out <- lapply(rows, function(r) character())
+  for (k in names(rows[[1L]])) {
+    vals <- lapply(rows, `[[`, k)
+    col <- param_values(vals)
+    for (g in split(seq_along(col), match(col, col))) {
+      if (length(g) < 2L || is.na(col[g[1L]])) next
+      ids <- vapply(vals[g], setting_id, "")
+      if (length(unique(ids)) < 2L) next
+      for (i in seq_along(g)) {
+        out[[g[i]]][k] <- paste0(param_text(vals[[g[i]]]), " #", substr(ids[i], 1L, 6L))
+      }
+    }
+  }
+  out
+}
+
+#' A hash of one setting's value: with what its functions read, its attributes,
+#' its unit and its time zone, and nothing of the arm it is in.
+#' @noRd
+setting_id <- function(v) {
+  x <- fingerprint_value(v, follow = TRUE)
+  hr_hash(list(x, setting_units(x)))
+}
+
 #' Stop when a grid has a column the base cannot take, naming the ones it can.
 #' @noRd
 sweep_check_names <- function(given, known, what) {
@@ -399,16 +446,15 @@ arm_rename <- function(arm, name) {
   if (identical(arm$name, name)) return(arm)
   out <- hr_arm(name, arm$run, params = arm$params, derived_from = arm$derived_from,
                 version = arm$version)
-  for (a in c("hr_settings", "hr_config", "hr_rebuild", "hr_known", "hr_steps", "hr_flow")) {
+  for (a in c("hr_settings", "hr_setting_text", "hr_config", "hr_rebuild", "hr_known", "hr_steps", "hr_flow")) {
     attr(out, a) <- attr(arm, a, exact = TRUE)
   }
   out
 }
 
 #' The param.<name> columns of a benchmark, one value per row: each arm's
-#' recorded setting, NA for an arm that does not record it. A column of
-#' single values keeps their type; any other value is written as text, a
-#' date or another value with a class among them.
+#' recorded setting, NA for an arm that does not record it. A setting that
+#' hr_sweep() marked (sweep_texts()) is written as its text there.
 #' @noRd
 bench_param_columns <- function(out, arms) {
   sets <- lapply(arms, arm_settings)
@@ -416,29 +462,54 @@ bench_param_columns <- function(out, arms) {
   at <- match(out$arm, names(arms))
   for (k in keys) {
     vals <- lapply(sets, function(s) s[[k]])
-    simple <- vapply(vals, function(v) is.null(v) ||
-                       (is.atomic(v) && length(v) == 1L && is.null(names(v)) &&
-                          !is.object(v)), logical(1))
-    col <- if (all(simple)) {
-      unlist(lapply(vals, function(v) if (is.null(v)) NA else v), use.names = FALSE)
-    } else {
-      vapply(vals, param_text, character(1))
-    }
+    marked <- lapply(arms, function(a) {
+      text <- attr(a, "hr_setting_text", exact = TRUE)
+      if (k %in% names(text)) text[[k]]
+    })
+    has <- which(lengths(marked) > 0L)
+    col <- param_values(vals, text = length(has) > 0L)
+    col[has] <- unlist(marked[has], use.names = FALSE)
     out[[paste0("param.", k)]] <- col[at]
   }
   out
 }
 
+#' Values of one setting as a param.<name> column has them. Single values that
+#' are all numbers, or all of one other type, keep their type; any others are
+#' written as text, a date or another value with a class among them. `text`
+#' writes them so in any case.
+#' @noRd
+param_values <- function(vals, text = FALSE) {
+  simple <- vapply(vals, function(v) is.null(v) ||
+                     (is.atomic(v) && length(v) == 1L && is.null(names(v)) &&
+                        !is.object(v)), logical(1))
+  if (!all(simple)) return(vapply(vals, param_text, character(1), USE.NAMES = FALSE))
+  vals <- lapply(vals, function(v) if (is.null(v)) NA else v)
+  gone <- vapply(vals, is.na, NA)
+  kind <- vapply(vals[!gone], function(v) if (is.numeric(v)) "number" else typeof(v), "")
+  if (!text && length(unique(kind)) < 2L) return(unlist(vals, use.names = FALSE))
+  # Not as unlist() joins them, which writes 100000 as "1e+05".
+  out <- rep(NA_character_, length(vals))
+  out[!gone] <- vapply(vals[!gone], param_text, character(1))
+  out
+}
+
 #' One setting's value as the text of a param.<name> column: a number to 15
-#' digits, where an arm's name has 7, and a POSIXct with its zone's
-#' abbreviation, which an arm's name has only where names would else be alike.
-#' Two zones can share an abbreviation, and then read the same here.
+#' digits, where an arm's name has 7, and a POSIXct with its offset and the zone
+#' it was declared in, which an arm's name has only where names would else be
+#' alike. A zone's abbreviation is written when that is the zone's name (UTC),
+#' or when none was declared: two zones can share one (CST).
 #' @noRd
 param_text <- function(v, digits = 15L) {
   if (is.null(v)) return(NA_character_)
   if (is.object(v) && is.atomic(v) && length(v) == 1L) {
     if (is.na(v)) return(NA_character_)
-    if (inherits(v, "POSIXct")) return(paste(format_setting_value(v), format(v, "%Z")))
+    if (inherits(v, "POSIXct")) {
+      zone <- attr(v, "tzone", exact = TRUE)[1L]
+      short <- format(v, "%Z")
+      declared <- is_nonblank(zone) && !identical(zone, short)
+      return(paste(format_setting_value(v), if (declared) paste(format(v, "%z"), zone) else short))
+    }
   }
   format_setting_value(v, digits = digits)
 }
