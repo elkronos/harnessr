@@ -164,3 +164,31 @@ test_that("a backend handler that reads the environment gets the key in parallel
   entries <- function(dir) sort(basename(list.files(dir, recursive = TRUE)))
   expect_identical(entries(cache_dir), entries(keyless_dir))
 })
+
+test_that("a key set as an option reaches the items of a batch, and does not stay", {
+  withr::local_envvar(OPENAI_API_KEY = NA, ANTHROPIC_API_KEY = NA)
+  withr::local_options(harnessr.api_key = fake_key)
+  key_of <- function(cl) harnessr:::messages_key_value(cl$api_key)
+  # Without the future packages the batch runs here, and says so.
+  batch <- function(cl) suppressWarnings(harnessr:::gr_lapply(1:4, function(i, trace) {
+    key_of(cl)
+  }, parallel = TRUE, workers = 2, client = cl), classes = "gr_parallel_unavailable")
+  cl <- hr_client(model = "m", api = "messages")
+  expect_identical(batch(cl), rep(list(fake_key), 4))
+  # A client's own key comes first.
+  own <- hr_client(model = "m", api = "messages", api_key = "sk-own")
+  expect_identical(batch(own), rep(list("sk-own"), 4))
+
+  # As in a worker: the option is there for the item alone.
+  ctx <- harnessr:::new_hr_ctx(key_option = fake_key)
+  expect_false(any(grepl(fake_key, harnessr:::format_hr_ctx(ctx), fixed = TRUE)))
+  wrapped <- harnessr:::worker_item(function(item, trace) {
+    if (item == 2) stop("boom")
+    getOption("harnessr.api_key")
+  }, ctx, NULL)
+  withr::local_options(harnessr.api_key = NULL)
+  expect_identical(wrapped(1)$value, fake_key)
+  expect_null(getOption("harnessr.api_key"))
+  expect_s3_class(wrapped(2)$error, "error")
+  expect_null(getOption("harnessr.api_key"))
+})

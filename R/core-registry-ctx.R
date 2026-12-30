@@ -17,6 +17,9 @@
 #'   client gets "" (see gr_lapply()). The snapshot holds it and worker_item()
 #'   sets it in the environment for each item. It is never in a hash, a trace,
 #'   the ledger or the output of format_hr_ctx().
+#' @param key_option The harnessr.api_key option a worker sets for each item,
+#'   or "" for none. A Messages client reads it and never OPENAI_API_KEY,
+#'   which is where `key` goes. It is kept out of the same places as `key`.
 #' @param opts The options a worker applies, or an empty list to leave them.
 #' @param regs What worker_state() returned, or an empty list.
 #' @param parent_meta The run trace's meta, copied onto each item's trace.
@@ -31,11 +34,14 @@
 #' @noRd
 new_hr_ctx <- function(key = "", opts = list(), regs = list(), parent_meta = list(),
                        governor = NULL, draw = NULL, globals = list(),
-                       packages = character(0), notes = NULL) {
+                       packages = character(0), notes = NULL, key_option = "") {
   bad <- function(what) {
     gr_abort(sprintf("A run snapshot needs %s.", what), class = "gr_bad_ctx")
   }
   if (!is.character(key) || length(key) != 1L || is.na(key)) bad("`key` as one string")
+  if (!is.character(key_option) || length(key_option) != 1L || is.na(key_option)) {
+    bad("`key_option` as one string")
+  }
   if (!is.list(opts)) bad("`opts` as a list")
   if (!is.list(regs)) bad("`regs` as a list")
   if (!is.list(parent_meta)) bad("`parent_meta` as a list")
@@ -50,7 +56,7 @@ new_hr_ctx <- function(key = "", opts = list(), regs = list(), parent_meta = lis
   }
   structure(list(key = key, opts = opts, regs = regs, parent_meta = parent_meta,
                  governor = governor, draw = draw, globals = globals,
-                 packages = unique(packages), notes = notes),
+                 packages = unique(packages), notes = notes, key_option = key_option),
             class = "hr_ctx")
 }
 
@@ -77,7 +83,7 @@ format_hr_ctx <- function(ctx) {
   gov <- ctx$governor
   draw <- ctx$draw
   c("<hr_ctx>",
-    paste0("  key: ", if (nzchar(ctx$key)) "set" else "none"),
+    paste0("  key: ", if (nzchar(ctx$key) || nzchar(ctx$key_option)) "set" else "none"),
     paste0("  options: ", if (length(ctx$opts)) sprintf("%d applied", length(ctx$opts)) else "left as they are"),
     paste0("  registries: ", names_or(ctx$regs$core),
            sprintf("; %d layer provider(s)", length(ctx$regs$layers))),
