@@ -146,7 +146,7 @@ ag_swarm <- function(tasks, client, config = hr_config("automated"), dir, max_us
   work <- lapply(names(tasks), function(n) {
     list(id = n, cluster = n, task = tasks[[n]], config = configs[[n]],
          hash = hr_hash(list(tasks[[n]][setdiff(names(tasks[[n]]), c("repo", "hash"))],
-                             hr_config_hash(configs[[n]]))))
+                             ag_config_key(configs[[n]]))))
   })
   names(work) <- names(tasks)
   setup <- ag_swarm_setup(tasks, configs, client, model, sandbox, worker_setup)

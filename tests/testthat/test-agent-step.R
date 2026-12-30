@@ -187,3 +187,52 @@ test_that("a saved agent is not asked again", {
   expect_identical(flow(TRUE)$run("x", list(client = client())), "said")
   expect_identical(asked, 1)
 })
+
+test_that("the code a configuration only names is part of the work's identity", {
+  local_registries()
+  st <- harnessr:::ag_state
+  sets <- st$prompt_sets
+  withr::defer(st$prompt_sets <- sets)
+  tool <- function(fn) ag_tool("score_it", fn, "Scores.")
+  parts <- function(task) list(task)
+  ids <- function(cfg) {
+    c(step = attr(ag_step("fix", "Do it.", config = cfg), "fingerprint"),
+      arm = harnessr:::exp_arm_hash(cfg), edits = ag_edits_arm(cfg)$hash,
+      swarm = ag_swarm_arm(cfg, parts)$hash)
+  }
+  # A configuration that names nothing is known by its hash, as it was.
+  plain <- hr_config("automated")
+  expect_identical(harnessr:::exp_arm_hash(plain), hr_config_hash(plain))
+  expect_identical(harnessr:::ag_config_key(plain), hr_config_hash(plain))
+
+  one <- function(x = 1) "one"
+  tool(one)
+  cfg <- hr_config("automated", tools.extra = "score_it")
+  first <- ids(cfg)
+  expect_length(first, 4L)
+  expect_identical(ids(cfg), first)
+  tool(function(x = 1) "two")
+  expect_false(any(ids(cfg) == first))
+  tool(one)
+  expect_identical(ids(cfg), first)
+  expect_identical(harnessr:::exp_arm_hash(cfg), harnessr:::ag_config_key(cfg))
+
+  # A tool registered without a version is known by its code.
+  bare <- function(fn) hr_register("tool", "bare_it", fn, tool = hr_tool("bare_it", "Bare."))
+  bare(function(args, ctx) "one")
+  cfg <- hr_config("automated", tools.extra = "bare_it")
+  first <- ids(cfg)
+  bare(function(args, ctx) "two")
+  expect_false(any(ids(cfg) == first))
+  # One that is gone does not stop a step from being made.
+  st$tools[["bare_it"]] <- NULL
+  expect_no_error(ids(cfg))
+
+  # So is a prompt set of one's own, registered in a new session.
+  cfg <- hr_config("automated", prompts.set = "mine")
+  ag_prompt_set("mine", list(empty_patch = "One."))
+  first <- ids(cfg)
+  st$prompt_sets <- sets
+  ag_prompt_set("mine", list(empty_patch = "Two."))
+  expect_false(any(ids(cfg) == first))
+})

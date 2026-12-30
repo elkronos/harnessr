@@ -1260,6 +1260,33 @@ ag_extra_tool_record <- function(extra) {
   })
 }
 
+#' What a configuration names and does not hold: the tools of `tools.extra`,
+#' each with its definition and its version (a hash of its code when it has
+#' none), and the id of a prompt set of your own. The name is all that
+#' hr_config_hash() covers. NULL when it names none; one not registered yet is
+#' left out. The shipped prompt sets never change, so they are left out too.
+#' @noRd
+ag_config_code <- function(values) {
+  tools <- ag_state$tools[intersect(as.character(values[["tools.extra"]]), names(ag_state$tools))]
+  tools <- lapply(unname(tools), function(e) {
+    list(tool = unclass(e$tool),
+         version = e$version %ag||% hr_hash(paste(deparse(e$fn), collapse = "\n")))
+  })
+  set <- values[["prompts.set"]]
+  own <- if (ag_is_string(set)) ag_state$prompt_sets[[set]]
+  c(if (length(tools)) list(tools = tools),
+    if (!is.null(own)) list(prompt_set = ag_prompt_id(set, own)))
+}
+
+#' The identity of a configuration's work: its hash, and with it what it names
+#' (ag_config_code()). The core's exp_arm_hash() makes the same for an arm.
+#' @noRd
+ag_config_key <- function(config) {
+  code <- ag_config_code(config$values)
+  hash <- hr_config_hash(config)
+  if (is.null(code)) hash else hr_hash(list(config = hash, code = code))
+}
+
 #' The first messages of a run: the system prompt (the repository's
 #' instruction files, how to work, and the data framing when on) and the task.
 #' @noRd

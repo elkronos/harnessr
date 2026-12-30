@@ -121,7 +121,7 @@ ag_swarm_arm <- function(config, parts) {
     parts <- stats::setNames(lapply(names(parts), function(id) ag_swarm_parts(parts[[id]], id)),
                              names(parts))
   }
-  hash <- hr_hash(list(kind = "ag_swarm_arm", version = 1L, config = hr_config_hash(config),
+  hash <- hr_hash(list(kind = "ag_swarm_arm", version = 1L, config = ag_config_key(config),
                        parts = if (inherits(parts, "ag_swarm_planner")) {
                          ag_swarm_planner_key(parts)
                        } else parts))

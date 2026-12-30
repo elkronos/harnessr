@@ -63,7 +63,9 @@
 #'   with the patch of the step before it applied.
 #' @param max_input_chars The most characters given to the agent from the steps
 #'   before it.
-#' @param version The step's version, one string.
+#' @param version The step's version, one string. The code of the tools that
+#'   `config` names in `tools.extra`, and the texts of a prompt set of your own,
+#'   as registered when the step is made, are part of the step's identity.
 #' @return A step (see [hr_step()]). It returns an object of class
 #'   `ag_step_result`, a list of `name`, `text` (the agent's reply), `status` (as
 #'   [ag_run()] and [hr_tool_loop()] name it), `passed` (whether a coding agent's
@@ -133,7 +135,7 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
   given$model <- model
   kind <- if (!is.null(config)) "coding" else if (!is.null(tools)) "tools" else "answer"
   # What the step's identity covers beyond its settings.
-  fixed <- list(kind = kind, start = start, config = if (!is.null(config)) hr_config_hash(config),
+  fixed <- list(kind = kind, start = start, config = if (!is.null(config)) ag_config_key(config),
                 tools = lapply(tools, `[[`, "tool"),
                 client = if (is.list(client)) list(client[["api"]], client[["base_url"]], client[["model"]]))
   # In an environment, which a step's fingerprint does not look into: a new

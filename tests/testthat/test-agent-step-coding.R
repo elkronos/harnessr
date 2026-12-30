@@ -81,3 +81,22 @@ test_that("a coding agent gets no more than the flow has left, and needs a task 
   expect_error(run(flow(0.5), tr = hr_trace(governor = hr_governor(allowed_models = "another"))),
                "not one the run allows", class = "ag_step_failed")
 })
+
+test_that("a saved coding step runs again once a tool it is offered was corrected", {
+  local_registries()
+  step_model(output_usd = 100)
+  task <- ag_task(step_repo(), "Make f() add one.", test = "testthat", id = "add")
+  dir <- withr::local_tempdir()
+  run <- function(says) {
+    ag_tool("score_it", eval(bquote(function(x = 1) .(says))), "Scores.")
+    tr <- hr_trace()
+    flow <- hr_flow(ag_step("fix", "Do it.", model = "step-model",
+                            config = hr_config("automated", repair.rounds = 0, tools.extra = "score_it")),
+                    name = "f", max_usd = 2, save_dir = dir)
+    flow$run(task, list(client = hr_script_client(step_fix()), trace = tr))
+    tr$calls
+  }
+  expect_identical(run("one"), 2L)
+  expect_identical(run("one"), 0L)
+  expect_identical(run("two"), 2L)
+})
