@@ -259,9 +259,7 @@ ag_swarm_folder <- function(dir, tasks, planner) {
     ag_abort(sprintf("'%s' holds files that are not a swarm's. Give an empty or a new folder.", dir),
              "gr_bad_setting")
   }
-  base <- unique(vapply(refs, function(r) {
-    ag_git(c("-C", repo, "rev-parse", "--verify", paste0(r, "^{commit}")))
-  }, ""))
+  base <- unique(vapply(refs, function(r) ag_commit_of(repo, r), ""))
   if (length(base) > 1L) {
     ag_abort("The tasks of a swarm must start from one commit (`ref`).", "gr_bad_setting")
   }

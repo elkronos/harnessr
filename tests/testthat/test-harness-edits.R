@@ -371,3 +371,26 @@ test_that("a stop during any request of the editor ends the arm as stopped", {
     expect_identical(got$rec$edits_note, "asked to stop")
   }
 })
+
+test_that("every run of the arm starts from one commit", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  first <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  x <- edits_client(method = list(text = habit), domain = list(text = fact),
+                    combine = list(keep("method", habit, "- Round 1: passed.")),
+                    solve = function(s) if (grepl(habit, s, fixed = TRUE)) "x + 1" else "x + 2")
+  moved <- FALSE
+  client <- hr_mock_client(function(messages, params) {
+    if (!moved && grepl("HOW TO WORK", messages[[1]]$content)) {
+      moved <<- TRUE
+      ag_toy_commit(repo)
+    }
+    hr_call(x$client, messages)
+  })
+  dir <- withr::local_tempdir()
+  task <- ag_task(repo, "Make f add one.", test = "testthat", id = "toy")
+  ag_experiment_runner(client, model = "mock-model")(
+    ag_edits_arm(hr_config("automated", repair.rounds = 0)), task, 1L, dir)
+  expect_true(moved)
+  expect_identical(ag_base_commits(dir), rep(first, 3))
+})

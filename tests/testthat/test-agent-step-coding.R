@@ -81,3 +81,59 @@ test_that("a coding agent gets no more than the flow has left, and needs a task 
   expect_error(run(flow(0.5), tr = hr_trace(governor = hr_governor(allowed_models = "another"))),
                "not one the run allows", class = "ag_step_failed")
 })
+
+test_that("the coding steps of one flow start from one commit, after a wait for a person too", {
+  local_registries()
+  step_model()
+  repo <- step_repo()
+  first <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  task <- ag_task(repo, "Make f() add one.", id = "add")
+  coder <- function(name, dir, ...) {
+    ag_step(name, "Do it.", config = hr_config("automated"), client = hr_mock_client("Done."),
+            model = "step-model", max_usd = 1, run_dir = dir, ...)
+  }
+  move <- hr_step("move", function(input, ctx) ag_toy_commit(repo))
+  dir <- withr::local_tempdir()
+  flow <- hr_flow(one = coder("one", dir), move = move,
+                  two = hr_node(coder("two", dir), input = "item"), name = "f", max_usd = 3)
+  flow$run(task, list(trace = hr_trace()))
+  expect_identical(ag_base_commits(dir), rep(first, 2))
+  # A flow that a person holds up, with a commit made in between.
+  first <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  dir <- withr::local_tempdir()
+  saved <- withr::local_tempdir()
+  flow <- hr_flow(one = coder("one", dir),
+                  two = hr_node(coder("two", dir), input = "item", wait_for = "person"),
+                  name = "g", max_usd = 3, save_dir = saved)
+  expect_error(flow$run(task, list(trace = hr_trace())), class = "hr_flow_waits")
+  ag_toy_commit(repo, text = "again")
+  hr_flow_answer(saved, "two")
+  flow$run(task, list(trace = hr_trace()))
+  expect_identical(ag_base_commits(dir), rep(first, 2))
+  # A step's own task may name another commit, and gets it.
+  dir <- withr::local_tempdir()
+  flow <- hr_flow(one = coder("one", dir), move = hr_step("move", function(input, ctx) {
+    ag_toy_commit(repo, text = "third")
+  }), two = coder("two", dir, task = function(input, ctx) ag_task(repo, "Go on.", id = "next", ref = input)),
+  name = "h", max_usd = 3)
+  flow$run(task, list(trace = hr_trace()))
+  expect_length(unique(ag_base_commits(dir)), 2L)
+})
+
+test_that("the coding steps of a chain in a benchmark start from one commit", {
+  local_registries()
+  step_model(output_usd = 1)
+  repo <- step_repo()
+  first <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  task <- ag_task(repo, "Make f() add one.", id = "add")
+  dir <- withr::local_tempdir()
+  coder <- function(name) {
+    ag_step(name, "Do it.", config = hr_config("automated"), client = hr_mock_client("Done."),
+            model = "step-model", max_usd = 1, run_dir = dir, task = function(input, ctx) task)
+  }
+  chain <- hr_chain(coder("one"), hr_step("move", function(input, ctx) ag_toy_commit(repo)), coder("two"),
+                    hr_step("last", function(input, ctx) "x"), name = "c")
+  ref <- hr_reference(list(q1 = "a"), "x", "a", split = "test")
+  suppressWarnings(suppressMessages(hr_benchmark(chain, ref, runs = 1, client = hr_mock_client("x"))))
+  expect_identical(ag_base_commits(dir), rep(first, 2))
+})

@@ -519,7 +519,9 @@ bench_ctx <- function(client, trace, run, item_id, arm) {
        },
        # For a step that keeps a trace of its own: what the run has left, and
        # a way to add what the step used.
-       left = trace_shares(trace)$left, add_trace = trace_shares(trace)$add_trace)
+       left = trace_shares(trace)$left, add_trace = trace_shares(trace)$add_trace,
+       # What the steps of one run must agree on (see hr_flow()).
+       once = run_once())
 }
 
 #' A structured call for an arm: the parsed reply when the request succeeded

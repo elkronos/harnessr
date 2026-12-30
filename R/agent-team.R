@@ -293,7 +293,7 @@ ag_team_task <- function(plan, task, input, ctx) {
                            "returns an ag_task(), or give the flow one as its item."), plan$name),
              "gr_bad_setting")
   }
-  found$ref <- ag_git(c("-C", found$repo, "rev-parse", "--verify", paste0(found$ref, "^{commit}")))
+  found$ref <- ag_step_ref(found, ctx)
   found
 }
 

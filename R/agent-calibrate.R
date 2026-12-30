@@ -288,6 +288,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   # What hr_experiment() compares when the folder is used again: without it
   # another model would be given the first one's results.
   attr(runner, "details") <- attr(on_model, "details", exact = TRUE)
+  attr(runner, "start_tasks") <- ag_pin_tasks
 
   # 1. Pairing: the base configuration on a few tasks, once. Checks that
   # failed in earlier calls were set aside; what they spent still counts.

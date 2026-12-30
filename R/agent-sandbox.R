@@ -191,6 +191,13 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
   if (is.null(stdout_file)) out else invisible(NULL)
 }
 
+#' The commit a branch, a tag or `HEAD` names now. Work of several runs asks once
+#' and gives each run the commit, since the name may move between them.
+#' @noRd
+ag_commit_of <- function(repo, ref) {
+  ag_git(c("-C", repo, "rev-parse", "--verify", paste0(ref, "^{commit}")))
+}
+
 #' Prepare the copy sandbox: a workspace from `git archive` at `ref`, and a
 #' base git folder beside it whose one commit is that tree.
 #' @noRd

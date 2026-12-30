@@ -245,7 +245,7 @@ ag_swarm_run <- function(arm, task, run_dir, once, client, model = NULL, sandbox
   st$plan <- NA_character_
   # Every part starts from this commit, whatever `ref` points at later.
   whole <- task
-  whole$ref <- ag_git(c("-C", task$repo, "rev-parse", "--verify", paste0(task$ref, "^{commit}")))
+  whole$ref <- ag_commit_of(task$repo, task$ref)
   hr_watch({
     if (!is.null(planner)) parts <- ag_swarm_plan(st, whole, planner, asker, draw)
     if (is.null(parts)) {

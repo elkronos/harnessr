@@ -95,3 +95,53 @@ test_that("the shipped toy set still reads with its version", {
   skip_if(!nzchar(f))
   expect_s3_class(ag_task_set_read(f), "ag_task_set")
 })
+
+test_that("every arm and seed of a task starts from one commit, a later call's too", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  first <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  dir <- withr::local_tempdir()
+  cfg <- hr_config("automated", repair.rounds = 0L)
+  arms <- list(a = cfg, b = hr_config("automated", repair.rounds = 0L, budget.max_steps = 9))
+  task <- ag_task(repo, "Make f add one.", test = "testthat", id = "toy")
+  model <- function(text) ag_hook_client(rep(ag_fix_script(), 4), function(n) {
+    if (n == 1L) ag_toy_commit(repo, text = text)
+  })
+  go <- function(text, seeds, tasks = list(task)) {
+    runner <- ag_experiment_runner(model(text), model = "mock-model")
+    hr_experiment(arms, tasks, runner, dir, seeds = seeds)
+  }
+  go("one", 1L)
+  expect_identical(ag_base_commits(dir), rep(first, 2))
+  go("two", 1:2)
+  expect_identical(ag_base_commits(dir), rep(first, 4))
+  # A person who names another starting point gets it.
+  now <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  runner <- ag_experiment_runner(model("three"), model = "mock-model")
+  suppressWarnings(hr_experiment(arms, list(ag_task(repo, "Make f add one.", test = "testthat", id = "toy",
+                                                    ref = now)),
+                                 runner, dir, seeds = 3L, tasks_changed = "warning"))
+  expect_identical(sort(ag_base_commits(dir)), sort(c(rep(first, 4), rep(now, 2))))
+})
+
+test_that("the kept commit gives way where the repository was made again, with a word if it differs", {
+  skip_if_no_agent()
+  dir <- withr::local_tempdir()
+  pin <- function(repo, ref = "HEAD") {
+    harnessr:::ag_pin_tasks(list(toy = ag_task(repo, "Do it.", id = "toy", ref = ref)), dir)$toy
+  }
+  head <- function(repo) harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  one <- ag_toy_fix_repo()
+  expect_identical(pin(one)$ref, head(one))
+  other <- harnessr:::ag_toy_repo(list("R/a.R" = "f <- 1\n"))
+  expect_warning(got <- pin(other), "starts from other code", class = "ag_start_changed")
+  expect_identical(got$ref, head(other))
+  # The same files in a repository made again are the same start.
+  twin <- ag_toy_fix_repo(list("R/gone.R" = "gone <- 1\n"))
+  unlink(file.path(twin, "R", "gone.R"), expand = FALSE)
+  harnessr:::ag_git(c("-C", twin, "-c", "commit.gpgsign=false", "commit", "--quiet", "-a", "-m", "again"))
+  expect_no_warning(got <- pin(twin))
+  expect_identical(got$ref, head(twin))
+  # A ref that names nothing is left for the run to report.
+  expect_identical(pin(one, "no-such-branch")$ref, "no-such-branch")
+})

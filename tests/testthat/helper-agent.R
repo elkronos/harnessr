@@ -58,3 +58,17 @@ ag_toy_run <- function(script, ..., repo = ag_toy_fix_repo(), test = "testthat",
   rd <- tempfile("ag-run-")
   ag_run(task, client, config, model = "mock-model", run_dir = rd, ...)
 }
+
+# Commit whatever is new in a toy repository, so that HEAD moves.
+ag_toy_commit <- function(repo, file = "R/later.R", text = "later <- 1") {
+  writeLines(text, file.path(repo, file))
+  harnessr:::ag_git(c("-C", repo, "add", "-A"))
+  harnessr:::ag_git(c("-C", repo, "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "later"))
+  harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+}
+
+# The commits the runs under a folder started from.
+ag_base_commits <- function(dir) {
+  f <- list.files(dir, "^run[.]json$", recursive = TRUE, full.names = TRUE)
+  vapply(f, function(x) jsonlite::fromJSON(x)$base_commit, "", USE.NAMES = FALSE)
+}

@@ -345,6 +345,11 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   grid <- grid[!paste(grid$arm, arm_hash[grid$arm], grid$task, grid$seed) %in% done_keys, ,
                drop = FALSE]
   rownames(grid) <- NULL
+  # A runner may settle where the tasks that are to run start from, once for
+  # the folder. The hashes above are of the tasks as they were given.
+  start_tasks <- attr(runner, "start_tasks", exact = TRUE)
+  todo <- names(task_list) %in% grid$task
+  if (is.function(start_tasks) && any(todo)) task_list[todo] <- start_tasks(task_list[todo], dir)
   run_dir_of <- function(i) {
     file.path(dir, "runs", grid$arm[i], grid$task[i], paste0("seed-", grid$seed[i]))
   }
