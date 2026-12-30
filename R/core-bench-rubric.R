@@ -54,8 +54,10 @@
 #'
 #' A person writes a rubric's prompt text, and someone other than you wrote
 #' a shared rubric. Printing a rubric shows its criterion, anchors and examples
-#' in full, with control characters and the marks that reorder text written
-#' as visible escape codes, so a terminal cannot hide any of it. Print a
+#' in full, with control characters, characters that print nothing (such as a
+#' zero-width space) and the marks that reorder text written as visible escape
+#' codes, so a terminal cannot hide any of it. The joiners of Persian, Indic
+#' scripts and some emoji print nothing themselves and are shown too. Print a
 #' rubric you were sent and read all three before you use it.
 #' [hr_judge_config()] takes a rubric for a grade-mode judge and shows the
 #' text the judge reads.
@@ -543,18 +545,21 @@ print.hr_rubric <- function(x, ...) {
 }
 
 #' Text from a rubric made safe to print: control characters other than tab
-#' and line end, and the Unicode marks that reorder text, are written as
-#' visible `\uXXXX`, so a terminal cannot hide or overwrite part of the text.
-#' Each line after the first starts with `indent`.
+#' and line end, the Unicode marks that reorder text or end a line, and the
+#' characters that print nothing are written as visible `\uXXXX`, or
+#' `\UXXXXXXXX` above U+FFFF, so a terminal cannot hide or overwrite part of
+#' the text. Each line after the first starts with `indent`.
 #' @noRd
 rubric_show <- function(s, indent = "") {
   vapply(s, function(one) {
     cp <- utf8ToInt(enc2utf8(one))
     if (anyNA(cp)) return(encodeString(one))
     hide <- (cp < 32L & !cp %in% c(9L, 10L)) | (cp >= 127L & cp <= 159L) |
-      cp %in% c(0x200EL, 0x200FL, 0x202AL:0x202EL, 0x2066L:0x2069L)
+      cp %in% c(0xADL, 0x61CL, 0x180EL, 0x200BL:0x200FL, 0x2028L:0x202EL, 0x2060L:0x2064L,
+                0x2066L:0x2069L, 0xFEFFL, 0xE0001L, 0xE0020L:0xE007FL)
     ch <- intToUtf8(cp, multiple = TRUE)
-    ch[hide] <- sprintf("\\u%04x", cp[hide])
+    ch[hide] <- ifelse(cp[hide] > 0xFFFFL, sprintf("\\U%08x", cp[hide]),
+                       sprintf("\\u%04x", cp[hide]))
     gsub("\n", paste0("\n", indent), paste(ch, collapse = ""), fixed = TRUE)
   }, character(1), USE.NAMES = FALSE)
 }

@@ -473,3 +473,17 @@ test_that("64-bit integer grades are whole numbers", {
   expect_identical(listed$levels, c("2", "1"))
   expect_error(hr_rubric("How well?", levels = as_int64(c(2, NA))), class = "hr_bad_rubric")
 })
+
+test_that("print shows every character that prints nothing or reorders text", {
+  cps <- c(0xad, 0x61c, 0x180e, 0x200b:0x200f, 0x2028:0x202e, 0x2060:0x2064, 0x2066:0x2069,
+           0xfeff, 0xe0001, 0xe0041)
+  for (cp in cps) {
+    r <- hr_rubric(paste0("Grade", intToUtf8(cp), "fairly."))
+    out <- paste(capture.output(print(r)), collapse = "\n")
+    code <- sprintf(if (cp > 0xffff) "\\U%08x" else "\\u%04x", as.integer(cp))
+    expect_match(out, paste0("Grade", code, "fairly."), fixed = TRUE)
+  }
+  # Ordinary text, accents and spaces among it, is printed as it is.
+  plain <- "na\u00efve \u4f60\u597d\u00a0x"
+  expect_identical(harnessr:::rubric_show(plain), plain)
+})
