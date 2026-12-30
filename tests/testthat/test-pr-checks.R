@@ -429,3 +429,25 @@ test_that("a worker that was killed is not taken for a worker that found nothing
     expect_error(env$run_chunks(list()), "ended without a result", label = script)
   }
 })
+
+test_that("a simulation refuses an option it does not have", {
+  pr_checks()
+  root <- normalizePath(test_path("..", ".."))
+  withr::local_envvar(OPENAI_API_KEY = "")
+  withr::local_options(width = 200)
+  for (script in c("sim-coverage.R", "sim-power.R")) {
+    run <- function(...) {
+      args <- c(...)
+      env <- new.env(parent = globalenv())
+      env$commandArgs <- function(...) args
+      env$requireNamespace <- function(...) stop("the simulation starts")
+      withr::with_dir(root, sys.source(file.path("dev", script), envir = env))
+    }
+    expect_error(run("--rep=20000", "--seed=7"), "no option --rep\\b.*--reps", label = script)
+    expect_error(run("--reps=20", "--seeds=7"), "no option --seeds\\b.*--seed", label = script)
+    expect_error(run("--reps", "20"), "--name=value", label = script)
+    expect_error(run("--reps=20", "--cores=1", "--seed=7", "--out=x"), "the simulation starts",
+                 label = script)
+    expect_error(run(), "the simulation starts", label = script)
+  }
+})
