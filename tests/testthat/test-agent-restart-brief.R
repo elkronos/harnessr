@@ -226,3 +226,23 @@ test_that("a long first or last line is cut, not dropped", {
   expect_true(validUTF8(wide))
   expect_lte(count(wide), 1500)
 })
+
+test_that("restated constraints of several lines are read back whole", {
+  rules <- c("The task: Fix f.\nSecond line, do not touch g().\n- item in task", "Rule two")
+  tr <- hr_trace()
+  told <- hr_context_apply(
+    list(list(role = "user", content = "Fix f."),
+         list(role = "assistant", content = "", tool_calls = list(brief_call("c1", "view", "{}"))),
+         list(role = "tool", tool_call_id = "c1", name = "view", content = strrep("long output ", 2000)),
+         list(role = "assistant", content = "Seen.")),
+    strategy = "clear_tool_outputs", budget = 1000, recent = 1L, constraints = do.call(hr_constraints, as.list(rules)))
+  sent <- told$messages
+  expect_match(sent[[length(sent)]]$content, "^Constraints that still hold:")
+  invisible(hr_call(hr_mock_client("ok"), sent, trace = tr, label = "agent.step.1"))
+  expect_identical(section(ag_restart_brief_from_trace(tr), "Constraints"), paste0("- ", rules, collapse = "\n"))
+  # A person's own words that open the same way are no list.
+  own <- hr_trace()
+  invisible(hr_call(hr_mock_client("ok"), list(list(role = "user", content = "Constraints that still hold: none.")),
+                    trace = own, label = "agent.step.1"))
+  expect_identical(section(ag_restart_brief_from_trace(own), "Constraints"), "None stated.")
+})

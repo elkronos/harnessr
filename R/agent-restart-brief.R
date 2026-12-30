@@ -457,12 +457,13 @@ ag_restart_brief_from_trace <- function(trace, workspace = NULL, constraints = N
   task <- if (length(users)) as.character(users[[1]]$content) else ""
   last <- if (length(reqs)) reqs[[length(reqs)]]$prompt else list()
   if (is.null(constraints)) {
+    opening <- paste0(.ag_brief_constraints_opening, "\n- ")
     restated <- Filter(function(m) identical(m$role, "user") &&
-                         startsWith(as.character(m$content %ag||% ""),
-                                    .ag_brief_constraints_opening), last)
+                         startsWith(as.character(m$content %ag||% ""), opening), last)
+    # The list as the model was shown it, whole: a constraint may have several
+    # lines, some of them items, so where each ends is not known.
     constraints <- if (length(restated)) {
-      l <- strsplit(as.character(restated[[length(restated)]]$content), "\n", fixed = TRUE)[[1]]
-      sub("^- ", "", l[startsWith(l, "- ")])
+      substring(as.character(restated[[length(restated)]]$content), nchar(opening) + 1L)
     } else character(0)
   }
   files <- if (!is.null(workspace)) ag_brief_workspace_files(workspace) else NULL
