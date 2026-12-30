@@ -162,9 +162,13 @@ ag_report_segments <- function(segs) {
     stringsAsFactors = FALSE)
 }
 
-#' Escape text for HTML.
+#' Escape text for HTML. A patch holds the bytes of the files it changes, which
+#' need not be UTF-8: those bytes are replaced, as ag_valid_utf8() does.
 #' @noRd
 ag_html <- function(x) {
+  x <- as.character(x)
+  bad <- which(!validUTF8(x))
+  x[bad] <- vapply(x[bad], ag_valid_utf8, "", USE.NAMES = FALSE)
   x <- gsub("&", "&amp;", x, fixed = TRUE)
   x <- gsub("<", "&lt;", x, fixed = TRUE)
   x <- gsub(">", "&gt;", x, fixed = TRUE)
