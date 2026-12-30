@@ -516,3 +516,43 @@ test_that("a paid check makes its output folder before it sends a request", {
   unlink(file.path(dir, "dev"), expand = FALSE)
   expect_error(run("probe-window.R", probe), "requests are sent")
 })
+
+test_that("a README block with too few or too many output lines is stale", {
+  pr_checks()
+  x <- readLines(test_path("..", "..", ".github", "workflows", "tests.yaml"), warn = FALSE,
+                 encoding = "UTF-8")
+  step <- grep("name: Verify README output blocks", x, fixed = TRUE)
+  expect_length(step, 1L)
+  from <- grep("Rscript -e '", x, fixed = TRUE)
+  from <- from[from > step][1L]
+  to <- grep("^[[:space:]]*'[[:space:]]*$", x)
+  code <- parse(text = x[(from + 1L):(to[to > from][1L] - 1L)], keep.source = FALSE)
+  before <- hr_options()
+  on.exit(hr_options(before))
+  dir <- withr::local_tempdir()
+  # What the step says of a README with one block, whose last output line is blank.
+  status <- function(...) {
+    writeLines(c("```r", "list(7, 8)", paste("#>", c(...)), "```"), file.path(dir, "README.md"))
+    env <- new.env(parent = globalenv())
+    env$quit <- function(status) stop(structure(class = c("quit", "error", "condition"),
+                                                list(message = "quit", call = NULL)))
+    out <- capture.output(ok <- withr::with_dir(dir, tryCatch({
+      for (e in code) eval(e, env)
+      TRUE
+    }, quit = function(e) FALSE)))
+    list(ok = ok, out = paste(out, collapse = "\n"))
+  }
+  all <- c("[[1]]", "[1] 7", "", "[[2]]", "[1] 8")
+  expect_true(status(all)$ok)
+  expect_true(status(all, "")$ok)
+  short <- status(all[1:4])
+  expect_false(short$ok)
+  expect_match(short$out, "documented: (none)\n  actual    : [1] 8", fixed = TRUE)
+  long <- status(all, "[[3]]")
+  expect_false(long$ok)
+  expect_match(long$out, "documented: [[3]]\n  actual    : (none)", fixed = TRUE)
+  expect_false(status(sub("7", "9", all))$ok)
+  # A block cut short on purpose.
+  expect_true(status(all[1:2], "...")$ok)
+  expect_false(status("[[1]]", "[1] 9", "...")$ok)
+})
