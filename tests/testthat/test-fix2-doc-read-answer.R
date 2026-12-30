@@ -76,3 +76,15 @@ test_that("every note that lists things is an array with one element", {
   j <- jsonlite::parse_json(as_json(a))$notes
   for (n in names(lists)) expect_identical(j[[n]], list(lists[[n]]), info = n)
 })
+
+test_that("map_reduce's count of chunks that answered is a number in JSON", {
+  notes_of <- function(notes) {
+    jsonlite::parse_json(as_json(new_answer("Yes.", "r", "Q?", 1L, hr_trace(), notes = notes)))$notes
+  }
+  expect_identical(notes_of(list(chunks = 18L, answered = 18L))$answered, 18L)
+  j <- notes_of(list(answered = "map_reduce",
+                     member_notes = list(map_reduce = list(answered = 4L), nested = list(answered = "skim"))))
+  expect_identical(j$answered, list("map_reduce"))
+  expect_identical(j$member_notes$map_reduce$answered, 4L)
+  expect_identical(j$member_notes$nested$answered, list("skim"))
+})

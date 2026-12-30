@@ -545,7 +545,9 @@ is_recovered_error <- function(e) is.list(e) && isTRUE(e[["recovered", exact = T
 answer_notes_json <- function(notes) {
   notes <- as.list(notes %||% list())
   if (!length(notes)) return(structure(list(), names = character(0)))
-  notes <- json_arrays(notes, .gr_answer_note_arrays)
+  # `answered` is an ensemble's list of member names, and map_reduce's count.
+  count <- if (is.numeric(notes[["answered", exact = TRUE]])) "answered"
+  notes <- json_arrays(notes, setdiff(.gr_answer_note_arrays, count))
   if (is.list(notes[["member_notes", exact = TRUE]])) {
     notes$member_notes <- lapply(notes$member_notes, answer_notes_json)
   }
