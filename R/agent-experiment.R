@@ -16,7 +16,9 @@
 #' make several runs of a task), each task an [ag_task()], and each run an
 #' [ag_run()] in the run folder the experiment gives it. A run counts as
 #' solved when it ends `"passed"`, as unscored (`NA`) when the task has no
-#' tests (`"submitted"`), and as not solved otherwise.
+#' tests (`"submitted"`), and as not solved otherwise. A run that Ctrl+C ended
+#' is no result: it stops the experiment with an error of class
+#' `ag_run_interrupted`, and the same call makes it again and goes on.
 #'
 #' @param client The client every run uses, or a function `(arm, seed)`
 #'   that returns one, for arms that differ in model.
@@ -157,6 +159,7 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
     once <- function(config, dir, work = task, args = sandbox_args) {
       res <- do.call(ag_run, c(list(work, cl, config, model = model, run_dir = dir,
                                     sandbox = sandbox), draw, args))
+      ag_run_not_cut(res)
       rec <- ag_runner_record(res, cl)
       if (length(config$values[["knowledge.sources"]])) looked <<- looked + ag_knowledge_calls(res)
       list(res = res, rec = rec)
@@ -182,6 +185,18 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
     ag_notes_check_tasks(arms, tasks)
   }
   runner
+}
+
+#' Refuse a run that Ctrl+C ended as a result: ag_run() returns it as any
+#' other, and it says nothing about the arm. hr_experiment() then notes what it
+#' spent, starts no other run, and makes this one again in the next call.
+#' @noRd
+ag_run_not_cut <- function(res) {
+  if (identical(res$stop_reason, "interrupt")) {
+    ag_abort("The run was interrupted. Make the same call again to go on.",
+             c("ag_run_interrupted", "hr_experiment_input_changed"))
+  }
+  invisible(res)
 }
 
 #' The record of one agent run, as [hr_experiment()] writes it.

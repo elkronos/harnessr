@@ -371,6 +371,7 @@ ag_swarm_finish <- function(st, task, client, model, sandbox, args) {
   left$values[["budget.max_wall_clock_s"]] <- max(0.001, left$values[["budget.max_wall_clock_s"]])
   got <- ag_arm_run(st, "merged", left, dir, function(config, dir) {
     res <- ag_merged_run(task, patches, client, config, model, dir, sandbox, args)
+    ag_run_not_cut(res)
     st$left_out <- res$left_out
     list(res = res, rec = ag_runner_record(res, client))
   }, "swarm")

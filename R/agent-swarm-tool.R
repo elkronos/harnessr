@@ -329,14 +329,12 @@ ag_swarm_runner <- function(client, model, sandbox, args) {
   force(client); force(model); force(sandbox); force(args)
   runner <- function(arm, task, seed, run_dir) {
     cl <- if (is.function(client)) client(task$task) else client
-    rec <- ag_runner_build(cl, model, sandbox, args, check = FALSE)(task$config, task$task, seed,
-                                                                    run_dir)
-    if (identical(rec$stop_reason, "interrupt")) {
+    run <- ag_runner_build(cl, model, sandbox, args, check = FALSE)
+    tryCatch(run(task$config, task$task, seed, run_dir), ag_run_interrupted = function(e) {
       # Not a result: the task starts over, and no other starts now.
       ag_abort("The swarm was interrupted. Make the same call again to go on.",
                c("ag_swarm_interrupted", "hr_experiment_input_changed"))
-    }
-    rec
+    })
   }
   attr(runner, "details") <- list(kind = "coding agent", client = client, model = model,
                                   sandbox = sandbox)

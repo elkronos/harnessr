@@ -432,3 +432,17 @@ test_that("only the merged change is handed over as a branch", {
   text <- harnessr:::ag_git(c("-C", repo, "show", paste0(made, ":R/a.R")))
   expect_true(all(c("f <- function(x) x + 1", "g <- function(x) x * 2") %in% text))
 })
+
+test_that("Ctrl+C while the merged change is tested is no result of the arm", {
+  dir <- withr::local_tempdir()
+  st <- list2env(list(dir = dir, config = hr_config("automated"), started = Sys.time(),
+                      note = NA_character_, plan = NA_character_,
+                      editor = list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0),
+                      runs = list(add = list(rec = list(steps = 2))),
+                      used = list(usd = 0.5, steps = 2, calls = 2, tokens = 100),
+                      parts = list(add = list(status = "submitted", calls = 2, seconds = 1, patch = ""))))
+  local_mocked_bindings(ag_merged_run = function(...) list(status = "stopped", stop_reason = "interrupt"),
+                        .package = "harnessr")
+  expect_error(harnessr:::ag_swarm_finish(st, NULL, swarm_client(list())$client, "mock-model", NULL, list()),
+               class = "hr_experiment_input_changed")
+})

@@ -304,3 +304,13 @@ test_that("an agent whose patch conflicts goes on from the merged change", {
   expect_match(got$patch, "+f <- function(x) x + 1 + 2", fixed = TRUE)
   expect_identical(length(got$left_out), 0L)
 })
+
+test_that("Ctrl+C while the merged change is tested stops the team", {
+  local_registries()
+  repo <- team_repo()
+  local_mocked_bindings(ag_merged_run = function(...) list(status = "stopped", stop_reason = "interrupt"),
+                        .package = "harnessr")
+  expect_error(led_team(list("a", "a"), task = ag_task(repo, "Change f().", test = "testthat", id = "add"),
+                        a = coder(list(edit("R/a.R", "x + 0", "x + 1"), "Mine.", "More."))),
+               "asked to stop", class = "ag_step_stopped")
+})

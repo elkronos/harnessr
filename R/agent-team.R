@@ -651,6 +651,7 @@ ag_team_merge <- function(st) {
     able <- ready <- setdiff(every, names(clash))
     for (a in able) if (held(a, ready)) ready <- setdiff(ready, a)
     res <- ag_team_merged(st, ready)
+    if (identical(res$status, "stopped")) ag_step_fail(st$plan$name, "it was asked to stop", "ag_step_stopped")
     clash <- c(clash, res$left_out)
     # When one that held others' work did not merge, theirs goes in without it.
     # Each time round leaves at least one agent out, so this ends.
