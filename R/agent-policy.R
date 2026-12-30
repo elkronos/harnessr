@@ -45,23 +45,27 @@ ag_protected_default <- function() {
 #'   \item{`irreversible`}{A shell command that reaches outside the workspace
 #'     or cannot be undone is denied: `git push`, `git remote`,
 #'     `git config --global`, `sudo`, `mkfs`, `dd`, `shutdown` and the like,
-#'     and `rm`, `find -delete` or a recursive `chmod` or `chown` on the
+#'     and `rm`, a `find` that removes what it finds (`-delete`, `-exec rm`,
+#'     or through `xargs rm`) or a recursive `chmod` or `chown` on the
 #'     root, the home folder or a folder above the workspace. The recursive
-#'     ones and `find -delete` may not name a system folder (`/etc`,
+#'     ones and such a `find` may not name a system folder (`/etc`,
 #'     `/usr/local`) or a folder directly in the home folder either. A folder
 #'     elsewhere is not judged, nor what `rm` does after a `cd` out.}
 #'   \item{`network`}{A shell command that fetches or installs from the
 #'     network is denied when `network` is `FALSE`, and asks a person when it
-#'     is `TRUE`: `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`,
-#'     and R code given to `Rscript -e` that installs packages or calls a
+#'     is `TRUE`: `curl`, `wget`, `ssh`, `nc`, `git clone`, `git submodule
+#'     update`, `pip install`, `npm ci`, `npx` and what else makes a common package
+#'     manager fetch, and R code given to `Rscript -e` that installs packages or calls a
 #'     network tool through `system()`.}
 #'   \item{`opaque`}{A shell command the rules above cannot read asks a
 #'     person, so in an automated run it is denied: one whose name is left
 #'     to the shell (`$CMD`, `$(which curl)`), one nested in `sh -c` or
-#'     `eval` more than three deep, or one `sed` makes itself (`s/a/b/e`). The rules fail closed, not open.}
+#'     `eval` more than three deep, or one `sed` makes itself (`s/a/b/e`). The rules fail closed, not
+#'     open.}
 #'   These judge the commands a line runs, not its text: a word inside code
 #'   being written to a file, or a variable named `nc`, is not a command.
-#'   Wrappers (`env`, `timeout`, `xargs`), `sh -c`, `eval` and command
+#'   Wrappers (`env`, `timeout`, `xargs`, `xvfb-run`, `strace`, `su -c` and
+#'   the like), `sh -c`, `eval` and command
 #'   substitutions are read inside, and so is a command that another is given
 #'   to run: by `find -exec`, `awk`, the `e` command of `sed`, a git alias
 #'   that starts with `!`, `git bisect run`, `git difftool -x`, `git grep -O`,
@@ -74,7 +78,10 @@ ag_protected_default <- function() {
 #'     path is denied. Each write is judged by its target: an output
 #'     redirection, or the paths given to a writing command (`rm`, `mv`,
 #'     `tee`, `touch`, `sed -i`, `git checkout`, `find -delete`; for `cp`,
-#'     `ln` and `rsync` the destination). Reading a protected file, sending
+#'     `ln` and `rsync` the destination). A `find` that deletes or changes
+#'     what it finds is judged by the names it looks for as well, and
+#'     `git checkout` or `git restore` of another commit by whether the
+#'     folder it is given holds a protected path. Reading a protected file, sending
 #'     output to `/dev/null` or `2>&1`, and here-document text are not
 #'     writes, so `cat DESCRIPTION > notes.txt` is allowed. After `cd` into
 #'     a protected path every relative write counts, `sh -c` and `eval` are

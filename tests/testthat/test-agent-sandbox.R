@@ -557,3 +557,82 @@ test_that("an ignored folder that is its own git repository is taken out of a pr
   expect_identical(NROW(sb$changed("tests/")), 0L)
   expect_identical(sb$files(), c(".gitignore", "R/a.R", "tests/a.R"))
 })
+
+test_that("a sandbox that cannot be prepared leaves nothing on disk", {
+  repo <- harnessr:::ag_toy_repo(list("R/a.R" = "1\n"))
+  dir <- tempfile("ag-half-")
+  kept <- tempfile("ag-given-")
+  dir.create(kept)
+  # The last step fails, once the workspace and its git folder are there.
+  local_mocked_bindings(sandbox_warn_altered = function(top, commit, base) stop("no more room"),
+                        .package = "harnessr")
+  expect_error(ag_sandbox(repo, dir = dir), "no more room", fixed = TRUE)
+  expect_false(dir.exists(dir))
+  # A folder that was there before is emptied, and stays.
+  expect_error(ag_sandbox(repo, dir = kept), "no more room", fixed = TRUE)
+  expect_true(dir.exists(kept))
+  expect_identical(list.files(kept, all.files = TRUE, no.. = TRUE), character(0))
+})
+
+test_that("a repository with a long path makes a sandbox without a warning", {
+  # Longer than a plain tar entry holds, so git archive writes a pax header.
+  long <- paste0(strrep("n", 118L), ".R")
+  repo <- harnessr:::ag_toy_repo(stats::setNames(list("1\n"), long))
+  expect_no_warning(sb <- ag_sandbox(repo))
+  withr::defer(sb$dispose())
+  expect_identical(sb$files(), long)
+  expect_identical(sb$diff(), "")
+})
+
+test_that("a commit with no files gives an empty workspace", {
+  repo <- harnessr:::ag_toy_repo(list("a.R" = "1\n"))
+  harnessr:::ag_git(c("-C", repo, "rm", "--quiet", "a.R"))
+  harnessr:::ag_git(c("-C", repo, "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
+                      "-m", "empty"))
+  expect_no_warning(sb <- ag_sandbox(repo))
+  withr::defer(sb$dispose())
+  expect_identical(sb$files(), character(0))
+  expect_identical(sb$diff(), "")
+  sb$write("b.R", "2\n")
+  expect_match(sb$diff(), "b.R", fixed = TRUE)
+})
+
+test_that("the wait for many files in a container fits the length of one argument", {
+  ran <- list()
+  late <- "harnessr: some workspace files may be out of date in the container."
+  local_mocked_bindings(
+    .package = "harnessr",
+    sandbox_container_preflight = function(docker) "no-such-docker",
+    sandbox_container_has_image = function(image, docker) TRUE,
+    sandbox_container_host = function(docker) NULL,
+    sandbox_container_image_id = function(...) NA_character_,
+    sandbox_container_host_size = function(...) list(host_cpus = 1, host_memory = 1),
+    sandbox_container_argv = function(docker, image, root, memory, argv, ...) argv,
+    sandbox_run_local = function(root) function(argv, timeout, parse) {
+      ran[[length(ran) + 1L]] <<- argv
+      # The first batch of files does not read back in time.
+      list(status = "passed", exit = 0L, stderr = if (length(ran) == 1L) paste0(late, "\n") else "")
+    })
+  repo <- harnessr:::ag_toy_repo(list("README.md" = "A.\n"))
+  sb <- ag_sandbox(repo, kind = "container", dir = tempfile("ag-sync-"))
+  withr::defer(sb$dispose())
+  paths <- sprintf("tests/testthat/fixtures/a folder/file-%04d.txt", 1:2000)
+  sb$pending <- stats::setNames(rep(strrep("0", 32L), 2000L), paths)
+  res <- sb$exec(c("echo", "hello"))
+  # One shell line holds the whole command, quoted, and Linux takes 128 KB.
+  size <- vapply(ran, function(a) nchar(paste(shQuote(a, type = "sh"), collapse = " "), "bytes"), 0)
+  expect_true(all(size < 100000))
+  # Every file is waited for, the newest in the command's own container.
+  text <- vapply(ran, paste, "", collapse = " ")
+  expect_true(all(vapply(paths, function(p) any(grepl(p, text, fixed = TRUE)), NA)))
+  expect_match(text[length(text)], paths[2000], fixed = TRUE)
+  expect_identical(utils::tail(ran[[length(ran)]], 2L), c("echo", "hello"))
+  expect_false(any(grepl("hello", text[-length(text)], fixed = TRUE)))
+  expect_match(res$stderr, late, fixed = TRUE)
+  expect_length(sb$pending, 0L)
+  # A few files need no container of their own.
+  ran <- list()
+  sb$write("README.md", "B.\n")
+  sb$exec("true")
+  expect_length(ran, 1L)
+})

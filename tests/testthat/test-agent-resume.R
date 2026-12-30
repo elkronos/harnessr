@@ -412,3 +412,152 @@ test_that("giving up a claim leaves the claim that another process makes meanwhi
   expect_false(file.exists(held))
   expect_length(list.files(rd, all.files = TRUE, no.. = TRUE), 0L)
 })
+
+test_that("a run that failed before its first step has a report, and a resume says why it cannot go on", {
+  local_mocked_bindings(ag_run_baseline = function(ctx) stop("disk full"), .package = "harnessr")
+  cfg <- hr_config("automated", verifier.baseline = TRUE)
+  res <- ag_toy_run(ag_fix_script(), config = cfg)
+  expect_identical(res$status, "error")
+  expect_identical(res$error_kind, "baseline")
+  page <- file.path(res$run_dir, "report.html")
+  expect_true(file.exists(page))
+  expect_match(paste(readLines(page, warn = FALSE, encoding = "UTF-8"), collapse = "\n"),
+               "baseline failed: disk full", fixed = TRUE)
+  err <- expect_error(ag_resume(res$run_dir, hr_script_client(list("a"))), class = "ag_not_resumable")
+  expect_match(conditionMessage(err), "disk full", fixed = TRUE)
+  expect_match(conditionMessage(err), "Start a new run", fixed = TRUE)
+  expect_error(ag_replay(res$run_dir), class = "ag_not_resumable")
+  # Any other folder is still no run folder.
+  expect_error(ag_resume(withr::local_tempdir(), hr_script_client(list("a"))), class = "gr_bad_setting")
+  # A report that cannot be written does not hide the first error.
+  local_mocked_bindings(ag_report = function(...) stop("no room for a page"), .package = "harnessr")
+  expect_warning(res <- ag_toy_run(ag_fix_script(), config = cfg), "no room for a page", fixed = TRUE)
+  expect_identical(res$stop_reason, "baseline failed: disk full")
+})
+
+test_that("a checkpoint that cannot take its place stops the run", {
+  rd <- tempfile("ag-run-")
+  real <- harnessr:::ag_rename_over
+  local_mocked_bindings(ag_rename_over = function(from, to) real(from, to, pauses = 0), .package = "harnessr")
+  # A folder that is not empty has the checkpoint's name, so no rename can
+  # give it to the file.
+  block <- function(n) {
+    if (n != 1L) return(invisible(NULL))
+    unlink(file.path(rd, "checkpoint.rds"), expand = FALSE)
+    dir.create(file.path(rd, "checkpoint.rds", "held"), recursive = TRUE)
+  }
+  cl <- ag_hook_client(ag_fix_script(), block)
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  res <- withCallingHandlers(
+    ag_run(task, cl, hr_config("automated"), model = "mock-model", run_dir = rd),
+    warning = function(w) invokeRestart("muffleWarning"))
+  expect_identical(res$status, "error")
+  expect_match(res$stop_reason, "checkpoint", fixed = TRUE)
+  expect_true(file.exists(file.path(rd, "result.json")))
+  # The state that could not take its place is kept for a resume.
+  expect_true(file.exists(file.path(rd, ".checkpoint.rds")))
+  # What was spent is on file all the same.
+  expect_true(file.exists(file.path(rd, "spent_usd.txt")))
+})
+
+# A run of searches under a cap of 6 calls, whose checkpoint cannot be
+# replaced from its fourth request on.
+stuck_run <- function(rd) {
+  forever <- lapply(1:20, function(i) ag_turn(ag_tc(paste0("s", i), "search", pattern = paste0("x", i))))
+  real <- harnessr:::ag_rename_over
+  asked <- 0L
+  local_mocked_bindings(ag_rename_over = function(from, to) {
+    if (asked >= 4L) FALSE else real(from, to)
+  }, .package = "harnessr")
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  expect_warning(
+    res <- ag_run(task, ag_hook_client(forever, function(n) asked <<- n),
+                  hr_config("automated", budget.max_calls = 6), model = "mock-model", run_dir = rd),
+    "last checkpoint", fixed = TRUE)
+  expect_identical(res$status, "error")
+  expect_equal(c(res$calls, readRDS(file.path(rd, "checkpoint.rds"))$calls), c(4, 3))
+  sent <- 0L
+  list(res = res, sent = function() sent, client = ag_hook_client(forever[5:20], function(n) sent <<- n))
+}
+
+test_that("a resume after a checkpoint that could not be replaced goes on from the latest state", {
+  rd <- tempfile("ag-run-")
+  k <- stuck_run(rd)
+  res <- ag_resume(rd, k$client)
+  expect_identical(res$status, "budget")
+  expect_identical(res$calls, 6L)
+  expect_identical(k$sent(), 2L)
+  expect_equal(readRDS(file.path(rd, "checkpoint.rds"))$calls, 6)
+  expect_false(file.exists(file.path(rd, ".checkpoint.rds")))
+  # The reply to the fourth request is in the conversation.
+  expect_true(any(grepl("s4", checkpoint_messages(rd), fixed = TRUE)))
+})
+
+test_that("a resume from an older checkpoint counts what the result says was used", {
+  rd <- tempfile("ag-run-")
+  k <- stuck_run(rd)
+  # Cut short, as by a kill, or gone.
+  writeBin(as.raw(1:9), file.path(rd, ".checkpoint.rds"))
+  res <- ag_resume(rd, k$client)
+  expect_identical(res$status, "budget")
+  expect_identical(c(res$calls, k$sent()), c(6L, 2L))
+  expect_gte(res$steps, 6L)
+
+  # The spending on file counts as well, for a run killed before its result.
+  cp <- list(calls = 3, step = 3L, spent_usd = 0.1)
+  d <- tempfile("spent-")
+  dir.create(d)
+  floor_of <- function(result = NULL) harnessr:::ag_checkpoint_floor(cp, result, d)
+  expect_identical(floor_of(), cp)
+  writeLines("0.1", file.path(d, "spent_usd.txt"))
+  expect_identical(floor_of(list(calls = 3L, steps = 3L, spent_known_usd = 0.1)), cp)
+  writeLines("0.25", file.path(d, "spent_usd.txt"))
+  expect_equal(floor_of()$spent_usd, 0.25)
+  expect_equal(floor_of(list(calls = 5L, steps = 4L, spent_known_usd = 0.3))[c("calls", "step", "spent_usd")],
+               list(calls = 5, step = 4L, spent_usd = 0.3))
+})
+
+test_that("a run whose first checkpoint could not take its place resumes", {
+  rd <- tempfile("ag-run-")
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  cfg <- hr_config("automated")
+  local({
+    local_mocked_bindings(ag_rename_over = function(from, to) FALSE, .package = "harnessr")
+    expect_warning(res <- ag_run(task, hr_script_client(ag_fix_script()[1]), cfg, model = "mock-model", run_dir = rd),
+                   "last checkpoint", fixed = TRUE)
+    expect_identical(c(res$status, res$calls), c("error", "1"))
+  })
+  expect_true(file.exists(file.path(rd, ".checkpoint.rds")))
+  expect_false(file.exists(file.path(rd, "checkpoint.rds")))
+  # Killed at that point: the same folder with no result.
+  killed <- tempfile("ag-run-")
+  dir.create(killed)
+  file.copy(list.files(rd, full.names = TRUE, all.files = TRUE, no.. = TRUE), killed, recursive = TRUE)
+  unlink(file.path(killed, c("result.json", "trace.json", "patch.diff", "report.html")), expand = FALSE)
+  expect_error(ag_result(killed), "ag_resume() finishes a killed run", fixed = TRUE)
+  torn <- tempfile("ag-run-")
+  dir.create(torn)
+  file.copy(file.path(rd, "run.json"), torn)
+  writeBin(as.raw(1:9), file.path(torn, ".checkpoint.rds"))
+
+  # The run is claimed before it is read, so two resumes cannot share it.
+  claim <- harnessr:::ag_run_claim(killed)
+  expect_error(ag_resume(killed, hr_script_client(ag_fix_script()[-1])), class = "ag_run_busy")
+  harnessr:::ag_run_release(claim)
+  for (d in c(rd, killed)) {
+    res <- ag_resume(d, hr_script_client(ag_fix_script()[-1]))
+    expect_identical(res$status, "passed")
+    # The first request was paid for and is counted.
+    expect_equal(res$calls, length(ag_fix_script()))
+    expect_true(file.exists(file.path(d, "checkpoint.rds")))
+    expect_false(file.exists(file.path(d, ".checkpoint.rds")))
+  }
+
+  # A resume killed there leaves the result of the segment before.
+  expect_false(harnessr:::ag_result_old(rd, list(resumes = 1L)))
+  file.rename(file.path(rd, "checkpoint.rds"), file.path(rd, ".checkpoint.rds"))
+  expect_true(harnessr:::ag_result_old(rd, list(resumes = 0L)))
+  # One cut short is no checkpoint.
+  expect_error(ag_resume(torn, hr_script_client(list("a"))), "not a run folder with a checkpoint", fixed = TRUE)
+  expect_error(ag_result(torn), "No result.json in '[^']*'\\.$")
+})

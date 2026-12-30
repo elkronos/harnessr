@@ -1211,12 +1211,12 @@ must(calls_in_order(ns$ag_loop_react_min, c("ag_policy_check(", "ctx$tool_runner
      "a tool call no longer passes the policy, the tool, the protected paths and the guards in that order")
 must(calls_in_order(ns$ag_tool_run, c("ag_parse_args(", "entry$fn(", "ag_cap_observation(")),
      "ag_tool_run() no longer checks the arguments, runs the tool and caps its output in that order")
-must(calls_in_order(ns$ag_finish, c("ag_checkpoint_save(", "ag_take_own_tests(", "sb$diff()",
+must(calls_in_order(ns$ag_finish, c("ag_checkpoint_last(", "ag_take_own_tests(", "sb$diff()",
                                     "hr_secrets_found(", "ag_extra_verdicts(", "\"patch.diff\"",
                                     "hr_trace_save(", "ag_trace_secrets(", "ag_apply_patch(",
-                                    "ag_deliver_branch(", "\"result.json\"", "ag_report(")),
+                                    "ag_deliver_branch(", "\"result.json\"", "ag_write_report(")),
      "ag_finish() no longer writes the patch, the trace, the result and the report in the order drawn")
-must(calls_in_order(ns$ag_resume_once, c("hr_config_hash(saved)", "\"checkpoint.rds\"", "\"stopped\"",
+must(calls_in_order(ns$ag_resume_once, c("hr_config_hash(saved)", "ag_checkpoint_read(", "\"stopped\"",
                                          "ag_run_base_ref(", "sb$reset(cp$patch)", "\"STOP\"",
                                          "ag_governor_left(", "ag_run_loop(", "ag_finish(")),
      "ag_resume() no longer checks, rebuilds and goes on in the order drawn")

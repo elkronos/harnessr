@@ -13,6 +13,7 @@
 #   run.json          the task, the config hash, the sandbox kind, the model
 #   config.rds        the run configuration, for resume
 #   checkpoint.rds    the loop state after the latest step, with its patch
+#                     (.checkpoint.rds: a newer one that could not take its place)
 #   trace.json        the trace (hr_trace_save()), written after every step
 #                     with the checkpoint; a resume adds trace-resume-<n>.json
 #   spill/            the full text of tool outputs that were capped
@@ -1117,7 +1118,8 @@ ag_served_models <- function(traces) {
 
 #' End a run that failed before its loop started: result.json says so, with
 #' `error_kind` naming the stage (sandbox, prepare, instructions or
-#' baseline), so an experiment records it and a person can see why.
+#' baseline), so an experiment records it and a person can see why, and so
+#' does the report.
 #' @noRd
 ag_run_failed_early <- function(run_dir, meta, task, stage, e) {
   result <- list(run_id = meta$run_id, task = task$id, status = "error",
@@ -1126,9 +1128,32 @@ ag_run_failed_early <- function(run_dir, meta, task, stage, e) {
                  error_kind = stage, failure_kind = "other", steps = 0L, calls = 0L, spent_usd = 0, rounds = list(),
                  verdict = NA, denials = 0L, patch_lines = 0L, applied = FALSE, resumes = 0L,
                  config_hash = meta$config_hash, sandbox = meta$sandbox, model = meta[["model"]],
-                 finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"))
+                 finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
+                 # A run with a cap off says so in its report, whatever its end.
+                 caps_off = unique(c(as.character(unlist(meta$caps_off)),
+                                     if (isTRUE(meta$usd_cap_unenforced)) "budget.max_usd")),
+                 caps_raised = as.character(unlist(meta$caps_raised)),
+                 safety_loosened = as.character(unlist(meta$safety_loosened)))
   ag_write_json(result, file.path(run_dir, "result.json"))
-  structure(c(result, list(patch = "", run_dir = run_dir, trace = NULL)), class = "ag_result")
+  out <- structure(c(result, list(patch = "", run_dir = run_dir, trace = NULL)), class = "ag_result")
+  ag_write_report(out)
+  out
+}
+
+#' The `error_kind` of a run that failed before its loop started: the stages
+#' of ag_run_failed_early().
+#' @noRd
+.ag_early_stages <- c("sandbox", "prepare", "instructions", "baseline")
+
+#' Write the report of a finished run into its folder. A page that cannot be
+#' written is a warning: the run has its result.
+#' @noRd
+ag_write_report <- function(result) {
+  tryCatch(ag_report(result, file.path(result$run_dir, "report.html")), error = function(e) {
+    warning(sprintf("The run's report could not be written: %s", conditionMessage(e)),
+            call. = FALSE)
+  })
+  invisible(NULL)
 }
 
 #' The baseline: the tests that decide the run, on the workspace before the
@@ -1728,14 +1753,100 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE, reply = FALSE)
              live = if (is.environment(ctx$live)) as.list(ctx$live))
   tmp <- file.path(run_dir, ".checkpoint.rds")
   saveRDS(cp, tmp)
-  file.rename(tmp, file.path(run_dir, "checkpoint.rds"))
-  if (isTRUE(trace)) ag_trace_save_step(state, ctx, run_dir, reply = reply)
   # The running spend, one number, which hr_experiment() reads if the run's
   # worker dies before the result is written. Keep the known part in
   # the checkpoint. The experiment needs to know when the total is unknown.
+  # Written first: it holds also when the checkpoint cannot take its place.
   total <- if (cp$spend_unknown) NA_real_ else cp$spent_usd
   writeLines(format(total, digits = 15, decimal.mark = "."), file.path(run_dir, "spent_usd.txt"))
+  # The new state stays beside the old one then, where a resume finds it.
+  if (!ag_rename_over(tmp, file.path(run_dir, "checkpoint.rds"))) {
+    ag_abort(sprintf(paste("The checkpoint.rds in '%s' could not be written. The latest state is in",
+                           ".checkpoint.rds beside it, where a resume starts."), run_dir), "ag_checkpoint_stuck")
+  }
+  if (isTRUE(trace)) ag_trace_save_step(state, ctx, run_dir, reply = reply)
   sprintf("checkpoint.rds#step-%d", state$step)
+}
+
+#' The state in the .checkpoint.rds of a run folder: one that could not take
+#' the place of checkpoint.rds, or that the run was killed before it moved.
+#' NULL with none, and for one cut short by a kill, which cannot be read.
+#' @noRd
+ag_checkpoint_beside <- function(run_dir) {
+  f <- file.path(run_dir, ".checkpoint.rds")
+  cp <- if (file.exists(f)) tryCatch(suppressWarnings(readRDS(f)), error = function(e) NULL)
+  if (is.list(cp) && !is.null(cp$step)) cp
+}
+
+#' Whether a run folder holds a state to go on from. The first checkpoint of
+#' a run may be in .checkpoint.rds alone.
+#' @noRd
+ag_checkpoint_there <- function(run_dir) {
+  file.exists(file.path(run_dir, "checkpoint.rds")) || !is.null(ag_checkpoint_beside(run_dir))
+}
+
+#' The latest state a run folder holds: checkpoint.rds, or the state beside it
+#' (see ag_checkpoint_beside()) when that is no older.
+#' @noRd
+ag_checkpoint_read <- function(run_dir) {
+  read <- function() suppressWarnings(readRDS(file.path(run_dir, "checkpoint.rds")))
+  beside <- ag_checkpoint_beside(run_dir)
+  if (is.null(beside)) return(read())
+  cp <- tryCatch(read(), error = function(e) NULL)
+  older <- vapply(c("segment", "calls", "step"), function(k) {
+    (beside[[k]] %ag||% 0) < (cp[[k]] %ag||% 0)
+  }, NA)
+  if (any(older)) cp else beside
+}
+
+#' The checkpoint `cp` with what the run used raised to what the rest of its
+#' folder says, so a resume from an older state never gets back what was spent
+#' after it. `result` is the result.json of the segment that saved `cp`, or
+#' of a later one, or NULL.
+#' @noRd
+ag_checkpoint_floor <- function(cp, result, run_dir) {
+  num <- function(x) {
+    x <- suppressWarnings(as.numeric(x %ag||% NA_real_))
+    if (length(x) == 1L && is.finite(x)) x else 0
+  }
+  f <- file.path(run_dir, "spent_usd.txt")
+  spend <- if (file.exists(f)) readLines(f, n = 1L, warn = FALSE)
+  usd <- max(num(result$spent_known_usd), num(spend))
+  # result.json rounds the spending, so a smaller difference is none.
+  behind <- num(result$calls) > num(cp$calls) || num(result$steps) > num(cp$step) ||
+    usd > num(cp$spent_usd) + 1e-6
+  if (!behind) return(cp)
+  cp$calls <- max(num(cp$calls), num(result$calls))
+  cp$step <- as.integer(max(num(cp$step), num(result$steps)))
+  cp$spent_usd <- max(num(cp$spent_usd), usd)
+  cp$tokens <- max(num(cp$tokens), num(result$metrics$tokens_in) + num(result$metrics$tokens_out))
+  cp$elapsed_s <- max(num(cp$elapsed_s), num(result$metrics$seconds))
+  cp$spend_unknown <- isTRUE(cp$spend_unknown) || isTRUE(result$spend_unknown) || identical(spend, "NA")
+  cp
+}
+
+#' Rename `from` over `to`, trying again after each of the `pauses` (seconds):
+#' on Windows a virus scanner or a reader can hold `to` open for a moment.
+#' TRUE when it was done.
+#' @noRd
+ag_rename_over <- function(from, to, pauses = c(0.1, 0.3, 1)) {
+  for (pause in c(pauses, NA)) {
+    if (isTRUE(suppressWarnings(file.rename(from, to)))) return(TRUE)
+    if (!is.na(pause)) Sys.sleep(pause)
+  }
+  FALSE
+}
+
+#' Save the checkpoint of a run that has ended. When it cannot
+#' take the place of the one before, the run keeps its end and gets its result
+#' all the same, with a warning.
+#' @noRd
+ag_checkpoint_last <- function(...) {
+  tryCatch(ag_checkpoint_save(..., trace = FALSE), ag_checkpoint_stuck = function(e) {
+    warning(sprintf("The last checkpoint of the run was not saved: %s", conditionMessage(e)),
+            call. = FALSE)
+  })
+  invisible(NULL)
 }
 
 #' The new files the patch just taken leaves out, as a checkpoint keeps them:
@@ -1970,7 +2081,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # A change that cannot be read ends the run as an error, with a result.
   readable <- ag_finish_readable(state, ctx, traces[[length(traces)]])
   # The trace is saved below, once the last events are on it.
-  ag_checkpoint_save(state, ctx, run_dir, trace = FALSE, reply = !readable)
+  ag_checkpoint_last(state, ctx, run_dir, reply = !readable)
   # The model's own test files (safety.new_tests) are kept with the run,
   # out of the patch.
   own <- if (readable) ag_take_own_tests(ctx, file.path(run_dir, "own-tests"))
@@ -2049,7 +2160,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
     ag_extra_verdicts(ctx, patch, state$status, traces[[length(traces)]])
   }
   # An opinion may have been paid for: its cost is saved before the result.
-  if (length(verdicts)) ag_checkpoint_save(state, ctx, run_dir, trace = FALSE, reply = TRUE)
+  if (length(verdicts)) ag_checkpoint_last(state, ctx, run_dir, reply = TRUE)
   # The patch is bytes: a change to a file that is not UTF-8 holds bytes
   # that are not, and they are written as they are.
   writeBin(ag_text_bytes(patch), file.path(run_dir, "patch.diff"))
@@ -2197,10 +2308,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # there, and kept as they are in patch.diff and in the result.
   shown <- out
   shown$patch <- ag_valid_utf8(patch)
-  tryCatch(ag_report(shown, file.path(run_dir, "report.html")), error = function(e) {
-    warning(sprintf("The run's report could not be written: %s", conditionMessage(e)),
-            call. = FALSE)
-  })
+  ag_write_report(shown)
   out
 }
 
@@ -2422,7 +2530,7 @@ ag_result <- function(run_dir) {
     ag_abort(paste0(if (stale) {
                       sprintf("The result.json in '%s' is from before the run was last resumed.", run_dir)
                     } else sprintf("No result.json in '%s'.", run_dir),
-                    if (file.exists(file.path(run_dir, "checkpoint.rds"))) {
+                    if (ag_checkpoint_there(run_dir)) {
                       " The run is going on, or was killed: ag_resume() finishes a killed run."
                     }), "gr_bad_setting")
   }
@@ -2490,7 +2598,10 @@ print.ag_result <- function(x, ...) {
 #' `"stopped"` or `"error"`, or that was killed while running, can resume;
 #' one that ended in another state and has its result is done, and so is one whose error is the
 #' harness's own verdict on the run: `stop_reason` `"task_invalid"` (the
-#' baseline found the hidden tests already pass) or `"secret_in_output"`.
+#' baseline found the hidden tests already pass) or `"secret_in_output"`. A run
+#' that failed before its first step (`error_kind` `"sandbox"`, `"prepare"`,
+#' `"instructions"` or `"baseline"`, with no steps) asked no model and has
+#' nothing to go on with: start a new one.
 #' Those are refused with an error of class `ag_not_resumable`. The
 #' configuration must be the one the run started with: its hash is checked,
 #' and so are the texts of its prompt set and the tools of `tools.extra`
@@ -2508,6 +2619,11 @@ print.ag_result <- function(x, ...) {
 #' run killed there keeps the reply it paid for, and its caps count it. A
 #' request the run was waiting on when it was killed is not counted: there
 #' was no reply to say what it cost, and the provider may charge for it.
+#' When `checkpoint.rds` could not be written or replaced (another program held
+#' it open, say), the run ends `"error"`, the newest state is in
+#' `.checkpoint.rds` in the same folder, and the resume starts from there.
+#' Where only an older one can be read, the caps still count what
+#' `result.json` and `spent_usd.txt` say was used.
 #'
 #' A run killed after it ended and before its result was written (while a
 #' verifier of `verifier.extra` gave its opinion, say) is finished from its
@@ -2571,7 +2687,7 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
                       approve = NULL, keep_sandbox = FALSE, approve_rules = NULL) {
   # Held for the resumes the run makes itself as well. A folder that is no run
   # is refused below.
-  if (ag_is_string(run_dir) && file.exists(file.path(run_dir, "checkpoint.rds"))) {
+  if (ag_is_string(run_dir) && ag_checkpoint_there(run_dir)) {
     claim <- ag_run_claim(run_dir)
     on.exit(ag_run_release(claim), add = TRUE)
   }
@@ -2621,11 +2737,12 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
                            "run cannot resume. Start a new run instead."),
                      ag_setting(v, "prompts.set")), "ag_config_mismatch")
   }
-  cp <- readRDS(file.path(run_dir, "checkpoint.rds"))
+  cp <- ag_checkpoint_read(run_dir)
   prior <- ag_read_result(run_dir)
   # A result an earlier segment left says nothing of the segment that saved
   # the checkpoint: that one was killed before it wrote its own.
   last <- if (!ag_result_stale(prior, cp)) prior
+  cp <- ag_checkpoint_floor(cp, last, run_dir)
   status <- last$status %ag||% cp$status
   finishing <- is.null(last) && cp$status %in% .ag_ended
   if (!finishing && !status %in% c("stopped", "error", "running")) {
@@ -2868,9 +2985,8 @@ ag_result_stale <- function(result, cp) {
 #' with no checkpoint that can be read.
 #' @noRd
 ag_result_old <- function(run_dir, result) {
-  f <- file.path(run_dir, "checkpoint.rds")
-  if (is.null(result) || !file.exists(f)) return(FALSE)
-  tryCatch(isTRUE(ag_result_stale(result, suppressWarnings(readRDS(f)))), error = function(e) FALSE)
+  if (is.null(result) || !ag_checkpoint_there(run_dir)) return(FALSE)
+  tryCatch(isTRUE(ag_result_stale(result, ag_checkpoint_read(run_dir))), error = function(e) FALSE)
 }
 
 #' The stop reasons of an "error" run that are a verdict, not a failure: the
@@ -2883,7 +2999,13 @@ ag_result_old <- function(run_dir, result) {
 #' @noRd
 ag_read_run <- function(run_dir) {
   f <- file.path(run_dir, "run.json")
-  if (!file.exists(f) || !file.exists(file.path(run_dir, "checkpoint.rds"))) {
+  if (!file.exists(f) || !ag_checkpoint_there(run_dir)) {
+    early <- if (file.exists(f)) ag_read_result(run_dir)
+    if (identical(early$status, "error") && any(early$error_kind %in% .ag_early_stages)) {
+      ag_abort(sprintf(paste("The run in '%s' failed before its first step (%s), so no model was",
+                             "asked and there is nothing to go on with. Start a new run instead."),
+                       run_dir, early$stop_reason), "ag_not_resumable")
+    }
     ag_abort(sprintf("'%s' is not a run folder with a checkpoint.", run_dir), "gr_bad_setting")
   }
   meta <- jsonlite::fromJSON(f, simplifyVector = FALSE)
@@ -3023,7 +3145,7 @@ ag_governor_left <- function(config, cp) {
 #' run had: a run recorded in the container sandbox replays in one, and
 #' fails with an error of class `ag_no_container` where there is none. A run
 #' whose starting commit is no longer in the repository is refused (class
-#' `ag_not_resumable`).
+#' `ag_not_resumable`), and so is one that failed before its first step.
 #'
 #' For observed and adaptive repairs, replay checks the recorded decisions
 #' against fresh visible test results. A difference raises `ag_replay_mismatch`.

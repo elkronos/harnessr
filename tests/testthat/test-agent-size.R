@@ -105,3 +105,15 @@ test_that("incomplete tests cannot size a sandbox", {
     expect_match(size$note, "did not finish")
   }
 })
+
+test_that("a sandbox that was measured is removed when the measuring fails", {
+  task <- ag_task(ag_toy_fix_repo(), "Fix f.", test = "testthat", id = "toy")
+  made <- NULL
+  local_mocked_bindings(.package = "harnessr", ag_task_test_argv = function(task, sb) {
+    made <<- sb$dir
+    stop("disk full")
+  })
+  expect_error(ag_sandbox_size(task, sandbox = "copy"), "disk full", fixed = TRUE)
+  expect_true(is.character(made))
+  expect_false(dir.exists(made))
+})

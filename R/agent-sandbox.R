@@ -226,6 +226,16 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   if (dir.exists(dir) && length(list.files(dir, all.files = TRUE, no.. = TRUE))) {
     ag_abort(sprintf("The sandbox folder '%s' is not empty.", dir), "ag_sandbox_error")
   }
+  # Until this returns there is no sandbox to dispose of, so an error or an
+  # interrupt on the way takes away what was made. A folder that was there
+  # before (it is empty) stays.
+  prepared <- FALSE
+  given <- dir.exists(dir)
+  on.exit(if (!prepared) {
+    for (made in if (given) file.path(dir, c("workspace", "base.git", "base.tar")) else dir) {
+      sandbox_remove(made)
+    }
+  }, add = TRUE)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   dir <- normalizePath(dir, winslash = "/")
   ws <- file.path(dir, "workspace")
@@ -234,10 +244,12 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   tar_file <- file.path(dir, "base.tar")
   ag_git(c("-C", top, "archive", "--format=tar", "-o", tar_file, commit))
   # git archive writes the commit id in a pax header, which R's own untar
-  # skips with a warning; the header holds nothing the workspace needs.
+  # skips with a warning; the header holds nothing the workspace needs. A
+  # path too long for a plain entry has one of its own, which untar reads,
+  # with a warning too.
   withCallingHandlers(utils::untar(tar_file, exdir = ws, tar = "internal"),
                       warning = function(w) {
-                        if (grepl("pax global", conditionMessage(w), fixed = TRUE)) {
+                        if (grepl("pax (global|extended)", conditionMessage(w))) {
                           invokeRestart("muffleWarning")
                         }
                       })
@@ -256,10 +268,13 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   # tracks although an ignore rule covers it is in the base too, and a
   # change to it shows in the diff.
   ag_git(c("add", "-A", "-f"), git_dir = base, work_tree = ws)
-  ag_git(c("commit", "--quiet", "--no-verify", "-m", paste("base", commit)),
+  # The commit may have no files.
+  ag_git(c("commit", "--quiet", "--no-verify", "--allow-empty", "-m", paste("base", commit)),
          git_dir = base, work_tree = ws)
   sandbox_warn_altered(top, commit, base)
-  list(dir = dir, root = normalizePath(ws, winslash = "/"), base_dir = base, base = commit)
+  prep <- list(dir = dir, root = normalizePath(ws, winslash = "/"), base_dir = base, base = commit)
+  prepared <- TRUE
+  prep
 }
 
 #' Warn when `git archive` left files of the commit out of the workspace
@@ -1523,6 +1538,11 @@ sandbox_container <- function(repo, ref = "HEAD", dir = NULL, image = ag_image_d
     dir <- tempfile("ag-sandbox-", tmpdir = normalizePath(cache, winslash = "/"))
   }
   host <- sandbox_container_host(docker)
+  # Asked before the workspace is made: once it is, nothing here can fail and
+  # leave it behind.
+  resources <- c(list(memory = memory, cpus = cpus %ag||% NA_real_, image = image,
+                      image_id = sandbox_container_image_id(bin, image, host)),
+                 sandbox_container_host_size(bin, host))
   prep <- sandbox_copy_prepare(repo, ref, dir)
   local <- sandbox_run_local(prep$root)
   runner <- function(argv, timeout = 300, parse = "exit", sync = character(0)) {
@@ -1533,16 +1553,27 @@ sandbox_container <- function(repo, ref = "HEAD", dir = NULL, image = ag_image_d
     on.exit(suppressWarnings(system2(bin, c(if (!is.null(host)) c("-H", host), "rm", "-f", cname),
                                      stdout = FALSE, stderr = FALSE)), add = TRUE)
     if (measure) argv <- sandbox_container_measure(argv)
-    argv <- sandbox_container_sync(argv, sync)
+    # Files too many for one command are waited for in containers of their
+    # own first: they all see the machine's one view of the workspace.
+    parts <- sandbox_sync_parts(sync)
+    late <- FALSE
+    for (part in parts[-length(parts)]) {
+      seen <- local(sandbox_container_argv(bin, image, prep$root, memory,
+                                           sandbox_container_sync("true", part), NULL, host, cpus),
+                    120, "exit")
+      late <- late || !identical(seen$status, "passed") ||
+        grepl(.ag_sync_late, seen$stderr %ag||% "", fixed = TRUE)
+    }
+    argv <- sandbox_container_sync(argv, if (length(parts)) parts[[length(parts)]] else sync)
     res <- local(sandbox_container_argv(bin, image, prep$root, memory, argv, cname, host, cpus),
                  timeout, parse)
-    sandbox_container_after(res, bin, host, cname, memory)
+    res <- sandbox_container_after(res, bin, host, cname, memory)
+    if (late && is.list(res)) res$stderr <- paste0(.ag_sync_late, "\n", res$stderr)
+    res
   }
   sb <- sandbox_object(prep, "container", TRUE, runner)
   sb$aliases <- c(sb$aliases, "/work")
-  sb$resources <- c(list(memory = memory, cpus = cpus %ag||% NA_real_, image = image,
-                         image_id = sandbox_container_image_id(bin, image, host)),
-                    sandbox_container_host_size(bin, host))
+  sb$resources <- resources
   sb
 }
 
@@ -1619,7 +1650,16 @@ sandbox_container_host_size <- function(bin, host = NULL) {
 #' @noRd
 sandbox_container_sync <- function(argv, sync) {
   if (!length(sync)) return(argv)
-  checks <- vapply(names(sync), function(p) {
+  wait <- paste0("i=0; while [ $i -lt 200 ]; do ok=1; ", paste(sandbox_sync_checks(sync), collapse = "; "),
+                 "; [ $ok = 1 ] && break; i=$((i+1)); sleep 0.1; done; ",
+                 "[ $ok = 1 ] || echo '", .ag_sync_late, "' >&2; exec \"$@\"")
+  c("sh", "-c", wait, "sh", argv)
+}
+
+#' The shell text that checks each file of `sync`.
+#' @noRd
+sandbox_sync_checks <- function(sync) {
+  vapply(names(sync), function(p) {
     q <- shQuote(p, type = "sh")
     if (nzchar(sync[[p]])) {
       sprintf("[ \"$( (md5sum < %s) 2>/dev/null | cut -c1-32)\" = %s ] || ok=0", q, sync[[p]])
@@ -1627,11 +1667,33 @@ sandbox_container_sync <- function(argv, sync) {
       sprintf("[ ! -e %s ] || ok=0", q)
     }
   }, character(1))
-  wait <- paste0("i=0; while [ $i -lt 200 ]; do ok=1; ", paste(checks, collapse = "; "),
-                 "; [ $ok = 1 ] && break; i=$((i+1)); sleep 0.1; done; ",
-                 "[ $ok = 1 ] || echo 'harnessr: some workspace files may be out of date in ",
-                 "the container.' >&2; exec \"$@\"")
-  c("sh", "-c", wait, "sh", argv)
+}
+
+#' What a container says when files did not read back in time.
+#' @noRd
+.ag_sync_late <- "harnessr: some workspace files may be out of date in the container."
+
+#' The files of `sync` in parts, in order, each of a size whose checks (see
+#' sandbox_container_sync()) go in one command. R gives a command to a shell
+#' as one argument, for which Linux allows 128 KB; `max` bytes leave room for
+#' the command itself.
+#' @noRd
+sandbox_sync_parts <- function(sync, max = 65536) {
+  if (!length(sync)) return(list())
+  # As the shell line will hold them: quoted, with "; " after each.
+  size <- nchar(shQuote(sandbox_sync_checks(sync), type = "sh"), "bytes") + 2
+  part <- integer(length(size))
+  at <- 1L
+  used <- 0
+  for (i in seq_along(size)) {
+    if (used > 0 && used + size[i] > max) {
+      at <- at + 1L
+      used <- 0
+    }
+    used <- used + size[i]
+    part[i] <- at
+  }
+  unname(split(sync, part))
 }
 
 #' The rules a sandbox's conformance check applies to what its run returns.

@@ -74,14 +74,19 @@ ag_sandbox_size <- function(tasks, memory = "8g", cpus = NULL, repeats = 1L,
   }
   rows <- list()
   resources <- NULL
+  # One test run, in a sandbox that goes whatever happens in it.
+  measure <- function(task) {
+    sb <- do.call(ag_sandbox, c(list(task$repo, ref = task$ref, kind = sandbox), args))
+    on.exit(sb$dispose(), add = TRUE)
+    resources <<- resources %ag||% sb$resources
+    argv <- ag_task_test_argv(task, sb)
+    if (is.null(argv)) return(NULL)
+    ag_exec_tidy(sb, ag_with_hidden(
+      sb, task$hidden, sb$exec(argv, timeout = timeout, parse = "testthat")))
+  }
   for (task in tasks) {
     for (k in seq_len(repeats)) {
-      sb <- do.call(ag_sandbox, c(list(task$repo, ref = task$ref, kind = sandbox), args))
-      resources <- resources %ag||% sb$resources
-      argv <- ag_task_test_argv(task, sb)
-      res <- if (is.null(argv)) NULL else ag_exec_tidy(sb, ag_with_hidden(
-        sb, task$hidden, sb$exec(argv, timeout = timeout, parse = "testthat")))
-      sb$dispose()
+      res <- measure(task)
       rows[[length(rows) + 1L]] <- data.frame(
         task = task$id, repeat_n = k,
         status = if (is.null(res)) "no_tests" else as.character(res$status),

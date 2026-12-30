@@ -1599,9 +1599,54 @@ ag_shell_opts_with_arg <- list(
                "--delimiter", "--delay", "--timeout", "--retries", "--joblog", "--results",
                "--tmpdir", "--wd", "--workdir", "--sshlogin", "--colsep", "--memfree", "--load",
                "--nice", "--halt", "--tagstring", "--env"),
+  `xvfb-run` = c("-e", "-f", "-n", "-p", "-s", "-w", "--error-file", "--auth-file",
+                 "--server-num", "--xauth-protocol", "--server-args", "--wait"),
+  strace = c("-a", "-b", "-e", "-E", "-I", "-o", "-O", "-p", "-P", "-s", "-S", "-u", "-U", "-X",
+             "--attach", "--argv0", "--columns", "--detach-on", "--env", "--interruptible",
+             "--output", "--string-limit", "--summary-columns", "--summary-sort-by",
+             "--summary-syscall-overhead", "--trace", "--trace-path", "--user"),
+  ltrace = c("-a", "-A", "-D", "-e", "-F", "-l", "-n", "-o", "-p", "-s", "-u", "-w", "-x",
+             "--align", "--config", "--debug", "--indent", "--library", "--output", "--where"),
+  fakeroot = c("-l", "-f", "-s", "-i", "-b", "--lib", "--faked"),
+  unshare = c("-S", "-G", "-R", "-w", "-l", "--setuid", "--setgid", "--root", "--wd",
+              "--propagation", "--setgroups", "--map-user", "--map-users", "--map-group",
+              "--map-groups", "--monotonic", "--boottime", "--load-interp"),
+  numactl = c("-C", "-i", "-m", "-N", "-p", "-P", "-w", "--physcpubind", "--interleave",
+              "--membind", "--cpunodebind", "--preferred", "--preferred-many",
+              "--weighted-interleave"),
+  prlimit = c("-p", "-o", "--pid", "--output"),
+  `systemd-run` = c("-E", "-H", "-M", "-p", "-u", "--description", "--gid", "--host", "--machine",
+                    "--nice", "--on-active", "--on-boot", "--on-calendar", "--on-startup",
+                    "--on-unit-active", "--on-unit-inactive", "--path-property", "--property",
+                    "--service-type", "--setenv", "--slice", "--socket-property",
+                    "--timer-property", "--uid", "--unit", "--working-directory"),
+  pkexec = c("-u", "--user"),
+  su = c("-c", "-g", "-G", "-s", "-w", "--command", "--session-command", "--group",
+         "--supp-group", "--shell", "--whitelist-environment"),
+  runuser = c("-c", "-g", "-G", "-s", "-u", "-w", "--command", "--session-command", "--group",
+              "--supp-group", "--shell", "--user", "--whitelist-environment"),
   git = c("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix",
-          "--config-env", "--attr-source"), truncate = c("-s", "-r"),
-  install = c("-m", "-o", "-g", "-t"), cp = c("-t"), mv = c("-t"), ln = c("-t"))
+          "--config-env", "--attr-source"), truncate = c("-s", "-r", "--size", "--reference"),
+  # `-r file` gives touch its times: that file is only read.
+  touch = c("-r", "-t", "-d", "-A", "--reference", "--date", "--time"),
+  chmod = "--reference", chown = c("--reference", "--from"),
+  install = c("-m", "-o", "-g", "-t", "-S", "--mode", "--owner", "--group", "--target-directory",
+              "--suffix", "--strip-program"),
+  cp = c("-t", "-S", "--target-directory", "--suffix", "--no-preserve", "--sparse"),
+  mv = c("-t", "-S", "--target-directory", "--suffix"),
+  ln = c("-t", "-S", "--target-directory", "--suffix"),
+  scp = c("-c", "-D", "-F", "-i", "-J", "-l", "-o", "-P", "-S", "-X"),
+  rsync = c("-e", "-f", "-B", "-M", "-T", "-@", "--rsh", "--filter", "--exclude", "--exclude-from",
+            "--include", "--include-from", "--files-from", "--rsync-path", "--remote-option",
+            "--temp-dir", "--backup-dir", "--suffix", "--partial-dir", "--compare-dest",
+            "--copy-dest", "--link-dest", "--chmod", "--chown", "--usermap", "--groupmap",
+            "--max-size", "--min-size", "--max-delete", "--max-alloc", "--block-size",
+            "--modify-window", "--timeout", "--contimeout", "--bwlimit", "--port", "--address",
+            "--sockopts", "--log-file", "--log-file-format", "--out-format", "--outbuf", "--info",
+            "--debug", "--password-file", "--compress-level", "--zl", "--compress-choice", "--zc",
+            "--skip-compress", "--checksum-choice", "--cc", "--checksum-seed", "--protocol",
+            "--iconv", "--stop-after", "--stop-at", "--write-batch", "--only-write-batch",
+            "--read-batch"))
 
 # Commands that run the command given after their options, and how many
 # words of their own some of them take first (the lock file of flock, the
@@ -1610,7 +1655,11 @@ ag_shell_opts_with_arg <- list(
 ag_shell_wrappers <- c("env", "nohup", "nice", "timeout", "stdbuf", "command", "builtin", "exec",
                        "xargs", "sudo", "doas", "time", "setsid", "ionice", "flock", "taskset",
                        "chrt", "busybox", "unbuffer", "chroot", "script", "caffeinate",
-                       "watch", "arch")
+                       "watch", "arch", "xvfb-run", "strace", "ltrace", "fakeroot", "setarch",
+                       "unshare", "numactl", "prlimit", "systemd-run", "pkexec", "runuser", "su",
+                       "linux32", "linux64")
+# Those that start a shell when they are given no command.
+ag_shell_wrapper_shells <- c("script", "chroot", "su", "runuser", "unshare", "fakeroot", "setarch")
 ag_shell_wrapper_operands <- c(timeout = 1L, flock = 1L, taskset = 1L, chrt = 1L, chroot = 1L,
                                script = 1L)
 
@@ -1623,8 +1672,55 @@ ag_shell_coproc <- function(w) {
   else 1L
 }
 
+#' The words of a wrapper in the order the readers take them
+#'
+#' `setarch x86_64 -R cmd` names the machine before its options: that word is
+#' left out. `su` and `runuser` take options behind the user's name too
+#' (`su user -c 'cmd'`): they come first here, and the user, the lone `-` and
+#' the `--` are left out. What is left goes to the user's shell, as `sh file`,
+#' or with `runuser -u user cmd` is the command itself.
+#' @param verb The wrapper.
+#' @param w The words after it.
+#' @return A list: `at`, the places of the words to read, in order, and `sh`,
+#'   how many of them come before the arguments of a shell, `NA` for none.
+#' @noRd
+ag_shell_wrapper_order <- function(verb, w) {
+  at <- seq_along(w)
+  if (verb == "setarch" && length(w) && !startsWith(w[1], "-")) at <- at[-1]
+  if (!verb %in% c("su", "runuser")) return(list(at = at, sh = NA_integer_))
+  takes <- ag_shell_opts_with_arg[[verb]]
+  opts <- integer(0)
+  rest <- integer(0)
+  named <- FALSE
+  j <- 1L
+  while (j <= length(w)) {
+    if (w[j] == "--") {
+      rest <- c(rest, at[at > j])
+      break
+    }
+    if (startsWith(w[j], "-") && nchar(w[j]) > 1L) {
+      n <- if (ag_shell_opt_takes(w[j], takes)) 2L else 1L
+      if (verb == "runuser" && grepl("^(-[flmpP]*u|--user)", w[j])) named <- TRUE
+      opts <- c(opts, at[at >= j & at < j + n])
+      j <- j + n
+      # Behind `runuser -u user` the command starts at the first word that is
+      # no option, and its own options follow.
+      next
+    }
+    if (named) {
+      rest <- at[at >= j]
+      break
+    }
+    if (w[j] != "-") rest <- c(rest, j)
+    j <- j + 1L
+  }
+  if (named) return(list(at = c(opts, rest), sh = NA_integer_))
+  rest <- rest[-1]
+  list(at = c(opts, rest), sh = if (length(rest)) length(opts) else NA_integer_)
+}
+
 #' The command string a wrapper's option carries, when a word is one:
-#' `env -S` and `script -c`
+#' `env -S`, `script -c`, `su -c` and `runuser -c`
 #' @param verb The wrapper.
 #' @param w Words, the option first.
 #' @return As ag_shell_env_split().
@@ -1632,15 +1728,13 @@ ag_shell_coproc <- function(w) {
 ag_shell_run_option <- function(verb, w) {
   if (verb == "env") return(ag_shell_env_split(w))
   none <- list(text = NA_character_, separate = FALSE)
-  if (verb != "script") return(none)
+  flags <- switch(verb, script = "^-[aefqr]*c", su = , runuser = "^-[flmpP]*c", return(none))
   a <- w[1]
-  if (a == "--command" || grepl("^-[aefqr]*c$", a)) {
+  if (a %in% c("--command", "--session-command") || grepl(paste0(flags, "$"), a)) {
     return(list(text = if (length(w) > 1L) w[2] else "", separate = TRUE))
   }
-  if (grepl("^--command=", a)) return(list(text = sub("^[^=]*=", "", a), separate = FALSE))
-  if (grepl("^-[aefqr]*c.", a)) {
-    return(list(text = sub("^-[aefqr]*c", "", a), separate = FALSE))
-  }
+  if (grepl("^--(session-)?command=", a)) return(list(text = sub("^[^=]*=", "", a), separate = FALSE))
+  if (grepl(paste0(flags, "."), a)) return(list(text = sub(flags, "", a), separate = FALSE))
   none
 }
 
@@ -1726,6 +1820,204 @@ ag_shell_exec_reads <- function(w, d) {
   one <- paste0("[ ]*(", addr, "([ ]*,[ ]*", addr, ")?)?[ ]*!?[ ]*([pdq=]|s/", part, "/", part,
                 "/[gpI0-9]*)[ ]*")
   grepl(paste0("^", one, "(;", one, ")*;?$"), rest[1], perl = TRUE)
+}
+
+# The tests and options of find that take the word behind them.
+ag_shell_find_takes <- c(
+  "-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex", "-lname",
+  "-ilname", "-type", "-xtype", "-newer", "-anewer", "-cnewer", "-samefile", "-inum", "-links", "-size",
+  "-perm", "-user", "-group", "-uid", "-gid", "-mtime", "-mmin", "-atime", "-amin", "-ctime", "-cmin",
+  "-used", "-fstype", "-context", "-maxdepth", "-mindepth", "-regextype", "-printf", "-fprint",
+  "-fprint0", "-fls", "-flags")
+
+#' A `-regex` of find as patterns for grepl()
+#'
+#' find matches the whole path. By default `\\(`, `\\)` and `\\|` group and a
+#' plain `(` is itself; with some values of `-regextype` it is the other way
+#' round. Both readings are given when they differ.
+#' @noRd
+ag_shell_find_regex <- function(x) {
+  parts <- regmatches(x, gregexpr("\\[\\^?\\]?[^]]*\\]|\\\\.|.", x, perl = TRUE))[[1]]
+  bare <- parts %in% c("(", ")", "|", "{", "}")
+  escaped <- parts %in% c("\\(", "\\)", "\\|", "\\{", "\\}")
+  parts[bare] <- paste0("\\", parts[bare])
+  parts[escaped] <- substring(parts[escaped], 2L)
+  paste0("^(", unique(c(x, paste(parts, collapse = ""))), ")$")
+}
+
+#' The actions of a find that a search by name leads to a given path
+#'
+#' Reads the expression as find does: `-o` splits it, a `!` turns a test
+#' round, and a group is a test of its own. So a name counts for the actions
+#' behind it that need it, and not where it is what the find leaves out
+#' (`! \\( -name a -o -name b \\)`, `-path ./a -prune -o`).
+#' @param args The words after `find`.
+#' @param test A function of a name test and its value that says how it goes
+#'   for the path, as four logicals: it may be true, it may be false, it
+#'   names the path when true, and it names it when false.
+#' @return Indices into `args` of `-delete` and of the `-exec` kinds.
+#' @noRd
+ag_shell_find_reach <- function(args, test) {
+  n <- length(args)
+  names8 <- ag_shell_find_takes[1:8]
+  acts <- c("-delete", "-exec", "-execdir", "-ok", "-okdir")
+  if (!any(args %in% names8) || !any(args %in% acts)) return(integer(0))
+  got <- integer(0)
+  i <- 1L
+  yes <- c(TRUE, FALSE, FALSE, FALSE)
+  open <- c(TRUE, TRUE, FALSE, FALSE)
+  turn <- function(a) a[c(2L, 1L, 4L, 3L)]
+  both <- function(a, b) c(a[1] && b[1], a[2] || b[2], a[3] || b[3], (a[2] && a[4]) || (b[2] && b[4]))
+  either <- function(a, b) turn(both(turn(a), turn(b)))
+  ors <- c("-o", "-or")
+  expr <- function(so_far) {
+    force(so_far)
+    out <- NULL
+    repeat {
+      one <- chain(if (is.null(out)) so_far else both(so_far, turn(out)))
+      out <- if (is.null(out)) one else either(out, one)
+      if (i > n || !args[i] %in% c(ors, ",")) return(out)
+      if (args[i] == ",") out <- NULL
+      i <<- i + 1L
+    }
+  }
+  chain <- function(so_far) {
+    force(so_far)
+    out <- yes
+    while (i <= n && !args[i] %in% c(")", ors, ",")) {
+      if (args[i] %in% c("-a", "-and")) i <<- i + 1L
+      else {
+        # Read before both(), which may not look at its second argument.
+        one <- primary(both(so_far, out))
+        out <- both(out, one)
+      }
+    }
+    out
+  }
+  primary <- function(so_far) {
+    force(so_far)
+    turned <- FALSE
+    while (i <= n && args[i] %in% c("!", "-not")) {
+      turned <- !turned
+      i <<- i + 1L
+    }
+    if (i > n) return(open)
+    w <- args[i]
+    at <- i
+    i <<- i + 1L
+    out <- open
+    if (w == "(") {
+      out <- expr(so_far)
+      if (i <= n && args[i] == ")") i <<- i + 1L
+    } else if (w %in% acts) {
+      if (so_far[1] && so_far[3]) got <<- c(got, at)
+      if (w == "-delete") return(if (turned) turn(yes) else yes)
+      end <- which(args %in% c(";", "+", "\\;") & seq_len(n) > at)[1]
+      i <<- if (is.na(end)) n + 1L else end + 1L
+    } else if (w %in% c("-prune", "-print", "-print0", "-true")) {
+      out <- yes
+    } else if (w == "-false") {
+      out <- turn(yes)
+    } else if (w %in% ag_shell_find_takes) {
+      if (w %in% names8 && at < n) out <- test(w, args[at + 1L])
+      i <<- i + 1L
+    }
+    if (turned) turn(out) else out
+  }
+  # Groups too deep to follow: any name may lead to any action.
+  if (sum(args == "(") > 100L) {
+    named <- any(vapply(which(args %in% names8 & seq_len(n) < n),
+                        function(k) test(args[k], args[k + 1L])[3], NA))
+    return(if (named) which(args %in% acts) else integer(0))
+  }
+  while (i <= n) {
+    expr(yes)
+    i <- i + 1L
+  }
+  got
+}
+
+#' The commit `git checkout` or `git restore` takes files from, and the paths
+#' they go to
+#' @param sub `"checkout"` or `"restore"`.
+#' @param args The words after git's own options, the subcommand first.
+#' @return `NULL` when no commit is named, else a list of `commit` and `paths`.
+#' @noRd
+ag_shell_git_source <- function(sub, args) {
+  args <- args[-1]
+  dashes <- which(args == "--")[1]
+  opt <- startsWith(args, "-") & (is.na(dashes) | seq_along(args) < dashes)
+  if (sub == "restore") {
+    split <- which(opt & (args %in% c("-s", "--source") | grepl("^-[SWqp]+s$", args)))
+    split <- split[split < length(args)]
+    commit <- c(args[split + 1L],
+                sub("^(--source=|-[SWqp]*s)", "", grep("^(--source=|-[SWqp]*s.)", args[opt], value = TRUE)))
+    if (!length(commit)) return(NULL)
+    rest <- args[!opt & !seq_along(args) %in% (split + 1L)]
+    return(list(commit = commit[length(commit)], paths = rest[rest != "--"]))
+  }
+  if (sub != "checkout") return(NULL)
+  rest <- args[!opt]
+  # Before a `--` stands the commit. Without one the first word is it when
+  # more words follow, unless it can only be a path.
+  if (rest[1] %in% c(NA, "--") || length(rest) < 2L || grepl("^[./:]|/$", rest[1])) return(NULL)
+  list(commit = rest[1], paths = rest[-1][rest[-1] != "--"])
+}
+
+#' The operands of `sed`, `perl` and `ruby`, and whether an option gave the
+#' script
+#'
+#' With no script in an option, the first operand is the script. The letters
+#' of a bundle are read in turn: one that takes a value has the rest of the
+#' word (`-es/a/b/`, `-i.bak`, and perl's `-pie`, a suffix `e`), or the next
+#' word when nothing is left (`-ne 's/a/b/'`). `-E` is a flag to sed, more
+#' code to perl and an encoding to ruby; `-f` gives a script to sed alone.
+#' @param verb The command.
+#' @param w The words after it.
+#' @return A list: `at`, the places of the operands, and `script`.
+#' @noRd
+ag_shell_script_operands <- function(verb, w) {
+  code <- switch(verb, sed = c("e", "f"), perl = c("e", "E"), "e")
+  # Letters with a value of their own, in the word or the next one, and those
+  # whose value is only ever in the word.
+  value <- switch(verb, sed = character(0), perl = "I", c("E", "I", "r", "C", "X"))
+  rest <- switch(verb, sed = c("i", "I"), perl = c("i", "M", "m", "F", "x", "C", "D", "V"),
+                 c("i", "F", "x", "K", "T", "W"))
+  at <- integer(0)
+  script <- FALSE
+  j <- 1L
+  while (j <= length(w)) {
+    a <- w[j]
+    if (a == "--") {
+      at <- c(at, seq_along(w)[seq_along(w) > j])
+      break
+    }
+    if (!startsWith(a, "-") || a == "-") {
+      # perl and ruby read no option behind the first operand.
+      if (verb != "sed") {
+        at <- seq.int(j, length(w))
+        break
+      }
+      at <- c(at, j)
+    } else if (startsWith(a, "--")) {
+      # GNU sed takes a long option cut short, too.
+      name <- sub("=.*$", "", a)
+      if (verb == "sed" && ((nchar(name) > 2L && startsWith("--expression", name)) ||
+                            (nchar(name) > 3L && startsWith("--file", name)))) {
+        script <- TRUE
+        if (name == a) j <- j + 1L
+      }
+    } else {
+      l <- strsplit(substring(a, 2L), "", fixed = TRUE)[[1]]
+      hit <- which(l %in% c(code, value, rest))[1]
+      if (!is.na(hit)) {
+        if (l[hit] %in% code) script <- TRUE
+        if (hit == length(l) && !l[hit] %in% rest) j <- j + 1L
+      }
+    }
+    j <- j + 1L
+  }
+  list(at = at, script = script)
 }
 
 #' Whether a wrapper's option takes the next word as its value
@@ -3191,6 +3483,84 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       }, logical(1)))
     }, logical(1)))
   }
+  # Which protected paths lie in one of the folders `x`, so that what is done
+  # to all in it reaches them. A folder that cannot be placed (a "..", a
+  # pattern) holds none.
+  held_in <- function(x) {
+    held <- logical(length(protected))
+    for (one in x) {
+      at <- tolower(sub("/+$", "", locate(one)))
+      if (is.na(at) || identical(at, "outside")) next
+      held <- held | at %in% c("", ".") | startsWith(tolower(protected), paste0(at, "/"))
+    }
+    held
+  }
+  # How a name test of find goes for the protected path number `k`: see
+  # ag_shell_find_reach(). A pattern that starts with a wildcard (`*.md`) names
+  # a path it matches only when it holds a name of it (`*DESCRIPTION*`,
+  # `*AGENTS*`).
+  find_test <- function(k) {
+    pr <- sub("/+$", "", protected[k])
+    dir <- endsWith(protected[k], "/")
+    # The names a pattern is searched for: the last one, or for a test of the
+    # whole path any of its folders too. Without the dot in front and the
+    # extension, unless little is left.
+    steps <- strsplit(tolower(pr), "/", fixed = TRUE)[[1]]
+    core <- sub("^\\.", "", steps)
+    if (!dir) core[length(core)] <- sub("(.)\\.[^.]*$", "\\1", core[length(core)])
+    core <- ifelse(nchar(core) < 3L, steps, core)
+    function(test, x) {
+      open <- c(TRUE, TRUE, FALSE, FALSE)
+      regex <- grepl("regex$", test)
+      # A `$` at the end of a regex is its end, not a variable.
+      if (grepl("[$`]", if (regex) sub("[$]$", "", x) else x)) return(open)
+      named <- function() names_protected(x) && grepl(work$path_patterns[k], x, perl = TRUE)
+      if (regex && named()) return(c(TRUE, FALSE, TRUE, FALSE))
+      wild <- regex || grepl("[*?[]", x)
+      if (wild && protected[k] %in% work$absent) return(open)
+      by_path <- !grepl("name$", test) || grepl("wholename$", test)
+      at <- if (by_path) unique(c(paste0("./", pr), pr, paste0(roots, "/", pr))) else basename(pr)
+      # Case counts in a pattern only.
+      same <- !wild || grepl("^-i", test)
+      if (same) {
+        x <- tolower(x)
+        at <- tolower(at)
+      }
+      # Whether each reading of the pattern `p` matches one of `y`.
+      fits <- function(p, y) {
+        rx <- if (regex) ag_shell_find_regex(p) else gsub("[!", "[^", utils::glob2rx(p), fixed = TRUE)
+        if (!regex && grepl("\\[[^/]+\\]", p)) rx <- gsub("\\[", "[", rx, fixed = TRUE)
+        vapply(rx, function(r) {
+          tryCatch(any(suppressWarnings(grepl(r, y))), error = function(e) FALSE)
+        }, NA)
+      }
+      holds <- function(p) {
+        if (regex) p <- gsub("\\.[*+?]", "", p)
+        p <- tolower(gsub("[][*?+^$()|\\\\]", "", p))
+        any(vapply(if (by_path) core else core[length(core)], grepl, NA, x = p, fixed = TRUE))
+      }
+      covers <- fits(x, at)
+      if (dir && by_path) covers <- covers | (fits(x, paste0(at, "/x")) & fits(x, paste0(at, "/x/y.z")))
+      # `*tests*.R` matches some files of a folder: its part up to a wildcard
+      # holds the name and matches the folder.
+      some_in <- function() {
+        cuts <- gregexpr(if (regex) ".*" else "*", x, fixed = TRUE)[[1]]
+        if (cuts[1] < 1L) return(FALSE)
+        parts <- substring(x, 1L, cuts + regex)
+        parts <- utils::head(parts[vapply(parts, holds, NA)], 50L)
+        for (p in parts) if (any(fits(p, paste0(at, "/")))) return(TRUE)
+        FALSE
+      }
+      lead <- sub("[*?[].*$", "", x)
+      hit <- any(covers) ||
+        (by_path && !regex && (any(startsWith(lead, paste0(at, "/"))) || (wild && named()))) ||
+        (dir && by_path && wild && some_in())
+      if (!hit) return(open)
+      text <- if (regex) sub("^([.*^\\\\]*/)+", "", x) else if (by_path) sub("^([.*]*/)+", "", x) else x
+      from_wild <- !nzchar(text) || grepl(if (regex) "^([.^([]|\\\\[^.])" else "^[*?[]", text)
+      c(TRUE, !all(covers), !from_wild || named() || holds(x), FALSE)
+    }
+  }
   sinks <- c("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")
   relative <- function(x) !grepl("^[/~]", x) & !x %in% sinks
   p <- ag_shell_parse(cmd, shift, docs, work)
@@ -3462,6 +3832,16 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       if (any(b[drop])) built <<- TRUE
       w <<- w[-drop]; d <<- d[-drop]; b <<- b[-drop]; q <<- q[-drop]
     }
+    # The words as ag_shell_wrapper_order() gives them, with the shell that
+    # takes the last ones put before them.
+    reorder <- function(o) {
+      put <- function(x, sh) {
+        x <- x[o$at]
+        if (is.na(o$sh)) x else append(x, sh, after = o$sh)
+      }
+      if (any(b[!seq_along(b) %in% o$at])) built <<- TRUE
+      w <<- put(w, "sh"); d <<- put(d, FALSE); b <<- put(b, FALSE); q <<- put(q, FALSE)
+    }
     note_env <- function(x, dyn) {
       env_script <<- ag_shell_env_worse(env_script,
                                         ag_shell_env_script(x, dyn, !isFALSE(work$shell),
@@ -3497,6 +3877,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         if (verb == "xargs") fed <- TRUE
         last <- verb
         cut(1L)
+        reorder(ag_shell_wrapper_order(verb, w))
         takes <- opts_with_arg[[verb]]
         # A wrapper's options, and for env its assignments and a lone `-`.
         while (length(w) && ((startsWith(w[1], "-") && nchar(w[1]) > 1L) ||
@@ -3557,7 +3938,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       # command from what xargs reads.
       if (fed && last != "xargs" && named_line()) deny <- TRUE
       # With no command these start a shell, which reads the standard input.
-      if (last %in% c("script", "chroot") && !ran && named_line()) deny <- TRUE
+      if (last %in% ag_shell_wrapper_shells && !ran && named_line()) deny <- TRUE
       next
     }
     verb <- ag_shell_base(w[1])
@@ -3689,6 +4070,10 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       dest <- if (length(tdir)) tdir
               else if (length(o$w)) o$w[length(o$w)]
               else character(0)
+      # `-S` takes no value on a Mac: the word behind it may be the last path.
+      if (verb %in% c("cp", "install", "ln") && any(args == "-S")) {
+        dest <- unique(c(dest, args[length(args)]))
+      }
       ddyn <- if (length(dest)) grepl("[$`]", dest) else logical(0)
       if (length(dest) && hits(dest, ddyn)) deny <- TRUE
       if (fed && (inside || piped_named())) deny <- TRUE
@@ -3701,14 +4086,12 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       inplace <- any(grepl(if (verb == "sed") "^(--in-place|-[nErsuzabl]*[iI])"
                            else "^-[acdflnpsStTuUvwWX0-9]*i", args))
       if (inplace) {
-        script_flags <- c("-e", "-f", "--expression", "--file", "-E")
-        has_e <- any(args %in% script_flags)
-        o <- operands(verb, args[!(seq_along(args) %in% (which(args %in% script_flags) + 1L))],
-                      adyn[!(seq_along(args) %in% (which(args %in% script_flags) + 1L))])
+        o <- ag_shell_script_operands(verb, args)
         # The empty suffix of BSD `sed -i ''` is no operand.
-        files <- o$w[nzchar(o$w)]
-        fdyn <- o$d[nzchar(o$w)]
-        if (!has_e && length(files)) {
+        at <- o$at[nzchar(args[o$at])]
+        files <- args[at]
+        fdyn <- adyn[at]
+        if (!o$script && length(files)) {
           files <- files[-1]
           fdyn <- fdyn[-1]
         }
@@ -3730,6 +4113,12 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       rdyn <- o$d[-1]
       if (sub_cmd %in% c("checkout", "restore", "rm", "mv")) {
         if (hits_fed(rest, rdyn)) deny <- TRUE
+        # Files of another commit put over a whole folder (`git checkout
+        # HEAD~1 .`) reach the protected ones in it. `git checkout .` only
+        # undoes changes and is left alone.
+        from <- ag_shell_git_source(sub_cmd, args[seq_along(args) >= own])
+        if (!is.null(from) && !from$commit %in% c("HEAD", "@") &&
+            (any(from$paths %in% c(":/", ":/.")) || any(held_in(from$paths)))) deny <- TRUE
       } else if (sub_cmd %in% c("apply", "am")) {
         if (names_protected(c(rest, cm$here)) || inside || suspect(rest, rdyn)) deny <- TRUE
       }
@@ -3769,12 +4158,28 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         ag_shell_base(inner[1]) %in% c(any_verbs, dest_verbs, "sed", "perl") &&
           !(ends_for_sure(tail_w, end) && ag_shell_exec_reads(inner, adyn[e + seq_along(inner)]))
       }, logical(1)))
-      found_protected <- names_protected(paths) || piped_named() || inside ||
-        suspect(paths, pdyn)
+      found_protected <- names_protected(paths) || piped_named() || inside || suspect(paths, pdyn)
       if (("-delete" %in% args || exec_writes) && found_protected) deny <- TRUE
+      # A search by name from a folder above a protected path finds it, as
+      # `find . -name DESCRIPTION` does. A command run on it is judged below as
+      # if it was typed with that path.
+      by_name <- list()
+      if (!found_protected) {
+        reach <- paths[!pdyn | !vapply(paths, safe_text, NA)]
+        held <- if ((!length(paths) && !away) || any(grepl("[$`]", reach))) seq_along(protected)
+                else which(held_in(reach))
+        for (pk in held) {
+          for (e in ag_shell_find_reach(args, find_test(pk))) {
+            if (args[e] == "-delete") deny <- TRUE
+            else by_name[[length(by_name) + 1L]] <- list(at = e, path = protected[pk])
+          }
+        }
+      }
       # The command of each `-exec` is judged as a command too, so a shell
       # or a wrapper given there is read (`-exec sh -c 'rm ...' \;`).
-      for (e in exec_at) {
+      for (run in c(lapply(exec_at, function(e) list(at = e)), by_name)) {
+        if (deny) break
+        e <- run$at
         tail_w <- args[-seq_len(e)]
         tail_d <- adyn[-seq_len(e)]
         end <- which(tail_w %in% c(";", "+", "\\;"))[1]
@@ -3785,8 +4190,13 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         if (!length(tail_w) || ag_shell_base(tail_w[1]) == "find") next
         # `{}` stands for a path found: unknown when the search may reach a
         # protected path.
-        if (found_protected) {
-          at <- grepl("{}", tail_w, fixed = TRUE)
+        at <- grepl("{}", tail_w, fixed = TRUE)
+        if (!is.null(run$path)) {
+          if (!any(at)) next
+          path <- sub("/+$", "", run$path)
+          if (away && length(roots)) path <- paste0(roots[1], "/", path)
+          tail_w[at] <- gsub("{}", path, tail_w[at], fixed = TRUE)
+        } else if (found_protected) {
           tail_w[at] <- gsub("{}", "${found}", tail_w[at], fixed = TRUE)
           tail_d <- tail_d | at
         }
@@ -4053,6 +4463,16 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       if (any(b[drop])) built <<- TRUE
       w <<- w[-drop]; d <<- d[-drop]; b <<- b[-drop]; q <<- q[-drop]
     }
+    # The words as ag_shell_wrapper_order() gives them, with the shell that
+    # takes the last ones put before them.
+    reorder <- function(o) {
+      put <- function(x, sh) {
+        x <- x[o$at]
+        if (is.na(o$sh)) x else append(x, sh, after = o$sh)
+      }
+      if (any(b[!seq_along(b) %in% o$at])) built <<- TRUE
+      w <<- put(w, "sh"); d <<- put(d, FALSE); b <<- put(b, FALSE); q <<- put(q, FALSE)
+    }
     note_env <- function(x, dyn) {
       env_script <<- ag_shell_env_worse(env_script,
                                         ag_shell_env_script(x, dyn, !isFALSE(work$shell),
@@ -4077,6 +4497,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
         out[[length(out) + 1L]] <- list(verb = verb, args = w[-1], dyn = FALSE,
                                          here = character(0))
         cut(1L)
+        reorder(ag_shell_wrapper_order(verb, w))
         last <- verb
         if (verb == "xargs") by_xargs <- TRUE
         takes <- ag_shell_opts_with_arg[[verb]]
@@ -4138,7 +4559,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       # command from what xargs reads: `... | xargs env`.
       if (by_xargs && last != "xargs") out <- c(out, unread(last, character(0), NULL))
       # With no command these start a shell, which reads the standard input.
-      if (last %in% c("script", "chroot") && !ran) {
+      if (last %in% ag_shell_wrapper_shells && !ran) {
         out <- c(out, unread(last, character(0), "shell_reads_pipe"))
       }
       return(out)
@@ -4169,6 +4590,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     one <- list(verb = verb, args = args, dyn = d[1] || braces || globbed, here = here)
     if (braces) one$why <- "brace_expansion"
     if (file_in && !piped) one$file_in <- TRUE
+    if (any(ab)) one$brace <- ab
     out[[length(out) + 1L]] <- one
     if (d[1] || braces || globbed) return(out)
     # The standard input is a file given by name, which a shell with no
@@ -4305,6 +4727,8 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
   # Preserve evaluation order while collecting the results. Repeatedly
   # concatenating the growing list copies every earlier command each time.
   parts <- list(out)
+  # Where the finds of each pipeline start, for what an xargs behind them runs.
+  found <- list()
   for (k in seq_along(p$cmds)) {
     cm <- p$cmds[[k]]
     w <- cm$words
@@ -4334,9 +4758,20 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     # A process substitution as standard input (`sh < <(...)`) feeds it too.
     piped <- isTRUE(cm$after_pipe) || (k > 1L && identical(p$cmds[[k - 1L]]$pipe, cm$pipe)) ||
       ag_shell_reads_process(cm)
-    parts[[length(parts) + 1L]] <- emit(
+    ran <- emit(
       w, d, cm$brace, cm$quoted %ag||% rep(FALSE, length(w)), cm$here, piped,
       ag_shell_reads_file(cm, isTRUE(work$moved)), k = k)
+    ran_verbs <- vapply(ran, `[[`, "", "verb")
+    feed <- as.character(cm$feed)
+    by <- which(ran_verbs %in% c("xargs", "parallel"))[1]
+    if (!is.na(by) && !is.null(found[[feed]])) {
+      for (j in which(ran_verbs %in% ag_shell_removers & seq_along(ran) > by)) ran[[j]]$found <- found[[feed]]
+    }
+    for (one in ran[ran_verbs == "find"]) {
+      from <- if (is.null(one$brace)) one$args else ag_shell_unbrace(one$args, one$brace)$w
+      found[[feed]] <- c(found[[feed]], list(ag_shell_find_from(from)))
+    }
+    parts[[length(parts) + 1L]] <- ran
   }
   out <- do.call(c, parts)
   # The words after a substitution with no close were not told apart: say
@@ -4418,6 +4853,159 @@ ag_shell_far <- function(x, deep = FALSE) {
   }, NA))
 }
 
+# The words that make a package manager fetch, by its name: its subcommand, or
+# two words where the first is a group (`uv pip install`). A `*` stands for any
+# word (`npm init x`), and "" for no subcommand at all (`yarn`). Words that
+# work with what is there already (`npm run`, `cargo build`) are not here.
+ag_shell_fetching <- local({
+  dnf <- c("install", "reinstall", "localinstall", "groupinstall", "update", "upgrade", "downgrade",
+           "download", "makecache", "check-update", "distro-sync", "builddep", "group install")
+  conda <- c("install", "create", "update", "upgrade", "env create", "env update")
+  apt <- c("install", "reinstall", "update", "upgrade", "dist-upgrade", "full-upgrade", "build-dep",
+           "source", "download")
+  image <- c("pull", "image pull", "compose pull")
+  list(npm = c("install", "i", "in", "add", "ci", "clean-install", "install-test", "it",
+               "install-ci-test", "cit", "update", "up", "upgrade", "exec", "x", "create *", "init *"),
+       yarn = c("", "add", "install", "up", "upgrade", "dlx", "global add", "create *"),
+       pnpm = c("add", "install", "i", "update", "up", "upgrade", "fetch", "dlx", "create *"),
+       bun = c("add", "install", "i", "update", "x", "create *"),
+       npx = "*", bunx = "*", pnpx = "*", uvx = "*",
+       pip = c("install", "download", "wheel"),
+       pipx = c("install", "upgrade", "upgrade-all", "reinstall", "reinstall-all", "inject", "run"),
+       pipenv = c("install", "update", "upgrade", "sync", "lock"),
+       poetry = c("install", "add", "update", "lock", "sync", "self add", "self update"),
+       pdm = c("install", "add", "update", "lock", "sync"),
+       uv = c("add", "sync", "lock", "pip install", "pip sync", "pip compile", "tool install",
+              "tool upgrade", "tool run", "python install"),
+       conda = conda, mamba = conda, micromamba = conda, dnf = dnf, yum = dnf, microdnf = dnf,
+       zypper = c("install", "in", "update", "up", "refresh", "ref"),
+       apk = c("add", "fetch", "update", "upgrade"), apt = apt, `apt-get` = apt, aptitude = apt,
+       brew = c("install", "reinstall", "fetch", "tap", "update", "upgrade"),
+       gem = c("install", "fetch", "update"),
+       bundle = c("", "install", "update", "add", "lock"), bundler = c("", "install", "update", "add", "lock"),
+       cargo = c("install", "add", "fetch", "update"),
+       rustup = c("update", "install", "toolchain install", "target add", "component add"),
+       go = c("get", "mod download"), composer = c("install", "update", "require", "create-project"),
+       docker = image, podman = image)
+})
+
+# The options that take the word behind them, before a package manager's
+# subcommand: long ones by any of them, short ones by the manager.
+ag_shell_fetching_takes <- c(
+  "--prefix", "--workspace", "--registry", "--cwd", "--dir", "--filter", "--directory", "--project",
+  "--cache-dir", "--config", "--config-file", "--enablerepo", "--disablerepo", "--repo", "--releasever",
+  "--installroot", "--option", "--target-release", "--repository", "--root", "--proxy", "--log",
+  "--timeout", "--retries", "--loglevel", "--cache", "--userconfig", "--python", "--color", "--gemfile")
+ag_shell_fetching_short <- list(
+  npm = c("-w", "-C"), pnpm = c("-C", "-F"), yarn = character(0), poetry = c("-C", "-P"), pdm = c("-c", "-p"),
+  dnf = "-c", yum = "-c", microdnf = "-c", apt = c("-o", "-c", "-t"), `apt-get` = c("-o", "-c", "-t"),
+  aptitude = c("-o", "-t"), apk = c("-X", "-p"), cargo = c("-C", "-Z"), go = "-C", composer = "-d",
+  npx = c("-p", "--package", "-w"), bunx = c("-p", "--package"), docker = c("-H", "-c", "-l"),
+  uvx = c("-p", "--from", "--with"))
+
+#' Whether a package manager's command line fetches from the network
+#' @param v The command.
+#' @param a Its words.
+#' @noRd
+ag_shell_fetches <- function(v, a) {
+  if (grepl("^pip[0-9.]*$", v)) v <- "pip"
+  words <- ag_shell_fetching[[v]]
+  if (is.null(words)) return(FALSE)
+  takes <- c(ag_shell_fetching_takes, ag_shell_fetching_short[[v]])
+  bare <- character(0)
+  opts <- character(0)
+  while (length(a) && length(bare) < 2L) {
+    if (startsWith(a[1], "-")) {
+      if (!length(bare)) opts <- c(opts, a[1])
+      a <- a[-seq_len(min(length(a), if (a[1] %in% takes) 2L else 1L))]
+    } else if (v == "yarn" && !length(bare) && a[1] == "workspace") {
+      # `yarn workspace web add x` runs `add` in a part of the repository.
+      a <- a[-(1:min(2L, length(a)))]
+    } else if (v %in% c("cargo", "rustup") && !length(bare) && startsWith(a[1], "+")) {
+      # The toolchain: `cargo +nightly fetch`.
+      a <- a[-1]
+    } else {
+      bare <- c(bare, a[1])
+      a <- a[-1]
+    }
+  }
+  if (!length(bare)) {
+    return("" %in% words && !any(opts %in% c("-v", "-V", "--version", "-h", "--help")))
+  }
+  # A runner told to use only what is installed.
+  if ("*" %in% words) return(!any(opts %in% c("--no-install", "--no", "--offline")))
+  # `go install ./cmd` builds what is here, `go install x@latest` fetches it.
+  if (v == "go" && bare[1] %in% c("install", "run")) {
+    return(any(grepl("^[^-].*@", c(bare[-1], if (bare[1] == "install") a))))
+  }
+  any(c(bare[1], paste(bare, collapse = " "), if (length(bare) > 1L) paste(bare[1], "*")) %in% words)
+}
+
+#' Whether a python command line runs a package manager that fetches, as
+#' `python -m pip install` and `python -m uv pip install` do
+#' @param a The words after `python`.
+#' @noRd
+ag_shell_python_fetches <- function(a) {
+  # pip in any place is enough: `python -m uv pip install`.
+  if ("install" %in% a && ((any(grepl("^-[A-Za-z]*m$", a)) && any(a %in% c("pip", "pip3"))) ||
+                           any(grepl("^-[A-Za-z]*mpip3?$", a)))) return(TRUE)
+  # The module: the options before it are python's own.
+  while (length(a) && startsWith(a[1], "-")) {
+    if (grepl("^-[A-VY-Zabd-ln-z]*c", a[1])) return(FALSE)
+    if (grepl("^-[A-VY-Zabd-ln-z]*m", a[1])) {
+      a <- c(if (!grepl("m$", a[1])) sub("^-[A-Za-z]*?m", "", a[1], perl = TRUE), a[-1])
+      return(length(a) > 0L && ag_shell_fetches(a[1], a[-1]))
+    }
+    a <- a[-seq_len(min(length(a), if (a[1] %in% c("-W", "-X")) 2L else 1L))]
+  }
+  FALSE
+}
+
+#' Words with each brace expansion written out
+#' @param w Words.
+#' @param b Whether each holds braces outside quotes.
+#' @return A list: `w`, the words, and `lost`, whether one that comes out as
+#'   too many words to write out may be the root or a folder outside: it starts
+#'   as such a path does, or has a ".." step. It stays as it is.
+#' @noRd
+ag_shell_unbrace <- function(w, b) {
+  made <- as.list(w)
+  at <- which(b)
+  read <- at[seq_len(min(length(at), 16L))]
+  made[read] <- lapply(w[read], ag_shell_braces, max = 1024L)
+  none <- vapply(made, is.null, NA)
+  made[none] <- as.list(w[none])
+  none[setdiff(at, read)] <- TRUE
+  list(w = as.character(unlist(made)), lost = any(grepl("^[/~$.{]|[/{,][.][.]", w[none])))
+}
+
+ag_shell_removers <- c("rm", "rmdir", "unlink", "shred")
+
+#' The folders a find starts from
+#' @param a The words after `find`.
+#' @noRd
+ag_shell_find_from <- function(a) {
+  a <- a[!a %in% c("-H", "-L", "-P")]
+  a[cumsum(grepl("^[-(!]", a)) == 0L]
+}
+
+#' Whether a find gives what it finds (`{}`) to a command that removes it:
+#' the command of an `-exec` or the like, also behind a wrapper or in a shell
+#' it starts
+#' @param a The words after `find`.
+#' @noRd
+ag_shell_find_removes <- function(a) {
+  ends <- which(a %in% c(";", "+", "\\;"))
+  for (e in which(a %in% c("-exec", "-execdir", "-ok", "-okdir"))) {
+    end <- c(ends[ends > e], length(a) + 1L)[1]
+    inner <- a[seq_along(a) > e & seq_along(a) < end]
+    if (!any(grepl("{}", inner, fixed = TRUE))) next
+    text <- paste(shQuote(inner, type = "sh"), collapse = " ")
+    if (any(vapply(ag_shell_commands(text), function(c) c$verb %in% ag_shell_removers, NA))) return(TRUE)
+  }
+  FALSE
+}
+
 #' The first risk a command line carries, by rule: `irreversible` (it reaches
 #' outside the workspace or cannot be undone) and `network` (it fetches or
 #' installs from the network), each the name of what matched or `NA`; and
@@ -4450,6 +5038,14 @@ ag_shell_risks <- function(cmd) {
     }
     v <- c$verb
     a <- c$args
+    # Braces outside quotes are written out as the shell does. Words too many
+    # to write out may name a folder outside.
+    lost <- FALSE
+    if (any(c$brace) && v %in% c("rm", "find", "dd", "chmod", "chown", "chgrp")) {
+      made <- ag_shell_unbrace(a, c$brace)
+      a <- made$w
+      lost <- made$lost
+    }
     if (v %in% c("sudo", "doas")) irreversible <- first(irreversible, "sudo")
     if (v == "git") {
       s <- sub_of(a)
@@ -4457,28 +5053,32 @@ ag_shell_risks <- function(cmd) {
       if (s == "remote") irreversible <- first(irreversible, "git_remote")
       if (s == "config" && any(a %in% c("--global", "--system")))
         irreversible <- first(irreversible, "git_config_global")
-      if (s %in% c("clone", "fetch", "pull")) network <- first(network, "git_fetch")
+      if (s %in% c("clone", "fetch", "pull", "ls-remote") ||
+          (s == "submodule" && any(a[!startsWith(a, "-")][-1] %in% c("add", "update")))) {
+        network <- first(network, "git_fetch")
+      }
     }
-    if (v == "rm" && ag_shell_far(a, any(grepl("^(-[A-Za-z]*[rR]|--recursive)", a))))
+    if (v == "rm" && (lost || ag_shell_far(a, any(grepl("^(-[A-Za-z]*[rR]|--recursive)", a)))))
       irreversible <- first(irreversible, "rm_root")
-    if (v == "find" && "-delete" %in% a) {
-      from <- a[!a %in% c("-H", "-L", "-P")]
-      from <- from[cumsum(grepl("^[-(!]", from)) == 0L]
-      if (ag_shell_far(from, TRUE)) irreversible <- first(irreversible, "rm_root")
+    if (v == "find" && (lost || ag_shell_far(ag_shell_find_from(a), TRUE)) &&
+        ("-delete" %in% a || ag_shell_find_removes(a))) {
+      irreversible <- first(irreversible, "rm_root")
     }
+    # `find ~ | xargs rm` removes what the find found.
+    if (v %in% ag_shell_removers && any(vapply(c$found, ag_shell_far, NA, deep = TRUE)))
+      irreversible <- first(irreversible, "rm_root")
     if (v %in% c("diskutil", "shutdown", "reboot", "halt", "poweroff") || startsWith(v, "mkfs"))
       irreversible <- first(irreversible, "disk")
-    if (v == "dd" && any(startsWith(a, "if=") |
-                         grepl("^of=/dev/(?!(null|stdout|stderr)$)", a, perl = TRUE)))
+    if (v == "dd" && (lost || any(startsWith(a, "if=") |
+                         grepl("^of=/dev/(?!(null|stdout|stderr)$)", a, perl = TRUE))))
       irreversible <- first(irreversible, "disk")
     if (v %in% c("chmod", "chown", "chgrp") && any(grepl("^(-[A-Za-z]*R|--recursive)", a)) &&
-        ag_shell_far(a, TRUE)) irreversible <- first(irreversible, "chmod_root")
+        (lost || ag_shell_far(a, TRUE))) irreversible <- first(irreversible, "chmod_root")
     if (v %in% fetch) network <- first(network, "fetch")
     if (v == "rsync" && any(grepl("^(rsync://|[^/=-][^/]*:)", a))) network <- first(network, "fetch")
     if ((grepl("^pip[0-9.]*$", v) || v %in% c("npm", "brew", "apt", "apt-get", "gem", "cargo")) &&
         "install" %in% a) network <- first(network, "install")
-    if (grepl("^python", v) && "install" %in% a &&
-        ((any(grepl("^-[A-Za-z]*m$", a)) && any(a %in% c("pip", "pip3"))) || any(grepl("^-[A-Za-z]*mpip3?$", a))))
+    if (ag_shell_fetches(v, a) || (grepl("^python", v) && ag_shell_python_fetches(a)))
       network <- first(network, "install")
     code <- paste(ag_shell_r_code(c), collapse = "\n")
     if (nzchar(code)) {
