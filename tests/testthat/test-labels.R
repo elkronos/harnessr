@@ -1075,3 +1075,19 @@ test_that("the advice on how many labels a judge needs counts items, not rows", 
   expect_match(m, "60 prefer A, 60 B, 0 tie.", fixed = TRUE)
   expect_match(m, "at least 50 A", fixed = TRUE)
 })
+
+test_that("two item columns that would share a name on an open sheet are refused", {
+  qa <- data.frame(question = "Who?", document = "a.pdf", answer = "Ann", score = 0.2,
+                   model_score = 0.9)
+  err <- tryCatch(gr_label_sheet("qa", qa, blind = FALSE), error = identity)
+  expect_s3_class(err, "gr_bad_setting")
+  expect_match(conditionMessage(err), "`score` and `model_score`", fixed = TRUE)
+  # In either order, and never on a blind sheet, which has neither.
+  expect_error(gr_label_sheet("qa", qa[c(1:3, 5, 4)], blind = FALSE), class = "gr_bad_setting")
+  expect_false(any(grepl("score", names(gr_label_sheet("qa", qa)))))
+  # Two copies of one column lose nothing.
+  qa$model_score <- qa$score
+  expect_identical(gr_label_sheet("qa", qa, blind = FALSE)$model_score, 0.2)
+  qa$model_score <- NULL
+  expect_identical(gr_label_sheet("qa", qa, blind = FALSE)$model_score, 0.2)
+})

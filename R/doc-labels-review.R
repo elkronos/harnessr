@@ -58,7 +58,8 @@
 #' before seeing any verdict a model gave.
 #'
 #' With `blind = FALSE` the sheet also shows `arm`, `item` and `run`, and
-#' the other columns of `outputs` as `model_<name>`. Some columns stay off
+#' the other columns of `outputs` as `model_<name>`; two that would get one
+#' name are refused, as in [gr_label_sheet()]. Some columns stay off
 #' the sheet even then: the judge's `verdict`, `judge`, `score`, `correct`
 #' and `outcome`, the `row` and `ledger_id`, the draw's columns, and the
 #' design columns `cluster`, `split`, `strata`, `weight`, `frame_n`,
@@ -262,10 +263,8 @@ gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, 
     base$item <- as.character(queue$item)
     base$run <- as.integer(queue$run)
     rest <- setdiff(names(out), c(names(base), .gr_review_hidden, "id"))
-    for (col in rest) {
-      nm <- if (startsWith(col, "model_")) col else paste0("model_", col)
-      if (!nm %in% names(base)) base[[nm]] <- out[[col]]
-    }
+    named <- label_model_names(out, rest, "outputs")
+    for (nm in setdiff(names(named), names(base))) base[[nm]] <- out[[named[[nm]]]]
   }
   if (!is.null(rubric)) {
     base$rubric_id <- rep(rubric$id %||% NA_character_, n)
