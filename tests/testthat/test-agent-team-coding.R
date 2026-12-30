@@ -267,7 +267,9 @@ test_that("a real model's code does not reach a sandbox that does not isolate it
   agent$start <- first$patch
   agent$start_offline <- FALSE
   agent$client <- hr_script_client(submit())
-  testthat::local_mocked_bindings(ag_entry = function(...) list(isolates = TRUE), .package = "harnessr")
+  entry <- harnessr:::ag_entry
+  testthat::local_mocked_bindings(ag_entry = function(...) utils::modifyList(entry(...), list(isolates = TRUE)),
+                                  .package = "harnessr")
   expect_false(harnessr:::ag_step_coding(agent, config, NULL, NULL, "", ctx)$offline)
 })
 

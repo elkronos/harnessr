@@ -81,3 +81,24 @@ test_that("a coding agent gets no more than the flow has left, and needs a task 
   expect_error(run(flow(0.5), tr = hr_trace(governor = hr_governor(allowed_models = "another"))),
                "not one the run allows", class = "ag_step_failed")
 })
+
+test_that("a coding agent's run that ended in an error is a failed step, and a saved flow tries it again", {
+  local_registries()
+  step_model(output_usd = 100)
+  task <- ag_task(step_repo(), "Make f() add one.", test = "testthat", id = "add")
+  dir <- withr::local_tempdir()
+  flow <- hr_flow(fix = ag_step("fix", "Do it.", config = hr_config("automated", repair.rounds = 0),
+                                model = "step-model"), name = "f", max_usd = 2, save_dir = dir)
+  # It makes its change, and then the provider is gone.
+  asked <- 0
+  down <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1
+    if (asked > 1) stop("connection reset")
+    step_fix()[[1L]]
+  })
+  tr <- hr_trace()
+  expect_error(flow$run(task, list(client = down, trace = tr)), "connection reset", class = "ag_step_failed")
+  expect_gte(tr$calls, 1L)
+  got <- flow$run(task, list(client = hr_script_client(step_fix()), trace = hr_trace()))
+  expect_identical(got$status, "passed")
+})

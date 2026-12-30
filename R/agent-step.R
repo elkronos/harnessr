@@ -71,7 +71,7 @@
 #'   `spent_usd`, and `offline` (whether all of a coding agent's patch came
 #'   from offline clients). A
 #'   request that failed or was refused is an error of class `ag_step_failed`, and
-#'   so is a run a person stopped.
+#'   so is a coding agent's run that ended in an error or that a person stopped.
 #' @seealso [hr_flow()], [hr_node()], [ag_run()], [hr_tool_loop()]
 #' @family agent
 #' @export
@@ -297,6 +297,7 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   if (identical(res$status, "budget") && !isTRUE(res$calls > 0)) {
     ag_step_fail(agent$name, "what is left does not cover its first request", "ag_step_budget")
   }
+  if (identical(res$status, "error")) ag_step_fail(agent$name, res$stop_reason %ag||% "its run ended in an error")
   ag_step_result(agent, res$final_text %ag||% "", res$status, res$spent_usd,
                  passed = identical(res$status, "passed"), patch = res$patch, run_dir = res$run_dir,
                  offline = ag_offline_client(agent$client) &&
