@@ -40,7 +40,9 @@
 #' @param accept Who accepts a proposed note: `"person"`, or `"tests_passed"` for
 #'   the rule above. `NULL` keeps what the folder has, `"person"` at first.
 #' @param max_notes The most accepted notes to keep, or `NULL` for what the
-#'   folder has, 100 at first.
+#'   folder has, 100 at first. A lower number takes effect at once: the oldest
+#'   notes the rule accepted are deleted until the rest fit. Notes a person
+#'   accepted stay, and a message says that they are above the limit.
 #' @param notes What `ag_notes()` returned.
 #' @param text The note: one fact, at most 300 characters.
 #' @param files The files it is about, as paths in the repository. When one
@@ -121,6 +123,7 @@ ag_notes <- function(dir, repo = NULL, accept = NULL, max_notes = NULL) {
     ag_write_json(set, f)
     if (!identical(set$accept, was$accept)) ag_note_log(notes, "setting", accept = set$accept)
   }
+  if (!is.null(max_notes)) ag_note_trim(notes)
   notes
 }
 

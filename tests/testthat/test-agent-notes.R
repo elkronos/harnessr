@@ -420,3 +420,23 @@ test_that("a note from a run on a folder inside the repository is kept with the 
   # The repository is still as the run found it, so neither note is stale.
   expect_identical(ag_notes_review(notes)$stale, c(FALSE, FALSE))
 })
+
+test_that("a lower max_notes holds as soon as it is set", {
+  skip_if_no_agent()
+  repo <- notes_repo()
+  dir <- notes_dir()
+  notes <- ag_notes(dir, repo, accept = "tests_passed")
+  three <- as.character(jsonlite::toJSON(list(notes = lapply(1:3, function(i) {
+    list(text = paste("Fact", i), files = list("R/b.R"))
+  })), auto_unbox = TRUE))
+  got <- ag_notes_propose(notes, notes_run(repo), hr_mock_client(function(m, p) three))
+  expect_identical(got$outcome, rep("accepted", 3))
+  expect_no_message(ag_notes(dir, max_notes = 3))
+  ag_notes(dir, max_notes = 1)
+  expect_identical(nrow(ag_notes_review(notes)), 1L)
+  # A person's notes stay, with a message.
+  mine <- ag_notes(notes_dir(), repo)
+  for (x in c("One.", "Two.", "Three.")) ag_notes_add(mine, x, by = "me")
+  expect_message(ag_notes(mine$dir, max_notes = 1), "3 notes are accepted, above the 1")
+  expect_identical(nrow(ag_notes_review(mine)), 3L)
+})
