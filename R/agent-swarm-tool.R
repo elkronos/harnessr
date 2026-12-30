@@ -140,8 +140,12 @@ ag_swarm <- function(tasks, client, config = hr_config("automated"), dir, max_us
     tasks <- kept$tasks
     configs <- stats::setNames(rep(configs[1L], length(tasks)), names(tasks))
   }
+  before <- kept
   kept$tasks <- c(tasks, kept$tasks[setdiff(names(kept$tasks), names(tasks))])
   saveRDS(kept, file.path(dir, "swarm.rds"))
+  # A call that is refused leaves the tasks on file as they were: ag_swarm_combine() reads them.
+  taken <- FALSE
+  put_back <- function(e) if (!taken) saveRDS(before, file.path(dir, "swarm.rds"))
   # A task under another configuration is another piece of work.
   work <- lapply(names(tasks), function(n) {
     list(id = n, cluster = n, task = tasks[[n]], config = configs[[n]],
@@ -163,9 +167,12 @@ ag_swarm <- function(tasks, client, config = hr_config("automated"), dir, max_us
   again <- latest[latest$status %in% retry & latest$task %in% names(work), , drop = FALSE]
   withCallingHandlers({
     go(work, 1L)
+    taken <- TRUE
     for (s in sort(unique(again$seed))) go(work[again$task[again$seed == s]], s + 1L)
   }, interrupt = function(e) ag_swarm_halt(dir),
+  hr_experiment_busy = put_back,
   hr_experiment_changed = function(e) {
+    put_back(e)
     ag_abort(paste0("'", dir, "' holds a swarm whose tasks or configurations were others. Give ",
                     "the ones it was started with, or another `dir`. ", conditionMessage(e)),
              c("ag_swarm_changed", "gr_bad_setting"))

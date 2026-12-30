@@ -349,3 +349,24 @@ test_that("the files of a patch are read with the old names of moved ones", {
   expect_identical(harnessr:::ag_swarm_files(sb$diff()), c("R/a.R", "R/new name.R"))
   expect_identical(harnessr:::ag_swarm_files(""), character(0))
 })
+
+test_that("a refused call leaves the tasks on file as they were", {
+  skip_if_no_agent()
+  repo <- tool_repo()
+  dir <- here_dir()
+  tasks <- function(...) {
+    list(ag_task(repo, "Make ADDER add one.", id = "add", ...), ag_task(repo, "Make DOUBLER double.", id = "double"))
+  }
+  go <- function(tasks) ag_swarm(tasks, tool_client(), small(), dir, max_usd = 5, workers = 1, model = "mock-model")
+  s <- go(tasks(protected = "R/b.R"))
+  on_file <- function() readRDS(file.path(dir, "swarm.rds"))$tasks
+  first <- on_file()
+  expect_error(go(c(tasks(), list(ag_task(repo, "More.", id = "more")))), class = "ag_swarm_changed")
+  expect_identical(on_file(), first)
+  got <- ag_swarm_combine(s, test = "true", test_parse = "exit")
+  expect_no_match(paste(got$patch, collapse = "\n"), "x * 2", fixed = TRUE)
+  # A call that is accepted adds its task.
+  expect_identical(go(c(tasks(protected = "R/b.R"), list(ag_task(repo, "More.", id = "more"))))$task,
+                   c("add", "double", "more"))
+  expect_setequal(names(on_file()), c("add", "double", "more"))
+})
