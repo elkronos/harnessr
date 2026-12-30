@@ -823,3 +823,127 @@ test_that("an environment the code writes to does not move the arm's hash as it 
     paste(s$prompt, item, s$i, s$j)
   })))
 })
+
+test_that("a helper the code calls is in the arm's hash although a local variable has its name", {
+  differs <- function(code, name = "score") {
+    made <- lapply(1:2, function(by) {
+      arm_with(code, stats::setNames(list(eval(bquote(function(x) .(by)), globalenv())), name))
+    })
+    expect_false(identical(made[[1]]$hash, made[[2]]$hash), info = deparse(code)[2])
+    vapply(made, function(a) as.numeric(a$run(1, list())), 1)
+  }
+  expect_identical(differs(quote(function(item, ctx) {
+    score <- 0
+    for (w in 1:2) score <- score + score(w)
+    score
+  })), c(2, 4))
+  differs(quote(function(item, ctx) {
+    clean <- numeric()
+    clean[1] <- item
+    clean(clean)
+  }), "clean")
+  differs(quote(function(item, ctx) {
+    score <- 0
+    lapply(1:2, function(w) score <<- score + score(w))
+    score
+  }))
+  differs(quote(function(item, ctx) {
+    vapply(item, function(score) score(score), 1)
+  }))
+  # R passes over what is not a function, so this calls the outer one.
+  inner <- function(by) {
+    outer <- list2env(list(score = eval(bquote(function(x) .(by)), globalenv())), new.env(parent = globalenv()))
+    near <- list2env(list(score = "junk"), new.env(parent = outer))
+    hr_arm("a", eval(quote(function(item, ctx) score(item)), near))$hash
+  }
+  expect_false(inner(1) == inner(2))
+})
+
+test_that("a leftover function or value stays out of the hash when the code calls its own", {
+  same <- function(code, with) {
+    expect_identical(arm_with(code, with)$hash, arm_with(code)$hash, info = deparse(code)[1])
+  }
+  # A function written in the code, and arguments and loop variables it calls.
+  same(quote(function(item, ctx) {
+    ask <- function(x, how) how(x)
+    out <- ask(item, toupper)
+    for (f in list(tolower, trimws)) out <- f(out)
+    out
+  }), list(ask = function(x) 1, how = function(x) 2, f = function(x) 3))
+  # A value is not what a call finds.
+  same(quote(function(item, ctx) paste(item)), list(paste = "junk"))
+  # Only the branch that goes on has to set the name.
+  same(quote(function(item, ctx) {
+    if (nchar(item) > 3) stop("long") else k <- 1
+    if (nchar(item) > 2) m <- 1 else return(k)
+    k + m
+  }), list(k = "junk", m = "junk"))
+})
+
+test_that("what one closure of a factory writes is no setting of another", {
+  store <- function(prompt = "p") {
+    kept <- list()
+    list(get = function(k) kept[[k]], set = function(k, v) kept[[k]] <<- v, ask = function(x) paste(prompt, x))
+  }
+  run <- function(item, ctx) {
+    ctx$params$cache$set(item, 1)
+    ctx$params$cache$get(item)
+  }
+  st <- store()
+  mk <- function() hr_arm("a", run, params = list(cache = st))
+  before <- mk()$hash
+  tasks <- list(t1 = list(q = "i"))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = identical(arm$run(task$q, list(params = arm$params)), 1))
+  }
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+  hr_experiment(list(a = mk()), tasks, runner, dir, seeds = 1L)
+  expect_identical(st$get("i"), 1)
+  expect_identical(mk()$hash, before)
+  expect_identical(nrow(hr_experiment(list(a = mk()), tasks, runner, dir, seeds = 1:2)), 2L)
+  # Its settings still count.
+  other <- hr_arm("a", run, params = list(cache = store("q")))
+  expect_false(other$hash == before)
+
+  # In a list the code reads, split over the code and `params`, and written
+  # by a function in an object with a class.
+  again <- function(make, use) {
+    one <- make()$hash
+    use()
+    expect_identical(make()$hash, one)
+  }
+  by_list <- store()
+  again(function() arm_with(quote(function(item, ctx) tools$get(item)), list(tools = by_list)),
+        function() by_list$set("i", 1))
+  split <- store()
+  again(function() arm_with(quote(function(item, ctx) find(item)), list(find = split$get), list(put = split$set)),
+        function() split$set("i", 1))
+  held <- store()
+  again(function() {
+    arm_with(quote(function(item, ctx) find(item)), list(find = held$get),
+             list(client = structure(list(put = held$set), class = "my_client")))
+  }, function() held$set("i", 1))
+  step_st <- store()
+  step <- function() {
+    attr(hr_step("s", function(input, ctx) input, params = list(cache = step_st)), "fingerprint")
+  }
+  one <- step()
+  step_st$set("i", 1)
+  expect_identical(step(), one)
+})
+
+test_that("an environment changed with <<- keeps its settings in the arm's hash", {
+  s <- new.env()
+  s$n <- 0L
+  s$prompt <- "p"
+  run <- function(item, ctx) {
+    s$n <<- s$n + 1L
+    paste(s$prompt, item, s$n)
+  }
+  one <- hr_arm("a", run)$hash
+  run("i", list())
+  expect_identical(hr_arm("a", run)$hash, one)
+  s$prompt <- "q"
+  expect_false(hr_arm("a", run)$hash == one)
+})

@@ -10,9 +10,7 @@ saving <- function(dir, log, fail = character(0), add = 1, ...) {
   log$fail <- fail
   hr_flow(one("a"), one("b", add), one("c"), name = "saves", save_dir = dir, ...)
 }
-# With a class, so what the test keeps in it is no setting of the steps: a
-# step that is made to stop once is the same step when it is not.
-new_log <- function() structure(new.env(parent = emptyenv()), class = "test_log")
+new_log <- function() new.env(parent = emptyenv())
 
 test_that("a flow goes on from the last step it finished", {
   dir <- withr::local_tempdir()
@@ -286,4 +284,30 @@ test_that("arms of a sweep share saved steps, and each has its own limit and que
   expect_setequal(unlist(asked$input), c("q? 1", "q? 2"))
   hr_flow_answer(dir, "send", run = asked$run[1])
   expect_identical(nrow(hr_flow_waiting(dir)), 1L)
+})
+
+test_that("what steps pass to each other in an environment does not make a finished step run again", {
+  dir <- withr::local_tempdir()
+  sh <- new.env()
+  ran <- new.env()
+  ran$steps <- character()
+  build <- function() {
+    hr_flow(a = hr_step("a", function(input, ctx) {
+      ran$steps <- c(ran$steps, "a")
+      sh$found <- paste(input, "found")
+      input
+    }), b = hr_step("b", function(input, ctx) {
+      ran$steps <- c(ran$steps, "b")
+      sh$found
+    }), name = "shares", save_dir = dir)
+  }
+  run <- function() {
+    ref <- hr_reference(list(i = "x"), labels = c(i = "x found"), cluster = "i", split = "dev")
+    suppressWarnings(hr_benchmark(list(build()), ref, split = "dev", runs = 1,
+                                  scorer = hr_scorer_exact(), client = NULL))
+  }
+  expect_identical(run()$outcome, "x found")
+  expect_identical(ran$steps, c("a", "b"))
+  run()
+  expect_identical(ran$steps, c("a", "b"))
 })
