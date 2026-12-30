@@ -427,7 +427,10 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
       return(fail("the quote cuts a word or a number of the evidence, or leaves out its sign",
                   trimws(target)))
     }
-    after_text <- sprintf("Study %d reports: \"%s\" [study %d].", s, quote, s)
+    # Only the marker is rendered, and a reader of an author-year text has no
+    # numbered list to look "Study 1" up in.
+    lead <- if (identical(x$cite_style, "author-year")) "The study" else sprintf("Study %d", s)
+    after_text <- sprintf("%s reports: \"%s\" [study %d].", lead, quote, s)
     new[n] <- with_space(target, " ")
     new <- append(new, paste0(after_text, tail_ws), after = n)
     new_flag <- append(flagged, FALSE, after = n)

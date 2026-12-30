@@ -538,3 +538,30 @@ test_that("a flagged sentence that runs over a line break is offered for repair"
   hint <- quiet(gr_repair(sy, cl, mode = "suggest"))
   expect_identical(quiet(gr_accept_repairs(hint, sy, 1))$text_marked, out$synthesis$text_marked)
 })
+
+test_that("an inserted quotation names no study number the reader cannot look up", {
+  f <- tempfile(fileext = ".txt")
+  on.exit(unlink(f, expand = FALSE))
+  writeLines("We ran a randomised trial. We enrolled 120 people.", f)
+  text <- "One trial enrolled 120 people [study 1]. Most people improved."
+  cl <- hr_mock_client(function(messages, params) {
+    seen <- paste(vapply(messages, function(m) as.character(m$content), character(1)), collapse = " ")
+    if (grepl("<studies>", seen, fixed = TRUE)) text else
+      '{"authors":"Smith, J.","year":2019,"n":120,"n__quote":"We enrolled 120 people."}'
+  })
+  tab <- quiet(gr_extract(f, gr_fields(authors = "Authors", year = gr_field("Year", type = "integer"),
+                                       n = gr_field("People", type = "integer")), client = cl))
+  repaired <- function(style) {
+    sy <- quiet(gr_synthesise(tab, question = "How many?", outline = c(Findings = "Size"),
+                              client = cl, cite_style = style))
+    edit <- list(op = "insert_quote", sentence = sentence_no(sy, "Most people"), study = 1,
+                 quote = "We enrolled 120 people.", reason = "x")
+    out <- quiet(gr_repair(sy, edits_client(edit), max_rounds = 1))
+    expect_identical(out$changes$status, "applied")
+    out$synthesis$text
+  }
+  expect_match(repaired("author-year"),
+               "The study reports: \"We enrolled 120 people.\" (Smith, 2019).", fixed = TRUE)
+  expect_match(repaired("numeric"), "Study 1 reports: \"We enrolled 120 people.\" (1).", fixed = TRUE)
+  expect_match(repaired("marker"), "Study 1 reports: \"We enrolled 120 people.\" [study 1].", fixed = TRUE)
+})
