@@ -412,3 +412,25 @@ test_that("giving up a claim leaves the claim that another process makes meanwhi
   expect_false(file.exists(held))
   expect_length(list.files(rd, all.files = TRUE, no.. = TRUE), 0L)
 })
+
+test_that("a run that failed before its first step has a report, and a resume says why it cannot go on", {
+  local_mocked_bindings(ag_run_baseline = function(ctx) stop("disk full"), .package = "harnessr")
+  cfg <- hr_config("automated", verifier.baseline = TRUE)
+  res <- ag_toy_run(ag_fix_script(), config = cfg)
+  expect_identical(res$status, "error")
+  expect_identical(res$error_kind, "baseline")
+  page <- file.path(res$run_dir, "report.html")
+  expect_true(file.exists(page))
+  expect_match(paste(readLines(page, warn = FALSE, encoding = "UTF-8"), collapse = "\n"),
+               "baseline failed: disk full", fixed = TRUE)
+  err <- expect_error(ag_resume(res$run_dir, hr_script_client(list("a"))), class = "ag_not_resumable")
+  expect_match(conditionMessage(err), "disk full", fixed = TRUE)
+  expect_match(conditionMessage(err), "Start a new run", fixed = TRUE)
+  expect_error(ag_replay(res$run_dir), class = "ag_not_resumable")
+  # Any other folder is still no run folder.
+  expect_error(ag_resume(withr::local_tempdir(), hr_script_client(list("a"))), class = "gr_bad_setting")
+  # A report that cannot be written does not hide the first error.
+  local_mocked_bindings(ag_report = function(...) stop("no room for a page"), .package = "harnessr")
+  expect_warning(res <- ag_toy_run(ag_fix_script(), config = cfg), "no room for a page", fixed = TRUE)
+  expect_identical(res$stop_reason, "baseline failed: disk full")
+})

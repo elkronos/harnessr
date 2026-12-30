@@ -1100,7 +1100,8 @@ ag_served_models <- function(traces) {
 
 #' End a run that failed before its loop started: result.json says so, with
 #' `error_kind` naming the stage (sandbox, prepare, instructions or
-#' baseline), so an experiment records it and a person can see why.
+#' baseline), so an experiment records it and a person can see why, and so
+#' does the report.
 #' @noRd
 ag_run_failed_early <- function(run_dir, meta, task, stage, e) {
   result <- list(run_id = meta$run_id, task = task$id, status = "error",
@@ -1109,9 +1110,32 @@ ag_run_failed_early <- function(run_dir, meta, task, stage, e) {
                  error_kind = stage, failure_kind = "other", steps = 0L, calls = 0L, spent_usd = 0, rounds = list(),
                  verdict = NA, denials = 0L, patch_lines = 0L, applied = FALSE, resumes = 0L,
                  config_hash = meta$config_hash, sandbox = meta$sandbox, model = meta[["model"]],
-                 finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"))
+                 finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
+                 # A run with a cap off says so in its report, whatever its end.
+                 caps_off = unique(c(as.character(unlist(meta$caps_off)),
+                                     if (isTRUE(meta$usd_cap_unenforced)) "budget.max_usd")),
+                 caps_raised = as.character(unlist(meta$caps_raised)),
+                 safety_loosened = as.character(unlist(meta$safety_loosened)))
   ag_write_json(result, file.path(run_dir, "result.json"))
-  structure(c(result, list(patch = "", run_dir = run_dir, trace = NULL)), class = "ag_result")
+  out <- structure(c(result, list(patch = "", run_dir = run_dir, trace = NULL)), class = "ag_result")
+  ag_write_report(out)
+  out
+}
+
+#' The `error_kind` of a run that failed before its loop started: the stages
+#' of ag_run_failed_early().
+#' @noRd
+.ag_early_stages <- c("sandbox", "prepare", "instructions", "baseline")
+
+#' Write the report of a finished run into its folder. A page that cannot be
+#' written is a warning: the run has its result.
+#' @noRd
+ag_write_report <- function(result) {
+  tryCatch(ag_report(result, file.path(result$run_dir, "report.html")), error = function(e) {
+    warning(sprintf("The run's report could not be written: %s", conditionMessage(e)),
+            call. = FALSE)
+  })
+  invisible(NULL)
 }
 
 #' The baseline: the tests that decide the run, on the workspace before the
@@ -2180,10 +2204,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # there, and kept as they are in patch.diff and in the result.
   shown <- out
   shown$patch <- ag_valid_utf8(patch)
-  tryCatch(ag_report(shown, file.path(run_dir, "report.html")), error = function(e) {
-    warning(sprintf("The run's report could not be written: %s", conditionMessage(e)),
-            call. = FALSE)
-  })
+  ag_write_report(shown)
   out
 }
 
@@ -2447,7 +2468,10 @@ print.ag_result <- function(x, ...) {
 #' `"stopped"` or `"error"`, or that was killed while running, can resume;
 #' one that ended in another state and has its result is done, and so is one whose error is the
 #' harness's own verdict on the run: `stop_reason` `"task_invalid"` (the
-#' baseline found the hidden tests already pass) or `"secret_in_output"`.
+#' baseline found the hidden tests already pass) or `"secret_in_output"`. A run
+#' that failed before its first step (`error_kind` `"sandbox"`, `"prepare"`,
+#' `"instructions"` or `"baseline"`, with no steps) asked no model and has
+#' nothing to go on with: start a new one.
 #' Those are refused with an error of class `ag_not_resumable`. The
 #' configuration must be the one the run started with: its hash is checked,
 #' and so are the texts of its prompt set and the tools of `tools.extra`
@@ -2865,6 +2889,12 @@ ag_state_from_checkpoint <- function(cp, ctx) {
     state$finish_pending <- TRUE
     state$final_text <- paste0(state$cut_text, as.character(last$content %ag||% ""))
   }
+    early <- if (file.exists(f)) ag_read_result(run_dir)
+    if (identical(early$status, "error") && any(early$error_kind %in% .ag_early_stages)) {
+      ag_abort(sprintf(paste("The run in '%s' failed before its first step (%s), so no model was",
+                             "asked and there is nothing to go on with. Start a new run instead."),
+                       run_dir, early$stop_reason), "ag_not_resumable")
+    }
   state$status <- "running"
   state$stop_reason <- NA_character_
   ctx$guards$bad <- cp$guards$bad %ag||% 0L
@@ -2974,7 +3004,7 @@ ag_governor_left <- function(config, cp) {
 #' run had: a run recorded in the container sandbox replays in one, and
 #' fails with an error of class `ag_no_container` where there is none. A run
 #' whose starting commit is no longer in the repository is refused (class
-#' `ag_not_resumable`).
+#' `ag_not_resumable`), and so is one that failed before its first step.
 #'
 #' For observed and adaptive repairs, replay checks the recorded decisions
 #' against fresh visible test results. A difference raises `ag_replay_mismatch`.
