@@ -47,11 +47,19 @@
 #' keeps its own limits as well.
 #'
 #' @section Conditions:
-#' A step can run, and a loop can go back, only under a condition with a name.
+#' A step can depend on a condition with a name, and so can the end of a loop.
 #' Every design may use `passed` and `not_passed`, which look at an agent's tests,
 #' and `approved` and `not_approved`, which look for a last line `APPROVED`. Give
 #' others in `conditions`. A condition is given what the step before returned. When a
-#' step follows several, that is the last one in its `after` that ran. A loop that reaches its limit goes on with what it has.
+#' step follows several, that is the last one in its `after` that ran.
+#'
+#' @section Loops:
+#' A design can have an agent's work checked and done again `until` a condition
+#' holds. Another agent may check it, or the condition looks at the work itself.
+#' Each time, the agent gets what it had at first, its own last version and what the
+#' check said, and a coding agent goes on from its own patch. The steps after it get
+#' the last version. At `max_times` the work goes on as it is. For a loop of any other
+#' form, build the flow yourself with [hr_node()].
 #'
 #' @section Using a design again:
 #' `design` in the result is a plain list, and `save_to` writes it as JSON. Change
@@ -69,9 +77,10 @@
 #'   and `"network"` (see [ag_team()]). None unless you give it.
 #' @param conditions A named list of functions of a step's input that return
 #'   `TRUE` or `FALSE`, named so that a model understands them.
-#' @param max_agents The most agents in a design, those in teams counted.
+#' @param max_agents The most agents in a design. Members of teams and agents that
+#'   check count too.
 #' @param max_steps The most steps in a design.
-#' @param max_times The most times a loop may go back.
+#' @param max_times The most times a step may be done again.
 #' @param max_rounds The most rounds of a team.
 #' @param max_usd The most the request and the flow may spend together, in US
 #'   dollars.
@@ -106,9 +115,9 @@
 #'   if (!grepl("You design a workflow", m[[1]]$content)) return("45.2 million")
 #'   '{"why": "One look, then an answer.", "result": ["answer"], "steps": [
 #'     {"name": "look", "part": "reader", "job": "Find the revenue.", "after": [],
-#'      "only_if": "", "back_to": "", "max_times": 0},
+#'      "only_if": "", "check_part": "", "check_job": "", "until": "", "max_times": 0},
 #'     {"name": "answer", "part": "writer", "job": "Answer in one line.", "after": ["look"],
-#'      "only_if": "", "back_to": "", "max_times": 0}]}'
+#'      "only_if": "", "check_part": "", "check_job": "", "until": "", "max_times": 0}]}'
 #' })
 #' x <- ag_flow_design("What was the revenue in 2024?",
 #'                     parts = list(reader = ag_step("reader", "Look things up."),
@@ -208,8 +217,9 @@ ag_design_line <- function(s) {
   c(sprintf("  %s (%s)%s%s%s", s$name, if (nzchar(s$shape)) paste("a team,", s$shape) else s$part,
             if (length(s$after)) paste0(", after ", paste(s$after, collapse = ", ")) else ", takes the task",
             if (nzchar(s$only_if)) paste0(", if ", s$only_if) else "",
-            if (nzchar(s$back_to)) sprintf(", back to %s at most %d time(s)", s$back_to, s$max_times) else ""),
+            if (nzchar(s$until)) sprintf(", done again until %s, at most %d time(s)", s$until, s$max_times) else ""),
     if (nzchar(s$job)) paste0("      ", s$job),
+    if (nzchar(s$check_part)) sprintf("      checked by %s: %s", s$check_part, s$check_job),
     if (nzchar(s$shape)) c(vapply(s$members, who, ""),
                            sprintf("      at most %d round(s)%s", s$rounds, if (length(s$links)) {
                              paste0("; ", paste(vapply(s$links, function(l) paste(l$from, "to", l$to), ""),
@@ -234,7 +244,14 @@ ag_design_settings <- function(parts, about, shapes, conditions, max_agents, max
                           length(setdiff(names(about), names(parts))))) {
     bad("`about` must be a character vector, with the names of parts.")
   }
+  if (any(vapply(parts, inherits, NA, "ag_flow_design_step"))) {
+    bad("A step from ag_flow_design_step() cannot be a part: a design does not design another.")
+  }
   agent <- vapply(parts, inherits, NA, "ag_step")
+  # How many agents a use of each part is.
+  size <- vapply(parts, function(s) {
+    if (inherits(s, "ag_team")) length(attr(s, "params", exact = TRUE)$agents) else as.integer(inherits(s, "ag_step"))
+  }, 0L)
   says <- lapply(stats::setNames(nm = names(parts)), function(n) {
     line <- if (n %in% names(about)) about[[n]] else
       if (agent[[n]]) attr(parts[[n]], "resolved", exact = TRUE)$job
@@ -267,7 +284,7 @@ ag_design_settings <- function(parts, about, shapes, conditions, max_agents, max
     bad("`fallback` must be NULL, a flow or another arm, or a step.")
   }
   if (!is.null(model) && !ag_is_string(model)) bad("`model` must be NULL or one model name.")
-  list(parts = parts, about = says, agent = agent, shapes = unique(as.character(shapes)),
+  list(parts = parts, about = says, agent = agent, size = size, shapes = unique(as.character(shapes)),
        conditions = conditions, max_agents = limit(max_agents, "max_agents", 32L),
        max_steps = limit(max_steps, "max_steps", 50L), max_times = limit(max_times, "max_times", 50L),
        max_rounds = limit(max_rounds, "max_rounds", 50L), max_usd = max_usd, fallback = fallback,
@@ -278,11 +295,13 @@ ag_design_settings <- function(parts, about, shapes, conditions, max_agents, max
 #' @noRd
 ag_design_key <- function(set, client) {
   same <- function(s) {
-    if (inherits(s, "hr_arm")) return(list(s$name, attr(s, "hr_config", exact = TRUE), s$version))
+    if (inherits(s, "hr_arm")) return(list(s$name, s$hash, attr(s, "hr_config", exact = TRUE), s$version))
     list(attr(s, "version", exact = TRUE), attr(s, "params", exact = TRUE), attr(s, "fingerprint", exact = TRUE))
   }
+  # As a step's own function, so what a condition closes over counts too.
+  as_step <- function(fn) attr(hr_step("condition", function(input, ctx) fn(input)), "fingerprint", exact = TRUE)
   c(set[c("about", "shapes", "max_agents", "max_steps", "max_times", "max_rounds", "model")],
-    list(parts = lapply(set$parts, same), fallback = same(set$fallback), conditions = set$conditions,
+    list(parts = lapply(set$parts, same), fallback = same(set$fallback), conditions = lapply(set$conditions, as_step),
          rules = .ag_design_rules, max_chars = .ag_design_max_chars,
          client = if (is.list(client)) list(client[["api"]], client[["base_url"]], client[["model"]])))
 }
@@ -301,12 +320,13 @@ ag_design_key <- function(set, client) {
   "`only_if` is empty or the name of a condition on what the step gets. The step is skipped when the",
   "condition does not hold, and so is what only follows it. When a step follows several, the condition",
   "looks at the last one in `after`, so put the step that judges last.",
-  "To loop, give a step `back_to`, the name of an earlier step, with `only_if` and `max_times`. What",
-  "the step returns becomes the input of the step it goes back to. No step may have such a step in its",
-  "`after`: what comes next follows the step that is checked. A usual loop is: draft, then check after",
-  "draft, then revise after draft and check, back to check, only if not_approved. Each time round,",
-  "revise gets its own last version and what check said of it. Tell the checker to end with a line",
-  "APPROVED when nothing is left to fix.",
+  "An agent's work can be done again until it is good. Name a condition in `until`, and in `max_times`",
+  "how often it may be done again. Name an agent that checks it in `check_part`, with its job in",
+  "`check_job`: the condition then looks at what that agent says. It sees the work and not the task, so",
+  "say what to check, and to end with a line that says only APPROVED when nothing is left to fix. With",
+  "an empty `check_part` the condition looks at the work itself. The agent gets its last version and what",
+  "was said of it, and the steps after it get the last version. For work done once, leave `until`,",
+  "`check_part` and `check_job` empty and `max_times` 0.",
   "`result` names the steps whose output is the answer, best first. The first of them that ran is used.",
   "In `why`, give the reason for the design in one sentence.")
 
@@ -330,7 +350,9 @@ ag_design_schema <- function(set) {
   one_of <- function(x) list(type = "string", enum = as.list(x))
   step <- list(name = str, part = one_of(c(names(set$parts), if (length(set$shapes)) "")), job = str,
                after = texts, only_if = one_of(c("", names(.ag_design_conditions), names(set$conditions))),
-               back_to = str, max_times = list(type = "integer"))
+               check_part = one_of(c("", names(set$parts)[set$agent])), check_job = str,
+               until = one_of(c("", names(.ag_design_conditions), names(set$conditions))),
+               max_times = list(type = "integer"))
   if (length(set$shapes)) {
     member <- obj(name = str, part = one_of(names(set$parts)[set$agent]), job = str)
     step <- c(step, list(shape = one_of(c("", set$shapes)), members = list(type = "array", items = member),
@@ -342,22 +364,25 @@ ag_design_schema <- function(set) {
 
 #' The task, the parts and the limits, as the model reads them.
 #' @noRd
-ag_design_text <- function(set, task) {
+ag_design_text <- function(set, task, before = NULL) {
   line <- function(n) {
     set_ <- attr(set$parts[[n]], "ag_agent", exact = TRUE)
-    kind <- if (!set$agent[[n]]) "a step of code" else
+    kind <- if (set$size[[n]] > 1L) sprintf("a team of %d agents", set$size[[n]]) else
+      if (!set$agent[[n]]) "a step of code" else
       switch(as.character(set_$kind), coding = "a coding agent", tools = "an agent with tools to look things up",
              "an agent that answers")
     if (identical(set_$start, "patch")) kind <- paste0(kind, " that goes on from the patch of the one before it")
     sprintf("- %s: %s. %s", n, kind, gsub("\\s+", " ", substr(set$about[[n]], 1L, 1000L)))
   }
   conds <- vapply(.ag_design_conditions, `[[`, "", "about")
-  limits <- sprintf(paste("At most %d agents, members of teams counted, %d steps and %d times back for",
-                          "each loop. All of it may spend %s US dollars."), set$max_agents, set$max_steps,
+  limits <- sprintf(paste("At most %d agents, with members of teams and agents that check, %d steps, and",
+                          "%d for `max_times`. All of it may spend %s US dollars."), set$max_agents, set$max_steps,
                     set$max_times, format(set$max_usd, scientific = FALSE))
   if (length(set$shapes)) limits <- paste(limits, sprintf("Teams: %s, with at most %d rounds.",
                                                           paste(set$shapes, collapse = ", "), set$max_rounds))
-  paste0("# The task\n", ag_design_task_text(task), "\n\n# The parts\n",
+  paste0("# The task\n", ag_design_task_text(task),
+         if (!is.null(before)) paste0("\n\n# What the step before the workflow gave\n", ag_design_task_text(before)),
+         "\n\n# The parts\n",
          paste(vapply(names(set$parts), line, ""), collapse = "\n"), "\n\n# The conditions\n",
          paste0("- ", c(names(conds), names(set$conditions)), c(paste0(": ", conds), rep("", length(set$conditions))),
                 collapse = "\n"),
@@ -373,13 +398,15 @@ ag_design_task_text <- function(task) {
 #' Ask for a design. A list of `flow`, a function of the money left that returns
 #' the flow to run, `design` and `why`; and `problem` when there is none to use.
 #' @noRd
-ag_design_ask <- function(set, task, client, trace) {
+ag_design_ask <- function(set, task, client, trace, before = NULL) {
   model <- set$model %ag||% ag_client_model(client)
   ag_arm_priced(list(client = client, model = model), list(values = list(budget.max_usd = set$max_usd)),
                 "workflow designer")
+  # And of every agent, before the request is paid for.
+  for (n in names(set$parts)[set$agent]) ag_design_priced(set$parts[[n]], client, set$max_usd, n)
   rules <- if (length(set$shapes)) paste(.ag_design_rules, .ag_design_team_rules) else .ag_design_rules
   res <- hr_call(client, list(list(role = "system", content = rules),
-                              list(role = "user", content = ag_design_text(set, task))),
+                              list(role = "user", content = ag_design_text(set, task, before))),
                  model = set$model, schema = ag_design_schema(set), schema_name = "workflow_design",
                  max_output = 8000L, trace = trace, label = "design")
   if (isTRUE(res$refused) && identical(res$refusal$limit, "stopped")) {
@@ -390,6 +417,17 @@ ag_design_ask <- function(set, task, client, trace) {
     if (is.list(v)) ag_design_read(v, set) else list(problem = "the reply was not the JSON asked for")
   }
   ag_design_or_fallback(got, set)
+}
+
+#' Refuse an agent whose model has no price: a design decides how often it is asked.
+#' @noRd
+ag_design_priced <- function(step, client, max_usd, name) {
+  client <- attr(step, "ag_agent", exact = TRUE)$client() %ag||% client
+  model <- attr(step, "resolved", exact = TRUE)$model %ag||% ag_client_model(client)
+  if (!is.null(client)) {
+    ag_arm_priced(list(client = client, model = model), list(values = list(budget.max_usd = max_usd)),
+                  paste("part", name))
+  }
 }
 
 #' A design a person gave: a list, or a file that holds one.
@@ -412,7 +450,7 @@ ag_design_or_fallback <- function(got, set) {
     if (inherits(step, "hr_arm")) {
       arm <- step
       step <- hr_step("fallback", build = function(p) function(input, ctx) arm$run(input, ctx),
-                      params = list(arm = list(arm$name, attr(arm, "hr_config", exact = TRUE))))
+                      params = list(arm = list(arm$name, arm$hash, attr(arm, "hr_config", exact = TRUE))))
     }
     hr_flow(fallback = step, name = set$name, max_usd = max(usd, 1e-9))
   }
@@ -470,7 +508,8 @@ ag_design_check <- function(v, set) {
     x <- text(x, paste("the part of", what))
     if (!x %in% names(set$parts)) no("%s uses a part '%s', which is not one of them", what, substr(x, 1L, 40L))
     job <- text(job, paste("the job of", what))
-    if (set$agent[[x]]) agents <<- agents + 1L else {
+    agents <<- agents + set$size[[x]]
+    if (!set$agent[[x]]) {
       if (member) no("%s is not an agent", what)
       if (nzchar(job)) no("%s has a job, and part '%s' is not an agent", what, x)
     }
@@ -484,26 +523,37 @@ ag_design_check <- function(v, set) {
   if (length(v$steps) > set$max_steps) no("it has %d steps, above the %d allowed", length(v$steps), set$max_steps)
   steps <- lapply(seq_along(v$steps), function(i) {
     s <- v$steps[[i]]
-    fields(s, c("name", "part", "job", "after", "only_if", "back_to", "max_times", "shape", "members", "links",
-                "rounds"), sprintf("step %d", i))
+    fields(s, c("name", "part", "job", "after", "only_if", "check_part", "check_job", "until", "max_times",
+                "shape", "members", "links", "rounds"), sprintf("step %d", i))
     name <- a_name(s$name, sprintf("step %d", i))
+    if (name %in% names(formals(hr_flow)) || grepl("-(check|again|done)$", name)) {
+      no("a step is named '%s', which the flow uses itself", name)
+    }
     what <- sprintf("step '%s'", name)
     out <- list(name = name, part = "", job = "", after = texts(s$after, paste("`after` of", what)),
                 only_if = text(s$only_if, paste("`only_if` of", what)),
-                back_to = text(s$back_to, paste("`back_to` of", what)), max_times = 0L, shape = text(s$shape, "`shape`"),
+                check_part = text(s$check_part, paste("`check_part` of", what)), check_job = "",
+                until = text(s$until, paste("`until` of", what)), max_times = 0L, shape = text(s$shape, "`shape`"),
                 members = list(), links = list(), rounds = 0L)
-    if (nzchar(out$only_if) && !out$only_if %in% c(names(.ag_design_conditions), names(set$conditions))) {
-      no("%s has a condition '%s', which is not one of them", what, substr(out$only_if, 1L, 40L))
+    for (cond in c(out$only_if, out$until)) {
+      if (nzchar(cond) && !cond %in% c(names(.ag_design_conditions), names(set$conditions))) {
+        no("%s has a condition '%s', which is not one of them", what, substr(cond, 1L, 40L))
+      }
     }
-    if (nzchar(out$back_to)) {
+    if (nzchar(out$until)) {
       out$max_times <- count(s$max_times, paste("`max_times` of", what), set$max_times)
-      if (!nzchar(out$only_if)) no("%s goes back without a condition", what)
-    }
+    } else if (nzchar(out$check_part)) no("%s is checked and has no `until`", what)
     if (!nzchar(out$shape)) {
       if (length(s$members)) no("%s has members and no shape", what)
       out[c("part", "job")] <- a_part(s$part, s$job, what)
+      if (nzchar(out$until) && !set$agent[[out$part]]) no("%s is done again, and is not an agent", what)
+      if (nzchar(out$check_part)) {
+        who <- paste("the check of", what)
+        out[c("check_part", "check_job")] <- a_part(s$check_part, s$check_job, who, member = TRUE)
+      } else if (nzchar(text(s$check_job, what))) no("%s has a `check_job` and no `check_part`", what)
       return(out)
     }
+    if (nzchar(out$until)) no("%s is a team, which is not done again", what)
     if (!out$shape %in% set$shapes) no("%s has a shape '%s', which is not allowed", what, substr(out$shape, 1L, 40L))
     if (nzchar(text(s$part, what)) || nzchar(text(s$job, what))) no("%s is a team, and has a part or a job", what)
     out$rounds <- count(s$rounds, paste("`rounds` of", what), set$max_rounds)
@@ -511,6 +561,7 @@ ag_design_check <- function(v, set) {
     out$members <- lapply(s$members, function(m) {
       fields(m, c("name", "part", "job"), paste("a member of", what))
       n <- a_name(m$name, paste("a member of", what))
+      if (n %in% names(formals(ag_team))) no("a member of %s is named '%s', which a team uses itself", what, n)
       c(list(name = n), a_part(m$part, m$job, sprintf("member '%s'", n), member = TRUE))
     })
     # ag_team() takes the one named so as the lead, wherever it stands.
@@ -546,7 +597,12 @@ ag_design_flow <- function(design, set, usd) {
     }
     step
   }
-  nodes <- lapply(design$steps, function(s) {
+  # What a step's work ends up in: the step, or the last version of a loop.
+  nms <- vapply(design$steps, `[[`, "", "name")
+  loops <- vapply(design$steps, function(s) nzchar(s$until), NA)
+  ends <- stats::setNames(ifelse(loops, paste0(nms, "-done"), nms), nms)
+  nodes <- list()
+  for (s in design$steps) {
     step <- if (!nzchar(s$shape)) build(s) else {
       members <- lapply(s$members, build)
       names(members) <- vapply(s$members, `[[`, "", "name")
@@ -556,40 +612,83 @@ ag_design_flow <- function(design, set, usd) {
       do.call(ag_team, c(members, list(shape = s$shape, links = links, rounds = s$rounds, max_usd = usd,
                                        name = s$name)))
     }
-    loop <- nzchar(s$back_to)
-    several <- length(s$after) > 1L
-    test <- if (nzchar(s$only_if)) conditions[[s$only_if]]
-    if (loop && several) step <- ag_design_goes_on(step)
-    hr_node(step, after = s$after, when = if (several && !is.null(test)) function(x) test(x[[length(x)]]) else test,
-            back_to = if (loop) s$back_to, max_times = if (loop) s$max_times,
-            at_limit = if (loop) "go_on" else "stop")
-  })
-  names(nodes) <- vapply(design$steps, `[[`, "", "name")
-  # The last steps are those no other follows. The answer may be of an earlier one.
-  loops <- names(nodes)[vapply(design$steps, function(s) nzchar(s$back_to), NA)]
-  forward <- setdiff(names(nodes), loops)
-  ends <- setdiff(forward, unlist(lapply(design$steps[!names(nodes) %in% loops], `[[`, "after")))
+    if (length(gone <- setdiff(s$after, nms))) {
+      ag_abort(sprintf("step '%s' names '%s', which is not one of its steps", s$name, substr(gone[1L], 1L, 40L)),
+               "ag_bad_design")
+    }
+    after <- unname(ends[s$after])
+    nodes[[s$name]] <- hr_node(step, after = after, when = if (nzchar(s$only_if)) {
+      ag_design_when(conditions[[s$only_if]], length(after) > 1L)
+    })
+    if (nzchar(s$until)) nodes <- c(nodes, ag_design_loop(s, step, after, conditions[[s$until]], build))
+  }
   answer <- hr_step("result", build = function(p) function(input, ctx) {
     ran <- intersect(p$from, names(ctx$results))
     if (!length(ran)) ag_abort("None of the steps the design names as its result ran.", "ag_step_failed")
     ctx$results[[ran[1L]]]
-  }, params = list(from = design$result))
-  do.call(hr_flow, c(nodes, list(result = hr_node(answer, after = ends), name = set$name, max_usd = usd)))
+  }, params = list(from = unname(ends[design$result])))
+  # After every step, so that it runs when any of them did.
+  do.call(hr_flow, c(nodes, list(result = hr_node(answer, after = unname(ends)), name = set$name, max_usd = usd)))
 }
 
-#' A step of a loop that goes on from its own work: from its second time round it
-#' gets what it returned last, in place of the work it began with, and then what
-#' the step that judges says. Without this, each round would revise the first
-#' draft again.
+#' A condition on what a step follows: the last of several.
 #' @noRd
-ag_design_goes_on <- function(step) {
-  out <- function(input, ctx) {
-    mine <- ctx$results[[ctx$step, exact = TRUE]]
-    if (!is.null(mine)) input <- c(stats::setNames(list(mine), ctx$step), input[length(input)])
-    step(input, ctx)
+ag_design_when <- function(test, several) {
+  force(test)
+  if (several) function(x) test(x[[length(x)]]) else test
+}
+
+#' The steps of a loop round one agent: a check of its work, the agent again
+#' while `until` does not hold, and its last version for what comes after.
+#' @noRd
+ag_design_loop <- function(s, step, after, until, build) {
+  # Used when the flow runs, and the caller goes on to other steps.
+  for (v in list(s, step, after, until, build)) force(v)
+  check <- paste0(s$name, "-check")
+  again <- paste0(s$name, "-again")
+  checker <- if (nzchar(s$check_part)) build(list(part = s$check_part, job = s$check_job)) else {
+    hr_step("check", function(input, ctx) input)
   }
+  done <- hr_step("done", build = function(p) function(input, ctx) {
+    # By `[[`, which does not match part of a name.
+    if (p$again %in% names(ctx$results)) ctx$results[[p$again]] else ctx$results[[p$first]]
+  }, params = list(first = s$name, again = again))
+  out <- list(hr_node(checker, after = s$name),
+              hr_node(ag_design_again(step, s$name, check, after, nzchar(s$check_part)), after = c(s$name, check),
+                      back_to = check, max_times = s$max_times, at_limit = "go_on",
+                      when = function(x) !isTRUE(until(x[[length(x)]]))),
+              hr_node(done, after = check))
+  stats::setNames(out, c(check, again, paste0(s$name, "-done")))
+}
+
+#' An agent that does its work again: it gets what it had at first, its own last
+#' version and what the check said. A coding agent goes on from its own patch.
+#' @noRd
+ag_design_again <- function(step, first, check, after, checked) {
+  turn <- attr(step, "ag_agent", exact = TRUE)$turn
+  coding <- attr(step, "ag_agent", exact = TRUE)$kind == "coding"
+  for (v in list(first, check, after, checked)) force(v)
+  make <- function(p) {
+    force(p)
+    function(input, ctx) {
+      had <- ctx$results
+      mine <- if (ctx$step %in% names(had)) had[[ctx$step]] else had[[first]]
+      given <- if (length(after)) had[intersect(after, names(had))] else
+        if (!inherits(ctx$item, "ag_task")) list(task = ctx$item) else list()
+      also <- list()
+      if (coding) {
+        also <- list(job = p$job, start = mine$patch, start_offline = mine$offline)
+      }
+      given[["Your last version"]] <- mine
+      if (checked) given[["What the check of it said"]] <- had[[check]]
+      turn(p, given, ctx, also)
+    }
+  }
+  out <- make(attr(step, "resolved", exact = TRUE))
   attributes(out) <- attributes(step)
-  attr(out, "fingerprint") <- paste0(attr(step, "fingerprint", exact = TRUE), "-goes-on")
+  # Kept when a setting of the flow is changed with hr_set().
+  attr(out, "build") <- make
+  attr(out, "fingerprint") <- paste0(attr(step, "fingerprint", exact = TRUE), "-again-", first)
   out
 }
 
@@ -609,7 +708,12 @@ ag_design_run <- function(set, p, client, input, ctx) {
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
   own <- hr_trace(governor = gov, purpose = "workflow design")
   own$draw_index <- ctx$trace$draw_index
-  got <- tryCatch(ag_design_ask(set, input, client, own),
+  # Within a larger flow the designed one gets the input as its item, and its coding
+  # agents still need the task.
+  task <- if (inherits(input, "ag_task")) input else if (inherits(ctx$item, "ag_task")) ctx$item else ctx$task_item
+  ctx$task_item <- task
+  told <- if (inherits(input, "ag_task") || is.null(task)) list(input) else list(task, input)
+  got <- tryCatch(do.call(ag_design_ask, c(list(set, told[[1L]], client, own), before = told[-1L])),
                   finally = if (is.function(ctx$add_trace)) ctx$add_trace(own))
   if (is.function(ctx$note)) ctx$note("design_used", as.numeric(is.null(got$problem)))
   left <- p$max_usd - (own$spent_usd %ag||% 0)

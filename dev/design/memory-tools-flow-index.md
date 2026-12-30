@@ -294,6 +294,9 @@ ag_flow_design(task, parts = list(read_step, tester, editor),
 - The model gets the task and the names and descriptions of the parts. It returns
   a flow as data, never as code. It may choose the parts, their order, the
   branches, the loops, the shape, the number of agents and each agent's job.
+- As built, its loops have one form: an agent's work is checked and done again until
+  a condition holds. Free wiring of loops, as `hr_node()` allows, let a design revise
+  an old draft or lose the revised one.
 - The same checks as for a flow by hand run before anything else does. A design
   that fails them is refused whole, and the person's own flow, or one agent, does
   the task.

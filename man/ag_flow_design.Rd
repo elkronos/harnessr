@@ -46,11 +46,12 @@ and \code{"network"} (see \code{\link[=ag_team]{ag_team()}}). None unless you gi
 \item{conditions}{A named list of functions of a step's input that return
 \code{TRUE} or \code{FALSE}, named so that a model understands them.}
 
-\item{max_agents}{The most agents in a design, those in teams counted.}
+\item{max_agents}{The most agents in a design. Members of teams and agents that
+check count too.}
 
 \item{max_steps}{The most steps in a design.}
 
-\item{max_times}{The most times a loop may go back.}
+\item{max_times}{The most times a step may be done again.}
 
 \item{max_rounds}{The most rounds of a team.}
 
@@ -119,11 +120,21 @@ keeps its own limits as well.
 
 \section{Conditions}{
 
-A step can run, and a loop can go back, only under a condition with a name.
+A step can depend on a condition with a name, and so can the end of a loop.
 Every design may use \code{passed} and \code{not_passed}, which look at an agent's tests,
 and \code{approved} and \code{not_approved}, which look for a last line \code{APPROVED}. Give
 others in \code{conditions}. A condition is given what the step before returned. When a
-step follows several, that is the last one in its \code{after} that ran. A loop that reaches its limit goes on with what it has.
+step follows several, that is the last one in its \code{after} that ran.
+}
+
+\section{Loops}{
+
+A design can have an agent's work checked and done again \code{until} a condition
+holds. Another agent may check it, or the condition looks at the work itself.
+Each time, the agent gets what it had at first, its own last version and what the
+check said, and a coding agent goes on from its own patch. The steps after it get
+the last version. At \code{max_times} the work goes on as it is. For a loop of any other
+form, build the flow yourself with \code{\link[=hr_node]{hr_node()}}.
 }
 
 \section{Using a design again}{
@@ -139,9 +150,9 @@ cl <- hr_mock_client(function(m, p) {
   if (!grepl("You design a workflow", m[[1]]$content)) return("45.2 million")
   '{"why": "One look, then an answer.", "result": ["answer"], "steps": [
     {"name": "look", "part": "reader", "job": "Find the revenue.", "after": [],
-     "only_if": "", "back_to": "", "max_times": 0},
+     "only_if": "", "check_part": "", "check_job": "", "until": "", "max_times": 0},
     {"name": "answer", "part": "writer", "job": "Answer in one line.", "after": ["look"],
-     "only_if": "", "back_to": "", "max_times": 0}]}'
+     "only_if": "", "check_part": "", "check_job": "", "until": "", "max_times": 0}]}'
 })
 x <- ag_flow_design("What was the revenue in 2024?",
                     parts = list(reader = ag_step("reader", "Look things up."),

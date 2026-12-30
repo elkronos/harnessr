@@ -21,17 +21,14 @@ test_that("a designed loop of coding agents goes on from its own patch", {
     looks <<- c(looks, m[[2]]$content)
     if (length(looks) == 3L) "Good.\nAPPROVED" else "One file is still wrong."
   })
-  parts <- list(write = coder("write", list(edit("R/a.R", "x + 1"), "Did f().")),
-                mend = coder("mend", list(edit("R/b.R", "x + 2"), "Did g().", edit("R/c.R", "x + 3"), "Did h()."),
-                             start = "patch"),
-                review = ag_step("review", "Review the change.", client = look))
-  step <- function(name, part, after, ...) {
-    utils::modifyList(list(name = name, part = part, job = "Do it well.", after = as.list(after), only_if = "",
-                           back_to = "", max_times = 0), list(...))
+  parts <- function() {
+    list(write = coder("write", list(edit("R/a.R", "x + 1"), "Did f().", edit("R/b.R", "x + 2"), "Did g().",
+                                     edit("R/c.R", "x + 3"), "Did h().")),
+         review = ag_step("review", "Review the change.", client = look))
   }
-  design <- list(why = "A review helps.", result = list("mend", "write"), steps = list(
-    step("write", "write", character(0)), step("review", "review", "write"),
-    step("mend", "mend", c("write", "review"), only_if = "not_approved", back_to = "review", max_times = 3)))
+  design <- list(why = "A review helps.", result = list("write"), steps = list(list(
+    name = "write", part = "write", job = "Do it well.", after = list(), only_if = "", check_part = "review",
+    check_job = "Look at each file.", until = "approved", max_times = 3)))
   asked <- character(0)
   cl <- hr_mock_client(function(m, p) {
     asked <<- c(asked, m[[2]]$content)
@@ -39,13 +36,22 @@ test_that("a designed loop of coding agents goes on from its own patch", {
   })
   task <- ag_task(repo, "Make f, g and h add one, two and three.", test = "testthat", id = "add",
                   hidden = list("tests/testthat/test-z.R" = "test_that('SECRETCHECK', expect_true(TRUE))\n"))
-  got <- ag_flow_design(task, parts, max_usd = 5, client = cl, approve = FALSE)
+  got <- ag_flow_design(task, parts(), max_usd = 5, client = cl, approve = FALSE)
   expect_identical(got$used, "design")
-  expect_match(asked, "- mend: a coding agent that goes on from the patch of the one before it.", fixed = TRUE)
+  expect_match(asked, "- write: a coding agent. write the code.", fixed = TRUE)
   expect_no_match(asked, "SECRETCHECK", fixed = TRUE)
   expect_length(looks, 3L)
   expect_identical(got$result$status, "passed")
   for (new in c("x + 1", "x + 2", "x + 3")) expect_match(got$result$patch, new, fixed = TRUE)
   expect_gt(got$trace$spent_usd, 0)
   expect_lte(got$trace$spent_usd, 5)
+  # Later in a larger flow it still finds the task, and the designer reads both.
+  looks <- character(0)
+  asked <- character(0)
+  plan <- hr_step("plan", function(input, ctx) "Start with f.")
+  got <- hr_flow(plan = plan, build = ag_flow_design_step(parts(), max_usd = 3, client = cl), name = "f", max_usd = 5)$run(
+    task, list(client = cl, trace = hr_trace()))
+  expect_identical(got$status, "passed")
+  expect_match(asked, "Make f, g and h add one, two and three.", fixed = TRUE)
+  expect_match(asked, "# What the step before the workflow gave\nStart with f.", fixed = TRUE)
 })

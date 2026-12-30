@@ -42,7 +42,7 @@
 #' is counted there. A flow with an agent needs `max_usd` of its own. In a chain,
 #' the step's own limits and those of the benchmark hold it.
 #'
-#' A coding agent whose model has no registered price is refused, since a limit
+#' An agent whose model has no registered price is refused, since a limit
 #' in dollars could not hold it. One that replies from a cache replays an
 #' earlier run whose requests were the same.
 #'
@@ -207,6 +207,9 @@ ag_step_result <- function(agent, text, status, spent, passed = NA, patch = NULL
 #' @noRd
 ag_step_asking <- function(agent, tools, input, ctx) {
   p <- agent$p
+  # As for a coding agent: a limit in dollars cannot hold a model with no price.
+  ag_arm_priced(list(client = agent$client, model = p$model %ag||% ag_client_model(agent$client)),
+                list(values = list(budget.max_usd = p$max_usd)), paste("step", agent$name))
   gov <- if (is.function(ctx$left)) ctx$left()$governor else hr_governor()
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
   tr <- hr_trace(governor = gov, purpose = "agent step")
@@ -242,7 +245,7 @@ ag_step_asking <- function(agent, tools, input, ctx) {
 ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   p <- agent$p
   found <- if (is.function(task)) task(input, ctx) else
-    if (inherits(input, "ag_task")) input else ctx$item
+    if (inherits(input, "ag_task")) input else if (inherits(ctx$item, "ag_task")) ctx$item else ctx$task_item
   if (!inherits(found, "ag_task")) {
     ag_abort(sprintf(paste("Agent step '%s' has no task: give `task`, a function that returns an",
                            "ag_task(), or give the flow one as its item."), agent$name), "gr_bad_setting")

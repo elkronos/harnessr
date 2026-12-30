@@ -341,17 +341,19 @@ stopped and `got$log` who worked when, and what it cost.
 ### A workflow a model designs
 
 You can also let a model put the workflow together. Give `ag_flow_design()` the
-task and the parts it may use. It chooses the parts, their order, the branches and
-loops, and what each agent is asked to do. With `shapes`, it may make teams too.
+task and the parts it may use. It chooses the parts, their order, the branches, which
+work is checked and done again, and what each agent is asked to do. With `shapes`, it may make teams too.
 
 ```{r}
 cl <- hr_mock_client(function(m, p) {
   if (!grepl("You design a workflow", m[[1]]$content)) return("45.2 million")
   '{"why": "One look, then an answer.", "result": ["answer"], "steps": [
     {"name": "look", "part": "reader", "job": "Find the revenue for 2024.",
-     "after": [], "only_if": "", "back_to": "", "max_times": 0},
+     "after": [], "only_if": "", "check_part": "", "check_job": "", "until": "",
+     "max_times": 0},
     {"name": "answer", "part": "writer", "job": "Answer in one line.",
-     "after": ["look"], "only_if": "", "back_to": "", "max_times": 0}]}'
+     "after": ["look"], "only_if": "", "check_part": "", "check_job": "", "until": "",
+     "max_times": 0}]}'
 })
 x <- ag_flow_design("What was the revenue in 2024?",
                     parts = list(reader = ag_step("reader", "Look things up."),

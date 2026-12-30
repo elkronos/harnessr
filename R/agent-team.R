@@ -285,7 +285,8 @@ ag_team_clients <- function(st) {
 #' they work must not give them different starting points.
 #' @noRd
 ag_team_task <- function(plan, task, input, ctx) {
-  found <- if (is.function(task)) task(input, ctx) else if (inherits(input, "ag_task")) input else ctx$item
+  found <- if (is.function(task)) task(input, ctx) else if (inherits(input, "ag_task")) input else
+    if (inherits(ctx$item, "ag_task")) ctx$item else ctx$task_item
   if (!inherits(found, "ag_task")) {
     ag_abort(sprintf(paste("Team '%s' has a coding agent and no task: give `task`, a function that",
                            "returns an ag_task(), or give the flow one as its item."), plan$name),
