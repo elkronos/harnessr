@@ -269,7 +269,8 @@ ag_team_clients <- function(st) {
       ag_abort(sprintf("Agent '%s' of the team has no client: give `client`, or run it with one.", n),
                "gr_bad_setting")
     }
-    model <- attr(st$agents[[n]], "resolved", exact = TRUE)$model %ag||% ag_client_model(client)
+    model <- ag_step_model(attr(st$agents[[n]], "resolved", exact = TRUE)$model,
+                           attr(st$agents[[n]], "ag_agent", exact = TRUE)$config, client)
     ag_arm_priced(list(client = client, model = model), list(values = list(budget.max_usd = st$p$max_usd)),
                   paste("team agent", n))
     ag_offline_client(client)
@@ -719,8 +720,8 @@ ag_team_merged <- function(st, ready) {
   set <- attr(first, "ag_agent", exact = TRUE)
   config <- ag_tests_only(set$config)
   client <- set$client() %ag||% st$ctx$client
-  pre <- ag_preflight(client, config, NULL, model = attr(first, "resolved", exact = TRUE)$model %ag||%
-                        ag_client_model(client))
+  pre <- ag_preflight(client, config, NULL,
+                      model = ag_step_model(attr(first, "resolved", exact = TRUE)$model, set$config, client))
   # What the merged code may reach is what the strictest of the agents allows.
   strict <- vapply(st$agents[st$plan$kinds == "coding"], function(a) {
     isTRUE(attr(a, "ag_agent", exact = TRUE)$config$values[["safety.network"]])
