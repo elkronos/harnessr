@@ -579,3 +579,14 @@ test_that("the extraction tables carry the citable id, not just the filename", {
   expect_true("document_id" %in% names(x$evidence))
   expect_setequal(x$evidence$document_id, x$table$document_id)
 })
+
+test_that("print() counts a document that contradicted itself once when it has a copy", {
+  x <- structure(list(
+    table = data.frame(document = c("a.txt", "b.txt", "c.txt"), status = c("ok", "duplicate", "ok"),
+                       duplicate_of = c(NA, "a.txt", NA), n_filled = 1L, n_unverified = 0L,
+                       conflicts = c("n", "n", NA), n = c(40L, 40L, 7L), stringsAsFactors = FALSE),
+    fields = gr_fields(n = gr_field("Number", type = "integer")), trace = hr_trace()),
+    class = "gr_extraction")
+  out <- capture.output(print(x))
+  expect_true(any(grepl("1 document(s) contradicted themselves", out, fixed = TRUE)))
+})
