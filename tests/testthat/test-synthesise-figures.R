@@ -719,3 +719,22 @@ test_that("the digits of a scaled figure do not back it at another scale", {
   expect_false(guard("It was 45.2 million dollars.", "It was 45.2 billion dollars.")$ok)
   expect_true(guard("It was 45.2 million dollars.", "It was 45,200,000 dollars.")$ok)
 })
+
+test_that("a bound with a no or a not before it is read the right way round", {
+  q <- function(s) harnessr:::figure_find(s)$qualifier
+  for (s in c("No more than 120 people", "Not more than 120", "no greater than 120", "Not over 120",
+              "not exceeding 120", "No\nmore than 120", "Fewer than 120", "at most 120")) {
+    expect_identical(q(s), "under", info = s)
+  }
+  for (s in c("No fewer than 120 people", "No less than 120", "not less than 120", "no lower than 120",
+              "Not under 120", "More than 120", "at least 120", "Over 120")) {
+    expect_identical(q(s), "over", info = s)
+  }
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(140L, 110L))
+  s <- suppressWarnings(suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"), client = hr_mock_client(paste(
+      "No more than 120 took part [study 1]. No more than 120 took part [study 2].",
+      "No fewer than 120 took part [study 1]. No fewer than 120 took part [study 2].")))))
+  expect_identical(s$figures$backed, c(FALSE, TRUE, TRUE, FALSE))
+})

@@ -125,15 +125,18 @@
 #' `figure_bands`) `about` is within a tenth either way; `over` up to a quarter
 #' above; `under` up to a quarter below. Read only after
 #' every other test has failed, so "over 12 weeks" over a row of 12 weeks is
-#' found as written.
+#' found as written. A "no" or "not" before a bound turns it round: "no more
+#' than 120" is at most 120. Matched on text with its white space folded.
 #' @noRd
 .gr_figure_qualifiers <- c(
   about = paste0("(?:\\b(?:about|approximately|approx\\.?|around|roughly|nearly|almost|",
                  "close to|some|circa|ca\\.|c\\.|an estimated|estimated)|~|\u2248|\u223c)$"),
-  over = paste0("(?:\\b(?:more than|over|above|at least|exceeding|in excess of|upwards of|",
-                "greater than|higher than)|>=?|\u2265)$"),
-  under = paste0("(?:\\b(?:fewer than|less than|under|below|up to|at most|no more than|",
-                 "lower than)|<=?|\u2264)$"))
+  over = paste0("(?:(?<!\\bno )(?<!\\bnot )\\b(?:more than|over|above|exceeding|in excess of|",
+                "greater than|higher than)|\\b(?:at least|upwards of|",
+                "not? (?:fewer than|less than|lower than|under|below))|>=?|\u2265)$"),
+  under = paste0("(?:(?<!\\bno )(?<!\\bnot )\\b(?:fewer than|less than|under|below|lower than)|",
+                 "\\b(?:up to|at most|not? (?:more than|greater than|higher than|over|above|",
+                 "exceeding|in excess of))|<=?|\u2264)$"))
 
 #' @noRd
 figure_none <- function() {
@@ -270,6 +273,7 @@ figure_find <- function(text, word = "study", strict = TRUE) {
     inside <- vapply(st, function(s) any(s > en[power] & s <= span_end), logical(1))
   }
   b <- lower_text(sub("[[:space:]$\u00a3\u20ac\u00a5(]*$", "", before, perl = TRUE))
+  b <- gsub("[[:space:]\u00a0]+", " ", b, perl = TRUE)
   qualifier <- rep(NA_character_, length(b))
   for (q in rev(names(.gr_figure_qualifiers))) {
     qualifier[grepl(.gr_figure_qualifiers[[q]], b, perl = TRUE)] <- q
