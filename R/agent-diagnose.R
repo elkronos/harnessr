@@ -216,7 +216,8 @@ print.ag_diagnosis <- function(x, ...) {
   r <- x$runs
   cat(sprintf("<ag_diagnosis> %d run(s), %d issue(s)\n", nrow(r), nrow(x$issues)))
   if (nrow(r)) {
-    st <- table(r$status)
+    # A run with no readable result has no status; it is counted all the same.
+    st <- table(ifelse(is.na(r$status), "no result", r$status))
     cat(sprintf("  status: %s\n", paste(sprintf("%s %d", names(st), as.integer(st)),
                                         collapse = ", ")))
   }

@@ -152,3 +152,14 @@ test_that("a conversation's ledger proposals are not the run's own requests", {
                   function(l) list(label = l))
   expect_identical(harnessr:::ag_diag_own_requests(steps), c(TRUE, FALSE, FALSE, FALSE))
 })
+
+test_that("the status line counts a run with no readable result", {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  diag_run(root, "a", list(model_step(1L, 0, 0)))
+  b <- diag_run(root, "b", list(model_step(1L, 0, 0)))
+  writeLines("{\"status\": \"fai", file.path(b, "result.json"))
+  out <- capture.output(print(ag_diagnose(root)))
+  expect_match(out[1], "2 run(s)", fixed = TRUE)
+  expect_true("  status: failed 1, no result 1" %in% out)
+})
