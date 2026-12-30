@@ -356,3 +356,35 @@ test_that("a deletion of a file that is not there is refused", {
                class = "gr_bad_setting")
   expect_false(dir.exists(drafts))
 })
+
+test_that("a draft that deletes or replaces a link applies, and leaves what it leads to alone", {
+  # Windows keeps no links in most checkouts, and the copy is drafted there.
+  if (.Platform$OS.type == "windows") return(expect_true(TRUE))
+  repo <- fix2_patch_repo(list("R/x.R" = "f <- function() 1", "f.R" = "x"))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE, expand = FALSE))
+  Sys.chmod(file.path(repo, "f.R"), "0555")
+  links <- c(file = "f.R", folder = "R", gone = "nowhere")
+  apply <- function(patch) {
+    system2("git", c("-C", shQuote(repo), "apply", shQuote(normalizePath(patch))),
+            stdout = FALSE, stderr = FALSE)
+  }
+  for (n in names(links)) {
+    at <- file.path(repo, "g.R")
+    expect_true(fix2_link(links[[n]], at))
+    path <- hr_draft_patch(list("g.R" = NULL), repo, drafts, paste0("del-", n), "why")
+    expect_true("deleted file mode 120000" %in% readLines(path), info = n)
+    expect_identical(apply(path), 0L, info = n)
+    expect_identical(Sys.readlink(at), NA_character_, info = n)
+    expect_true(fix2_link(links[[n]], at))
+    path <- hr_draft_patch(list("g.R" = "new\n"), repo, drafts, paste0("new-", n), "why")
+    expect_true("new file mode 100644" %in% readLines(path), info = n)
+    expect_identical(apply(path), 0L, info = n)
+    expect_identical(Sys.readlink(at), "", info = n)
+    expect_identical(readLines(at), "new")
+    unlink(at)
+  }
+  expect_identical(readLines(file.path(repo, "f.R")), "x")
+  expect_identical(format(file.mode(file.path(repo, "f.R"))), "555")
+  expect_true(file.exists(file.path(repo, "R", "x.R")))
+})

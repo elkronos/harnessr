@@ -140,16 +140,21 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   for (side in c("old", "new")) dir.create(file.path(work, side), recursive = TRUE)
   for (p in paths) {
     src <- file.path(repo, p)
-    if (file.exists(src) && !dir.exists(src)) {
+    link <- patch_is_link(src)
+    if (link || (file.exists(src) && !dir.exists(src))) {
       dir.create(dirname(file.path(work, "old", p)), recursive = TRUE, showWarnings = FALSE)
-      file.copy(src, file.path(work, "old", p))
+      # A link is a link to git, whatever it leads to: a copy of the file
+      # behind it would give a patch for a file that is not there.
+      if (link) file.symlink(Sys.readlink(src), file.path(work, "old", p))
+      else file.copy(src, file.path(work, "old", p))
     }
     if (!is.null(files[[p]])) {
       dir.create(dirname(file.path(work, "new", p)), recursive = TRUE, showWarnings = FALSE)
       writeBin(charToRaw(readable_utf8(files[[p]])), file.path(work, "new", p))
       # A new file is written without the executable bit, and the patch would
       # then take it from the file it changes. Writable, so it can be removed.
-      was <- file.mode(file.path(work, "old", p))
+      # A link is replaced by a new file, and has no mode to keep.
+      was <- if (link) NA else file.mode(file.path(work, "old", p))
       if (!is.na(was)) Sys.chmod(file.path(work, "new", p), was | as.octmode("200"), use_umask = FALSE)
     }
   }
@@ -241,6 +246,12 @@ patch_under_file <- function(repo, path, deleted = character()) {
   FALSE
 }
 
+# Whether a path is a link, which git keeps as one. Not on Windows, where most
+# checkouts hold no links and R reads none: there the file is copied.
+patch_is_link <- function(path) {
+  .Platform$OS.type != "windows" && path_link(path) != "none"
+}
+
 # Whether a folder on the way to a path is a link. It may lead out of the
 # repository, and git applies no patch beyond one. A link the same call
 # deletes (`deleted`, as keys) is not in the way unless it leads to a folder,
@@ -260,7 +271,7 @@ patch_through_link <- function(repo, path, deleted = character()) {
 # cannot put a file where such a folder is.
 patch_folder_kept <- function(repo, path, deleted = character()) {
   at <- file.path(repo, path)
-  if (!dir.exists(at)) return(FALSE)
+  if (!dir.exists(at) || patch_is_link(at)) return(FALSE)
   key <- patch_path_key(path)
   inside <- list.files(at, recursive = TRUE, all.files = TRUE, no.. = TRUE)
   if (!length(inside)) return(FALSE)
