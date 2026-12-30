@@ -29,6 +29,12 @@ with_plain_numbers <- function(expr) {
   force(expr)
 }
 
+#' The options a number is written by in a new session. A function that words a
+#' sentence to be stored or reported sets them for its length, so that the
+#' sentence is the same in every session; `digits` is what format() reads.
+#' @noRd
+.hr_number_options <- list(OutDec = ".", scipen = 0, digits = 7)
+
 #' A stable hash of an R value
 #'
 #' The SHA-256 hash, as 64 hex digits, of a deterministic serialisation of

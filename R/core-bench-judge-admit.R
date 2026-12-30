@@ -715,6 +715,8 @@ admit_ceiling <- function(v, margin) {
 #' The alternative annotator test route's row.
 #' @noRd
 admit_alt <- function(v, alt_test, th = list()) {
+  old <- options(.hr_number_options)
+  on.exit(options(old), add = TRUE)
   row <- function(result, value, reason) {
     data.frame(condition = "alt_test", result = result, value = as.numeric(value),
                threshold = 0.5, reason = reason, stringsAsFactors = FALSE)

@@ -385,6 +385,8 @@ design_size <- function(margin, p_disc, power, size_by, conf = 0.95, min_tasks =
     pw <- gate_power(n, p_disc, margin, conf)
   }
   design_countable(n)
+  old <- options(.hr_number_options)
+  on.exit(options(old), add = TRUE)
   notes <- c(
     if (conf > 0.95) sprintf(paste0(
       "the size is for the sign-off rule's confidence level, so give hr_gate() conf = %s"),

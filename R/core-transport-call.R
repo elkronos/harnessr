@@ -908,6 +908,8 @@ retry_check <- function(trace, gate, req, owed = 0L, wait = 0) {
   }
   took <- as.numeric(difftime(Sys.time(), trace$started, units = "secs"))
   if (took + wait < lim) return(NULL)
+  old <- options(.hr_number_options)
+  on.exit(options(old), add = TRUE)
   label <- as_chr1(gate$label, "call")
   num <- function(v) format(round(v, 1), scientific = FALSE)
   structure(class = c("hr_budget_refused", "condition"), list(

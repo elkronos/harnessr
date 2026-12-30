@@ -377,6 +377,8 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
                     unscored = c("fail", "drop", "unmatched"),
                     errors = c("fail", "drop", "count_wrong"), arms = NULL,
                     capped = NULL) {
+  old <- options(.hr_number_options)
+  on.exit(options(old), add = TRUE)
   if (!is.null(capped)) capped <- match.arg(capped, c("as_scored", "drop", "wrong"))
   min_width <- match.arg(min_width)
   unscored <- match.arg(unscored)

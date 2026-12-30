@@ -269,7 +269,7 @@ few_discordant_note <- function(expected, unit) {
   if (expected >= 5) return("")
   sprintf(paste0("about %s discordant %s are expected, fewer than 5, so the normal closed form ",
                  "is not reliable here; check the power by simulation"),
-          format(signif(expected, 2)), unit)
+          with_plain_numbers(format(signif(expected, 2), digits = 7)), unit)
 }
 
 #' Stop unless `x` is TRUE or FALSE.

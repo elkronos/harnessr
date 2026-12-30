@@ -120,6 +120,8 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
   }
   mode <- match.arg(mode)
   if (mode == "off") return(invisible(NULL))
+  old <- options(.hr_number_options)
+  on.exit(options(old), add = TRUE)
   if (!is.data.frame(runs)) gr_abort("`runs` must be a data frame of runs.", class = "gr_bad_setting")
   # Columns are read by their exact name: `$` matches the start of a name,
   # so `passed_tests` would be taken for a missing `passed`.
