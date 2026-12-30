@@ -29,14 +29,26 @@ parsed <- new.env()
 # Calls of `fun` in a file, each with its lines and its code.
 calls_of <- function(path, fun) {
   if (!identical(parsed$path, path)) {
-    parsed$data <- utils::getParseData(parse(path, keep.source = TRUE), includeText = TRUE)
+    parsed$data <- utils::getParseData(parse(path, keep.source = TRUE), includeText = FALSE)
+    parsed$lines <- lapply(readLines(path, warn = FALSE), charToRaw)
     parsed$path <- path
   }
   d <- parsed$data
   at <- which(d$token == "SYMBOL_FUNCTION_CALL" & d$text == fun)
   up <- function(id) d$parent[match(id, d$id)]
   rows <- match(vapply(d$id[at], function(i) up(up(i)), 0L), d$id)
-  lapply(rows, function(r) list(lines = d$line1[r]:d$line2[r], call = str2lang(d$text[r])))
+  # Cut by bytes, as the parser counts columns: the text it gives itself is cut
+  # by characters, and so is wrong after an accented letter on the same line.
+  cut <- function(r) {
+    l <- parsed$lines[d$line1[r]:d$line2[r]]
+    n <- length(l)
+    l[[n]] <- utils::head(l[[n]], d$col2[r])
+    l[[1L]] <- utils::tail(l[[1L]], length(l[[1L]]) - d$col1[r] + 1L)
+    text <- paste(vapply(l, rawToChar, ""), collapse = "\n")
+    Encoding(text) <- "UTF-8"
+    text
+  }
+  lapply(rows, function(r) list(lines = d$line1[r]:d$line2[r], call = str2lang(cut(r))))
 }
 
 unnamed <- function(call) sum(!nzchar(names(as.list(call)[-1]) %||% rep("", length(call) - 1L)))

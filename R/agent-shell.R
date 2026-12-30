@@ -4920,7 +4920,7 @@ ag_shell_fetches <- function(v, a) {
       a <- a[-seq_len(min(length(a), if (a[1] %in% takes) 2L else 1L))]
     } else if (v == "yarn" && !length(bare) && a[1] == "workspace") {
       # `yarn workspace web add x` runs `add` in a part of the repository.
-      a <- a[-(1:min(2L, length(a)))]
+      a <- a[-seq_len(min(2L, length(a)))]
     } else if (v %in% c("cargo", "rustup") && !length(bare) && startsWith(a[1], "+")) {
       # The toolchain: `cargo +nightly fetch`.
       a <- a[-1]

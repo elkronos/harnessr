@@ -183,8 +183,8 @@ ag_tool_arg_schema <- function(name, d, given) {
   # here can consume random draws or do work before the tool is called.
   while (is.call(d) && identical(d[[1L]], quote(`(`)) && length(d) == 2L) d <- d[[2L]]
   # T and F are names in code, not constants.
-  if (identical(d, quote(T))) d <- TRUE
-  if (identical(d, quote(F))) d <- FALSE
+  if (identical(d, as.name("T"))) d <- TRUE
+  if (identical(d, as.name("F"))) d <- FALSE
   if (is.call(d)) {
     parts <- as.list(d)[-1L]
     combine <- identical(d[[1L]], quote(c)) || identical(d[[1L]], quote(base::c))

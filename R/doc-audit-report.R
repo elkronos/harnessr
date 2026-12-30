@@ -1221,7 +1221,7 @@ audit_figures <- function(synthesis, revised = FALSE) {
 #' @noRd
 figure_rows_shown <- function(x) {
   if (!is.null(x$chance)) {
-    x$chance <- ifelse(is.na(x$chance), NA_character_, 
+    x$chance <- ifelse(is.na(x$chance), NA_character_,
                        formatC(signif(x$chance, 2), format = "g", decimal.mark = "."))
   }
   x
@@ -2049,7 +2049,7 @@ request_table <- function(trace) {
   # than add them up to nothing.
   timed <- !is.na(df$seconds)
   took <- if (!any(timed)) "their times were not recorded"
-          else sprintf("%s seconds in all%s", 
+          else sprintf("%s seconds in all%s",
                        format(round(sum(df$seconds[timed]), 1), nsmall = 1, decimal.mark = "."),
                        if (all(timed)) "" else sprintf(" for the %d that were timed", sum(timed)))
   df$usd <- ifelse(is.na(df$usd), NA_character_,
