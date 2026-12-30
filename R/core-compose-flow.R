@@ -145,8 +145,8 @@ node_line <- function(name, node) {
 #' Steps that run together each get an equal share of what the run has left, so
 #' together they cannot pass a limit. One that its share stops part way is an
 #' error, though the run may have more. When a step fails, those beside it finish
-#' and are saved. A step cannot change a variable in your session from its own
-#' process.
+#' and are saved. When a process dies, those that had finished are saved. A step
+#' cannot change a variable in your session from its own process.
 #'
 #' @section Going on after a stop:
 #' With `save_dir`, what each step returned is saved there as it finishes. Run
@@ -650,11 +650,16 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     }
     # Once all are ready: an error in one leaves the others not begun.
     if (!is.null(saved)) for (n in names(jobs)) jobs[[n]]$ledger <- saved$start(nodes[[n]])
+    if (!is.null(saved) && length(jobs) > 1L) {
+      marks <- flow_secret_marks()
+      for (n in names(jobs)) jobs[[n]]$marks <- marks
+    }
     done <- if (length(jobs) > 1L) flow_together(jobs, base, workers) else
       lapply(jobs, function(job) list(value = flow_do(job, base)))
     for (n in names(done)) {
       if (!is.null(done[[n]]$error)) next
-      if (!is.null(saved)) prints[[n]] <- saved$keep(jobs[[n]], done[[n]]$value)
+      # A worker has saved and printed its own (see flow_worker()).
+      if (!is.null(saved)) prints[[n]] <- done[[n]]$print %||% saved$keep(jobs[[n]], done[[n]]$value)
       finish(jobs[[n]], done[[n]]$value)
     }
     # Raised once the steps beside it are recorded and saved.
@@ -712,6 +717,10 @@ flow_together <- function(jobs, base, workers) {
 #' The function a worker runs for one step. Made here, so that it carries the
 #' context alone. What in a context is tied to the run's trace is made again
 #' for the trace the step is given.
+#'
+#' What the step returned is saved here, as soon as it ends: a worker process
+#' that dies beside it takes the whole batch with it, and what this one was paid
+#' for would be lost. Its print goes back with it, made once (see flow_saved()).
 #' @noRd
 flow_worker <- function(base) {
   bench <- is.function(base[["note"]]) && is.function(base[["judge"]])
@@ -729,7 +738,10 @@ flow_worker <- function(base) {
     ctx[["trace"]] <- trace
     ctx[["governor"]] <- trace[["governor"]]
     ctx[c("left", "add_trace")] <- trace_shares(trace)
-    tryCatch(list(value = flow_do(job, ctx)), error = function(e) list(error = e))
+    tryCatch({
+      value <- flow_do(job, ctx)
+      list(value = value, print = tryCatch(flow_keep_early(job, value, trace), error = function(e) NULL))
+    }, error = function(e) list(error = e))
   }
 }
 

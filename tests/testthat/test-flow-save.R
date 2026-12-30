@@ -285,3 +285,53 @@ test_that("arms of a sweep share saved steps, and each has its own limit and que
   hr_flow_answer(dir, "send", run = asked$run[1])
   expect_identical(nrow(hr_flow_waiting(dir)), 1L)
 })
+
+test_that("a step that finished beside one whose process died is saved, and not run again", {
+  dir <- withr::local_tempdir()
+  log <- file.path(withr::local_tempdir(), "ran.txt")
+  one <- function(name) hr_node(hr_step(name, function(input, ctx) {
+    cat(ctx$step, "\n", file = log, append = TRUE)
+    paste(input, ctx$step)
+  }), after = character(0))
+  flow <- hr_flow(good = one("good"), bad = one("bad"),
+                  end = hr_node(hr_step("end", function(input, ctx) input), after = c("good", "bad")),
+                  name = "dies", workers = 2, max_usd = 1, save_dir = dir)
+  ran <- function() trimws(readLines(log))
+  # The first step runs to its end, then the process of the second is gone.
+  with_mocked_bindings(
+    expect_error(flow$run("x", list()), "a worker died"),
+    gr_lapply = function(x, fn, ...) {
+      fn(x[[1]], hr_trace())
+      stop("a worker died")
+    }, .package = "harnessr")
+  expect_identical(ran(), "good")
+  with_mocked_bindings(
+    expect_identical(flow$run("x", list()), list(good = "x good", bad = "x bad")),
+    gr_lapply = function(x, fn, ...) lapply(x, fn, trace = hr_trace()), .package = "harnessr")
+  expect_identical(ran(), c("good", "bad"))
+})
+
+test_that("a worker leaves a result to the run when it cannot judge or finish it", {
+  dir <- withr::local_tempdir()
+  job <- function(file, value, marks = harnessr:::flow_secret_marks(), fn = function(input, ctx) value) {
+    list(name = "a", fn = fn, x = 1, params = NULL, results = list(), file = file.path(dir, file), marks = marks)
+  }
+  one <- harnessr:::flow_worker(list())
+  got <- one(job("kept.rds", "v"), hr_trace())
+  expect_true(file.exists(file.path(dir, "kept.rds")))
+  expect_identical(got$print, harnessr:::flow_read(file.path(dir, "kept.rds"))$print)
+  # It does not have a credential the run looks for.
+  got <- one(job("blind.rds", "v", marks = "another"), hr_trace())
+  expect_identical(got$value, "v")
+  expect_null(got$print)
+  # Its share refused it before it sent anything, so it may run again.
+  tr <- hr_trace(governor = hr_governor(max_calls = 0))
+  asks <- function(input, ctx) hr_call(hr_mock_client(function(m, p) "ok"), "q", trace = ctx$trace)$ok
+  expect_null(one(job("refused.rds", fn = asks), tr)$print)
+  # A result with a credential is not saved from here either.
+  withr::local_envvar(TOY_API_KEY = "sk-toy-0123456789abcdefghij")
+  expect_warning(got <- one(job("secret.rds", "has sk-toy-0123456789abcdefghij"), hr_trace()),
+                 class = "hr_flow_unsaved")
+  expect_type(got$print, "character")
+  expect_identical(list.files(dir), "kept.rds")
+})
