@@ -83,7 +83,9 @@ ag_native_names <- function(x) {
 ag_valid_utf8 <- function(text) {
   text <- ag_enc2utf8(text)
   if (is.na(text) || validUTF8(text)) return(text)
-  out <- iconv(text, "UTF-8", "UTF-8", sub = "\ufffd")
+  # U+FFFD as bytes with no mark: in a C locale iconv() writes a marked one
+  # as "<U+FFFD>".
+  out <- iconv(text, "UTF-8", "UTF-8", sub = rawToChar(as.raw(c(0xef, 0xbf, 0xbd))))
   if (is.na(out) || !validUTF8(out)) out <- iconv(text, "UTF-8", "ASCII", sub = "?")
   if (is.na(out)) out <- ""
   Encoding(out) <- "UTF-8"
@@ -747,7 +749,7 @@ ag_parse_args <- function(json, tool) {
                                              " Call it again with valid arguments."),
                                       FALSE, "bad_args")
   if (is.character(json) && length(json) == 1L && trimws(json) %in% c("", "null")) json <- "{}"
-  args <- tryCatch(jsonlite::parse_json(json %ag||% "{}", simplifyVector = FALSE),
+  args <- tryCatch(jsonlite::parse_json(ag_marked(json) %ag||% "{}", simplifyVector = FALSE),
                    error = function(e) NULL)
   if (is.null(args) && !identical(trimws(json %ag||% "{}"), "{}")) {
     return(bad("they are not valid JSON."))

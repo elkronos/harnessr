@@ -248,7 +248,7 @@ ag_policy_real_path <- function(path, ctx) {
 #' @noRd
 ag_policy_args <- function(arguments) {
   if (is.list(arguments)) return(arguments)
-  args <- tryCatch(jsonlite::parse_json(arguments %ag||% "{}", simplifyVector = FALSE),
+  args <- tryCatch(jsonlite::parse_json(ag_marked(arguments) %ag||% "{}", simplifyVector = FALSE),
                    error = function(e) list())
   if (is.list(args)) args else list()
 }

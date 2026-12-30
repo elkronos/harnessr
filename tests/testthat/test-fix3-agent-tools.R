@@ -399,3 +399,14 @@ test_that("in a C locale the commit of a delivered patch names its task as it is
   said <- harnessr:::ag_git(c("-C", repo, "log", "-1", "--format=%B", out$branch))
   expect_true(any(grepl(paste("Task:", bare), said, fixed = TRUE, useBytes = TRUE)))
 })
+
+test_that("in a C locale a call's JSON text is read as UTF-8, and a bad byte becomes U+FFFD", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  tool <- list(name = "view", parameters = list(properties = list(path = list(type = "string"))))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), {
+    list(args = harnessr:::ag_parse_args(paste0("{\"path\":\"", bare, "\"}"), tool),
+         text = harnessr:::ag_valid_utf8("x\xff"))
+  })
+  expect_identical(charToRaw(got$args$path), charToRaw(bare))
+  expect_identical(charToRaw(got$text), charToRaw(enc2utf8("x\ufffd")))
+})

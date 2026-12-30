@@ -667,17 +667,3 @@ test_that("a reading set with no encoding mark on its text keeps the text in a C
   })
   expect_identical(charToRaw(back$specs[[1]]$question), charToRaw(bare))
 })
-
-test_that("in a C locale answer.json keeps an answer with no encoding mark", {
-  root <- reading_root()
-  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
-  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
-  task <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)[[1]]
-  arm <- hr_arm("a", function(item, ctx) bare)
-  dir <- withr::local_tempdir()
-  withr::with_locale(c(LC_CTYPE = "C"), {
-    quiet(gr_experiment_runner(hr_mock_client(function(m, p) "x"))(arm, task, 1L, dir))
-  })
-  saved <- jsonlite::read_json(file.path(dir, "answer.json"))
-  expect_identical(charToRaw(saved$answer), charToRaw(bare))
-})

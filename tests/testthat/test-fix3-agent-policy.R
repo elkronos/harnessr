@@ -256,3 +256,12 @@ test_that("in a C locale a run leaves a protected file whose name is not ASCII a
   meta <- jsonlite::read_json(file.path(res$run_dir, "run.json"))
   expect_identical(charToRaw(meta$task$prompt), charToRaw(ask))
 })
+
+test_that("in a C locale a protected path is found in a call's JSON text that has no encoding mark", {
+  bare <- rawToChar(charToRaw(enc2utf8("R/\u00e9.R")))
+  pol <- ag_policy(protected = c(ag_policy()$protected, bare))
+  call <- list(name = "edit", arguments = paste0("{\"path\":\"", bare, "\"}"))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), ag_policy_check(pol, call, list()))
+  expect_identical(got$rule, "protected_path")
+  expect_identical(got$decision, "deny")
+})
