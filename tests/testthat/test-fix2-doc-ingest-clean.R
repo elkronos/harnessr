@@ -313,3 +313,33 @@ test_that("tab_cells = \"always\" reads the tabs of any text file as cell edges"
     class = "gr_bad_setting")
   expect_identical(bad$blocks$kind, rep("table", 3L))
 })
+
+# A Word paragraph with equations. These need xml2, which is optional: without
+# it there is no Word file to read, and nothing to check.
+f2_word_text <- function(...) {
+  x <- xml2::read_xml(sprintf(
+    "<w:document %s xmlns:m=\"%s\"><w:body><w:p>%s</w:p></w:body></w:document>", F2_W,
+    "http://schemas.openxmlformats.org/officeDocument/2006/math", paste0(..., collapse = "")))
+  ns <- xml2::xml_ns(x)
+  docx_para_text(xml2::xml_find_first(x, "//w:p", ns), ns)
+}
+f2_math <- function(...) paste0("<m:oMath>", ..., "</m:oMath>")
+f2_mrun <- function(text) sprintf("<m:r><m:t>%s</m:t></m:r>", text)
+f2_frac <- function(num, den) {
+  paste0("<m:f><m:num>", num, "</m:num><m:den>", den, "</m:den></m:f>")
+}
+f2_has_xml2 <- function() requireNamespace("xml2", quietly = TRUE)
+
+test_that("a part of a Word fraction keeps its brackets when its first and last are two pairs", {
+  expect_true(in_one_bracket("(n1 - 1)"))
+  expect_true(in_one_bracket("((a + b)c)"))
+  expect_false(in_one_bracket("(n1 - 1) + (n2 - 1)"))
+  expect_false(in_one_bracket("a + b"))
+  if (f2_has_xml2()) {
+    frac <- function(den) f2_word_text(f2_math(f2_frac(f2_mrun("x"), f2_mrun(den))))
+    expect_identical(frac("(n1 - 1) + (n2 - 1)"), "x/((n1 - 1) + (n2 - 1))")
+    expect_identical(frac("((a + b)c)"), "x/((a + b)c)")
+    expect_identical(frac("(a + b)"), "x/(a + b)")
+    expect_identical(frac("a + b"), "x/(a + b)")
+  }
+})

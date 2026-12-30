@@ -181,6 +181,18 @@ docx_part_scripts <- function(x, ns, styles) {
 #' @noRd
 .gr_math_ns <- "http://schemas.openxmlformats.org/officeDocument/2006/math"
 
+#' Is all of `s` inside one pair of parentheses, so it needs no other? Both
+#' "(a + b)" and "((a + b)c)" are; "(a) + (b)" starts with one pair and ends
+#' with another.
+#' @noRd
+in_one_bracket <- function(s) {
+  ch <- strsplit(s, "", fixed = TRUE)[[1]]
+  n <- length(ch)
+  if (n < 2L || ch[1L] != "(" || ch[n] != ")") return(FALSE)
+  open <- cumsum((ch == "(") - (ch == ")"))
+  open[n] == 0L && all(open[-n] > 0L)
+}
+
 #' An equation as one line of text.
 #'
 #' Its text is read in order, with the structure that decides what the
@@ -204,7 +216,7 @@ docx_math_text <- function(node, ns) {
   }
   wrap <- function(s) {
     s <- trimws(s)
-    if (!nzchar(s) || grepl("^[[:alnum:].]+$", s) || grepl("^\\(.*\\)$", s)) s
+    if (!nzchar(s) || grepl("^[[:alnum:].]+$", s) || in_one_bracket(s)) s
     else paste0("(", s, ")")
   }
   prop <- function(x, path, default) {
