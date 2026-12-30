@@ -419,3 +419,26 @@ test_that("a chunk that only preview's re-read sent is a chunk it sent", {
   # One that no request showed is still caught.
   expect_identical(read("preview", "45.2 million [chunk 9].")$notes$cited_unknown, 9L)
 })
+
+test_that("rerank takes a score outside 0 to 10 for no score", {
+  ch <- new_chunks(paste("Revenue was high in region", 1:4), "precomputed", gr_segment_spec())
+  read <- function(first, rest) {
+    n <- new.env(parent = emptyenv()); n$asked <- 0L
+    client <- hr_mock_client(function(messages, params) {
+      if (!grepl("Rate how useful", messages[[1]]$content, fixed = TRUE)) return("High.")
+      n$asked <- n$asked + 1L
+      sprintf('{"score": %s, "reason": "r"}', if (n$asked == 1L) first else rest)
+    })
+    quiet(gr_read(ch, "What was revenue?", client, gr_read_spec("rerank", top_k = 4)))
+  }
+  a <- read(90, 8)
+  expect_identical(a$notes$unscorable, 1L)
+  expect_true(a$partial)
+  expect_equal(a$evidence$score, rep(8, 3))
+  # The two ends of the scale are scores.
+  expect_identical(read(10, 0)$notes$unscorable, 0L)
+  # No score on the scale at all: the word-matching order, and a warning.
+  b <- read(-3, -3)
+  expect_identical(b$notes$unscorable, 4L)
+  expect_true(b$notes$degraded_to_bm25)
+})
