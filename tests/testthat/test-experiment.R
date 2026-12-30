@@ -800,3 +800,29 @@ test_that("hr_experiment_metrics() refuses to group by a column it computes", {
   names(x)[names(x) == "usd"] <- "price"
   expect_equal(hr_experiment_metrics(x, by = "price")$price, 3:4)
 })
+
+test_that("arms or tasks that differ only in case do not share a run folder", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  d <- withr::local_tempdir()
+  go <- function(arms, tasks, dir = d, seeds = 1) {
+    hr_experiment(lapply(stats::setNames(nm = arms), function(a) list(k = a)),
+                  lapply(stats::setNames(nm = tasks), function(t) list(q = t)), runner, dir, seeds = seeds)
+  }
+  expect_error(go(c("A", "a"), "t"), "'A' and 'a'", class = "gr_bad_setting")
+  expect_error(go("a", c("t", "T")), "'t' and 'T'", class = "gr_bad_setting")
+  expect_error(hr_experiment_preview(list(A = list(k = 1), a = list(k = 2)), list(t = list())),
+               class = "gr_bad_setting")
+  expect_length(list.files(d), 0L)
+  # Nor with one the folder already has.
+  go("A", "t")
+  expect_error(go("a", "t"), "'A' and 'a'", class = "gr_bad_setting")
+  expect_error(go("A", "T"), "'t' and 'T'", class = "gr_bad_setting")
+  expect_identical(nrow(go("A", "t", seeds = 1:2)), 2L)
+  # An experiment that has both on record goes on, with a warning.
+  f <- file.path(d, "experiment.json")
+  mf <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  mf$arms$a <- harnessr:::exp_arm_hash(list(k = "a"))
+  writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, digits = NA), f)
+  expect_warning(ex <- go(c("A", "a"), "t"), class = "hr_experiment_case")
+  expect_setequal(ex$arm, c("A", "a"))
+})

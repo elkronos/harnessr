@@ -214,7 +214,10 @@
 #'   as it is: an [hr_config()] (hashed with [hr_config_hash()], and with the
 #'   code of any tool its `tools.extra` names and the texts of a prompt set of
 #'   your own), an [hr_arm()] (by its own `hash`) or any other value (hashed
-#'   with its content).
+#'   with its content). Names that differ only in case are refused, for arms
+#'   and for tasks, since macOS and Windows would give them one run folder; an
+#'   experiment that already has both warns instead (class
+#'   `hr_experiment_case`).
 #' @param tasks A list of tasks, each passed to `runner` as it is. Their ids
 #'   are the list's names or each task's `id`; a task's `cluster`, when it
 #'   has one, groups related tasks for the report, and defaults to its id;
@@ -319,6 +322,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   task_list <- exp_tasks(tasks)
   exp_check_tags(task_list, started = file.exists(file.path(dir, "experiment.json")))
   exp_check_inputs(task_list)
+  exp_check_case(names(arms), names(task_list), file.path(dir, "experiment.json"))
   arm_hash <- vapply(arms, exp_arm_hash, character(1))
   exp_check_reruns(arm_hash, reruns)
   # A runner may refuse arms it would not run as they are written, before
@@ -1411,6 +1415,34 @@ exp_check_name <- function(x, what) {
              class = "gr_bad_setting")
   }
   invisible(x)
+}
+
+#' Refuse arm names or task ids that differ only in case, from one another or
+#' from one the experiment has on record: they name the runs' folders, and a
+#' disk that does not tell upper from lower case would give two runs one. Two
+#' that are both on record, in the file `manifest`, only warn.
+#' @noRd
+exp_check_case <- function(arms, tasks, manifest = NULL) {
+  old <- if (!is.null(manifest) && file.exists(manifest)) exp_manifest_read(manifest)
+  one <- function(now, had, what) {
+    all <- unique(c(had, now))
+    # The names are ASCII, and tolower() is another in a Turkish locale.
+    low <- chartr(paste(LETTERS, collapse = ""), paste(letters, collapse = ""), all)
+    clash <- function(x) low %in% low[duplicated(low)] & all %in% x
+    for (l in unique(low[clash(now)])) {
+      both <- all[low == l]
+      msg <- sprintf(paste("The %s %s differ only in case, so on macOS and Windows their runs would",
+                           "share one folder."), what,
+                     paste0("'", both, "'", collapse = " and "))
+      if (!all(both %in% had)) {
+        gr_abort(paste(msg, "Give each another name."), class = "gr_bad_setting")
+      }
+      gr_warn(msg, class = "hr_experiment_case")
+    }
+  }
+  one(arms, names(old[["arms"]]), "arm names")
+  one(tasks, as.character(unlist(old[["tasks"]])), "task ids")
+  invisible(NULL)
 }
 
 #' The tasks as a named list, by name or by each task's `id`.

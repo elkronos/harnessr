@@ -59,6 +59,7 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
   }
   tasks <- exp_tasks(tasks)
   exp_check_tags(tasks)
+  exp_check_case(names(arms), names(tasks))
   exp_check_reruns(vapply(arms, exp_arm_hash, character(1)), reruns)
   n <- length(tasks)
   per_arm <- n * length(seeds)
