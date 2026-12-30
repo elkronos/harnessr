@@ -337,3 +337,18 @@ test_that("the budget holds every arm of the experiment, and the record is of th
   other$spent_usd[1] <- Inf
   expect_error(hr_gate(p, rbind(runs, other)), class = "hr_gate_over_budget")
 })
+
+test_that("a capped run counted as wrong without a score leaves the coverage unchecked", {
+  p <- fix4_prop(margin = 0.3)
+  runs <- fix4_runs(rep(TRUE, 40), rep(TRUE, 40))
+  runs$status[1] <- "budget"
+  scored <- hr_gate(p, runs, capped = "wrong")
+  expect_true(scored$coverage_checked)
+  runs$correct[1] <- NA
+  g <- hr_gate(p, runs, capped = "wrong")
+  expect_false(g$coverage_checked)
+  expect_identical(g$verdict, "pass")
+  expect_identical(g$runs_unscored, 0L)
+  expect_identical(c(g$estimate, g$lower), c(scored$estimate, scored$lower))
+  expect_output(print(hr_signoff(g, by = "A. Person")), "counted as wrong, runs that were not scored")
+})

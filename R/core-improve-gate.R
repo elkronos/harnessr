@@ -464,6 +464,8 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   at_cap <- as.character(runs$status) %in% "budget"
   stopped <- runs$status %in% c("error", if (is.null(capped)) "budget")
   capped_note <- character(0)
+  # Counted as wrong, a capped run with no score is still one not scored.
+  capped_unscored <- identical(capped, "wrong") && anyNA(ok[at_cap])
   if (!is.null(capped) && any(at_cap)) {
     if (identical(capped, "wrong")) ok[at_cap] <- FALSE
     capped_note <- sprintf("%d run(s) a cap stopped were %s", sum(at_cap),
@@ -709,7 +711,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
                                   pairs_unscored, pair_word, tasks_unscored))
   }
   coverage_checked <- runs_errored == 0L && runs_unscored == 0L && runs_not_started == 0L &&
-    pairs_dropped == 0L &&
+    !capped_unscored && pairs_dropped == 0L &&
     tasks_dropped == 0L && uneven == 0L
   if (isTRUE(ct$cost_test)) {
     known <- is.finite(cost[["new"]]) && is.finite(cost[["reference"]])
