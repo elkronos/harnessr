@@ -1000,3 +1000,23 @@ test_that("a seed set.seed() cannot take is refused before the reference is lock
     expect_identical(attr(hr_benchmark(arm, ref, runs = 5, client = NULL, seed = seed), "seed"), seed)
   }
 })
+
+test_that("the budget-stop warning says when the judge's failed admission is why runs do not count", {
+  said <- function(split, correct, reportable) {
+    rows <- data.frame(item = "q1", arm = "a", run = seq_along(split), split = split,
+                       failure_kind = "budget_stop", correct = correct, reportable = reportable)
+    tryCatch(harnessr:::warn_budget_stops(rows, rep("cost", nrow(rows)), hr_governor(), FALSE),
+             hr_budget_stopped = conditionMessage)
+  }
+  usual <- "the others are on the dev split or on items with no label."
+  judge <- said(c("test", "test"), FALSE, FALSE)
+  expect_match(judge, "0 of them are counted wrong", fixed = TRUE)
+  expect_match(judge, "the others are not reportable because the judge failed admission.", fixed = TRUE)
+  expect_false(grepl("dev split", judge, fixed = TRUE))
+  both <- said(c("dev", "test"), FALSE, FALSE)
+  expect_match(both, paste0("the others are on the dev split or on items with no label, or not ",
+                            "reportable because the judge failed admission."), fixed = TRUE)
+  expect_match(said(c("dev", "test"), FALSE, c(FALSE, TRUE)), usual, fixed = TRUE)
+  expect_match(said(c("test", "test"), c(NA, FALSE), c(TRUE, TRUE)), usual, fixed = TRUE)
+  expect_match(said("test", NA, FALSE), usual, fixed = TRUE)
+})

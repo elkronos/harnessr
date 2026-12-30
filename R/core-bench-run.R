@@ -437,8 +437,8 @@ preflight_limit <- function(trace) {
 
 #' Warn when the benchmark's limits stopped runs. The warning names how many
 #' runs stopped, which limits stopped them, how many of them count against
-#' an arm (not those on the dev split or on items with no label), and the
-#' first run that stopped. When the limits came from hr_options(), it gives
+#' an arm (not those on the dev split, on items with no label or under a judge
+#' that failed admission), and the first run that stopped. When the limits came from hr_options(), it gives
 #' the values of the options behind the limits that stopped runs, and, when
 #' one of them is a limit on the whole run, how to set it for the benchmark.
 #' @noRd
@@ -448,6 +448,13 @@ warn_budget_stops <- function(rows, stop_limit, governor, from_options) {
   why <- ifelse(is.na(stop_limit[hit]), "unknown", stop_limit[hit])
   limits <- table(factor(why, levels = unique(why)))
   counted <- sum(rows$reportable[hit] & !is.na(rows$correct[hit]))
+  # A row that is not reportable is on the dev split, or its judge failed
+  # admission; one with no label is not counted whatever its judge.
+  unlabelled <- is.na(rows$correct[hit])
+  dev <- rows$split[hit] %in% "dev"
+  triage <- !rows$reportable[hit] & !dev & !unlabelled
+  others <- c(if (any(dev | unlabelled)) "on the dev split or on items with no label",
+              if (any(triage)) "not reportable because the judge failed admission")
   first <- hit[1L]
   msg <- sprintf("%d of %d runs were stopped by the benchmark's limits (%s). ",
                  length(hit), nrow(rows),
@@ -456,7 +463,7 @@ warn_budget_stops <- function(rows, stop_limit, governor, from_options) {
     "All of them are counted wrong in the accuracy, intervals and comparisons."
   } else {
     sprintf(paste0("%d of them are counted wrong in the accuracy, intervals and comparisons; ",
-                   "the others are on the dev split or on items with no label."), counted)
+                   "the others are %s."), counted, paste(others, collapse = ", or "))
   })
   msg <- paste0(msg, sprintf(" The first was item '%s', arm '%s', run %d.",
                              rows$item[first], rows$arm[first], rows$run[first]))
