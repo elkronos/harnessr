@@ -96,7 +96,8 @@
 #' `tokens_in`, `tokens_out`, `tokens_cached`, `tokens_reasoning`,
 #' `rounds`, `denials`, `patch_lines`, `compactions`, `refusals` and
 #' `cap_hit` are kept, and so is any other single value whose name is not
-#' one of the fields each line holds. `seconds` is one of those: it is the
+#' one of the fields each line holds. A time difference is kept in seconds, and
+#' a value of a class of your own without its class. `seconds` is one of those: it is the
 #' time the call of `runner` took by the clock, whatever the runner returns
 #' under that name. Return a time of your own under another name, such as
 #' `model_seconds`. A runner that raises an error records the run as
@@ -2067,9 +2068,23 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   # A value without a name has no column to go to; hr_experiment() says so.
   named <- !is.na(names(keep)) & nzchar(names(keep))
   extra <- keep[setdiff(names(keep)[named], names(rec))]
-  rec <- c(rec, extra)
+  rec <- c(rec, lapply(extra, exp_plain_value))
   if (!all(named)) attr(rec, "unnamed") <- TRUE
   rec
+}
+
+#' One value of a runner's as toJSON() can write it: a time difference in
+#' seconds, and a value of any other class it may not know without the class.
+#' @noRd
+exp_plain_value <- function(v) {
+  if (inherits(v, "difftime")) return(as.numeric(v, units = "secs"))
+  if (is.factor(v)) return(as.character(v))
+  known <- c("Date", "POSIXct", "integer64")
+  if (inherits(v, known)) {
+    class(v) <- intersect(class(v), c(known, "POSIXt"))
+    return(v)
+  }
+  as.vector(unclass(v))
 }
 
 #' A runner's `correct` as TRUE, FALSE or NA, or NULL when it is none of
@@ -2165,8 +2180,19 @@ exp_append <- function(path, rec) {
   # say) would cut the line at that byte and lose the record, and with it
   # what the run spent; the byte is replaced first. Text with no encoding
   # mark is marked: in a C locale toJSON() would write codes such as <c3>.
-  line <- jsonlite::toJSON(label_utf8_deep(repair_utf8_deep(rec)), auto_unbox = TRUE, null = "null", na = "null",
-                           digits = NA)
+  write <- function(x) {
+    jsonlite::toJSON(label_utf8_deep(repair_utf8_deep(x)), auto_unbox = TRUE, null = "null", na = "null",
+                     digits = NA)
+  }
+  # A value that cannot be written costs the run its result, not its line: the
+  # line says what was spent, and the study goes on.
+  line <- tryCatch(write(rec), error = function(e) {
+    left <- rec[intersect(names(rec), c("arm", "arm_hash", "task", "cluster", "seed", "run_dir", "started",
+                                        "finished", "seconds", "tags", "family", "size", "split"))]
+    usd <- if (is.null(rec[["spent_usd"]])) 0 else exp_given_usd(rec[["spent_usd"]])
+    write(c(left, list(correct = FALSE, status = "error", spent_usd = usd,
+                       error = paste("The result could not be written:", conditionMessage(e)))))
+  })
   line <- repair_utf8(keep_utf8(line))
   if (ends_mid_line(path)) line <- paste0("\n", line)
   con <- file(path, open = "ab")

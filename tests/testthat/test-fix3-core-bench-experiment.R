@@ -395,3 +395,39 @@ test_that("a folder that recorded a numeric cluster as the task's id is put righ
   expect_identical(hr_experiment_read(d)$cluster, c("t1", "t2", "t3"))
   expect_identical(run(1:2)$cluster, rep(c("7", "7", "t3"), 2L))
 })
+
+test_that("a runner's time difference or classed value is recorded, and the study goes on", {
+  d <- withr::local_tempdir()
+  runs <- 0L
+  runner <- function(arm, task, seed, run_dir) {
+    runs <<- runs + 1L
+    list(correct = TRUE, spent_usd = 0.5, model_time = as.difftime(2, units = "mins"),
+         tab = table("a"), own = structure(3, class = "my_number"), cell = matrix(4),
+         day = as.Date("2024-01-02"), level = factor("hi"),
+         mine = structure(as.Date("2024-01-03"), class = c("my_day", "Date")))
+  }
+  run <- function() hr_experiment(list(a = list()), list(t = list()), runner, d, seeds = 1:2)
+  out <- run()
+  expect_identical(out$status, c("passed", "passed"))
+  expect_identical(out$model_time, c(120, 120))
+  expect_identical(out$tab, c(1, 1))
+  expect_identical(out$own, c(3, 3))
+  expect_identical(out$cell, c(4, 4))
+  expect_identical(out$day[1L], "2024-01-02")
+  expect_identical(out$level[1L], "hi")
+  expect_identical(out$mine[1L], "2024-01-03")
+  expect_identical(attr(run(), "spent_usd"), 1)
+  expect_identical(runs, 2L)
+})
+
+test_that("a record that cannot be written keeps its line and its cost", {
+  d <- withr::local_tempdir()
+  f <- file.path(d, "results.jsonl")
+  rec <- list(arm = "a", arm_hash = "h", task = "t", cluster = "t", seed = 1L, correct = TRUE,
+              status = "passed", spent_usd = 0.5, odd = as.difftime(1, units = "secs"))
+  harnessr:::exp_append(f, rec)
+  out <- hr_experiment_read(d)
+  expect_identical(out$status, "error")
+  expect_identical(out$spent_usd, 0.5)
+  expect_match(out$error, "could not be written")
+})
