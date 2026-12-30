@@ -141,13 +141,13 @@ test_that("numeric scores, ids, labels and signal values are stored alike", {
   labels <- same_everywhere(function() {
     levels(harnessr:::baseline_labels(c(0.5, 100000, 0.5), 3L))
   })
-  expect_identical(labels, c("0.5", "1e+05"))
+  expect_identical(labels, c("0.5", "100000"))
   value <- same_everywhere(function() {
     tr <- hr_trace()
     hr_signal("a", c(0.25, 100000), tr)
     hr_signals(tr)$value
   })
-  expect_identical(value, c("0.25", "1e+05"))
+  expect_identical(value, c("0.25", "100000"))
   fn <- function(item, output, label) nchar(output) > 100000 * 0.35
   same_everywhere(function() harnessr:::scorer_fn_sha256(fn))
 })
