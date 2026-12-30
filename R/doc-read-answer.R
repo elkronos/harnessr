@@ -534,7 +534,9 @@ is_recovered_error <- function(e) is.list(e) && isTRUE(e[["recovered", exact = T
   "cited_unknown", "cited_unparsed", "unread_pages", "queries",
   "members", "signatures", "answered", "partial_members",
   "not_reported", "unknown", "unsupported", "dropped_unverified", "unreadable", "unresolved",
-  "premise_chunks", "premise_members", "premise_dropped", "degradation")
+  "premise_chunks", "premise_members", "premise_dropped", "degradation",
+  "chunks_read", "chunks_cut", "findings_cited", "clean_members", "answered_by", "unskipped",
+  "sign_mismatch", "model_picks")
 
 #' An answer's notes as as_json() writes them: an object, with each field that
 #' lists things an array at every length (json_arrays()), an ensemble's

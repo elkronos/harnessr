@@ -68,3 +68,11 @@ test_that("evidence placed in no chunk is said to be, and does not hide a chunk'
   a <- new_answer("Include.", "screen", "Relevant?", 2L, hr_trace(), evidence = ev[1:2, ])
   expect_output(print(a), "Evidence: chunk 2 (p. 7, \"Results\"), text placed in no chunk", fixed = TRUE)
 })
+
+test_that("every note that lists things is an array with one element", {
+  lists <- list(chunks_read = 2L, chunks_cut = 2L, findings_cited = 1L, clean_members = "stuff",
+                answered_by = "skim", unskipped = 3L, sign_mismatch = "n", model_picks = "arm")
+  a <- new_answer("Yes.", "r", "Q?", 1L, hr_trace(), notes = lists)
+  j <- jsonlite::parse_json(as_json(a))$notes
+  for (n in names(lists)) expect_identical(j[[n]], list(lists[[n]]), info = n)
+})
