@@ -55,6 +55,54 @@ for (key in keys) stopifnot(!check_gate("success", missing = key))
 for (state in c("cancelled", "failure", "skipped")) stopifnot(!check_gate(state))
 cat("Test grouping and completion checks passed.\n")
 
+# The package check divides the same files among machines. Whatever number of
+# shares a workflow asks for, they and the guides part must hold every file
+# once, with new files among them.
+local({
+  dir <- tempfile("parts-")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE))
+  real <- list.files("tests/testthat", pattern = "^test.*[.][rR]$")
+  file.copy(file.path("tests/testthat", real), dir)
+  added <- list("test-zz-new.R" = "expect_true(TRUE)", "test-zz-slow.r" = "system.time(f())",
+                "test-zz-guide.R" = c("f <- system.file(", "  'doc', 'x.Rmd', package = 'harnessr')"),
+                "test-zz-guide2.R" = 'file.path(find.package("harnessr"), "doc")')
+  for (name in names(added)) writeLines(added[[name]], file.path(dir, name))
+  all_files <- list.files(dir, pattern = "^test.*[.][rR]$")
+  asked <- character()
+  for (file in c("R-CMD-check", "R-CMD-check-macos", "wider-checks")) {
+    jobs <- yaml::read_yaml(paste0(".github/workflows/", file, ".yaml"), eval.expr = FALSE)$jobs
+    asked <- c(asked, unlist(lapply(jobs, function(j) j$with$tests)))
+  }
+  stopifnot(length(asked) == 5L)
+  for (json in unique(asked)) {
+    shares <- unlist(yaml::yaml.load(json))
+    stopifnot(length(shares) >= 1L, length(shares) <= 3L,
+              identical(shares, sprintf("%d of %d", seq_along(shares), length(shares))))
+    for (now in list(real, all_files)) {
+      parts <- lapply(c("guides", shares), part_files, files = now, times = times, dir = dir)
+      stopifnot(!anyDuplicated(unlist(parts)), setequal(unlist(parts), now), all(lengths(parts) > 0L))
+      own <- union(guide_files(now, dir), timed_files(now, dir))
+      stopifnot(setequal(parts[[1L]], own))
+      # The groups on each machine divide its files again, without a loss.
+      for (i in seq_along(parts)) {
+        rest <- setdiff(parts[[i]], timed_files(parts[[i]], dir))
+        groups <- test_groups(rest, times, min(16L, length(rest)))
+        stopifnot(setequal(unlist(groups), rest), i == 1L || length(rest) == length(parts[[i]]))
+      }
+    }
+    stopifnot(all(names(added)[-1L] %in% parts[[1L]]), "test-zz-new.R" %in% unlist(parts[-1L]))
+  }
+  # A helper that read the guides would hide which tests need them.
+  helpers <- list.files("tests/testthat", pattern = "^(helper|setup).*[.][rR]$")
+  stopifnot(!length(guide_files(helpers, "tests/testthat")),
+            identical(part_files("", real, times, dir), real))
+  for (bad in list("package", "0 of 2", "3 of 2", "1/2", NA_character_, character())) {
+    testthat::expect_error(part_files(bad, real, times, dir), "part")
+  }
+})
+cat("The parts of the package check hold every test file once.\n")
+
 # Moving the clock into a helper must not move these tests into parallel groups.
 stopifnot(all(c("test-ingest-round3.R", "test-ingest-round5.R", "test-clean-round6.R") %in% timed))
 

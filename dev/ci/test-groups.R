@@ -56,10 +56,37 @@ timed_files <- function(files, dir) {
   }, logical(1))]
 }
 
+# The files that read the guides of the installed package. They skip in a
+# package built without its guides, so they run in the part that has them.
+guide_files <- function(files, dir) {
+  files[vapply(file.path(dir, files), function(f) {
+    text <- paste(readLines(f, warn = FALSE), collapse = "\n")
+    grepl("(system[.]file|find[.]package|path[.]package)[(][^\n]*[\"']doc[\"'/]", text) ||
+      grepl("system[.]file[(][^)]*[\"']doc[\"'/]", text) ||
+      grepl("browseVignettes[(]|getVignetteInfo[(]", text)
+  }, logical(1))]
+}
+
+# The files one part of the package check runs. "guides" has those that need
+# the guides or a machine to themselves, and "1 of 3" a third of the others.
+# With no part named, every file.
+part_files <- function(part, files, times, dir) {
+  if (length(part) != 1L || is.na(part)) stop("Name one part of the tests.")
+  if (!nzchar(part)) return(files)
+  own <- union(guide_files(files, dir), timed_files(files, dir))
+  if (part == "guides") return(files[files %in% own])
+  if (!grepl("^[1-9][0-9]* of [1-9][0-9]*$", part)) stop("Unknown part of the tests: ", part)
+  k <- as.integer(strsplit(part, " of ", fixed = TRUE)[[1L]])
+  if (k[1L] > k[2L]) stop("Unknown part of the tests: ", part)
+  test_groups(setdiff(files, own), times, k[2L])[[k[1L]]]
+}
+
 # `dir` holds the tests. The timings are beside this script. With `apart`,
-# the groups leave out the timed files, which are the part "timed".
+# the groups leave out the timed files, which are the group "timed".
+# `share` names the part of the package check these groups belong to.
 run_test_group <- function(part, n, dir = "tests/testthat",
-                           times_file = "dev/ci/test-times.csv", apart = FALSE) {
+                           times_file = "dev/ci/test-times.csv", apart = FALSE,
+                           share = "") {
   suppressPackageStartupMessages({
     library(harnessr)
     library(testthat)
@@ -67,8 +94,10 @@ run_test_group <- function(part, n, dir = "tests/testthat",
   hr_options(verbose = FALSE)
   files <- list.files(dir, pattern = "^test.*[.][rR]$")
   times <- read.csv(times_file, stringsAsFactors = FALSE)
+  files <- part_files(share, files, times, dir)
   timed <- if (apart) timed_files(files, dir)
-  groups <- c(test_groups(setdiff(files, timed), times, n), if (length(timed)) list(timed = timed))
+  rest <- setdiff(files, timed)
+  groups <- c(if (length(rest)) test_groups(rest, times, n), if (length(timed)) list(timed = timed))
   if (length(part) != 1L || !part %in% names(groups)) stop("Unknown test group.")
   wanted <- groups[[part]]
   cat(sprintf("Group %s of %d runs %d of %d files.\n", part, n, length(wanted), length(files)))
@@ -91,14 +120,14 @@ run_test_group <- function(part, n, dir = "tests/testthat",
 
 if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
-  if (!length(args) %in% 2:3) {
-    stop("Supply the group number, the group count and, if it is elsewhere, the test folder.")
+  if (!length(args) %in% 2:4) {
+    stop("Supply the group number, the group count and, if it is elsewhere, the test folder and the part.")
   }
   if (length(args) == 2L) {
     run_test_group(args[1L], as.numeric(args[2L]))
   } else {
     here <- dirname(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1L]))
     run_test_group(args[1L], as.numeric(args[2L]), args[3L], file.path(here, "test-times.csv"),
-                   apart = TRUE)
+                   apart = TRUE, share = if (length(args) == 4L) args[4L] else "")
   }
 }

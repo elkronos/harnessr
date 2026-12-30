@@ -37,16 +37,26 @@ jobs:
         shell: bash
         run: |
           recover_run() {
-            local workflow=$1 run_id=$2 attempt=$3 jobs id steps result hosted interrupted note log
-            jobs=$(gh api "repos/$GH_REPO/actions/runs/$run_id/attempts/$attempt/jobs" \
+            local workflow=$1 run_id=$2 attempt=$3 jobs names id steps result hosted interrupted name note log
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" \
               --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
                     | [.id, (.steps | length), .conclusion,
                        any(.labels[]; test("^(macos|ubuntu|windows)-")),
                        (any(.steps[]; .status == "in_progress") and
-                        all(.steps[]; .conclusion == null or .conclusion == "success" or .conclusion == "skipped"))]
-                    | @tsv')
+                        all(.steps[]; .conclusion == null or .conclusion == "success" or .conclusion == "skipped")),
+                       .name]
+                    | @tsv' --paginate)
             [ -n "$jobs" ] || return 0
-            while read -r id steps result hosted interrupted; do
+            names=$'\n'$(cut -f 6 <<<"$jobs")
+            while IFS=$'\t' read -r id steps result hosted interrupted name; do
+              # The job that requires every part of a check fails when a part is
+              # lost. Its parts are called "<its name> parts / <part>". Look past
+              # it only when one of them is in this list too. Every other job in
+              # the list, that part included, must still be shown to be lost.
+              if [[ "$result" == failure && -n "$name" && "$names" == *$'\n'"$name parts / "* ]]; then
+                echo "Job $id failed because a part of it did. Looking at the parts."
+                continue
+              fi
               if [[ "$hosted" != true || ( "$result" != failure && "$result" != cancelled ) ]]; then
                 echo "Job $id is not a failed hosted job. Leaving the run alone."
                 return 0

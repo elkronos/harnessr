@@ -1,0 +1,167 @@
+name: package-check
+
+# The full package check of one platform, in parts, so that no machine is
+# needed for longer than about 35 minutes (CONTRIBUTING.md, "How long the
+# checks may take"). R-CMD-check.yaml, R-CMD-check-macos.yaml and
+# wider-checks.yaml call it once for each platform and then require every part.
+#
+#   package  builds the source package and its guides, and checks all of it
+#            except the tests and the second build of the guides
+#   guides   takes that same source package, runs the tests that read the
+#            installed guides and those with a time limit, and builds the
+#            guides again from the package, as R CMD check does
+#   tests    each run a share of the other test files
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: Runner to use
+        type: string
+        required: true
+      second-os:
+        description: Runner for attempts 2, 4 and so on, when it differs
+        type: string
+        default: ''
+      r-version:
+        description: R release to install
+        type: string
+        required: true
+      tests:
+        description: The shares of the tests, as JSON, such as ["1 of 2", "2 of 2"]. At most three.
+        type: string
+        required: true
+      tests-at-once:
+        description: How many of those shares may run at the same time
+        type: number
+        default: 3
+      test-jobs:
+        description: Test processes on each machine. Empty means one for each core.
+        type: string
+        default: ''
+    # Each output has one writer and is set only by a part that passed.
+    outputs:
+      package:
+        value: ${{ jobs.package.outputs.passed }}
+      guides:
+        value: ${{ jobs.guides.outputs.passed }}
+      tests_1:
+        value: ${{ jobs.tests.outputs.tests_1 }}
+      tests_2:
+        value: ${{ jobs.tests.outputs.tests_2 }}
+      tests_3:
+        value: ${{ jobs.tests.outputs.tests_3 }}
+
+permissions:
+  contents: read
+
+env:
+  GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+  R_KEEP_PKG_SOURCE: yes
+  HARNESSR_TEST_JOBS: ${{ inputs.test-jobs }}
+  # Optional packages (pdftools, tesseract, magick, xml2, ...) are not
+  # installed here, so their tests skip. tests.yaml installs xml2; the rest
+  # need poppler, leptonica or ImageMagick on every runner.
+  _R_CHECK_FORCE_SUGGESTS_: false
+  # No key on CI: every test uses the offline mock client, so a leaked or
+  # missing key must never change the outcome.
+  OPENAI_API_KEY: ''
+
+jobs:
+  package:
+    runs-on: >-
+      ${{ contains(fromJSON('["2", "4", "6", "8", "10"]'), github.run_attempt)
+      && inputs.second-os || inputs.os }}
+    timeout-minutes: 60
+    outputs:
+      passed: ${{ steps.complete.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/check-r-package
+        with:
+          r-version: ${{ inputs.r-version }}
+          part: package
+          build-args: '"--no-manual"'
+          # The second build of the guides is left to the job below.
+          args: 'c("--no-manual", "--no-tests", "--no-vignettes")'
+
+      - name: Keep the source package for the guides
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ inputs.os }}-${{ inputs.r-version }}
+          path: check/harnessr_*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Record completion
+        id: complete
+        run: echo "passed=passed" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+  guides:
+    needs: package
+    runs-on: >-
+      ${{ contains(fromJSON('["2", "4", "6", "8", "10"]'), github.run_attempt)
+      && inputs.second-os || inputs.os }}
+    timeout-minutes: 60
+    outputs:
+      passed: ${{ steps.complete.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-${{ inputs.os }}-${{ inputs.r-version }}
+          path: built
+
+      - name: Unpack the source package
+        run: tar -xzf built/harnessr_*.tar.gz -C built
+        shell: bash
+
+      - uses: ./.github/actions/check-r-package
+        with:
+          r-version: ${{ inputs.r-version }}
+          part: guides
+          folder: built/harnessr
+          # The unpacked package holds the guides built above. They stay.
+          build-args: 'c("--no-manual", "--no-build-vignettes")'
+          args: 'c("--no-manual", "--no-examples")'
+
+      - name: Record completion
+        id: complete
+        run: echo "passed=passed" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+  tests:
+    name: tests (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ inputs.tests-at-once }}
+      matrix:
+        part: ${{ fromJSON(inputs.tests) }}
+    runs-on: >-
+      ${{ contains(fromJSON('["2", "4", "6", "8", "10"]'), github.run_attempt)
+      && inputs.second-os || inputs.os }}
+    timeout-minutes: 60
+    # Each destination has a single writer, so job order does not matter.
+    outputs:
+      tests_1: ${{ steps.complete.outputs.tests_1 }}
+      tests_2: ${{ steps.complete.outputs.tests_2 }}
+      tests_3: ${{ steps.complete.outputs.tests_3 }}
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/check-r-package
+        with:
+          r-version: ${{ inputs.r-version }}
+          part: ${{ matrix.part }}
+          build-args: 'c("--no-manual", "--no-build-vignettes")'
+          args: 'c("--no-manual", "--no-examples", "--ignore-vignettes")'
+
+      - name: Record completion
+        id: complete
+        run: echo "tests_${PART%% *}=passed" >> "$GITHUB_OUTPUT"
+        shell: bash

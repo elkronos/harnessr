@@ -1,8 +1,20 @@
 name: Check the R package
-description: Install R and dependencies, then check the package and rebuild its guides.
+description: Install R and dependencies, then run one part of the package check.
 inputs:
   r-version:
     description: R release to install
+    required: true
+  part:
+    description: The part, package, guides or a share of the tests such as "1 of 2"
+    required: true
+  folder:
+    description: Where the package to check is
+    default: '.'
+  build-args:
+    description: Arguments for R CMD build, as an R expression
+    required: true
+  args:
+    description: Arguments for R CMD check, as an R expression
     required: true
 runs:
   using: composite
@@ -34,14 +46,22 @@ runs:
           any::rmarkdown
 
     # One process ran the whole suite for half an hour, on machines with
-    # several cores. tests/testthat.R hands the same files to this script,
-    # which runs them on every core.
+    # several cores. tests/testthat.R hands the files of this part to this
+    # script, which runs them on every core.
     - uses: r-lib/actions/check-r-package@v2
       env:
         HARNESSR_TEST_RUNNER: ${{ github.workspace }}/dev/ci/parallel-tests.R
+        HARNESSR_TEST_PART: ${{ inputs.part }}
+        # The scan of the R code takes two minutes and needs doing once.
+        _R_CHECK_USE_CODETOOLS_: ${{ inputs.part == 'package' }}
       with:
+        working-directory: ${{ inputs.folder }}
+        # Every part of one run needs its own names.
+        artifact-name: ${{ runner.os }}-${{ runner.arch }}-r${{ inputs.r-version }}-${{ inputs.part }}-results
+        snapshot-artifact-name: >-
+          ${{ runner.os }}-${{ runner.arch }}-r${{ inputs.r-version }}-${{ inputs.part }}-snapshots
         upload-snapshots: true
-        # Keep the examples, tests and rebuilt guides on each platform.
-        args: 'c("--no-manual")'
+        build_args: ${{ inputs.build-args }}
+        args: ${{ inputs.args }}
         # Missing optional dependencies can cause a NOTE. Warnings fail.
         error-on: '"warning"'

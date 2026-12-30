@@ -17,30 +17,76 @@ concurrency:
   group: wider-checks-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Each platform goes through package-check.yaml in parts. The job that follows them
+# has the name branch protection requires. It runs whatever happened to the
+# parts and fails unless each one passed. retry-macos.yaml knows it by its
+# name, which is that of its parts without the last word.
 jobs:
-  check:
-    runs-on: ${{ matrix.config.os }}
-    name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        config:
-          # The minimum in DESCRIPTION. Raise both together.
-          - {os: ubuntu-latest, r: '4.1'}
-          - {os: windows-latest, r: 'release'}
-    env:
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      R_KEEP_PKG_SOURCE: yes
-      _R_CHECK_FORCE_SUGGESTS_: false
-      OPENAI_API_KEY: ''
+  minimum-parts:
+    name: ubuntu-latest (R 4.1) parts
+    uses: ./.github/workflows/package-check.yaml
+    with:
+      # The minimum in DESCRIPTION. Raise both together.
+      os: ubuntu-latest
+      r-version: '4.1'
+      tests: '["1 of 1"]'
 
+  minimum:
+    name: ubuntu-latest (R 4.1)
+    needs: minimum-parts
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - name: Require every part of the check
+        env:
+          RESULT: ${{ needs.minimum-parts.result }}
+          PACKAGE: ${{ needs.minimum-parts.outputs.package }}
+          GUIDES: ${{ needs.minimum-parts.outputs.guides }}
+          TESTS_1: ${{ needs.minimum-parts.outputs.tests_1 }}
+        run: |
+          failed=0
+          for part in PACKAGE GUIDES TESTS_1; do
+            if [[ "${!part:-}" != passed ]]; then
+              echo "::error::$part did not finish successfully."
+              failed=1
+            fi
+          done
+          [[ "$RESULT" == success && "$failed" == 0 ]]
+        shell: bash
 
-      - uses: ./.github/actions/check-r-package
-        with:
-          r-version: ${{ matrix.config.r }}
+  windows-parts:
+    name: windows-latest (R release) parts
+    uses: ./.github/workflows/package-check.yaml
+    with:
+      os: windows-latest
+      r-version: 'release'
+      tests: '["1 of 2", "2 of 2"]'
+
+  windows:
+    name: windows-latest (R release)
+    needs: windows-parts
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every part of the check
+        env:
+          RESULT: ${{ needs.windows-parts.result }}
+          PACKAGE: ${{ needs.windows-parts.outputs.package }}
+          GUIDES: ${{ needs.windows-parts.outputs.guides }}
+          TESTS_1: ${{ needs.windows-parts.outputs.tests_1 }}
+          TESTS_2: ${{ needs.windows-parts.outputs.tests_2 }}
+        run: |
+          failed=0
+          for part in PACKAGE GUIDES TESTS_1 TESTS_2; do
+            if [[ "${!part:-}" != passed ]]; then
+              echo "::error::$part did not finish successfully."
+              failed=1
+            fi
+          done
+          [[ "$RESULT" == success && "$failed" == 0 ]]
+        shell: bash
 
   optional:
     name: SQLite and PDF tests
