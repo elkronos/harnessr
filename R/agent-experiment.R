@@ -194,9 +194,11 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
 #' them, so that runs that are compared start from the same code. The commits are
 #' kept in the folder, for a later call. Where a repository was made again its
 #' commits are others: the task then starts from what `ref` names there, with a
-#' warning when the files are not the same. A task keeps its hash.
+#' warning when the files are not the same. A task keeps its hash. With
+#' `keep = FALSE` it only says where the tasks would start: it writes nothing and
+#' does not warn.
 #' @noRd
-ag_pin_tasks <- function(tasks, dir) {
+ag_pin_tasks <- function(tasks, dir, keep = TRUE) {
   f <- file.path(dir, "start-commits.json")
   kept <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE) else list()
   # The commit and its tree, or NULL for a `ref` the repository does not have:
@@ -225,7 +227,7 @@ ag_pin_tasks <- function(tasks, dir) {
     if (!identical(had$ref, t$ref)) {
       kept[[n]] <- now[[key]]
       new <- TRUE
-    } else if (!identical(had$tree, now[[key]]$tree)) {
+    } else if (keep && !identical(had$tree, now[[key]]$tree)) {
       warning(structure(class = c("ag_start_changed", "warning", "condition"), list(
         message = sprintf(paste("Task '%s' starts from other code than its earlier runs in '%s': commit %s is",
                                 "not in its repository, where '%s' is now %s."), n, dir,
@@ -233,7 +235,7 @@ ag_pin_tasks <- function(tasks, dir) {
         call = NULL)))
     }
   }
-  if (new) ag_write_json(kept, f)
+  if (new && keep) ag_write_json(kept, f)
   tasks
 }
 

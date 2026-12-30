@@ -145,3 +145,83 @@ test_that("the kept commit gives way where the repository was made again, with a
   # A ref that names nothing is left for the run to report.
   expect_identical(pin(one, "no-such-branch")$ref, "no-such-branch")
 })
+
+# A folder of notes for `knowledge.sources`, with one note from `commit`.
+fx_note_folder <- function(commit) {
+  d <- withr::local_tempdir(.local_envir = parent.frame())
+  harnessr:::ag_write_json(list(list(id = "n1", commit = commit, task = "other", prompt = "Something else.")),
+                           file.path(d, ".notes.json"))
+  writeLines("- The tests are quick.", file.path(d, "notes.md"))
+  d
+}
+
+test_that("a later call checks its notes against the commit the runs start from", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  root <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  first <- ag_toy_commit(repo, text = "one")
+  harnessr:::ag_git(c("-C", repo, "branch", "work"))
+  dir <- withr::local_tempdir()
+  asked <- 0L
+  go <- function(arms) {
+    client <- ag_hook_client(rep(ag_fix_script(), 2), function(n) asked <<- asked + 1L)
+    hr_experiment(arms, list(ag_task(repo, "Make f add one.", test = "testthat", id = "toy", ref = "work")),
+                  ag_experiment_runner(client, model = "mock-model"), dir, seeds = 1L)
+  }
+  cfg <- function(...) hr_config("automated", repair.rounds = 0L, ...)
+  go(list(a = cfg()))
+  before <- asked
+  manifest <- readLines(file.path(dir, "experiment.json"))
+  newer <- ag_toy_commit(repo, text = "two")
+  harnessr:::ag_git(c("-C", repo, "branch", "-f", "work", newer))
+  expect_error(go(list(a = cfg(), b = cfg(knowledge.sources = fx_note_folder(newer)))),
+               "does not include", class = "ag_notes_leak")
+  # Refused before anything is asked or written.
+  expect_identical(asked, before)
+  expect_identical(readLines(file.path(dir, "experiment.json")), manifest)
+  # A note from the kept commit stays good when the branch goes back behind it.
+  harnessr:::ag_git(c("-C", repo, "branch", "-f", "work", root))
+  go(list(a = cfg(), b = cfg(knowledge.sources = fx_note_folder(first))))
+  expect_identical(ag_base_commits(dir), rep(first, 2))
+})
+
+test_that("notes are checked again when the branch moves before its commit is kept", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  root <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  newer <- ag_toy_commit(repo)
+  runner <- ag_experiment_runner(hr_mock_client(function(m, p) stop("asked")), model = "mock-model")
+  check <- attr(runner, "check_tasks")
+  attr(runner, "check_tasks") <- function(arms, tasks) {
+    check(arms, tasks)
+    harnessr:::ag_git(c("-C", repo, "reset", "--quiet", "--hard", root))
+  }
+  arms <- list(a = hr_config("automated", knowledge.sources = fx_note_folder(newer)))
+  expect_error(hr_experiment(arms, list(ag_task(repo, "Make f add one.", id = "toy")), runner,
+                             withr::local_tempdir(), seeds = 1L), class = "ag_notes_leak")
+})
+
+test_that("ag_calibrate() checks its notes against the commit its grid starts from", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  first <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  dir <- withr::local_tempdir()
+  asked <- 0L
+  go <- function(grid, base = hr_config("automated", repair.rounds = 0L)) {
+    client <- hr_mock_client(function(m, p) {
+      asked <<- asked + 1L
+      "Done."
+    })
+    suppressWarnings(ag_calibrate(client, "mock-model", list(ag_task(repo, "Say what f() does.", id = "toy")),
+                                  grid = grid, dir = dir, max_usd = 500, base = base, seeds = 1L,
+                                  pairing_tasks = 1L))
+  }
+  go(list(budget.max_steps = 9))
+  expect_identical(unique(ag_base_commits(dir)), first)
+  before <- asked
+  notes <- fx_note_folder(ag_toy_commit(repo))
+  expect_error(go(list(knowledge.sources = notes)), "does not include", class = "ag_notes_leak")
+  expect_error(go(list(budget.max_steps = 9), hr_config("automated", repair.rounds = 0L, knowledge.sources = notes)),
+               "does not include", class = "ag_notes_leak")
+  expect_identical(asked, before)
+})
