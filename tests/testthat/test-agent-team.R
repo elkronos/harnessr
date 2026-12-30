@@ -342,3 +342,28 @@ test_that("a team that cannot work is refused when it is made", {
   expect_error(team("x", list(client = hr_mock_client(function(m, p) "x"), trace = hr_trace())),
                "cannot add its requests", class = "gr_bad_setting")
 })
+
+test_that("a job under a numbered line, or for several agents on one line, reaches each", {
+  jobs <- function(x) harnessr:::ag_team_jobs(x, c("alice", "bob", "carol"))
+  for (x in c("1. TO: alice\nDo x.\n2. TO: bob\nDo y.", "1) TO: alice\nDo x.\n 2) **TO: bob**\nDo y.",
+              "- 1. TO: alice\nDo x.\n**2. TO: bob**\nDo y.")) {
+    expect_identical(jobs(x), list(jobs = list(alice = "Do x.", bob = "Do y."), bad = character(0)), label = x)
+  }
+  expect_identical(jobs("1. To: the board\nAll is well."), list(jobs = list(), bad = character(0)))
+  both <- list(alice = "Check it.", bob = "Check it.")
+  for (x in c("TO: alice and bob: Check it.", "TO: alice, bob: Check it.", "TO: alice & bob\nCheck it.",
+              "TO: alice, and bob Check it.", "TO: `alice`,bob: Check it.", "TO: Alice&Bob: Check it.")) {
+    expect_identical(jobs(x), list(jobs = both, bad = character(0)), label = x)
+  }
+  expect_identical(names(jobs("TO: alice, bob, and carol\nCheck it.")$jobs), c("alice", "bob", "carol"))
+  # Without a separator a name is part of the job, and so is what is no name.
+  expect_identical(jobs("TO: alice bob needs X")$jobs, list(alice = "bob needs X"))
+  expect_identical(jobs("TO: alice: bob, too, needs X")$jobs, list(alice = "bob, too, needs X"))
+  expect_identical(jobs("TO: alice, look at X")$jobs, list(alice = "look at X"))
+  expect_identical(jobs("TO: alice and find X")$jobs, list(alice = "and find X"))
+  # A lead that numbers its jobs is not taken to have answered.
+  cl <- team_client(list(lead = in_turn("1. TO: alice\nFind A.", "Found.\nDONE"), alice = "A."))
+  got <- team_run(ag_team(lead = ag_step("l", "Plan."), alice = ag_step("a", "Read."), max_usd = 1), cl)$got
+  expect_identical(got$text, "Found.")
+  expect_identical(got$log$agent, c("lead", "alice", "lead"))
+})
