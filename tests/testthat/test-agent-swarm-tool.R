@@ -475,3 +475,17 @@ test_that("every planner request that was cut off counts toward the budget", {
   expect_identical(asked, 3)
   expect_equal(readRDS(file.path(dir, "swarm.rds"))$plan_usd, 3)
 })
+
+test_that("a line a crash cut off does not hide what interrupted attempts cost", {
+  dir <- withr::local_tempdir()
+  cost <- function(...) {
+    writeLines(c(...), file.path(dir, "interrupted.jsonl"))
+    harnessr:::ag_swarm_interrupted_usd(dir)
+  }
+  expect_identical(harnessr:::ag_swarm_interrupted_usd(dir), 0)
+  whole <- c('{"arm":"swarm","spent_usd":2}', '{"arm":"swarm","spent_usd":3}')
+  expect_identical(cost(whole), 5)
+  expect_identical(cost(whole[1], '{"arm":"swarm","spe', "", whole[2], '{"arm":"swa'), 5)
+  # One that says it does not know leaves the total unknown.
+  expect_identical(cost(whole, '{"arm":"swarm","spent_usd":null}'), NA_real_)
+})
