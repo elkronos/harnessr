@@ -1,7 +1,16 @@
 # test-flow-workers.R: steps of a flow that run at the same time.
 
-need_future <- function() {
-  expect_true(requireNamespace("future", quietly = TRUE) && requireNamespace("future.apply", quietly = TRUE))
+# Workers need two optional packages. Some checks leave them out on purpose, and
+# there the steps run one at a time, with a warning and the same results.
+apart <- requireNamespace("future", quietly = TRUE) && requireNamespace("future.apply", quietly = TRUE)
+with_workers <- function(expr) {
+  told <- 0L
+  got <- withCallingHandlers(expr, gr_parallel_unavailable = function(w) {
+    told <<- told + 1L
+    invokeRestart("muffleWarning")
+  })
+  if (apart) expect_identical(told, 0L) else expect_gt(told, 0L)
+  got
 }
 fan <- function(steps, workers, ..., max_usd = 1, end = function(input, ctx) input) {
   nodes <- lapply(steps, function(s) hr_node(s, after = character(0)))
@@ -18,19 +27,21 @@ pids <- function(n) {
 }
 
 test_that("steps that do not depend on each other run at the same time", {
-  need_future()
-  got <- fan(pids(3), 3)$run("x", list())
+  got <- with_workers(fan(pids(3), 3)$run("x", list()))
   expect_identical(names(got), c("s1", "s2", "s3"))
   ids <- vapply(got, `[[`, 0L, "pid")
-  expect_identical(anyDuplicated(ids), 0L)
-  expect_false(Sys.getpid() %in% ids)
+  if (apart) {
+    expect_identical(anyDuplicated(ids), 0L)
+    expect_false(Sys.getpid() %in% ids)
+  } else {
+    expect_identical(unique(unname(ids)), Sys.getpid())
+  }
   expect_identical(vapply(got, `[[`, "", "step", USE.NAMES = FALSE), c("s1", "s2", "s3"))
   one <- fan(pids(2), 1)$run("x", list())
   expect_identical(unique(vapply(one, `[[`, 0L, "pid", USE.NAMES = FALSE)), Sys.getpid())
 })
 
 test_that("any number of workers gives the same result, loops and branches too", {
-  need_future()
   add <- function(n, by) hr_step(n, function(input, ctx) {
     if (is.list(input)) input <- sum(unlist(input))
     input + by + length(ctx$results)
@@ -44,12 +55,11 @@ test_that("any number of workers gives the same result, loops and branches too",
             z = hr_node(add("z", 2), after = "join", when = function(x) x < 0),
             name = "same", max_usd = 1, workers = workers)
   }
-  expect_identical(build(3)$run(1, list()), build(1)$run(1, list()))
+  expect_identical(with_workers(build(3)$run(1, list())), build(1)$run(1, list()))
   expect_identical(attr(build(3), "hr_config"), attr(build(1), "hr_config"))
 })
 
 test_that("what steps ask and spend at the same time is counted, within the limit", {
-  need_future()
   local_registries()
   hr_register_model("together", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 10000)
   cl <- hr_mock_client(function(m, p) "word")
@@ -62,11 +72,12 @@ test_that("what steps ask and spend at the same time is counted, within the limi
   }, params = list(times = times), schema = hr_schema(hr_param("times", "integer", default = 1L)))
   tr <- hr_trace()
   steps <- list(a = ask(2L), b = ask(2L))
-  left <- fan(steps, 2, max_usd = 4)$run("x", list(client = cl, trace = tr))
+  left <- with_workers(fan(steps, 2, max_usd = 4)$run("x", list(client = cl, trace = tr)))
   expect_identical(tr$calls, 4L)
   expect_gt(tr$spent_usd, 0)
-  # Each had half, less what it spent.
-  expect_equal(unlist(left, use.names = FALSE), rep(2 - tr$spent_usd / 2, 2))
+  # Side by side each had half, less what it spent. In turn, each had the rest.
+  each <- tr$spent_usd / 2
+  expect_equal(unlist(left, use.names = FALSE), if (apart) rep(2 - each, 2) else 4 - c(1, 2) * each)
   expect_length(cl$calls(), 4L)
   tr <- hr_trace()
   many <- list(a = ask(500L), b = ask(500L))
@@ -76,7 +87,6 @@ test_that("what steps ask and spend at the same time is counted, within the limi
 })
 
 test_that("a step that fails does not lose the steps beside it", {
-  need_future()
   dir <- withr::local_tempdir()
   mark <- withr::local_tempdir()
   step <- function(n) hr_step(n, function(input, ctx) {
@@ -85,7 +95,7 @@ test_that("a step that fails does not lose the steps beside it", {
     ctx$step
   })
   flow <- function() fan(list(bad = step("bad"), good = step("good")), 2, save_dir = dir)
-  expect_error(flow()$run("x", list()), "on purpose")
+  expect_error(with_workers(flow()$run("x", list())), "on purpose")
   file.create(file.path(mark, "ready"))
   tr <- hr_trace()
   expect_identical(flow()$run("x", list(trace = tr)), list(bad = "bad", good = "good"))
@@ -94,22 +104,20 @@ test_that("a step that fails does not lose the steps beside it", {
 })
 
 test_that("a benchmark's context works in a worker", {
-  need_future()
   ref <- hr_reference(items = list(a = "one"), labels = c(a = "ok"), cluster = "a", split = "test")
   scorer <- hr_scorer(function(item, output, label) list(correct = identical(output$one, label)), "same")
   ask <- hr_step("ask", function(input, ctx) {
     ctx$note(paste0("seen_", ctx$step), 1)
     ctx$call(paste("say", ctx$step))$text
   })
-  b <- hr_benchmark(fan(list(one = ask, two = ask), 2), ref, runs = 5,
-                    client = hr_mock_client(function(m, p) "ok"), scorer = scorer)
+  b <- with_workers(hr_benchmark(fan(list(one = ask, two = ask), 2), ref, runs = 5,
+                                 client = hr_mock_client(function(m, p) "ok"), scorer = scorer))
   expect_true(all(b$correct))
   expect_identical(attr(b, "trace")$calls, 10L)
   expect_setequal(unique(hr_signals(b)$signal), c("seen_one", "seen_two"))
 })
 
 test_that("a step's helpers in the workspace go with it", {
-  need_future()
   script <- withr::local_tempfile(fileext = ".R")
   writeLines(c("library(harnessr)", "helper <- function(x) paste(x, word)", "word <- 'helped'",
                "s <- hr_step('s', function(input, ctx) helper(ctx$step))",

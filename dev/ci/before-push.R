@@ -9,9 +9,11 @@
 # commit in a library of its own, reads the added lines for
 # each known mistake, runs every mode of pr-checks.R, records the layer map
 # again, and runs the tests of the repository's own rules and the changed test
-# files, those three times: as they are, with base R acting as it does on
-# Windows, and in a temporary folder with an awkward path. It exits 1 when any of these fails. When all pass it writes the
-# commit to .git/before-push-passed, which dev/hooks/pre-push looks for.
+# files, those four times: as they are, with base R acting as it does on
+# Windows, in a temporary folder with an awkward path, and without the optional
+# packages, as most checks on GitHub run. It exits 1 when any of these fails.
+# When all pass it writes the commit to .git/before-push-passed, which
+# dev/hooks/pre-push looks for.
 # CONTRIBUTING.md, "Before every push", lists the mistakes and what to check by
 # eye. A line that was looked at and is right says why in a comment that starts
 # with "# checked:".
@@ -115,7 +117,25 @@ install_here <- function() {
 # files get \r\n, a backslash in Sys.glob() separates folders, and names Windows
 # refuses are listed. `awkward` gives a temporary folder with brackets, an &
 # and an accent in its path (R refuses a space), another time zone, and a busy machine.
-conditions <- c("plain", "windows", "awkward")
+# `bare` has only the packages the check on GitHub installs.
+conditions <- c("plain", "windows", "awkward", "bare")
+
+# A library of links to those packages and what they need. Their names are read
+# from the action that installs them, so the two cannot differ.
+bare_library <- function() {
+  action <- readLines(".github/actions/check-r-package/action.yaml")
+  extra <- sub("^ *any::", "", grep("^ *any::[A-Za-z0-9.]+ *$", action, value = TRUE))
+  if (!length(extra)) stop("No packages found in the check-r-package action.", call. = FALSE)
+  paths <- strsplit(Sys.getenv("R_LIBS"), .Platform$path.sep, fixed = TRUE)[[1L]]
+  have <- utils::installed.packages(lib.loc = unique(c(paths, .libPaths())))
+  have <- have[!duplicated(have[, "Package"]), ]
+  needs <- tools::package_dependencies(c("harnessr", extra), db = have, which = "strong", recursive = TRUE)
+  keep <- intersect(unique(c("harnessr", trimws(extra), unlist(needs))), rownames(have))
+  lib <- tempfile("before-push-bare-")
+  dir.create(lib)
+  file.symlink(file.path(have[keep, "LibPath"], keep), file.path(lib, keep))
+  lib
+}
 
 as_windows <- function(names_log) {
   swap <- function(name, make) {
@@ -154,7 +174,7 @@ as_windows <- function(names_log) {
 }
 
 # One test file under one condition, in its own process.
-run_one <- function(path, condition) {
+run_one <- function(path, condition, bare = NULL) {
   names_log <- tempfile("names-")
   code <- c(
     "source('dev/ci/before-push.R')",
@@ -171,6 +191,10 @@ run_one <- function(path, condition) {
     dir.create(tmp, recursive = TRUE)
     env <- c(paste0("TMPDIR=", shQuote(tmp)), "TZ=Pacific/Kiritimati")
   }
+  if (condition == "bare") {
+    none <- shQuote(file.path(bare, "none"))
+    env <- c(paste0("R_LIBS=", shQuote(bare)), paste0("R_LIBS_SITE=", none), paste0("R_LIBS_USER=", none))
+  }
   log <- suppressWarnings(system2("Rscript", f, stdout = TRUE, stderr = TRUE, env = env))
   bad <- !is.null(attr(log, "status"))
   refused <- if (file.exists(names_log)) unique(readLines(names_log))
@@ -186,7 +210,8 @@ check_changed_tests <- function(base, head) {
   files <- grep("/test-[^/]*[.]R$", files, value = TRUE)
   jobs <- rbind(expand.grid(path = files, condition = conditions, stringsAsFactors = FALSE),
                 data.frame(path = setdiff(rule_tests, files), condition = "plain"))
-  got <- parallel::mclapply(seq_len(nrow(jobs)), function(i) run_one(jobs$path[i], jobs$condition[i]),
+  bare <- if (length(files)) bare_library()
+  got <- parallel::mclapply(seq_len(nrow(jobs)), function(i) run_one(jobs$path[i], jobs$condition[i], bare),
                             mc.cores = min(3L, nrow(jobs)), mc.preschedule = FALSE)
   for (g in got) cat(g$out, sep = "\n")
   any(vapply(got, function(g) !is.list(g) || g$bad, NA))
