@@ -637,3 +637,22 @@ test_that("an arm written at top level hashes the globals it reads", {
                       client = NULL)
   expect_identical(out$outcome, rep("changed: x", 5))
 })
+
+test_that("coders are matched to the items by row name", {
+  codes <- c(a = "la", b = "lb")
+  build <- function(coders) {
+    hr_reference(c("b", "a"), labels = c(a = "la", b = "lb"), cluster = c("x", "y"),
+                 coders = coders)$coders
+  }
+  want <- data.frame(ann = c("lb", "la"), row.names = c("b", "a"), stringsAsFactors = FALSE)
+  m <- matrix(codes, ncol = 1L, dimnames = list(names(codes), "ann"))
+  expect_identical(build(m), want)
+  expect_identical(build(as.data.frame(m, stringsAsFactors = FALSE)), want)
+  # Names that are not the item ids are refused, as for the labels.
+  rownames(m) <- c("a", "z")
+  expect_error(build(m), "not the item ids", class = "hr_bad_reference")
+  # Without names, or with the row numbers of a data frame, the rows are in order.
+  expect_identical(build(matrix(want$ann, dimnames = list(NULL, "ann"))), want)
+  numbered <- data.frame(ann = c("x", "la", "lb"), stringsAsFactors = FALSE)[c(3, 2), , drop = FALSE]
+  expect_identical(build(numbered), want)
+})
