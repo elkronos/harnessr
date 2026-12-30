@@ -600,3 +600,16 @@ test_that("a run whose worker died without saying what it spent has an unknown c
   expect_equal(attr(ex, "spent_usd"), 1.02)
   expect_identical(attr(ex, "spend_unknown"), 1L)
 })
+
+test_that("workers look for packages where this session does", {
+  lib <- withr::local_tempdir("extra lib")
+  old <- .libPaths()
+  withr::defer(.libPaths(old))
+  .libPaths(c(lib, old))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = TRUE, libs = paste(.libPaths(), collapse = "\n"))
+  }
+  ex <- hr_experiment(list(a = list()), exp_tasks(2), runner, withr::local_tempdir(), seeds = 1,
+                      workers = 2)
+  expect_identical(ex$libs, rep(paste(.libPaths(), collapse = "\n"), 2))
+})

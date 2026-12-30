@@ -61,7 +61,8 @@
 #' one: on macOS a forked R process that makes an HTTPS request aborts, so
 #' forked runs could not reach a model there. Each worker loads the
 #' installed harnessr, and `runner` and everything it refers to are sent to
-#' it; what this session set up some other way (a model registered with
+#' it, and it looks for packages where this session does (`.libPaths()`);
+#' what this session set up some other way (a model registered with
 #' [hr_register_model()], most [hr_options()]) is not. Give `worker_setup`, a
 #' function with no arguments, to set that up: it runs once on each worker
 #' before its first run. A worker that dies has its runs recorded as
@@ -634,7 +635,8 @@ exp_strict_limits <- function() {
 }
 
 #' The worker sessions of an experiment: a socket cluster of `n` R sessions
-#' with harnessr loaded and `setup` run on each. A worker gets this session's
+#' with harnessr loaded, from this session's library paths, and `setup` run
+#' on each. A worker gets this session's
 #' stricter spending limits before `setup`, which may change them, and
 #' `offline_only`, when it is on here, before `setup` and again after it. An
 #' error of class hr_experiment_workers when they cannot start or the setup
@@ -647,7 +649,12 @@ exp_cluster <- function(n, setup = NULL) {
     gr_abort(paste("Could not start the experiment's worker sessions:", conditionMessage(e)),
              class = "hr_experiment_workers")
   })
+  # Out of this package's namespace: a function that has it would make the
+  # worker load harnessr before it knows where to look.
+  look_in <- function(paths) .libPaths(paths)
+  environment(look_in) <- baseenv()
   ok <- tryCatch({
+    parallel::clusterCall(cl, look_in, .libPaths())
     parallel::clusterCall(cl, function() {
       suppressPackageStartupMessages(loadNamespace("harnessr"))
       TRUE
