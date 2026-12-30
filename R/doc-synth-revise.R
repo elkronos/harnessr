@@ -677,7 +677,7 @@ cite_counts <- function(text, word = "study") {
   u <- unique(hits)
   ids <- unlist(lapply(u, cite_marker_ids, word = word)[match(hits, u)], use.names = FALSE)
   if (!length(ids)) return(stats::setNames(integer(0), character(0)))
-  tab <- table(as.integer(ids))
+  tab <- table(factor(id_text(ids), levels = id_text(sort(unique(ids)))))
   stats::setNames(as.integer(tab), names(tab))
 }
 

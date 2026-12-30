@@ -2050,7 +2050,9 @@ cite_grammar <- function(word) {
 #' Read from the list alone, never the locator, so "[chunk 3 p.12]" cites 3 and
 #' not 12. A range is every id in it: "[studies 1-7]" over two studies cites
 #' five that do not exist. A range too long to be a citation is kept as its two
-#' ends, which is enough to report it.
+#' ends, which is enough to report it. Integers, except where an id is past the
+#' largest R holds: as an integer it was NA, and a range that ended in one
+#' stopped the read after the reply was paid for.
 #' @noRd
 cite_marker_ids <- function(marker, word) {
   g <- cite_grammar(word)
@@ -2058,7 +2060,8 @@ cite_marker_ids <- function(marker, word) {
   if (!length(head)) return(integer(0))
   toks <- regmatches(head, gregexpr(g$number, head, perl = TRUE))[[1]]
   unlist(lapply(toks, function(t) {
-    ends <- as.integer(regmatches(t, gregexpr("[0-9]+", t))[[1]])
+    ends <- as.numeric(regmatches(t, gregexpr("[0-9]+", t))[[1]])
+    if (all(ends <= .Machine$integer.max)) ends <- as.integer(ends)
     if (length(ends) < 2L) return(ends)
     lo <- min(ends); hi <- max(ends)
     if (hi - lo > 1000L) c(lo, hi) else seq.int(lo, hi)
@@ -2080,8 +2083,12 @@ cited_ids <- function(text, word) {
   if (!length(hits)) return(integer(0))
   ids <- unlist(lapply(hits, cite_marker_ids, word = word), use.names = FALSE)
   if (!length(ids)) return(integer(0))
-  unique(as.integer(ids))
+  unique(ids)
 }
+
+#' Ids as text, every digit written: paste() writes 3000000000 as "3e+09".
+#' @noRd
+id_text <- function(ids) format(ids, scientific = FALSE, trim = TRUE)
 
 #' Brackets that read like a citation and do not parse as one.
 #'

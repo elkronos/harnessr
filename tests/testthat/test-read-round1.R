@@ -537,3 +537,28 @@ test_that("a proposition the segmenting model invented does not verify", {
   expect_false(ev(ch))
   expect_true(ev(plain))
 })
+
+test_that("a citation of a number past the integer range is reported, not an error", {
+  ids <- function(x, w = "study") harnessr:::cited_ids(x, w)
+  expect_identical(ids("It fell [studies 1-3]."), 1:3)
+  expect_equal(ids("It fell [study 20240101123]."), 20240101123)
+  expect_equal(ids("It fell [studies 2-3000000000] [study 1]."), c(2, 3000000000, 1))
+  expect_identical(harnessr:::cite_counts("A [study 3000000000]. B [study 3000000000] [study 1]."),
+                   c("1" = 1L, "3000000000" = 2L))
+  f <- tempfile(fileext = ".txt")
+  on.exit(unlink(f, expand = FALSE))
+  writeLines("Revenue was 45 million dollars.", f)
+  a <- suppressWarnings(suppressMessages(gr_read(
+    gr_segment(gr_ingest(f)), "What was revenue?", client = hr_mock_client("Revenue [chunks 1-3000000000]."))))
+  expect_true(a$partial)
+  expect_equal(a$notes$cited_unknown, 3000000000)
+  expect_match(paste(capture.output(print(a)), collapse = " "), "3000000000", fixed = TRUE)
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
+  s <- suppressWarnings(suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"),
+    client = hr_mock_client("One trial [studies 1-3000000000]."))))
+  expect_identical(s$sections$n_unknown, 1L)
+  expect_warning(r <- gr_recheck(s, "## F\n\nTwo [studies 1-3000000000]."), "study 3000000000, not in",
+                 class = "gr_recheck_citations")
+  expect_equal(r$recheck$unknown, 3000000000)
+})

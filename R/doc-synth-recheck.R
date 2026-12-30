@@ -258,7 +258,7 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
     gr_warn(sprintf(paste0("The edited text cites %s. Those markers are left as written and kept ",
                            "out of the reference list; see `$recheck`."),
                     paste(c(if (length(unknown)) sprintf("study %s, not in the table",
-                                                         paste(unknown, collapse = ", ")),
+                                                         paste(id_text(unknown), collapse = ", ")),
                             if (length(unsupplied)) sprintf(
                               "study %s under a heading whose section was not shown %s",
                               paste(unsupplied, collapse = ", "),
