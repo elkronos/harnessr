@@ -532,3 +532,27 @@ test_that("a claim is called contested by its contradicting studies, not by its 
   expect_match(html, "1 claim(s) name a field that separates", fixed = TRUE)
   expect_match(html, "1 more name(s) a field although no study contradicts", fixed = TRUE)
 })
+
+test_that("gr_gaps() takes a declared \"not applicable\" as a value without being given the extraction", {
+  dir <- withr::local_tempdir()
+  docs <- file.path(dir, sprintf("%d.txt", 1:4))
+  for (i in 1:4) writeLines(sprintf("Trial %d. Blinding was not applicable.", i), docs[i])
+  reply <- function(blinding) hr_mock_client(function(m, p) sprintf(
+    '{"blinding":"%s","blinding__quote":"Blinding was not applicable."}', blinding))
+  gaps <- function(field, says) {
+    ex <- quiet(gr_extract(docs, gr_fields(blinding = field), client = reply(says)))
+    cl <- hr_mock_client(function(m, p) sprintf('{"claims":[%s]}', r6c_claim("It works.", 1:2)))
+    cm <- quiet(gr_claims(ex, question = "Q?", client = cl, unverified = "include"))
+    list(cm = cm, bare = gr_gaps(cm), given = gr_gaps(cm, ex))
+  }
+  got <- gaps(gr_field("Blinding", type = "enum", values = c("blinded", "open", "not applicable")),
+              "not applicable")
+  expect_identical(got$cm$studies$blinding, rep("not applicable", 4L))
+  expect_identical(got$bare$detail[got$bare$dimension == "blinding"],
+                   "every study reports 'not applicable'")
+  expect_true("every study reports 'not applicable'" %in% got$given$detail)
+  # In a field that declares no such category it is still no value.
+  got <- gaps(gr_field("Blinding"), "not stated")
+  expect_identical(got$cm$studies$blinding, rep("not stated", 4L))
+  expect_identical(got$bare$kind[got$bare$dimension == "blinding"], "mostly not reported")
+})

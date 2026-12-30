@@ -274,6 +274,9 @@
 #'       `fisher_p`, `min_p` and `holm_p`. See "Moderators" below.}
 #'     \item{`declared`}{The `moderators` named in advance that the model
 #'       was shown.}
+#'     \item{`categories`}{The categories the extraction's schema declares, a
+#'       list by field. [gr_gaps()] reads a cell that holds one, such as
+#'       `"not applicable"`, as a value. Empty for a bare table.}
 #'     \item{`unverified`}{The unverified values, listed apart: `study`,
 #'       `document`, `field`, `value`, `quote` and `shown`, whether the
 #'       prompt showed them (`unverified = "include"`).}
@@ -434,6 +437,7 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   groups <- synth_batches(rendered[sendable], bud$input, max_n = claims_per_batch(bud$output))
   index <- lapply(attr(groups, "index"), function(ix) sendable[ix])
 
+  fields <- if (inherits(extraction, "gr_extraction")) extraction$fields
   raw <- list()
   not_sent <- 0L
   unsent <- integer(0)
@@ -490,7 +494,7 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
             class = "gr_no_claims")
     return(ran(new_claims(empty_claim_rows(), used, question, empty_dropped(), trace, lost_studies,
                       hidden = hidden, values = values, unverified = unverified,
-                      declared = declared)))
+                      declared = declared, fields = fields)))
   }
   if (length(lost)) {
     gr_warn(lost_msg, class = if (length(cut_off)) c("gr_claims_truncated", "gr_claims_batch_failed")
@@ -503,7 +507,6 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   # accepted, and carry an explanation drawn from a column render_studies()
   # withheld precisely so it could not be used. An invented explanation for a
   # real disagreement is the most convincing error this layer can make.
-  fields <- if (inherits(extraction, "gr_extraction")) extraction$fields
   checked <- claims_verify(got, shown, cols = study_fields(used, hide = hidden), fields = fields)
   if (!nrow(checked$claims)) {
     gr_warn(paste0("Every claim was dropped in verification; see `$dropped`. The usual cause is ",
@@ -511,7 +514,7 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
             class = "gr_no_claims")
     return(ran(new_claims(empty_claim_rows(), used, question, checked$dropped, trace, lost_studies,
                       hidden = hidden, values = values, unverified = unverified,
-                      declared = declared)))
+                      declared = declared, fields = fields)))
   }
   # Claims can repeat only across batches that returned some.
   final <- if (sum(vapply(raw, function(r) NROW(r) > 0L, logical(1))) > 1L) {
@@ -527,7 +530,8 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   again$claims$moderator_status <- moderator_status(again$claims, tests)
   ran(new_claims(again$claims, used, question, rbind(checked$dropped, again$dropped), trace,
              lost_studies, hidden = hidden, unmerged = isTRUE(attr(final, "unmerged")),
-             values = values, unverified = unverified, declared = declared, moderators = tests))
+             values = values, unverified = unverified, declared = declared, moderators = tests,
+             fields = fields))
 }
 
 #' What a claims reply costs, for sizing batches by it.
