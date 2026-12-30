@@ -279,9 +279,9 @@ ag_edits_try <- function(st, name, texts, once) {
 
 #' One run of an arm that makes several: run it in `dir`, count what it used
 #' in `st$used`, and keep the arm's running spend on file. Its result and
-#' record are kept in `st$runs` and returned.
+#' record are kept in `st$runs`, as `key`, and returned.
 #' @noRd
-ag_arm_run <- function(st, name, config, dir, once, what) {
+ag_arm_run <- function(st, name, config, dir, once, what, key = name) {
   hr_progress(paste(what, name), event = "start")
   before <- st$used$usd
   # While a run is on, what the arm has spent is not known: a process that
@@ -302,7 +302,7 @@ ag_arm_run <- function(st, name, config, dir, once, what) {
   st$used$calls <- st$used$calls + n(r$calls)
   st$used$tokens <- st$used$tokens + n(r$tokens_in) + n(r$tokens_out)
   ag_edits_spend_file(st, st$used$usd)
-  st$runs[[name]] <- got
+  st$runs[[key]] <- got
   hr_progress(paste(what, name), event = "end")
   got
 }

@@ -489,3 +489,21 @@ test_that("Ctrl+C while the merged change is tested is no result of the arm", {
   expect_error(harnessr:::ag_swarm_finish(st, NULL, swarm_client(list())$client, "mock-model", NULL, list()),
                class = "hr_experiment_input_changed")
 })
+
+test_that("a part named 'merged' keeps its place in the arm's totals", {
+  dir <- withr::local_tempdir()
+  st <- list2env(list(dir = dir, config = hr_config("automated"), started = Sys.time(),
+                      note = NA_character_, plan = NA_character_,
+                      editor = list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0),
+                      runs = list(merged = list(rec = list(steps = 2, tokens_in = 100, denials = 1)),
+                                  double = list(rec = list(steps = 3, tokens_in = 50, denials = 0))),
+                      used = list(usd = 0.5, steps = 5, calls = 5, tokens = 150),
+                      parts = list(merged = list(status = "submitted", calls = 2, seconds = 1, patch = ""),
+                                   double = list(status = "submitted", calls = 3, seconds = 1, patch = ""))))
+  local_mocked_bindings(ag_merged_run = function(...) list(status = "passed"),
+                        ag_runner_record = function(...) list(correct = TRUE, steps = 0, tokens_in = 0, denials = 0,
+                                                              spent_usd = 0),
+                        .package = "harnessr")
+  rec <- harnessr:::ag_swarm_finish(st, NULL, swarm_client(list())$client, "mock-model", NULL, list())
+  expect_equal(unlist(rec[c("steps", "tokens_in", "denials", "calls")], use.names = FALSE), c(5, 150, 1, 5))
+})
