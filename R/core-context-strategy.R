@@ -655,7 +655,9 @@ context_call_key <- function(call, test_tools = "run_tests", write_tools = c("ed
   # Marked first: in a C locale parse_json() reads a path with no encoding
   # mark as codes such as <c3>.
   raw <- mark_utf8(as_chr1(call$arguments, "{}"))
-  args <- tryCatch(jsonlite::parse_json(raw, simplifyVector = FALSE), error = function(e) NULL)
+  # Two long ids that one double stands for are two different calls.
+  args <- tryCatch(jsonlite::parse_json(json_quote_big(raw, "number "), simplifyVector = FALSE),
+                   error = function(e) NULL)
   p <- if (is.list(args)) args[["path", exact = TRUE]] else NULL
   path <- if (is.character(p) && length(p) == 1L && !is.na(p) && nzchar(p)) p else NA_character_
   # Arguments that do not parse are compared as the text they came as.

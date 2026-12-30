@@ -39,7 +39,8 @@
 #'   `set_parameter`, `search_knowledge`, `read_knowledge`) is refused, with
 #'   an error of class `gr_bad_setting`: a tool of yours is offered beside
 #'   the built-in ones, never in place of one.
-#' @param fn The function.
+#' @param fn The function. A whole number above 2^53, which R's numbers may
+#'   round, reaches it as text with every digit the model wrote.
 #' @param description What the tool does, for the model.
 #' @param args Optional, by argument name: a type (`"string"`, `"number"`,
 #'   `"integer"`, `"boolean"`, or `"array"` of strings), or a full JSON

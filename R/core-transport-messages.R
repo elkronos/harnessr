@@ -155,7 +155,7 @@ messages_warn_5m_price <- function(client, model, usage, trace) {
 #' the conversation through its tool result.
 #' @noRd
 messages_tool_input <- function(args) {
-  v <- tryCatch(jsonlite::parse_json(as_chr1(args, "{}"), simplifyVector = FALSE),
+  v <- tryCatch(parse_json_exact(as_chr1(args, "{}")),
                 error = function(e) NULL)
   if (is.list(v) && (length(v) == 0L || !is.null(names(v)))) {
     if (!length(v)) v <- stats::setNames(list(), character(0))
@@ -185,7 +185,7 @@ thinking_record <- function(x) {
 #' The content blocks of stored thinking, or NULL when they cannot be read.
 #' @noRd
 thinking_blocks <- function(json) {
-  v <- tryCatch(jsonlite::parse_json(json, simplifyVector = FALSE), error = function(e) NULL)
+  v <- tryCatch(parse_json_exact(json), error = function(e) NULL)
   if (!is.list(v) || !length(v) || !is.null(names(v)) || !all(vapply(v, is.list, logical(1)))) {
     return(NULL)
   }

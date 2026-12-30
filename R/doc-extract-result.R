@@ -463,7 +463,8 @@ answer_record <- function(answer, fields) {
     # opens an existing file path) and returns whatever is there as if it were
     # this answer. The text here came back from a store and, at its origin,
     # from a model; it is only ever parsed.
-    raw <- tryCatch(jsonlite::parse_json(as_chr1(answer$answer, ""), simplifyVector = TRUE),
+    raw <- tryCatch(jsonlite::parse_json(as_chr1(answer$answer, ""), simplifyVector = TRUE,
+                                         bigint_as_char = TRUE),
                     error = function(e) NULL)
   }
   if (!is.list(raw)) return(empty_record(fields))

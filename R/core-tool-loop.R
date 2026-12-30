@@ -18,7 +18,9 @@
 #'
 #' @param tool The tool's definition, from [hr_tool()].
 #' @param fn A function of one argument, the call's arguments as a named
-#'   list, that returns a string.
+#'   list, that returns a string. A whole number that R's numbers cannot hold
+#'   exactly, such as an id of 17 digits or more, comes as text with every
+#'   digit the model wrote, and so does an array with one in it.
 #' @param read_only Whether the tool only reads. [hr_tool_loop()] refuses a
 #'   tool that is not. `TRUE` by default; say `FALSE` for a tool that writes
 #'   files, runs commands or sends anything, so that no loop runs it.
@@ -321,7 +323,7 @@ tool_loop_run1 <- function(call, handlers, max_chars) {
   }
   raw <- trimws(as_chr1(call$arguments, "{}"))
   if (!nzchar(raw)) raw <- "{}"
-  args <- tryCatch(jsonlite::parse_json(raw, simplifyVector = TRUE),
+  args <- tryCatch(jsonlite::parse_json(json_quote_big(raw), simplifyVector = TRUE),
                    error = function(e) NULL)
   if (!startsWith(raw, "{") || !is.list(args) || (length(args) && is.null(names(args)))) {
     return(list(ok = FALSE, text = "Error: the arguments must be a JSON object."))

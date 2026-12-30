@@ -202,3 +202,31 @@ test_that("cache_marks = \"prefix\" leaves the conversation unmarked", {
   expect_identical(marks(cache_marks = "prefix"), c(system = TRUE, turn = FALSE))
   expect_null(hr_client(model = "gpt-4o", api = "chat")$cache_marks)
 })
+
+test_that("a whole number no double holds goes from a reply's tool call to the next request digit for digit", {
+  reply <- paste0('{"id":"m","type":"message","role":"assistant","model":"tool-model","stop_reason":"tool_use",',
+                  '"content":[{"type":"thinking","thinking":"t","signature":"s"},{"type":"tool_use","id":"u1",',
+                  '"name":"read_file","input":{"path":"1849273645182930947","post_id":1849273645182930947,',
+                  '"more":[9007199254740993,2,-12345678901234567891],"share":0.1,"round":1e20,',
+                  '"note":"say \\"9007199254740993\\", 9007199254740993"}}],',
+                  '"usage":{"input_tokens":5,"output_tokens":9}}')
+  got <- harnessr:::parse_response(msg_fake_http(reply), "messages")
+  want <- paste0('"path":"1849273645182930947","post_id":1849273645182930947,',
+                 '"more":[9007199254740993,2,-12345678901234567891],"share":0.1,"round":1e+20,',
+                 '"note":"say \\"9007199254740993\\", 9007199254740993"')
+  expect_identical(got$tool_calls[[1]]$arguments, paste0("{", want, "}"))
+  expect_match(got$thinking$json, want, fixed = TRUE)
+  # With the thinking the whole content goes back; without it, the call is built again.
+  for (thinking in list(got$thinking, NULL)) {
+    st <- local_messages_http("messages-answer.json")
+    hr_call(st$client, list(list(role = "user", content = "Go"),
+                            list(role = "assistant", content = "", tool_calls = got$tool_calls, thinking = thinking),
+                            list(role = "tool", tool_call_id = "u1", content = "x")), tools = list(msg_read_tool()))
+    expect_match(harnessr:::messages_json(st$bodies[[1]]), want, fixed = TRUE)
+  }
+  # Text that spells the mark of such a number stays text.
+  odd <- '{"a":"harnessr-integer-0:5","b":9007199254740993}'
+  expect_identical(harnessr:::wire_json(harnessr:::parse_json_exact(odd)), odd)
+  odd <- "{\"a\":\"caf\u00e9 \u4e2d\",\"b\":[9007199254740993,1.5],\"c\":\"\u00e9\"}"
+  expect_identical(harnessr:::wire_json(harnessr:::parse_json_exact(odd)), odd)
+})

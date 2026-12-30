@@ -214,3 +214,42 @@ test_that("a continued reply keeps the text of every tool turn on the way", {
   # What came before the first cut is not part of the continued reply.
   expect_identical(run(list(uses("note "), cut("A "), uses("B "), "C"))$text, "A B C")
 })
+
+test_that("a tool gets a whole number no double holds as its digits", {
+  seen <- list()
+  run <- function(json) {
+    fn <- hr_tool_fn(hr_tool("look", "Look.", list(type = "object", properties = list(id = list(type = "integer")))),
+                     function(args) {
+                       seen[[length(seen) + 1L]] <<- args$id
+                       "found"
+                     })
+    asked <- FALSE
+    cl <- hr_mock_client(function(m, p) {
+      if (asked) return("done")
+      asked <<- TRUE
+      harnessr:::gr_result(TRUE, tool_calls = list(list(id = "c1", name = "look", arguments = json)))
+    })
+    hr_tool_loop(cl, list(list(role = "user", content = "Go")), fn)
+  }
+  for (id in c("1234567890123456789", "9007199254740993", "1734307200123456", "7")) run(sprintf('{"id":%s}', id))
+  run('{"id":"1234567890123456789 or so"}')
+  expect_equal(seen, list("1234567890123456789", "9007199254740993", 1734307200123456, 7,
+                          "1234567890123456789 or so"))
+  # A tool whose result is a 64-bit integer says its value.
+  expect_identical(harnessr:::tool_loop_run1(list(name = "n", arguments = "{}"),
+                                             list(n = function(args) as_int64("9007199254740993")), 100)$text,
+                   "9007199254740993")
+})
+
+test_that("a schema reply gives a whole number no double holds as its digits", {
+  schema <- list(type = "object", properties = list(id = list(type = "integer"), n = list(type = "integer")),
+                 required = list("id", "n"))
+  got <- harnessr:::json_reply('{"id": 1849273645182930947, "n": 3}', schema)
+  expect_true(got$ok)
+  expect_identical(got$value, list(id = "1849273645182930947", n = 3L))
+  got <- harnessr:::json_reply('```json\n{"id": 1849273645182930947, "n": 3}\n```', schema)
+  expect_identical(got$value$id, "1849273645182930947")
+  cl <- hr_mock_client(function(m, p) '{"id": 1849273645182930947, "id__quote": "Post 1849273645182930947."}')
+  out <- quiet(gr_extract("Post 1849273645182930947.", gr_fields(id = "The id of the post."), client = cl))
+  expect_identical(out$table$id, "1849273645182930947")
+})

@@ -827,3 +827,14 @@ test_that("a bash call too long to start is told so, and not as an exit code", {
   expect_false(grepl("exit code", obs$text, fixed = TRUE))
   expect_false(file.exists(file.path(ctx$sandbox$root, "long.txt")))
 })
+
+test_that("a tool of another layer gets a whole number above 2^53 as its digits", {
+  tool <- list(name = "t", parameters = list(type = "object", properties = list(
+    id = list(type = "integer"), ids = list(type = "array"), n = list(type = "integer"))))
+  json <- '{"id": 1849273645182930947, "ids": [9007199254740993, 2], "n": 3}'
+  got <- harnessr:::ag_parse_args(json, tool, digits = TRUE)
+  expect_identical(got, list(id = "1849273645182930947", ids = list("9007199254740993", 2L), n = 3L))
+  expect_type(harnessr:::ag_parse_args(json, tool)$id, "double")
+  # Text where a whole number is asked for is still refused.
+  expect_identical(harnessr:::ag_parse_args('{"id": "1849273645182930947"}', tool, digits = TRUE)$kind, "bad_args")
+})

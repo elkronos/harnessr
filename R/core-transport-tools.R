@@ -87,14 +87,17 @@ check_tools <- function(tools) {
 #' digits, which changed a 16-digit id or a microsecond timestamp in a tool
 #' call's arguments (1734307200123456 came out as 1.73430720012346e+15), so
 #' the tool ran with a value the model did not send. Here a number that needs
-#' 16 or 17 digits gets them and every other number is written as before.
+#' 16 or 17 digits gets them and every other number is written as before. A
+#' whole number no double holds, from parse_json_exact(), is written as its
+#' digits, as is a 64-bit integer.
 #' @noRd
 wire_json <- function(x) {
   x <- label_utf8_deep(x)
+  if (has_json_integer(x)) return(with_json_integers(x, wire_json))
   out <- jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", na = "null", digits = NA)
   if (needs_more_digits(x)) {
     out <- shortest_numbers(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", na = "null",
-                                             digits = I(17)))
+                                             digits = I(17)), int64_digits(x))
   }
   mark_utf8(as.character(out))
 }

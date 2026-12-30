@@ -872,9 +872,10 @@ usage_from_reply <- function(ug) {
 parse_response <- function(resp, api) {
   # Parsed here, not by httr::content(as = "parsed"), so that an escaped NUL
   # does not cut a string short without a word (json_nul_marked()).
-  parsed <- tryCatch(jsonlite::parse_json(json_nul_marked(
-    httr::content(resp, as = "text", type = "application/json", encoding = "UTF-8"))),
-    error = function(e) NULL)
+  parsed <- tryCatch({
+    json <- json_nul_marked(httr::content(resp, as = "text", type = "application/json", encoding = "UTF-8"))
+    jsonlite::parse_json(json)
+  }, error = function(e) NULL)
   if (is.null(parsed)) {
     # A 200 was sent and may have been billed, and its body says nothing of
     # tokens: usage unknown, not zero, so hr_call() settles it against the
@@ -940,7 +941,10 @@ parse_response <- function(resp, api) {
   # Tool calls the model asks for. A reply that asks for some is a usable
   # reply even with no text: the calls are its answer. One whose calls cannot
   # be read (no id or name) is a failure, not calls dropped without a word.
-  calls <- tryCatch(if (identical(api, "messages")) messages_reply_calls(parsed)
+  # A Messages reply holds a call's arguments as JSON, not as text, so they
+  # are read again with every digit of a long id kept.
+  if (identical(api, "messages")) exact <- parse_json_exact(json)
+  calls <- tryCatch(if (identical(api, "messages")) messages_reply_calls(exact)
                     else reply_tool_calls(parsed), error = function(e) e)
   if (inherits(calls, "error")) {
     return(gr_result(FALSE, text = "", status = httr::status_code(resp), usage = usage,
@@ -951,7 +955,7 @@ parse_response <- function(resp, api) {
                                     conditionMessage(calls))))
   }
   thinking <- if (identical(api, "messages")) {
-    messages_reply_thinking(parsed, usage$output, text, calls)
+    messages_reply_thinking(exact, usage$output, text, calls)
   }
   if (!is.null(calls)) {
     # The Responses API says "completed"; the call is what the reply is.

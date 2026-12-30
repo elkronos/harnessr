@@ -40,13 +40,16 @@ json_reply <- function(text, schema = NULL, allow_empty = FALSE, own_scalars = F
     tryCatch(suppressWarnings(jsonlite::parse_json(txt, simplifyVector = simplify)),
              error = function(e) NULL)
   }
+  # An id no double holds is given as its digits. The schema is checked below
+  # on the reply itself, where it is still a number.
+  value_of <- function(txt) parse(if (is.null(parse(txt))) txt else json_quote_big(txt))
   fail <- function(problem) list(ok = FALSE, value = NULL, problem = problem)
   text <- json_nul_marked(as_chr1(text))
-  val <- parse(text)
+  val <- value_of(text)
   if (is.null(val)) {
     # Some endpoints wrap JSON in a code fence even under strict mode.
     text <- gsub("^\\s*```(?i:json)?\\s*|\\s*```\\s*$", "", text, perl = TRUE)
-    val <- parse(text)
+    val <- value_of(text)
   }
   if (is.null(val)) return(fail("not JSON"))
   # A "\udc00" escape (half of a split emoji) decodes to bytes that are not
