@@ -157,7 +157,8 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
 
   # 5 and 6. Gaps the CLAIMS carry rather than the table.
   if (nrow(cw)) {
-    lone <- cw$claim_id[cw$n_support == 1L & cw$n_contradict == 0L]
+    # A stated gap is an absence, not a finding to replicate; it has its own rule.
+    lone <- cw$claim_id[cw$n_support == 1L & cw$n_contradict == 0L & !cw$kind %in% "gap"]
     for (id in lone) {
       add("unreplicated", sprintf("claim %d", id),
           substr(cw$claim[cw$claim_id == id], 1, 160), 1L)

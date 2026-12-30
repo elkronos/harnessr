@@ -16,3 +16,13 @@ test_that("a studied numeric category is not reported as unstudied under a decim
   on.exit(options(old))
   expect_identical(gaps(), "2")
 })
+
+test_that("a stated gap on one study is not also an unreplicated finding", {
+  tab <- data.frame(document = c("p.pdf", "q.pdf"), status = "ok", design = c("rct", "cohort"))
+  reply <- paste0('{"claims":[{"claim":"It works.","kind":"finding","supported_by":[1],',
+                  '"contradicted_by":[],"moderator":null,"scope":null},{"claim":"No study tested kids.",',
+                  '"kind":"gap","supported_by":[2],"contradicted_by":[],"moderator":null,"scope":null}]}')
+  g <- gr_gaps(quiet(gr_claims(tab, question = "Q?", client = hr_mock_client(function(m, p) reply))))
+  expect_identical(g$detail[g$kind == "unreplicated"], "It works.")
+  expect_identical(g$detail[g$kind == "stated as a gap"], "No study tested kids.")
+})
