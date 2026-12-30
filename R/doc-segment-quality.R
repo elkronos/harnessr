@@ -387,8 +387,10 @@ seg_boundary_vector <- function(x, what) {
 #' @param read Named list of [gr_read_spec()] settings for the ranking.
 #' @param split The split or splits of `reference` to use.
 #' @param governor The limits for the whole comparison, from [hr_governor()],
-#'   for example `hr_governor(max_calls = 2000)`. `NULL` takes those of
-#'   `trace` less what it has spent, or else those of [hr_options()].
+#'   for example `hr_governor(max_calls = 2000)`. When `trace` has limits of
+#'   its own, the comparison is held to what they have left as well, whichever
+#'   is lower. `NULL` takes those of `trace` alone, or else those of
+#'   [hr_options()].
 #' @param trace A trace from [hr_trace()] to fold the comparison's requests
 #'   and cost into, or `NULL`.
 #' @return A data frame with one row per segmenter and `k`: `segmenter`,
@@ -478,11 +480,11 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
   # A given trace is the parent the comparison's accounting is folded into;
-  # the comparison records on a trace of its own, held to `governor`, or to
+  # the comparison records on a trace of its own, held to `governor` and to
   # the parent's governor less what the parent has spent.
   parent <- as_parent_trace(trace)
   trace <- hr_trace(meta = list(stage = "seg_recall"),
-                    governor = governor %||% fork_governor(parent))
+                    governor = fork_governor(parent, own = governor))
   trace_inherit_draw(trace, parent)
   # on.exit, so requests made before an error still reach the parent.
   if (!is.null(parent)) on.exit(trace_absorb(parent, trace), add = TRUE)

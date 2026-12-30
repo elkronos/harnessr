@@ -229,3 +229,31 @@ test_that("gr_seg_recall refuses what it cannot use", {
                class = "gr_bad_setting")
   expect_identical(gr_seg_recall(ref, "sentence", split = "dev", k = 1)$hits, 1L)
 })
+
+recall_reference <- function() {
+  gr_qa_reference(c(rev = "What was revenue?", units = "How many units?"),
+                  documents = paste("Revenue was 45.2 million dollars in fiscal 2024.",
+                                    "The plant in Leeds made 12,400 units.", sep = "\n\n"),
+                  answers = list("45.2 million", "12,400"), split = "test")
+}
+
+test_that("gr_seg_recall is held to both its governor and what the trace has left", {
+  old <- hr_options(verbose = FALSE)
+  on.exit(hr_options(old))
+  cl <- hr_mock_client(function(messages, params) {
+    '{"propositions":["Revenue was 45.2 million dollars.","The plant made 12,400 units."]}'
+  })
+  segs <- list(a = list(method = "proposition", max_tokens = 40),
+               b = list(method = "proposition", max_tokens = 60))
+  calls <- function(run, own) {
+    tr <- hr_trace(governor = if (!is.null(run)) hr_governor(max_calls = run))
+    suppressWarnings(gr_seg_recall(recall_reference(), segs, k = 1, client = cl,
+                                   read = list(embedder = "lexical"), trace = tr,
+                                   governor = if (!is.null(own)) hr_governor(max_calls = own)))
+    tr$calls
+  }
+  expect_equal(calls(NULL, 100), 2)
+  expect_equal(calls(1, NULL), 1)
+  expect_equal(calls(1, 100), 1)
+  expect_equal(calls(100, 1), 1)
+})
