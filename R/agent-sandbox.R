@@ -1292,9 +1292,11 @@ sandbox_kill_group <- function(pidfile, perl) {
 .ag_group_wrapper <- paste(
   "my $pf = shift; my $t = shift;",
   "my $pid = fork(); die 'fork failed' unless defined $pid;",
-  "if ($pid == 0) { setpgrp(0, 0); exec @ARGV or exit 127; }",
+  # The id is on file before the group is: Ctrl+C can end this wrapper at any
+  # moment, and reaches the command itself as long as it has no group.
+  "if ($pid == 0) { if (open(my $f, '>', $pf)) { print $f $$; close $f; }",
+  "  setpgrp(0, 0); exec @ARGV or exit 127; }",
   "setpgrp($pid, $pid);",
-  "if (open(my $f, '>', $pf)) { print $f $pid; close $f; }",
   "local $SIG{ALRM} = sub { kill 'KILL', -$pid; waitpid($pid, 0); exit 124; };",
   "alarm $t; waitpid($pid, 0); my $s = $?; alarm 0;",
   "kill 'KILL', -$pid;",

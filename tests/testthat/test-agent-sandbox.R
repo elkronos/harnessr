@@ -499,3 +499,26 @@ test_that("an interrupt during a sandboxed command leaves the runner and ends th
   r <- run(c(file.path(R.home("bin"), "Rscript"), "-e", "quit(status=2)"))
   expect_identical(r$status, "failed")
 })
+
+test_that("the group of a command is on file before an interrupt can end the wrapper", {
+  root <- tempfile("ag-early-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE), add = TRUE)
+  # A wrapper that gets on slower than its command, as on a busy machine.
+  slow <- sub("setpgrp($pid, $pid);", "setpgrp($pid, $pid); sleep 20;", harnessr:::.ag_group_wrapper, fixed = TRUE)
+  expect_match(slow, "sleep 20;", fixed = TRUE)
+  killed <- NULL
+  local_mocked_bindings(.ag_group_wrapper = slow, .package = "harnessr", sandbox_kill_group = function(pidfile, perl) {
+    if (file.exists(pidfile)) {
+      killed <<- as.integer(readLines(pidfile, warn = FALSE)[1])
+      tools::pskill(killed, tools::SIGKILL)
+    }
+  })
+  if (.Platform$OS.type == "unix" && nzchar(Sys.which("perl"))) {
+    got <- tryCatch(harnessr:::sandbox_run_local(root)(c("sh", "-c", paste(
+      "echo $$ > pid; perl -e 'kill q(INT), -getpgrp($ARGV[0])' $PPID; exec sleep 30")), timeout = 60),
+      interrupt = function(e) "interrupted")
+    expect_identical(got, "interrupted")
+    expect_identical(killed, as.integer(readLines(file.path(root, "pid"))))
+  }
+})
