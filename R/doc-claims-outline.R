@@ -83,7 +83,8 @@
 #' @param max_sections Upper bound on sections, before the closing one: one
 #'   number, at least 1.
 #' @param closing The heading of the closing section, which receives gap claims
-#'   and anything unplaced. `NULL` for no closing section.
+#'   and anything unplaced, with outer spaces and leading `#` marks taken off
+#'   as for the other headings. `NULL` for no closing section.
 #' @param trace An [hr_trace()] to add this stage's calls to, or `NULL`. The
 #'   calls are recorded on a trace of the stage's own, attached as
 #'   `attr(, "trace")`, and folded into `trace` when the stage ends. The trace
@@ -343,9 +344,15 @@ outline_rows <- function(x) {
 finish_outline <- function(secs, cw, closing, max_sections) {
   ids <- cw$claim_id
   # One line each, with no Markdown "#" of its own: gr_synthesise() adds that.
-  tidy <- trimws(gsub("[[:space:]\u00a0]+", " ", secs$heading))
-  tidy <- sub("^#{1,6} +", "", tidy)
-  secs$heading <- ifelse(nzchar(tidy) & !grepl("^#+$", tidy), tidy, secs$heading)
+  # The closing heading too, or it does not match a section the reply gave the
+  # same heading, and the review has it twice.
+  tidy <- function(h) {
+    t <- trimws(gsub("[[:space:]\u00a0]+", " ", h))
+    t <- sub("^#{1,6} +", "", t)
+    ifelse(nzchar(t) & !grepl("^#+$", t), t, h)
+  }
+  secs$heading <- tidy(secs$heading)
+  if (is_nonblank(closing)) closing <- tidy(mark_utf8(as_chr1(closing)))
   if (nrow(secs) > max_sections) secs <- secs[seq_len(max_sections), , drop = FALSE]
   seen <- integer(0)
   for (i in seq_len(nrow(secs))) {

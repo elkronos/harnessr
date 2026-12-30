@@ -601,3 +601,19 @@ test_that("choice = \"most_distinct\" picks the furthest grouping and records th
                "2 or more", class = "gr_bad_setting")
   expect_length(g$client$calls(), before)
 })
+
+test_that("a closing heading with outer spaces or # marks meets the section the reply gave", {
+  cw <- data.frame(claim_id = 1:3, claim = c("a", "b", "c"),
+                   kind = c("finding", "finding", "gap"), stringsAsFactors = FALSE)
+  secs <- data.frame(heading = c("Efficacy", "What is missing"), brief = c("x", "y"),
+                     rationale = NA_character_, stringsAsFactors = FALSE)
+  secs$.claims <- list(1L, 2L)
+  for (closing in c("What is missing", " What is  missing ", "## What is missing")) {
+    o <- quiet(harnessr:::finish_outline(secs, cw, closing, 8L))
+    expect_identical(names(o), c("Efficacy", "What is missing"))
+    expect_identical(attr(o, "closing"), "What is missing")
+    expect_identical(attr(o, "claims")$claim_id, 1:3)
+  }
+  expect_identical(attr(quiet(harnessr:::finish_outline(secs, cw, NULL, 8L)), "closing"),
+                   NA_character_)
+})
