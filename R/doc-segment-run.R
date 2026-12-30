@@ -113,7 +113,8 @@
 #'   a 60-row table that needs three chunks gives three, each starting with
 #'   the header. A table that fits is one chunk. Under either, the chunks of
 #'   a document with a table carry `table_id` and `table_rows` (as `"2-21"`)
-#'   saying which table and rows they hold. Untested.
+#'   saying which table and rows they hold, those they open with as overlap
+#'   included. Untested.
 #' @param ... Extra fields for custom segmenters.
 #' @return A list of class `gr_segment_spec`.
 #'

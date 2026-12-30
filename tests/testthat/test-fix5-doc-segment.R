@@ -25,3 +25,34 @@ test_that("a numbered heading is printed once when no block is marked a heading"
   marked <- seg(c("Methods", "1. Methods"), "Methods", kind = c("heading", "body", "body"))
   expect_identical(marked, twice("1. Methods", "Methods"))
 })
+
+# A table of 13 rows, one block each, whose chunks open with rows of the last.
+fix5_drugs <- function(...) {
+  rows <- sprintf("drug%d | %d mg", 1:13, 1:13)
+  b <- data.frame(text = c("Doses follow.", rows, "All doses were given by mouth."), page = 1L,
+                  section = NA_character_, block_id = 1:15,
+                  table_id = c(NA, rep(1L, 13), NA), table_rows = c(NA, as.character(1:13), NA),
+                  stringsAsFactors = FALSE)
+  spec <- gr_segment_spec("paragraph", max_tokens = 50, overlap_tokens = 20, ...)
+  list(blocks = b, chunks = paragraph_chunks(b, spec)$chunks)
+}
+
+test_that("a chunk's table rows count the rows it opens with as overlap", {
+  for (packing in c("greedy", "balanced")) {
+    d <- fix5_drugs(packing = packing)$chunks
+    expect_gt(nrow(d), 2L)
+    held <- lapply(regmatches(d$text, gregexpr("(?<=drug)[0-9]+", d$text, perl = TRUE)), as.integer)
+    want <- vapply(held, function(h) if (length(h)) rows_label(min(h), max(h)) else NA_character_, "")
+    # At least one chunk opens with a row the chunk before it holds.
+    expect_true(any(mapply(function(a, b) length(intersect(a, b)) > 0L, held[-1], held[-length(held)])))
+    expect_identical(d$table_rows, want, label = packing)
+    expect_identical(d$table_id, ifelse(is.na(want), NA_integer_, 1L))
+  }
+  # Runts merged into the chunk before, or the first into the second.
+  u <- fix5_drugs()$blocks$text
+  for (balanced in c(FALSE, TRUE)) {
+    span <- pack_units(u, 50, 20, 25, balanced = balanced, runt_forward = TRUE)$span
+    expect_identical(span$opens[1], 1L)
+    expect_true(all(span$opens <= span$first))
+  }
+})
