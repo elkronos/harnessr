@@ -178,7 +178,8 @@ flow_saved <- function(save_dir, name, item, base) {
   }
   dir <- normalizePath(dir, "/")
   claim <- exp_claim(dir, "flow", "hr_flow_busy")
-  arm <- if (is.null(base[["arm"]])) "" else substr(hr_hash(list(base[["arm"]], base[["params"]])), 1L, 8L)
+  # The arm finds what it spent before by this, in another session too.
+  arm <- if (is.null(base[["arm"]])) "" else substr(hash_kept(list(base[["arm"]], base[["params"]])), 1L, 8L)
   ledgers <- flow_ledgers(dir, arm)
   count <- max(0L, as.integer(sub("^.*-([0-9]+)[.]txt$", "\\1", basename(ledgers))))
   who <- base[["client"]]

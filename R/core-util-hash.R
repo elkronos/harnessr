@@ -83,8 +83,27 @@ hr_hash <- function(x, exact = TRUE) {
   if (!isTRUE(exact) && !isFALSE(exact)) {
     gr_abort("`exact` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
-  s <- with_plain_numbers(paste(hash_parts(x, envid = env_name, exact = exact, mark = TRUE),
-                                collapse = "\u0001"))
+  hash_sha256(hash_parts(x, envid = env_name, exact = exact, mark = TRUE))
+}
+
+#' hr_hash() for a value whose hash is kept and checked later, maybe in
+#' another session: a reference's items, a proposal's change. An environment
+#' with no name goes in as its class alone, since what it holds changes as it
+#' is used, and a function in a slot of an S4 object as its code, since its
+#' address is another one in every session. A value that holds neither has the
+#' hash hr_hash() gives it.
+#' @noRd
+hash_kept <- function(x) {
+  seen <- new.env(parent = emptyenv())
+  seen$kept <- TRUE
+  hash_sha256(hash_parts(x, envid = env_name, exact = TRUE, mark = TRUE, seen = seen))
+}
+
+#' The digest of what hash_parts() gives, which is worked out here, with
+#' numbers written as R writes them by default.
+#' @noRd
+hash_sha256 <- function(parts) {
+  s <- with_plain_numbers(paste(parts, collapse = "\u0001"))
   if (!requireNamespace("digest", quietly = TRUE)) return(hash_fallback(s))
   digest::digest(charToRaw(enc2utf8(s)), algo = "sha256", serialize = FALSE)
 }
@@ -115,7 +134,8 @@ hr_hash <- function(x, exact = TRUE) {
 #' another, and a value that hits none of the cases serialises as before.
 #' gr_hash() is frozen and passes `exact = FALSE`.
 #'
-#' `seen` keeps the environments read so far, since one can hold itself.
+#' `seen` keeps the environments read so far, since one can hold itself. Its
+#' `kept` is TRUE for hash_kept().
 #'
 #' `mark` puts each string through hash_text() before it is joined to
 #' others, so a C locale gives the hash a UTF-8 one does. gr_hash() hashes
@@ -189,12 +209,15 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
 #' @noRd
 hash_open <- function(x, prefix, exact, tag, seen, deep = FALSE) {
   if (exact && isS4(x) && !is.function(x) && typeof(x) != "environment") {
-    return(list(head = paste0(prefix, "=<S4:", class(x)[1], ">"), kids = list(hash_slots(x)),
+    slots <- hash_slots(x)
+    if (isTRUE(seen$kept)) slots <- lapply(slots, fingerprint_value)
+    return(list(head = paste0(prefix, "=<S4:", class(x)[1], ">"), kids = list(slots),
                 prefix = paste0(prefix, "/\u0003s")))
   }
   if (exact && is.environment(x)) {
     head <- paste0(prefix, "=", class(x)[1], ":")
     if (nzchar(environmentName(x))) return(list(head = paste0(head, tag(hash_escape(environmentName(x))))))
+    if (isTRUE(seen$kept)) return(list(head = paste0(head, "\u0003o")))
     at <- hash_seen(x, seen)
     if (!is.na(at)) return(list(head = paste0(head, "\u0003v", at)))
     hash_see(x, seen)

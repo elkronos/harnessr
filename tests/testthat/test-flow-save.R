@@ -532,3 +532,21 @@ test_that("a worker leaves a result to the run when it cannot judge or finish it
   expect_type(got$print, "character")
   expect_identical(list.files(dir), "kept.rds")
 })
+
+test_that("what a saved flow spent counts for an arm whose settings hold an environment that changed", {
+  dir <- withr::local_tempdir()
+  state <- list2env(list(n = 0))
+  base <- function() list(arm = "a", params = list(state = state))
+  saved <- harnessr:::flow_saved(dir, "paid", "item", base())
+  ledger <- saved$start(list(most = 0.5))
+  harnessr:::flow_note(ledger, "end", 0.25)
+  saved$close()
+  state$n <- 1
+  again <- harnessr:::flow_saved(dir, "paid", "item", base())
+  again$close()
+  expect_identical(again$spent, 0.25)
+  # Another arm's spending is its own.
+  other <- harnessr:::flow_saved(dir, "paid", "item", list(arm = "b", params = list(state = state)))
+  other$close()
+  expect_identical(other$spent, 0)
+})
