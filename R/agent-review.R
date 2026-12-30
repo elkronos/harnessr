@@ -246,10 +246,10 @@ ag_task_interface <- function(s, repo) {
   before <- ag_interface_defs(w)
   patch <- file.path(dir, "s.diff")
   writeBin(charToRaw(enc2utf8(s$source$solution)), patch)
-  # The copy is not a git repository, so git apply works on it as a plain
-  # patch, relative to the folder it runs in.
+  # The copy is not a git repository, and git is not to find one above it, so git
+  # apply works on it as a plain patch, relative to the folder it runs in.
   applied <- tryCatch({
-    ag_git(c("-C", w, "apply", patch))
+    ag_git(c("-C", w, "apply", patch), git_dir = ag_no_git_dir(w))
     TRUE
   }, error = function(e) FALSE)
   if (!applied) return(NULL)

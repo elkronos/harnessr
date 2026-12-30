@@ -147,6 +147,13 @@ ag_with_env <- function(vars, expr) {
   force(expr)
 }
 
+#' A git folder that is not there, for ag_git() on a patch in a folder that is no
+#' repository. git then looks for none. With a repository somewhere above, as when
+#' the temporary folder is in one, `git apply` would pass over the files and say
+#' that all went well.
+#' @noRd
+ag_no_git_dir <- function(dir) file.path(normalizePath(dir, winslash = "/"), "no-repository.git")
+
 #' Run git with arguments, from R, for the sandbox's own bookkeeping (never a
 #' model's command). Returns stdout; an error of class ag_sandbox_error when
 #' git fails.
