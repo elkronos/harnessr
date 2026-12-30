@@ -169,7 +169,7 @@ line_opens <- function(lines, word = "study") {
   whole <- stats::ave(as.integer(heads), para, FUN = sum) > 0L
   !blank & !alone &
     (gap | after(gap) | star | dash | list_number_width(lines) > 0L |
-       (row & !under & !after(under) & !whole) | (!row & after(row)))
+       (row & !under & !after(under) & !(whole & after(row))) | (!row & after(row)))
 }
 
 #' A text without its list numbers, which are not figures: "10. Abe enrolled
@@ -325,7 +325,8 @@ split_sentences <- function(txt, word = "study", blocks = TRUE) {
                   use.names = FALSE)
   parts <- gsub("\u0003", "]", gsub("\u0004", "[", parts, fixed = TRUE), fixed = TRUE)
   parts <- trimws(gsub("\u0001", ".", parts, fixed = TRUE))
-  parts[nzchar(parts)]
+  # The ">" of a blank line in a quoted block is no sentence.
+  parts[grepl("[^>]", parts)]
 }
 
 #' Sentences as the guard measures them: a run of citation markers standing on
@@ -454,14 +455,28 @@ guard_reads <- function(text, word = "study") {
 #' line break, so a heading is a piece of its own. The space after a sentence
 #' stays with it, and so do citation markers written after its full stop (see
 #' mask_sentence_stops()).
+#'
+#' With `wrapped = TRUE` a line break inside a paragraph cuts nothing: only one
+#' beside a line that starts a sentence of its own does (line_opens()). Those are
+#' the sentences of `$sentences`, which gr_repair() looks its pieces up in; cut
+#' at every break, a flagged sentence on two lines was never found.
 #' @noRd
-sentence_spans <- function(txt) {
+sentence_spans <- function(txt, wrapped = FALSE) {
   txt <- as_chr1(txt)
   n <- nchar(txt)
   if (!n) return(character(0))
   # Masked character for character, so a position in `masked` is the same
   # position in `txt`.
   masked <- mask_sentence_stops(txt)
+  if (wrapped) {
+    lines <- strsplit(paste0(txt, "\n"), "\n", fixed = TRUE)[[1]]
+    kept <- which(!line_opens(lines) & nzchar(trimws(lines)))
+    # The break before such a line, as a space.
+    at <- cumsum(nchar(lines) + 1L)[kept[kept > 1L] - 1L]
+    ch <- strsplit(masked, "", fixed = TRUE)[[1]]
+    ch[at] <- " "
+    masked <- paste(ch, collapse = "")
+  }
   br <- gregexpr("[\\[\u0004][^\\]\\[\u0003\u0004\n]*[\\]\u0003]", masked, perl = TRUE)
   regmatches(masked, br) <- lapply(regmatches(masked, br),
                                    function(v) gsub("[.!?]", "\u0001", v))

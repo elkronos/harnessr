@@ -280,6 +280,8 @@ test_that("a bullet, a table row and a paragraph are sentences of their own with
   # A header that cites the studies cites them for every row.
   cited <- "| | [study 1] | [study 2] |\n|---|---|---|\n| n | 120 | 300 |"
   expect_identical(split(cited), cited)
+  expect_identical(split(paste0("Sizes\n", cited)), c("Sizes", cited))
+  expect_identical(split("> A fell.\n>\n> B rose."), c("> A fell.", "> B rose."))
   # A citation alone after a blank line is the paragraph's above, a rule is no
   # sentence, and a wrapped line may start with a dash.
   expect_length(harnessr:::measured_sentences("Most people improved\n\n[study 1]\n\nTwo fell"), 2L)

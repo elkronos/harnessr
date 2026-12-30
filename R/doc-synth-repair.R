@@ -167,7 +167,7 @@ gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged",
   changes <- list()
   rounds <- 0L
   for (r in seq_len(max_rounds)) {
-    pieces <- sentence_spans(text)
+    pieces <- sentence_spans(text, wrapped = TRUE)
     flagged <- repair_flagged(pieces, current)
     targets <- if (mode == "second_pass") which(repair_editable(pieces)) else which(flagged)
     if (!length(targets)) break
@@ -229,7 +229,7 @@ gr_repair <- function(synthesis, client, mode = c("verbatim", "rewrite_flagged",
 
 #' @noRd
 repair_flag_count <- function(x) {
-  sum(repair_flagged(sentence_spans(x$text_marked), x))
+  sum(repair_flagged(sentence_spans(x$text_marked, wrapped = TRUE), x))
 }
 
 #' Which pieces are sentences an edit may touch: not blank, not a heading,
@@ -296,8 +296,9 @@ repair_propose <- function(client, pieces, flagged, x, mode, model, trace, round
   if (mode == "second_pass") flagged[] <- FALSE
   ops <- .gr_repair_ops[[mode]]
   shown <- which(repair_editable(pieces))
+  # One line each: a sentence may run over a line break.
   lines <- sprintf("%d%s: %s", shown, ifelse(flagged[shown], " [FLAGGED]", ""),
-                   trimws(pieces[shown]))
+                   gsub("[ \t\r]*\n[ \t]*", " ", trimws(pieces[shown])))
   q <- repair_quotes(x)
   quotes <- if (nrow(q)) sprintf("study %d: \"%s\"", q$study, q$quote) else "none"
   scope <- if (mode == "second_pass") "any sentence that needs it"
@@ -467,7 +468,7 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
   } else if (kind == "rewrite") {
     txt <- trimws(as_chr1(op$text, ""))
     if (!nzchar(txt)) return(fail("the rewrite is empty", trimws(target)))
-    if (length(sentence_spans(txt)) != 1L || !repair_editable(txt)) {
+    if (length(sentence_spans(txt, wrapped = TRUE)) != 1L || !repair_editable(txt)) {
       return(fail("a rewrite needs one sentence of prose", trimws(target)))
     }
     cites <- cited_ids(txt, "study")

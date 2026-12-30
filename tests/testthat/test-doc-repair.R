@@ -511,3 +511,30 @@ test_that("a rewrite may not change the scale of a number", {
   expect_identical(out$changes$status, "reverted")
   expect_match(out$changes$check, "another scale")
 })
+
+test_that("a flagged sentence that runs over a line break is offered for repair", {
+  sy <- readRDS(test_path("fixtures", "stages", "synthesis.rds"))
+  draft <- paste0("## Findings\n\nRevenue rose to 45.2 million dollars\n[study 1]. Most firms\n",
+                  "grew quickly. Costs\nwere flat [study 1].\n- One item\n- Another item\n\nLast words\n")
+  sy <- suppressWarnings(gr_recheck(sy, text_marked = draft))
+  expect_identical(harnessr:::repair_flag_count(sy), sum(!is.na(sy$sentences$flag)))
+  spans <- harnessr:::sentence_spans(draft, wrapped = TRUE)
+  expect_identical(paste(spans, collapse = ""), draft)
+  expect_identical(trimws(spans)[-1], harnessr:::split_sentences(draft))
+  at <- which(grepl("Most firms", spans, fixed = TRUE))
+  seen <- NULL
+  edit <- jsonlite::toJSON(list(edits = list(list(op = "delete", sentence = at, reason = "x"))),
+                           auto_unbox = TRUE)
+  cl <- hr_mock_client(function(messages, params) {
+    seen <<- messages[[2]]$content
+    edit
+  })
+  out <- quiet(gr_repair(sy, cl, max_rounds = 1))
+  expect_match(seen, "[FLAGGED]: Most firms grew quickly.", fixed = TRUE)
+  expect_identical(out$changes$status, "applied")
+  expect_match(out$synthesis$text_marked, "[study 1]. Costs\nwere flat", fixed = TRUE)
+  expect_identical(out$flagged_after, out$flagged_before - 1L)
+  # A suggestion is accepted on the same pieces.
+  hint <- quiet(gr_repair(sy, cl, mode = "suggest"))
+  expect_identical(quiet(gr_accept_repairs(hint, sy, 1))$text_marked, out$synthesis$text_marked)
+})
