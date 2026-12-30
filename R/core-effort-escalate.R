@@ -152,6 +152,15 @@ effort_stage <- function(label) {
 effort_state <- function(trace) {
   st <- get0("effort_state", envir = trace, inherits = FALSE)
   if (is.environment(st)) return(st)
+  st <- effort_state_new(trace)
+  trace_writable(trace)
+  assign("effort_state", st, envir = trace)
+  st
+}
+
+#' The state an escalation policy starts from on a trace that has none.
+#' @noRd
+effort_state_new <- function(trace) {
   st <- new.env(parent = emptyenv())
   st$stage <- NULL
   st$from <- length(trace$steps) + 1L
@@ -167,16 +176,93 @@ effort_state <- function(trace) {
     st$stage <- effort_stage(reqs[[length(reqs)]]$label)
     st$from <- 1L
   }
-  # A parallel worker's trace carries the run's raised level in its meta, so
-  # the requests of a raised stage go out raised whichever process sends them.
+  # The run's raised level, which a trace may be given in its meta.
   st$raised <- !is.null(trace$meta[["effort_raised", exact = TRUE]])
   st$raised_for <- character(0)
   st$escalations <- 0L
   st$calls <- 0L
   st$log <- list()
-  trace_writable(trace)
-  assign("effort_state", st, envir = trace)
+  # An item of a parallel batch: where the run stood when the batch was sent
+  # (effort_handoff()), which its first request is decided from.
+  handed <- trace$meta[["effort_batch", exact = TRUE]]
+  if (!is.null(handed)) st$handed <- handed
   st
+}
+
+#' Where a run stands in its escalation, for the items of a parallel batch,
+#' each of which has a trace of its own: the stage the run is in, whether it
+#' is raised, every trigger that fired in it, and the raises made so far.
+#' Reads the trace and changes nothing. The policy is not known here, so
+#' which triggers count is for the item to say.
+#' @noRd
+effort_handoff <- function(trace) {
+  st <- get0("effort_state", envir = trace, inherits = FALSE)
+  if (!is.environment(st)) st <- effort_state_new(trace)
+  # A batch made inside an item that has sent nothing yet.
+  if (is.null(st$stage) && !is.null(st$handed)) return(st$handed)
+  fired <- effort_fired(trace, st$from, list(replies = st$replies), st$cut_from %||% st$from)
+  list(stage = st$stage, raised = isTRUE(st$raised), fired = as.character(fired),
+       escalations = st$escalations)
+}
+
+#' The meta an item of a parallel batch starts from: the run's, with where
+#' the run stands in its escalation.
+#' @noRd
+batch_meta <- function(trace) {
+  if (!inherits(trace, "gr_trace")) return(list())
+  meta <- trace$meta
+  meta$effort_batch <- effort_handoff(trace)
+  meta
+}
+
+#' An item's first request, decided as the run would have decided it: in the
+#' run's own stage nothing moves, and a new stage is raised when a trigger
+#' fired in the run's and a raise is left. The raise is the run's, logged
+#' there by effort_batch_stage(), so nothing is logged on the item's trace.
+#' @noRd
+effort_take_handoff <- function(st, policy, stage) {
+  h <- st$handed
+  st$escalations <- h$escalations
+  if (is.null(h$stage) || identical(stage, h$stage)) {
+    st$raised <- isTRUE(h$raised)
+  } else {
+    st$raised <- length(intersect(h$fired, policy$on)) > 0L &&
+      h$escalations < policy$max_escalations
+    if (st$raised) st$escalations <- st$escalations + 1L
+  }
+  # For the run, once the batch is back.
+  st$batch <- list(stage = stage, policy = policy)
+  invisible(NULL)
+}
+
+#' Move a run across the stage boundary a parallel batch made, before the
+#' batch's steps are folded in: the raise is settled and logged on the run
+#' once, however many items the batch had, and the batch's requests count
+#' towards its stage. `children` are the traces about to be folded in; with
+#' no escalation policy on any of them nothing changes.
+#' @noRd
+effort_batch_stage <- function(trace, children) {
+  if (!inherits(trace, "gr_trace")) return(invisible(NULL))
+  kids <- Filter(function(k) !is.null(k$batch), lapply(children, function(child) {
+    if (inherits(child, "gr_trace")) get0("effort_state", envir = child, inherits = FALSE)
+  }))
+  if (!length(kids)) return(invisible(NULL))
+  st <- effort_state(trace)
+  stages <- vapply(kids, function(k) k$batch$stage, character(1))
+  # The items decided with the replies the run's state held (effort_handoff()).
+  policy <- kids[[1L]]$batch$policy
+  replies <- policy$replies
+  policy["replies"] <- list(st$replies)
+  if (is.null(st$stage)) {
+    st$stage <- stages[[1L]]
+  } else if (!all(stages == st$stage)) {
+    effort_boundary(st, policy, stages[stages != st$stage][[1L]], trace)
+  }
+  st$replies <- replies
+  st$calls <- st$calls + sum(vapply(kids, function(k) {
+    if (identical(k$stage, k$batch$stage)) k$calls else 1L
+  }, integer(1)))
+  invisible(NULL)
 }
 
 #' The escalation state of a trace as plain fields, for hr_trace_save(), or
@@ -248,7 +334,7 @@ effort_state_from_json <- function(x) {
 #' for: it counts from `cut_from` up to the stage's last request, and a cut
 #' after that request was made while the next stage packed its first one.
 #' Returns the triggers with attribute `"cut_to"`, the last step counted for
-#' cuts.
+#' cuts. A policy with no `on` gives every trigger that fired.
 #' @noRd
 effort_fired <- function(trace, from, policy, cut_from = from) {
   steps <- trace$steps
@@ -286,7 +372,8 @@ effort_fired <- function(trace, from, policy, cut_from = from) {
       if (all(startsWith(texts, rep[[k]]))) fired <- c(fired, names(rep)[k])
     }
   }
-  structure(intersect(unique(fired[nzchar(fired)]), policy$on), cut_to = cut_to)
+  fired <- unique(fired[nzchar(fired)])
+  structure(if (is.null(policy$on)) fired else intersect(fired, policy$on), cut_to = cut_to)
 }
 
 #' The effort one call goes out with under an escalation policy, moving the
@@ -300,6 +387,7 @@ escalate_effort <- function(policy, label, trace) {
   stage <- effort_stage(label)
   if (is.null(st$stage)) {
     st$stage <- stage
+    if (!is.null(st$handed)) effort_take_handoff(st, policy, stage)
   } else if (!identical(stage, st$stage)) {
     effort_boundary(st, policy, stage, trace)
   }

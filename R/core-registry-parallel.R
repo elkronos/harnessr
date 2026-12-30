@@ -131,7 +131,7 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
     if (as.integer(clamp(workers %||% hr_options("workers"), 1, 32)) <= 1L) return(sequential())
     gr_msg(sprintf("Running %d %s(s) one at a time: a replay hands out its recording in order.",
                    length(x), label))
-    parent_meta <- if (inherits(trace, "gr_trace")) trace$meta else list()
+    parent_meta <- batch_meta(trace)
     ctx <- new_hr_ctx(parent_meta = parent_meta, governor = share, draw = trace_draw(trace))
     wrapped <- worker_item(fn, ctx, NULL)
     return(batch_collect(lapply(x, wrapped), trace, NULL, rerun))
@@ -225,7 +225,7 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   # and the parent absorbs them. Absorbing in the order `future_lapply()`
   # returns (the order of `x`, not of completion) means the
   # assembled trace reads the same whether or not the work was parallel.
-  parent_meta <- if (inherits(trace, "gr_trace")) trace$meta else list()
+  parent_meta <- batch_meta(trace)
   # The same holds for what the client keeps: a mock's or backend's log of the
   # calls it answered, and an attached cache's hit, miss and write counts. A
   # worker's copy recorded them and was thrown away, so $calls() came back
@@ -472,6 +472,8 @@ batch_collect <- function(out, trace, state, rerun = NULL) {
   me <- Sys.getpid()
   again <- integer(0)
   cut <- 0L
+  # Before any item is in, so that the steps folded in are the new stage's.
+  effort_batch_stage(trace, Filter(function(tr) !share_refused(tr), lapply(out, `[[`, "trace")))
   # The notes are not read once the batch is back, so an interrupt waits until
   # every item is in.
   suspendInterrupts(for (i in seq_along(out)) {

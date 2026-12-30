@@ -89,3 +89,76 @@ test_that("a trace under a policy with no limit saves and reads back", {
   back <- hr_trace_read(path)
   expect_identical(hr_effort_log(back)$stage, hr_effort_log(tr)$stage)
 })
+
+# A batch of requests, each with a trace of its own as in a worker process.
+# With a replay client the items run in this process, so no worker is needed.
+fix2_escalate_batch <- function(tr, label, send, n = 3L) {
+  harnessr:::gr_lapply(seq_len(n), function(i, trace) send(trace, label), parallel = TRUE,
+                       workers = 2, trace = tr, client = structure(list(), class = "gr_replay_client"))
+}
+
+# Runs stages given as c(label = how): "one" request or a "batch". A stage
+# named in `cut` has its replies cut off. Returns what went out and the log.
+fix2_escalate_run <- function(stages, cut, max_escalations = 5, batched = TRUE, meta = list()) {
+  model <- fix2_escalate_model()
+  sent <- data.frame(label = character(0), effort = character(0))
+  pol <- hr_effort_escalate(max_escalations = max_escalations)
+  tr <- hr_trace(meta = meta)
+  now <- NULL
+  cl <- hr_mock_client(function(m, p) {
+    sent[nrow(sent) + 1L, ] <<- list(now, p$effort %||% NA_character_)
+    gr_result(TRUE, text = "x", finish_reason = if (now %in% cut) "length" else "stop")
+  })
+  send <- function(trace, label) {
+    now <<- label
+    hr_call(cl, "hi", model = model, trace = trace, label = label, effort = pol)$text
+  }
+  for (lab in names(stages)) {
+    if (stages[[lab]] == "one") send(tr, lab)
+    else if (batched) fix2_escalate_batch(tr, lab, send)
+    else for (i in 1:3) send(tr, lab)
+  }
+  notes <- vapply(Filter(function(s) identical(s$kind, "local"), tr$steps), function(s) s$label, "")
+  list(sent = sent, log = hr_effort_log(tr), notes = notes, trace = tr)
+}
+
+test_that("a parallel batch is raised, counted and logged as the same requests in turn", {
+  cases <- list(
+    # The stage before the batch was cut: the batch goes out raised, once.
+    list(c(s.one = "one", s.two = "one", s.three = "batch", s.four = "one"), "s.two"),
+    # The first stage is a batch, and so is the next.
+    list(c(s.one = "batch", s.two = "batch", s.three = "one"), "s.one"),
+    # The batch itself is cut, raised already or not.
+    list(c(s.one = "one", s.two = "batch", s.three = "one"), c("s.one", "s.two")),
+    # Two batches in one stage, and a batch in the stage of the request before.
+    list(c(s.one = "one", s.two = "one", s.two.level2 = "batch", s.two.level3 = "batch",
+           s.three = "one"), "s.one"),
+    # Nothing fired.
+    list(c(s.one = "one", s.two = "batch", s.three = "one"), character(0)))
+  for (case in cases) {
+    for (most in c(1, 5)) {
+      a <- fix2_escalate_run(case[[1]], case[[2]], most, batched = FALSE)
+      b <- fix2_escalate_run(case[[1]], case[[2]], most)
+      expect_identical(b$sent, a$sent)
+      expect_identical(b$log, a$log)
+      expect_identical(b$notes, a$notes)
+    }
+  }
+  first <- fix2_escalate_run(cases[[1]][[1]], "s.two")
+  expect_identical(first$sent$effort, c("low", "low", "high", "high", "high", "low"))
+  expect_identical(first$log$stage, "s.three")
+  expect_identical(first$log$calls, 3L)
+  # The items' traces took the run's standing with them; the run's meta did not.
+  expect_null(first$trace$meta$effort_batch)
+})
+
+test_that("a batch under no escalation policy leaves nothing of one on the run", {
+  model <- fix2_escalate_model()
+  cl <- hr_mock_client(function(m, p) gr_result(TRUE, text = "x", finish_reason = "length"))
+  tr <- hr_trace()
+  fix2_escalate_batch(tr, "s.one", function(trace, label) {
+    hr_call(cl, "hi", model = model, trace = trace, label = label, effort = "low")$text
+  })
+  expect_null(harnessr:::effort_state_list(tr))
+  expect_identical(tr$calls, 3L)
+})
