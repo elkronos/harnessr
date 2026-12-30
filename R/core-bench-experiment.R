@@ -1082,7 +1082,9 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
                     tokens_cached = num("tokens_cached"),
                     tokens_reasoning = num("tokens_reasoning"), seconds = num("seconds"),
                     reportable = TRUE, stringsAsFactors = FALSE)
-  out <- out[order(out$cluster, out$item, match(out$arm, all_arms), out$run), , drop = FALSE]
+  # By text in an order every locale shares: hr_report() draws the clusters in row order.
+  at <- function(v) if (is.character(v)) match(v, sort_radix(unique(v))) else v
+  out <- out[order(at(out$cluster), at(out$item), match(out$arm, all_arms), out$run), , drop = FALSE]
   rownames(out) <- NULL
   attr(out, "notes") <- notes
   out
