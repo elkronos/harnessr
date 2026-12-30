@@ -429,3 +429,16 @@ test_that("an automated run records each use of its approval list, and replays i
   expect_error(ag_toy_run(script, config = cfg, approve_rules = "seq 1 3"),
                class = "gr_bad_setting")
 })
+
+test_that("a rule that allows does not keep a later rule from denying or asking", {
+  say <- function(decision, reason = "") function(call, args, ctx) list(decision = decision, reason = reason)
+  view <- pcall("view", path = "R/a.R")
+  d <- decide(view, ag_policy(rules = list(a = say("allow"), b = say("deny", "no"))))
+  expect_identical(d[c("decision", "rule", "reason")], list(decision = "deny", rule = "b", reason = "no"))
+  # In an automated run a question is a denial.
+  d <- decide(view, ag_policy(rules = list(a = say("allow"), b = say("ask"))))
+  expect_identical(d[c("decision", "rule")], list(decision = "deny", rule = "b"))
+  # With no objection, the first rule that allowed is the one named.
+  d <- decide(view, ag_policy(rules = list(a = say("allow", "fine"), b = say("allow", "also"))))
+  expect_identical(d[c("decision", "rule", "reason")], list(decision = "allow", rule = "a", reason = "fine"))
+})

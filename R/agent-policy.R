@@ -1,12 +1,13 @@
 # agent-policy.R: what a model's tool calls may do.
 #
 # Every tool call passes the policy before it runs. The policy is an ordered
-# list of rules, each with an id; the first rule with an opinion decides
-# "allow", "deny" or "ask". Denied first: a rule that denies is listed before
-# any that allows. "ask" needs a person; in an automated run no person is
-# asked, so it is a denial, logged, never approved. A denied call is not
-# run: the model gets an observation that says which rule denied it and why,
-# and the run stops after too many denials (safety.max_denials).
+# list of rules, each with an id; a rule may say "allow", "deny" or "ask".
+# Every rule is heard: the first that denies decides, then any that ask, and
+# an allow counts only when no other rule objects. "ask" needs a person; in
+# an automated run no person is asked, so it is a denial, logged, never
+# approved. A denied call is not run: the model gets an observation that says
+# which rule denied it and why, and the run stops after too many denials
+# (safety.max_denials).
 #
 # The rules are pattern checks, not a sandbox: a command written to get past
 # them can. The container sandbox is what holds a real-model run; the policy
@@ -109,7 +110,8 @@ ag_protected_default <- function() {
 #'   returns `NULL` for no opinion or a list with `decision` and `reason`,
 #'   named by its id, which may not be blank, used twice or the name of a
 #'   rule above. They are checked after the default denials and before the
-#'   default allow.
+#'   default allow. All of them are heard: a rule that allows a call does not
+#'   keep a later rule from denying it or asking about it.
 #' @param new_tests Whether the model may add test files of its own: the
 #'   `create` tool may make a new `tests/testthat/test-*.R`, though the rest
 #'   of `tests/` stays protected. [ag_run()] takes such files out before the
@@ -322,9 +324,10 @@ ag_policy_check <- function(policy, call, ctx = list()) {
              list(default_allow = function(call, args, ctx) {
                list(decision = "allow", reason = "no rule objects")
              }))
-  # Every rule that denies is heard before an approval counts: an approval
-  # used to end the check, so a later rule's denial was never reached.
+  # Every rule is heard before an approval or a rule's own allow counts:
+  # either used to end the check, so a later rule's denial was never reached.
   asks <- list()
+  allowed <- NULL
   # Taken by place, not by name: two rules may share one in a policy that
   # was changed by hand.
   ids <- make.unique(names(rules))
@@ -345,10 +348,15 @@ ag_policy_check <- function(policy, call, ctx = list()) {
       asks[[id]] <- reason
       next
     }
-    # An allow answers for itself, not for a rule that asked before it.
-    if (length(asks) && identical(decision, "allow")) next
+    if (identical(decision, "allow")) {
+      # The first rule that allowed is the one named, if none objects.
+      if (is.null(allowed)) allowed <- list(decision = decision, rule = id, reason = reason)
+      next
+    }
     return(list(decision = decision, rule = id, reason = reason))
   }
+  # An allow answers for itself, not for another rule that asked.
+  if (!length(asks)) return(allowed)
   ag_policy_ask(policy, call, asks, ctx$approve, ctx$rule_approver)
 }
 
