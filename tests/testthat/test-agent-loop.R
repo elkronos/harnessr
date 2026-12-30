@@ -410,3 +410,30 @@ test_that("a run's configuration sets what a compaction keeps", {
                list(keep = 0.3, recent = 6L, keep_steps = 2L, summary_max_output = 800L,
                     summary_effort = "low"))
 })
+
+test_that("what a test run does to tracked files is not in the patch", {
+  skip_if_no_agent()
+  logs <- "cat('ran\\n', file = '../../data/log.txt', append = TRUE)\n"
+  repo <- ag_toy_fix_repo(list("data/log.txt" = "log\n", "tests/testthat/helper-log.R" = logs))
+  res <- ag_toy_run(ag_fix_script(), repo = repo)
+  expect_identical(res$status, "passed")
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  expect_no_match(res$patch, "log.txt", fixed = TRUE)
+  # The model's own changes come back as it left them, the rest as the base has it.
+  sb <- ag_sandbox(ag_toy_fix_repo(list("data/log.txt" = "log\n", "data/gone.txt" = "here\n", "b.txt" = "b\n")))
+  withr::defer(sb$dispose())
+  sb$write("b.txt", "mine\n")
+  sb$write("new/c.txt", "c\n")
+  sb$remove("data/log.txt")
+  before <- sb$diff()
+  harnessr:::ag_exec_tidy(sb, {
+    sb$write("b.txt", "theirs\n")
+    unlink(file.path(sb$root, "new"), recursive = TRUE, expand = FALSE)
+    sb$remove(c("data/gone.txt", "R/a.R"))
+    sb$write("data/log.txt", "again\n")
+  })
+  expect_identical(sb$diff(), before)
+  # A file named in `leave` stays as the run left it, for the caller to judge.
+  harnessr:::ag_exec_tidy(sb, sb$write("tests/testthat/test-a.R", "# nothing\n"), leave = "tests/")
+  expect_identical(sb$changed("tests/")$path, "tests/testthat/test-a.R")
+})

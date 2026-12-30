@@ -1219,7 +1219,8 @@ tool_run_tests <- function(args, ctx) {
   }
   res <- ag_exec_tidy(ctx$sandbox, ctx$sandbox$exec(argv,
                                                      timeout = ctx$timeout %ag||% 300,
-                                                     parse = "testthat"))
+                                                     parse = "testthat"),
+                      leave = ctx$policy$protected)
   verdict <- hr_tests_verdict(res)
   ag_observation(c(sprintf("Tests: %s. %s", verdict$status, verdict$detail),
                    hr_command_digest(res)),
@@ -1229,10 +1230,13 @@ tool_run_tests <- function(args, ctx) {
 #' Run `code` (a test run) and remove the files it left in the workspace,
 #' such as the `_problems/` folder and `testthat-problems.rds` that testthat
 #' writes when a test fails: they are the harness's, not the model's, and
-#' would otherwise end up in the patch, under the protected tests.
+#' would otherwise end up in the patch, under the protected tests. A file it
+#' changed or deleted is put back for the same reason. What it did under the
+#' paths `leave` stays, for a caller that judges changes to protected paths.
 #' @noRd
-ag_exec_tidy <- function(sb, code) {
+ag_exec_tidy <- function(sb, code, leave = character(0)) {
   before <- sb$files()
+  held <- ag_tidy_hold(sb)
   on.exit({
     new <- setdiff(sb$files(), before)
     if (length(new)) {
@@ -1250,8 +1254,60 @@ ag_exec_tidy <- function(sb, code) {
         }
       }
     }
+    ag_tidy_undo(sb, held, leave)
   }, add = TRUE)
   force(code)
+}
+
+#' The files that differ from the base, and what the diff would lose of them:
+#' `changed`, their names, and `was`, the bytes and the mode of each that is a
+#' regular file. NULL when git cannot say, as for a file that may not be read.
+#' @noRd
+ag_tidy_hold <- function(sb) {
+  if (!is.function(sb$changed) || !is.function(sb$restore)) return(NULL)
+  changed <- ag_tidy_changed(sb)
+  if (is.null(changed)) return(NULL)
+  # An ignored file is in no patch, and there may be many, so none is kept.
+  keep <- setdiff(changed$path, sb$left_out())
+  link <- ag_readlink(file.path(sb$root, keep))
+  keep <- keep[is.na(link) | !nzchar(link)]
+  list(changed = changed$path, was = ag_tidy_state(sb, keep))
+}
+
+#' @noRd
+ag_tidy_changed <- function(sb) tryCatch(sb$changed("."), ag_sandbox_error = function(e) NULL)
+
+#' The bytes and the mode of each of the files `paths`, NULL for one that is not there or
+#' is no regular file.
+#' @noRd
+ag_tidy_state <- function(sb, paths) {
+  out <- lapply(paths, function(p) {
+    f <- file.path(sb$root, p)
+    if (file.exists(f) && !dir.exists(f)) {
+      tryCatch(list(bytes = sb$read_raw(p), mode = file.mode(f)), error = function(e) NULL)
+    }
+  })
+  names(out) <- paths
+  out
+}
+
+#' Put back what changed since ag_tidy_hold(): a file it holds as it was then,
+#' and any other as the base has it.
+#' @noRd
+ag_tidy_undo <- function(sb, held, leave = character(0)) {
+  if (is.null(held)) return(invisible(NULL))
+  now <- ag_tidy_changed(sb)
+  if (is.null(now)) return(invisible(NULL))
+  ours <- function(paths) !vapply(paths, ag_policy_under, NA, protected = leave)
+  fresh <- now[!now$path %in% held$changed & ours(now$path), , drop = FALSE]
+  if (NROW(fresh)) sb$restore(fresh)
+  was <- Filter(Negate(is.null), held$was[ours(names(held$was))])
+  left <- ag_tidy_state(sb, names(was))
+  for (p in names(was)[!vapply(names(was), function(p) identical(was[[p]], left[[p]]), NA)]) {
+    sb$write(p, was[[p]]$bytes)
+    Sys.chmod(file.path(sb$root, p), was[[p]]$mode, use_umask = FALSE)
+  }
+  invisible(NULL)
 }
 
 #' The rules a tool's conformance check applies to its observation.

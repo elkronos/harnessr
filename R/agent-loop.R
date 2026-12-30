@@ -710,7 +710,10 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
     }, own = own)
   })
   aside <- if (is.function(sb$left_out) && is.function(sb$without)) sb$left_out(harness = TRUE)
-  tests <- function() ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
+  tests <- function() {
+    # What it did to protected paths is for ag_gate_protect() to see.
+    ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go(), leave = ctx$policy$protected)
+  }
   res <- if (length(aside)) sb$without(aside, tests()) else tests()
   undone <- if (isFALSE(ctx$gate_recheck)) character(0) else ag_gate_protect(ctx, held, swapped)
   if (!length(undone)) {
