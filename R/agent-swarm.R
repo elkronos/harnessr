@@ -73,8 +73,8 @@
 #' @param ... Ignored.
 #' @return An object of class `ag_swarm_arm`, for the `arms` of
 #'   [hr_experiment()]. Its hash covers `config` and `parts`. A planner is
-#'   hashed as its model and limits. A function that another function made is
-#'   hashed as its code and the values that code reads (see [hr_arm()]), so
+#'   hashed as its model, its limits and the `extra_body` of its client. A
+#'   function that another function made is hashed as its code and the values that code reads (see [hr_arm()]), so
 #'   two made with different values are two arms, and one made again in
 #'   another session is the same arm. Of an environment among those values
 #'   nothing is hashed, and of a function inside a list only its code. A

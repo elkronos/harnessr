@@ -182,7 +182,9 @@ flow_saved <- function(save_dir, name, item, base) {
   ledgers <- flow_ledgers(dir, arm)
   count <- max(0L, as.integer(sub("^.*-([0-9]+)[.]txt$", "\\1", basename(ledgers))))
   who <- base[["client"]]
-  who <- if (is.list(who)) list(who[["api"]], who[["base_url"]], who[["model"]])
+  who <- if (is.list(who)) {
+    c(list(who[["api"]], who[["base_url"]], who[["model"]]), client_extra_hash(who))
+  }
   stem <- function(n, node, given) {
     key <- hr_hash(c(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
                           given$answer), given$gets))

@@ -532,3 +532,26 @@ test_that("a worker leaves a result to the run when it cannot judge or finish it
   expect_type(got$print, "character")
   expect_identical(list.files(dir), "kept.rds")
 })
+
+test_that("a saved step runs again when the client's extra_body changed, and only then", {
+  dir <- withr::local_tempdir()
+  ran <- 0
+  # As an HTTP client would, this one answers by the fields it sends.
+  go <- function(extra = list()) {
+    cl <- hr_mock_client(function(m, p) {
+      ran <<- ran + 1
+      paste("effort", if (length(extra)) extra$reasoning$effort else "none")
+    })
+    cl$extra_body <- extra
+    flow <- hr_flow(one = ag_step("one", "Job."), name = "effort", max_usd = 1, save_dir = dir)
+    flow$run("x", list(client = cl, trace = hr_trace()))$text
+  }
+  effort <- function(x) list(reasoning = list(effort = x))
+  expect_identical(go(effort("low")), "effort low")
+  expect_identical(go(effort("high")), "effort high")
+  expect_identical(go(), "effort none")
+  expect_identical(ran, 3)
+  # Each is still there for the client it came from.
+  expect_identical(c(go(effort("low")), go(effort("high")), go()), c("effort low", "effort high", "effort none"))
+  expect_identical(ran, 3)
+})

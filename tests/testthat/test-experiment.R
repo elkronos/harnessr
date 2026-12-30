@@ -818,3 +818,20 @@ test_that("run_usd may be given for each task, and each run is held at its own",
                                                 n_tasks = 3L, seeds = 1L, run_usd = each))
   expect_equal(pilot$arms$usd_per_run_max, 1)
 })
+
+test_that("a restart whose client has another extra_body is refused, and its value is not on file", {
+  dir <- withr::local_tempdir()
+  go <- function(extra, tasks) {
+    client <- hr_client("gpt-4o", api_key = "k", base_url = "https://gateway.example/v1", extra_body = extra)
+    runner <- structure(function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0),
+                        details = list(client = client))
+    hr_experiment(list(a = hr_arm("a", function(x, ctx) x)), tasks, seeds = 1, runner = runner, dir = dir,
+                  max_usd = 1, run_usd = 0.1)
+  }
+  tasks <- list(t1 = list(id = "t1"), t2 = list(id = "t2"))
+  go(list(note = "private words"), tasks[1])
+  expect_identical(nrow(as.data.frame(go(list(note = "private words"), tasks))), 2L)
+  expect_error(go(list(note = "other words"), tasks), class = "hr_experiment_changed")
+  expect_error(go(list(), tasks), class = "hr_experiment_changed")
+  expect_no_match(readLines(file.path(dir, "experiment.json")), "private words", fixed = TRUE)
+})

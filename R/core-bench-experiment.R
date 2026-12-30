@@ -201,8 +201,8 @@
 #'
 #' A runner says what it runs in a `details` attribute, a named list; those
 #' of [gr_experiment_runner()] and the coding agent carry one. A client in
-#' it is recorded by its model, API and host. A runner without details is
-#' not checked.
+#' it is recorded by its model, API and host, and by a hash of its
+#' `extra_body` when it has one. A runner without details is not checked.
 #'
 #' **Arms that repeat another.** Two arms with the same hash run the same
 #' configuration, so a difference between them is rerun noise. That is
@@ -1654,7 +1654,8 @@ exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
 }
 
 #' A named list as single strings. A client becomes three entries, its
-#' model, API and host; anything else that is not a plain value is recorded
+#' model, API and host, and a fourth, the hash of its `extra_body`, when it has
+#' one; anything else that is not a plain value is recorded
 #' by its class. A credential in it is masked (see exp_mask()).
 #' @noRd
 exp_plain <- function(x, mask = TRUE) {
@@ -1666,6 +1667,7 @@ exp_plain <- function(x, mask = TRUE) {
       out[[paste0(n, "_model")]] <- as_chr1(v[["model", exact = TRUE]], "")
       out[[paste0(n, "_api")]] <- as_chr1(v[["api", exact = TRUE]], class(v)[1])
       out[[paste0(n, "_host")]] <- exp_url_host(v[["base_url", exact = TRUE]])
+      out[[paste0(n, "_extra_body")]] <- client_extra_hash(v)$extra_body
     } else {
       if (mask) v <- exp_mask(n, v)
       out[[n]] <- if (is.atomic(v)) paste(with_plain_numbers(format(v, digits = 15, trim = TRUE)),
