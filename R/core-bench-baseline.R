@@ -243,6 +243,7 @@ nb_predict <- function(fit, X) stats::plogis(drop(fit$b0 + X %*% fit$w))
 #' Labels as a factor with at least two levels and no missing values.
 #' @noRd
 baseline_labels <- function(labels, n) {
+  labels <- int64_text(labels)
   if (length(labels) != n) {
     gr_abort(sprintf("`labels` has %d values for %d texts.", length(labels), n),
              class = "gr_bad_setting")
@@ -361,6 +362,7 @@ hr_baseline_classifier <- function(texts, labels, folds = 5, cluster = NULL, see
   }
   note <- character()
   if (!is.null(cluster)) {
+    cluster <- plain_int64(cluster)
     if (length(cluster) != n || unnamed_cluster(cluster)) {
       gr_abort("`cluster` must have one non-missing value per text.", class = "gr_bad_setting")
     }
@@ -460,6 +462,7 @@ print.hr_baseline_classifier <- function(x, ...) {
 #' Relevance labels as 0/1, for the ranker and the stopping test.
 #' @noRd
 relevance_labels <- function(labels, n = length(labels), what = "labels") {
+  labels <- int64_numbers(labels)
   if (length(labels) != n) {
     gr_abort(sprintf("`%s` has %d values for %d texts.", what, length(labels), n),
              class = "gr_bad_setting")

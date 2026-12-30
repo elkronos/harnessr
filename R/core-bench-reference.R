@@ -192,7 +192,7 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
   labels <- as.list(by_id(per_item(plain_int64(labels), "labels", recycle = FALSE), "labels"))
   names(labels) <- ids
   if (missing(cluster) || is.null(cluster) || !is.atomic(cluster) ||
-      unnamed_cluster(cluster)) {
+      unnamed_cluster(cluster <- int64_text(cluster))) {
     gr_abort("`cluster` must give each item a cluster, with no NA or blank.", class = "hr_bad_reference")
   }
   cluster <- with_plain_numbers(as.character(by_id(per_item(cluster, "cluster"), "cluster")))
@@ -216,7 +216,7 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
     if (!is.atomic(strata) || anyNA(strata)) {
       gr_abort("`strata` must give each item a stratum, with no NA.", class = "hr_bad_reference")
     }
-    strata <- by_id(per_item(strata, "strata", recycle = FALSE), "strata")
+    strata <- by_id(per_item(int64_text(strata), "strata", recycle = FALSE), "strata")
     strata <- with_plain_numbers(as.character(strata))
   }
   if (!is.null(coders)) {
@@ -224,7 +224,8 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
       gr_abort(sprintf("`coders` must be a matrix or data frame with one row per item (%d).", n),
                class = "hr_bad_reference")
     }
-    coders <- as.data.frame(coders, stringsAsFactors = FALSE)
+    if (is.matrix(coders)) coders <- plain_int64(coders)
+    coders <- int64_columns(as.data.frame(coders, stringsAsFactors = FALSE))
     rownames(coders) <- ids
   }
   ref <- list(ids = ids, items = payload, labels = labels, cluster = cluster, split = split,

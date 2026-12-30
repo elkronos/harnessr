@@ -273,3 +273,17 @@ test_that("the bootstrap error of a stratified total is the textbook one", {
   expect_equal(r$estimate, 4 * sum(x))
   expect_equal(r$se, sqrt(20^2 * (1 - 5 / 20) * var(x) / 5), tolerance = 0.05)
 })
+
+test_that("clusters, strata and coders of a reference in 64-bit integers are read as their values", {
+  items <- list(q1 = "a", q2 = "b")
+  codes <- data.frame(x = 1:2, y = 2:3)
+  make <- function(f) {
+    codes[] <- lapply(codes, f)
+    hr_reference(items, 1:2, cluster = f(c(100000L, -3L)), strata = f(c(5L, 6L)), coders = codes)
+  }
+  got <- make(as_int64)
+  want <- make(as.integer)
+  expect_identical(got$cluster, c("100000", "-3"))
+  expect_identical(got$strata, want$strata)
+  expect_equal(got$coders, want$coders)
+})

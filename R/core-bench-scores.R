@@ -497,7 +497,11 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
                     status = status_v[k], started_utc = times$started[k],
                     completed_utc = times$completed[k], seconds = secs[k], row = rows[k],
                     stringsAsFactors = FALSE)
-  for (col in keep) out[[col]] <- data[[col]][k]
+  for (col in keep) {
+    v <- data[[col]]
+    # With 'bit64' not loaded, `[` drops the class and leaves the raw bits.
+    out[[col]] <- if (inherits(v, "integer64")) structure(unclass(v)[k], class = "integer64") else v[k]
+  }
   rownames(out) <- NULL
   attr(out, "scale") <- sc$scale
   if (sc$kind == "rubric") attr(out, "rubric_sha256") <- sc$scale$rubric_sha256
@@ -686,6 +690,7 @@ scores_scale <- function(scale) {
 #' with 17 significant digits otherwise.
 #' @noRd
 scores_cells <- function(v, exact = FALSE) {
+  v <- plain_int64(v)
   if (is.factor(v)) v <- as.character(v)
   if (inherits(v, "POSIXt")) v <- format(v, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   if (is.numeric(v)) {
@@ -717,6 +722,8 @@ scores_ids <- function(v) scores_cells(v, exact = TRUE)
 #' in the file may already be one number here.
 #' @noRd
 scores_id_too_large <- function(v) {
+  # A 64-bit integer holds every digit of the id.
+  v <- plain_int64(v)
   if (!is.numeric(v) || is.factor(v) || inherits(v, c("POSIXt", "Date"))) {
     return(rep(FALSE, length(v)))
   }
@@ -740,6 +747,7 @@ scores_ids_checked <- function(v, arg) {
 #' number. Hex, Inf and NaN are not numbers here.
 #' @noRd
 scores_numbers <- function(v) {
+  v <- int64_numbers(v)
   if (is.numeric(v) && !is.factor(v)) {
     v <- as.numeric(v)
     v[!is.finite(v)] <- NA_real_
@@ -807,7 +815,7 @@ scores_time <- function(v) {
 #' @noRd
 scores_hashed_columns <- function(data, used) {
   cols <- lapply(used, function(nm) {
-    v <- data[[nm]]
+    v <- plain_int64(data[[nm]])
     if (is.factor(v)) v <- as.character(v)
     if (inherits(v, "POSIXt")) {
       v <- ifelse(is.na(v), NA_character_,
@@ -1293,6 +1301,7 @@ scores_judged <- function(judged) {
                 config_hash = vapply(judged, function(j) as.character(j$config_hash)[1],
                                      character(1), USE.NAMES = FALSE))
   } else if (is.data.frame(judged)) {
+    judged <- int64_columns(judged)
     if (!all(c("item_id", "judge") %in% names(judged))) {
       scores_setting("A `judged` data frame needs the columns `item_id` and `judge`.")
     }

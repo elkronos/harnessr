@@ -898,6 +898,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                               inclusion_prob = NULL, ceiling = NULL, registration = NULL,
                               cluster = NULL) {
   check_judge_config(judge_config)
+  cluster <- plain_int64(cluster)
   if (!is.null(cluster) && (!is.data.frame(labels) || length(cluster) != nrow(labels) ||
                             unnamed_cluster(cluster))) {
     gr_abort("`cluster` must give the cluster of every row of `labels`, with no NA or blank.",
@@ -1001,7 +1002,7 @@ validation_clustered <- function(cluster, pos_j, pos_h, B, conf, seed) {
 validation_label_table <- function(labels) {
   cols <- intersect(.hr_validation_label_cols, names(labels))
   out <- lapply(cols, function(nm) {
-    v <- labels[[nm]]
+    v <- int64_text(labels[[nm]])
     if (is.factor(v) || !is.null(attr(v, "class", exact = TRUE)) ||
         !(is.logical(v) || is.numeric(v) || is.character(v)) ||
         (is.double(v) && any(is.nan(v) | is.infinite(v)))) {
@@ -1053,7 +1054,7 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
   }
   # Columns by exact name: `$` on a data frame would take `consistently_long`
   # for a missing `consistent`.
-  column <- function(nm) if (nm %in% names(labels)) labels[[nm]] else NULL
+  column <- function(nm) if (nm %in% names(labels)) plain_int64(labels[[nm]]) else NULL
   pass_levels <- parts$pass_levels
   by_pass_levels <- by_grade <- FALSE
   if (!is.null(resolved)) {
@@ -1853,6 +1854,9 @@ judge_not_admitted_first <- function() {
 #' hr_judge_ppi(judge, human)
 hr_judge_ppi <- function(judge_scores, human_labels, inclusion_prob = NULL, conf = 0.95,
                          tune = TRUE, cluster = NULL) {
+  judge_scores <- int64_numbers(judge_scores)
+  human_labels <- int64_numbers(human_labels)
+  cluster <- plain_int64(cluster)
   if (is.logical(judge_scores)) judge_scores <- as.numeric(judge_scores)
   if (!is.numeric(judge_scores) || !length(judge_scores) || anyNA(judge_scores)) {
     gr_abort("`judge_scores` must be numeric (or logical) with no NA.", class = "gr_bad_setting")

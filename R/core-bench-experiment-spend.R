@@ -72,7 +72,7 @@ exp_outcome <- function(df, outcome) {
     gr_abort(sprintf("The results have no column %s.", paste(format(outcome), collapse = " ")),
              class = "gr_bad_setting")
   }
-  v <- df[[outcome]]
+  v <- int64_numbers(df[[outcome]])
   if (is.logical(v)) return(as.numeric(v))
   if (!is.numeric(v)) {
     gr_abort(sprintf("Column `%s` holds text, so it cannot be an outcome.", outcome),
@@ -195,7 +195,7 @@ exp_matched <- function(df, others, reference, unit, accept, budget, conf, gold 
 #' do so by their unit.
 #' @noRd
 exp_is_share <- function(df, outcome) {
-  v <- df[[outcome]]
+  v <- int64_numbers(df[[outcome]])
   is.logical(v) || (!outcome %in% c("spent_usd", "seconds") && all(v %in% c(0, 1, NA)))
 }
 

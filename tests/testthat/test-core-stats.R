@@ -675,3 +675,28 @@ test_that("`positive` may be a number written in full or not", {
   expect_identical(rownames(ag$table), c("100000", "200000"))
   expect_equal(ag$stats$estimate[ag$stats$statistic == "observed agreement"], 39 / 40)
 })
+
+test_that("counts and numeric labels in 64-bit integers are read as their values", {
+  for (method in c("wilson", "clopper_pearson", "jeffreys")) {
+    expect_identical(hr_prop_ci(as_int64(c(0, 5, 10)), as_int64(10), method),
+                     hr_prop_ci(c(0, 5, 10), 10, method))
+  }
+  expect_error(hr_prop_ci(as_int64(NA), 10), "NA", class = "gr_bad_setting")
+  set.seed(8)
+  truth <- sample(1:5, 50, replace = TRUE)
+  near <- function() pmin(5, pmax(1, truth + sample(-1:1, 50, replace = TRUE)))
+  people <- data.frame(a = near(), b = near(), c = near())
+  people$b[3] <- NA
+  model <- near()
+  wide <- people
+  wide$b <- as_int64(people$b)
+  for (metric in c("neg_rmse", "accuracy")) {
+    want <- hr_alt_test(model, people, "expert", metric = metric)
+    expect_identical(hr_alt_test(model, wide, "expert", metric = metric), want)
+    expect_identical(hr_alt_test(as_int64(model), people, "expert", metric = metric), want)
+    whole <- as.matrix(people)
+    whole[] <- as_int64(as.vector(whole))
+    class(whole) <- "integer64"
+    expect_identical(hr_alt_test(model, whole, "expert", metric = metric), want)
+  }
+})

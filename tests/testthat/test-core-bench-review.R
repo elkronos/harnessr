@@ -445,3 +445,15 @@ test_that("allocation holds when n times a stratum passes the integer range", {
                    c(15000L, 5000L))
   expect_identical(harnessr:::review_alloc_equal(rep(1000000L, 2200L), 4400L), rep(2L, 2200L))
 })
+
+test_that("priorities and strata in 64-bit integers are read as their values", {
+  x <- data.frame(p = c(-1, 5, 3))
+  x$wide <- as_int64(x$p)
+  expect_identical(harnessr:::review_priority(x, "wide"), x$p)
+  expect_identical(harnessr:::review_priority(x, x$wide), x$p)
+  expect_identical(harnessr:::review_strata(x, "wide"), c("-1", "5", "3"))
+  expect_identical(harnessr:::review_strata(x, x$wide), c("-1", "5", "3"))
+  expect_identical(harnessr:::exp_outcome(x, "wide"), x$p)
+  x$wide <- as_int64(c(1, 0, 1))
+  expect_true(harnessr:::exp_is_share(x, "wide"))
+})

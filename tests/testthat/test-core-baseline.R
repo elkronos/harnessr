@@ -223,3 +223,9 @@ test_that("the ranker is reproducible, batches its refits and checks seed_n", {
   expect_error(hr_baseline_ranker(texts, labels, seed_n = c(0, 1)), class = "gr_bad_setting")
   expect_error(hr_baseline_ranker(texts, labels + 1), class = "gr_bad_setting")
 })
+
+test_that("labels in 64-bit integers are read as their values", {
+  y <- rep(c(1, 0), 20)
+  expect_identical(harnessr:::relevance_labels(as_int64(y)), y)
+  expect_identical(levels(harnessr:::baseline_labels(as_int64(c(100000, 7)), 2)), c("100000", "7"))
+})

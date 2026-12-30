@@ -537,3 +537,31 @@ test_that("the risk curve takes no scan per distinct score", {
   used <- cpu_time(harnessr:::risk_curve(seq_len(n) / n, rep(c(TRUE, FALSE), n / 2)))
   expect_lt(used, 3)
 })
+
+test_that("64-bit integers are recorded and calibrated as their values", {
+  tr <- hr_trace()
+  hr_signal("s", as_int64(7), tr, item_id = as_int64(100000), refs = list(page = as_int64(3)))
+  got <- hr_signals(tr)
+  expect_identical(got$value, "7")
+  expect_identical(got$score, 7)
+  expect_identical(got$type, "numeric")
+  expect_identical(got$item_id, "100000")
+  expect_identical(got$refs, "{\"page\":3}")
+  expect_error(hr_signal("s", as_int64(c(1, NA))), "NA", class = "gr_bad_setting")
+  # A large one stays a number.
+  expect_identical(hr_signal("s", as_int64("4000000000000000"))$value, 4e15)
+
+  set.seed(3)
+  n <- 400
+  score <- sample(0:100, n, replace = TRUE)
+  graded <- data.frame(item_id = seq_len(n), cluster = rep(1:200, 2), score = score,
+                       correct = as.integer(runif(n) < score / 100),
+                       answerable = rep(c(0, 1, 1, 1), n / 4))
+  wide <- graded
+  wide[] <- lapply(graded, as_int64)
+  fit <- function(g) harnessr:::graded_items(g, "s")
+  expect_identical(fit(wide), fit(graded))
+  # Rows of another split are left out first.
+  graded$split <- wide$split <- rep(c("calibration", "test"), n / 2)
+  expect_identical(fit(wide), fit(graded))
+})

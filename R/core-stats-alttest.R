@@ -103,6 +103,7 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
     gr_abort("`human_labels` must be a matrix or data frame, items in rows and annotators in columns.",
              class = "gr_bad_setting")
   }
+  if (is.matrix(human_labels)) human_labels <- plain_int64(human_labels)
   H <- as.data.frame(human_labels, stringsAsFactors = FALSE)
   if (ncol(H) < 3L) {
     gr_abort(sprintf("The test needs at least 3 human annotators; `human_labels` has %d.", ncol(H)),
@@ -124,6 +125,8 @@ hr_alt_test <- function(model_labels, human_labels, expertise, epsilon = NULL, q
                      what), class = "gr_bad_setting")
   }
   if (metric == "neg_rmse") {
+    H[] <- lapply(H, int64_numbers)
+    model_labels <- int64_numbers(model_labels)
     ok_num <- function(v) is.numeric(v) || all(is.na(v))
     if (!ok_num(model_labels) || !all(vapply(H, ok_num, logical(1)))) {
       gr_abort("The neg_rmse metric needs numeric labels.", class = "gr_bad_setting")

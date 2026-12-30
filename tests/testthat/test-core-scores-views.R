@@ -374,3 +374,21 @@ test_that("a reference built from scores works, and a locked one still refuses a
   expect_identical(length(fresh$ids), 6L)
   expect_false(isTRUE(fresh$.lock$locked))
 })
+
+test_that("verdicts and adjudications in 64-bit integers are read as their values", {
+  s <- views_scores(item = c("1", "1", "2"), rater = c("a", "b", "a"), value = c(1, 2, 3),
+                    scale = "numeric")
+  adj <- data.frame(item_id = 1)
+  adj$item_id <- as_int64(1)
+  adj$value <- as_int64(2)
+  expect_identical(hr_scores_consensus(s, "adjudicated", adjudication = adj)$value, c(2, 3))
+  cfg <- hr_judge_config("mock-judge", "Right?", mode = "grade")
+  judged <- data.frame(row = 1:2)
+  judged$item_id <- as_int64(1:2)
+  judged$judge <- as_int64(c(4, 5))
+  judged$consistent <- as_int64(c(1, NA))
+  got <- suppressMessages(hr_scores_judge_labels(s, judged, judge_config = cfg))
+  expect_identical(got$item_id, c("1", "2"))
+  expect_identical(got$judge, c(4, 5))
+  expect_identical(got$consistent, c(TRUE, NA))
+})

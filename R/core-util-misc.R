@@ -564,6 +564,34 @@ plain_int64 <- function(v) {
   out
 }
 
+#' A `bit64::integer64` vector of quantities as ordinary numbers, whatever its
+#' size; anything else as it is. For ids and labels use int64_text() or
+#' plain_int64(), which keep every digit.
+#' @noRd
+int64_numbers <- function(v) {
+  if (!inherits(v, "integer64")) return(v)
+  v <- plain_int64(v)
+  storage.mode(v) <- "double"
+  v
+}
+
+#' A `bit64::integer64` vector of ids as text with every digit; anything else
+#' as it is.
+#' @noRd
+int64_text <- function(v) {
+  if (!inherits(v, "integer64")) return(v)
+  stats::setNames(split_id_text(v), names(v))
+}
+
+#' A data frame with its `bit64::integer64` columns as plain_int64() gives
+#' them. Done before rows are taken: with 'bit64' not loaded, `[` drops the
+#' class and leaves the raw bits.
+#' @noRd
+int64_columns <- function(df) {
+  for (i in which(vapply(df, inherits, logical(1), "integer64"))) df[[i]] <- plain_int64(df[[i]])
+  df
+}
+
 #' Whether any of these cluster names is NA or blank text. An unfilled cell of a
 #' sheet names no cluster, and read as a name it made one cluster of every item
 #' whose cluster is unknown, which narrows an interval for no reason.

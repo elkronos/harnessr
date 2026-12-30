@@ -448,3 +448,25 @@ test_that("a line of spaces is skipped as an empty row, and a short row names it
   e <- tryCatch(hr_scores_read(f), hr_bad_scores = function(e) e)
   expect_identical(e$problems$reason, "The row has 1 cell; the header has 3.")
 })
+
+test_that("64-bit integer columns are read as their values", {
+  d <- data.frame(q = c(1, 1, 100000), r = c(7, 8, 7), v = c(5, 4, 1), s = c(30, 60, 90))
+  wide <- d
+  wide[] <- lapply(d, as_int64)
+  read <- function(d, ...) hr_scores(d, item = "q", rater = "r", value = "v", seconds = "s", ...)
+  for (scale in list(1:5, "numeric", NULL)) {
+    want <- read(d, scale = scale)
+    got <- read(wide, scale = scale)
+    expect_identical(as.list(got)[1:8], as.list(want)[1:8])
+    expect_identical(attr(got, "source_sha256"), attr(want, "source_sha256"))
+  }
+  # Every digit of a long id is kept, where a double may round it.
+  wide$q <- as_int64(c("9007199254740993", "9007199254740992", "-5"))
+  expect_identical(read(wide)$item_id, c("9007199254740993", "9007199254740992", "-5"))
+  wide$v[2] <- as_int64(NA)
+  expect_error(read(wide), "`v` is empty", class = "hr_bad_scores")
+  # A kept column stays as it was given.
+  wide <- data.frame(item_id = "a", rater_id = c("x", "y"), value = 1)
+  wide$n <- as_int64(c(3, 4))
+  expect_identical(hr_scores(wide, keep = "n")$n, as_int64(c(3, 4)))
+})
