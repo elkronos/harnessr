@@ -27,8 +27,11 @@
 #'
 #' @section How the study is sized:
 #' With `size_by = "gate"`, the default, the number of tasks is the fewest
-#' at which [hr_gate()] with its defaults passes equal arms with probability
-#' `power`. The search starts at the larger of two bounds: the closed form
+#' at which the accuracy test of [hr_gate()] with its defaults passes equal
+#' arms with probability `power`. When the comparison also needs the new arm to
+#' cost less (`cost_test`), that is a second condition, which `power` does not
+#' cover: arms of equal accuracy and equal cost fail it.
+#' The search starts at the larger of two bounds: the closed form
 #' of [hr_n_needed()], and the tasks the gate needs for the margin when no
 #' task differs (36 for a margin of 0.10 and 72 for 0.05), since the gate
 #' never gives an interval narrower than that. From there the power is
@@ -83,6 +86,11 @@
 #'   With a rule, `search_tasks` may not be empty and `settings` may list only
 #'   what a profile may hold (see [hr_register_profile()]). Both are checked
 #'   before the model is asked.
+#' @param cost_test Whether the comparison registered in `spec` also needs the
+#'   new arm to cost less per run than the reference, as in [hr_contrast()].
+#'   `TRUE` is the default; the design's `note` then says so. Give `FALSE`
+#'   when the goal is accuracy alone: a registered comparison cannot be
+#'   changed once there are results. Only used with `base`.
 #' @return An object of class `hr_study_design`: a list with `hypothesis`,
 #'   `new` and `reference` (each a name and settings), `margin`, `n_tasks`,
 #'   `seeds`, `runs`, `cost_usd`, `max_usd`, `runnable`, `why` (when not
@@ -91,8 +99,9 @@
 #'   margin when no task differs), `power` (the gate's exact power at
 #'   `n_tasks` under the model above, `NA` when the design is too large to
 #'   enumerate), `power_target`, `expected_discordant` and `note`. With
-#'   `base` it also has `spec`, `NULL` when the design is not runnable: a list
-#'   with `proposal` (the registered [hr_propose()] proposal, which records
+#'   `base` it also has `cost_test`, and `spec`, `NULL` when the design is not
+#'   runnable: a list with `proposal` (the registered [hr_propose()] proposal,
+#'   which records
 #'   `n_tasks` and `seeds` as its planned size: run that many and gate them
 #'   once, since a sign-off rule refuses any other number), `experiment`
 #'   (the `arms`, `seeds`, `max_usd`, `run_usd` and `contrasts` of
@@ -115,8 +124,12 @@
 hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run_usd, max_usd,
                             margin = 0.05, seeds = 1L, model = NULL, trace = NULL,
                             power = 0.8, size_by = c("gate", "formula"),
-                            base = NULL, search_tasks = character(0), signoff_rule = NULL) {
+                            base = NULL, search_tasks = character(0), signoff_rule = NULL,
+                            cost_test = TRUE) {
   size_by <- match.arg(size_by)
+  if (!isTRUE(cost_test) && !isFALSE(cost_test)) {
+    gr_abort("`cost_test` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   if (!is_nonblank(goal)) gr_abort("`goal` must say what the study should find out.",
                                    class = "gr_bad_setting")
   if (!is.list(settings) || !length(settings) || is.null(names(settings))) {
@@ -254,7 +267,17 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
                  n_floor = size$n_floor, power = size$power, power_target = power,
                  expected_discordant = n_tasks * p_disc, note = size$note)
   if (!is.null(base)) {
-    out["spec"] <- list(if (out$runnable) design_spec(out, base, run_usd, search_tasks, signoff_rule))
+    out$cost_test <- cost_test
+    # The registered comparison cannot be changed after the runs, so say it now.
+    if (cost_test) {
+      out$note <- paste(c(out$note[nzchar(out$note)], paste0(
+        "the registered comparison also needs the new arm to cost less per run than the reference, or ",
+        "the gate fails it; the power is of the accuracy test alone. Give cost_test = FALSE to ",
+        "register the accuracy test alone")), collapse = "; ")
+    }
+    out["spec"] <- list(if (out$runnable) {
+      design_spec(out, base, run_usd, search_tasks, signoff_rule, cost_test)
+    })
   }
   structure(out, class = "hr_study_design")
 }
@@ -297,14 +320,14 @@ design_arm <- function(base, settings = list()) {
 
 #' A design as the arguments of hr_experiment() and a registered proposal.
 #' @noRd
-design_spec <- function(d, base, run_usd, search_tasks, signoff_rule) {
+design_spec <- function(d, base, run_usd, search_tasks, signoff_rule, cost_test = TRUE) {
   arms <- list(design_arm(base, d$new$settings), design_arm(base, d$reference$settings))
   names(arms) <- c(d$new$name, d$reference$name)
   changed <- hr_config_diff(arms[[2]], arms[[1]])$setting
   if (!length(changed)) {
     gr_abort("The design's two arms are the same configuration.", class = "hr_design_failed")
   }
-  contrast <- hr_contrast(d$new$name, d$reference$name, margin = d$margin)
+  contrast <- hr_contrast(d$new$name, d$reference$name, margin = d$margin, cost_test = cost_test)
   proposal <- hr_propose(d$new$name, contrast, change = arms[[1]]$values[changed],
                          hypothesis = d$hypothesis, search_tasks = search_tasks,
                          max_usd = d$max_usd, signoff_rule = signoff_rule)
@@ -452,7 +475,9 @@ print.hr_study_design <- function(x, ...) {
       rule = "the fewest clusters the sign-off rule asks for",
       power = sprintf("the gate's power (closed form: %d, no task differing: %d)",
                       x$n_formula, x$n_floor)),
-      if (is.na(x$power)) "" else sprintf("; the gate passes equal arms %.0f%% of the time",
+      if (is.na(x$power)) "" else sprintf("; %s equal arms %.0f%% of the time",
+                                           if (isTRUE(x$cost_test)) "the gate's accuracy test passes"
+                                           else "the gate passes",
                                            100 * x$power)))
     if (nzchar(x$note)) cat(sprintf("  Note: %s.\n", x$note))
   }
