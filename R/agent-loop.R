@@ -725,9 +725,11 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
     run <- go
     function() ag_without_own_tests(ctx, run(), own = own)
   })
-  # The model's own test files never run with the hidden tests.
+  # The model's own test files never run with the hidden tests. Where one has the
+  # name of a hidden file, ag_with_hidden() puts the hidden one in its place.
   if (hidden) go <- local({
     run <- go
+    own <- setdiff(own, names(ctx$hidden))
     function() ag_without_own_tests(ctx, {
       placed <- ag_gate_hold(sb, names(ctx$hidden))
       res <- run()
@@ -808,16 +810,16 @@ ag_gate_protect <- function(ctx, held = list(), swapped = character(0)) {
   if (counted) paths else character(0)
 }
 
-#' The test files the model added with new_tests on, relative to the root.
-#' A hidden file of the task is never one, also while it is in the workspace.
+#' The test files the model added with new_tests on, relative to the root. One may
+#' have the name of a hidden file, which the model cannot know. So this is read
+#' while the hidden files are not in the workspace.
 #' @noRd
 ag_own_tests <- function(ctx) {
   sb <- ctx$sandbox
   if (!isTRUE(ctx$policy$new_tests) || !is.function(sb$changed)) return(character(0))
   ch <- sb$changed("tests/")
   if (!NROW(ch)) return(character(0))
-  setdiff(ch$path[ch$status == "A" & vapply(ch$path, ag_own_test_path, logical(1))],
-          names(ctx$hidden))
+  ch$path[ch$status == "A" & vapply(ch$path, ag_own_test_path, logical(1))]
 }
 
 #' Run `code` with the model's own test files out of the workspace, and put

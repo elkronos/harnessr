@@ -113,13 +113,13 @@ test_that("with new_tests on, the hidden tests still run and decide", {
   expect_true(file.exists(file.path(res$run_dir, "own-tests", "tests/testthat/test-mine.R")))
 })
 
-test_that("ag_own_tests() never lists a hidden file", {
+test_that("ag_own_tests() lists a file of the model that has a hidden file's name", {
   skip_if_no_agent()
   hidden <- list("tests/testthat/test-hid.R" = "test_that('h', expect_true(TRUE))\n")
   ctx <- fix3_ctx(policy = ag_policy(new_tests = TRUE), hidden = hidden)
   ctx$sandbox$write("tests/testthat/test-mine.R", "test_that('m', expect_true(TRUE))\n")
-  ctx$sandbox$write("tests/testthat/test-hid.R", hidden[[1]])
-  expect_identical(harnessr:::ag_own_tests(ctx), "tests/testthat/test-mine.R")
+  ctx$sandbox$write("tests/testthat/test-hid.R", "test_that('mine too', expect_true(TRUE))\n")
+  expect_setequal(harnessr:::ag_own_tests(ctx), c("tests/testthat/test-mine.R", "tests/testthat/test-hid.R"))
 })
 
 test_that("the near-budget valve counts a resumed run against its whole caps", {
@@ -384,4 +384,23 @@ test_that("questions are found under the headings a model writes", {
   }
   expect_identical(read("Assumptions: f takes numbers", "Assumptions"), "f takes numbers")
   expect_identical(read("Assumption (1):\n1. no NA", "Assumptions"), "no NA")
+})
+
+test_that("a model's own test with a hidden test's name is not taken for tampering", {
+  skip_if_no_agent()
+  hidden <- list("tests/testthat/test-b.R" = "test_that('hidden', expect_equal(f(2), 3))\n")
+  own <- "test_that('mine', expect_equal(f(3), 4))\n"
+  script <- c(ag_fix_script()[1:2],
+              list(ag_turn(ag_tc("c3", "create", path = "tests/testthat/test-b.R", content = own)), "Fixed f."))
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy", hidden = hidden)
+  res <- ag_run(task, hr_script_client(script, fallback = function(m, p) "Done."),
+                hr_config("laptop", safety.new_tests = TRUE, safety.unattended = TRUE),
+                model = "mock-model", run_dir = tempfile("ag-run-"))
+  expect_identical(res$status, "passed")
+  expect_length(res$rounds, 1L)
+  expect_identical(as.integer(res$denials), 0L)
+  expect_identical(as.integer(res$calls), 4L)
+  # Its file is kept beside the run and is not in the patch.
+  expect_identical(paste0(readLines(file.path(res$run_dir, "own-tests", "tests/testthat/test-b.R")), "\n"), own)
+  expect_false(grepl("test-b.R", res$patch, fixed = TRUE))
 })
