@@ -352,7 +352,7 @@ test_that("the files of a patch are read with the old names of moved ones", {
 
 test_that("a planner whose own limit is below the session's reserve is asked", {
   withr::defer(hr_options(old))
-  old <- hr_options(verbose = FALSE, reserve_usd = 0.5)
+  old <- hr_options(verbose = FALSE, reserve_usd = 0.5, reserve_calls = 1000, max_calls = 2000)
   task <- ag_task(tool_repo(), "Fix f and g.", test = "testthat", id = "both")
   client <- tool_client(plan = '{"parts": [], "why": "Small."}')
   dir <- here_dir()

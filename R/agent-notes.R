@@ -446,6 +446,8 @@ ag_notes_propose <- function(notes, runs, client, model = NULL, max_usd = 1) {
   }
   dirs <- ag_note_run_dirs(runs)
   config <- hr_config("automated", budget.max_usd = max_usd)
+  # Asking for notes takes no closing request, so nothing is held back for one.
+  config$reserve <- list(usd = 0, calls = 0)
   asker <- list(client = client, model = model %ag||% ag_client_model(client))
   ag_arm_priced(asker, config, "note writer")
   st <- new.env(parent = emptyenv())

@@ -292,7 +292,7 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
   }
   config$values[["budget.max_usd"]] <- own
   # Dividing takes no closing request, so nothing is held back for one.
-  config$reserve <- list(usd = 0)
+  config$reserve <- list(usd = 0, calls = 0)
   st <- new.env(parent = emptyenv())
   st$dir <- file.path(dir, "plan")
   # A request that was cut off counts at the most it may have cost.
