@@ -300,6 +300,19 @@ bib_acronyms <- function(s) {
                               paste(.gr_unreported_words, collapse = "|"),
                               "|no authors? (?:listed|given|reported))[\\s.!]*$")
 
+#' One bibliographic cell as text, "" when it holds nothing or a wording that
+#' says so ("NR", "not reported"). "n.d." is what a reference prints for a
+#' year, so there it is a value. A title may be any words ("Unknown"), so only
+#' "NA" is none there.
+#' @noRd
+bib_value <- function(x, role) {
+  v <- trimws(as_chr1(x))
+  if (identical(v, "NA")) return("")
+  if (identical(role, "title")) return(v)
+  if (identical(role, "year") && grepl("^n[./]?d[.]?$", v, ignore.case = TRUE)) return(v)
+  if (grepl(.gr_bib_placeholder, v, perl = TRUE)) "" else v
+}
+
 #' The spaces a list may put in "et al." or around an ellipsis, a no-break
 #' space among them, by code point (see .gr_bib_fold). Inside a bracket.
 #' @noRd
@@ -472,8 +485,8 @@ bib_one_name <- function(e) {
 bib_key <- function(row, cols, form = c("parenthetical", "narrative")) {
   form <- match.arg(form)
   if (!is.null(cols$citation)) {
-    v <- trimws(as_chr1(row[[cols$citation]]))
-    if (nzchar(v) && !identical(v, "NA")) return(v)
+    v <- bib_value(row[[cols$citation]], "citation")
+    if (nzchar(v)) return(v)
   }
   if (is.null(cols$authors)) return(NA_character_)
   sur <- bib_surnames(row[[cols$authors]])
@@ -484,10 +497,10 @@ bib_key <- function(row, cols, form = c("parenthetical", "narrative")) {
          else if (length(sur) == 1L) sur[1]
          else if (length(sur) == 2L) paste(sur[1], join, sur[2])
          else paste0(sur[1], " et al.")
-  yr <- if (is.null(cols$year)) NA_character_ else trimws(as_chr1(row[[cols$year]]))
+  yr <- if (is.null(cols$year)) "" else bib_value(row[[cols$year]], "year")
   # A year is not optional. "(Smith)" is not a citation anybody can follow up,
   # and inventing "n.d." would assert something the extraction never found.
-  if (!nzchar(yr) || identical(yr, "NA")) return(NA_character_)
+  if (!nzchar(yr)) return(NA_character_)
   if (identical(form, "narrative")) sprintf("%s (%s)", who, yr) else sprintf("%s, %s", who, yr)
 }
 
@@ -630,8 +643,7 @@ reference_list <- function(used, keys, cited, cols, style) {
   if (!length(hit)) return(NULL)
   fld <- function(i, role) {
     if (is.null(cols[[role]])) return("")
-    v <- trimws(as_chr1(used[[cols[[role]]]][i]))
-    if (identical(v, "NA")) "" else v
+    bib_value(used[[cols[[role]]]][i], role)
   }
   # The a/b letter bib_keys() assigned. `keys` was in this signature and unused,
   # so the prose said "(Smith & Okafor, 2019a)" and "(Smith & Okafor, 2019b)"

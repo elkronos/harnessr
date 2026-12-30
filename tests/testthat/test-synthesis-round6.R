@@ -580,3 +580,34 @@ test_that("print counts a synthesis's model calls apart from embeddings requests
   line <- grep("this run:", capture.output(print(s)), value = TRUE, fixed = TRUE)
   expect_match(line, "this run: 1 model call(s), 1 embeddings request(s), ", fixed = TRUE)
 })
+
+test_that("a year or a citation that says it is not reported is no part of a citation", {
+  key <- function(year = "2019", ...) harnessr:::bib_key(
+    data.frame(authors = "Smith, J.", year = year, ...),
+    c(list(authors = "authors", year = "year"), if (...length()) list(citation = "citation")))
+  for (y in c("not reported", "NR", "Not stated.", "unknown", "n/a", "NA", "")) {
+    expect_identical(key(y), NA_character_, info = y)
+  }
+  # What a reference says in place of a year is kept.
+  for (y in c("n.d.", "nd", "in press", "2019a")) expect_identical(key(y), paste0("Smith, ", y))
+  for (v in c("NR", "not reported")) expect_identical(key(citation = v), "Smith, 2019", info = v)
+  expect_identical(key(citation = "Smith 2019"), "Smith 2019")
+  # The reference list goes by the same test.
+  used <- data.frame(study = 1:2, document = c("a.pdf", "b.pdf"), citation = c("NR", "Lee 2020"),
+                     authors = c("Smith, J.", "Lee, K."), year = c("2019", "not reported"),
+                     title = c("First", "Second"))
+  cols <- harnessr:::bib_columns(used)
+  keys <- harnessr:::bib_keys(used, cols)
+  expect_identical(keys, c("Smith, 2019", "Lee 2020"))
+  expect_identical(harnessr:::reference_list(used, keys, 1:2, cols, "author-year"),
+                   c("- Lee 2020. Lee, K. Second.", "- Smith, J. (2019). First."))
+  # A write-up saved with such a key goes back to markers when it is rechecked.
+  tab <- cbind(r6s_table(), authors = c("Smith, J.", "Lee, K.", "Cho, M.", "Diaz, R."),
+               year = as.character(2019:2022))
+  s <- quiet(gr_synthesise(tab, outline = c(F = "f"), question = "Q?", cite_style = "author-year",
+                           client = hr_mock_client(function(m, p) "A benefit [study 1].")))
+  s$studies$year[2] <- "not reported"
+  expect_warning(r <- gr_recheck(s), class = "gr_cite_unresolvable")
+  expect_match(r$text, "A benefit [study 1].", fixed = TRUE)
+  expect_identical(r$cite_style, "marker")
+})
