@@ -1022,7 +1022,7 @@ figure_guard <- function(before, after, word = "study") {
     return(list(ok = FALSE, reason = sprintf(
       "the revision changed the sign of %s",
       paste0(ifelse(turned$negative, "-", ""), 
-             format(turned$size, digits = 15, trim = TRUE, decimal.mark = "."), collapse = ", "))))
+             doc_plain_numbers(format(turned$size, digits = 15, trim = TRUE)), collapse = ", "))))
   }
   before <- comparison_decimals(before)
   after <- comparison_decimals(after)

@@ -100,13 +100,13 @@ methods_settings <- function(set) {
   }, character(1))), collapse = "; ")
 }
 
-#' One setting's value as text: a number in full, with a point for the decimal
-#' mark whatever `OutDec` is, and each by itself so that none is padded.
+#' One setting's value as text: a number to 15 digits, the same whatever the
+#' session's number options are, and each by itself so that none is padded.
 #' @noRd
 methods_value <- function(v) {
-  text <- if (is.numeric(v) && !is.object(v)) {
-    vapply(v, format, "", digits = 15, decimal.mark = ".")
-  } else format(v, trim = TRUE)
+  text <- doc_plain_numbers(if (is.numeric(v) && !is.object(v)) {
+    vapply(v, format, "", digits = 15)
+  } else format(v, trim = TRUE))
   paste(text, collapse = ", ")
 }
 
@@ -227,7 +227,7 @@ methods_bench <- function(x) {
   design <- sprintf(paste0("The benchmark ran %d arm(s), %s, on %d item(s), %s run(s) per item, ",
                            "%d run(s) in all, scored by %s."),
                     length(arms), methods_list(arm_set), items,
-                    if (is.null(runs)) "an unrecorded number of" else format(runs), nrow(x),
+                    if (is.null(runs)) "an unrecorded number of" else doc_plain_numbers(format(runs)), nrow(x),
                     sprintf("'%s'", as_chr1(attr(x, "scorer", exact = TRUE), "an unnamed scorer")))
   ref <- as_chr1(attr(x, "reference_hash", exact = TRUE), NA_character_)
   if (!is.na(ref)) design <- paste(design, sprintf("The reference set has the hash %s.",

@@ -397,3 +397,30 @@ test_that("a run records its settings in full, with a point", {
   expect_identical(got[[3]], "2.123456789")
   expect_identical(got[[4]], "a=0.123456789, b=0.5+12.25, c=TRUE")
 })
+
+test_that("the methods paragraph writes very large and very small settings the same in every session", {
+  tr <- hr_trace()
+  tr$steps <- list(list(kind = "local", label = "preflight", detail = list(
+    reader = "retrieve", settings = list(max_tokens = 100000, min_score = 1e-5, cuts = c(0.5, 1e5)))))
+  text <- same_everywhere(function() as.character(gr_methods_text(tr)))
+  expect_match(text, "max_tokens = 1e+05; min_score = 1e-05; cuts = 0.5, 1e+05", fixed = TRUE)
+  arm <- function(cut) hr_arm("m", function(item, ctx) "a", params = list(cut = cut))
+  told <- function(cuts) {
+    ref <- hr_reference(c("i", "j"), labels = c("a", "b"), cluster = c("i", "j"), split = "test")
+    arms <- hr_sweep(arm, list(cut = cuts), name = c("a", "b"))
+    same_everywhere(function() as.character(gr_methods_text(hr_benchmark(arms, ref, runs = 1, client = NULL))))
+  }
+  expect_match(told(c(1e5, 1e-5)), "'a' (cut = 1e+05) and 'b' (cut = 1e-05)", fixed = TRUE)
+  # A column that also holds a vector is text, with its numbers in full.
+  expect_match(told(list(0.123456789, c(1, 2))), "'a' (cut = 0.123456789) and 'b' (cut = c(1, 2))", fixed = TRUE)
+})
+
+test_that("a stage records very large and very small settings the same in every session", {
+  got <- same_everywhere(function() {
+    list(harnessr:::stage_settings(list(max_tokens = 1e5, min_score = 1e-5, bands = c(about = 0.1, over = 0.25))),
+         harnessr:::figure_guard("The change was -100,000 in one study.",
+                                 "The change was 100,000 in one study.")$reason)
+  })
+  expect_identical(got[[1]], list(max_tokens = "1e+05", min_score = "1e-05", bands = "about=0.10, over=0.25"))
+  expect_match(got[[2]], "changed the sign of 1e+05", fixed = TRUE)
+})

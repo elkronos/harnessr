@@ -2,6 +2,15 @@
 # attribute "settings" (so its fields stay the ones it had) and printed by
 # gr_audit_report().
 
+#' Evaluate `expr` with numbers written as R writes them by default, not as
+#' `options(OutDec)` and `options(scipen)` ask. Both are put back.
+#' @noRd
+doc_plain_numbers <- function(expr) {
+  old <- options(OutDec = ".", scipen = 0)
+  on.exit(options(old))
+  force(expr)
+}
+
 #' A stage's settings as one named list of single strings.
 #'
 #' `parts` are lists of settings, such as a recipe's reading and segmenting
@@ -9,15 +18,17 @@
 #' class, and nothing in a client but its model is kept. `prompts` names the
 #' system prompts of `.gr_prompts` the stage sends: each is recorded by an id
 #' made from its text, so two runs with the same id sent the same words.
+#' Numbers do not follow the session's options, so two runs with the same
+#' settings record the same strings.
 #' @noRd
 stage_settings <- function(..., client = NULL, prompts = character(0)) {
   text <- function(v) {
     if (is.null(v) || !length(v)) return(NULL)
     if (is.factor(v)) v <- as.character(v)
     if (!is.atomic(v)) return(sprintf("<%s>", class(v)[1L]))
-    if (is.numeric(v)) v <- format(v, trim = TRUE, digits = 15, decimal.mark = ".")
+    if (is.numeric(v)) v <- doc_plain_numbers(format(v, trim = TRUE, digits = 15))
     if (!is.null(names(v))) v <- paste0(names(v), "=", v)
-    mark_utf8(paste(as.character(v), collapse = ", "))
+    mark_utf8(paste(doc_plain_numbers(as.character(v)), collapse = ", "))
   }
   given <- c(...)
   given <- given[nzchar(names(given) %||% character(0)) & !duplicated(names(given), fromLast = TRUE)]

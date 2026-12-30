@@ -391,8 +391,9 @@ bench_param_columns <- function(out, arms) {
   out
 }
 
-#' One setting's value as the text of a param.<name> column. A date-time has
-#' its time zone, which an arm's name leaves out.
+#' One setting's value as the text of a param.<name> column: a number to 15
+#' digits, where an arm's name has 7, and a date-time with its time zone,
+#' which an arm's name leaves out.
 #' @noRd
 param_text <- function(v) {
   if (is.null(v)) return(NA_character_)
@@ -400,7 +401,7 @@ param_text <- function(v) {
     if (is.na(v)) return(NA_character_)
     if (inherits(v, "POSIXct")) return(paste(format_setting_value(v), format(v, "%Z")))
   }
-  format_setting_value(v)
+  format_setting_value(v, digits = 15L)
 }
 
 #' Warn, with class hr_same_config, when two arms of a benchmark resolve to
