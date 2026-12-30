@@ -234,3 +234,30 @@ test_that("a corrected tokenizer moves the key, and a built-in one adds nothing 
   hr_set_tokenizer("fix5_tok", fix5_user(function(x) as.integer(ceiling(nchar(x) / 4))))
   expect_gt(calls(), 0L)
 })
+
+# A function of the package that sees `...` in place of what it calls by name.
+fix5_seeing <- function(name, ...) {
+  f <- get(name, envir = asNamespace("harnessr"))
+  environment(f) <- list2env(list(...), parent = asNamespace("harnessr"))
+  f
+}
+
+test_that("a file's store key is the same in a C locale when its path and the question are not ASCII", {
+  f <- withr::local_tempfile(fileext = ".txt")
+  writeLines("The trial enrolled 482 adults.", f)
+  # As normalizePath() gives it: UTF-8 bytes with no mark.
+  bare <- "/docs/r\xc3\xa9.txt"
+  cl <- hr_mock_client(function(m, p) "x")
+  key <- function(path, question, ...) {
+    fix5_seeing("corpus_key", normalizePath = function(...) path, ...)(
+      f, question, gr_recipe("fast"), cl)
+  }
+  for (q in c("Caf\u00e9?", "Cafe?")) {
+    here <- key(bare, q)
+    expect_identical(withr::with_locale(c(LC_CTYPE = "C"), key(bare, q)), here)
+  }
+  # Keys made before are kept: with an ASCII question the path goes in as it came.
+  path_in <- function(q) Encoding(key(bare, q, gr_hash = identity)[[2L]][[2L]])
+  expect_identical(path_in("Cafe?"), "unknown")
+  expect_identical(path_in("Caf\u00e9?"), "UTF-8")
+})

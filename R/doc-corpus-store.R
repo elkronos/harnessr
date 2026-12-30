@@ -79,6 +79,15 @@ corpus_key <- function(src, question, rec, client, draw = 0L) {
   # Only above 0, so every other store keeps its keys.
   draw <- as_int1(draw, 0L)
   if (draw > 0L) parts <- c(parts, list(list("draw", draw)))
+  # The path as UTF-8 when another part is labelled so: joined to that part in
+  # a C locale, its bytes were rewritten as "<c3><a9>" and the entry missed.
+  # Not otherwise: gr_hash() sees the label, and every file with an accented
+  # name would have a new key, and be read and paid for again.
+  utf8 <- function(v) any(Encoding(v) == "UTF-8")
+  if (identical(ident[[1L]], "file") &&
+      any(unlist(rapply(parts, utf8, classes = "character", how = "unlist")))) {
+    parts[[2L]][[2L]] <- key_text(ident[[2L]])
+  }
   gr_hash(parts)
 }
 
