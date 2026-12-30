@@ -717,3 +717,14 @@ test_that("the agreement table and its interval do not depend on the session's o
   }
   expect_identical(rownames(got[[1]][[1]]$table), c("B", "D", "a", "c"))
 })
+
+test_that("hr_ht_estimate()'s interval does not depend on the session's order of text", {
+  got <- in_collations(function() {
+    hr_ht_estimate(c(1, 0, 2, 3, 1, 0, 2, 5, 1), rep(c(0.5, 0.2, 0.3), each = 3),
+                   strata = rep(c("a", "B", "c"), each = 3), seed = 1)
+  })
+  for (g in got) expect_identical(g, got[[1]])
+  # Strata given as numbers or as a factor are the strata of their text.
+  num <- function(s) hr_ht_estimate(c(1, 0, 2, 3), rep(0.5, 4), strata = s, seed = 1)
+  expect_identical(num(c(1, 1, 2, 2)), num(factor(c("1", "1", "2", "2"))))
+})
