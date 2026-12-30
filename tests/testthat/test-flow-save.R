@@ -742,3 +742,27 @@ test_that("ctx$once() keeps versions apart and refuses a key whose content is no
   expect_error(once(list("k", list(new("hrOnceKey", x = 1))), function() 1), "hrOnceKey", class = "gr_bad_setting")
   expect_error(once(list2env(list(a = 1)), function() 1), class = "gr_bad_setting")
 })
+
+test_that("a flow goes on from what an earlier version saved under its own hash of the settings", {
+  dir <- tempfile("flow-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE))
+  ran <- 0
+  # The settings of the step hold a version, which had another hash.
+  flow <- function() {
+    step <- hr_step("one", function(x, ctx) {
+      ran <<- ran + 1
+      paste0(x, "!")
+    }, params = list(needs = package_version("1.0")))
+    hr_flow(one = step, name = "f", save_dir = dir)
+  }
+  st <- harnessr:::.hash_state
+  st$form <- 1L
+  on.exit(st$form <- 0L, add = TRUE)
+  expect_identical(flow()$run("a", list()), "a!")
+  saved <- list.files(dir, recursive = TRUE)
+  st$form <- 0L
+  expect_identical(flow()$run("a", list()), "a!")
+  expect_identical(ran, 1)
+  expect_identical(grep("^spending", basename(list.files(dir, recursive = TRUE)), value = TRUE, invert = TRUE),
+                   grep("^spending", basename(saved), value = TRUE, invert = TRUE))
+})

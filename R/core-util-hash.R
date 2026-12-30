@@ -98,7 +98,7 @@ hr_hash <- function(x, exact = TRUE) {
   }
   .hash_state$moved <- FALSE
   h <- one()
-  if (exact && .hash_state$moved) hash_remember(h, one)
+  if (exact && .hash_state$moved && !.hash_state$form) hash_remember(h, one)
   h
 }
 
