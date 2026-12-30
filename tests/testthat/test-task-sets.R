@@ -155,3 +155,28 @@ test_that("a task set with no encoding mark on its text keeps the text and versi
   expect_identical(charToRaw(back$specs[[1]]$source$note), charToRaw(bare))
   expect_identical(back$version, here$version)
 })
+
+test_that("text marked as Latin-1 is kept as UTF-8", {
+  latin <- function(x) iconv(x, "UTF-8", "latin1")
+  word <- "caf\u00e9"
+  expect_identical(Encoding(latin(word)), "latin1")
+  make <- function(f) {
+    s <- tiny_spec(f(word))
+    s$files[["NOTES.md"]] <- f("S\u00f8ren\n")
+    names(s$files)[[length(s$files)]] <- f("caf\u00e9.md")
+    s$source <- list(note = f(word))
+    ag_task_set(list(s), "tiny")
+  }
+  utf <- make(enc2utf8)
+  set <- make(latin)
+  expect_identical(set$version, utf$version)
+  expect_identical(charToRaw(set$specs[[1]]$prompt), charToRaw(word))
+  expect_identical(Encoding(set$specs[[1]]$prompt), "UTF-8")
+  back <- ag_task_set_read(ag_task_set_write(set, withr::local_tempdir()))
+  expect_identical(back$version, set$version)
+  expect_identical(back$specs[[1]]$source$note, word)
+  # The same byte with no mark is still refused: nothing says what it is.
+  bare <- tiny_spec()
+  bare$source <- list(note = "caf\xe9")
+  expect_error(ag_task_set(list(bare), "tiny"), class = "ag_not_utf8")
+})

@@ -540,6 +540,21 @@ ag_reference_config <- function(...) {
   cfg
 }
 
+#' `x` with the strings and names in it that are marked Latin-1 as UTF-8, at
+#' any depth. All others stay as they are, bytes with no mark included.
+#' @noRd
+ag_latin1_to_utf8 <- function(x) {
+  convert <- function(s) {
+    at <- which(Encoding(s) == "latin1")
+    if (length(at)) s[at] <- enc2utf8(s[at])
+    s
+  }
+  if (is.character(x)) x <- convert(x)
+  if (is.list(x)) x[] <- lapply(x, ag_latin1_to_utf8)
+  if (!is.null(names(x)) && (is.list(x) || is.character(x))) names(x) <- convert(names(x))
+  x
+}
+
 #' Check one task specification and return it in a fixed form, so the same
 #' content always hashes the same.
 #' @noRd
@@ -548,6 +563,7 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
     ag_abort("Give task specifications to ag_task_set(), not ag_task()s.", "gr_bad_setting")
   }
   if (!is.list(s)) ag_abort("Each task specification must be a list.", "gr_bad_setting")
+  s <- ag_latin1_to_utf8(s)
   if (!ag_is_string(s$id) || !grepl("^[A-Za-z0-9_.-]+$", s$id)) {
     ag_abort("Each task needs an `id` of letters, digits, '.', '_' and '-'.", "gr_bad_setting")
   }
@@ -557,8 +573,8 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
     ag_abort(sprintf("Task '%s' needs either `files` or `repo = TRUE`.", s$id), "gr_bad_setting")
   }
   # A task set is JSON, which holds only UTF-8 text: a file in another
-  # encoding (a Latin-1 test fixture, say) would be written as bytes no
-  # reader accepts.
+  # encoding (a Latin-1 test fixture, say), read with no mark that says so,
+  # would be written as bytes no reader accepts.
   strs <- unlist(s, use.names = FALSE)
   strs <- strs[is.character(strs)]
   if (length(strs) && !all(validUTF8(strs[!is.na(strs)]))) {
