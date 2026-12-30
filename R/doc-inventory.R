@@ -250,7 +250,8 @@ gr_inventory <- function(sources, recursive = TRUE, model = NULL,
                                               "no_extractor", "empty", "unreadable"))),
                       stringsAsFactors = FALSE)
   names(by) <- c("status", "files")
-  by$bytes <- vapply(by$status, function(s) sum(files$bytes[files$status == s]), numeric(1))
+  by$bytes <- vapply(by$status, function(s) sum(files$bytes[files$status == s], na.rm = TRUE),
+                     numeric(1))
   by <- by[by$files > 0L, , drop = FALSE]
   rownames(by) <- NULL
 
