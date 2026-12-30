@@ -10,7 +10,9 @@ saving <- function(dir, log, fail = character(0), add = 1, ...) {
   log$fail <- fail
   hr_flow(one("a"), one("b", add), one("c"), name = "saves", save_dir = dir, ...)
 }
-new_log <- function() new.env(parent = emptyenv())
+# With a class, so what the test keeps in it is no setting of the steps: a
+# step that is made to stop once is the same step when it is not.
+new_log <- function() structure(new.env(parent = emptyenv()), class = "test_log")
 
 test_that("a flow goes on from the last step it finished", {
   dir <- withr::local_tempdir()
