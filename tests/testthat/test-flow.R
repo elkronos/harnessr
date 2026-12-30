@@ -296,3 +296,23 @@ test_that("a flow whose limit is below the session's reserve runs, and the run k
   gov <- hr_flow(held, name = "held", max_usd = 5)$run("x", list(trace = hr_trace()))
   expect_equal(gov$max_cost_usd - gov$reserve_usd, 4.5)
 })
+
+test_that("a step's own trace is held to what the session has left when no governor is attached", {
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_calls = 2, max_cost_usd = 5)
+  cl <- hr_mock_client(function(m, p) "ok")
+  gave <- numeric(0)
+  step <- function(name) hr_step(name, function(input, ctx) {
+    left <- ctx$left()
+    gave <<- c(gave, left$governor$max_calls)
+    own <- hr_trace(governor = left$governor)
+    for (i in 1:2) hr_call(ctx$client, "q", trace = own)
+    ctx$add_trace(own)
+    left$calls
+  })
+  tr <- hr_trace()
+  expect_equal(hr_flow(step("a"), step("b"), step("c"), name = "f")$run("x", list(client = cl, trace = tr)), 0)
+  expect_equal(gave, c(2, 0, 0))
+  expect_identical(tr$calls, 2L)
+  expect_null(tr$governor)
+})

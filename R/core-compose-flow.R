@@ -541,7 +541,7 @@ trace_shares <- function(trace) {
     left = function() {
       gov <- trace_governor(trace)
       of <- function(limit, used) max((finite_limit(limit) %||% Inf) - used, 0)
-      list(governor = fork_governor(trace) %||% hr_governor(), usd = of(gov$max_cost_usd, budget_spent(trace)),
+      list(governor = fork_governor(trace, gov), usd = of(gov$max_cost_usd, budget_spent(trace)),
            calls = of(gov$max_calls, trace$calls), tokens = of(gov$max_tokens_total, tokens_used(trace)))
     },
     add_trace = function(own) {
