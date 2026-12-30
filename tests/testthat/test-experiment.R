@@ -650,3 +650,50 @@ test_that("a worker gets the helpers of the workspace that a runner calls", {
   # A setup may still put something else in its place.
   expect_identical(go(workers = 2, worker_setup = setup)$word, rep("from setup", 2))
 })
+
+test_that("experiment.json holds no key or header value of the runner's details", {
+  d <- withr::local_tempdir()
+  withr::local_options(harnessr.api_key = "plain-option-value")
+  withr::local_envvar(MY_GATEWAY_TOKEN = "gateway-value-123")
+  key <- paste0("sk-", strrep("a1", 15))
+  runner <- function(key, bearer = "Bearer abc123def456", tokens = 900) {
+    r <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+    attr(r, "details") <- list(api_key = key, apiKey = "short1", client_secret = "short2",
+                               headers = c(Authorization = bearer, `x-org` = "org-7"),
+                               http_headers = "x-key: short3",
+                               auth = c(user = "me", password = "short4"),
+                               note = paste("with", key), url = "h?k=gateway-value-123",
+                               other = "plain-option-value",
+                               max_tokens = tokens, key_metric = "f1", token_budget = "12")
+    r
+  }
+  go <- function(r, seeds) hr_experiment(list(a = list()), exp_tasks(1), r, d, seeds = seeds)
+  go(runner(key), 1L)
+  path <- file.path(d, "experiment.json")
+  text <- paste(readLines(path), collapse = "\n")
+  expect_false(grepl("a1a1|abc123|org-7|short[1-4]|gateway-value|plain-option", text))
+  mf <- jsonlite::fromJSON(path, simplifyVector = FALSE)$runner
+  expect_identical(mf$headers, "Authorization, x-org")
+  expect_identical(mf[c("max_tokens", "key_metric", "token_budget")],
+                   list(max_tokens = "900", key_metric = "f1", token_budget = "12"))
+  expect_match(mf$auth, "^me *, <masked>$")
+  expect_error(go(runner(key, tokens = 901), 1:2), "runner max_tokens: 900, now 901",
+               class = "hr_experiment_changed")
+
+  # A folder an earlier version wrote holds the values. It goes on, and they go.
+  mf <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  mf$runner$api_key <- key
+  as_was <- function(...) paste(format(c(...)), collapse = ", ")
+  mf$runner$headers <- as_was("Bearer abc123def456", "org-7")
+  mf$runner$auth <- as_was("me", "short4")
+  mf$runner$note <- paste("with", key)
+  old <- as.character(jsonlite::toJSON(mf, auto_unbox = TRUE))
+  writeLines(old, path)
+  # Other headers are a change, told without the old values.
+  err <- tryCatch(go(runner(key, bearer = "Bearer zzz"), 1:2), error = identity)
+  expect_s3_class(err, "hr_experiment_changed")
+  expect_match(conditionMessage(err), "runner headers")
+  expect_false(grepl("a1a1|abc123|org-7|short4", conditionMessage(err)))
+  expect_identical(nrow(go(runner(key), 1:2)), 2L)
+  expect_false(grepl("a1a1|abc123|org-7|short4", paste(readLines(path), collapse = "\n")))
+})

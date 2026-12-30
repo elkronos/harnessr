@@ -182,7 +182,11 @@
 #' the settings of each [hr_config()] arm that differ from its profile, the
 #' runner's details, the budget, the reruns, the harnessr and R versions,
 #' and the session options that are not at their defaults. No key or header
-#' value is written. A restart with other runner details, another harnessr
+#' value is written: in the runner's details an entry named as headers is
+#' recorded by their names, and `<masked>` stands for text whose name ends in
+#' key, token, secret, password, authorization or credential, and for what
+#' [hr_options()]'s `mask_secrets` would mask. A change of a masked value is
+#' therefore not seen. A restart with other runner details, another harnessr
 #' version or another such option is refused, since its runs would mix two
 #' setups under one name; `changed` relaxes this. Limits of the session and
 #' the experiment's own budget are recorded and may change. A folder with no
@@ -1536,13 +1540,19 @@ exp_cluster_or_task <- function(cluster, task) {
 #' @noRd
 exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
   details <- attr(runner, "details", exact = TRUE)
+  if (!is.list(details)) details <- list()
   settings <- lapply(Filter(function(a) inherits(a, "hr_config"), arms), function(a) {
     d <- hr_config_diff(hr_config(a$profile), a)
     c(list(profile = a$profile), as.list(stats::setNames(d$b, d$setting)))
   })
-  list(free = as.character(attr(runner, "details_free", exact = TRUE)),
+  shown <- exp_plain(details)
+  # What an earlier version wrote for an entry that is masked now. It is
+  # compared with the folder's and never written.
+  plain <- exp_plain(details, mask = FALSE)
+  plain <- plain[!vapply(names(plain), function(n) identical(plain[[n]], shown[[n]]), logical(1))]
+  list(free = as.character(attr(runner, "details_free", exact = TRUE)), plain = plain,
        arm_settings = settings,
-       runner = if (is.list(details)) exp_plain(details) else list(),
+       runner = shown,
        budget = exp_plain(list(max_usd = max_usd, run_usd = run_usd, workers = workers)),
        reruns = as.list(as.character(reruns)),
        harnessr = as.character(utils::packageVersion("harnessr")),
@@ -1552,9 +1562,9 @@ exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
 
 #' A named list as single strings. A client becomes three entries, its
 #' model, API and host; anything else that is not a plain value is recorded
-#' by its class.
+#' by its class. A credential in it is masked (see exp_mask()).
 #' @noRd
-exp_plain <- function(x) {
+exp_plain <- function(x, mask = TRUE) {
   out <- list()
   for (n in names(x)) {
     v <- x[[n]]
@@ -1564,12 +1574,61 @@ exp_plain <- function(x) {
       out[[paste0(n, "_api")]] <- as_chr1(v[["api", exact = TRUE]], class(v)[1])
       out[[paste0(n, "_host")]] <- exp_url_host(v[["base_url", exact = TRUE]])
     } else {
+      if (mask) v <- exp_mask(n, v)
       out[[n]] <- if (is.atomic(v)) paste(with_plain_numbers(format(v, digits = 15, trim = TRUE)),
                                               collapse = ", ")
                   else if (is.function(v)) "a function" else class(v)[1]
     }
   }
   out
+}
+
+#' Which names say that the text under them is a credential: those whose last
+#' word is one, so `api_key` and `authToken` do, and `max_tokens` and
+#' `key_metric` do not.
+#' @noRd
+exp_secret_name <- function(x) {
+  x <- tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", x))
+  grepl(paste0("(^|[^a-z])((api|access|auth)?(key|token)|api[^a-z]?keys|secrets?|passwords?|",
+               "passwd|authorization|credentials?)[^a-z]*$"), x)
+}
+
+#' The value `v` of the entry `name`, with no credential in it: headers by
+#' their names, the marker for text whose name, or whose element's name, says
+#' it is one, and any other text as mask_secrets() leaves it.
+#' @noRd
+exp_mask <- function(name, v) {
+  if (is.factor(v)) v <- stats::setNames(as.character(v), names(v))
+  if (grepl("(^|[^a-z])headers?$", tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", name)))) {
+    if (is.atomic(v) || is.list(v)) {
+      return(if (is.null(names(v))) .hr_secret_marker else paste(names(v), collapse = ", "))
+    }
+  }
+  if (!is.character(v)) return(v)
+  if (exp_secret_name(name)) return(.hr_secret_marker)
+  if (!is.null(names(v))) v[exp_secret_name(names(v))] <- .hr_secret_marker
+  exp_mask_text(v)
+}
+
+#' Text without the credentials of this session or anything shaped like one.
+#' @noRd
+exp_mask_text <- function(v) {
+  mask_secrets(v, c(outbound_secret_values(), as_chr1(getOption("harnessr.api_key"), "")))$text
+}
+
+#' The runner details of a folder as this version would have written them. An
+#' earlier version wrote a credential as it was. `now` is what is recorded
+#' now, and `plain` what that version would write for the entries masked now.
+#' @noRd
+exp_mask_old <- function(old, now, plain) {
+  for (n in names(old)) {
+    v <- old[[n]]
+    if (!is.character(v) || identical(v, now[[n]])) next
+    old[[n]] <- if (identical(v, plain[[n]])) now[[n]]
+                else if (n %in% names(plain) || exp_secret_name(n)) .hr_secret_marker
+                else exp_mask_text(v)
+  }
+  old
 }
 
 #' The host of a URL, without a user, password, path or query.
@@ -1600,6 +1659,8 @@ exp_setup_merge <- function(old, setup, changed, dir, rows = 0L) {
   # Runner details that may change, such as a cap worked out from the budget.
   free <- sprintf("runner %s", setup$free)
   setup$free <- NULL
+  old$runner <- exp_mask_old(old[["runner"]], setup$runner, setup$plain)
+  setup$plain <- NULL
   results <- file.path(dir, "results.jsonl")
   ran <- file.exists(results) && file.size(results) > 0
   now <- setup
