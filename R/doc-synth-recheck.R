@@ -236,7 +236,9 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   pieces <- vapply(sort(unique(group)), function(g) {
     piece <- paste(lines[group == g], collapse = "\n")
     head <- heads[g + 1L]
-    shown <- if (is.data.frame(sec_st) && !is.na(head) && head %in% sec_st$section)
+    # A section of the write-up with no row there was shown nothing.
+    shown <- if (is.data.frame(sec_st) && !is.na(head) &&
+                 head %in% c(sec_st$section, x$sections$section))
       sec_st$study[sec_st$section == head] else shown_all
     here <- intersect(cited_ids(piece, word), used$study)
     leave <- setdiff(here, shown)

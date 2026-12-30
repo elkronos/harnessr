@@ -727,3 +727,42 @@ test_that("a moderator needs values on every cited study and counts the declared
   mt <- moderator_tests(claims, used, c("design", "setting", "age"))
   expect_equal(mt$holm_p, 3 * mt$fisher_p)
 })
+
+test_that("a study whose request was never sent was not shown to a section", {
+  local_registries()
+  hr_register_model("shown-small", context_window = 3000, max_output = 400, input_usd = 0,
+                    output_usd = 0)
+  tab <- data.frame(document = sprintf("d%02d.pdf", 1:40), status = "ok", n_filled = 1L,
+                    n_unverified = 0L,
+                    finding = paste(rep("The intervention reduced the outcome modestly.", 9),
+                                    collapse = " "))
+  sent <- integer(0)
+  cl <- hr_mock_client(function(m, p) {
+    ids <- regmatches(m[[length(m)]]$content,
+                      gregexpr("(?<=\\[study )[0-9]+(?=\\])", m[[length(m)]]$content, perl = TRUE))[[1]]
+    sent <<- union(sent, as.integer(ids))
+    sprintf("It was similar [study %s].", ids[1])
+  })
+  s <- quiet(gr_synthesise(tab, outline = c(Findings = "what"), question = "Q?", client = cl,
+                           model = "shown-small", max_section_tokens = 300,
+                           trace = hr_trace(governor = hr_governor(max_calls = 1))))
+  expect_gt(s$sections$capped_batches, 0L)
+  expect_true(length(sent) > 1L && length(sent) < 40L)
+  expect_setequal(s$section_studies$study, sent)
+  expect_identical(s$uncited$shown, s$uncited$study %in% sent)
+
+  # Two sections and one call: the second was never written.
+  two <- quiet(gr_synthesise(figure_table()[1:4, ], outline = c(A = "what", B = "how"),
+                             question = "Q?", client = hr_mock_client("One [study 1]."),
+                             trace = hr_trace(governor = hr_governor(max_calls = 1))))
+  expect_identical(unique(two$section_studies$section), "A")
+  r <- quiet(gr_recheck(two, "## A\n\nOne [study 1].\n\n## B\n\nTwo [study 2]."))
+  expect_identical(r$recheck$unsupplied, 2L)
+  # A heading the editor added is held to what any section was shown.
+  r <- quiet(gr_recheck(two, "## A\n\nOne [study 1].\n\n## C\n\nTwo [study 2]."))
+  expect_length(r$recheck$unsupplied, 0L)
+  # The study of a call that was sent and failed was shown.
+  lost <- quiet(gr_synthesise(figure_table()[1:4, ], outline = c(A = "what"), question = "Q?",
+                              client = hr_mock_client(function(m, p) stop("down"))))
+  expect_true(all(lost$uncited$shown))
+})
