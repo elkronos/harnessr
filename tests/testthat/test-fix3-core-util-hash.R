@@ -141,6 +141,25 @@ test_that("hr_hash() takes a date-time as its instant, whatever the time zone", 
   expect_identical(task_hash(lt), one)
 })
 
+test_that("a POSIXlt made without a zone has one hash in an arm or a task, whatever the time zone", {
+  old <- Sys.getenv("TZ", unset = NA)
+  on.exit(if (is.na(old)) Sys.unsetenv("TZ") else Sys.setenv(TZ = old))
+  run <- function(item, ctx) 1
+  hashes <- function() {
+    # Made anew: R writes the session's zone into it.
+    v <- as.POSIXlt(as.POSIXct(1.7e9, origin = "1970-01-01"))
+    c(hr_arm("a", run, params = list(w = v))$hash,
+      harnessr:::exp_task_hash(list(id = "a", w = v)),
+      harnessr:::exp_arm_hash(list(name = "a", w = v)))
+  }
+  Sys.unsetenv("TZ")
+  want <- hashes()
+  for (tz in c("UTC", "Europe/Paris", "America/Chicago")) {
+    Sys.setenv(TZ = tz)
+    expect_identical(hashes(), want, info = tz)
+  }
+})
+
 test_that("hr_hash() gives code one hash whatever its place in a file, keep.source and the locale", {
   code <- function(text, keep) hr_hash(parse(text = text, keep.source = keep))
   text <- "x[1, ] + 1; {\n  y\n}; function(a, b = 2) { a }"

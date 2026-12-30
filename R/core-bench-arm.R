@@ -856,9 +856,11 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
   }
   if (is.environment(x)) return("<environment>")
   more <- if (!isTRUE(locale_order)) fp_attributes(x)
-  # As an instant, before its class comes off below, and with it the zone it
-  # was declared in, which fp_attributes() gives.
-  if (inherits(x, "POSIXlt") && !isTRUE(locale_order)) return(fp_with_attributes(hash_utc(x), more))
+  # As an instant, before its class comes off below. It keeps its zone, which
+  # hr_hash() leaves out and setting_units() reads.
+  if (inherits(x, "POSIXlt") && !isTRUE(locale_order)) {
+    return(fp_with_attributes(as.POSIXct(x), more))
+  }
   if (is.list(x) && length(x)) {
     cls <- class(x)
     shape <- attr(x, "dim", exact = TRUE)
@@ -881,9 +883,11 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
 #' that are numbers (where a row stands, or stood in the table it was taken
 #' from), an environment or a pointer, which has no content to compare, and
 #' what a value stores when it is only used (fp_used_attributes()). A
-#' function in one is given by its code alone. A date-time gives the time zone
-#' it was declared in, if any: hr_hash() has its instant only. In the order of
-#' their names, since the order they were set in means nothing.
+#' function in one is given by its code alone. A POSIXct gives the time zone
+#' it was declared in, if any: hr_hash() has its instant only. A POSIXlt does
+#' not: R writes the session's zone into one made without a zone, which then
+#' reads like a declared one, and the hash would change with the session. In
+#' the order of their names, since the order they were set in means nothing.
 #' @noRd
 fp_attributes <- function(x) {
   a <- attributes(x)
@@ -893,9 +897,9 @@ fp_attributes <- function(x) {
   a <- a[!names(a) %in% own]
   if (inherits(x, "POSIXt")) {
     a[["balanced"]] <- NULL
-    # A POSIXlt has the abbreviations of its zone after the name. One with no
-    # name is the session's, and would change the hash with the session.
-    a[["tzone"]] <- if (length(a[["tzone"]]) && nzchar(a[["tzone"]][[1L]])) a[["tzone"]][[1L]]
+    # A zone with no name is the session's.
+    a[["tzone"]] <- if (!inherits(x, "POSIXlt") && length(a[["tzone"]]) &&
+                        nzchar(a[["tzone"]][[1L]])) a[["tzone"]][[1L]]
   }
   a <- a[!vapply(a, typeof, "") %in% c("environment", "externalptr", "weakref")]
   if (!length(a)) return(NULL)

@@ -210,7 +210,7 @@
   or the time zone of a date-time, where it dropped the second as a repeat, and
   `hr_benchmark()` no longer warns that such arms have the same configuration.
 * `hr_arm()` and `hr_experiment()` give arms that differ only in text row
-  names, dimnames, a declared time zone or another attribute of a setting
+  names, dimnames, the declared time zone of a `POSIXct` or another attribute of a setting
   different hashes. An arm, task or flow step with such a value gets a new hash
   once. What a data.table or a Matrix object stores when it is only used does
   not count.
@@ -218,7 +218,9 @@
 * `hr_hash()` counts the dimensions of a list.
 * `hr_hash()` gives a date-time without a time zone of its own, in an arm or a
   task too, the same hash in every session, so an experiment can go on in
-  another time zone. Hashes of date-times made outside UTC change once.
+  another time zone. Hashes of date-times made outside UTC change once. The zone
+  of a `POSIXlt` is never part of the hash of an arm or a task, since R writes the
+  session's zone into one made without a zone.
 * `hr_hash()` and `hr_arm()` tell apart functions whose constants differ past
   15 digits, and `hr_hash()` tells `f(x)` from `f("x")`. A call, a formula or
   an expression has one hash whatever its place in a file,

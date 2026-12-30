@@ -267,6 +267,10 @@ test_that("rows that differ only in a unit or a time zone are both kept", {
     expect_no_message(got <- hr_sweep(arms[[nm]], list(d = noon)), class = "hr_sweep_collapsed")
     expect_length(got, 2L)
     expect_match(names(got)[1], "^m:d=2026-01-01 12:00:00 UTC$", info = nm)
+    # One instant in two zones, as the other class of date-time.
+    lt <- list(as.POSIXlt(noon[[1]]), as.POSIXlt(noon[[1]], tz = "Etc/GMT+5"))
+    expect_no_message(got <- hr_sweep(arms[[nm]], list(d = lt)), class = "hr_sweep_collapsed")
+    expect_length(got, 2L)
     # A row that repeats another, or that the arm ignores, is still dropped.
     expect_message(got <- hr_sweep(arms[[nm]], list(d = waits[c(1, 1)])), class = "hr_sweep_collapsed")
     expect_named(got, "m:d=1 mins", info = nm)
