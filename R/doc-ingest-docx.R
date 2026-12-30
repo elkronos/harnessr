@@ -96,7 +96,7 @@ docx_symbol <- function(font, code) {
 docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
   if (!"m" %in% names(ns)) ns <- c(ns, m = .gr_math_ns)
   own <- sprintf(paste("count(ancestor::w:txbxContent) = %d and not(ancestor::w:moveFrom)",
-                       "and not(ancestor::w:del)"), as.integer(depth))
+                       "and not(ancestor::w:del) and not(ancestor::w:rt)"), as.integer(depth))
   # One query, so runs and equations come back in document order.
   bits <- xml2::xml_find_all(p, paste0(
     ".//w:r[", own, " and not(ancestor::m:oMath)]",

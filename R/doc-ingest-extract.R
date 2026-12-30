@@ -642,9 +642,10 @@ extract_html <- function(path, opts) {
   }
   if (is.null(doc)) doc <- xml2::read_html(bytes)
   # Not content: code, styling, page chrome by the package's long-standing
-  # choice, what shows only without scripts, and the choices of a drop-down.
+  # choice, what shows only without scripts, the choices of a drop-down, and the
+  # reading set over a word (<rt>), which would be joined to the word.
   xml2::xml_remove(xml2::xml_find_all(doc, paste0(
-    "//script|//style|//nav|//footer|//noscript|//template|//svg|//select")))
+    "//script|//style|//nav|//footer|//noscript|//template|//svg|//select|//rt|//rp")))
   hidden <- if (!identical(mode, "off")) html_hidden_nodes(doc, mode)
   out <- as_blocks(html_blocks(doc, scripts = extract_opt(opts, "scripts", c("mark", "plain"))))
   if (!is.null(hidden)) attr(out, "gr_hidden") <- hidden

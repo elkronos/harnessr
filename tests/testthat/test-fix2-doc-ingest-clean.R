@@ -456,3 +456,26 @@ test_that("a number after a formula on a web page is kept apart from it", {
     expect_type(half, "character")
   }
 })
+
+# ---------------------------------------------------------------------------
+# Word runs, symbols and equations that lost text or its meaning. xml2 reads
+# these; without it no Word file is read at all, and there is nothing to check.
+# ---------------------------------------------------------------------------
+
+f2_word_text <- function(...) {
+  x <- xml2::read_xml(sprintf(paste0(
+    '<w:document %s xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" ',
+    'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">',
+    "<w:body><w:p>%s</w:p></w:body></w:document>"), F2_W, paste0(..., collapse = "")))
+  ns <- harnessr:::docx_ns(x)
+  harnessr:::docx_para_text(xml2::xml_find_first(x, "//w:p", ns), ns)
+}
+
+test_that("the reading set over a word is not joined to the word", {
+  if (!requireNamespace("xml2", quietly = TRUE)) return(succeed())
+  expect_identical(f2_word_text(
+    f2_run("see "), "<w:r><w:ruby><w:rubyPr/><w:rt>", f2_run("reading"), "</w:rt><w:rubyBase>",
+    f2_run("BASE"), "</w:rubyBase></w:ruby></w:r>", f2_run(" end")), "see BASE end")
+  html <- "<p>In this text see <ruby>BASE<rp>(</rp><rt>reading</rt><rp>)</rp></ruby> end</p>"
+  expect_match(f2_html(html)$text, "see BASE end", fixed = TRUE)
+})
