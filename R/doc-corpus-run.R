@@ -1139,7 +1139,7 @@ corpus_label <- function(source, inline = "<inline text>", root = NULL) {
   # keyed by the address itself (corpus_key()), not by this.
   if (is_url(source)) return(sub("^https?://", "", url_shown(trimws(source)), ignore.case = TRUE))
   if (grepl("\n", source, fixed = TRUE)) return(inline)
-  if (nchar(source, type = "bytes") >= 1000L) return(inline)
+  if (nchar(source, type = "bytes") >= .gr_path_bytes) return(inline)
   if (file.exists(source)) {
     # Keep the folder a file came from. `basename()` turned 2019/report.txt and
     # 2020/report.txt into one name, and make.unique() then separated them as
@@ -1152,6 +1152,8 @@ corpus_label <- function(source, inline = "<inline text>", root = NULL) {
     }
     return(basename(source))
   }
+  # Text this long that names no file is text, not a path gone missing.
+  if (nchar(source, type = "bytes") >= 1000L) return(inline)
   looks_like_path <- grepl("[/\\\\]", source) || nzchar(tools::file_ext(source))
   if (looks_like_path) basename(source) else inline
 }

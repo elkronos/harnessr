@@ -261,3 +261,31 @@ test_that("a file's store key is the same in a C locale when its path and the qu
   expect_identical(path_in("Cafe?"), "unknown")
   expect_identical(path_in("Caf\u00e9?"), "UTF-8")
 })
+
+test_that("a file at a path of 1000 bytes or more is a file to the store key and the labels", {
+  dir <- withr::local_tempdir()
+  long <- paste0(dir, "/")
+  while (nchar(long) < 1003L) long <- paste0(long, "./")
+  long <- paste0(long, "a.txt")
+  yes <- function(...) TRUE
+  rec <- gr_recipe("fast")
+  cl <- hr_mock_client(function(m, p) "x")
+  key <- function(found) fix5_seeing("corpus_key", file.exists = function(...) found)(long, "Q?", rec, cl)
+  expect_false(identical(key(TRUE), key(FALSE)))
+  expect_identical(fix5_seeing("corpus_label", file.exists = yes)(long), "a.txt")
+  expect_identical(fix5_seeing("source_label", file.exists = yes)(long), "a.txt")
+  # Text of that length that names no file is still text.
+  text <- strrep("mortality/morbidity fell. ", 60)
+  expect_identical(harnessr:::corpus_label(text), "<inline text>")
+  expect_identical(harnessr:::source_label(text), "<inline text>")
+
+  # Where the system opens such a path, an edited file is read again.
+  writeLines("Site 1 had 11 nurses.", file.path(dir, "a.txt"))
+  if (file.exists(long)) {
+    store <- withr::local_tempdir()
+    ask <- function() fix5_run(long, "How many nurses?", "fast", client = fix5_nurses(), store = store)
+    expect_identical(ask()$answer, "11 nurses")
+    writeLines("Site 1 had 99 nurses.", file.path(dir, "a.txt"))
+    expect_identical(ask()$answer, "99 nurses")
+  }
+})

@@ -8,7 +8,7 @@
 #' @noRd
 corpus_key <- function(src, question, rec, client, draw = 0L) {
   ident <- if (is.character(src) && length(src) == 1L && !is.na(src) &&
-               nchar(src, type = "bytes") < 1000L && file.exists(src)) {
+               nchar(src, type = "bytes") < .gr_path_bytes && file.exists(src)) {
     info <- file.info(src)
     # The bytes, not the mtime. format(mtime) is local-time text to the second:
     # resumed in another time zone (cron in UTC, a server, a colleague) every
@@ -109,7 +109,7 @@ corpus_key <- function(src, question, rec, client, draw = 0L) {
 corpus_custom_code <- function(src, rec) {
   url <- is_url(src)
   path <- !url && is.character(src) && length(src) == 1L && !is.na(src) &&
-    nchar(src, type = "bytes") < 4096L && file.exists(src)
+    nchar(src, type = "bytes") < .gr_path_bytes && file.exists(src)
   used <- ingest_code(rec$ingest, is_path = path, url = url, source = src)
   module <- function(kind, names) lapply(registry_get(kind)[names], function(e) list(e$fn))
   readers <- c(as_chr1(rec$read$reader, ""), as.character(rec$read$members))
@@ -216,7 +216,7 @@ corpus_store_path <- function(store, key) file.path(store, paste0(key, ".rds"))
 #' @noRd
 corpus_legacy_text_ok <- function(src, ingest, nul_checked = FALSE) {
   if (!is.character(src) || length(src) != 1L || is.na(src) ||
-      nchar(src, type = "bytes") >= 1000L || !file.exists(src)) return(TRUE)
+      nchar(src, type = "bytes") >= .gr_path_bytes || !file.exists(src)) return(TRUE)
   ex <- if (!is.null(ingest$extractor)) registry_get("extractor")[[as_chr1(ingest$extractor)]]
         else extractor_for(tolower(tools::file_ext(src)))
   if (!identical(ex$fn, extract_txt) && !identical(ex$fn, extract_md)) return(TRUE)
