@@ -37,7 +37,8 @@
 #' Scale words a figure may carry, and the power of ten each stands for.
 #'
 #' Spelled out after a space ("45.2 million"), abbreviated only when glued to
-#' the figure ("$45.2m", "3bn"): "5 m" is as often five metres. A scaled
+#' the figure ("$45.2m", "3bn") or beside a currency ("$1.2 B", "$2.5T"; see
+#' money_scales()): "5 m" is as often five metres. A scaled
 #' figure is also read at its full value, so "45.2 million" in a sentence is
 #' found in a row that says 45,200,000, and the other way round.
 #' @noRd
@@ -337,7 +338,7 @@ study_described <- function(w, plural, sp) {
 figure_find <- function(text, word = "study", strict = TRUE) {
   txt <- fold_decimal_digits(fold_width(mark_utf8(as_chr1(text, ""))))
   if (!grepl("[0-9]", txt)) return(figure_none())
-  txt <- figure_unmark(txt, word)
+  txt <- money_scales(figure_unmark(txt, word))
   if (strict) {
     for (p in .gr_figure_conventions) txt <- gsub(p, "\\1", txt, perl = TRUE)
   }

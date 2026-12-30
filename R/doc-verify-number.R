@@ -54,7 +54,7 @@ extract_verbatim_source <- function(d) {
 #'   states, but for the 5.6 of "5.6 x 10^9/L";
 #' * a scale word or suffix on the whole figure before it, never its tail, and
 #'   on a half that belongs to it ("half a million", "2 and a half million",
-#'   "1.2 million", "$3bn", "$1.2 bn", 3 followed by
+#'   "1.2 million", "$3bn", "$1.2 bn", "$1.2B", 3 followed by
 #'   U+4E07), in the other languages read below too ("1,2 millions", "1,2
 #'   Millionen", "1,2 millones", "1,2 Mio."), and a percentage as a proportion
 #'   ("54%", "54 per cent" and "Fifty-four percent" are also 0.54);
@@ -183,7 +183,7 @@ digit_numbers <- function(s, lang = NULL) {
             perl = TRUE)
   s <- gsub(paste0("(?<![0-9])(?<![0-9] )\u00bd", before_scale), "0.5", s, perl = TRUE)
   # An apostrophe between digits only ever groups them.
-  s <- join_groups(s, "'")
+  s <- money_scales(join_groups(s, "'"))
   # A figure before a scale word may use either comma: "1,200 million" is
   # 1.2e9 in English and "1,2 millions" 1.2e6 in French.
   figure <- function(x) {
@@ -307,8 +307,9 @@ digit_numbers <- function(s, lang = NULL) {
   # setNames(), not `"\u5343" = 1e3`: a name written in a call is made a
   # symbol in the native encoding, and under LC_ALL=C that mangles it.
   # A space before "bn" and "mn" ("$1.2 bn", "3 mn"), which name nothing
-  # else; none before "k" and "m", which after a space are as often a unit
-  # ("2.5 K" of potassium, "1.2 m" of height). The plurals and the other
+  # else; none before "k", "m", "b" and "tn", which after a space are as often
+  # a unit ("2.5 K" of potassium, "1.2 m" of height), unless they scale money
+  # (money_scales()). The plurals and the other
   # languages' words for a million and a billion, after a figure only: the
   # English "billion", which in French and German is 1e12, is read as 1e9.
   scale <- .gr_digit_scale
@@ -317,7 +318,7 @@ digit_numbers <- function(s, lang = NULL) {
   # Not after a slash: "3/4 million" is not 4 million.
   for (g in c(groups(paste0("(?<![0-9]/)", fig, "\\s*(", words, ")(?![a-z])(",
                             substring(.gr_foreign_half, 2L), ")?")),
-              groups(paste0(fig, "(k|m)(?![a-z])")),
+              groups(paste0(fig, "(k|m|b|tn)(?![a-z])")),
               groups(paste0(fig, "\\s?(mn|bn)(?![a-z])")),
               groups(paste0(fig, "\\s*([\u5343\u4e07\u842c\u4ebf\u5104])")))) {
     # A plural ("millions") is the word's own scale.
@@ -396,10 +397,10 @@ fraction_readings <- function(whole, frac) {
 #' Multipliers shared by quotation and sign checks.
 #' @noRd
 .gr_digit_scale <- c(
-  stats::setNames(c(1e2, 1e3, 1e6, 1e9, 1e12, 1e5, 1e7, 1e3, 1e6, 1e6, 1e9,
+  stats::setNames(c(1e2, 1e3, 1e6, 1e9, 1e12, 1e5, 1e7, 1e3, 1e6, 1e6, 1e9, 1e9, 1e12,
                     1e3, 1e4, 1e4, 1e8, 1e8),
                   c("hundred", "thousand", "million", "billion", "trillion", "lakh",
-                    "crore", "k", "m", "mn", "bn",
+                    "crore", "k", "m", "mn", "b", "bn", "tn",
                     "\u5343", "\u4e07", "\u842c", "\u4ebf", "\u5104")),
   .gr_foreign_scale)
 
@@ -1190,7 +1191,7 @@ repair_figures <- function(text, source = FALSE, readings = FALSE) {
   # Keep a range dash distinct from a minus attached to the next value.
   text <- gsub("(?<=\\p{Nd})([%\uff05]?)\\h*[\u2012\u2013]\\h*", "\\1 - ", text, perl = TRUE)
   text <- fold_number_marks(text)
-  text <- gsub("(?<=\\p{Nd})\u00b7(?=\\p{Nd})", ".", text, perl = TRUE)
+  text <- money_scales(gsub("(?<=\\p{Nd})\u00b7(?=\\p{Nd})", ".", text, perl = TRUE))
   # Keep the sign in front of a currency symbol, US$ or an uppercase
   # three-letter currency code. Ordinary words can also have three letters.
   sign <- "(?:[-+]|\\bminus\\b|\\bnegative\\b)[\\s\\h]*"
@@ -1221,8 +1222,6 @@ repair_figures <- function(text, source = FALSE, readings = FALSE) {
   pct <- grepl(.gr_figure_pct, tail, perl = TRUE)
   hit <- regexpr(scale_pattern(), tail, perl = TRUE)
   mult <- ifelse(pct, 0.01, 1)
-  short <- regexpr("^(?:b|tn)\\b", tail, perl = TRUE)
-  mult[short > 0L] <- 10^.gr_figure_scale[regmatches(tail, short)]
   if (any(hit > 0L)) {
     key <- trimws(regmatches(tail, hit))
     key <- ifelse(key %in% names(.gr_digit_scale), key, sub("s$", "", key))

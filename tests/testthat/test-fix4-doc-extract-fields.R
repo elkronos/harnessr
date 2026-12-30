@@ -79,3 +79,51 @@ test_that("a full stop after 'not reported' or a placeholder does not make it a 
   expect_identical(harnessr:::coerce_field("Not reported. Said to be open label.", list(type = "string")),
                    "Not reported. Said to be open label.")
 })
+
+test_that("a number followed by B, T or tn is not stored without its scale", {
+  read <- function(x) harnessr:::coerce_field(x, list(type = "number"))
+  for (s in c("$1.2B", "$1.2 B", "1.2b", "1.2B USD", "1.2 B USD", "$2.5T", "$2.5 T", "$2.5tn", "2.5tn",
+              "$1.2 M", "$5 K", "US$ 1.2 B", "\u20ac1.2 B", "-$1.2 B", "2.5 T EUR", "1.2 m dollars")) {
+    expect_null(read(s), info = s)
+  }
+  # Without a currency these are units: tesla, metres, potassium.
+  expect_identical(read("1.5 T"), 1.5)
+  expect_identical(read("3T"), 3)
+  expect_identical(read("1.2 m"), 1.2)
+  expect_identical(read("2.5 K"), 2.5)
+  expect_identical(read("$1.2 before tax"), 1.2)
+  expect_identical(read("$12 to begin"), 12)
+
+  said <- function(s) harnessr:::quote_numbers(s)
+  for (s in c("Revenue was $1.2B in 2023.", "Revenue was $1.2 B.", "It made 1.2b.", "It made 1.2 B USD.")) {
+    expect_true(1.2e9 %in% said(s), info = s)
+  }
+  for (s in c("Debt was $2.5T.", "Debt was $2.5 T.", "Debt was 2.5tn.", "Debt was \u20ac2.5 tn.")) {
+    expect_true(2.5e12 %in% said(s), info = s)
+  }
+  expect_true(1.2e6 %in% said("It cost $1.2 M."))
+  expect_false(1.5e12 %in% said("A 1.5 T scanner was used."))
+  expect_false(1.2e6 %in% said("It was 1.2 m high."))
+
+  run <- function(value, quote, ...) {
+    js <- jsonlite::toJSON(list(revenue = value, revenue__quote = quote), auto_unbox = TRUE, digits = NA)
+    cl <- hr_mock_client(function(m, p) as.character(js))
+    suppressMessages(suppressWarnings(gr_extract(list("Revenue was $1.2B in 2023, up from 2022."),
+      gr_fields(revenue = gr_field("Revenue in US dollars", type = "number")), client = cl, ...)))$table
+  }
+  got <- run("$1.2B", "Revenue was $1.2B in 2023")
+  expect_true(is.na(got$revenue))
+  expect_identical(got$n_unverified, 1L)
+  got <- run(1.2e9, "Revenue was $1.2B in 2023, up from 2022.", require_quote = TRUE)
+  expect_equal(got$revenue, 1.2e9)
+  expect_identical(got$n_unverified, 0L)
+})
+
+test_that("a quotation cut before a money figure's B or T does not back the figure", {
+  backs <- function(q, s) harnessr:::found_at(harnessr:::normalise_for_match(q),
+                                              harnessr:::normalise_for_match(s), scale = TRUE)
+  expect_true(is.na(backs("Revenue was $1.2", "Revenue was $1.2 B in 2023.")))
+  expect_true(is.na(backs("Debt was $2.5", "Debt was $2.5 T in 2023.")))
+  expect_false(is.na(backs("The field was 1.5", "The field was 1.5 T throughout.")))
+  expect_false(is.na(backs("It cost $1.2", "It cost $1.2 before tax.")))
+})

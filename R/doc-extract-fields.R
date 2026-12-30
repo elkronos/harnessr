@@ -421,7 +421,7 @@ several_values <- function(value) {
 #'   ("1,204"), and a decimal comma only after a lone zero ("0,85"); any other
 #'   ("1,5", "12,50") could be either, and is a miss rather than 15 or 1250;
 #' * a number followed by a scale word or suffix ("3 million", "12k", "2.5
-#'   bn", 3 followed by U+4E07) is a miss: 3 is not the value, and which unit
+#'   bn", "$1.2B", 3 followed by U+4E07) is a miss: 3 is not the value, and which unit
 #'   the field wants (millions, or people) is not something this can know;
 #' * a hyphen or dash joined to a letter, a digit or a combining mark on its
 #'   left ("COVID-19", "Week-12", "pre-2010") is a miss: it is as often part of
@@ -454,7 +454,7 @@ numeric_token <- function(x, exponent = FALSE) {
     # that opens an exponent ("1.2e" U+2212 "3") stays inside its number.
     x <- gsub("(?<=[\\p{L}\\p{N}\\p{M}])(?<![\\p{N}.][eE])\u2212", " \u2212", x, perl = TRUE)
   }
-  x <- fold_number_marks(x)
+  x <- money_scales(fold_number_marks(x))
   # Every run of digits and the marks that sit inside a number, taken whole,
   # so the grammar below judges the run as written: a pattern that stopped
   # where the grammar did cut "1,5" into a plausible 1 and 5, or glued it into
@@ -545,6 +545,32 @@ numeric_token <- function(x, exponent = FALSE) {
   "(?<!\\+)(?:(?<![\\p{L}\\p{M}])(?:US|AU|CA|NZ|HK|A|C|S|R)?\\$|\\p{Sc}|(?<![\\p{L}\\p{M}])",
   "(?:USD|EUR|GBP|JPY|CNY|INR|CHF|CAD|AUD|NZD|SEK|NOK|DKK))\\s*$")
 
+#' `x` with the letters that scale an amount of money written out: "$1.2 B" as
+#' "$1.2 billion", "$2.5T" as "$2.5 trillion", "1.2 m EUR" as "1.2 million EUR".
+#'
+#' "T", and any of these letters after a space, is as often a unit (1.5 T, 1.2
+#' m, 2.5 K), so it is a scale only beside a currency mark or code. "$20
+#' T-shirts" has none. The one reading of them for every reader of figures;
+#' "1.2b" and "2.5tn" need no currency, and are read with "k" and "bn".
+#' @noRd
+money_scales <- function(x) {
+  if (!any(grepl("[0-9]\\s?(?:[kKmMbBtT][nN]?)(?![\\p{L}\\p{N}])", x, perl = TRUE))) return(x)
+  num <- "(?:[0-9][0-9.,]*(?:[ '\u2019\u00a0\u2007\u2009\u202f][0-9]{3}(?![0-9]))*|\\.[0-9]+)"
+  codes <- "(?:USD|EUR|GBP|JPY|CNY|INR|CHF|CAD|AUD|NZD|SEK|NOK|DKK)"
+  mark <- paste0("(?:\\p{Sc}|(?<![\\p{L}\\p{M}])", codes, ")")
+  before <- paste0("(", mark, "\\s?(?:", num, "\\s?[-\u2013]\\s?)?", num, ")")
+  after <- paste0("(?=\\s?(?:(?:US)?\\p{Sc}(?!\\s?[0-9])|(?:", codes, "|dollars?|euros?)(?![\\p{L}\\p{N}])))")
+  scale <- c(k = "thousand", m = "million", mn = "million", b = "billion", bn = "billion",
+             t = "trillion", tn = "trillion")
+  for (l in names(scale)) {
+    x <- gsub(paste0("(?i)", before, "(?:", l, "|\\s", l, "(?![-\u2010\u2011][\\p{L}\\p{N}]))(?![\\p{L}\\p{N}])"),
+              paste0("\\1 ", scale[[l]]), x, perl = TRUE)
+    x <- gsub(paste0("(?i)(?<![\\p{L}\\p{N}.,])(", num, ")\\s?", l, after), paste0("\\1 ", scale[[l]]), x,
+              perl = TRUE)
+  }
+  x
+}
+
 .gr_raised_after <-
   "^\\s*[\u00b2\u00b3\u00b9\u2070-\u207f\u00bc-\u00be\u2150-\u215e\u2189]"
 
@@ -553,9 +579,10 @@ numeric_token <- function(x, exponent = FALSE) {
 #' Does `tail`, the text straight after a number, open with a scale word or
 #' suffix: "million", "k", "bn", "Mio.", U+4E07 and the like?
 #'
-#' A space before a word and before "bn" and "mn", and none before "k" and
-#' "m", which after a space are as often a unit ("2.5 K" of potassium, "1.2 m"
-#' of height), as digit_numbers() reads them.
+#' A space before a word and before "bn" and "mn", and none before "k", "m",
+#' "b" and "tn", which after a space are as often a unit ("2.5 K" of
+#' potassium, "1.2 m" of height), as digit_numbers() reads them. Beside a
+#' currency money_scales() has written them out.
 #' @noRd
 scaled_after <- function(tail) {
   # Every scale word read here starts with one of these letters, and the one
@@ -584,7 +611,7 @@ scale_pattern <- function() {
     words <- c("hundreds?", "thousands?", "millions?", "billions?", "trillions?", "lakhs?",
                "crores?", names(.gr_foreign_scale))
     .gr_scale_cache$pattern <- paste0(
-      "^\\s*(?:", paste(words, collapse = "|"), ")(?![a-z])|^[km](?![a-z])|",
+      "^\\s*(?:", paste(words, collapse = "|"), ")(?![a-z])|^(?:[kmb]|tn)(?![a-z])|",
       "^\\s?(?:bn|mn)(?![a-z])|^\\s*[\u5343\u4e07\u842c\u4ebf\u5104]")
   }
   .gr_scale_cache$pattern

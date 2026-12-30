@@ -832,3 +832,20 @@ test_that("a figure after a study described in several words is checked", {
   expect_identical(s$figures$number, c("860", "77"))
   expect_identical(s$figures$backed, c(FALSE, FALSE))
 })
+
+test_that("a money figure's B, T, M or K is its scale in a write-up", {
+  f <- function(s) harnessr:::figure_find(s)
+  for (s in c("Debt was $2.5T.", "Debt was $2.5 T.", "Debt was $2.5tn.", "Debt was 2.5 T USD.")) {
+    expect_identical(f(s)$scale, 12L, info = s)
+  }
+  expect_identical(f("It made $1.2 B.")$scale, 9L)
+  expect_identical(f("It made \u20ac1.2 M.")$scale, 6L)
+  expect_identical(f("It was a 1.5 T scanner.")$scale, 0L)
+  expect_identical(f("It was 1.2 m high.")$scale, 0L)
+  # A changed scale is seen by the check on a rewritten sentence too.
+  g <- function(s) harnessr:::repair_figures(s, readings = TRUE)$mult
+  expect_equal(g("Debt was $2.5T."), 1e12)
+  expect_equal(g("Debt was $2.5 B."), 1e9)
+  expect_equal(g("Debt was 2.5tn."), 1e12)
+  expect_equal(g("A 1.5 T scanner."), 1)
+})
