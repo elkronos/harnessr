@@ -397,7 +397,7 @@ mask_sentence_stops <- function(txt, word = "study") {
   # A label ("vitamin C.") keeps its stop: hold it aside while initials are
   # masked.
   txt <- gsub(paste0(edge, "((?i:", paste(.gr_label_nouns, collapse = "|"),
-                     ")[ \t]+\\p{Lu})\\.",
+                     ")[ \t\u00a0\u2007\u2009\u202f]+\\p{Lu})\\.",
                      "(?![ \t]+(?!(?i:", paste(.gr_openers, collapse = "|"), ")\\b)\\p{Ll}{3})"),
               "\\1\u0002", txt, perl = TRUE)
   txt <- gsub(paste0(edge, "(\\p{Lu})\\.", goes_on), "\\1\u0001", txt, perl = TRUE)

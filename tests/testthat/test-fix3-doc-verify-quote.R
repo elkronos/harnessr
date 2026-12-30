@@ -196,3 +196,44 @@ test_that("no elision crosses the end of a sentence that closes with an arm or a
   expect_true(is.na(got$change))
   expect_identical(got$n_unverified, 1L)
 })
+
+test_that("an initial or a species name with a no-break or thin space, or after the word strain, may be left out", {
+  ok <- function(q, s) harnessr:::verify_spans(q, s)$verified
+  for (sp in c(" ", "\u00a0", "\u2007", "\u2009", "\u202f")) {
+    src <- function(...) paste(..., sep = sp)
+    at <- sprintf("U+%04X", utf8ToInt(sp))
+    for (s in c(paste("Treatment of", src("E.", "coli"), "infection reduced mortality."),
+                paste("Treatment of", src("strain", "E.", "coli"), "O157 reduced mortality."),
+                paste("Treatment in the trial of", src("Dr.", "J.", "R.", "Smith"), "reduced mortality."))) {
+      expect_true(ok("Treatment ... reduced mortality.", s), info = paste(at, s))
+    }
+    # A label, an arm or a drug still ends its sentence.
+    for (s in c(paste("Response to", src("vitamin", "C.", "Mortality"), "rose by a third."),
+                paste("Response fell in", src("group", "A.", "mRNA"), "rose by a third."),
+                paste("Response fell in", src("group", "A.", "however"), "mortality rose by a third."),
+                paste("Response to A exceeded that of", src("B.", "Mortality"), "rose by a third."),
+                paste("Response to A exceeded that of", src("B.", "pH"), "rose by a third."))) {
+      expect_false(ok("Response ... rose by a third.", s), info = paste(at, s))
+    }
+    expect_false(ok("Treatment ... reduced mortality.",
+                    paste("Treatment of", src("E.", "coli"), "infection never reduced mortality.")), info = at)
+    # A dash before a count of people is no sign, whatever the space after it.
+    expect_true(ok("58 participants completed.",
+                   paste("The control group \u2212", src("58", "participants"), "completed.")), info = at)
+  }
+  js <- paste0('{"change": "fell", "change__quote": "Treatment ... reduced mortality."}')
+  got <- suppressMessages(suppressWarnings(gr_extract(
+    list("Treatment of E.\u00a0coli infection reduced mortality."),
+    gr_fields(change = gr_field("How mortality changed", type = "string")),
+    client = hr_mock_client(function(m, p) js), require_quote = TRUE)))$table
+  expect_identical(got$change, "fell")
+  expect_identical(got$n_unverified, 0L)
+})
+
+test_that("a label written with a no-break space ends its sentence in a write-up", {
+  for (sp in c("\u00a0", "\u202f")) {
+    got <- harnessr:::split_sentences(paste0("They took vitamin", sp, "C. Mortality fell."))
+    expect_length(got, 2L)
+    expect_identical(got[2L], "Mortality fell.")
+  }
+})

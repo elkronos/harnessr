@@ -805,7 +805,9 @@ sign_comes_before <- function(q, src) {
     from <- max(3L, q[i] - 40L)
     at <- from:(q[i] + 1L)
     x <- signs[at]
-    after <- intToUtf8(cp[(q[i] + 2L):min(length(cp), q[i] + 40L)])
+    after <- cp[(q[i] + 2L):min(length(cp), q[i] + 40L)]
+    after[spacing(after)] <- 32L
+    after <- intToUtf8(after)
     x[spacing(x)] <- 32L
     x <- intToUtf8(x)
     out[i] <- grepl("\ufdd4 ?(?:\\p{Sc} ?)?$", x, perl = TRUE) ||
@@ -1169,7 +1171,8 @@ sentence_marks <- function(src) {
 #' before a capitalised name where a title says whose it is ("Dr. J. Smith").
 #' Any other may be what an arm or a drug is called, and end its sentence:
 #' "exceeded that of B. Mortality rose". So may one after a label noun:
-#' "vitamin C.", "group A.".
+#' "vitamin C.", "group A.", unless a word in lower case goes on with it ("the
+#' strain E. coli").
 #' @noRd
 abbreviation_stop <- function(at, src) {
   lc <- src$memo$lc %||% utf8ToInt(src$text)
@@ -1208,7 +1211,8 @@ abbreviation_stop <- function(at, src) {
 .gr_stop_inside <- "(?<![\\p{L}\\p{N}.])(?:e\\.g|i\\.e|vs|approx|figs?|dr|prof|mrs)\\.$"
 
 #' Which of the full stops at `at` follow an initial (abbreviation_stop()).
-#' `cp` keeps case, and has two places before the text.
+#' `cp` keeps case, and has two places before the text. It keeps a no-break or
+#' thin space too, which is a space here ("\\s" does not match one).
 #' @noRd
 initial_stop <- function(at, cp) {
   out <- logical(length(at))
@@ -1217,9 +1221,14 @@ initial_stop <- function(at, cp) {
   k <- which((c1 >= 65L & c1 <= 90L | c1 > 127L) & (c0 <= 41L | c0 == 91L | c0 > 127L))
   for (i in k) {
     p <- at[i] + 2L
-    after <- intToUtf8(cp[(p + 1L):min(length(cp), p + 24L)])
-    before <- intToUtf8(cp[max(1L, p - 40L):p])
-    if (!grepl("\\p{Lu}\\.$", before, perl = TRUE) || grepl(.gr_label_before, before, perl = TRUE)) next
+    after <- gsub("\\h", " ", intToUtf8(cp[(p + 1L):min(length(cp), p + 24L)]), perl = TRUE)
+    before <- gsub("\\h", " ", intToUtf8(cp[max(1L, p - 40L):p]), perl = TRUE)
+    if (!grepl("\\p{Lu}\\.$", before, perl = TRUE)) next
+    if (grepl(.gr_label_before, before, perl = TRUE)) {
+      out[i] <- grepl("^\\s\\p{Ll}{3,}(?![\\p{L}\\p{N}])", after, perl = TRUE) &&
+        !grepl(paste0("(?i)", .gr_opener_after), after, perl = TRUE)
+      next
+    }
     # A whole word in lower case: "pH", "mRNA" and "(data not shown)" may
     # follow a sentence end.
     out[i] <- grepl("^\\s\\p{Ll}{2,}(?![\\p{L}\\p{N}])", after, perl = TRUE) ||
