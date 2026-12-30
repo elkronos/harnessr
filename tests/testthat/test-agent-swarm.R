@@ -223,8 +223,9 @@ test_that("one budget covers every part", {
                  info = k)
   }
   # A cap on time is shared too, and one used up still leaves the tests to run.
-  slow <- swarm_client(list(ADDER = fix_f, DOUBLER = fix_g), hook = function(word) Sys.sleep(1.2))
-  got <- swarm_go(NULL, client = slow, config = hr_config("automated", budget.max_wall_clock_s = 2))
+  # The first part has 5 seconds to make its request, which leaves the second less than 1.
+  slow <- swarm_client(list(ADDER = fix_f, DOUBLER = fix_g), hook = function(word) Sys.sleep(9.1))
+  got <- swarm_go(NULL, client = slow, config = hr_config("automated", budget.max_wall_clock_s = 10))
   expect_identical(got$parts$add$status, "budget")
   expect_equal(got$rec$calls, 1)
   expect_match(got$rec$swarm_note, "budget.max_wall_clock_s", fixed = TRUE)

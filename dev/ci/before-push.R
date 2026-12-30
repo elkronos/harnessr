@@ -20,6 +20,9 @@
 
 source("dev/ci/pr-checks.R")
 
+# Base R has this only from 4.4.
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
 # The parse of one file, kept while its calls are looked for.
 parsed <- new.env()
 
@@ -73,8 +76,9 @@ found_in <- function(path, lines) {
     }
   }
   if (test) {
-    for (k in calls_of(path, "hr_governor")) {
-      s <- as.list(k$call)$max_wall_clock_s
+    for (fun in c("hr_governor", "hr_config")) for (k in calls_of(path, fun)) {
+      given <- as.list(k$call)
+      s <- given[["max_wall_clock_s"]] %||% given[["budget.max_wall_clock_s"]]
       if (is.numeric(s) && s < 5) {
         note(k$lines, paste(real_seconds, "a run given a few seconds may end before it begins; move tr$started"))
       }
