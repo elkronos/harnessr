@@ -703,9 +703,9 @@ reference_list <- function(used, keys, cited, cols, style) {
     # A key with nothing else to say is still traced to its document.
     doc <- as_chr1(study_documents(used)[i])
     if (identical(bits, lead) && nzchar(lead) && nzchar(doc)) bits <- c(lead, doc)
-    line <- paste(bits, collapse = ". ")
-    if (!nzchar(line)) line <- as_chr1(study_documents(used)[i])
-    paste0(line, ".")
+    if (!length(bits)) bits <- doc
+    # A part that ends in a question or exclamation mark has its stop already.
+    paste0(bits, ifelse(grepl("[?!]$", bits), "", "."), collapse = " ")
   }, character(1), USE.NAMES = FALSE)
 
   # The list is labelled by whatever the prose uses to point into it. Author-year

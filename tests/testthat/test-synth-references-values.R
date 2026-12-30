@@ -96,3 +96,16 @@ test_that("numeric citations need no bibliographic column", {
   expect_null(run(cite_style = "marker")$references)
   expect_identical(suppressWarnings(run(cite_style = "author-year"))$cite_style, "marker")
 })
+
+test_that("a reference whose title ends in ? or ! has no full stop after it", {
+  used <- data.frame(study = 1:3, document = c("a.pdf", "b.pdf", "c.pdf"),
+                     authors = c("Smith, J.", "Lee, K.", "Garcia, R."), year = c(2019, 2020, 2021),
+                     title = c("Does it work?", "Yes, it does!", "It may."), venue = c("BMJ", "BMJ", NA))
+  cols <- harnessr:::bib_columns(used)
+  refs <- function(u, style) harnessr:::reference_list(u, harnessr:::bib_keys(u, cols), 1:3, cols, style)
+  expect_identical(refs(used, "numeric"), c("1. Smith, J. (2019). Does it work? BMJ.",
+                                            "2. Lee, K. (2020). Yes, it does! BMJ.",
+                                            "3. Garcia, R. (2021). It may."))
+  used$venue <- NA_character_
+  expect_true("- Smith, J. (2019). Does it work?" %in% refs(used, "author-year"))
+})
