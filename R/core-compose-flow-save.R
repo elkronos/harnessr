@@ -180,7 +180,11 @@ flow_saved <- function(save_dir, name, item, base) {
   }
   dir <- normalizePath(dir, "/")
   claim <- exp_claim(dir, "flow", "hr_flow_busy")
-  arm <- if (is.null(base[["arm"]])) "" else substr(hr_hash(list(base[["arm"]], base[["params"]])), 1L, 8L)
+  arm <- ""
+  if (!is.null(base[["arm"]])) {
+    key <- hr_hash(list(base[["arm"]], base[["params"]]))
+    arm <- substr(hash_known(key, function(h) length(flow_ledgers(dir, substr(h, 1L, 8L))) > 0L), 1L, 8L)
+  }
   ledgers <- flow_ledgers(dir, arm)
   count <- max(0L, as.integer(sub("^.*-([0-9]+)[.]txt$", "\\1", basename(ledgers))))
   who <- base[["client"]]
@@ -191,7 +195,10 @@ flow_saved <- function(save_dir, name, item, base) {
     key <- hr_hash(c(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
                           given$answer), given$gets))
     # Short, since Windows allows a whole path 260 characters.
-    paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 20L)), "-", substr(key, 1L, 24L))
+    stem_of <- function(h) paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 20L)), "-", substr(h, 1L, 24L))
+    stem_of(hash_known(key, function(h) {
+      any(file.exists(file.path(dir, paste0(c("", "ask-"), stem_of(h), ".rds"))))
+    }))
   }
   list(
     dir = dir,

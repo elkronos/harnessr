@@ -731,3 +731,14 @@ test_that("a key of ctx$once() with the value of a credential in it is not saved
     expect_length(grepRaw(secret, serialize(readRDS(f), NULL), fixed = TRUE), 0L)
   }
 })
+
+test_that("ctx$once() keeps versions apart and refuses a key whose content is not in a hash", {
+  once <- harnessr:::run_once()
+  expect_identical(once(list("a", package_version("1.0")), function() "one"), "one")
+  expect_identical(once(list("a", package_version("2.0")), function() "two"), "two")
+  expect_identical(once(list("a", package_version("1.0")), function() "three"), "one")
+  setClass("hrOnceKey", representation(x = "numeric"), where = globalenv())
+  on.exit(removeClass("hrOnceKey", where = globalenv()))
+  expect_error(once(list("k", list(new("hrOnceKey", x = 1))), function() 1), "hrOnceKey", class = "gr_bad_setting")
+  expect_error(once(list2env(list(a = 1)), function() 1), class = "gr_bad_setting")
+})

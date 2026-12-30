@@ -229,3 +229,82 @@ test_that("hr_hash() gives a 64-bit integer one hash with 'bit64' loaded or not,
   tasks$a$n <- as_int64(c("1", "2", "4"))
   expect_error(hr_experiment(list(m = list(k = x)), tasks, run, dir, seeds = 1L), class = "hr_experiment_changed")
 })
+
+test_that("hr_hash() tells apart lists at any depth and values whose class gives itself back", {
+  nest <- function(x, n) {
+    for (i in seq_len(n)) x <- list(x)
+    x
+  }
+  for (n in c(33, 40, 3000)) differ(nest(1, n), nest(2, n))
+  differ(nest(1, 40), nest(1, 41))
+  differ(package_version("1.0"), package_version("2.5.1"))
+  differ(package_version("1.10"), package_version("1.1"))
+  differ(nest(package_version("1.0"), 50), nest(package_version("2.0"), 50))
+  differ(utils::person("Ann", "Lee"), utils::person("Bo", "Lee"))
+  arm <- function(v) hr_arm("a", function(item, ctx) 1, params = list(v = package_version(v)))$hash
+  expect_false(identical(arm("1.0"), arm("2.0")))
+  # Values that did not collide keep the hash they had.
+  old <- function(x) {
+    st <- harnessr:::.hash_state
+    st$form <- 1L
+    on.exit(st$form <- 0L)
+    hr_hash(x)
+  }
+  same <- list(list(), list(a = 1, b = list("x", NA)), mtcars, matrix(list(1, 2, 3, 4), 2), list(`1` = 2, 3),
+               structure(list(a = 1), class = "foo"), as.pairlist(list(a = 1)),
+               I(list(1, "b")), as.POSIXlt("2026-01-01", tz = "UTC"), nest(5, 20), list(list(), NULL),
+               stats::lm(mpg ~ wt, mtcars))
+  for (x in same) expect_identical(hr_hash(x), old(x))
+  expect_false(identical(hr_hash(package_version("1.0")), old(package_version("1.0"))))
+})
+
+test_that("what an earlier version saved with a version value or a deep list is still accepted", {
+  st <- harnessr:::.hash_state
+  earlier <- function(expr) {
+    st$form <- 1L
+    on.exit(st$form <- 0L)
+    force(expr)
+  }
+  item <- list(a = list(q = "x", needs = package_version("1.0")))
+  ref <- earlier(hr_reference(I(item), labels = 1, cluster = "c", split = "test"))
+  expect_false(identical(ref$hash, hr_reference(I(item), labels = 1, cluster = "c", split = "test")$hash))
+  expect_silent(harnessr:::check_reference(ref))
+  ref$items$a$q <- "y"
+  expect_error(harnessr:::check_reference(ref), class = "hr_bad_reference")
+
+  p <- earlier(hr_propose("n", hr_contrast("n", "r", margin = 0.1), change = list(needs = package_version("1.0")),
+                          hypothesis = "As good.", max_usd = 5))
+  runs <- data.frame(arm = rep(c("n", "r"), 40), task = rep(paste0("h", 1:40), each = 2), correct = TRUE,
+                     spent_usd = 0.01)
+  g <- hr_gate(p, runs)
+  expect_identical(g$proposal_hash, p$hash)
+
+  run <- function(arm, task, seed, run_dir) list(score = 1, spent_usd = 0)
+  arms <- function(v = "1.0") {
+    list(m = hr_arm("m", function(item, ctx) 1, params = list(v = package_version(v))),
+         k = list(v = package_version(v)))
+  }
+  tasks <- list(t = list(id = "t", v = package_version("1.0")))
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE))
+  first <- hr_experiment(arms(), tasks, run, dir, seeds = 1L)
+  # As the earlier version would have recorded it.
+  now <- unlist(jsonlite::fromJSON(file.path(dir, "experiment.json"), simplifyVector = FALSE)[c("arms", "task_hashes")])
+  for (f in file.path(dir, c("experiment.json", "results.jsonl"))) {
+    text <- readLines(f)
+    for (h in now) text <- gsub(h, harnessr:::hash_earlier(h)[1], text, fixed = TRUE)
+    writeLines(text, f)
+  }
+  ran <- 0
+  count <- function(arm, task, seed, run_dir) {
+    ran <<- ran + 1
+    run()
+  }
+  again <- hr_experiment(arms(), tasks, count, dir, seeds = 1:2, changed = "allow")
+  # Only the new seed ran, and each arm has one hash on record.
+  expect_identical(ran, 2)
+  expect_identical(lengths(lapply(split(again$arm_hash, again$arm), unique)), c(k = 1L, m = 1L))
+  changed <- arms()
+  changed$k$v <- list("1.0")
+  expect_error(hr_experiment(changed, tasks, run, dir, seeds = 1L, changed = "allow"), class = "hr_experiment_changed")
+})

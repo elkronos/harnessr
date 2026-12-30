@@ -61,8 +61,11 @@ with_plain_numbers <- function(expr) {
 #'
 #' Attributes other than names, dimensions and factor levels are not hashed,
 #' and a classed value such as a date goes in as `as.character()` prints it.
-#' A 64-bit integer (class `integer64`) goes in with every digit, whether or
-#' not 'bit64' is loaded.
+#' An environment, an S4 object or an external pointer goes in by its class
+#' only, so two of one class hash alike: what one holds may change as it is
+#' used, and a stored hash must not. Put what matters of it in a list. A list
+#' is read at any depth. A 64-bit integer (class `integer64`) goes in with
+#' every digit, whether or not 'bit64' is loaded.
 #' A date-time goes in as its instant, in UTC, whatever its time zone or the
 #' session's. Numbers are written the same whatever `options(OutDec)` and
 #' `options(scipen)` are, and text with no declared encoding whose bytes are
@@ -140,6 +143,14 @@ hash_same <- function(a, b) {
   identical(a, b) || (is_nonblank(a) && is_nonblank(b) && (b %in% hash_earlier(a) || a %in% hash_earlier(b)))
 }
 
+#' The hash `h`, or the one an earlier version gave the same value when only
+#' that one is in use, as `used()` says of each.
+#' @noRd
+hash_known <- function(h, used) {
+  for (one in c(h, hash_earlier(h))) if (used(one)) return(one)
+  h
+}
+
 #' A deterministic serialisation that carries names at every depth.
 #'
 #' The previous one was `str(x, max.level = 3L)` joined to
@@ -166,6 +177,10 @@ hash_same <- function(a, b) {
 #' another, and a value that hits none of the cases serialises as before.
 #' gr_hash() is frozen and passes `exact = FALSE`.
 #'
+#' A list is taken apart here only for gr_hash() and for the earlier form of
+#' hr_hash() (see .hash_state), which stop at 32 levels and take an element with
+#' the `[[` of the list's class; hash_walk() does it for hr_hash().
+#'
 #' `mark` puts each string through hash_text() before it is joined to
 #' others, so a C locale gives the hash a UTF-8 one does. gr_hash() hashes
 #' the encoding labels too, so it leaves this off.
@@ -177,6 +192,7 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
   if (is.null(x)) return(paste0(prefix, "=<null>"))
   if (exact) x <- hash_utc(x)
   if (is.list(x)) {
+    if (exact && !.hash_state$form) return(hash_walk(x, prefix, envid, mark))
     # The attribute, not dim(): that gives a data frame's size, which its
     # class and columns say already.
     shape <- if (exact && !is.null(attr(x, "dim", exact = TRUE))) hash_shape(x, tag) else ""
@@ -234,6 +250,85 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
          if (is.null(nms)) "" else paste0("[", paste(nms, collapse = ","), "]"),
          hash_shape(x, tag),
          if (length(v) || hash_plain_number(x)) paste(v, collapse = "\u0002") else "\u0003<0>")
+}
+
+#' hash_parts() for a list, at any depth.
+#'
+#' The elements are those of the bare list: `[[` of some classes gives the class
+#' back (a package_version, a person), so every version read as the same endless
+#' nest and hashed alike. The parts still to write are a stack and not calls in
+#' calls, so a deep list does not run out of them. Each stays in a list of one,
+#' since an empty argument cannot be put in a variable.
+#' @noRd
+hash_walk <- function(x, prefix, envid, mark) {
+  tag <- if (mark) hash_text else identity
+  todo <- list(list(x))
+  at <- prefix
+  level <- 0L
+  top <- 1L
+  out <- list()
+  while (top > 0L) {
+    one <- todo[[top]]
+    pre <- at[top]
+    deep <- level[top]
+    todo[top] <- list(NULL)
+    top <- top - 1L
+    if (deep > 32L) .hash_state$moved <- TRUE
+    if (!is.list(one[[1L]]) || inherits(one[[1L]], "POSIXlt")) {
+      out[[length(out) + 1L]] <- hash_parts(one[[1L]], pre, 0L, envid, TRUE, mark)
+      next
+    }
+    x <- one[[1L]]
+    bare <- unclass(x)
+    n <- length(bare)
+    if (hash_other_elements(x, bare)) .hash_state$moved <- TRUE
+    shape <- if (!is.null(attr(x, "dim", exact = TRUE))) hash_shape(x, tag) else ""
+    out[[length(out) + 1L]] <- if (n) paste0(sprintf("%s=<%s:%d>", pre, class(x)[1], n), shape) else
+      paste0(pre, "=<empty:", class(x)[1], ">", shape)
+    if (!n) next
+    nms <- names(bare)
+    if (is.null(nms)) nms <- rep("", n)
+    nms <- tag(hash_list_names(hash_escape(nms)))
+    # The first element goes on top.
+    to <- top + n:1
+    todo[to] <- lapply(seq_len(n), function(i) bare[i])
+    at[to] <- paste0(pre, "/", ifelse(nzchar(nms), nms, seq_len(n)))
+    level[to] <- deep + 1L
+    top <- top + n
+  }
+  unlist(out, use.names = FALSE)
+}
+
+#' Whether the class of a list has methods that give it other elements than the
+#' bare list has, which is what the earlier form of hr_hash() read.
+#' @noRd
+hash_other_elements <- function(x, bare) {
+  if (!is.object(x) || identical(oldClass(x), "data.frame")) return(FALSE)
+  tryCatch(length(x) != length(bare) || !identical(names(x), names(bare)) ||
+             !all(vapply(seq_along(bare), function(i) identical(x[[i]], bare[[i]]), NA)),
+           error = function(e) TRUE)
+}
+
+#' The class of the first thing in `x`, a list at any depth, that hr_hash()
+#' takes by its class alone, or NULL. A key that holds one would be the key of
+#' any other of that class too.
+#' @noRd
+hash_blind <- function(x) {
+  todo <- list(list(x))
+  top <- 1L
+  while (top > 0L) {
+    one <- todo[[top]]
+    todo[top] <- list(NULL)
+    top <- top - 1L
+    if (typeof(one[[1L]]) %in% c("environment", "externalptr", "weakref", "S4", "object") ||
+        (isS4(one[[1L]]) && !is.function(one[[1L]]))) return(class(one[[1L]])[1L])
+    if (is.list(one[[1L]])) {
+      bare <- unclass(one[[1L]])
+      todo[top + seq_along(bare)] <- lapply(seq_along(bare), function(i) bare[i])
+      top <- top + length(bare)
+    }
+  }
+  NULL
 }
 
 #' as.character(), with every digit of an integer64: with 'bit64' loaded that is

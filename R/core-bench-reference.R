@@ -33,7 +33,9 @@
 #' [hr_reference_add()] refuses to add items to it or to any reference built
 #' from it, with an error of class `hr_reference_locked`, so gold items
 #' cannot be chosen after the results are seen. The lock is shared by every
-#' copy of the reference. The `hash` is a SHA-256 hash of the ids, payloads,
+#' copy of the reference. What an environment or an S4 object in a payload
+#' holds is not in the hash (see [hr_hash()]): put what matters of it in a
+#' list. The `hash` is a SHA-256 hash of the ids, payloads,
 #' labels, clusters, splits, inclusion probabilities, strata and coders;
 #' [hr_benchmark()] refuses a reference whose content no longer matches it.
 #'

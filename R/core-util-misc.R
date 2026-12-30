@@ -139,10 +139,12 @@ refuse_repeats <- function(x, where, deep = FALSE, path = "", class = "gr_bad_se
                      paste0("'", path, twice, "'", collapse = ", "), where),
              class = class)
   }
-  if (deep && is.list(x)) for (i in seq_along(x)) {
-    if (is.list(x[[i]])) {
-      refuse_repeats(x[[i]], where, deep = TRUE, class = class,
-                     path = if (nzchar(nms[i])) paste0(path, nms[i], ".") else path)
+  # The bare list: `[[` of a package_version gives the class back, without end.
+  bare <- if (deep && is.list(x)) unclass(x)
+  for (i in seq_along(bare)) {
+    if (is.list(bare[[i]])) {
+      refuse_repeats(bare[[i]], where, deep = TRUE, class = class,
+                     path = if (nzchar(names(bare)[i] %||% "")) paste0(path, names(bare)[i], ".") else path)
     }
   }
   invisible(x)

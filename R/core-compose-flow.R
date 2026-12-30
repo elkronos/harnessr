@@ -125,6 +125,8 @@ node_line <- function(name, node) {
 #' step that had read the old one runs again. For a value that depends on none of
 #' them, `ctx$once(key, make, shared = TRUE)` keeps one for every run of the item in
 #' that folder. [ag_step()] keeps the commit its coding agents start from that way.
+#' A `key` that holds an environment, an S4 object or an external pointer is
+#' refused, since its content is no part of a hash (see [hr_hash()]).
 #'
 #' @section Branches:
 #' A step whose `when` is `FALSE` is skipped, and so is a step all of whose
@@ -572,6 +574,12 @@ trace_shares <- function(trace) {
 run_once <- function(dir = tempfile("once-")) {
   force(dir)
   function(key, make, shared = FALSE) {
+    blind <- hash_blind(key)
+    if (!is.null(blind)) {
+      gr_abort(sprintf(paste("`key` of ctx$once() holds an object of class \"%s\", whose content is not part of a",
+                             "key, so another one would get its answer. Put what matters of it in a list."), blind),
+               class = "gr_bad_setting")
+    }
     file <- once_file(dir, key)
     if (!is.null(got <- once_read(file))) return(got$value)
     value <- make()
