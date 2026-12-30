@@ -842,10 +842,13 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
   if (is.environment(x)) return("<environment>")
   if (is.list(x) && length(x)) {
     cls <- class(x)
+    shape <- attr(x, "dim", exact = TRUE)
     follow <- follow && !is.object(x)
     x <- lapply(unclass(x), fingerprint_value, locale_order = locale_order, follow = follow,
                 visited = visited, depth = depth)
     if (!isTRUE(locale_order) && !is.null(names(x))) names(x) <- fp_mark_utf8(names(x))
+    # lapply() drops the dimensions, without which a list cannot be a matrix.
+    if (!is.null(shape)) attr(x, "dim") <- shape
     class(x) <- cls
   } else if (is.character(x) && !isTRUE(locale_order)) {
     x <- fp_mark_utf8(x)

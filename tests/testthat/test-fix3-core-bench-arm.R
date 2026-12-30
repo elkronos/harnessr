@@ -139,3 +139,17 @@ test_that("a changed accented literal still changes the hash", {
   arm <- hr_arm("a", mk("R\u00e9sume"))
   expect_silent(check_arms(list(arm)))
 })
+
+# The hash of an arm with `x` among its params.
+param_hash <- function(x) hr_arm("a", function(item, ctx) item, params = list(p = x))$hash
+
+test_that("a list with dimensions can be a param, and its shape is in the hash", {
+  square <- matrix(list(1, 2, 3, 4), 2)
+  expect_false(identical(param_hash(square), param_hash(matrix(list(1, 2, 3, 4), 1))))
+  # A function in it is still given by its code, so the hash is one in every session.
+  held <- function() matrix(list(1, local(function(x) x + 1)), 1)
+  expect_identical(param_hash(held()), param_hash(held()))
+  # One with a class of its own keeps it.
+  classed <- structure(square, class = "grid")
+  expect_false(identical(param_hash(classed), param_hash(square)))
+})
