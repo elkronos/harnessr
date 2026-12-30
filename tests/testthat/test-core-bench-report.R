@@ -861,3 +861,39 @@ test_that("a report with budget stops and no registration says what they do to a
                         r$notes)))
   expect_error(hr_report(cut, B = 200, budget_stops = "ignore"))
 })
+
+test_that("pass^k of an arm with no spread between clusters has an interval with width", {
+  n <- 20L
+  ref <- hr_reference(stats::setNames(as.list(seq_len(n)), sprintf("q%02d", seq_len(n))),
+                      labels = rep("yes", n), cluster = sprintf("c%02d", seq_len(n)),
+                      split = "test")
+  arms <- list(hr_arm("right", function(item, ctx) "yes"),
+               hr_arm("wrong", function(item, ctx) "no"),
+               hr_arm("mixed", function(item, ctx) if (item %% 3 == 0) "no" else "yes"),
+               # Right on the first two runs of every item: the same share in every cluster.
+               hr_arm("same", function(item, ctx) if (ctx$run <= 2) "yes" else "no"))
+  r <- hr_report(hr_benchmark(arms, ref, runs = 5, client = NULL), B = 200, k = c(1, 2, 5))
+  pk <- function(arm, k) unlist(r$pass_k[r$pass_k$arm == arm & r$pass_k$k == k,
+                                         c("lower", "upper")], use.names = FALSE)
+  acc <- function(arm) unlist(r$accuracy[r$accuracy$arm == arm, c("lower", "upper")],
+                              use.names = FALSE)
+  for (k in c(1, 2, 5)) {
+    expect_equal(pk("right", k), acc("right"))
+    expect_equal(pk("wrong", k), acc("wrong"))
+  }
+  expect_lt(pk("right", 5)[1], 0.9)
+  # pass^1 is the accuracy; between 0 and 1 the interval has two sides.
+  expect_equal(pk("same", 1), acc("same"))
+  two <- pk("same", 2)
+  expect_true(two[1] > 0 && two[1] < 0.1 && two[2] > 0.1 && two[2] < 1)
+  expect_equal(pk("same", 5), acc("wrong"))
+  # An arm with spread between clusters keeps its bootstrap interval.
+  spread <- as.numeric(seq_len(n) %% 3 != 0)
+  counts <- harnessr:::with_private_rng(r$seed, harnessr:::cluster_counts(n, 200))
+  bca <- harnessr:::bca_table(harnessr:::ratio_boot(spread, rep(1, n), counts), 0.95)
+  expect_equal(pk("mixed", 1), c(bca$lower, bca$upper))
+  note <- grep("^pass\\^k of", r$notes, value = TRUE)
+  expect_length(note, 1L)
+  expect_match(note, "right (k = 1, 2, 5)", fixed = TRUE)
+  expect_false(grepl("mixed", note, fixed = TRUE))
+})

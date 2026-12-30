@@ -140,7 +140,10 @@
 #' bias as the mean over items of choose(c_i, k) / choose(R, k), with c_i the
 #' item's correct runs out of R. Values of `k` above the number of runs are
 #' left out. An item must be scored on every run or on none, so R is the
-#' same for every item.
+#' same for every item. Its interval is the BCa cluster bootstrap one. Where
+#' every cluster gives the same value (always 0 or 1, say) every resample is
+#' the same and that interval has no width, so the interval is Korn and
+#' Graubard's, one-sided from 0 or 1 at those bounds, as for accuracy.
 #'
 #' **Cost**: dollars and tokens (in plus out) per item,
 #' the mean over runs and then items, and per correct item, the total over
@@ -370,7 +373,9 @@
 #'     `"tango_items"` when the cluster variance is 0) and the max-t
 #'     `critical` value (`NA` on `"tango_items"` rows, which do not use it).}
 #'   \item{`stability`}{Per arm: `flip_rate`, `tara`, `run_sd`.}
-#'   \item{`pass_k`}{Per arm and k: `pass_k` with `lower` and `upper`.}
+#'   \item{`pass_k`}{Per arm and k: `pass_k` with `lower` and `upper`. Where
+#'     every cluster gives the same value, the bounds are Korn and Graubard's,
+#'     and a note names the arms and k.}
 #'   \item{`cost`}{Per arm: `usd_per_item`, `usd_per_correct`,
 #'     `tokens_per_item`, `tokens_per_correct`, each with `_lower` and
 #'     `_upper`, `usd_estimated_share`, `estimated_flag`, and where the
@@ -606,14 +611,17 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   # defined: accuracy 0 or 1, or every cluster at the same accuracy (cluster
   # variance 0). At 0 or 1 an equal-tailed interval would leave out the
   # estimate itself, so the interval there is one-sided at level `conf`.
+  kg_bounds <- function(sums, e) {
+    edge <- e <= 0 || e >= 1
+    lvl <- if (edge) max(2 * conf - 1, conf / 2) else conf
+    k <- korn_graubard(sums, d$n, lvl)
+    c(if (e <= 0) 0 else k$lower, if (e >= 1) 1 else k$upper)
+  }
   kg_fallback <- function(acc, rows) {
     for (a in which(rows)) {
-      e <- acc$estimate[[a]]
-      edge <- e <= 0 || e >= 1
-      lvl <- if (edge) max(2 * conf - 1, conf / 2) else conf
-      k <- korn_graubard(S[, a], d$n, lvl)
-      acc$lower[[a]] <- if (e <= 0) 0 else k$lower
-      acc$upper[[a]] <- if (e >= 1) 1 else k$upper
+      b <- kg_bounds(S[, a], acc$estimate[[a]])
+      acc$lower[[a]] <- b[1L]
+      acc$upper[[a]] <- b[2L]
       acc$method[[a]] <- "korn_graubard_clopper_pearson"
     }
     acc
@@ -753,6 +761,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
                               paste(ks[ks > R], collapse = ", "), R))
   }
   ks <- ks[ks <= R]
+  passk_flat <- list()
   passk <- do.call(rbind, lapply(ks, function(kk) {
     v <- choose(cnt, kk) / choose(nr, kk)
     num <- rowsum(v, d$cluster_index, reorder = TRUE)
@@ -761,9 +770,25 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     if (intervals) {
       tab <- bca_table(ratio_boot(num, nmat, counts), conf)
       out$lower <- tab$lower; out$upper <- tab$upper
+      # Every resample of an arm whose clusters all give the same value is the
+      # same, so its bootstrap interval is a point, which is no evidence that
+      # the value is known. The accuracy's fallback is used there.
+      for (a in which(cluster_ratio_se(num, nmat)$se == 0)) {
+        b <- kg_bounds(num[, a], out$pass_k[[a]])
+        out$lower[[a]] <- b[1L]; out$upper[[a]] <- b[2L]
+        passk_flat[[arms[[a]]]] <<- c(passk_flat[[arms[[a]]]], kk)
+      }
     }
     out
   }))
+  if (length(passk_flat)) {
+    flat <- passk_flat[intersect(arms, names(passk_flat))]
+    notes <- c(notes, sprintf(paste0(
+      "pass^k of %s is 0, 1 or the same in every cluster, where the bootstrap interval has no ",
+      "width; its interval is Korn and Graubard's, one-sided from 0 or 1 at those bounds."),
+      paste(sprintf("%s (k = %s)", names(flat), vapply(flat, paste, "", collapse = ", ")),
+            collapse = ", ")))
+  }
 
   # Cost.
   ubar <- rowMeans(d$usd, dims = 2L)
