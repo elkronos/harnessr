@@ -304,7 +304,7 @@ ag_design_key <- function(set, client) {
   c(set[c("about", "shapes", "max_agents", "max_steps", "max_times", "max_rounds", "model")],
     list(parts = lapply(set$parts, same), fallback = same(set$fallback), conditions = lapply(set$conditions, as_step),
          rules = .ag_design_rules, max_chars = .ag_design_max_chars,
-         client = if (is.list(client)) list(client[["api"]], client[["base_url"]], client[["model"]])))
+         client = ag_client_key(client)))
 }
 
 #' What the model that designs is told.

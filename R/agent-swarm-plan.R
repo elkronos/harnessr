@@ -78,8 +78,9 @@ print.ag_swarm_planner <- function(x, ...) {
 #' What of a planner its arm's hash covers: who plans, and within what limits.
 #' @noRd
 ag_swarm_planner_key <- function(planner) {
-  list(kind = "ag_swarm_planner", version = 1L, max_agents = planner$max_agents,
-       model = planner$model %ag||% "", max_chars = .ag_plan_max_chars, rules = .ag_plan_rules)
+  c(list(kind = "ag_swarm_planner", version = 1L, max_agents = planner$max_agents,
+         model = planner$model %ag||% "", max_chars = .ag_plan_max_chars, rules = .ag_plan_rules),
+    ag_client_extra(planner$client))
 }
 
 #' What the planner is told.

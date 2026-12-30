@@ -437,3 +437,28 @@ test_that("the values a named tool, loop or sandbox holds are part of the work's
   }
   expect_true(changes(helped, 1, 9, tools.extra = "mine"))
 })
+
+test_that("steps and arms whose clients differ only in extra_body have different identities", {
+  local_registries()
+  cl <- function(effort = NULL) {
+    hr_client("step-model", base_url = "http://localhost:1/v1", api_key = "none",
+              extra_body = if (is.null(effort)) list() else list(reasoning = list(effort = effort)))
+  }
+  cfg <- hr_config("automated")
+  ids <- function(client) {
+    set <- list(parts = list(), fallback = ag_step("a", "Do it."), conditions = list())
+    c(step = attr(ag_step("write", "Write.", client = client), "fingerprint"),
+      design = hr_hash(harnessr:::ag_design_key(set, client)),
+      edits = ag_edits_arm(cfg, client = client)$hash,
+      swarm = ag_swarm_arm(cfg, ag_swarm_planner(client = client))$hash)
+  }
+  expect_false(any(ids(cl("low")) == ids(cl("high"))))
+  expect_false(any(ids(cl("low")) == ids(cl())))
+  expect_identical(ids(cl("low")), ids(cl("low")))
+  # The hash of it, and not what it holds.
+  key <- harnessr:::ag_client_key(cl("a-private-value"))
+  expect_false(grepl("a-private-value", paste(unlist(key), collapse = " "), fixed = TRUE))
+  # A client without one keeps the identity it had.
+  plain <- cl()
+  expect_identical(harnessr:::ag_client_key(plain), list(plain[["api"]], plain[["base_url"]], plain[["model"]]))
+})

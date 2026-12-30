@@ -91,8 +91,8 @@
 #'   task.
 #' @param client The editor's client, or `NULL` for the run's own.
 #' @return An object of class `ag_edits_arm`, for the `arms` of
-#'   [hr_experiment()]. Its hash covers `config` and the editor's model, so it
-#'   is never taken for a rerun of `config`.
+#'   [hr_experiment()]. Its hash covers `config`, the editor's model and
+#'   the `extra_body` of `client`, so it is never taken for a rerun of `config`.
 #'
 #'   The record of its runs has the fields of [ag_experiment_runner()], for
 #'   the run that answers, with these totals over everything the arm did:
@@ -122,9 +122,9 @@ ag_edits_arm <- function(config, model = NULL, client = NULL) {
     ag_abort("`client` must be NULL or come from hr_client().", "gr_bad_setting")
   }
   editor <- model %ag||% if (!is.null(client)) ag_client_model(client)
-  hash <- hr_hash(list(kind = "ag_edits_arm", version = 1L, config = ag_config_key(config),
-                       editor = editor %ag||% "", scopes = .ag_edit_scopes,
-                       max_chars = .ag_edit_max_chars))
+  hash <- hr_hash(c(list(kind = "ag_edits_arm", version = 1L, config = ag_config_key(config),
+                         editor = editor %ag||% "", scopes = .ag_edit_scopes,
+                         max_chars = .ag_edit_max_chars), ag_client_extra(client)))
   structure(list(config = config, model = editor, client = client, hash = hash),
             class = c("ag_edits_arm", "hr_arm"))
 }
