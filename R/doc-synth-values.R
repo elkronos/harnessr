@@ -117,23 +117,37 @@ blank_withheld <- function(used, withheld) {
   used
 }
 
-#' Whether each study is a verified record: one with at least one value whose
-#' quote verified. From `values` when the extraction carried its evidence, and
-#' from the table's counts, `n_filled - n_unverified > 0`, which also cover the
-#' fields a prompt does not show (authors, year, title), so `values` has no row
-#' for them; NA with neither. Named by study number.
+#' The studies with at least one value whose quote verified, by number, from
+#' the extraction's evidence. Every field of the schema counts, the ones a
+#' prompt does not show (authors, year, title) included, which `$values` leaves
+#' out. NULL for a table with no evidence to say it.
 #' @noRd
-study_verified <- function(used, values = NULL) {
-  v <- rep(NA, nrow(used))
-  if (!is.null(used[["n_filled"]]) && !is.null(used[["n_unverified"]])) {
-    filled <- suppressWarnings(as.numeric(used[["n_filled"]]))
-    unver <- suppressWarnings(as.numeric(used[["n_unverified"]]))
-    v <- filled - unver > 0
-  }
-  if (NROW(values)) {
-    v <- isTRUE_vec(v) |
-      vapply(used$study, function(s) any(values$status[values$study == s] == "verified"),
-             logical(1))
+verified_records <- function(extraction, used) {
+  if (!inherits(extraction, "gr_extraction") || !is.data.frame(extraction$evidence)) return(NULL)
+  all <- value_status(extraction, used, names(used))
+  if (!nrow(all)) return(NULL)
+  sort(unique(as.integer(all$study[all$status %in% "verified"])))
+}
+
+#' Whether each study is a verified record: one with at least one value whose
+#' quote verified. `records` (verified_records()) decides when there is one.
+#' A bare table has only its counts, `n_filled - n_unverified > 0`, which can
+#' miss a record: n_unverified also counts values that were dropped or could
+#' not be read, and n_filled does not. A write-up saved before the records
+#' were kept is judged by its counts and `values` together. NA with none of
+#' these. Named by study number.
+#' @noRd
+study_verified <- function(used, values = NULL, records = NULL) {
+  if (!is.null(records)) {
+    v <- used$study %in% records
+  } else {
+    v <- rep(NA, nrow(used))
+    if (!is.null(used[["n_filled"]]) && !is.null(used[["n_unverified"]])) {
+      filled <- suppressWarnings(as.numeric(used[["n_filled"]]))
+      unver <- suppressWarnings(as.numeric(used[["n_unverified"]]))
+      v <- filled - unver > 0
+    }
+    if (NROW(values)) v <- isTRUE_vec(v) | used$study %in% values$study[values$status %in% "verified"]
   }
   stats::setNames(as.logical(v), as.character(used$study))
 }

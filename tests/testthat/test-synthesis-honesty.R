@@ -898,3 +898,58 @@ test_that("a study whose only verified values are bibliographic is a verified re
   expect_identical(s$sentences$linked, write(x$table)$sentences$linked)
   expect_identical(suppressWarnings(gr_recheck(s))$sentences$linked, TRUE)
 })
+
+test_that("a verified record is found from the evidence and not from the counts", {
+  # n_unverified also counts a value that was dropped, or could not be read,
+  # and n_filled counts neither, so the counts cannot say a value verified.
+  d <- withr::local_tempdir()
+  writeLines("Smith and Jones, 2020. This was a study of 250 adults.", file.path(d, "a.txt"))
+  extract <- function(reply, ...) {
+    suppressWarnings(gr_extract(d, gr_fields(
+      authors = "The authors", year = gr_field("The year", type = "integer"),
+      design = "The study design", n = gr_field("Participants", type = "integer")),
+      client = hr_mock_client(reply), ...))
+  }
+  write <- function(extraction) {
+    suppressWarnings(gr_synthesise(extraction, question = "Q?", outline = c(Findings = "What"),
+                                   client = hr_mock_client("A cohort was followed [study 1].")))
+  }
+  counts <- function(x) c(x$table$n_filled, x$table$n_unverified)
+  linked <- function(s) {
+    expect_identical(s$sentences$linked, TRUE)
+    expect_identical(s$sentences$flag, NA_character_)
+    expect_identical(s$sentences$verified, "1")
+    expect_identical(suppressWarnings(gr_recheck(s))$sentences, s$sentences)
+    # gr_repair() goes by the same records: a sentence that cites one stays.
+    del <- ns$repair_apply(list(op = "delete", sentence = 1L, reason = "Unsupported."),
+                           "A cohort was followed [study 1].", TRUE, s, "verbatim")
+    expect_identical(del$check, "the sentence cites a verified record")
+  }
+
+  dropped <- extract(paste0(
+    '{"authors":"Smith and Jones","year":2020,"design":"cohort","n":300,',
+    '"authors__quote":"Smith and Jones, 2020.","year__quote":"Smith and Jones, 2020.",',
+    '"design__quote":"Made up.","n__quote":"Three hundred adults took part maybe."}'),
+    require_quote = TRUE)
+  expect_identical(counts(dropped), c(2L, 2L))
+  linked(write(dropped))
+
+  unreadable <- extract(paste0(
+    '{"authors":"Smith and Jones","year":null,"design":null,"n":"120 (60 per arm)",',
+    '"authors__quote":"Smith and Jones, 2020.","n__quote":"This was a study of 250 adults."}'))
+  expect_identical(counts(unreadable), c(1L, 1L))
+  linked(write(unreadable))
+
+  # Nothing verified: the evidence says so, for the write-up and the recheck.
+  none <- extract(paste0(
+    '{"authors":"Brown","year":null,"design":"cohort","n":null,',
+    '"authors__quote":"Brown wrote it.","design__quote":"Made up."}'))
+  expect_identical(counts(none), c(2L, 2L))
+  s <- write(none)
+  expect_identical(s$verified_records, integer(0))
+  expect_identical(s$sentences$flag, "cites no verified record")
+  expect_identical(suppressWarnings(gr_recheck(s))$sentences, s$sentences)
+
+  # A bare table has the counts alone, and its write-up holds no list.
+  expect_null(write(none$table)$verified_records)
+})

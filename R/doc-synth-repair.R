@@ -370,7 +370,7 @@ repair_apply <- function(op, pieces, flagged, x, mode, ids = seq_along(pieces)) 
   if (mode != "second_pass" && !flagged[n] && kind %in% c("delete", "rewrite", "insert_quote")) {
     return(fail("the sentence is not flagged", trimws(target)))
   }
-  verified <- study_verified(x$studies, x$values)
+  verified <- study_verified(x$studies, x$values, x[["verified_records", exact = TRUE]])
   ok_ids <- as.integer(names(verified)[verified %in% TRUE])
   # The space after a sentence is part of its piece, and a paragraph's break
   # is the space after its last sentence. The break belongs to the place, not
