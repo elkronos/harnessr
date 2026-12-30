@@ -566,3 +566,39 @@ test_that("a re-read that had to leave chunks out is partial, and says so", {
     expect_match(gr_answer_notes(a)$reasons, "chunk(s) did not fit", fixed = TRUE, all = FALSE)
   }
 })
+
+test_that("evidence from a chunk with a context header ends where the shown text ends", {
+  txt <- paste(sprintf("Fact %d is that item %d cost %d pounds.", 1:60, 1:60, 7 * 1:60), collapse = " ")
+  f <- file.path(tempfile("ctx-"), "facts.txt")
+  dir.create(dirname(f))
+  on.exit(unlink(dirname(f), recursive = TRUE, expand = FALSE))
+  writeLines(txt, f)
+  ch <- suppressMessages(gr_segment(f, list(method = "contextual", max_tokens = 400)))
+  expect_false(anyNA(ch$chunks$source_text))
+  script <- function(query) {
+    hr_script_client(list(
+      list(reply = "", tool_calls = list(list(id = "c1", name = "search_document",
+                                              arguments = sprintf('{"query": "%s"}', query)))),
+      "Item 30 cost 210 pounds [chunk 1]."))
+  }
+  # The text of every message the model was sent.
+  sent <- function(a) {
+    paste(unlist(lapply(a$trace$steps, function(s) lapply(s$prompt, `[[`, "content"))), collapse = "\n")
+  }
+  read <- function(client, ...) {
+    suppressWarnings(suppressMessages(gr_read(ch, "What did item 1 cost?", client,
+                                              gr_read_spec("agentic", ...))))
+  }
+  a <- read(script("fact"))
+  ev <- a$evidence$text
+  expect_length(ev, 1L)
+  expect_true(startsWith(ev, "Fact 1 is"))
+  expect_true(grepl(ev, sent(a), fixed = TRUE))
+  # Text that is not the document's own words, as a proposition is: what was shown, not its source.
+  p <- ch
+  p$chunks$text <- gsub("Fact", "Statement", p$chunks$source_text, fixed = TRUE)
+  ch <- p
+  b <- read(script("statement"))
+  expect_length(b$evidence$text, 1L)
+  expect_true(grepl(b$evidence$text, sent(b), fixed = TRUE))
+})

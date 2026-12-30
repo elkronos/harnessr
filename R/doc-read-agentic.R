@@ -275,7 +275,16 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   }, numeric(1), USE.NAMES = FALSE)
   brief <- !used %in% read & !used %in% part & reach < nchar(d$text[rows])
   cut_row <- used %in% part | brief
-  if (any(cut_row)) ev_text[cut_row] <- substr(ev_text[cut_row], 1L, reach[cut_row])
+  # The count is of the chunk's text, which may open with a header that is not
+  # the document's. Where the text does not end with the document's, as when a
+  # model rewrote it, what was shown is a part of the chunk's text itself.
+  if (any(cut_row)) {
+    full <- d$text[rows]
+    own <- endsWith(full, ev_text) | !cut_row
+    head <- ifelse(own, nchar(full) - nchar(ev_text), 0)
+    ev_text[!own] <- full[!own]
+    ev_text[cut_row] <- substr(ev_text[cut_row], 1L, pmax(reach[cut_row] - head[cut_row], 0))
+  }
   why <- if (cut_off) "the answer was cut off at the output limit"
          else if (answered) NULL
          else if (identical(loop$stop, "steps")) "the tool loop reached its step limit"
