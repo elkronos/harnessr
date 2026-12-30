@@ -384,12 +384,13 @@ not_found_wording <- function(x) {
   else "Not found in the part of the document that was read."
 }
 
-#' Where the evidence came from, in a line: chunk, then page and section.
+#' Where the evidence came from, in a line: chunk, then page and section. A
+#' quote placed in no chunk has a `chunk_id` of NA.
 #' @noRd
 evidence_locations <- function(ev, max_rows = 6L) {
-  ids <- unique(ev$chunk_id)
+  ids <- unique(ev$chunk_id[!is.na(ev$chunk_id)])
   one <- function(id) {
-    row <- ev[ev$chunk_id == id, , drop = FALSE][1, , drop = FALSE]
+    row <- ev[which(ev$chunk_id == id)[1], , drop = FALSE]
     where <- c(if (!is.null(row$page) && !is.na(row$page)) sprintf("p. %s", row$page),
                if (!is.null(row$section) && !is.na(row$section) &&
                    nzchar(as.character(row$section)))
@@ -399,7 +400,8 @@ evidence_locations <- function(ev, max_rows = 6L) {
   }
   shown <- vapply(utils::head(ids, max_rows), one, character(1))
   more <- length(ids) - length(shown)
-  paste0(paste(shown, collapse = ", "), if (more > 0L) sprintf(", and %d more", more) else "")
+  paste0(paste(c(shown, if (anyNA(ev$chunk_id)) "text placed in no chunk"), collapse = ", "),
+         if (more > 0L) sprintf(", and %d more", more) else "")
 }
 
 #' Why an answer's evidence did not verify, in words, for partial_reasons().

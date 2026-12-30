@@ -57,3 +57,14 @@ test_that("a slice with no cache breakdown is priced as before", {
   expect_equal(s$spent_usd, (10000 * 3 + 100 * 15) / 1e6)
   expect_equal(s$spent_usd, sum(hr_trace_cost(s)$usd))
 })
+
+test_that("evidence placed in no chunk is said to be, and does not hide a chunk's page", {
+  where <- harnessr:::evidence_locations
+  ev <- data.frame(chunk_id = c(NA, 2L, NA, 3L), text = letters[1:4], page = c(NA, 7L, NA, NA),
+                   section = c(NA, "Results", NA, NA))
+  expect_identical(where(ev), "chunk 2 (p. 7, \"Results\"), chunk 3, text placed in no chunk")
+  expect_identical(where(ev[c(1, 3), ]), "text placed in no chunk")
+  expect_identical(where(ev[c(2, 4), ]), "chunk 2 (p. 7, \"Results\"), chunk 3")
+  a <- new_answer("Include.", "screen", "Relevant?", 2L, hr_trace(), evidence = ev[1:2, ])
+  expect_output(print(a), "Evidence: chunk 2 (p. 7, \"Results\"), text placed in no chunk", fixed = TRUE)
+})
