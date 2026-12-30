@@ -456,3 +456,95 @@ test_that("a number after a formula on a web page is kept apart from it", {
     expect_type(half, "character")
   }
 })
+
+# ---------------------------------------------------------------------------
+# Word runs, symbols and equations that lost text or its meaning. xml2 reads
+# these; without it no Word file is read at all, and there is nothing to check.
+# ---------------------------------------------------------------------------
+
+f2_word_text <- function(...) {
+  x <- xml2::read_xml(sprintf(paste0(
+    '<w:document %s xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" ',
+    'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">',
+    "<w:body><w:p>%s</w:p></w:body></w:document>"), F2_W, paste0(..., collapse = "")))
+  ns <- harnessr:::docx_ns(x)
+  harnessr:::docx_para_text(xml2::xml_find_first(x, "//w:p", ns), ns)
+}
+
+test_that("the reading set over a word is not joined to the word", {
+  if (!requireNamespace("xml2", quietly = TRUE)) return(succeed())
+  expect_identical(f2_word_text(
+    f2_run("see "), "<w:r><w:ruby><w:rubyPr/><w:rt>", f2_run("reading"), "</w:rt><w:rubyBase>",
+    f2_run("BASE"), "</w:rubyBase></w:ruby></w:r>", f2_run(" end")), "see BASE end")
+  html <- "<p>In this text see <ruby>BASE<rp>(</rp><rt>reading</rt><rp>)</rp></ruby> end</p>"
+  expect_match(f2_html(html)$text, "see BASE end", fixed = TRUE)
+})
+
+test_that("an absolute-position tab in Word keeps the words either side of it apart", {
+  if (!requireNamespace("xml2", quietly = TRUE)) return(succeed())
+  expect_identical(f2_word_text("<w:r><w:t>Total</w:t><w:ptab/><w:t>120</w:t></w:r>"), "Total 120")
+})
+
+test_that("text a Word run holds only in its fallback is read, once", {
+  if (!requireNamespace("xml2", quietly = TRUE)) return(succeed())
+  alt <- function(choice, fallback) paste0(
+    "<mc:AlternateContent><mc:Choice Requires='x'>", choice, "</mc:Choice><mc:Fallback>", fallback,
+    "</mc:Fallback></mc:AlternateContent>")
+  expect_identical(f2_word_text(f2_run("A"), "<w:r>", alt("<w:drawing/>", "<w:t>EMOJI</w:t>"), "</w:r>",
+                                f2_run("B")), "AEMOJIB")
+  expect_identical(f2_word_text(f2_run("A"), "<w:r>", alt(
+    "<w:t>z</w:t>", '<w:sym w:font="Symbol" w:char="F061"/>'), "</w:r>"), "A\u03b1")
+  # Its run's superscript is still one.
+  expect_identical(f2_word_text(f2_run("10"), '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr>',
+                                alt("<w:drawing/>", "<w:t>6</w:t>"), "</w:r>"), "10\u2076")
+  # A text box is in the fallback too, and is not this paragraph's text.
+  box <- paste0("<w:txbxContent><w:p>", f2_run("box"), "</w:p></w:txbxContent>")
+  expect_identical(f2_word_text(f2_run("A"), "<w:r>", alt(
+    paste0("<w:drawing>", box, "</w:drawing>"), paste0("<w:pict>", box, "</w:pict>")), "</w:r>"), "A")
+})
+
+test_that("a fraction with a superscript or subscript keeps its brackets", {
+  if (!requireNamespace("xml2", quietly = TRUE)) return(succeed())
+  r <- function(s) sprintf("<m:r><m:t>%s</m:t></m:r>", s)
+  frac <- paste0("<m:f><m:num>", r("2"), "</m:num><m:den>", r("3"), "</m:den></m:f>")
+  part <- function(tag, x) sprintf("<m:%s>%s</m:%s>", tag, x, tag)
+  eq <- function(tag, base, ...) f2_word_text(part("oMath", part(tag, paste0(part("e", base), ...))))
+  sup <- part("sup", r("3")); sub <- part("sub", r("1"))
+  expect_identical(eq("sSup", frac, sup), "(2/3)^3")
+  expect_identical(eq("sSub", frac, sub), "(2/3)_1")
+  expect_identical(eq("sSubSup", frac, sub, sup), "(2/3)_1^3")
+  expect_identical(eq("sSup", paste0(r("a+"), frac), sup), "a+(2/3)^3")
+  # As the page shows them.
+  expect_identical(eq("sSup", r("a+b"), sup), "a+b^3")
+  expect_identical(eq("sSup", r("5 x 10"), sup), "5 x 10^3")
+  expect_identical(eq("sSup", part("d", part("e", frac)), sup), "(2/3)^3")
+
+  html <- function(x) {
+    sub("^The value given is ", "", f2_html(paste0("<p>The value given is <math>", x, "</math></p>"))$text)
+  }
+  half <- "<mfrac><mn>2</mn><mn>3</mn></mfrac>"
+  expect_identical(html(paste0("<msup>", half, "<mn>3</mn></msup>")), "(2/3)^3")
+  expect_identical(html(paste0("<msup><mrow><mi>a</mi><mo>+</mo>", half, "</mrow><mn>3</mn></msup>")),
+                   "a+(2/3)^3")
+  expect_identical(html(paste0("<msub>", half, "<mn>1</mn></msub>")), "(2/3)_1")
+  expect_identical(html(paste0("<msubsup>", half, "<mn>1</mn><mn>3</mn></msubsup>")), "(2/3)_1^3")
+  expect_identical(html(paste0("<msup><mrow><mo>(</mo>", half, "<mo>)</mo></mrow><mn>3</mn></msup>")),
+                   "(2/3)^3")
+  expect_identical(html("<msub><mi>k</mi><mn>1</mn></msub>"), "k1")
+})
+
+test_that("Symbol-font digits, brackets and signs are read as what they show", {
+  sym <- function(code) harnessr:::docx_symbol("Symbol", code)
+  same <- c(0x21, 0x23, 0x25, 0x26, 0x28, 0x29, 0x2B, 0x2C, 0x2E:0x3F, 0x5B, 0x5D, 0x5F, 0x7B:0x7D)
+  for (n in same) {
+    expect_identical(sym(sprintf("F0%02X", n)), intToUtf8(n))
+    expect_identical(sym(sprintf("%04X", n)), intToUtf8(n))
+  }
+  expect_identical(sym("F07E"), "\u223c")
+  expect_identical(sym("F02A"), "\u2217")
+  expect_identical(sym("F05E"), "\u22a5")
+  expect_identical(sym("F0FF"), " ")
+  # Every code from the space to the tilde but the radical's extender.
+  codes <- setdiff(0x21:0x7E, 0x60)
+  expect_false(any(vapply(sprintf("F0%02X", codes), sym, "") == " "))
+})

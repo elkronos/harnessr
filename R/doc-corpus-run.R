@@ -327,8 +327,8 @@ corpus_models_have <- function(models) {
 #' The same paper reaches you from three databases under three filenames. Each
 #' source is extracted and cleaned, and a document whose cleaned text (and set
 #' of unread pages) is identical to one already read this run is not read
-#' again: its row is filled in from the first copy, except for `warnings`,
-#' which are its own; `status` is `"duplicate"` and `duplicate_of`
+#' again: its row is filled in from the first copy, except for `warnings`
+#' and what it cost, which are its own; `status` is `"duplicate"` and `duplicate_of`
 #' names the row it repeats. Each run decides this afresh, for a restored
 #' row too: a copy whose first copy is not in this run is the first copy
 #' now. Nothing is dropped (every source you passed still
@@ -917,6 +917,9 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       r$warnings <- corpus_warnings(out$warnings)
       r[c("calls", "cached", "tokens_in", "tokens_out")] <- 0L
       r$cost_usd <- cost
+      # Where its own cost's prices came from: NA when it made no request.
+      r[c("priced", "as_of", "certain")] <-
+        cost_prices(hr_trace_cost(sub))[c("priced", "as_of", "certain")]
       r$seconds <- secs
       # Its own file's check, not the first copy's.
       rows[[i]] <- r
@@ -1137,7 +1140,7 @@ corpus_label <- function(source, inline = "<inline text>", root = NULL) {
   # keyed by the address itself (corpus_key()), not by this.
   if (is_url(source)) return(sub("^https?://", "", url_shown(trimws(source)), ignore.case = TRUE))
   if (grepl("\n", source, fixed = TRUE)) return(inline)
-  if (nchar(source, type = "bytes") >= 1000L) return(inline)
+  if (nchar(source, type = "bytes") >= .gr_path_bytes) return(inline)
   if (file.exists(source)) {
     # Keep the folder a file came from. `basename()` turned 2019/report.txt and
     # 2020/report.txt into one name, and make.unique() then separated them as
@@ -1150,6 +1153,8 @@ corpus_label <- function(source, inline = "<inline text>", root = NULL) {
     }
     return(basename(source))
   }
+  # Text this long that names no file is text, not a path gone missing.
+  if (nchar(source, type = "bytes") >= 1000L) return(inline)
   looks_like_path <- grepl("[/\\\\]", source) || nzchar(tools::file_ext(source))
   if (looks_like_path) basename(source) else inline
 }

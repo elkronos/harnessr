@@ -8,7 +8,7 @@
 #' @noRd
 corpus_key <- function(src, question, rec, client, draw = 0L) {
   ident <- if (is.character(src) && length(src) == 1L && !is.na(src) &&
-               nchar(src, type = "bytes") < 1000L && file.exists(src)) {
+               nchar(src, type = "bytes") < .gr_path_bytes && file.exists(src)) {
     info <- file.info(src)
     # The bytes, not the mtime. format(mtime) is local-time text to the second:
     # resumed in another time zone (cron in UTC, a server, a colleague) every
@@ -79,6 +79,15 @@ corpus_key <- function(src, question, rec, client, draw = 0L) {
   # Only above 0, so every other store keeps its keys.
   draw <- as_int1(draw, 0L)
   if (draw > 0L) parts <- c(parts, list(list("draw", draw)))
+  # The path as UTF-8 when another part is labelled so: joined to that part in
+  # a C locale, its bytes were rewritten as "<c3><a9>" and the entry missed.
+  # Not otherwise: gr_hash() sees the label, and every file with an accented
+  # name would have a new key, and be read and paid for again.
+  utf8 <- function(v) any(Encoding(v) == "UTF-8")
+  if (identical(ident[[1L]], "file") &&
+      any(unlist(rapply(parts, utf8, classes = "character", how = "unlist")))) {
+    parts[[2L]][[2L]] <- key_text(ident[[2L]])
+  }
   gr_hash(parts)
 }
 
@@ -100,7 +109,7 @@ corpus_key <- function(src, question, rec, client, draw = 0L) {
 corpus_custom_code <- function(src, rec) {
   url <- is_url(src)
   path <- !url && is.character(src) && length(src) == 1L && !is.na(src) &&
-    nchar(src, type = "bytes") < 4096L && file.exists(src)
+    nchar(src, type = "bytes") < .gr_path_bytes && file.exists(src)
   used <- ingest_code(rec$ingest, is_path = path, url = url, source = src)
   module <- function(kind, names) lapply(registry_get(kind)[names], function(e) list(e$fn))
   readers <- c(as_chr1(rec$read$reader, ""), as.character(rec$read$members))
@@ -223,7 +232,7 @@ corpus_store_path <- function(store, key) file.path(store, paste0(key, ".rds"))
 #' @noRd
 corpus_legacy_text_ok <- function(src, ingest, nul_checked = FALSE) {
   if (!is.character(src) || length(src) != 1L || is.na(src) ||
-      nchar(src, type = "bytes") >= 1000L || !file.exists(src)) return(TRUE)
+      nchar(src, type = "bytes") >= .gr_path_bytes || !file.exists(src)) return(TRUE)
   ex <- if (!is.null(ingest$extractor)) registry_get("extractor")[[as_chr1(ingest$extractor)]]
         else extractor_for(tolower(tools::file_ext(src)))
   if (!identical(ex$fn, extract_txt) && !identical(ex$fn, extract_md)) return(TRUE)
@@ -255,10 +264,30 @@ corpus_legacy_text_ok <- function(src, ingest, nul_checked = FALSE) {
 corpus_restore <- function(store, key) {
   path <- corpus_store_path(store, key)
   if (!file.exists(path)) return(NULL)
-  entry <- tryCatch(readRDS(path), error = function(e) NULL, warning = function(w) NULL)
+  entry <- corpus_read_entry(path)
   tryCatch({
     out <- corpus_entry(entry)
     if (corpus_cut_short(out)) NULL else out
+  }, error = function(e) NULL, warning = function(w) NULL)
+}
+
+#' What an entry's file holds, or NULL when the file is damaged.
+#'
+#' In two steps, because readRDS() warns of two different things. A warning
+#' while the bytes are read is damage: a file cut short, or a checksum that is
+#' wrong though the data still decompresses. A warning while the object is
+#' built from sound bytes is about text with no encoding mark, such as a file
+#' name with an accent, in a session whose locale is not the writer's. R keeps
+#' that text, as UTF-8 or as the bytes it was. Taking that for damage too, a
+#' run under cron in a C locale read and paid for every such document again.
+#' @noRd
+corpus_read_entry <- function(path) {
+  tryCatch({
+    con <- gzfile(path, "rb")
+    on.exit(close(con))
+    parts <- list()
+    while (length(b <- readBin(con, "raw", 1048576L))) parts[[length(parts) + 1L]] <- b
+    suppressWarnings(unserialize(do.call(c, parts)))
   }, error = function(e) NULL, warning = function(w) NULL)
 }
 

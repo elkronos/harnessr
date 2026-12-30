@@ -34,8 +34,14 @@ docx_ns <- function(x) {
 #' names the font and the code rather than holding the character.
 #' @noRd
 .gr_symbol_font <- c(
-  "20" = " ", "22" = "\u2200", "24" = "\u2203", "25" = "%", "27" = "\u220b", "2B" = "+",
-  "2D" = "\u2212", "3C" = "<", "3D" = "=", "3E" = ">",
+  "20" = " ", "21" = "!", "22" = "\u2200", "23" = "#", "24" = "\u2203", "25" = "%", "26" = "&",
+  "27" = "\u220b", "28" = "(", "29" = ")", "2A" = "\u2217", "2B" = "+", "2C" = ",",
+  "2D" = "\u2212", "2E" = ".", "2F" = "/",
+  "30" = "0", "31" = "1", "32" = "2", "33" = "3", "34" = "4", "35" = "5", "36" = "6", "37" = "7",
+  "38" = "8", "39" = "9", "3A" = ":", "3B" = ";", "3C" = "<", "3D" = "=", "3E" = ">", "3F" = "?",
+  "40" = "\u2245", "4A" = "\u03d1", "56" = "\u03c2", "5B" = "[", "5C" = "\u2234", "5D" = "]",
+  "5E" = "\u22a5", "5F" = "_", "6A" = "\u03d5", "76" = "\u03d6",
+  "7B" = "{", "7C" = "|", "7D" = "}", "7E" = "\u223c",
   "41" = "\u0391", "42" = "\u0392", "43" = "\u03a7", "44" = "\u0394", "45" = "\u0395",
   "46" = "\u03a6", "47" = "\u0393", "48" = "\u0397", "49" = "\u0399", "4B" = "\u039a",
   "4C" = "\u039b", "4D" = "\u039c", "4E" = "\u039d", "4F" = "\u039f", "50" = "\u03a0",
@@ -72,7 +78,10 @@ docx_symbol <- function(font, code) {
 
 #' The text of a paragraph as it reads: runs in order, a tab or a line break as
 #' a space, a non-breaking hyphen as a hyphen, a symbol as its character, and an
-#' equation as a line of text (see `docx_math_text()`). Text in a text box
+#' equation as a line of text (see `docx_math_text()`). The reading set over a
+#' word (furigana, `w:rt`) is left out: read before the word, it was joined to
+#' it. A character a run holds in two forms (`mc:AlternateContent`, for some
+#' emoji and symbols) is read from the fallback, the form in plain text. Text in a text box
 #' belongs to the box, which is read on its own, text a tracked change moved
 #' away is read where it was moved to, and nothing a tracked change deleted is
 #' read: not its text, nor a symbol, a hyphen or an equation.
@@ -95,13 +104,16 @@ docx_symbol <- function(font, code) {
 #' @noRd
 docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
   if (!"m" %in% names(ns)) ns <- c(ns, m = .gr_math_ns)
+  if (!"mc" %in% names(ns)) ns <- c(ns, mc = .gr_compat_ns)
   own <- sprintf(paste("count(ancestor::w:txbxContent) = %d and not(ancestor::w:moveFrom)",
-                       "and not(ancestor::w:del)"), as.integer(depth))
+                       "and not(ancestor::w:del) and not(ancestor::w:rt)"), as.integer(depth))
   # One query, so runs and equations come back in document order.
+  run <- paste0(".//w:r[", own, " and not(ancestor::m:oMath)]")
   bits <- xml2::xml_find_all(p, paste0(
-    ".//w:r[", own, " and not(ancestor::m:oMath)]",
-    "/*[self::w:t or self::w:tab or self::w:br or self::w:cr or self::w:noBreakHyphen ",
-    "or self::w:sym] | .//m:oMath[", own, " and not(ancestor::m:oMath)]"), ns)
+    run, "/*[self::w:t or self::w:tab or self::w:ptab or self::w:br or self::w:cr ",
+    "or self::w:noBreakHyphen or self::w:sym] | ",
+    run, "/mc:AlternateContent/mc:Fallback/*[self::w:t or self::w:sym] | ",
+    ".//m:oMath[", own, " and not(ancestor::m:oMath)]"), ns)
   if (!length(bits)) return("")
   kind <- xml2::xml_name(bits)
   txt <- rep(" ", length(bits))
@@ -111,9 +123,9 @@ docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
   if (!is.null(scripts) && any(is_t)) {
     # Set on the run itself, or by its character style; "baseline" on the run
     # undoes the style.
-    how <- xml2::xml_find_chr(bits[is_t], "string(../w:rPr/w:vertAlign/@w:val)", ns)
+    how <- xml2::xml_find_chr(bits[is_t], "string(ancestor::w:r[1]/w:rPr/w:vertAlign/@w:val)", ns)
     if (length(scripts)) {
-      style <- xml2::xml_find_chr(bits[is_t], "string(../w:rPr/w:rStyle/@w:val)", ns)
+      style <- xml2::xml_find_chr(bits[is_t], "string(ancestor::w:r[1]/w:rPr/w:rStyle/@w:val)", ns)
       from_style <- !nzchar(how) & style %in% names(scripts)
       how[from_style] <- unname(scripts[style[from_style]])
     }
@@ -179,6 +191,10 @@ docx_part_scripts <- function(x, ns, styles) {
   if (any(used %in% names(styles))) styles else NULL
 }
 
+#' The namespace of `mc:AlternateContent`, which holds one thing in two forms.
+#' @noRd
+.gr_compat_ns <- "http://schemas.openxmlformats.org/markup-compatibility/2006"
+
 #' The Office Math namespace, in which Word writes equations.
 #' @noRd
 .gr_math_ns <- "http://schemas.openxmlformats.org/officeDocument/2006/math"
@@ -213,7 +229,8 @@ docx_math_kids <- function(x) {
 #' as "12" and a squared term "I2", a number the document never gave. Text a
 #' tracked change deleted, or moved away, is not read. Parts in parentheses are
 #' wrapped when they are more than one number or name, so "(a + b)/2" keeps
-#' its meaning.
+#' its meaning. So is a fraction with a superscript or subscript: 2/3 cubed is
+#' "(2/3)^3". Any other base is written as the page shows it, "a+b^2".
 #'
 #' A number beside a fraction, or after a superscript or subscript, is kept
 #' apart from it: "2" and 1/2 is "2 1/2". The number may be in the text around
@@ -238,6 +255,15 @@ docx_math_text <- function(node, ns) {
     if (inherits(k, "xml_missing")) return(default)
     as_chr1(xml2::xml_attr(k, "m:val", ns), default)
   }
+  # What a script stands on. Of several parts it stands on the last.
+  base <- function(x) {
+    e <- xml2::xml_find_first(x, "./m:e", ns)
+    if (inherits(e, "xml_missing")) return("")
+    k <- docx_math_kids(e)
+    n <- length(k)
+    if (!n || xml2::xml_name(k[[n]]) != "f") return(rd(e))
+    paste0(paste(vapply(k[-n], rd, character(1)), collapse = ""), wrap(rd(k[[n]])))
+  }
   script <- function(mark, s) if (nzchar(trimws(s))) paste0(mark, wrap(s), edge) else ""
   rd <- function(x) {
     nm <- xml2::xml_name(x)
@@ -249,9 +275,9 @@ docx_math_text <- function(node, ns) {
         bar <- if (identical(prop(x, "./m:fPr/m:type", ""), "noBar")) ", " else "/"
         paste0(edge, wrap(num), bar, wrap(den), edge)
       },
-      sSup = paste0(part(x, "e"), script("^", part(x, "sup"))),
-      sSub = paste0(part(x, "e"), script("_", part(x, "sub"))),
-      sSubSup = paste0(part(x, "e"), script("_", part(x, "sub")), script("^", part(x, "sup"))),
+      sSup = paste0(base(x), script("^", part(x, "sup"))),
+      sSub = paste0(base(x), script("_", part(x, "sub"))),
+      sSubSup = paste0(base(x), script("_", part(x, "sub")), script("^", part(x, "sup"))),
       sPre = paste0(script("_", part(x, "sub")), script("^", part(x, "sup")), " ", part(x, "e")),
       rad = {
         deg <- trimws(part(x, "deg"))
@@ -333,7 +359,7 @@ docx_notes <- function(path, what, scripts = character(0), hidden = "off") {
   notes <- xml2::xml_find_all(x, sprintf("//w:%s[not(@w:type) or @w:type='normal']", what), ns)
   if (!length(notes)) return(list())
   found <- if (hidden != "off") docx_hidden_runs(x, ns, hidden)
-  ns <- c(ns, mc = "http://schemas.openxmlformats.org/markup-compatibility/2006")
+  ns <- c(ns, mc = .gr_compat_ns)
   scripts <- docx_part_scripts(x, ns, scripts)
   txt <- vapply(notes, function(n) {
     paras <- xml2::xml_find_all(n, ".//w:p[not(ancestor::mc:Fallback)]", ns)
@@ -363,7 +389,7 @@ docx_notes <- function(path, what, scripts = character(0), hidden = "off") {
 #' @noRd
 docx_blocks <- function(dir, hidden = "off", scripts = "mark") {
   x <- xml2::read_xml(file.path(dir, "word", "document.xml"))
-  ns <- c(docx_ns(x), mc = "http://schemas.openxmlformats.org/markup-compatibility/2006")
+  ns <- c(docx_ns(x), mc = .gr_compat_ns)
   # Runs marked hidden, found (and under "drop" removed) before the text is
   # read; see doc-ingest-hidden.R.
   found <- if (!identical(hidden, "off")) docx_hidden_runs(x, ns, hidden)

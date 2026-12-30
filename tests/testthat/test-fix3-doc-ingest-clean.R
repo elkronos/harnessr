@@ -236,3 +236,61 @@ test_that("running-head options past the integer range are read as very large on
   # A number written as text is that number.
   expect_identical(go(header_min_gap = "30", header_max_chars = "80", header_min_repeats = "3"), pages)
 })
+
+test_that("urls takes the address and leaves the sentence around it", {
+  got <- function(x) f3_clean(x, "urls")
+  expect_identical(got("The registry (https://x.org/a) lists 482 patients."),
+                   "The registry () lists 482 patients.")
+  expect_identical(got("See (https://x.org/a), then go. Visit www.nasa.gov."),
+                   "See (), then go. Visit .")
+  expect_identical(got("He wrote \"https://x.org/a?b=1&c=2\" and <https://x.org/d>; no more"),
+                   "He wrote \"\" and <>; no more")
+  # Whole: brackets the address opened, accents, a query, a fragment.
+  expect_identical(got("a https://en.x.org/wiki/Speed_(film)_(1994) b"), "a  b")
+  expect_identical(got("a (https://x.org/S_(film)). b"), "a (). b")
+  expect_identical(got("a https://x.org/caf\u00e9/x.html?q[]=1,2#top b"), "a  b")
+  expect_identical(got("a HTTP://X.org/(((( b"), "a (((( b")
+  # Chinese, Japanese and Korean put no space after an address.
+  ja <- "\u60a3\u8005482\u4eba\u304c\u53c2\u52a0\u3057\u305f\u3002\u6b21\u306e\u6587\u3002"
+  expect_identical(got(paste0("\u767b\u9332\u306fhttps://x.org/a\u3002", ja)),
+                   paste0("\u767b\u9332\u306f\u3002", ja))
+  expect_identical(got(paste0("https://x.org/a", ja)), ja)
+  expect_identical(got("\uff08https://x.org/a\uff09\ub4f1\ub85d"), "\uff08\uff09\ub4f1\ub85d")
+  # A host in those letters.
+  expect_identical(got("a https://\u65e5\u672c\u8a9e.jp/b c"), "a  c")
+})
+
+test_that("references, page numbers and captions are found in text with Windows line ends", {
+  crlf <- function(x) gsub("\n", "\r\n", x, fixed = TRUE)
+  same <- function(x, steps, opts = list()) {
+    want <- f3_clean(x, steps, opts)
+    expect_false(identical(want, x))
+    expect_identical(f3_clean(crlf(x), steps, opts), crlf(want))
+  }
+  same("Body text of the paper.\nMore of it.\n\n## References ##\n1. Smith 2020.\n", "references")
+  same("Body text of the paper.\nMore of it.\n\nReferences\n1. Smith 2020.\n", "references")
+  same("It fell.\nPage 4\nNext page.\n- 5 -\nMore.\n[12]\n\nEnd.\npage 3 of 9\nLast.", "page_numbers")
+  same("It fell.\n12.\nMore.", "page_numbers", list(page_number_stop = "always"))
+  same("It fell.\nTable 2\nMore.\n\nFigure 3: Flow of the\nparticipants\nMore.", "captions")
+  # A line the sentence before runs on into is kept, whatever the line ends.
+  x <- crlf("the details are given on\npage 14\nof the supplement")
+  expect_identical(f3_clean(x, "page_numbers"), x)
+})
+
+test_that("a header setting that cannot be read warns and uses its default", {
+  body <- unlist(lapply(1:4, function(i) c("Journal X", paste("Text of part", letters[i]), "")))
+  x <- paste(body, collapse = "\n")
+  run <- function(...) f3_clean(x, "headers_footers", list(header_min_gap = 0, ...))
+  want <- run()
+  expect_false(grepl("Journal X", want, fixed = TRUE))
+  for (bad in list("x", NA)) {
+    expect_warning(got <- run(header_max_chars = bad), "header_max_chars", class = "gr_bad_setting")
+    expect_identical(got, want)
+    expect_warning(got <- run(header_min_repeats = bad), "header_min_repeats", class = "gr_bad_setting")
+    expect_identical(got, want)
+  }
+  # No limit on the length, and a count no line reaches.
+  expect_identical(run(header_max_chars = Inf), want)
+  expect_identical(run(header_min_repeats = Inf), x)
+  expect_identical(f3_clean(x, "headers_footers", list(header_min_gap = Inf)), x)
+})
