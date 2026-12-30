@@ -542,6 +542,15 @@ ag_loop_react_min <- function(state, ctx) {
   state
 }
 
+#' Whether the caps on steps and calls leave a run one more request. Without
+#' one, asking again would end a run that goes on from finished work as out of
+#' budget.
+#' @noRd
+ag_loop_has_step <- function(tr) {
+  room <- function(used, cap) is.null(cap) || !is.finite(cap) || (used %ag||% 0) + 1 <= cap
+  room(tr$loop_steps, tr$governor$max_steps) && room(tr$calls, tr$governor$max_calls)
+}
+
 #' What follows the model's final reply, `state$final_text`: the run stops
 #' when it asked questions and may, the model is asked once more when it
 #' changed nothing, and otherwise the test gate runs.
@@ -558,7 +567,10 @@ ag_loop_finish <- function(state, ctx) {
     state$stop_reason <- "questions"
     return(invisible(state))
   }
-  if (isTRUE(ctx$nudge_empty) && !state$nudged_empty && identical(ctx$sandbox$diff(), "")) {
+  # Work the run was given to start from is in the diff, and is no change of its own.
+  began <- ctx$sandbox$start_diff %ag||% ""
+  if (isTRUE(ctx$nudge_empty) && !state$nudged_empty && identical(ctx$sandbox$diff(), began) &&
+      (!nzchar(began) || ag_loop_has_step(ctx$trace))) {
     # Finishing with no change is most often a model that gave up early.
     state$nudged_empty <- TRUE
     hr_trace_event(ctx$trace, "guard", guard = "empty_patch", outcome = "nudged")

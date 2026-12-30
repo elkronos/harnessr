@@ -641,3 +641,31 @@ test_that("a wrapped item and a blank line between items do not end a list of qu
   # A list that says there is none is not followed into the next.
   expect_identical(read("Questions:", "- None", "", "- Changed f()."), character(0))
 })
+
+test_that("an agent that adds nothing to the patch it began from is asked once more", {
+  skip_if_no_git()
+  repo <- harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x + 1\n"))
+  other <- ag_sandbox(repo)
+  withr::defer(other$dispose())
+  other$write("R/a.R", "f <- function(x) x + 2\n")
+  task <- ag_task(repo, "Fix f.")
+  task$start <- jsonlite::base64_enc(charToRaw(other$diff()))
+  go <- function(script, max_steps = 20) {
+    sb <- ag_sandbox(repo)
+    withr::defer(sb$dispose())
+    harnessr:::ag_run_prepare(sb, task)
+    ctx <- harnessr:::ag_loop_ctx(hr_script_client(script, fallback = function(messages, params) "Done."), sb,
+                                  hr_trace(governor = hr_governor(max_steps = max_steps)), model = "mock-model",
+                                  context_tokens = 100000L)
+    st <- harnessr:::ag_loop_state(list(list(role = "user", content = "Fix f.")))
+    harnessr:::ag_loop_react_min(st, ctx)
+  }
+  idle <- go(list("Nothing to do.", "Really nothing."))
+  expect_true(idle$nudged_empty)
+  expect_identical(idle$step, 2L)
+  busy <- go(list(turn(tc("c1", "edit", path = "R/a.R", old_text = "x + 2", new_text = "x + 3")), "Done."))
+  expect_false(busy$nudged_empty)
+  expect_identical(busy$step, 2L)
+  # With no request left to ask with, the work it began from is submitted.
+  expect_identical(go(list("Nothing to do."), max_steps = 1)$status, "submitted")
+})

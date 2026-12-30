@@ -208,7 +208,12 @@ ag_run_prepare <- function(sb, task) {
   # Work an agent goes on with (ag_step(), ag_team()). It is not made the
   # base, so the run's patch holds it too, as a change from the commit.
   sb$start <- ag_task_start(task)
-  if (ag_is_patch(sb$start)) sb$reset(sb$start)
+  sb$start_diff <- NULL
+  if (ag_is_patch(sb$start)) {
+    sb$reset(sb$start)
+    # As git prints it here, which may differ from the text of the patch.
+    sb$start_diff <- sb$diff()
+  }
   as.character(stale)
 }
 
