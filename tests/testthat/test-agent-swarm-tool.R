@@ -349,3 +349,39 @@ test_that("the files of a patch are read with the old names of moved ones", {
   expect_identical(harnessr:::ag_swarm_files(sb$diff()), c("R/a.R", "R/new name.R"))
   expect_identical(harnessr:::ag_swarm_files(""), character(0))
 })
+
+test_that("a key set as an option reaches the workers, and a missing key stops the swarm", {
+  local_registries()
+  withr::defer(hr_options(old))
+  old <- hr_options()
+  withr::local_envvar(OPENAI_API_KEY = NA, ANTHROPIC_API_KEY = NA)
+  withr::local_options(harnessr.api_key = "sk-FAKE123")
+  tasks <- list(a = list(id = "a"))
+  configs <- list(a = small())
+  seen <- NULL
+  setup <- harnessr:::ag_swarm_setup(tasks, configs, tool_client(), "mock-model", NULL,
+                                     function() seen <<- getOption("harnessr.api_key"))
+  # A worker starts without the option.
+  options(harnessr.api_key = NULL)
+  setup()
+  expect_identical(seen, "sk-FAKE123")
+
+  hr_register_model("real-model", context_window = 50000, max_output = 3000, input_usd = 1, output_usd = 1)
+  ready <- function(...) {
+    harnessr:::ag_swarm_ready(tasks, configs, hr_client(model = "real-model", ...), "real-model",
+                              "container")
+  }
+  for (api in c("responses", "messages")) {
+    options(harnessr.api_key = NULL)
+    expect_error(ready(api = api), "No API key", class = "gr_auth_error")
+    expect_no_error(ready(api = api, api_key = "sk-own"))
+    expect_no_error(ready(api = api, headers = c(`x-gateway` = "abc")))
+    options(harnessr.api_key = "sk-FAKE123")
+    expect_no_error(ready(api = api))
+  }
+  # Each API reads its own variable.
+  options(harnessr.api_key = NULL)
+  Sys.setenv(ANTHROPIC_API_KEY = "sk-ant")
+  expect_no_error(ready(api = "messages"))
+  expect_error(ready(), class = "gr_auth_error")
+})
