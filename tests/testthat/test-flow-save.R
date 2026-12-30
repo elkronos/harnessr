@@ -532,3 +532,14 @@ test_that("a worker leaves a result to the run when it cannot judge or finish it
   expect_type(got$print, "character")
   expect_identical(list.files(dir), "kept.rds")
 })
+
+test_that("a result that holds a credential inside JSON text is not saved", {
+  dir <- withr::local_tempdir()
+  withr::local_envvar(OPENAI_API_KEY = "no\"treal\\12345678")
+  leak <- hr_step("leak", function(input, ctx) {
+    as.character(jsonlite::toJSON(list(key = Sys.getenv("OPENAI_API_KEY")), auto_unbox = TRUE))
+  })
+  f <- hr_flow(leak, name = "leak", save_dir = dir)
+  expect_warning(f$run(1, list()), "credential", class = "hr_flow_unsaved")
+  expect_length(list.files(dir, "rds$", recursive = TRUE), 0L)
+})

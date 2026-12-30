@@ -128,3 +128,22 @@ test_that("a column subset of an audit prints as a data frame", {
   # Rows taken with every column still print as an audit.
   expect_true(any(grepl("<ag_audit> 1 run(s)", capture.output(print(a[a$flag, ])), fixed = TRUE)))
 })
+
+test_that("a credential JSON escaping changed is found in run.json and other files", {
+  key <- "pa\"ss\\word-9x8y7z6w5v"
+  withr::local_envvar(FIX3AUDIT_API_KEY = key)
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  for (f in c("run.json", "extra.json", "extra.txt")) {
+    d <- fix3_audit_run(root, sub(".", "-", f, fixed = TRUE), steps = list(fix3_audit_step("ls")))
+    expect_false(ag_audit(d)$flag)
+    if (f == "extra.txt") {
+      writeLines(key, file.path(d, f))
+    } else {
+      jsonlite::write_json(list(note = key), file.path(d, f), auto_unbox = TRUE)
+    }
+    a <- ag_audit(d)
+    expect_identical(a$secrets, "FIX3AUDIT_API_KEY", info = f)
+    expect_true(a$flag, info = f)
+  }
+})

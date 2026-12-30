@@ -57,3 +57,13 @@ test_that("a credential that is not ASCII is found in a C locale", {
   expect_identical(beside, "HARNESSR_TEST_API_KEY")
   expect_identical(refused, list("hr_secret_outbound", "hr_secret_outbound"))
 })
+
+test_that("a credential's value is found as JSON text writes it", {
+  key <- "pa\"ss\\word-9x8y7z6w5v"
+  withr::local_envvar(OPENAI_API_KEY = key)
+  json <- as.character(jsonlite::toJSON(list(note = key), auto_unbox = TRUE))
+  expect_false(grepl(key, json, fixed = TRUE))
+  expect_identical(hr_secrets_found(json), "OPENAI_API_KEY")
+  expect_identical(hr_secrets_found(key), "OPENAI_API_KEY")
+  expect_identical(hr_secrets_found("pa ss word-9x8y7z6w5v"), character(0))
+})

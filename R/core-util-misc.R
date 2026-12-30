@@ -699,7 +699,7 @@ format_bytes <- function(b) {
 .hr_secret_marker <- "<masked>"
 
 #' Replace key-shaped strings in `text` with the marker: each value in
-#' `values` of 8 characters or more, as it is, then each of
+#' `values` of 8 characters or more, as it is and as JSON text writes it, then each of
 #' .hr_secret_patterns. Returns the text and how many were replaced.
 #'
 #' Matching needs valid UTF-8: on a string with one stray byte gregexpr()
@@ -721,7 +721,7 @@ mask_secrets <- function(text, values = character(0)) {
     # An NA string has no match; gregexpr() gives it NA.
     sum(vapply(hits, function(h) sum(h > 0L, na.rm = TRUE), integer(1)))
   }
-  values <- unique(as.character(values))
+  values <- unique(unlist(lapply(as.character(values), secret_forms), use.names = FALSE))
   values <- values[!is.na(values) & nchar(values) >= 8L]
   # Longest first, so a value that holds another is replaced whole.
   for (v in values[order(-nchar(values))]) {
@@ -790,9 +790,11 @@ outbound_secret_values <- function() {
 #' [hr_step_command()]), such as `OPENAI_API_KEY`, with values of 8
 #' characters or more. One that `hr_options(command_env_keep = )` shows to
 #' programs is still looked for. It returns their names, never their values, so a
-#' caller can refuse to deliver output that carries one. It matches exact
-#' text: a value changed on the way (base64, URL encoding, split across
-#' lines) is not found, so it is a last check, not a security boundary.
+#' caller can refuse to deliver output that carries one. It looks for the
+#' value as it is and as JSON text writes it (a quote, a backslash or a line
+#' break escaped): one changed on the way otherwise (base64, URL encoding,
+#' split across lines) is not found, so it is a last check, not a security
+#' boundary.
 #'
 #' @param text A character vector.
 #' @return The names of the variables found, sorted; `character(0)` when none.
@@ -814,7 +816,11 @@ hr_secrets_found <- function(text) {
   vals <- outbound_secret_values()
   text <- readable_utf8(text[!is.na(text)])
   if (!length(vals) || !length(text)) return(character(0))
-  hit <- vapply(vals, function(v) any(grepl(v, text, fixed = TRUE, useBytes = TRUE)), logical(1))
+  hit <- vapply(vals, function(v) {
+    any(vapply(secret_forms(v), function(f) {
+      any(grepl(f, text, fixed = TRUE, useBytes = TRUE))
+    }, logical(1)))
+  }, logical(1))
   sort(unique(names(vals)[hit]))
 }
 
@@ -848,7 +854,7 @@ outbound_secret_check <- function(messages, tools = NULL, schema = NULL, schema_
   parts[["the extra body fields"]] <- secret_list_texts(extra)
   # One row per part of the request, one column per value.
   hit <- vapply(vals, function(v) {
-    forms <- unique(c(v, secret_json_escaped(v)))
+    forms <- secret_forms(v)
     vapply(parts, function(texts) {
       texts <- as.character(texts)
       texts <- readable_utf8(texts[!is.na(texts)])
@@ -906,6 +912,11 @@ secret_json_escaped <- function(v) {
     substr(j, 2L, nchar(j) - 1L)
   }, error = function(e) v)
 }
+
+#' The forms a credential's value is looked for in: as it is, and as JSON
+#' text writes it when that differs.
+#' @noRd
+secret_forms <- function(v) if (is.na(v)) v else unique(c(v, secret_json_escaped(v)))
 
 #' Mask every string in a nested list, as mask_secrets() does. Returns the
 #' list and how many were replaced.

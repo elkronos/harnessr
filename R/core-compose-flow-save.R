@@ -320,10 +320,11 @@ flow_write <- function(got, bytes, file, n) {
   invisible(NULL)
 }
 
-#' Whether bytes hold the value of a credential.
+#' Whether bytes hold the value of a credential, as it is or inside JSON text.
 #' @noRd
 flow_has_secret <- function(bytes) {
-  any(vapply(outbound_secret_values(), function(v) length(grepRaw(charToRaw(v), bytes, fixed = TRUE)) > 0L, NA))
+  forms <- unlist(lapply(outbound_secret_values(), secret_forms), use.names = FALSE)
+  any(vapply(forms, function(v) length(grepRaw(charToRaw(v), bytes, fixed = TRUE)) > 0L, NA))
 }
 
 #' Put a value in a file in one move, so that no reader finds half of it.

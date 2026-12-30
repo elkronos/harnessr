@@ -163,3 +163,10 @@ test_that("mask_secrets() matches a value with a stray byte in its hex-code form
   expect_identical(mask_secrets("has secret<fe>value99 in it", val),
     list(text = "has <masked> in it", n = 1L))
 })
+
+test_that("mask_secrets() masks a value as JSON text writes it", {
+  val <- "pa\"ss\\word-9x8y7z6w5v"
+  json <- as.character(jsonlite::toJSON(list(note = val), auto_unbox = TRUE))
+  expect_identical(mask_secrets(json, values = val), list(text = "{\"note\":\"<masked>\"}", n = 1L))
+  expect_identical(mask_secrets(paste("x", val), values = val), list(text = "x <masked>", n = 1L))
+})
