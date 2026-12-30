@@ -612,6 +612,17 @@ url_pattern <- function() {
          "(?<![.,;:!?'\u2018\u2019(\\[])")
 }
 
+#' A count from a cleaner's options, `default` when it is not set. One that
+#' cannot be read warns and uses the default (na_default()); Inf is the
+#' largest count there is.
+#' @noRd
+cleaner_count <- function(o, name, default) {
+  v <- o[[name, exact = TRUE]]
+  if (is.null(v)) return(default)
+  v <- as.numeric(na_default(v, default, name))
+  as.integer(min(max(v, 0), .Machine$integer.max))
+}
+
 #' One of `choices` from a cleaner's options, the first when it is not set.
 #' A value that is not one of them warns and uses the first, as a number that
 #' cannot be read does (na_default()).
@@ -910,19 +921,15 @@ references_after <- function(o) {
 drop_running_heads <- function(x, o) {
   lines <- strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]]
   if (length(lines) < 8L) return(x)
-  max_chars <- as.integer(o[["header_max_chars", exact = TRUE]] %||% 80L)
-  times <- max(3L, as.integer(o[["header_min_repeats", exact = TRUE]] %||% 3L))
+  max_chars <- cleaner_count(o, "header_max_chars", 80L)
+  times <- max(3L, cleaner_count(o, "header_min_repeats", 3L))
   page <- line_pages(x, lines, o)
   drop <- if (!is.null(page)) {
     running_on_pages(lines, page, max_chars, times)
   } else {
     how <- cleaner_choice(o, "header_no_pages", c("attached", "edges", "off"))
     if (identical(how, "off")) return(x)
-    gap <- 0L
-    if (identical(how, "attached")) {
-      gap <- o[["header_min_gap", exact = TRUE]]
-      gap <- if (is.null(gap)) 15L else max(0L, as.integer(na_default(gap, 15L, "header_min_gap")))
-    }
+    gap <- if (identical(how, "attached")) cleaner_count(o, "header_min_gap", 15L) else 0L
     running_at_edges(lines, max_chars, times, whole = identical(how, "edges"), min_gap = gap)
   }
   if (!any(drop)) return(x)

@@ -264,3 +264,21 @@ test_that("references, page numbers and captions are found in text with Windows 
   x <- crlf("the details are given on\npage 14\nof the supplement")
   expect_identical(f3_clean(x, "page_numbers"), x)
 })
+
+test_that("a header setting that cannot be read warns and uses its default", {
+  body <- unlist(lapply(1:4, function(i) c("Journal X", paste("Text of part", letters[i]), "")))
+  x <- paste(body, collapse = "\n")
+  run <- function(...) f3_clean(x, "headers_footers", list(header_min_gap = 0, ...))
+  want <- run()
+  expect_false(grepl("Journal X", want, fixed = TRUE))
+  for (bad in list("x", NA)) {
+    expect_warning(got <- run(header_max_chars = bad), "header_max_chars", class = "gr_bad_setting")
+    expect_identical(got, want)
+    expect_warning(got <- run(header_min_repeats = bad), "header_min_repeats", class = "gr_bad_setting")
+    expect_identical(got, want)
+  }
+  # No limit on the length, and a count no line reaches.
+  expect_identical(run(header_max_chars = Inf), want)
+  expect_identical(run(header_min_repeats = Inf), x)
+  expect_identical(f3_clean(x, "headers_footers", list(header_min_gap = Inf)), x)
+})
