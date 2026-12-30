@@ -366,3 +366,22 @@ test_that("the first part of a continued reply is not lost in a stop, nor kept a
   expect_identical(n, 3L)
   expect_identical(state$final_text, "Again.")
 })
+
+test_that("questions are found under the headings a model writes", {
+  read <- function(text, heading = "Questions") harnessr:::ag_reply_section(text, heading)
+  for (h in c("Questions:", "## Questions", "**Questions:**", "Question:", "Questions (2):", "### 3. Questions",
+              "Open questions:", "**Open questions (1)**:", "2. Questions")) {
+    expect_identical(read(paste0("I need one thing.\n\n", h, "\n- Which db?\n- Which R?\n\nThanks.")),
+                     c("Which db?", "Which R?"), label = h)
+  }
+  expect_identical(read("Questions: Which db?"), "Which db?")
+  expect_identical(read("**Question:** Which db?\n- Which R?"), c("Which db?", "Which R?"))
+  expect_identical(read("Questions: before I start, I need to know:\n- Which db?"), "Which db?")
+  # What asks nothing is no question.
+  for (t in c("Questions: none", "Open questions: None.", "Questions:\n- None", "Questions: no further questions",
+              "Questions about f() are in the help.", "The open questions: which db?", "Questions: see the help page.")) {
+    expect_identical(read(t), character(0), label = t)
+  }
+  expect_identical(read("Assumptions: f takes numbers", "Assumptions"), "f takes numbers")
+  expect_identical(read("Assumption (1):\n1. no NA", "Assumptions"), "no NA")
+})

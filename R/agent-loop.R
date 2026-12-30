@@ -233,23 +233,40 @@ ag_tag_sources <- function(messages) {
 #' The list under a heading line of a reply, such as "Assumptions:": the
 #' items that follow it, one per line starting with "-", "*" or a number,
 #' without their markers. Empty when the reply has no such heading.
+#'
+#' The heading is the whole line. It may be in the singular, and have a number or
+#' "Open" before it and a count in brackets after it. Text after its colon is the
+#' first item, for "Questions" only when it asks something. An item that says
+#' there is none is left out.
 #' @noRd
 ag_reply_section <- function(text, heading) {
   if (is.null(text) || !nzchar(paste(text, collapse = ""))) return(character(0))
   lines <- strsplit(paste(text, collapse = "\n"), "\n", fixed = TRUE)[[1]]
-  at <- grep(sprintf("^\\s*[#*_]*\\s*%s\\s*:?\\s*[*_]*\\s*:?\\s*$", heading), lines,
-             ignore.case = TRUE, perl = TRUE)
-  if (!length(at)) return(character(0))
-  out <- character(0)
-  for (l in lines[-seq_len(at[1])]) {
-    if (!nzchar(trimws(l))) {
-      if (length(out)) break else next
+  head <- sprintf(paste0("^\\s*[#*_]*\\s*(?:[0-9]+[.)]\\s*)?[*_]*(?:open\\s+)?%s?\\s*(?:\\([0-9]+\\))?",
+                         "\\s*[*_]*\\s*(?::\\s*[*_]*\\s*(.*?))?\\s*$"), heading)
+  found <- regmatches(lines, regexec(head, lines, ignore.case = TRUE, perl = TRUE))
+  for (i in which(lengths(found) > 0L)) {
+    first <- found[[i]][2]
+    # Words that lead to the list below are not an item.
+    if (grepl(":\\s*$", first) || (identical(heading, "Questions") && !grepl("?", first, fixed = TRUE))) {
+      first <- ""
     }
-    m <- regmatches(l, regexec("^\\s*(?:[-*+]|[0-9]+[.)])\\s+(.*\\S)\\s*$", l, perl = TRUE))[[1]]
-    if (!length(m)) break
-    out <- c(out, m[2])
+    out <- first[nzchar(first)]
+    listed <- FALSE
+    for (l in lines[-seq_len(i)]) {
+      if (!nzchar(trimws(l))) {
+        if (listed) break else next
+      }
+      m <- regmatches(l, regexec("^\\s*(?:[-*+]|[0-9]+[.)])\\s+(.*\\S)\\s*$", l, perl = TRUE))[[1]]
+      if (!length(m)) break
+      listed <- TRUE
+      out <- c(out, m[2])
+    }
+    none <- "^\\W*(none|nothing|n/a|no( (open|further|other|more))? (questions?|assumptions?))\\W*$"
+    out <- out[!grepl(none, out, ignore.case = TRUE, perl = TRUE)]
+    if (length(out)) return(out)
   }
-  out
+  character(0)
 }
 
 #' Tokens a trace has used, as the governor counts them against its token
