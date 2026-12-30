@@ -1,6 +1,7 @@
 # One testthat session per group. Only discovery decides which files run.
 # test-times.csv contains approximate seconds between file summaries from
 # the Linux `source` jobs of December 2026. Stale rows never select or exclude tests.
+# Its column `cran` holds the seconds of a file on CRAN, for test-cran-rules.R.
 test_groups <- function(files, times, n) {
   if (length(n) != 1L || !is.finite(n) || n < 1L || n != floor(n) || n > length(files)) {
     stop("Invalid test group count.")

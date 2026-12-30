@@ -118,9 +118,10 @@ test_that("the tests CRAN runs reach every exported function and fit its time li
   times <- test_path("..", "..", "dev", "ci", "test-times.csv")
   skip_if(!file.exists(times), "the recorded durations are not in the package")
   t <- utils::read.csv(times)
-  # A file with no recorded time counts at the median, as test-groups.R takes it.
-  took <- t$seconds[match(listed, t$file)]
-  took[is.na(took)] <- stats::median(t$seconds)
+  # `cran` is what a file takes with the tests that skip on CRAN left out. A file
+  # without one would hide what it costs, so each needs its own.
+  took <- t$cran[match(listed, t$file)]
+  expect_identical(listed[is.na(took)], character(0))
   expect_lt(sum(took), 300)
 })
 
