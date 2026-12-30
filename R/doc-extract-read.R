@@ -260,12 +260,12 @@ reconcile_fields <- function(got, fields, d, client, spec, trace) {
     for (g in got) {
       if (!isTRUE(g$ok) || is.null(g$value)) next
       raw <- g$value[[nm]]
-      v <- coerce_field(raw, fields[[nm]])
+      q <- as_chr1(g$value[[paste0(nm, "__quote")]], "")
+      v <- if (!scaled_in_quote(raw, q, fields[[nm]])) coerce_field(raw, fields[[nm]])
       if (is.null(v)) {
         odd <- odd || unreadable_value(raw)
         next
       }
-      q <- as_chr1(g$value[[paste0(nm, "__quote")]], "")
       # What the evidence row will say: the span verifies in the chunk and
       # carries the value (see read_extract()).
       # quote_backs_value() first: it is the cheaper test, and when it passes
@@ -407,6 +407,19 @@ extract_item_usd <- function(client, model, input_tokens, max_output) {
   out <- reasoning_output_cap(min(as_num1(max_output, 0), as_num1(info$max_output, Inf)),
                               info, input_tokens)
   as_num1(quiet(hr_estimate_cost(billed, input_tokens, out)), NA_real_)
+}
+
+#' Is the letter after the number of an answer ("1.2 B") a scale by its
+#' quotation, which names the currency the answer leaves out ("$1.2 B", "1.2 B
+#' yen")? Then the number alone is not the value, as in numeric_token().
+#' @noRd
+scaled_in_quote <- function(raw, quote, field) {
+  if (!isTRUE(field$type %in% c("integer", "number")) || !is.character(raw) || length(raw) != 1L) return(FALSE)
+  part <- regmatches(raw, regexec("(?i)([0-9][0-9.,]*|\\.[0-9]+)[\\s\\h]*([kmbt]n?)[\\s\\h]*$", raw, perl = TRUE))[[1L]]
+  if (length(part) != 3L) return(FALSE)
+  amount <- paste0("(?i)(?<![0-9.,])\\Q", part[2L], "\\E[\\s\\h]*", part[3L], "(?![\\p{L}\\p{N}])")
+  count <- function(s) length(regmatches(s, gregexpr(amount, s, perl = TRUE))[[1L]])
+  count(money_scales(quote)) < count(quote)
 }
 
 #' Does the quotation give this value with the other sign only?

@@ -718,7 +718,7 @@ number_goes_on <- function(e, src, scale = FALSE) {
     # Case is kept: "2.5 tn" is trillions, "45 TN" a count.
     if (!out[i] && grepl("^(?:[kmbt]|tn)(?![a-z])", tail, perl = TRUE)) {
       head <- intToUtf8(cp[max(1L, e[i] - 24L):e[i]])
-      tail <- intToUtf8(cp[w[i]:min(src$n + 2L, w[i] + 12L)])
+      tail <- intToUtf8(cp[w[i]:min(src$n + 2L, w[i] + 40L)])
       tail <- substring(money_scales(paste0(head, " ", tail)), nchar(head) + 2L)
       out[i] <- grepl(.gr_scale_follows, tail, perl = TRUE)
     }
@@ -821,8 +821,7 @@ sign_comes_before <- function(q, src) {
 
 #' A currency mark or code as it stands before an amount.
 #' @noRd
-.gr_currency <- paste0("(?:(?:US|AU|CA|NZ|HK|SG|A|C)?\\p{Sc}|(?i:USD|EUR|GBP|CHF|JPY|CNY|RMB|INR|AUD|CAD|",
-                       "NZD|SEK|NOK|DKK|ZAR|BRL|KRW|SGD|HKD|PLN))")
+.gr_currency <- paste0("(?:(?:US|AU|CA|NZ|HK|SG|A|C)?\\p{Sc}|(?i:", .gr_currency_codes, "))")
 
 .gr_sign_before <- local({
   value <- paste0("(?:(?<![\\p{L}\\p{N}])(?:was|were|is|are|be|been|of|equals?|at|to|by|CIs?|CrIs?|",

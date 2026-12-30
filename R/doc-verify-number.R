@@ -320,7 +320,7 @@ digit_numbers <- function(s, lang = NULL) {
   for (g in c(groups(paste0("(?<![0-9]/)", fig, "\\s*(", words, ")(?![a-z])(",
                             substring(.gr_foreign_half, 2L), ")?")),
               groups(paste0(fig, "(k|m|b|tn)(?![a-z])")),
-              groups(paste0(fig, "\\s?(mn|bn)(?![a-z])")),
+              groups(paste0(fig, "\\s*(mn|bn)(?![a-z])")),
               groups(paste0(fig, "\\s*([\u5343\u4e07\u842c\u4ebf\u5104])")))) {
     # A plural ("millions") is the word's own scale.
     key <- if (g[2] %in% names(scale)) g[2] else sub("s$", "", g[2])

@@ -541,12 +541,32 @@ numeric_token <- function(x, exponent = FALSE) {
          "\\s*(?:$|[.,;:)]))")
 })
 
+#' The codes of currencies, the one list for every reader of them, in any case.
+#' Without MAD and PEN, which in a paper are a deviation and a device.
+#' @noRd
+.gr_currency_codes <- paste0(
+  "USD|EUR|GBP|JPY|CNY|CNH|RMB|INR|CHF|CAD|AUD|NZD|SEK|NOK|DKK|ISK|PLN|CZK|HUF|RON|BGN|RUB|UAH|TRY|",
+  "SGD|HKD|TWD|KRW|THB|IDR|MYR|PHP|VND|PKR|BDT|LKR|BRL|MXN|ARS|CLP|COP|ZAR|NGN|KES|GHS|EGP|",
+  "ILS|SAR|AED|QAR|KWD|BHD|OMR|JOD")
+
+#' The names of currencies as an amount is followed by them, with whose they
+#' are: "pounds sterling", "yen", "Swiss francs", "U.S. dollars". Not "real",
+#' "mark" or "crown", which are words of their own.
+#' @noRd
+.gr_currency_words <- gsub(" ", "[\\s\\h]+", fixed = TRUE, paste0(
+  "(?:(?:US|U\\.S\\.|UK|American|Canadian|Australian|New Zealand|Hong Kong|Singapore|Taiwan|British|",
+  "Egyptian|Swiss|French|Japanese|Chinese|(?:South )?Korean|Indian|Pakistani|Mexican|Argentine|Chilean|",
+  "Colombian|Philippine|Brazilian|South African|Turkish|Russian|Swedish|Norwegian|Danish|Kuwaiti|Saudi) )?",
+  "(?:dollars?|euros?|pounds?|sterling|yen|yuan|renminbi|rupees?|rupiahs?|francs?|won|pesos?|reais|rand|",
+  "kron(?:er?|or|a)|roubles?|rubles?|liras?|lire|zlot(?:ys?|ych)|forints?|korunas?|hryvnias?|shekels?|",
+  "dirhams?|dinars?|riyals?|rials?|ringgit|bahts?|dong|taka|naira|cedis?|shillings?)"))
+
 #' A currency mark or code that ends the text before a number, and what after a
 #' number is part of it: superscripts and fraction characters.
 #' @noRd
 .gr_currency_before <- paste0(
-  "(?<!\\+)(?:(?<![\\p{L}\\p{M}])(?:US|AU|CA|NZ|HK|A|C|S|R)?\\$|\\p{Sc}|(?<![\\p{L}\\p{M}])",
-  "(?:USD|EUR|GBP|JPY|CNY|INR|CHF|CAD|AUD|NZD|SEK|NOK|DKK))\\s*$")
+  "(?<!\\+)(?:(?<![\\p{L}\\p{M}])(?:US|AU|CA|NZ|HK|SG|NT|MX|A|C|S|R)?\\$|\\p{Sc}|(?<![\\p{L}\\p{M}])",
+  "(?:", .gr_currency_codes, "|Rs\\.?|Rp\\.?|kr\\.?))\\s*$")
 
 #' `x` with the letters that scale an amount of money written out: "$1.2 B" as
 #' "$1.2 billion", "$2.5T" as "$2.5 trillion", "1.2 m EUR" as "1.2 million EUR".
@@ -555,23 +575,27 @@ numeric_token <- function(x, exponent = FALSE) {
 #' m, 2.5 K), so it is a scale only beside a currency mark or code. "$20
 #' T-shirts" has none. "2.5 tn" needs no currency, in lower case only: "45 TN"
 #' counts true negatives. The one reading of them for every reader of figures;
-#' "1.2b" and "2.5tn" need none either, and are read with "k" and "bn". A space
-#' here may be a no-break or a thin one ("\\h"), as typeset text has it.
+#' "1.2b" and "2.5tn" need none either, and are read with "k" and "bn". The
+#' currency may be a word after the amount ("1.2 B pounds"). A space here may
+#' be a no-break or a thin one ("\\h"), as typeset text has it, or a run of
+#' them with one line break at most, as the text of a PDF has.
 #' @noRd
 money_scales <- function(x) {
-  if (!any(grepl("[0-9][\\s\\h]?(?:[kKmMbBtT][nN]?)(?![\\p{L}\\p{N}])", x, perl = TRUE))) return(x)
+  sp <- "\\h*+(?:\\r?\\n\\h*+)?"
+  if (!any(grepl(paste0("[0-9]", sp, "[kKmMbBtT][nN]?(?![\\p{L}\\p{N}])"), x, perl = TRUE))) return(x)
   num <- "(?:[0-9][0-9.,]*(?:[ '\u2019\u00a0\u2007\u2009\u202f][0-9]{3}(?![0-9]))*|\\.[0-9]+)"
-  codes <- "(?:USD|EUR|GBP|JPY|CNY|INR|CHF|CAD|AUD|NZD|SEK|NOK|DKK)"
-  mark <- paste0("(?:\\p{Sc}|(?<![\\p{L}\\p{M}])", codes, ")")
-  sp <- "[\\s\\h]"
-  before <- paste0("(", mark, sp, "?(?:", num, sp, "?[-\u2013]", sp, "?)?", num, ")")
-  after <- paste0("(?=", sp, "?(?:(?:US)?\\p{Sc}(?!", sp, "?[0-9])|(?:", codes, "|dollars?|euros?)(?![\\p{L}\\p{N}])))")
+  mark <- paste0("(?:\\p{Sc}|(?<![\\p{L}\\p{M}])(?:", .gr_currency_codes, "|Rs\\.?|Rp\\.?|RM|kr\\.?))")
+  before <- paste0("(", mark, sp, "(?:", num, sp, "[-\u2013]", sp, ")?", num, ")")
+  name <- paste0("(?:", .gr_currency_codes, "|Rs|kr|", .gr_currency_words, ")(?![\\p{L}\\p{N}])")
+  sign <- "(?:US|AU|CA|NZ|HK|SG|NT|MX|A|C|S|R)?\\p{Sc}"
+  after <- paste0("(?=", sp, "(?:", sign, "(?!", sp, "[0-9])|[-\u2010\u2011]?", name,
+                  "|\\((?:", sign, "|", name, ")\\)))")
   scale <- c(k = "thousand", m = "million", mn = "million", b = "billion", bn = "billion",
              t = "trillion", tn = "trillion")
   for (l in names(scale)) {
     x <- gsub(paste0("(?i)", before, "(?:", l, "|", sp, l, "(?![-\u2010\u2011][\\p{L}\\p{N}]))(?![\\p{L}\\p{N}])"),
               paste0("\\1 ", scale[[l]]), x, perl = TRUE)
-    x <- gsub(paste0("(?i)(?<![\\p{L}\\p{N}.,])(", num, ")", sp, "?", l, after), paste0("\\1 ", scale[[l]]), x,
+    x <- gsub(paste0("(?i)(?<![\\p{L}\\p{N}.,])(", num, ")", sp, l, after), paste0("\\1 ", scale[[l]]), x,
               perl = TRUE)
   }
   gsub(paste0("(?<![\\p{L}\\p{N}.,])(", num, ")", sp, "tn(?![-\u2010\u2011]?[\\p{L}\\p{N}])"), "\\1 trillion", x,
@@ -620,7 +644,7 @@ scale_pattern <- function() {
                "crores?", names(.gr_foreign_scale))
     .gr_scale_cache$pattern <- paste0(
       "^\\s*(?:", paste(words, collapse = "|"), ")(?![a-z])|^(?:[kmb]|tn)(?![a-z])|",
-      "^\\s?(?:bn|mn)(?![a-z])|^\\s*[\u5343\u4e07\u842c\u4ebf\u5104]")
+      "^\\s*(?:bn|mn)(?![a-z])|^\\s*[\u5343\u4e07\u842c\u4ebf\u5104]")
   }
   .gr_scale_cache$pattern
 }

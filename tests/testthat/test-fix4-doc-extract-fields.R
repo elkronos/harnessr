@@ -191,3 +191,54 @@ test_that("tn after a space is trillions without a currency too, and TN is not",
   expect_true(is.na(backs("Debt was 2.5", "Debt was 2.5 tn in 2023.")))
   expect_false(is.na(backs("There were 45", "There were 45 TN and 3 FN.")))
 })
+
+test_that("an amount of money is scaled by its letter whatever currency is named and however many spaces part them", {
+  read <- function(x) harnessr:::coerce_field(x, list(type = "number"))
+  said <- function(s) harnessr:::quote_numbers(s)
+  backs <- function(q, s) harnessr:::found_at(harnessr:::normalise_for_match(q),
+                                              harnessr:::match_source(s), scale = TRUE)
+  run <- function(value, text) {
+    js <- jsonlite::toJSON(list(revenue = value, revenue__quote = text), auto_unbox = TRUE, digits = NA)
+    suppressMessages(suppressWarnings(gr_extract(list(text),
+      gr_fields(revenue = gr_field("Revenue", type = "number")),
+      client = hr_mock_client(function(m, p) as.character(js)), require_quote = TRUE)))$table
+  }
+  amounts <- c("1.2 B pounds", "1.2 B pounds sterling", "1.2 B yen", "1.2 B yuan", "1.2 B rupees", "1.2 B won",
+               "1.2 B Swiss\u00a0francs", "1.2 B HK$", "1.2 B US dollars", "1.2 B U.S. dollars", "1.2 B Hong Kong dollars",
+               "1.2 B South African rand", "1.2 B-dollar", "1.2 B (USD)", "1.2 B SGD", "SGD 1.2 B", "HKD 1.2 B",
+               "KRW 1.2 B", "BRL 1.2 B", "MXN 1.2 B", "ZAR 1.2 B", "RMB 1.2 B", "Rs. 1.2 B", "RM 1.2 B",
+               "$1.2  B", "$  1.2   B", "$1.2\u00a0 B", "$1.2 \nB", "1.2  B  USD", "$1.2  bn", "1.2  bn")
+  for (s in amounts) {
+    text <- paste0("Revenue was ", s, " in 2023, up from 2022.")
+    expect_null(read(s), info = s)
+    expect_true(1.2e9 %in% said(text), info = s)
+    expect_true(is.na(backs(sub("1[.]2.*", "1.2", text), text)), info = s)
+    got <- run(s, text)
+    expect_true(is.na(got$revenue), info = s)
+    expect_identical(got$n_unverified, 1L, info = s)
+    got <- run(1.2e9, gsub("\\s+", " ", text))
+    expect_equal(got$revenue, 1.2e9, info = s)
+    expect_identical(got$n_unverified, 0L, info = s)
+  }
+  expect_null(read("2.5  tn"))
+  expect_true(2.5e12 %in% said("Debt was 2.5  tn."))
+  expect_identical(harnessr:::figure_find("Revenue was 1.2  B pounds.")$scale, 9L)
+  expect_equal(harnessr:::repair_figures("Revenue was 1.2  B yen.", readings = TRUE)$mult, 1e9)
+  # The answer may leave the currency to its quotation.
+  for (s in c("Revenue was $1.2 B in 2023.", "Revenue was 1.2\u00a0B yen in 2023.")) {
+    got <- run("1.2 B", s)
+    expect_true(is.na(got$revenue), info = s)
+    expect_identical(got$n_unverified, 1L, info = s)
+  }
+  expect_identical(run("1.5 T", "The scan at 1.5 T cost $300 for each patient.")$revenue, 1.5)
+  # A sign or a bound before a code is still read.
+  expect_identical(read("-SGD 45"), -45)
+  expect_null(read("<SGD 45"))
+  # Without a currency the letter is still a unit, and a new paragraph is no scale.
+  expect_identical(read("1.5  T"), 1.5)
+  expect_identical(read("1.2 m"), 1.2)
+  expect_identical(read("40 B cells"), 40)
+  expect_identical(read("$20  T-shirts"), 20)
+  expect_false(20e9 %in% said("It cost $20\n\nB. Methods"))
+  expect_false(is.na(backs("The field was 1.5", "The field was 1.5 T, and pounds were lost.")))
+})
