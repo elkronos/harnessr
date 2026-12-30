@@ -100,6 +100,7 @@ cache_sim_prices <- function(prices) {
              class = "gr_bad_setting")
   }
   p <- as.list(prices)
+  refuse_repeats(p, "in `prices`")
   miss <- setdiff(need, names(p))
   if (length(miss)) {
     gr_abort(sprintf("`prices` needs %s (US dollars per million tokens).",

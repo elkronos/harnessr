@@ -397,3 +397,8 @@ test_that("a design whose result steps are all skipped together is refused", {
     expect_identical(x$used, "design")
   }
 })
+
+test_that("a setting given twice to a designed step is refused", {
+  expect_error(ag_flow_design_step(list(), max_usd = 1, max_agents = 2, max_agents = 6), "each once",
+               class = "gr_bad_setting")
+})

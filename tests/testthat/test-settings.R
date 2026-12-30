@@ -707,3 +707,11 @@ test_that("figure_bands refuses a band given twice", {
                class = "gr_bad_setting")
   expect_identical(harnessr:::check_figure_bands(c(about = 0.2))[["about"]], 0.2)
 })
+
+test_that("a reader's or a segmenter's own setting given twice is refused", {
+  expect_error(gr_read_spec("retrieve", my_field = 1, my_field = 2), "'my_field'",
+               class = "gr_bad_setting")
+  expect_error(gr_segment_spec("paragraph", my_field = 1, my_field = 2), "'my_field'",
+               class = "gr_bad_setting")
+  expect_identical(gr_read_spec("retrieve", my_field = 1)$my_field, 1)
+})

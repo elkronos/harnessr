@@ -472,7 +472,7 @@ effort_boundary <- function(st, policy, stage, trace) {
 #'
 #' @param trace A `gr_trace`, or `NULL`.
 #' @param event The trigger's name, one string.
-#' @param ... Further detail for the step.
+#' @param ... Further detail for the step, each name given once.
 #' @return `TRUE` when the event was recorded, invisibly.
 #' @seealso [hr_effort_escalate()], [hr_effort_log()]
 #' @family harness
@@ -485,6 +485,7 @@ hr_effort_event <- function(trace, event, ...) {
     gr_abort("`event` must be one trigger name.", class = "gr_bad_setting")
   }
   trace_writable(trace)
+  refuse_repeats(list(...), "in the event")
   if (!inherits(trace, "gr_trace") ||
       !is.environment(get0("effort_state", envir = trace, inherits = FALSE))) {
     return(invisible(FALSE))

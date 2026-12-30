@@ -38,3 +38,9 @@ test_that("bad kinds and worker providers are refused", {
   expect_error(harnessr:::hr_register_worker_state("", identity, identity), "name")
   expect_identical(names(harnessr:::hr_state$worker_providers), "doc")
 })
+
+test_that("a kind's own setting given twice is refused", {
+  expect_error(hr_register_kind("twice", registry = "a", registry = "b"), "'registry'",
+               class = "gr_bad_setting")
+  expect_false("twice" %in% names(harnessr:::hr_kinds()))
+})

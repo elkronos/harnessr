@@ -124,6 +124,29 @@ na_default <- function(x, default, name) {
 #' @noRd
 isTRUE_vec <- function(x) !is.na(x) & as.logical(x)
 
+#' Refuse a list that holds one name twice.
+#'
+#' `x[[name]]` reads the first entry of that name, so the later one was dropped
+#' with no word. `where` ends the message's first half, such as "in `...`". With
+#' `deep` the lists inside `x` are looked at too, each on its own.
+#' @noRd
+refuse_repeats <- function(x, where, deep = FALSE, path = "") {
+  nms <- names(x) %||% rep("", length(x))
+  twice <- unique(nms[nzchar(nms) & duplicated(nms)])
+  if (length(twice)) {
+    gr_abort(sprintf("%s given more than once %s; give each once.",
+                     paste0("'", path, twice, "'", collapse = ", "), where),
+             class = "gr_bad_setting")
+  }
+  if (deep && is.list(x)) for (i in seq_along(x)) {
+    if (is.list(x[[i]])) {
+      refuse_repeats(x[[i]], where, deep = TRUE,
+                     path = if (nzchar(nms[i])) paste0(path, nms[i], ".") else path)
+    }
+  }
+  invisible(x)
+}
+
 #' Warn when a `...` name looks like a misspelt formal.
 #'
 #' `gr_read_spec()` and `gr_segment_spec()` keep a `...` because a custom reader
@@ -138,9 +161,11 @@ isTRUE_vec <- function(x) !is.na(x) & as.logical(x)
 #' `max_tokens`) and nothing else, so this covers the rest: a name one edit away
 #' from a formal, or the same name written with different case or punctuation.
 #' It warns rather than errors, because the escape hatch has to stay open for
-#' the field that is new.
+#' the field that is new. A name given twice is an error: only the first would
+#' be read.
 #' @noRd
 warn_near_miss <- function(dots, formals, what) {
+  refuse_repeats(dots, sprintf("in the `...` of a %s spec", what))
   nms <- names(dots)
   nms <- nms[nzchar(nms %||% "")]
   if (!length(nms)) return(invisible(NULL))

@@ -83,7 +83,7 @@
 #' @param type One of `"tool"`, `"policy"`, `"compaction"`, `"cap"`,
 #'   `"guard"`, `"checkpoint"`, `"parameter"`, `"profile"`, `"setup"` or
 #'   `"repair"`.
-#' @param ... The event's fields, by name.
+#' @param ... The event's fields, by name, each given once.
 #' @return The trace, invisibly.
 #' @seealso [hr_trace_events()], [hr_trace_html()], [hr_decisions()],
 #'   [hr_module_indicators()] to count the events by module, and
@@ -111,6 +111,7 @@ hr_trace_event <- function(trace, type, ...) {
   if (length(fields) && (is.null(names(fields)) || !all(nzchar(names(fields))))) {
     gr_abort("Give every field of an event by name.", class = "gr_bad_setting")
   }
+  refuse_repeats(fields, "in the event")
   if ("event" %in% names(fields)) {
     gr_abort("`event` is the type's own field; do not give it.", class = "gr_bad_setting")
   }
