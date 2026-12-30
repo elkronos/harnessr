@@ -291,3 +291,27 @@ test_that("a path given twice is refused, also when it is written in two ways", 
                "more than once", class = "gr_bad_setting")
   expect_false(dir.exists(drafts))
 })
+
+test_that("the person's git attributes do not reach the patch", {
+  repo <- fix2_patch_repo(list("f.R" = "x"))
+  drafts <- tempfile("drafts-")
+  home <- tempfile("home-")
+  on.exit(unlink(c(repo, drafts, home), recursive = TRUE, expand = FALSE))
+  files <- list("f.R" = "y\n")
+  plain <- readLines(hr_draft_patch(files, repo, drafts, "plain", "why"))
+  expect_true("+y" %in% plain)
+  # The file git reads with no setting at all, and one a setting names.
+  dir.create(file.path(home, "git"), recursive = TRUE)
+  own <- file.path(home, "git", "attributes")
+  writeLines("*.R -diff", own)
+  withr::with_envvar(c(XDG_CONFIG_HOME = home), {
+    expect_identical(readLines(hr_draft_patch(files, repo, drafts, "default", "why")), plain)
+  })
+  set <- c("[core]", paste0("\tattributesFile = ", normalizePath(own, winslash = "/")))
+  path <- fix2_with_git_config(set, hr_draft_patch(files, repo, drafts, "set", "why"))
+  expect_identical(readLines(path), plain)
+  withr::with_envvar(c(GIT_ATTR_NOSYSTEM = NA), {
+    hr_draft_patch(files, repo, drafts, "env", "why")
+    expect_identical(Sys.getenv("GIT_ATTR_NOSYSTEM", unset = NA), NA_character_)
+  })
+})

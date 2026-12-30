@@ -145,12 +145,20 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   # algorithm, and no outside diff program runs. Each value fixed here is
   # git's own default, so a plain setup gives the same patch as before.
   # GIT_DIFF_OPTS in the environment beats -U, so it is fixed for the call
-  # too: set here, since system2(env = ) does not work on Windows. Messages
-  # on stderr stay out of the patch text.
+  # too: set here, since system2(env = ) does not work on Windows. The same
+  # holds for git's attributes, which can make a text file a binary one: an
+  # empty file stands in for the person's, which git reads by default, and the
+  # machine's is left out. Messages on stderr stay out of the patch text.
   opts <- Sys.getenv("GIT_DIFF_OPTS", unset = NA)
   on.exit(if (is.na(opts)) Sys.unsetenv("GIT_DIFF_OPTS") else Sys.setenv(GIT_DIFF_OPTS = opts),
           add = TRUE)
-  Sys.setenv(GIT_DIFF_OPTS = "--unified=3")
+  no_attr <- Sys.getenv("GIT_ATTR_NOSYSTEM", unset = NA)
+  on.exit(if (is.na(no_attr)) Sys.unsetenv("GIT_ATTR_NOSYSTEM")
+          else Sys.setenv(GIT_ATTR_NOSYSTEM = no_attr), add = TRUE)
+  Sys.setenv(GIT_DIFF_OPTS = "--unified=3", GIT_ATTR_NOSYSTEM = "1")
+  attributes_file <- file.path(work, "attributes")
+  file.create(attributes_file)
+  attributes_file <- normalizePath(attributes_file, winslash = "/")
   err <- tempfile("draft-err-")
   on.exit(unlink(err), add = TRUE)
   # Through a file read as bytes, and written as bytes below: text mode on
@@ -165,6 +173,7 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
                                             "-c", "core.safecrlf=false",
                                             "-c", "core.abbrev=auto",
                                             "-c", "diff.suppressBlankEmpty=false",
+                                            "-c", shQuote(paste0("core.attributesFile=", attributes_file)),
                                             "diff", "--no-index", "--no-color", "--no-renames",
                                             "--no-ext-diff", "--no-textconv",
                                             "-U3", "--inter-hunk-context=0",
