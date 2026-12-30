@@ -122,14 +122,26 @@ flow_room <- function(trace) {
 
 #' What a step's ledger says it spent: what it said when it ended. For one that
 #' did not end, the most it could have spent, when that was known, or what it
-#' had said so far.
+#' had said so far. A step that its share of the limit refused in a worker runs
+#' again with the same ledger, so all its runs are added up.
 #' @noRd
 flow_spent <- function(ledger) {
   parts <- strsplit(readLines(ledger, warn = FALSE), " ", fixed = TRUE)
   parts <- Filter(function(p) length(p) == 2L && p[[1]] %in% c("start", "spent", "end"), parts)
   usd <- suppressWarnings(as.numeric(vapply(parts, `[[`, "", 2L)))
-  ended <- vapply(parts, `[[`, "", 1L) == "end" & is.finite(usd)
-  if (any(ended)) usd[ended][1] else max(0, usd[is.finite(usd)])
+  event <- vapply(parts, `[[`, "", 1L)
+  run <- cumsum(event == "start" | c("", event)[seq_along(event)] == "end")
+  sum(vapply(split(seq_along(usd), run), function(i) {
+    i <- i[is.finite(usd[i])]
+    ended <- i[event[i] == "end"]
+    if (length(ended)) usd[ended[1]] else max(0, usd[i])
+  }, numeric(1)))
+}
+
+#' Whether a step was run before with this ledger.
+#' @noRd
+flow_ran <- function(ledger) {
+  file.exists(ledger) && any(grepl("^(spent|end) ", readLines(ledger, warn = FALSE)))
 }
 
 #' A saved step, or NULL when there is none that can be read.

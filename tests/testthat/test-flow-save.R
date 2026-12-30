@@ -285,3 +285,30 @@ test_that("arms of a sweep share saved steps, and each has its own limit and que
   hr_flow_answer(dir, "send", run = asked$run[1])
   expect_identical(nrow(hr_flow_waiting(dir)), 1L)
 })
+
+test_that("the ledger counts every time its step was run", {
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "spending-000001.txt")
+  read <- function(...) {
+    writeLines(c(...), f)
+    harnessr:::flow_spent(f)
+  }
+  expect_identical(read("start 0", "end 0", "spent 0.25", "end 0.5"), 0.5)
+  expect_identical(read("start 0", "spent 0.25", "end 0.25", "start 0", "spent 0.5", "end 0.5"), 0.75)
+  # The second run was cut off: what it said so far, or its own limit.
+  expect_identical(read("start 0", "end 0.25", "spent 0.5"), 0.75)
+  expect_identical(read("start 2", "end 0.25", "start 1", "spent 0.5"), 1.25)
+  # A step that is run again says so, with the most it can spend.
+  unlink(f, expand = FALSE)
+  harnessr:::flow_note(f, "start", 2)
+  tr <- hr_trace()
+  job <- list(name = "s", x = 1, ledger = f, most = 2, fn = function(input, ctx) {
+    seen <<- c(seen, harnessr:::flow_spent(f))
+    ctx$trace$spent_usd <- ctx$trace$spent_usd + 0.5
+  })
+  seen <- numeric(0)
+  harnessr:::flow_do(job, list(trace = tr))
+  harnessr:::flow_do(job, list(trace = tr))
+  expect_identical(seen, c(2, 2.5))
+  expect_identical(harnessr:::flow_spent(f), 1)
+})

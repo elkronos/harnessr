@@ -648,7 +648,10 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
       jobs[[n]] <- job
     }
     # Once all are ready: an error in one leaves the others not begun.
-    if (!is.null(saved)) for (n in names(jobs)) jobs[[n]]$ledger <- saved$start(nodes[[n]])
+    if (!is.null(saved)) for (n in names(jobs)) {
+      jobs[[n]]$most <- nodes[[n]]$most
+      jobs[[n]]$ledger <- saved$start(nodes[[n]])
+    }
     done <- if (length(jobs) > 1L) flow_together(jobs, base, workers) else
       lapply(jobs, function(job) list(value = flow_do(job, base)))
     for (n in names(done)) {
@@ -683,6 +686,7 @@ flow_do <- function(job, ctx) {
   trace <- ctx[["trace"]]
   if (!is.null(job$ledger)) {
     start <- trace$spent_usd %||% 0
+    if (flow_ran(job$ledger)) flow_note(job$ledger, "start", min(job$most %||% 0, flow_room(trace)))
     told <- trace[["on_spend"]]
     trace[["on_spend"]] <- function(usd) {
       flow_note(job$ledger, "spent", usd - start)
