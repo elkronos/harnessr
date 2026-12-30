@@ -1003,3 +1003,25 @@ test_that("an item column called reviewer is not taken for the person who graded
   expect_identical(lab$model_reviewer, items$reviewer)
   expect_identical(unique(quiet(gr_labels_scores(lab))$rater_id), "1")
 })
+
+test_that("columns joined from items are not taken for extraction fields", {
+  items <- data.frame(document = c("a.pdf", "b.pdf"), year = c(2019, 2020))
+  path <- labels_tmp("joined.csv")
+  quiet(gr_label_sheet("extraction", items, path = path, fields = "n"))
+  labels_fill(path, n = c("12", "30"))
+  alone <- quiet(gr_labels_scores(gr_read_labels(path, "extraction")))
+  for (fields in list(NULL, "n")) {
+    lab <- quiet(gr_read_labels(path, "extraction", items = items, fields = fields))
+    expect_identical(lab$year, c(2019, 2020))
+    expect_identical(quiet(gr_labels_scores(lab))$value, alone$value)
+    # Labels an earlier version read carry no list of their fields.
+    attr(lab, "fields") <- NULL
+    expect_error(gr_labels_scores(lab), class = "gr_bad_setting")
+  }
+  quiet(gr_label_sheet("extraction", items, path = path <- labels_tmp("two.csv"), fields = c("n", "arm")))
+  labels_fill(path, n = c("12", "30"), arm = c("x", "y"))
+  lab <- quiet(gr_read_labels(path, "extraction", items = items))
+  expect_error(gr_labels_scores(lab), "decision = \"n\"", fixed = TRUE, class = "gr_bad_setting")
+  lab$n <- NULL
+  expect_identical(quiet(gr_labels_scores(lab))$value, c("x", "y"))
+})

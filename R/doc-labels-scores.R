@@ -114,9 +114,13 @@ gr_labels_scores <- function(labels, decision = NULL) {
   }
   if (is.null(decision)) {
     if (kind == "extraction") {
-      fields <- setdiff(names(labels), c("item_id", "reviewer", "document", "document_id",
-                                         "title", "note", .gr_label_design,
-                                         grep("^model_", names(labels), value = TRUE)))
+      fields <- attr(labels, "fields", exact = TRUE)
+      # Labels read by an earlier version do not say which columns are fields.
+      fields <- if (is.character(fields)) intersect(fields, names(labels)) else {
+        setdiff(names(labels), c("item_id", "reviewer", "document", "document_id",
+                                 "title", "note", .gr_label_design,
+                                 grep("^model_", names(labels), value = TRUE)))
+      }
       if (length(fields) != 1L) {
         gr_abort(sprintf(paste("An extraction sheet has a column per field; name the one to",
                                "score in `decision`, such as decision = \"%s\"."),

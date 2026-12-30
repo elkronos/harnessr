@@ -499,7 +499,9 @@ check_unfilled <- function(files, sheet, kind, own = character(0)) {
 #'   `row`, `arm` and `inclusion_prob`) are joined by `item_id`, after any
 #'   joined from `items`. With `rubric`, the `rubric`
 #'   attribute holds it, and with `rubric` or `levels`, the `levels`
-#'   attribute holds the verdicts allowed. [gr_labels_scores()] reads both.
+#'   attribute holds the verdicts allowed. For an extraction sheet, the
+#'   `fields` attribute names its field columns. [gr_labels_scores()] reads
+#'   all three.
 #' @seealso [gr_label_sheet()], [gr_review_sheet()], [gr_labels_scores()],
 #'   [gr_calibrate()], [gr_extract_agreement()], [hr_calibrate_signal()],
 #'   [hr_agreement()]
@@ -783,6 +785,8 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
   attr(out, "source_rows") <- source_rows
   if (!is.null(rubric)) attr(out, "rubric") <- rubric
   if (!is.null(vocab)) attr(out, "levels") <- vocab
+  # Which columns are fields, and not joined from `items` or `assignment`.
+  if (kind == "extraction") attr(out, "fields") <- spec$fields
   msg <- sprintf("Read %d row(s): %d labelled, %d not yet labelled.", nrow(out),
                  nrow(out) - n_empty, n_empty)
   if (kind == "pairwise") {
