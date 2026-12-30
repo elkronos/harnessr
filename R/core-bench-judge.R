@@ -1116,7 +1116,7 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
   }
   if (!is.null(column("config_hash"))) {
     h <- as.character(column("config_hash"))
-    if (anyNA(h) || any(h != parts$hash)) {
+    if (anyNA(h) || !all(vapply(unique(h), hash_same, NA, parts$hash))) {
       gr_abort(paste0("Some rows of `labels` were judged under another configuration (their ",
                       "`config_hash` differs). A validation holds for one configuration only."),
                class = "hr_judge_config_mismatch")

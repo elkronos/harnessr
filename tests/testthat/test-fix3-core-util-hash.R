@@ -308,3 +308,88 @@ test_that("what an earlier version saved with a version value or a deep list is 
   changed$k$v <- list("1.0")
   expect_error(hr_experiment(changed, tasks, run, dir, seeds = 1L, changed = "allow"), class = "hr_experiment_changed")
 })
+
+# A value as a version of the package that wrote its hash otherwise made it. Form
+# 2 is that of an integer64 without 'bit64' (see .hash_state).
+hashed_earlier <- function(expr, form = 1L) {
+  st <- harnessr:::.hash_state
+  st$form <- form
+  on.exit(st$form <- 0L)
+  force(expr)
+}
+
+test_that("contrasts are refused after scoring, also when an earlier version made the reference's hash", {
+  make <- function(id, value) {
+    hr_reference(I(stats::setNames(lapply(1:12, function(i) list(q = paste(id, i), v = value)), paste0("q", 1:12))),
+                 labels = rep("yes", 12), cluster = paste0("d", 1:12), split = "test")
+  }
+  design <- hr_mdd(12, n_clusters = 12, icc = 0.2, p_disc = 0.2)
+  register <- function(ref) hr_register_contrasts(ref, hr_contrast("a", "b", margin = 0.9), design)
+  score <- function(ref) {
+    arms <- list(hr_arm("a", function(item, ctx) "yes"), hr_arm("b", function(item, ctx) "no"))
+    suppressWarnings(hr_benchmark(arms, ref, runs = 1L, client = hr_mock_client()))
+  }
+  reopen <- function(ref) {
+    f <- tempfile(fileext = ".rds")
+    on.exit(unlink(f, expand = FALSE))
+    saveRDS(ref, f)
+    readRDS(f)
+  }
+  values <- list(package_version("1.0"), as_int64("1234567890123456789"))
+  for (i in 1:2) {
+    value <- values[[i]]
+    # The saved reference is scored, and the one rebuilt from its arguments refused.
+    saved <- reopen(hashed_earlier(make(paste("saved", i), value), form = i))
+    built <- make(paste("saved", i), value)
+    expect_false(identical(saved$hash, built$hash))
+    expect_s3_class(register(built), "hr_contrast_registration")
+    score(saved)
+    expect_error(register(built), class = "hr_registration_after_scoring")
+    # And the other way round.
+    saved <- reopen(hashed_earlier(make(paste("built", i), value), form = i))
+    built <- make(paste("built", i), value)
+    score(built)
+    expect_error(register(saved), class = "hr_registration_after_scoring")
+  }
+  # Another reference, which the earlier version gave the same hash, was not scored.
+  expect_s3_class(register(make("saved 1", package_version("2.0"))), "hr_contrast_registration")
+})
+
+test_that("a rerun arm added to an experiment an earlier version began has the hash of the arm it repeats", {
+  run <- function(arm, task, seed, run_dir) list(score = as.numeric(seed %% 2L), spent_usd = 0)
+  tasks <- stats::setNames(lapply(1:4, function(i) list(id = i)), paste0("t", 1:4))
+  values <- list(package_version("1.0"), as_int64("5"))
+  for (i in 1:2) {
+    dir <- tempfile("exp-")
+    m <- list(k = values[[i]])
+    hashed_earlier(hr_experiment(list(m = m), tasks, run, dir, seeds = 1:2), form = i)
+    recorded <- unique(hr_experiment_read(dir)$arm_hash)
+    expect_false(identical(recorded, harnessr:::exp_arm_hash(m)))
+    arms <- list(m = m, again = m, other = list(k = package_version("2.0")))
+    x <- hr_experiment(arms, tasks, run, dir, seeds = 1:2, reruns = "again", changed = "allow")
+    hashes <- vapply(split(x$arm_hash, x$arm), unique, "")
+    expect_identical(unname(hashes[c("m", "again")]), rep(recorded, 2L))
+    # One that differs keeps a hash of its own, though the earlier version gave them one.
+    expect_identical(hashes[["other"]], harnessr:::exp_arm_hash(arms$other))
+    expect_no_warning(hr_experiment_report(x, "m", rerun = "again"), class = "hr_rerun_differs")
+    # A restart runs nothing again.
+    stopper <- function(arm, task, seed, run_dir) stop("ran again")
+    y <- hr_experiment(arms, tasks, stopper, dir, seeds = 1:2, reruns = "again", changed = "allow")
+    expect_identical(nrow(y), nrow(x))
+    unlink(dir, recursive = TRUE, expand = FALSE)
+  }
+})
+
+test_that("labels judged under the hash an earlier version gave a judge configuration are validated", {
+  make <- function(v) {
+    schema <- list(type = "object", properties = list(verdict = list(type = "string", enum = list("yes", "no"))),
+                   version = package_version(v))
+    hr_judge_config("mock-model", "Is it right?", mode = "grade", schema = schema)
+  }
+  labels <- data.frame(judge = rep(c("yes", "no"), 60), human = rep(c("yes", "no"), 60),
+                       config_hash = hashed_earlier(make("1.0"))$hash)
+  expect_false(identical(labels$config_hash[1], make("1.0")$hash))
+  expect_s3_class(hr_judge_validate(make("1.0"), labels, B = 100), "hr_judge_validation")
+  labels$config_hash[1] <- hr_hash("another")
+  expect_error(hr_judge_validate(make("1.0"), labels, B = 100), class = "hr_judge_config_mismatch")
+})

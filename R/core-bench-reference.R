@@ -276,8 +276,18 @@ check_reference <- function(reference) {
 # The hashes of every reference a benchmark has begun to score in this
 # session, with the time it began. A reference rebuilt from the same
 # arguments has the same hash but a fresh lock, so the lock alone cannot
-# tell hr_register_contrasts() that its content was already scored.
+# tell hr_register_contrasts() that its content was already scored. Each is
+# the hash its content has now, not the one it carries: an earlier version may
+# have made that, and the same reference built again carries another.
 .hr_locked_refs <- new.env(parent = emptyenv())
+
+#' When a benchmark began to score this reference, or one with the same content
+#' in this session; NULL when none did.
+#' @noRd
+reference_scored_at <- function(reference) {
+  if (isTRUE(reference$.lock$locked)) return(reference$.lock$locked_at)
+  .hr_locked_refs[[reference_hash(reference)]]
+}
 
 #' Lock a reference: from now on no item can be added to it.
 #' @noRd
@@ -289,10 +299,8 @@ reference_lock <- function(reference, by) {
     lock$locked_by <- by
     lock$hash <- reference$hash
   }
-  if (is.character(reference$hash) && length(reference$hash) == 1L &&
-      is.null(.hr_locked_refs[[reference$hash]])) {
-    assign(reference$hash, lock$locked_at, envir = .hr_locked_refs)
-  }
+  h <- reference_hash(reference)
+  if (is.null(.hr_locked_refs[[h]])) assign(h, lock$locked_at, envir = .hr_locked_refs)
   invisible(reference)
 }
 

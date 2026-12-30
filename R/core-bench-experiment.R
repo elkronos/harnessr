@@ -1745,7 +1745,9 @@ exp_task_hash <- function(task) {
 #' "warning" or "ignore". The hash first recorded for a task is kept. A
 #' manifest written before task hashes were kept gets them now, so its
 #' tasks are checked from this call on. A hash an earlier version made for the
-#' same arm or task is accepted, and stays.
+#' same arm or task is accepted, and stays. A new arm that repeats one with such
+#' a hash is recorded under it too, so that the two still read as one
+#' configuration.
 #' @noRd
 exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
                          setup = NULL, changed = "error", contrasts = NULL, done) {
@@ -1760,6 +1762,10 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
                          substr(arm_hash[[a]], 1, 12)), class = "hr_experiment_changed")
       }
     }
+  }
+  for (a in setdiff(names(arm_hash), names(old[["arms"]]))) {
+    twin <- intersect(names(arm_hash)[arm_hash == arm_hash[[a]]], names(old[["arms"]]))
+    if (length(twin)) arm_hash[[a]] <- old[["arms"]][[twin[1L]]]
   }
   task_hash <- vapply(tasks, exp_task_hash, character(1))
   old_th <- if (is.list(old[["task_hashes"]])) old[["task_hashes"]] else list()

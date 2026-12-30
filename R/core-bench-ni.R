@@ -547,8 +547,7 @@ hr_register_contrasts <- function(plan, contrasts, mdd) {
   check_reference(plan)
   # A reference rebuilt with the same content has a fresh lock, so the
   # session record of scored hashes is checked as well.
-  scored_at <- if (isTRUE(plan$.lock$locked)) plan$.lock$locked_at else
-    .hr_locked_refs[[plan$hash]]
+  scored_at <- reference_scored_at(plan)
   if (!is.null(scored_at)) {
     gr_abort(sprintf(paste0(
       "A benchmark began scoring this reference at %s, so contrasts registered now are not ",
